@@ -1,5 +1,7 @@
 """Check the leave endpoints' transport and record permission boundaries."""
 
+import json
+from copy import deepcopy
 from inspect import signature
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -10,6 +12,12 @@ from frappe.utils import add_days, today
 
 from hrms_tr import leave, retention
 from hrms_tr.api import approve_leave, cancel_leave, get_home_summary, get_leave_approver, reject_leave
+
+
+# Employee fields that hold the person's name. Other record types copy them through a Link to Employee.
+EMPLOYEE_NAME_FIELDS = frozenset(("employee_name", "first_name", "middle_name", "last_name"))
+# Record types that the PO left outside the name cleanup, with the reason (O-63). None is approved yet.
+NAME_COPY_EXCEPTIONS: dict[str, str] = {}
 
 
 def raise_permission_error(message, exc=frappe.PermissionError, **kwargs):
@@ -380,22 +388,7 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			to_date=today(),
 		)
 		application.db_insert()
-		delete_account = frappe.get_attr("platform_core.api.identity.anonymize_user")
-		with (
-			patch.dict(
-				frappe.conf,
-				{
-					"keycloak_public_url": "http://identity.localhost:8660",
-					"keycloak_realm": "platform",
-					"kimlik_deletion_hmac_key": "synthetic-anonymization-test-key",
-				},
-			),
-			patch.object(frappe.local, "identity_service_claims", {"azp": "identity-sync"}, create=True),
-			patch.object(frappe.local, "form_dict", {"issuer": issuer, "subject": suffix}, create=True),
-			# Keep the real two-stage write inside the integration test's rollback.
-			patch.object(frappe.db, "commit"),
-		):
-			deleted_account = delete_account(issuer=issuer, subject=suffix)
+		deleted_account = self.delete_account(issuer, suffix)
 		self.assertEqual(deleted_account["status"], "Anonymized")
 		employee.reload()
 		self.assertEqual(employee.user_id, deleted_account["user"])
@@ -415,8 +408,501 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		self.assertEqual(other.personal_email, personal_fields["personal_email"])
 		application.reload()
 		self.assertEqual(application.employee, employee.name)
-		self.assertEqual(application.employee_name, personal_fields["employee_name"])
+		self.assertEqual(application.employee_name, "[REDACTED]")
 		self.assertEqual(employee.status, "Active")
+
+	def delete_account(self, issuer, subject):
+		delete_account = frappe.get_attr("platform_core.api.identity.anonymize_user")
+		with (
+			patch.dict(
+				frappe.conf,
+				{
+					"keycloak_public_url": "http://identity.localhost:8660",
+					"keycloak_realm": "platform",
+					"kimlik_deletion_hmac_key": "synthetic-anonymization-test-key",
+				},
+			),
+			patch.object(frappe.local, "identity_service_claims", {"azp": "identity-sync"}, create=True),
+			patch.object(frappe.local, "form_dict", {"issuer": issuer, "subject": subject}, create=True),
+			# Keep the real two-stage write inside the integration test's rollback.
+			patch.object(frappe.db, "commit"),
+		):
+			return delete_account(issuer=issuer, subject=subject)
+
+	def make_account(self):
+		subject = frappe.generate_hash(length=12)
+		user = f"name-copy-{subject}@example.test"
+		frappe.get_doc(doctype="User", email=user, first_name="Synthetic", send_welcome_email=0).insert()
+		issuer = "http://identity.localhost:8660/realms/platform"
+		frappe.get_doc(doctype="PLT Identity Link", issuer=issuer, subject=subject, user=user).insert()
+		return issuer, subject, user
+
+	def installed_name_copies(self):
+		"""Name copies on the installed site, as `(doctype, link_field, field)`.
+
+		A record type counts when it has a Link to Employee and a field that copies the employee name:
+		a field fetched from a name field through that link, or a field called `employee_name`.
+		"""
+		link_rows = [
+			*frappe.get_all(
+				"DocField",
+				filters={"fieldtype": "Link", "options": "Employee", "parenttype": "DocType"},
+				fields=["parent"],
+				limit=0,
+			),
+			*frappe.get_all(
+				"Custom Field",
+				filters={"fieldtype": "Link", "options": "Employee"},
+				fields=["dt as parent"],
+				limit=0,
+			),
+		]
+		copies = set()
+		for doctype in sorted({row.parent for row in link_rows} - {"Employee"}):
+			meta = frappe.get_meta(doctype)
+			if meta.issingle or meta.is_virtual:
+				continue
+			links = [
+				df.fieldname for df in meta.fields if df.fieldtype == "Link" and df.options == "Employee"
+			]
+			for df in meta.fields:
+				source, _dot, target = (df.fetch_from or "").partition(".")
+				if source in links and target in EMPLOYEE_NAME_FIELDS:
+					copies.add((doctype, source, df.fieldname))
+				elif df.fieldname == "employee_name" and "employee" in links:
+					copies.add((doctype, "employee", df.fieldname))
+		return copies
+
+	def hook_name_copies(self):
+		return {
+			(spec["doctype"], spec["link_field"], field)
+			for ref in frappe.get_hooks("user_data_fields")
+			if ref.get("doctype") == "Employee"
+			for spec in ref.get("linked_name_copies") or ()
+			for field in spec["fields"]
+		}
+
+	def test_hook_covers_every_installed_employee_name_copy(self):
+		installed = self.installed_name_copies()
+		self.assertIn(("Leave Ledger Entry", "employee", "employee_name"), installed)
+		missing = sorted(
+			f"{doctype}.{field} (link: {link_field})"
+			for doctype, link_field, field in installed - self.hook_name_copies()
+			if doctype not in NAME_COPY_EXCEPTIONS
+		)
+		self.assertEqual(
+			missing, [], f"{len(missing)} employee name copies are missing from linked_name_copies"
+		)
+
+	def test_hook_name_copies_match_the_installed_schema(self):
+		for doctype, link_field, field in sorted(self.hook_name_copies()):
+			with self.subTest(doctype=doctype, link_field=link_field, field=field):
+				self.assertTrue(frappe.db.exists("DocType", doctype))
+				meta = frappe.get_meta(doctype)
+				link = meta.get_field(link_field)
+				self.assertIsNotNone(link)
+				self.assertEqual((link.fieldtype, link.options), ("Link", "Employee"))
+				self.assertIsNotNone(meta.get_field(field))
+				self.assertNotIn(doctype, NAME_COPY_EXCEPTIONS)
+
+	def make_leave_master_data(self, subject):
+		"""A company with a holiday list and a leave type, enough for HRMS to approve a leave."""
+		company = f"Name Copy Company {subject}"
+		# Written directly: the company setup of ERPNext is not the subject of this test.
+		doc = frappe.get_doc(
+			doctype="Company",
+			company_name=company,
+			abbr=subject[:8],
+			default_currency="TRY",
+			country="Türkiye",
+		)
+		doc.name = company
+		doc.db_insert()
+		holiday_list = f"Name Copy Holidays {subject}"
+		frappe.get_doc(
+			doctype="Holiday List",
+			holiday_list_name=holiday_list,
+			from_date=add_days(today(), -30),
+			to_date=add_days(today(), 30),
+		).insert()
+		# HRMS 16 finds the holiday list of an employee through a submitted assignment.
+		assignment = frappe.get_doc(
+			doctype="Holiday List Assignment",
+			applicable_for="Company",
+			assigned_to=company,
+			holiday_list=holiday_list,
+			from_date=add_days(today(), -30),
+			docstatus=1,
+		)
+		assignment.name = f"HR-HLA-{subject}"
+		assignment.db_insert()
+		leave_type = f"Name Copy Leave {subject}"
+		# Leave without pay: HRMS does not ask for an allocation.
+		frappe.get_doc(doctype="Leave Type", leave_type_name=leave_type, is_lwp=1).insert()
+		return company, leave_type
+
+	def test_account_deletion_redacts_the_ledger_entry_of_an_approved_leave(self):
+		issuer, subject, user = self.make_account()
+		company, leave_type = self.make_leave_master_data(subject)
+		ledgers = []
+		for label, owner in (("current", user), ("namesake", None)):
+			employee = frappe.get_doc(
+				doctype="Employee",
+				name=f"{subject}-{label}",
+				user_id=owner,
+				first_name="Synthetic",
+				employee_name="Synthetic Example Employee",
+				company=company,
+				status="Active",
+				date_of_joining=add_days(today(), -20),
+			)
+			employee.db_insert()
+			application = frappe.get_doc(
+				doctype="Leave Application",
+				employee=employee.name,
+				leave_type=leave_type,
+				from_date=today(),
+				to_date=today(),
+				status="Open",
+			)
+			with (
+				patch.object(application, "validate_leave_approver"),
+				patch.object(application, "notify_employee"),
+			):
+				application.insert()
+				application.status = "Approved"
+				# HRMS writes the Leave Ledger Entry itself when the approved leave is submitted.
+				application.submit()
+			name = frappe.db.get_value(
+				"Leave Ledger Entry",
+				{"transaction_type": "Leave Application", "transaction_name": application.name},
+			)
+			self.assertTrue(name, "HRMS wrote no Leave Ledger Entry for the approved leave")
+			ledger = frappe.get_doc("Leave Ledger Entry", name)
+			self.assertEqual(ledger.employee_name, "Synthetic Example Employee")
+			ledgers.append((owner, ledger, ledger.as_dict()))
+		self.delete_account(issuer, subject)
+		for owner, ledger, original in ledgers:
+			ledger.reload()
+			with self.subTest(owner=owner):
+				self.assertEqual(
+					ledger.employee_name, "[REDACTED]" if owner else "Synthetic Example Employee"
+				)
+				self.assertEqual(ledger.docstatus, 1)
+				for field, expected_value in original.items():
+					if field != "employee_name":
+						self.assertEqual(ledger.get(field), expected_value, field)
+
+	def test_account_deletion_redacts_child_table_name_copies_and_only_their_history(self):
+		issuer, subject, user = self.make_account()
+		parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
+		parent.db_insert()
+		rows = []
+		for label, owner in (("current", user), ("namesake", None)):
+			employee = frappe.get_doc(
+				doctype="Employee", name=f"{subject}-{label}", user_id=owner, first_name="Synthetic"
+			)
+			employee.db_insert()
+			row = parent.append(
+				"employees",
+				{
+					"employee": employee.name,
+					"employee_name": "Synthetic Example Employee",
+					"designation": "Synthetic Designation",
+				},
+			)
+			row.db_insert()
+			row.reload()
+			rows.append((owner, row, row.as_dict()))
+		removed = {
+			"name": "removed-row",
+			"employee": rows[0][1].employee,
+			"employee_name": "Synthetic Example Employee",
+		}
+		history = {
+			"changed": [["status", "Draft", "Submitted"]],
+			"added": [
+				[
+					"employees",
+					{"name": row.name, "employee": row.employee, "employee_name": row.employee_name},
+				]
+				for _owner, row, _original in rows
+			],
+			"removed": [["employees", removed]],
+			"row_changed": [
+				[
+					"employees",
+					index,
+					row.name,
+					[["employee_name", "Old Synthetic", row.employee_name], ["idx", 1, 2]],
+				]
+				for index, (_owner, row, _original) in enumerate(rows)
+			],
+		}
+		version = frappe.get_doc(
+			doctype="Version",
+			ref_doctype="Payroll Entry",
+			docname=parent.name,
+			owner="Administrator",
+			data=json.dumps(history),
+		)
+		version.db_insert()
+		self.delete_account(issuer, subject)
+		for owner, row, original in rows:
+			row.reload()
+			with self.subTest(owner=owner):
+				self.assertEqual(row.employee_name, "[REDACTED]" if owner else "Synthetic Example Employee")
+				for field, expected_value in original.items():
+					if field != "employee_name":
+						self.assertEqual(row.get(field), expected_value, field)
+		version.reload()
+		cleaned = json.loads(version.data)
+		current = rows[0][1]
+		self.assertEqual(cleaned["changed"], history["changed"])
+		self.assertEqual(cleaned["added"][0][1], {"name": current.name, "employee": current.employee})
+		self.assertEqual(cleaned["added"][1], history["added"][1])
+		self.assertEqual(cleaned["removed"][0][1], {"name": "removed-row", "employee": current.employee})
+		self.assertEqual(
+			cleaned["row_changed"],
+			[["employees", 0, current.name, [["idx", 1, 2]]], history["row_changed"][1]],
+		)
+
+	def test_account_deletion_redacts_employee_child_table_text(self):
+		issuer, subject, user = self.make_account()
+		child_fields = {
+			"education": ("school_univ", "qualification", "class_per", "maj_opt_subj"),
+			"external_work_history": ("company_name", "designation", "address", "contact", "total_experience"),
+		}
+		rows = []
+		for label, owner in (("current", user), ("historical", user), ("namesake", None)):
+			employee = frappe.get_doc(
+				doctype="Employee", name=f"{subject}-{label}", user_id=owner, first_name="Synthetic"
+			)
+			employee.db_insert()
+			for table, fields in child_fields.items():
+				values = dict.fromkeys(fields, "Synthetic Example Employee")
+				values.update({"level": "Graduate", "year_of_passing": 2000} if table == "education" else {"salary": 123})
+				child = employee.append(table, values)
+				child.db_insert()
+				rows.append((owner, child, fields))
+		self.delete_account(issuer, subject)
+		for owner, row, fields in rows:
+			row.reload()
+			for field in fields:
+				with self.subTest(table=row.doctype, owner=owner, field=field):
+					self.assertEqual(
+						row.get(field), "[REDACTED]" if owner else "Synthetic Example Employee"
+					)
+
+			if row.doctype == "Employee Education":
+				self.assertEqual(row.level, None if owner else "Graduate")
+				self.assertFalse(row.year_of_passing) if owner else self.assertEqual(row.year_of_passing, 2000)
+			else:
+				self.assertFalse(row.salary) if owner else self.assertEqual(row.salary, 123)
+
+	def test_account_deletion_redacts_work_record_names_without_changing_business_data(self):
+		issuer, subject, user = self.make_account()
+		rows = []
+		for label, owner in (("current", user), ("historical", user), ("namesake", None)):
+			employee = frappe.get_doc(
+				doctype="Employee", name=f"{subject}-{label}", user_id=owner, first_name="Synthetic"
+			)
+			employee.db_insert()
+			for doctype in ("Leave Application", "Attendance", "Salary Slip"):
+				for status in (0, 1, 2):
+					row = frappe.get_doc(
+						doctype=doctype,
+						name=f"{subject}-{label}-{doctype}-{status}",
+						employee=employee.name,
+						employee_name="Synthetic Example Employee",
+						docstatus=status,
+					)
+					row.db_insert()
+					row.reload()
+					rows.append((owner, row, row.as_dict()))
+		first_outcome = self.delete_account(issuer, subject)
+		self.assertEqual(self.delete_account(issuer, subject), first_outcome)
+		for owner, row, original in rows:
+			row.reload()
+			with self.subTest(doctype=row.doctype, owner=owner, status=row.docstatus):
+				self.assertEqual(
+					row.employee_name, "[REDACTED]" if owner else "Synthetic Example Employee"
+				)
+				for field, expected_value in original.items():
+					if field != "employee_name":
+						self.assertEqual(row.get(field), expected_value, field)
+
+	def test_account_deletion_cleans_child_and_work_record_history_from_other_authors(self):
+		issuer, subject, user = self.make_account()
+		employee = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
+		)
+		employee.db_insert()
+		application = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-leave", employee=employee.name,
+			employee_name="Synthetic Example Employee",
+		)
+		application.db_insert()
+		child_history = {
+			"changed": [["status", "Active", "Left"]],
+			"added": [["education", {"name": "old-row", "school_univ": "Synthetic Example Employee", "year_of_passing": 2000}]],
+			"removed": [["external_work_history", {"company_name": "Synthetic Example Employee", "salary": 123}]],
+			"row_changed": [["education", 0, "old-row", [["school_univ", "Old Synthetic", "Synthetic Example Employee"], ["year_of_passing", 1999, 2000]]]],
+		}
+		work_history = {
+			"changed": [["employee_name", "Old Synthetic", "Synthetic Example Employee"], ["status", "Open", "Approved"]]
+		}
+		versions = []
+		for doc, history in ((employee, child_history), (application, work_history)):
+			version = frappe.get_doc(
+				doctype="Version", ref_doctype=doc.doctype, docname=doc.name,
+				owner="Administrator", data=json.dumps(history),
+			)
+			version.db_insert()
+			versions.append(version)
+		self.delete_account(issuer, subject)
+		for version in versions:
+			version.reload()
+			self.assertNotIn("Synthetic", version.data)
+		self.assertEqual(json.loads(versions[1].data)["changed"], [["status", "Open", "Approved"]])
+		cleaned = json.loads(versions[0].data)
+		self.assertEqual(cleaned["changed"], child_history["changed"])
+		self.assertEqual(cleaned["added"][0][1], {"name": "old-row"})
+		self.assertEqual(cleaned["removed"][0][1], {})
+		self.assertEqual(cleaned["row_changed"], [])
+
+	def test_account_deletion_keeps_rows_with_a_different_parent_binding(self):
+		issuer, subject, user = self.make_account()
+		employee = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
+		)
+		employee.db_insert()
+		rows = []
+		for parenttype, parentfield in (("Job Applicant", "education"), ("Employee", "unrelated_table")):
+			row = frappe.get_doc(
+				doctype="Employee Education", parent=employee.name,
+				parenttype=parenttype, parentfield=parentfield,
+				school_univ="Synthetic Other Employee",
+			)
+			row.db_insert()
+			rows.append(row)
+		self.delete_account(issuer, subject)
+		for row in rows:
+			row.reload()
+			self.assertEqual(row.school_univ, "Synthetic Other Employee")
+
+	def test_account_deletion_rejects_malformed_child_history(self):
+		issuer, subject, user = self.make_account()
+		employee = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
+		)
+		employee.db_insert()
+		version = frappe.get_doc(
+			doctype="Version", ref_doctype="Employee", docname=employee.name,
+			owner="Administrator", data=json.dumps({"added": [["education", "Synthetic Name"]]}),
+		)
+		version.db_insert()
+		with self.assertRaises(frappe.ValidationError):
+			self.delete_account(issuer, subject)
+		version.reload()
+		self.assertEqual(json.loads(version.data), {"added": [["education", "Synthetic Name"]]})
+
+	def test_account_deletion_keeps_internal_work_history(self):
+		issuer, subject, user = self.make_account()
+		employee = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
+		)
+		employee.db_insert()
+		row = employee.append("internal_work_history", {
+			"branch": "Synthetic Branch", "department": "Synthetic Department",
+			"designation": "Synthetic Designation", "from_date": "2000-01-01", "to_date": "2001-01-01",
+		})
+		row.db_insert()
+		row.reload()
+		original = row.as_dict()
+		self.delete_account(issuer, subject)
+		row.reload()
+		self.assertEqual(row.as_dict(), original)
+
+	def test_account_deletion_cleans_link_titles_only_when_enabled(self):
+		for show_title in (0, 1):
+			with self.subTest(show_title=show_title):
+				issuer, subject, user = self.make_account()
+				employee = frappe.get_doc(
+					doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
+				)
+				employee.db_insert()
+				application = frappe.get_doc(
+					doctype="Leave Application", name=f"{subject}-leave",
+					employee=employee.name, employee_name="Synthetic Employee",
+				)
+				application.db_insert()
+				change = ["employee", "Synthetic Old", "Synthetic Employee"] if show_title else ["employee", None, employee.name]
+				version = frappe.get_doc(
+					doctype="Version", ref_doctype="Leave Application", docname=application.name,
+					owner="Administrator", data=json.dumps({"changed": [change]}),
+				)
+				version.db_insert()
+				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
+					self.delete_account(issuer, subject)
+				version.reload()
+				self.assertEqual(json.loads(version.data)["changed"], [] if show_title else [change])
+
+	def test_account_deletion_skips_absent_hook_schema(self):
+		issuer, subject, user = self.make_account()
+		employee = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
+		)
+		employee.db_insert()
+		get_hooks = frappe.get_hooks
+
+		def optional_schema(hook=None, *args, **kwargs):
+			hook_value = get_hooks(hook, *args, **kwargs)
+			if hook != "user_data_fields":
+				return hook_value
+			hook_value = deepcopy(hook_value)
+			for ref in hook_value:
+				if ref.get("doctype") != "Employee":
+					continue
+				ref.setdefault("child_tables", {}).update({
+					"missing_table": ["missing_field"], "education": ["missing_field"],
+				})
+				ref.setdefault("linked_name_copies", []).extend([
+					{"doctype": "Missing Synthetic Record", "link_field": "employee", "fields": ["employee_name"]},
+					{"doctype": "Leave Application", "link_field": "employee", "fields": ["missing_field"]},
+				])
+			return hook_value
+
+		with patch.object(frappe, "get_hooks", side_effect=optional_schema):
+			outcome = self.delete_account(issuer, subject)
+		self.assertEqual(outcome["status"], "Anonymized")
+
+	def test_account_deletion_keeps_other_employee_history_and_unselected_row_changes(self):
+		issuer, subject, user = self.make_account()
+		histories = []
+		for label, owner in (("current", user), ("namesake", None)):
+			employee = frappe.get_doc(
+				doctype="Employee", name=f"{subject}-{label}", user_id=owner, first_name="Synthetic"
+			)
+			employee.db_insert()
+			history = {
+				"row_changed": [
+					["education", 0, "old-row", [["school_univ", "Old", "Synthetic School"], ["idx", 1, 2]]]
+				]
+			}
+			version = frappe.get_doc(
+				doctype="Version", ref_doctype="Employee", docname=employee.name,
+				owner="Administrator", data=json.dumps(history),
+			)
+			version.db_insert()
+			histories.append((owner, version, history))
+		self.delete_account(issuer, subject)
+		for owner, version, history in histories:
+			version.reload()
+			expected = (
+				{"row_changed": [["education", 0, "old-row", [["idx", 1, 2]]]]} if owner else history
+			)
+			self.assertEqual(json.loads(version.data), expected)
 
 
 class LeaveRequestContextCleanupTest(TestCase):
