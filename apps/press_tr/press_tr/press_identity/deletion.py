@@ -172,10 +172,10 @@ def send_key_removal_request(link, review_id: str, approved_at: int) -> int:
 		body = response.raw.read(MAX_KEY_REMOVAL_RESPONSE_BYTES + 1, decode_content=True)
 		if len(body) > MAX_KEY_REMOVAL_RESPONSE_BYTES:
 			raise KeyRemovalFailed("upstream_failed")
-		result = json.loads(body)
-		if not isinstance(result, dict) or result.get("status") != "done":
+		removal_outcome = json.loads(body)
+		if not isinstance(removal_outcome, dict) or removal_outcome.get("status") != "done":
 			raise KeyRemovalFailed("upstream_failed")
-		removed = result.get("removed")
+		removed = removal_outcome.get("removed")
 		if type(removed) is not int or removed < 0:
 			raise KeyRemovalFailed("upstream_failed")
 		return removed

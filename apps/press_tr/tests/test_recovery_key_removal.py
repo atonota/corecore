@@ -38,8 +38,8 @@ def _framework(session_user="reviewer@example.test"):
 	framework.throw.side_effect = PermissionError
 	framework.PermissionError = PermissionError
 	framework.db.get_value.side_effect = lambda doctype, name, column, **kwargs: "customer@example.test"
-	framework.utils.get_datetime.side_effect = lambda value: (
-		value if isinstance(value, datetime) else datetime.fromisoformat(value)
+	framework.utils.get_datetime.side_effect = lambda moment: (
+		moment if isinstance(moment, datetime) else datetime.fromisoformat(moment)
 	)
 	return framework
 
@@ -58,8 +58,8 @@ class KeyRemovalStateTest(unittest.TestCase):
 		doc = SimpleNamespace(**stored, get_doc_before_save=lambda: previous)
 		doc.flags = SimpleNamespace(key_removal=True) if flag else SimpleNamespace()
 		doc.status = after
-		for field, value in (changes or {}).items():
-			setattr(doc, field, value)
+		for field, field_value in (changes or {}).items():
+			setattr(doc, field, field_value)
 		with (
 			patch.object(self.recovery, "frappe", _framework()),
 			patch.object(self.recovery, "_", lambda text, context=None: text),
@@ -93,14 +93,14 @@ class KeyRemovalStateTest(unittest.TestCase):
 				self._save(before, after)
 
 	def test_desk_or_api_write_cannot_change_the_removal_fields(self):
-		for field, value in (
+		for field, field_value in (
 			("removal_attempted_at", "2026-11-22 08:00:00"),
 			("removal_error", "upstream_failed"),
 			("completed_at", "2026-11-22 08:00:00"),
 		):
 			for status in ("Approved", "Removal Failed", "Open"):
 				with self.subTest(field=field, status=status), self.assertRaises(PermissionError):
-					self._save(status, status, changes={field: value})
+					self._save(status, status, changes={field: field_value})
 
 	def test_removal_step_cannot_change_the_review_fields(self):
 		changes = {
@@ -110,9 +110,9 @@ class KeyRemovalStateTest(unittest.TestCase):
 			"reviewed_at": "2026-11-22 08:00:00",
 			"requested_at": "2026-11-22 08:00:00",
 		}
-		for field, value in changes.items():
+		for field, field_value in changes.items():
 			with self.subTest(field=field), self.assertRaises(PermissionError):
-				self._save("Approved", "Completed", flag=True, changes={field: value})
+				self._save("Approved", "Completed", flag=True, changes={field: field_value})
 
 	def test_completed_and_rejected_are_final_even_for_the_removal_step(self):
 		for before, after in (
@@ -210,9 +210,9 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 	def test_approved_record_removes_the_keys_and_completes(self):
 		doc = self._doc("Approved")
 
-		result = self._call(doc)
+		removal_outcome = self._call(doc)
 
-		self.assertEqual(result, {"status": "Completed"})
+		self.assertEqual(removal_outcome, {"status": "Completed"})
 		approved_at = int(datetime(2026, 11, 21, 9, 0, 0).timestamp() - datetime(1970, 1, 1).timestamp())
 		self.service.assert_called_once_with(self.link, "a1b2c3d4e5", approved_at)
 		self.framework.get_doc.assert_called_once_with("PTR Recovery Review", "a1b2c3d4e5", for_update=True)
@@ -238,9 +238,9 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 				self.service = Mock(side_effect=KeyRemovalFailed(code))
 				doc = self._doc("Approved")
 
-				result = self._call(doc)
+				removal_outcome = self._call(doc)
 
-				self.assertEqual(result, {"status": "Removal Failed", "error": code})
+				self.assertEqual(removal_outcome, {"status": "Removal Failed", "error": code})
 				self.assertEqual((doc.status, doc.removal_error), ("Removal Failed", code))
 				self.assertIsNone(doc.completed_at)
 				self.assertEqual(doc.removal_attempted_at, datetime(2026, 11, 22, 8, 0, 0))
@@ -440,7 +440,7 @@ class KeyRemovalRouteTest(unittest.TestCase):
 
 	def test_route_is_a_post_for_signed_in_people_only(self):
 		route = self._route()
-		decorators = [ast.unparse(item) for item in route.decorator_list]
+		decorators = [ast.unparse(decorator) for decorator in route.decorator_list]
 		self.assertEqual(decorators, ["frappe.whitelist(methods=['POST'])"])
 		calls = {ast.unparse(node.func) for node in ast.walk(route) if isinstance(node, ast.Call)}
 		self.assertIn("remove_recovered_keys_for_review", calls)
