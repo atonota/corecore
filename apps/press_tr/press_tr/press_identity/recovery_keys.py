@@ -1,7 +1,7 @@
 """Remove the old keys after an approved recovery (AJA-420, design in AJA-426).
 
-A reviewer approved a `PTR Recovery Review` record. A person with write permission on the
-record, who is not the account owner, then starts this step. Press asks identity-sync to
+A reviewer approved a `PTR Recovery Review` record. A named Recovery Reviewer with write
+permission on the record, who is not the account owner, then starts this step (AJA-1139). Press asks identity-sync to
 remove the user's strong keys set up before the approval. identity-sync alone calls Keycloak.
 
 The step is repeatable. A Completed record does not call the service again. A failed call
@@ -20,6 +20,7 @@ from press_tr.press_identity.recovery import (
 	COMPLETED,
 	REMOVAL_FAILED,
 	REVIEW_DOCTYPE,
+	REVIEWER_ROLE,
 )
 
 
@@ -39,6 +40,11 @@ def remove_recovered_keys(review: str) -> dict[str, str]:
 	browser_session()
 	if not isinstance(review, str) or not review:
 		_refuse(_("Choose a recovery review.", context="press_tr"))
+	caller = frappe.session.user
+	# AJA-1139: Administrator gets every role and is a shared account, so the person would not be named.
+	# A System Manager can widen the DocType permission, so the role is checked itself.
+	if caller in ("Guest", "Administrator") or REVIEWER_ROLE not in frappe.get_roles(caller):
+		_refuse(_("You cannot remove keys for this recovery review.", context="press_tr"))
 	# The document type check comes first, so a person without the role learns nothing about names.
 	if not frappe.has_permission(REVIEW_DOCTYPE, "write") or not frappe.has_permission(
 		REVIEW_DOCTYPE, "write", review

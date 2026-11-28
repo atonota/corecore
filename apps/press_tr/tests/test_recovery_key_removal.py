@@ -3,7 +3,8 @@
 The design is in AJA-426:
 - the record goes from Approved to Completed, or to Removal Failed when the service fails;
 - only the removal step writes these states; a desk form or API write cannot set them;
-- a person with write permission who is not the account owner starts the removal;
+- a named Recovery Reviewer with write permission who is not the account owner starts the removal;
+- Administrator and a person without the Recovery Reviewer role are refused (AJA-1139);
 - a Completed record does not call the service again;
 - the error field holds a short code, never personal data.
 """
@@ -272,6 +273,28 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 			with self.subTest(user=user), self.assertRaises(PermissionError):
 				self._call(doc)
 			doc.save.assert_not_called()
+		self.service.assert_not_called()
+
+	def test_administrator_is_refused_before_the_record_is_locked(self):
+		# AJA-1139: Administrator gets every role and is a shared account, so the person is not named.
+		self.framework.session = SimpleNamespace(user="Administrator")
+		self.framework.get_roles.return_value = ["Administrator", "System Manager", "Recovery Reviewer"]
+
+		with self.assertRaises(PermissionError):
+			self._call(self._doc("Approved"))
+		self.framework.has_permission.assert_not_called()
+		self.framework.get_doc.assert_not_called()
+		self.service.assert_not_called()
+
+	def test_caller_without_the_reviewer_role_is_refused_before_the_record_is_locked(self):
+		# AJA-1139: a System Manager can widen the DocType permission, so the role is checked itself.
+		self.framework.get_roles.return_value = ["System Manager", "Press Admin"]
+
+		with self.assertRaises(PermissionError):
+			self._call(self._doc("Approved"))
+		self.framework.get_roles.assert_called_once_with("reviewer@example.test")
+		self.framework.has_permission.assert_not_called()
+		self.framework.get_doc.assert_not_called()
 		self.service.assert_not_called()
 
 	def test_caller_without_write_permission_is_refused_before_the_record_is_locked(self):

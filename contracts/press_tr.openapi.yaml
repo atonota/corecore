@@ -412,7 +412,7 @@ paths:
     post:
       operationId: removeRecoveredKeys
       summary: Remove the old keys after an approved recovery.
-      description: A person with write permission on the recovery review, who is not the account owner, starts this from the desk form. Press asks identity-sync to remove the passkeys and security keys set up before the approval and to end the user's sessions. A Completed record does not call the service again. A failed call sets Removal Failed with a short error code.
+      description: A named person with the Recovery Reviewer role and write permission on the recovery review, who is not the account owner, starts this from the desk form. The Administrator account and a person without the role are refused. Press asks identity-sync to remove the passkeys and security keys set up before the approval and to end the user's sessions. A Completed record does not call the service again. A failed call sets Removal Failed with a short error code.
       security:
         - deskSession: []
       requestBody:
