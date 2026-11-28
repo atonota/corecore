@@ -3627,7 +3627,7 @@
     "file": "dev/naming/tests/test_check_new_names.py",
     "code": "return subprocess.run(",
     "statementSha256": "eae945cf7105178d209a80ed3a85f0b2725292180c849b07cad06ff4ce952cf9",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
+    "reason": "The test itself supplies the Git arguments for its own temporary repository and passes them as a list without invoking a shell.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3672,7 +3672,7 @@
     "file": "dev/naming/tests/test_scan_root.py",
     "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"add\", relative], check=True)",
     "statementSha256": "cc66c722942d8b040545cf726f9456d2ec69f6c8ae4fd5e4b84788fc533879b8",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
+    "reason": "The test itself supplies the Git arguments for its own temporary repository and passes them as a list without invoking a shell.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3681,7 +3681,7 @@
     "file": "dev/naming/tests/test_scan_root.py",
     "code": "subprocess.run([\"git\", \"init\", \"-q\", \"-b\", \"main\", str(self.root)], check=True)",
     "statementSha256": "27f9340d13b79988ac1d48afa3a38b289fff18d68d4e0be1e1017ab105c8efde",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
+    "reason": "The test itself supplies the Git arguments for its own temporary repository and passes them as a list without invoking a shell.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3699,7 +3699,7 @@
     "file": "dev/tests/test_ci_workflow.py",
     "code": "return subprocess.run(",
     "statementSha256": "e15bfcd147cb729224e1dd7bee6044d71390a567e4d6fed620fa0a322404eebe",
-    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list and with no outside input.",
+    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. The script inherits the runner's environment variables; no other outside input reaches it.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -3708,7 +3708,7 @@
     "file": "dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "026b0beacf42a94bb5e07a1870c45bdb3b79726fe011eb266d976af3e5982117",
-    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list and with no outside input.",
+    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. The script inherits the runner's environment variables; no other outside input reaches it.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -3717,7 +3717,7 @@
     "file": "dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "f47ec5fdabb64657e748975347471ee3c47ec801da5293ab5f4b7361c59dcfd4",
-    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list and with no outside input.",
+    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. The script inherits the runner's environment variables; no other outside input reaches it.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -3789,7 +3789,7 @@
     "file": "dev/naming/tests/test_check_new_names.py",
     "code": "return subprocess.run(",
     "statementSha256": "eae945cf7105178d209a80ed3a85f0b2725292180c849b07cad06ff4ce952cf9",
-    "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
+    "reason": "The test starts Git through the runner PATH to prepare and read its own temporary fixture repository; the test itself supplies the arguments as a list.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
