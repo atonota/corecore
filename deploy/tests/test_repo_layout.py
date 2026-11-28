@@ -44,6 +44,8 @@ KEPT = (
 )
 # The docs/standartlar paths change in a later task (AJA-1587, "Sınır").
 KEPT_TEXT = ("backend/docs/standartlar",)
+# The Semgrep rule ID prefix from the time when the rules sat under the old folder.
+OLD_RULE_ID = "backend.dev.security.fixtures."
 
 
 def old_prefix_lines(text):
@@ -95,14 +97,19 @@ class SecurityAuditRootTests(unittest.TestCase):
                 self.assertEqual(old_prefix_lines(text), [])
 
 
+def tracked_files_query(*arguments):
+    """Run one read-only Git query over the tracked files of this checkout."""
+    command = ["git", "-C", str(ROOT), *arguments]
+    return subprocess.run(command, capture_output=True, text=True, check=False)
+
+
 @unittest.skipUnless(shutil.which("git") and (ROOT / ".git").exists(), "needs a Git checkout")
 class RepositoryPathTests(unittest.TestCase):
     def test_no_code_file_uses_the_old_prefix(self):
-        command = ["git", "-C", str(ROOT), "grep", "-nE", r"(^|[^a-z_/.-])backend/", "--", *GREP_EXCLUDES]
-        result = subprocess.run(command, capture_output=True, text=True, check=False)
-        self.assertIn(result.returncode, (0, 1), result.stderr)
+        grep_run = tracked_files_query("grep", "-nE", r"(^|[^a-z_/.-])backend/", "--", *GREP_EXCLUDES)
+        self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
         left = []
-        for line in result.stdout.splitlines():
+        for line in grep_run.stdout.splitlines():
             path = line.split(":", 1)[0]
             if any(path == kept and (text is None or text in line) for kept, text, _ in KEPT):
                 continue
@@ -110,6 +117,21 @@ class RepositoryPathTests(unittest.TestCase):
                 continue
             left.append(line[:160])
         self.assertEqual(left, [], f"{len(left)} lines still use the backend/ prefix")
+
+    def test_no_suppression_comment_names_a_rule_under_the_old_folder(self):
+        # Semgrep builds a rule ID from the path of the rule file. The rules moved from the old
+        # folder to dev/security/fixtures. A suppression comment with the old ID matches no rule:
+        # the strict scan reports an error and the finding comes back (AJA-2812).
+        grep_run = tracked_files_query("grep", "-nF", OLD_RULE_ID, "--", ":!deploy/tests/test_repo_layout.py")
+        self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
+        left = [line[:160] for line in grep_run.stdout.splitlines()]
+        self.assertEqual(left, [], f"{len(left)} lines still name a rule under the old folder")
+
+    def test_no_compiled_python_file_is_tracked(self):
+        # A compiled file repeats the text of its source, so the gates scan stale text (AJA-2812).
+        listing = tracked_files_query("ls-files", "--", "*.pyc", "*.pyo", "*/__pycache__/*")
+        self.assertEqual(listing.returncode, 0, listing.stderr)
+        self.assertEqual(listing.stdout.splitlines(), [])
 
     def test_every_kept_line_still_exists(self):
         for path, text, _ in KEPT:
