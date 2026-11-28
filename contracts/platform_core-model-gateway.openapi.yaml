@@ -14,6 +14,12 @@ paths:
       security:
         - session: []
         - apiKey: []
+      parameters:
+        - name: Mcp-Conversation-Id
+          in: header
+          required: false
+          description: "The client's conversation id. Optional. The usage log stores its SHA-256 in the `session_id` field, never the id itself. MCP tool calls sent with the same id store the same value in the action log, so the cost of a conversation can be matched to its actions. Without the header the field stays empty."
+          schema: {type: string, maxLength: 140}
       requestBody:
         required: true
         content:

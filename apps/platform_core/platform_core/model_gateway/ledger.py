@@ -103,7 +103,9 @@ def api_quota(api, conservative_tokens):
 	return True
 
 
-def begin(route, api, account, provider, model, *, cost, tokens, file_job=None, chunk_index=None):
+def begin(
+	route, api, account, provider, model, *, cost, tokens, file_job=None, chunk_index=None, session_id=None
+):
 	# This internal audit writer only inserts fields assembled from authorized records.
 	# No caller can supply values directly or grant creation rights to their REST identity.
 	log = frappe.get_doc(
@@ -112,6 +114,7 @@ def begin(route, api, account, provider, model, *, cost, tokens, file_job=None, 
 			"name": uuid4().hex,
 			"attempted_at": now_datetime(),
 			"user": frappe.session.user,
+			"session_id": session_id,
 			"route": route,
 			"provider": provider.name,
 			"account": account.name,

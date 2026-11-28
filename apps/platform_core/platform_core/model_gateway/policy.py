@@ -1,5 +1,6 @@
 """Validate model input and apply the tenant's outbound data policy."""
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -7,6 +8,7 @@ from urllib.parse import urlsplit
 
 import frappe
 
+CONVERSATION_HEADER = "Mcp-Conversation-Id"
 MAX_BYTES = 256 * 1024
 MAX_OUTPUT = 16_384
 MANAGERS = {"PLT AI Manager", "System Manager"}
@@ -19,6 +21,17 @@ SENSITIVE = re.compile(
 	r"|[\w.+-]+@[\w.-]+\.[a-z]{2,}"
 )
 CARD = re.compile(r"(?<![\w])(?:[0-9][ -]?){12,18}[0-9](?![\w]|[ -][0-9])")
+
+
+def session_id() -> str | None:
+	"""SHA-256 of the conversation id the client sent. The id itself is never stored.
+
+	A client may put a credential into this header by mistake. The action log and the usage log
+	of one conversation still share the same value, so they can be matched (G-64).
+	Work without an HTTP request, such as a background job, has no conversation.
+	"""
+	value = frappe.get_request_header(CONVERSATION_HEADER) if frappe.request else None
+	return hashlib.sha256(value.encode()).hexdigest() if value else None
 
 
 def _mask_card(match):

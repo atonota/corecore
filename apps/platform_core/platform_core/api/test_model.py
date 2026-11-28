@@ -3,6 +3,7 @@
 import json
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from io import BytesIO
 from threading import Event
 from time import time
@@ -61,11 +62,12 @@ class TestModelHTTP(unittest.TestCase):
 			path += "/" + quote(name, safe="")
 		return path
 
-	def complete(self, actor, route=None, *, limit=12):
+	def complete(self, actor, route=None, *, limit=12, headers=None):
 		return self.request(
 			actor,
 			"POST",
 			"/api/method/platform_core.api.model.complete",
+			headers=headers,
 			json={
 				"route": route or self.fixture["route"],
 				"messages": [{"role": "user", "content": "fixture message for failover"}],
@@ -73,11 +75,12 @@ class TestModelHTTP(unittest.TestCase):
 			},
 		)
 
-	def _test_api_request(self, actor):
+	def _test_api_request(self, actor, headers=None):
 		return self.request(
 			actor,
 			"POST",
 			"/api/method/platform_core.api.model.test_api",
+			headers=headers,
 			json={"api": self.fixture["second_api"], "model": self.fixture["model"]},
 		)
 
@@ -136,6 +139,31 @@ class TestModelHTTP(unittest.TestCase):
 		self.assertEqual(response.status_code, 200)
 		self.assertEqual(response.json()["message"]["api"], self.fixture["second_api"])
 		self.assertEqual(self.fixture["attempts"][count:], ["/second/api/chat"])
+
+	def _usage_rows(self):
+		frappe.db.rollback()
+		return frappe.get_all("PLT AI Usage Log", filters={"api": self.fixture["second_api"]}, fields=["*"])
+
+	def test_usage_log_stores_the_digest_of_the_conversation_header(self):
+		# A made-up value shaped like a credential. A client may send one by mistake.
+		raw = "fsat_" + "x1" * 20
+		response = self.complete(
+			"authorized", self.fixture["role_route"], headers={"Mcp-Conversation-Id": raw}
+		)
+		self.assertEqual(response.status_code, 200, response.json().get("exc_type"))
+		rows = self._usage_rows()
+		self.assertEqual([row.session_id for row in rows], [sha256(raw.encode()).hexdigest()])
+		self.assertNotIn(raw, json.dumps(rows, default=str))
+
+	def test_usage_log_has_no_session_without_the_conversation_header(self):
+		response = self.complete("authorized", self.fixture["role_route"])
+		self.assertEqual(response.status_code, 200, response.json().get("exc_type"))
+		self.assertEqual([row.session_id for row in self._usage_rows()], [None])
+
+	def test_api_test_has_no_session_even_with_the_conversation_header(self):
+		response = self._test_api_request("manager", headers={"Mcp-Conversation-Id": "conversation-1"})
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual([row.session_id for row in self._usage_rows()], [None])
 
 	def test_route_falls_back_to_another_account_and_api(self):
 		count = len(self.fixture["attempts"])

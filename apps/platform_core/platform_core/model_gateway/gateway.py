@@ -329,7 +329,7 @@ def lock_row(doctype, name, fields):
 	return rows[0]
 
 
-def _reserve(route, target, request, tag=None):
+def _reserve(route, target, request, tag=None, session=None):
 	input_tokens = input_token_bound(target.model, request)
 	tokens = input_tokens + request.limit
 	cost = ledger.price(target.model, input_tokens, request.limit)
@@ -375,13 +375,14 @@ def _reserve(route, target, request, tag=None):
 				tokens=tokens,
 				file_job=tag.job if tag else None,
 				chunk_index=tag.index if tag else None,
+				session_id=session,
 			)
 		except Exception:
 			frappe.db.rollback()
 			raise
 
 
-def _dispatch(route, targets, request, deadline, tag=None):
+def _dispatch(route, targets, request, deadline, tag=None, session=None):
 	# Leave time for the usage write and the HTTP response after provider I/O.
 	provider_deadline = deadline - FINALIZATION_SECONDS
 	failed_apis = set()
@@ -406,7 +407,7 @@ def _dispatch(route, targets, request, deadline, tag=None):
 				last_denial = Denied(503, "provider_unavailable")
 				continue
 			outbound = policy.outbound(current.base_url, current.oauth_url, route, request)
-			log = _reserve(route, current, outbound, tag)
+			log = _reserve(route, current, outbound, tag, session)
 			result, retry, code = _attempt(candidate, current, outbound, timeout, provider_deadline, log)
 		except Denied as failure:
 			if failure.code in {"gateway_unavailable", "provider_timeout"}:
@@ -446,8 +447,10 @@ def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None):
 	_require_clean_transaction()
 	request = policy.parse(messages, tools, schema, limit)
 	route, targets = route_targets(route)
+	# Only a completion belongs to a conversation. A manager's test call never does.
+	session = policy.session_id()
 	try:
-		return _dispatch(route, targets, request, deadline, tag)
+		return _dispatch(route, targets, request, deadline, tag, session=session)
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
 

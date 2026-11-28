@@ -11,13 +11,14 @@ from frappe import _
 
 from platform_core.ai import store
 from platform_core.ai.errors import CONTEXT
+from platform_core.model_gateway.api import CONVERSATION_HEADER as CONVERSATION_HEADER
+from platform_core.model_gateway.api import session_id as session_id
 
 HUMAN = "human_session"
 AGENT = "agent_token"
 OAUTH = "oauth"
 OTHER = "other"
 GUEST = "guest"
-CONVERSATION_HEADER = "Mcp-Conversation-Id"
 
 
 def principal() -> str:
@@ -141,16 +142,6 @@ def _existing(proposal: str | None) -> str | None:
 def args_hash(arguments: Any) -> str:
 	text = json.dumps(arguments, sort_keys=True, default=str, ensure_ascii=False)
 	return hashlib.sha256(text.encode()).hexdigest()
-
-
-def session_id() -> str | None:
-	"""SHA-256 of the conversation id the client sent. The id itself is never stored.
-
-	A client may put a credential into this header by mistake. Rows of one conversation still
-	share the same value, so they can be matched.
-	"""
-	value = frappe.get_request_header(CONVERSATION_HEADER) if frappe.request else None
-	return hashlib.sha256(value.encode()).hexdigest() if value else None
 
 
 def record(
