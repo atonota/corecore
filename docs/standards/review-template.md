@@ -42,10 +42,15 @@ Müşteri bu kararı 27 Kasım 2026 Cuma günü verdi.
 
 Her PR, QA'dan önce ProPR yapay zekâ incelemesinden geçer. Sıra şöyledir:
 
-1. PR açılınca Committer ya da geliştirici PR'a `/review` yorumu yazar.
-2. ProPR incelemesi biter. İnceleme sonucu PR'da görünür.
-3. Geliştirici bulguları düzeltir. Düzeltmeyi aynı dala gönderir.
-4. QA bundan sonra başlar.
+1. PR açılınca Committer ya da geliştirici PR'a `propr` etiketini ekler.
+2. Aynı kişi PR'a `/review` yorumu yazar.
+3. ProPR incelemesi biter. İnceleme sonucu PR'da görünür.
+4. Geliştirici bulguları düzeltir. Düzeltmeyi aynı dala gönderir.
+5. QA bundan sonra başlar.
+
+`/review` yorumundan önce PR'a `propr` etiketi eklenir. ProPR yalnız etiketli PR'ları işler. Etiket yoksa ProPR `/review` yorumunu görmez.
+
+`propr` etiketi `auto-merge` etiketinden ayrıdır. Bu adımda `auto-merge` etiketini eklemeyin.
 
 QA, ProPR incelemesi bitmeden denemeye başlamaz. PR'da `/review` yorumu yoksa QA işi geliştiriciye geri verir.
 
@@ -53,9 +58,9 @@ Geliştirici bir bulguyu düzeltmezse nedenini PR'a yazar. Örnek: "Bulgu yanlı
 
 QA incelemeye başlamadan önce şu maddeyi işaretler:
 
-- [ ] PR'a `/review` yorumu yazıldı ve ProPR incelemesi bitti.
+- [ ] PR'a `propr` etiketi eklendi, `/review` yorumu yazıldı ve ProPR incelemesi bitti.
 
-Müşteri bu kararı 28 Kasım 2026 Cumartesi günü verdi (AJA-2151).
+Müşteri bu kararı 28 Kasım 2026 Cumartesi günü verdi (AJA-2151). Etiket adımı aynı gün eklendi (AJA-2159).
 
 ## Yorum şablonu
 

@@ -4,6 +4,9 @@ Customer decision, 28 November 2026 (AJA-2151, AJA-1800 rule 4): every PR
 gets a `/review` comment, the ProPR review finishes, the developer fixes the
 findings, and only then QA starts.
 
+ProPR only handles labelled PRs, so the `propr` label must be added before
+the `/review` comment (PM decision on AJA-2159, 28 November 2026).
+
 Each check runs only when its document exists on the current branch, so the
 same test file can live on both documentation branches.
 
@@ -18,15 +21,19 @@ STANDARDS = ROOT / "docs" / "standards"
 DEFINITION_OF_DONE = STANDARDS / "definition-of-done.md"
 REVIEW_TEMPLATE = STANDARDS / "review-template.md"
 
-# Order of the four steps, as written in AJA-1800 rule 4.
+# The label step comes first, then the four steps of AJA-1800 rule 4.
 ORDERED_STEPS = (
+    "`propr` etiketini ekler",
     "`/review` yorumu yazar",
     "ProPR incelemesi biter",
     "Geliştirici bulguları düzeltir",
     "QA bundan sonra başlar",
 )
 QA_RETURN_RULE = "PR'da `/review` yorumu yoksa QA işi geliştiriciye geri verir"
-TEMPLATE_CHECKBOX = "- [ ] PR'a `/review` yorumu yazıldı ve ProPR incelemesi bitti."
+LABEL_RULE = "`/review` yorumundan önce PR'a `propr` etiketi eklenir"
+TEMPLATE_CHECKBOX = (
+    "- [ ] PR'a `propr` etiketi eklendi, `/review` yorumu yazıldı ve ProPR incelemesi bitti."
+)
 
 
 def _read(path: Path) -> str:
@@ -50,6 +57,9 @@ class ReviewStepOrderMixin:
 
     def test_qa_returns_work_without_review(self):
         self.assertIn(QA_RETURN_RULE, self.text)
+
+    def test_label_comes_before_review_comment(self):
+        self.assertIn(LABEL_RULE, self.text)
 
 
 class DefinitionOfDoneTest(ReviewStepOrderMixin, unittest.TestCase):
