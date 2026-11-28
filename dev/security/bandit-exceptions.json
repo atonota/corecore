@@ -3864,5 +3864,68 @@
     "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/press/test_frappe_version.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no subprocess; the three call sites in this test are reviewed separately.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/press/test_frappe_version.py",
+    "code": "subprocess.run([\"bash\", \"-n\", str(install_path)], check=True, capture_output=True, text=True)",
+    "statementSha256": "a4ab397535ceb254a6ef45bb6ab12ffbe56486fde7c79ca34c4fab1bef3afd05",
+    "reason": "The test runs the Bash syntax check (bash -n) on the repository install script with a fixed argument list and no shell. The script is parsed, not executed.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/press/test_frappe_version.py",
+    "code": "subprocess.run([\"bash\", \"-n\", str(install_path)], check=True, capture_output=True, text=True)",
+    "statementSha256": "a4ab397535ceb254a6ef45bb6ab12ffbe56486fde7c79ca34c4fab1bef3afd05",
+    "reason": "The developer test runner supplies the executable PATH for this fixed Bash syntax check.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/press/test_frappe_version.py",
+    "code": "container = subprocess.run(",
+    "statementSha256": "86531eb648dc7badc8e173c6bda59f9c80ceea1065cf0faeda3350a4e5dfd87c",
+    "reason": "The opt-in live test lists the local Press web container through the Docker CLI with separate argument tokens and no shell. The context name comes from a fixed two-entry map; the Compose project name is set by the developer who starts the test.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/press/test_frappe_version.py",
+    "code": "container = subprocess.run(",
+    "statementSha256": "86531eb648dc7badc8e173c6bda59f9c80ceea1065cf0faeda3350a4e5dfd87c",
+    "reason": "The developer test runner supplies the executable PATH for this local docker command.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/press/test_frappe_version.py",
+    "code": "version = subprocess.run(",
+    "statementSha256": "b5894d6e92d3cc4e3006413111783fbd0518f78bd6cfe4a3be2be2b65417297b",
+    "reason": "The opt-in live test reads the Frappe version inside the single local Press web container with a fixed Python expression, separate argument tokens and no shell. The container id comes from the preceding docker ps call.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/press/test_frappe_version.py",
+    "code": "version = subprocess.run(",
+    "statementSha256": "b5894d6e92d3cc4e3006413111783fbd0518f78bd6cfe4a3be2be2b65417297b",
+    "reason": "The developer test runner supplies the executable PATH for this local docker command.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-22"
   }
 ]
