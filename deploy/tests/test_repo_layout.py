@@ -202,6 +202,14 @@ class RepositoryPathTests(unittest.TestCase):
         tracked = tracked_files_query("ls-files", "--", *sorted({folder for folder, _, _ in JENKINS_OUTPUT}))
         self.assertEqual(tracked.stdout.splitlines(), [])
 
+    def test_the_preview_packages_folder_is_ignored(self):
+        # merge-preview reads Playwright from node_modules at the root of the checkout. The secret
+        # scan lists untracked files, so it must not walk the installed packages (AJA-2827).
+        preview = (ROOT / "e2e" / "bin" / "merge-preview").read_text(encoding="utf-8")
+        self.assertIn('dependencies = SUITE.parent / "node_modules"', preview)
+        ignored = tracked_files_query("check-ignore", "-q", "--no-index", "--", "node_modules/playwright/package.json")
+        self.assertEqual(ignored.returncode, 0, "node_modules/ is not in .gitignore")
+
     def test_no_suppression_comment_names_a_rule_under_the_old_folder(self):
         # Semgrep builds a rule ID from the path of the rule file. The rules moved from the old
         # folder to dev/security/fixtures. A suppression comment with the old ID matches no rule:
