@@ -3609,7 +3609,7 @@
     "file": "backend/dev/naming/tests/test_check_new_names.py",
     "code": "return subprocess.run(",
     "statementSha256": "eae945cf7105178d209a80ed3a85f0b2725292180c849b07cad06ff4ce952cf9",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
+    "reason": "The test itself supplies the Git arguments for its own temporary repository and passes them as a list without invoking a shell.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3663,7 +3663,7 @@
     "file": "backend/dev/naming/tests/test_scan_root.py",
     "code": "subprocess.run([\"git\", \"init\", \"-q\", \"-b\", \"main\", str(self.root)], check=True)",
     "statementSha256": "27f9340d13b79988ac1d48afa3a38b289fff18d68d4e0be1e1017ab105c8efde",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
+    "reason": "The test itself supplies the Git arguments for its own temporary repository and passes them as a list without invoking a shell.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3672,7 +3672,7 @@
     "file": "backend/dev/naming/tests/test_scan_root.py",
     "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"add\", relative], check=True)",
     "statementSha256": "cc66c722942d8b040545cf726f9456d2ec69f6c8ae4fd5e4b84788fc533879b8",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
+    "reason": "The test itself supplies the Git arguments for its own temporary repository and passes them as a list without invoking a shell.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3690,7 +3690,7 @@
     "file": "backend/dev/tests/test_ci_workflow.py",
     "code": "return subprocess.run(",
     "statementSha256": "e15bfcd147cb729224e1dd7bee6044d71390a567e4d6fed620fa0a322404eebe",
-    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list and with no outside input.",
+    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. The script inherits the runner's environment variables; no other outside input reaches it.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -3708,7 +3708,7 @@
     "file": "backend/dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "026b0beacf42a94bb5e07a1870c45bdb3b79726fe011eb266d976af3e5982117",
-    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list and with no outside input.",
+    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. The script inherits the runner's environment variables; no other outside input reaches it.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -3717,7 +3717,7 @@
     "file": "backend/dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "f47ec5fdabb64657e748975347471ee3c47ec801da5293ab5f4b7361c59dcfd4",
-    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list and with no outside input.",
+    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. The script inherits the runner's environment variables; no other outside input reaches it.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -3771,7 +3771,7 @@
     "file": "backend/dev/naming/tests/test_check_new_names.py",
     "code": "return subprocess.run(",
     "statementSha256": "eae945cf7105178d209a80ed3a85f0b2725292180c849b07cad06ff4ce952cf9",
-    "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
+    "reason": "The test starts Git through the runner PATH to prepare and read its own temporary fixture repository; the test itself supplies the arguments as a list.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3845,6 +3845,69 @@
     "statementSha256": "f47ec5fdabb64657e748975347471ee3c47ec801da5293ab5f4b7361c59dcfd4",
     "reason": "The test starts Bash through the runner PATH to run a CI step script from the repository.",
     "owner": "ci-gates",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "backend/dev/press/test_frappe_version.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/press/test_frappe_version.py",
+    "code": "subprocess.run([\"bash\", \"-n\", str(install_path)], check=True, capture_output=True, text=True)",
+    "statementSha256": "a4ab397535ceb254a6ef45bb6ab12ffbe56486fde7c79ca34c4fab1bef3afd05",
+    "reason": "The test runs `bash -n` to syntax-check the repository's own install.sh. The arguments are a fixed list and the host invokes no shell string.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/press/test_frappe_version.py",
+    "code": "container = subprocess.run(",
+    "statementSha256": "86531eb648dc7badc8e173c6bda59f9c80ceea1065cf0faeda3350a4e5dfd87c",
+    "reason": "The live-bench test lists containers through the Docker CLI with separate arguments and no shell. The context comes from a fixed two-entry table and the project name comes from the operator's PRESS_TEST_COMPOSE_PROJECT variable. The test is skipped unless the operator sets that variable.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/press/test_frappe_version.py",
+    "code": "version = subprocess.run(",
+    "statementSha256": "b5894d6e92d3cc4e3006413111783fbd0518f78bd6cfe4a3be2be2b65417297b",
+    "reason": "The live-bench test reads the Frappe version inside the single container that the previous Docker query returned. The arguments are a list with a fixed Python expression and no shell. The test is skipped unless the operator sets PRESS_TEST_COMPOSE_PROJECT.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "backend/dev/press/test_frappe_version.py",
+    "code": "subprocess.run([\"bash\", \"-n\", str(install_path)], check=True, capture_output=True, text=True)",
+    "statementSha256": "a4ab397535ceb254a6ef45bb6ab12ffbe56486fde7c79ca34c4fab1bef3afd05",
+    "reason": "The test starts Bash through the test runner PATH to syntax-check the repository's own install.sh.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "backend/dev/press/test_frappe_version.py",
+    "code": "container = subprocess.run(",
+    "statementSha256": "86531eb648dc7badc8e173c6bda59f9c80ceea1065cf0faeda3350a4e5dfd87c",
+    "reason": "The live-bench test starts the Docker CLI through the operator's PATH. The test is skipped unless the operator sets PRESS_TEST_COMPOSE_PROJECT.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "backend/dev/press/test_frappe_version.py",
+    "code": "version = subprocess.run(",
+    "statementSha256": "b5894d6e92d3cc4e3006413111783fbd0518f78bd6cfe4a3be2be2b65417297b",
+    "reason": "The live-bench test starts the Docker CLI through the operator's PATH. The test is skipped unless the operator sets PRESS_TEST_COMPOSE_PROJECT.",
+    "owner": "press-tr",
     "ignoreUntil": "2027-02-27"
   }
 ]
