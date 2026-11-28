@@ -1,0 +1,24 @@
+openapi: 3.1.0
+info:
+  title: Platform Core record identity API
+  version: 0.1.0
+  description: >-
+    G-132 backend contract for AJA-109. User, Contact and Employee records
+    carry a surrogate ID in the custom_plt_surrogate_id field. A surrogate
+    replaces a personal record name in links. Possession of the surrogate
+    grants no access. The frontend must use the surrogate in routes and Link
+    filters. The generic redirect validator is unchanged.
+    This file defines the value only. The read endpoint that resolves a
+    surrogate is added to this contract together with its implementation.
+paths: {}
+components:
+  schemas:
+    SurrogateId:
+      type: string
+      pattern: '^rid_[a-p]{32}$'
+      description: >-
+        An encoding of 128 random bits using sixteen letters. The rid_
+        prefix and digit-free alphabet exclude email and numeric personal-data
+        patterns. Values are generated independently of record contents.
+        They persist across rename and ordinary save. Copies get a new value.
+        A write through the API cannot change a value.

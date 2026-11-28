@@ -167,8 +167,9 @@ class TestRecordIdentity(IntegrationTestCase):
 		second = self.new_contact()
 		second_id = self.assert_surrogate(second)
 		# Document validation is bypassed only here, to prove that the database itself refuses a collision.
-		with self.assertRaises(frappe.db.IntegrityError):
+		with self.assertRaises(Exception) as refused:
 			frappe.db.set_value("Contact", second.name, FIELD, first_id)
+		self.assertTrue(frappe.db.is_unique_key_violation(refused.exception), repr(refused.exception))
 		self.assertEqual(frappe.db.get_value("Contact", second.name, FIELD), second_id)
 
 	# Acceptance 5: the value comes from the `secrets` module.
@@ -313,7 +314,9 @@ class TestRecordIdentity(IntegrationTestCase):
 					frappe.db.count(doctype, {FIELD: ("is", "not set")}), 0, "Every record has a value."
 				)
 				# Only the missing values changed.
-				changed = {name for name in before[doctype] if before[doctype][name] != first_run[doctype][name]}
+				changed = {
+					name for name in before[doctype] if before[doctype][name] != first_run[doctype][name]
+				}
 				self.assertEqual(changed, {name for name, value in before[doctype].items() if not value})
 
 		execute()

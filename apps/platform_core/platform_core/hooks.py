@@ -70,6 +70,8 @@ after_install = [
 	"platform_core.access.tenant_admin.ensure_permissions",
 	# G-53: Desk notices off, the panel is the home page.
 	"platform_core.config.desk_policy.apply",
+	# G-132: the surrogate ID field of User, Contact and Employee, and the missing values.
+	"platform_core.record_identity.ensure",
 ]
 after_migrate = [
 	"platform_core.identity.session_policy.apply",
@@ -80,6 +82,7 @@ after_migrate = [
 	"platform_core.setup.panel_roles.ensure",
 	"platform_core.access.tenant_admin.ensure_permissions",
 	"platform_core.config.desk_policy.apply",
+	"platform_core.record_identity.ensure",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -187,6 +190,9 @@ clear_cache = ["platform_core.shell.cache.clear_cache"]
 
 doc_events = {
 	"User": {
+		# G-132: a new record gets a surrogate ID, and a saved record keeps it.
+		"before_insert": ["platform_core.record_identity.assign"],
+		"before_validate": ["platform_core.record_identity.protect"],
 		# G-62: only a System Manager gives or takes the two protected roles.
 		"validate": ["platform_core.access.tenant_admin.guard_user"],
 		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
@@ -194,6 +200,15 @@ doc_events = {
 			"platform_core.shell.cache.invalidate_permissions",
 			"platform_core.mobile.store.delete_user_state",
 		],
+	},
+	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
+	"Contact": {
+		"before_insert": ["platform_core.record_identity.assign"],
+		"before_validate": ["platform_core.record_identity.protect"],
+	},
+	"Employee": {
+		"before_insert": ["platform_core.record_identity.assign"],
+		"before_validate": ["platform_core.record_identity.protect"],
 	},
 	"Role": {
 		# Before Frappe's own validate: disabling a role deletes its user rows there.
