@@ -85,10 +85,10 @@ class SecurityAuditRootTests(unittest.TestCase):
 class RepositoryPathTests(unittest.TestCase):
     def test_no_code_file_uses_the_old_prefix(self):
         command = ["git", "-C", str(ROOT), "grep", "-nE", r"(^|[^a-z_/.-])backend/", "--", *GREP_EXCLUDES]
-        result = subprocess.run(command, capture_output=True, text=True, check=False)
-        self.assertIn(result.returncode, (0, 1), result.stderr)
+        grep_run = subprocess.run(command, capture_output=True, text=True, check=False)
+        self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
         left = []
-        for line in result.stdout.splitlines():
+        for line in grep_run.stdout.splitlines():
             path = line.split(":", 1)[0]
             if any(path == kept and (text is None or text in line) for kept, text, _ in KEPT):
                 continue
@@ -133,8 +133,8 @@ class StandardsFolderTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("git"), "git is not installed")
     def test_code_files_do_not_name_the_old_folder(self):
         old = "docs/" + "standartlar"
-        result = subprocess.run(
+        grep_run = subprocess.run(
             ["git", "grep", "-n", old, "--", "*.py", "*.ts", "*.mjs", "*.json", "*.txt", "*.sh"],
             cwd=ROOT, capture_output=True, text=True, check=False,
         )
-        self.assertEqual(result.stdout, "")
+        self.assertEqual(grep_run.stdout, "")

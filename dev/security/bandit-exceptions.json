@@ -3589,8 +3589,8 @@
   {
     "rule": "B603",
     "file": "deploy/tests/test_repo_layout.py",
-    "code": "result = subprocess.run(command, capture_output=True, text=True, check=False)",
-    "statementSha256": "bab697e450c0540c3ed23752e28702f9bf41da09d6702c9425ded6a3ff2575b9",
+    "code": "grep_run = subprocess.run(command, capture_output=True, text=True, check=False)",
+    "statementSha256": "d48c1c282bf880d3edf242cb4d09c0ad6bae7cf6437f8e061be25bc44948167e",
     "reason": "Fixed git grep arguments read tracked files without a shell. The path comes from the checked-out test location; Git resolves through the trusted test runner PATH.",
     "owner": "deploy",
     "ignoreUntil": "2027-02-22"
