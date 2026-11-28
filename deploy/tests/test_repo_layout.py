@@ -142,6 +142,26 @@ class RepositoryPathTests(unittest.TestCase):
         self.assertEqual(listing.returncode, 0, listing.stderr)
         self.assertEqual(listing.stdout.splitlines(), [])
 
+    def test_no_test_keeps_its_scratch_folder_above_the_repository(self):
+        # Under the old folder the repository root was parents[3] of these test files. The code
+        # moved one level up, so parents[3] is now the folder above the checkout (AJA-2823).
+        grep_run = tracked_files_query(
+            "grep", "-nE", r"parents\[3\] / \"\.pane", "--", ":!deploy/tests/test_repo_layout.py"
+        )
+        self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
+        left = [line[:160] for line in grep_run.stdout.splitlines()]
+        self.assertEqual(left, [], f"{len(left)} lines put the scratch folder above the repository")
+
+    def test_no_file_lists_the_tracked_files_of_the_old_folder(self):
+        # git ls-files with the old folder as its path returns nothing, so a check that reads
+        # that list fails or checks no file (AJA-2823).
+        grep_run = tracked_files_query(
+            "grep", "-nE", r"ls-files.*['\"]--['\"], *['\"]backend['\"]", "--", ":!deploy/tests/test_repo_layout.py"
+        )
+        self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
+        left = [line[:160] for line in grep_run.stdout.splitlines()]
+        self.assertEqual(left, [], f"{len(left)} lines list the tracked files of the old folder")
+
     def test_every_kept_line_still_exists(self):
         for path, text, _ in KEPT:
             with self.subTest(path=path, text=text):
