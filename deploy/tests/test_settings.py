@@ -700,36 +700,37 @@ class SiteCheck(unittest.TestCase):
             settings.site_fixed_values(SETTINGS, "staging")
         for command in (("site-fixed", SETTINGS), ("check-sites", SETTINGS, "probe.json", self.SITE)):
             with self.subTest(command=command[0]):
-                result = run_python(DEPLOY / "remote" / "settings.py", *command)
-                self.assertEqual(result.returncode, 2)
-                self.assertIn("--env", result.stderr)
+                usage_error = run_python(DEPLOY / "remote" / "settings.py", *command)
+                self.assertEqual(usage_error.returncode, 2)
+                self.assertIn("--env", usage_error.stderr)
 
     def test_site_fixed_adds_keycloak_only_for_rc_and_prod(self):
         listed = settings.site_fixed_values(SETTINGS, "alpha")
         self.assertNotIn(self.KEYCLOAK_ONLY, listed)
         for env, expected in (("alpha", None), ("beta", None), ("rc", "1"), ("prod", "1")):
             with self.subTest(env=env):
-                result = run_python(DEPLOY / "remote" / "settings.py", "site-fixed", SETTINGS, "--env", env)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                fixed = json.loads(result.stdout)
+                fixed_listing = run_python(DEPLOY / "remote" / "settings.py", "site-fixed", SETTINGS, "--env", env)
+                self.assertEqual(fixed_listing.returncode, 0, fixed_listing.stderr)
+                fixed = json.loads(fixed_listing.stdout)
                 self.assertEqual(fixed.get(self.KEYCLOAK_ONLY), expected)
-                self.assertEqual({key: value for key, value in fixed.items() if key != self.KEYCLOAK_ONLY}, listed)
+                self.assertEqual({key: fixed_value for key, fixed_value in fixed.items()
+                                  if key != self.KEYCLOAK_ONLY}, listed)
 
     def test_real_probe_stops_prod_when_keycloak_only_is_off(self):
         site_config = {key: SITE_VALUE for key in required("tenant-site")}
-        for value, env, expected in ((0, "prod", 1), ("0", "rc", 1), (False, "prod", 1), (1, "prod", 0),
-                                     (True, "rc", 0), ("1", "prod", 0), (0, "alpha", 0)):
-            with self.subTest(value=value, env=env):
-                report = self.probe({**site_config, self.KEYCLOAK_ONLY: value}, env=env)
+        for keycloak_only, env, expected in ((0, "prod", 1), ("0", "rc", 1), (False, "prod", 1), (1, "prod", 0),
+                                             (True, "rc", 0), ("1", "prod", 0), (0, "alpha", 0)):
+            with self.subTest(keycloak_only=keycloak_only, env=env):
+                report = self.probe({**site_config, self.KEYCLOAK_ONLY: keycloak_only}, env=env)
                 with tempfile.TemporaryDirectory() as folder:
                     probe = Path(folder) / "site-settings.json"
                     probe.write_text(json.dumps(report))
-                    result = run_python(DEPLOY / "remote" / "settings.py", "check-sites", SETTINGS, probe,
-                                        "--env", env, self.SITE)
-                self.assertEqual(result.returncode, expected, result.stderr)
-                self.assertNotIn(SITE_VALUE, result.stderr)
+                    site_check = run_python(DEPLOY / "remote" / "settings.py", "check-sites", SETTINGS, probe,
+                                            "--env", env, self.SITE)
+                self.assertEqual(site_check.returncode, expected, site_check.stderr)
+                self.assertNotIn(SITE_VALUE, site_check.stderr)
                 if expected:
-                    self.assertIn(f"{self.KEYCLOAK_ONLY} (must be 1)", result.stderr)
+                    self.assertIn(f"{self.KEYCLOAK_ONLY} (must be 1)", site_check.stderr)
 
     def test_press_site_list_is_not_checked_until_the_press_image_exists(self):
         # E-2: no Press image, so no Press site to probe. The list waits; this test says so.
