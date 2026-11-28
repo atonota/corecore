@@ -49,16 +49,16 @@ def source_digest(root, scope, files=None):
     return digest.hexdigest()
 
 
-def review_path(value):
-    path = Path(value)
-    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != value:
+def review_path(raw_path):
+    path = Path(raw_path)
+    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != raw_path:
         raise ValueError("Invalid Semgrep review path.")
     return path
 
 
-def review_scope(value):
+def review_scope(raw_scope):
     # "." is the repository root. Only a review with a file list may use it (AJA-1587).
-    return Path(".") if value == "." else review_path(value)
+    return Path(".") if raw_scope == "." else review_path(raw_scope)
 
 
 def review_scopes(config):

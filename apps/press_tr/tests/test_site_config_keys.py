@@ -51,8 +51,8 @@ class SiteConfigKeysTest(unittest.TestCase):
 			matches = []
 			for row in rows:
 				if all(
-					row.get(field) in value[1] if isinstance(value, list) else row.get(field) == value
-					for field, value in (filters or {}).items()
+					row.get(field) in expected[1] if isinstance(expected, list) else row.get(field) == expected
+					for field, expected in (filters or {}).items()
 				):
 					matches.append(row)
 			if pluck:
@@ -66,10 +66,10 @@ class SiteConfigKeysTest(unittest.TestCase):
 		stdout = io.StringIO()
 		stderr = io.StringIO()
 		log = io.StringIO()
-		handler = logging.StreamHandler(log)
+		log_handler = logging.StreamHandler(log)
 		root = logging.getLogger()
 		level = root.level
-		root.addHandler(handler)
+		root.addHandler(log_handler)
 		root.setLevel(logging.DEBUG)
 		try:
 			with (
@@ -78,17 +78,17 @@ class SiteConfigKeysTest(unittest.TestCase):
 				redirect_stdout(stdout),
 				redirect_stderr(stderr),
 			):
-				result = SiteConfig.format_config_for_list(configs)
+				listed_configs = SiteConfig.format_config_for_list(configs)
 		finally:
-			root.removeHandler(handler)
+			root.removeHandler(log_handler)
 			root.setLevel(level)
 
-		values = {config.key: config.value for config in result}
+		values = {config.key: config.value for config in listed_configs}
 		for key in PASSWORD_KEYS:
 			with self.subTest(key=key):
 				self.assertEqual(values[key], "*******")
 		self.assertEqual(values["custom_public"], "visible")
-		emitted = json.dumps([vars(config) for config in result])
+		emitted = json.dumps([vars(config) for config in listed_configs])
 		for text in (emitted, stdout.getvalue(), stderr.getvalue(), log.getvalue()):
 			self.assertNotIn(synthetic_value, text)
 
@@ -104,10 +104,10 @@ class SiteConfigKeysTest(unittest.TestCase):
 			return [
 				{field: row.get(field) for field in fields}
 				for row in rows
-				if all(row.get(field) == value for field, value in filters.items())
+				if all(row.get(field) == expected for field, expected in filters.items())
 			]
 
 		with patch.object(site.frappe, "get_all", side_effect=get_all):
-			result = site.get_site_config_standard_keys()
+			standard_keys = site.get_site_config_standard_keys()
 
-		self.assertEqual({row["key"] for row in result}, PASSWORD_KEYS)
+		self.assertEqual({row["key"] for row in standard_keys}, PASSWORD_KEYS)
