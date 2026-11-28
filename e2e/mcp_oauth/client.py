@@ -31,9 +31,9 @@ ARGUMENTS = {"limit": 1}
 MCP_PATH = "/api/method/platform_core.api.ai.mcp"
 
 
-def validate_local_url(value: str) -> str:
+def validate_local_url(url: str) -> str:
     """Reject non-TLS, ambiguous and non-loopback test destinations."""
-    address = urlsplit(value)
+    address = urlsplit(url)
     host = address.hostname
     if (
         address.scheme != "https"
@@ -54,13 +54,13 @@ def validate_local_url(value: str) -> str:
     if not allowed:
         raise ValueError("Only local test hosts are allowed")
     addresses = socket.getaddrinfo(host, address.port or 443, type=socket.SOCK_STREAM)
-    if not addresses or any(not ipaddress.ip_address(item[4][0]).is_loopback for item in addresses):
+    if not addresses or any(not ipaddress.ip_address(resolved[4][0]).is_loopback for resolved in addresses):
         raise ValueError("Test host must resolve only to loopback")
-    return value
+    return url
 
 
-def origin(value: str) -> tuple[str, str | None, int]:
-    address = urlsplit(value)
+def origin(url: str) -> tuple[str, str | None, int]:
+    address = urlsplit(url)
     return address.scheme, address.hostname, address.port or (443 if address.scheme == "https" else 80)
 
 
@@ -175,15 +175,15 @@ class FixtureBrowser:
             self.check_realm_url(action)
             if not urlsplit(action).path.startswith(urlsplit(self.issuer).path + "/login-actions/"):
                 raise ValueError("Unexpected login form action")
-            data = form.fields
+            form_fields = form.fields
             if form.kind == "kc-form-login":
                 if password_sent:
                     raise ValueError("The fixture password was rejected; no retry was sent")
-                data.update(username=self.username, password=self.password)
+                form_fields.update(username=self.username, password=self.password)
                 password_sent = True
             elif form.kind == "kc-oauth":
-                data["accept"] = "true"
-            response = await self.http.post(action, data=data)
+                form_fields["accept"] = "true"
+            response = await self.http.post(action, data=form_fields)
         raise ValueError("Fixture login exceeded its step limit")
 
     async def callback(self) -> tuple[str, str]:
@@ -311,8 +311,8 @@ async def run(args) -> dict:
                 initialized = await session.initialize()
                 if initialized.protocolVersion != "2025-11-25":
                     raise ValueError("The server negotiated an unexpected MCP version")
-                result = await session.call_tool(TOOL, ARGUMENTS)
-                if result.isError or not result.content:
+                tool_response = await session.call_tool(TOOL, ARGUMENTS)
+                if tool_response.isError or not tool_response.content:
                     raise ValueError("The authenticated tool call did not succeed")
         if not storage.tokens or not all(observed.values()) or authorization_requests != 1:
             raise ValueError("The SDK OAuth flow did not satisfy the expected contract")
@@ -353,11 +353,11 @@ def main() -> int:
     # Third-party exception logs can contain callback codes or token responses.
     logging.disable(logging.CRITICAL)
     try:
-        result = asyncio.run(bounded_run(args))
+        run_report = asyncio.run(bounded_run(args))
     except Exception as error:
         print(json.dumps({"environment": "local", "result": "fail", "error_type": type(error).__name__}))
         return 1
-    print(json.dumps(result, sort_keys=True))
+    print(json.dumps(run_report, sort_keys=True))
     return 0
 
 

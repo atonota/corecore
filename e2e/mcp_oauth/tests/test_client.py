@@ -172,7 +172,7 @@ class DiscoveryBoundaryTests(unittest.IsolatedAsyncioTestCase):
             ca_file="unused",
         )
         with (
-            patch.object(client, "validate_local_url", side_effect=lambda value: value),
+            patch.object(client, "validate_local_url", side_effect=lambda url: url),
             patch.object(client.ssl, "create_default_context"),
             patch.object(client.httpx, "AsyncClient", side_effect=factory),
             patch.dict("os.environ", {"MCP_TEST_PASSWORD": "fixture-only"}),

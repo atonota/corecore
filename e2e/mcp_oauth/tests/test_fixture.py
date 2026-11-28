@@ -89,12 +89,12 @@ class PrepareTests(unittest.TestCase):
 
     def test_secret_files_are_private_and_not_printed(self):
         output = self.prepare()
-        data = json.loads((self.dir / "fixture.json").read_text())
+        fixture_state = json.loads((self.dir / "fixture.json").read_text())
         for name in ["fixture.json", "local.key", "compose.json", "platform-realm.json"]:
             self.assertEqual(mode(self.dir / name), 0o600, name)
         self.assertEqual(mode(self.dir), 0o700)
         for key in fixture.SECRET_KEYS:
-            self.assertNotIn(data[key], output)
+            self.assertNotIn(fixture_state[key], output)
 
     def test_prepare_never_overwrites_existing_secrets(self):
         self.prepare()
@@ -114,14 +114,14 @@ class PrepareTests(unittest.TestCase):
 
     def test_compose_publishes_only_loopback_ports_and_keeps_secrets_out_of_commands(self):
         self.prepare()
-        data = json.loads((self.dir / "fixture.json").read_text())
+        fixture_state = json.loads((self.dir / "fixture.json").read_text())
         compose = json.loads((self.dir / "compose.json").read_text())
         self.assertEqual(compose["name"], fixture.PROJECT)
         ports = [p for s in compose["services"].values() for p in s.get("ports", [])]
         self.assertEqual(sorted(ports), ["127.0.0.1:7840:7840", "127.0.0.1:7841:7841"])
         commands = json.dumps([s.get("command") for s in compose["services"].values()])
         for key in fixture.SECRET_KEYS:
-            self.assertNotIn(data[key], commands)
+            self.assertNotIn(fixture_state[key], commands)
 
     def test_network_uses_a_fixed_private_subnet(self):
         # Docker's default address pools are exhausted on this machine.
@@ -137,11 +137,11 @@ class PrepareTests(unittest.TestCase):
 
     def test_password_file_prints_only_the_path(self):
         self.prepare()
-        data = json.loads((self.dir / "fixture.json").read_text())
+        fixture_state = json.loads((self.dir / "fixture.json").read_text())
         with contextlib.redirect_stdout(io.StringIO()) as out:
             fixture.main(["password-file"], {"MCP_FIXTURE_DIR": str(self.dir)})
         self.assertEqual(out.getvalue().strip(), str(self.dir / "fixture.json"))
-        self.assertNotIn(data["password"], out.getvalue())
+        self.assertNotIn(fixture_state["password"], out.getvalue())
 
 
 class SiteConfigTests(unittest.TestCase):
@@ -156,8 +156,8 @@ class SiteConfigTests(unittest.TestCase):
 
 class LockTests(unittest.TestCase):
     def test_second_holder_is_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "mcp-oauth.lock"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "mcp-oauth.lock"
             with fixture.test_lock(path, "AJA-1"):
                 with self.assertRaises(SystemExit) as refused:
                     with fixture.test_lock(path, "AJA-2"):
@@ -167,9 +167,9 @@ class LockTests(unittest.TestCase):
                 pass
 
     def test_owner_is_required(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as temp_dir:
             with self.assertRaises(SystemExit):
-                fixture.main(["lock", "--", "true"], {"MCP_FIXTURE_LOCK": str(Path(tmp) / "x.lock")})
+                fixture.main(["lock", "--", "true"], {"MCP_FIXTURE_LOCK": str(Path(temp_dir) / "x.lock")})
 
 
 class SafetyTests(unittest.TestCase):
@@ -179,16 +179,16 @@ class SafetyTests(unittest.TestCase):
         self.assertIn("never", fixture.compose_create_args())
 
     def test_up_refuses_when_ports_are_taken(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as temp_dir:
             with contextlib.redirect_stdout(io.StringIO()):
-                fixture.prepare(Path(tmp) / "s", REPO, {})
+                fixture.prepare(Path(temp_dir) / "s", REPO, {})
             with (
                 patch.object(fixture, "running_containers", return_value=[]),
                 patch.object(fixture, "port_owners", return_value=["fs-aja57-oauth-keycloak-1"]),
                 patch.object(fixture, "docker") as docker,
             ):
                 with self.assertRaises(SystemExit):
-                    fixture.up(Path(tmp) / "s", REPO, os.environ)
+                    fixture.up(Path(temp_dir) / "s", REPO, os.environ)
                 docker.assert_not_called()
 
 
@@ -196,8 +196,8 @@ class UpOrderTests(unittest.TestCase):
     def test_keycloak_data_volume_is_owned_by_keycloak_before_start(self):
         # A fresh named volume is root-owned; Keycloak (uid 1000) then cannot open its H2 file.
         calls = []
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp) / "s"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            directory = Path(temp_dir) / "s"
             with contextlib.redirect_stdout(io.StringIO()):
                 fixture.prepare(directory, REPO, {})
                 with (

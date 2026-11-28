@@ -279,10 +279,10 @@ def compose_file(values: dict, tenant_image: str, keycloak_image: str, subnet: s
     }
 
 
-def write_private(path: Path, data: bytes) -> None:
+def write_private(path: Path, content: bytes) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as handle:
-        handle.write(data)
+        handle.write(content)
 
 
 def prepare(directory: Path, repo: Path, env=None) -> None:
@@ -363,10 +363,10 @@ def copy_in(env, container: str, dest: str, files: dict[str, bytes], uid: int = 
     """Stream files as a tar so private host files stay 0600; the container user can read them."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as tar:
-        for name, data in files.items():
-            info = tarfile.TarInfo(name)
-            info.size, info.mode, info.uid, info.gid = len(data), 0o640, uid, 0
-            tar.addfile(info, io.BytesIO(data))
+        for name, file_content in files.items():
+            tar_entry = tarfile.TarInfo(name)
+            tar_entry.size, tar_entry.mode, tar_entry.uid, tar_entry.gid = len(file_content), 0o640, uid, 0
+            tar.addfile(tar_entry, io.BytesIO(file_content))
     docker(env, "cp", "-a", "-", f"{container}:{dest}", input=buffer.getvalue())
 
 

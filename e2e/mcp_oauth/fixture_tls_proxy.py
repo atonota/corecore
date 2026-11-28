@@ -32,14 +32,14 @@ class Proxy(BaseHTTPRequestHandler):
         try:
             conn.request(self.command, self.path, self.rfile.read(size), headers)
             response = conn.getresponse()
-            data = response.read()
+            response_body = response.read()
             self.send_response(response.status)
-            for key, value in response.getheaders():
+            for key, header_value in response.getheaders():
                 if key.lower() not in HOP_BY_HOP:
-                    self.send_header(key, value)
-            self.send_header("Content-Length", str(len(data)))
+                    self.send_header(key, header_value)
+            self.send_header("Content-Length", str(len(response_body)))
             self.end_headers()
-            self.wfile.write(data)
+            self.wfile.write(response_body)
         finally:
             conn.close()
 
