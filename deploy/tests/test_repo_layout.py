@@ -51,6 +51,26 @@ KEPT = (
     ("dev/tests/test_ci_workflow.py", "backend/dev/security", "fixture with the old security path"),
     ("dev/tests/test_ci_workflow.py", "backend/e2e/stack", "fixture with the old stack path"),
 )
+# The old folder in the middle of a path, as in $worktree/backend/dev or /suite/backend/e2e.
+# The first search skips these, because a slash stands before the folder name (AJA-2827).
+OLD_FOLDER_INSIDE = re.compile(r"/backend/")
+# The repository address and the Jenkins credential folder are not paths in this checkout.
+OTHER_BACKEND_NAMES = ("metafrappe/backend/", "deploy/backend/")
+# The old folder as one part of a joined path: worktree / "backend" / "e2e" or join(x, 'backend').
+OLD_FOLDER_PART = r"""/ *["']backend["'] */|join\([^)]*["']backend["']"""
+# Jenkins writes these folders into the root of its workspace, which is the checkout (AJA-2827).
+# Each entry: (folder, Jenkinsfile, text of the step that writes the folder).
+JENKINS_OUTPUT = (
+    ("release", "backend.Jenkinsfile", "deploy/bin/build-release release/release.json"),
+    ("release", "web.Jenkinsfile", "deploy/bin/build-web web release"),
+    ("source", "backend.Jenkinsfile", "backend source"),
+    ("source", "web.Jenkinsfile", "web source"),
+    ("web", "web.Jenkinsfile", "dir('web')"),
+    ("alpha-web", "web.Jenkinsfile", "fetch-current alpha web alpha-web"),
+    ("server", "promote.Jenkinsfile", "${params.KIND} server"),
+    ("archive", "promote.Jenkinsfile", "target: 'archive'"),
+    ("resumed", "promote.Jenkinsfile", "resumed/release.json"),
+)
 # The docs/standartlar paths change in a later task (AJA-1587, "Sınır").
 KEPT_TEXT = ("backend/docs/standartlar",)
 # The Semgrep rule ID prefix from the time when the rules sat under the old folder.
@@ -126,6 +146,61 @@ class RepositoryPathTests(unittest.TestCase):
                 continue
             left.append(line[:160])
         self.assertEqual(left, [], f"{len(left)} lines still use the backend/ prefix")
+
+    def test_no_code_file_has_the_old_folder_inside_a_path(self):
+        grep_run = tracked_files_query("grep", "-nE", "/backend/", "--", *GREP_EXCLUDES)
+        self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
+        left = []
+        for line in grep_run.stdout.splitlines():
+            path, _, text = line.partition(":")
+            if path == "deploy/tests/test_repo_layout.py":
+                continue
+            for name in OTHER_BACKEND_NAMES:
+                text = text.replace(name, "")
+            if OLD_FOLDER_INSIDE.search(text):
+                left.append(line[:160])
+        self.assertEqual(left, [], f"{len(left)} lines still have the backend/ folder inside a path")
+
+    def test_the_preview_builds_no_path_with_the_old_folder(self):
+        # The merge preview works in a worktree of this repository, so the code sits at its root.
+        grep_run = tracked_files_query("grep", "-nE", OLD_FOLDER_PART, "--", "e2e")
+        self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
+        left = [line[:160] for line in grep_run.stdout.splitlines()]
+        self.assertEqual(left, [], f"{len(left)} lines join a path with the backend folder")
+
+    def test_the_wider_searches_find_the_preview_lines_of_the_old_layout(self):
+        # These are the spellings that the first search missed (AJA-2827).
+        for line in (
+            'dev_dir="$worktree/backend/dev"',
+            'docker_preview cp "$suite_dir/." "$container:/suite/backend/e2e/"',
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(old_prefix_lines(line), [])
+                self.assertTrue(OLD_FOLDER_INSIDE.search(line))
+        for line in ('workspace = worktree / "backend" / "e2e"', "const dev = join(worktree, 'backend', 'dev');"):
+            with self.subTest(line=line):
+                self.assertTrue(re.search(OLD_FOLDER_PART, line))
+
+    def test_the_browser_container_copies_the_suite_where_the_runner_reads_it(self):
+        # run-tests.mjs starts Playwright in the worktree, which is /suite in the container.
+        runner = (ROOT / "e2e" / "preview" / "run-tests.mjs").read_text(encoding="utf-8")
+        container = (ROOT / "e2e" / "preview" / "run-container.sh").read_text(encoding="utf-8")
+        self.assertIn("'test', '-c', 'e2e/playwright.config.ts'", runner)
+        self.assertIn("{ cwd: worktree, env: settings }", runner)
+        self.assertIn('docker_preview cp "$suite_dir/." "$container:/suite/e2e/"', container)
+        self.assertIn("mkdir -p /suite/e2e ", container)
+        self.assertIn("node /suite/e2e/preview/container-entry.mjs /suite", container)
+
+    def test_jenkins_output_folders_are_ignored(self):
+        # security-audit lists untracked files of the whole checkout. A folder that an earlier
+        # build left in the workspace must not reach the secret scan (AJA-2827).
+        for folder, jenkinsfile, step in JENKINS_OUTPUT:
+            with self.subTest(folder=folder, jenkinsfile=jenkinsfile):
+                self.assertIn(step, (JENKINS / jenkinsfile).read_text(encoding="utf-8"))
+                ignored = tracked_files_query("check-ignore", "-q", "--no-index", "--", f"{folder}/release.json")
+                self.assertEqual(ignored.returncode, 0, f"{folder}/ is not in .gitignore")
+        tracked = tracked_files_query("ls-files", "--", *sorted({folder for folder, _, _ in JENKINS_OUTPUT}))
+        self.assertEqual(tracked.stdout.splitlines(), [])
 
     def test_no_suppression_comment_names_a_rule_under_the_old_folder(self):
         # Semgrep builds a rule ID from the path of the rule file. The rules moved from the old
