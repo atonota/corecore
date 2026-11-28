@@ -32,7 +32,7 @@
     "backend/libs/oidc_verify/src/oidc_verify/jwks.py",
     "backend/libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "615000fe43ff3ec865cc229f36333c9846ac4f7a567d9b6bb6e947e0c6f2e974",
+  "sha256": "6a859fb86af169c43a2172c91b6627a879f079e21735904a0d93839a70d21138",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -158,7 +158,7 @@
       "rule": "frappe-missing-permission",
       "path": "backend/apps/press_tr/press_tr/api/account.py",
       "line": 63,
-      "reason": "Desk-only reviewer step after an approved recovery (AJA-420). It requires a browser session without token or impersonation, checks CSRF, rejects extra fields, needs write permission on PTR Recovery Review and refuses the account owner. Only an Approved or Removal Failed record reaches identity-sync, under a row lock."
+      "reason": "Desk-only reviewer step after an approved recovery (AJA-420). It requires a browser session without token or impersonation, checks CSRF and rejects extra fields. The caller must hold the Recovery Reviewer role itself, so Administrator and a System Manager without the role are refused before any record is read (AJA-1139). The caller also needs write permission on PTR Recovery Review and must not be the account owner. Only an Approved or Removal Failed record reaches identity-sync, under a row lock."
     },
     {
       "rule": "frappe-ignore-permissions",
