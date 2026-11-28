@@ -48,11 +48,11 @@ class Plan:
     price_text: Optional[str]
 
 
-def _plan(item: object) -> Plan:
-    if not isinstance(item, dict) or set(item) != PLAN_KEYS:
+def _plan(plan_entry: object) -> Plan:
+    if not isinstance(plan_entry, dict) or set(plan_entry) != PLAN_KEYS:
         raise PlanError(f"A plan must have exactly these keys: {', '.join(sorted(PLAN_KEYS))}.")
-    plan_id, price = item["id"], item["monthlyUsd"]
-    self_service, text = item["selfService"], item["priceText"]
+    plan_id, price = plan_entry["id"], plan_entry["monthlyUsd"]
+    self_service, text = plan_entry["selfService"], plan_entry["priceText"]
     if not isinstance(plan_id, str) or not plan_id:
         raise PlanError("A plan needs an id.")
     if not isinstance(self_service, bool):
@@ -72,29 +72,29 @@ def _plan(item: object) -> Plan:
 
 
 class Plans:
-    def __init__(self, data: dict):
-        if not isinstance(data, dict) or set(data) != FILE_KEYS:
+    def __init__(self, plan_file: dict):
+        if not isinstance(plan_file, dict) or set(plan_file) != FILE_KEYS:
             raise PlanError("The plan file needs exactly 'currency' and 'plans'.")
-        if data["currency"] != CURRENCY:
+        if plan_file["currency"] != CURRENCY:
             raise PlanError("Prices are kept in US dollars (USD).")
-        if not isinstance(data["plans"], list) or not data["plans"]:
+        if not isinstance(plan_file["plans"], list) or not plan_file["plans"]:
             raise PlanError("The plan file needs a list of plans.")
         self.plans = {}
-        for item in data["plans"]:
-            plan = _plan(item)
+        for plan_entry in plan_file["plans"]:
+            plan = _plan(plan_entry)
             if plan.id in self.plans:
                 raise PlanError(f"Plan {plan.id} is listed twice.")
             self.plans[plan.id] = plan
-        canonical = json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        canonical = json.dumps(plan_file, sort_keys=True, separators=(",", ":")).encode("utf-8")
         self.version = hashlib.sha256(canonical).hexdigest()
 
 
 def load_plans(path: Path = PLANS_FILE) -> Plans:
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        plan_file = json.loads(Path(path).read_text(encoding="utf-8"))
     except ValueError as error:
         raise PlanError(f"The plan file is not valid JSON ({error.__class__.__name__}).") from None
-    return Plans(data)
+    return Plans(plan_file)
 
 
 def _version(policy: decision.Policy, plans: Plans) -> str:
@@ -126,10 +126,10 @@ def judge(
     if not isinstance(evidence, Mapping):
         return decision.Result(decision.DENIED, ACTION, version, ("bad-evidence",), subject=subject)
     # A caller's own pricing proof is dropped. The server gives it for this plan only.
-    server = {key: value for key, value in evidence.items() if key != PRICING_EVIDENCE}
+    server = {key: proof for key, proof in evidence.items() if key != PRICING_EVIDENCE}
     server[PRICING_EVIDENCE] = {"status": "valid", "expiresAt": (now + SNAPSHOT).isoformat()}
-    result = policy.evaluate(ACTION, server, now)
-    return replace(result, policy_version=version, subject=subject)
+    policy_decision = policy.evaluate(ACTION, server, now)
+    return replace(policy_decision, policy_version=version, subject=subject)
 
 
 def confirm(

@@ -133,14 +133,14 @@ def _load_plans() -> plans.Plans:
 
 def _judge_plan(plan_id: str, user: str) -> decision.Result:
 	now = now_utc()
-	result = plans.judge(_load_policy(), _load_plans(), plan_id, collect_evidence(user, now), now)
-	if result.status == decision.CONFIGURATION_REQUIRED:
-		open_owner_tasks(result)
-	return result
+	plan_decision = plans.judge(_load_policy(), _load_plans(), plan_id, collect_evidence(user, now), now)
+	if plan_decision.status == decision.CONFIGURATION_REQUIRED:
+		open_owner_tasks(plan_decision)
+	return plan_decision
 
 
-def _is_short_text(value: object) -> bool:
-	return isinstance(value, str) and bool(value) and len(value) <= MAX_ACTION_LENGTH
+def _is_short_text(candidate: object) -> bool:
+	return isinstance(candidate, str) and bool(candidate) and len(candidate) <= MAX_ACTION_LENGTH
 
 
 def evaluate(action: object) -> dict:
@@ -187,7 +187,7 @@ def _keep_owner_tasks(earlier: decision.Result) -> None:
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 
-def _refuse_final(action_id: str, final: decision.Result) -> None:
+def _refuse_at_final_check(action_id: str, final: decision.Result) -> None:
 	reason = ", ".join(final.reasons) or final.status
 	frappe.throw(
 		_("The action {0} is not allowed now ({1}: {2}).", context="platform_core.identity").format(
@@ -212,7 +212,7 @@ def run_final_step[T](action_id: str, work: Callable[[], T]) -> T:
 	now = now_utc()
 	final = _load_policy().confirm(earlier, action_id, collect_evidence(user, now), now)
 	if final.status != decision.READY:
-		_refuse_final(action_id, final)
+		_refuse_at_final_check(action_id, final)
 	return work()
 
 
@@ -247,10 +247,10 @@ def open_paid_plan(plan: object = None) -> dict:
 	earlier = _judge_plan(plan, user)
 	if earlier.status != decision.READY:
 		_keep_owner_tasks(earlier)
-		_refuse_final(plans.ACTION, earlier)
+		_refuse_at_final_check(plans.ACTION, earlier)
 	now = now_utc()
 	plan_set = _load_plans()
 	final = plans.confirm(_load_policy(), plan_set, earlier, plan, collect_evidence(user, now), now)
 	if final.status != decision.READY:
-		_refuse_final(plans.ACTION, final)
+		_refuse_at_final_check(plans.ACTION, final)
 	return _hand_to_billing(plan_set.plans[plan])

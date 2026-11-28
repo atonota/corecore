@@ -256,9 +256,9 @@ class TestAtonotaLoginEndpoints(IntegrationTestCase):
 		self.assertEqual(self.counts(), before)
 
 	def test_gate_4_empty_pricing_rule_gives_configuration_required(self):
-		data = json.loads(decision.POLICY_FILE.read_text(encoding="utf-8"))
-		next(r for r in data["rules"] if r["id"] == "paid-plan-pricing")["value"] = None
-		with mock.patch.object(decision_api, "_load_policy", return_value=decision.Policy(data)):
+		policy_file = json.loads(decision.POLICY_FILE.read_text(encoding="utf-8"))
+		next(r for r in policy_file["rules"] if r["id"] == "paid-plan-pricing")["value"] = None
+		with mock.patch.object(decision_api, "_load_policy", return_value=decision.Policy(policy_file)):
 			self.assert_refused(self.open_plan(MEMBER, {"plan": "starter"}), "configuration_required")
 		tasks = owner_tasks()
 		self.assertEqual(len(tasks), 1, tasks)
