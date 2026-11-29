@@ -50,7 +50,7 @@ Her klasörün tek sahibi vardır. Başka işin klasörünü değiştirmeyin. De
 | `dev/naming/` | Geçmiş adların düzeltilmesi | naming-history-fix |
 | `dev/ai_readiness/`, `dev/bin/ai-readiness` | Yapay zekâ uygunluk kapısı | ai-readiness-gate |
 | `contracts/` | Uçların OpenAPI sözleşmeleri | Her uç kendi sahibinde |
-| `docs/`, `AGENTS.md`, `PROJE-KAYDI.md` | Talimat, kayıt ve sözleşme | PO, değişiklik PR ile girer |
+| `docs/`, `AGENTS.md`, `PROJE-KAYDI.md` | Talimat, kayıt ve sözleşme | PO (ürün sahibi), değişiklik PR ile girer |
 
 `hooks.py` ortak bir dosyadır. Yalnız kendi işinizin satırlarını ekleyin. Var olan satırları değiştirmeyin.
 

@@ -20,6 +20,7 @@ STALE = (
     re.compile(r"Dalları orkestratör birleştirir"),
     re.compile(r"Orkestratör dalınızı inceler ve birleştirir"),
     re.compile(r"backend[^.\n]*GitHub'a gitmez"),
+    re.compile(r"orkestratör birleştirir", re.IGNORECASE),
 )
 
 
@@ -53,6 +54,20 @@ class BranchFlowDocsTests(unittest.TestCase):
     def test_record_keeps_the_old_history_note(self):
         text = (ROOT / "PROJECT-RECORD.md").read_text(encoding="utf-8")
         self.assertIn("`58e8dbc` kaydı bu depoda yoktur", text)
+
+    def test_record_gives_post_merge_checks_to_ci(self):
+        text = (ROOT / "PROJECT-RECORD.md").read_text(encoding="utf-8")
+        o33 = next(line for line in text.splitlines() if line.startswith("- **O-33."))
+        self.assertIn("GitHub CI", o33)
+        self.assertNotIn("orkestratör kapıları", o33)
+
+    def test_guides_explain_po(self):
+        for name in GUIDES:
+            text = (ROOT / name).read_text(encoding="utf-8")
+            with self.subTest(doc=name):
+                first = re.search(r"\bPO\b", text)
+                self.assertIsNotNone(first)
+                self.assertTrue(text.startswith("PO (ürün sahibi)", first.start()))
 
     def test_guides_stay_identical(self):
         self.assertEqual(
