@@ -93,6 +93,25 @@ class ClosingInstantTests(unittest.TestCase):
 			with self.subTest(raw=raw), self.assertRaises(ValueError):
 				parse_instant(raw)
 
+	def test_parse_instant_rejects_offset_minutes_above_59(self):
+		for raw in ("2026-11-27T06:30:00+03:99", "2026-11-27T06:30:00+00:60", "2026-11-27T06:30:00-05:75"):
+			with self.subTest(raw=raw), self.assertRaises(ValueError):
+				parse_instant(raw)
+		self.assertEqual(parse_instant("2026-11-27T06:30:00+05:45").isoformat(), "2026-11-27T00:45:00+00:00")
+
+	def test_out_of_range_instants_raise_value_error(self):
+		for raw in ("0001-01-01T00:00:00+03:00", "9999-12-31T23:59:59-03:00"):
+			with self.subTest(raw=raw), self.assertRaises(ValueError):
+				parse_instant(raw)
+		with self.assertRaises(ValueError):
+			closing_instant(datetime(1, 1, 1, 0, 0), ISTANBUL)
+		with self.assertRaises(ValueError):
+			closing_instant(datetime(9999, 12, 31, 23, 0), "America/New_York")
+		with self.assertRaises(ValueError):
+			closing_payload(datetime(9999, 12, 31, 23, 0, tzinfo=UTC), ISTANBUL)
+		with self.assertRaises(ValueError):
+			closing_notice(datetime(1, 1, 1, 0, 0, tzinfo=UTC), NEW_YORK)
+
 	def test_parse_instant_does_not_drop_digits_silently(self):
 		with self.assertRaises(ValueError):
 			parse_instant("2026-11-27T06:30:00.123456789+03:00")
