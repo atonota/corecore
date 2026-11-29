@@ -20,9 +20,24 @@ DEFAULT_DELETION_TIMEOUT = 45
 MAX_DELETION_TIMEOUT = 90
 DELETION_CONNECT_TIMEOUT = 10
 MAX_DELETION_RESPONSE_BYTES = 8 * 1024 * 1024
+KEY_REMOVAL_TIMEOUT = 30
+MAX_KEY_REMOVAL_RESPONSE_BYTES = 65536
+# Short codes for the review record. They never carry personal data (AJA-420).
+KEY_REMOVAL_ERRORS = ("not_configured", "upstream_failed", "unknown")
 
 
-def human_identity(*, for_update=False):
+class KeyRemovalFailed(Exception):
+	"""The key removal did not finish. `code` is one of KEY_REMOVAL_ERRORS."""
+
+	def __init__(self, code: str):
+		if code not in KEY_REMOVAL_ERRORS:
+			raise ValueError("unknown key removal error code")
+		super().__init__(code)
+		self.code = code
+
+
+def browser_session() -> None:
+	"""Allow only a person in a Press browser session: no token, no impersonation."""
 	session = frappe.local.session_obj
 	if (
 		not session
@@ -32,6 +47,10 @@ def human_identity(*, for_update=False):
 		or frappe.session.data.get("impersonated_by")
 	):
 		reject()
+
+
+def human_identity(*, for_update=False):
+	browser_session()
 	validate_local_user(frappe.session.user)
 	link = frappe.db.get_value(
 		IDENTITY_LINK,
@@ -97,7 +116,7 @@ def mark_deletion_status(status: str) -> None:
 
 
 def service_token(service_secret: str) -> str:
-	"""Get a verified `press-service` token for identity-sync."""
+	"""A Keycloak token of the Press service client for identity-sync. Press never gets an admin token."""
 	from oidc_verify import verify_access_token
 
 	try:
@@ -117,6 +136,55 @@ def service_token(service_secret: str) -> str:
 	except (requests.RequestException, ValueError, AttributeError):
 		raise BadGateway() from None
 	return token
+
+
+def send_key_removal_request(link, review_id: str, approved_at: int) -> int:
+	"""Ask identity-sync to remove the old keys after an approved recovery (AJA-420).
+
+	Returns how many keys the service removed. Every failure raises KeyRemovalFailed with a short code.
+	"""
+	service_url = frappe.conf.identity_sync_url
+	service_secret = frappe.conf.press_service_client_secret
+	if not service_url or not service_secret:
+		raise KeyRemovalFailed("not_configured")
+	try:
+		token = service_token(service_secret)
+	except (BadGateway, ServiceUnavailable, frappe.PermissionError):
+		# Keycloak refused or could not check the service token. Only missing settings are not_configured.
+		raise KeyRemovalFailed("upstream_failed") from None
+	try:
+		response = requests.post(
+			f"{service_url.rstrip('/')}/v1/recovery-key-removals",
+			headers={"Authorization": f"Bearer {token}"},
+			json={"issuer": link.issuer, "subject": link.subject, "review_id": review_id, "approved_at": approved_at},
+			timeout=(DELETION_CONNECT_TIMEOUT, KEY_REMOVAL_TIMEOUT),
+			allow_redirects=False,
+			stream=True,
+		)
+	except requests.ReadTimeout:
+		# The service may still have removed the keys. A new call finds out.
+		raise KeyRemovalFailed("unknown") from None
+	except requests.RequestException:
+		raise KeyRemovalFailed("upstream_failed") from None
+	try:
+		if response.status_code != 200:
+			raise KeyRemovalFailed("upstream_failed")
+		body = response.raw.read(MAX_KEY_REMOVAL_RESPONSE_BYTES + 1, decode_content=True)
+		if len(body) > MAX_KEY_REMOVAL_RESPONSE_BYTES:
+			raise KeyRemovalFailed("upstream_failed")
+		removal_outcome = json.loads(body)
+		if not isinstance(removal_outcome, dict) or removal_outcome.get("status") != "done":
+			raise KeyRemovalFailed("upstream_failed")
+		removed = removal_outcome.get("removed")
+		if type(removed) is not int or removed < 0:
+			raise KeyRemovalFailed("upstream_failed")
+		return removed
+	except (requests.ReadTimeout, ReadTimeoutError):
+		raise KeyRemovalFailed("unknown") from None
+	except (requests.RequestException, HTTPError, ValueError, AttributeError):
+		raise KeyRemovalFailed("upstream_failed") from None
+	finally:
+		response.close()
 
 
 def send_deletion_request(link, authenticated_at: int) -> bool:
