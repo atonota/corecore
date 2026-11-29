@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 GATE = Path(__file__).with_name("gate.py").resolve()
-SCRATCH = GATE.parents[3] / ".pane" / "scratch"
+SCRATCH = GATE.parents[2] / ".pane" / "scratch"
 TR = "apps/sample_app/sample_app/translations/tr.csv"
 CORE = "apps/frappe/frappe"
 

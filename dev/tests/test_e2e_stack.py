@@ -428,7 +428,7 @@ class StackTests(unittest.TestCase):
                     {
                         "Config": {
                             "Labels": {
-                                "com.docker.compose.project.working_dir": "/another/worktree/backend/dev"
+                                "com.docker.compose.project.working_dir": "/another/worktree/dev"
                             }
                         }
                     }

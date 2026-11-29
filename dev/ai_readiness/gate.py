@@ -392,7 +392,7 @@ def naming_findings(root: Path) -> list[Finding] | None:
         return [Finding(relative, 1, "naming", "Naming checker must be a regular in-tree file.")]
     try:
         result = subprocess.run(
-            # The checker scans the repository root itself. It returns repository-relative paths.
+            # The checker scans the repository root itself. Its paths are relative to that root.
             [sys.executable, "-I", "-B", str(checker), "--root", str(root),
              "--json", "--include-source-text"],
             cwd=root,

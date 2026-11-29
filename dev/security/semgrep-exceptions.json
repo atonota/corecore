@@ -31,7 +31,7 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "7d7bec866a57566a0cd324a67de1a43a96b8650b6ae21f2173c8dbc4b26bf93e",
+  "sha256": "86899f6ce157bd7c936c5403200e572067ccf793ce8c42495ff9362499e2e1b5",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -169,8 +169,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "570f1db3a5cf17e375b2e6f98ef001890ff3ef5ac7fc07a2849f534058062b41",
-      "reviewNote": "Digest refreshed on 27 November 2026 (AJA-1283). Since 92f8c277 four files changed: api/atonota_login.py, hooks.py, identity/atonota/decision_api.py and identity/atonota/verification_api.py. Each change replaces the product name with `atonota_login` in a comment, a docstring or the TASK_MARK text. No code path, permission check or finding line changed. All 36 findings were re-reviewed and stay approved.",
+      "sha256": "3e337cd3c68eb565f8729a6a7b4b2fe0a3aa12cb1c732ea6e21dca1d028d0af7",
+      "reviewNote": "Digest refreshed on 27 November 2026 (AJA-1629, independent security review of metafrappe/backend PR 4, G-160). Of the reviewed files only identity/atonota/decision_api.py changed: membership evidence now comes from an active PLT Organization Membership record instead of User.user_type, and the module docstring is shorter. The ToDo insert with ignore_permissions is unchanged and moved from line 108 to line 105. No permission check was removed. All 36 findings were re-reviewed and stay approved. Digest refreshed on 29 November 2026 (AJA-3090) after main was merged into the root layout. The old top-level folder prefix left the paths. hooks.py now also registers config.desk_policy.guard_role_home_page in Role before_validate (AJA-971). That hook only rejects a Desk home page with a message. No finding line and no permission check changed, and all 36 findings stay approved.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -325,8 +325,8 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/atonota/decision_api.py",
-          "line": 108,
-          "reason": "The server opens one owner task per empty rule for the System Manager role (G-167). The text is built from the policy, not from the request. The calling user needs no ToDo write right. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged."
+          "line": 105,
+          "reason": "The server opens one owner task per empty rule for the System Manager role (G-167). The text is built from the policy, not from the request. The calling user needs no ToDo write right. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged. Re-reviewed on 27 November 2026 (AJA-1629): the call is unchanged and moved to line 105."
         },
         {
           "rule": "frappe-ignore-permissions",

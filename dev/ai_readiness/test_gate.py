@@ -11,7 +11,7 @@ from pathlib import Path
 
 COMMAND = Path(__file__).resolve().parents[1] / "bin" / "ai-readiness"
 GATE = COMMAND.parents[1] / "ai_readiness" / "gate.py"
-SCRATCH = COMMAND.parents[3] / ".pane" / "scratch"
+SCRATCH = COMMAND.parents[2] / ".pane" / "scratch"
 APP = "apps/sample_app/sample_app"
 DOCTYPE = f"{APP}/records/doctype/contact_card/contact_card.json"
 CONTRACT = "contracts/sample_app.openapi.yaml"
