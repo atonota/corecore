@@ -84,6 +84,16 @@ def on_session_creation(login_manager=None) -> None:
 		mark_activity(frappe.session.sid, frappe.session.user)
 
 
+def on_logout(login_manager=None) -> None:
+	"""Clean up the current cookie session before Frappe switches it to Guest."""
+	# LoginManager also fires this hook when an admin signs out another user. The hook
+	# receives no target user, so only handle Frappe's native logout routes here.
+	request = getattr(frappe.local, "request", None)
+	method = METHOD_PATH.match(request.path or "") if request is not None else None
+	if method and method[1] in ("logout", "web_logout", "frappe.handler.logout", "frappe.handler.web_logout"):
+		forget_session(frappe.session.sid, frappe.session.user)
+
+
 def is_background_request(request) -> bool:
 	"""Requests that must not renew the idle time (O-25: background sync does not extend sessions)."""
 	if request.headers.get(BACKGROUND_HEADER) == "1":
@@ -139,6 +149,7 @@ def before_request() -> None:
 		from frappe.sessions import delete_session
 
 		delete_session(sid, user=user, reason="Idle timeout")
+		forget_session(sid, user)
 		clear_cookies()
 		frappe.local.session = frappe._dict({"user": "Guest", "sid": "Guest", "data": frappe._dict()})
 		frappe.set_user("Guest")

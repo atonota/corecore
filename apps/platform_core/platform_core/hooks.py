@@ -18,6 +18,7 @@ before_request = [
 	"platform_core.config.desk_policy.before_request",
 ]
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
+on_logout = ["platform_core.identity.session_policy.on_logout"]
 # Keep the idle clock across site cache clears. Frappe matches prefixes.
 persistent_cache_keys = ["kimlik_activity:"]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).

@@ -94,6 +94,30 @@ class TestSessionCleanup(FrappeAPITestCase):
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		self.assert_cleaned(frappe_sid)
 
+	def test_native_logout_clears_session_activity_and_bootstrap_cache(self):
+		frappe_sid = self.sign_in(self.client)
+		self.assertIsNotNone(read(BOOTSTRAP_KEY, user=h.AYSE))
+
+		response = h.request(self.client.post, "/api/method/logout", headers=h.csrf_headers(self.client))
+
+		self.assertEqual(response.status_code, 200, response.data[:300])
+		self.assert_cleaned(frappe_sid)
+
+	def test_idle_logout_clears_session_activity_and_bootstrap_cache(self):
+		frappe_sid = self.sign_in(self.client)
+		frappe.cache.set_value(
+			session_policy._session_key(frappe_sid),
+			int(time.time()) - session_policy.IDLE_SECONDS - 1,
+			expires_in_sec=session_policy.IDLE_SECONDS,
+		)
+		self.assertIsNotNone(read(BOOTSTRAP_KEY, user=h.AYSE))
+
+		response = h.request(self.client.get, "/api/method/frappe.auth.get_logged_user")
+
+		self.assertEqual(response.status_code, 401, response.data[:300])
+		self.assertEqual(response.json.get("exc_type"), "SessionExpired")
+		self.assert_cleaned(frappe_sid)
+
 	def test_back_channel_logout_clears_v1_and_v2_bootstrap_cache(self):
 		self.sign_in(self.client)
 		keys = ("platform_core:shell:bootstrap:v1:generation:scope", BOOTSTRAP_KEY)
