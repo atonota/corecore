@@ -1014,5 +1014,7 @@ Support URL,Destek bağlantısı,PLT Help Topic
 Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,HTTPS adresini veya site içindeki yolu yazın. Bağlantı yoksa alanı boş bırakın.,PLT Help Topic
 Help links must use HTTPS or a same-site relative path.,Yardım bağlantılarında HTTPS adresi veya site içindeki yol kullanılmalıdır.,
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
+Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_core.market_gate
+Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
