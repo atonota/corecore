@@ -229,6 +229,7 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 		raise
 	adopt_token_locale(user, claims)
 	frappe.local.session.data.update(helpers.session_claims(claims, settings.issuer))
+	frappe.local.session.data.update(session_policy.session_auth_time(claims))
 	frappe.local.session.data["session_expiry"] = session_policy.IDLE_TIMEOUT
 	remember_keycloak_session(claims.get("sid"), frappe.session.sid)
 	# Frappe skips the CSRF check while the session has no token (frappe/auth.py:92). Create it now,
@@ -392,6 +393,8 @@ def exchange_code(settings, code: str, code_verifier: str, redirect_uri: str) ->
 			},
 			headers={"Accept": "application/json"},
 			timeout=EXCHANGE_TIMEOUT,
+			# G-146, O-58: the token endpoint is pinned; a redirect is a failure.
+			allow_redirects=False,
 		)
 	except requests.RequestException as error:
 		raise ExchangeFailedError("request failed") from error

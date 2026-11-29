@@ -56,6 +56,8 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `site-tenant1-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `identity-sync` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
+| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `agent-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `mobile-app` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | `ATONOTA_MOBILE_REDIRECT_URI` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `account-console` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | Realm dosyasındaki Keycloak hesap sayfaları | Yok |
 
@@ -67,7 +69,9 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 - Keycloak bir istemciye tek çıkış adresi verir. Bu adres `site-tenant1` sitesidir. Yeni kiracının telefon oturumu bu bildirimi almaz. O oturum en çok 300 saniye daha açık kalır.
 - Yeni kiracı için aynı biçimi kullanın. Örneğin `site-kiraci2` yazın.
 - Her kiracının iki istemcisi vardır. `site-<kiracı>` yalnız tarayıcı girişi içindir. Servis hesabı kapalıdır ve isteğe bağlı servis kapsamı taşımaz. `site-<kiracı>-service` yalnız servis hesabıdır. Tarayıcı akışı kapalıdır. Kiracının iki istemcisi içinde `aud-identity-sync` kapsamını yalnız servis istemcisi isteyebilir. Böylece tarayıcı girişi servis hedefli belirteç alamaz. Press'teki `press` ve `press-service` ayrımı da böyledir.
-- `agent-service`, `ops-bff` ve `site-ops` bu turda yoktur.
+- `site-ops` operasyon sitesinin istemcisidir (G-77). Çalışan oturum sınırlarını kullanır: 1 saat boşta kalma ve 24 saat toplam süre.
+- `agent-service` yapay zekâ aracı servisinin istemcisidir (G-77, G-148). Kiracı ayarındaki `ai_agent_audience` değeri bu adı taşır. İstemcinin tarayıcı akışı ve isteğe bağlı hedef kapsamı yoktur.
+- `ops-bff` bu turda yoktur.
 
 ### Hedef kapsamları
 
@@ -329,6 +333,41 @@ Takvim günü ile an iki ayrı türdür:
 
 Sözleşme testi `apps/platform_core/platform_core/tests/test_shell_contract.py` dosyasındaki `TestLocaleContract` sınıfıdır. Test şema kopyasını denetler. Kopya `apps/platform_core/platform_core/tests/shell_contract_components.json` dosyasıdır. Kopya `generate_snapshot.py` ile üretilir.
 
+### Takvim günü ve an
+
+Takvim günü ile an ayrı türdür. Kod `platform_core/time_values.py` dosyasındadır (AJA-1769).
+
+Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `CalendarDay` sınıfı `CalendarDate` şemasının karşılığıdır. `parse_instant` işlevi `Instant` şemasını okur. İki ad aynı türü anlatır.
+
+- Takvim günü saatsiz bir tarihtir. Örneğin teslim günü bir takvim günüdür.
+- Takvim günü saat dilimiyle kaymaz. `2026-03-29` her saat diliminde `2026-03-29` kalır.
+- API takvim gününü `YYYY-MM-DD` biçiminde verir. Saat ya da fark içeren değer takvim günü sayılmaz.
+- An, zamanda tek bir noktadır. Örneğin kapanış anı bir andır.
+- Sunucu anı UTC olarak saklar. Saklanan değer `+00:00` farkını taşır.
+- Dışarıdan gelen an `Instant` şemasının biçiminde olur. Örnek: `2026-11-27T09:30:00+03:00`. Farksız değeri sunucu reddeder.
+- Sunucu şemaya uymayan anı da reddeder. Örneğin `T` yerine boşluk, eksik saniye ve `+0300` yazımı reddedilir.
+- Sunucu saniyenin kesrinde en çok 6 basamak kabul eder. Daha uzun kesir sessizce kısaltılmaz, reddedilir.
+- Farkın dakikası en çok 59 olur. Örneğin `+03:99` ve `+00:60` reddedilir. `Instant` şeması da bu kuralı taşır.
+- Sunucu yalnız 1 ile 9999 arasındaki yılları işler. UTC'ye çevrilince bu aralıktan çıkan an reddedilir. Örneğin `0001-01-01T00:00:00+03:00` reddedilir. Hata yine `ValueError` olur.
+- Metin olmayan girdi de reddedilir. Takvim günü ve an bu durumda aynı hatayı verir: `ValueError`.
+- API kapanış anını üç alanla verir:
+  - `closes_at` alanı UTC değeridir.
+  - `time_zone` alanı okurun saat dilimidir. Örneğin `Europe/Istanbul`.
+  - `closes_at_local` alanı aynı anı okurun saatiyle ve farkıyla verir.
+- Bildirim metni `closes_at_local` değerinin aynısını yazar. Böylece API ve bildirim aynı anı gösterir.
+- Eski tarihlerde bazı saat dilimlerinin farkı saniye taşır. Örneğin 1900 yılında İstanbul'un farkı `+01:56:56` idi. `Instant` şeması saniyeli farkı taşımaz. Bu yüzden sunucu böyle bir `closes_at_local` değeri üretmez ve `ValueError` verir.
+- `closing_instant` işlevi yalnız `datetime` değeri alır. Metin ya da boş değer gelirse `ValueError` verir.
+- Yaz saati geçişinde bazı saatler hiç yaşanmaz. Örneğin 29 Mart 2026 Pazar günü Londra'da 01:30 yoktur. Sunucu bu saati reddeder.
+- Bazı saatler iki kez yaşanır. Örneğin 25 Ekim 2026 Pazar günü Londra'da 01:30 iki kezdir.
+- Yerel saat iki kez yaşanıyorsa yazan taraf `fold` değerini verir. `fold=0` ilk saattir. `fold=1` ikinci saattir.
+- `fold` verilmezse sunucu yazmayı reddeder. Böylece saklanan an tek kalır.
+- Kod yerel saati saat dilimiyle birlikte de alabilir. Örneğin `ZoneInfo("Europe/London")` ile. Sunucu bu saati de duvar saati sayar. Aynı yaz saati kuralları geçerlidir.
+- Girdinin saat dilimi `time_zone` değerinden farklıysa sunucu `ValueError` verir.
+- Sabit farklı girdi anını korur. Örneğin `datetime.timezone` ile `+01:00` farklı bir saat doğrudan UTC'ye çevrilir.
+- Sunucu öteki saat dilimi nesnelerini reddeder ve `ValueError` verir. Bu nesnelerin yaz saati kuralı denetlenemez.
+- `fold` yalnız `0` ya da `1` olur. Sunucu öteki değerleri her saatte reddeder. Örneğin `2` ve `True` reddedilir.
+- Saat dilimi dilden ve pazardan ayrıdır. Dil seçmek saat dilimini değiştirmez.
+
 ### Website User için yöntem izin listesi
 
 - Website User yalnız izin listesindeki yöntemleri çağırabilir. Öteki her yöntem 403 döner. Kural `/api/method`, `/api/v1/method`, `/api/v2/method` ve `cmd` biçimlerinin hepsine uygulanır.
@@ -364,6 +403,7 @@ Açılan kullanıcının türü “Website User” olur (Proje kaydı D-5).
 | `press_tr.api.auth.keycloak_callback` | GET | Misafir, `state` ve kod | Kodu belirteçle değiştirir. Kullanıcıyı `(iss, sub)` ile bulur. Takım yoksa açar (G-12). |
 | `press_tr.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Press oturumlarını kapatır. |
 | `press_tr.api.account.request_recovery` | POST | Misafir, yalnız e-posta adresi | Bağlı hesap varsa bir kurtarma inceleme kaydı açar. Kaydı yanıttan sonra bir arka plan işi açar. Yanıt süresi her adreste aynı kalır. Saatte 5 istek sınırı vardır. Her adrese aynı yanıtı verir (G-163). |
+| `press_tr.api.account.remove_recovered_keys` | POST | Desk oturumu, `Recovery Reviewer` rolü ve kayıtta yazma izni olan, hesap sahibi olmayan kişi. `Administrator` hesabı reddedilir | Onaylı kurtarma kaydında eski anahtarları identity-sync ile siler. Kayıt "Completed" ya da "Removal Failed" olur (AJA-420). |
 | `press_tr.api.identity.ensure_team` | POST | Servis belirteci, `azp=identity-sync` | Takımı ve üyeliği hazırlar. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `press_tr.api.identity.remove_team_member` | POST | Servis belirteci, `azp=identity-sync` | Üyeliği kaldırır. |
 | `press_tr.api.identity.anonymize_user` | POST | Servis belirteci, `azp=identity-sync` | Press kullanıcısını kapatır, API anahtarlarını geçersiz kılar ve kişiyi gösteren alanları anonim yapar. Fatura gibi iş kayıtları silinmez. |
@@ -427,6 +467,7 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - Mutabakat elle başlatılan bir komuttur. Komut farkları raporlar.
 - `POST /v1/sessions/revoke` ucu bir Keycloak oturumunu kapatır. Gövde `{"sid": "<oturum kimliği>", "subject": "<kullanıcı>"}` olur. Ucu yalnız `platform_core` servis belirteci çağırır. identity-sync önce oturumun bu kullanıcıya ait olduğunu Keycloak Admin API'den doğrular. Sonra kullanıcının çağıran kiracının kuruluşuna üye olduğunu doğrular. Kiracı, belirtecin `azp` değerinden kiracı listesiyle bulunur. Kullanıcı bu kuruluşa üye değilse uç 403 döner. Oturum bu kullanıcıya ait değilse identity-sync hiçbir oturumu silmez ve 200 döner. Telefon istemcisi `subject` değerini kendi kurulum kaydından alır. identity-sync, Keycloak Admin API ile o oturumu siler. Oturum silinince yenileme belirteci de geçersiz olur. Uç tekrar edilebilir: kapalı oturum için de 200 döner.
 - Telefon kurulumu kayıt anında belirteçteki `sid` değerini saklar. Kurulum iptal edilince `platform_core` bu ucu çağırır. Aynı `sid` ile gelen belirteç de reddedilir (Proje kaydı O-25).
+- `POST /v1/recovery-key-removals` ucu onaylı kurtarmadan sonra eski güçlü anahtarları siler (AJA-420). Ucu yalnız Press çağırır. Gövde `issuer`, `subject`, `review_id` ve `approved_at` alanlarını taşır. Uç yalnız onaydan önce kurulan geçiş anahtarlarını ve donanım anahtarlarını siler. Sonra kullanıcının Keycloak oturumlarını kapatır. Uç tekrar edilebilir.
 - `POST /v1/account-deletions` ucu hesap silme isteğini kaydeder (Proje kaydı O-27). Ucu yalnız Press çağırır. Belirteç `azp=press-service` ve `aud=identity-sync` taşır. Gövde `issuer`, `subject` ve `reauthenticated_at` alanlarını taşır.
 - Müşteri silme isteğini Press'te verir. Press önce kullanıcıyı Keycloak'ta yeniden doğrular (`prompt=login`, `max_age=0`). `reauthenticated_at` bu doğrulamanın zamanıdır. identity-sync 300 saniyeden eski doğrulamayı reddeder.
 - Press bağlantıyı 10 saniye, yanıtı varsayılan olarak 45 saniye bekler.
@@ -504,6 +545,31 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `identity_brand_name` | `<PRODUCT_NAME>` | Düğme metni bundan üretilir |
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
 | `hrms_tr_retention_days` | Ayar verilmez | Hukuk sorumlusu süreyi gün olarak belirler. |
+
+### Parola ve oturum ayarları (G-43)
+
+`platform_core` kurulumda ve her `migrate` işleminde şu `System Settings` değerlerini yazar. Kaynak `platform_core/identity/session_policy.py` dosyasıdır.
+
+| Alan | Değer | Anlamı |
+| --- | --- | --- |
+| `session_expiry` | `01:00` | Oturum 1 saat boşta kalınca biter. |
+| `enable_password_policy` | `1` | Parola kuralı açıktır. |
+| `minimum_password_score` | `3` | Parola puanı en az 3 olur. |
+| `allow_consecutive_login_attempts` | `5` | Art arda 5 hatalı giriş hesabı kilitler. |
+| `allow_login_after_fail` | `300` | Kilit 300 saniye sürer. |
+| `logout_on_password_reset` | `1` | Parola sıfırlanınca açık oturumlar kapanır. |
+| `reset_password_link_expiry_duration` | `900` | Sıfırlama bağlantısı 900 saniye geçerlidir. |
+| `password_reset_limit` | `3` | Bir saatte en çok 3 sıfırlama isteği kabul edilir. |
+| `document_share_key_expiry` | `7` | Belge paylaşım anahtarı 7 gün geçerlidir. |
+
+- Bu değerler izin verilen en zayıf değerlerdir. Yönetici daha zayıf bir değer yazarsa sonraki `migrate` G-43 değerini geri yazar.
+- Yönetici daha sıkı bir değer yazarsa `migrate` o değeri korur. Örneğin parola puanı 4 olarak kalır.
+- Sıfır değeri sınırı kapatır. Bu yüzden `migrate` sıfırı da G-43 değeriyle değiştirir.
+- `session_expiry`, `enable_password_policy` ve `logout_on_password_reset` tam değerdir. Karar notu `docs/decisions/0021-g43-settings-floor.md` dosyasıdır.
+- Oturum girişten 24 saat sonra biter. Kullanıcı o sırada etkin olsa da oturum biter.
+- Frappe'de toplam süre için ayar yoktur. Sınırı `platform_core` her istekte denetler.
+- Oturum 24 saat sınırıyla biterse kullanıcı Keycloak'ta yeniden giriş yapar. Açık Keycloak çerezi bu adımı atlatmaz.
+- Süreler Keycloak'taki kiracı istemcilerinin süreleriyle aynıdır. Bunu `identity/keycloak/tests/test_frappe_session_alignment.py` testi denetler.
 
 ### Kişisel veri silme yolları
 
