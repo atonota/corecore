@@ -3500,7 +3500,7 @@
     "rule": "B105",
     "file": "e2e/mcp_oauth/tests/test_client.py",
     "code": "patch.dict(\"os.environ\", {\"MCP_TEST_PASSWORD\": \"fixture-only\"}),",
-    "statementSha256": "25a09cfadb1824a1907a36dcb460d94707136c309d92396a465621f3d5560dbf",
+    "statementSha256": "9fd2e6032f353063cca4f9402855c5cfc7e58a188550a023a34dd14d14847a00",
     "reason": "Synthetic fixture-only password is used exclusively by this unit test with an injected HTTP MockTransport. It is not an account credential and no real HTTP request is sent.",
     "owner": "mcp-oauth-client",
     "ignoreUntil": "2027-02-22"
