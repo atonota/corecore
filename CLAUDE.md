@@ -85,7 +85,7 @@ Her liste kancası dosyada yalnız bir kez atanır. Örneğin `auth_hooks` ya da
 
 Proje sahibi `cron` kurulumunu istemedi. Bu yüzden şunları kurmayın:
 
-- `scheduler_events` kaydı,
+- `scheduler_events` kaydı (tek istisna: `press_tr` kur işlevinin günlük satırı, `dev/ai_readiness/gate.py` içinde `SCHEDULER_EXCEPTION`),
 - zamanlanmış “Server Script”, “Auto Repeat” ya da “Auto Email Report”,
 - belli aralıkla çalışan yoklama döngüsü,
 - gece mutabakatı ya da saatlik yedek iş.

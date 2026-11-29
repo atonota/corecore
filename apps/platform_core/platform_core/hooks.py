@@ -118,6 +118,7 @@ website_user_allowed_methods = [
 	"platform_core.api.auth.list_login_providers",
 	"platform_core.api.auth.list_linked_accounts",
 	"platform_core.api.shell.get_bootstrap",
+	"platform_core.api.app_modules.get_manifest",
 	"platform_core.api.collection.group_summary",
 	"platform_core.api.collection.list_records",
 	"platform_core.api.meta.get_doctype",
@@ -165,6 +166,7 @@ website_user_allowed_methods = [
 	# G-98: the panel's user management. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_permission_logs",
 	"platform_core.api.identity.set_user_role_profiles",
+	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
 	# `atonota_login` action decisions (G-161, G-166). The server collects the evidence; roles are not read.
 	"platform_core.api.atonota_login.evaluate",
@@ -198,7 +200,11 @@ doc_events = {
 	},
 	"Role": {
 		# Before Frappe's own validate: disabling a role deletes its user rows there.
-		"before_validate": ["platform_core.access.tenant_admin.guard_role"],
+		"before_validate": [
+			"platform_core.access.tenant_admin.guard_role",
+			# G-53: a clear message when the "Home Page" of a role is the Desk (AJA-971).
+			"platform_core.config.desk_policy.guard_role_home_page",
+		],
 		"before_rename": ["platform_core.access.tenant_admin.guard_role"],
 		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
 		"on_trash": [
@@ -328,7 +334,8 @@ after_request = ["platform_core.shell.headers.add_security_headers"]
 # Panel client routes (platform-core-kabuk): every /panel/<path> renders the /panel page.
 website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "panel"}]
 # G-53: the Desk check on the page Frappe resolves, such as the home page of "/" (AJA-963).
-# Frappe uses only the last resolver hook, so this list keeps one entry.
+# Frappe calls every resolver hook in order and uses the result of the last one.
+# A later hook would replace this check, so this list keeps one entry.
 website_path_resolver = ["platform_core.config.desk_policy.resolve_website_path"]
 
 after_build = ["platform_core.shell.assets.remove_panel_source_maps"]
