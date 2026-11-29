@@ -56,6 +56,9 @@ GRANTS = {
 # Higher level permissions. The role list of a profile is at level 1.
 # The credential of an API is at level 1. The admin writes it and never reads it back.
 LEVEL_GRANTS = {("Role Profile", 1): ("read", "write"), ("PLT AI API", 1): ("write",)}
+# Rights an earlier version gave and a later decision took back. The setup step turns them off.
+# AJA-2633: the first version of G-97 let the role write a workspace.
+WITHDRAWN = {("Workspace", 0): ("write",)}
 # Types of these applications hold scripts, sign-in, tokens, settings and the platform's own
 # records. Their permission rows are written by a System Manager only.
 CLOSED_APPS = frozenset({"frappe", "platform_core"})
@@ -87,6 +90,9 @@ def ensure_permissions() -> None:
 		# Frappe turns read on in every new row. A grant without read keeps it off (AJA-1024).
 		if "read" not in ptypes and frappe.db.get_value("Custom DocPerm", name, "read"):
 			missing["read"] = 0
+		for ptype in WITHDRAWN.get((doctype, level), ()):
+			if frappe.db.get_value("Custom DocPerm", name, ptype):
+				missing[ptype] = 0
 		if missing:
 			# The row without “if owner” gets the rights. Each migrate gives back a removed right.
 			update_custom_docperm(name, missing)
