@@ -54,7 +54,7 @@ class SetupWizardTest(unittest.TestCase):
 
 		frappe = ModuleType("frappe")
 		frappe.db = SimpleNamespace(exists=self.exists, get_value=self.get_value)
-		frappe.parse_json = lambda value: json.loads(value) if isinstance(value, str) else value
+		frappe.parse_json = lambda raw: json.loads(raw) if isinstance(raw, str) else raw
 		frappe.log_error = self.log_error
 
 		agent_module = ModuleType("press.agent")
@@ -65,8 +65,8 @@ class SetupWizardTest(unittest.TestCase):
 				self.server = server
 				test.assertEqual(server_type, "Server")
 
-			def complete_setup_wizard(self, site, data):
-				test.jobs.append({"site": site.name, "server": self.server, "data": data})
+			def complete_setup_wizard(self, site, payload):
+				test.jobs.append({"site": site.name, "server": self.server, "data": payload})
 				return SimpleNamespace(name=f"job-{len(test.jobs)}")
 
 		agent_module.Agent = Agent
@@ -94,7 +94,7 @@ class SetupWizardTest(unittest.TestCase):
 		if doctype == "Product Trial Request":
 			return filters["site"] in self.trials
 		if doctype == "Error Log":
-			return any(all(error.get(key) == value for key, value in filters.items()) for error in self.errors)
+			return any(all(error.get(key) == expected for key, expected in filters.items()) for error in self.errors)
 		self.fail(f"Unexpected exists call: {doctype}")
 
 	def get_value(self, doctype, name, fields, as_dict=False, for_update=False):

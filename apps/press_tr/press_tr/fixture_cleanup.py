@@ -119,11 +119,11 @@ def _validated_team_tiers(table, tiers):
 		allowed = set(TEAM_TIER_FIELDS) | set(TEAM_TIER_OPTIONAL_FIELDS)
 		if set(values) - allowed:
 			frappe.throw(frappe._("The Team Tier table has an unknown field."))
-		for field, value in values.items():
-			if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+		for field, amount in values.items():
+			if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount < 0:
 				frappe.throw(frappe._("Team Tier values must be numbers that are zero or more."))
 			# paying_user_since is an Int field; Frappe would cut 1.5 to 1 without a warning.
-			if field in TEAM_TIER_OPTIONAL_FIELDS and not isinstance(value, int):
+			if field in TEAM_TIER_OPTIONAL_FIELDS and not isinstance(amount, int):
 				frappe.throw(frappe._("paying_user_since must be a whole number."))
 		rows[tier] = dict(values)
 	return rows

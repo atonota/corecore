@@ -33,28 +33,28 @@ class FakeDatabase:
 
 	def _matches(self, row, name, filters):
 		for field, operator, expected in filters:
-			value = name if field == "name" else row.get(field)
-			if operator == "=" and value != expected:
+			actual = name if field == "name" else row.get(field)
+			if operator == "=" and actual != expected:
 				return False
-			if operator == "in" and value not in expected:
+			if operator == "in" and actual not in expected:
 				return False
-			if operator == "not in" and (value or "") in expected:
+			if operator == "not in" and (actual or "") in expected:
 				return False
-			if operator == "is" and expected == "set" and not value:
+			if operator == "is" and expected == "set" and not actual:
 				return False
 		return True
 
 	def get_all(self, doctype, filters=None, pluck=None):
 		self.test.assertEqual(pluck, "name")
 		rows = self.records.get(doctype, {})
-		normalized = [(field, operator, value) for _doctype, field, operator, value in filters or []]
+		normalized = [(field, operator, expected) for _doctype, field, operator, expected in filters or []]
 		return sorted(name for name, row in rows.items() if self._matches(row, name, normalized))
 
-	def set_value(self, doctype, filters, field, value=None, *, update_modified):
+	def set_value(self, doctype, filters, field, new_value=None, *, update_modified):
 		# Press document events must not run and the fixture stamp must stay as imported.
 		self.test.assertFalse(update_modified)
 		self.writes.append(doctype)
-		values = field if isinstance(field, dict) else {field: value}
+		values = field if isinstance(field, dict) else {field: new_value}
 		rows = self.records[doctype]
 		if isinstance(filters, str):
 			names = [filters]
