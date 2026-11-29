@@ -63,8 +63,8 @@ jobs:
       - name: Check security gate prerequisites
         id: prerequisites
         run: |
-          if grep -Fq 'backend''/dev/security/' dev/bin/security-audit || grep -Fq 'backend''/dev/security' dev/security/scans.py; then
-            echo '::notice::Skipping security gate until PR #9 removes the legacy backend directory prefix (tracking: AJA-2619).'
+          if grep -Fq 'backend/dev/security/' dev/bin/security-audit || grep -Fq 'backend/dev/security' dev/security/scans.py; then
+            echo '::notice::Skipping security gate until PR #9 removes the legacy backend/ path prefix (tracking: AJA-2619).'
             echo 'ready=false' >> "$GITHUB_OUTPUT"
           else
             echo 'ready=true' >> "$GITHUB_OUTPUT"
@@ -145,7 +145,7 @@ jobs:
             || ! git check-ignore -q --no-index -- e2e/.env \
             || ! git check-ignore -q --no-index -- e2e/.env.production \
             || ! git check-ignore -q --no-index -- e2e/.fs-stack-env.0123456789abcdef.tmp \
-            || grep -Fq 'backend''/e2e/stack' dev/tests/test_e2e_stack.py \
+            || grep -Fq 'backend/e2e/stack' dev/tests/test_e2e_stack.py \
             || grep -Fq 'REPOSITORY = Path(__file__).resolve().parents[2]' e2e/stack; then
             e2e_ready=false
           fi

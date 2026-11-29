@@ -306,9 +306,9 @@ class WorkflowTests(unittest.TestCase):
             (repo_dir / "dev/security").mkdir(parents=True)
             output_file = repo_dir / "github_output.txt"
 
-            # Prerequisite missing: legacy backend directory prefix still present.
-            (repo_dir / "dev/bin/security-audit").write_text("rules=backend" "/dev/security/fixtures\n", encoding="utf-8")
-            (repo_dir / "dev/security/scans.py").write_text('SECURITY = Path("backend' '/dev/security")\n', encoding="utf-8")
+            # Prerequisite missing: legacy backend/ prefix still present.
+            (repo_dir / "dev/bin/security-audit").write_text("rules=backend/dev/security/fixtures\n", encoding="utf-8")
+            (repo_dir / "dev/security/scans.py").write_text('SECURITY = Path("backend/dev/security")\n', encoding="utf-8")
             output_file.write_text("", encoding="utf-8")
             missing_run = run_workflow_script(
                 check_step["run"],
@@ -320,7 +320,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn("AJA-2619", missing_run.stdout)
             self.assertEqual(output_file.read_text(encoding="utf-8").strip(), "ready=false")
 
-            # Prerequisite present: PR #9 removed legacy backend directory prefix.
+            # Prerequisite present: PR #9 removed legacy backend/ prefix.
             (repo_dir / "dev/bin/security-audit").write_text("rules=dev/security/fixtures\n", encoding="utf-8")
             (repo_dir / "dev/security/scans.py").write_text('SECURITY = Path("dev/security")\n', encoding="utf-8")
             output_file.write_text("", encoding="utf-8")
@@ -346,7 +346,7 @@ class WorkflowTests(unittest.TestCase):
 
             (repo_dir / "dev/tests/test_sample.py").write_text("# passing test\n", encoding="utf-8")
             (repo_dir / "dev/tests/test_e2e_stack.py").write_text(
-                'STACK = ROOT / "backend' '/e2e/stack"\n', encoding="utf-8"
+                'STACK = ROOT / "backend/e2e/stack"\n', encoding="utf-8"
             )
             (repo_dir / "e2e/stack").write_text(
                 "REPOSITORY = Path(__file__).resolve().parents[2]\n", encoding="utf-8"
