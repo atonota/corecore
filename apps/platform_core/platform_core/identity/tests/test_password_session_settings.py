@@ -249,6 +249,44 @@ class TestSessionMaxLifespan(FrappeAPITestCase):
 		self.assertEqual(_query(response.headers["Location"]).get("prompt"), "login")
 		self.assertEqual(h.logged_user(client), "Guest")
 
+	def sign_in_while_active(self, auth_time):
+		"""A new sign-in by a user with real activity in the last hour and no open demand."""
+		session_policy.mark_activity(None, h.AYSE)
+		client = h.new_client()
+		_started, query = h.start_login(client)
+		token = h.id_token(query, h.userinfo("sub-ayse", h.AYSE), auth_time=auth_time)
+		return client, h.finish_login(client, query, token)
+
+	def test_activity_does_not_renew_a_keycloak_sign_in_older_than_24_hours(self):
+		# Review 3 finding 1: the Keycloak cookie lives 30 days. Activity alone must not start a new 24 hours.
+		client, response = self.sign_in_while_active(int(time.time()) - 24 * 3600)
+		self.assertEqual(_query(response.headers["Location"]).get("prompt"), "login")
+		self.assertEqual(h.logged_user(client), "Guest")
+
+	def test_activity_does_not_replace_a_missing_auth_time(self):
+		client, response = self.sign_in_while_active(None)
+		self.assertEqual(_query(response.headers["Location"]).get("prompt"), "login")
+		self.assertEqual(h.logged_user(client), "Guest")
+
+	def test_activity_keeps_a_keycloak_sign_in_younger_than_24_hours(self):
+		client, response = self.sign_in_while_active(int(time.time()) - 24 * 3600 + 120)
+		self.assertNotIn("prompt=login", response.headers["Location"])
+		self.assertEqual(h.logged_user(client), h.AYSE)
+
+	def test_sign_in_stores_the_keycloak_auth_time(self):
+		session = frappe.cache.hget("session", self.sid)
+		self.assertLess(abs(time.time() - session["data"]["keycloak_auth_time"]), 300)
+
+	def test_lifespan_counts_from_the_keycloak_sign_in(self):
+		# A Frappe session opened just now on a 24 hour old Keycloak sign-in ends.
+		session = frappe.cache.hget("session", self.sid)
+		session["data"]["keycloak_auth_time"] = int(time.time()) - 24 * 3600
+		frappe.cache.hset("session", self.sid, session)
+		session_policy.mark_activity(self.sid, h.AYSE)
+		response = h.request(self.client.get, "/api/method/frappe.auth.get_logged_user")
+		self.assertEqual(response.status_code, 401)
+		self.assertEqual(response.json["exc_type"], "SessionExpired")
+
 	def test_fresh_authentication_ends_the_demand(self):
 		self.assertEqual(self.request_at_session_age(24 * 3600).status_code, 401)
 		client, response = self.sign_in_with_old_authentication()
