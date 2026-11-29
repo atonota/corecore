@@ -19,9 +19,9 @@ def read_messages(path) -> dict:
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith(("#", "!")):
             continue
-        key, separator, value = line.partition("=")
+        key, separator, message_text = line.partition("=")
         if separator:
-            messages[key.strip()] = value
+            messages[key.strip()] = message_text
     return messages
 
 
