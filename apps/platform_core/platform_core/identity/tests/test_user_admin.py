@@ -280,6 +280,20 @@ class TestTenantUsers(TenantUsersCase):
 		self.assertEqual(message["role_profiles"], [PROFILE])
 		self.assertIn(PLAIN_ROLE, message["roles"])
 
+	def test_reading_gives_the_stored_user_name(self):
+		"""MariaDB finds the user in any letter case. The answer names the user as stored."""
+		client = self.login()
+		self.assertEqual(self.assign(client, MEMBER, [PROFILE]).status_code, 200)
+
+		response = self.read_profiles(client, MEMBER.upper())
+
+		self.assertEqual(response.status_code, 200, response.data[:500])
+		message = response.json["message"]
+		self.assertEqual(set(message), {"user", "role_profiles", "roles"})
+		self.assertEqual(message["user"], MEMBER)
+		self.assertEqual(message["role_profiles"], [PROFILE])
+		self.assertIn(PLAIN_ROLE, message["roles"])
+
 	def test_reading_gives_only_the_three_fields(self):
 		client = self.login()
 
@@ -302,10 +316,10 @@ class TestTenantUsers(TenantUsersCase):
 		response = self.user_record(client, MEMBER)
 
 		self.assertEqual(response.status_code, 200, response.data[:500])
-		data = response.json["data"]
+		user_fields = response.json["data"]
 		# Frappe empties a field the reader may not read. It does not always drop the key.
 		for field in ("api_key", "restrict_ip", "login_after", "role_profiles", "roles"):
-			self.assertIn(data.get(field), (None, "", 0, []), field)
+			self.assertIn(user_fields.get(field), (None, "", 0, []), field)
 
 	def test_holder_cannot_change_role_profiles_by_writing_the_record(self):
 		client = self.login()
@@ -343,7 +357,7 @@ class TestTenantUsers(TenantUsersCase):
 	def test_reading_is_get_only(self):
 		response = self.send(self.login(), API + "get_user_role_profiles", {"user": MEMBER})
 
-		self.assertNotEqual(response.status_code, 200)
+		self.assertEqual(response.status_code, 403, response.data[:500])
 
 	def test_system_manager_reads_the_role_profiles(self):
 		response = self.read_profiles(self.login(SYSTEM_MANAGER_USER), MEMBER)
