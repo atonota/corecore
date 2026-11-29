@@ -329,6 +329,41 @@ Takvim günü ile an iki ayrı türdür:
 
 Sözleşme testi `apps/platform_core/platform_core/tests/test_shell_contract.py` dosyasındaki `TestLocaleContract` sınıfıdır. Test şema kopyasını denetler. Kopya `apps/platform_core/platform_core/tests/shell_contract_components.json` dosyasıdır. Kopya `generate_snapshot.py` ile üretilir.
 
+### Takvim günü ve an
+
+Takvim günü ile an ayrı türdür. Kod `platform_core/time_values.py` dosyasındadır (AJA-1769).
+
+Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `CalendarDay` sınıfı `CalendarDate` şemasının karşılığıdır. `parse_instant` işlevi `Instant` şemasını okur. İki ad aynı türü anlatır.
+
+- Takvim günü saatsiz bir tarihtir. Örneğin teslim günü bir takvim günüdür.
+- Takvim günü saat dilimiyle kaymaz. `2026-03-29` her saat diliminde `2026-03-29` kalır.
+- API takvim gününü `YYYY-MM-DD` biçiminde verir. Saat ya da fark içeren değer takvim günü sayılmaz.
+- An, zamanda tek bir noktadır. Örneğin kapanış anı bir andır.
+- Sunucu anı UTC olarak saklar. Saklanan değer `+00:00` farkını taşır.
+- Dışarıdan gelen an `Instant` şemasının biçiminde olur. Örnek: `2026-11-27T09:30:00+03:00`. Farksız değeri sunucu reddeder.
+- Sunucu şemaya uymayan anı da reddeder. Örneğin `T` yerine boşluk, eksik saniye ve `+0300` yazımı reddedilir.
+- Sunucu saniyenin kesrinde en çok 6 basamak kabul eder. Daha uzun kesir sessizce kısaltılmaz, reddedilir.
+- Farkın dakikası en çok 59 olur. Örneğin `+03:99` ve `+00:60` reddedilir. `Instant` şeması da bu kuralı taşır.
+- Sunucu yalnız 1 ile 9999 arasındaki yılları işler. UTC'ye çevrilince bu aralıktan çıkan an reddedilir. Örneğin `0001-01-01T00:00:00+03:00` reddedilir. Hata yine `ValueError` olur.
+- Metin olmayan girdi de reddedilir. Takvim günü ve an bu durumda aynı hatayı verir: `ValueError`.
+- API kapanış anını üç alanla verir:
+  - `closes_at` alanı UTC değeridir.
+  - `time_zone` alanı okurun saat dilimidir. Örneğin `Europe/Istanbul`.
+  - `closes_at_local` alanı aynı anı okurun saatiyle ve farkıyla verir.
+- Bildirim metni `closes_at_local` değerinin aynısını yazar. Böylece API ve bildirim aynı anı gösterir.
+- Eski tarihlerde bazı saat dilimlerinin farkı saniye taşır. Örneğin 1900 yılında İstanbul'un farkı `+01:56:56` idi. `Instant` şeması saniyeli farkı taşımaz. Bu yüzden sunucu böyle bir `closes_at_local` değeri üretmez ve `ValueError` verir.
+- `closing_instant` işlevi yalnız `datetime` değeri alır. Metin ya da boş değer gelirse `ValueError` verir.
+- Yaz saati geçişinde bazı saatler hiç yaşanmaz. Örneğin 29 Mart 2026 Pazar günü Londra'da 01:30 yoktur. Sunucu bu saati reddeder.
+- Bazı saatler iki kez yaşanır. Örneğin 25 Ekim 2026 Pazar günü Londra'da 01:30 iki kezdir.
+- Yerel saat iki kez yaşanıyorsa yazan taraf `fold` değerini verir. `fold=0` ilk saattir. `fold=1` ikinci saattir.
+- `fold` verilmezse sunucu yazmayı reddeder. Böylece saklanan an tek kalır.
+- Kod yerel saati saat dilimiyle birlikte de alabilir. Örneğin `ZoneInfo("Europe/London")` ile. Sunucu bu saati de duvar saati sayar. Aynı yaz saati kuralları geçerlidir.
+- Girdinin saat dilimi `time_zone` değerinden farklıysa sunucu `ValueError` verir.
+- Sabit farklı girdi anını korur. Örneğin `datetime.timezone` ile `+01:00` farklı bir saat doğrudan UTC'ye çevrilir.
+- Sunucu öteki saat dilimi nesnelerini reddeder ve `ValueError` verir. Bu nesnelerin yaz saati kuralı denetlenemez.
+- `fold` yalnız `0` ya da `1` olur. Sunucu öteki değerleri her saatte reddeder. Örneğin `2` ve `True` reddedilir.
+- Saat dilimi dilden ve pazardan ayrıdır. Dil seçmek saat dilimini değiştirmez.
+
 ### Website User için yöntem izin listesi
 
 - Website User yalnız izin listesindeki yöntemleri çağırabilir. Öteki her yöntem 403 döner. Kural `/api/method`, `/api/v1/method`, `/api/v2/method` ve `cmd` biçimlerinin hepsine uygulanır.
