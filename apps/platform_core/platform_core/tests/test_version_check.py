@@ -31,10 +31,10 @@ class VersionCheckTest(IntegrationTestCase):
 		self.assertEqual(str(row.modified), self.latest)
 
 	def test_current_version_is_accepted_and_version_advances(self):
-		result = update_with_version(DOCTYPE, self.doc.name, self.latest, {"description": "third"})
+		saved_version = update_with_version(DOCTYPE, self.doc.name, self.latest, {"description": "third"})
 		row = frappe.db.get_value(DOCTYPE, self.doc.name, ["description", "modified"], as_dict=True)
 		self.assertEqual(row.description, "third")
-		self.assertEqual(result, {"name": self.doc.name, "version": str(row.modified)})
+		self.assertEqual(saved_version, {"name": self.doc.name, "version": str(row.modified)})
 		self.assertGreater(row.modified, frappe.utils.get_datetime(self.latest))
 		# The new version is accepted once. Repeating the old one is now a conflict.
 		with self.assertRaises(VersionConflictError):
