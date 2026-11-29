@@ -161,6 +161,70 @@ class GateTests(unittest.TestCase):
         self.write(f"{APP}/hooks.py", "scheduler_events = {}\n")
         self.scan("scheduler")
 
+    RATE_HOOKS = "apps/press_tr/press_tr/hooks.py"
+    RATE_JOB = "press_tr.exchange_rates.update_rate"
+
+    def write_rate_hooks(self, scheduler, path=RATE_HOOKS):
+        self.write("apps/press_tr/press_tr/__init__.py", "")
+        self.write(path, f'app_name = "press_tr"\n{scheduler}\n')
+
+    def test_approved_rate_scheduler_passes(self):
+        self.write_rate_hooks(f'scheduler_events = {{"daily": ["{self.RATE_JOB}"]}}')
+        self.scan()
+        self.write_rate_hooks(f'scheduler_events = {{"daily": ("{self.RATE_JOB}",)}}')
+        self.scan()
+
+    def test_other_scheduler_function_fails(self):
+        self.write_rate_hooks('scheduler_events = {"daily": ["press_tr.exchange_rates.other"]}')
+        self.scan("scheduler")
+        self.write_rate_hooks('scheduler_events = {"daily": ["press_tr.plans.sync_plans"]}')
+        self.scan("scheduler")
+
+    def test_rate_scheduler_in_another_app_fails(self):
+        self.write(f"{APP}/hooks.py", f'scheduler_events = {{"daily": ["{self.RATE_JOB}"]}}\n')
+        self.scan("scheduler")
+
+    def test_rate_function_under_other_event_fails(self):
+        for scheduler in (
+            f'scheduler_events = {{"all": ["{self.RATE_JOB}"]}}',
+            f'scheduler_events = {{"hourly": ["{self.RATE_JOB}"]}}',
+            f'scheduler_events = {{"daily_long": ["{self.RATE_JOB}"]}}',
+            f'scheduler_events = {{"cron": {{"0 0 * * *": ["{self.RATE_JOB}"]}}}}',
+            f'scheduler_events = {{"daily": ["{self.RATE_JOB}"], "all": ["{self.RATE_JOB}"]}}',
+        ):
+            with self.subTest(scheduler=scheduler):
+                self.write_rate_hooks(scheduler)
+                self.scan("scheduler")
+
+    def test_rate_exception_covers_one_exact_function(self):
+        for scheduler in (
+            f'scheduler_events = {{"daily": ["{self.RATE_JOB}", "press_tr.plans.sync_plans"]}}',
+            f'scheduler_events = {{"daily": ["{self.RATE_JOB}", "{self.RATE_JOB}"]}}',
+            'scheduler_events = {"daily": ["press_tr.exchange_rates.*"]}',
+            'scheduler_events = {"daily": ["press_tr.*"]}',
+            'scheduler_events = {"daily": ["*"]}',
+            f'scheduler_events = {{"daily": ["{self.RATE_JOB}*"]}}',
+            f'scheduler_events = {{"*": ["{self.RATE_JOB}"]}}',
+        ):
+            with self.subTest(scheduler=scheduler):
+                self.write_rate_hooks(scheduler)
+                self.scan("scheduler")
+
+    def test_rate_exception_needs_one_literal_assignment(self):
+        line = f'scheduler_events = {{"daily": ["{self.RATE_JOB}"]}}'
+        for scheduler in (
+            f'JOB = "{self.RATE_JOB}"\nscheduler_events = {{"daily": [JOB]}}',
+            f'{line}\nscheduler_events["all"] = ["press_tr.plans.sync_plans"]',
+            f'{line}\nscheduler_events["daily"].append("press_tr.plans.sync_plans")',
+            f'{line}\nscheduler_events |= {{"all": ["press_tr.plans.sync_plans"]}}',
+            f'{line}\n{line}',
+            f'scheduler_events: dict = {{"daily": ["{self.RATE_JOB}"]}}',
+            f'scheduler_events = events = {{"daily": ["{self.RATE_JOB}"]}}',
+        ):
+            with self.subTest(scheduler=scheduler):
+                self.write_rate_hooks(scheduler)
+                self.scan("scheduler")
+
     def test_forbidden_name_in_tracked_contents_and_paths(self):
         name = "".join(map(chr, (99, 114, 111, 110, 104, 114)))
         spelling = "._- ".join(name.upper())
@@ -443,6 +507,24 @@ class GateTests(unittest.TestCase):
         self.assertEqual(finding["line"], 2)
         self.assertEqual(finding["severity"], "warning")
 
+    def test_naming_checker_scans_gate_root_when_root_is_repository(self):
+        # The backend repository root is the Git top level. The checker must scan it, not its parent.
+        subprocess.run(["git", "-C", str(self.root), "init", "--quiet"], check=True)
+        checker = COMMAND.parents[1] / "naming/check_names.py"
+        self.write("dev/naming/check_names.py", checker.read_text(encoding="utf-8"))
+        self.write("dev/naming/rename-map.json", "[]")
+        self.write("dev/bin/dev-resources", '#!/usr/bin/env python3\nprint("| Bağlam | Durum |")\n')
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+
+        gate_run = self.run_gate("--json")
+        self.assertEqual(gate_run.returncode, 0, gate_run.stdout)
+        payload = json.loads(gate_run.stdout)
+        self.assertEqual(payload["checks"]["naming"], "warn")
+        self.assertEqual(
+            [(finding["rule"], finding["path"]) for finding in payload["findings"]],
+            [("naming.source-text", "dev/bin/dev-resources")],
+        )
+
     def test_naming_enforce_blocks_only_four_rule_codes(self):
         policy_path = "dev/naming/enforcement.json"
         self.write(policy_path, (COMMAND.parents[2] / policy_path).read_text(encoding="utf-8"))
@@ -530,9 +612,9 @@ class GateTests(unittest.TestCase):
             parser.add_argument("--json", action="store_true", required=True)
             parser.add_argument("--include-source-text", action="store_true", required=True)
             args = parser.parse_args()
-            assert (args.root / "backend/apps/example.py").is_file()
+            assert (args.root / "apps/example.py").is_file()
             print(json.dumps([{
-                "path": "backend/apps/example.py", "line": 1,
+                "path": "apps/example.py", "line": 1,
                 "rule": "module-name", "message": "Invalid module name."
             }]))
             raise SystemExit(1)
