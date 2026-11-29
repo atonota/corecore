@@ -205,6 +205,18 @@ class BackupExportTests(unittest.TestCase):
             self.export()
         self.assertFalse((self.root / "result").exists())
 
+    def test_cleanup_failure_keeps_the_export_error(self):
+        output = self.root / "result"
+
+        def leave_foreign_file_then_fail(*args, **kwargs):
+            (output / "foreign").write_text("foreign")
+            raise backup_export.ExportError("Backup is not encrypted")
+
+        self.verify.side_effect = leave_foreign_file_then_fail
+        with self.assertRaisesRegex(backup_export.ExportError, "not encrypted"):
+            self.export()
+        self.assertEqual((output / "foreign").read_text(), "foreign")
+
     def test_existing_output_is_preserved(self):
         (self.root / "result").mkdir()
         (self.root / "result" / "keep").write_text("keep")
