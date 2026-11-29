@@ -18,6 +18,7 @@ from frappe.tests import IntegrationTestCase
 from platform_core import hooks
 
 SANITIZE_HOOK = "platform_core.html_sanitize.sanitize_rich_text"
+AFTER_SUBMIT_HOOK = "platform_core.html_sanitize.sanitize_rich_text_after_submit"
 # Each value carries active content. None of these words may reach the database.
 HARMFUL_VALUES = (
 	"<p>hello</p><script>alert(1)</script>",
@@ -40,6 +41,9 @@ def _assert_clean(test, saved_html, source):
 class TestHtmlSanitizeHook(IntegrationTestCase):
 	def test_hook_runs_for_every_doctype(self):
 		self.assertIn(SANITIZE_HOOK, hooks.doc_events["*"]["validate"])
+
+	def test_hook_runs_on_update_after_submit(self):
+		self.assertIn(AFTER_SUBMIT_HOOK, hooks.doc_events["*"]["before_update_after_submit"])
 
 
 class TestRichText(IntegrationTestCase):
@@ -118,3 +122,120 @@ class TestEmail(IntegrationTestCase):
 				)
 				saved = frappe.db.get_value("Communication", email["name"], "content")
 				_assert_clean(self, saved, "Communication")
+
+
+SUBMIT_ROW_DOCTYPE = "Sanitize Submit Row"
+SUBMIT_DOCTYPE = "Sanitize Submit Document"
+# Text without an HTML tag. The hook must save it as written.
+PLAIN_VALUES = ("a > b", "1 < 2 & 3 > 2", "Tom & Jerry")
+
+
+def _create_doctype(doctype_name, fields, **options):
+	if frappe.db.exists("DocType", doctype_name):
+		return
+	frappe.get_doc(
+		{
+			"doctype": "DocType",
+			"name": doctype_name,
+			"module": "Custom",
+			"custom": 1,
+			"fields": fields,
+			"permissions": [{"role": "System Manager", "read": 1, "write": 1, "create": 1, "submit": 1}],
+			**options,
+		}
+	).insert(ignore_permissions=True)
+
+
+def _delete_submit_doctypes():
+	for doctype_name in (SUBMIT_DOCTYPE, SUBMIT_ROW_DOCTYPE):
+		frappe.delete_doc("DocType", doctype_name, force=True, ignore_missing=True)
+	frappe.db.commit()
+
+
+class TestSubmittedDocument(IntegrationTestCase):
+	"""The submit path: `validate` hooks run while docstatus is already 1."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.addClassCleanup(_delete_submit_doctypes)
+		_create_doctype(
+			SUBMIT_ROW_DOCTYPE,
+			[{"fieldname": "row_body", "label": "Row Body", "fieldtype": "Text Editor"}],
+			istable=1,
+		)
+		_create_doctype(
+			SUBMIT_DOCTYPE,
+			[
+				{"fieldname": "body", "label": "Body", "fieldtype": "Text Editor"},
+				{
+					"fieldname": "later_note",
+					"label": "Later Note",
+					"fieldtype": "Text Editor",
+					"allow_on_submit": 1,
+				},
+				{
+					"fieldname": "rows",
+					"label": "Rows",
+					"fieldtype": "Table",
+					"options": SUBMIT_ROW_DOCTYPE,
+				},
+			],
+			is_submittable=1,
+		)
+
+	def _insert_draft(self, **values):
+		return frappe.get_doc({"doctype": SUBMIT_DOCTYPE, "body": SAFE_VALUE, **values}).insert(
+			ignore_permissions=True
+		)
+
+	def test_value_sent_with_submit_is_cleaned(self):
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				draft = self._insert_draft()
+				frappe.client.submit({**draft.as_dict(), "body": harmful_html})
+				self.assertEqual(frappe.db.get_value(SUBMIT_DOCTYPE, draft.name, "docstatus"), 1)
+				_assert_clean(
+					self, frappe.db.get_value(SUBMIT_DOCTYPE, draft.name, "body"), "frappe.client.submit"
+				)
+
+	def test_document_inserted_as_submitted_is_cleaned(self):
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				submitted = frappe.get_doc(
+					{"doctype": SUBMIT_DOCTYPE, "docstatus": 1, "body": harmful_html}
+				).insert(ignore_permissions=True)
+				_assert_clean(
+					self, frappe.db.get_value(SUBMIT_DOCTYPE, submitted.name, "body"), "submitted insert"
+				)
+
+	def test_child_row_is_cleaned(self):
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				draft = self._insert_draft(rows=[{"row_body": harmful_html}])
+				saved = frappe.db.get_value(SUBMIT_ROW_DOCTYPE, {"parent": draft.name}, "row_body")
+				_assert_clean(self, saved, "child row")
+
+	def test_field_edited_after_submit_is_cleaned(self):
+		submitted = self._insert_draft()
+		submitted.submit()
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				submitted.reload()
+				submitted.later_note = harmful_html
+				submitted.save(ignore_permissions=True)
+				_assert_clean(
+					self,
+					frappe.db.get_value(SUBMIT_DOCTYPE, submitted.name, "later_note"),
+					"update after submit",
+				)
+
+
+class TestPlainText(IntegrationTestCase):
+	def test_text_without_html_tag_is_kept(self):
+		for plain_text in PLAIN_VALUES:
+			with self.subTest(plain_text=plain_text):
+				todo = frappe.get_doc({"doctype": "ToDo", "description": plain_text}).insert(
+					ignore_permissions=True
+				)
+				self.assertEqual(frappe.db.get_value("ToDo", todo.name, "description"), plain_text)

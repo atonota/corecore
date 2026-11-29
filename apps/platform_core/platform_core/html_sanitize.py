@@ -9,41 +9,55 @@ This hook cleans every rich text field with `always_sanitize=True`, the same cal
 Communication content is a Text Editor field.
 
 The hook keeps Frappe's own exceptions. A field marked "Ignore XSS Filter" stays as written,
-for example the Web Page HTML that an administrator writes. A submitted or cancelled document
-keeps the fields that cannot change after submit. Plain text fields are not touched: they may
-hold JSON on purpose, and cleaning would change characters such as "<" in it.
+for example the Web Page HTML that an administrator writes. Plain text fields are not touched:
+they may hold JSON on purpose, and cleaning would change characters such as "<" in it.
 
-A value without "<" or ">" is skipped. The cleaner would otherwise turn "&" into "&amp;".
-Server code that sets `flags.ignore_validate` or writes with `db_set` skips this hook, like
+Frappe skips the fields of a submitted document that cannot change after submit. This hook
+does not copy that rule. The `validate` hook also runs while a document is being submitted, and
+docstatus is already 1 at that moment. A client can send a new field value with
+`frappe.client.submit`, so every rich text field is cleaned on save and on submit.
+`validate` does not run when a submitted document is edited. `sanitize_rich_text_after_submit`
+covers that path. It cleans only "Allow on Submit" fields, the only ones that may change there.
+
+A value without an HTML tag is skipped, as in Frappe. The cleaner would otherwise turn
+"a > b" into "a &gt; b". A JSON value with a tag in it is cleaned.
+Server code that sets `flags.ignore_validate` or writes with `db_set` skips these hooks, like
 every other validate hook.
 """
 
 import frappe
-from frappe.utils.html_utils import sanitize_html
+from frappe.utils.html_utils import has_html_tags, sanitize_html
 
 RICH_TEXT_FIELDTYPES = ("Text Editor", "HTML Editor")
 
 
 def sanitize_rich_text(doc, method=None):
 	"""doc_events["*"]["validate"]: clean rich text fields of the document and its rows."""
+	_sanitize_with_rows(doc, only_allow_on_submit=False)
+
+
+def sanitize_rich_text_after_submit(doc, method=None):
+	"""doc_events["*"]["before_update_after_submit"]: clean the fields that may still change."""
+	_sanitize_with_rows(doc, only_allow_on_submit=True)
+
+
+def _sanitize_with_rows(doc, only_allow_on_submit):
 	# Like Frappe's own cleaning: app install writes trusted fixture data.
 	if frappe.flags.in_install:
 		return
-	_sanitize_document(doc, doc)
+	_sanitize_document(doc, only_allow_on_submit)
 	for row in doc.get_all_children():
-		_sanitize_document(row, doc)
+		_sanitize_document(row, only_allow_on_submit)
 
 
-def _sanitize_document(doc, parent):
+def _sanitize_document(doc, only_allow_on_submit):
 	for df in doc.meta.get("fields", {"fieldtype": ("in", RICH_TEXT_FIELDTYPES)}):
 		if df.get("ignore_xss_filter"):
 			continue
-		if parent.docstatus.is_cancelled() or (
-			parent.docstatus.is_submitted() and not df.get("allow_on_submit")
-		):
+		if only_allow_on_submit and not df.get("allow_on_submit"):
 			continue
 		field_html = doc.get(df.fieldname)
-		if not isinstance(field_html, str) or ("<" not in field_html and ">" not in field_html):
+		if not isinstance(field_html, str) or not has_html_tags(field_html):
 			continue
 		doc.set(
 			df.fieldname,
