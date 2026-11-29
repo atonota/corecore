@@ -12,6 +12,14 @@ that step and can run again:
   ``trustEmail`` must be off, the broker flows must be the fixed ones, and the provider must require
   the ``email_verified`` claim. A provider without the claim needs a valid exception record from
   the exceptions file. Otherwise the command stops with an error. It does not close the provider.
+- With a membership roles file, the command gives the ``enterprise-sso-required`` realm role to
+  the users the file names (G-160). Users are found by their Keycloak user id only. The file may
+  carry no other role. One realm serves every tenant site, so the file also names its source
+  organisations by their Keycloak organisation id (AJA-391). The operator passes the expected
+  organisation ids from the Press team; a file that names another organisation is refused. The
+  command gives the role only to members of those organisations. It takes the role back only from
+  holders who are members of those organisations and of no other organisation. A file without
+  source organisations stops the command before any write.
 - Nothing is deleted. No secret is printed.
 
 By default only a local development Keycloak is accepted. A remote Keycloak needs https and an
@@ -43,6 +51,11 @@ RULES_PATH = BACKEND_DIR / "apps" / "platform_core" / "platform_core" / "identit
 # Generic provider types. Every other type in the registry is a social platform type.
 GENERIC_PROVIDER_IDS = frozenset({"oidc", "keycloak-oidc", "saml"})
 EXCEPTION_ACTION = "not-in-registry-exception"
+# Realm roles that the membership file may give or take (G-160). Every other role stays as it is.
+MANAGED_REALM_ROLES = frozenset({platforms.ENTERPRISE_SSO_ROLE})
+ROLE_ENTRY_FIELDS = frozenset({"subject", "realm_roles"})
+ROLES_FILE_FIELDS = frozenset({"organizations", "entries"})
+ROLE_PAGE = 100
 
 
 class ApplyError(RuntimeError):
@@ -85,6 +98,150 @@ def read_exceptions(path: Path) -> list[dict]:
             raise ApplyError("The exceptions file must name each provider once: duplicate_provider.",
                              "duplicate_provider")
     return value
+
+
+def checked_roles_file(roles_document: object) -> dict:
+    """Check the form of a membership roles file and return it (G-160, AJA-391).
+
+    The file is ``{"organizations": [...], "entries": [...]}``. ``organizations`` names the source
+    organisations of one tenant site by their Keycloak organisation id. ``entries`` names users only
+    by the Keycloak user id (the token's ``sub``). The file holds no e-mail. A file without source
+    organisations, the old list form included, is refused: it would take the role back realm-wide.
+    """
+    if not isinstance(roles_document, dict) or not roles_document.get("organizations"):
+        raise ApplyError("The realm roles file names no source organisation: organizations_missing.",
+                         "organizations_missing")
+    if set(roles_document) != ROLES_FILE_FIELDS:
+        raise ApplyError("The realm roles file holds only organizations and entries.", "invalid_roles_file")
+    organizations = roles_document["organizations"]
+    if (not isinstance(organizations, list)
+            or not all(isinstance(organization_id, str) and organization_id
+                       for organization_id in organizations)
+            or len(set(organizations)) != len(organizations)):
+        raise ApplyError("The source organisations are a list of distinct Keycloak organisation ids.",
+                         "invalid_roles_file")
+    entries = roles_document["entries"]
+    if not isinstance(entries, list):
+        raise ApplyError("The realm roles file must hold a list of entries.", "invalid_roles_file")
+    seen = set()
+    for entry in entries:
+        if (not isinstance(entry, dict) or set(entry) != ROLE_ENTRY_FIELDS
+                or not isinstance(entry["subject"], str) or not entry["subject"]
+                or not isinstance(entry["realm_roles"], list)
+                or not all(isinstance(role, str) for role in entry["realm_roles"])):
+            raise ApplyError("Each realm roles entry holds only a subject and a list of roles.", "invalid_roles_file")
+        if entry["subject"] in seen:
+            raise ApplyError("The realm roles file must name each user once: duplicate_user.", "duplicate_user")
+        seen.add(entry["subject"])
+    return roles_document
+
+
+def read_realm_roles(path: Path) -> dict:
+    """Read the membership roles file that the sync step writes. See ``checked_roles_file``."""
+    try:
+        roles_document = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ApplyError("The realm roles file cannot be read as JSON.", "invalid_roles_file") from None
+    return checked_roles_file(roles_document)
+
+
+def _user_ids(call: Callable, path: str, what: str) -> set[str]:
+    """The ids of a paged Keycloak user list, such as role holders or organisation members."""
+    found: set[str] = set()
+    first = 0
+    while True:
+        status, page = call("GET", f"{path}?first={first}&max={ROLE_PAGE}")
+        if status != 200 or not isinstance(page, list):
+            raise ApplyError(f"Reading the {what} failed. HTTP {status}.")
+        found.update(_row_id(row, what) for row in page)
+        if len(page) < ROLE_PAGE:
+            return found
+        first += ROLE_PAGE
+
+
+def _row_id(row: object, what: str) -> str:
+    if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
+        raise ApplyError(f"Reading the {what} failed: a row has no id.")
+    return row["id"]
+
+
+def _member_organizations(call: Callable, subject: str) -> set[str]:
+    what = "organisations of a role holder"
+    status, rows = call("GET", f"/organizations/members/{_quoted(subject)}/organizations")
+    if status != 200 or not isinstance(rows, list):
+        raise ApplyError(f"Reading the {what} failed. HTTP {status}.")
+    return {_row_id(row, what) for row in rows}
+
+
+def apply_realm_roles(call: Callable, document: Mapping, allowed_organizations: Sequence[str]) -> list[dict]:
+    """Give every managed realm role to the users the file names; take it back inside the tenant.
+
+    ``allowed_organizations`` comes from the operator, not from the file: the Keycloak organisation
+    ids of the tenant's Press team. The tenant writes its own organisation records, so a file that
+    names any other organisation is refused (AJA-391). A user named in the file must be a member of
+    a source organisation; then the user gets the role. A holder who is no longer named loses it only when the
+    holder is a member of a source organisation of the file and of no other organisation. A member
+    of another tenant keeps the role (AJA-368, AJA-391). Membership is read from the Keycloak
+    organisation members list. Users are found by their Keycloak user id only, never by e-mail, so
+    a second account with the same e-mail gets nothing. Every check runs before the first write.
+    Returns one report line per role with counts; no user id is printed.
+    """
+    checked = checked_roles_file(document)
+    sources = set(checked["organizations"])
+    allowed = {organization_id for organization_id in allowed_organizations or ()
+               if isinstance(organization_id, str) and organization_id}
+    if not allowed:
+        raise ApplyError("No expected organisation was given: organizations_missing.", "organizations_missing")
+    if not sources <= allowed:
+        raise ApplyError("The realm roles file names an organisation of another tenant: organization_not_allowed.",
+                         "organization_not_allowed")
+    wanted: dict[str, set[str]] = {role: set() for role in sorted(MANAGED_REALM_ROLES)}
+    for entry in checked["entries"]:
+        for role in entry["realm_roles"]:
+            if role not in MANAGED_REALM_ROLES:
+                raise ApplyError("The realm roles file names a role that membership does not own.",
+                                 "role_not_managed")
+            wanted[role].add(entry["subject"])
+    representations = {}
+    for role in wanted:
+        status, representation = call("GET", f"/roles/{_quoted(role)}")
+        if status != 200 or not representation:
+            raise ApplyError(f"The realm role {role} is missing: role_missing.", "role_missing")
+        representations[role] = representation
+    for organization in sorted(sources):
+        status, _ = call("GET", f"/organizations/{_quoted(organization)}")
+        if status != 200:
+            raise ApplyError(f"A source organisation is not in Keycloak. HTTP {status}.", "unknown_organization")
+    for subject in sorted(set().union(*wanted.values())):
+        status, _ = call("GET", f"/users/{_quoted(subject)}")
+        if status != 200:
+            raise ApplyError(f"A user in the realm roles file is not in Keycloak. HTTP {status}.", "unknown_user")
+    members: set[str] = set()
+    for organization in sorted(sources):
+        members |= _user_ids(call, f"/organizations/{_quoted(organization)}/members", "organisation members")
+    # A tenant file may not give the role to a user of another tenant.
+    if not set().union(*wanted.values()) <= members:
+        raise ApplyError("A user in the realm roles file is not a member of its organisations: subject_not_member.",
+                         "subject_not_member")
+    plans = []
+    for role, subjects in wanted.items():
+        holders = _user_ids(call, f"/roles/{_quoted(role)}/users", f"holders of role {role}")
+        # Only a holder inside the tenant may lose the role. A holder who is also a member of an
+        # organisation outside the file keeps it: that organisation may still require it.
+        removable = sorted(
+            subject for subject in (holders - subjects) & members
+            if _member_organizations(call, subject) <= sources
+        )
+        plans.append((role, sorted(subjects - holders), removable, len(subjects & holders)))
+    report = []
+    for role, added, removed, kept in plans:
+        for method, users in (("POST", added), ("DELETE", removed)):
+            for subject in users:
+                status, _ = call(method, f"/users/{_quoted(subject)}/role-mappings/realm", [representations[role]])
+                if status not in (200, 204):
+                    raise ApplyError(f"Writing role {role} failed. HTTP {status}.")
+        report.append({"role": role, "added": len(added), "removed": len(removed), "kept": kept})
+    return report
 
 
 def social_names(registry: Sequence[Platform], rules: ModuleType | None = None) -> tuple[set[str], set[str]]:
@@ -274,8 +431,11 @@ __all__ = [
     "ApplyError",
     "RegistryError",
     "admin_caller",
+    "apply_realm_roles",
     "apply_registry",
     "checked_keycloak_url",
+    "checked_roles_file",
     "load_enterprise_rules",
     "read_exceptions",
+    "read_realm_roles",
 ]
