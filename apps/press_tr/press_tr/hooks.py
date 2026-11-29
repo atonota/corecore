@@ -302,4 +302,7 @@ doc_events = {
 }
 extend_doctype_class = {"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"]}
 
-ai_write_closed_doctypes = ["PTR Identity Link", "PTR Keycloak Session"]
+# G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
+scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
+
+ai_write_closed_doctypes = ["PTR Identity Link", "PTR Keycloak Session", "PTR Exchange Rate"]

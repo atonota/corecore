@@ -14,6 +14,14 @@
   code: ptr_keycloak_session
   doctype: PTR Keycloak Session
   definition_tr: Bu kayıt Press oturumunu Keycloak oturumuyla eşler.
+- term_tr: Press faturalama
+  code: press_billing
+  scope: press_tr module
+  definition_tr: Bu modül Press faturalamasına ait kayıtları tutar.
+- term_tr: Press döviz kuru
+  code: ptr_exchange_rate
+  doctype: PTR Exchange Rate
+  definition_tr: Bu kayıt günlük dolar ve Türk lirası kurunu saklar.
 - term_tr: Keycloak kuruluş kimliği
   code: custom_ptr_keycloak_org_id
   scope: Team Custom Field
