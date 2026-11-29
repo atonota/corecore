@@ -57,5 +57,5 @@ PO iş tanımına şu bilgileri yazar:
 - Test, yetkisiz kullanıcının seçilen kaydı değiştiremediğini doğrular.
 - QA, yani işi deneyen kişi, G-4 sonucunu inceleme yorumuna yazar.
 
-Geliştirici kuralları [ilk yorumunda](developer-first-comment.md) belirtir. PO işi kapatırken [“Bitti” tanımını](definition-of-done.md) kullanır.
+Geliştirici kuralları [ilk yorumunda](developer-first-comment.md) belirtir. PO işi kapatırken kabul ölçütünü denetler.
 

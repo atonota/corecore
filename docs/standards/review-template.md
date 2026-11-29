@@ -2,7 +2,7 @@
 
 QA, işi deneyen kişidir. Committer, dalı inceleyen ve birleştirme kararını yazan kişidir. QA ve Committer kendi inceleme yorumlarında kural uyum listesini doldurur. Yalnız Committer birleştirir.
 
-PR, bir dalı başka bir dala katma isteğidir. CI, GitHub'ın her PR için koştuğu otomatik denetimdir. ProPR, PR'ları inceleyen uygulamadır. Karar betiği isterse ProPR PR'ı birleştirir.
+PR, bir dalı başka bir dala katma isteğidir. CI, GitHub'ın her PR için koştuğu otomatik denetimdir. ProPR, PR'ları inceleyen uygulamadır. Bu depo ProPR'a bağlı değildir. PR'ı karar betiğinin yazdığı komutla Committer birleştirir.
 
 ## İnceleme adımları
 
@@ -41,7 +41,7 @@ Bu akış AJA-1548 kararından gelir. Her iş şu 7 adımla ilerler:
 
 ## Birleştirme kuralı
 
-Bu bölüm `kurallar.md` 1.0.1 sürümünden gelir. Kural dosyası `/Users/w6x/Documents/metaops/birlestirme/kurallar.md` yolundadır. Kullanıcı kuralları 29 Kasım 2026 Pazar günü onayladı.
+Bu bölüm `kurallar.md` 1.0.2 sürümünden gelir. Kural dosyası `/Users/w6x/Documents/metaops/birlestirme/kurallar.md` yolundadır. Kullanıcı kuralları 29 Kasım 2026 Pazar günü onayladı.
 
 Yalnız Committer birleştirir. Committer karar betiğinin yazdığı komutu aynen çalıştırır. Betiği şu komutla çalıştırın:
 
@@ -49,7 +49,6 @@ Yalnız Committer birleştirir. Committer karar betiğinin yazdığı komutu ayn
 python3 -I /Users/w6x/Documents/metaops/birlestirme/pr_karar.py <sahip/depo> --pr <numara>
 ```
 
-- Betik "ProPR ile birleştir" derse Committer birleştirmeyi ProPR'a yaptırır.
 - Betik "gh ile birleştir" derse Committer betiğin yazdığı `gh` komutunu çalıştırır.
 - Betik "dalı güncelle" derse dal yerelde `git merge origin/main` ile güncellenir. GitHub'ın "Update branch" düğmesi kullanılmaz.
 - Betik başka bir rol yazarsa iş o role verilir.
@@ -106,22 +105,14 @@ Committer aynı aykırılığı kendi yorumuna yazar. Committer bu PR'ı birleş
 
 ## Otomatik denetimin sınırı
 
-`tests/consistency.spec.ts` beş süreç belgesinin varlığını denetler. Test, somut örnek başlıklarını da denetler. Kullanılan kural kodlarının kaynakta tanımlı olduğunu doğrular. Test, görev yorumlarını veya gerçek kod uyumunu denetlemez.
+`deploy/tests/test_review_template.py` bu şablonu ve süreç belgelerini denetler. Test, belgelerdeki bağlantıların depoda var olan dosyaya gittiğini doğrular. Test, görev yorumlarını veya gerçek kod uyumunu denetlemez.
 
 QA ve Committer gerçek uyumu ayrıca inceler. Yalnız testin geçmesi birleştirme onayı değildir.
 
-Depo kökünde önce siteyi derleyin:
+Depo kökünde şu komutu çalıştırın:
 
 ```bash
-npm run build
+python3 -I -m unittest discover -s deploy/tests -p test_review_template.py
 ```
 
-Ardından beş belgeyi denetleyin:
-
-```bash
-npm run test:e2e -- tests/consistency.spec.ts --project=chromium \
-  --grep "rule process document"
-```
-
-Bu denetim tarayıcı açmaz. Komuttaki `chromium` seçimi yalnız test grubunu belirler.
-
+CI aynı klasörü `deploy-tests` denetiminde koşar.
