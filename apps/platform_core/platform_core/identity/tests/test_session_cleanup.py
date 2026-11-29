@@ -94,6 +94,20 @@ class TestSessionCleanup(FrappeAPITestCase):
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		self.assert_cleaned(frappe_sid)
 
+	def test_back_channel_logout_clears_v1_and_v2_bootstrap_cache(self):
+		self.sign_in(self.client)
+		keys = ("platform_core:shell:bootstrap:v1:generation:scope", BOOTSTRAP_KEY)
+		for key in keys:
+			frappe.cache.set_value(key, {"user": h.AYSE}, user=h.AYSE, expires_in_sec=60)
+			self.addCleanup(frappe.cache.delete_value, key, user=h.AYSE)
+			self.assertIsNotNone(read(key, user=h.AYSE))
+
+		response = self.back_channel(h.logout_payload(sub="sub-ayse", sid=SID))
+
+		self.assertEqual(response.json["message"], {"closed_sessions": 1}, response.data[:300])
+		for key in keys:
+			self.assertIsNone(read(key, user=h.AYSE), key)
+
 	def test_logout_clears_the_key_written_by_get_bootstrap(self):
 		frappe_sid = self.sign_in(self.client)
 		self.build_real_bootstrap(h.AYSE)

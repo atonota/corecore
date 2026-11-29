@@ -6,7 +6,8 @@ from uuid import uuid4
 import frappe
 
 VERSION_KEY = "platform_core:shell:permission_version"
-BOOTSTRAP_KEY_PREFIX = "platform_core:shell:bootstrap:v2:"
+_BOOTSTRAP_NAMESPACE = "platform_core:shell:bootstrap:"
+BOOTSTRAP_KEY_PREFIX = f"{_BOOTSTRAP_NAMESPACE}v2:"
 # Redis KEYS patterns treat these characters as wildcards. A user name may contain them.
 GLOB_CHARACTERS = re.compile(r"([\\*?\[\]])")
 
@@ -43,7 +44,7 @@ def forget_user_bootstrap(user: str) -> None:
 	"""
 	if not user:
 		return
-	key_prefix = frappe.cache.make_key(BOOTSTRAP_KEY_PREFIX, user=user).decode()
+	key_prefix = frappe.cache.make_key(_BOOTSTRAP_NAMESPACE, user=user).decode()
 	pattern = GLOB_CHARACTERS.sub(r"\\\1", key_prefix)
 	keys = frappe.cache.get_keys(pattern, shared=True)
 	frappe.cache.delete_value(keys, make_keys=False)
