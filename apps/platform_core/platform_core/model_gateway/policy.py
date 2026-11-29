@@ -37,7 +37,7 @@ def _mask_cards(text):
 	spans = []
 	for run in NUMBER_RUN.finditer(text):
 		group = run.group()
-		separators = [item.start() for item in re.finditer(r"[ -]", group)]
+		separators = [separator.start() for separator in re.finditer(r"[ -]", group)]
 		starts = [0, *(index + 1 for index in separators)]
 		ends = [*separators, len(group)]
 		for start in starts:
@@ -66,9 +66,9 @@ def _mask_metadata(value):
 	if isinstance(value, dict):
 		if any(not isinstance(key, str) or _mask(key) != key for key in value):
 			raise Denied(403, "data_policy_denied")
-		return {key: _mask_metadata(item) for key, item in value.items()}
+		return {key: _mask_metadata(entry) for key, entry in value.items()}
 	if isinstance(value, list):
-		return [_mask_metadata(item) for item in value]
+		return [_mask_metadata(entry) for entry in value]
 	if isinstance(value, str):
 		return _mask(value)
 	if type(value) in (int, float):
@@ -94,7 +94,7 @@ class Request:
 
 	def masked(self):
 		return Request(
-			[{**item, "content": _mask(item["content"])} for item in self.messages],
+			[{**message, "content": _mask(message["content"])} for message in self.messages],
 			_mask_metadata(self.tools),
 			_mask_metadata(self.schema),
 			self.limit,

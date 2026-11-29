@@ -84,13 +84,13 @@ class UsageSummaryTests(unittest.TestCase):
 			patch.object(ledger, "_usage", return_value=rows) as query,
 			patch.object(usage, "now_datetime", return_value=datetime(2026, 11, 23)),
 		):
-			result = usage.summary()
-		usd = next(row for row in result["team"] if row["currency"] == "USD")
+			summary = usage.summary()
+		usd = next(row for row in summary["team"] if row["currency"] == "USD")
 		self.assertEqual(usd["cost"], "0.300000003")
 		self.assertEqual(usd["reserved_cost"], "9")
 		self.assertEqual(usd["cost_unknown"], 1)
-		self.assertEqual(len(result["users"]), 3)
-		self.assertEqual(len(result["accounts"]), 2)
+		self.assertEqual(len(summary["users"]), 3)
+		self.assertEqual(len(summary["accounts"]), 2)
 		self.assertEqual(
 			query.call_args.args[0]["attempted_at"],
 			["between", [datetime(2026, 11, 1), datetime(2026, 11, 23)]],

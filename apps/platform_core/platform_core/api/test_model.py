@@ -99,10 +99,10 @@ class TestModelHTTP(unittest.TestCase):
 		self.assertEqual(self.complete("manager").status_code, 200)
 		response = self._maintenance("manager", "usage_summary", {})
 		self.assertEqual(response.status_code, 200)
-		result = response.json()["message"]
-		self.assertGreater(sum(row["requests"] for row in result["team"]), 0)
-		self.assertTrue(result["users"])
-		self.assertTrue(result["accounts"])
+		summary = response.json()["message"]
+		self.assertGreater(sum(row["requests"] for row in summary["team"]), 0)
+		self.assertTrue(summary["users"])
+		self.assertTrue(summary["accounts"])
 
 	def test_usage_summary_respects_manager_account_permissions(self):
 		self.assertEqual(self.complete("manager").status_code, 200)
@@ -120,9 +120,9 @@ class TestModelHTTP(unittest.TestCase):
 		try:
 			response = self._maintenance("manager", "usage_summary", {})
 			self.assertEqual(response.status_code, 200)
-			result = response.json()["message"]
-			self.assertEqual({row["account"] for row in result["accounts"]}, {self.fixture["first_account"]})
-			self.assertEqual(sum(row["requests"] for row in result["team"]), 1)
+			summary = response.json()["message"]
+			self.assertEqual({row["account"] for row in summary["accounts"]}, {self.fixture["first_account"]})
+			self.assertEqual(sum(row["requests"] for row in summary["team"]), 1)
 		finally:
 			frappe.delete_doc("User Permission", permission.name)
 			frappe.clear_cache(user=user)
@@ -843,8 +843,8 @@ class TestModelHTTP(unittest.TestCase):
 		current_user = frappe.session.user
 		try:
 			frappe.set_user(self.fixture["users"]["authorized"])
-			result = gateway.complete(route, messages, [], None, 12)
-			self.assertEqual(result["api"], self.fixture["second_api"])
+			completion = gateway.complete(route, messages, [], None, 12)
+			self.assertEqual(completion["api"], self.fixture["second_api"])
 			frappe.set_user("Guest")
 			with self.assertRaises(policy.Denied):
 				gateway.complete(route, messages, [], None, 12)

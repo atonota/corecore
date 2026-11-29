@@ -23,17 +23,17 @@ class OutboundPrivacyTests(unittest.TestCase):
 		masked = policy._mask("4111 1111 1111 1111 12345678901")
 		# Overlapping sensitive spans may share a marker. The contract forbids raw
 		# values and card fragments; it does not specify the number of markers.
-		for value in ("4111", "1111", "12345678901"):
-			self.assertNotIn(value, masked)
+		for fragment in ("4111", "1111", "12345678901"):
+			self.assertNotIn(fragment, masked)
 		self.assertEqual(policy._mask("4111 1111 1111 1111 123"), "[REDACTED] 123")
 
 	def test_numeric_personal_data_is_rejected_before_reservation_or_dispatch(self):
-		for value in (12345678901, 12345678901.0):
-			with self.subTest(value_type=type(value).__name__):
+		for number in (12345678901, 12345678901.0):
+			with self.subTest(value_type=type(number).__name__):
 				request = policy.parse(
 					[{"role": "user", "content": "Use the schema."}],
 					[],
-					{"type": "number", "const": value},
+					{"type": "number", "const": number},
 					8,
 				)
 				with (
@@ -82,9 +82,9 @@ class OutboundPrivacyTests(unittest.TestCase):
 			gateway._dispatch(None, [target], request, float("inf"))
 		self.assertEqual(send.call_count, 1)
 		payload = json.dumps(send.call_args.kwargs["json"])
-		for value in ("member@example.test", "+90 532 123 45 67", "12345678901"):
-			self.assertNotIn(value, payload)
-			self.assertNotIn(value, repr(finish.call_args))
+		for secret in ("member@example.test", "+90 532 123 45 67", "12345678901"):
+			self.assertNotIn(secret, payload)
+			self.assertNotIn(secret, repr(finish.call_args))
 		self.assertIn("[REDACTED]", payload)
 		self.assertNotIn(raw, repr(reserve.call_args))
 		self.assertEqual(request.messages[0]["content"], raw)
@@ -95,7 +95,7 @@ class CreditSettlementTests(unittest.TestCase):
 		row = {"name": "usage-1", "result": "pending"}
 
 		def settle(doctype, filters, values):
-			if all(row.get(key) == value for key, value in filters.items()):
+			if all(row.get(key) == expected for key, expected in filters.items()):
 				row.update(values)
 
 		db = Mock(set_value=settle)

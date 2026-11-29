@@ -79,7 +79,7 @@ def _add(groups, key, row):
 
 
 def _rows(groups, dimension=None):
-	result = []
+	rows = []
 	for key, total in sorted(groups.items()):
 		row = {
 			**total,
@@ -88,8 +88,8 @@ def _rows(groups, dimension=None):
 		}
 		if dimension:
 			row[dimension] = key[0]
-		result.append(row)
-	return result
+		rows.append(row)
+	return rows
 
 
 def summary() -> UsageSummary:
