@@ -243,6 +243,9 @@ class PlanFileTest(unittest.TestCase):
             "text price": lambda d: d["plans"][0].update(monthlyUsd="400"),
             "priced enterprise": lambda d: d["plans"][2].update(monthlyUsd=1),
             "enterprise without text": lambda d: d["plans"][2].update(priceText=None),
+            "self-service enterprise": lambda d: d["plans"][2].update(
+                selfService=True, monthlyUsd=1, priceText=None
+            ),
             "extra key": lambda d: d["plans"][0].update(discount=1),
             "twice": lambda d: d["plans"].append(dict(d["plans"][0])),
         }
