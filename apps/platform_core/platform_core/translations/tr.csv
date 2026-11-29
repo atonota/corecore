@@ -1017,3 +1017,4 @@ Help links must use HTTPS or a same-site relative path.,Yardım bağlantıların
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
+Contact us for pricing.,Fiyat için bize ulaşın,platform_core.identity

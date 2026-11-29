@@ -1448,6 +1448,10 @@ paths:
         - `membership`: the user is enabled and is a `System User` of this tenant site.
 
         Evidence collected in one request holds for that request only.
+
+        The `open-paid-plan` action is judged per plan, so ask `open_paid_plan` for it.
+        This endpoint does not know the plan. It never gives the plan's `pricing-decision` proof.
+        So for `open-paid-plan` this endpoint never answers `ready`. It names `pricing` among the reasons.
         The final step of an action collects it again (see `open_paid_plan`).
 
         The result has one of three states:
@@ -1531,7 +1535,7 @@ paths:
         | --- | --- | --- |
         | `starter` | In `plans.json` | The customer |
         | `growth` | In `plans.json` | The customer |
-        | `enterprise` | No price. The screen says "Fiyat için bize ulaşın". | A person, not this endpoint |
+        | `enterprise` | No price. The screen text is "Contact us for pricing." (Turkish: "Fiyat için bize ulaşın"). | A person, not this endpoint |
 
         The order of checks is:
 
@@ -1544,6 +1548,7 @@ paths:
         6. The server needs a membership proof and a payment card proof (Team Tier table).
            A missing proof is refused with the reason `membership` or `payment-card`.
         7. The final check runs the same checks again. A changed plan or policy file gives `policy-changed`.
+        8. A plan file that cannot be read or breaks a rule keeps the gate closed: 403 with the reason `plan-file-invalid`.
 
         **No paid plan opens today.** The server has no payment card source yet, because there is no Team Tier code.
         So the server never holds a `payment-card` proof, and every customer is refused with `payment-card`.
@@ -1562,7 +1567,7 @@ paths:
             schema:
               $ref: "#/components/schemas/AtonotaPaidPlanRequest"
             examples:
-              baslangic:
+              starter:
                 summary: Ask for the Starter plan.
                 value: {plan: starter}
       responses:
@@ -1589,11 +1594,11 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
               examples:
-                kart_yok:
+                no_card:
                   value:
                     exc_type: ActionRefused
                     exception: "platform_core.identity.atonota.decision_api.ActionRefused: The action open-paid-plan is not allowed now (denied: payment-card)."
-                kurumsal:
+                enterprise:
                   value:
                     exc_type: ActionRefused
                     exception: "platform_core.identity.atonota.decision_api.ActionRefused: The action open-paid-plan is not allowed now (denied: not-self-service)."

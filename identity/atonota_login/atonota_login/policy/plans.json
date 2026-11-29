@@ -3,6 +3,6 @@
   "plans": [
     {"id": "starter", "monthlyUsd": 400, "selfService": true, "priceText": null},
     {"id": "growth", "monthlyUsd": 750, "selfService": true, "priceText": null},
-    {"id": "enterprise", "monthlyUsd": null, "selfService": false, "priceText": "Fiyat için bize ulaşın"}
+    {"id": "enterprise", "monthlyUsd": null, "selfService": false, "priceText": "Contact us for pricing."}
   ]
 }

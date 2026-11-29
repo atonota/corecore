@@ -124,8 +124,18 @@ def _judge(action_id: str, user: str) -> decision.Result:
 	return result
 
 
+PLAN_FILE_INVALID = "plan-file-invalid"
+
+
 def _load_plans() -> plans.Plans:
-	return plans.load_plans()
+	"""The plan file. A file that cannot be read or breaks a rule keeps the gate closed (403)."""
+	try:
+		return plans.load_plans()
+	except (plans.PlanError, OSError):
+		_refuse_at_final_check(
+			plans.ACTION, decision.Result(decision.DENIED, plans.ACTION, "", (PLAN_FILE_INVALID,))
+		)
+		raise  # _refuse_at_final_check always throws; this line is never reached.
 
 
 def _judge_plan(plan_id: str, user: str) -> decision.Result:

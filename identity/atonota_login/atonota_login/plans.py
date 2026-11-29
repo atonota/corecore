@@ -4,8 +4,9 @@
 The plan decision (AJA-18) is kept in ``policy/plans.json``:
 
 - Starter costs 400 US dollars a month. Growth costs 750 US dollars a month.
-- Enterprise has no price. The screen says "Fiyat için bize ulaşın". A person opens an Enterprise
-  tenant, so a customer cannot choose it here.
+- Enterprise has no price. The screen text source is "Contact us for pricing."; the Turkish screen
+  says "Fiyat için bize ulaşın" (translation file). A person opens an Enterprise tenant, so a
+  customer cannot choose it here.
 - Prices are kept in US dollars only. The lira amount belongs to the rate task (AJA-581).
 
 ``judge`` checks the plan first. Then it asks the action policy (``decision.py``), which needs
@@ -94,6 +95,8 @@ def load_plans(path: Path = PLANS_FILE) -> Plans:
         plan_file = json.loads(Path(path).read_text(encoding="utf-8"))
     except ValueError as error:
         raise PlanError(f"The plan file is not valid JSON ({error.__class__.__name__}).") from None
+    except OSError as error:
+        raise PlanError(f"The plan file cannot be read ({error.__class__.__name__}).") from None
     return Plans(plan_file)
 
 
@@ -113,22 +116,29 @@ def judge(
     subject = plan.id
     if not plan.self_service:
         return decision.Result(decision.DENIED, ACTION, version, ("not-self-service",), subject=subject)
+    if not isinstance(evidence, Mapping):
+        return decision.Result(decision.DENIED, ACTION, version, ("bad-evidence",), subject=subject)
+    # A caller's own pricing proof is dropped. The server gives it only for a plan with a price.
+    server = {key: proof for key, proof in evidence.items() if key != PRICING_EVIDENCE}
+    if plan.monthly_usd is not None:
+        server[PRICING_EVIDENCE] = {"status": "valid", "expiresAt": (now + SNAPSHOT).isoformat()}
+    policy_decision = policy.evaluate(ACTION, server, now)
     if plan.monthly_usd is None:
+        # Every empty value gives its task in the same answer: the price first, then empty rules.
         task = {"rule": f"plan-price-{plan.id}", "owner": PRICE_OWNER, "action": ACTION}
+        rule_tasks = (
+            policy_decision.owner_tasks
+            if policy_decision.status == decision.CONFIGURATION_REQUIRED
+            else ()
+        )
         return decision.Result(
             decision.CONFIGURATION_REQUIRED,
             ACTION,
             version,
             ("configuration-required",),
-            (task,),
+            (task, *rule_tasks),
             subject=subject,
         )
-    if not isinstance(evidence, Mapping):
-        return decision.Result(decision.DENIED, ACTION, version, ("bad-evidence",), subject=subject)
-    # A caller's own pricing proof is dropped. The server gives it for this plan only.
-    server = {key: proof for key, proof in evidence.items() if key != PRICING_EVIDENCE}
-    server[PRICING_EVIDENCE] = {"status": "valid", "expiresAt": (now + SNAPSHOT).isoformat()}
-    policy_decision = policy.evaluate(ACTION, server, now)
     return replace(policy_decision, policy_version=version, subject=subject)
 
 

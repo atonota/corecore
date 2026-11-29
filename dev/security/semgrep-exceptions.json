@@ -169,8 +169,8 @@
   "additionalReviews": [
     {
       "scope": "backend/apps/platform_core/platform_core",
-      "sha256": "b433f2fd9955fb980eb2732d55bd94f3894a95959d46b646aea192e1bd1d9ed0",
-      "reviewNote": "Digest refreshed on 27 November 2026 (AJA-1629, independent security review of metafrappe/backend PR 4, G-160). Of the reviewed files only identity/atonota/decision_api.py changed: membership evidence now comes from an active PLT Organization Membership record instead of User.user_type, and the module docstring is shorter. The ToDo insert with ignore_permissions is unchanged and moved from line 108 to line 105. No permission check was removed. All 36 findings were re-reviewed and stay approved. Digest refreshed on 29 November 2026 (AJA-2208). Main was merged into the G-166 paid plan branch. The paid plan gate in api/atonota_login.py and identity/atonota/decision_api.py now sits on top of the G-160 membership change. The open_paid_plan finding stays on line 25 and its reason describes the gate. The owner task finding moved from line 105 to line 115; the call is unchanged. The digest was computed with semgrep_exceptions.source_digest over the listed files, in a copy of this repository placed under backend/, because the paths here still use the backend/ prefix. All 36 findings were re-reviewed and stay approved.",
+      "sha256": "e9a69a2ebaed3047c322f105cf4f5251f009c2edd9b8efeae96ee24a574b5079",
+      "reviewNote": "Digest refreshed on 27 November 2026 (AJA-1629, independent security review of metafrappe/backend PR 4, G-160). Of the reviewed files only identity/atonota/decision_api.py changed: membership evidence now comes from an active PLT Organization Membership record instead of User.user_type, and the module docstring is shorter. The ToDo insert with ignore_permissions is unchanged and moved from line 108 to line 105. No permission check was removed. All 36 findings were re-reviewed and stay approved. Digest refreshed on 29 November 2026 (AJA-2208). Main was merged into the G-166 paid plan branch. The paid plan gate in api/atonota_login.py and identity/atonota/decision_api.py now sits on top of the G-160 membership change. The open_paid_plan finding stays on line 25 and its reason describes the gate. The owner task finding moved from line 105 to line 114, where the matched call starts; the call is unchanged. The same day the ProPR review of PR 63 asked for two more changes in identity/atonota/decision_api.py: an unreadable plan file now refuses with plan-file-invalid instead of a server error, and no ignore_permissions call was added or moved. The digest was computed with semgrep_exceptions.source_digest over the listed files, in a copy of this repository placed under backend/, because the paths here still use the backend/ prefix. All 36 findings were re-reviewed and stay approved.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -260,7 +260,7 @@
           "rule": "frappe-missing-permission",
           "path": "backend/apps/platform_core/platform_core/api/atonota_login.py",
           "line": 25,
-          "reason": "Signed-in session user only; a guest gets PermissionError. The gate checks the plan and the payment card proof. The server has no card source, so no plan is ready. A request that passes the gate gets 409 and writes no record (G-166, AJA-18). No document is chosen by the caller. Re-reviewed on 28 November 2026 (AJA-2208)."
+          "reason": "Signed-in session user only; a guest gets PermissionError. The gate checks the plan and the payment card proof. The server has no card source, so no plan is ready. A request that passes the gate gets 409 and writes no record (G-166, AJA-18). No document is chosen by the caller. Re-reviewed on 28 November 2026 (AJA-2208). Re-reviewed again on 29 November 2026 (AJA-2208): the check and the line are unchanged."
         },
         {
           "rule": "frappe-missing-permission",
@@ -325,8 +325,8 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "backend/apps/platform_core/platform_core/identity/atonota/decision_api.py",
-          "line": 115,
-          "reason": "The server opens one owner task per empty rule for the System Manager role (G-167). The text is built from the policy, not from the request. The calling user needs no ToDo write right. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged. Re-reviewed on 27 November 2026 (AJA-1629): the call is unchanged and moved to line 105. Re-reviewed on 29 November 2026 (AJA-2208): the G-166 plan gate moved this call from line 105 to line 115; the call is unchanged."
+          "line": 114,
+          "reason": "The server opens one owner task per empty rule for the System Manager role (G-167). The text is built from the policy, not from the request. The calling user needs no ToDo write right. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged. Re-reviewed on 27 November 2026 (AJA-1629): the call is unchanged and moved to line 105. Re-reviewed on 29 November 2026 (AJA-2208): the G-166 plan gate moved this call from line 105 to line 114, where the matched call starts; the call is unchanged."
         },
         {
           "rule": "frappe-ignore-permissions",
