@@ -348,6 +348,9 @@ Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `Calen
 - Bazı saatler iki kez yaşanır. Örneğin 25 Ekim 2026 Pazar günü Londra'da 01:30 iki kezdir.
 - Yerel saat iki kez yaşanıyorsa yazan taraf `fold` değerini verir. `fold=0` ilk saattir. `fold=1` ikinci saattir.
 - `fold` verilmezse sunucu yazmayı reddeder. Böylece saklanan an tek kalır.
+- Kod yerel saati saat dilimiyle birlikte de alabilir. Örneğin `ZoneInfo("Europe/London")` ile. Sunucu bu saati de duvar saati sayar. Aynı yaz saati kuralları geçerlidir.
+- Girdinin saat dilimi `time_zone` değerinden farklıysa sunucu `ValueError` verir.
+- Sabit farklı girdi anını korur. Örneğin `+01:00` farklı bir saat doğrudan UTC'ye çevrilir.
 - `fold` yalnız `0` ya da `1` olur. Sunucu öteki değerleri her saatte reddeder. Örneğin `2` ve `True` reddedilir.
 - Saat dilimi dilden ve pazardan ayrıdır. Dil seçmek saat dilimini değiştirmez.
 

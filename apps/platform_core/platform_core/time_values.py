@@ -74,17 +74,24 @@ class CalendarDay:
 def closing_instant(local: datetime, time_zone: str, fold: int | None = None) -> datetime:
 	"""Turn a closing time into one UTC instant.
 
-	A `local` with an offset keeps its instant. A `local` without an offset is read as wall time in `time_zone`.
+	A `local` with a fixed offset keeps its instant. A `local` without an offset is read as wall time
+	in `time_zone`. A `local` with a ZoneInfo is also wall time. Its zone must be `time_zone`.
 	"""
 	if not isinstance(local, datetime):
 		raise ValueError(f"Closing time must be a datetime: {local!r}")
 	if fold is not None and (type(fold) is not int or fold not in (0, 1)):
 		raise ValueError(f"fold must be 0 or 1: {fold!r}")
 	zone = _zone(time_zone)
-	if local.utcoffset() is not None:
+	if isinstance(local.tzinfo, ZoneInfo):
+		# A ZoneInfo value is a wall time. Python would pick its offset from `fold` without a check.
+		if local.tzinfo.key != zone.key:
+			raise ValueError(f"{local.isoformat()} is in {local.tzinfo.key}, not in {time_zone}.")
+		local = local.replace(tzinfo=None)
+	elif local.utcoffset() is not None:
 		return _convert(local, UTC)
-	# A tzinfo that gives no offset makes the value naive for Python. Read it as wall time.
-	local = local.replace(tzinfo=None)
+	else:
+		# A tzinfo that gives no offset makes the value naive for Python. Read it as wall time.
+		local = local.replace(tzinfo=None)
 
 	early = local.replace(tzinfo=zone, fold=0)
 	late = local.replace(tzinfo=zone, fold=1)
