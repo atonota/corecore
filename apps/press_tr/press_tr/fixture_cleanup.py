@@ -20,8 +20,12 @@ stops migrate until the table lists it or ``CLOSED_TEAM_TIERS`` names it.
 Known gaps against Press v0.154.1 rules (documented, not patched here):
 
 - A new team gets a 100 USD limit from ``Team.create_new``, not the Beginner amount. A tier change
-  reads ``amount or 100``, so a Beginner amount of 0 also becomes 100. Both still block every paid
-  plan, because the cheapest paid plan costs 400 USD.
+  reads ``amount or 100``, so a Beginner amount of 0 also becomes 100. This limit does not stop
+  a paid plan. ``Team.can_create_site`` compares the limit with existing subscriptions only and
+  does not add the new plan price. A new team has no subscription, so 100 USD stops no site.
+  ``Site.can_change_plan`` does not read the limit. A team without a card but with credit can
+  open a site on a 750 USD plan. A Growth team with a card can open two 750 USD sites, 1500 USD
+  in total, above its 1000 USD limit. This is a known gap in Press v0.154.1 and it is not closed.
 - ``Invoice.update_team_tier`` needs 3 paid invoices and compares only ``last_invoice_amount``.
   No Press rule reads ``paying_user_since``. The table writes 0 there: the Press fixture brings
   other values back on every migrate, and the Press billing API shows the field to customers as

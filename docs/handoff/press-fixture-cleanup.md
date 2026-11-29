@@ -43,7 +43,13 @@ Bu notlar Press v0.154.1 sürümünün kodundan çıkarıldı.
 
 1. Press yeni ekibe 100 dolar sınır yazar. Press Beginner tutarını burada okumaz.
 2. Düzey değişince Press `amount or 100` kuralını kullanır. Bu yüzden 0 dolar 100 dolar olur.
-3. 100 dolar sınır da ücretli planı engeller. En ucuz ücretli plan 400 dolardır.
+3. 100 dolar sınır ücretli planı durdurmaz. Bu durum Press v0.154.1 ile bilinen bir açıktır. Açık kapatılmadı.
+   - Press `Team.can_create_site` içinde sınırı yalnız mevcut aboneliklerle karşılaştırır.
+   - Press yeni planın fiyatını bu toplama eklemez.
+   - Yeni ekibin aboneliği yoktur. Bu yüzden 100 dolar sınır hiçbir siteyi durdurmaz.
+   - Press `Site.can_change_plan` içinde sınıra hiç bakmaz.
+   - Kartı olmayan ama kredisi olan ekip 750 dolarlık plana site açabilir.
+   - Kartlı Growth ekibi iki tane 750 dolarlık site açabilir. Toplam 1.500 dolar olur. Bu tutar 1.000 dolarlık sınırı aşar.
 4. Sınır gerçekten 0 olsaydı Press deneme sitesini de engellerdi. Press `sınır <= toplam` denetimi yapar. 0 dolar 0 dolara eşittir.
 5. Press düzeyi `update_team_tier` kuralıyla yükseltir. Kural 3 ödenmiş fatura ister. Kural yalnız son fatura tutarına bakar.
 6. Kural `paying_user_since` alanını okumaz. Bu yüzden tablo bu alana 0 yazar.
