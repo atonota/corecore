@@ -36,6 +36,7 @@ Kurallar şunlardır:
 
 8. Hesap silmede çalışan kartına yüklenen fotoğraf dosyasını temizleyin (O-41).
 9. Hesap silmede çalışan kartının değişiklik geçmişindeki kişisel değerleri temizleyin (O-41).
+10. `BORC(mvp)`: Dinamik bağlantılı kayıtlarda çalışan adı kalır (O-63). Örnek `Payment Entry` kaydıdır. Bu kayıtta karşı taraf türü `Employee` olabilir. Çalışanın adı `party_name` alanında kalır. Kanca şimdi yalnız `Employee` türüne giden bağlantıyı tanır. Kabul ölçütü şudur: kanca tür alanını da okur ve bu kayıtlardaki adı temizler. Muhasebe kaydının değişip değişmeyeceğine de karar verilir.
 
 ## identity-sync
 

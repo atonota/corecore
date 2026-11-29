@@ -441,7 +441,9 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
 - **O-63. Hesap silme, çalışanın ad kopyalarını da temizler.** Karar 24 Kasım 2026 Salı günü AJA-51 ile alındı. Kapsamı SAFe System Architect AJA-127 görevinde belirledi. Bu karar O-41 borcunu kapatır.
   - Alan listeleri HRMS TR kancasındadır. Platform Core içine HRMS belge adı yazılmaz. Platform Core yalnız iki genel anahtar okur: `child_tables` ve `linked_name_copies`.
   - Eğitim ve önceki iş satırları silinmez. Satırdaki seçili alanlar temizlenir. Örneğin okul, bölüm, şirket adı ve önceki maaş temizlenir.
-  - Metin alanı “[REDACTED]” olur. Sayı alanı 0 olur. Seçim alanı boşalır. Zorunlu bir alan boşalacaksa sistem hata verir.
+  - Metin alanı “[REDACTED]” olur. Sayı alanı 0 olur. Seçim alanı boşalır.
+  - Zorunlu bir alan boşalacaksa sistem hata verir. Hata yalnız bir satır yazılacağı zaman çıkar. Çalışan kaydı olmayan kullanıcının silmesi bu yüzden durmaz.
+  - Benzersiz bir metin alanına sistem satırın adını da yazar. Örneğin değer “[REDACTED] HR-ATT-0001” olur. Böylece iki satır aynı değeri almaz.
   - Şirket içi görev geçmişi korunur. Bu tablo şirketin kendi kaydıdır.
   - Başka bir üst kayda bağlı satır değişmez. Sistem satırı üst belge türü, tablo adı ve üst kayıt adıyla bulur.
   - Çalışan adının kopyasını tutan bütün kurulu kayıt türleri kapsamdadır. Kapsam 28 Kasım 2026 Cumartesi günü AJA-2682 ile genişledi. Önceki kapsam yalnız üç kayıt türüydü.
@@ -453,13 +455,16 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - `test_hook_covers_every_installed_employee_name_copy` testi kancayı kurulu siteyle karşılaştırır. Kancada olmayan bir ad kopyası türü bu testi düşürür.
   - Kapsam dışı bırakılan tür yoktur. PO bir türü kapsam dışı bırakırsa tür testteki `NAME_COPY_EXCEPTIONS` listesine ve bu karara yazılır.
   - Değişiklik geçmişi aynı kapsamla temizlenir. Bu kural eklenen, silinen ve değişen satırları kapsar. Geçmişi başka bir kullanıcı yazmış olabilir.
+  - Sistem geçmişi bugünkü bağlantıyla sınırlamaz. Örneğin çalışanı X'ten Y'ye geçen kaydın geçmişinde X'in adı temizlenir. Tablodan silinmiş satırın üst kaydı da temizlenir. Bu kural 29 Kasım 2026 Pazar günü AJA-3150 ile eklendi.
+  - Sistem satırları sayfa sayfa yazar. Bir sayfada 500 satır vardır. Değer satıra göre değişmiyorsa sayfa tek komutla yazılır.
   - Çalışan bağlantısı başlığı gösteriyorsa iş kaydının geçmişindeki çalışan alanı da temizlenir. Başlık gösterilmiyorsa bu alan kalır.
   - Geçmiş verisi bozuksa hesap silme durur. Sistem bütün yazıları geri alır.
   - Kurulu olmayan belge türü ve alan atlanır. Örneğin bordro modülü yoksa bordro adımı çalışmaz.
   - Testler `apps/hrms_tr/hrms_tr/test_api.py` dosyasındaki `EmployeeAnonymizationTest` sınıfındadır.
   - İki eksik bilinir. HRMS'te “Employee Naming By” ayarı “Full Name” olabilir. Bu durumda çalışan kaydının adı kişinin adıdır. Sistem bu adı değiştirmez. İş kayıtlarındaki çalışan bağlantısı da bu adı taşır.
   - Çalışan bağlantısı başlığı gösterebilir. Bu durumda Frappe başlığı başka belgelerin geçmişine de yazar. Sistem yalnız kancadaki kayıt türlerinin geçmişini temizler. Çalışan bağlantısı olan ama ad kopyası tutmayan türlerin geçmişi temizlenmez. Örnek `Vehicle Log` türüdür.
-  - Bu iki eksik borç tablosundadır. Depo ad ayarını değiştirmez. Yerel test sitesinde değer “Naming Series” idi. Müşteri ayarı “Full Name” yaparsa ilk eksik ortaya çıkar.
+  - Dinamik bağlantılı kayıtlar kapsam dışındadır. Örnek `Payment Entry` kaydıdır. Karşı taraf türü `Employee` olunca çalışanın adı `party_name` alanında kalır. Bu üçüncü eksiktir. Eksik `docs/gap-backlog.md` dosyasında da yazılıdır.
+  - Bu eksikler borç tablosundadır. Depo ad ayarını değiştirmez. Yerel test sitesinde değer “Naming Series” idi. Müşteri ayarı “Full Name” yaparsa ilk eksik ortaya çıkar.
   - Bu karar önce O-57 numarasını taşıyordu. O-57 ile O-62 arasındaki numaralar başka kararlara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
 
 - **O-64. Yerel dış MCP kanıtında resmî Python SDK kullanılır.**
@@ -553,7 +558,7 @@ Kod dışı borç bu bölüme yazılır. Her satırda eksik, etki, sorumlu ve ka
 | `BORC(mvp)`: identity-sync canlı Keycloak, Press ve kiracı ile denenmedi | Sahte hedeflerin kaçırdığı uyumsuzluk üretimde çıkabilir | integration-e2e | Uçtan uca test gerçek servislerle geçer |
 | `BORC(mvp)`: identity-sync testleri CI'da koşmaz | Bozulma yalnız elle çalışan testte görülür | DevOps sorumlusu | CI bu klasörün testlerini her değişiklikte koşar |
 | `BORC(mvp)`: Bazı tema ekranları sınanmadı | Görünüm hatası fark edilmeyebilir | kimlik-tema | Sınanmamış ekranların listesi boşalır |
-| `BORC(mvp)`: Çalışan adı bazı yerlerde kalabilir (O-63) | “Employee Naming By” ayarı “Full Name” olursa çalışan kaydının adı ve bağlantılar kişinin adını taşır. Bağlantı başlığı açıksa ad kopyası tutmayan kayıt türlerinin geçmişinde başlık kalır. Örnek `Vehicle Log` türüdür | platform-core-kimlik ve ilk-dikey-dilim | Hesap silme bu ayarda çalışan kaydını anonim adla yeniden adlandırır ya da silmeyi durdurur. Başlık kopyası bütün çalışan bağlantılarının geçmişinden temizlenir |
+| `BORC(mvp)`: Çalışan adı bazı yerlerde kalabilir (O-63) | “Employee Naming By” ayarı “Full Name” olursa çalışan kaydının adı ve bağlantılar kişinin adını taşır. Bağlantı başlığı açıksa ad kopyası tutmayan kayıt türlerinin geçmişinde başlık kalır. Örnek `Vehicle Log` türüdür. Dinamik bağlantılı kayıtlarda da ad kalır. Örnek `Payment Entry` kaydıdır | platform-core-kimlik ve ilk-dikey-dilim | Hesap silme bu ayarda çalışan kaydını anonim adla yeniden adlandırır ya da silmeyi durdurur. Başlık kopyası bütün çalışan bağlantılarının geçmişinden temizlenir. Dinamik bağlantılı kayıtlardaki ad da temizlenir |
 | `BORC(mvp)`: Performans ölçümü yalnız elle yapılır (O-31) | Canlı darboğaz görülmez | DevOps sorumlusu | P1'de Grafana ve gerçek kullanıcı ölçümü kurulur (G-149) |
 | `BORC(mvp)`: İzinlerin ve bağlı HR kayıtlarının yasal saklama süresi yok (O-39) | Silme zamanı belli değil | Hukuk sorumlusu | Hukuk sorumlusu süreleri proje kaydına yazar. İzin komutu yalnız taslak ve iptal edilmiş izinlerde site ayarındaki süreyi uygular. Bağlı HR kayıtları için silme yolu ayrıca belirlenir. |
 | `BORC(mvp)`: Press'in sunucu kurma akışı Frappe 16'da çalışmıyor | Press üretime çıkamaz | press-tr işi ve DevOps sorumlusu | Sunucu kurma akışı Frappe 16 ile hazırlık ortamında çalışır |
