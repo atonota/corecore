@@ -11,7 +11,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -33,7 +33,8 @@ class FakeBench:
     """Answers the drill's commands like bench would, from an in-memory copy of the sites."""
 
     def __init__(self, *, lose_marker=False, lose_user=False, files=None, fail_on=(),
-                 raise_on=None, noisy_insert=False, insert_then_fail=False, new_users=0):
+                 raise_on=None, noisy_insert=False, insert_then_fail=False, new_users=0,
+                 ignored_deletes=0):
         self.sites = {SOURCE: {"DocType": 400, "User": 3, "Note": {"n-old"}}}
         self.titles = {"n-old": "an older note"}
         self.backups = {}
@@ -51,6 +52,8 @@ class FakeBench:
         self.insert_then_fail = insert_then_fail
         # Someone adds a user while each of the first backups runs.
         self.new_users = new_users
+        # The first deletes exit without an error but leave the note in place.
+        self.ignored_deletes = ignored_deletes
 
     def __call__(self, argv):
         self.calls.append(list(argv))
@@ -126,6 +129,9 @@ class FakeBench:
         if method == "frappe.db.exists":
             return f"{args[1]}\n" if args[1] in records["Note"] else ""
         if method == "frappe.client.delete":
+            if self.ignored_deletes:
+                self.ignored_deletes -= 1
+                return ""
             records["Note"].discard(args[1])
             return ""
         raise AssertionError(f"unexpected method {method}")
@@ -244,6 +250,20 @@ class RestoreDrillTests(unittest.TestCase):
         self.assertFalse(report["cleanup"]["marker_removed"])
         self.assertIn("n-marker", bench.sites[SOURCE]["Note"])
 
+    def test_marker_removed_is_true_when_the_second_delete_removes_the_marker(self):
+        bench = FakeBench(ignored_deletes=1)
+        report = drill(bench)
+        self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
+        self.assertTrue(report["cleanup"]["marker_removed"])
+        self.assertEqual(report["status"], "pass", report)
+
+    def test_marker_removed_is_not_true_when_no_delete_removes_the_marker(self):
+        bench = FakeBench(ignored_deletes=99)
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertFalse(report["cleanup"]["marker_removed"])
+        self.assertIn("n-marker", bench.sites[SOURCE]["Note"])
+
     def test_unexpected_error_in_one_cleanup_step_does_not_stop_the_others(self):
         bench = FakeBench(raise_on="drop-site")
         report = drill(bench)
@@ -328,6 +348,20 @@ class RestoreDrillTests(unittest.TestCase):
                     runner=FakeBench(lose_marker=True), now=lambda: NOW, token=DRILL_ID,
                 )
             self.assertEqual(code, 1)
+
+    def test_cli_refuses_a_result_folder_that_does_not_exist_before_the_drill_runs(self):
+        bench = FakeBench()
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "missing" / "result.json"
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors:
+                code = restore_drill.main(
+                    ["--site", SOURCE, "--result", str(out)],
+                    runner=bench, now=lambda: NOW, token=DRILL_ID,
+                )
+            self.assertEqual(code, 2)
+            self.assertEqual(bench.calls, [])
+            self.assertIn("--result", errors.getvalue())
+            self.assertFalse(out.parent.exists())
 
 
 class RestoreDrillEvidenceTests(unittest.TestCase):
