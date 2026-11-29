@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, tzinfo
+from datetime import UTC, date, datetime, timezone, tzinfo
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
@@ -74,8 +74,9 @@ class CalendarDay:
 def closing_instant(local: datetime, time_zone: str, fold: int | None = None) -> datetime:
 	"""Turn a closing time into one UTC instant.
 
-	A `local` with a fixed offset keeps its instant. A `local` without an offset is read as wall time
+	A `local` with a `datetime.timezone` keeps its instant. A naive `local` is read as wall time
 	in `time_zone`. A `local` with a ZoneInfo is also wall time. Its zone must be `time_zone`.
+	Other tzinfo classes are rejected.
 	"""
 	if not isinstance(local, datetime):
 		raise ValueError(f"Closing time must be a datetime: {local!r}")
@@ -87,11 +88,11 @@ def closing_instant(local: datetime, time_zone: str, fold: int | None = None) ->
 		if local.tzinfo.key != zone.key:
 			raise ValueError(f"{local.isoformat()} is in {local.tzinfo.key}, not in {time_zone}.")
 		local = local.replace(tzinfo=None)
-	elif local.utcoffset() is not None:
+	elif isinstance(local.tzinfo, timezone):
 		return _convert(local, UTC)
-	else:
-		# A tzinfo that gives no offset makes the value naive for Python. Read it as wall time.
-		local = local.replace(tzinfo=None)
+	elif local.tzinfo is not None:
+		# Other tzinfo classes may hide daylight saving rules. Their rules cannot be checked here.
+		raise ValueError(f"Use datetime.timezone or ZoneInfo, not {type(local.tzinfo).__name__}.")
 
 	early = local.replace(tzinfo=zone, fold=0)
 	late = local.replace(tzinfo=zone, fold=1)
