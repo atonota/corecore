@@ -175,7 +175,7 @@ Bu eklenti de geçici istisna olsun.
 
 - Üretim `start --import-realm` ile açılır. Realm veritabanında varsa dosya içe alınmaz.
 - `sync-dev-realm.py` farkı kapatır. Ama yalnız yerel Keycloak'ta çalışır. Rapor da üretmez, doğrudan yazar.
-- `origin/pc/aja29-press-calls-tests` dalında `identity/keycloak/tests/test_press_realm_drift.py` testi var. Bu dal henüz main dalında değil. Test bellekteki sahte Admin API ile çalışır. İstemci sapmasını kurar ve senkronun düzelttiğini gösterir. Sonra ikinci koşunun hiç yazmadığını gösterir.
+- `identity/keycloak/tests/test_press_realm_drift.py` testi artık main dalındadır. Test bellekteki sahte Admin API ile çalışır. İstemci sapmasını kurar ve senkronun düzelttiğini gösterir. Sonra ikinci koşunun hiç yazmadığını gösterir.
 
 ### Önerilen yöntem
 
