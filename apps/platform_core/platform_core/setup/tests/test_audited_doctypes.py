@@ -32,8 +32,8 @@ class TestAuditedDoctypes(IntegrationTestCase):
 		frappe.clear_cache(doctype=DOCTYPE)
 		super().tearDown()
 
-	def listed(self, value):
-		return patch.object(self.step, "listed_doctypes", return_value=value)
+	def listed(self, doctype_apps):
+		return patch.object(self.step, "listed_doctypes", return_value=doctype_apps)
 
 	def test_step_turns_tracking_on_with_the_listing_app_module(self):
 		self.assertFalse(frappe.get_meta(DOCTYPE).track_changes)
