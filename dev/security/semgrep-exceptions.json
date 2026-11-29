@@ -169,8 +169,8 @@
   "additionalReviews": [
     {
       "scope": "backend/apps/platform_core/platform_core",
-      "sha256": "4ab08f26c167b2fd230d791a745f9be75b9a5c889b35b4982a9ad1ea539aa84d",
-      "reviewNote": "Digest refreshed on 27 November 2026 (AJA-2025, PR #55, commit 3815a062). Since af4d41d3 two listed files changed: api/access.py and hooks.py. api/access.py adds one import line, so its six approved findings moved down one line (13, 26, 50, 56, 69, 75 became 14, 27, 51, 57, 70, 76). Their code and permission checks did not change. api/access.py also adds four signed-in endpoints for record links (create, open, revoke, request access). They carry nosemgrep notes and were reviewed in AJA-2025: create checks read and share on the target, open checks read, revoke allows only the creator or a current sharer, and request access is rate limited, stores a private row and returns no record data. hooks.py adds the two new DocTypes to ai_write_closed_doctypes and the new methods to website_user_allowed_methods. api/shell.py (not listed here) adds the guest record_preview_image endpoint. It is rate limited and serves one static image with no record data. All 36 findings were re-reviewed and stay approved.",
+      "sha256": "545f93bf33759b849cbec572169729e2e46576540d0b95f2a76a7e58b59f3c0a",
+      "reviewNote": "Digest refreshed on 29 November 2026 after merging main into PR #55. The merged tree carries both earlier reviews. Digest refreshed on 27 November 2026 (AJA-2025, PR #55, commit 3815a062). Since af4d41d3 two listed files changed: api/access.py and hooks.py. api/access.py adds one import line, so its six approved findings moved down one line (13, 26, 50, 56, 69, 75 became 14, 27, 51, 57, 70, 76). Their code and permission checks did not change. api/access.py also adds four signed-in endpoints for record links (create, open, revoke, request access). They carry nosemgrep notes and were reviewed in AJA-2025: create checks read and share on the target, open checks read, revoke allows only the creator or a current sharer, and request access is rate limited, stores a private row and returns no record data. hooks.py adds the two new DocTypes to ai_write_closed_doctypes and the new methods to website_user_allowed_methods. api/shell.py (not listed here) adds the guest record_preview_image endpoint. It is rate limited and serves one static image with no record data. All 36 findings were re-reviewed and stay approved. Digest refreshed on 27 November 2026 (AJA-1629, independent security review of metafrappe/backend PR 4, G-160). Of the reviewed files only identity/atonota/decision_api.py changed: membership evidence now comes from an active PLT Organization Membership record instead of User.user_type, and the module docstring is shorter. The ToDo insert with ignore_permissions is unchanged and moved from line 108 to line 105. No permission check was removed. All 36 findings were re-reviewed and stay approved.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -325,8 +325,8 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "backend/apps/platform_core/platform_core/identity/atonota/decision_api.py",
-          "line": 108,
-          "reason": "The server opens one owner task per empty rule for the System Manager role (G-167). The text is built from the policy, not from the request. The calling user needs no ToDo write right. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged."
+          "line": 105,
+          "reason": "The server opens one owner task per empty rule for the System Manager role (G-167). The text is built from the policy, not from the request. The calling user needs no ToDo write right. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged. Re-reviewed on 27 November 2026 (AJA-1629): the call is unchanged and moved to line 105."
         },
         {
           "rule": "frappe-ignore-permissions",
