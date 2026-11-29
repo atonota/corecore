@@ -45,7 +45,7 @@ def preview_invitation(email: str, first_name: str, last_name: str, organization
 		not isinstance(preview_body, dict)
 		or not isinstance(preview_body.get("previews"), list)
 		or not isinstance(preview_body.get("preview_digest"), str)
-		or not (preview_body.get("subject") is None or isinstance(preview_body.get("subject"), str))
+		or not _is_preview_subject(preview_body)
 	):
 		raise BadGateway()
 	return {
@@ -53,3 +53,11 @@ def preview_invitation(email: str, first_name: str, last_name: str, organization
 		"previews": preview_body["previews"],
 		"preview_digest": preview_body["preview_digest"],
 	}
+
+
+def _is_preview_subject(preview_body: dict) -> bool:
+	"""`subject` is required. It is null for a new user, otherwise a non-empty Keycloak id."""
+	if "subject" not in preview_body:
+		return False
+	subject = preview_body["subject"]
+	return subject is None or (isinstance(subject, str) and subject != "")

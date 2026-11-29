@@ -322,6 +322,22 @@ class TeamInviteTest(unittest.TestCase):
 			with self.subTest(post=post), self.assertRaises(BadGateway):
 				self.call({"email": "member@example.test"}, post=post)
 
+	def test_missing_or_empty_subject_becomes_bad_gateway(self):
+		previews = [{"operation": "keycloak.create_user"}]
+		for body in (
+			{"previews": previews, "preview_digest": "d" * 64},
+			{"subject": "", "previews": previews, "preview_digest": "d" * 64},
+		):
+			with self.subTest(body=body), self.assertRaises(BadGateway):
+				self.call({"email": "member@example.test"}, post=Mock(return_value=self.response(200, body)))
+
+	def test_existing_user_subject_is_returned(self):
+		body = {"subject": "kc-sub-1", "previews": [], "preview_digest": "d" * 64}
+		response_body, _post = self.call(
+			{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
+		)
+		self.assertEqual(response_body["subject"], "kc-sub-1")
+
 
 class ContractAndRouteTest(unittest.TestCase):
 	def test_customer_routes_are_documented_for_press_allowlist(self):
