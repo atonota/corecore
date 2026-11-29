@@ -14,6 +14,7 @@ import unittest
 from contextlib import redirect_stdout
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / "docs" / "evidence" / "g37-restore-drill.json"
@@ -31,24 +32,41 @@ NOW = datetime(2026, 11, 28, 9, 0, tzinfo=UTC)
 class FakeBench:
     """Answers the drill's commands like bench would, from an in-memory copy of the sites."""
 
-    def __init__(self, *, lose_marker=False, lose_user=False, files=None, fail_on=None):
+    def __init__(self, *, lose_marker=False, lose_user=False, files=None, fail_on=(),
+                 raise_on=None, noisy_insert=False, insert_then_fail=False, new_users=0):
         self.sites = {SOURCE: {"DocType": 400, "User": 3, "Note": {"n-old"}}}
+        self.titles = {"n-old": "an older note"}
         self.backups = {}
         self.calls = []
         self.lose_marker = lose_marker
         self.lose_user = lose_user
         self.files = files
-        self.fail_on = fail_on
+        # Commands with one of these texts exit with an error, like a failed container.
+        self.fail_on = (fail_on,) if isinstance(fail_on, str) else tuple(fail_on)
+        # A command with this text cannot start at all, like a missing docker binary.
+        self.raise_on = raise_on
+        # bench prints a warning after the JSON answer of the insert.
+        self.noisy_insert = noisy_insert
+        # The note is saved, but the container then exits with an error.
+        self.insert_then_fail = insert_then_fail
+        # Someone adds a user while each of the first backups runs.
+        self.new_users = new_users
 
     def __call__(self, argv):
         self.calls.append(list(argv))
         text = " ".join(argv)
-        if self.fail_on and self.fail_on in text:
-            raise restore_drill.DrillError(f"command failed: {self.fail_on}")
+        if self.raise_on and self.raise_on in text:
+            raise OSError(f"cannot start: {self.raise_on}")
+        for part in self.fail_on:
+            if part in text:
+                raise restore_drill.DrillError(f"command failed: {part}")
         if argv[:1] == ["bench"] and "execute" in argv:
             return self.execute(argv[2], argv[4], argv[5:])
         if argv[:1] == ["bench"] and "backup" in argv:
             path = argv[argv.index("--backup-path") + 1]
+            if self.new_users:
+                self.new_users -= 1
+                self.sites[argv[2]]["User"] += 1
             self.backups[path] = self.copy(self.sites[argv[2]])
             return "Backup Summary\n"
         if argv[:2] == ["sh", "-c"] and "ls -1" in argv[2]:
@@ -87,8 +105,17 @@ class FakeBench:
             doc = json.loads(rest[1])["doc"]
             assert doc["doctype"] == "Note" and doc["title"].startswith("restore-drill-")
             data["Note"].add("n-marker")
-            return json.dumps({"name": "n-marker", "doctype": "Note"}) + "\n"
+            self.titles["n-marker"] = doc["title"]
+            if self.insert_then_fail:
+                raise restore_drill.DrillError("command failed after the insert")
+            answer = json.dumps({"name": "n-marker", "doctype": "Note"}) + "\n"
+            return answer + "Warning: a newer bench is available\n" if self.noisy_insert else answer
         args = json.loads(rest[1])
+        if method == "frappe.db.get_value":
+            assert args[0] == "Note" and args[2] == "name"
+            names = sorted(n for n in data["Note"] if self.titles.get(n) == args[1]["title"])
+            # bench execute prints a string result without quotes.
+            return f"{names[0]}\n" if names else ""
         if method == "frappe.db.count":
             value = len(data["Note"]) if args[0] == "Note" else data[args[0]]
             # bench execute prints nothing for a falsy result such as 0.
@@ -106,7 +133,7 @@ def drill(bench, site=SOURCE):
 
 
 class RestoreDrillTests(unittest.TestCase):
-    def test_full_drill_passes_and_leaves_no_trace(self):
+    def test_full_drill_passes_and_cleans_up(self):
         bench = FakeBench()
         result = drill(bench)
         self.assertEqual(result["status"], "pass", result)
@@ -173,6 +200,80 @@ class RestoreDrillTests(unittest.TestCase):
             if "--db-root-password" in text:
                 self.assertIn('"$MARIADB_ROOT_PASSWORD"', text)
             self.assertNotIn("--admin-password ", " ".join(call[:2]))
+
+    def test_marker_is_found_by_its_title_when_bench_prints_extra_lines(self):
+        bench = FakeBench(noisy_insert=True)
+        result = drill(bench)
+        self.assertEqual(result["status"], "pass", result)
+        self.assertTrue(result["cleanup"]["marker_removed"])
+        self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
+
+    def test_marker_is_removed_when_the_insert_step_fails_after_saving_it(self):
+        bench = FakeBench(insert_then_fail=True)
+        result = drill(bench)
+        self.assertEqual(result["status"], "fail")
+        self.assertTrue(result["cleanup"]["marker_removed"])
+        self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
+
+    def test_marker_removed_is_not_true_when_the_marker_cannot_be_looked_up(self):
+        bench = FakeBench(fail_on=("frappe.client.insert", "frappe.db.get_value"))
+        result = drill(bench)
+        self.assertEqual(result["status"], "fail")
+        self.assertFalse(result["cleanup"]["marker_removed"])
+        self.assertIn("cleanup", " ".join(restore_drill.evaluate(result)))
+
+    def test_marker_removed_is_not_true_when_the_delete_fails(self):
+        bench = FakeBench(fail_on="frappe.client.delete")
+        result = drill(bench)
+        self.assertEqual(result["status"], "fail")
+        self.assertFalse(result["cleanup"]["marker_removed"])
+        self.assertIn("n-marker", bench.sites[SOURCE]["Note"])
+
+    def test_unexpected_error_in_one_cleanup_step_does_not_stop_the_others(self):
+        bench = FakeBench(raise_on="drop-site")
+        result = drill(bench)
+        self.assertEqual(result["status"], "fail")
+        self.assertIn("drop-site", result["error"])
+        self.assertEqual(
+            result["cleanup"],
+            {"drill_site_dropped": False, "backup_removed": True, "marker_removed": True},
+        )
+        self.assertEqual(bench.backups, {})
+        self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
+
+    def test_unexpected_error_in_a_drill_step_is_reported_and_cleaned_up(self):
+        bench = FakeBench(raise_on="--force restore")
+        result = drill(bench)
+        self.assertEqual(result["status"], "fail")
+        self.assertIn("restore", result["error"])
+        self.assertEqual(
+            result["cleanup"],
+            {"drill_site_dropped": True, "backup_removed": True, "marker_removed": True},
+        )
+        self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
+
+    def test_compose_runner_reports_a_command_that_cannot_start_as_drill_error(self):
+        with (
+            patch.object(restore_drill.subprocess, "run", side_effect=FileNotFoundError("compose")),
+            self.assertRaises(restore_drill.DrillError),
+        ):
+            restore_drill.compose_runner(["bench", "version"])
+
+    def test_record_added_during_the_backup_does_not_fail_the_drill(self):
+        bench = FakeBench(new_users=1)
+        result = drill(bench)
+        self.assertEqual(result["status"], "pass", result)
+        self.assertEqual(result["checks"]["counts"]["User"], [4, 4])
+        self.assertEqual(bench.backups, {})
+
+    def test_source_that_keeps_changing_is_reported_as_not_idle(self):
+        bench = FakeBench(new_users=99)
+        result = drill(bench)
+        self.assertEqual(result["status"], "fail")
+        self.assertIn("idle", result["error"])
+        self.assertFalse(any(call[0] == "sh" and " restore " in call[2] for call in bench.calls))
+        self.assertEqual(bench.backups, {})
+        self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
 
     def test_evaluate_rejects_incomplete_cleanup(self):
         result = drill(FakeBench())

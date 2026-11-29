@@ -4,6 +4,7 @@ import http.client
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -188,6 +189,20 @@ class BackupExportTests(unittest.TestCase):
     def test_size_limit_is_enforced_while_streaming(self):
         with self.assertRaises(backup_export.ExportError):
             self.export(max_bytes=4)
+        self.assertFalse((self.root / "result").exists())
+
+    def test_interrupted_publication_removes_output_and_keeps_the_cause(self):
+        real_link = os.link
+
+        def link_then_interrupt(source, target):
+            real_link(source, target)
+            raise KeyboardInterrupt
+
+        with (
+            patch.object(backup_export.os, "link", link_then_interrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.export()
         self.assertFalse((self.root / "result").exists())
 
     def test_existing_output_is_preserved(self):
