@@ -561,6 +561,10 @@ paths:
         **This endpoint closes a session.** The endpoint closes the Frappe session of the caller at once.
         After this the `sid` cookie is not valid. This cannot be undone.
 
+        When the Frappe session closes, the server deletes its session activity key
+        (`kimlik_activity:sid:<sid>`). It clears the user's v1 and v2 bootstrap cache entries.
+        The server keeps the user activity key (`kimlik_activity:user:<user>`) for the user's other sessions.
+
         The endpoint returns the Keycloak logout address. The panel redirects the browser to this address.
         Only then does the Keycloak session close.
         The address carries `client_id` and `post_logout_redirect_uri`. The return address is the `platform_panel_url` setting.
@@ -870,6 +874,10 @@ paths:
         This endpoint is the OpenID Connect “Back-Channel Logout” endpoint. The browser does not call this endpoint.
 
         **This endpoint closes sessions.** All matching Frappe sessions close at once. This cannot be undone.
+
+        For each Frappe session it closes, the server deletes its session activity key
+        (`kimlik_activity:sid:<sid>`). It clears the user's v1 and v2 bootstrap cache entries.
+        The server keeps the user activity key (`kimlik_activity:user:<user>`) for the user's other sessions.
 
         The token is verified like this: signature, `iss`, `aud`, `iat`, `exp`, `jti`, the logout event key,
         presence of `sid` or `sub` and absence of `nonce`. The clock skew allowance is 30 seconds.
