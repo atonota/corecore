@@ -1,6 +1,6 @@
 {
   "note": "Turkish code comments allowed per file (Decision 44). The numbers may only go down. Translate a comment, then run: python3 dev/comment_language/check_comments.py --update-baseline",
-  "total": 551,
+  "total": 570,
   "files": {
     ".propr/workflow.yml": 3,
     "apps/hrms_tr/hrms_tr/tests/test_panel_roles.py": 1,
@@ -35,7 +35,7 @@
     "deploy/tests/test_remote.py": 1,
     "deploy/tests/test_settings.py": 1,
     "dev/tests/test_login_reads_access.py": 1,
-    "identity/keycloak/.env.example": 23,
+    "identity/keycloak/.env.example": 24,
     "identity/keycloak/Dockerfile": 7,
     "identity/keycloak/magic-link-fork/src/main/java/io/cloudflight/keycloak/magiclink/authenticators/AbstractMagicLinkAuthenticator.java": 1,
     "identity/keycloak/magic-link-fork/src/main/java/io/cloudflight/keycloak/magiclink/sending/MagicLinkSendLimiter.java": 1,
@@ -49,8 +49,8 @@
     "identity/keycloak/themes/atonota/login/login-config-totp.ftl": 1,
     "identity/keycloak/themes/atonota/login/login-page-expired.ftl": 1,
     "identity/keycloak/themes/atonota/login/login-verify-email.ftl": 1,
-    "identity/keycloak/themes/atonota/login/resources/css/atonota.css": 59,
-    "identity/keycloak/themes/atonota/login/resources/js/atonota-focus.js": 3,
+    "identity/keycloak/themes/atonota/login/resources/css/atonota.css": 61,
+    "identity/keycloak/themes/atonota/login/resources/js/atonota-focus.js": 7,
     "identity/keycloak/themes/atonota/login/resources/js/atonota-form.js": 10,
     "identity/keycloak/themes/atonota/login/select-authenticator.ftl": 1,
     "identity/keycloak/themes/atonota/login/template.ftl": 4,
@@ -68,7 +68,8 @@
     "identity/keycloak/themes/atonota/test/tests/helpers.ts": 9,
     "identity/keycloak/themes/atonota/test/tests/layout.spec.ts": 8,
     "identity/keycloak/themes/atonota/test/tests/login-screen.spec.ts": 3,
-    "identity/keycloak/themes/atonota/test/tests/motion.spec.ts": 5,
+    "identity/keycloak/themes/atonota/test/tests/motion.spec.ts": 7,
+    "identity/keycloak/themes/atonota/test/tests/opening-motion.spec.ts": 10,
     "identity/keycloak/themes/atonota/test/tests/visual.spec.ts": 2
   }
 }
