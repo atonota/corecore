@@ -747,7 +747,6 @@ class ExpiryTests(unittest.TestCase):
 		self.assertEqual(job.failure_code, "expired")
 
 
-
 class ServerTextTests(unittest.TestCase):
 	"""The PDF becomes ordered chunk rows on the server, before any provider call (AJA-2502)."""
 
@@ -852,7 +851,9 @@ class ChunkDispatchTests(unittest.TestCase):
 
 		def provider(endpoint, model_id, messages, limit, **kwargs):
 			sent.append((endpoint.name, messages))
-			return {"text": f"answer from {endpoint.name}", "usage": {"input": 1, "output": 1}}
+			# The answer names the account and the chunk text, so two answers of one account differ.
+			answer = f"answer from {endpoint.name} for {messages[1]['content']}"
+			return {"text": answer, "usage": {"input": 1, "output": 1}}
 
 		db = Mock()
 		db.set_value.side_effect = set_value
@@ -905,8 +906,18 @@ class ChunkDispatchTests(unittest.TestCase):
 		reserved, sent = self._run(job, ["account-b", "account-c"])
 		self.assertEqual([index for _account, index in reserved], [0, 1, 2, 3, 4])
 		self.assertEqual([messages[1]["content"] for _api, messages in sent], [f"text {i}" for i in range(5)])
-		for chunk, (api, _messages) in zip(job.chunks, sent, strict=True):
-			self.assertEqual(chunk.result, f"answer from {api}")
+		for index, (chunk, (api, _messages)) in enumerate(zip(job.chunks, sent, strict=True)):
+			self.assertEqual(chunk.result, f"answer from {api} for text {index}")
+
+	def test_each_chunk_keeps_its_own_answer_when_one_account_answers_twice(self):
+		# One account answers every chunk. A mixed up answer still names that account.
+		job = FakeJob(["queued"] * 3)
+		_reserved, sent = self._run(job, ["account-b"])
+		self.assertEqual({api for api, _messages in sent}, {"api-account-b"})
+		self.assertEqual(
+			[chunk.result for chunk in job.chunks],
+			[f"answer from api-account-b for text {index}" for index in range(3)],
+		)
 
 	def test_personal_data_is_masked_before_the_chunk_leaves(self):
 		job = FakeJob(["queued"])
