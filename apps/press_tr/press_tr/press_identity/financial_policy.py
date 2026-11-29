@@ -156,55 +156,110 @@ def financial_tables() -> set[str]:
 	}
 
 
-def parent_fields(payload, depth: int = 0) -> bool:
+def parsed(payload, depth: int):
 	if depth > MAX_DOCUMENT_DEPTH:
 		deny()
-	if isinstance(payload, str):
-		if not payload.lstrip().startswith(("{", "[")):
-			return payload.startswith("parent")
+	if isinstance(payload, str) and payload.lstrip().startswith(("{", "[")):
 		try:
-			payload = json.loads(payload)
+			return json.loads(payload)
 		except ValueError, RecursionError:
 			deny()
+	return payload
+
+
+def is_document(payload) -> bool:
+	return isinstance(payload, dict) and any(isinstance(payload.get(key), str) for key in ("doctype", "dt"))
+
+
+def written_fields(payload: dict, depth: int = 0) -> dict:
+	"""Fields the request writes on this document: its own keys, set_value targets and plain bodies."""
+	fields = dict(payload)
+	target = parsed(payload.get("fieldname"), depth + 1)
+	if isinstance(target, dict):
+		fields.update(target)
+	elif isinstance(target, str):
+		fields[target] = payload.get("value")
+	for key in PAYLOAD_KEYS:
+		body = parsed(payload.get(key), depth + 1)
+		# A nested document is judged on its own. A plain body such as v1 data updates this document.
+		if isinstance(body, dict) and not is_document(body):
+			fields.update(written_fields(body, depth + 1))
+	return fields
+
+
+def nested_documents(payload, depth: int = 0) -> list[dict]:
+	payload = parsed(payload, depth)
 	if isinstance(payload, list):
-		return any(parent_fields(row, depth + 1) for row in payload)
+		return [document for row in payload for document in nested_documents(row, depth + 1)]
 	if not isinstance(payload, dict):
-		return False
-	if any(isinstance(key, str) and key.startswith("parent") for key in payload):
+		return []
+	found = [payload] if is_document(payload) else []
+	for key in PAYLOAD_KEYS:
+		if payload.get(key) is not None:
+			found.extend(nested_documents(payload[key], depth + 1))
+	return found
+
+
+def stored_parents(doctype: str, names: list[str]) -> set[str] | None:
+	rows = frappe.db.get_all(doctype, filters={"name": ["in", names]}, fields=["name", "parenttype"])
+	if {row["name"] for row in rows} >= set(names):
+		return {row["parenttype"] for row in rows}
+	# A row that is not stored yet cannot be judged by its parent.
+	return None
+
+
+def row_is_financial(doctype: str, fields: dict, names: list[str], tables) -> bool:
+	# AJA-3485: a child table can be shared by several parents. The row's own parent decides.
+	parent_type = fields.get("parenttype")
+	if parent_type is not None and not isinstance(parent_type, str):
+		deny()
+	stored = stored_parents(doctype, names) if names else None
+	if parent_type in FINANCIAL_DOCTYPES or (stored and stored & FINANCIAL_DOCTYPES):
 		return True
-	nested = [payload[key] for key in (*PAYLOAD_KEYS, "fieldname") if payload.get(key) is not None]
-	return any(parent_fields(entry, depth + 1) for entry in nested)
-
-
-def moves_parent(sources: list[dict]) -> bool:
-	# AJA-3485: an update can rewrite the parent link and move an existing row under a financial
-	# record. The link can come through set_value's fieldname or directly in the document body.
-	return any(parent_fields(source) for source in sources)
+	if parent_type is not None:
+		# The declared parent type governs where the row is written.
+		return False
+	if "parent" in fields or "parentfield" in fields or stored is None:
+		# A changed parent link or an unknown row falls back to the financial table definitions.
+		return doctype in tables()
+	return False
 
 
 def child_rows_are_financial(children: list[str], sources: list[dict]) -> bool:
-	# AJA-3485: a child table can be shared by several parents. An existing row is judged by the
-	# parent stored on it. Otherwise the request falls back to the financial table definitions.
-	nested = set()
+	known = {}
+
+	def tables() -> set[str]:
+		if "tables" not in known:
+			known["tables"] = financial_tables()
+		return known["tables"]
+
+	# The route and the body describe one document. Its type and name can come from either source.
+	request_fields = {}
+	for source in sources:
+		request_fields.update(written_fields(source))
+	request_types = {
+		source[field]
+		for source in sources
+		for field in ("doctype", "dt")
+		if isinstance(source.get(field), str)
+	}
+	request_names = sorted({name for source in sources for name in file_names(source)})
+	documents = [(request_types, request_fields, request_names)]
 	for source in sources:
 		for key in PAYLOAD_KEYS:
-			if source.get(key) is not None:
-				nested.update(document_types(source[key], 1))
-	names = sorted({name for source in sources for name in file_names(source)})
-	direct = names and not moves_parent(sources)
-	tables = None
-	for doctype in sorted(children):
-		if direct and doctype not in nested:
-			rows = frappe.db.get_all(doctype, filters={"name": ["in", names]}, fields=["name", "parenttype"])
-			if {row["name"] for row in rows} >= set(names):
-				if any(row["parenttype"] in FINANCIAL_DOCTYPES for row in rows):
-					return True
-				continue
-		if tables is None:
-			tables = financial_tables()
-		if doctype in tables:
-			return True
-	return False
+			for document in nested_documents(source.get(key), 1):
+				types = {
+					document[field] for field in ("doctype", "dt") if isinstance(document.get(field), str)
+				}
+				documents.append((types, written_fields(document), sorted(set(file_names(document)))))
+	judged = set()
+	for types, fields, names in documents:
+		for doctype in sorted(types & set(children)):
+			judged.add(doctype)
+			if row_is_financial(doctype, fields, names, tables):
+				return True
+	# A child type that came from another key, such as attached_to_doctype, has no row to judge.
+	return any(doctype in tables() for doctype in set(children) - judged)
 
 
 def guard_request() -> None:

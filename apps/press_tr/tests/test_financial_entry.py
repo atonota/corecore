@@ -150,6 +150,52 @@ class FinancialEntryTest(TestCase):
 				with self.assertRaises(PermissionError):
 					self.policy.guard_request()
 
+	def test_nested_row_uses_its_own_stored_parent(self):
+		# AJA-3485: frappe.client.save sends the row inside doc. That row is judged by its own stored parent.
+		self.table_meta({"Invoice": ["Shared Row"], "ToDo": ["Shared Row"]})
+		payload = {"doc": {"doctype": "Shared Row", "name": "shared-row", "description": "changed"}}
+		self.route("frappe.client", "save", payload=payload)
+		self.framework.db.get_all.return_value = [{"name": "shared-row", "parenttype": "ToDo"}]
+		self.policy.guard_request()
+		self.framework.throw.assert_not_called()
+		self.framework.db.get_all.return_value = [{"name": "shared-row", "parenttype": "Invoice"}]
+		with self.assertRaises(PermissionError):
+			self.policy.guard_request()
+
+	def test_field_that_only_starts_with_parent_is_not_a_move(self):
+		# AJA-3485: only parent, parenttype and parentfield link a row to its parent.
+		self.table_meta({"Invoice": ["Shared Row"], "ToDo": ["Shared Row"]})
+		self.framework.db.get_all.return_value = [{"name": "todo-row", "parenttype": "ToDo"}]
+		row = {"doctype": "Shared Row", "name": "todo-row"}
+		for payload in [
+			{**row, "fieldname": "parent_notes", "value": "note"},
+			{**row, "fieldname": '{"parent_notes": "note"}'},
+			{**row, "parent_notes": "note"},
+			{"doc": {**row, "parent_notes": "note"}},
+		]:
+			with self.subTest(payload=payload):
+				self.route("frappe.client", "set_value", payload=payload)
+				self.policy.guard_request()
+		self.framework.throw.assert_not_called()
+
+	def test_declared_parent_type_decides_for_new_rows(self):
+		self.table_meta({"Invoice": ["Shared Row"], "ToDo": ["Shared Row"]})
+		self.framework.db.get_all.return_value = []
+		self.route(
+			"frappe.client",
+			"insert",
+			payload={"doc": {"doctype": "Shared Row", "parent": "todo", "parenttype": "ToDo"}},
+		)
+		self.policy.guard_request()
+		self.framework.throw.assert_not_called()
+		self.route(
+			"frappe.client",
+			"insert",
+			payload={"doc": {"doctype": "Shared Row", "parent": "fixture-invoice", "parenttype": "Invoice"}},
+		)
+		with self.assertRaises(PermissionError):
+			self.policy.guard_request()
+
 	def test_custom_table_field_on_financial_record_is_protected(self):
 		# AJA-3485: a Custom Field adds the table. DocField does not list it, but the meta does.
 		self.table_meta({"Invoice": ["Custom Row"]})
