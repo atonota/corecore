@@ -32,6 +32,32 @@ READ_METHODS = frozenset(
 		"get_shared",
 	}
 )
+# Desk form, list and print views read through these endpoints. Each entry is bound to its module,
+# so a write module cannot borrow a read name. Frappe's own read permission still applies.
+DESK_READS = frozenset(
+	{
+		("frappe.desk.form.load", "getdoc"),
+		("frappe.desk.form.load", "getdoctype"),
+		("frappe.desk.form.load", "get_docinfo"),
+		("frappe.desk.search", "search_link"),
+		("frappe.desk.search", "search_widget"),
+		("frappe.desk.search", "get_link_title"),
+		("frappe.client", "validate_link"),
+		("frappe.client", "validate_link_and_fetch"),
+		("frappe.desk.reportview", "get_sidebar_stats"),
+		("frappe.desk.reportview", "get_stats"),
+		("frappe.desk.listview", "get_list_settings"),
+		("frappe.desk.listview", "get_group_by_count"),
+		("frappe.desk.notifications", "get_open_count"),
+		("frappe.desk.form.linked_with", "get_linked_docs"),
+		("frappe.desk.form.linked_with", "get_linked_doctypes"),
+		("frappe.desk.form.linked_with", "get_submitted_linked_docs"),
+		("frappe.desk.form.utils", "get_next"),
+		("frappe.model.workflow", "get_transitions"),
+		("frappe.utils.print_format", "download_pdf"),
+		("frappe.www.printview", "get_html_and_style"),
+	}
+)
 DOCUMENT_KEYS = frozenset({"doctype", "dt", "parenttype", "reference_doctype", "attached_to_doctype"})
 PAYLOAD_KEYS = frozenset({"doc", "docs", "document", "data", "args"})
 MAX_DOCUMENT_DEPTH = 16
@@ -99,8 +125,8 @@ def document_types(payload, depth: int = 0) -> set[str]:
 def is_payment_link(arguments, payload) -> bool:
 	sources = [source for source in (arguments, payload) if isinstance(source, dict)]
 	for key, expected in PAYMENT_LINK.items():
-		values = [source[key] for source in sources if key in source]
-		if not values or any(value != expected for value in values):
+		sent = [source[key] for source in sources if key in source]
+		if not sent or any(entry != expected for entry in sent):
 			return False
 	if any(source.get("args") for source in sources):
 		return False
@@ -118,7 +144,7 @@ def guard_request() -> None:
 	if not module.startswith("frappe.") and module != "press.api.client":
 		return
 	payload = frappe.form_dict
-	if name in READ_METHODS:
+	if name in READ_METHODS or (module, name) in DESK_READS:
 		return
 	if name == "read_doc" and not payload.get("run_method"):
 		return
@@ -153,5 +179,5 @@ def guard_request() -> None:
 		deny()
 	if "Press Ops Billing" not in frappe.get_roles(user):
 		deny()
-	operators.guard_request()
+	# operators.guard_request is the previous auth hook; it has checked and recorded this request.
 	operators.audit("financial_request")

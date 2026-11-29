@@ -33,7 +33,7 @@
     "backend/libs/oidc_verify/src/oidc_verify/jwks.py",
     "backend/libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "3408a6e49ac08fa9da1884924d11533af1bb3f0b7a3532c45031ba49a75b8db7",
+  "sha256": "a140ada4453654f9e0bea25bd3517893af272d1345fe041dc7cf7189429695b7",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -430,17 +430,17 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "backend/apps/platform_core/platform_core/identity/staff.py",
-          "line": 72,
+          "line": 74,
           "reason": "AJA-197 and O-63: after verified OIDC, exact issuer/subject prebinding and enabled System User checks, writes only that user or its HD Agent. Role profiles and System Manager are denied. The helper restores the original flag in finally. Independently reviewed in AJA-98 and moved in AJA-2370."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "backend/apps/platform_core/platform_core/identity/staff.py",
-          "line": 74,
+          "line": 76,
           "reason": "AJA-197 and O-63: after verified OIDC, exact issuer/subject prebinding and enabled System User checks, writes only that user or its HD Agent. Role profiles and System Manager are denied. The helper restores the original flag in finally. Independently reviewed in AJA-98 and moved in AJA-2370."
         }
       ],
-      "sha256": "69b4b2c98ea133be1977f8e1c5a9e6e64b1caea272f030063f257b4ba7f0aa7b"
+      "sha256": "428c657f9e3c0b1d158daf5029ef238ec6c2137d367ba8ece3fb640899e6db5f"
     }
   ]
 }

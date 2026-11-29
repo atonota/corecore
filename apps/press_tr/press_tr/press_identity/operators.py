@@ -27,17 +27,17 @@ def deny() -> None:
 
 
 def accounts() -> dict:
-	value = frappe.conf.get("press_operator_accounts", {})
-	if not isinstance(value, dict):
+	registered = frappe.conf.get("press_operator_accounts", {})
+	if not isinstance(registered, dict):
 		deny()
-	return value
+	return registered
 
 
 def service_users() -> set[str]:
-	value = frappe.conf.get("press_service_users", [])
-	if not isinstance(value, list) or not all(isinstance(user, str) for user in value):
+	listed = frappe.conf.get("press_service_users", [])
+	if not isinstance(listed, list) or not all(isinstance(user, str) for user in listed):
 		deny()
-	return set(value)
+	return set(listed)
 
 
 def verified_roles(claims: dict) -> set[str]:

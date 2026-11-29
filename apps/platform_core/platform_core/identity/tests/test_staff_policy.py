@@ -159,7 +159,9 @@ class StaffPolicyTest(TestCase):
 				)
 				agent = Mock(is_active=1, flags=SimpleNamespace(ignore_permissions=False))
 				self.framework.get_doc.side_effect = (
-					lambda doctype, *args, agent=agent, **kwargs: agent if doctype == "HD Agent" else self.user
+					lambda doctype, *args, agent=agent, **kwargs: agent
+					if doctype == "HD Agent"
+					else self.user
 				)
 				claims = {key: self.claims[key] for key in self.claims if key != missing}
 				with self.assertRaises(PermissionError):

@@ -19,9 +19,11 @@ def deny() -> None:
 
 
 def verified_roles(claims: dict) -> set[str]:
-	groups = claims.get("groups")
-	access = claims.get("realm_access")
-	roles = access.get("roles") if isinstance(access, dict) else None
+	# Keycloak can omit an empty claim. An absent claim means no group or role, so the caller
+	# still removes the managed roles. A malformed claim is refused.
+	groups = claims.get("groups", [])
+	access = claims.get("realm_access", {})
+	roles = access.get("roles", []) if isinstance(access, dict) else None
 	if not isinstance(groups, list) or not all(isinstance(group, str) for group in groups):
 		deny()
 	if not isinstance(roles, list) or not all(isinstance(role, str) for role in roles):

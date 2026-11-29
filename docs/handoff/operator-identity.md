@@ -258,3 +258,72 @@ Paperclip, belge düzeltmesini PO'ya alt görev olarak atamayı reddetti.
 Yanıt `409 delegation_cycle` oldu.
 PO, karar sitesindeki rol adını kendi akışında düzeltecektir.
 Bu dal site dosyalarını değiştirmez.
+
+## İnceleme sonrası kurallar
+
+ProPR incelemesi 29 Kasım 2026 Pazar günü dört bulgu verdi.
+Bu bölüm dört bulgunun sonucunu anlatır.
+
+### Masaüstü mali kaydı okuyabilir
+
+Mali koruma yalnız yazma isteğini kapatır.
+Masaüstü, Frappe'nin yönetim ekranıdır.
+Masaüstünün form, liste, arama ve yazdırma uçları okuma sayılır.
+Kod bu uçları modül adıyla birlikte tanır.
+Örneğin `frappe.desk.form.load.getdoc` ucu okuma sayılır.
+Başka bir modüldeki `getdoc` adı okuma sayılmaz.
+Okuma izni yine Frappe'nin kendi izin denetiminden geçer.
+Liste `financial_policy.py` dosyasındaki `DESK_READS` sabitindedir.
+Listede olmayan her `frappe.` ucu mali kayıtta kapalı kalır.
+Örneğin dışa aktarma ucu `export_query` kapalıdır.
+`getdoc` ucu kaydın `_seen` alanına okuyan kişiyi yazabilir.
+Bu alan mali bilgi taşımaz.
+
+Uç adları yerelde Frappe geliştirme dalının kaynağından okundu.
+Frappe 16 kaynağında ve canlı masaüstünde deneme `not_run` durumundadır.
+DevOps sorumlusu kurulumdan sonra şu denemeyi yapar:
+
+1. Destek görevlisi hesabıyla masaüstünde fatura listesini açın.
+2. Listeden bir fatura formunu açın.
+3. Formda bir alanı değiştirin ve kaydedin.
+
+Liste ve form açılmalıdır. Kaydetme reddedilmelidir.
+Bir ekran açılmazsa tarayıcıda reddedilen isteği bulun.
+Bu istekteki uç adını görev kaydına yazın.
+
+### Eksik grup bilgisi rolü geri alır
+
+Keycloak boş kalan `groups` alanını belirteçten çıkarabilir.
+Bu davranış Keycloak kaynağında doğrulanmadı.
+Operasyon sitesi artık eksik `groups` alanını boş liste sayar.
+Eksik `realm_access` alanını da boş rol listesi sayar.
+Bu durumda kod yönetilen rolleri siler ve iptali kalıcı yapar. Sonra girişi reddeder.
+Alan var ama biçimi bozuksa kod hiçbir kayıt yazmadan girişi reddeder.
+
+### Dört türün izinleri sitede sabitlenir
+
+Kurulum, dört türün standart izinlerini "Custom DocPerm" satırlarına kopyalar.
+"Custom DocPerm", sitede tutulan izin satırıdır.
+Dört tür şunlardır: `Invoice`, `Balance Transaction`, `Payment Due Extension` ve `Team`.
+Frappe bu satırlar varken türün standart izinlerini okumaz.
+Bu davranış canlı sitede denenmedi.
+Bu yüzden yeni bir Press sürümü bu dört türün izinlerini kendiliğinden değiştiremez.
+`Team` türünü bütün müşteriler kullanır.
+Fatura rolü `Team` kaydını okumadan faturanın sahibini göremez. Bu yüzden `Team` listede kalır.
+
+DevOps sorumlusu her Press güncellemesinden sonra şu denetimi yapar:
+
+1. Dört türün her biri için Press kaynağındaki izin satırlarını okuyun.
+2. Aynı türün sitedeki "Custom DocPerm" satırlarıyla karşılaştırın.
+3. İki liste farklıysa farkı görev kaydına yazın.
+4. Farkı siteye elle işleyin. `Press Ops Billing` satırına dokunmayın.
+
+### Mali istek bir kez denetlenir
+
+Operatör denetimi her istekte bir kanca olarak çalışır.
+Kanca, istek sırasında Frappe'nin çağırdığı işlevdir.
+Mali koruma bu denetimi artık ikinci kez çağırmaz.
+Denetim kaydına her mali istek için bir `operator_request` satırı düşer.
+Aynı istek için bir de `financial_request` satırı düşer.
+`hooks.py` dosyasında operatör kancası mali korumadan önce durur.
+Bir test bu sırayı korur.
