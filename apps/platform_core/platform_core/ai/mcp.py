@@ -19,7 +19,7 @@ from frappe.utils.response import json_handler
 from pydantic import ValidationError
 from werkzeug.wrappers import Response
 
-from platform_core.ai import access, agent_token, oauth, policy, proposals, registry
+from platform_core.ai import access, agent_token, oauth, page_context, policy, proposals, registry
 from platform_core.ai.errors import CONTEXT, ToolDenied, log_tool_error, traceback_without_text
 from platform_core.identity import api as identity_api
 
@@ -200,6 +200,10 @@ def call_tool(params: dict) -> dict:
 		except ValidationError as error:
 			raise ToolDenied("invalid_arguments", validation_message(error)) from None
 		context["arguments"] = arguments
+		# G-88: the page context is checked before the tool runs or a proposal opens. It is a
+		# hint only. It is not passed to the tool and it is not written to the log.
+		raw_page = page_context.from_params(params)
+		page = None if raw_page is page_context.ABSENT else page_context.check(raw_page)
 
 		if tool.kind == "write":
 			result, proposal = proposals.open_proposal(tool, arguments)
@@ -210,13 +214,13 @@ def call_tool(params: dict) -> dict:
 				approval_state=proposal.status,
 				**{**context, "target_doctype": proposal.target_doctype, "target_name": proposal.target_name},
 			)
-			return _success(result)
+			return _success(result, page)
 
 		result = tool.handler(**arguments)
 		# A read tool cannot leave a permanent write. If it wrote, it is rolled back here.
 		frappe.db.rollback()
 		access.record("call", decision="allowed", **context)
-		return _success(result)
+		return _success(result, page)
 	except ToolDenied as error:
 		return _deny(context, error.code, str(error))
 	except frappe.PermissionError as error:
@@ -258,14 +262,17 @@ def _deny(context: dict, code: str, message: str) -> dict:
 	return _error(code, strip_html(message).strip())
 
 
-def _success(value: Any) -> dict:
+def _success(value: Any, page: dict | None = None) -> dict:
 	structured = value if isinstance(value, dict) else {"result": value}
 	text = json.dumps(structured, default=json_handler, allow_nan=False, ensure_ascii=False)
-	return {
+	result = {
 		"content": [{"type": "text", "text": text}],
 		"structuredContent": json.loads(text),
 		"isError": False,
 	}
+	if page is not None:
+		result["_meta"] = {page_context.KEY: page}
+	return result
 
 
 def _error(code: str, message: str) -> dict:
