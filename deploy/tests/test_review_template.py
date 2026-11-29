@@ -141,7 +141,7 @@ class StandardsAccuracyTests(unittest.TestCase):
         self.assertIn("Bu depo ProPR'a bağlı değildir.", read(STANDARDS / "rule-change-process.md"))
         self.assertIn("Bu depo ProPR'a bağlı değildir.", read(TEMPLATE))
 
-    def test_template_follows_kurallar_1_0_2(self):
+    def test_template_names_the_current_rule_file_version(self):
         text = read(TEMPLATE)
         self.assertIn("Bu bölüm `kurallar.md` 1.0.2 sürümünden gelir.", text)
         self.assertNotIn("1.0.1 sürümünden", text)
