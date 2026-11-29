@@ -46,7 +46,7 @@ class CalendarDayTests(unittest.TestCase):
 				CalendarDay.parse(raw)
 
 	def test_calendar_day_is_not_a_datetime(self):
-		self.assertEqual(CalendarDay.parse("2026-03-29").value, date(2026, 3, 29))
+		self.assertEqual(CalendarDay.parse("2026-03-29").day, date(2026, 3, 29))
 		with self.assertRaises(TypeError):
 			CalendarDay(datetime(2026, 3, 29, 12, 0))
 

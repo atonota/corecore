@@ -38,10 +38,10 @@ def _zone(name: str) -> ZoneInfo:
 class CalendarDay:
 	"""A date without a time and without a time zone."""
 
-	value: date
+	day: date
 
 	def __post_init__(self):
-		if type(self.value) is not date:
+		if type(self.day) is not date:
 			raise TypeError("CalendarDay takes a date, not a datetime.")
 
 	@classmethod
@@ -53,10 +53,10 @@ class CalendarDay:
 	def in_time_zone(self, time_zone: str) -> date:
 		"""The same day in every time zone. The zone is checked but not applied."""
 		_zone(time_zone)
-		return self.value
+		return self.day
 
 	def to_api(self) -> str:
-		return self.value.isoformat()
+		return self.day.isoformat()
 
 
 def closing_instant(local: datetime, time_zone: str, fold: int | None = None) -> datetime:
