@@ -29,17 +29,17 @@ class TeamMembershipTests:
 
 	def organization_team(self, organization_id):
 		owner = uuid4().hex
-		status, result = self.ensure_member(owner, organization_id)
+		status, membership = self.ensure_member(owner, organization_id)
 		self.assertEqual(status, 200)
-		return owner, result["message"]["team"]
+		return owner, membership["message"]["team"]
 
 	def change_site(self, change):
 		frappe.init("press.localhost")
 		frappe.connect()
 		try:
-			result = change()
+			change_outcome = change()
 			frappe.db.commit()
-			return result
+			return change_outcome
 		finally:
 			frappe.destroy()
 
@@ -130,8 +130,8 @@ class TeamMembershipTests:
 		self.add_role(team, "Finance", allow_billing=1)
 		invited, plain = uuid4().hex, uuid4().hex
 
-		status, result = self.ensure_member(invited, organization_id, press_role="Site operator")
-		self.assertEqual(status, 200, result)
+		status, membership = self.ensure_member(invited, organization_id, press_role="Site operator")
+		self.assertEqual(status, 200, membership)
 		self.assertEqual(self.role_titles(team, f"{invited}@example.test"), {"Site operator"})
 		self.assertEqual(self.visible_sites(self.member_session(invited)), {permitted})
 
@@ -200,9 +200,9 @@ class TeamMembershipTests:
 		member = uuid4().hex
 		member_user = f"{member}@example.test"
 
-		status, result = self.ensure_member(member, first_organization)
+		status, membership = self.ensure_member(member, first_organization)
 		self.assertEqual(status, 200)
-		self.assertEqual(result["message"], {"team": first_team, "created": False})
+		self.assertEqual(membership["message"], {"team": first_team, "created": False})
 		self.assertEqual(self.member_teams(member_user), {first_team})
 
 		# MariaDB compares the organization id without case. Press must not treat it as the same team.
