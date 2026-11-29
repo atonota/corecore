@@ -3555,7 +3555,7 @@
     "file": "backend/dev/naming/check_new_names.py",
     "code": "process = subprocess.run(",
     "statementSha256": "e265a4b4d01c924d89ef0ad86a729e9aedfc6c591155d49805d7475ec57bd8bf",
-    "reason": "The naming gate runs its sibling checker with the current interpreter and separate arguments. It starts no shell.",
+    "reason": "The naming gate runs its sibling checker with the current interpreter and separate arguments. It starts no shell. The --root value comes from the caller's command line and goes in as the value of the checker's --root argument. The child interpreter runs with -B only, not in isolated mode (-I).",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3708,7 +3708,7 @@
     "file": "backend/dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "026b0beacf42a94bb5e07a1870c45bdb3b79726fe011eb266d976af3e5982117",
-    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. The script inherits the runner's environment variables; no other outside input reaches it.",
+    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. It passes the runner's full environment and adds a RESULTS value that the test itself builds from fixed job results.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -3717,7 +3717,7 @@
     "file": "backend/dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "f47ec5fdabb64657e748975347471ee3c47ec801da5293ab5f4b7361c59dcfd4",
-    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. The script inherits the runner's environment variables; no other outside input reaches it.",
+    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. It passes the runner's full environment and adds a RESULTS value that the test itself builds from fixed job results.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
