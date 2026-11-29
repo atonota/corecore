@@ -738,7 +738,7 @@ Status of the proposal when this row was written.,Bu satır yazıldığında ön
 Result,Sonuç,PLT AI Action Log
 Outcome of an executed write. Unknown means the outcome could not be confirmed.,"Yürütülen yazmanın sonucu. unknown, sonucun doğrulanamadığını gösterir.",PLT AI Action Log
 Version,Sürüm kaydı,PLT AI Action Log
-"Name of the Version document the write produced, if any.",Yazmanın ürettiği sürüm kaydının adı. Kayıt yoksa boş kalır.,PLT AI Action Log
+"Version document the write produced, if any.",Yazmanın ürettiği sürüm kaydı. Kayıt yoksa boş kalır.,PLT AI Action Log
 IP Address,IP adresi,PLT AI Action Log
 Network address the request came from.,İsteğin geldiği ağ adresi.,PLT AI Action Log
 Duration (ms),Süre (ms),PLT AI Action Log
@@ -1016,5 +1016,7 @@ Help links must use HTTPS or a same-site relative path.,Yardım bağlantıların
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
 Conversation Digest,Konuşma izi,
 "SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","SHA-256, konuşma başlığından sabit uzunlukta bir iz üretir. Ham başlık saklanmaz. Alan Keycloak oturumu veya yetki bilgisi değildir. Araç günlüğü aynı izi kullanır.",
+Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_core.market_gate
+Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
