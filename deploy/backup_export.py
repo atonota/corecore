@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import contextlib
 import hashlib
 import json
 import math
@@ -413,7 +414,9 @@ class BackupClient:
             if not completed:
                 for path in published:
                     path.unlink(missing_ok=True)
-                output.rmdir()
+                # A directory that holds a foreign file stays. The original error is kept.
+                with contextlib.suppress(OSError):
+                    output.rmdir()
 
 
 def main(argv: list[str] | None = None) -> int:
