@@ -5,6 +5,13 @@ the contract. Only rows bound to the user change:
 
 - an entry with `redact_fields` changes those fields in rows where `filter_by` (default `owner`) is the user,
 - `clear_fields` empties optional scalar fields selected by `redact_fields`,
+- `child_tables` maps a table field of that entry to child fields. The child rows of each bound record
+  lose those fields: text becomes the redacted marker, numbers become 0, other values become empty.
+  Rows with another `parenttype` or `parentfield` stay unchanged,
+- `linked_name_copies` lists records that copy the bound record's name, as `doctype`, `link_field` and
+  `fields`. Only those fields change. Dates, amounts and states stay. Absent DocTypes and fields are skipped.
+  A child table can be listed too: its rows are found by the link, and only the history of those rows
+  changes in the parent record,
 - an entry without `redact_fields` replaces the user's e-mail and full name in the text fields of rows
   where `filter_by` is the user. Frappe's “strict” mode would scan every row of the table for the full
   name (personal_data_deletion_request.py:317), which can change another person with the same name.
@@ -17,7 +24,7 @@ The caller renames the user afterwards; Frappe then rewrites every Link, `owner`
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from email.utils import getaddresses, parseaddr
 from itertools import batched, chain
 from urllib.parse import quote
@@ -35,6 +42,7 @@ TEXT_TYPES = frozenset(
 )
 EMPTY_TYPES = frozenset(("Date", "Datetime", "Time", "Attach", "Attach Image", "Phone", "Int", "Float"))
 ATTACH_TYPES = frozenset(("Attach", "Attach Image"))
+NUMBER_TYPES = frozenset(("Int", "Float", "Currency", "Percent", "Check", "Rating", "Duration"))
 
 
 def _rows(
@@ -226,6 +234,9 @@ def _redact_fields(ref: dict, user: str, anon: str, owned: frappe._dict) -> None
 		]
 	filter_by = ref.get("filter_by", "owner")
 	redacted_fields = {*fields, filter_by}
+	child_tables = _child_tables(ref, meta)
+	child_fields = {table: set(values) for table, (_child, values) in child_tables.items()}
+	name_copies = _name_copies(ref, meta)
 	rows = [
 		row for row in _bound_rows(doctype, filter_by, user, []) if not _shared(owned, doctype, row["name"])
 	]
@@ -242,7 +253,9 @@ def _redact_fields(ref: dict, user: str, anon: str, owned: frappe._dict) -> None
 		if not current:
 			continue
 		frappe.db.set_value(doctype, name, values, update_modified=False)
-		_redact_version_fields(doctype, name, redacted_fields)
+		_redact_version_fields(doctype, name, redacted_fields, child_fields)
+		_redact_child_rows(doctype, name, child_tables)
+		_redact_name_copies(name, name_copies)
 		if attachment_fields:
 			removed_urls = {current[field] for field in attachment_fields if current[field]}
 			retained_urls = {current[field] for field in retained_attachment_fields}
@@ -251,6 +264,113 @@ def _redact_fields(ref: dict, user: str, anon: str, owned: frappe._dict) -> None
 			new_name = anon if index == 0 else f"{anon}-{index}"
 			if not frappe.db.exists(doctype, new_name):
 				frappe.rename_doc(doctype, name, new_name, force=True, show_alert=False)
+
+
+def _fill_value(df, doctype: str):
+	"""Value for a selected child or copy field. A required field cannot become empty.
+
+	`Read Only` holds fetched text, for example HRMS Salary Slip.employee_name.
+	"""
+	if df.fieldtype in TEXT_TYPES or df.fieldtype == "Read Only":
+		return REDACTED
+	if df.fieldtype in NUMBER_TYPES:
+		return 0
+	if df.reqd:
+		frappe.throw(
+			_("Remove required field {0} from the account deletion scope.", context="platform_core.identity").format(
+				f"{doctype}.{df.fieldname}"
+			)
+		)
+	return None
+
+
+def _child_tables(ref: dict, meta) -> dict[str, tuple[str, dict]]:
+	"""Selected child fields per table field. Absent tables, child DocTypes and fields are skipped."""
+	tables = {}
+	for table, wanted in (ref.get("child_tables") or {}).items():
+		df = meta.get_field(table)
+		if not df or df.fieldtype != "Table" or not frappe.db.exists("DocType", df.options):
+			continue
+		child_meta = frappe.get_meta(df.options)
+		values = {
+			field: _fill_value(child_meta.get_field(field), df.options)
+			for field in wanted
+			if child_meta.get_field(field)
+		}
+		if values:
+			tables[table] = (df.options, values)
+	return tables
+
+
+def _name_copies(ref: dict, meta) -> list[tuple[str, str, dict, set[str], bool]]:
+	"""Records with a Link to the bound DocType and copied name fields. Absent parts are skipped.
+
+	The last item tells whether the record is a child table row. Its history lives in the parent record.
+	"""
+	# Frappe stores the link title in the history when the link shows its title (Version.changed).
+	title_in_link = bool(meta.show_title_field_in_link)
+	copies = []
+	for spec in ref.get("linked_name_copies") or ():
+		doctype, link_field = spec.get("doctype"), spec.get("link_field")
+		if not doctype or not link_field or not frappe.db.exists("DocType", doctype):
+			continue
+		copy_meta = frappe.get_meta(doctype)
+		link = copy_meta.get_field(link_field)
+		if not link or link.fieldtype != "Link" or link.options != ref["doctype"]:
+			continue
+		values = {
+			field: _fill_value(copy_meta.get_field(field), doctype)
+			for field in spec.get("fields") or ()
+			if copy_meta.get_field(field)
+		}
+		if values:
+			history_fields = {*values, *([link_field] if title_in_link else [])}
+			copies.append((doctype, link_field, values, history_fields, bool(copy_meta.istable)))
+	return copies
+
+
+def _redact_child_rows(doctype: str, name: str, tables: dict[str, tuple[str, dict]]) -> None:
+	for table, (child_doctype, values) in tables.items():
+		for row in _rows(
+			child_doctype,
+			filters={"parent": name, "parenttype": doctype, "parentfield": table},
+			pluck="name",
+			for_update=True,
+		):
+			frappe.db.set_value(child_doctype, row, values, update_modified=False)
+
+
+def _redact_name_copies(name: str, copies: list[tuple[str, str, dict, set[str], bool]]) -> None:
+	for doctype, link_field, values, history_fields, is_child in copies:
+		if is_child:
+			_redact_child_name_copies(name, doctype, link_field, values, history_fields)
+			continue
+		for row in _rows(doctype, filters={link_field: name}, pluck="name", for_update=True):
+			frappe.db.set_value(doctype, row, values, update_modified=False)
+			_redact_version_fields(doctype, row, history_fields)
+
+
+def _redact_child_name_copies(
+	name: str, doctype: str, link_field: str, values: dict, history_fields: set[str]
+) -> None:
+	"""Child rows that link to `name`. A parent's history loses the fields only for these rows."""
+	parents: dict[tuple[str, str, str], set[str]] = {}
+	for row in _rows(
+		doctype,
+		filters={link_field: name},
+		fields=["parent", "parenttype", "parentfield"],
+		for_update=True,
+	):
+		frappe.db.set_value(doctype, row["name"], values, update_modified=False)
+		if row["parent"] and row["parenttype"] and row["parentfield"]:
+			parents.setdefault((row["parenttype"], row["parent"], row["parentfield"]), set()).add(row["name"])
+	for (parenttype, parent, parentfield), row_names in parents.items():
+
+		def bound(row_name, row, row_names=row_names):
+			# A removed row has no current record. Its history entry still holds the link.
+			return row_name in row_names or (isinstance(row, dict) and row.get(link_field) == name)
+
+		_redact_version_fields(parenttype, parent, set(), {parentfield: history_fields}, bound)
 
 
 def _delete_field_attachments(doctype: str, name: str, fields: list[str], urls: set[str]) -> None:
@@ -271,8 +391,20 @@ def _delete_field_attachments(doctype: str, name: str, fields: list[str], urls: 
 			_delete_personal_file(file_name)
 
 
-def _redact_version_fields(doctype: str, name: str, fields: set[str]) -> None:
-	"""Remove selected top-level fields from Frappe's Version.changed entries, regardless of author."""
+def _redact_version_fields(
+	doctype: str,
+	name: str,
+	fields: set[str],
+	child_fields: dict[str, set[str]] | None = None,
+	bound_row: Callable[[str | None, dict | None], bool] | None = None,
+) -> None:
+	"""Remove selected fields from Frappe's Version entries, regardless of author.
+
+	Top-level fields leave `changed`. With `child_fields`, selected child fields also leave the row
+	dictionaries in `added` and `removed`, and the field changes in `row_changed`. With `bound_row`, only
+	the child rows it accepts change. A malformed record stops the deletion, so the caller rolls back
+	every write.
+	"""
 	for row in _rows(
 		"Version", filters={"ref_doctype": doctype, "docname": name}, fields=["data"], for_update=True
 	):
@@ -292,10 +424,68 @@ def _redact_version_fields(doctype: str, name: str, fields: set[str]) -> None:
 					"Repair Version record {0} before account deletion.", context="platform_core.identity"
 				).format(row.name)
 			)
+		cleaned = _clean_child_history(data, child_fields, bound_row) if child_fields else dict(data)
+		if cleaned is None:
+			frappe.throw(
+				_(
+					"Repair Version record {0} before account deletion.", context="platform_core.identity"
+				).format(row.name)
+			)
 		kept = [change for change in changes if change[0] not in fields]
 		if kept != changes:
-			data["changed"] = kept
-			frappe.db.set_value("Version", row.name, "data", json.dumps(data), update_modified=False)
+			cleaned["changed"] = kept
+		if cleaned != data:
+			frappe.db.set_value("Version", row.name, "data", json.dumps(cleaned), update_modified=False)
+
+
+def _clean_child_history(
+	history: dict,
+	child_fields: dict[str, set[str]],
+	bound_row: Callable[[str | None, dict | None], bool] | None = None,
+) -> dict | None:
+	"""Frappe 16 Version rows: `added`/`removed` hold `[table, row]`, `row_changed` holds
+	`[table, index, row name, [[field, old, new], ...]]`. Returns None for any other shape.
+
+	`bound_row` gets the row name and, for `added` and `removed`, the row. Rows it rejects stay unchanged."""
+	cleaned = dict(history)
+	for key in ("added", "removed"):
+		entries = history.get(key, [])
+		if not isinstance(entries, list):
+			return None
+		rows = []
+		for entry in entries:
+			if not (
+				isinstance(entry, list) and len(entry) == 2 and isinstance(entry[0], str) and isinstance(entry[1], dict)
+			):
+				return None
+			drop = child_fields.get(entry[0], ())
+			if bound_row and not bound_row(entry[1].get("name"), entry[1]):
+				drop = ()
+			rows.append([entry[0], {field: field_value for field, field_value in entry[1].items() if field not in drop}])
+		if key in history:
+			cleaned[key] = rows
+	entries = history.get("row_changed", [])
+	if not isinstance(entries, list):
+		return None
+	rows = []
+	for entry in entries:
+		if not (
+			isinstance(entry, list)
+			and len(entry) == 4
+			and isinstance(entry[0], str)
+			and isinstance(entry[3], list)
+			and all(isinstance(c, list) and len(c) == 3 and isinstance(c[0], str) for c in entry[3])
+		):
+			return None
+		drop = child_fields.get(entry[0], ())
+		if bound_row and not bound_row(entry[2], None):
+			drop = ()
+		changes = [change for change in entry[3] if change[0] not in drop]
+		if changes:
+			rows.append([*entry[:3], changes])
+	if "row_changed" in history:
+		cleaned["row_changed"] = rows
+	return cleaned
 
 
 def _delete_personal_file(name: str) -> None:
