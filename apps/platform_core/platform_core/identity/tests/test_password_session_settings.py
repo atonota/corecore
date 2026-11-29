@@ -47,7 +47,7 @@ def _current() -> dict:
 
 
 def _normalized(values: dict) -> dict:
-	return {field: type(EXPECTED[field])(value) for field, value in values.items()}
+	return {field: type(EXPECTED[field])(stored) for field, stored in values.items()}
 
 
 class TestPasswordSessionSettings(FrappeAPITestCase):
@@ -74,9 +74,9 @@ class TestPasswordSessionSettings(FrappeAPITestCase):
 		session_policy.apply()
 		h.refresh()
 		current = _current()
-		for field, value in EXPECTED.items():
+		for field, expected in EXPECTED.items():
 			with self.subTest(field=field):
-				self.assertEqual(type(value)(current[field]), value)
+				self.assertEqual(type(expected)(current[field]), expected)
 
 	def test_second_apply_gives_the_same_result(self):
 		session_policy.apply()
@@ -94,8 +94,8 @@ class TestPasswordSessionSettings(FrappeAPITestCase):
 				frappe.db.set_single_value("System Settings", field, wrong)
 				session_policy.apply()
 				h.refresh()
-				value = frappe.db.get_single_value("System Settings", field)
-				self.assertEqual(type(EXPECTED[field])(value), EXPECTED[field])
+				stored = frappe.db.get_single_value("System Settings", field)
+				self.assertEqual(type(EXPECTED[field])(stored), EXPECTED[field])
 
 	def test_frappe_reads_the_written_values(self):
 		session_policy.apply()
@@ -133,9 +133,9 @@ class TestSessionMaxLifespan(FrappeAPITestCase):
 		self.sid = self.client.get_cookie("sid").value
 
 	def request_at_session_age(self, seconds):
-		data = frappe.cache.hget("session", self.sid)
-		data["data"]["creation"] = str(get_datetime(now_datetime()) - timedelta(seconds=seconds))
-		frappe.cache.hset("session", self.sid, data)
+		session = frappe.cache.hget("session", self.sid)
+		session["data"]["creation"] = str(get_datetime(now_datetime()) - timedelta(seconds=seconds))
+		frappe.cache.hset("session", self.sid, session)
 		# Real activity just now: only the total lifespan can end the session.
 		session_policy.mark_activity(self.sid, h.AYSE)
 		return h.request(self.client.get, "/api/method/frappe.auth.get_logged_user")
