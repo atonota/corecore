@@ -77,13 +77,18 @@ def is_file_target(payload: dict) -> bool:
 	return "File" in (payload.get("doctype"), payload.get("dt"))
 
 
-def file_names(payload: dict) -> list[str]:
+def single_names(payload: dict) -> list[str]:
 	names = []
 	for key in FILE_NAME_KEYS:
 		if key in payload:
 			if not isinstance(payload[key], str):
 				deny()
 			names.append(payload[key])
+	return names
+
+
+def file_names(payload: dict) -> list[str]:
+	names = single_names(payload)
 	for key in FILE_BATCH_KEYS:
 		batch = payload.get(key, [])
 		if isinstance(batch, str):
@@ -256,27 +261,40 @@ def child_rows_are_financial(children: list[str], sources: list[dict]) -> bool:
 		return known["tables"]
 
 	# The route and the body describe one document. Its type and name can come from either source.
-	request_fields = {}
-	for source in sources:
-		request_fields.update(written_fields(source))
 	request_types = {
 		source[field]
 		for source in sources
 		for field in ("doctype", "dt")
 		if isinstance(source.get(field), str)
 	}
-	request_names = sorted({name for source in sources for name in file_names(source)})
-	documents = [(request_types, request_fields, request_names)]
+
+	def request_document() -> tuple[dict, list[str]]:
+		fields = {}
+		for source in sources:
+			fields.update(written_fields(source))
+		return fields, sorted({name for source in sources for name in file_names(source)})
+
+	def nested_document(document: dict):
+		# AJA-3485: a nested document holds its own rows in fields such as items. Only its own
+		# name keys name a stored row.
+		return lambda: (written_fields(document), sorted(set(single_names(document))))
+
+	documents = [(request_types, request_document)]
 	for source in sources:
 		for key in PAYLOAD_KEYS:
 			for document in nested_documents(source.get(key), 1):
 				types = {
 					document[field] for field in ("doctype", "dt") if isinstance(document.get(field), str)
 				}
-				documents.append((types, written_fields(document), sorted(set(file_names(document)))))
+				documents.append((types, nested_document(document)))
 	judged = set()
-	for types, fields, names in documents:
-		for doctype in sorted(types & set(children)):
+	for types, describe in documents:
+		# Fields and names are read only from a document whose type is a child table.
+		targets = sorted(types & set(children))
+		if not targets:
+			continue
+		fields, names = describe()
+		for doctype in targets:
 			judged.add(doctype)
 			if row_is_financial(doctype, fields, names, tables):
 				return True

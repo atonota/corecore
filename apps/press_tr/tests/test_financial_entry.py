@@ -1,6 +1,7 @@
 """AJA-197: generic financial writes close without breaking internal Press billing."""
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -208,6 +209,18 @@ class FinancialEntryTest(TestCase):
 				self.route("frappe.client", "delete", payload=payload)
 				with self.assertRaises(PermissionError):
 					self.policy.guard_request()
+
+	def test_batch_without_financial_rows_keeps_working(self):
+		# AJA-3485: a Sales Order carries its rows in items. Those rows are not names of child records.
+		self.table_meta({"Invoice": ["Invoice Item"], "Sales Order": ["Sales Order Item"]})
+		self.framework.db.get_all.return_value = []
+		docs = [
+			{"doctype": "Sales Order", "items": [{"item_code": "fixture-item", "qty": 1}]},
+			{"doctype": "Sales Order Item", "parent": "fixture-order", "parenttype": "Sales Order"},
+		]
+		self.route("frappe.client", "insert_many", payload={"docs": json.dumps(docs)})
+		self.policy.guard_request()
+		self.framework.throw.assert_not_called()
 
 	def test_custom_table_field_on_financial_record_is_protected(self):
 		# AJA-3485: a Custom Field adds the table. DocField does not list it, but the meta does.
