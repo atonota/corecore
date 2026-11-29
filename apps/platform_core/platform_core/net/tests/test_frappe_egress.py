@@ -130,7 +130,7 @@ class InstallTests(unittest.TestCase):
 					file_utils.get_web_image(url)
 				send.assert_not_called()
 
-	def test_web_page_thumbnail_returns_the_address_without_a_request(self):
+	def test_web_page_thumbnail_refuses_a_private_address_without_a_request(self):
 		frappe.local._print_thumbnail_cache = {}
 		with (
 			patch("socket.getaddrinfo", return_value=resolution("127.0.0.1")),
@@ -163,7 +163,7 @@ class InstallTests(unittest.TestCase):
 		send.assert_not_called()
 
 	def test_guarded_requests_do_not_hand_out_an_unguarded_session(self):
-		for name in ("Session", "session", "api", "adapters"):
+		for name in ("Session", "session", "sessions", "api", "adapters", "packages", "options"):
 			with self.subTest(name=name), self.assertRaises(AttributeError):
 				getattr(webhook.requests, name)
 

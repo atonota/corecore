@@ -30,8 +30,9 @@ THUMBNAIL_TIMEOUT = 5
 # Options that change only the transport. The guard always verifies TLS and never streams.
 _IGNORED_OPTIONS = frozenset({"allow_redirects", "stream", "verify"})
 _PASSED_OPTIONS = frozenset({"params", "data", "json", "headers", "auth"})
-# These would hand an unguarded session or transport back to the caller.
-_UNGUARDED_NAMES = frozenset({"Session", "session", "api", "adapters"})
+# These would hand an unguarded session, transport or send function back to the caller.
+# "options" sends an OPTIONS request, which the guard does not allow.
+_UNGUARDED_NAMES = frozenset({"Session", "session", "sessions", "api", "adapters", "packages", "options"})
 
 
 def _timeout(requested):
