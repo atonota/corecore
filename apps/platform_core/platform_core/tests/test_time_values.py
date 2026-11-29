@@ -112,6 +112,18 @@ class ClosingInstantTests(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			closing_notice(datetime(1, 1, 1, 0, 0, tzinfo=UTC), NEW_YORK)
 
+	def test_closing_instant_takes_only_a_datetime(self):
+		for local in (None, "2026-07-01T18:00:00", date(2026, 7, 1)):
+			with self.subTest(local=local), self.assertRaises(ValueError):
+				closing_instant(local, ISTANBUL)
+
+	def test_local_value_outside_the_contract_form_is_rejected(self):
+		# Before 1910 Istanbul used a local mean time offset of +01:56:56. `Instant` has no seconds.
+		with self.assertRaises(ValueError):
+			closing_payload(datetime(1900, 1, 1, tzinfo=UTC), ISTANBUL)
+		payload = closing_payload(datetime(2026, 7, 1, 15, 0, tzinfo=UTC), ISTANBUL)
+		self.assertEqual(parse_instant(payload["closes_at_local"]).isoformat(), payload["closes_at"])
+
 	def test_parse_instant_does_not_drop_digits_silently(self):
 		with self.assertRaises(ValueError):
 			parse_instant("2026-11-27T06:30:00.123456789+03:00")
