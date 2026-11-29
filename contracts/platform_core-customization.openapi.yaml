@@ -2,10 +2,11 @@ openapi: 3.1.0
 info:
   title: platform_core customization
   version: 0.1.0
-  summary: Endpoints that change the label and the hidden flag of a field (G-97).
+  summary: Endpoints that change field labels, hidden flags and the layout of shared workspaces (G-97).
   description: |
-    This contract describes the endpoints of the `platform_core.access.customization` module (G-97).
-    The decision is AJA-2516, document “karar”.
+    This contract describes the endpoints of the `platform_core.access.customization` and
+    `platform_core.access.workspace_layout` modules (G-97).
+    The decisions are AJA-2516 and AJA-2633, document “karar”.
 
     A “Property Setter” record changes one property of a field. The same type also sets the
     permission level of a field. For example hrms_tr keeps `Employee.date_of_birth` at level 1.
@@ -48,6 +49,21 @@ info:
       and hidden records of a tenant field are deleted only together with that field.
     - “Workspace”: “Tenant Admin” only reads. A write, a rename, a new workspace and a deletion
       get 403 (AJA-2633).
+    - “Custom Workspace”: no panel role has a permission on the type. A read, a write and a
+      deletion get 403. Only the three workspace endpoints below write it.
+
+    Shared workspaces (AJA-2633): Frappe 16 lets only a “Workspace Manager” write a shared
+    `Workspace` record, and no panel role gets that role. A standard workspace is one an
+    application installed. Frappe keeps the site's own settings of such a page in a second
+    record, `Custom Workspace`. The three workspace endpoints write only three values of that
+    record: `visibility`, `override_sequence` and `sequence_id`. The `Workspace` record of the
+    application never changes. The icon, the colour, the content and the roles stay as they are.
+
+    A shared workspace that is not standard is locked: the operator made it on the site and only
+    the operator changes it. A workspace that is not shared gets 403 too. While developer mode
+    is on, the two writing workspace endpoints refuse every caller with 403.
+
+    Hiding a workspace is not a security setting. The permissions of its targets still decide.
 
     Identity: the Frappe session cookie. A POST request needs the `X-Frappe-CSRF-Token` header.
     A guest without a session receives 403. A missing or expired session referenced by a cookie
@@ -61,6 +77,8 @@ servers:
 tags:
   - name: field-properties
     description: The label and the hidden flag of a field.
+  - name: workspaces
+    description: The hidden flag and the order of a standard shared workspace.
 paths:
   /platform_core.api.customization.list_field_properties:
     get:
@@ -233,6 +251,144 @@ paths:
         "404":
           description: The type, the field or the record is not found.
 
+  /platform_core.api.customization.list_workspaces:
+    get:
+      tags: [workspaces]
+      operationId: listWorkspaces
+      summary: Lists the shared workspaces with their hidden flag and order.
+      description: |
+        Only “System Manager” and “Tenant Admin” call the endpoint.
+        The answer has every shared workspace of the site and no private one.
+        `hidden` and `sequence_id` are the values after the site's setting is applied.
+        The rows are sorted by `sequence_id`, then by `name`: the order the shell shows.
+        A row with `locked: 1` is not standard. The two endpoints below refuse it.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: The shared workspaces.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [workspaces]
+                    properties:
+                      workspaces:
+                        type: array
+                        items: {$ref: "#/components/schemas/WorkspaceRow"}
+              example:
+                message:
+                  workspaces:
+                    - {name: Selling, title: Selling, module: Selling, hidden: 0, sequence_id: 4.0, locked: 0}
+                    - {name: Depo Raporlari, title: Depo Raporlari, module: Stock, hidden: 0, sequence_id: 30.0, locked: 1}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request or a caller without a manager role.
+
+  /platform_core.api.customization.set_workspace_layout:
+    post:
+      tags: [workspaces]
+      operationId: setWorkspaceLayout
+      summary: Hides or shows a standard shared workspace and sets its order.
+      description: |
+        **This endpoint changes the site settings.** The callers are the same as in `list_workspaces`.
+        Send `hidden`, `sequence_id` or both. A value that is not sent stays as it is.
+        `hidden: 1` hides the page and `hidden: 0` shows it, whatever the application says.
+        `sequence_id` replaces the order of the application on this site.
+        The operation can be undone with `reset_workspace_layout`.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workspace]
+              additionalProperties: false
+              minProperties: 2
+              properties:
+                workspace: {type: string, maxLength: 140}
+                hidden:
+                  oneOf:
+                    - {type: integer, enum: [0, 1]}
+                    - {type: boolean}
+                sequence_id: {type: number, minimum: 0}
+            examples:
+              hide:
+                value: {workspace: Selling, hidden: 1}
+              order:
+                value: {workspace: Selling, sequence_id: 12}
+      responses:
+        "200":
+          description: The row of the workspace after the change.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/WorkspaceRow"}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: |
+            A guest request, a caller without a manager role, developer mode, a workspace that
+            is not shared, or a shared workspace that is not standard.
+        "404":
+          description: The workspace is not found.
+        "417":
+          description: |
+            Neither `hidden` nor `sequence_id` was sent, `hidden` is not 0 or 1, or
+            `sequence_id` is not a number from 0 up.
+
+  /platform_core.api.customization.reset_workspace_layout:
+    post:
+      tags: [workspaces]
+      operationId: resetWorkspaceLayout
+      summary: Shows the hidden flag and the order of the application again.
+      description: |
+        **This endpoint changes the site settings.** The callers are the same as in `list_workspaces`.
+        The endpoint sets `visibility` to `Inherit` and `override_sequence` to 0.
+        The `Custom Workspace` record is not deleted: the operator may keep content or roles in it.
+        A workspace without such a record gets 200 and nothing is written.
+        The operation can be undone with `set_workspace_layout`.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workspace]
+              additionalProperties: false
+              properties:
+                workspace: {type: string, maxLength: 140}
+      responses:
+        "200":
+          description: The row of the workspace with the values of the application.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/WorkspaceRow"}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: |
+            A guest request, a caller without a manager role, developer mode, a workspace that
+            is not shared, or a shared workspace that is not standard.
+        "404":
+          description: The workspace is not found.
+
 components:
   responses:
     SessionExpired:
@@ -283,3 +439,21 @@ components:
         hidden_locked:
           type: boolean
           description: The hidden flag does not change. True for a system field and above level 0.
+    WorkspaceRow:
+      type: object
+      required: [name, title, module, hidden, sequence_id, locked]
+      properties:
+        name: {type: string}
+        title: {type: [string, "null"]}
+        module: {type: [string, "null"]}
+        hidden:
+          type: integer
+          enum: [0, 1]
+          description: The value after the site's setting is applied.
+        sequence_id:
+          type: number
+          description: The order after the site's setting is applied.
+        locked:
+          type: integer
+          enum: [0, 1]
+          description: 1 for a shared workspace that is not standard. Only the operator changes it.

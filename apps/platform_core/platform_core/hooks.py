@@ -113,6 +113,8 @@ ai_write_closed_doctypes = [
 	"Custom Field",
 	"Property Setter",
 	"Workspace",
+	# AJA-2633: the site's layer of a standard workspace changes only through the layout endpoints.
+	"Custom Workspace",
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -180,6 +182,10 @@ website_user_allowed_methods = [
 	"platform_core.api.customization.list_field_properties",
 	"platform_core.api.customization.set_field_property",
 	"platform_core.api.customization.remove_field_property",
+	# AJA-2633: the hidden flag and the order of a standard shared workspace. Same two roles.
+	"platform_core.api.customization.list_workspaces",
+	"platform_core.api.customization.set_workspace_layout",
+	"platform_core.api.customization.reset_workspace_layout",
 ]
 
 
