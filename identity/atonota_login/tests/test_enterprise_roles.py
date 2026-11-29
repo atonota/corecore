@@ -58,7 +58,7 @@ class FakeUsers:
         self.calls = []
 
     def page(self, path, ids):
-        query = dict(item.split("=") for item in path.split("?", 1)[1].split("&"))
+        query = dict(pair.split("=") for pair in path.split("?", 1)[1].split("&"))
         start, size = int(query["first"]), int(query["max"])
         return [copy.deepcopy(self.users[i]) for i in sorted(ids)[start : start + size]]
 
@@ -135,9 +135,9 @@ class EnterpriseRoleApplyTest(unittest.TestCase):
 
     def test_role_holders_are_read_page_by_page(self):
         many = [user(f"u-{number:04d}", f"u{number}@acme.example") for number in range(230)]
-        self.keycloak = FakeUsers(many, holders=[item["id"] for item in many])
-        self.keycloak.members[ORG_A] = {item["id"] for item in many}
-        entries = [{"subject": item["id"], "realm_roles": [ROLE]} for item in many]
+        self.keycloak = FakeUsers(many, holders=[account["id"] for account in many])
+        self.keycloak.members[ORG_A] = {account["id"] for account in many}
+        entries = [{"subject": account["id"], "realm_roles": [ROLE]} for account in many]
         report = apply(self.keycloak, entries)
         self.assertEqual(report, [{"role": ROLE, "added": 0, "removed": 0, "kept": 230}])
 
@@ -299,7 +299,7 @@ class TenantRoleApplyTest(unittest.TestCase):
 
     def test_organisation_members_are_read_page_by_page(self):
         many = [user(f"u-{number:04d}", f"u{number}@acme.example") for number in range(230)]
-        self.keycloak = FakeUsers(many, holders=[item["id"] for item in many], members={ORG_A: {i["id"] for i in many}})
+        self.keycloak = FakeUsers(many, holders=[account["id"] for account in many], members={ORG_A: {i["id"] for i in many}})
         apply(self.keycloak, [], [ORG_A])
         self.assertEqual(self.keycloak.holders[ROLE], set())
 
@@ -347,11 +347,11 @@ class RoleCommandTest(unittest.TestCase):
             code = self.command.main(["apply", "--from-env", *arguments])
         return code, output.getvalue(), errors.getvalue(), caller
 
-    def roles_path(self, value):
+    def roles_path(self, roles_document):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         path = Path(folder.name) / "roles.json"
-        path.write_text(json.dumps(value), encoding="utf-8")
+        path.write_text(json.dumps(roles_document), encoding="utf-8")
         return str(path)
 
     def setUp(self):

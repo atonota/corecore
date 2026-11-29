@@ -100,7 +100,7 @@ def read_exceptions(path: Path) -> list[dict]:
     return value
 
 
-def checked_roles_file(value: object) -> dict:
+def checked_roles_file(roles_document: object) -> dict:
     """Check the form of a membership roles file and return it (G-160, AJA-391).
 
     The file is ``{"organizations": [...], "entries": [...]}``. ``organizations`` names the source
@@ -108,40 +108,41 @@ def checked_roles_file(value: object) -> dict:
     by the Keycloak user id (the token's ``sub``). The file holds no e-mail. A file without source
     organisations, the old list form included, is refused: it would take the role back realm-wide.
     """
-    if not isinstance(value, dict) or not value.get("organizations"):
+    if not isinstance(roles_document, dict) or not roles_document.get("organizations"):
         raise ApplyError("The realm roles file names no source organisation: organizations_missing.",
                          "organizations_missing")
-    if set(value) != ROLES_FILE_FIELDS:
+    if set(roles_document) != ROLES_FILE_FIELDS:
         raise ApplyError("The realm roles file holds only organizations and entries.", "invalid_roles_file")
-    organizations = value["organizations"]
+    organizations = roles_document["organizations"]
     if (not isinstance(organizations, list)
-            or not all(isinstance(item, str) and item for item in organizations)
+            or not all(isinstance(organization_id, str) and organization_id
+                       for organization_id in organizations)
             or len(set(organizations)) != len(organizations)):
         raise ApplyError("The source organisations are a list of distinct Keycloak organisation ids.",
                          "invalid_roles_file")
-    entries = value["entries"]
+    entries = roles_document["entries"]
     if not isinstance(entries, list):
         raise ApplyError("The realm roles file must hold a list of entries.", "invalid_roles_file")
     seen = set()
-    for item in entries:
-        if (not isinstance(item, dict) or set(item) != ROLE_ENTRY_FIELDS
-                or not isinstance(item["subject"], str) or not item["subject"]
-                or not isinstance(item["realm_roles"], list)
-                or not all(isinstance(role, str) for role in item["realm_roles"])):
+    for entry in entries:
+        if (not isinstance(entry, dict) or set(entry) != ROLE_ENTRY_FIELDS
+                or not isinstance(entry["subject"], str) or not entry["subject"]
+                or not isinstance(entry["realm_roles"], list)
+                or not all(isinstance(role, str) for role in entry["realm_roles"])):
             raise ApplyError("Each realm roles entry holds only a subject and a list of roles.", "invalid_roles_file")
-        if item["subject"] in seen:
+        if entry["subject"] in seen:
             raise ApplyError("The realm roles file must name each user once: duplicate_user.", "duplicate_user")
-        seen.add(item["subject"])
-    return value
+        seen.add(entry["subject"])
+    return roles_document
 
 
 def read_realm_roles(path: Path) -> dict:
     """Read the membership roles file that the sync step writes. See ``checked_roles_file``."""
     try:
-        value = json.loads(Path(path).read_text(encoding="utf-8"))
+        roles_document = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise ApplyError("The realm roles file cannot be read as JSON.", "invalid_roles_file") from None
-    return checked_roles_file(value)
+    return checked_roles_file(roles_document)
 
 
 def _user_ids(call: Callable, path: str, what: str) -> set[str]:
@@ -187,7 +188,8 @@ def apply_realm_roles(call: Callable, document: Mapping, allowed_organizations: 
     """
     checked = checked_roles_file(document)
     sources = set(checked["organizations"])
-    allowed = {item for item in allowed_organizations or () if isinstance(item, str) and item}
+    allowed = {organization_id for organization_id in allowed_organizations or ()
+               if isinstance(organization_id, str) and organization_id}
     if not allowed:
         raise ApplyError("No expected organisation was given: organizations_missing.", "organizations_missing")
     if not sources <= allowed:

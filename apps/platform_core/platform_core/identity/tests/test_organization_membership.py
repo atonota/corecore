@@ -133,10 +133,10 @@ class TestOrganizationMembership(IntegrationTestCase):
 		doc = self.member(REQUIRED_ORG)
 		frappe.set_user(ADMIN)
 		try:
-			for field, value in (("user", OTHER), ("organization", FREE_ORG)):
+			for field, replacement in (("user", OTHER), ("organization", FREE_ORG)):
 				with self.subTest(field=field):
 					fresh = frappe.get_doc(MEMBERSHIP, doc.name)
-					fresh.set(field, value)
+					fresh.set(field, replacement)
 					with self.assertRaises(frappe.ValidationError):
 						fresh.save()
 		finally:

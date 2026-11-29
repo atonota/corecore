@@ -58,11 +58,11 @@ def current_grants() -> list[dict]:
 	return records
 
 
-def _write_private(path: str, value) -> None:
+def _write_private(path: str, content) -> None:
 	descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 	with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
 		os.fchmod(handle.fileno(), 0o600)
-		json.dump(value, handle, indent=2, sort_keys=True)
+		json.dump(content, handle, indent=2, sort_keys=True)
 		handle.write("\n")
 
 
