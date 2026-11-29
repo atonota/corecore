@@ -6,7 +6,8 @@ The module has no Frappe dependency, so these tests run with plain `unittest`.
 """
 
 import unittest
-from datetime import UTC, date, datetime, tzinfo
+from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
+from zoneinfo import ZoneInfo
 
 from platform_core.time_values import (
 	AmbiguousLocalTimeError,
@@ -192,6 +193,28 @@ class DaylightSavingTests(unittest.TestCase):
 				with self.subTest(fold=fold, local=local), self.assertRaises(ValueError) as caught:
 					closing_instant(local, LONDON, fold=fold)
 				self.assertNotIsInstance(caught.exception, AmbiguousLocalTimeError)
+
+	def test_zone_aware_input_is_checked_like_wall_time(self):
+		# A ZoneInfo datetime is a wall time. Python would pick its offset from `fold` without a warning.
+		london = ZoneInfo(LONDON)
+		with self.assertRaises(NonexistentLocalTimeError):
+			closing_instant(datetime(2026, 3, 29, 1, 30, tzinfo=london), LONDON)
+		repeated = datetime(2026, 10, 25, 1, 30, tzinfo=london)
+		with self.assertRaises(AmbiguousLocalTimeError):
+			closing_instant(repeated, LONDON)
+		self.assertEqual(closing_instant(repeated, LONDON, fold=1).isoformat(), "2026-10-25T01:30:00+00:00")
+		self.assertEqual(
+			closing_instant(datetime(2026, 7, 1, 18, 0, tzinfo=london), LONDON).isoformat(),
+			"2026-07-01T17:00:00+00:00",
+		)
+
+	def test_zone_aware_input_from_another_zone_is_rejected(self):
+		with self.assertRaises(ValueError):
+			closing_instant(datetime(2026, 7, 1, 18, 0, tzinfo=ZoneInfo(ISTANBUL)), LONDON)
+
+	def test_fixed_offset_input_keeps_its_instant(self):
+		fixed = datetime(2026, 10, 25, 1, 30, tzinfo=timezone(timedelta(hours=1)))
+		self.assertEqual(closing_instant(fixed, LONDON).isoformat(), "2026-10-25T00:30:00+00:00")
 
 	def test_fold_is_ignored_when_the_hour_is_not_repeated(self):
 		self.assertEqual(
