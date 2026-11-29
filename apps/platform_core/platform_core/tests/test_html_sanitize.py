@@ -35,7 +35,12 @@ FORBIDDEN = ("<script", "onerror", "onload", "javascript:")
 SAFE_VALUE = "<p>Hello <strong>team</strong></p>"
 
 
-def _assert_clean(test, saved_html, source):
+def _assert_clean(test, doctype, filters, fieldname, source):
+	# Read the saved value back. A missing row fails the test: no row means nothing was checked.
+	row = frappe.db.get_value(doctype, filters, fieldname, as_dict=True)
+	if row is None:
+		test.fail(f"{source}: no {doctype} row matches {filters!r}.")
+	saved_html = row[fieldname]
 	text = (saved_html or "").lower()
 	for word in FORBIDDEN:
 		test.assertNotIn(word, text, f"{source} saved active content: {saved_html!r}")
@@ -56,7 +61,7 @@ class TestRichText(IntegrationTestCase):
 				todo = frappe.get_doc({"doctype": "ToDo", "description": harmful_html}).insert(
 					ignore_permissions=True
 				)
-				_assert_clean(self, frappe.db.get_value("ToDo", todo.name, "description"), "ToDo")
+				_assert_clean(self, "ToDo", todo.name, "description", "ToDo")
 
 	def test_edited_todo_is_cleaned(self):
 		todo = frappe.get_doc({"doctype": "ToDo", "description": SAFE_VALUE}).insert(ignore_permissions=True)
@@ -65,15 +70,13 @@ class TestRichText(IntegrationTestCase):
 				todo.reload()
 				todo.description = harmful_html
 				todo.save(ignore_permissions=True)
-				_assert_clean(self, frappe.db.get_value("ToDo", todo.name, "description"), "ToDo")
+				_assert_clean(self, "ToDo", todo.name, "description", "ToDo")
 
 	def test_client_insert_is_cleaned(self):
 		for harmful_html in HARMFUL_VALUES:
 			with self.subTest(harmful_html=harmful_html):
 				saved = frappe.client.insert({"doctype": "ToDo", "description": harmful_html})
-				_assert_clean(
-					self, frappe.db.get_value("ToDo", saved["name"], "description"), "frappe.client.insert"
-				)
+				_assert_clean(self, "ToDo", saved["name"], "description", "frappe.client.insert")
 
 	def test_safe_html_is_kept(self):
 		todo = frappe.get_doc({"doctype": "ToDo", "description": SAFE_VALUE}).insert(ignore_permissions=True)
@@ -97,14 +100,14 @@ class TestComment(IntegrationTestCase):
 		for harmful_html in HARMFUL_VALUES:
 			with self.subTest(harmful_html=harmful_html):
 				comment = add_comment("Note", self.note.name, harmful_html, "Administrator", "Administrator")
-				_assert_clean(self, frappe.db.get_value("Comment", comment.name, "content"), "add_comment")
+				_assert_clean(self, "Comment", comment.name, "content", "add_comment")
 
 	def test_edited_comment_is_cleaned(self):
 		comment = add_comment("Note", self.note.name, SAFE_VALUE, "Administrator", "Administrator")
 		for harmful_html in HARMFUL_VALUES:
 			with self.subTest(harmful_html=harmful_html):
 				update_comment(comment.name, harmful_html)
-				_assert_clean(self, frappe.db.get_value("Comment", comment.name, "content"), "update_comment")
+				_assert_clean(self, "Comment", comment.name, "content", "update_comment")
 
 
 class TestEmail(IntegrationTestCase):
@@ -123,8 +126,7 @@ class TestEmail(IntegrationTestCase):
 					recipients="g145@example.test",
 					send_email=False,
 				)
-				saved = frappe.db.get_value("Communication", email["name"], "content")
-				_assert_clean(self, saved, "Communication")
+				_assert_clean(self, "Communication", email["name"], "content", "Communication")
 
 
 SUBMIT_ROW_DOCTYPE = "Sanitize Submit Row"
@@ -139,8 +141,9 @@ COMMENT_HIDING_TAG = "<!--><img src=x onerror=alert(1)>"
 
 
 def _create_doctype(doctype_name, fields, **options):
+	"""Create a test DocType. Return False and change nothing when the name already exists."""
 	if frappe.db.exists("DocType", doctype_name):
-		return
+		return False
 	frappe.get_doc(
 		{
 			"doctype": "DocType",
@@ -152,12 +155,15 @@ def _create_doctype(doctype_name, fields, **options):
 			**options,
 		}
 	).insert(ignore_permissions=True)
+	return True
 
 
-def _delete_submit_doctypes():
-	for doctype_name in (SUBMIT_DOCTYPE, SUBMIT_ROW_DOCTYPE):
+def _delete_created_doctypes(created):
+	# Delete only the DocTypes this test created, the parent before its row table.
+	for doctype_name in reversed(created):
 		frappe.delete_doc("DocType", doctype_name, force=True, ignore_missing=True)
-	frappe.db.commit()
+	if created:
+		frappe.db.commit()
 
 
 class TestSubmittedDocument(IntegrationTestCase):
@@ -166,13 +172,15 @@ class TestSubmittedDocument(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.addClassCleanup(_delete_submit_doctypes)
-		_create_doctype(
+		created = []
+		cls.addClassCleanup(_delete_created_doctypes, created)
+		if _create_doctype(
 			SUBMIT_ROW_DOCTYPE,
 			[{"fieldname": "row_body", "label": "Row Body", "fieldtype": "Text Editor"}],
 			istable=1,
-		)
-		_create_doctype(
+		):
+			created.append(SUBMIT_ROW_DOCTYPE)
+		if _create_doctype(
 			SUBMIT_DOCTYPE,
 			[
 				{"fieldname": "body", "label": "Body", "fieldtype": "Text Editor"},
@@ -198,7 +206,8 @@ class TestSubmittedDocument(IntegrationTestCase):
 				},
 			],
 			is_submittable=1,
-		)
+		):
+			created.append(SUBMIT_DOCTYPE)
 
 	def _insert_draft(self, **values):
 		return frappe.get_doc({"doctype": SUBMIT_DOCTYPE, "body": SAFE_VALUE, **values}).insert(
@@ -211,9 +220,7 @@ class TestSubmittedDocument(IntegrationTestCase):
 				draft = self._insert_draft()
 				frappe.client.submit({**draft.as_dict(), "body": harmful_html})
 				self.assertEqual(frappe.db.get_value(SUBMIT_DOCTYPE, draft.name, "docstatus"), 1)
-				_assert_clean(
-					self, frappe.db.get_value(SUBMIT_DOCTYPE, draft.name, "body"), "frappe.client.submit"
-				)
+				_assert_clean(self, SUBMIT_DOCTYPE, draft.name, "body", "frappe.client.submit")
 
 	def test_document_inserted_as_submitted_is_cleaned(self):
 		for harmful_html in HARMFUL_VALUES:
@@ -221,23 +228,20 @@ class TestSubmittedDocument(IntegrationTestCase):
 				submitted = frappe.get_doc(
 					{"doctype": SUBMIT_DOCTYPE, "docstatus": 1, "body": harmful_html}
 				).insert(ignore_permissions=True)
-				_assert_clean(
-					self, frappe.db.get_value(SUBMIT_DOCTYPE, submitted.name, "body"), "submitted insert"
-				)
+				_assert_clean(self, SUBMIT_DOCTYPE, submitted.name, "body", "submitted insert")
 
 	def test_child_row_is_cleaned(self):
 		for harmful_html in HARMFUL_VALUES:
 			with self.subTest(harmful_html=harmful_html):
 				draft = self._insert_draft(rows=[{"row_body": harmful_html}])
-				saved = frappe.db.get_value(SUBMIT_ROW_DOCTYPE, {"parent": draft.name}, "row_body")
-				_assert_clean(self, saved, "child row")
+				row_filters = {"parent": draft.name, "parentfield": "rows"}
+				_assert_clean(self, SUBMIT_ROW_DOCTYPE, row_filters, "row_body", "child row")
 
 	def test_markdown_field_is_cleaned(self):
 		for harmful_html in HARMFUL_VALUES:
 			with self.subTest(harmful_html=harmful_html):
 				draft = self._insert_draft(markdown_body=harmful_html)
-				saved = frappe.db.get_value(SUBMIT_DOCTYPE, draft.name, "markdown_body")
-				_assert_clean(self, saved, "Markdown Editor")
+				_assert_clean(self, SUBMIT_DOCTYPE, draft.name, "markdown_body", "Markdown Editor")
 
 	def test_markdown_without_html_tag_is_kept(self):
 		draft = self._insert_draft(markdown_body=MARKDOWN_VALUE)
@@ -252,11 +256,7 @@ class TestSubmittedDocument(IntegrationTestCase):
 				submitted.reload()
 				submitted.later_note = harmful_html
 				submitted.save(ignore_permissions=True)
-				_assert_clean(
-					self,
-					frappe.db.get_value(SUBMIT_DOCTYPE, submitted.name, "later_note"),
-					"update after submit",
-				)
+				_assert_clean(self, SUBMIT_DOCTYPE, submitted.name, "later_note", "update after submit")
 
 	def test_row_added_after_submit_is_cleaned(self):
 		# The table may change after submit. Its new row brings every field, not only
@@ -268,8 +268,7 @@ class TestSubmittedDocument(IntegrationTestCase):
 				submitted.reload()
 				row = submitted.append("later_rows", {"row_body": harmful_html})
 				submitted.save(ignore_permissions=True)
-				saved = frappe.db.get_value(SUBMIT_ROW_DOCTYPE, row.name, "row_body")
-				_assert_clean(self, saved, "row added after submit")
+				_assert_clean(self, SUBMIT_ROW_DOCTYPE, row.name, "row_body", "row added after submit")
 
 	def test_marked_markdown_without_html_tag_is_kept(self):
 		draft = self._insert_draft(markdown_body=MARKED_MARKDOWN_VALUE)
@@ -278,8 +277,20 @@ class TestSubmittedDocument(IntegrationTestCase):
 
 	def test_comment_hiding_a_tag_is_cleaned(self):
 		draft = self._insert_draft(markdown_body=COMMENT_HIDING_TAG)
-		saved = frappe.db.get_value(SUBMIT_DOCTYPE, draft.name, "markdown_body")
-		_assert_clean(self, saved, "comment before a tag")
+		_assert_clean(self, SUBMIT_DOCTYPE, draft.name, "markdown_body", "comment before a tag")
+
+
+class TestHelpers(IntegrationTestCase):
+	"""The helpers above must not hide a missing row or delete a DocType they did not make."""
+
+	def test_missing_row_fails(self):
+		with self.assertRaises(AssertionError):
+			_assert_clean(self, "ToDo", "g145-no-such-todo", "description", "missing row")
+
+	def test_existing_doctype_is_not_claimed(self):
+		# ToDo exists before the test. The cleanup deletes only DocTypes the test created.
+		self.assertIs(_create_doctype("ToDo", []), False)
+		self.assertTrue(frappe.db.exists("DocType", "ToDo"))
 
 
 class TestPlainText(IntegrationTestCase):
