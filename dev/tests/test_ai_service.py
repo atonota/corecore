@@ -24,7 +24,7 @@ def _context_ready():
 @unittest.skipUnless(_context_ready(), f"docker with the {CONTEXT} context is not available")
 class AIServiceTests(unittest.TestCase):
     def test_database_queue_tls_and_isolation(self):
-        result = subprocess.run(
+        render_process = subprocess.run(
             [
                 "docker",
                 "--context",
@@ -51,8 +51,8 @@ class AIServiceTests(unittest.TestCase):
             text=True,
             check=False,
         )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        config = json.loads(result.stdout)
+        self.assertEqual(render_process.returncode, 0, render_process.stderr)
+        config = json.loads(render_process.stdout)
         services = config["services"]
         self.assertEqual(
             set(services), {"tenant-db", "tenant-redis", "tenant-web", "tenant-worker", "ai-tls"}

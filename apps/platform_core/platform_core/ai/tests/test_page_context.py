@@ -26,38 +26,38 @@ class TestPageContext(AiTestCase):
 	def test_open_record_and_selection_are_acknowledged(self):
 		name = self.make_record(USER_A)
 		context = {"doctype": DOCTYPE, "name": name, "selected_names": [name]}
-		result = self.contextual_call(
+		tool_response = self.contextual_call(
 			self.login(USER_A), "plt_get_document", {"doctype": DOCTYPE, "name": name}, context
 		)
-		self.assertFalse(result["isError"], result)
-		self.assertEqual(result.get("_meta", {}).get("page_context"), context)
+		self.assertFalse(tool_response["isError"], tool_response)
+		self.assertEqual(tool_response.get("_meta", {}).get("page_context"), context)
 
 	def test_foreign_selection_is_denied_and_logged_before_preview(self):
 		own = self.make_record(USER_A, title="Before")
 		foreign = self.make_record(USER_B, title="Private selection")
-		result = self.contextual_call(
+		tool_response = self.contextual_call(
 			self.login(USER_A),
 			"plt_update_document",
 			{"doctype": DOCTYPE, "name": own, "data": {"title": "After"}},
 			{"doctype": DOCTYPE, "name": own, "selected_names": [foreign]},
 		)
-		self.assert_denied(result, "permission")
+		self.assert_denied(tool_response, "permission")
 		self.assertEqual(frappe.db.get_value(DOCTYPE, own, "title"), "Before")
 		log = self.last_log(tool="plt_update_document", target_name=own)
 		self.assertEqual(log.decision, "denied")
 		self.assertFalse(log.proposal)
-		self.assertNotIn("Private selection", str(result))
+		self.assertNotIn("Private selection", str(tool_response))
 
 	def test_foreign_open_record_is_denied(self):
 		own = self.make_record(USER_A)
 		foreign = self.make_record(USER_B)
-		result = self.contextual_call(
+		tool_response = self.contextual_call(
 			self.login(USER_A),
 			"plt_get_document",
 			{"doctype": DOCTYPE, "name": own},
 			{"doctype": DOCTYPE, "name": foreign},
 		)
-		self.assert_denied(result, "permission")
+		self.assert_denied(tool_response, "permission")
 
 	def test_malformed_or_oversized_context_is_denied(self):
 		name = self.make_record(USER_A)
@@ -72,32 +72,32 @@ class TestPageContext(AiTestCase):
 			{"doctype": DOCTYPE, "selected_names": "all"},
 		]:
 			with self.subTest(context_type=type(context).__name__):
-				result = self.contextual_call(
+				tool_response = self.contextual_call(
 					client, "plt_get_document", {"doctype": DOCTYPE, "name": name}, context
 				)
-				self.assert_denied(result, "invalid_arguments")
+				self.assert_denied(tool_response, "invalid_arguments")
 
 	def test_context_cannot_grant_permission_to_the_target(self):
 		own = self.make_record(USER_A)
 		foreign = self.make_record(USER_B)
-		result = self.contextual_call(
+		tool_response = self.contextual_call(
 			self.login(USER_A),
 			"plt_get_document",
 			{"doctype": DOCTYPE, "name": foreign},
 			{"doctype": DOCTYPE, "name": own},
 		)
-		self.assert_denied(result, "permission")
+		self.assert_denied(tool_response, "permission")
 
 	def test_one_click_still_needs_preview_digest_and_human_approval(self):
 		name = self.make_record(USER_A, title="Before")
 		client = self.login(USER_A)
-		result = self.contextual_call(
+		tool_response = self.contextual_call(
 			client,
 			"plt_update_document",
 			{"doctype": DOCTYPE, "name": name, "data": {"title": "After"}},
 			{"doctype": DOCTYPE, "name": name},
 		)
-		proposal = result["structuredContent"]
+		proposal = tool_response["structuredContent"]
 		self.assertEqual(proposal["status"], "approval_required")
 		self.assertEqual(frappe.db.get_value(DOCTYPE, name, "title"), "Before")
 		self.assertTrue(proposal["preview"]["changes"])
