@@ -391,12 +391,27 @@ class TestCustomization(IntegrationTestCase):
 		setter = self.hidden_setter()
 		response = self.resource(client, "DELETE", "Property Setter", setter)
 		self.assertEqual(response.status_code, 403, response.json)
-		# A code path that skips permissions still meets the guard.
+		self.assertEqual(self.setter_value(setter), "1")
+		# AJA-2961: server code deletes the six server properties, `hidden` is one of them.
+		# A code path that skips permissions still meets the guard on any other property.
+		response = self.call(
+			client,
+			"set_field_property",
+			doctype=TARGET,
+			fieldname=TENANT_FIELD,
+			property="label",
+			value="CZ Etiket",
+		)
+		self.assertEqual(response.status_code, 200, response.json)
+		label = frappe.db.get_value(
+			"Property Setter", {"doc_type": TARGET, "field_name": TENANT_FIELD, "property": "label"}
+		)
+		self.assertTrue(label)
 		frappe.set_user(HOLDER)
 		with self.assertRaises(frappe.PermissionError):
-			frappe.delete_doc("Property Setter", setter, ignore_permissions=True, force=True)
+			frappe.delete_doc("Property Setter", label, ignore_permissions=True, force=True)
 		frappe.set_user("Administrator")
-		self.assertEqual(self.setter_value(setter), "1")
+		self.assertEqual(self.setter_value(label), "CZ Etiket")
 
 	# --- acceptance 4: the permission level of a personal field ---
 
