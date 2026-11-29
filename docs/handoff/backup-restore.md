@@ -183,7 +183,7 @@ Deneme sonrasında yalnız deneme kaynaklarını temizler.
 `deploy/restore_drill.py` yerel yığında geri yükleme denemesi yapar.
 Yerel yığın, geliştirme bilgisayarındaki kapsayıcılardır.
 Hizmet sözünün değerleri [hizmet sözü belgesindedir](../contracts/backup-sla.md).
-Deneme 28 Kasım 2026 Cumartesi günü yerel yığında geçti.
+Deneme 29 Kasım 2026 Pazar günü yerel yığında geçti.
 Sonuç `docs/evidence/g37-restore-drill.json` dosyasındadır.
 Bu sonuç sunucu kanıtı değildir.
 
