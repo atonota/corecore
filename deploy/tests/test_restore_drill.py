@@ -24,8 +24,8 @@ sys.modules[spec.name] = restore_drill
 spec.loader.exec_module(restore_drill)
 
 SOURCE = "tenant1.localhost"
-TOKEN = "a1b2c3d4"
-DRILL = f"restore-drill-{TOKEN}.localhost"
+DRILL_ID = "a1b2c3d4"
+DRILL = f"restore-drill-{DRILL_ID}.localhost"
 NOW = datetime(2026, 11, 28, 9, 0, tzinfo=UTC)
 
 
@@ -104,7 +104,8 @@ class FakeBench:
         records = self.sites[site]
         if method == "frappe.client.insert":
             doc = json.loads(rest[1])["doc"]
-            assert doc["doctype"] == "Note" and doc["title"].startswith("restore-drill-")
+            if doc["doctype"] != "Note" or not doc["title"].startswith("restore-drill-"):
+                raise AssertionError(f"unexpected insert {doc}")
             records["Note"].add("n-marker")
             self.titles["n-marker"] = doc["title"]
             if self.insert_then_fail:
@@ -113,7 +114,8 @@ class FakeBench:
             return answer + "Warning: a newer bench is available\n" if self.noisy_insert else answer
         args = json.loads(rest[1])
         if method == "frappe.db.get_value":
-            assert args[0] == "Note" and args[2] == "name"
+            if args[0] != "Note" or args[2] != "name":
+                raise AssertionError(f"unexpected get_value {args}")
             names = sorted(n for n in records["Note"] if self.titles.get(n) == args[1]["title"])
             # bench execute prints a string result without quotes.
             return f"{names[0]}\n" if names else ""
@@ -142,7 +144,7 @@ def container_that_prints(answer):
 
 
 def drill(bench, site=SOURCE):
-    return restore_drill.run_drill(site, bench, now=lambda: NOW, token=TOKEN)
+    return restore_drill.run_drill(site, bench, now=lambda: NOW, token=DRILL_ID)
 
 
 class RestoreDrillTests(unittest.TestCase):
@@ -315,7 +317,7 @@ class RestoreDrillTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()) as printed:
                 code = restore_drill.main(
                     ["--site", SOURCE, "--result", str(out)],
-                    runner=FakeBench(), now=lambda: NOW, token=TOKEN,
+                    runner=FakeBench(), now=lambda: NOW, token=DRILL_ID,
                 )
             self.assertEqual(code, 0)
             self.assertEqual(json.loads(out.read_text())["status"], "pass")
@@ -323,7 +325,7 @@ class RestoreDrillTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 code = restore_drill.main(
                     ["--site", SOURCE, "--result", str(out)],
-                    runner=FakeBench(lose_marker=True), now=lambda: NOW, token=TOKEN,
+                    runner=FakeBench(lose_marker=True), now=lambda: NOW, token=DRILL_ID,
                 )
             self.assertEqual(code, 1)
 
