@@ -109,7 +109,12 @@ class TestSettingGuards(IntegrationTestCase):
 		if not frappe.db.exists("Company", COMPANY):
 			# The company row is written directly, as the other access tests do (`base.ensure_company`).
 			company = frappe.get_doc(
-				doctype="Company", company_name=COMPANY, abbr="SGT", default_currency="TRY", country="Türkiye"
+				doctype="Company",
+				company_name=COMPANY,
+				abbr="SGT",
+				default_currency="TRY",
+				country="Türkiye",
+				valuation_method="FIFO",
 			)
 			company.name = COMPANY
 			company.db_insert()
@@ -245,12 +250,17 @@ class TestSettingGuards(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("Property Setter", "Salary Slip-rounded_total-hidden"))
 
 	def test_plain_role_saves_a_company(self):
-		client = self.login(USER)
-		response = self.save(client, "Company", COMPANY)
-		self.assertEqual(response.status_code, 200, response.json)
-		self.assertTrue(
-			frappe.db.exists("Property Setter", "Purchase Receipt-provisional_expense_account-hidden")
-		)
+		# Not through the REST API: a first save of ERPNext builds a chart of accounts and
+		# warehouses, and an empty test site has no data for them. The flag below skips that step
+		# and a request cannot set it. The save still checks the write right of the user.
+		setter = "Purchase Receipt-provisional_expense_account-hidden"
+		frappe.db.delete("Property Setter", {"name": setter})
+		frappe.set_user(USER)
+		frappe.local.flags.ignore_chart_of_accounts = True
+		self.addCleanup(frappe.local.flags.pop, "ignore_chart_of_accounts", None)
+		frappe.get_doc("Company", COMPANY).save()
+		frappe.set_user("Administrator")
+		self.assertTrue(frappe.db.exists("Property Setter", setter))
 
 	# --- cases 6 to 10: what server code still does not write ---
 
