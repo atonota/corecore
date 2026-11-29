@@ -132,6 +132,10 @@ SUBMIT_DOCTYPE = "Sanitize Submit Document"
 # Text without an HTML tag. The hook must save it as written.
 PLAIN_VALUES = ("a > b", "1 < 2 & 3 > 2", "Tom & Jerry")
 MARKDOWN_VALUE = "> a quoted line\n\n**bold** and 1 < 2"
+# Frappe marks a Markdown value with this comment. A comment alone runs no script.
+MARKED_MARKDOWN_VALUE = "<!-- markdown -->\n> a quoted line"
+# A comment that hides a real tag. The tag after it must still be cleaned.
+COMMENT_HIDING_TAG = "<!--><img src=x onerror=alert(1)>"
 
 
 def _create_doctype(doctype_name, fields, **options):
@@ -184,6 +188,13 @@ class TestSubmittedDocument(IntegrationTestCase):
 					"label": "Rows",
 					"fieldtype": "Table",
 					"options": SUBMIT_ROW_DOCTYPE,
+				},
+				{
+					"fieldname": "later_rows",
+					"label": "Later Rows",
+					"fieldtype": "Table",
+					"options": SUBMIT_ROW_DOCTYPE,
+					"allow_on_submit": 1,
 				},
 			],
 			is_submittable=1,
@@ -246,6 +257,29 @@ class TestSubmittedDocument(IntegrationTestCase):
 					frappe.db.get_value(SUBMIT_DOCTYPE, submitted.name, "later_note"),
 					"update after submit",
 				)
+
+	def test_row_added_after_submit_is_cleaned(self):
+		# The table may change after submit. Its new row brings every field, not only
+		# "Allow on Submit" fields. Frappe does not clean that row.
+		submitted = self._insert_draft()
+		submitted.submit()
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				submitted.reload()
+				row = submitted.append("later_rows", {"row_body": harmful_html})
+				submitted.save(ignore_permissions=True)
+				saved = frappe.db.get_value(SUBMIT_ROW_DOCTYPE, row.name, "row_body")
+				_assert_clean(self, saved, "row added after submit")
+
+	def test_marked_markdown_without_html_tag_is_kept(self):
+		draft = self._insert_draft(markdown_body=MARKED_MARKDOWN_VALUE)
+		saved = frappe.db.get_value(SUBMIT_DOCTYPE, draft.name, "markdown_body")
+		self.assertEqual(saved, MARKED_MARKDOWN_VALUE)
+
+	def test_comment_hiding_a_tag_is_cleaned(self):
+		draft = self._insert_draft(markdown_body=COMMENT_HIDING_TAG)
+		saved = frappe.db.get_value(SUBMIT_DOCTYPE, draft.name, "markdown_body")
+		_assert_clean(self, saved, "comment before a tag")
 
 
 class TestPlainText(IntegrationTestCase):

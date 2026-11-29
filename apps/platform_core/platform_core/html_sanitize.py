@@ -17,11 +17,14 @@ does not copy that rule. The `validate` hook also runs while a document is being
 docstatus is already 1 at that moment. A client can send a new field value with
 `frappe.client.submit`, so every rich text field is cleaned on save and on submit.
 `validate` does not run when a submitted document is edited. `sanitize_rich_text_after_submit`
-covers that path. It cleans only "Allow on Submit" fields, the only ones that may change there.
+covers that path. On an existing row it cleans only "Allow on Submit" fields, the only ones that
+may change there. A table marked "Allow on Submit" may get a new row. Frappe does not clean
+that row, so every rich text field of a new row is cleaned.
 
 A value without a tag start is skipped. The cleaner would otherwise turn "a > b" into
-"a &gt; b" and break a Markdown quote line. A tag start is "<" followed by a letter, "/", "!"
-or "?". Frappe's `has_html_tags` also wants the closing ">". This hook does not: the page
+"a &gt; b" and break a Markdown quote line. A tag start is "<" followed by a letter or "/".
+A comment such as Frappe's "<!-- markdown -->" marker runs no script, so it is not a tag start.
+In "<!--><img ...>" the "<i" is still found. Frappe's `has_html_tags` also wants the closing ">". This hook does not: the page
 around an unclosed `<img src=x onerror=alert(1) ` would close it with its next ">".
 A JSON value with a tag start in it is cleaned.
 
@@ -36,7 +39,7 @@ import frappe
 from frappe.utils.html_utils import sanitize_html
 
 RICH_TEXT_FIELDTYPES = ("Text Editor", "HTML Editor", "Markdown Editor")
-TAG_START_PATTERN = re.compile(r"<[a-zA-Z/!?]")
+TAG_START_PATTERN = re.compile(r"<[a-zA-Z/]")
 
 
 def sanitize_rich_text(doc, method=None):
@@ -54,8 +57,18 @@ def _sanitize_with_rows(doc, only_allow_on_submit):
 	if frappe.flags.in_install:
 		return
 	_sanitize_document(doc, only_allow_on_submit)
+	saved_row_names = _saved_row_names(doc) if only_allow_on_submit else set()
 	for row in doc.get_all_children():
-		_sanitize_document(row, only_allow_on_submit)
+		is_saved_row = (row.doctype, row.name) in saved_row_names
+		_sanitize_document(row, only_allow_on_submit and is_saved_row)
+
+
+def _saved_row_names(doc):
+	"""Rows that the document had before this save. Any other row is new."""
+	doc_before_save = doc.get_doc_before_save()
+	if not doc_before_save:
+		return set()
+	return {(row.doctype, row.name) for row in doc_before_save.get_all_children()}
 
 
 def _sanitize_document(doc, only_allow_on_submit):
