@@ -153,13 +153,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [doctype, fieldname, property, value]
+              required: [doctype, fieldname, property, property_value]
               additionalProperties: false
               properties:
                 doctype: {type: string, maxLength: 140}
                 fieldname: {type: string, maxLength: 140}
                 property: {$ref: "#/components/schemas/Property"}
-                value:
+                property_value:
                   description: |
                     For `label` a text of 1 to 140 characters. Spaces at the ends are removed.
                     For `hidden` one of `0`, `1`, `"0"`, `"1"`, `true` and `false`.
@@ -170,9 +170,9 @@ paths:
                     - {type: boolean}
             examples:
               label:
-                value: {doctype: Employee, fieldname: middle_name, property: label, value: İkinci ad}
+                value: {doctype: Employee, fieldname: middle_name, property: label, property_value: İkinci ad}
               hidden:
-                value: {doctype: Employee, fieldname: custom_shoe_size, property: hidden, value: 1}
+                value: {doctype: Employee, fieldname: custom_shoe_size, property: hidden, property_value: 1}
       responses:
         "200":
           description: The stored value. `hidden` is returned as the text `"0"` or `"1"`.

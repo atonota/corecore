@@ -57,8 +57,8 @@ def _server_write(doc) -> bool:
 	if doc.doctype_or_field != "DocField" or doc.property not in SERVER_PROPERTIES:
 		return False
 	if doc.property == "mandatory_depends_on":
-		value = "" if doc.value is None else doc.value
-		if not isinstance(value, str) or value not in SERVER_EXPRESSIONS:
+		expression = "" if doc.value is None else doc.value
+		if not isinstance(expression, str) or expression not in SERVER_EXPRESSIONS:
 			return False
 	return (doc.doc_type, doc.field_name, doc.property) not in fixture_keys()
 
@@ -148,15 +148,15 @@ def _require_open_field(doctype: str, fieldname: str, prop: str):
 	return df
 
 
-def _value(prop: str, value) -> str:
+def _value(prop: str, requested_value) -> str:
 	if prop == "label":
-		label = value.strip() if isinstance(value, str) else ""
+		label = requested_value.strip() if isinstance(requested_value, str) else ""
 		if not label or len(label) > LABEL_LENGTH:
 			frappe.throw(_("The label must have from 1 to {0} characters.").format(LABEL_LENGTH))
 		return label
-	if isinstance(value, bool) or value in (0, 1, "0", "1"):
+	if isinstance(requested_value, bool) or requested_value in (0, 1, "0", "1"):
 		# `1.0` equals 1. The stored text is still "0" or "1".
-		return "1" if cint(value) else "0"
+		return "1" if cint(requested_value) else "0"
 	frappe.throw(_("The hidden flag must be 0 or 1."))
 
 
@@ -213,13 +213,13 @@ def list_field_properties(doctype: str) -> dict:
 	return {"doctype": doctype, "properties": properties, "fields": fields}
 
 
-def set_field_property(doctype: str, fieldname: str, prop: str, value) -> dict:
+def set_field_property(doctype: str, fieldname: str, prop: str, property_value) -> dict:
 	"""Adds or changes the label or the hidden flag of a field."""
 	tenant_admin.require_manager()
 	_require_property(prop)
 	_require_type(doctype)
 	_require_open_field(doctype, fieldname, prop)
-	stored = _value(prop, value)
+	stored = _value(prop, property_value)
 	doc = frappe.get_doc(
 		{
 			"doctype": "Property Setter",

@@ -203,14 +203,14 @@ class TestCustomization(IntegrationTestCase):
 			"Property Setter", {"doc_type": TARGET, "field_name": TENANT_FIELD, "property": "hidden"}
 		)
 
-	def set_hidden(self, client, value):
+	def set_hidden(self, client, hidden):
 		return self.call(
 			client,
 			"set_field_property",
 			doctype=TARGET,
 			fieldname=TENANT_FIELD,
 			property="hidden",
-			value=value,
+			property_value=hidden,
 		)
 
 	# --- wiring ---
@@ -265,7 +265,12 @@ class TestCustomization(IntegrationTestCase):
 		self.assertEqual(response.status_code, 200, response.json)
 		fieldname = frappe.db.get_value("Custom Field", name, "fieldname")
 		response = self.call(
-			client, "set_field_property", doctype=TARGET, fieldname=fieldname, property="hidden", value=1
+			client,
+			"set_field_property",
+			doctype=TARGET,
+			fieldname=fieldname,
+			property="hidden",
+			property_value=1,
 		)
 		self.assertEqual(response.status_code, 200, response.json)
 		# Frappe deletes the field's own settings with the field. The guard lets that step pass.
@@ -400,7 +405,7 @@ class TestCustomization(IntegrationTestCase):
 			doctype=TARGET,
 			fieldname=TENANT_FIELD,
 			property="label",
-			value="CZ Etiket",
+			property_value="CZ Etiket",
 		)
 		self.assertEqual(response.status_code, 200, response.json)
 		label = frappe.db.get_value(
@@ -424,7 +429,7 @@ class TestCustomization(IntegrationTestCase):
 			doctype=PERSONAL_TYPE,
 			fieldname=PERSONAL_FIELD,
 			property="permlevel",
-			value=0,
+			property_value=0,
 		)
 		self.assertEqual(response.status_code, 403, response.json)
 		response = self.call(
@@ -488,7 +493,7 @@ class TestCustomization(IntegrationTestCase):
 			# A field above level 0 keeps its hidden flag.
 			(PERSONAL_TYPE, PERSONAL_FIELD, "hidden", 1),
 		]
-		for doctype, fieldname, prop, value in cases:
+		for doctype, fieldname, prop, requested_value in cases:
 			with self.subTest(field=f"{doctype}.{fieldname}.{prop}"):
 				response = self.call(
 					client,
@@ -496,7 +501,7 @@ class TestCustomization(IntegrationTestCase):
 					doctype=doctype,
 					fieldname=fieldname,
 					property=prop,
-					value=value,
+					property_value=requested_value,
 				)
 				self.assertEqual(response.status_code, 403, response.json)
 				self.assertFalse(
@@ -521,7 +526,7 @@ class TestCustomization(IntegrationTestCase):
 			doctype=TARGET,
 			fieldname="custom_cz_sistem",
 			property="label",
-			value="CZ",
+			property_value="CZ",
 		)
 		self.assertEqual(response.status_code, 403, response.json)
 
@@ -536,7 +541,7 @@ class TestCustomization(IntegrationTestCase):
 				doctype=PERSONAL_TYPE,
 				fieldname=PLAIN_FIELD,
 				property="label",
-				value="CZ",
+				property_value="CZ",
 			)
 			self.assertEqual(response.status_code, 403, response.json)
 			response = self.call(
@@ -558,11 +563,16 @@ class TestCustomization(IntegrationTestCase):
 					doctype=PERSONAL_TYPE,
 					fieldname=PLAIN_FIELD,
 					property=prop,
-					value="1",
+					property_value="1",
 				)
 				self.assertEqual(response.status_code, 403, response.json)
 		response = self.call(
-			client, "set_field_property", doctype="User", fieldname="first_name", property="label", value="Ad"
+			client,
+			"set_field_property",
+			doctype="User",
+			fieldname="first_name",
+			property="label",
+			property_value="Ad",
 		)
 		self.assertEqual(response.status_code, 403, response.json)
 		response = self.call(client, "list_field_properties", doctype="User")
@@ -579,7 +589,7 @@ class TestCustomization(IntegrationTestCase):
 			doctype=TARGET,
 			fieldname=field.fieldname,
 			property="label",
-			value="CZ Tur",
+			property_value="CZ Tur",
 		)
 		self.assertEqual(response.status_code, 200, response.json)
 		self.assertEqual(response.json["message"]["value"], "CZ Tur")
@@ -589,7 +599,7 @@ class TestCustomization(IntegrationTestCase):
 			doctype=TARGET,
 			fieldname=field.fieldname,
 			property="hidden",
-			value=1,
+			property_value=1,
 		)
 		self.assertEqual(response.status_code, 200, response.json)
 		# The endpoint writes every other value itself.
@@ -638,14 +648,14 @@ class TestCustomization(IntegrationTestCase):
 			doctype=PERSONAL_TYPE,
 			fieldname=PLAIN_FIELD,
 			property="label",
-			value="CZ",
+			property_value="CZ",
 		)
 		self.assertEqual(response.status_code, 200, response.json)
 		response = self.call(client, "list_field_properties", doctype=PERSONAL_TYPE)
 		self.assertEqual(response.status_code, 200, response.json)
 		properties = {(row["fieldname"], row["property"]) for row in response.json["message"]["properties"]}
 		self.assertIn((PLAIN_FIELD, "label"), properties)
-		self.assertNotIn("permlevel", {prop for _, prop in properties})
+		self.assertNotIn("permlevel", {prop for _fieldname, prop in properties})
 
 	def test_hidden_flag_is_removed_after_the_field_became_required(self):
 		# The contract says the setting can be undone. A later change of the field does not lock it.
@@ -663,9 +673,9 @@ class TestCustomization(IntegrationTestCase):
 	def test_hidden_flag_is_stored_as_0_or_1(self):
 		self.tenant_field()
 		client = self.login()
-		for value, stored in ((1.0, "1"), (0.0, "0"), (True, "1"), ("0", "0")):
-			with self.subTest(value=value):
-				response = self.set_hidden(client, value)
+		for sent, stored in ((1.0, "1"), (0.0, "0"), (True, "1"), ("0", "0")):
+			with self.subTest(sent=sent):
+				response = self.set_hidden(client, sent)
 				self.assertEqual(response.status_code, 200, response.json)
 				self.assertEqual(response.json["message"]["value"], stored)
 				self.assertEqual(self.setter_value(self.hidden_setter()), stored)
@@ -698,7 +708,7 @@ class TestCustomization(IntegrationTestCase):
 			doctype=TARGET,
 			fieldname=TARGET_REQUIRED,
 			property="label",
-			value="CZ",
+			property_value="CZ",
 		)
 		self.assertEqual(response.status_code, 403, response.json)
 		response = self.call(
@@ -782,6 +792,6 @@ class TestCustomization(IntegrationTestCase):
 
 	def test_developer_mode_is_read_from_the_site_config(self):
 		read = self.developer_mode.temp_original
-		for value, expected in ((1, True), ("1", True), (0, False), (None, False)):
-			with self.subTest(value=value), patch.dict(frappe.conf, {"developer_mode": value}):
+		for configured, expected in ((1, True), ("1", True), (0, False), (None, False)):
+			with self.subTest(configured=configured), patch.dict(frappe.conf, {"developer_mode": configured}):
 				self.assertIs(read(), expected)

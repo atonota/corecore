@@ -301,13 +301,13 @@ class TestSettingGuards(IntegrationTestCase):
 	def test_server_code_does_not_write_another_expression(self):
 		before = self.setter(CODE_SETTER)
 		frappe.set_user(USER)
-		for value in ("eval: 1", "eval:doc.discount_amount or frappe.boot", "doc.discount_amount"):
-			with self.subTest(value=value), self.assertRaises(frappe.PermissionError):
+		for expression in ("eval: 1", "eval:doc.discount_amount or frappe.boot", "doc.discount_amount"):
+			with self.subTest(expression=expression), self.assertRaises(frappe.PermissionError):
 				make_property_setter(
 					CODE_TYPE,
 					CODE_FIELD,
 					"mandatory_depends_on",
-					value,
+					expression,
 					"Code",
 					validate_fields_for_doctype=False,
 				)

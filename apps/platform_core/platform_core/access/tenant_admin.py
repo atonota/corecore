@@ -395,9 +395,9 @@ def _stored(df) -> bool:
 	return df.fieldtype in frappe.model.table_fields or df.fieldtype not in frappe.model.no_value_fields
 
 
-def _plain(value):
+def _plain(stored_value):
 	"""An empty text, a missing value and 0 are the same stored value."""
-	return value if value not in (None, "", 0) else None
+	return stored_value if stored_value not in (None, "", 0) else None
 
 
 def developer_mode() -> bool:

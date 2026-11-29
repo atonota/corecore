@@ -16,9 +16,9 @@ def list_field_properties(doctype: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def set_field_property(doctype: str, fieldname: str, property: str, value: object = None) -> dict:  # noqa: A002
+def set_field_property(doctype: str, fieldname: str, property: str, property_value: object = None) -> dict:  # noqa: A002
 	"""Adds or changes the label or the hidden flag of a field. Same callers as the list."""
-	return customization.set_field_property(doctype, fieldname, property, value)
+	return customization.set_field_property(doctype, fieldname, property, property_value)
 
 
 @frappe.whitelist(methods=["POST"])
