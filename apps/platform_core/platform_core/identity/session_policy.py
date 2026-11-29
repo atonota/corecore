@@ -63,7 +63,7 @@ def mark_activity(sid: str | None, user: str) -> None:
 
 
 def forget_session(sid: str | None, user: str | None) -> None:
-	"""Deletes the server-side data a closed session leaves behind (O-71).
+	"""Deletes the server-side data a closed session leaves behind (O-73).
 
 	Removes the activity key of the session and the shell bootstrap cache of the user. The user activity
 	key stays: other sessions of the same user read it. Every sign-out path calls this function.

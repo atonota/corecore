@@ -23,7 +23,7 @@ Karar notu 0002, iki kaydın oturum kimliğiyle eşleşeceğini söyler.
 Maliyet kaydında oturum kimliği alanı yok.
 Bir oturumda birden fazla işlem olabilir.
 AJA-132, kayıtları konuşma düzeyinde bağlama kararı aldı.
-B Takımı PO, model geçidi için kodlama işi açar.
+Team B PO, model geçidi için kodlama işi açar.
 Model geçidi, maliyet kaydına konuşma kimliğinin aynı özetini yazar.
 Ekip, bağlantı kurulduktan sonra iki kaydın özetini karşılaştırır.
 
