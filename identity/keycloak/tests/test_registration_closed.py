@@ -26,7 +26,7 @@ def email_attribute(realm):
     if len(providers) != 1:
         raise AssertionError(f"expected one user profile provider, found {len(providers)}")
     config = json.loads(providers[0]["config"]["kc.user.profile.config"][0])
-    return {item["name"]: item for item in config["attributes"]}, config
+    return {attribute["name"]: attribute for attribute in config["attributes"]}, config
 
 
 class RegistrationClosedTest(unittest.TestCase):

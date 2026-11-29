@@ -386,6 +386,9 @@ class StackServesPress(unittest.TestCase):
         "/api/method/press_tr.api.account.request_deletion",
         # G-163 (O-55, item 7): a person who lost their key is not on Tailscale and cannot sign in.
         "/api/method/press_tr.api.account.request_recovery",
+        # G-79: self sign-up opens only through the trial flow, so a signed-in customer reaches it.
+        "/api/method/press_tr.api.trial.start",
+        "/api/method/press_tr.api.team.invite",
     }
 
     def press_block(self):
