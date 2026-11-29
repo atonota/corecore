@@ -76,6 +76,8 @@ def closing_instant(local: datetime, time_zone: str, fold: int | None = None) ->
 
 	An aware `local` keeps its instant. A naive `local` is read as wall time in `time_zone`.
 	"""
+	if not isinstance(local, datetime):
+		raise ValueError(f"Closing time must be a datetime: {local!r}")
 	if fold is not None and (type(fold) is not int or fold not in (0, 1)):
 		raise ValueError(f"fold must be 0 or 1: {fold!r}")
 	zone = _zone(time_zone)
@@ -112,18 +114,22 @@ def parse_instant(raw: str) -> datetime:
 
 
 def _require_utc(instant: datetime) -> datetime:
-	if instant.tzinfo is None:
-		raise ValueError("Stored instant must be aware.")
+	if not isinstance(instant, datetime) or instant.tzinfo is None:
+		raise ValueError(f"Stored instant must be an aware datetime: {instant!r}")
 	return _convert(instant, UTC)
 
 
 def closing_payload(instant: datetime, time_zone: str) -> dict[str, str]:
 	"""The API fields for one closing instant."""
 	stored = _require_utc(instant)
+	local = _convert(stored, _zone(time_zone))
+	if local.utcoffset().seconds % 60:
+		# Old local mean time offsets carry seconds, such as +01:56:56. The `Instant` schema has none.
+		raise ValueError(f"{time_zone} offset on {local.date()} has seconds and cannot be shown as an Instant.")
 	return {
 		"closes_at": stored.isoformat(),
 		"time_zone": time_zone,
-		"closes_at_local": _convert(stored, _zone(time_zone)).isoformat(),
+		"closes_at_local": local.isoformat(),
 	}
 
 

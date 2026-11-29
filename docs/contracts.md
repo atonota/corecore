@@ -342,6 +342,8 @@ Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `Calen
   - `time_zone` alanı okurun saat dilimidir. Örneğin `Europe/Istanbul`.
   - `closes_at_local` alanı aynı anı okurun saatiyle ve farkıyla verir.
 - Bildirim metni `closes_at_local` değerinin aynısını yazar. Böylece API ve bildirim aynı anı gösterir.
+- Eski tarihlerde bazı saat dilimlerinin farkı saniye taşır. Örneğin 1900 yılında İstanbul'un farkı `+01:56:56` idi. `Instant` şeması saniyeli farkı taşımaz. Bu yüzden sunucu böyle bir `closes_at_local` değeri üretmez ve `ValueError` verir.
+- `closing_instant` işlevi yalnız `datetime` değeri alır. Metin ya da boş değer gelirse `ValueError` verir.
 - Yaz saati geçişinde bazı saatler hiç yaşanmaz. Örneğin 29 Mart 2026 Pazar günü Londra'da 01:30 yoktur. Sunucu bu saati reddeder.
 - Bazı saatler iki kez yaşanır. Örneğin 25 Ekim 2026 Pazar günü Londra'da 01:30 iki kezdir.
 - Yerel saat iki kez yaşanıyorsa yazan taraf `fold` değerini verir. `fold=0` ilk saattir. `fold=1` ikinci saattir.
