@@ -438,12 +438,29 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Eklerin listesi ve test adımları [devir notundadır](docs/handoff/press-tr-extension-test.md).
   - Bu karar önce O-54 numarasını taşıyordu. O-54 ile O-61 arasındaki numaralar başka kararlara verildi. Karar 25 Kasım 2026 Çarşamba günü O-62 oldu.
 
-- **O-63. Panel oturumu ve başlangıç verisi yerel testlerle sınanır.**
-  - İki kullanıcı yalnız kendi yetkisine açık çalışma alanlarını görür.
-  - Çalışma alanı yetkisi değişince sunucu eski yanıtı kullanmaz.
-  - Operatör adresi ve anlık olay akışı üretim benzeri ortamda ayrıca sınanır.
-  - Kalan adımlar [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
-  - Bu karar önce O-57 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-63 oldu.
+- **O-63. Özel çağrı testleri mevcut sözleşme kaydını kullanır.**
+  - G-126 için ikinci bir çağrı kataloğu oluşturulmaz.
+  - Çağrı yolları, yetkileri ve hata yanıtları OpenAPI dosyalarında kalır.
+  - Sahip ve durum tablosu `docs/contracts.md` dosyasında tutulur.
+  - AJA-73 testleri mevcut `ai-readiness` kapısının çıkış kodunu denetler.
+  - Kayıtsız Frappe çağrısı bu kapıdan geçmemelidir.
+  - Servislerin özel HTTP uçları için aynı kapsama henüz kanıt yoktur.
+  - Bu eksik kapanmadan G-126 tamamen kapanmış sayılmaz.
+  - Yerel oturum testi gerçek Frappe istek yolunu kullanır.
+  - Test oturum saklamayı ve dış bağımlılıkları taklit eder.
+  - Bu test tam oturum açma akışının kanıtı değildir.
+  - Gerçek alan adı ve tarayıcı kanıtı sunucu devrinde tamamlanır.
+  - Devir kaydı `docs/handoff/session-call-boundaries.md` dosyasındadır.
+  - Mimar AJA-117 görevinde yedi koşul koydu.
+  - Beş koşulu `dev/ai_readiness/test_call_registry.py` denetler.
+  - Bu koşullar misafir çağrısı, hata yanıtı, sahip tablosu, ad alanı ve sürümdür.
+  - MCP çağrısı misafir kuralının tek istisnasıdır. Çağrı OAuth jetonunu kendi denetler.
+  - Çağrı düzeyinde durum işareti henüz yoktur.
+  - Yama ile bağlanan iki Press çağrısının eşlemesi kayıtta henüz yoktur.
+  - Kapı henüz zorunlu CI denetiminde koşmaz.
+  - Bu üç eksik kapanana kadar G-126 durumu "in-progress" kalır.
+  - Bu karar önce O-57 numarasını taşıyordu. O-57 başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
+
 
 - **O-64. Yerel dış MCP kanıtında resmî Python SDK kullanılır.**
   - Karar 23 Kasım 2026 Pazartesi günü alındı. Görev AJA-57 kapsamındadır.
@@ -502,6 +519,14 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Kiracı değişiminde arayüz eski sitenin `logout` ucunu çağırır. Sunucu aynı temizliği yapar. Arayüz adımları kapsam dışıdır: atonota-web.
   - Çağrı gitmezse kayıtlar kendi sürelerinde düşer. Oturum 1 saat boşta kalınca kapanır (O-25). Başlangıç verisi 60 saniye sonra düşer.
   - Testler `identity/tests/test_session_cleanup.py` dosyasındadır. Gerçek iki siteli deneme [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
+
+- **O-72. Panel oturumu ve başlangıç verisi yerel testlerle sınanır.**
+  - İki kullanıcı yalnız kendi yetkisine açık çalışma alanlarını görür.
+  - Çalışma alanı yetkisi değişince sunucu eski yanıtı kullanmaz.
+  - Operatör adresi ve anlık olay akışı üretim benzeri ortamda ayrıca sınanır.
+  - Kalan adımlar [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
+  - Bu karar önce O-57 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-63 oldu.
+  - O-63 numarası başka bir karara verildi. Bu karar O-72 oldu.
 
 ## Karar sitesine işlenecek farklar
 
