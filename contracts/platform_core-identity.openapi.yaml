@@ -1525,11 +1525,12 @@ paths:
 
         The plans come from the plan decision (AJA-18). They are kept in `atonota_login/policy/plans.json`.
         That file is the only place with prices. Prices are kept in US dollars (`USD`).
+        This contract gives no amount. Read the monthly price of a plan from that file.
 
         | Plan | Monthly price | Who opens it |
         | --- | --- | --- |
-        | `starter` | 400 USD | The customer |
-        | `growth` | 750 USD | The customer |
+        | `starter` | In `plans.json` | The customer |
+        | `growth` | In `plans.json` | The customer |
         | `enterprise` | No price. The screen says "Fiyat için bize ulaşın". | A person, not this endpoint |
 
         The order of checks is:
