@@ -49,20 +49,49 @@ class CommitIdentityTests(unittest.TestCase):
         self.assertNotIn("backend/PROJECT-RECORD.md", text)
 
 
+class MergeRuleTests(unittest.TestCase):
+    """AJA-3040: the template follows kurallar.md 1.0.1. Only the Committer merges."""
+
+    def test_old_no_gh_merge_rule_is_gone(self):
+        text = read(TEMPLATE)
+        self.assertNotIn("`gh pr merge` ile birleştirmez", text)
+        self.assertNotIn("`gh pr merge` ile birleştirmeyin", text)
+        self.assertNotIn("PR'ı ProPR birleştirir.", text)
+
+    def test_only_the_committer_merges(self):
+        text = read(TEMPLATE)
+        self.assertIn("Yalnız Committer birleştirir.", text)
+        self.assertIn("Committer karar betiğinin yazdığı komutu aynen çalıştırır.", text)
+        self.assertIn(
+            "python3 -I /Users/w6x/Documents/metaops/birlestirme/pr_karar.py <sahip/depo> --pr <numara>",
+            text,
+        )
+        self.assertIn("GitHub'ın \"Update branch\" düğmesi kullanılmaz.", text)
+
+
+class BackendCiNoteTests(unittest.TestCase):
+    """AJA-3040: the CI note matches AJA-1528. CI is on main since PR 32."""
+
+    def test_ci_note_matches_aja1528(self):
+        text = read(TEMPLATE)
+        self.assertNotIn("Backend deposunda CI henüz yoktur.", text)
+        self.assertIn("Backend deposunda CI vardır. CI her PR'da koşar.", text)
+        self.assertIn("Toplayıcı denetimin adı `build-and-test` olur.", text)
+        self.assertIn("CI kırmızıyken ya da sürerken PR birleşmez.", text)
+        self.assertIn("CI işi AJA-1528 kapsamındadır.", text)
+
+
 class AutoMergeLabelTests(unittest.TestCase):
     """frappesetup #71: the auto-merge label goes on only after approval; backend has no CI yet."""
 
     def test_review_template_has_the_auto_merge_section(self):
         text = read(TEMPLATE)
         self.assertIn("## `auto-merge` etiketi", text)
-        self.assertIn("Etiket, PR'a konan kısa bir işarettir. ProPR, `auto-merge` etiketli PR'ı birleştirir.", text)
-        self.assertIn("1. QA ve Committer onay verince PR'a `auto-merge` etiketi konur.", text)
-        self.assertIn("2. Etiket onaydan önce konmaz.", text)
-        self.assertIn(
-            "3. Backend deposunda CI henüz yoktur. CI gelmeden backend'de hiçbir PR'a `auto-merge` etiketi konmaz. "
-            "CI işi AJA-1528 kapsamındadır.",
-            text,
-        )
+        self.assertIn("Etiket, PR'a konan kısa bir işarettir.", text)
+        self.assertIn("1. QA PR'ı dener. QA geçince Committer PR'ı inceler.", text)
+        self.assertIn("2. Committer onay verince PR'a `auto-merge` etiketi koyar.", text)
+        self.assertIn("Etiket QA ve Committer onayından önce konmaz.", text)
+        self.assertIn("3. Etiket kabulün işaretidir. Yeni commit gelince kabul düşer.", text)
         # The section sits between the 7 step flow and the merge gate note, as in the source.
         self.assertLess(text.index("7. Hiçbir ajan `main` dalına"), text.index("## `auto-merge` etiketi"))
         self.assertLess(text.index("## `auto-merge` etiketi"), text.index("Birleştirme kapıları birleştirmenin parçasıdır."))

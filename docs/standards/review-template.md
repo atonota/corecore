@@ -1,8 +1,8 @@
 # Kural uyumunu inceleme yorumuna yazın
 
-QA, işi deneyen kişidir. Committer, dalı inceleyen ve birleştirme kararını yazan kişidir. QA ve Committer kendi inceleme yorumlarında kural uyum listesini doldurur. PR'ı ProPR birleştirir.
+QA, işi deneyen kişidir. Committer, dalı inceleyen ve birleştirme kararını yazan kişidir. QA ve Committer kendi inceleme yorumlarında kural uyum listesini doldurur. Yalnız Committer birleştirir.
 
-PR, bir dalı başka bir dala katma isteğidir. CI, GitHub'ın her PR için koştuğu otomatik denetimdir. ProPR, PR'ları inceleyen ve birleştiren uygulamadır.
+PR, bir dalı başka bir dala katma isteğidir. CI, GitHub'ın her PR için koştuğu otomatik denetimdir. ProPR, PR'ları inceleyen uygulamadır. Karar betiği isterse ProPR PR'ı birleştirir.
 
 ## İnceleme adımları
 
@@ -17,7 +17,7 @@ PR, bir dalı başka bir dala katma isteğidir. CI, GitHub'ın her PR için koş
 7. İncelenen son commit kimliğini yazın.
 8. PR `main` dalına açıldı mı? CI geçti mi? Cevabı yoruma yazın.
 9. Birleştirme kararını gerekçesiyle yazın.
-10. Karar olumluysa PR'ı ProPR birleştirir. PR'ı GitHub düğmesiyle ya da `gh pr merge` ile birleştirmeyin.
+10. Karar olumluysa Committer karar betiğini çalıştırır. Betiğin yazdığı komutu aynen çalıştırır.
 11. Committer her PR'da commit kimliğini denetler. Bu adım ProPR kuralının gereğidir. Kural `PROJECT-RECORD.md` dosyasındadır.
     - Her commit'in yazarı `karacaismail` olmalı.
     - Her commit'in committer'ı da `karacaismail` olmalı.
@@ -36,16 +36,36 @@ Bu akış AJA-1548 kararından gelir. Her iş şu 7 adımla ilerler:
 3. Geliştirici dalı GitHub'a gönderir. Sonra `main` dalına PR açar.
 4. GitHub CI koşar.
 5. QA ve Committer PR'ı kural uyum listesiyle inceler.
-6. İnceleme ve birleştirme ProPR'da yürür. PR'ı ProPR birleştirir.
-7. Hiçbir ajan `main` dalına doğrudan push etmez. Hiçbir ajan PR'ı GitHub düğmesiyle ya da `gh pr merge` ile birleştirmez.
+6. Committer karar betiğini çalıştırır. Betik tek bir karar ve rol yazar.
+7. Hiçbir ajan `main` dalına doğrudan push etmez. Yalnız Committer birleştirir.
+
+## Birleştirme kuralı
+
+Bu bölüm `kurallar.md` 1.0.1 sürümünden gelir. Kural dosyası `/Users/w6x/Documents/metaops/birlestirme/kurallar.md` yolundadır. Kullanıcı kuralları 29 Kasım 2026 Pazar günü onayladı.
+
+Yalnız Committer birleştirir. Committer karar betiğinin yazdığı komutu aynen çalıştırır. Betiği şu komutla çalıştırın:
+
+```bash
+python3 -I /Users/w6x/Documents/metaops/birlestirme/pr_karar.py <sahip/depo> --pr <numara>
+```
+
+- Betik "ProPR ile birleştir" derse Committer birleştirmeyi ProPR'a yaptırır.
+- Betik "gh ile birleştir" derse Committer betiğin yazdığı `gh` komutunu çalıştırır.
+- Betik "dalı güncelle" derse dal yerelde `git merge origin/main` ile güncellenir. GitHub'ın "Update branch" düğmesi kullanılmaz.
+- Betik başka bir rol yazarsa iş o role verilir.
+- Betik karar veremezse PR "Team SAFe RTE" ajanına gider.
 
 ## `auto-merge` etiketi
 
-Etiket, PR'a konan kısa bir işarettir. ProPR, `auto-merge` etiketli PR'ı birleştirir.
+Etiket, PR'a konan kısa bir işarettir.
 
-1. QA ve Committer onay verince PR'a `auto-merge` etiketi konur.
-2. Etiket onaydan önce konmaz.
-3. Backend deposunda CI henüz yoktur. CI gelmeden backend'de hiçbir PR'a `auto-merge` etiketi konmaz. CI işi AJA-1528 kapsamındadır.
+1. QA PR'ı dener. QA geçince Committer PR'ı inceler.
+2. Committer onay verince PR'a `auto-merge` etiketi koyar.
+3. Etiket kabulün işaretidir. Yeni commit gelince kabul düşer.
+
+Etiket QA ve Committer onayından önce konmaz.
+
+Backend deposunda CI vardır. CI her PR'da koşar. Toplayıcı denetimin adı `build-and-test` olur. CI kırmızıyken ya da sürerken PR birleşmez. Etiket konmuş olsa da bu kural geçerlidir. CI işi AJA-1528 kapsamındadır.
 
 Birleştirme kapıları birleştirmenin parçasıdır. Ajan dalı kendisi birleştirirse bu kapılar koşmaz. Örneğin CI denetimi atlanır.
 
@@ -82,7 +102,7 @@ QA şu satırı yazar:
 | --- | --- | --- | --- |
 | G-4 | [frappe-python-standartlari.md](https://github.com/karacaismail/frappesetup/blob/backend/docs/standartlar/frappe-python-standartlari.md) | uygun değil | Kullanıcının seçtiği kayıtta `ignore_permissions=True` kullanılıyor. |
 
-Committer aynı aykırılığı kendi yorumuna yazar. ProPR bu PR'ı birleştirmez. Geliştirici izin atlamasını düzeltir. QA düzeltmeyi yeniden dener.
+Committer aynı aykırılığı kendi yorumuna yazar. Committer bu PR'ı birleştirmez. Geliştirici izin atlamasını düzeltir. QA düzeltmeyi yeniden dener.
 
 ## Otomatik denetimin sınırı
 
