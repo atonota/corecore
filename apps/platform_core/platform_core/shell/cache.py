@@ -43,7 +43,7 @@ def forget_user_bootstrap(user: str) -> None:
 	"""
 	if not user:
 		return
-	site = GLOB_CHARACTERS.sub(r"\\\1", str(frappe.local.conf.get("db_name")))
-	name = GLOB_CHARACTERS.sub(r"\\\1", user)
-	keys = frappe.cache.get_keys(f"{site}|user:{name}:{BOOTSTRAP_KEY_PREFIX}", shared=True)
+	key_prefix = frappe.cache.make_key(BOOTSTRAP_KEY_PREFIX, user=user).decode()
+	pattern = GLOB_CHARACTERS.sub(r"\\\1", key_prefix)
+	keys = frappe.cache.get_keys(pattern, shared=True)
 	frappe.cache.delete_value(keys, make_keys=False)
