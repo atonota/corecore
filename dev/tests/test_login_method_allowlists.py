@@ -83,9 +83,10 @@ EXPECTED = {
     "platform_core.api.identity.set_enabled": SERVICE,
     "platform_core.api.identity.change_email": SERVICE,
     "platform_core.api.identity.anonymize_user": SERVICE,
-    # The tenant admin panel invites users and assigns Role Profiles (G-98, AJA-791).
+    # The tenant admin panel invites users, reads and assigns Role Profiles (G-98, AJA-791, AJA-913).
     "platform_core.api.identity.invite_user": PANEL,
     "platform_core.api.identity.set_user_role_profiles": PANEL,
+    "platform_core.api.identity.get_user_role_profiles": PANEL,
     # Reseller endpoints (G-169, G-170). The reseller panel lists, reads and requests customers.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,
@@ -128,6 +129,8 @@ EXPECTED = {
     # G-138 help coverage report. `frappe.only_for("System Manager")` guards it, so only an
     # administrator calls it. It stays off the Website User list.
     "platform_core.api.help.get_help_coverage": ADMIN,
+    # G-103 application module manifest. A signed-in panel account reads its installed apps.
+    "platform_core.api.app_modules.get_manifest": PANEL,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.
