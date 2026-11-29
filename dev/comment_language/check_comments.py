@@ -631,7 +631,7 @@ def tracked_files(root: Path) -> list[str]:
 
 
 def scan(root: Path, paths: Iterable[str]) -> ScanResult:
-    result = ScanResult()
+    scan_result = ScanResult()
     for path in paths:
         full = root / path
         if full.is_symlink() or not full.is_file():
@@ -640,24 +640,24 @@ def scan(root: Path, paths: Iterable[str]) -> ScanResult:
             source = full.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             if classify(path) not in ("data", "unknown"):
-                result.errors.append(f"{path}: not UTF-8")
+                scan_result.errors.append(f"{path}: not UTF-8")
             continue
         if not is_turkish(source):
             continue
         try:
             comments = comments_in(path, source)
         except ScanError as exc:
-            result.errors.append(f"{path}: {exc}")
+            scan_result.errors.append(f"{path}: {exc}")
             continue
         for c in comments:
             if is_turkish_comment(c.text):
-                result.findings.append(Finding(path, c.line, c.kind, c.text))
-    return result
+                scan_result.findings.append(Finding(path, c.line, c.kind, c.text))
+    return scan_result
 
 
-def count_by_file(result: ScanResult) -> dict[str, int]:
+def count_by_file(scan_result: ScanResult) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for f in result.findings:
+    for f in scan_result.findings:
         counts[f.path] = counts.get(f.path, 0) + 1
     return counts
 
@@ -689,10 +689,10 @@ def base_baseline(root: Path, ref: str) -> dict[str, int] | None:
 
 
 def write_baseline(root: Path, counts: dict[str, int]) -> None:
-    data = {"note": BASELINE_NOTE, "total": sum(counts.values()), "files": dict(sorted(counts.items()))}
+    baseline_document = {"note": BASELINE_NOTE, "total": sum(counts.values()), "files": dict(sorted(counts.items()))}
     path = root / BASELINE_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(baseline_document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def above_baseline(counts: dict[str, int], baseline: dict[str, int]) -> list[str]:
@@ -715,17 +715,17 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     parser.add_argument("--base-ref", help="with --check: the baseline may not grow against this ref")
     args = parser.parse_args(argv)
 
-    result = scan(root, tracked_files(root))
-    for error in result.errors:
+    scan_result = scan(root, tracked_files(root))
+    for error in scan_result.errors:
         print(f"error: {error}", file=sys.stderr)
-    counts = count_by_file(result)
+    counts = count_by_file(scan_result)
     baseline = read_baseline(root)
 
     if args.list:
-        for f in result.findings:
+        for f in scan_result.findings:
             print(f"{f.path}:{f.line}: [{f.kind}] {short(f.text)}")
-        print(f"{len(result.findings)} Turkish comments in {len(counts)} files.")
-        return 1 if result.errors else 0
+        print(f"{len(scan_result.findings)} Turkish comments in {len(counts)} files.")
+        return 1 if scan_result.errors else 0
 
     if args.init_baseline:
         if baseline is not None:
@@ -733,7 +733,7 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
             return 1
         write_baseline(root, counts)
         print(f"Baseline written: {sum(counts.values())} comments in {len(counts)} files.")
-        return 1 if result.errors else 0
+        return 1 if scan_result.errors else 0
 
     if baseline is None:
         print(f"FAIL {BASELINE_PATH} is missing.", file=sys.stderr)
@@ -751,11 +751,11 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
             return 1
         write_baseline(root, counts)
         print(f"Baseline written: {sum(counts.values())} comments in {len(counts)} files.")
-        return 1 if result.errors else 0
+        return 1 if scan_result.errors else 0
 
-    failed = bool(result.errors)
+    failed = bool(scan_result.errors)
     by_path: dict[str, list[Finding]] = {}
-    for f in result.findings:
+    for f in scan_result.findings:
         by_path.setdefault(f.path, []).append(f)
     for path in above:
         failed = True

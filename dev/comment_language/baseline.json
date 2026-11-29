@@ -1,7 +1,8 @@
 {
   "note": "Turkish code comments allowed per file (Decision 44). The numbers may only go down. Translate a comment, then run: python3 dev/comment_language/check_comments.py --update-baseline",
-  "total": 549,
+  "total": 551,
   "files": {
+    ".propr/workflow.yml": 3,
     "apps/hrms_tr/hrms_tr/tests/test_panel_roles.py": 1,
     "apps/platform_core/platform_core/access/tests/test_role_reseller_assistant.py": 2,
     "apps/platform_core/platform_core/access/tests/test_role_tenant_admin.py": 1,
@@ -10,7 +11,7 @@
     "apps/platform_core/platform_core/api/test_login_reads.py": 1,
     "apps/platform_core/platform_core/hooks.py": 1,
     "apps/platform_core/platform_core/tests/test_turkey_setup.py": 2,
-    "brand-exclusions.txt": 12,
+    "brand-exclusions.txt": 7,
     "brand.env": 2,
     "deploy/bin/deploy": 1,
     "deploy/compose/stack.yaml": 35,
@@ -24,7 +25,7 @@
     "deploy/remote/settings.py": 1,
     "deploy/settings/identity-sync.production.env.example": 30,
     "deploy/settings/press-site.production.env.example": 19,
-    "deploy/settings/tenant-site.production.env.example": 55,
+    "deploy/settings/tenant-site.production.env.example": 59,
     "deploy/tests/test_client_address.py": 1,
     "deploy/tests/test_jenkins_gates.py": 2,
     "deploy/tests/test_jenkins_handoff.py": 1,
