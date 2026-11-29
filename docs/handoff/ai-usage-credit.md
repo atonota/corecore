@@ -3,7 +3,7 @@
 Bu iş `pc/ai-usage-credit` dalındadır. İlk taban `d54673d058a86b8af97f7589d3263060892461d1` commit'idir.
 Dal daha sonra `18a9fff8dc22368e2e5be0a2c509c0c1a552e648` ucunu aldı.
 Kanıt yalnız yerel ortam içindir. Canlı sunucu kullanılmadı.
-AJA-133 mimari kararı işin sınırını belirler. O-57 bu sınırı kaydeder.
+AJA-133 mimari kararı işin sınırını belirler. O-74 kararı bu sınırı kaydeder.
 
 ## Kalan gereksinimler
 
