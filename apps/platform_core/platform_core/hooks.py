@@ -199,7 +199,11 @@ doc_events = {
 	},
 	"Role": {
 		# Before Frappe's own validate: disabling a role deletes its user rows there.
-		"before_validate": ["platform_core.access.tenant_admin.guard_role"],
+		"before_validate": [
+			"platform_core.access.tenant_admin.guard_role",
+			# G-53: a clear message when the "Home Page" of a role is the Desk (AJA-971).
+			"platform_core.config.desk_policy.guard_role_home_page",
+		],
 		"before_rename": ["platform_core.access.tenant_admin.guard_role"],
 		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
 		"on_trash": [
@@ -329,7 +333,8 @@ after_request = ["platform_core.shell.headers.add_security_headers"]
 # Panel client routes (platform-core-kabuk): every /panel/<path> renders the /panel page.
 website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "panel"}]
 # G-53: the Desk check on the page Frappe resolves, such as the home page of "/" (AJA-963).
-# Frappe uses only the last resolver hook, so this list keeps one entry.
+# Frappe calls every resolver hook in order and uses the result of the last one.
+# A later hook would replace this check, so this list keeps one entry.
 website_path_resolver = ["platform_core.config.desk_policy.resolve_website_path"]
 
 after_build = ["platform_core.shell.assets.remove_panel_source_maps"]
