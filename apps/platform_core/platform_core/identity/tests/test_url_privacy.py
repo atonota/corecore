@@ -58,7 +58,7 @@ class TestIdentityUrlPrivacy(TestCase):
 			request=request,
 			cache=Mock(
 				make_key=lambda key: key,
-				set=lambda key, value, **_options: self.saved.update({key: value}),
+				set=lambda key, cached_entry, **_options: self.saved.update({key: cached_entry}),
 				getdel=lambda key: self.saved.pop(key, None),
 			),
 			session=SimpleNamespace(
@@ -77,7 +77,7 @@ class TestIdentityUrlPrivacy(TestCase):
 		for target, name, replacement in (
 			(sign_in, "frappe", self.frappe),
 			(sign_out, "frappe", self.frappe),
-			(sign_in, "_", lambda value, **_options: value),
+			(sign_in, "_", lambda message, **_options: message),
 			(sign_in.site_settings, "get", lambda: self.settings),
 			(sign_in, "get_url", lambda path: "https://tenant.example.test" + path),
 		):
@@ -85,8 +85,8 @@ class TestIdentityUrlPrivacy(TestCase):
 
 	def assert_private_address(self, address):
 		decoded = unquote(unquote(address))
-		for value in PERSONAL_VALUES:
-			self.assertNotIn(value, decoded)
+		for personal_value in PERSONAL_VALUES:
+			self.assertNotIn(personal_value, decoded)
 		self.assertNotIn("@", decoded)
 		self.assertNotRegex(decoded, r"(?<![A-Za-z0-9])\+?\d[\d -]{8,}\d(?![A-Za-z0-9])")
 
@@ -157,7 +157,7 @@ class TestIdentityUrlPrivacy(TestCase):
 				self.assertEqual(
 					str(caught.exception), "Redirect target must be a relative path on this site."
 				)
-				for value in PERSONAL_VALUES:
-					self.assertNotIn(value, str(caught.exception))
+				for personal_value in PERSONAL_VALUES:
+					self.assertNotIn(personal_value, str(caught.exception))
 		self.assertEqual(self.saved, {})
 		self.frappe.local.cookie_manager.set_cookie.assert_not_called()

@@ -144,7 +144,7 @@ for (const input of personalInputs) {
       // Opening the screen already navigates, so only requests after the submit prove the form was sent.
       const submitted = navigations.slice(beforeSubmit);
       expect(submitted.length, 'submitting the form must navigate').toBeGreaterThan(0);
-      await expectPrivateAddresses(page, [...navigations, ...submitted], [input.value]);
+      await expectPrivateAddresses(page, navigations, [input.value]);
     });
   }
 }

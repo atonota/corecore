@@ -86,6 +86,14 @@ Yerel geçiş CI geçişi değildir.
 | Keycloak sürüm yükseltmesi | `not_run` | İkinci sürüm tanımlı değildir. |
 | Gerçek Safari ve gerçek telefon | `not_run` | WebKit denemesi gerçek cihaz denemesi değildir. |
 | Firefox | `not_applicable` | Kullanıcı bu testleri yasakladı. |
-| CI | `not_run` | Depoda CI yok. CI kurulumu AJA-1528 işindedir. |
+
+## CI
+
+Bu depoda CI koşar. CI, GitHub'ın testleri kendiliğinden koşturan sistemidir.
+PR açılınca ya da dala yeni commit gelince CI dokuz denetimi koşar.
+Sonuç PR #62 sayfasındaki denetim listesindedir.
+CI `test_url_privacy` testini ve tema testini koşmaz.
+Göndermeden önce `naming` denetimini yerelde koşun:
+`python3.14 -B dev/naming/check_new_names.py --base-ref origin/main`.
 
 Gerçek okurla denenmedi.
