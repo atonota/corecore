@@ -8,6 +8,12 @@ the `label` and `hidden` properties of a field and write every other value of th
 
 A system field does not change. The caller gets 403. Hiding a field is not a security setting:
 the server still reads a hidden field.
+
+ERPNext and HRMS write field settings themselves when a settings record is saved (AJA-2961), for
+example “HR Settings”. The guard lets those writes pass for the six properties of
+`SERVER_PROPERTIES`. The list was read from ERPNext 16.55.0 and HRMS 16.54.1 on Frappe 16.56.0.
+Check the list and `SERVER_EXPRESSIONS` again when the version of ERPNext or HRMS changes: search
+both applications for `make_property_setter`. `permlevel` never joins the list.
 """
 
 import json
@@ -26,6 +32,35 @@ PROPERTIES = {"label": "Data", "hidden": "Check"}
 # Frappe's own columns. They are not fields of the type's form.
 SYSTEM_COLUMNS = frozenset({*default_fields, *child_table_fields, "amended_from", "naming_series"})
 LABEL_LENGTH = 140
+# The field properties server code writes for a user who is no System Manager (AJA-2961). None of
+# them changes who reads a field. `permlevel`, `ignore_user_permissions`, `fetch_from`,
+# `depends_on` and `options` stay out.
+SERVER_PROPERTIES = frozenset(
+	{"hidden", "print_hide", "reqd", "read_only", "precision", "mandatory_depends_on"}
+)
+# `mandatory_depends_on` holds code. Only the two values ERPNext writes pass
+# (`selling_settings.py`, `toggle_discount_accounting_fields`).
+SERVER_EXPRESSIONS = frozenset({"", "eval: doc.discount_amount"})
+
+
+def _server_write(doc) -> bool:
+	"""A harmless field setting that server code writes or deletes (AJA-2961).
+
+	All four conditions hold: the record skips the permission check, which only server code can
+	ask for; it is a setting of a field; its property is one of `SERVER_PROPERTIES`; and no
+	fixture file of an application installs the same record. Frappe deletes the old record before
+	it writes the new one, with the same flag, so a delete meets the same conditions.
+	"""
+	flags = doc.flags if isinstance(doc.flags, dict) else {}
+	if not flags.get("ignore_permissions"):
+		return False
+	if doc.doctype_or_field != "DocField" or doc.property not in SERVER_PROPERTIES:
+		return False
+	if doc.property == "mandatory_depends_on":
+		value = "" if doc.value is None else doc.value
+		if not isinstance(value, str) or value not in SERVER_EXPRESSIONS:
+			return False
+	return (doc.doc_type, doc.field_name, doc.property) not in fixture_keys()
 
 
 def guard_property_setter(doc, method=None, *args, **kwargs) -> None:
@@ -34,10 +69,15 @@ def guard_property_setter(doc, method=None, *args, **kwargs) -> None:
 	One delete passes: Frappe deletes the settings of a field when the field is deleted
 	(`CustomField.on_trash`). `tenant_admin.GuardedCustomField` checks that delete first and names
 	the field in a flag. A delete of the same record on any other path is refused.
+
+	Server code also writes six harmless properties of a field (`_server_write`). The level of a
+	field is not one of them: no path but a trusted caller writes or deletes a `permlevel` record.
 	"""
 	if tenant_admin._trusted() or frappe.flags.platform_customization_write:
 		return
 	if method == "on_trash" and frappe.flags.platform_field_delete == (doc.doc_type, doc.field_name):
+		return
+	if _server_write(doc):
 		return
 	tenant_admin._deny(_("Only a System Manager can change field properties."))
 
