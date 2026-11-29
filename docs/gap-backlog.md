@@ -32,7 +32,7 @@ Kurallar şunlardır:
 5. Kapandı. OpenAPI, `logout` ve `setup_keycloak_login` için 401 yanıtını tanımlar. `test_idle_session_answers_401_session_expired` oturum reddini sınar.
 6. Kapandı. `pyproject.toml` bağımlılığı `oidc_verify==0.1.0` olarak sabitler. Kitaplık bu sürümle depoda yer alır.
 
-7. O-41 için hesap silme kancası ekleyin. Kanca, kullanıcı bağı yenilenmeden önce kullanıcı ve anonim kimlik değerlerini versin. İzin, devam ve bordro kayıtlarındaki `employee_name` kopyalarını HRMS TR bu kancayla temizlesin. İş kayıtları kalsın. Eğitim ve önceki iş alt tablolarının temizliği de açık borçtur.
+7. Kapandı (O-63). Hesap silme, çalışana bağlı bütün kurulu kayıt türlerindeki çalışan adı kopyalarını temizler. Kanca 53 kayıt türünü sayar. Bunların 5'i alt tablodur. Eğitim ve önceki iş satırlarındaki kişisel alanlar da temizlenir. `EmployeeAnonymizationTest` bu kuralları sınar. Aynı sınıftaki kapsam testi kancayı kurulu siteyle karşılaştırır.
 
 8. Hesap silmede çalışan kartına yüklenen fotoğraf dosyasını temizleyin (O-41).
 9. Hesap silmede çalışan kartının değişiklik geçmişindeki kişisel değerleri temizleyin (O-41).
