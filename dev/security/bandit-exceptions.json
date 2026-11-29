@@ -3309,33 +3309,6 @@
   },
   {
     "rule": "B404",
-    "file": "deploy/tests/test_ci_browser_install.py",
-    "code": "import subprocess",
-    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
-    "reason": "Test imports subprocess to run the CI install script it checks.",
-    "owner": "canli-dagitim",
-    "ignoreUntil": "2027-02-23"
-  },
-  {
-    "rule": "B603",
-    "file": "deploy/tests/test_ci_browser_install.py",
-    "code": "proc = subprocess.run(",
-    "statementSha256": "f17701dccdf3a2735d7f4143b6f4a43ffc7e48fa5998b4ad8b75a1108d5ff2b0",
-    "reason": "Test runs the repository's CI install script with bash, a fixed argument list and no shell string; PATH is fixed by the test.",
-    "owner": "canli-dagitim",
-    "ignoreUntil": "2027-02-23"
-  },
-  {
-    "rule": "B607",
-    "file": "deploy/tests/test_ci_browser_install.py",
-    "code": "proc = subprocess.run(",
-    "statementSha256": "f17701dccdf3a2735d7f4143b6f4a43ffc7e48fa5998b4ad8b75a1108d5ff2b0",
-    "reason": "Test runs the repository's CI install script with bash, a fixed argument list and no shell string; PATH is fixed by the test.",
-    "owner": "canli-dagitim",
-    "ignoreUntil": "2027-02-23"
-  },
-  {
-    "rule": "B404",
     "file": "identity/keycloak/tests/test_magic_link.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
@@ -3616,8 +3589,8 @@
   {
     "rule": "B603",
     "file": "deploy/tests/test_repo_layout.py",
-    "code": "result = subprocess.run(command, capture_output=True, text=True, check=False)",
-    "statementSha256": "bab697e450c0540c3ed23752e28702f9bf41da09d6702c9425ded6a3ff2575b9",
+    "code": "grep_run = subprocess.run(command, capture_output=True, text=True, check=False)",
+    "statementSha256": "d48c1c282bf880d3edf242cb4d09c0ad6bae7cf6437f8e061be25bc44948167e",
     "reason": "Fixed git grep arguments read tracked files without a shell. The path comes from the checked-out test location; Git resolves through the trusted test runner PATH.",
     "owner": "deploy",
     "ignoreUntil": "2027-02-22"
