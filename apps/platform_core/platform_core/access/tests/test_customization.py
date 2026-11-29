@@ -2,7 +2,7 @@
 
 Decision: AJA-2516, document “karar”. The holder adds and changes its own custom fields. The
 holder changes only the label and the hidden flag of a field through the customization endpoints.
-The holder changes only the hidden flag and the order of a shared workspace.
+The holder only reads a workspace (AJA-2633): `guard_workspace` stays as the second line.
 
 A “Property Setter” record also sets the permission level of a field. hrms_tr keeps
 `Employee.date_of_birth` at level 1. Level 0 would open personal data to every employee. So the
@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 import frappe
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+from frappe.model.rename_doc import rename_doc
 from frappe.tests import IntegrationTestCase
 from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
@@ -39,7 +40,9 @@ PERSONAL_SETTER = f"{PERSONAL_TYPE}-{PERSONAL_FIELD}-permlevel"
 PLAIN_FIELD = "middle_name"
 WORKSPACE = "CZ Ortak Alan"
 WORKSPACE_PRIVATE = "CZ Ozel Alan"
+WORKSPACE_RENAMED = "CZ Yeni Ad"
 FIELD_PREFIX = "custom_cz_"
+TENANT_FIELD = "custom_cz_kiraci"
 ENDPOINTS = ("list_field_properties", "set_field_property", "remove_field_property")
 
 
@@ -106,7 +109,7 @@ class TestCustomization(IntegrationTestCase):
 			"Custom Field", filters={"dt": TARGET, "fieldname": ("like", FIELD_PREFIX + "%")}, pluck="name"
 		):
 			frappe.delete_doc("Custom Field", name, ignore_permissions=True, force=True)
-		names = [WORKSPACE, WORKSPACE_PRIVATE]
+		names = [WORKSPACE, WORKSPACE_PRIVATE, WORKSPACE_RENAMED]
 		frappe.db.delete("Workspace", {"name": ("in", names)})
 		# The child rows too: a row left behind would load into the next workspace of the same name.
 		for child in ("Has Role", "Workspace Link"):
@@ -180,11 +183,42 @@ class TestCustomization(IntegrationTestCase):
 	def setter_value(self, name: str = PERSONAL_SETTER):
 		return frappe.db.get_value("Property Setter", name, "value")
 
+	def tenant_field(self, **values) -> str:
+		"""A field of the tenant, written by the setup. Returns the record name."""
+		doc = frappe.get_doc(
+			doctype="Custom Field",
+			dt=TARGET,
+			fieldname=TENANT_FIELD,
+			label="CZ Kiraci",
+			fieldtype="Data",
+			is_system_generated=0,
+			**values,
+		).insert(ignore_permissions=True)
+		# Frappe lets only the Administrator delete a field the Administrator owns (417).
+		frappe.db.set_value("Custom Field", doc.name, "owner", HOLDER)
+		return doc.name
+
+	def hidden_setter(self) -> str | None:
+		return frappe.db.get_value(
+			"Property Setter", {"doc_type": TARGET, "field_name": TENANT_FIELD, "property": "hidden"}
+		)
+
+	def set_hidden(self, client, value):
+		return self.call(
+			client,
+			"set_field_property",
+			doctype=TARGET,
+			fieldname=TENANT_FIELD,
+			property="hidden",
+			value=value,
+		)
+
 	# --- wiring ---
 
 	def test_role_gets_custom_field_and_workspace_permissions(self):
 		self.assertEqual(tenant_admin.GRANTS["Custom Field"], ("read", "write", "create", "delete", "report"))
-		self.assertEqual(tenant_admin.GRANTS["Workspace"], ("read", "write"))
+		# AJA-2633: the holder only reads a workspace. The layout endpoints write another type.
+		self.assertEqual(tenant_admin.GRANTS["Workspace"], ("read",))
 		# No general permission on “Property Setter”: only the endpoints write it.
 		self.assertNotIn("Property Setter", tenant_admin.GRANTS)
 
@@ -194,8 +228,9 @@ class TestCustomization(IntegrationTestCase):
 		for event in ("before_insert", "validate", "on_trash"):
 			self.assertIn(field_guard, events["Custom Field"][event], event)
 		workspace_guard = "platform_core.access.tenant_admin.guard_workspace"
-		for event in ("validate", "on_trash"):
-			self.assertIn(workspace_guard, events["Workspace"][event], event)
+		# A rename does not run `validate`.
+		for event in ("validate", "before_rename", "on_trash"):
+			self.assertIn(workspace_guard, events["Workspace"].get(event, []), event)
 		setter_guard = "platform_core.access.customization.guard_property_setter"
 		for event in ("before_insert", "validate", "on_trash"):
 			self.assertIn(setter_guard, events["Property Setter"][event], event)
@@ -308,6 +343,52 @@ class TestCustomization(IntegrationTestCase):
 		response = self.resource(client, "DELETE", "Custom Field", doc.name)
 		self.assertEqual(response.status_code, 403, response.json)
 		self.assertEqual(frappe.db.get_value("Custom Field", doc.name, "label"), "CZ Uygulama")
+
+	# --- review of PR 123 (AJA-2959): the old level of a field ---
+
+	def test_holder_does_not_change_a_field_above_level_0(self):
+		# The guard reads the stored level too: `permlevel: 0` in the request would open the field.
+		name = self.tenant_field(permlevel=1)
+		client = self.login()
+		for case, body in {"level": {"permlevel": 0}, "label": {"label": "CZ Degisti"}}.items():
+			with self.subTest(case=case):
+				response = self.resource(client, "PUT", "Custom Field", name, body=body)
+				self.assertEqual(response.status_code, 403, response.json)
+		self.assertEqual(frappe.db.get_value("Custom Field", name, ["permlevel", "label"]), (1, "CZ Kiraci"))
+
+	def test_holder_does_not_delete_a_field_above_level_0(self):
+		# Frappe keeps the column of a deleted field. A new field of the same name at level 0
+		# would open the old values.
+		name = self.tenant_field(permlevel=1)
+		client = self.login()
+		response = self.resource(client, "DELETE", "Custom Field", name)
+		self.assertEqual(response.status_code, 403, response.json)
+		self.assertTrue(frappe.db.exists("Custom Field", name))
+
+	def test_holder_does_not_delete_a_field_with_a_level_setting(self):
+		# A System Manager raised the level of the field with a “Property Setter” record.
+		name = self.tenant_field()
+		make_property_setter(TARGET, TENANT_FIELD, "permlevel", 1, "Int", validate_fields_for_doctype=False)
+		setter = f"{TARGET}-{TENANT_FIELD}-permlevel"
+		client = self.login()
+		response = self.resource(client, "DELETE", "Custom Field", name)
+		self.assertEqual(response.status_code, 403, response.json)
+		self.assertTrue(frappe.db.exists("Custom Field", name))
+		self.assertEqual(self.setter_value(setter), "1")
+
+	def test_field_setting_is_deleted_only_with_its_field(self):
+		self.tenant_field()
+		client = self.login()
+		self.assertEqual(self.set_hidden(client, 1).status_code, 200)
+		setter = self.hidden_setter()
+		response = self.resource(client, "DELETE", "Property Setter", setter)
+		self.assertEqual(response.status_code, 403, response.json)
+		# A code path that skips permissions still meets the guard.
+		frappe.set_user(HOLDER)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.delete_doc("Property Setter", setter, ignore_permissions=True, force=True)
+		frappe.set_user("Administrator")
+		self.assertEqual(self.setter_value(setter), "1")
 
 	# --- acceptance 4: the permission level of a personal field ---
 
@@ -467,14 +548,7 @@ class TestCustomization(IntegrationTestCase):
 	# --- the endpoints work for the holder ---
 
 	def test_holder_sets_lists_and_removes_label_and_hidden(self):
-		field = frappe.get_doc(
-			doctype="Custom Field",
-			dt=TARGET,
-			fieldname="custom_cz_kiraci",
-			label="CZ Kiraci",
-			fieldtype="Data",
-			is_system_generated=0,
-		).insert(ignore_permissions=True)
+		field = frappe.get_doc("Custom Field", self.tenant_field())
 		client = self.login()
 		response = self.call(
 			client,
@@ -550,6 +624,38 @@ class TestCustomization(IntegrationTestCase):
 		self.assertIn((PLAIN_FIELD, "label"), properties)
 		self.assertNotIn("permlevel", {prop for _, prop in properties})
 
+	def test_hidden_flag_is_removed_after_the_field_became_required(self):
+		# The contract says the setting can be undone. A later change of the field does not lock it.
+		name = self.tenant_field()
+		client = self.login()
+		self.assertEqual(self.set_hidden(client, 1).status_code, 200)
+		frappe.db.set_value("Custom Field", name, "reqd", 1)
+		frappe.clear_cache(doctype=TARGET)
+		response = self.call(
+			client, "remove_field_property", doctype=TARGET, fieldname=TENANT_FIELD, property="hidden"
+		)
+		self.assertEqual(response.status_code, 200, response.json)
+		self.assertIsNone(self.hidden_setter())
+
+	def test_hidden_flag_is_stored_as_0_or_1(self):
+		self.tenant_field()
+		client = self.login()
+		for value, stored in ((1.0, "1"), (0.0, "0"), (True, "1"), ("0", "0")):
+			with self.subTest(value=value):
+				response = self.set_hidden(client, value)
+				self.assertEqual(response.status_code, 200, response.json)
+				self.assertEqual(response.json["message"]["value"], stored)
+				self.assertEqual(self.setter_value(self.hidden_setter()), stored)
+
+	def test_fixture_files_are_read_once_in_a_request(self):
+		frappe.local.request_cache.clear()
+		with patch.object(customization.json, "loads", wraps=json.loads) as loads:
+			first = customization.fixture_keys()
+			read = loads.call_count
+			self.assertGreater(read, 0)
+			self.assertEqual(customization.fixture_keys(), first)
+			self.assertEqual(loads.call_count, read)
+
 	# --- acceptance 6: the assistant role ---
 
 	def test_assistant_is_refused_on_all_three_types(self):
@@ -580,29 +686,49 @@ class TestCustomization(IntegrationTestCase):
 
 	# --- workspaces ---
 
-	def test_holder_changes_only_hidden_and_order_of_a_shared_workspace(self):
+	def test_holder_does_not_write_a_workspace_through_rest(self):
+		# AJA-2633: the role has no write right on the type.
 		client = self.login()
 		response = self.resource(
 			client, "PUT", "Workspace", WORKSPACE, body={"is_hidden": 1, "sequence_id": 7}
 		)
-		self.assertEqual(response.status_code, 200, response.json)
-		self.assertEqual(frappe.db.get_value("Workspace", WORKSPACE, ["is_hidden", "sequence_id"]), (1, 7.0))
+		self.assertEqual(response.status_code, 403, response.json)
+		self.assertEqual(frappe.db.get_value("Workspace", WORKSPACE, ["is_hidden", "sequence_id"]), (0, 1.0))
+
+	def test_guard_lets_only_hidden_and_order_of_a_shared_workspace_change(self):
+		# The guard is the second line: it meets a write that skips the permission check too.
+		frappe.set_user(HOLDER)
+		doc = frappe.get_doc("Workspace", WORKSPACE)
+		doc.update({"is_hidden": 1, "sequence_id": 7})
+		doc.save(ignore_permissions=True)
 		cases = {
 			"title": {"title": "CZ Baska"},
 			"content": {"content": '[{"type": "header"}]'},
-			"links": {
-				"links": [
-					{"type": "Link", "label": "CZ", "link_type": "URL", "link_to": "https://example.test"}
-				]
-			},
+			"links": {"links": [{"type": "Link", "label": "CZ", "link_type": "DocType", "link_to": "ToDo"}]},
 			"roles": {"roles": [{"role": tenant_admin.ROLE}]},
 			"public": {"public": 0},
 		}
-		for case, body in cases.items():
+		for case, values in cases.items():
 			with self.subTest(case=case):
-				response = self.resource(client, "PUT", "Workspace", WORKSPACE, body=body)
-				self.assertEqual(response.status_code, 403, response.json)
-		self.assertEqual(frappe.db.get_value("Workspace", WORKSPACE, "title"), WORKSPACE)
+				doc = frappe.get_doc("Workspace", WORKSPACE)
+				doc.update(values)
+				with self.assertRaises(frappe.PermissionError):
+					doc.save(ignore_permissions=True)
+		frappe.set_user("Administrator")
+		self.assertEqual(
+			frappe.db.get_value("Workspace", WORKSPACE, ["is_hidden", "sequence_id", "title"]),
+			(1, 7.0, WORKSPACE),
+		)
+
+	def test_holder_does_not_rename_a_shared_workspace(self):
+		# A rename runs `before_rename`, not `validate`.
+		frappe.set_user(HOLDER)
+		with self.assertRaises(frappe.PermissionError):
+			# Without the permission check, so the refusal is the guard's own.
+			rename_doc("Workspace", WORKSPACE, WORKSPACE_RENAMED, ignore_permissions=True)
+		frappe.set_user("Administrator")
+		self.assertTrue(frappe.db.exists("Workspace", WORKSPACE))
+		self.assertFalse(frappe.db.exists("Workspace", WORKSPACE_RENAMED))
 
 	def test_holder_does_not_create_delete_or_change_a_private_workspace(self):
 		client = self.login()
@@ -623,9 +749,11 @@ class TestCustomization(IntegrationTestCase):
 		doc.is_hidden = 1
 		with (
 			patch.object(tenant_admin, "developer_mode", return_value=True),
-			self.assertRaises(frappe.PermissionError),
+			self.assertRaises(frappe.PermissionError) as refusal,
 		):
-			doc.save()
+			# Without the permission check, so the refusal is the guard's own.
+			doc.save(ignore_permissions=True)
+		self.assertIn("developer mode", str(refusal.exception))
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("Workspace", WORKSPACE, "is_hidden"), 0)
 

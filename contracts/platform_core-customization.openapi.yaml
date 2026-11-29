@@ -33,7 +33,7 @@ info:
     - The hidden flag of a field above permission level 0. Its label may change.
     - A record an application fixture file names. The record stays as the application wrote it.
 
-    Two related rules use Frappe's built-in endpoints (`/api/resource/...`):
+    Three related rules use Frappe's built-in endpoints (`/api/resource/...`):
 
     - “Custom Field”: “Tenant Admin” reads, adds, changes and deletes. The server refuses with 403
       a field on a closed type, a name without the `custom_` prefix, a type outside `Data`,
@@ -42,9 +42,12 @@ info:
       `depends_on`, `mandatory_depends_on` or `read_only_depends_on`, a permission level above 0,
       and the flags `is_system_generated`, `is_virtual` and `ignore_xss_filter`.
       A field an application added is neither changed nor deleted.
-    - “Workspace”: “Tenant Admin” reads and changes. Only `is_hidden` and `sequence_id` of a shared
-      workspace (`public` is 1) change. A new workspace, a deletion and every other field get 403.
-      While developer mode is on, every write gets 403.
+      A field whose stored permission level is above 0 is neither changed nor deleted.
+      A field with a `permlevel` “Property Setter” record is not deleted.
+    - “Property Setter”: no role but “System Manager” writes or deletes a record here. The label
+      and hidden records of a tenant field are deleted only together with that field.
+    - “Workspace”: “Tenant Admin” only reads. A write, a rename, a new workspace and a deletion
+      get 403 (AJA-2633).
 
     Identity: the Frappe session cookie. A POST request needs the `X-Frappe-CSRF-Token` header.
     A guest without a session receives 403. A missing or expired session referenced by a cookie
@@ -142,6 +145,7 @@ paths:
                   description: |
                     For `label` a text of 1 to 140 characters. Spaces at the ends are removed.
                     For `hidden` one of `0`, `1`, `"0"`, `"1"`, `true` and `false`.
+                    A number equal to 0 or 1, such as `1.0`, is stored as `"0"` or `"1"`.
                   oneOf:
                     - {type: string, minLength: 1, maxLength: 140}
                     - {type: integer, enum: [0, 1]}
@@ -186,7 +190,9 @@ paths:
       summary: Deletes the label or hidden record of a field.
       description: |
         **This endpoint changes the site settings.** The field shows its standard value again.
-        The callers and the 403 cases are the same as in `set_field_property`.
+        The callers are the same as in `set_field_property`. The endpoint checks only the type,
+        the property and the fixture record: a setting stays removable after its field changed.
+        For example a hidden field that became required later can be shown again.
         The operation can be undone with `set_field_property`.
       security:
         - frappeSession: []
@@ -221,7 +227,9 @@ paths:
         "401":
           $ref: "#/components/responses/SessionExpired"
         "403":
-          description: The same cases as in `set_field_property`.
+          description: |
+            The caller is not a manager, the type is closed, the property is not `label` or
+            `hidden`, or an application fixture file names the record.
         "404":
           description: The type, the field or the record is not found.
 
