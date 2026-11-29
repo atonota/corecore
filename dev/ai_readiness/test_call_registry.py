@@ -107,8 +107,23 @@ def contract_version(path):
     return ""
 
 
+# The gate reads calls only from "paths"; a file without "openapi" or "paths" holds no calls.
+API_CONTRACT_KEYS = {"openapi", "paths"}
+
+
+def declares_calls(path):
+    """True unless the file is provably a data schema; an unexpected JSON shape counts as a contract."""
+    source = path.read_text(encoding="utf-8")
+    if source.lstrip().startswith(("{", "[")):
+        document = json.loads(source)
+        return not isinstance(document, dict) or bool(API_CONTRACT_KEYS & document.keys())
+    return any(key in API_CONTRACT_KEYS for key, *_ in yaml_entries(yaml_lines(source)))
+
+
 def contract_paths(directory):
-    return sorted(path for path in directory.iterdir() if path.suffix in {".yaml", ".yml", ".json"})
+    return sorted(
+        path for path in directory.iterdir() if path.suffix in {".yaml", ".yml", ".json"} and declares_calls(path)
+    )
 
 
 def valid_security(security):
