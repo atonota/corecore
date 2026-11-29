@@ -51,12 +51,12 @@ def contract_file() -> Path:
 
 @cache
 def open_languages() -> frozenset[str]:
-	data = json.loads(_contract_path(LOCALES_NAME).read_text(encoding="utf-8"))
-	return frozenset(data["open_languages"])
+	locales = json.loads(_contract_path(LOCALES_NAME).read_text(encoding="utf-8"))
+	return frozenset(locales["open_languages"])
 
 
-def _text(value: Any) -> str:
-	return value.strip() if isinstance(value, str) else ""
+def _text(raw_text: Any) -> str:
+	return raw_text.strip() if isinstance(raw_text, str) else ""
 
 
 def _refuse(message: str) -> None:
