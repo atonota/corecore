@@ -335,6 +335,7 @@ def active_organizations(user: str) -> list[str]:
 	"""The organisations in which `user` has an active membership record."""
 	if not user or user == "Guest":
 		return []
+	# Membership proof is system data. A member has no read right on the records (exception to G-3).
 	return frappe.get_all(
 		MEMBERSHIP_DOCTYPE,
 		filters={"user": user, "status": ACTIVE},
@@ -357,6 +358,36 @@ def required_realm_roles(user: str) -> list[str]:
 	return []
 
 
+def realm_roles_by_user() -> dict[str, list[str]]:
+	"""`required_realm_roles` of every member at once. A user who needs no role is left out.
+
+	The number of queries does not grow with the number of members.
+	"""
+	# The export reads every membership as system data. The export command checks the caller's
+	# role (exception to G-3).
+	memberships = frappe.get_all(
+		MEMBERSHIP_DOCTYPE,
+		filters={"status": ACTIVE},
+		fields=["user", "organization"],
+	)
+	organizations = sorted({row.organization for row in memberships if row.organization})
+	if not organizations:
+		return {}
+	# The sign-in policies are system data, read for the same export (exception to G-3).
+	required = set(
+		frappe.get_all(
+			POLICY_DOCTYPE,
+			filters={"organization": ("in", organizations), "enterprise_sso_required": 1},
+			pluck="organization",
+		)
+	)
+	return {
+		row.user: [ENTERPRISE_SSO_ROLE]
+		for row in memberships
+		if row.user and row.user != "Guest" and row.organization in required
+	}
+
+
 def membership_before_insert(doc) -> None:
 	# The adder is never picked by hand.
 	doc.added_by = frappe.session.user
@@ -372,6 +403,9 @@ def membership_validate(doc) -> None:
 			)
 	if doc.status != ACTIVE:
 		return
+	# BORC(mvp): the one-active-membership rule is checked only here. Two records opened at the same
+	# time can both pass, and the database has no unique constraint. The debt is in the technical
+	# debt table of PROJECT-RECORD.md (AJA-368).
 	other = frappe.db.exists(
 		MEMBERSHIP_DOCTYPE,
 		{

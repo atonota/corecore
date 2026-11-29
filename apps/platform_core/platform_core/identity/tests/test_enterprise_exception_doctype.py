@@ -34,7 +34,9 @@ def request_headers(headers):
 	"""An HTTP request with these headers. Outside a request there is never a human session."""
 	with (
 		mock.patch.object(frappe.local, "request", object(), create=True),
-		mock.patch.object(frappe, "get_request_header", side_effect=lambda key, default=None: headers.get(key)),
+		mock.patch.object(
+			frappe, "get_request_header", side_effect=lambda key, default=None: headers.get(key)
+		),
 	):
 		yield
 

@@ -16,6 +16,7 @@ Expected rules, from the G-160 design:
 import json
 import os
 import tempfile
+from unittest import mock
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -167,6 +168,36 @@ class TestOrganizationMembership(IntegrationTestCase):
 		self.assertEqual(document["entries"], [{"subject": "sub-uyelik-uye", "realm_roles": [ROLE]}])
 		self.assertNotIn(MEMBER, json.dumps(document))
 		self.assertEqual(os.stat(path).st_mode & 0o077, 0)
+
+	def count_queries(self, call):
+		"""Runs `call` and returns its result with the number of database queries it sent."""
+		original = frappe.db.__class__.sql
+		sent = []
+
+		def counting(*args, **kwargs):
+			sent.append(1)
+			return original(*args, **kwargs)
+
+		with mock.patch.object(frappe.db.__class__, "sql", counting):
+			result = call()
+		return result, len(sent)
+
+	def test_sync_query_count_does_not_grow_with_the_members(self):
+		# The export reads every member in a fixed number of queries (AJA-2872).
+		with h.SiteSettings():
+			self.member(REQUIRED_ORG)
+			h.make_link("sub-uyelik-uye", MEMBER)
+			one_member, one_count = self.count_queries(enterprise_sync.realm_role_entries)
+			self.member(REQUIRED_ORG, user=OTHER)
+			h.make_link("sub-uyelik-diger", OTHER)
+			self.member(REQUIRED_ORG, user=ADMIN)
+			self.member(FREE_ORG, user=ADMIN)
+			three_members, three_count = self.count_queries(enterprise_sync.realm_role_entries)
+		subjects = [entry["subject"] for entry in three_members if entry["subject"].startswith("sub-uyelik-")]
+		self.assertEqual(subjects, ["sub-uyelik-diger", "sub-uyelik-uye"])
+		self.assertEqual(len(three_members), len(one_member) + 1)
+		self.assertGreater(one_count, 0)
+		self.assertEqual(three_count, one_count)
 
 	def test_sync_export_names_the_source_organisations(self):
 		# One realm serves every tenant. The file names this site's organisations, so the apply step

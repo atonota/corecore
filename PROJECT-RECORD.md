@@ -472,6 +472,8 @@ Bu turda gerçek kişisel veri yoktur. Saklama süresi ve silme yolu MVP yayın�
 | “AI Action Proposal” | Kullanıcı adı ve önizlemedeki kişi bilgisi. Örneğin çalışan adı ve izin tarihleri | Karar ya da süre dolumundan sonra 30 gün | Aynı silme komutu elle çalışır. Önizleme yalnız gerekli bilgiyi tutar |
 | Hesap silme isteği (O-27) | E-posta ve Keycloak kimliği | İş bitene kadar | İş bitince kayıt anonim yapılır |
 | identity-sync kayıt dosyası | Keycloak kullanıcı kimliği. E-posta ve ad tutulmaz | İş bitene kadar | İş bitince kimlik HMAC izine çevrilir (O-27) |
+| `PLT Organization Membership` kaydı | Kullanıcının e-postası (`user`), kuruluşun kimliği ve ekleyen kişinin e-postası (`added_by`) | Üyelik sürdükçe. Biten üyelik kaydı da durur. Bu kaydın saklama süresi yazılmadı. Bu madde teknik borçtur (G-15) | Silme yolu yazılmadı. Hiçbir rolün silme izni yoktur. `System Manager` rolü üyeliği yalnız `ended` yapar. Hesap silme akışı bu kaydı kapsamaz. Bu madde teknik borçtur (G-15) |
+| Kurumsal giriş rol dosyası (`export_realm_roles`) | Keycloak kullanıcı numarası (`subject`) ve kuruluşun Keycloak kimliği. E-posta ve ad tutulmaz | `apply` komutu bitene kadar. Dosya Git'e girmez ve 0600 izniyle yazılır | DevOps sorumlusu `apply` bitince dosyayı elle siler |
 | HRMS TR çalışan ve izin kayıtları | Ad, izin tarihleri, onaylayan kişi | İş ilişkisi sürdükçe. Yasal saklama süresini hukuk sorumlusu belirler. Bu madde teknik borçtur | Hesap silme, çalışan kartındaki alanları O-41 kapsamına göre anonim yapar. İş kayıtları ve ad kopyaları kalır (O-27). |
 
 Mesaj içeriği ve araç girdisi günlüğe yazılmaz. Günlük yalnız girdinin özetini tutar.

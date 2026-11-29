@@ -75,23 +75,31 @@ def export_exceptions(path: str) -> int:
 
 
 def realm_role_entries() -> list[dict]:
-	"""One entry per linked member who needs a realm role, keyed by the platform realm subject."""
+	"""One entry per linked member who needs a realm role, keyed by the platform realm subject.
+
+	The number of queries does not grow with the number of members.
+	"""
 	issuer = site_settings.issuer()
-	users = frappe.get_all(
-		enterprise_membership.MEMBERSHIP_DOCTYPE,
-		filters={"status": enterprise_membership.ACTIVE},
-		pluck="user",
-		distinct=True,
-		order_by="user asc",
+	roles_by_user = enterprise_membership.realm_roles_by_user()
+	if not roles_by_user:
+		return []
+	# The identity links are system data. `export_realm_roles` checks the caller's role
+	# (exception to G-3).
+	links = frappe.get_all(
+		LINK,
+		filters={"user": ("in", sorted(roles_by_user)), "issuer": issuer},
+		fields=["user", "subject"],
+		order_by="modified desc",
 	)
-	entries = []
-	for user in users:
-		roles = enterprise_membership.required_realm_roles(user)
-		if not roles:
-			continue
-		subject = frappe.db.get_value(LINK, {"user": user, "issuer": issuer}, "subject")
-		if subject:
-			entries.append({"subject": subject, "realm_roles": roles})
+	subjects = {}
+	for link in links:
+		# The newest link of a user wins, as a single lookup would return it.
+		subjects.setdefault(link.user, link.subject)
+	entries = [
+		{"subject": subjects[user], "realm_roles": roles}
+		for user, roles in roles_by_user.items()
+		if subjects.get(user)
+	]
 	return sorted(entries, key=lambda entry: entry["subject"])
 
 
@@ -102,6 +110,8 @@ def source_organizations() -> list[str]:
 	back from its former members.
 	"""
 	found = set()
+	# The organisation ids are system data. `export_realm_roles` checks the caller's role
+	# (exception to G-3).
 	for doctype in (enterprise_membership.POLICY_DOCTYPE, enterprise_membership.MEMBERSHIP_DOCTYPE):
 		found.update(frappe.get_all(doctype, pluck="organization", distinct=True))
 	return sorted(organization for organization in found if organization)
