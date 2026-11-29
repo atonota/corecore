@@ -202,6 +202,13 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 
 	user = resolve_user(settings.issuer, claims)
 	decision = session_policy.check_fresh_authentication(user, claims, record)
+	if decision != "ok" and frappe.conf.get("platform_staff_login") in (True, 1):
+		# AJA-3446: the verified token already shows the current staff groups. Remove lost roles and an
+		# active HD Agent now, under the identity lock. New roles wait for the fresh authentication.
+		from platform_core.identity.staff import revoke_staff
+
+		_lock_identity_for_sign_in(settings.issuer, claims, user)
+		revoke_staff(user, claims)
 	if decision == "refuse":
 		# O-25: the forced attempt must bring an authentication made during that attempt.
 		raise SignInRefusedError(

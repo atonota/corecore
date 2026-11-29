@@ -235,3 +235,21 @@ class FinancialEntryTest(TestCase):
 		self.route("press.api.client", "run_doc_method", base, {**base, "method": "cancel"})
 		with self.assertRaises(PermissionError):
 			self.policy.guard_request()
+
+	def test_file_type_and_name_are_resolved_across_route_and_body(self):
+		# AJA-3446: the route can carry the File type while the body carries its name, or the reverse.
+		self.framework.db.get_value.return_value = "Invoice"
+		for arguments, payload in [
+			({"doctype": "File"}, {"name": "fixture-file", "fieldname": "is_private", "value": 1}),
+			({"name": "fixture-file"}, {"doctype": "File", "fieldname": "is_private", "value": 1}),
+			({"dt": "File"}, {"docnames": ["fixture-file"]}),
+		]:
+			with self.subTest(arguments=arguments, payload=payload):
+				self.route("frappe.client", "set_value", arguments, payload)
+				with self.assertRaises(PermissionError):
+					self.policy.guard_request()
+
+	def test_split_file_names_must_be_strings(self):
+		self.route("frappe.client", "set_value", {"doctype": "File"}, {"name": 0})
+		with self.assertRaises(PermissionError):
+			self.policy.guard_request()

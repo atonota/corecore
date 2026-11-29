@@ -79,6 +79,20 @@ def save_authorized(doc, *, insert: bool = False) -> None:
 
 
 def synchronize_staff(user: str, claims: dict) -> None:
+	_reconcile(user, claims, grant=True)
+
+
+def revoke_staff(user: str, claims: dict) -> None:
+	"""AJA-3446: remove what the verified token no longer carries, but grant nothing.
+
+	A sign-in that must authenticate again still proves the current groups. New roles wait for
+	that fresh authentication. The caller holds the identity lock.
+	"""
+	_reconcile(user, claims, grant=False)
+	frappe.db.commit()
+
+
+def _reconcile(user: str, claims: dict, *, grant: bool) -> None:
 	if resolve_staff_user(claims.get("iss"), claims) != user:
 		deny()
 	roles = verified_roles(claims)
@@ -93,13 +107,13 @@ def synchronize_staff(user: str, claims: dict) -> None:
 		if row.role in MANAGED_ROLES and row.role not in roles:
 			doc.remove(row)
 	existing = {row.role for row in doc.roles}
-	for role in sorted(roles - existing):
+	for role in sorted(roles - existing) if grant else ():
 		if role == "Agent" and not agent_name:
 			# Helpdesk's controller grants the role when the first HD Agent is inserted.
 			continue
 		doc.append("roles", {"role": role})
 	save_authorized(doc)
-	if "Agent" in roles and not agent_name:
+	if grant and "Agent" in roles and not agent_name:
 		# A missing Helpdesk installation fails closed. It must not produce a partial staff session.
 		agent = frappe.get_doc(
 			{"doctype": "HD Agent", "user": user, "agent_name": doc.full_name or user, "is_active": 1}
@@ -108,7 +122,8 @@ def synchronize_staff(user: str, claims: dict) -> None:
 	elif agent_name:
 		agent = frappe.get_doc("HD Agent", agent_name, for_update=True)
 		active = int("Agent" in roles)
-		if agent.is_active != active:
+		# Revocation can only switch an agent off. Switching it on waits for a fresh sign-in.
+		if agent.is_active != active and (grant or not active):
 			agent.is_active = active
 			save_authorized(agent)
 

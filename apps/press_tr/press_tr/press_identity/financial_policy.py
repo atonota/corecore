@@ -61,6 +61,8 @@ DESK_READS = frozenset(
 DOCUMENT_KEYS = frozenset({"doctype", "dt", "parenttype", "reference_doctype", "attached_to_doctype"})
 PAYLOAD_KEYS = frozenset({"doc", "docs", "document", "data", "args"})
 MAX_DOCUMENT_DEPTH = 16
+FILE_NAME_KEYS = ("name", "docname", "dn", "old_name")
+FILE_BATCH_KEYS = ("names", "docnames", "items")
 # AJA-201: the dashboard opens an invoice's payment link through this read-only method.
 PAYMENT_LINK = {"dt": "Invoice", "method": "stripe_payment_url"}
 
@@ -69,6 +71,43 @@ def deny() -> None:
 	frappe.throw(
 		_("Financial changes require a billing operator.", context="press_tr"), frappe.PermissionError
 	)
+
+
+def is_file_target(payload: dict) -> bool:
+	return "File" in (payload.get("doctype"), payload.get("dt"))
+
+
+def file_names(payload: dict) -> list[str]:
+	names = []
+	for key in FILE_NAME_KEYS:
+		if key in payload:
+			if not isinstance(payload[key], str):
+				deny()
+			names.append(payload[key])
+	for key in FILE_BATCH_KEYS:
+		batch = payload.get(key, [])
+		if isinstance(batch, str):
+			try:
+				batch = json.loads(batch)
+			except (ValueError, RecursionError):
+				deny()
+		if not isinstance(batch, list) or any(not isinstance(name, str) for name in batch):
+			deny()
+		names.extend(batch)
+	return names
+
+
+def file_parents(names: list[str]) -> set[str]:
+	if not names:
+		return set()
+	# File privacy/URL changes can write the attached field through db.set_value.
+	# Resolve the old server-side attachment even if the request claims another parent.
+	parent = frappe.db.get_value(
+		"File",
+		{"name": ["in", names], "attached_to_doctype": ["in", sorted(FINANCIAL_DOCTYPES)]},
+		"attached_to_doctype",
+	)
+	return {parent} if isinstance(parent, str) else set()
 
 
 def document_types(payload, depth: int = 0) -> set[str]:
@@ -89,33 +128,8 @@ def document_types(payload, depth: int = 0) -> set[str]:
 	if not isinstance(payload, dict):
 		return set()
 	found = {payload[key] for key in DOCUMENT_KEYS if isinstance(payload.get(key), str)}
-	if payload.get("doctype", payload.get("dt")) == "File":
-		names = []
-		for key in ("name", "docname", "dn", "old_name"):
-			if key in payload:
-				if not isinstance(payload[key], str):
-					deny()
-				names.append(payload[key])
-		for key in ("names", "docnames", "items"):
-			batch = payload.get(key, [])
-			if isinstance(batch, str):
-				try:
-					batch = json.loads(batch)
-				except (ValueError, RecursionError):
-					deny()
-			if not isinstance(batch, list) or any(not isinstance(name, str) for name in batch):
-				deny()
-			names.extend(batch)
-		if names:
-			# File privacy/URL changes can write the attached field through db.set_value.
-			# Resolve the old server-side attachment even if the request claims another parent.
-			parent = frappe.db.get_value(
-				"File",
-				{"name": ["in", names], "attached_to_doctype": ["in", sorted(FINANCIAL_DOCTYPES)]},
-				"attached_to_doctype",
-			)
-			if isinstance(parent, str):
-				found.add(parent)
+	if is_file_target(payload):
+		found.update(file_parents(file_names(payload)))
 	for key in PAYLOAD_KEYS:
 		if payload.get(key) is not None:
 			found.update(document_types(payload[key], depth + 1))
@@ -155,6 +169,11 @@ def guard_request() -> None:
 	if module == "frappe.handler" and name not in {"run_doc_method", "upload_file"}:
 		return
 	doctypes = document_types(arguments or {}) | document_types(payload)
+	# AJA-3446: the route and the body are one request. The File type can come from one source and
+	# its name from the other, so the attachment parent is resolved from both together.
+	sources = [source for source in (arguments, payload) if isinstance(source, dict)]
+	if any(is_file_target(source) for source in sources):
+		doctypes.update(file_parents([name for source in sources for name in file_names(source)]))
 	if module == "frappe.core.doctype.data_import.data_import":
 		import_name = payload.get("data_import") or payload.get("data_import_name") or payload.get("doc_name")
 		if isinstance(import_name, str):

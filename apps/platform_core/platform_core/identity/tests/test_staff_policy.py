@@ -183,3 +183,43 @@ class StaffPolicyTest(TestCase):
 		with self.assertRaises(PermissionError):
 			self.policy.synchronize_staff("support@example.test", self.claims)
 		self.user.save.assert_not_called()
+
+	def test_revocation_only_removes_lost_roles_without_granting(self):
+		# AJA-3446: a forced re-authentication still revokes what the verified token dropped.
+		self.user.roles = [SimpleNamespace(role="Agent"), SimpleNamespace(role="Accounts Manager")]
+		self.framework.db.exists.side_effect = lambda doctype, *args, **kwargs: (
+			"support@example.test" if doctype == "HD Agent" else True
+		)
+		agent = Mock(is_active=1, flags=SimpleNamespace(ignore_permissions=False))
+		self.framework.get_doc.side_effect = lambda doctype, *args, **kwargs: (
+			agent if doctype == "HD Agent" else self.user
+		)
+		claims = self.claims | {"realm_access": {"roles": ["ops-billing"]}}
+		self.policy.revoke_staff("support@example.test", claims)
+		self.assertEqual(agent.is_active, 0)
+		self.assertEqual(self.user.remove.call_count, 2)
+		# "Sales User" waits for a fresh sign-in.
+		self.user.append.assert_not_called()
+		self.framework.db.commit.assert_called_once()
+
+	def test_revocation_never_creates_an_agent(self):
+		self.policy.revoke_staff("support@example.test", self.claims)
+		self.user.append.assert_not_called()
+		self.assertFalse(
+			any(isinstance(call.args[0], dict) for call in self.framework.get_doc.call_args_list if call.args)
+		)
+
+	def test_revocation_after_group_loss_commits_then_denies(self):
+		self.user.roles = [SimpleNamespace(role="Agent")]
+		self.framework.db.exists.side_effect = lambda doctype, *args, **kwargs: (
+			"support@example.test" if doctype == "HD Agent" else True
+		)
+		agent = Mock(is_active=1, flags=SimpleNamespace(ignore_permissions=False))
+		self.framework.get_doc.side_effect = lambda doctype, *args, **kwargs: (
+			agent if doctype == "HD Agent" else self.user
+		)
+		with self.assertRaises(PermissionError):
+			self.policy.revoke_staff("support@example.test", self.claims | {"groups": []})
+		self.assertEqual(agent.is_active, 0)
+		self.user.remove.assert_called_once()
+		self.framework.db.commit.assert_called_once()
