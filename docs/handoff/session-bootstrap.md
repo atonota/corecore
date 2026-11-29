@@ -25,7 +25,7 @@ Kurulum ve güncellemenin sonucu için ayrı bir Frappe test sitesi gerekir.
 
 Başlangıç verisinin önbelleği site ve kullanıcıya özeldir.
 Kiracı siteleri ayrı oturum kullanır.
-Çıkışta sunucu iki kaydı hemen siler (O-64).
+Çıkışta sunucu iki kaydı hemen siler (O-71).
 Birincisi oturumun etkinlik anahtarıdır.
 İkincisi kullanıcının başlangıç verisi önbelleğidir.
 Yerel testler bu silmeyi tek sitede sınar.

@@ -1,4 +1,4 @@
-"""Server-side cleanup of session data on sign-out (O-64).
+"""Server-side cleanup of session data on sign-out (O-71).
 
 A closed session leaves no activity key and no shell bootstrap cache behind. The user activity key
 stays, because other sessions of the same user read it. Keys of other users and other sites stay.

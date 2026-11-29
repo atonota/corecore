@@ -37,7 +37,7 @@ def clear_cache() -> None:
 
 
 def forget_user_bootstrap(user: str) -> None:
-	"""Deletes every cached bootstrap payload of the user on this site (O-64).
+	"""Deletes every cached bootstrap payload of the user on this site (O-71).
 
 	The pattern carries the site prefix and the escaped user name. Keys of other sites and other users
 	never match it.

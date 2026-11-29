@@ -445,23 +445,25 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Kalan adımlar [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
   - Bu karar önce O-57 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-63 oldu.
 
-- **O-64. Çıkışta oturumun sunucu kayıtları hemen silinir.** B Takımı Architect bu kararı 23 Kasım 2026 Pazartesi günü verdi.
-  - Bu karar önce O-58 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-64 oldu.
-  - Her kiracı ayrı bir Frappe sitesidir. Redis anahtarlarının başında site adı vardır. Bu yüzden bir sitenin kaydı öteki siteye açılmaz.
-  - Çıkışta iki kayıt daha silinir. Birincisi oturumun etkinlik anahtarıdır: `kimlik_activity:sid:<sid>`.
-  - İkincisi kullanıcının başlangıç verisi önbelleğidir. Sunucu `v2` ön ekli kayıt yazar. Çıkışta sunucu kullanıcının `v1` ve `v2` kayıtlarını siler.
-  - Kullanıcının etkinlik anahtarı silinmez: `kimlik_activity:user:<kullanıcı>`. Kullanıcının başka cihazdaki oturumu bu anahtarı okur.
-  - Silme işini tek bir işlev yapar: `session_policy.forget_session`. İşlevi beş yol çağırır.
-  - Birinci yol kullanıcının kendi çıkışıdır: `sign_out.logout_current_session`.
-  - İkinci yol Keycloak'ın arka kanal çıkışıdır: `sign_out.handle_logout_token`. Bu yol Frappe'nin `on_logout` tetiğini çalıştırmaz. Bu yüzden işlev burada açıkça çağrılır.
-  - Üçüncü yol yeni oturumun kimlik denetimi düşünce çalışır: `sign_in._close_new_session`.
-  - Dördüncü yol Frappe'nin yerleşik çıkış adresidir. Bu yol `on_logout` kancasını çağırır.
-  - Beşinci yol oturumun boşta kalma süresinin dolmasıdır. Sunucu oturumu kapatınca kayıtları siler.
-  - Önbellek araması site önekini ve kullanıcı adını taşır. Kullanıcı adındaki `*`, `?`, `[`, `]` ve `\` işaretleri kaçışlıdır. Böylece arama başka kullanıcının anahtarını bulmaz.
-  - Yeni sunucu ucu açılmadı. Siteler arası çağrı kanalı da açılmadı. Böyle bir kanal G-13 sözleşmesini bozar.
-  - Kiracı değişiminde arayüz eski sitenin `logout` ucunu çağırır. Sunucu aynı temizliği yapar. Arayüz adımları kapsam dışıdır: atonota-web.
-  - Çağrı gitmezse kayıtlar kendi sürelerinde düşer. Oturum 1 saat boşta kalınca kapanır (O-25). Başlangıç verisi 60 saniye sonra düşer.
-  - Testler `identity/tests/test_session_cleanup.py` dosyasındadır. Gerçek iki siteli deneme [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
+- **O-64. Yerel dış MCP kanıtında resmî Python SDK kullanılır.**
+  - Karar 23 Kasım 2026 Pazartesi günü alındı. Görev AJA-57 kapsamındadır.
+  - İstemci `mcp==1.29.0` sürümüdür. Lisansı MIT olarak yayımlanmıştır.
+  - Bu sürüm mevcut sunucunun `2025-11-25` MCP protokolünü destekler.
+  - SDK keşfi, giriş kodunu ve PKCE denetimini yürütür. Araç çağrısını da SDK yapar.
+  - SDK, istemci geliştirmek için hazır bir kitaplıktır. PKCE, giriş kodunun başka istemcide kullanılmasını önler.
+  - MCP Inspector da düşünüldü. Tekrar koşan Python betiği bu görevde daha az araç gerektirir.
+  - Yeni paket yalnız test ortamına kurulur. Frappe uygulamasının bağımlılıkları değişmez.
+  - Doğrudan sürüm `requirements.txt` dosyasındadır. Çözülen sürümler `requirements.lock.txt` dosyasındadır.
+  - Kitaplığın bakımı resmî MCP Python SDK ekibindedir. Sürüm değişince yerel akış tekrar denenir.
+  - Geri dönüş, bu test istemcisini kaldırmaktır. Üretimde OAuth ayarı açılmaz.
+  - Test tam realm kopyasını kullanır. Üç MCP istemcisi yalnız ayrı test ortamında açılır.
+  - Test hesabı uydurma veridir. Giriş formunu HTTP ile doldurmak tarayıcı kanıtı sayılmaz.
+  - Parola, giriş kodu ve belirteç sonuç kaydına yazılmaz. Belirteçler bellekte tutulur.
+  - Çalıştırma yolu [yerel istemci belgesindedir](e2e/mcp_oauth/README.md).
+  - Bandit dört sabit değeri sır sandı. Değerler protokol ayarı ve test etiketidir.
+  - İstisnalar yalnız ilgili satır ve işlem özetiyle eşleşir. Tarama ve kurallar açık kalır.
+  - İstisnaların sahibi `mcp-oauth-client` işidir. Bitiş 22 Şubat 2027 Pazartesi günüdür.
+  - Bu karar önce O-57 numarasını taşıyordu. O-57 ile O-63 arasındaki numaralar başka kararlara verildi. Karar 27 Kasım 2026 Cuma günü O-64 oldu.
 
 - **O-68. G-52 için yasal saklama süresi açık kalır.**
   - Hukuk sorumlusu kişisel veri ve denetim kayıtları için süreleri belirler.
@@ -482,6 +484,24 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Ekranı ve filtreleri yeniden açma işi `atonota-web` kapsamındadır.
   - G-132 gereksinimi bu testlerle bütünüyle kapanmaz.
   - Bu karar önce eski depoda O-57 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü bu depoda O-70 oldu. O-63 ile O-69 arasındaki numaraları açık PR'lar kullanıyor.
+
+- **O-71. Çıkışta oturumun sunucu kayıtları hemen silinir.** B Takımı Architect bu kararı 23 Kasım 2026 Pazartesi günü verdi.
+  - Bu karar önce O-58 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-64 oldu. O-64 numarası `main` dalında başka bir karara verildi. O-63 ile O-69 arasındaki numaraları açık PR'lar kullanıyor. Karar 29 Kasım 2026 Pazar günü O-71 oldu.
+  - Her kiracı ayrı bir Frappe sitesidir. Redis anahtarlarının başında site adı vardır. Bu yüzden bir sitenin kaydı öteki siteye açılmaz.
+  - Çıkışta iki kayıt daha silinir. Birincisi oturumun etkinlik anahtarıdır: `kimlik_activity:sid:<sid>`.
+  - İkincisi kullanıcının başlangıç verisi önbelleğidir. Sunucu `v2` ön ekli kayıt yazar. Çıkışta sunucu kullanıcının `v1` ve `v2` kayıtlarını siler.
+  - Kullanıcının etkinlik anahtarı silinmez: `kimlik_activity:user:<kullanıcı>`. Kullanıcının başka cihazdaki oturumu bu anahtarı okur.
+  - Silme işini tek bir işlev yapar: `session_policy.forget_session`. İşlevi beş yol çağırır.
+  - Birinci yol kullanıcının kendi çıkışıdır: `sign_out.logout_current_session`.
+  - İkinci yol Keycloak'ın arka kanal çıkışıdır: `sign_out.handle_logout_token`. Bu yol Frappe'nin `on_logout` tetiğini çalıştırmaz. Bu yüzden işlev burada açıkça çağrılır.
+  - Üçüncü yol yeni oturumun kimlik denetimi düşünce çalışır: `sign_in._close_new_session`.
+  - Dördüncü yol Frappe'nin yerleşik çıkış adresidir. Bu yol `on_logout` kancasını çağırır.
+  - Beşinci yol oturumun boşta kalma süresinin dolmasıdır. Sunucu oturumu kapatınca kayıtları siler.
+  - Önbellek araması site önekini ve kullanıcı adını taşır. Kullanıcı adındaki `*`, `?`, `[`, `]` ve `\` işaretleri kaçışlıdır. Böylece arama başka kullanıcının anahtarını bulmaz.
+  - Yeni sunucu ucu açılmadı. Siteler arası çağrı kanalı da açılmadı. Böyle bir kanal G-13 sözleşmesini bozar.
+  - Kiracı değişiminde arayüz eski sitenin `logout` ucunu çağırır. Sunucu aynı temizliği yapar. Arayüz adımları kapsam dışıdır: atonota-web.
+  - Çağrı gitmezse kayıtlar kendi sürelerinde düşer. Oturum 1 saat boşta kalınca kapanır (O-25). Başlangıç verisi 60 saniye sonra düşer.
+  - Testler `identity/tests/test_session_cleanup.py` dosyasındadır. Gerçek iki siteli deneme [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
 
 ## Karar sitesine işlenecek farklar
 
