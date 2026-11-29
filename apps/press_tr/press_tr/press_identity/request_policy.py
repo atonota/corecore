@@ -118,9 +118,9 @@ def allowed_guest_targets():
 def blocked_identity_targets():
 	local = {frappe.get_attr(name) for name in LOCAL_IDENTITY_METHODS}
 	social = {
-		value
-		for value in vars(oauth2_logins).values()
-		if callable(value) and getattr(value, "__module__", None) == oauth2_logins.__name__
+		member
+		for member in vars(oauth2_logins).values()
+		if callable(member) and getattr(member, "__module__", None) == oauth2_logins.__name__
 	}
 	return local | social
 

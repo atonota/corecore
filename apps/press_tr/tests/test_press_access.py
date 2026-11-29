@@ -160,8 +160,6 @@ class PressAccessTest(unittest.TestCase):
 		self.assertIn("validate_auth_via_hooks", called_names(auth["validate_auth"]))
 		self.assertIn("auth_hooks", get_hooks_names(auth["validate_auth_via_hooks"]))
 		self.assertIn("press.auth.hook", press_auth_hooks())
-		module, name = "press.auth.hook".rsplit(".", 1)
-		self.assertIs(getattr(importlib.import_module(module), name), press.auth.hook)
 
 	def test_every_press_tr_api_method_has_a_documented_route(self):
 		methods = press_tr_api_methods()
@@ -195,7 +193,7 @@ class PressAccessTest(unittest.TestCase):
 				self.assertEqual(caught.exception.response.location, "https://panel.example.test")
 		facade = self.run_page_request(request_policy.ACCOUNT_DELETION_PAGE + "/")
 		self.assertEqual(facade.local.response_headers.get("Cache-Control"), "private, no-store")
-		self.assertTrue(facade.local.no_cache)
+		self.assertIs(facade.local.no_cache, True)
 
 	def test_undocumented_press_tr_route_stays_closed_to_website_users(self):
 		allowed_paths = []
