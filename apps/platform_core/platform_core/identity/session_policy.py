@@ -1,13 +1,17 @@
 """Session lifetime and password rules (PROJE-KAYDI.md O-25, requirement G-43).
 
 - The Frappe cookie session ends after 1 hour without activity, for employees and customers.
-- The Frappe cookie session also ends 24 hours after sign-in, even with activity (G-43). Frappe has no
-  setting for a total lifespan, so `before_request` checks the session `creation` time. Both limits
-  match the Keycloak employee clients (identity/keycloak/realm/platform-realm.json).
-- `apply` also writes the G-43 password, lock-out, reset and share-key settings into System Settings.
   Frappe reads the idle limit from System Settings `session_expiry` (frappe/sessions.py:523) and checks
   it on every resume, in the cache (frappe/sessions.py:373) and in the database fallback
   (frappe/sessions.py:499). `apply` writes the limit on install and on every migrate.
+- The Frappe cookie session also ends 24 hours after sign-in, even with activity (G-43). The only
+  lifetime Frappe checks is that idle period (frappe/sessions.py:373), so `before_request` checks the
+  `creation` time Frappe stores at sign-in (frappe/sessions.py:281). A session without that time ends.
+  Both limits match the Keycloak employee clients (identity/keycloak/realm/platform-realm.json).
+- After the 24 hours the user authenticates again at Keycloak. Activity in another browser does not
+  skip this step: the demand stays until Keycloak confirms a sign-in made during the attempt.
+- `apply` also writes the G-43 password, lock-out, reset and share-key settings into System Settings
+  (docs/contracts.md section 8). The values are exact: a migrate writes them back when they differ.
 - Idle time is measured from real user activity (important finding 2 in the review). Frappe renews
   a session on every request, including background polling. `before_request` keeps its own activity
   key per session and user in Redis. Site cache clears preserve those keys. Background requests do
@@ -91,8 +95,24 @@ def mark_activity(sid: str | None, user: str) -> None:
 	frappe.cache.set_value(_user_key(user), int(time.time()), expires_in_sec=IDLE_SECONDS)
 
 
+def _fresh_sign_in_key(user: str) -> str:
+	return f"{ACTIVITY_PREFIX}:fresh_sign_in:{user}"
+
+
 def recently_active(user: str) -> bool:
 	return frappe.cache.get_value(_user_key(user), expires=True, use_local_cache=False) is not None
+
+
+def _demand_fresh_sign_in(user: str) -> None:
+	"""The next sign-in of the user must authenticate at Keycloak again (G-43).
+
+	A Keycloak session lives 24 hours at most, so the demand need not live longer.
+	"""
+	frappe.cache.set_value(_fresh_sign_in_key(user), int(time.time()), expires_in_sec=MAX_LIFESPAN_SECONDS)
+
+
+def _fresh_sign_in_demanded(user: str) -> bool:
+	return frappe.cache.get_value(_fresh_sign_in_key(user), expires=True, use_local_cache=False) is not None
 
 
 def on_session_creation(login_manager=None) -> None:
@@ -135,9 +155,12 @@ def _idle_limit_reached(sid: str) -> bool:
 
 
 def _lifespan_reached() -> bool:
-	"""True 24 hours after sign-in (G-43). Activity does not extend the total lifespan."""
+	"""True 24 hours after sign-in (G-43). Activity does not extend the total lifespan.
+
+	A session without a creation time counts as too old, like in the idle check above.
+	"""
 	created_at = frappe.session.data.get("creation")
-	return bool(created_at) and time_diff_in_seconds(now_datetime(), created_at) >= MAX_LIFESPAN_SECONDS
+	return not created_at or time_diff_in_seconds(now_datetime(), created_at) >= MAX_LIFESPAN_SECONDS
 
 
 def before_request() -> None:
@@ -167,6 +190,8 @@ def before_request() -> None:
 		from frappe.sessions import delete_session
 
 		delete_session(sid, user=user, reason=reason)
+		if reason == "Session lifetime":
+			_demand_fresh_sign_in(user)
 		clear_cookies()
 		frappe.local.session = frappe._dict({"user": "Guest", "sid": "Guest", "data": frappe._dict()})
 		frappe.set_user("Guest")
@@ -181,13 +206,15 @@ def check_fresh_authentication(user: str, claims: dict, record: dict) -> str:
 	Every user of the tenant site gets the employee durations. Returns "ok", "force" (restart with
 	`prompt=login`) or "refuse". A user who had real activity in
 	the last hour continues. Otherwise Keycloak must confirm a sign-in made during this very attempt:
-	`auth_time` must not be older than the start of the forced attempt.
+	`auth_time` must not be older than the start of the forced attempt. A user whose session reached
+	24 hours does not continue on activity alone (G-43).
 	"""
-	# docs/sozlesmeler.md section 3: on the tenant site every user gets the employee durations.
-	if recently_active(user):
-		return "ok"
 	# Keycloak confirmed a sign-in made during this attempt: that is a fresh authentication.
 	if _fresh_for_attempt(claims, record):
+		frappe.cache.delete_value(_fresh_sign_in_key(user))
+		return "ok"
+	# docs/sozlesmeler.md section 3: on the tenant site every user gets the employee durations.
+	if recently_active(user) and not _fresh_sign_in_demanded(user):
 		return "ok"
 	return "refuse" if record.get("force_login") else "force"
 
