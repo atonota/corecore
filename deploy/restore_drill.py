@@ -114,7 +114,8 @@ def remove_marker(run: Runner, site: str, title: str) -> bool:
         if not name:
             return True
         execute(run, site, "frappe.client.delete", "--args", ["Note", name])
-    return False
+    # The last delete may have removed the note, so it is looked up once more.
+    return not find_marker(run, site, title)
 
 
 def backup_idle_source(run: Runner, site: str, folder: str) -> dict[str, int]:
@@ -271,6 +272,11 @@ def main(
     parser.add_argument("--site", default="tenant1.localhost")
     parser.add_argument("--result", type=Path, required=True)
     args = parser.parse_args(argv)
+    # The result is written after the whole drill, so a missing folder is refused first.
+    if not args.result.parent.is_dir():
+        print(f"restore drill refused: the folder of --result does not exist: {args.result.parent}",
+              file=sys.stderr)
+        return 2
     try:
         report = run_drill(args.site, runner, now=now, token=token)
     except DrillError as error:
