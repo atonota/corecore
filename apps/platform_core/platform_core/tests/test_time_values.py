@@ -6,7 +6,7 @@ The module has no Frappe dependency, so these tests run with plain `unittest`.
 """
 
 import unittest
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, tzinfo
 
 from platform_core.time_values import (
 	AmbiguousLocalTimeError,
@@ -123,6 +123,20 @@ class ClosingInstantTests(unittest.TestCase):
 			closing_payload(datetime(1900, 1, 1, tzinfo=UTC), ISTANBUL)
 		payload = closing_payload(datetime(2026, 7, 1, 15, 0, tzinfo=UTC), ISTANBUL)
 		self.assertEqual(parse_instant(payload["closes_at_local"]).isoformat(), payload["closes_at"])
+
+	def test_tzinfo_without_offset_is_read_as_wall_time(self):
+		# Python treats a datetime whose tzinfo gives no offset as naive.
+		class NoOffset(tzinfo):
+			def utcoffset(self, moment):
+				return None
+
+			def dst(self, moment):
+				return None
+
+		local = datetime(2026, 7, 1, 9, 30, tzinfo=NoOffset())
+		self.assertEqual(closing_instant(local, ISTANBUL).isoformat(), "2026-07-01T06:30:00+00:00")
+		with self.assertRaises(ValueError):
+			closing_payload(local, ISTANBUL)
 
 	def test_parse_instant_does_not_drop_digits_silently(self):
 		with self.assertRaises(ValueError):
