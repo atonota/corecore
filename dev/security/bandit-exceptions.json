@@ -3927,5 +3927,14 @@
     "reason": "The developer test runner supplies the executable PATH for this local docker command.",
     "owner": "press-tr",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/ai_readiness/gate.py",
+    "code": "result = subprocess.run(",
+    "statementSha256": "f1f5d9550d751e327535566d929e0ee360b7a7314388a1c2532a6e1c9ff08401",
+    "reason": "The gate runs its in-tree naming checker with the current interpreter in isolated mode, with separate arguments, no shell and a bounded timeout.",
+    "owner": "ai-readiness-gate",
+    "ignoreUntil": "2027-02-27"
   }
 ]
