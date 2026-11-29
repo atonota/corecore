@@ -1,6 +1,6 @@
 """identity-sync endpoints. Only the `identity-sync` service token is accepted (docs/sozlesmeler.md, section 5).
 
-The two user management endpoints at the end are different: the panel calls them with the
+The three user management endpoints at the end are different: the panel calls them with the
 session of a “System Manager” or a “Tenant Admin” (G-98).
 
 Parameters are typed `object` (G-8): Frappe's type check then accepts every value, and `provisioning`
@@ -128,6 +128,16 @@ def set_user_role_profiles(user: object = None, role_profiles: object = None) ->
 	"""
 	_only("user", "role_profiles")
 	return user_admin.set_user_role_profiles(user, role_profiles)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_user_role_profiles(user: object = None) -> dict:
+	"""The role profiles and the roles of a user of this tenant (G-98, AJA-913).
+
+	“System Manager” and “Tenant Admin” only. No other field of the user is given.
+	"""
+	_only("user")
+	return user_admin.get_user_role_profiles(user)
 
 
 @frappe.whitelist(methods=["POST"])

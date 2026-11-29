@@ -69,15 +69,19 @@ def _deny_user() -> None:
 
 
 def tenant_user(user: object) -> str:
-	"""The user, if the user is a Website User linked to this tenant. Otherwise 403."""
+	"""The stored name of the user, if the user is a Website User linked to this tenant. Otherwise 403.
+
+	MariaDB finds a user in any letter case. The stored name is given, not the name in the request.
+	"""
 	if not isinstance(user, str) or not user or user in ("Administrator", "Guest"):
 		_deny_user()
 	# A system check of the target user (exception to G-3). The caller was checked before.
-	if frappe.db.get_value("User", user, "user_type") != WEBSITE_USER:
+	stored_name, user_type = frappe.db.get_value("User", user, ["name", "user_type"]) or (None, None)
+	if user_type != WEBSITE_USER or stored_name in ("Administrator", "Guest"):
 		_deny_user()
-	if not frappe.db.exists(LINK, {"issuer": site_settings.issuer(), "user": user}):
+	if not frappe.db.exists(LINK, {"issuer": site_settings.issuer(), "user": stored_name}):
 		_deny_user()
-	return user
+	return stored_name
 
 
 def _profile_names(value: object) -> list[str]:
@@ -126,6 +130,26 @@ def set_user_role_profiles(user: object, role_profiles: object) -> dict:
 		"user": doc.name,
 		"role_profiles": [row.role_profile for row in doc.role_profiles],
 		"roles": sorted(row.role for row in doc.roles),
+	}
+
+
+def get_user_role_profiles(user: object) -> dict:
+	"""The role profiles and the roles of a tenant user (AJA-913).
+
+	The two child tables are on level 1 of User. The “Tenant Admin” role gets no level 1 right:
+	`api_key`, `restrict_ip` and `login_after` are on that level too. This read gives only the
+	two tables, and only for a user of this tenant.
+	"""
+	require_manager()
+	user = tenant_user(user)
+	# The caller's right and the target were checked above (exception to G-3: a system read).
+	filters = {"parenttype": "User", "parent": user}
+	return {
+		"user": user,
+		"role_profiles": sorted(
+			frappe.get_all("User Role Profile", filters=filters, pluck="role_profile", limit=0)
+		),
+		"roles": sorted(frappe.get_all("Has Role", filters=filters, pluck="role", limit=0)),
 	}
 
 
