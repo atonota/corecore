@@ -33,6 +33,12 @@ KEPT = (
         'name.startswith("backend/")',
         "checks the review has no old paths",
     ),
+    # This test checks that the review template no longer names the old record path (AJA-3040).
+    (
+        "deploy/tests/test_review_template.py",
+        'assertNotIn("backend/PROJECT-RECORD.md"',
+        "checks the template has no old record path",
+    ),
     # Decision 0009 records the naming fix that ran in the old frappesetup repository, where the
     # code sat under the old folder. Its commands and dev/naming/docs-rename.patch use the old
     # paths. This test checks the decision text word for word, so it repeats those paths.
