@@ -99,7 +99,7 @@ user_data_fields = [
 			"attendance_device_id",
 			"health_insurance_no",
 		],
-		# O-63: the person's education and earlier jobs. Rows stay; internal_work_history is company data.
+		# O-65: the person's education and earlier jobs. Rows stay; internal_work_history is company data.
 		"child_tables": {
 			"education": ["school_univ", "qualification", "level", "year_of_passing", "class_per", "maj_opt_subj"],
 			"external_work_history": [
@@ -111,7 +111,7 @@ user_data_fields = [
 				"total_experience",
 			],
 		},
-		# O-63: work records keep dates, amounts and states. Only the copied employee name changes.
+		# O-65: work records keep dates, amounts and states. Only the copied employee name changes.
 		# The list holds every record type of ERPNext 16 and HRMS 16 that copies the employee name through
 		# a Link to Employee. `test_hook_covers_every_installed_employee_name_copy` compares it with the site.
 		"linked_name_copies": [

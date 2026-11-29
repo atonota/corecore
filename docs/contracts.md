@@ -8,14 +8,23 @@ Bu dosya backend bileşenlerinin ortak adlarını tutar. İşler paralel yürür
 
 Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyalarındadır. OpenAPI, uçları tarif eden belge biçimidir. Her uç sahibi kendi dosyasını yazar:
 
-| Dosya | Sahip iş |
-| --- | --- |
-| `contracts/platform_core-identity.openapi.yaml` | platform-core-kimlik |
-| `contracts/platform_core-shell.openapi.yaml` | platform-core-kabuk |
-| `contracts/press_tr.openapi.yaml` | press-tr |
-| `contracts/identity_sync.openapi.yaml` | identity-sync |
-| `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit |
-| `contracts/platform_core-ai.openapi.yaml` | platform-core-yz |
+| Dosya | Sahip iş | Durum |
+| --- | --- | --- |
+| `contracts/platform_core-identity.openapi.yaml` | platform-core-kimlik | Etkin |
+| `contracts/platform_core-shell.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-collection.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/press_tr.openapi.yaml` | press-tr | Etkin |
+| `contracts/identity_sync.openapi.yaml` | identity-sync | Etkin |
+| `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit | Etkin |
+| `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
+| `contracts/platform_core-access.openapi.yaml` | erisim-kurali | Etkin |
+| `contracts/platform_core-mobile.openapi.yaml` | platform-core-mobil | Etkin |
+| `contracts/hrms_tr.openapi.yaml` | ilk-dikey-dilim | Etkin |
+| `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
+| `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
+| `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
+
+“Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
 
 ## 1. Marka
 
@@ -502,8 +511,8 @@ Aşağıdaki tablo, HRMS TR kayıtlarında kişisel verinin nasıl silindiğini 
 
 | Kişisel veri | Silme yolu |
 | --- | --- |
-| HRMS TR çalışan kartı | `user_data_fields` kancası kartı `user_id` ile bulur. Adlar, e-posta, telefon, acil durum kişisi, yakınlık, adresler ve biyografi anonimleşir. Pasaport numarası ve düzenlenme yeri anonimleşir. Banka adı, hesap numarası, IBAN, sağlık notu, sigorta numarası ve aile bilgisi anonimleşir. Doğum tarihi, pasaport tarihleri, devam cihazı kimliği, kan grubu ve medeni durum alanları boşalır. Sistem fotoğraf alanını boşaltır ve bağlı dosya kaydını siler. Dosyanın diskten silinmesi ve yükleme bağlantısının temizlenmesi 7. bölümdeki kurallara uyar. Sistem, seçili kart alanlarının eski ve yeni değerlerini İK'nın yazdığı geçmişten de temizler. Eğitim ve önceki iş satırları kalır, satırlardaki kişisel alanlar temizlenir. Şirket içi görev geçmişi değişmez (O-63). |
-| HRMS TR iş kayıtları | Hesap silme kayıtları korur. İzin, devam ve bordrodaki çalışan adı kopyaları temizlenir. Tarihler, tutarlar ve durumlar değişmez (O-63). `hrms_tr.retention.purge` yalnız süresi dolan taslak ve iptal edilmiş izinleri siler (O-39). |
+| HRMS TR çalışan kartı | `user_data_fields` kancası kartı `user_id` ile bulur. Adlar, e-posta, telefon, acil durum kişisi, yakınlık, adresler ve biyografi anonimleşir. Pasaport numarası ve düzenlenme yeri anonimleşir. Banka adı, hesap numarası, IBAN, sağlık notu, sigorta numarası ve aile bilgisi anonimleşir. Doğum tarihi, pasaport tarihleri, devam cihazı kimliği, kan grubu ve medeni durum alanları boşalır. Sistem fotoğraf alanını boşaltır ve bağlı dosya kaydını siler. Dosyanın diskten silinmesi ve yükleme bağlantısının temizlenmesi 7. bölümdeki kurallara uyar. Sistem, seçili kart alanlarının eski ve yeni değerlerini İK'nın yazdığı geçmişten de temizler. Eğitim ve önceki iş satırları kalır, satırlardaki kişisel alanlar temizlenir. Şirket içi görev geçmişi değişmez (O-65). |
+| HRMS TR iş kayıtları | Hesap silme kayıtları korur. İzin, devam ve bordrodaki çalışan adı kopyaları temizlenir. Tarihler, tutarlar ve durumlar değişmez (O-65). `hrms_tr.retention.purge` yalnız süresi dolan taslak ve iptal edilmiş izinleri siler (O-39). |
 
 ## 9. Geliştirme ortamı
 

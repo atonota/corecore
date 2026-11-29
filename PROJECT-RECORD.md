@@ -207,7 +207,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Çalışan kendi hesabını açamaz. Çalışan yalnız davetle gelir.
   - Müşteri silme isteğini Press'te verir. Press kullanıcıyı önce Keycloak'ta yeniden doğrular. Keycloak'ın kendi hesap silme eylemi kapalıdır, çünkü bu eylem kullanıcıyı ilk adımda siler. Hesap ekranındaki bağlantı Press'teki silme sayfasına gider.
   - identity-sync isteği kaydeder. Sonra Keycloak kullanıcısını kapatır ve siler. Press kullanıcısını kapatır ve API anahtarlarını geçersiz kılar. Kiracı sitelerindeki kullanıcıyı kapatır. Telefon kurulumlarını ve bildirim bağlarını siler (CK-7).
-  - İş kayıtları silinmez. Çalışan kartındaki kişisel alanlar O-41 kapsamına göre anonim yapılır. Çalışana bağlı iş kayıtlarındaki çalışan adı kopyaları temizlenir (O-63). Kayıtların tarihleri, tutarları ve durumları değişmez. Proje sahibi bu varsayılanı değiştirebilir.
+  - İş kayıtları silinmez. Çalışan kartındaki kişisel alanlar O-41 kapsamına göre anonim yapılır. Çalışana bağlı iş kayıtlarındaki çalışan adı kopyaları temizlenir (O-65). Kayıtların tarihleri, tutarları ve durumları değişmez. Proje sahibi bu varsayılanı değiştirebilir.
   - Fatura kayıtları değişmez. Fatura yasal kayıttır ve kesildiği hâliyle saklanır.
   - Silinen kimliğin ham değeri saklanmaz. Yeniden açmayı engellemek için yalnız kimliğin HMAC özeti tutulur.
   - Kullanıcı bir takımın tek üyesiyse takım kapatılır ve siteleri askıya alınır. Siteler silinmez.
@@ -290,8 +290,8 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Sistem fotoğraf alanını boşaltır ve bu alana bağlı dosya kaydını siler. Başka bir kayıt dosyayı kullanmıyorsa sistem dosyayı diskten de siler. Ortak küçük resim, ilgili son dosya kaydı silinene kadar kalır. Aynı kartta fotoğraf adresini kullanan başka dosya kaydı yoksa yükleme bağlantısı da silinir.
   - Sistem, seçili kart alanlarının eski ve yeni değerlerini değişiklik geçmişinden temizler. İK'nın yazdığı geçmiş de bu kapsamdadır. Diğer alanların geçmişi kalır. Geçmiş verisi bozuksa sistem hata verir ve mevcut geçmişi korur.
   - `clear_fields`, `redact_fields` içindeki zorunlu olmayan tek değerli alanları boşaltır. Listede zorunlu bir alan varsa sistem hata verir.
-  - Eğitim ve önceki iş alt tablolarının temizliği O-63 ile kapandı.
-  - Çalışana bağlı iş kayıtlarındaki çalışan adı kopyalarının temizliği de O-63 ile kapandı.
+  - Eğitim ve önceki iş alt tablolarının temizliği O-65 ile kapandı.
+  - Çalışana bağlı iş kayıtlarındaki çalışan adı kopyalarının temizliği de O-65 ile kapandı.
 
 - **O-42. Erişim Semgrep onayları dosya listesine bağlıdır.**
   - Özet, beş onayın geçtiği iki dosyayı ve yetki yardımcılarını kapsar.
@@ -438,7 +438,51 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Eklerin listesi ve test adımları [devir notundadır](docs/handoff/press-tr-extension-test.md).
   - Bu karar önce O-54 numarasını taşıyordu. O-54 ile O-61 arasındaki numaralar başka kararlara verildi. Karar 25 Kasım 2026 Çarşamba günü O-62 oldu.
 
-- **O-63. Hesap silme, çalışanın ad kopyalarını da temizler.** Karar 24 Kasım 2026 Salı günü AJA-51 ile alındı. Kapsamı SAFe System Architect AJA-127 görevinde belirledi. Bu karar O-41 borcunu kapatır.
+- **O-63. Özel çağrı testleri mevcut sözleşme kaydını kullanır.**
+  - G-126 için ikinci bir çağrı kataloğu oluşturulmaz.
+  - Çağrı yolları, yetkileri ve hata yanıtları OpenAPI dosyalarında kalır.
+  - Sahip ve durum tablosu `docs/contracts.md` dosyasında tutulur.
+  - AJA-73 testleri mevcut `ai-readiness` kapısının çıkış kodunu denetler.
+  - Kayıtsız Frappe çağrısı bu kapıdan geçmemelidir.
+  - Servislerin özel HTTP uçları için aynı kapsama henüz kanıt yoktur.
+  - Bu eksik kapanmadan G-126 tamamen kapanmış sayılmaz.
+  - Yerel oturum testi gerçek Frappe istek yolunu kullanır.
+  - Test oturum saklamayı ve dış bağımlılıkları taklit eder.
+  - Bu test tam oturum açma akışının kanıtı değildir.
+  - Gerçek alan adı ve tarayıcı kanıtı sunucu devrinde tamamlanır.
+  - Devir kaydı `docs/handoff/session-call-boundaries.md` dosyasındadır.
+  - Mimar AJA-117 görevinde yedi koşul koydu.
+  - Beş koşulu `dev/ai_readiness/test_call_registry.py` denetler.
+  - Bu koşullar misafir çağrısı, hata yanıtı, sahip tablosu, ad alanı ve sürümdür.
+  - MCP çağrısı misafir kuralının tek istisnasıdır. Çağrı OAuth jetonunu kendi denetler.
+  - Çağrı düzeyinde durum işareti henüz yoktur.
+  - Yama ile bağlanan iki Press çağrısının eşlemesi kayıtta henüz yoktur.
+  - Kapı henüz zorunlu CI denetiminde koşmaz.
+  - Bu üç eksik kapanana kadar G-126 durumu "in-progress" kalır.
+  - Bu karar önce O-57 numarasını taşıyordu. O-57 başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
+
+
+- **O-64. Yerel dış MCP kanıtında resmî Python SDK kullanılır.**
+  - Karar 23 Kasım 2026 Pazartesi günü alındı. Görev AJA-57 kapsamındadır.
+  - İstemci `mcp==1.29.0` sürümüdür. Lisansı MIT olarak yayımlanmıştır.
+  - Bu sürüm mevcut sunucunun `2025-11-25` MCP protokolünü destekler.
+  - SDK keşfi, giriş kodunu ve PKCE denetimini yürütür. Araç çağrısını da SDK yapar.
+  - SDK, istemci geliştirmek için hazır bir kitaplıktır. PKCE, giriş kodunun başka istemcide kullanılmasını önler.
+  - MCP Inspector da düşünüldü. Tekrar koşan Python betiği bu görevde daha az araç gerektirir.
+  - Yeni paket yalnız test ortamına kurulur. Frappe uygulamasının bağımlılıkları değişmez.
+  - Doğrudan sürüm `requirements.txt` dosyasındadır. Çözülen sürümler `requirements.lock.txt` dosyasındadır.
+  - Kitaplığın bakımı resmî MCP Python SDK ekibindedir. Sürüm değişince yerel akış tekrar denenir.
+  - Geri dönüş, bu test istemcisini kaldırmaktır. Üretimde OAuth ayarı açılmaz.
+  - Test tam realm kopyasını kullanır. Üç MCP istemcisi yalnız ayrı test ortamında açılır.
+  - Test hesabı uydurma veridir. Giriş formunu HTTP ile doldurmak tarayıcı kanıtı sayılmaz.
+  - Parola, giriş kodu ve belirteç sonuç kaydına yazılmaz. Belirteçler bellekte tutulur.
+  - Çalıştırma yolu [yerel istemci belgesindedir](e2e/mcp_oauth/README.md).
+  - Bandit dört sabit değeri sır sandı. Değerler protokol ayarı ve test etiketidir.
+  - İstisnalar yalnız ilgili satır ve işlem özetiyle eşleşir. Tarama ve kurallar açık kalır.
+  - İstisnaların sahibi `mcp-oauth-client` işidir. Bitiş 22 Şubat 2027 Pazartesi günüdür.
+  - Bu karar önce O-57 numarasını taşıyordu. O-57 ile O-63 arasındaki numaralar başka kararlara verildi. Karar 27 Kasım 2026 Cuma günü O-64 oldu.
+
+- **O-65. Hesap silme, çalışanın ad kopyalarını da temizler.** Karar 24 Kasım 2026 Salı günü AJA-51 ile alındı. Kapsamı SAFe System Architect AJA-127 görevinde belirledi. Bu karar O-41 borcunu kapatır.
   - Alan listeleri HRMS TR kancasındadır. Platform Core içine HRMS belge adı yazılmaz. Platform Core yalnız iki genel anahtar okur: `child_tables` ve `linked_name_copies`.
   - Eğitim ve önceki iş satırları silinmez. Satırdaki seçili alanlar temizlenir. Örneğin okul, bölüm, şirket adı ve önceki maaş temizlenir.
   - Metin alanı “[REDACTED]” olur. Sayı alanı 0 olur. Seçim alanı boşalır.
@@ -465,27 +509,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Çalışan bağlantısı başlığı gösterebilir. Bu durumda Frappe başlığı başka belgelerin geçmişine de yazar. Sistem yalnız kancadaki kayıt türlerinin geçmişini temizler. Çalışan bağlantısı olan ama ad kopyası tutmayan türlerin geçmişi temizlenmez. Örnek `Vehicle Log` türüdür.
   - Dinamik bağlantılı kayıtlar kapsam dışındadır. Örnek `Payment Entry` kaydıdır. Karşı taraf türü `Employee` olunca çalışanın adı `party_name` alanında kalır. Bu üçüncü eksiktir. Eksik `docs/gap-backlog.md` dosyasında da yazılıdır.
   - Bu eksikler borç tablosundadır. Depo ad ayarını değiştirmez. Yerel test sitesinde değer “Naming Series” idi. Müşteri ayarı “Full Name” yaparsa ilk eksik ortaya çıkar.
-  - Bu karar önce O-57 numarasını taşıyordu. O-57 ile O-62 arasındaki numaralar başka kararlara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
-
-- **O-64. Yerel dış MCP kanıtında resmî Python SDK kullanılır.**
-  - Karar 23 Kasım 2026 Pazartesi günü alındı. Görev AJA-57 kapsamındadır.
-  - İstemci `mcp==1.29.0` sürümüdür. Lisansı MIT olarak yayımlanmıştır.
-  - Bu sürüm mevcut sunucunun `2025-11-25` MCP protokolünü destekler.
-  - SDK keşfi, giriş kodunu ve PKCE denetimini yürütür. Araç çağrısını da SDK yapar.
-  - SDK, istemci geliştirmek için hazır bir kitaplıktır. PKCE, giriş kodunun başka istemcide kullanılmasını önler.
-  - MCP Inspector da düşünüldü. Tekrar koşan Python betiği bu görevde daha az araç gerektirir.
-  - Yeni paket yalnız test ortamına kurulur. Frappe uygulamasının bağımlılıkları değişmez.
-  - Doğrudan sürüm `requirements.txt` dosyasındadır. Çözülen sürümler `requirements.lock.txt` dosyasındadır.
-  - Kitaplığın bakımı resmî MCP Python SDK ekibindedir. Sürüm değişince yerel akış tekrar denenir.
-  - Geri dönüş, bu test istemcisini kaldırmaktır. Üretimde OAuth ayarı açılmaz.
-  - Test tam realm kopyasını kullanır. Üç MCP istemcisi yalnız ayrı test ortamında açılır.
-  - Test hesabı uydurma veridir. Giriş formunu HTTP ile doldurmak tarayıcı kanıtı sayılmaz.
-  - Parola, giriş kodu ve belirteç sonuç kaydına yazılmaz. Belirteçler bellekte tutulur.
-  - Çalıştırma yolu [yerel istemci belgesindedir](e2e/mcp_oauth/README.md).
-  - Bandit dört sabit değeri sır sandı. Değerler protokol ayarı ve test etiketidir.
-  - İstisnalar yalnız ilgili satır ve işlem özetiyle eşleşir. Tarama ve kurallar açık kalır.
-  - İstisnaların sahibi `mcp-oauth-client` işidir. Bitiş 22 Şubat 2027 Pazartesi günüdür.
-  - Bu karar önce O-57 numarasını taşıyordu. O-57 ile O-63 arasındaki numaralar başka kararlara verildi. Karar 27 Kasım 2026 Cuma günü O-64 oldu.
+  - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 numarasını taşıdı. O-63 numarası `main` dalında başka bir karara verildi. Karar 29 Kasım 2026 Pazar günü O-65 oldu.
 
 - **O-68. G-52 için yasal saklama süresi açık kalır.**
   - Hukuk sorumlusu kişisel veri ve denetim kayıtları için süreleri belirler.
@@ -543,7 +567,7 @@ Bu turda gerçek kişisel veri yoktur. Saklama süresi ve silme yolu MVP yayın�
 | identity-sync kayıt dosyası | Keycloak kullanıcı kimliği. E-posta ve ad tutulmaz | İş bitene kadar | İş bitince kimlik HMAC izine çevrilir (O-27) |
 | `PLT Organization Membership` kaydı | Kullanıcının e-postası (`user`), kuruluşun kimliği ve ekleyen kişinin e-postası (`added_by`) | Üyelik sürdükçe. Biten üyelik kaydı da durur. Bu kaydın saklama süresi yazılmadı. Bu madde teknik borçtur (G-15) | Silme yolu yazılmadı. Hiçbir rolün silme izni yoktur. `System Manager` rolü üyeliği yalnız `ended` yapar. Hesap silme akışı bu kaydı kapsamaz. Bu madde teknik borçtur (G-15) |
 | Kurumsal giriş rol dosyası (`export_realm_roles`) | Keycloak kullanıcı numarası (`subject`) ve kuruluşun Keycloak kimliği. E-posta ve ad tutulmaz | `apply` komutu bitene kadar. Dosya Git'e girmez ve 0600 izniyle yazılır | DevOps sorumlusu `apply` bitince dosyayı elle siler |
-| HRMS TR çalışan ve izin kayıtları | Ad, izin tarihleri, onaylayan kişi | İş ilişkisi sürdükçe. Yasal saklama süresini hukuk sorumlusu belirler. Bu madde teknik borçtur | Hesap silme, çalışan kartındaki alanları O-41 kapsamına göre anonim yapar. İş kayıtları kalır (O-27). Alt tablolardaki kişisel alanlar ve iş kayıtlarındaki ad kopyaları temizlenir (O-63). |
+| HRMS TR çalışan ve izin kayıtları | Ad, izin tarihleri, onaylayan kişi | İş ilişkisi sürdükçe. Yasal saklama süresini hukuk sorumlusu belirler. Bu madde teknik borçtur | Hesap silme, çalışan kartındaki alanları O-41 kapsamına göre anonim yapar. İş kayıtları kalır (O-27). Alt tablolardaki kişisel alanlar ve iş kayıtlarındaki ad kopyaları temizlenir (O-65). |
 
 Mesaj içeriği ve araç girdisi günlüğe yazılmaz. Günlük yalnız girdinin özetini tutar.
 
@@ -558,7 +582,7 @@ Kod dışı borç bu bölüme yazılır. Her satırda eksik, etki, sorumlu ve ka
 | `BORC(mvp)`: identity-sync canlı Keycloak, Press ve kiracı ile denenmedi | Sahte hedeflerin kaçırdığı uyumsuzluk üretimde çıkabilir | integration-e2e | Uçtan uca test gerçek servislerle geçer |
 | `BORC(mvp)`: identity-sync testleri CI'da koşmaz | Bozulma yalnız elle çalışan testte görülür | DevOps sorumlusu | CI bu klasörün testlerini her değişiklikte koşar |
 | `BORC(mvp)`: Bazı tema ekranları sınanmadı | Görünüm hatası fark edilmeyebilir | kimlik-tema | Sınanmamış ekranların listesi boşalır |
-| `BORC(mvp)`: Çalışan adı bazı yerlerde kalabilir (O-63) | “Employee Naming By” ayarı “Full Name” olursa çalışan kaydının adı ve bağlantılar kişinin adını taşır. Bağlantı başlığı açıksa ad kopyası tutmayan kayıt türlerinin geçmişinde başlık kalır. Örnek `Vehicle Log` türüdür. Dinamik bağlantılı kayıtlarda da ad kalır. Örnek `Payment Entry` kaydıdır | platform-core-kimlik ve ilk-dikey-dilim | Hesap silme bu ayarda çalışan kaydını anonim adla yeniden adlandırır ya da silmeyi durdurur. Başlık kopyası bütün çalışan bağlantılarının geçmişinden temizlenir. Dinamik bağlantılı kayıtlardaki ad da temizlenir |
+| `BORC(mvp)`: Çalışan adı bazı yerlerde kalabilir (O-65) | “Employee Naming By” ayarı “Full Name” olursa çalışan kaydının adı ve bağlantılar kişinin adını taşır. Bağlantı başlığı açıksa ad kopyası tutmayan kayıt türlerinin geçmişinde başlık kalır. Örnek `Vehicle Log` türüdür. Dinamik bağlantılı kayıtlarda da ad kalır. Örnek `Payment Entry` kaydıdır | platform-core-kimlik ve ilk-dikey-dilim | Hesap silme bu ayarda çalışan kaydını anonim adla yeniden adlandırır ya da silmeyi durdurur. Başlık kopyası bütün çalışan bağlantılarının geçmişinden temizlenir. Dinamik bağlantılı kayıtlardaki ad da temizlenir |
 | `BORC(mvp)`: Performans ölçümü yalnız elle yapılır (O-31) | Canlı darboğaz görülmez | DevOps sorumlusu | P1'de Grafana ve gerçek kullanıcı ölçümü kurulur (G-149) |
 | `BORC(mvp)`: İzinlerin ve bağlı HR kayıtlarının yasal saklama süresi yok (O-39) | Silme zamanı belli değil | Hukuk sorumlusu | Hukuk sorumlusu süreleri proje kaydına yazar. İzin komutu yalnız taslak ve iptal edilmiş izinlerde site ayarındaki süreyi uygular. Bağlı HR kayıtları için silme yolu ayrıca belirlenir. |
 | `BORC(mvp)`: Press'in sunucu kurma akışı Frappe 16'da çalışmıyor | Press üretime çıkamaz | press-tr işi ve DevOps sorumlusu | Sunucu kurma akışı Frappe 16 ile hazırlık ortamında çalışır |
@@ -583,7 +607,7 @@ Kod dışı borç bu bölüme yazılır. Her satırda eksik, etki, sorumlu ve ka
 ### Kapanan teknik borç
 
 - **Çalışan fotoğrafı ve kart geçmişi (O-41).** Hesap silme, fotoğraf alanına bağlı dosya kaydını siler. Paylaşılan dosya içeriği son kayıt silinene kadar diskte kalır. Sistem, seçili alanları ve kullanıcı bağını kartın geçmişinden temizler. Sistem, aynı karttaki alan bağı olmayan eki de eski dosya adresinden bulur. Başka bir dosya alanı adresi kullanıyorsa sistem eki korur.
-- **Çalışan kartının alt tabloları ve iş kayıtlarındaki ad kopyaları (O-41, O-63).** Hesap silme, eğitim ve önceki iş satırlarındaki kişisel alanları temizler. Çalışana bağlı bütün kurulu iş kayıtlarındaki çalışan adı kopyaları da temizlenir. İş kayıtlarının tarihleri, tutarları ve durumları korunur.
+- **Çalışan kartının alt tabloları ve iş kayıtlarındaki ad kopyaları (O-41, O-65).** Hesap silme, eğitim ve önceki iş satırlarındaki kişisel alanları temizler. Çalışana bağlı bütün kurulu iş kayıtlarındaki çalışan adı kopyaları da temizlenir. İş kayıtlarının tarihleri, tutarları ve durumları korunur.
 
 - `list_identities` uçları tamamlandı. Kiracı ve Press uçları aynı sayfalama sözleşmesini kullanır.
 - Kiracı HTTP testleri ikinci sayfayı ve yetkisiz istek reddini doğruladı.
