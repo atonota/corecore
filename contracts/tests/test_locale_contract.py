@@ -259,6 +259,19 @@ class BillingIdentityTest(unittest.TestCase):
         self.assertIn("province", self.schema["x-address-formats"]["TR"]["required"])
         self.assertNotIn("province", self.schema["x-address-formats"]["default"]["required"])
 
+    def test_address_schema_enforces_country_required_fields(self):
+        # A schema validator must reject a TR address without province.
+        formats = self.schema["x-address-formats"]
+        rules = self.schema["$defs"]["address"].get("allOf", [])
+        self.assertEqual(len(rules), 1, "the address needs one if/then/else rule for the billing country")
+        rule = rules[0]
+        self.assertEqual(rule["if"]["properties"]["billing_country"]["const"], "TR")
+        self.assertIn("billing_country", rule["if"]["required"])
+        self.assertEqual(set(rule["then"]["required"]), set(formats["TR"]["required"]))
+        self.assertEqual(set(rule["else"]["required"]), set(formats["default"]["required"]))
+        for field in formats["TR"]["required"] + formats["default"]["required"]:
+            self.assertIn(field, self.schema["$defs"]["address"]["properties"])
+
     def test_single_part_name_is_allowed(self):
         name = self.schema["$defs"]["party"]["properties"]["name"]
         self.assertEqual(name["minLength"], 1)

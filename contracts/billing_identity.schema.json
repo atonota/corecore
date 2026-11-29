@@ -45,7 +45,21 @@
         "city": {"type": ["string", "null"]},
         "region": {"type": ["string", "null"]},
         "postal_code": {"type": ["string", "null"]}
-      }
+      },
+      "allOf": [
+        {
+          "description": "Enforces x-address-formats. TR uses the TR list. Every other country uses the default list.",
+          "if": {"required": ["billing_country"], "properties": {"billing_country": {"const": "TR"}}},
+          "then": {
+            "required": ["line1", "district", "province"],
+            "properties": {"line1": {"type": "string", "minLength": 1}, "district": {"type": "string", "minLength": 1}, "province": {"type": "string", "minLength": 1}}
+          },
+          "else": {
+            "required": ["line1", "city"],
+            "properties": {"line1": {"type": "string", "minLength": 1}, "city": {"type": "string", "minLength": 1}}
+          }
+        }
+      ]
     },
     "tax_id_check": {
       "type": "object",
