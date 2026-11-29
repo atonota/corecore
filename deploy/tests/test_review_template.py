@@ -6,6 +6,7 @@ source. Only the paths change. These tests run with the standard library only:
     python3 -I -m unittest discover -s deploy/tests
 """
 
+import re
 import unittest
 from pathlib import Path
 
@@ -50,7 +51,7 @@ class CommitIdentityTests(unittest.TestCase):
 
 
 class MergeRuleTests(unittest.TestCase):
-    """AJA-3040: the template follows kurallar.md 1.0.1. Only the Committer merges."""
+    """AJA-3040: only the Committer merges (kurallar.md 1.0.2 since AJA-3184)."""
 
     def test_old_no_gh_merge_rule_is_gone(self):
         text = read(TEMPLATE)
@@ -97,6 +98,53 @@ class AutoMergeLabelTests(unittest.TestCase):
         self.assertLess(text.index("## `auto-merge` etiketi"), text.index("Birleştirme kapıları birleştirmenin parçasıdır."))
         # Paperclip issue links do not work in this repository (same rule as PR 11).
         self.assertNotIn("(/AJA/issues/", text)
+
+
+STANDARDS = ROOT / "docs" / "standards"
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+
+
+class StandardsAccuracyTests(unittest.TestCase):
+    """AJA-3184: the process documents fit this repository (Committer review of PR 19)."""
+
+    def documents(self):
+        return sorted(STANDARDS.glob("*.md"))
+
+    def test_every_relative_link_points_to_a_file_in_the_repo(self):
+        broken = []
+        for doc in self.documents():
+            for target in LINK.findall(read(doc)):
+                if "://" in target or target.startswith(("#", "mailto:")):
+                    continue
+                path = target.split("#", 1)[0]
+                if path and not (doc.parent / path).resolve().is_file():
+                    broken.append(f"{doc.name}: {target}")
+        self.assertEqual(broken, [])
+
+    def test_no_frappesetup_site_commands_or_files(self):
+        for doc in self.documents():
+            text = read(doc)
+            for word in ("npm run", "tests/consistency.spec.ts", "test:e2e"):
+                self.assertNotIn(word, text, f"{doc.name} names {word!r}")
+
+    def test_review_template_names_commands_that_exist_here(self):
+        text = read(TEMPLATE)
+        self.assertIn("python3 -I -m unittest discover -s deploy/tests -p test_review_template.py", text)
+        self.assertTrue((ROOT / "deploy" / "tests" / "test_review_template.py").is_file())
+
+    def test_documents_do_not_hand_the_merge_to_propr(self):
+        for doc in self.documents():
+            text = read(doc)
+            self.assertNotIn("PR'ı ProPR birleştirir", text, doc.name)
+            self.assertNotIn("ProPR PR'ı birleştirir", text, doc.name)
+            self.assertNotIn("ProPR bu PR'ı birleştirmez", text, doc.name)
+        self.assertIn("Bu depo ProPR'a bağlı değildir.", read(STANDARDS / "rule-change-process.md"))
+        self.assertIn("Bu depo ProPR'a bağlı değildir.", read(TEMPLATE))
+
+    def test_template_follows_kurallar_1_0_2(self):
+        text = read(TEMPLATE)
+        self.assertIn("Bu bölüm `kurallar.md` 1.0.2 sürümünden gelir.", text)
+        self.assertNotIn("1.0.1 sürümünden", text)
 
 
 if __name__ == "__main__":
