@@ -141,3 +141,16 @@ Email address of the account to recover.,Kurtarılacak hesabın e-posta adresi.,
 The request was received. The answer does not show whether an account exists.,İstek alındı. Yanıt hesabın var olup olmadığını göstermez.,press_tr.openapi
 The request had extra fields.,İstekte fazladan alan vardı.,press_tr.openapi
 Recovery request limit reached.,Kurtarma isteği sınırına ulaşıldı.,press_tr.openapi
+Turkish lira rate could not be updated,Türk lirası kuru güncellenemedi,press_tr
+TCMB and ECB did not answer. The last known rate stays in use.,TCMB ve ECB yanıt vermedi. Son bilinen kur kullanılmaya devam ediyor.,press_tr
+Turkish lira rate deviation,Türk lirası kurunda büyük sapma,press_tr
+A source gave a rate that moved more than 15 percent. The rate was not recorded.,Bir kaynak yüzde 15'ten çok değişen bir kur verdi. Kur kaydedilmedi.,press_tr
+No Turkish lira rate is recorded yet.,Henüz kayıtlı bir Türk lirası kuru yok.,press_tr
+The Turkish lira rate is older than 3 days. Rate date: {0}.,Türk lirası kuru 3 günden eski. Kur tarihi: {0}.,press_tr
+Daily US dollar to Turkish lira rate.,Günlük dolar ve Türk lirası kuru.,PTR Exchange Rate
+Rate Date,Kur Tarihi,PTR Exchange Rate
+Date the source published the rate.,Kaynağın kuru yayımladığı tarih.,PTR Exchange Rate
+Source,Kaynak,PTR Exchange Rate
+TCMB is the main source. ECB is used when TCMB fails.,Ana kaynak TCMB'dir. TCMB yanıt vermezse ECB kullanılır.,PTR Exchange Rate
+Rate,Kur,PTR Exchange Rate
+Turkish lira for one US dollar.,Bir dolar karşılığı Türk lirası.,PTR Exchange Rate
