@@ -3645,7 +3645,7 @@
     "file": "backend/deploy/restore_drill.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
-    "reason": "Import for the fixed local Compose wrapper of the G-37 restore drill; no shell string.",
+    "reason": "Import for the fixed local Compose wrapper of the G-37 restore drill. The host starts it with an argument list and no shell. In the container, sh -c runs only constant scripts; values reach them as positional parameters ($1, $2) and are never joined into the script text.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-02-28"
   },
@@ -3654,7 +3654,7 @@
     "file": "backend/deploy/restore_drill.py",
     "code": "completed = subprocess.run(command, capture_output=True, text=True, check=False)",
     "statementSha256": "45b521cd076b3b2fc39f51e2bef0ccf7acb67fcd263f759964066ef4987dc468",
-    "reason": "Runs the repository's dev/bin/compose with a fixed tenant-web command list on local .localhost sites only; passwords stay in the container environment.",
+    "reason": "Runs the repository's dev/bin/compose with an argument list and no host shell, on local .localhost sites only. In the tenant-web container, sh -c runs constant scripts; the pattern-checked site name, the random token and the backup file names reach them as positional parameters. Passwords stay in the container environment.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-02-28"
   }
