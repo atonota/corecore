@@ -52,9 +52,9 @@ def read_properties(path: Path) -> dict[str, str]:
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith(("#", "!")):
             continue
-        key, separator, value = line.partition("=")
+        key, separator, text = line.partition("=")
         if separator:
-            messages[key.strip()] = value.strip()
+            messages[key.strip()] = text.strip()
     return messages
 
 
@@ -86,28 +86,28 @@ def resolve_notification_locale(recipient: str | None, tenant: str | None) -> st
 
     The order comes from locales.json. A value counts only when its language is open.
     """
-    data = load(LOCALES)
-    values = {"recipient": recipient, "tenant": tenant, "default": data["default_locale"]}
-    for source in data["notification_locale_order"]:
-        value = values[source]
-        if value and value.split("-")[0] in data["open_languages"]:
-            return value
+    locales = load(LOCALES)
+    values = {"recipient": recipient, "tenant": tenant, "default": locales["default_locale"]}
+    for source in locales["notification_locale_order"]:
+        candidate = values[source]
+        if candidate and candidate.split("-")[0] in locales["open_languages"]:
+            return candidate
     raise AssertionError("the default locale must always resolve")
 
 
 class OpenLanguagesTest(unittest.TestCase):
     def test_list_shape(self):
-        data = load(LOCALES)
-        languages = data["open_languages"]
+        locales = load(LOCALES)
+        languages = locales["open_languages"]
         self.assertEqual(languages, ["en", "tr"])
         self.assertEqual(len(languages), len(set(languages)))
         for language in languages:
             self.assertRegex(language, LANGUAGE)
 
     def test_default_locale_is_en_gb_and_open(self):
-        data = load(LOCALES)
-        self.assertEqual(data["default_locale"], "en-GB")
-        self.assertIn(data["default_locale"].split("-")[0], data["open_languages"])
+        locales = load(LOCALES)
+        self.assertEqual(locales["default_locale"], "en-GB")
+        self.assertIn(locales["default_locale"].split("-")[0], locales["open_languages"])
 
     def test_open_markets(self):
         self.assertEqual(load(LOCALES)["open_markets"], ["TR"])
@@ -187,8 +187,8 @@ class CriticalMessagesTest(unittest.TestCase):
                         self.assertTrue(rows and rows[0][1].strip(), f"no {language} text for {message['key']}")
 
     def test_file_does_not_hold_a_language_list(self):
-        data = load(CRITICAL)
-        self.assertEqual(set(data), {"$comment", "messages"})
+        critical = load(CRITICAL)
+        self.assertEqual(set(critical), {"$comment", "messages"})
 
 
 class NotificationLocaleTest(unittest.TestCase):
@@ -270,8 +270,8 @@ class DocumentTest(unittest.TestCase):
         text = DOC.read_text(encoding="utf-8")
         for word in ("`recipient`", "`tenant`", "`en-GB`", "`terms_version`", "`shown_locale`"):
             self.assertIn(word, text)
-        for value in TAX_ID_RESULTS:
-            self.assertIn(f"`{value}`", text)
+        for tax_id_result in TAX_ID_RESULTS:
+            self.assertIn(f"`{tax_id_result}`", text)
 
     def test_contracts_doc_links_the_contract(self):
         self.assertIn("contracts/locale-and-notifications.md", CONTRACTS_DOC.read_text(encoding="utf-8"))
