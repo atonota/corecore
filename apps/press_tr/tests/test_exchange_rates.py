@@ -334,7 +334,6 @@ class RoundingTest(RateCase):
 		self.assertEqual(self.rates.commercial_round(Decimal("-12.345")), Decimal("-12.35"))
 
 
-
 class RateRecordTest(unittest.TestCase):
 	def test_rate_doctype_keeps_date_source_and_value(self):
 		path = APP_ROOT / "press_tr/press_billing/doctype/ptr_exchange_rate/ptr_exchange_rate.json"

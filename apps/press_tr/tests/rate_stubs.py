@@ -5,7 +5,7 @@ The tests need no Frappe install. Records live in ``{doctype: {name: {field: val
 
 import importlib
 import sys
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
@@ -29,11 +29,10 @@ class Document(SimpleNamespace):
 	def insert(self, set_name=None, ignore_permissions=False):
 		name = set_name or self.name
 		self.name = name
-		values = {key: value for key, value in vars(self).items() if not key.startswith("_")}
+		values = {key: field for key, field in vars(self).items() if not key.startswith("_")}
 		self._store.records.setdefault(values["doctype"], {})[name] = values
 		self._store.inserted.append((values["doctype"], name))
 		return self
-
 
 
 class FakeFrappe:
@@ -44,22 +43,21 @@ class FakeFrappe:
 		self.records = records if records is not None else {}
 		self.roles = list(roles)
 		self.inserted = []
-		self.singles = {}
 		self.today = TODAY
 
 	def _matches(self, name, row, filters):
 		for field, expected in (filters or {}).items():
-			value = name if field == "name" else row.get(field)
+			actual = name if field == "name" else row.get(field)
 			if isinstance(expected, (list, tuple)):
 				operator, operand = expected
-				if operator == "in" and value not in operand:
+				if operator == "in" and actual not in operand:
 					return False
-				if operator == "<" and not (value is not None and value < operand):
+				if operator == "<" and not (actual is not None and actual < operand):
 					return False
-				if operator == "<=" and not (value is not None and value <= operand):
+				if operator == "<=" and not (actual is not None and actual <= operand):
 					return False
 				continue
-			if value != expected:
+			if actual != expected:
 				return False
 		return True
 
@@ -87,14 +85,9 @@ class FakeFrappe:
 		frappe.db = SimpleNamespace(
 			exists=lambda doctype, name: name in self.records.get(doctype, {}),
 			get_value=self.get_value,
-			set_value=self.set_value,
-			set_single_value=self.set_single_value,
-			get_single_value=lambda doctype, field: self.singles.get((doctype, field)),
 		)
 		frappe.utils = SimpleNamespace(
-			getdate=lambda value=None: value if isinstance(value, date) else self.today,
-			add_days=lambda value, days: (value if isinstance(value, date) else self.today)
-			+ timedelta(days=days),
+			getdate=lambda day=None: day if isinstance(day, date) else self.today,
 		)
 		frappe.PermissionError = PermissionError
 		return frappe
@@ -113,13 +106,6 @@ class FakeFrappe:
 		if isinstance(field, (list, tuple)):
 			return SimpleNamespace(**{key: row.get(key) for key in field})
 		return row.get(field)
-
-	def set_value(self, doctype, name, field, value=None, update_modified=True):
-		values = field if isinstance(field, dict) else {field: value}
-		self.records[doctype][name].update(values)
-
-	def set_single_value(self, doctype, field, value):
-		self.singles[(doctype, field)] = value
 
 
 def load(test, fake, *modules, extra_modules=None):
