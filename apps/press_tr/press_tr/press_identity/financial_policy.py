@@ -312,6 +312,8 @@ def guard_request() -> None:
 	if any(is_file_target(source) for source in sources):
 		doctypes.update(file_parents([name for source in sources for name in file_names(source)]))
 	doctypes.update(written_types(sources))
+	# AJA-3485: an empty link value clears the link. The stored link above is still checked.
+	doctypes.discard("")
 	if module == "frappe.core.doctype.data_import.data_import":
 		import_name = payload.get("data_import") or payload.get("data_import_name") or payload.get("doc_name")
 		if isinstance(import_name, str):

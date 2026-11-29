@@ -398,6 +398,19 @@ class FinancialEntryTest(TestCase):
 		)
 		self.policy.guard_request()
 
+	def test_clearing_file_link_checks_only_the_stored_link(self):
+		# AJA-3485: an empty attached_to_doctype clears the link. It is not a document type.
+		self.framework.get_meta.side_effect = lambda doctype: (
+			SimpleNamespace(istable=False) if doctype else refuse("DocType  not found", LookupError)
+		)
+		payload = {"doctype": "File", "name": "fixture-file", "fieldname": "attached_to_doctype", "value": ""}
+		self.route("frappe.client", "set_value", payload=payload)
+		self.framework.db.get_value.return_value = None
+		self.policy.guard_request()
+		self.framework.db.get_value.return_value = "Invoice"
+		with self.assertRaises(PermissionError):
+			self.policy.guard_request()
+
 	def test_split_file_names_must_be_strings(self):
 		self.route("frappe.client", "set_value", {"doctype": "File"}, {"name": 0})
 		with self.assertRaises(PermissionError):

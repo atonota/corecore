@@ -34,8 +34,8 @@ class OperatorPolicyTest(TestCase):
 		}
 		self.framework.session.user = "billing@example.test"
 		self.framework.get_roles.return_value = ["Press Ops Billing"]
-		self.framework.db.get_value.side_effect = (
-			lambda doctype, *args, **kwargs: (1, "System User")
+		self.framework.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
+			(1, "System User")
 			if doctype == "User"
 			else SimpleNamespace(name="fixture-link", user="billing@example.test")
 		)
@@ -85,6 +85,30 @@ class OperatorPolicyTest(TestCase):
 		with self.assertRaises(PermissionError):
 			self.policy.validate_user_roles(user)
 
+	def test_human_account_cannot_hold_service_role(self):
+		# AJA-3485: Press Service belongs only to the listed service users.
+		for user, roles in [
+			("billing@example.test", ["Press Ops Billing", "Press Service"]),
+			("customer@example.test", ["Press User", "Press Service"]),
+		]:
+			with self.subTest(user=user):
+				self.framework.session.user = user
+				self.framework.get_roles.return_value = roles
+				with self.assertRaises(PermissionError):
+					self.policy.guard_request()
+				document = SimpleNamespace(
+					name=user, roles=[SimpleNamespace(role=role) for role in roles], user_type="System User"
+				)
+				with self.assertRaises(PermissionError):
+					self.policy.validate_user_roles(document)
+		self.framework.session.user = "bridge@example.test"
+		self.framework.get_roles.return_value = ["Press Service", "All"]
+		self.policy.guard_request()
+		bridge = SimpleNamespace(
+			name="bridge@example.test", roles=[SimpleNamespace(role="Press Service")], user_type="System User"
+		)
+		self.policy.validate_user_roles(bridge)
+
 	def test_billing_permission_matrix_is_bounded(self):
 		permissions = self.policy.BILLING_PERMISSIONS
 		self.assertEqual(
@@ -101,8 +125,8 @@ class OperatorPolicyTest(TestCase):
 			self.policy.guard_request()
 
 	def test_registered_operator_requires_matching_identity_link(self):
-		self.framework.db.get_value.side_effect = (
-			lambda doctype, *args, **kwargs: (1, "System User") if doctype == "User" else None
+		self.framework.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
+			(1, "System User") if doctype == "User" else None
 		)
 		with self.assertRaises(PermissionError):
 			self.policy.guard_request()

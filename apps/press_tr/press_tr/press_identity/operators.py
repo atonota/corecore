@@ -12,7 +12,8 @@ ROLE_MAP = {
 	"ops-finance": "Press Ops Billing",
 }
 MANAGED_ROLES = frozenset(ROLE_MAP.values())
-SERVICE_ROLES = frozenset({"Press Service", "All", "Guest"})
+SERVICE_ROLE = "Press Service"
+SERVICE_ROLES = frozenset({SERVICE_ROLE, "All", "Guest"})
 FINANCIAL_DOCTYPES = frozenset({"Invoice", "Balance Transaction"})
 BILLING_PERMISSIONS = {
 	"Invoice": ("read", "write", "create", "submit", "print"),
@@ -124,6 +125,9 @@ def validate_user_roles(doc, method=None) -> None:
 	if doc.name in service_users():
 		if roles - SERVICE_ROLES or doc.name in accounts():
 			deny()
+	elif SERVICE_ROLE in roles:
+		# AJA-3485: the service role belongs only to the listed service users.
+		deny()
 	elif roles & MANAGED_ROLES:
 		if doc.name not in accounts() or doc.user_type != "System User" or "System Manager" in roles:
 			deny()
@@ -158,6 +162,9 @@ def guard_request() -> None:
 		if roles - SERVICE_ROLES or user in accounts():
 			deny()
 		return
+	if SERVICE_ROLE in roles:
+		# AJA-3485: a human account, operator or customer, never keeps the service role.
+		deny()
 	if not roles & MANAGED_ROLES and user not in accounts():
 		return
 	if user not in accounts() or "System Manager" in roles:
@@ -188,7 +195,7 @@ def install_permissions() -> None:
 	"""Idempotent install/migrate policy; preserve unrelated custom permission rows."""
 	from frappe.permissions import add_permission, setup_custom_perms
 
-	for role in sorted(MANAGED_ROLES | {"Press Service"}):
+	for role in sorted(MANAGED_ROLES | {SERVICE_ROLE}):
 		if not frappe.db.exists("Role", role):
 			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert()
 	for doctype, permissions in BILLING_PERMISSIONS.items():
