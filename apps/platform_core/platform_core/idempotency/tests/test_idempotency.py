@@ -199,8 +199,8 @@ class IdempotencyCase(IntegrationTestCase):
 			thread.join(timeout=120)
 		frappe.db.rollback()
 		self.assertEqual(self.notes(), 1)
-		records = [value for value in results.values() if isinstance(value, dict)]
-		waits = [value for value in results.values() if isinstance(value, IdempotencyInProgressError)]
+		records = [outcome for outcome in results.values() if isinstance(outcome, dict)]
+		waits = [outcome for outcome in results.values() if isinstance(outcome, IdempotencyInProgressError)]
 		self.assertEqual(len(records) + len(waits), 2, results)
 		self.assertGreaterEqual(len(records), 1, results)
 		self.assertEqual(len({record["name"] for record in records}), 1)
@@ -265,10 +265,10 @@ class IdempotencyCase(IntegrationTestCase):
 			update_modified=False,
 		)
 		frappe.db.commit()
-		result = call(create_note, key, description=self.marker)
+		note = call(create_note, key, description=self.marker)
 		frappe.db.commit()
 		self.assertEqual(self.notes(), 1)
-		self.assertEqual(frappe.db.get_value(KEY_DOCTYPE, name, "result_name"), result["name"])
+		self.assertEqual(frappe.db.get_value(KEY_DOCTYPE, name, "result_name"), note["name"])
 
 	# Contract section 2: permission is checked again on a replay.
 	def test_replay_checks_permission_again(self):
@@ -282,9 +282,9 @@ class IdempotencyCase(IntegrationTestCase):
 	# Review B1: the key row does not block deleting the result record.
 	def test_result_record_can_be_deleted(self):
 		key = str(uuid.uuid4())
-		result = call(create_note, key, description=self.marker)
+		note = call(create_note, key, description=self.marker)
 		frappe.db.commit()
-		frappe.delete_doc("ToDo", result["name"])
+		frappe.delete_doc("ToDo", note["name"])
 		frappe.db.commit()
 		self.assertEqual(self.notes(), 0)
 

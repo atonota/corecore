@@ -125,7 +125,7 @@ def idempotent(
 				endpoint=endpoint,
 				key=request_key(),
 				payload=request_body(args, kwargs),
-				handler=lambda: function(*args, **kwargs),
+				create_record=lambda: function(*args, **kwargs),
 				organization=organization(),
 				account=frappe.session.user,
 				render=render,
@@ -150,21 +150,25 @@ def request_body(args: tuple, kwargs: dict) -> dict:
 
 def digest(payload: dict) -> str:
 	"""SHA-256 of the body as JSON with sorted keys. `cmd` and `csrf_token` are left out."""
-	body = {key: value for key, value in payload.items() if key not in UNSIGNED_FIELDS}
+	body = {
+		field_name: field_value
+		for field_name, field_value in payload.items()
+		if field_name not in UNSIGNED_FIELDS
+	}
 	text = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=plain_value)
 	return hashlib.sha256(text.encode()).hexdigest()
 
 
-def plain_value(value):
+def plain_value(request_value):
 	"""JSON form of values that JSON does not know. An upload counts by its content."""
-	if hasattr(value, "stream") and hasattr(value, "filename"):
-		position = value.stream.tell()
-		content = value.stream.read()
-		value.stream.seek(position)
-		return {"filename": value.filename, "sha256": hashlib.sha256(content).hexdigest()}
-	if isinstance(value, datetime | bytes):
-		return str(value)
-	raise TypeError(f"The request body holds a value of type {type(value).__name__}.")
+	if hasattr(request_value, "stream") and hasattr(request_value, "filename"):
+		position = request_value.stream.tell()
+		content = request_value.stream.read()
+		request_value.stream.seek(position)
+		return {"filename": request_value.filename, "sha256": hashlib.sha256(content).hexdigest()}
+	if isinstance(request_value, datetime | bytes):
+		return str(request_value)
+	raise TypeError(f"The request body holds a value of type {type(request_value).__name__}.")
 
 
 def key_name(*, organization: str, account: str, endpoint: str, key: str) -> str:
@@ -178,12 +182,12 @@ def run(
 	endpoint: str,
 	key: str | None,
 	payload: dict,
-	handler: Callable[[], Document],
+	create_record: Callable[[], Document],
 	organization: str,
 	account: str,
 	render: Callable[[Document], object] = default_render,
 ):
-	"""Do the work of `handler` once for this key, or return the first call's result."""
+	"""Do the work of `create_record` once for this key, or return the first call's result."""
 	if not isinstance(key, str) or not UUID4.fullmatch(key):
 		frappe.throw(_("Something went wrong. Reload the page.", context=CONTEXT), IdempotencyKeyMissingError)
 	if not isinstance(organization, str) or not organization:
@@ -195,11 +199,11 @@ def run(
 		return replay(claimed, render)
 	name, attempt = claimed
 	try:
-		result = handler()
-		if not isinstance(result, Document):
+		record = create_record()
+		if not isinstance(record, Document):
 			raise TypeError(f"{endpoint} must return the Document it created.")
-		response = render(result)
-		finish(name, attempt, result)
+		response = render(record)
+		finish(name, attempt, record)
 	except BaseException:
 		release(name, attempt)
 		raise
@@ -338,7 +342,7 @@ def take_over(name: str, request_digest: str) -> str:
 	return attempt
 
 
-def finish(name: str, attempt: str, result: Document) -> None:
+def finish(name: str, attempt: str, record: Document) -> None:
 	"""Mark the row `done` in the work's transaction, if this request still owns the row."""
 	owner = frappe.db.get_value(KEY_DOCTYPE, name, "attempt_id", for_update=True)
 	if owner != attempt:
@@ -351,8 +355,8 @@ def finish(name: str, attempt: str, result: Document) -> None:
 			"status": DONE,
 			"lock_expires_at": None,
 			"response_status": int(frappe.local.response.get("http_status_code") or 200),
-			"result_doctype": result.doctype,
-			"result_name": result.name,
+			"result_doctype": record.doctype,
+			"result_name": record.name,
 			"finished_at": now_datetime(),
 		},
 		update_modified=False,
@@ -376,13 +380,13 @@ def release(name: str, attempt: str) -> None:
 
 def replay(row: frappe._dict, render: Callable[[Document], object]):
 	"""Return the first call's result. The read permission is checked again on every replay."""
-	result = frappe.get_doc(row.result_doctype, row.result_name, for_update=True)
-	if not frappe.has_permission(row.result_doctype, "read", doc=result):
+	record = frappe.get_doc(row.result_doctype, row.result_name, for_update=True)
+	if not frappe.has_permission(row.result_doctype, "read", doc=record):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	if row.response_status and row.response_status != 200:
 		frappe.local.response["http_status_code"] = row.response_status
 	frappe.local.response_headers[REPLAYED_HEADER] = "true"
-	return render(result)
+	return render(record)
 
 
 # BORC(mvp): nothing calls `purge_expired()` yet. Effect: expired key rows stay in the table, and
