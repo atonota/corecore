@@ -46,11 +46,12 @@ GRANTS = {
 	"PLT AI Provider": ("read", "write", "create"),
 	"PLT AI Account": ("read", "write", "create"),
 	"PLT AI API": ("read", "write", "create"),
-	# G-97 (AJA-2516): the panel's customization page. `guard_custom_field` and `guard_workspace`
-	# narrow these rights. “Property Setter” gets no right: only `platform_core.access.customization`
-	# writes it.
+	# G-97 (AJA-2516): the panel's customization page. `guard_custom_field` narrows these rights.
+	# “Property Setter” gets no right: only `platform_core.access.customization` writes it.
 	"Custom Field": ("read", "write", "create", "delete", "report"),
-	"Workspace": ("read", "write"),
+	# AJA-2633: read only. Frappe lets only a “Workspace Manager” write a shared workspace, and
+	# the role does not get that role. `guard_workspace` stays as the second line.
+	"Workspace": ("read",),
 }
 # Higher level permissions. The role list of a profile is at level 1.
 # The credential of an API is at level 1. The admin writes it and never reads it back.
@@ -318,6 +319,9 @@ def guard_custom_field(doc, method=None, *args, **kwargs) -> None:
 	"""A tenant field: on a business type, named `custom_`, of a plain type and at level 0.
 
 	A field an application installed (`is_system_generated`) is neither changed nor deleted.
+	A field stored above level 0 is neither changed nor deleted: a request with `permlevel: 0`
+	would open it. Frappe keeps the column of a deleted field, so a new field of the same name
+	at level 0 would open the old values too.
 	"""
 	if _trusted():
 		return
@@ -325,9 +329,13 @@ def guard_custom_field(doc, method=None, *args, **kwargs) -> None:
 	for row in (doc, before):
 		if row is not None and not grantable_type(row.dt):
 			_deny(_("Only a System Manager can add fields to {0}.").format(row.dt))
-	if before is not None and before.is_system_generated:
+	if before is not None and (before.is_system_generated or cint(before.permlevel)):
 		_deny(_field_message(before.fieldname))
 	if method == "on_trash":
+		# A “Property Setter” record holds the level of a field too (exception to G-3).
+		setter = {"doc_type": doc.dt, "field_name": doc.fieldname, "property": "permlevel"}
+		if frappe.db.exists("Property Setter", setter):
+			_deny(_field_message(doc.fieldname))
 		return
 	# The name gets its prefix only after `before_insert` (`CustomField.autoname`).
 	if method == "validate" and not (doc.fieldname or "").startswith("custom_"):
@@ -341,6 +349,24 @@ def guard_custom_field(doc, method=None, *args, **kwargs) -> None:
 			_deny(_("Only a System Manager can set {0} on a field.").format(key))
 	if cint(doc.permlevel):
 		_deny(_("Only a System Manager can set {0} on a field.").format("permlevel"))
+
+
+class GuardedCustomField:
+	"""Extends “Custom Field” (`extend_doctype_class`): the delete guard runs before Frappe's step.
+
+	`CustomField.on_trash` deletes the settings of the field, and a document event runs only
+	after it. So the guard runs here first. The flag names the one field whose settings
+	`customization.guard_property_setter` lets go, and only during this delete.
+	"""
+
+	def on_trash(self):
+		guard_custom_field(self, "on_trash")
+		previous = frappe.flags.platform_field_delete
+		frappe.flags.platform_field_delete = (self.dt, self.fieldname)
+		try:
+			super().on_trash()
+		finally:
+			frappe.flags.platform_field_delete = previous
 
 
 def _workspace_value(doc, df):
@@ -373,15 +399,20 @@ def developer_mode() -> bool:
 
 
 def guard_workspace(doc, method=None, *args, **kwargs) -> None:
-	"""Only the hidden flag and the order of a shared workspace change. No workspace is made or deleted.
+	"""Only the hidden flag and the order of a shared workspace change. No workspace is made,
+	renamed or deleted.
 
 	In developer mode Frappe writes a standard workspace to the application folder, which every
-	tenant shares, so every write is refused.
+	tenant shares, so every write is refused. The role has no write right on the type (AJA-2633),
+	so this guard is the second line: it meets a write that skips the permission check too.
 	"""
 	if _trusted():
 		return
 	if developer_mode():
 		_deny(_("Workspaces cannot be changed while developer mode is on."))
+	# A rename does not run `validate`.
+	if method == "before_rename":
+		_deny(_("Only a System Manager can change the workspace {0}.").format(doc.name))
 	before = _before(doc)
 	if method == "on_trash" or before is None:
 		_deny(_("Only a System Manager can add or delete a workspace."))

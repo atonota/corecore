@@ -289,6 +289,8 @@ doc_events = {
 	"Workspace": {
 		# G-97: the holder changes only the hidden flag and the order of a shared workspace.
 		"validate": ["platform_core.access.tenant_admin.guard_workspace"],
+		# A rename does not run `validate`.
+		"before_rename": ["platform_core.access.tenant_admin.guard_workspace"],
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
 		"on_trash": [
 			"platform_core.access.tenant_admin.guard_workspace",
@@ -369,6 +371,8 @@ extend_doctype_class = {
 	"File": ["platform_core.access.reports.GuardedFile"],
 	# G-62: a “Tenant Admin” profile change reaches its users.
 	"Role Profile": ["platform_core.access.tenant_admin.GuardedRoleProfile"],
+	# G-97: the delete guard of a field runs before Frappe deletes the settings of the field.
+	"Custom Field": ["platform_core.access.tenant_admin.GuardedCustomField"],
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = ["platform_core.access.reports.refuse_prepared_report_job"]

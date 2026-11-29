@@ -17,6 +17,7 @@ import frappe
 from frappe import _
 from frappe.model import child_table_fields, default_fields
 from frappe.utils import cint
+from frappe.utils.caching import request_cache
 
 from platform_core.access import tenant_admin
 
@@ -30,28 +31,23 @@ LABEL_LENGTH = 140
 def guard_property_setter(doc, method=None, *args, **kwargs) -> None:
 	"""Closes every path but the endpoints below: the REST API, data import and AI writes too.
 
-	One delete passes: Frappe deletes the settings of a tenant field when the field is deleted
-	(`CustomField.on_trash`). `guard_custom_field` checks that delete. The REST API never reaches
-	this case: the type gives no role a delete right.
+	One delete passes: Frappe deletes the settings of a field when the field is deleted
+	(`CustomField.on_trash`). `tenant_admin.GuardedCustomField` checks that delete first and names
+	the field in a flag. A delete of the same record on any other path is refused.
 	"""
 	if tenant_admin._trusted() or frappe.flags.platform_customization_write:
 		return
-	if method == "on_trash" and _tenant_field(doc.doc_type, doc.field_name):
+	if method == "on_trash" and frappe.flags.platform_field_delete == (doc.doc_type, doc.field_name):
 		return
 	tenant_admin._deny(_("Only a System Manager can change field properties."))
 
 
-def _tenant_field(doctype: str, fieldname: str | None) -> bool:
-	"""A field the tenant added on a business type, not an application field."""
-	if not fieldname or not tenant_admin.grantable_type(doctype):
-		return False
-	# The flag of the type's own custom field is system data (exception to G-3).
-	flag = frappe.db.get_value("Custom Field", {"dt": doctype, "fieldname": fieldname}, "is_system_generated")
-	return flag is not None and not flag
-
-
+@request_cache
 def fixture_keys() -> frozenset[tuple[str, str, str]]:
-	"""(type, field, property) of every “Property Setter” in the fixture files of the installed apps."""
+	"""(type, field, property) of every “Property Setter” in the fixture files of the installed apps.
+
+	The files are read once in a request.
+	"""
 	keys = set()
 	for app in frappe.get_installed_apps():
 		folder = Path(frappe.get_app_path(app, "fixtures"))
@@ -118,10 +114,9 @@ def _value(prop: str, value) -> str:
 		if not label or len(label) > LABEL_LENGTH:
 			frappe.throw(_("The label must have from 1 to {0} characters.").format(LABEL_LENGTH))
 		return label
-	if isinstance(value, bool):
-		return "1" if value else "0"
-	if value in (0, 1, "0", "1"):
-		return str(value)
+	if isinstance(value, bool) or value in (0, 1, "0", "1"):
+		# `1.0` equals 1. The stored text is still "0" or "1".
+		return "1" if cint(value) else "0"
 	frappe.throw(_("The hidden flag must be 0 or 1."))
 
 
@@ -205,11 +200,16 @@ def set_field_property(doctype: str, fieldname: str, prop: str, value) -> dict:
 
 
 def remove_field_property(doctype: str, fieldname: str, prop: str) -> dict:
-	"""Deletes the label or hidden record of a field. The field shows its standard value again."""
+	"""Deletes the label or hidden record of a field. The field shows its standard value again.
+
+	Only the type, the property and the fixture record are checked. A setting stays removable
+	after its field changed: a hidden field that became required later can be shown again.
+	"""
 	tenant_admin.require_manager()
 	_require_property(prop)
 	_require_type(doctype)
-	_require_open_field(doctype, fieldname, prop)
+	if (doctype, fieldname, prop) in fixture_keys():
+		tenant_admin._deny(_("The field {0} is a system field.").format(fieldname))
 	name = _setter_name(doctype, fieldname, prop)
 	if not name:
 		frappe.throw(_("The field has no such setting."), frappe.DoesNotExistError)
