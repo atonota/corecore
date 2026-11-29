@@ -39,8 +39,8 @@ def tool_versions():
     values = {}
     for line in (SECURITY / "tool-versions.env").read_text().splitlines():
         if "=" in line and not line.startswith("#"):
-            key, value = line.split("=", 1)
-            values[key] = value
+            key, setting = line.split("=", 1)
+            values[key] = setting
     return values
 
 
@@ -109,14 +109,14 @@ echo "leak=$?"
 grep -c 'generic-api-key' /tmp/leak.log || true
 grep -c 'k7Pv3Nc8Hs5Dj6Fa' /tmp/leak.log || true
 """
-        result = self.run_in_gitleaks_image(script)
-        if result.returncode == 125:
+        hook_run = self.run_in_gitleaks_image(script)
+        if hook_run.returncode == 125:
             self.fail(
-                f"{result.stderr.strip()}. Pull it once with the pinned digest from "
+                f"{hook_run.stderr.strip()}. Pull it once with the pinned digest from "
                 "dev/security/tool-versions.env."
             )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        lines = result.stdout.split()
+        self.assertEqual(hook_run.returncode, 0, hook_run.stderr)
+        lines = hook_run.stdout.split()
         self.assertEqual(lines[0], "clean=0", "a clean staged change must pass")
         self.assertEqual(lines[1], "leak=1", "a staged fake secret must stop the commit")
         self.assertNotEqual(lines[2], "0", "the finding must name the generic-api-key rule")
@@ -137,11 +137,11 @@ class InstallHookTests(unittest.TestCase):
         return subprocess.run([str(INSTALL_HOOK)], cwd=root, capture_output=True, text=True, timeout=60)
 
     def test_installs_repository_hook_and_keeps_hooks_path(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
             guard = self.make_repo(root)
-            result = self.install(root)
-            self.assertEqual(result.returncode, 0, result.stderr)
+            install_run = self.install(root)
+            self.assertEqual(install_run.returncode, 0, install_run.stderr)
             hook = root / ".git" / "hooks" / "pre-commit"
             self.assertTrue(os.access(hook, os.X_OK), "repository pre-commit hook must be executable")
             text = hook.read_text()
@@ -158,14 +158,14 @@ class InstallHookTests(unittest.TestCase):
             self.assertEqual(self.install(root).returncode, 0, "a second run must be harmless")
 
     def test_refuses_to_replace_a_foreign_hook(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
             self.make_repo(root)
             hook = root / ".git" / "hooks" / "pre-commit"
             hook.parent.mkdir(parents=True, exist_ok=True)
             hook.write_text("#!/bin/sh\nexit 0\n")
-            result = self.install(root)
-            self.assertNotEqual(result.returncode, 0)
+            install_run = self.install(root)
+            self.assertNotEqual(install_run.returncode, 0)
             self.assertEqual(hook.read_text(), "#!/bin/sh\nexit 0\n")
 
 
@@ -190,11 +190,11 @@ class SopsTests(unittest.TestCase):
     def test_example_is_encrypted_for_the_configured_recipient(self):
         lines = [line for line in EXAMPLE.read_text().splitlines() if line and not line.startswith("#")]
         values = dict(line.split("=", 1) for line in lines)
-        data = {key: value for key, value in values.items() if not key.startswith("sops_")}
-        self.assertEqual(sorted(data), sorted(ROTATED_KEYS))
-        for key, value in data.items():
+        secrets = {key: entry for key, entry in values.items() if not key.startswith("sops_")}
+        self.assertEqual(sorted(secrets), sorted(ROTATED_KEYS))
+        for key, entry in secrets.items():
             with self.subTest(key=key):
-                self.assertRegex(value, rf"^{ENCRYPTED_VALUE.pattern}$", "value must be encrypted")
+                self.assertRegex(entry, rf"^{ENCRYPTED_VALUE.pattern}$", "value must be encrypted")
         self.assertRegex(values.get("sops_mac", ""), r"^ENC\[AES256_GCM,")
         self.assertIn("sops_version", values)
         configured = {r for _, rs in self.rules() for r in rs.strip("'\"").split(",")}
@@ -224,14 +224,14 @@ class SopsTests(unittest.TestCase):
         sops = shutil.which("sops")
         if sops is None:
             self.skipTest("sops not installed; the structure tests above still run")
-        result = subprocess.run(
+        status_run = subprocess.run(
             [sops, "filestatus", "--input-type", "dotenv", str(EXAMPLE)],
             capture_output=True,
             text=True,
             timeout=60,
         )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('"encrypted":true', result.stdout.replace(" ", ""))
+        self.assertEqual(status_run.returncode, 0, status_run.stderr)
+        self.assertIn('"encrypted":true', status_run.stdout.replace(" ", ""))
 
 
 class RotationGuideTests(unittest.TestCase):
