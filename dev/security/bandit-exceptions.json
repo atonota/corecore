@@ -4167,7 +4167,7 @@
     "file": "backend/dev/tests/test_secret_hygiene.py",
     "code": "tracked = subprocess.run(",
     "statementSha256": "4cc4e1e2f779e3854ab9d42b51d489acc3564b2dbc9b997a1b9a6045d98c69cf",
-    "reason": "The test runs a fixed git grep for the AGE-SECRET-KEY-1 prefix in the backend checkout. It only reads tracked files.",
+    "reason": "The test runs a fixed git grep for the age private key prefix in the backend checkout. It only reads tracked files.",
     "owner": "security-tooling",
     "ignoreUntil": "2027-02-28"
   },
