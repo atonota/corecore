@@ -281,10 +281,8 @@ class StandardsFolderTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("git"), "git is not installed")
     def test_code_files_do_not_name_the_old_folder(self):
         old = "docs/" + "standartlar"
-        grep_run = subprocess.run(
-            ["git", "grep", "-n", old, "--", "*.py", "*.ts", "*.mjs", "*.json", "*.txt", "*.sh"],
-            cwd=ROOT, capture_output=True, text=True, check=False,
-        )
+        grep_run = tracked_files_query("grep", "-n", old, "--", "*.py", "*.ts", "*.mjs", "*.json", "*.txt", "*.sh")
+        self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
         self.assertEqual(grep_run.stdout, "")
 
 
