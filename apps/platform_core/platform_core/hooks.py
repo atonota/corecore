@@ -127,6 +127,7 @@ website_user_allowed_methods = [
 	"platform_core.api.access.open_record_link",
 	"platform_core.api.access.revoke_record_link",
 	"platform_core.api.access.request_record_access",
+	"platform_core.api.app_modules.get_manifest",
 	"platform_core.api.collection.group_summary",
 	"platform_core.api.meta.get_doctype",
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
