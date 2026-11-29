@@ -38,7 +38,7 @@ class PlanSetTest(unittest.TestCase):
 		self.assertEqual(
 			titles,
 			{
-				NAMES["starter"]: "Başlangıç",
+				NAMES["starter"]: "Başlangıç",  # noqa: RUF001
 				NAMES["growth"]: "Büyüme",
 				NAMES["enterprise"]: "Kurumsal",
 				NAMES["trial"]: "Deneme",

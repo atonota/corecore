@@ -96,8 +96,7 @@ class FakeFrappe:
 		)
 		frappe.utils = SimpleNamespace(
 			getdate=lambda day=None: day if isinstance(day, date) else self.today,
-			add_days=lambda day, days: (day if isinstance(day, date) else self.today)
-			+ timedelta(days=days),
+			add_days=lambda day, days: (day if isinstance(day, date) else self.today) + timedelta(days=days),
 		)
 		frappe.PermissionError = PermissionError
 		return frappe
@@ -117,8 +116,8 @@ class FakeFrappe:
 			return SimpleNamespace(**{key: row.get(key) for key in field})
 		return row.get(field)
 
-	def set_single_value(self, doctype, field, value):
-		self.singles[(doctype, field)] = value
+	def set_single_value(self, doctype, field, setting):
+		self.singles[(doctype, field)] = setting
 
 
 def load(test, fake, *modules, extra_modules=None):
