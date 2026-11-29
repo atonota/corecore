@@ -25,11 +25,11 @@ def resolution(address, port=443):
 
 
 def reply(status=200, *, location=None, chunks=(b"fixture", b"")):
-	result = MagicMock()
-	result.status_code = status
-	result.headers = {"Location": location} if location else {}
-	result.raw.read1.side_effect = chunks
-	return result
+	fake = MagicMock()
+	fake.status_code = status
+	fake.headers = {"Location": location} if location else {}
+	fake.raw.read1.side_effect = chunks
+	return fake
 
 
 class InstallTests(unittest.TestCase):
@@ -84,14 +84,14 @@ class InstallTests(unittest.TestCase):
 
 	def test_webhook_keeps_its_body_headers_and_timeout(self):
 		with patch.object(safe_fetch.SafeSession, "request", return_value=reply()) as send:
-			result = webhook.requests.request(
+			answer = webhook.requests.request(
 				method="POST",
 				url="https://hook.fixture.test/in",
 				data='{"a": 1}',
 				headers={"X-Fixture": "1"},
 				timeout=5,
 			)
-		self.assertEqual(result.status_code, 200)
+		self.assertEqual(answer.status_code, 200)
 		self.assertEqual(send.call_args.kwargs["data"], '{"a": 1}')
 		self.assertEqual(send.call_args.kwargs["headers"], {"X-Fixture": "1"})
 		self.assertLessEqual(send.call_args.kwargs["timeout"], 5)
@@ -104,6 +104,17 @@ class InstallTests(unittest.TestCase):
 		):
 			slack_webhook_url.requests.post("https://hooks.fixture.test/x", data="{}")
 		create.assert_not_called()
+
+	def test_post_sends_a_positional_body_and_refuses_two_bodies(self):
+		with patch.object(safe_fetch.SafeSession, "request", return_value=reply()) as send:
+			slack_webhook_url.requests.post("https://hooks.fixture.test/x", "{}")
+		self.assertEqual(send.call_args.kwargs["data"], "{}")
+		with (
+			patch.object(safe_fetch.SafeSession, "request") as send,
+			self.assertRaises(TypeError),
+		):
+			slack_webhook_url.requests.post("https://hooks.fixture.test/x", "{}", data="{}")
+		send.assert_not_called()
 
 	def test_web_image_redirect_chain_to_a_private_address_is_refused(self):
 		replies = [reply(302, location="/a"), reply(302, location="https://10.1.2.3/img.png")]

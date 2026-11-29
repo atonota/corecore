@@ -268,7 +268,7 @@ def request(
 	max_redirects=0,
 	headers=None,
 	params=None,
-	data=None,
+	body=None,
 	json=None,
 	auth=None,
 ):
@@ -297,7 +297,7 @@ def request(
 					url,
 					headers=headers,
 					params=params,
-					data=data,
+					data=body,
 					json=json,
 					auth=auth,
 					timeout=remaining,
@@ -321,11 +321,11 @@ def request(
 					# and 301 after POST becomes GET. The body and its headers are dropped.
 					status = response.status_code
 					if (status in (302, 303) and method != "HEAD") or (status == 301 and method == "POST"):
-						method, data, json = "GET", None, None
+						method, body, json = "GET", None, None
 						if headers:
 							headers = {
-								name: value
-								for name, value in headers.items()
+								name: content
+								for name, content in headers.items()
 								if name.lower() not in _BODY_HEADERS
 							}
 					url, params = target, None

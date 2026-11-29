@@ -34,13 +34,21 @@ _PASSED_OPTIONS = frozenset({"params", "data", "json", "headers", "auth"})
 _UNGUARDED_NAMES = frozenset({"Session", "session", "api", "adapters"})
 
 
-def _timeout(value):
-	if value is None:
+def _timeout(requested):
+	if requested is None:
 		return DEFAULT_TIMEOUT
-	if isinstance(value, tuple):
+	if isinstance(requested, tuple):
 		# requests takes (connect, read). The guard has one deadline for the whole exchange.
-		return sum(part for part in value if part is not None) or DEFAULT_TIMEOUT
-	return value
+		return sum(part for part in requested if part is not None) or DEFAULT_TIMEOUT
+	return requested
+
+
+def _with_body(body, options):
+	if body is not None:
+		if "data" in options:
+			raise TypeError("got multiple values for argument 'data'")
+		options["data"] = body
+	return options
 
 
 class GuardedRequests:
@@ -60,6 +68,8 @@ class GuardedRequests:
 		if unknown:
 			raise safe_fetch.FetchError("Option is not allowed")
 		passed = {name: options[name] for name in _PASSED_OPTIONS if name in options}
+		if "data" in passed:
+			passed["body"] = passed.pop("data")
 		return safe_fetch.request(
 			method,
 			url,
@@ -74,14 +84,15 @@ class GuardedRequests:
 	def head(self, url, **options):
 		return self.request("HEAD", url, **options)
 
-	def post(self, url, data=None, json=None, **options):
-		return self.request("POST", url, data=data, json=json, **options)
+	# requests names the second positional argument "data". Callers may also pass data=.
+	def post(self, url, body=None, json=None, **options):
+		return self.request("POST", url, json=json, **_with_body(body, options))
 
-	def put(self, url, data=None, **options):
-		return self.request("PUT", url, data=data, **options)
+	def put(self, url, body=None, **options):
+		return self.request("PUT", url, **_with_body(body, options))
 
-	def patch(self, url, data=None, **options):
-		return self.request("PATCH", url, data=data, **options)
+	def patch(self, url, body=None, **options):
+		return self.request("PATCH", url, **_with_body(body, options))
 
 	def delete(self, url, **options):
 		return self.request("DELETE", url, **options)
@@ -180,7 +191,7 @@ def send_automation_request(method, url, headers, payload, timeout):
 		return safe_fetch.request(
 			method,
 			url,
-			data=body,
+			body=body,
 			headers=headers,
 			timeout=timeout,
 			max_bytes=WEBHOOK_MAX_BYTES,

@@ -14,12 +14,12 @@ def resolution(address, port=443):
 
 
 def response(status=200, *, location=None, chunks=(b"fixture", b"")):
-	result = MagicMock()
-	result.status_code = status
-	result.headers = {"Location": location} if location else {}
-	result.raw.read1.side_effect = chunks
-	result.raw._fp = None
-	return result
+	reply = MagicMock()
+	reply.status_code = status
+	reply.headers = {"Location": location} if location else {}
+	reply.raw.read1.side_effect = chunks
+	reply.raw._fp = None
+	return reply
 
 
 class SafeFetchTests(unittest.TestCase):
@@ -176,9 +176,9 @@ class SafeRequestTests(unittest.TestCase):
 	def test_request_returns_a_response_with_a_bounded_body(self):
 		reply = response(201, chunks=(b"created", b""))
 		with patch.object(safe_fetch.SafeSession, "request", return_value=reply) as send:
-			result = safe_fetch.request("POST", "https://fixture.test/hook", data=b"{}", headers={"X-A": "1"})
-		self.assertIs(result, reply)
-		self.assertEqual(result._content, b"created")
+			answer = safe_fetch.request("POST", "https://fixture.test/hook", body=b"{}", headers={"X-A": "1"})
+		self.assertIs(answer, reply)
+		self.assertEqual(answer._content, b"created")
 		self.assertEqual(send.call_args.args[:2], ("POST", "https://fixture.test/hook"))
 		self.assertFalse(send.call_args.kwargs["allow_redirects"])
 		self.assertTrue(send.call_args.kwargs["stream"])
@@ -197,7 +197,7 @@ class SafeRequestTests(unittest.TestCase):
 		replies = [response(307, location="/next"), response(302, location="https://[fd00::1]/meta")]
 		with patch.object(safe_fetch.SafeSession, "request", side_effect=replies) as send:
 			with self.assertRaises(safe_fetch.FetchError):
-				safe_fetch.request("POST", "https://fixture.test/hook", data=b"x", max_redirects=3)
+				safe_fetch.request("POST", "https://fixture.test/hook", body=b"x", max_redirects=3)
 		self.assertEqual(send.call_count, 2)
 		self.assertEqual(send.call_args_list[1].args, ("POST", "https://fixture.test/next"))
 		self.assertEqual(send.call_args_list[1].kwargs["data"], b"x")
@@ -205,7 +205,7 @@ class SafeRequestTests(unittest.TestCase):
 	def test_request_turns_a_see_other_redirect_into_get_without_body(self):
 		replies = [response(303, location="/done"), response()]
 		with patch.object(safe_fetch.SafeSession, "request", side_effect=replies) as send:
-			safe_fetch.request("POST", "https://fixture.test/hook", data=b"x", max_redirects=1)
+			safe_fetch.request("POST", "https://fixture.test/hook", body=b"x", max_redirects=1)
 		self.assertEqual(send.call_args_list[1].args, ("GET", "https://fixture.test/done"))
 		self.assertIsNone(send.call_args_list[1].kwargs["data"])
 
@@ -244,7 +244,7 @@ class SafeRequestTests(unittest.TestCase):
 			safe_fetch.request(
 				"PUT",
 				"https://fixture.test/hook",
-				data=b"x",
+				body=b"x",
 				headers={"Content-Type": "application/json", "X-Fixture": "1"},
 				max_redirects=1,
 			)
