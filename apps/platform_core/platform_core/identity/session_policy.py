@@ -179,8 +179,8 @@ def _idle_limit_reached(sid: str) -> bool:
 	return not created_at or time_diff_in_seconds(now_datetime(), created_at) >= IDLE_SECONDS
 
 
-def _valid_auth_time(value) -> bool:
-	return type(value) in (int, float)
+def _valid_auth_time(auth_time) -> bool:
+	return type(auth_time) in (int, float)
 
 
 def _lifespan_reached() -> bool:
