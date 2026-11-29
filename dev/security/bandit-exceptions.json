@@ -2544,15 +2544,6 @@
   },
   {
     "rule": "B603",
-    "file": "dev/press/test_development_contract.py",
-    "code": "result = subprocess.run(",
-    "statementSha256": "9b5f303fa60daba0bd207f9ef895602ffd8ad6d0a58d0abb2d5ed22345b0928e",
-    "owner": "press-tr",
-    "reason": "The Press regression test runs a fixed fixture script under a test-owned PATH.",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B603",
     "file": "dev/tests/test_e2e_stack.py",
     "code": "return subprocess.run(",
     "statementSha256": "e207b867a385175073647a55ec7959c9be7a5f6cd81369c465268a868b6887b3",
@@ -2621,6 +2612,15 @@
     "statementSha256": "9012d0b4b3f294dd03429556e9fc34f3de16b4f27610bdfe426b74bf7f50fc47",
     "owner": "kimlik-realm",
     "reason": "The helper moved into KcDevScriptCase. Resolved bash runs a copied local script with fixed config --quiet arguments; the controlled PATH selects a temporary docker stand-in, so no container runs.",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/press/test_development_contract.py",
+    "code": "result = subprocess.run(",
+    "statementSha256": "9b5f303fa60daba0bd207f9ef895602ffd8ad6d0a58d0abb2d5ed22345b0928e",
+    "owner": "press-tr",
+    "reason": "The Press regression test runs a fixed fixture script under a test-owned PATH.",
     "ignoreUntil": "2027-02-22"
   },
   {
@@ -3525,21 +3525,84 @@
   },
   {
     "rule": "B404",
-    "file": "deploy/tests/test_repo_layout.py",
+    "file": "deploy/backup_export.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
-    "reason": "Test-only subprocess import for read-only Git queries over tracked files (AJA-1587, AJA-2812).",
-    "owner": "deploy",
-    "ignoreUntil": "2027-02-22"
+    "reason": "Import for fixed GnuPG verification; no shell execution.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_backup_export.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for fixed GnuPG verification or isolated local regression subprocesses; no shell execution.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_backup_export_gpg.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for fixed GnuPG verification or isolated local regression subprocesses; no shell execution.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-23"
   },
   {
     "rule": "B603",
-    "file": "deploy/tests/test_repo_layout.py",
-    "code": "return subprocess.run(command, capture_output=True, text=True, check=False)",
-    "statementSha256": "44a1afa04c6bbcbbf8f5cef0eb4e30c4d6690ddd16a714c3dbd690b34c933102",
-    "reason": "Fixed read-only Git queries (grep and ls-files) read tracked files as a list without a shell. The arguments are constants of this test and the path comes from the checked-out test location; Git resolves through the trusted test runner PATH.",
-    "owner": "deploy",
-    "ignoreUntil": "2027-02-22"
+    "file": "deploy/backup_export.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "4a3fc8d30835c8c75c2705816e763a3bc520365ad1543d15e1f9d386dcda6d7f",
+    "reason": "GnuPG receives fixed flags, a private temporary ciphertext path and a passphrase on stdin; no shell, plaintext output or secret argv.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_backup_export.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "c7babdd22505c5228b33f7ab573cb25007446d1241f79062d63badd1c7c2a60a",
+    "reason": "Regression test invokes the current Python executable and the fixed local CLI; no shell or external network.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_backup_export_gpg.py",
+    "code": "subprocess.run(",
+    "statementSha256": "fd3e9bc59e3955ce3560f4b9b7953c2245b2e4deaf85c14cca44ea29bb926909",
+    "reason": "Synthetic local GnuPG test invokes the installed executable with fixed options and passes the test-only key on stdin.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/tests/test_backup_export_gpg.py",
+    "code": "subprocess.run(",
+    "statementSha256": "fd3e9bc59e3955ce3560f4b9b7953c2245b2e4deaf85c14cca44ea29bb926909",
+    "reason": "Synthetic local GnuPG test invokes the installed executable with fixed options and passes the test-only key on stdin.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/restore_drill.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for the fixed local Compose wrapper of the G-37 restore drill. The host starts it with an argument list and no shell. In the container, sh -c runs only constant scripts; values reach them as positional parameters ($1, $2) and are never joined into the script text.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/restore_drill.py",
+    "code": "completed = subprocess.run(command, capture_output=True, text=True, check=False)",
+    "statementSha256": "45b521cd076b3b2fc39f51e2bef0ccf7acb67fcd263f759964066ef4987dc468",
+    "reason": "Runs the repository's dev/bin/compose with an argument list and no host shell, on local .localhost sites only. In the tenant-web container, sh -c runs constant scripts; the pattern-checked site name, the random token and the backup file names reach them as positional parameters. Passwords stay in the container environment.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-02-28"
   },
   {
     "rule": "B404",
@@ -3589,17 +3652,8 @@
   {
     "rule": "B603",
     "file": "dev/ai_readiness/test_gate.py",
-    "code": "subprocess.run([\"git\", \"-C\", str(self.repository), \"add\", \".\"], check=True)",
-    "statementSha256": "9120967294673af1c68a8ed9ec98109f1cc78d8a04f22b8a9cbf17f90ed5589e",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
-    "owner": "ai-readiness-gate",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B603",
-    "file": "dev/ai_readiness/test_gate.py",
-    "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"add\", \".\"], check=True)",
-    "statementSha256": "165017e907b09225e4b8ec0694f8d5b68324a4ff455d7a6d6fcd42d2d3df3fe1",
+    "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"init\", \"--quiet\"], check=True)",
+    "statementSha256": "dfae8f86b3d9a507ded20a504486e517f9f492f732647a1bebc176c1d1cddc3a",
     "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
     "owner": "ai-readiness-gate",
     "ignoreUntil": "2027-02-27"
@@ -3607,8 +3661,8 @@
   {
     "rule": "B603",
     "file": "dev/ai_readiness/test_gate.py",
-    "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"init\", \"--quiet\"], check=True)",
-    "statementSha256": "dfae8f86b3d9a507ded20a504486e517f9f492f732647a1bebc176c1d1cddc3a",
+    "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"add\", \".\"], check=True)",
+    "statementSha256": "165017e907b09225e4b8ec0694f8d5b68324a4ff455d7a6d6fcd42d2d3df3fe1",
     "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
     "owner": "ai-readiness-gate",
     "ignoreUntil": "2027-02-27"
@@ -3653,16 +3707,7 @@
     "rule": "B603",
     "file": "dev/naming/tests/test_check_new_names.py",
     "code": "process = subprocess.run(",
-    "statementSha256": "886873088f347bafd1e6192821d77df1a40653657d4f504dde80cbb5ba831f52",
-    "reason": "The test runs the naming gate script with the current interpreter and no further arguments, as a list without a shell. The gate then scans the real repository.",
-    "owner": "naming-history-fix",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
-    "rule": "B603",
-    "file": "dev/naming/tests/test_check_new_names.py",
-    "code": "process = subprocess.run(",
-    "statementSha256": "df2189777017bd385bc718d35d3b731c05b8a4fd90b0c65361af23e1da59cac4",
+    "statementSha256": "f09634c72ba091e7c6c923dce3e9ce9b4f41461bbb7a701f2962b5873d97ec17",
     "reason": "The test runs a repository script with the current interpreter and fixture arguments as a list without invoking a shell.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
@@ -3671,7 +3716,7 @@
     "rule": "B603",
     "file": "dev/naming/tests/test_check_new_names.py",
     "code": "process = subprocess.run(",
-    "statementSha256": "f09634c72ba091e7c6c923dce3e9ce9b4f41461bbb7a701f2962b5873d97ec17",
+    "statementSha256": "df2189777017bd385bc718d35d3b731c05b8a4fd90b0c65361af23e1da59cac4",
     "reason": "The test runs a repository script with the current interpreter and fixture arguments as a list without invoking a shell.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
@@ -3691,6 +3736,15 @@
     "code": "return subprocess.run(",
     "statementSha256": "eddff6ceafd6575b7153add1a6cf855e281a2b175fcb9b8455ba80b1e602d20b",
     "reason": "The test runs a repository script with the current interpreter and fixture arguments as a list without invoking a shell.",
+    "owner": "naming-history-fix",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/naming/tests/test_check_new_names.py",
+    "code": "process = subprocess.run(",
+    "statementSha256": "886873088f347bafd1e6192821d77df1a40653657d4f504dde80cbb5ba831f52",
+    "reason": "The test runs the naming gate script with the current interpreter and no further arguments, as a list without a shell. The gate then scans the real repository.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3724,8 +3778,8 @@
   {
     "rule": "B603",
     "file": "dev/naming/tests/test_scan_root.py",
-    "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"add\", relative], check=True)",
-    "statementSha256": "cc66c722942d8b040545cf726f9456d2ec69f6c8ae4fd5e4b84788fc533879b8",
+    "code": "subprocess.run([\"git\", \"init\", \"-q\", \"-b\", \"main\", str(self.root)], check=True)",
+    "statementSha256": "27f9340d13b79988ac1d48afa3a38b289fff18d68d4e0be1e1017ab105c8efde",
     "reason": "The test itself supplies the Git arguments for its own temporary repository and passes them as a list without invoking a shell.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
@@ -3733,8 +3787,8 @@
   {
     "rule": "B603",
     "file": "dev/naming/tests/test_scan_root.py",
-    "code": "subprocess.run([\"git\", \"init\", \"-q\", \"-b\", \"main\", str(self.root)], check=True)",
-    "statementSha256": "27f9340d13b79988ac1d48afa3a38b289fff18d68d4e0be1e1017ab105c8efde",
+    "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"add\", relative], check=True)",
+    "statementSha256": "cc66c722942d8b040545cf726f9456d2ec69f6c8ae4fd5e4b84788fc533879b8",
     "reason": "The test itself supplies the Git arguments for its own temporary repository and passes them as a list without invoking a shell.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
@@ -3760,6 +3814,15 @@
   {
     "rule": "B603",
     "file": "dev/tests/test_ci_workflow.py",
+    "code": "subprocess.run(",
+    "statementSha256": "65b98b5bfa027511b2349befb6c30bc2f274dedd141ebb44a874a0f97c306fde",
+    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "026b0beacf42a94bb5e07a1870c45bdb3b79726fe011eb266d976af3e5982117",
     "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. It passes the runner's full environment and adds a RESULTS value that the test itself builds from fixed job results.",
@@ -3776,22 +3839,13 @@
     "ignoreUntil": "2027-02-27"
   },
   {
-    "rule": "B603",
-    "file": "dev/tests/test_ci_workflow.py",
-    "code": "subprocess.run(",
-    "statementSha256": "65b98b5bfa027511b2349befb6c30bc2f274dedd141ebb44a874a0f97c306fde",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
-    "owner": "ci-gates",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
     "rule": "B607",
     "file": "dev/ai_readiness/test_gate.py",
-    "code": "subprocess.run([\"git\", \"-C\", str(self.repository), \"add\", \".\"], check=True)",
-    "statementSha256": "9120967294673af1c68a8ed9ec98109f1cc78d8a04f22b8a9cbf17f90ed5589e",
+    "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"init\", \"--quiet\"], check=True)",
+    "statementSha256": "dfae8f86b3d9a507ded20a504486e517f9f492f732647a1bebc176c1d1cddc3a",
     "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
     "owner": "ai-readiness-gate",
-    "ignoreUntil": "2027-02-22"
+    "ignoreUntil": "2027-02-27"
   },
   {
     "rule": "B607",
@@ -3803,13 +3857,22 @@
     "ignoreUntil": "2027-02-27"
   },
   {
+    "rule": "B603",
+    "file": "dev/ai_readiness/test_gate.py",
+    "code": "subprocess.run([\"git\", \"-C\", str(self.repository), \"add\", \".\"], check=True)",
+    "statementSha256": "9120967294673af1c68a8ed9ec98109f1cc78d8a04f22b8a9cbf17f90ed5589e",
+    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
+    "owner": "ai-readiness-gate",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
     "rule": "B607",
     "file": "dev/ai_readiness/test_gate.py",
-    "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"init\", \"--quiet\"], check=True)",
-    "statementSha256": "dfae8f86b3d9a507ded20a504486e517f9f492f732647a1bebc176c1d1cddc3a",
+    "code": "subprocess.run([\"git\", \"-C\", str(self.repository), \"add\", \".\"], check=True)",
+    "statementSha256": "9120967294673af1c68a8ed9ec98109f1cc78d8a04f22b8a9cbf17f90ed5589e",
     "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
     "owner": "ai-readiness-gate",
-    "ignoreUntil": "2027-02-27"
+    "ignoreUntil": "2027-02-22"
   },
   {
     "rule": "B607",
@@ -3859,8 +3922,8 @@
   {
     "rule": "B607",
     "file": "dev/naming/tests/test_scan_root.py",
-    "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"add\", relative], check=True)",
-    "statementSha256": "cc66c722942d8b040545cf726f9456d2ec69f6c8ae4fd5e4b84788fc533879b8",
+    "code": "subprocess.run([\"git\", \"init\", \"-q\", \"-b\", \"main\", str(self.root)], check=True)",
+    "statementSha256": "27f9340d13b79988ac1d48afa3a38b289fff18d68d4e0be1e1017ab105c8efde",
     "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
@@ -3868,8 +3931,8 @@
   {
     "rule": "B607",
     "file": "dev/naming/tests/test_scan_root.py",
-    "code": "subprocess.run([\"git\", \"init\", \"-q\", \"-b\", \"main\", str(self.root)], check=True)",
-    "statementSha256": "27f9340d13b79988ac1d48afa3a38b289fff18d68d4e0be1e1017ab105c8efde",
+    "code": "subprocess.run([\"git\", \"-C\", str(self.root), \"add\", relative], check=True)",
+    "statementSha256": "cc66c722942d8b040545cf726f9456d2ec69f6c8ae4fd5e4b84788fc533879b8",
     "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
@@ -3895,6 +3958,15 @@
   {
     "rule": "B607",
     "file": "dev/tests/test_ci_workflow.py",
+    "code": "subprocess.run(",
+    "statementSha256": "65b98b5bfa027511b2349befb6c30bc2f274dedd141ebb44a874a0f97c306fde",
+    "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "026b0beacf42a94bb5e07a1870c45bdb3b79726fe011eb266d976af3e5982117",
     "reason": "The test starts Bash through the runner PATH to run a CI step script from the repository.",
@@ -3907,15 +3979,6 @@
     "code": "run = subprocess.run(",
     "statementSha256": "f47ec5fdabb64657e748975347471ee3c47ec801da5293ab5f4b7361c59dcfd4",
     "reason": "The test starts Bash through the runner PATH to run a CI step script from the repository.",
-    "owner": "ci-gates",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
-    "rule": "B607",
-    "file": "dev/tests/test_ci_workflow.py",
-    "code": "subprocess.run(",
-    "statementSha256": "65b98b5bfa027511b2349befb6c30bc2f274dedd141ebb44a874a0f97c306fde",
-    "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -3938,29 +4001,11 @@
     "ignoreUntil": "2027-02-27"
   },
   {
-    "rule": "B607",
-    "file": "dev/press/test_frappe_version.py",
-    "code": "subprocess.run([\"bash\", \"-n\", str(install_path)], check=True, capture_output=True, text=True)",
-    "statementSha256": "a4ab397535ceb254a6ef45bb6ab12ffbe56486fde7c79ca34c4fab1bef3afd05",
-    "reason": "The test starts Bash through the test runner PATH to syntax-check the repository's own install.sh.",
-    "owner": "press-tr",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
     "rule": "B603",
     "file": "dev/press/test_frappe_version.py",
     "code": "container = subprocess.run(",
     "statementSha256": "86531eb648dc7badc8e173c6bda59f9c80ceea1065cf0faeda3350a4e5dfd87c",
     "reason": "The live-bench test lists containers through the Docker CLI with separate arguments and no shell. The context comes from a fixed two-entry table and the project name comes from the operator's PRESS_TEST_COMPOSE_PROJECT variable. The test is skipped unless the operator sets that variable.",
-    "owner": "press-tr",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
-    "rule": "B607",
-    "file": "dev/press/test_frappe_version.py",
-    "code": "container = subprocess.run(",
-    "statementSha256": "86531eb648dc7badc8e173c6bda59f9c80ceea1065cf0faeda3350a4e5dfd87c",
-    "reason": "The live-bench test starts the Docker CLI through the operator's PATH. The test is skipped unless the operator sets PRESS_TEST_COMPOSE_PROJECT.",
     "owner": "press-tr",
     "ignoreUntil": "2027-02-27"
   },
@@ -3976,10 +4021,190 @@
   {
     "rule": "B607",
     "file": "dev/press/test_frappe_version.py",
+    "code": "subprocess.run([\"bash\", \"-n\", str(install_path)], check=True, capture_output=True, text=True)",
+    "statementSha256": "a4ab397535ceb254a6ef45bb6ab12ffbe56486fde7c79ca34c4fab1bef3afd05",
+    "reason": "The test starts Bash through the test runner PATH to syntax-check the repository's own install.sh.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/press/test_frappe_version.py",
+    "code": "container = subprocess.run(",
+    "statementSha256": "86531eb648dc7badc8e173c6bda59f9c80ceea1065cf0faeda3350a4e5dfd87c",
+    "reason": "The live-bench test starts the Docker CLI through the operator's PATH. The test is skipped unless the operator sets PRESS_TEST_COMPOSE_PROJECT.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/press/test_frappe_version.py",
     "code": "version = subprocess.run(",
     "statementSha256": "b5894d6e92d3cc4e3006413111783fbd0518f78bd6cfe4a3be2be2b65417297b",
     "reason": "The live-bench test starts the Docker CLI through the operator's PATH. The test is skipped unless the operator sets PRESS_TEST_COMPOSE_PROJECT.",
     "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_repo_layout.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test-only subprocess import for read-only Git queries over tracked files (AJA-1587, AJA-2812).",
+    "owner": "deploy",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_repo_layout.py",
+    "code": "return subprocess.run(command, capture_output=True, text=True, check=False)",
+    "statementSha256": "44a1afa04c6bbcbbf8f5cef0eb4e30c4d6690ddd16a714c3dbd690b34c933102",
+    "reason": "Fixed read-only Git queries (grep and ls-files) read tracked files as a list without a shell. The arguments are constants of this test and the path comes from the checked-out test location; Git resolves through the trusted test runner PATH.",
+    "owner": "deploy",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B106",
+    "file": "dev/tests/test_ai_service.py",
+    "code": "MARIADB_ROOT_PASSWORD=\"synthetic-test-only\",",
+    "statementSha256": "3cefe5169e5f81413fc65a5bb70d24ba72d1ad9adf66f9bb44ca57f8d6ff0a5a",
+    "reason": "Synthetic test-only placeholder passed to the Compose config reader; it is not a real credential and the rendered config never leaves the test (G-83).",
+    "owner": "ai-service",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_ai_service.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "ai-service",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ai_service.py",
+    "code": "return subprocess.run(probe, capture_output=True, check=False).returncode == 0",
+    "statementSha256": "b126303b3011b3cc855513958adee4bb182650d8ef90161ed1d3d6385bd63c68",
+    "reason": "Fixed probe `docker context inspect colima-factory` as an argument list without a shell; it only checks whether the local Colima context exists (G-83).",
+    "owner": "ai-service",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ai_service.py",
+    "code": "render_process = subprocess.run(",
+    "statementSha256": "3cefe5169e5f81413fc65a5bb70d24ba72d1ad9adf66f9bb44ca57f8d6ff0a5a",
+    "reason": "Runs `docker compose config` on the repository's dev/ai-service/compose.yaml with constant flags and no shell; the environment adds only synthetic test values (G-83).",
+    "owner": "ai-service",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_ai_service.py",
+    "code": "render_process = subprocess.run(",
+    "statementSha256": "3cefe5169e5f81413fc65a5bb70d24ba72d1ad9adf66f9bb44ca57f8d6ff0a5a",
+    "reason": "Docker resolves through the trusted test runner PATH; the test skips when docker or the colima-factory context is missing (G-83).",
+    "owner": "ai-service",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "return subprocess.run(command, input=script, capture_output=True, text=True, timeout=300)",
+    "statementSha256": "2ce9df15c5a10c45654dc1a57138826cfe22fe5433e4d94ac0c6332930275731",
+    "reason": "Runs bash with a constant -c script that sources dev/security/container-settings and starts the digest-pinned gitleaks image; the test script reaches it on stdin, not in argv (G-112).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "subprocess.run([\"git\", \"init\", \"--quiet\", str(root)], check=True)",
+    "statementSha256": "5df4b0f51609a703b4d2c8baab204ac260ecb5a2c0b3fbbdc0e020d3057c65b8",
+    "reason": "Fixed `git init` on a private temporary directory as an argument list without a shell (G-112).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "subprocess.run([*config, \"core.hooksPath\", str(guard)], check=True)",
+    "statementSha256": "67c03e1f61380a4962a135538ff68694c04e7d89721336a5b0abaf96d20261fd",
+    "reason": "Fixed `git config --local core.hooksPath` on the temporary test repository; the value is the test's own temporary guard directory (G-112).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "return subprocess.run([str(INSTALL_HOOK)], cwd=root, capture_output=True, text=True, timeout=60)",
+    "statementSha256": "062f79b00ec2ca9f5942fb73e0a4511656c08a5b3db001322656c7f39b23eed5",
+    "reason": "Runs the repository's dev/bin/install-secret-hook with no arguments and no shell inside a temporary Git repository (G-112).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "hooks_path = subprocess.run(",
+    "statementSha256": "7ef51a53be2b5de9a26cdd62fa8e8b57d512af21483d8c3aa9a49cf5bf6457fa",
+    "reason": "Read-only `git config core.hooksPath` on the temporary test repository as an argument list without a shell (G-112).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "tracked = subprocess.run(",
+    "statementSha256": "4cc4e1e2f779e3854ab9d42b51d489acc3564b2dbc9b997a1b9a6045d98c69cf",
+    "reason": "Read-only `git grep` for the fixed age key prefix over tracked files of this checkout, as an argument list without a shell (G-112).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "status_run = subprocess.run(",
+    "statementSha256": "8d2fc0ebdf245253f5cc739cd2cbc4fcdd392e0fa49ef1f36d75d0c0716a7910",
+    "reason": "Runs the sops binary found by shutil.which with fixed `filestatus` flags on the repository's encrypted example file; no shell and no decryption (G-112).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "subprocess.run([\"git\", \"init\", \"--quiet\", str(root)], check=True)",
+    "statementSha256": "5df4b0f51609a703b4d2c8baab204ac260ecb5a2c0b3fbbdc0e020d3057c65b8",
+    "reason": "Git resolves through the trusted test runner PATH; the call only creates a temporary test repository (G-112).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "hooks_path = subprocess.run(",
+    "statementSha256": "7ef51a53be2b5de9a26cdd62fa8e8b57d512af21483d8c3aa9a49cf5bf6457fa",
+    "reason": "Git resolves through the trusted test runner PATH; the call only reads a setting of the temporary test repository (G-112).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "tracked = subprocess.run(",
+    "statementSha256": "4cc4e1e2f779e3854ab9d42b51d489acc3564b2dbc9b997a1b9a6045d98c69cf",
+    "reason": "Git resolves through the trusted test runner PATH; the call only reads tracked files (G-112).",
+    "owner": "secret-hygiene",
     "ignoreUntil": "2027-02-27"
   }
 ]

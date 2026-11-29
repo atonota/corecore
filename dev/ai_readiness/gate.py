@@ -428,7 +428,52 @@ def naming_findings(root: Path) -> list[Finding] | None:
         return [Finding(relative, 1, "naming", "Naming checker could not complete.")]
 
 
-def hook_checks(path, tree, bindings, emit):
+# The only approved scheduler_events registration. Decision: 25 November 2026 (AJA-600, G-10).
+# Reason: the product's own Frappe scheduler fetches the Turkish lira rate once a day; no system
+# cron is involved. The entry names one hooks file, one event and one exact function. Every other
+# scheduler_events registration stays forbidden. SecOps review of this entry is required.
+SCHEDULER_EXCEPTION = ("apps/press_tr/press_tr/hooks.py", "daily", "press_tr.exchange_rates.update_rate")
+if not METHOD_PATH.fullmatch(SCHEDULER_EXCEPTION[2]):
+    raise SystemExit("SCHEDULER_EXCEPTION must name one exact function.")
+
+
+def approved_scheduler(relative, tree):
+    """Accept only the exact literal declaration named by SCHEDULER_EXCEPTION."""
+    hooks, event, function = SCHEDULER_EXCEPTION
+    if relative != hooks:
+        return False
+    declarations = [
+        statement
+        for statement in tree.body
+        if isinstance(statement, ast.Assign)
+        and len(statement.targets) == 1
+        and isinstance(statement.targets[0], ast.Name)
+        and statement.targets[0].id == "scheduler_events"
+    ]
+    if len(declarations) != 1:
+        return False
+    target = declarations[0].targets[0]
+    if any(
+        node is not target and "scheduler_events" in node_names(node)
+        or isinstance(node, ast.Attribute) and node.attr == "scheduler_events"
+        for node in ast.walk(tree)
+    ):
+        return False
+    events = declarations[0].value
+    if not isinstance(events, ast.Dict) or len(events.keys) != 1:
+        return False
+    key, jobs = events.keys[0], events.values[0]
+    return (
+        isinstance(key, ast.Constant)
+        and key.value == event
+        and isinstance(jobs, (ast.List, ast.Tuple))
+        and len(jobs.elts) == 1
+        and isinstance(jobs.elts[0], ast.Constant)
+        and jobs.elts[0].value == function
+    )
+
+
+def hook_checks(path, tree, bindings, emit, relative=None):
     for line in opaque_hook_lines(tree):
         emit(
             path, line, "hook-dynamic", "Use explicit hook declarations instead of dynamic namespace changes."
@@ -436,13 +481,14 @@ def hook_checks(path, tree, bindings, emit):
     for name, line in invalid_hook_uses(tree):
         emit(path, line, HOOK_RULES[name], f"{name} must use one direct top-level assignment.")
 
-    if "scheduler_events" in bindings or any(
+    scheduler = "scheduler_events" in bindings or any(
         isinstance(item, ast.Name)
         and isinstance(item.ctx, ast.Store)
         and item.id == "scheduler_events"
         or any(alias == "scheduler_events" for alias, _ in imports(item, "hooks"))
         for item in ast.walk(tree)
-    ):
+    )
+    if scheduler and not approved_scheduler(relative, tree):
         emit(path, 1, "scheduler", "Scheduler registration is forbidden.")
 
     registrations = {}
@@ -927,7 +973,7 @@ def scan(root, commit_base=None, frappe_root=None):
         provider_checks(path, tree, package, aliases, bindings, providers, emit)
         sources[module] = path, source, tree, aliases, bindings, package
         if path.name == "hooks.py":
-            hook_tools, hook_overrides = hook_checks(path, tree, bindings, emit)
+            hook_tools, hook_overrides = hook_checks(path, tree, bindings, emit, path.relative_to(root).as_posix())
             registered.update(hook_tools)
             for public, candidates in hook_overrides.items():
                 overrides[public] = candidates[-1]
