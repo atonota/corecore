@@ -22,7 +22,7 @@ Bir koşul eksikse PO işi kapatmaz. PO eksik kanıtı veya düzeltmeyi ilgili k
 
 ## Birleştirme
 
-PR, bir dalı ana dala katma isteğidir. ProPR, PR'ları birleştiren araçtır. CI, GitHub'da kendiliğinden koşan testlerdir.
+PR, bir dalı ana dala katma isteğidir. ProPR, PR'ları inceleyen uygulamadır. Bu depoda ProPR yalnız inceleme yapar. CI, GitHub'da kendiliğinden koşan testlerdir.
 
 Bir dal şu sırayla ana dala girer:
 
@@ -32,14 +32,21 @@ Bir dal şu sırayla ana dala girer:
 4. ProPR PR'ı inceler. Geliştirici ProPR bulgularını düzeltir. Ayrıntı aşağıdaki bölümdedir.
 5. QA PR'ı dener.
 6. QA geçince Committer PR'ı inceler ve `auto-merge` etiketini koyar. Committer göreve “birleştirmeye hazır” yazar.
-7. ProPR, PR'ı birleştirir.
+7. Committer karar betiğini çalıştırır. Betik tek bir karar ve rol yazar.
 
-İki yasak vardır:
+Yalnız Committer birleştirir. Committer karar betiğinin yazdığı komutu aynen çalıştırır. Betiği şu komutla çalıştırın:
+
+```bash
+python3 -I /Users/w6x/Documents/metaops/birlestirme/pr_karar.py <sahip/depo> --pr <numara>
+```
+
+Şu kurallar da geçerlidir:
 
 - Hiçbir ajan `main` dalına doğrudan push etmez.
-- Hiçbir ajan PR'ı GitHub düğmesiyle ya da `gh pr merge` ile birleştirmez.
+- Betik "dalı güncelle" derse dal yerelde `git merge origin/main` ile güncellenir. GitHub'ın "Update branch" düğmesi kullanılmaz.
+- Betik karar veremezse PR "Team SAFe RTE" ajanına gider.
 
-Kaynak: müşteri kararı, 27 Kasım 2026 Cuma (AJA-1548).
+Bu bölüm `kurallar.md` 1.0.2 sürümünden gelir. Kullanıcı kuralları 29 Kasım 2026 Pazar günü onayladı. Ayrıntı [inceleme şablonundadır](review-template.md).
 
 ## QA'dan önce ProPR incelemesi
 
@@ -74,7 +81,7 @@ Bir listede “uygun değil” veya “denetlenmedi” varsa dal birleşmez. Eks
 
 Bu örnek gerçek bir teslimin kanıtı değildir. Örnekte geliştirici kayıt güncelleme testinin geçtiğini yazar. Ancak QA yorumunda G-4 satırı yoktur.
 
-G-4, [Python kuralları](frappe-python-standartlari.md) dosyasında tanımlıdır. Bu kural izin denetimini atlayan kullanımları sınırlar. PO kuralın incelendiğini doğrulayamadığı için işi kapatmaz.
+G-4, Frappe içindeki Python kodunun kuralıdır. Kuralın kaynağı [görev şablonunda](task-template.md) yazılıdır. Bu kural izin denetimini atlayan kullanımları sınırlar. PO kuralın incelendiğini doğrulayamadığı için işi kapatmaz.
 
 QA ve Committer G-4 uyumunu kanıtıyla kendi yorumlarına yazar. Diğer koşullar da sağlanırsa PO işi “Bitti” yapar.
 
