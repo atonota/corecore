@@ -836,8 +836,8 @@ class ChunkDispatchTests(unittest.TestCase):
 
 		def set_value(doctype, name, values, *rest, **kwargs):
 			target = job if doctype == large_file.JOB else store[name]
-			for key, value in values.items():
-				setattr(target, key, value)
+			for key, field_value in values.items():
+				setattr(target, key, field_value)
 
 		def lock_row(doctype, name, fields):
 			if doctype == "PLT AI Account":
