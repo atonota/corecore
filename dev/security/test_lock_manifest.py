@@ -22,10 +22,10 @@ def manifests():
 
 
 def digest(paths):
-    value = hashlib.sha256()
+    manifest_hash = hashlib.sha256()
     for path in paths:
-        value.update(path.encode() + b"\0" + (REPO / path[len(PREFIX):]).read_bytes() + b"\0")
-    return value.hexdigest()
+        manifest_hash.update(path.encode() + b"\0" + (REPO / path[len(PREFIX):]).read_bytes() + b"\0")
+    return manifest_hash.hexdigest()
 
 
 class LockManifestTest(unittest.TestCase):
@@ -34,7 +34,9 @@ class LockManifestTest(unittest.TestCase):
         self.assertTrue(paths, "No tracked pyproject.toml files.")
         expected = f"# Manifest SHA256: {digest(paths)}"
         self.assertIn(expected, LOCK.read_text().splitlines(),
-                      "Python lock is stale. Regenerate it with dev/security/compile-lock.")
+                      "Python lock is stale. scans.py and compile-lock expect the old monorepo layout, "
+                      "so they do not work here. Update the pins for the changed pyproject.toml files, "
+                      f"then put this line in {LOCK.relative_to(REPO)}: {expected}")
 
 
 if __name__ == "__main__":
