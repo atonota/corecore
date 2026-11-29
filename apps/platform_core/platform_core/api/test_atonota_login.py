@@ -237,7 +237,8 @@ class TestAtonotaLoginEndpoints(IntegrationTestCase):
 		before = self.counts()
 		for plan in ("starter", "growth"):
 			with self.subTest(plan=plan):
-				self.assert_refused(self.open_plan(MEMBER, {"plan": plan}), "denied")
+				# The exact reason is checked. A plain "denied" would also pass for `unknown-plan`.
+				self.assert_refused(self.open_plan(MEMBER, {"plan": plan}), "(denied: payment-card)")
 		self.assertEqual(self.counts(), before)
 		self.assertEqual(owner_tasks(), [])
 
