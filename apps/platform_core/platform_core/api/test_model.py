@@ -3,6 +3,7 @@
 import json
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from io import BytesIO
 from threading import Event
 from time import time
@@ -895,7 +896,8 @@ class TestModelHTTP(unittest.TestCase):
 		self.assertEqual(log.user, self.fixture["users"]["manager"])
 		self.assertEqual((log.model, log.route, log.result), (model, self.fixture["role_route"], "success"))
 		self.assertEqual((log.input_tokens, log.output_tokens), (4, 3))
-		self.assertEqual((log.cost_known, str(log.cost), log.currency), (1, "0.01", "USD"))
+		self.assertEqual((log.cost_known, log.currency), (1, "USD"))
+		self.assertEqual(Decimal(str(log.cost)), Decimal("0.01"))
 
 	def _complete_concurrently(self, *, budget, expected_second_status):
 		account = self.fixture["second_account"]

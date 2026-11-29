@@ -2,6 +2,7 @@
 
 import json
 from inspect import signature
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -370,7 +371,13 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			**personal_fields,
 		)
 		historical.db_insert()
-		other = frappe.get_doc(doctype="Employee", name=f"{suffix}-other", **personal_fields)
+		other_user = f"retention-other-{suffix}@example.test"
+		frappe.get_doc(
+			doctype="User", email=other_user, first_name="Other", last_name="Employee", send_welcome_email=0
+		).insert()
+		other = frappe.get_doc(
+			doctype="Employee", name=f"{suffix}-other", user_id=other_user, **personal_fields
+		)
 		other.db_insert()
 		application = frappe.get_doc(
 			doctype="Leave Application",
@@ -394,6 +401,8 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		)
 		self.assertEqual(len(files), 1)
 		export = frappe.get_doc("File", files[0])
+		# The rollback removes the File row only. Remove the written file as well.
+		self.addCleanup(Path(export.get_full_path()).unlink, missing_ok=True)
 		self.assertEqual((export.owner, export.is_private), (user, 1))
 		employees = {record["name"]: record for record in json.loads(export.get_content())["Employee"]}
 		self.assertEqual(set(employees), {employee.name, historical.name})
@@ -438,6 +447,7 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		other.reload()
 		self.assertEqual(other.employee_name, personal_fields["employee_name"])
 		self.assertEqual(other.personal_email, personal_fields["personal_email"])
+		self.assertEqual(other.user_id, other_user)
 		application.reload()
 		self.assertEqual(application.employee, employee.name)
 		self.assertEqual(application.employee_name, personal_fields["employee_name"])
