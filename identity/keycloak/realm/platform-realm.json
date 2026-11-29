@@ -1038,6 +1038,38 @@
       ]
     },
     {
+      "clientId": "press-invite-preview",
+      "name": "Press invitation preview",
+      "description": "Press previews team invitations at identity-sync with this client (AJA-3546). Service account only. identity-sync lists it in IDENTITY_SYNC_PREVIEW_AZP and nowhere else.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${ATONOTA_PRESS_INVITE_PREVIEW_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "consentRequired": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "use.refresh.tokens": "false",
+        "client_credentials.use_refresh_token": "false",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false"
+      },
+      "defaultClientScopes": [
+        "roles",
+        "service_account",
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "aud-identity-sync"
+      ]
+    },
+    {
       "clientId": "site-ops",
       "name": "Operations site",
       "description": "Operations site (G-77). Confidential browser client: authorization code with PKCE S256, exact redirect (G-144). Employee session limits (O-25).",
