@@ -58,27 +58,27 @@ def contract_paths(directory):
     return sorted(path for path in directory.iterdir() if path.suffix in {".yaml", ".yml", ".json"})
 
 
-def valid_security(value):
-    return isinstance(value, list) and all(
-        isinstance(item, dict)
-        and bool(item)
+def valid_security(security):
+    return isinstance(security, list) and all(
+        isinstance(requirement, dict)
+        and bool(requirement)
         and all(
             isinstance(name, str)
             and bool(name.strip())
             and isinstance(scopes, list)
             and all(isinstance(scope, str) for scope in scopes)
-            for name, scopes in item.items()
+            for name, scopes in requirement.items()
         )
-        for item in value
+        for requirement in security
     )
 
 
-def yaml_security(value, children):
-    if value == "[]" and not children:
+def yaml_security(inline_text, children):
+    if inline_text == "[]" and not children:
         return True
-    if value:
+    if inline_text:
         # The existing contracts use this one-scheme flow form; fail closed for unsupported forms.
-        return bool(re.fullmatch(r"\[\{[A-Za-z][\w-]*: \[\]\}\]", value)) and not children
+        return bool(re.fullmatch(r"\[\{[A-Za-z][\w-]*: \[\]\}\]", inline_text)) and not children
     return bool(children) and children[0][1].lstrip().startswith("- ") and all(
         re.fullmatch(r"(?:-\s+)?[A-Za-z][\w-]*:\s*\[\]", text.strip()) for _, text in children
     )
@@ -90,13 +90,13 @@ def documented_error(response):
     return any(isinstance(response.get(key), str) and response[key].strip() for key in ("description", "$ref"))
 
 
-def yaml_error(value, children):
-    if value:
+def yaml_error(inline_text, children):
+    if inline_text:
         # Inline response references are common in the mobile contract.
-        if re.search(r"\$ref:\s*['\"]#/components/responses/[^'\"]+['\"]", value):
+        if re.search(r"\$ref:\s*['\"]#/components/responses/[^'\"]+['\"]", inline_text):
             return True
         # The AI contract writes one-line flow maps with a non-empty description.
-        match = re.fullmatch(r"\{description:\s*(.*)\}", value.strip())
+        match = re.fullmatch(r"\{description:\s*(.*)\}", inline_text.strip())
         return bool(match) and match.group(1).strip() not in {"", '""', "''"}
     return any(
         key in {"description", "$ref"} and yaml_text(text, nested, line)
@@ -131,23 +131,23 @@ class CallRegistryTests(unittest.TestCase):
                     self.assertTrue(all(errors), "Every declared error needs a description or response reference")
 
     def test_registry_rejects_empty_policy_and_error_metadata(self):
-        for value in (None, {}, "", [None], [{}], [{"session": None}]):
-            with self.subTest(security=value):
-                self.assertFalse(valid_security(value))
+        for invalid_security in (None, {}, "", [None], [{}], [{"session": None}]):
+            with self.subTest(security=invalid_security):
+                self.assertFalse(valid_security(invalid_security))
         self.assertTrue(valid_security([]))
         self.assertTrue(valid_security([{"session": []}]))
-        for value in ("", "null", "{}", "[{}]", "false"):
-            with self.subTest(yaml_security=value):
-                self.assertFalse(yaml_security(value, []))
-        for value in (None, {}, {"description": ""}, {"$ref": ""}):
-            with self.subTest(error=value):
-                self.assertFalse(documented_error(value))
+        for invalid_inline_security in ("", "null", "{}", "[{}]", "false"):
+            with self.subTest(yaml_security=invalid_inline_security):
+                self.assertFalse(yaml_security(invalid_inline_security, []))
+        for undocumented_error in (None, {}, {"description": ""}, {"$ref": ""}):
+            with self.subTest(error=undocumented_error):
+                self.assertFalse(documented_error(undocumented_error))
         self.assertFalse(yaml_error("{}", []))
         self.assertFalse(yaml_error("", []))
         self.assertFalse(yaml_error("", [(1, 'description: ""')]))
-        for value in ('{description: ""}', "{description: ''}", "{description: }", "{summary: Missing}"):
-            with self.subTest(yaml_error=value):
-                self.assertFalse(yaml_error(value, []))
+        for invalid_inline_error in ('{description: ""}', "{description: ''}", "{description: }", "{summary: Missing}"):
+            with self.subTest(yaml_error=invalid_inline_error):
+                self.assertFalse(yaml_error(invalid_inline_error, []))
         self.assertTrue(yaml_error("{description: Unknown method or unknown tool.}", []))
         self.assertTrue(yaml_error('{description: "The proposal does not exist."}', []))
 
@@ -237,7 +237,7 @@ class CallRegistryTests(unittest.TestCase):
             for number, line in enumerate(source.splitlines(), 1)
             if line.strip() and not line.lstrip().startswith("#") and line not in {"---", "..."}
         ]
-        document = {key: (value, line, children) for key, value, line, children in yaml_entries(lines)}
+        document = {key: (inline_text, line, children) for key, inline_text, line, children in yaml_entries(lines)}
         for route, _value, line, methods in yaml_entries(document["paths"][2]):
             name = method_path(route, line)
             if not name:
@@ -245,15 +245,15 @@ class CallRegistryTests(unittest.TestCase):
             for method, _value, _line, properties in yaml_entries(methods):
                 if method not in HTTP_METHODS:
                     continue
-                fields = {key: (value, line, children) for key, value, line, children in yaml_entries(properties)}
+                fields = {key: (inline_text, line, children) for key, inline_text, line, children in yaml_entries(properties)}
                 security = fields.get("security", document.get("security", ("null", 1, [])))
                 yield (
                     name,
                     method,
                     yaml_security(security[0], security[2]),
                     [
-                        yaml_error(value, children)
-                        for code, value, _, children in yaml_entries(fields.get("responses", ("", 1, []))[2])
+                        yaml_error(inline_text, children)
+                        for code, inline_text, _, children in yaml_entries(fields.get("responses", ("", 1, []))[2])
                         if code.startswith(("4", "5"))
                     ],
                     security[0] == "[]" and not security[2],
@@ -271,14 +271,14 @@ class CallRegistryTests(unittest.TestCase):
 
     def test_unregistered_custom_call_fails_the_public_gate(self):
         case = self.fixture()
-        result = case.run_gate("--json")
-        self.assertEqual(result.returncode, 1, result.stderr)
-        findings = json.loads(result.stdout)["findings"]
+        gate_run = case.run_gate("--json")
+        self.assertEqual(gate_run.returncode, 1, gate_run.stderr)
+        findings = json.loads(gate_run.stdout)["findings"]
         self.assertTrue(
             any(
-                item["rule"] == "endpoint"
-                and item["message"] == "Missing OpenAPI operation for sample_app.api.run."
-                for item in findings
+                finding["rule"] == "endpoint"
+                and finding["message"] == "Missing OpenAPI operation for sample_app.api.run."
+                for finding in findings
             ),
             findings,
         )
@@ -290,9 +290,9 @@ class CallRegistryTests(unittest.TestCase):
     def test_contract_for_a_different_call_does_not_register_the_missing_call(self):
         case = self.fixture()
         case.write_contract(function="different_call")
-        result = case.run_gate("--json")
-        self.assertEqual(result.returncode, 1, result.stderr)
-        messages = {item["message"] for item in json.loads(result.stdout)["findings"]}
+        gate_run = case.run_gate("--json")
+        self.assertEqual(gate_run.returncode, 1, gate_run.stderr)
+        messages = {finding["message"] for finding in json.loads(gate_run.stdout)["findings"]}
         self.assertIn("Missing OpenAPI operation for sample_app.api.run.", messages)
         self.assertIn("No whitelisted function for sample_app.api.different_call.", messages)
 

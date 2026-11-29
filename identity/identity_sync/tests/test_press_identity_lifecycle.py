@@ -90,8 +90,8 @@ class PressIdentityLifecycleTest(unittest.TestCase):
         self,
     ) -> None:
         self.invite_routes(existing=False)
-        result = self.invite()
-        self.assertEqual(result.subject, fakes.SUBJECT)
+        invitation = self.invite()
+        self.assertEqual(invitation.subject, fakes.SUBJECT)
 
         self.stack.app.processor.handle(self.event("before-verification"))
         self.assertEqual(self.stack.press.users, {})
@@ -183,7 +183,7 @@ class PressIdentityLifecycleTest(unittest.TestCase):
         replayed = self.stack.app.processor.replay_dead_letters()
 
         self.assertEqual(
-            [(identifier, result.status) for identifier, result in replayed],
+            [(identifier, replay_outcome.status) for identifier, replay_outcome in replayed],
             [(change.id, "processed")],
         )
         self.assertEqual(self.stack.app.store.dead_letters(), [])
