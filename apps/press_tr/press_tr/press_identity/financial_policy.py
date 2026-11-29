@@ -115,16 +115,24 @@ def file_parents(names: list[str]) -> set[str]:
 	return {parent} if isinstance(parent, str) else set()
 
 
-def document_types(payload, depth: int = 0) -> set[str]:
+def parsed(payload, depth: int):
+	"""Decodes a JSON document parameter. Text that is not JSON stays text."""
 	if depth > MAX_DOCUMENT_DEPTH:
 		deny()
-	if isinstance(payload, str):
-		if not payload.lstrip().startswith(("{", "[")):
-			return set()
+	if isinstance(payload, str) and payload.lstrip().startswith(("{", "[")):
 		try:
-			payload = json.loads(payload)
-		except ValueError, RecursionError:
+			return json.loads(payload)
+		except RecursionError:
 			deny()
+		except ValueError:
+			# AJA-3485: a free text field can hold "[draft]". Frappe decodes with the same json.loads,
+			# so text that fails here never reaches a handler as a document.
+			return payload
+	return payload
+
+
+def document_types(payload, depth: int = 0) -> set[str]:
+	payload = parsed(payload, depth)
 	if isinstance(payload, list):
 		found = set()
 		for row in payload:
@@ -159,17 +167,6 @@ def financial_tables() -> set[str]:
 		for doctype in sorted(FINANCIAL_DOCTYPES)
 		for field in frappe.get_meta(doctype).get_table_fields()
 	}
-
-
-def parsed(payload, depth: int):
-	if depth > MAX_DOCUMENT_DEPTH:
-		deny()
-	if isinstance(payload, str) and payload.lstrip().startswith(("{", "[")):
-		try:
-			return json.loads(payload)
-		except ValueError, RecursionError:
-			deny()
-	return payload
 
 
 def is_document(payload) -> bool:

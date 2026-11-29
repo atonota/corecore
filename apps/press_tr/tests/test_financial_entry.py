@@ -222,6 +222,18 @@ class FinancialEntryTest(TestCase):
 		self.policy.guard_request()
 		self.framework.throw.assert_not_called()
 
+	def test_free_text_that_looks_like_json_does_not_block_unrelated_saves(self):
+		# AJA-3485: a text field can hold "[draft]". Text that is not JSON is not a document.
+		for payload in [
+			{"doc": {"doctype": "ToDo", "data": "[draft]", "args": "{note"}},
+			{"doctype": "ToDo", "name": "fixture-todo", "fieldname": "{note", "value": "x"},
+			{"doc": '{"doctype": "ToDo", "data": "[draft]"}'},
+		]:
+			with self.subTest(payload=payload):
+				self.route("frappe.client", "save", payload=payload)
+				self.policy.guard_request()
+		self.framework.throw.assert_not_called()
+
 	def test_custom_table_field_on_financial_record_is_protected(self):
 		# AJA-3485: a Custom Field adds the table. DocField does not list it, but the meta does.
 		self.table_meta({"Invoice": ["Custom Row"]})
