@@ -178,7 +178,7 @@ class TestServerPagination(ShellHTTPFixture):
 			with self.subTest(missing=missing):
 				status, _body = self.request_collection(
 					CHILD_DOCTYPE,
-					{key: value for key, value in filters.items() if key != missing},
+					{key: filter_value for key, filter_value in filters.items() if key != missing},
 					["entry"],
 					parent=DOCTYPE,
 				)

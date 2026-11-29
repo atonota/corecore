@@ -312,7 +312,7 @@ def read_list(query: ListQuery, user: str) -> list[dict]:
 	fields = list_fields(query.fields)
 	order_by, order_fields = list_order(query.order_by, default_order)
 	check_readable(
-		meta, user, [*fields, *(item[0] for item in conditions), *order_fields], invalid_list, parent
+		meta, user, [*fields, *(condition[0] for condition in conditions), *order_fields], invalid_list, parent
 	)
 
 	return frappe.get_list(

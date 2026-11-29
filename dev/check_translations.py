@@ -60,7 +60,7 @@ def violations(path: Path) -> list[int]:
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call) or not is_message_call(node, modules, functions):
             continue
-        arguments = node.args[:1] + [item.value for item in node.keywords if item.arg in MESSAGE_KEYWORDS]
+        arguments = node.args[:1] + [keyword.value for keyword in node.keywords if keyword.arg in MESSAGE_KEYWORDS]
         if any(is_literal_text(argument) for argument in arguments):
             lines.add(node.lineno)
     return sorted(lines)
