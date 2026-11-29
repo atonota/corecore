@@ -16,12 +16,13 @@ from platform_core.identity import helpers, sign_in, sign_out
 from platform_core.identity.exceptions import InvalidRedirect
 
 EMAIL = "privacy@example.test"
-PHONE = "+905550000000"
+# Not assignable: a Turkish national number never starts with 0, so area code 000 cannot exist.
+PHONE = "+900001234567"
 IDENTITY_NUMBER = "10000000000"  # Invalid checksum: made-up data only.
 TAX_NUMBER = "0000000000"
 OPAQUE_JWT = "synthetic-jwt"  # Not a credential: the verifier is patched in tests.
 PERSONAL_VALUES = (EMAIL, PHONE, IDENTITY_NUMBER, TAX_NUMBER)
-PRIVATE_TARGET = f"/app/user/{EMAIL}?phone=%2B905550000000&identity={IDENTITY_NUMBER}&tax={TAX_NUMBER}"
+PRIVATE_TARGET = f"/app/user/{EMAIL}?phone=%2B{PHONE[1:]}&identity={IDENTITY_NUMBER}&tax={TAX_NUMBER}"
 AUTH_PARAMETERS = {
 	"client_id",
 	"redirect_uri",

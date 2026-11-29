@@ -52,8 +52,15 @@ async function expectPrivateAddresses(page: Page, navigations: string[], values:
   expect(navigations.length, 'the test must observe a real navigation').toBeGreaterThan(0);
   for (const address of [...navigations, page.url(), ...addresses]) {
     // Decode twice to catch both ordinary query encoding and an encoded nested redirect.
+    // A bare "%" makes decodeURIComponent throw. Keep the last text that decoded cleanly.
     let decoded = address;
-    for (let pass = 0; pass < 2; pass += 1) decoded = decodeURIComponent(decoded.replace(/\+/g, ' '));
+    for (let pass = 0; pass < 2; pass += 1) {
+      try {
+        decoded = decodeURIComponent(decoded.replace(/\+/g, ' '));
+      } catch {
+        break;
+      }
+    }
     for (const value of values) {
       expect(decoded.includes(value), 'personal input must not appear in a browser address or link').toBe(false);
     }
@@ -107,7 +114,8 @@ test('G-80: keyboard opens and leaves the Turkish recovery screen without a focu
 
 const personalInputs = [
   { kind: 'email', value: `privacy-${randomUUID()}@example.test` },
-  { kind: 'phone', value: '05550000000' },
+  // Not assignable: after the trunk 0, a Turkish national number never starts with 0.
+  { kind: 'phone', value: '00001234567' },
   // Deliberately invalid identity number, never a real person's data.
   { kind: 'identity-number', value: '10000000000' },
 ];
@@ -119,19 +127,24 @@ for (const input of personalInputs) {
       page.on('request', (request) => {
         if (request.isNavigationRequest()) navigations.push(request.url());
       });
+      let beforeSubmit: number;
       if (flow === 'sign-in') {
         await openLogin(page);
+        beforeSubmit = navigations.length;
         await submitPassword(page, input.value);
         await expect(page.locator('#input-error-username')).toBeVisible();
         await expect(page.locator('#username')).toHaveValue(input.value);
       } else {
         await screen('password-reset').open(page);
         await page.locator('#username').fill(input.value);
+        beforeSubmit = navigations.length;
         await page.getByRole('button', { name: 'Gönderin', exact: true }).click();
         await expect(page.locator('.pf-v5-c-alert')).toContainText('Bu adres kayıtlıysa size bir e-posta gönderdik.');
       }
-      expect(navigations.length, 'both opening and submitting the form must navigate').toBeGreaterThanOrEqual(2);
-      await expectPrivateAddresses(page, navigations, [input.value]);
+      // Opening the screen already navigates, so only requests after the submit prove the form was sent.
+      const submitted = navigations.slice(beforeSubmit);
+      expect(submitted.length, 'submitting the form must navigate').toBeGreaterThan(0);
+      await expectPrivateAddresses(page, [...navigations, ...submitted], [input.value]);
     });
   }
 }

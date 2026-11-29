@@ -43,7 +43,7 @@ tar -cf - apps/platform_core libs/oidc_verify |
     --read-only --tmpfs /tmp --entrypoint /bin/bash \
     fs-tenant-dev:<etiket> -c \
     'tar -xf - -C /tmp &&
-     PYTHONPATH=/tmp/apps/platform_core:/tmp/libs/oidc_verify \
+     PYTHONPATH=/tmp/apps/platform_core:/tmp/libs/oidc_verify/src \
      env/bin/python -B -m unittest -v platform_core.identity.tests.test_url_privacy'
 ```
 
@@ -61,12 +61,28 @@ Koşudan sonra `theme-dev.sh down` ile ortamı kapatın.
 
 Bu depoda `package.json` dosyası yoktur.
 Bu yüzden `@playwright/test` paketi ve tarayıcılar önce kurulmalıdır.
+Playwright, test klasöründe `{"type":"module"}` içeren bir `package.json` dosyası da ister.
+Bu dosyayı koşudan önce geçici olarak yazın. Koşudan sonra dosyayı silin.
+
+## Koşulan testler
+
+Testler 29 Kasım 2026 Pazar günü koştu. Kayıt AJA-2913 işindedir.
+
+| Kontrol | Durum | Ortam |
+| --- | --- | --- |
+| `test_url_privacy` | `pass`, 4 test | `fs-tenant-dev:42867` imajı, ağsız kap. Test depodaki `oidc_verify` paketini kullandı. |
+| `identity-safety.spec.ts`, `chromium-320` | `pass`, 10 test | macOS arm64, Playwright 1.64.0, 320x568 görünüm, klavye ve fare girişi. |
+| `identity-safety.spec.ts`, `webkit-desktop` | `pass`, 10 test | macOS arm64, Playwright 1.64.0, 1280x800 görünüm, klavye ve fare girişi. |
+
+Tema testi Keycloak `26.8.2` imajıyla koştu. Ortam `colima` profilinde açıldı.
+Koşudan önce `theme-dev.sh sync` komutu dalın tema dosyalarını kaba kopyaladı.
+Yerel geçiş CI geçişi değildir.
 
 ## Kalan doğrulama
 
 | Kontrol | Durum | Neden |
 | --- | --- | --- |
-| `identity-safety.spec.ts` | `not_run` | Ayrıntı AJA-74 görevinin teslim yorumundadır. |
+| `identity-safety.spec.ts`, öteki görünümler | `not_run` | Kural yerelde yalnız iki projeye izin verir. |
 | Keycloak sürüm yükseltmesi | `not_run` | İkinci sürüm tanımlı değildir. |
 | Gerçek Safari ve gerçek telefon | `not_run` | WebKit denemesi gerçek cihaz denemesi değildir. |
 | Firefox | `not_applicable` | Kullanıcı bu testleri yasakladı. |
