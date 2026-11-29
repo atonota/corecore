@@ -4044,5 +4044,149 @@
     "reason": "The live-bench test starts the Docker CLI through the operator's PATH. The test is skipped unless the operator sets PRESS_TEST_COMPOSE_PROJECT.",
     "owner": "press-tr",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "backend/dev/tests/test_ai_service.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The AI service test imports subprocess to run fixed docker context and docker compose config commands.",
+    "owner": "platform-core-yz",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/tests/test_ai_service.py",
+    "code": "return subprocess.run(probe, capture_output=True, check=False).returncode == 0",
+    "statementSha256": "b126303b3011b3cc855513958adee4bb182650d8ef90161ed1d3d6385bd63c68",
+    "reason": "The test checks the fixed colima-factory Docker context with docker context inspect. The argument list has no shell.",
+    "owner": "platform-core-yz",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/tests/test_ai_service.py",
+    "code": "render_process = subprocess.run(",
+    "statementSha256": "3cefe5169e5f81413fc65a5bb70d24ba72d1ad9adf66f9bb44ca57f8d6ff0a5a",
+    "reason": "The test renders the dev/ai-service compose file with docker compose config. It only reads configuration and starts no container.",
+    "owner": "platform-core-yz",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B607",
+    "file": "backend/dev/tests/test_ai_service.py",
+    "code": "render_process = subprocess.run(",
+    "statementSha256": "3cefe5169e5f81413fc65a5bb70d24ba72d1ad9adf66f9bb44ca57f8d6ff0a5a",
+    "reason": "The test starts the Docker CLI from the developer's PATH. The test is skipped when docker or the colima-factory context is missing.",
+    "owner": "platform-core-yz",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B106",
+    "file": "backend/dev/tests/test_ai_service.py",
+    "code": "MARIADB_ROOT_PASSWORD=\"synthetic-test-only\",",
+    "statementSha256": "3cefe5169e5f81413fc65a5bb70d24ba72d1ad9adf66f9bb44ca57f8d6ff0a5a",
+    "reason": "The value synthetic-test-only is a fake placeholder, not a real password. The test passes it only to docker compose config to render the file.",
+    "owner": "platform-core-yz",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B404",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The secret hygiene test imports subprocess to run fixed git, sops, bash and install-hook commands. No command takes user input.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "return subprocess.run(command, input=script, capture_output=True, text=True, timeout=300)",
+    "statementSha256": "2ce9df15c5a10c45654dc1a57138826cfe22fe5433e4d94ac0c6332930275731",
+    "reason": "The test runs a fixed bash script with the repository's container-settings file. The script text is built in the test from constants and a split fake key.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "subprocess.run([\"git\", \"init\", \"--quiet\", str(root)], check=True)",
+    "statementSha256": "5df4b0f51609a703b4d2c8baab204ac260ecb5a2c0b3fbbdc0e020d3057c65b8",
+    "reason": "The test runs git init on its own temporary directory. The argument list is fixed and has no shell.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B607",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "subprocess.run([\"git\", \"init\", \"--quiet\", str(root)], check=True)",
+    "statementSha256": "5df4b0f51609a703b4d2c8baab204ac260ecb5a2c0b3fbbdc0e020d3057c65b8",
+    "reason": "The test starts git from the developer's PATH, as the other repository tests do. The arguments are fixed.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "subprocess.run([*config, \"core.hooksPath\", str(guard)], check=True)",
+    "statementSha256": "67c03e1f61380a4962a135538ff68694c04e7d89721336a5b0abaf96d20261fd",
+    "reason": "The test sets core.hooksPath on its own temporary repository. The command is a fixed git config list without a shell.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "return subprocess.run([str(INSTALL_HOOK)], cwd=root, capture_output=True, text=True, timeout=60)",
+    "statementSha256": "062f79b00ec2ca9f5942fb73e0a4511656c08a5b3db001322656c7f39b23eed5",
+    "reason": "The test runs the repository's dev/bin/install-secret-hook script by its absolute path inside a temporary repository. No argument comes from input.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "hooks_path = subprocess.run(",
+    "statementSha256": "7ef51a53be2b5de9a26cdd62fa8e8b57d512af21483d8c3aa9a49cf5bf6457fa",
+    "reason": "The test reads core.hooksPath from its own temporary repository with a fixed git config command.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B607",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "hooks_path = subprocess.run(",
+    "statementSha256": "7ef51a53be2b5de9a26cdd62fa8e8b57d512af21483d8c3aa9a49cf5bf6457fa",
+    "reason": "The test starts git from the developer's PATH to read core.hooksPath. The arguments are fixed.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "tracked = subprocess.run(",
+    "statementSha256": "4cc4e1e2f779e3854ab9d42b51d489acc3564b2dbc9b997a1b9a6045d98c69cf",
+    "reason": "The test runs a fixed git grep for the AGE-SECRET-KEY-1 prefix in the backend checkout. It only reads tracked files.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B607",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "tracked = subprocess.run(",
+    "statementSha256": "4cc4e1e2f779e3854ab9d42b51d489acc3564b2dbc9b997a1b9a6045d98c69cf",
+    "reason": "The test starts git from the developer's PATH for a read-only git grep. The arguments are fixed.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B603",
+    "file": "backend/dev/tests/test_secret_hygiene.py",
+    "code": "status_run = subprocess.run(",
+    "statementSha256": "8d2fc0ebdf245253f5cc739cd2cbc4fcdd392e0fa49ef1f36d75d0c0716a7910",
+    "reason": "The test runs sops filestatus on the committed example file. The sops path comes from shutil.which and the test skips when sops is missing.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-28"
   }
 ]
