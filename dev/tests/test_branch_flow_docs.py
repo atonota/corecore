@@ -21,6 +21,8 @@ STALE = (
     re.compile(r"Orkestratör dalınızı inceler ve birleştirir"),
     re.compile(r"backend[^.\n]*GitHub'a gitmez"),
     re.compile(r"orkestratör birleştirir", re.IGNORECASE),
+    re.compile(r"Orkestratör betiği kendi dalınızda çalıştırmanızı isteyecek"),
+    re.compile(r"orkestratör değeri `enforce` yapar", re.IGNORECASE),
 )
 
 
@@ -60,6 +62,30 @@ class BranchFlowDocsTests(unittest.TestCase):
         o33 = next(line for line in text.splitlines() if line.startswith("- **O-33."))
         self.assertIn("GitHub CI", o33)
         self.assertNotIn("orkestratör kapıları", o33)
+
+    def test_record_o34_rules_skip_the_old_backend_branch(self):
+        text = (ROOT / "PROJECT-RECORD.md").read_text(encoding="utf-8")
+        lines = text.splitlines()
+        start = next(i for i, line in enumerate(lines) if line.startswith("- **O-34."))
+        rules = []
+        for line in lines[start + 1 :]:
+            if not line.startswith("  - "):
+                break
+            rules.append(line)
+        self.assertTrue(rules)
+        for rule in rules:
+            with self.subTest(rule=rule):
+                self.assertNotIn("`backend` dalı", rule)
+
+    def test_guides_give_the_temporary_gh_merge_path(self):
+        for name in GUIDES:
+            text = (ROOT / name).read_text(encoding="utf-8")
+            with self.subTest(doc=name):
+                self.assertIn(
+                    "ProPR'ın birleştirme erişimi bağlanana kadar Committer, "
+                    "karar betiğinin yazdığı `gh` komutunu çalıştırır.",
+                    text,
+                )
 
     def test_guides_explain_po(self):
         for name in GUIDES:
