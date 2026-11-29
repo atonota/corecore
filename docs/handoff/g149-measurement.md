@@ -1,6 +1,6 @@
 # G-149 sunucu süresi, kullanıcı ölçümü ve yük deneyi
 
-Bu not canlı adımları anlatır. Adımları kıdemli DevOps mühendisi Hüseyin Cengiz uygular.
+Bu not canlı adımları anlatır. Adımları DevOps sorumlusu uygular.
 Adımlar önce yetkili deneme ortamında denenir. Canlı sunucuda deneme ayrı onayla başlar.
 
 ## Depoda ne var
@@ -61,11 +61,11 @@ Her yanıtta `Server-Timing` başlığı vardı. Bu sonuç yalnız betiğin çal
 Bu betik canlı adrese bilerek istek göndermez. Canlı yük deneyi için ayrı bir araç gerekir.
 G-149 bu iş için k6 aracını anar. k6 bu Mac'te kurulu değildir.
 
-1. Hüseyin Cengiz deneyi yalnız deneme sitesinde koşar. Gerçek müşteri sitesinde koşmaz.
+1. DevOps sorumlusu deneyi yalnız deneme sitesinde koşar. Gerçek müşteri sitesinde koşmaz.
 2. Deneme sitesinde yalnız uydurma örnek veri bulunur.
 3. Deneyden önce ekip PO'su ve proje sahibi onay verir.
 4. Senaryolar gerçek kullanıcı yolculuklarından seçilir. Örneğin giriş, panel açılışı ve izin listesi seçilebilir.
-5. Hüseyin Cengiz sonucu önce ve sonra ölçümüyle göreve yazar.
+5. DevOps sorumlusu sonucu önce ve sonra ölçümüyle göreve yazar.
 
 ## Açık işler
 
