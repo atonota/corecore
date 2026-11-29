@@ -101,7 +101,7 @@ class TestGoldenMasking(unittest.TestCase):
 		raw = GOLDEN_SENSITIVE["tckn"]
 		messages = [{"role": role, "content": raw} for role in ("system", "user", "assistant")]
 		sent = outbound(policy.parse(messages, [], None, 32))
-		self.assertEqual([item["content"] for item in sent.messages], [REDACTED] * 3)
+		self.assertEqual([sent_message["content"] for sent_message in sent.messages], [REDACTED] * 3)
 
 	def test_tool_definitions_and_schema_are_masked(self):
 		raw = GOLDEN_SENSITIVE["email"]
@@ -226,10 +226,10 @@ class TestNetworkRecord(unittest.TestCase):
 		path, raw = self.server.records[0]
 		self.assertEqual(path, "/api/chat")
 		wire = raw.decode()
-		for label, value in GOLDEN_SENSITIVE.items():
+		for label, sensitive in GOLDEN_SENSITIVE.items():
 			with self.subTest(label=label):
-				self.assertNotIn(value, wire)
-				self.assertNotIn(json.dumps(value)[1:-1], wire)
+				self.assertNotIn(sensitive, wire)
+				self.assertNotIn(json.dumps(sensitive)[1:-1], wire)
 		self.assertEqual(wire.count(REDACTED), len(GOLDEN_SENSITIVE) + 1)
 		for kept in GOLDEN_KEPT.values():
 			self.assertIn(kept, wire)
