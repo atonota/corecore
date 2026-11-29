@@ -1,4 +1,6 @@
 {
+  "info": {"title": "Open languages and default locale", "version": "0.1.0"},
+  "paths": {},
   "$comment": "The only list of open languages (AJA-1776). Other files read this file. They do not copy the list. The product owner announces a new language. Decision 44 keeps en-GB as the default locale.",
   "open_languages": ["en", "tr"],
   "default_locale": "en-GB",

@@ -1,4 +1,6 @@
 {
+  "info": {"title": "Terms acceptance record", "version": "0.1.0"},
+  "paths": {},
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "terms_acceptance.schema.json",
   "title": "Terms acceptance record",

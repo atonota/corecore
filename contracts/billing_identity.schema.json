@@ -1,4 +1,6 @@
 {
+  "info": {"title": "Billing party, address and tax number check", "version": "0.1.0"},
+  "paths": {},
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "billing_identity.schema.json",
   "title": "Billing party, address and tax number check",

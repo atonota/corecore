@@ -165,6 +165,24 @@ class CriticalMessagesTest(unittest.TestCase):
                         text = read_properties(path).get(place["message_key"], "")
                         self.assertTrue(text, f"{place['message_key']} is missing in {path.name}")
 
+    def test_locked_account_text_matches_failed_sign_in(self):
+        # The same text keeps a locked account from telling that the account exists.
+        places = {
+            message["key"]: [place for place in message["used_in"] if place["surface"] == "keycloak"]
+            for message in self.messages
+        }
+        failed = {place["theme"]: place["message_key"] for place in places["auth.sign_in_failed"]}
+        self.assertTrue(places["auth.account_locked"], "auth.account_locked has no keycloak place")
+        for place in places["auth.account_locked"]:
+            self.assertIn(place["theme"], failed, "auth.sign_in_failed has no text in the same theme")
+            folder = KEYCLOAK_THEME / place["theme"] / "messages"
+            for language in open_languages():
+                with self.subTest(theme=place["theme"], language=language):
+                    texts = read_properties(folder / f"messages_{language}.properties")
+                    locked_text = texts.get(place["message_key"], "")
+                    self.assertTrue(locked_text)
+                    self.assertEqual(locked_text, texts.get(failed[place["theme"]], ""))
+
     def test_backend_message_exists_in_every_open_language(self):
         for message in self.messages:
             for place in message["used_in"]:
@@ -188,7 +206,7 @@ class CriticalMessagesTest(unittest.TestCase):
 
     def test_file_does_not_hold_a_language_list(self):
         critical = load(CRITICAL)
-        self.assertEqual(set(critical), {"$comment", "messages"})
+        self.assertEqual(set(critical), {"$comment", "info", "paths", "messages"})
 
 
 class NotificationLocaleTest(unittest.TestCase):
