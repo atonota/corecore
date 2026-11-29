@@ -2,7 +2,8 @@
 
 Expected rules, from the plan decision (AJA-18) and the task AJA-585:
 - The Starter plan costs 400 US dollars a month. The Growth plan costs 750 US dollars a month.
-- The Enterprise plan has no price. The screen text is "Fiyat için bize ulaşın".
+- The Enterprise plan has no price. The screen text source is "Contact us for pricing."; the
+  Turkish screen shows "Fiyat için bize ulaşın" from the translation file.
   A customer cannot buy it alone. A person opens an Enterprise tenant.
 - Prices are kept in US dollars. The lira amount is another task (AJA-581), so no rate is here.
 - A customer without a payment card cannot take a paid plan (Team Tier table).
@@ -170,6 +171,24 @@ class EmptyValueNeedsConfigurationTest(GateTestCase):
             [{"rule": "plan-price-growth", "owner": "product-owner", "action": ACTION}],
         )
 
+    def test_4d_empty_price_and_empty_rule_open_both_tasks_at_once(self):
+        # The owner must see every empty value in one answer, not one per call.
+        plan_file = plan_data()
+        next(p for p in plan_file["plans"] if p["id"] == "growth")["monthlyUsd"] = None
+        policy_file = policy_data()
+        next(r for r in policy_file["rules"] if r["id"] == "paid-plan-pricing")["value"] = None
+        verdict = self.judge(
+            "growth", FULL, policy=decision.Policy(policy_file), plan_set=plans.Plans(plan_file)
+        )
+        self.assertEqual(verdict.status, decision.CONFIGURATION_REQUIRED)
+        self.assertEqual(
+            list(verdict.owner_tasks),
+            [
+                {"rule": "plan-price-growth", "owner": "product-owner", "action": ACTION},
+                {"rule": "paid-plan-pricing", "owner": "product-owner", "action": ACTION},
+            ],
+        )
+
     def test_4c_configuration_required_cannot_be_confirmed(self):
         plan_file = plan_data()
         next(p for p in plan_file["plans"] if p["id"] == "growth")["monthlyUsd"] = None
@@ -191,7 +210,7 @@ class PlanFileTest(unittest.TestCase):
             {
                 "starter": (400, True, None),
                 "growth": (750, True, None),
-                "enterprise": (None, False, "Fiyat için bize ulaşın"),
+                "enterprise": (None, False, "Contact us for pricing."),
             },
         )
 
@@ -200,7 +219,7 @@ class PlanFileTest(unittest.TestCase):
         self.assertEqual(loaded.plans["starter"].monthly_usd, 400)
         self.assertEqual(loaded.plans["growth"].monthly_usd, 750)
         self.assertIsNone(loaded.plans["enterprise"].monthly_usd)
-        self.assertEqual(loaded.plans["enterprise"].price_text, "Fiyat için bize ulaşın")
+        self.assertEqual(loaded.plans["enterprise"].price_text, "Contact us for pricing.")
 
     def test_5c_action_file_has_no_price_currency_or_amount(self):
         data = policy_data()
@@ -238,6 +257,18 @@ class PlanFileTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "plans.json"
             path.write_text("{", encoding="utf-8")
+            with self.assertRaises(plans.PlanError):
+                plans.load_plans(path)
+
+
+    def test_5g_a_missing_plan_file_is_a_plan_error(self):
+        with tempfile.TemporaryDirectory() as folder, self.assertRaises(plans.PlanError):
+            plans.load_plans(Path(folder) / "missing.json")
+
+    def test_5h_a_plan_file_that_is_not_text_is_a_plan_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "plans.json"
+            path.write_bytes(b"\xff\xfe")
             with self.assertRaises(plans.PlanError):
                 plans.load_plans(path)
 

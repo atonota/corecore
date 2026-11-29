@@ -17,7 +17,7 @@ import secrets
 from unittest import mock
 
 import frappe
-from atonota_login import decision
+from atonota_login import decision, plans
 from frappe.tests import IntegrationTestCase
 from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
@@ -284,6 +284,18 @@ class TestAtonotaLoginEndpoints(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		with self.assertRaises(decision_api.ActionRefused):
 			decision_api.open_paid_plan("starter")
+
+	def test_gate_8_a_broken_plan_file_refuses_and_is_not_a_server_error(self):
+		# A plan file that cannot be read keeps the gate closed with a contract answer, not a 500.
+		before = self.counts()
+		for error in (plans.PlanError("broken"), OSError("gone")):
+			with self.subTest(error=type(error).__name__):
+				with mock.patch.object(decision_api.plans, "load_plans", side_effect=error):
+					self.assert_refused(
+						self.open_plan(MEMBER, {"plan": "starter"}), "(denied: plan-file-invalid)"
+					)
+		self.assertEqual(self.counts(), before)
+		self.assertEqual(owner_tasks(), [])
 
 
 class TestAtonotaVerificationNoticeAccess(IntegrationTestCase):
