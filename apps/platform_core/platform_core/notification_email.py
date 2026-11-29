@@ -47,11 +47,11 @@ TASK_ASSIGNED = {
 }
 
 
-def normalize_locale(value) -> str | None:
+def normalize_locale(raw_locale) -> str | None:
 	"""Return the locale in the form tr or en-GB when its language is open, else None."""
-	if not isinstance(value, str) or not value.strip():
+	if not isinstance(raw_locale, str) or not raw_locale.strip():
 		return None
-	language, _, region = value.strip().replace("_", "-").partition("-")
+	language, _separator, region = raw_locale.strip().replace("_", "-").partition("-")
 	language = language.lower()
 	if language not in OPEN_LANGUAGES:
 		return None
@@ -63,13 +63,13 @@ def choose_locale(recipient_language, tenant_language) -> str:
 	return normalize_locale(recipient_language) or normalize_locale(tenant_language) or DEFAULT_LOCALE
 
 
-def format_date(value: date, locale: str) -> str:
+def format_date(day: date, locale: str) -> str:
 	"""Write a calendar day the way the locale's language writes it. Example: 27 Kasım 2026."""
-	language, _, region = locale.partition("-")
-	month = MONTHS.get(language, MONTHS["en"])[value.month - 1]
+	language, _separator, region = locale.partition("-")
+	month = MONTHS.get(language, MONTHS["en"])[day.month - 1]
 	if region.upper() in MONTH_FIRST_REGIONS:
-		return f"{month} {value.day}, {value.year}"
-	return f"{value.day} {month} {value.year}"
+		return f"{month} {day.day}, {day.year}"
+	return f"{day.day} {month} {day.year}"
 
 
 def recipient_locale(recipient: str) -> str:
@@ -98,7 +98,7 @@ def send_notification(*, recipient: str, event_key: str, notification: dict, arg
 		return False
 	locale = recipient_locale(recipient)
 	values = {
-		key: format_date(value, locale) if isinstance(value, date) else value for key, value in args.items()
+		key: format_date(arg, locale) if isinstance(arg, date) else arg for key, arg in args.items()
 	}
 	subject = frappe._(notification["subject"], lang=locale, context=TRANSLATION_CONTEXT)
 	message = frappe._(notification["message"], lang=locale, context=TRANSLATION_CONTEXT)

@@ -41,9 +41,9 @@ def read_messages(path) -> dict:
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith(("#", "!")):
             continue
-        key, separator, value = line.partition("=")
+        key, separator, text = line.partition("=")
         if separator:
-            messages[key.strip()] = value.strip()
+            messages[key.strip()] = text.strip()
     return messages
 
 
@@ -53,9 +53,9 @@ def templates():
 
 def theme_languages() -> set:
     for line in (EMAIL / "theme.properties").read_text(encoding="utf-8").splitlines():
-        key, _, value = line.partition("=")
+        key, _separator, locale_list = line.partition("=")
         if key.strip() == "locales":
-            return {part.strip() for part in value.split(",") if part.strip()}
+            return {part.strip() for part in locale_list.split(",") if part.strip()}
     return set()
 
 
