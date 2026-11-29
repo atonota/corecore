@@ -42,6 +42,23 @@ WRONG = {
 	"password_reset_limit": 10,
 	"document_share_key_expiry": 30,
 }
+# Values an administrator may choose that are stricter than G-43. A migrate must keep them.
+STRICTER = {
+	"minimum_password_score": "4",
+	"allow_consecutive_login_attempts": 3,
+	"allow_login_after_fail": 600,
+	"reset_password_link_expiry_duration": 600,
+	"password_reset_limit": 1,
+	"document_share_key_expiry": 3,
+}
+# Zero switches these limits off in Frappe, so zero is weaker than any G-43 value.
+SWITCHED_OFF = (
+	"allow_consecutive_login_attempts",
+	"allow_login_after_fail",
+	"reset_password_link_expiry_duration",
+	"password_reset_limit",
+	"document_share_key_expiry",
+)
 
 
 def _current() -> dict:
@@ -76,10 +93,34 @@ class TestPasswordSessionSettings(FrappeAPITestCase):
 		# Frappe adds `modified` and `modified_by` to the dict it gets, so pass a copy.
 		frappe.db.set_single_value("System Settings", dict(WRONG))
 
-	def test_weak_values_are_not_committed(self):
-		session_policy.apply()
+	def test_weak_setup_values_are_not_committed(self):
 		frappe.db.rollback()
 		self.assertNotEqual(_normalized(_current()), WRONG)
+
+	def test_apply_keeps_a_stricter_value(self):
+		session_policy.apply()
+		for field, stricter in STRICTER.items():
+			with self.subTest(field=field):
+				frappe.db.set_single_value("System Settings", field, stricter)
+				session_policy.apply()
+				stored = frappe.db.get_single_value("System Settings", field)
+				self.assertEqual(type(stricter)(stored), stricter)
+
+	def test_apply_replaces_a_limit_that_is_switched_off(self):
+		session_policy.apply()
+		for field in SWITCHED_OFF:
+			with self.subTest(field=field):
+				frappe.db.set_single_value("System Settings", field, 0)
+				session_policy.apply()
+				stored = frappe.db.get_single_value("System Settings", field)
+				self.assertEqual(type(EXPECTED[field])(stored), EXPECTED[field])
+
+	def test_idle_limit_is_always_the_exact_value(self):
+		# The idle limit must equal the Keycloak clients, so a shorter value is replaced too.
+		session_policy.apply()
+		frappe.db.set_single_value("System Settings", "session_expiry", "00:30")
+		session_policy.apply()
+		self.assertEqual(frappe.db.get_single_value("System Settings", "session_expiry"), "01:00")
 
 	def test_policy_lists_every_g43_setting(self):
 		self.assertEqual(session_policy.SYSTEM_SETTINGS, EXPECTED)
