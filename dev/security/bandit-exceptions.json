@@ -3564,7 +3564,7 @@
     "file": "backend/dev/naming/check_new_names.py",
     "code": "return subprocess.run(",
     "statementSha256": "57e6a37c010a0ea80369030776ca95e949941caa14ec53d94d942f4d4a4b86b9",
-    "reason": "The naming gate passes internal Git arguments as a list without a shell. The target commit comes from the CI command line and a value that starts with a dash is rejected.",
+    "reason": "The naming gate passes Git arguments as a list without a shell. Two values come from the CI command line: the target commit and --root. A target commit that starts with a dash is rejected. The --root value goes in as the value of git -C and has no dash check.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3627,7 +3627,7 @@
     "file": "backend/dev/naming/tests/test_check_new_names.py",
     "code": "process = subprocess.run(",
     "statementSha256": "886873088f347bafd1e6192821d77df1a40653657d4f504dde80cbb5ba831f52",
-    "reason": "The test runs a repository script with the current interpreter and fixture arguments as a list without invoking a shell.",
+    "reason": "The test runs the naming gate script with the current interpreter and no further arguments, as a list without a shell. The gate then scans the real repository.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3645,7 +3645,7 @@
     "file": "backend/dev/naming/tests/test_run_cp2.py",
     "code": "return subprocess.run(",
     "statementSha256": "93a6a2b9ff9291262c4ad89a28b93aefb4b27f7d809fcb7814a907dcd020f6fd",
-    "reason": "The test runs a repository script with the current interpreter and fixture arguments as a list without invoking a shell.",
+    "reason": "The test runs a copy of run_cp2.py with the current interpreter, as a list without a shell. After -- it passes a second command that the driver runs: the current interpreter with a fixed -c check. The test itself writes every argument.",
     "owner": "naming-history-fix",
     "ignoreUntil": "2027-02-27"
   },
@@ -3690,7 +3690,7 @@
     "file": "backend/dev/tests/test_ci_workflow.py",
     "code": "return subprocess.run(",
     "statementSha256": "e15bfcd147cb729224e1dd7bee6044d71390a567e4d6fed620fa0a322404eebe",
-    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. The script inherits the runner's environment variables; no other outside input reaches it.",
+    "reason": "The helper runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. It copies the runner's environment without the GIT_ variables, adds the extra_env values that the test itself sets, and runs in a temporary folder.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -3816,7 +3816,7 @@
     "file": "backend/dev/tests/test_ci_workflow.py",
     "code": "return subprocess.run(",
     "statementSha256": "e15bfcd147cb729224e1dd7bee6044d71390a567e4d6fed620fa0a322404eebe",
-    "reason": "The test starts Bash through the runner PATH to run a CI step script from the repository.",
+    "reason": "The test starts Bash by name through the PATH it passes in env. That PATH is the runner PATH, and most tests put a temporary fake-bin folder first in it. Bash then runs a CI step script from the repository.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
