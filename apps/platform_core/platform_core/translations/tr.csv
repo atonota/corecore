@@ -1019,3 +1019,5 @@ Something went wrong. Reload the page.,Bir sorun oldu. Sayfayı yenileyin.,platf
 This action was sent with different details. Reload the page and try again.,Bu işlem başka bilgilerle gönderilmiş. Sayfayı yenileyin ve yeniden deneyin.,platform_core.idempotency
 Processing,İşleniyor,platform_core.idempotency
 Idempotency keys are internal.,İş anahtarları sistemin iç kaydıdır.,platform_core.idempotency
+"The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
+Home page not saved,Ana sayfa kaydedilmedi,
