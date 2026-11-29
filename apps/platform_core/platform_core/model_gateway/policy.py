@@ -30,8 +30,8 @@ def session_id() -> str | None:
 	of one conversation still share the same value, so they can be matched (G-64).
 	Work without an HTTP request, such as a background job, has no conversation.
 	"""
-	value = frappe.get_request_header(CONVERSATION_HEADER) if frappe.request else None
-	return hashlib.sha256(value.encode()).hexdigest() if value else None
+	conversation_id = frappe.get_request_header(CONVERSATION_HEADER) if frappe.request else None
+	return hashlib.sha256(conversation_id.encode()).hexdigest() if conversation_id else None
 
 
 def _mask_card(match):
