@@ -546,6 +546,31 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
 | `hrms_tr_retention_days` | Ayar verilmez | Hukuk sorumlusu süreyi gün olarak belirler. |
 
+### Parola ve oturum ayarları (G-43)
+
+`platform_core` kurulumda ve her `migrate` işleminde şu `System Settings` değerlerini yazar. Kaynak `platform_core/identity/session_policy.py` dosyasıdır.
+
+| Alan | Değer | Anlamı |
+| --- | --- | --- |
+| `session_expiry` | `01:00` | Oturum 1 saat boşta kalınca biter. |
+| `enable_password_policy` | `1` | Parola kuralı açıktır. |
+| `minimum_password_score` | `3` | Parola puanı en az 3 olur. |
+| `allow_consecutive_login_attempts` | `5` | Art arda 5 hatalı giriş hesabı kilitler. |
+| `allow_login_after_fail` | `300` | Kilit 300 saniye sürer. |
+| `logout_on_password_reset` | `1` | Parola sıfırlanınca açık oturumlar kapanır. |
+| `reset_password_link_expiry_duration` | `900` | Sıfırlama bağlantısı 900 saniye geçerlidir. |
+| `password_reset_limit` | `3` | Bir saatte en çok 3 sıfırlama isteği kabul edilir. |
+| `document_share_key_expiry` | `7` | Belge paylaşım anahtarı 7 gün geçerlidir. |
+
+- Bu değerler izin verilen en zayıf değerlerdir. Yönetici daha zayıf bir değer yazarsa sonraki `migrate` G-43 değerini geri yazar.
+- Yönetici daha sıkı bir değer yazarsa `migrate` o değeri korur. Örneğin parola puanı 4 olarak kalır.
+- Sıfır değeri sınırı kapatır. Bu yüzden `migrate` sıfırı da G-43 değeriyle değiştirir.
+- `session_expiry`, `enable_password_policy` ve `logout_on_password_reset` tam değerdir. Karar notu `docs/decisions/0021-g43-settings-floor.md` dosyasıdır.
+- Oturum girişten 24 saat sonra biter. Kullanıcı o sırada etkin olsa da oturum biter.
+- Frappe'de toplam süre için ayar yoktur. Sınırı `platform_core` her istekte denetler.
+- Oturum 24 saat sınırıyla biterse kullanıcı Keycloak'ta yeniden giriş yapar. Açık Keycloak çerezi bu adımı atlatmaz.
+- Süreler Keycloak'taki kiracı istemcilerinin süreleriyle aynıdır. Bunu `identity/keycloak/tests/test_frappe_session_alignment.py` testi denetler.
+
 ### Kişisel veri silme yolları
 
 Aşağıdaki tablo, HRMS TR kayıtlarında kişisel verinin nasıl silindiğini gösterir.
