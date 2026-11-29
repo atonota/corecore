@@ -11,8 +11,9 @@ import unittest
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
-from rate_stubs import APP_ROOT, FakeFrappe, load
+from rate_stubs import APP_ROOT, FakeFrappe, Rejected, load
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "exchange_rates"
 TCMB = "https://www.tcmb.gov.tr/kurlar/today.xml"
@@ -334,6 +335,64 @@ class RoundingTest(RateCase):
 		self.assertEqual(self.rates.commercial_round(Decimal("-12.345")), Decimal("-12.35"))
 
 
+class InvoiceRateTest(RateCase):
+	def invoice(self, before=None, **values):
+		doc = self.fake.get_doc({"doctype": "Invoice", "status": "Draft", "total": 100, **values})
+		doc.get_doc_before_save = lambda: before
+		return doc
+
+	def test_draft_invoice_has_no_rate(self):
+		self.store("TCMB", TUESDAY, "41.3088")
+		doc = self.invoice()
+		self.rates.set_invoice_rate(doc)
+		self.assertIsNone(doc.get("try_exchange_rate"))
+
+	def test_invoice_takes_the_rate_of_its_day_when_it_is_issued(self):
+		self.store("TCMB", MONDAY, "41.1000")
+		self.store("TCMB", TUESDAY, "41.3088")
+		doc = self.invoice(
+			before=SimpleNamespace(get=lambda field: "Draft" if field == "status" else None),
+			status="Unpaid",
+			total="123.45",
+		)
+		self.rates.set_invoice_rate(doc)
+		self.assertEqual(doc.try_exchange_rate, "41.3088")
+		self.assertEqual(doc.try_exchange_rate_date, TUESDAY)
+		self.assertEqual(doc.try_exchange_rate_source, "TCMB")
+		self.assertEqual(doc.try_total, "5099.57")
+
+	def test_rate_never_changes_after_the_invoice_is_issued(self):
+		self.store("TCMB", TUESDAY, "41.3088")
+		issued = {
+			"status": "Unpaid",
+			"try_exchange_rate": "41.3088",
+			"try_exchange_rate_date": TUESDAY,
+			"try_exchange_rate_source": "TCMB",
+		}
+		before = SimpleNamespace(get=issued.get)
+		self.store("TCMB", date(2026, 11, 25), "42.0000")
+		self.fake.today = date(2026, 11, 25)
+		doc = self.invoice(before=before, **{**issued, "status": "Paid"})
+		self.rates.set_invoice_rate(doc)
+		self.assertEqual(doc.try_exchange_rate, "41.3088")
+		self.assertEqual(doc.try_total, "4130.88")
+		doc = self.invoice(before=before, **{**issued, "try_exchange_rate": "42.0000"})
+		with self.assertRaises(Rejected):
+			self.rates.set_invoice_rate(doc)
+
+	def test_invoice_without_any_rate_is_not_blocked(self):
+		doc = self.invoice(
+			before=SimpleNamespace(get=lambda field: "Draft" if field == "status" else None), status="Unpaid"
+		)
+		self.rates.set_invoice_rate(doc)
+		self.assertIsNone(doc.get("try_exchange_rate"))
+		self.assertEqual(len(self.errors), 1)
+
+	def test_lira_price_uses_commercial_rounding(self):
+		self.assertEqual(self.rates.to_try(400, Decimal("41.30875")), Decimal("16523.50"))
+		self.assertEqual(self.rates.to_try("0.005", 1), Decimal("0.01"))
+
+
 class RateRecordTest(unittest.TestCase):
 	def test_rate_doctype_keeps_date_source_and_value(self):
 		path = APP_ROOT / "press_tr/press_billing/doctype/ptr_exchange_rate/ptr_exchange_rate.json"
@@ -356,6 +415,12 @@ class RateRecordTest(unittest.TestCase):
 	def test_rate_records_are_closed_to_ai_writes(self):
 		(hooks,) = load(self, FakeFrappe(self), "press_tr.hooks")
 		self.assertIn(DOCTYPE, hooks.ai_write_closed_doctypes)
+
+	def test_issued_invoice_keeps_its_rate(self):
+		(hooks,) = load(self, FakeFrappe(self), "press_tr.hooks")
+		self.assertEqual(
+			hooks.doc_events["Invoice"], {"validate": "press_tr.exchange_rates.set_invoice_rate"}
+		)
 
 
 if __name__ == "__main__":
