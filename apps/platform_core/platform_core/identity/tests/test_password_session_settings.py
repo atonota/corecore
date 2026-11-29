@@ -8,7 +8,9 @@ Expected values come from the G-43 requirement:
 - a cookie session ends after 1 hour idle and after 24 hours in total.
 """
 
+import time
 from datetime import timedelta
+from urllib.parse import parse_qs, urlparse
 
 import frappe
 from frappe.tests.test_api import FrappeAPITestCase
@@ -50,18 +52,34 @@ def _normalized(values: dict) -> dict:
 	return {field: type(EXPECTED[field])(stored) for field, stored in values.items()}
 
 
+def _query(location: str) -> dict:
+	return {k: v[0] for k, v in parse_qs(urlparse(location).query).items()}
+
+
+def _restore(previous: dict) -> None:
+	"""Writes the old values back for good, so later test modules see the site as it was."""
+	frappe.db.set_single_value("System Settings", dict(previous))
+	frappe.db.commit()
+	frappe.clear_cache()
+
+
 class TestPasswordSessionSettings(FrappeAPITestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		previous = _current()
-		cls.addClassCleanup(frappe.db.set_single_value, "System Settings", previous)
+		cls.addClassCleanup(_restore, _current())
 
 	def setUp(self):
 		super().setUp()
+		# The weak values are never committed: a run that stops halfway leaves the site unchanged.
+		self.addCleanup(frappe.db.rollback)
 		# Frappe adds `modified` and `modified_by` to the dict it gets, so pass a copy.
 		frappe.db.set_single_value("System Settings", dict(WRONG))
-		h.refresh()
+
+	def test_weak_values_are_not_committed(self):
+		session_policy.apply()
+		frappe.db.rollback()
+		self.assertNotEqual(_normalized(_current()), WRONG)
 
 	def test_policy_lists_every_g43_setting(self):
 		self.assertEqual(session_policy.SYSTEM_SETTINGS, EXPECTED)
@@ -72,7 +90,6 @@ class TestPasswordSessionSettings(FrappeAPITestCase):
 
 	def test_apply_writes_each_setting(self):
 		session_policy.apply()
-		h.refresh()
 		current = _current()
 		for field, expected in EXPECTED.items():
 			with self.subTest(field=field):
@@ -80,10 +97,8 @@ class TestPasswordSessionSettings(FrappeAPITestCase):
 
 	def test_second_apply_gives_the_same_result(self):
 		session_policy.apply()
-		h.refresh()
 		first = _normalized(_current())
 		session_policy.apply()
-		h.refresh()
 		self.assertEqual(_normalized(_current()), first)
 		self.assertEqual(first, EXPECTED)
 
@@ -93,13 +108,11 @@ class TestPasswordSessionSettings(FrappeAPITestCase):
 			with self.subTest(field=field):
 				frappe.db.set_single_value("System Settings", field, wrong)
 				session_policy.apply()
-				h.refresh()
 				stored = frappe.db.get_single_value("System Settings", field)
 				self.assertEqual(type(EXPECTED[field])(stored), EXPECTED[field])
 
 	def test_frappe_reads_the_written_values(self):
 		session_policy.apply()
-		h.refresh()
 		self.assertEqual(frappe.sessions.get_expiry_in_seconds(), session_policy.IDLE_SECONDS)
 		settings = frappe.get_cached_doc("System Settings")
 		self.assertEqual(settings.minimum_password_score, "3")
@@ -126,19 +139,30 @@ class TestSessionMaxLifespan(FrappeAPITestCase):
 		super().setUp()
 		h.clear_links()
 		h.reset_rate_limits()
+		frappe.cache.delete_keys(session_policy.ACTIVITY_PREFIX)
 		self.addCleanup(h.clear_links)
 		self.client = h.new_client()
 		response = h.login_with_keycloak(self.client, h.userinfo("sub-ayse", h.AYSE))
 		self.assertEqual(response.status_code, 302)
 		self.sid = self.client.get_cookie("sid").value
 
-	def request_at_session_age(self, seconds):
+	def request_with_creation(self, creation):
 		session = frappe.cache.hget("session", self.sid)
-		session["data"]["creation"] = str(get_datetime(now_datetime()) - timedelta(seconds=seconds))
+		session["data"]["creation"] = creation
 		frappe.cache.hset("session", self.sid, session)
 		# Real activity just now: only the total lifespan can end the session.
 		session_policy.mark_activity(self.sid, h.AYSE)
 		return h.request(self.client.get, "/api/method/frappe.auth.get_logged_user")
+
+	def request_at_session_age(self, seconds):
+		return self.request_with_creation(str(get_datetime(now_datetime()) - timedelta(seconds=seconds)))
+
+	def sign_in_with_old_authentication(self):
+		"""A new sign-in where Keycloak still has its cookie: `auth_time` is two hours old."""
+		client = h.new_client()
+		_started, query = h.start_login(client)
+		token = h.id_token(query, h.userinfo("sub-ayse", h.AYSE), auth_time=int(time.time()) - 7200)
+		return client, h.finish_login(client, query, token)
 
 	def test_policy_lifespan_is_24_hours(self):
 		self.assertEqual(session_policy.MAX_LIFESPAN_SECONDS, 24 * 3600)
@@ -156,3 +180,41 @@ class TestSessionMaxLifespan(FrappeAPITestCase):
 		self.assertEqual(response.json["exc_type"], "SessionExpired")
 		h.refresh()
 		self.assertEqual(frappe.db.count("Sessions", {"sid": self.sid}), 0)
+
+	def test_sign_in_stores_the_creation_time_the_limit_reads(self):
+		# The limit reads `creation` from the session data. This fails if Frappe stops writing it.
+		session = frappe.cache.hget("session", self.sid)
+		creation = session["data"].get("creation")
+		self.assertTrue(creation)
+		self.assertLess(abs((get_datetime(now_datetime()) - get_datetime(creation)).total_seconds()), 300)
+
+	def test_session_without_creation_time_ends(self):
+		response = self.request_with_creation(None)
+		self.assertEqual(response.status_code, 401)
+		self.assertEqual(response.json["exc_type"], "SessionExpired")
+		h.refresh()
+		self.assertEqual(frappe.db.count("Sessions", {"sid": self.sid}), 0)
+
+	def test_after_24_hours_the_next_sign_in_authenticates_again(self):
+		self.assertEqual(self.request_at_session_age(24 * 3600).status_code, 401)
+		_client, response = self.sign_in_with_old_authentication()
+		self.assertEqual(response.status_code, 302, response.data[:300])
+		self.assertEqual(_query(response.headers["Location"]).get("prompt"), "login")
+
+	def test_activity_in_another_browser_does_not_skip_the_new_authentication(self):
+		self.assertEqual(self.request_at_session_age(24 * 3600).status_code, 401)
+		session_policy.mark_activity(None, h.AYSE)
+		client, response = self.sign_in_with_old_authentication()
+		self.assertEqual(_query(response.headers["Location"]).get("prompt"), "login")
+		self.assertEqual(h.logged_user(client), "Guest")
+
+	def test_fresh_authentication_ends_the_demand(self):
+		self.assertEqual(self.request_at_session_age(24 * 3600).status_code, 401)
+		client, response = self.sign_in_with_old_authentication()
+		again = _query(response.headers["Location"])
+		done = h.finish_login(client, again, h.id_token(again, h.userinfo("sub-ayse", h.AYSE)))
+		self.assertEqual(done.status_code, 302, done.data[:300])
+		self.assertEqual(h.logged_user(client), h.AYSE)
+		# The user is active again. A later sign-in in the same hour continues without a new prompt.
+		_other, later = self.sign_in_with_old_authentication()
+		self.assertNotIn("prompt=login", later.headers["Location"])
