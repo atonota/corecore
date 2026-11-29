@@ -73,6 +73,38 @@ class ClosingInstantTests(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			parse_instant("2026-03-29T03:30:00")
 
+	def test_parse_instant_accepts_the_contract_form(self):
+		self.assertEqual(parse_instant("2026-11-27T06:30:00Z").isoformat(), "2026-11-27T06:30:00+00:00")
+		self.assertEqual(
+			parse_instant("2026-11-27T09:30:00.123456+03:00").isoformat(), "2026-11-27T06:30:00.123456+00:00"
+		)
+
+	def test_parse_instant_rejects_forms_the_contract_rejects(self):
+		# `contracts/platform_core-shell.openapi.yaml`, schema `Instant`.
+		for raw in (
+			"2026-11-27 06:30:00+03:00",
+			"20261127T063000+0300",
+			"2026-11-27T06:30Z",
+			"2026-11-27T06:30:00+0300",
+			"2026-11-27T06:30:00z",
+			"2026-11-27T06:30:00+03:00\n",
+			"２０２６-11-27T06:30:00Z",
+		):
+			with self.subTest(raw=raw), self.assertRaises(ValueError):
+				parse_instant(raw)
+
+	def test_parse_instant_does_not_drop_digits_silently(self):
+		with self.assertRaises(ValueError):
+			parse_instant("2026-11-27T06:30:00.123456789+03:00")
+
+	def test_non_text_input_raises_value_error(self):
+		for raw in (None, 20261127, b"2026-11-27T06:30:00Z"):
+			with self.subTest(raw=raw):
+				with self.assertRaises(ValueError):
+					parse_instant(raw)
+				with self.assertRaises(ValueError):
+					CalendarDay.parse(raw)
+
 
 class DaylightSavingTests(unittest.TestCase):
 	def test_api_and_notification_show_the_same_instant_on_transition_night(self):
@@ -107,6 +139,14 @@ class DaylightSavingTests(unittest.TestCase):
 	def test_skipped_hour_is_rejected(self):
 		with self.assertRaises(NonexistentLocalTimeError):
 			closing_instant(datetime(2026, 3, 29, 1, 30), LONDON)
+
+	def test_invalid_fold_is_rejected(self):
+		repeated = datetime(2026, 10, 25, 1, 30)
+		for fold in (2, -1, True, False, "1", 1.0):
+			for local in (repeated, datetime(2026, 7, 1, 18, 0)):
+				with self.subTest(fold=fold, local=local), self.assertRaises(ValueError) as caught:
+					closing_instant(local, LONDON, fold=fold)
+				self.assertNotIsInstance(caught.exception, AmbiguousLocalTimeError)
 
 	def test_fold_is_ignored_when_the_hour_is_not_repeated(self):
 		self.assertEqual(
