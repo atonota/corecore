@@ -473,7 +473,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - [Devir notu](docs/handoff/support-access-consent.md) eksik işleri ve yerel kanıtı açıklar.
   - Bu karar önce O-57 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-63 oldu.
 
-- **O-64. Destek kısıtı müşterinin kendi takım girişini kapatmaz.**
+- **O-71. Destek kısıtı müşterinin kendi takım girişini kapatmaz.**
   Karar 24 Kasım 2026 Salı günü AJA-176 kapsamında kaydedildi.
   Ürün sorumlusu bu kararı görevde açıkça verdi.
   - Müşteri takımının sahibi ve üyeleri kendi sitelerine girebilir.
@@ -490,7 +490,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - İş kaydı yoksa yönetici girişi yine reddedilir.
   - Bu değişiklik yeni zamanlanmış iş kurmaz.
   - O-63 kapsamındaki kiracı destek oturumu eksikliği devam eder.
-  - Bu karar önce O-58 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-64 oldu.
+  - Bu karar önce O-58 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-64 oldu. `main` dalı O-64 numarasını MCP kararına verdi. Karar 29 Kasım 2026 Pazar günü AJA-3114 kapsamında O-71 oldu.
 
 - **O-65. Kiracı destek oturumu her istekte Press'teki onaya bağlıdır.**
   Karar 24 Kasım 2026 Salı günü AJA-177 kapsamında alındı.
@@ -525,6 +525,26 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Hız etkisinin ölçümü MVP sonrasına kalır.
   - Bozuk gövdeli isteğe misafir uçların 500 dönmesi Frappe'nin varsayılanıdır. Bu davranış bu işte değişmedi.
   - Bu karar önce O-60 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-66 oldu.
+
+- **O-64. Yerel dış MCP kanıtında resmî Python SDK kullanılır.**
+  - Karar 23 Kasım 2026 Pazartesi günü alındı. Görev AJA-57 kapsamındadır.
+  - İstemci `mcp==1.29.0` sürümüdür. Lisansı MIT olarak yayımlanmıştır.
+  - Bu sürüm mevcut sunucunun `2025-11-25` MCP protokolünü destekler.
+  - SDK keşfi, giriş kodunu ve PKCE denetimini yürütür. Araç çağrısını da SDK yapar.
+  - SDK, istemci geliştirmek için hazır bir kitaplıktır. PKCE, giriş kodunun başka istemcide kullanılmasını önler.
+  - MCP Inspector da düşünüldü. Tekrar koşan Python betiği bu görevde daha az araç gerektirir.
+  - Yeni paket yalnız test ortamına kurulur. Frappe uygulamasının bağımlılıkları değişmez.
+  - Doğrudan sürüm `requirements.txt` dosyasındadır. Çözülen sürümler `requirements.lock.txt` dosyasındadır.
+  - Kitaplığın bakımı resmî MCP Python SDK ekibindedir. Sürüm değişince yerel akış tekrar denenir.
+  - Geri dönüş, bu test istemcisini kaldırmaktır. Üretimde OAuth ayarı açılmaz.
+  - Test tam realm kopyasını kullanır. Üç MCP istemcisi yalnız ayrı test ortamında açılır.
+  - Test hesabı uydurma veridir. Giriş formunu HTTP ile doldurmak tarayıcı kanıtı sayılmaz.
+  - Parola, giriş kodu ve belirteç sonuç kaydına yazılmaz. Belirteçler bellekte tutulur.
+  - Çalıştırma yolu [yerel istemci belgesindedir](e2e/mcp_oauth/README.md).
+  - Bandit dört sabit değeri sır sandı. Değerler protokol ayarı ve test etiketidir.
+  - İstisnalar yalnız ilgili satır ve işlem özetiyle eşleşir. Tarama ve kurallar açık kalır.
+  - İstisnaların sahibi `mcp-oauth-client` işidir. Bitiş 22 Şubat 2027 Pazartesi günüdür.
+  - Bu karar önce O-57 numarasını taşıyordu. O-57 ile O-63 arasındaki numaralar başka kararlara verildi. Karar 27 Kasım 2026 Cuma günü O-64 oldu.
 
 - **O-68. G-52 için yasal saklama süresi açık kalır.**
   - Hukuk sorumlusu kişisel veri ve denetim kayıtları için süreleri belirler.
