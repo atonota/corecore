@@ -62,6 +62,7 @@ class RequestIsolationTests(unittest.TestCase):
             "frappe.app.log_request": lambda *args: None,
             "frappe.app.log_error_snapshot": lambda *args: None,
             "frappe.handler.get_server_script_map": lambda: {},
+            "frappe.api.v2.get_server_script_map": lambda: {},
             "frappe.app.run_after_request_hooks": lambda *args: None,
             "frappe.app.is_oauth_metadata_enabled": lambda *args: False,
             "frappe.api.add_data_to_monitor": lambda **kwargs: None,
@@ -167,12 +168,36 @@ class RequestIsolationTests(unittest.TestCase):
             "/?" + urlencode({"cmd": DENIED}),
         ]
         for path in paths:
-            with self.subTest(path=path), patch("frappe.handler.execute_cmd") as execute:
+            with (
+                self.subTest(path=path),
+                patch("frappe.handler.execute_cmd") as execute,
+                patch("frappe.call", wraps=frappe.call) as dispatch,
+            ):
                 response = self.request(path)
                 self.assertEqual(response.status_code, 403, response.data)
                 self.assertNotIn("message", response.json)
                 self.assertNotIn("data", response.json)
                 execute.assert_not_called()
+                # /api/v2 skips execute_cmd, so the shared dispatcher is checked as well.
+                self.assertNotIn(frappe.get_attr(DENIED), self.dispatched(dispatch))
+
+    @staticmethod
+    def dispatched(dispatch):
+        return [invocation.args[0] for invocation in dispatch.call_args_list if invocation.args]
+
+    def test_dispatch_recorder_sees_the_handler_on_every_rpc_route(self):
+        """Control for the 403 test: a permitted call must show up in the recorder on each route."""
+        paths = [
+            f"/api/method/{ALLOWED}",
+            f"/api/v1/method/{ALLOWED}",
+            f"/api/v2/method/{ALLOWED}",
+            "/?" + urlencode({"cmd": ALLOWED}),
+        ]
+        for path in paths:
+            with self.subTest(path=path), patch("frappe.call", wraps=frappe.call) as dispatch:
+                response = self.request(path)
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertIn(frappe.get_attr(ALLOWED), self.dispatched(dispatch))
 
 
 if __name__ == "__main__":

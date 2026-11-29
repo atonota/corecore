@@ -7,38 +7,76 @@ import unittest
 from pathlib import Path
 
 import test_gate as fixtures
-from contracts import HTTP_METHODS, method_path, yaml_entries, yaml_text
+from contracts import HTTP_METHODS, ContractError, method_path, yaml_entries, yaml_text
+from gate import frappe_names, is_whitelist
 
 BACKEND = Path(__file__).resolve().parents[2]
 # Frappe lets these guests in; the handler itself checks a token scheme listed in the contract.
 TOKEN_CHECKED_GUEST_CALLS = {"platform_core.api.ai.mcp": "The MCP handler verifies the mcpOAuth token itself."}
 
 
+def allows_guest(decorator):
+    """True unless the whitelist decorator provably keeps guests out; an unreadable flag counts as open."""
+    if not isinstance(decorator, ast.Call):
+        return False
+    if any(isinstance(argument, ast.Starred) for argument in decorator.args) or any(
+        keyword.arg is None for keyword in decorator.keywords
+    ):
+        return True
+    flag = next(
+        (keyword.value for keyword in decorator.keywords if keyword.arg == "allow_guest"),
+        decorator.args[0] if decorator.args else None,
+    )
+    if flag is None:
+        return False
+    return bool(flag.value) if isinstance(flag, ast.Constant) else True
+
+
 def guest_functions(apps):
-    """Dotted names of production functions whitelisted with allow_guest=True."""
+    """Dotted names of production functions whose whitelist decorator lets guests in.
+
+    Frappe resolves an RPC name to a module attribute. A nested guest function is therefore named
+    by the module-level call that exports it; a guest function with no such name stops the scan.
+    """
     names = set()
     for path in sorted(apps.glob("*/*/**/*.py")):
-        if path.name.startswith("test_") or "tests" in path.parts:
+        relative = path.relative_to(apps)
+        if path.name.startswith("test_") or "tests" in relative.parts:
             continue
-        module = path.relative_to(apps / path.relative_to(apps).parts[0]).with_suffix("")
-        parts = list(module.parts)
+        parts = list(relative.relative_to(relative.parts[0]).with_suffix("").parts)
         if parts[-1] == "__init__":
             parts.pop()
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        modules, decorators, _ = frappe_names(tree)
+
+        def open_to_guests(node):
+            return isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
+                is_whitelist(decorator, modules | {"frappe"}, decorators) and allows_guest(decorator)
+                for decorator in node.decorator_list
+            )
+
+        for statement in tree.body:
+            if open_to_guests(statement):
+                names.add(".".join([*parts, statement.name]))
+            hidden = [node for node in ast.walk(statement) if node is not statement and open_to_guests(node)]
+            if not hidden:
                 continue
-            for decorator in node.decorator_list:
-                if (
-                    isinstance(decorator, ast.Call)
-                    and getattr(decorator.func, "attr", getattr(decorator.func, "id", "")) == "whitelist"
-                    and any(
-                        keyword.arg == "allow_guest"
-                        and isinstance(keyword.value, ast.Constant)
-                        and keyword.value.value is True
-                        for keyword in decorator.keywords
-                    )
-                ):
-                    names.add(".".join([*parts, node.name]))
+            exports = [
+                target.id
+                for assignment in tree.body
+                if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and isinstance(assignment, ast.Assign)
+                and isinstance(assignment.value, ast.Call)
+                and isinstance(assignment.value.func, ast.Name)
+                and assignment.value.func.id == statement.name
+                for target in assignment.targets
+                if isinstance(target, ast.Name)
+            ]
+            if not exports:
+                raise ValueError(
+                    f"{path.relative_to(apps)}:{hidden[0].lineno}: guest function {hidden[0].name} has no module-level name."
+                )
+            names.update(".".join([*parts, export]) for export in exports)
     return names
 
 
@@ -46,12 +84,27 @@ def contract_app(path):
     return path.name.removesuffix(".openapi.yaml").removesuffix(".openapi.json").split("-")[0]
 
 
+def yaml_lines(source):
+    return [
+        (number, line.rstrip())
+        for number, line in enumerate(source.splitlines(), 1)
+        if line.strip() and not line.lstrip().startswith("#") and line not in {"---", "..."}
+    ]
+
+
 def contract_version(path):
     source = path.read_text(encoding="utf-8")
     if source.lstrip().startswith("{"):
         return str(json.loads(source).get("info", {}).get("version", "")).strip()
-    match = re.search(r"^info:\n(?:[ \t]+.*\n)*?[ \t]+version:[ \t]*(\S.*)$", source, re.MULTILINE)
-    return match.group(1).strip().strip("'\"") if match else ""
+    # Only the direct info.version field counts; a deeper version key belongs to another object.
+    for key, _text, _line, children in yaml_entries(yaml_lines(source)):
+        if key != "info":
+            continue
+        for field, text, _line, _children in yaml_entries(children):
+            if field == "version":
+                version = re.split(r"(?:^|\s)#", text, maxsplit=1)[0].strip().strip("'\"")
+                return "" if version.lower() in {"null", "~"} else version
+    return ""
 
 
 def contract_paths(directory):
@@ -90,14 +143,19 @@ def documented_error(response):
     return any(isinstance(response.get(key), str) and response[key].strip() for key in ("description", "$ref"))
 
 
-def yaml_error(inline_text, children):
+def yaml_error(inline_text, children, line=1):
     if inline_text:
         # Inline response references are common in the mobile contract.
         if re.search(r"\$ref:\s*['\"]#/components/responses/[^'\"]+['\"]", inline_text):
             return True
-        # The AI contract writes one-line flow maps with a non-empty description.
+        # The AI contract writes one-line flow maps; null, boolean and number are not a description.
         match = re.fullmatch(r"\{description:\s*(.*)\}", inline_text.strip())
-        return bool(match) and match.group(1).strip() not in {"", '""', "''"}
+        if not match:
+            return False
+        try:
+            return yaml_text(match.group(1).strip(), [], line)
+        except ContractError:
+            return False
     return any(
         key in {"description", "$ref"} and yaml_text(text, nested, line)
         for key, text, line, nested in yaml_entries(children)
@@ -145,7 +203,17 @@ class CallRegistryTests(unittest.TestCase):
         self.assertFalse(yaml_error("{}", []))
         self.assertFalse(yaml_error("", []))
         self.assertFalse(yaml_error("", [(1, 'description: ""')]))
-        for invalid_inline_error in ('{description: ""}', "{description: ''}", "{description: }", "{summary: Missing}"):
+        for invalid_inline_error in (
+            '{description: ""}',
+            "{description: ''}",
+            "{description: }",
+            "{description: ~}",
+            "{description: null}",
+            "{description: Null}",
+            "{description: true}",
+            "{description: 404}",
+            "{summary: Missing}",
+        ):
             with self.subTest(yaml_error=invalid_inline_error):
                 self.assertFalse(yaml_error(invalid_inline_error, []))
         self.assertTrue(yaml_error("{description: Unknown method or unknown tool.}", []))
@@ -159,6 +227,21 @@ class CallRegistryTests(unittest.TestCase):
             [path.name for path in contract_paths(case.root / "contracts")],
             ["one.json", "three.yaml", "two.yml"],
         )
+
+    def test_contract_version_reads_only_the_direct_info_field(self):
+        case = self.fixture()
+        case.write(
+            "contracts/nested.openapi.yaml",
+            "openapi: 3.1.0\ninfo:\n  title: Sample\n  contact:\n    version: 9.9.9\npaths: {}\n",
+        )
+        case.write(
+            "contracts/direct.openapi.yaml",
+            "openapi: 3.1.0\ninfo:\n  title: Sample\n  contact:\n    name: Owner\n  version: '1.2.0'\npaths: {}\n",
+        )
+        case.write("contracts/null.openapi.yaml", "openapi: 3.1.0\ninfo:\n  title: Sample\n  version: ~\npaths: {}\n")
+        self.assertEqual(contract_version(case.root / "contracts/nested.openapi.yaml"), "")
+        self.assertEqual(contract_version(case.root / "contracts/direct.openapi.yaml"), "1.2.0")
+        self.assertEqual(contract_version(case.root / "contracts/null.openapi.yaml"), "")
 
     def test_contract_table_lists_each_contract_exactly_once(self):
         source = (BACKEND / "docs/contracts.md").read_text(encoding="utf-8")
@@ -209,6 +292,68 @@ class CallRegistryTests(unittest.TestCase):
         case.write(f"{fixtures.APP}/test_api.py", "import frappe\n\n@frappe.whitelist(allow_guest=True)\ndef ignored():\n    pass\n")
         self.assertEqual(guest_functions(case.root / "apps"), {f"{fixtures.APP.split('/')[-1]}.api.open_call"})
 
+    def test_guest_scan_reads_truthy_positional_and_aliased_flags(self):
+        case = self.fixture()
+        case.write(
+            f"{fixtures.APP}/api.py",
+            "import frappe\nfrom frappe import whitelist as expose\n\n"
+            "@frappe.whitelist(allow_guest=1)\ndef numeric_call():\n    return {}\n\n"
+            "@frappe.whitelist(True)\ndef positional_call():\n    return {}\n\n"
+            "@expose(allow_guest=True)\ndef aliased_call():\n    return {}\n\n"
+            "@frappe.whitelist(allow_guest=GUESTS)\ndef unreadable_call():\n    return {}\n\n"
+            "@frappe.whitelist(**SETTINGS)\ndef unpacked_call():\n    return {}\n\n"
+            "@frappe.whitelist(allow_guest=0)\ndef closed_numeric_call():\n    return {}\n\n"
+            "@frappe.whitelist()\ndef default_call():\n    return {}\n\n"
+            "@frappe.whitelist\ndef bare_call():\n    return {}\n\n"
+            "@other.whitelist(allow_guest=True)\ndef foreign_call():\n    return {}\n",
+        )
+        app = fixtures.APP.split("/")[-1]
+        self.assertEqual(
+            guest_functions(case.root / "apps"),
+            {
+                f"{app}.api.{name}"
+                for name in ("numeric_call", "positional_call", "aliased_call", "unreadable_call", "unpacked_call")
+            },
+        )
+
+    def test_guest_scan_names_a_nested_function_by_its_module_export(self):
+        case = self.fixture()
+        case.write(
+            f"{fixtures.APP}/api.py",
+            "import frappe\n\n"
+            "def build():\n"
+            "    @frappe.whitelist(allow_guest=True)\n    def inner():\n        return {}\n\n"
+            "    return inner\n\n"
+            "exported_call = build()\n",
+        )
+        self.assertEqual(guest_functions(case.root / "apps"), {f"{fixtures.APP.split('/')[-1]}.api.exported_call"})
+
+    def test_guest_scan_stops_at_a_guest_function_without_a_callable_name(self):
+        sources = {
+            "nested": "def build():\n    @frappe.whitelist(allow_guest=True)\n    def inner():\n        return {}\n    return inner\n",
+            "method": "class Card:\n    @frappe.whitelist(allow_guest=True)\n    def read(self):\n        return {}\n",
+        }
+        for kind, source in sources.items():
+            with self.subTest(kind=kind):
+                case = self.fixture()
+                case.write(f"{fixtures.APP}/api.py", "import frappe\n\n" + source)
+                with self.assertRaisesRegex(ValueError, r"api\.py:\d+"):
+                    guest_functions(case.root / "apps")
+
+    def test_guest_scan_ignores_a_tests_folder_above_the_repository(self):
+        case = self.fixture()
+        case.write(
+            f"tests/{fixtures.APP}/api.py",
+            "import frappe\n\n@frappe.whitelist(allow_guest=True)\ndef open_call():\n    return {}\n",
+        )
+        case.write(
+            f"tests/{fixtures.APP}/tests/api.py",
+            "import frappe\n\n@frappe.whitelist(allow_guest=True)\ndef ignored():\n    return {}\n",
+        )
+        self.assertEqual(
+            guest_functions(case.root / "tests/apps"), {f"{fixtures.APP.split('/')[-1]}.api.open_call"}
+        )
+
     @staticmethod
     def policy_entries(path):
         source = path.read_text(encoding="utf-8")
@@ -232,12 +377,9 @@ class CallRegistryTests(unittest.TestCase):
                             operation.get("security", document.get("security")) == [],
                         )
             return
-        lines = [
-            (number, line.rstrip())
-            for number, line in enumerate(source.splitlines(), 1)
-            if line.strip() and not line.lstrip().startswith("#") and line not in {"---", "..."}
-        ]
-        document = {key: (inline_text, line, children) for key, inline_text, line, children in yaml_entries(lines)}
+        document = {
+            key: (inline_text, line, children) for key, inline_text, line, children in yaml_entries(yaml_lines(source))
+        }
         for route, _value, line, methods in yaml_entries(document["paths"][2]):
             name = method_path(route, line)
             if not name:
@@ -252,8 +394,10 @@ class CallRegistryTests(unittest.TestCase):
                     method,
                     yaml_security(security[0], security[2]),
                     [
-                        yaml_error(inline_text, children)
-                        for code, inline_text, _, children in yaml_entries(fields.get("responses", ("", 1, []))[2])
+                        yaml_error(inline_text, children, error_line)
+                        for code, inline_text, error_line, children in yaml_entries(
+                            fields.get("responses", ("", 1, []))[2]
+                        )
                         if code.startswith(("4", "5"))
                     ],
                     security[0] == "[]" and not security[2],

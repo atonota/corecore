@@ -74,9 +74,9 @@ class PressIdentityLifecycleTest(unittest.TestCase):
             (204, None),
         )
 
-    def invite(self):
+    def invite(self, on_step=None):
         return self.stack.app.keycloak.invite_user(
-            self.email, "Invited", "Member", fakes.ORG_ID
+            self.email, "Invited", "Member", fakes.ORG_ID, on_step=on_step
         )
 
     def assert_linked(self, tenants) -> None:
@@ -155,6 +155,42 @@ class PressIdentityLifecycleTest(unittest.TestCase):
         self.assertEqual(self.stack.press.users, {})
         self.assertEqual(self.stack.tenant.users, {})
         self.assertEqual(self.stack.tenant2.users, {})
+
+    def test_refused_membership_leaves_one_reported_user_that_a_retry_reuses(
+        self,
+    ) -> None:
+        """invite_user does not roll back. The step record and the retry cover the leftover user."""
+        self.invite_routes(existing=False, membership_status=403)
+        steps: list[tuple[str, str]] = []
+
+        with self.assertRaises(HttpError):
+            self.invite(on_step=lambda name, status: steps.append((name, status)))
+
+        self.assertEqual(
+            steps,
+            [
+                ("keycloak.create_user", "writing"),
+                ("keycloak.create_user", "done"),
+                ("keycloak.add_organization_member", "writing"),
+                ("keycloak.add_organization_member", "failed"),
+            ],
+        )
+        leftover = self.stack.keycloak.users[fakes.SUBJECT]
+        self.assertEqual(leftover["email"], self.email)
+        self.assertIsNot(leftover.get("emailVerified"), True)
+        self.assertEqual(self.stack.keycloak.memberships[fakes.SUBJECT], [])
+
+        self.invite_routes(existing=False)
+        self.assertEqual(self.invite().subject, fakes.SUBJECT)
+
+        users_path = f"{self.stack.keycloak.admin}/users"
+        self.assertEqual(len(self.stack.keycloak.calls("POST", users_path)), 1)
+        self.assertEqual(list(self.stack.keycloak.users), [fakes.SUBJECT])
+        self.assertEqual(
+            self.stack.keycloak.memberships[fakes.SUBJECT], [self.organization]
+        )
+        email_path = f"{users_path}/{fakes.SUBJECT}/execute-actions-email"
+        self.assertEqual(len(self.stack.keycloak.calls("PUT", email_path)), 1)
 
     def test_partial_delivery_replays_latest_source_state_without_duplicate_accounts(
         self,

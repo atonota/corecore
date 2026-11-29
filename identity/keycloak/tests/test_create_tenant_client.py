@@ -14,6 +14,8 @@ from helpers import DIRECTORY, admin, live_available, client_token, jwt_payload,
 
 COMMAND = DIRECTORY / "bin" / "create-tenant-client.py"
 ARGS = ["acme", "https://tenant.example.test", "https://identity.example.test"]
+# The fake derives each scope id from the scope name, so two tenants never share an id.
+SCOPE_ID = "scope-aud-site-acme"
 
 
 class FakeKeycloak:
@@ -52,11 +54,11 @@ class FakeKeycloak:
         elif method == "GET" and path == "/client-scopes":
             status, data = 200, list(self.scopes.values())
         elif method == "POST" and path == "/client-scopes":
-            self.scopes[body["name"]] = {**body, "id": "scope"}
+            self.scopes[body["name"]] = {**body, "id": f"scope-{body['name']}"}
             status, data = 201, None
         elif method == "GET" and path.endswith("/protocol-mappers/models"):
             scope_id = path.split("/")[2]
-            scope = next(scope for scope in self.scopes.values() if scope["id"] == scope_id)
+            (scope,) = [scope for scope in self.scopes.values() if scope["id"] == scope_id]
             status, data = 200, scope["protocolMappers"]
         elif method == "GET" and path.endswith("/scope-mappings"):
             status, data = 200, {}
@@ -171,16 +173,37 @@ class CreateTenantClientTest(unittest.TestCase):
         self.assertEqual(mapper["config"]["included.client.audience"], "site-acme")
         self.assertEqual(mapper["config"]["access.token.claim"], "true")
         self.assertEqual(mapper["config"]["id.token.claim"], "false")
-        self.assertEqual(server.optional, {"sync": {"scope"}, "press-service": {"scope"}})
+        self.assertEqual(server.optional, {"sync": {SCOPE_ID}, "press-service": {SCOPE_ID}})
         self.assertEqual(server.default, {"sync": set(), "press-service": set()})
+
+    def test_second_tenant_gets_its_own_scope_mapper_and_bindings(self):
+        server = FakeKeycloak()
+        self.assertEqual(self.run_command(server=server)[0], 0)
+        other_args = ["beta", "https://beta.example.test", ARGS[2]]
+        self.assertEqual(self.run_command(other_args, reply="CREATE site-beta", server=server)[0], 0)
+
+        scope_ids = {name: scope["id"] for name, scope in server.scopes.items()}
+        self.assertEqual(set(scope_ids), {"aud-site-acme", "aud-site-beta"})
+        self.assertEqual(len(set(scope_ids.values())), 2, "Each tenant scope needs its own id")
+        for client_id in ("site-acme", "site-beta"):
+            with self.subTest(client=client_id):
+                (mapper,) = server.scopes[f"aud-{client_id}"]["protocolMappers"]
+                self.assertEqual(mapper["config"]["included.client.audience"], client_id)
+        self.assertEqual(server.optional, {"sync": set(scope_ids.values()), "press-service": set(scope_ids.values())})
+        mapper_reads = [
+            urlsplit(call.full_url).path.split("/")[-3]
+            for call in server.calls
+            if call.full_url.endswith("/protocol-mappers/models")
+        ]
+        self.assertIn(scope_ids["aud-site-beta"], mapper_reads, "The second tenant must read its own scope")
 
     def test_rerun_preserves_secret_and_completes_missing_steps(self):
         server = FakeKeycloak()
-        server.deny[("PUT", "/clients/press-service/optional-client-scopes/scope")] = 403
+        server.deny[("PUT", f"/clients/press-service/optional-client-scopes/{SCOPE_ID}")] = 403
         code, _, output, _ = self.run_command(server=server)
         self.assertEqual(code, 1)
         self.assertIn("HTTP 403", str(output.call_args_list))
-        self.assertEqual(server.optional["sync"], {"scope"})
+        self.assertEqual(server.optional["sync"], {SCOPE_ID})
         before = dict(server.clients["site-acme"])
         server.deny.clear()
         server.calls.clear()
@@ -189,7 +212,7 @@ class CreateTenantClientTest(unittest.TestCase):
         self.assertEqual(server.clients["site-acme"], before)
         self.assertNotIn(before["secret"], str(output.call_args_list))
         writes = [urlsplit(call.full_url).path for call in server.calls if call.get_method() != "GET"]
-        self.assertEqual(writes, ["/admin/realms/platform/clients/press-service/optional-client-scopes/scope"])
+        self.assertEqual(writes, [f"/admin/realms/platform/clients/press-service/optional-client-scopes/{SCOPE_ID}"])
 
     def test_rerun_creates_a_missing_scope_for_an_existing_client(self):
         server = FakeKeycloak()
@@ -204,7 +227,7 @@ class CreateTenantClientTest(unittest.TestCase):
         self.assertEqual(server.clients["site-acme"], before)
         posts = [urlsplit(call.full_url).path for call in server.calls if call.get_method() == "POST"]
         self.assertEqual(posts, ["/admin/realms/platform/client-scopes"])
-        self.assertEqual(server.optional, {"sync": {"scope"}, "press-service": {"scope"}})
+        self.assertEqual(server.optional, {"sync": {SCOPE_ID}, "press-service": {SCOPE_ID}})
 
     SWITCH_ADDRESS = "https://tenant.example.test/api/method/platform_core.api.auth.start_login?switch_account=1"
 
@@ -320,7 +343,7 @@ class CreateTenantClientTest(unittest.TestCase):
         server = FakeKeycloak()
         self.assertEqual(self.run_command(server=server)[0], 0)
         server.optional["sync"].clear()
-        server.default["press-service"].add("scope")
+        server.default["press-service"].add(SCOPE_ID)
         server.calls.clear()
 
         code, _, output, _ = self.run_command(server=server)
