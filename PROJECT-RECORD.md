@@ -134,8 +134,8 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
   5. Ortak işlerde yazışma kanalı proje Telegram grubudur. Grubun adresi ve kişi adları depoya yazılmaz.
   - `backend/dev/tests/test_release_residue.py` depoyu tarar. Test Telegram grup bağlantısını, genel IP adresini ve `.env` dosyasındaki gerçek parolayı yakalar.
 
-- **D-17. PR'ları ProPR birleştirir. ProPR'ın commit kimliği `karacaismail` olur.** Proje sahibi bu kuralı 27 Kasım 2026 Cuma günü koydu. Kural değişmez. Karar dosyasındaki kodu K-62'dir.
-  1. PR'ları ProPR birleştirir.
+- **D-17. Committer karar betiğinin yazdığı komutla birleştirir. ProPR'ın commit kimliği `karacaismail` olur.** Proje sahibi bu kuralı 27 Kasım 2026 Cuma günü koydu. Kural değişmez. Karar dosyasındaki kodu K-62'dir.
+  1. Committer karar betiğinin yazdığı komutla birleştirir. Bu depo ProPR'a bağlı değildir.
   2. ProPR'ın her commit'inde yazar ve committer `karacaismail <35493655+karacaismail@users.noreply.github.com>` olur. Kural üç commit türünü kapsar:
      - ana dalı PR dalına birleştiren commit,
      - çakışma çözen commit,

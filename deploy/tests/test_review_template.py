@@ -20,12 +20,13 @@ def read(path):
 
 
 class CommitIdentityTests(unittest.TestCase):
-    """frappesetup #68: ProPR merges and every commit identity is karacaismail (D-17, K-62)."""
+    """frappesetup #68: the Committer merges and every commit identity is karacaismail (D-17, K-62)."""
 
     def test_project_record_has_decision_d17(self):
         text = read(RECORD)
         self.assertIn(
-            "- **D-17. PR'ları ProPR birleştirir. ProPR'ın commit kimliği `karacaismail` olur.**",
+            "- **D-17. Committer karar betiğinin yazdığı komutla birleştirir. "
+            "ProPR'ın commit kimliği `karacaismail` olur.**",
             text,
         )
         self.assertIn("- `PROPR_AGENT_COMMIT_AUTHOR_NAME=karacaismail`", text)
@@ -140,6 +141,12 @@ class StandardsAccuracyTests(unittest.TestCase):
             self.assertNotIn("ProPR bu PR'ı birleştirmez", text, doc.name)
         self.assertIn("Bu depo ProPR'a bağlı değildir.", read(STANDARDS / "rule-change-process.md"))
         self.assertIn("Bu depo ProPR'a bağlı değildir.", read(TEMPLATE))
+
+    def test_project_record_does_not_hand_the_merge_to_propr(self):
+        # AJA-3283: this repo is not linked to ProPR; the Committer merges.
+        text = read(RECORD)
+        self.assertNotIn("PR'ları ProPR birleştirir", text)
+        self.assertIn("Committer karar betiğinin yazdığı komutla birleştirir.", text)
 
     def test_template_names_the_current_rule_file_version(self):
         text = read(TEMPLATE)
