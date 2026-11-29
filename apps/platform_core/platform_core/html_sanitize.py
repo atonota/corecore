@@ -42,10 +42,10 @@ def _sanitize_document(doc, parent):
 			parent.docstatus.is_submitted() and not df.get("allow_on_submit")
 		):
 			continue
-		value = doc.get(df.fieldname)
-		if not isinstance(value, str) or ("<" not in value and ">" not in value):
+		field_html = doc.get(df.fieldname)
+		if not isinstance(field_html, str) or ("<" not in field_html and ">" not in field_html):
 			continue
 		doc.set(
 			df.fieldname,
-			sanitize_html(value, linkify=df.fieldtype == "Text Editor", always_sanitize=True),
+			sanitize_html(field_html, linkify=df.fieldtype == "Text Editor", always_sanitize=True),
 		)

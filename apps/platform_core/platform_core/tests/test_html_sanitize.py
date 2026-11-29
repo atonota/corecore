@@ -31,10 +31,10 @@ FORBIDDEN = ("<script", "onerror", "onload", "javascript:")
 SAFE_VALUE = "<p>Hello <strong>team</strong></p>"
 
 
-def _assert_clean(test, value, source):
-	text = (value or "").lower()
+def _assert_clean(test, saved_html, source):
+	text = (saved_html or "").lower()
 	for word in FORBIDDEN:
-		test.assertNotIn(word, text, f"{source} saved active content: {value!r}")
+		test.assertNotIn(word, text, f"{source} saved active content: {saved_html!r}")
 
 
 class TestHtmlSanitizeHook(IntegrationTestCase):
@@ -44,26 +44,26 @@ class TestHtmlSanitizeHook(IntegrationTestCase):
 
 class TestRichText(IntegrationTestCase):
 	def test_new_todo_is_cleaned(self):
-		for value in HARMFUL_VALUES:
-			with self.subTest(value=value):
-				todo = frappe.get_doc({"doctype": "ToDo", "description": value}).insert(
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				todo = frappe.get_doc({"doctype": "ToDo", "description": harmful_html}).insert(
 					ignore_permissions=True
 				)
 				_assert_clean(self, frappe.db.get_value("ToDo", todo.name, "description"), "ToDo")
 
 	def test_edited_todo_is_cleaned(self):
 		todo = frappe.get_doc({"doctype": "ToDo", "description": SAFE_VALUE}).insert(ignore_permissions=True)
-		for value in HARMFUL_VALUES:
-			with self.subTest(value=value):
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
 				todo.reload()
-				todo.description = value
+				todo.description = harmful_html
 				todo.save(ignore_permissions=True)
 				_assert_clean(self, frappe.db.get_value("ToDo", todo.name, "description"), "ToDo")
 
 	def test_client_insert_is_cleaned(self):
-		for value in HARMFUL_VALUES:
-			with self.subTest(value=value):
-				saved = frappe.client.insert({"doctype": "ToDo", "description": value})
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				saved = frappe.client.insert({"doctype": "ToDo", "description": harmful_html})
 				_assert_clean(
 					self, frappe.db.get_value("ToDo", saved["name"], "description"), "frappe.client.insert"
 				)
@@ -75,10 +75,10 @@ class TestRichText(IntegrationTestCase):
 
 	def test_json_in_plain_text_field_is_kept(self):
 		# A plain text field may hold JSON on purpose. Only rich text fields are cleaned.
-		value = '{"a": "x<y"}'
-		note = frappe.get_doc({"doctype": "Note", "title": value, "content": SAFE_VALUE})
+		json_title = '{"a": "x<y"}'
+		note = frappe.get_doc({"doctype": "Note", "title": json_title, "content": SAFE_VALUE})
 		note.insert(ignore_permissions=True)
-		self.assertEqual(frappe.db.get_value("Note", note.name, "title"), value)
+		self.assertEqual(frappe.db.get_value("Note", note.name, "title"), json_title)
 
 
 class TestComment(IntegrationTestCase):
@@ -87,16 +87,16 @@ class TestComment(IntegrationTestCase):
 		self.note.insert(ignore_permissions=True)
 
 	def test_added_comment_is_cleaned(self):
-		for value in HARMFUL_VALUES:
-			with self.subTest(value=value):
-				comment = add_comment("Note", self.note.name, value, "Administrator", "Administrator")
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				comment = add_comment("Note", self.note.name, harmful_html, "Administrator", "Administrator")
 				_assert_clean(self, frappe.db.get_value("Comment", comment.name, "content"), "add_comment")
 
 	def test_edited_comment_is_cleaned(self):
 		comment = add_comment("Note", self.note.name, SAFE_VALUE, "Administrator", "Administrator")
-		for value in HARMFUL_VALUES:
-			with self.subTest(value=value):
-				update_comment(comment.name, value)
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				update_comment(comment.name, harmful_html)
 				_assert_clean(self, frappe.db.get_value("Comment", comment.name, "content"), "update_comment")
 
 
@@ -106,15 +106,15 @@ class TestEmail(IntegrationTestCase):
 		self.note.insert(ignore_permissions=True)
 
 	def test_email_body_is_cleaned(self):
-		for value in HARMFUL_VALUES:
-			with self.subTest(value=value):
-				result = make_email(
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				email = make_email(
 					doctype="Note",
 					name=self.note.name,
-					content=value,
+					content=harmful_html,
 					subject="G-145",
 					recipients="g145@example.test",
 					send_email=False,
 				)
-				saved = frappe.db.get_value("Communication", result["name"], "content")
+				saved = frappe.db.get_value("Communication", email["name"], "content")
 				_assert_clean(self, saved, "Communication")
