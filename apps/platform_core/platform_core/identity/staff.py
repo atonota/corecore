@@ -18,6 +18,30 @@ def deny() -> None:
 	frappe.throw(_("Staff access is denied.", context="platform_core.identity"), frappe.PermissionError)
 
 
+STAFF_LOGIN_ON = frozenset({"1", "true"})
+STAFF_LOGIN_OFF = frozenset({"", "0", "false"})
+
+
+def login_enabled() -> bool:
+	"""Reads the platform_staff_login switch. Every sign-in check uses this one reader."""
+	# AJA-3485: site config can store the switch as text, for example "1". An unknown value
+	# refuses the sign-in instead of quietly falling back to the tenant login.
+	setting = frappe.conf.get("platform_staff_login")
+	if setting is None:
+		return False
+	if isinstance(setting, bool):
+		return setting
+	if isinstance(setting, int) and setting in (0, 1):
+		return setting == 1
+	if isinstance(setting, str):
+		text = setting.strip().lower()
+		if text in STAFF_LOGIN_ON:
+			return True
+		if text in STAFF_LOGIN_OFF:
+			return False
+	deny()
+
+
 def verified_roles(claims: dict) -> set[str]:
 	# Keycloak can omit an empty claim. An absent claim means no group or role, so the caller
 	# still removes the managed roles. A malformed claim is refused.

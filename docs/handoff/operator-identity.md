@@ -112,6 +112,9 @@ Diğer rollerin özel izin satırları korunur.
 
 Operasyon sitesi `platform_staff_login` ayarıyla personel girişini açar.
 Ayarın değeri `true` veya `1` olur.
+Değer sayı ya da metin olabilir. Örneğin `"1"` metni de girişi açar.
+Kapalı ayar `false`, `0` ya da boş metin olur.
+Başka bir değer yazılırsa giriş reddedilir.
 `platform_staff_accounts` ayarı izinli hesapları aynı kimlik alanlarıyla tutar.
 Mevcut `PLT Identity Link` kaydı önceden hazırlanmalıdır.
 Personel kendi e-posta bilgisiyle yeni bağ kuramaz.

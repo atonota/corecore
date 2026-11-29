@@ -202,7 +202,7 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 
 	user = resolve_user(settings.issuer, claims)
 	decision = session_policy.check_fresh_authentication(user, claims, record)
-	if decision != "ok" and frappe.conf.get("platform_staff_login") in (True, 1):
+	if decision != "ok" and _staff_login_enabled():
 		# AJA-3446: the verified token already shows the current staff groups. Remove lost roles and an
 		# active HD Agent now, under the identity lock. New roles wait for the fresh authentication.
 		from platform_core.identity.staff import revoke_staff
@@ -219,7 +219,7 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 		# O-25: an employee idle for the limit authenticates again; the open Keycloak cookie does not count.
 		return build_login_url(record.get("redirect_to") or None, force_login=True)["login_url"]
 	_lock_identity_for_sign_in(settings.issuer, claims, user)
-	if frappe.conf.get("platform_staff_login") in (True, 1):
+	if _staff_login_enabled():
 		from platform_core.identity.staff import synchronize_staff
 
 		synchronize_staff(user, claims)
@@ -302,9 +302,16 @@ def _close_new_session() -> None:
 	frappe.set_user("Guest")
 
 
+def _staff_login_enabled() -> bool:
+	# AJA-3485: one reader for the switch. Text such as "1" counts, an unknown value refuses.
+	from platform_core.identity.staff import login_enabled
+
+	return login_enabled()
+
+
 def resolve_user(issuer: str, claims: dict) -> str:
 	"""Finds the Frappe user for `(iss, sub)`. Creates the first link only with a verified e-mail."""
-	if frappe.conf.get("platform_staff_login") in (True, 1):
+	if _staff_login_enabled():
 		from platform_core.identity.staff import resolve_staff_user
 
 		return resolve_staff_user(issuer, claims)

@@ -26,10 +26,8 @@ class StaffPolicyTest(TestCase):
 			"platform_staff_helpdesk_revision": "1" * 40,
 			"platform_staff_accounts": {"support@example.test": {"issuer": ISSUER, "subject": "support-sub"}},
 		}
-		self.framework.db.get_value.side_effect = (
-			lambda doctype, *args, **kwargs: "support@example.test"
-			if doctype == "PLT Identity Link"
-			else (1, "System User")
+		self.framework.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
+			"support@example.test" if doctype == "PLT Identity Link" else (1, "System User")
 		)
 		self.framework.db.exists.side_effect = lambda doctype, *args, **kwargs: doctype in {"DocType", "Role"}
 		self.framework.get_installed_apps.return_value = ["frappe", "platform_core", "helpdesk"]
@@ -52,6 +50,28 @@ class StaffPolicyTest(TestCase):
 		self.policy = importlib.util.module_from_spec(spec)
 		with patch.dict(sys.modules, {"frappe": self.framework}):
 			spec.loader.exec_module(self.policy)
+
+	def test_staff_login_setting_accepts_text_and_refuses_unknown_values(self):
+		# AJA-3485: site config can store the switch as text. "1" must open the staff policy.
+		for setting in [True, 1, "1", "true", "True", " 1 "]:
+			with self.subTest(setting=setting):
+				self.framework.conf = {"platform_staff_login": setting}
+				self.assertTrue(self.policy.login_enabled())
+		for setting in [None, False, 0, "0", "false", ""]:
+			with self.subTest(setting=setting):
+				self.framework.conf = {} if setting is None else {"platform_staff_login": setting}
+				self.assertFalse(self.policy.login_enabled())
+		for setting in ["yes", "2", 2, [], {}, 1.5]:
+			with self.subTest(setting=setting):
+				self.framework.conf = {"platform_staff_login": setting}
+				with self.assertRaises(PermissionError):
+					self.policy.login_enabled()
+
+	def test_sign_in_reads_the_switch_only_through_the_shared_reader(self):
+		# AJA-3485: all three sign-in checks use one reader, so none can read "1" differently.
+		source = (SOURCE.parent / "sign_in.py").read_text(encoding="utf-8")
+		self.assertNotIn('conf.get("platform_staff_login")', source)
+		self.assertEqual(source.count("_staff_login_enabled():"), 3)
 
 	def test_prelinked_person_with_verified_group_is_resolved(self):
 		self.assertEqual(self.policy.resolve_staff_user(ISSUER, self.claims), "support@example.test")
@@ -94,8 +114,8 @@ class StaffPolicyTest(TestCase):
 				}
 			],
 		)
-		self.framework.db.exists.side_effect = (
-			lambda doctype, *args, **kwargs: "support@example.test" if doctype == "HD Agent" else True
+		self.framework.db.exists.side_effect = lambda doctype, *args, **kwargs: (
+			"support@example.test" if doctype == "HD Agent" else True
 		)
 		self.framework.get_doc.reset_mock()
 		self.policy.synchronize_staff("support@example.test", self.claims)
@@ -119,12 +139,12 @@ class StaffPolicyTest(TestCase):
 
 	def test_removed_support_role_deactivates_agent(self):
 		self.user.roles = [SimpleNamespace(role="Agent")]
-		self.framework.db.exists.side_effect = (
-			lambda doctype, *args, **kwargs: "support@example.test" if doctype == "HD Agent" else True
+		self.framework.db.exists.side_effect = lambda doctype, *args, **kwargs: (
+			"support@example.test" if doctype == "HD Agent" else True
 		)
 		agent = Mock(is_active=1, flags=SimpleNamespace(ignore_permissions=False))
-		self.framework.get_doc.side_effect = (
-			lambda doctype, *args, **kwargs: agent if doctype == "HD Agent" else self.user
+		self.framework.get_doc.side_effect = lambda doctype, *args, **kwargs: (
+			agent if doctype == "HD Agent" else self.user
 		)
 		claims = self.claims | {"realm_access": {"roles": ["ops-billing"]}}
 		self.policy.synchronize_staff("support@example.test", claims)
@@ -133,12 +153,12 @@ class StaffPolicyTest(TestCase):
 
 	def test_last_support_role_removal_is_persisted_before_refusal(self):
 		self.user.roles = [SimpleNamespace(role="Agent")]
-		self.framework.db.exists.side_effect = (
-			lambda doctype, *args, **kwargs: "support@example.test" if doctype == "HD Agent" else True
+		self.framework.db.exists.side_effect = lambda doctype, *args, **kwargs: (
+			"support@example.test" if doctype == "HD Agent" else True
 		)
 		agent = Mock(is_active=1, flags=SimpleNamespace(ignore_permissions=False))
-		self.framework.get_doc.side_effect = (
-			lambda doctype, *args, **kwargs: agent if doctype == "HD Agent" else self.user
+		self.framework.get_doc.side_effect = lambda doctype, *args, **kwargs: (
+			agent if doctype == "HD Agent" else self.user
 		)
 		claims = self.claims | {"groups": [], "realm_access": {"roles": []}}
 		with self.assertRaises(PermissionError):
@@ -154,14 +174,12 @@ class StaffPolicyTest(TestCase):
 				self.user.roles = [SimpleNamespace(role="Agent"), SimpleNamespace(role="Accounts Manager")]
 				self.user.remove.reset_mock()
 				self.framework.db.commit.reset_mock()
-				self.framework.db.exists.side_effect = (
-					lambda doctype, *args, **kwargs: "support@example.test" if doctype == "HD Agent" else True
+				self.framework.db.exists.side_effect = lambda doctype, *args, **kwargs: (
+					"support@example.test" if doctype == "HD Agent" else True
 				)
 				agent = Mock(is_active=1, flags=SimpleNamespace(ignore_permissions=False))
-				self.framework.get_doc.side_effect = (
-					lambda doctype, *args, agent=agent, **kwargs: agent
-					if doctype == "HD Agent"
-					else self.user
+				self.framework.get_doc.side_effect = lambda doctype, *args, agent=agent, **kwargs: (
+					agent if doctype == "HD Agent" else self.user
 				)
 				claims = {key: self.claims[key] for key in self.claims if key != missing}
 				with self.assertRaises(PermissionError):
