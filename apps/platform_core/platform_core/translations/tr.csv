@@ -464,6 +464,7 @@ Field {0} is longer than {1} characters.,{0} alanı {1} karakterden uzun.,platfo
 Field {0} must be text.,{0} alanı metin olmalıdır.,platform_core.identity
 This account cannot be anonymized.,Bu hesap anonim yapılamaz.,platform_core.identity
 Remove required field {0} from clear_fields.,Zorunlu {0} alanını clear_fields listesinden çıkarın.,platform_core.identity
+Remove required field {0} from the account deletion scope.,Zorunlu {0} alanını hesap silme kapsamından çıkarın.,platform_core.identity
 Repair Version record {0} before account deletion.,Hesap silmeden önce {0} adlı Version kaydını düzeltin.,platform_core.identity
 Mobile token rejected: {0},Telefon belirteci reddedildi: {0},platform_core.identity
 Request body is too large.,İstek gövdesi çok büyük.,platform_core.identity

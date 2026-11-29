@@ -11,7 +11,8 @@ the contract. Only rows bound to the user change:
 - `linked_name_copies` lists records that copy the bound record's name, as `doctype`, `link_field` and
   `fields`. Only those fields change. Dates, amounts and states stay. Absent DocTypes and fields are skipped.
   A child table can be listed too: its rows are found by the link, and only the history of those rows
-  changes in the parent record,
+  changes in the parent record. The history also covers records and rows that linked to the bound record
+  earlier, and removed rows (AJA-3150),
 - an entry without `redact_fields` replaces the user's e-mail and full name in the text fields of rows
   where `filter_by` is the user. Frappe's “strict” mode would scan every row of the table for the full
   name (personal_data_deletion_request.py:317), which can change another person with the same name.
@@ -24,8 +25,9 @@ The caller renames the user afterwards; Frappe then rewrites every Link, `owner`
 
 import json
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from email.utils import getaddresses, parseaddr
+from functools import partial
 from itertools import batched, chain
 from urllib.parse import quote
 
@@ -270,18 +272,43 @@ def _fill_value(df, doctype: str):
 	"""Value for a selected child or copy field. A required field cannot become empty.
 
 	`Read Only` holds fetched text, for example HRMS Salary Slip.employee_name.
+	A callable value depends on the row and `_row_values` resolves it (AJA-3150). A unique text field
+	gets the row name, so two rows never get the same value. A required field that would become empty
+	stops the deletion only when a row is written, so a user without bound rows is not stopped.
 	"""
 	if df.fieldtype in TEXT_TYPES or df.fieldtype == "Read Only":
-		return REDACTED
-	if df.fieldtype in NUMBER_TYPES:
+		return _unique_marker if df.unique else REDACTED
+	if df.fieldtype in NUMBER_TYPES and not df.unique:
 		return 0
 	if df.reqd:
-		frappe.throw(
-			_("Remove required field {0} from the account deletion scope.", context="platform_core.identity").format(
-				f"{doctype}.{df.fieldname}"
-			)
-		)
+		return partial(_required_field, f"{doctype}.{df.fieldname}")
+	# A unique index accepts an empty value more than once.
 	return None
+
+
+def _unique_marker(row: str) -> str:
+	return f"{REDACTED} {row}"
+
+
+def _required_field(field: str, _row: str):
+	frappe.throw(
+		_(
+			"Remove required field {0} from the account deletion scope.", context="platform_core.identity"
+		).format(field)
+	)
+
+
+def _row_values(values: dict, row: str) -> dict:
+	return {field: fill(row) if callable(fill) else fill for field, fill in values.items()}
+
+
+def _write_rows(doctype: str, rows: list[str], values: dict) -> None:
+	"""Writes one page of rows. Values that do not depend on the row go in one statement per page."""
+	if any(callable(fill) for fill in values.values()):
+		for row in rows:
+			frappe.db.set_value(doctype, row, _row_values(values, row), update_modified=False)
+	elif rows:
+		frappe.db.set_value(doctype, {"name": ("in", rows)}, values, update_modified=False)
 
 
 def _child_tables(ref: dict, meta) -> dict[str, tuple[str, dict]]:
@@ -331,13 +358,14 @@ def _name_copies(ref: dict, meta) -> list[tuple[str, str, dict, set[str], bool]]
 
 def _redact_child_rows(doctype: str, name: str, tables: dict[str, tuple[str, dict]]) -> None:
 	for table, (child_doctype, values) in tables.items():
-		for row in _rows(
+		rows = _rows(
 			child_doctype,
 			filters={"parent": name, "parenttype": doctype, "parentfield": table},
 			pluck="name",
 			for_update=True,
-		):
-			frappe.db.set_value(child_doctype, row, values, update_modified=False)
+		)
+		for page in batched(rows, PAGE_SIZE, strict=False):
+			_write_rows(child_doctype, list(page), values)
 
 
 def _redact_name_copies(name: str, copies: list[tuple[str, str, dict, set[str], bool]]) -> None:
@@ -345,32 +373,140 @@ def _redact_name_copies(name: str, copies: list[tuple[str, str, dict, set[str], 
 		if is_child:
 			_redact_child_name_copies(name, doctype, link_field, values, history_fields)
 			continue
-		for row in _rows(doctype, filters={link_field: name}, pluck="name", for_update=True):
-			frappe.db.set_value(doctype, row, values, update_modified=False)
-			_redact_version_fields(doctype, row, history_fields)
+		records = list(_rows(doctype, filters={link_field: name}, pluck="name", for_update=True))
+		for page in batched(records, PAGE_SIZE, strict=False):
+			_write_rows(doctype, list(page), values)
+		# AJA-3150: a record that linked to `name` earlier still holds the copied name in its history.
+		earlier = {
+			row.docname
+			for row, history in _histories_mentioning((doctype,), name)
+			if _changes_link(history.get("changed"), link_field, name)
+		}
+		_redact_version_fields(doctype, sorted({*records, *earlier}), history_fields)
 
 
 def _redact_child_name_copies(
 	name: str, doctype: str, link_field: str, values: dict, history_fields: set[str]
 ) -> None:
-	"""Child rows that link to `name`. A parent's history loses the fields only for these rows."""
-	parents: dict[tuple[str, str, str], set[str]] = {}
-	for row in _rows(
+	"""Child rows that link to `name`. A parent's history loses the fields only for these rows.
+
+	A row counts when it links to `name` now, or when the parent's history shows it with that link. The
+	history covers removed rows and rows whose link changed later (AJA-3150).
+	"""
+	rows: dict[tuple[str, str], set[str]] = {}
+	tables = _table_fields(doctype)
+	current = _rows(
 		doctype,
 		filters={link_field: name},
 		fields=["parent", "parenttype", "parentfield"],
 		for_update=True,
-	):
-		frappe.db.set_value(doctype, row["name"], values, update_modified=False)
-		if row["parent"] and row["parenttype"] and row["parentfield"]:
-			parents.setdefault((row["parenttype"], row["parent"], row["parentfield"]), set()).add(row["name"])
-	for (parenttype, parent, parentfield), row_names in parents.items():
+	)
+	for page in batched(current, PAGE_SIZE, strict=False):
+		_write_rows(doctype, [row["name"] for row in page], values)
+		for row in page:
+			if row["parent"] and row["parenttype"] and row["parentfield"]:
+				rows.setdefault((row["parenttype"], row["parent"]), set()).add(row["name"])
+				parent_tables = tables.setdefault(row["parenttype"], [])
+				if row["parentfield"] not in parent_tables:
+					parent_tables.append(row["parentfield"])
+	for row, history in _histories_mentioning(tuple(tables), name):
+		bound = _rows_linked_in_history(history, set(tables[row.ref_doctype]), link_field, name)
+		if bound:
+			rows.setdefault((row.ref_doctype, row.docname), set()).update(bound)
+	for (parenttype, parent), row_names in rows.items():
 
-		def bound(row_name, row, row_names=row_names):
-			# A removed row has no current record. Its history entry still holds the link.
+		def bound_row(row_name, row, row_names=row_names):
 			return row_name in row_names or (isinstance(row, dict) and row.get(link_field) == name)
 
-		_redact_version_fields(parenttype, parent, set(), {parentfield: history_fields}, bound)
+		child_fields = dict.fromkeys(tables[parenttype], history_fields)
+		_redact_version_fields(parenttype, parent, set(), child_fields, bound_row)
+
+
+def _table_fields(child_doctype: str) -> dict[str, list[str]]:
+	"""Table fields that hold `child_doctype` rows, per parent DocType, from the standard and custom schema."""
+	tables: dict[str, list[str]] = {}
+	for row in chain(
+		_rows(
+			"DocField",
+			filters={"fieldtype": "Table", "options": child_doctype, "parenttype": "DocType"},
+			fields=["parent", "fieldname"],
+		),
+		_rows(
+			"Custom Field",
+			filters={"fieldtype": "Table", "options": child_doctype},
+			fields=["dt as parent", "fieldname"],
+		),
+	):
+		tables.setdefault(row.parent, []).append(row.fieldname)
+	return tables
+
+
+def _escape_like(text: str) -> str:
+	return re.sub(r"([\\%_])", r"\\\1", text)
+
+
+def _histories_mentioning(doctypes: Iterable[str], name: str) -> Iterator[tuple[frappe._dict, dict]]:
+	"""Version entries of `doctypes` whose text holds `name`, with the parsed data.
+
+	The search reads the plain name and its JSON escaped form. A malformed entry stops the deletion.
+	"""
+	doctypes = tuple(doctypes)
+	if not doctypes:
+		return
+	seen = set()
+	for form in dict.fromkeys((name, json.dumps(name)[1:-1])):
+		for row in _rows(
+			"Version",
+			filters={"ref_doctype": ("in", doctypes), "data": ("like", f"%{_escape_like(form)}%")},
+			fields=["ref_doctype", "docname", "data"],
+		):
+			if row.name in seen:
+				continue
+			seen.add(row.name)
+			try:
+				history = json.loads(row.data)
+			except ValueError:
+				history = None
+			if not isinstance(history, dict):
+				frappe.throw(
+					_(
+						"Repair Version record {0} before account deletion.", context="platform_core.identity"
+					).format(row.name)
+				)
+			yield row, history
+
+
+def _changes_link(changes, link_field: str, name: str) -> bool:
+	"""Tells whether a `changed` list sets `link_field` from or to `name`."""
+	return isinstance(changes, list) and any(
+		isinstance(change, list) and len(change) == 3 and change[0] == link_field and name in change[1:]
+		for change in changes
+	)
+
+
+def _rows_linked_in_history(history: dict, tables: set[str], link_field: str, name: str) -> set[str]:
+	"""Names of child rows that the history shows with a link to `name`. Other shapes are skipped here."""
+	found = set()
+	for key in ("added", "removed"):
+		for entry in history.get(key) or ():
+			if (
+				isinstance(entry, list)
+				and len(entry) == 2
+				and entry[0] in tables
+				and isinstance(entry[1], dict)
+				and entry[1].get(link_field) == name
+				and entry[1].get("name")
+			):
+				found.add(entry[1]["name"])
+	for entry in history.get("row_changed") or ():
+		if (
+			isinstance(entry, list)
+			and len(entry) == 4
+			and entry[0] in tables
+			and _changes_link(entry[3], link_field, name)
+		):
+			found.add(entry[2])
+	return found
 
 
 def _delete_field_attachments(doctype: str, name: str, fields: list[str], urls: set[str]) -> None:
@@ -393,7 +529,7 @@ def _delete_field_attachments(doctype: str, name: str, fields: list[str], urls: 
 
 def _redact_version_fields(
 	doctype: str,
-	name: str,
+	name: str | list[str],
 	fields: set[str],
 	child_fields: dict[str, set[str]] | None = None,
 	bound_row: Callable[[str | None, dict | None], bool] | None = None,
@@ -403,11 +539,19 @@ def _redact_version_fields(
 	Top-level fields leave `changed`. With `child_fields`, selected child fields also leave the row
 	dictionaries in `added` and `removed`, and the field changes in `row_changed`. With `bound_row`, only
 	the child rows it accepts change. A malformed record stops the deletion, so the caller rolls back
-	every write.
+	every write. `name` can be a list of records: their entries are read page by page.
 	"""
-	for row in _rows(
-		"Version", filters={"ref_doctype": doctype, "docname": name}, fields=["data"], for_update=True
-	):
+	names = [name] if isinstance(name, str) else name
+	rows = chain.from_iterable(
+		_rows(
+			"Version",
+			filters={"ref_doctype": doctype, "docname": ("in", page)},
+			fields=["data"],
+			for_update=True,
+		)
+		for page in batched(names, PAGE_SIZE, strict=False)
+	)
+	for row in rows:
 		if not row.data:
 			continue
 		try:
@@ -455,13 +599,21 @@ def _clean_child_history(
 		rows = []
 		for entry in entries:
 			if not (
-				isinstance(entry, list) and len(entry) == 2 and isinstance(entry[0], str) and isinstance(entry[1], dict)
+				isinstance(entry, list)
+				and len(entry) == 2
+				and isinstance(entry[0], str)
+				and isinstance(entry[1], dict)
 			):
 				return None
 			drop = child_fields.get(entry[0], ())
 			if bound_row and not bound_row(entry[1].get("name"), entry[1]):
 				drop = ()
-			rows.append([entry[0], {field: field_value for field, field_value in entry[1].items() if field not in drop}])
+			rows.append(
+				[
+					entry[0],
+					{field: field_value for field, field_value in entry[1].items() if field not in drop},
+				]
+			)
 		if key in history:
 			cleaned[key] = rows
 	entries = history.get("row_changed", [])
