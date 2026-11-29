@@ -129,6 +129,18 @@ class FakeBench:
         raise AssertionError(f"unexpected method {method}")
 
 
+def container_that_prints(answer):
+    """Stand in for docker: the image entrypoint prints one line before it starts the command."""
+
+    def run_container(command, **options):
+        start = restore_drill.OUTPUT_START
+        started = f"{start}\n" if start in command else ""
+        printed = "Linking fresh assets to volume...\n" + started + answer
+        return restore_drill.subprocess.CompletedProcess(command, 0, printed, "")
+
+    return run_container
+
+
 def drill(bench, site=SOURCE):
     return restore_drill.run_drill(site, bench, now=lambda: NOW, token=TOKEN)
 
@@ -256,6 +268,22 @@ class RestoreDrillTests(unittest.TestCase):
     def test_compose_runner_reports_a_command_that_cannot_start_as_drill_error(self):
         with (
             patch.object(restore_drill.subprocess, "run", side_effect=FileNotFoundError("compose")),
+            self.assertRaises(restore_drill.DrillError),
+        ):
+            restore_drill.compose_runner(["bench", "version"])
+
+    def test_compose_runner_drops_the_lines_the_container_prints_before_the_command(self):
+        for answer in ("", "n-marker\n"):
+            with (
+                self.subTest(answer=answer),
+                patch.object(restore_drill.subprocess, "run", container_that_prints(answer)),
+            ):
+                self.assertEqual(restore_drill.compose_runner(["bench", "version"]), answer)
+
+    def test_compose_runner_rejects_output_without_its_start_line(self):
+        completed = restore_drill.subprocess.CompletedProcess([], 0, "Linking fresh assets to volume...\n", "")
+        with (
+            patch.object(restore_drill.subprocess, "run", return_value=completed),
             self.assertRaises(restore_drill.DrillError),
         ):
             restore_drill.compose_runner(["bench", "version"])
