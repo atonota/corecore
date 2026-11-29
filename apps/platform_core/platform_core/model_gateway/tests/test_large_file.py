@@ -747,9 +747,6 @@ class ExpiryTests(unittest.TestCase):
 		self.assertEqual(job.failure_code, "expired")
 
 
-if __name__ == "__main__":
-	unittest.main()
-
 
 class ServerTextTests(unittest.TestCase):
 	"""The PDF becomes ordered chunk rows on the server, before any provider call (AJA-2502)."""
@@ -929,3 +926,7 @@ class ChunkDispatchTests(unittest.TestCase):
 		self.assertEqual((reserved, sent), ([], []))
 		self.assertEqual((job.chunks[0].status, job.chunks[0].failure_code), ("failed", "data_policy_denied"))
 		self.assertIsNone(job.chunks[0].content)
+
+
+if __name__ == "__main__":
+	unittest.main()
