@@ -87,10 +87,17 @@ def on_session_creation(login_manager=None) -> None:
 def on_logout(login_manager=None) -> None:
 	"""Clean up the current cookie session before Frappe switches it to Guest."""
 	# LoginManager also fires this hook when an admin signs out another user. The hook
-	# receives no target user, so only handle Frappe's native logout routes here.
+	# receives no target user, so only handle Frappe's native logout methods here.
 	request = getattr(frappe.local, "request", None)
-	method = METHOD_PATH.match(request.path or "") if request is not None else None
-	if method and method[1] in ("logout", "web_logout", "frappe.handler.logout", "frappe.handler.web_logout"):
+	if request is None:
+		return
+
+	# Frappe dispatches cmd before looking at the API path.
+	method = frappe.form_dict.get("cmd")
+	if not method:
+		match = METHOD_PATH.match(request.path or "")
+		method = match[1] if match else None
+	if method in ("logout", "web_logout", "frappe.handler.logout", "frappe.handler.web_logout"):
 		forget_session(frappe.session.sid, frappe.session.user)
 
 

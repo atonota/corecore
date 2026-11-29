@@ -16,6 +16,7 @@ from platform_core.shell.api import BOOTSTRAP_KEY_PREFIX, get_bootstrap
 BACKCHANNEL = "/api/method/platform_core.api.keycloak_backchannel_logout"
 LOGOUT = "/api/method/platform_core.api.auth.logout"
 SID = "77777777-7777-4777-8777-777777777777"
+LOGOUT_EMPLOYEE = "cikis.ornek@example.test"
 BOOTSTRAP_KEY = f"{BOOTSTRAP_KEY_PREFIX}generation:scope"
 # Every bootstrap key version of the user. The check does not trust the constant under test.
 ANY_BOOTSTRAP_VERSION = "platform_core:shell:bootstrap:"
@@ -63,11 +64,11 @@ class TestSessionCleanup(FrappeAPITestCase):
 		store_bootstrap(h.AYSE)
 		return frappe_sid
 
-	def assert_cleaned(self, frappe_sid: str) -> None:
+	def assert_cleaned(self, frappe_sid: str, user: str = h.AYSE) -> None:
 		self.assertIsNone(read(session_policy._session_key(frappe_sid)))
-		self.assertIsNone(read(BOOTSTRAP_KEY, user=h.AYSE))
+		self.assertIsNone(read(BOOTSTRAP_KEY, user=user))
 		# Other sessions of the user still read the user activity key.
-		self.assertIsNotNone(read(session_policy._user_key(h.AYSE)))
+		self.assertIsNotNone(read(session_policy._user_key(user)))
 
 	def real_bootstrap_keys(self, user: str) -> list:
 		return frappe.cache.get_keys(f"user:{user}:{ANY_BOOTSTRAP_VERSION}")
@@ -102,6 +103,30 @@ class TestSessionCleanup(FrappeAPITestCase):
 
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		self.assert_cleaned(frappe_sid)
+
+	def test_web_logout_command_clears_session_activity_and_bootstrap_cache(self):
+		# The Website User allowlist only permits the native logout method.
+		role = h.ensure_role("Kimlik Test Employee", 1)
+		h.ensure_user(LOGOUT_EMPLOYEE, user_type="System User", roles=[role])
+		frappe.get_doc("User", LOGOUT_EMPLOYEE).add_roles(role)
+		self.addCleanup(h.clear_links, LOGOUT_EMPLOYEE)
+		self.addCleanup(frappe.cache.delete_value, BOOTSTRAP_KEY, user=LOGOUT_EMPLOYEE)
+		session_policy.mark_activity(None, LOGOUT_EMPLOYEE)
+		h.refresh()
+		h.login_with_keycloak(self.client, h.userinfo("sub-cikis", LOGOUT_EMPLOYEE, sid=SID))
+		frappe_sid = self.client.get_cookie("sid").value
+		self.assertIsNotNone(read(session_policy._session_key(frappe_sid)))
+		store_bootstrap(LOGOUT_EMPLOYEE)
+		self.assertIsNotNone(read(BOOTSTRAP_KEY, user=LOGOUT_EMPLOYEE))
+
+		response = h.request(
+			self.client.post, "/", data={"cmd": "web_logout"}, headers=h.csrf_headers(self.client)
+		)
+
+		self.assertEqual(response.status_code, 200, response.data[:300])
+		cookie = self.client.get_cookie("sid")
+		self.assertNotEqual(cookie.value if cookie else None, frappe_sid)
+		self.assert_cleaned(frappe_sid, user=LOGOUT_EMPLOYEE)
 
 	def test_idle_logout_clears_session_activity_and_bootstrap_cache(self):
 		frappe_sid = self.sign_in(self.client)
