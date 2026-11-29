@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, tzinfo
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 _CALENDAR_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # Same pattern as the `Instant` schema in `contracts/platform_core-shell.openapi.yaml`.
-_INSTANT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})")
+_INSTANT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-5][0-9])")
 # Python keeps microseconds. More digits would be cut without a warning, so they are rejected.
 _MAX_FRACTION_DIGITS = 6
 
@@ -29,6 +29,14 @@ class AmbiguousLocalTimeError(ValueError):
 
 class NonexistentLocalTimeError(ValueError):
 	"""The local wall time does not happen in this time zone. The clocks skip it."""
+
+
+def _convert(moment: datetime, zone: tzinfo) -> datetime:
+	"""Move `moment` to `zone`. A result outside the years 1 to 9999 raises ValueError."""
+	try:
+		return moment.astimezone(zone)
+	except OverflowError as error:
+		raise ValueError(f"{moment.isoformat()} is outside the supported years.") from error
 
 
 def _zone(name: str) -> ZoneInfo:
@@ -72,12 +80,12 @@ def closing_instant(local: datetime, time_zone: str, fold: int | None = None) ->
 		raise ValueError(f"fold must be 0 or 1: {fold!r}")
 	zone = _zone(time_zone)
 	if local.tzinfo is not None:
-		return local.astimezone(UTC)
+		return _convert(local, UTC)
 
 	early = local.replace(tzinfo=zone, fold=0)
 	late = local.replace(tzinfo=zone, fold=1)
 	if early.utcoffset() != late.utcoffset():
-		round_trip = early.astimezone(UTC).astimezone(zone).replace(tzinfo=None)
+		round_trip = _convert(_convert(early, UTC), zone).replace(tzinfo=None)
 		if round_trip != local:
 			raise NonexistentLocalTimeError(f"{local.isoformat()} does not exist in {time_zone}.")
 		if fold is None:
@@ -87,7 +95,7 @@ def closing_instant(local: datetime, time_zone: str, fold: int | None = None) ->
 		chosen = late if fold == 1 else early
 	else:
 		chosen = early
-	return chosen.astimezone(UTC)
+	return _convert(chosen, UTC)
 
 
 def parse_instant(raw: str) -> datetime:
@@ -100,13 +108,13 @@ def parse_instant(raw: str) -> datetime:
 	fraction = match.group(1)
 	if fraction is not None and len(fraction) - 1 > _MAX_FRACTION_DIGITS:
 		raise ValueError(f"Instant allows at most {_MAX_FRACTION_DIGITS} fraction digits: {raw!r}")
-	return datetime.fromisoformat(raw).astimezone(UTC)
+	return _convert(datetime.fromisoformat(raw), UTC)
 
 
 def _require_utc(instant: datetime) -> datetime:
 	if instant.tzinfo is None:
 		raise ValueError("Stored instant must be aware.")
-	return instant.astimezone(UTC)
+	return _convert(instant, UTC)
 
 
 def closing_payload(instant: datetime, time_zone: str) -> dict[str, str]:
@@ -115,7 +123,7 @@ def closing_payload(instant: datetime, time_zone: str) -> dict[str, str]:
 	return {
 		"closes_at": stored.isoformat(),
 		"time_zone": time_zone,
-		"closes_at_local": stored.astimezone(_zone(time_zone)).isoformat(),
+		"closes_at_local": _convert(stored, _zone(time_zone)).isoformat(),
 	}
 
 

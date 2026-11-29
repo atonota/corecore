@@ -334,6 +334,8 @@ Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `Calen
 - Dışarıdan gelen an `Instant` şemasının biçiminde olur. Örnek: `2026-11-27T09:30:00+03:00`. Farksız değeri sunucu reddeder.
 - Sunucu şemaya uymayan anı da reddeder. Örneğin `T` yerine boşluk, eksik saniye ve `+0300` yazımı reddedilir.
 - Sunucu saniyenin kesrinde en çok 6 basamak kabul eder. Daha uzun kesir sessizce kısaltılmaz, reddedilir.
+- Farkın dakikası en çok 59 olur. Örneğin `+03:99` ve `+00:60` reddedilir. `Instant` şeması da bu kuralı taşır.
+- Sunucu yalnız 1 ile 9999 arasındaki yılları işler. UTC'ye çevrilince bu aralıktan çıkan an reddedilir. Örneğin `0001-01-01T00:00:00+03:00` reddedilir. Hata yine `ValueError` olur.
 - Metin olmayan girdi de reddedilir. Takvim günü ve an bu durumda aynı hatayı verir: `ValueError`.
 - API kapanış anını üç alanla verir:
   - `closes_at` alanı UTC değeridir.
