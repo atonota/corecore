@@ -42,10 +42,10 @@ def server_duration(header):
         if name != "app":
             continue
         for param in params.split(";"):
-            key, _equals, value = param.strip().partition("=")
+            key, _equals, param_value = param.strip().partition("=")
             if key == "dur":
                 try:
-                    return float(value)
+                    return float(param_value)
                 except ValueError:
                     return None
     return None
@@ -90,13 +90,13 @@ def run_trial(base_url, paths, requests, concurrency, site=None):
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
         for path in paths:
             results = list(pool.map(partial(one_request, host, port, path), [site] * requests))
-            ok = [result for result in results if result[0] is not None and 200 <= result[0] < 400]
-            server = [result[2] for result in ok if result[2] is not None]
+            ok = [sample for sample in results if sample[0] is not None and 200 <= sample[0] < 400]
+            server = [sample[2] for sample in ok if sample[2] is not None]
             report[path] = {
                 "requests": requests,
                 "concurrency": concurrency,
                 "errors": requests - len(ok),
-                "client": summary([result[1] for result in ok]),
+                "client": summary([sample[1] for sample in ok]),
                 "server": summary(server),
                 "server_timing_missing": len(ok) - len(server),
             }

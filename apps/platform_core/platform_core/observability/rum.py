@@ -29,8 +29,8 @@ def refuse(message: str):
 	frappe.throw(_(message), frappe.ValidationError)
 
 
-def number(value) -> bool:
-	return type(value) in (int, float) and math.isfinite(value)
+def number(candidate) -> bool:
+	return type(candidate) in (int, float) and math.isfinite(candidate)
 
 
 def clean_beacon(beacon) -> dict:
@@ -45,8 +45,8 @@ def clean_beacon(beacon) -> dict:
 	metrics = beacon.get("metrics")
 	if not isinstance(metrics, dict) or not metrics or set(metrics) - set(METRICS):
 		refuse("Send at least one of LCP, INP, CLS, FCP and TTFB.")
-	for name, value in metrics.items():
-		if not number(value) or not 0 <= value <= METRICS[name]:
+	for name, metric_value in metrics.items():
+		if not number(metric_value) or not 0 <= metric_value <= METRICS[name]:
 			refuse("A metric value is out of range.")
 	sample_rate = beacon.get("sample_rate", 1.0)
 	if not number(sample_rate) or not 0 < sample_rate <= 1:

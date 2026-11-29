@@ -40,11 +40,11 @@ class FakeHeaders:
     def __init__(self):
         self.items = []
 
-    def add(self, name, value):
-        self.items.append((name, value))
+    def add(self, name, header_value):
+        self.items.append((name, header_value))
 
     def getlist(self, name):
-        return [value for key, value in self.items if key.lower() == name.lower()]
+        return [header_value for key, header_value in self.items if key.lower() == name.lower()]
 
 
 class FakeResponse:
@@ -199,10 +199,10 @@ class TestRealUserMonitoring(ObservabilityTestCase):
         record = rum.clean_beacon(self.valid())
         # assertLogs would lower the logger level itself, so a plain handler collects the lines.
         captured = []
-        handler = logging.Handler(level=logging.DEBUG)
-        handler.emit = captured.append
-        logger.addHandler(handler)
-        self.addCleanup(logger.removeHandler, handler)
+        collector = logging.Handler(level=logging.DEBUG)
+        collector.emit = captured.append
+        logger.addHandler(collector)
+        self.addCleanup(logger.removeHandler, collector)
         rum.store(record)
         self.assertEqual(len(captured), 1)
         line = captured[0].getMessage()
@@ -251,9 +251,9 @@ class TestLoadTrial(unittest.TestCase):
     def test_refuses_a_remote_target(self):
         for url in ("https://tenant.example.test", "http://10.0.0.5:8000", "http://localhost.evil.test"):
             with self.subTest(url=url):
-                result = self.run_script("--base-url", url, "--requests", "1")
-                self.assertEqual(result.returncode, 2, result.stderr)
-                self.assertIn("local", result.stderr)
+                script_run = self.run_script("--base-url", url, "--requests", "1")
+                self.assertEqual(script_run.returncode, 2, script_run.stderr)
+                self.assertIn("local", script_run.stderr)
 
     def test_percentiles_and_server_timing_parse(self):
         trial = self.load()
@@ -263,10 +263,10 @@ class TestLoadTrial(unittest.TestCase):
         self.assertIsNone(trial.server_duration(None))
 
     def test_short_trial_against_a_local_server(self):
-        result = self.run_script("--self-test")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('"p95_ms"', result.stdout)
-        self.assertIn('"server_timing_missing": 0', result.stdout)
+        script_run = self.run_script("--self-test")
+        self.assertEqual(script_run.returncode, 0, script_run.stderr)
+        self.assertIn('"p95_ms"', script_run.stdout)
+        self.assertIn('"server_timing_missing": 0', script_run.stdout)
 
 
 if __name__ == "__main__":
