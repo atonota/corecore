@@ -106,6 +106,26 @@ class NewTurkishCommentTests(unittest.TestCase):
         self.assertEqual(self.repo.run("--check")[0], 0)
 
 
+class ScannerEdgeCaseTests(unittest.TestCase):
+    """Cases from the PR 77 review (AJA-3444)."""
+
+    def lines(self, path: str, source: str) -> list:
+        found = [c for c in gate.comments_in(path, source) if gate.is_turkish_comment(c.text)]
+        return [c.line for c in found]
+
+    def test_tsx_generic_arrow_function_is_not_an_element(self):
+        source = "export const List = <T,>(p: {items: T[]}) => null;\n// liste bileşeni çok\n"
+        self.assertEqual(self.lines("a.tsx", source), [2])
+
+    def test_tsx_generic_with_extends_is_not_an_element(self):
+        source = "const f = <T extends object>(p: T) => p;\n// değer döner\n"
+        self.assertEqual(self.lines("a.tsx", source), [2])
+
+    def test_jinja_comment_with_url_is_counted_once(self):
+        source = "{# bkz. https://example.com açıklama #}\n<p>x</p>\n<!-- ikinci yorum çok -->\n"
+        self.assertEqual(self.lines("b.html", source), [1, 3])
+
+
 class FalseAlarmTests(unittest.TestCase):
     def setUp(self):
         self.repo = GateRepo(self)

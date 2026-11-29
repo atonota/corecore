@@ -278,18 +278,21 @@ HTML_VOID = {
     "!doctype",
 }
 WORD = re.compile(r"[\w$]+")
+# A TSX generic arrow function writes "<T,>" or "<T extends U>" so that it is not read as JSX.
+TS_GENERIC = re.compile(r"<\s*[A-Za-z_$][\w$]*\s*(,|extends\b)")
 TAG_NAME = re.compile(r"[\w.:\-!]+")
 
 
 class JsScanner:
     """Comment scanner for JavaScript, TypeScript, TSX and Astro templates."""
 
-    def __init__(self, source: str, jsx: bool = False, html: bool = False):
+    def __init__(self, source: str, jsx: bool = False, html: bool = False, jinja: bool = False):
         self.s = source
         self.n = len(source)
         self.i = 0
         self.jsx = jsx
         self.html = html  # markup follows HTML rules (void tags, <!-- -->, raw script/style)
+        self.jinja = jinja  # braces are Jinja tags, not JavaScript; {# #} is a comment
         self.prev: str | None = None  # last significant token: "value", a punctuator or "kw"
         self.lines = LineIndex(source)
         self.out: list[Comment] = []
@@ -390,6 +393,7 @@ class JsScanner:
                 and self.expression_position()
                 and self.i + 1 < self.n
                 and (self.s[self.i + 1].isalpha() or self.s[self.i + 1] == ">")
+                and not TS_GENERIC.match(self.s, self.i)
             ):
                 self.element()
                 self.prev = "value"
@@ -432,7 +436,9 @@ class JsScanner:
             if ch == ">":
                 self.i += 1
                 break
-            if ch == "{":
+            if self.jinja and self.startswith("{#"):
+                self.block_comment("#}")
+            elif ch == "{" and not self.jinja:
                 self.i += 1
                 self.code(until_brace=True)
             elif ch in "'\"":
@@ -473,7 +479,9 @@ class JsScanner:
                     return
             elif self.startswith("<") and self.tag_follows():
                 self.element()
-            elif self.startswith("{"):
+            elif self.jinja and self.startswith("{#"):
+                self.block_comment("#}")
+            elif self.startswith("{") and not self.jinja:
                 self.i += 1
                 self.prev = None
                 self.code(until_brace=True)
@@ -517,12 +525,7 @@ def astro_comments(source: str) -> list[Comment]:
 
 
 def html_comments(source: str) -> list[Comment]:
-    out = [
-        Comment(LineIndex(source).line(m.start()), "comment", m.group())
-        for m in re.finditer(r"\{#.*?#\}", source, re.S)
-    ]
-    out.extend(JsScanner(source, jsx=True, html=True).run_template())
-    return sorted(out, key=lambda c: c.line)
+    return JsScanner(source, jsx=True, html=True, jinja=True).run_template()
 
 
 def ftl_comments(source: str) -> list[Comment]:
@@ -689,7 +692,11 @@ def base_baseline(root: Path, ref: str) -> dict[str, int] | None:
 
 
 def write_baseline(root: Path, counts: dict[str, int]) -> None:
-    baseline_document = {"note": BASELINE_NOTE, "total": sum(counts.values()), "files": dict(sorted(counts.items()))}
+    baseline_document = {
+        "note": BASELINE_NOTE,
+        "total": sum(counts.values()),
+        "files": dict(sorted(counts.items())),
+    }
     path = root / BASELINE_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(baseline_document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
