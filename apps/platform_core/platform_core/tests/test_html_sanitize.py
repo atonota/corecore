@@ -27,6 +27,9 @@ HARMFUL_VALUES = (
 	'["<img src=x onerror=alert(1)>"]',
 	'"<script>alert(1)</script>"',
 	'{"a": "<svg onload=alert(1)>"}',
+	# An unclosed tag. The next ">" in the page around it would close it.
+	# The text before it stays, so a required field does not become empty.
+	"hello <img src=x onerror=alert(1) ",
 )
 FORBIDDEN = ("<script", "onerror", "onload", "javascript:")
 SAFE_VALUE = "<p>Hello <strong>team</strong></p>"
@@ -128,6 +131,7 @@ SUBMIT_ROW_DOCTYPE = "Sanitize Submit Row"
 SUBMIT_DOCTYPE = "Sanitize Submit Document"
 # Text without an HTML tag. The hook must save it as written.
 PLAIN_VALUES = ("a > b", "1 < 2 & 3 > 2", "Tom & Jerry")
+MARKDOWN_VALUE = "> a quoted line\n\n**bold** and 1 < 2"
 
 
 def _create_doctype(doctype_name, fields, **options):
@@ -168,6 +172,7 @@ class TestSubmittedDocument(IntegrationTestCase):
 			SUBMIT_DOCTYPE,
 			[
 				{"fieldname": "body", "label": "Body", "fieldtype": "Text Editor"},
+				{"fieldname": "markdown_body", "label": "Markdown Body", "fieldtype": "Markdown Editor"},
 				{
 					"fieldname": "later_note",
 					"label": "Later Note",
@@ -215,6 +220,18 @@ class TestSubmittedDocument(IntegrationTestCase):
 				draft = self._insert_draft(rows=[{"row_body": harmful_html}])
 				saved = frappe.db.get_value(SUBMIT_ROW_DOCTYPE, {"parent": draft.name}, "row_body")
 				_assert_clean(self, saved, "child row")
+
+	def test_markdown_field_is_cleaned(self):
+		for harmful_html in HARMFUL_VALUES:
+			with self.subTest(harmful_html=harmful_html):
+				draft = self._insert_draft(markdown_body=harmful_html)
+				saved = frappe.db.get_value(SUBMIT_DOCTYPE, draft.name, "markdown_body")
+				_assert_clean(self, saved, "Markdown Editor")
+
+	def test_markdown_without_html_tag_is_kept(self):
+		draft = self._insert_draft(markdown_body=MARKDOWN_VALUE)
+		saved = frappe.db.get_value(SUBMIT_DOCTYPE, draft.name, "markdown_body")
+		self.assertEqual(saved, MARKDOWN_VALUE)
 
 	def test_field_edited_after_submit_is_cleaned(self):
 		submitted = self._insert_draft()

@@ -19,16 +19,24 @@ docstatus is already 1 at that moment. A client can send a new field value with
 `validate` does not run when a submitted document is edited. `sanitize_rich_text_after_submit`
 covers that path. It cleans only "Allow on Submit" fields, the only ones that may change there.
 
-A value without an HTML tag is skipped, as in Frappe. The cleaner would otherwise turn
-"a > b" into "a &gt; b". A JSON value with a tag in it is cleaned.
+A value without a tag start is skipped. The cleaner would otherwise turn "a > b" into
+"a &gt; b" and break a Markdown quote line. A tag start is "<" followed by a letter, "/", "!"
+or "?". Frappe's `has_html_tags` also wants the closing ">". This hook does not: the page
+around an unclosed `<img src=x onerror=alert(1) ` would close it with its next ">".
+A JSON value with a tag start in it is cleaned.
+
+Markdown Editor fields are covered too. Frappe cleans them like rich text and skips JSON there.
 Server code that sets `flags.ignore_validate` or writes with `db_set` skips these hooks, like
 every other validate hook.
 """
 
-import frappe
-from frappe.utils.html_utils import has_html_tags, sanitize_html
+import re
 
-RICH_TEXT_FIELDTYPES = ("Text Editor", "HTML Editor")
+import frappe
+from frappe.utils.html_utils import sanitize_html
+
+RICH_TEXT_FIELDTYPES = ("Text Editor", "HTML Editor", "Markdown Editor")
+TAG_START_PATTERN = re.compile(r"<[a-zA-Z/!?]")
 
 
 def sanitize_rich_text(doc, method=None):
@@ -57,9 +65,6 @@ def _sanitize_document(doc, only_allow_on_submit):
 		if only_allow_on_submit and not df.get("allow_on_submit"):
 			continue
 		field_html = doc.get(df.fieldname)
-		if not isinstance(field_html, str) or not has_html_tags(field_html):
+		if not isinstance(field_html, str) or not TAG_START_PATTERN.search(field_html):
 			continue
-		doc.set(
-			df.fieldname,
-			sanitize_html(field_html, linkify=df.fieldtype == "Text Editor", always_sanitize=True),
-		)
+		doc.set(df.fieldname, sanitize_html(field_html, always_sanitize=True))
