@@ -169,8 +169,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "257df6bd7e0fe6fe85dd8a1e46887e72cdd8d78db1da8183525a583c85638065",
-      "reviewNote": "Digest refreshed on 27 November 2026 (AJA-1629, independent security review of metafrappe/backend PR 4, G-160). Of the reviewed files only identity/atonota/decision_api.py changed: membership evidence now comes from an active PLT Organization Membership record instead of User.user_type, and the module docstring is shorter. The ToDo insert with ignore_permissions is unchanged and moved from line 108 to line 105. No permission check was removed. All 36 findings were re-reviewed and stay approved. Digest refreshed on 29 November 2026 (AJA-3090) after main was merged into the root layout: only the old top-level folder prefix left the paths, the code is the same as in main.",
+      "sha256": "3e337cd3c68eb565f8729a6a7b4b2fe0a3aa12cb1c732ea6e21dca1d028d0af7",
+      "reviewNote": "Digest refreshed on 27 November 2026 (AJA-1629, independent security review of metafrappe/backend PR 4, G-160). Of the reviewed files only identity/atonota/decision_api.py changed: membership evidence now comes from an active PLT Organization Membership record instead of User.user_type, and the module docstring is shorter. The ToDo insert with ignore_permissions is unchanged and moved from line 108 to line 105. No permission check was removed. All 36 findings were re-reviewed and stay approved. Digest refreshed on 29 November 2026 (AJA-3090) after main was merged into the root layout. The old top-level folder prefix left the paths. hooks.py now also registers config.desk_policy.guard_role_home_page in Role before_validate (AJA-971). That hook only rejects a Desk home page with a message. No finding line and no permission check changed, and all 36 findings stay approved.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
