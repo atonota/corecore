@@ -87,8 +87,8 @@ class TaxResultContract(unittest.TestCase):
     # 2b. Rounding rule (J-11): two decimals, half to even, per line.
     def test_rounding_rule_in_schema(self) -> None:
         rule = self.schema["x-rounding"]
-        for key, value in ROUNDING.items():
-            self.assertEqual(rule[key], value, key)
+        for key, expected in ROUNDING.items():
+            self.assertEqual(rule[key], expected, key)
         self.assertEqual(self.defs["line"]["properties"]["tax_rate"]["oneOf"][0]["pattern"],
                          DECIMAL.pattern)
 
