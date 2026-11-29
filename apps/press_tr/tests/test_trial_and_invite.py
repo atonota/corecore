@@ -67,19 +67,19 @@ def _facade(form, *, user="owner@example.test", csrf="token-1"):
 
 def _press_modules(*, owner=True, admin=False, request=None):
 	"""Stand-ins for the pinned Press functions that the endpoints call."""
-	utils = ModuleType("press.utils")
-	utils.is_team_owner = Mock(return_value=owner)
-	utils.is_admin_user = Mock(return_value=admin)
+	press_utils = ModuleType("press.utils")
+	press_utils.is_team_owner = Mock(return_value=owner)
+	press_utils.is_admin_user = Mock(return_value=admin)
 	product_trial = ModuleType("press.api.product_trial")
 	product_trial._get_or_create_site_request = Mock(
 		return_value=request
 		or SimpleNamespace(name="ptr-1", site=None, status="Pending", product_trial="erp")
 	)
 	modules = {
-		"press.utils": utils,
+		"press.utils": press_utils,
 		"press.api.product_trial": product_trial,
 	}
-	return modules, utils, product_trial
+	return modules, press_utils, product_trial
 
 
 class DisposableEmailTest(unittest.TestCase):
@@ -152,18 +152,22 @@ class TrialStartTest(unittest.TestCase):
 			patch("press_tr.press_identity.disposable_email.frappe", facade),
 			patch("press_tr.press_identity.disposable_email._", side_effect=translate),
 		):
-			result = self.trial.start(**{k: v for k, v in form.items() if k == "product"})
-		return result, facade, product_trial
+			response_body = self.trial.start(**{k: v for k, v in form.items() if k == "product"})
+		return response_body, facade, product_trial
 
 	def test_owner_gets_the_trial_request_of_the_own_team(self):
-		result, facade, product_trial = self.call({"cmd": "press_tr.api.trial.start", "product": "erp"})
+		response_body, facade, product_trial = self.call(
+			{"cmd": "press_tr.api.trial.start", "product": "erp"}
+		)
 		product_trial._get_or_create_site_request.assert_called_once_with("erp", "team-a", None)
-		self.assertEqual(result, {"name": "ptr-1", "site": None, "status": "Pending", "product_trial": "erp"})
+		self.assertEqual(
+			response_body, {"name": "ptr-1", "site": None, "status": "Pending", "product_trial": "erp"}
+		)
 		facade.db.get_value.assert_called_once_with("Product Trial", "erp", "published")
 
 	def test_admin_member_can_start_a_trial(self):
-		result, _, _module = self.call({"product": "erp"}, owner=False, admin=True)
-		self.assertEqual(result["name"], "ptr-1")
+		response_body, _facade_unused, _module = self.call({"product": "erp"}, owner=False, admin=True)
+		self.assertEqual(response_body["name"], "ptr-1")
 
 	def test_member_without_admin_access_is_denied(self):
 		with self.assertRaises(frappe.PermissionError):
@@ -174,10 +178,10 @@ class TrialStartTest(unittest.TestCase):
 			self.call({"product": "erp"}, user="person@mailinator.com")
 
 	def test_unpublished_or_unknown_product_is_rejected(self):
-		for value in (0, None):
-			with self.subTest(published=value), self.assertRaises(frappe.DoesNotExistError):
+		for published in (0, None):
+			with self.subTest(published=published), self.assertRaises(frappe.DoesNotExistError):
 				facade = _facade({"product": "erp"})
-				facade.db.get_value.return_value = value
+				facade.db.get_value.return_value = published
 				modules, _utils, product_trial = _press_modules()
 				with (
 					patch.dict(sys.modules, modules),
@@ -247,11 +251,11 @@ class TeamInviteTest(unittest.TestCase):
 			patch("press_tr.press_identity.disposable_email.frappe", facade),
 			patch("press_tr.press_identity.disposable_email._", side_effect=translate),
 		):
-			result = self.team.invite(**{k: v for k, v in form.items() if k in INVITE_FIELDS})
-		return result, post
+			response_body = self.team.invite(**{k: v for k, v in form.items() if k in INVITE_FIELDS})
+		return response_body, post
 
 	def test_admin_gets_an_invitation_preview_for_the_own_organization(self):
-		result, post = self.call(
+		response_body, post = self.call(
 			{"email": " New.Member@Example.test ", "first_name": "New", "last_name": "Member"},
 			owner=False,
 			admin=True,
@@ -271,7 +275,7 @@ class TeamInviteTest(unittest.TestCase):
 		self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer service-token"})
 		self.assertFalse(post.call_args.kwargs["allow_redirects"])
 		self.assertEqual(
-			result,
+			response_body,
 			{
 				"subject": None,
 				"previews": [{"operation": "keycloak.create_user"}],

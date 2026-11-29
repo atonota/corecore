@@ -38,18 +38,18 @@ def preview_invitation(email: str, first_name: str, last_name: str, organization
 		)
 		if response.status_code != 200:
 			raise BadGateway()
-		result = response.json()
+		preview_body = response.json()
 	except (requests.RequestException, ValueError):
 		raise BadGateway() from None
 	if (
-		not isinstance(result, dict)
-		or not isinstance(result.get("previews"), list)
-		or not isinstance(result.get("preview_digest"), str)
-		or not (result.get("subject") is None or isinstance(result.get("subject"), str))
+		not isinstance(preview_body, dict)
+		or not isinstance(preview_body.get("previews"), list)
+		or not isinstance(preview_body.get("preview_digest"), str)
+		or not (preview_body.get("subject") is None or isinstance(preview_body.get("subject"), str))
 	):
 		raise BadGateway()
 	return {
-		"subject": result["subject"],
-		"previews": result["previews"],
-		"preview_digest": result["preview_digest"],
+		"subject": preview_body["subject"],
+		"previews": preview_body["previews"],
+		"preview_digest": preview_body["preview_digest"],
 	}
