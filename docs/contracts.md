@@ -512,7 +512,10 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `password_reset_limit` | `3` | Bir saatte en çok 3 sıfırlama isteği kabul edilir. |
 | `document_share_key_expiry` | `7` | Belge paylaşım anahtarı 7 gün geçerlidir. |
 
-- Değerler tam değerdir. Yönetici bir değeri değiştirirse sonraki `migrate` G-43 değerini geri yazar.
+- Bu değerler izin verilen en zayıf değerlerdir. Yönetici daha zayıf bir değer yazarsa sonraki `migrate` G-43 değerini geri yazar.
+- Yönetici daha sıkı bir değer yazarsa `migrate` o değeri korur. Örneğin parola puanı 4 olarak kalır.
+- Sıfır değeri sınırı kapatır. Bu yüzden `migrate` sıfırı da G-43 değeriyle değiştirir.
+- `session_expiry`, `enable_password_policy` ve `logout_on_password_reset` tam değerdir. Karar notu `docs/decisions/0021-g43-settings-floor.md` dosyasıdır.
 - Oturum girişten 24 saat sonra biter. Kullanıcı o sırada etkin olsa da oturum biter.
 - Frappe'de toplam süre için ayar yoktur. Sınırı `platform_core` her istekte denetler.
 - Oturum 24 saat sınırıyla biterse kullanıcı Keycloak'ta yeniden giriş yapar. Açık Keycloak çerezi bu adımı atlatmaz.

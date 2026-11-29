@@ -11,7 +11,8 @@
 - After the 24 hours the user authenticates again at Keycloak. Activity in another browser does not
   skip this step: the demand stays until Keycloak confirms a sign-in made during the attempt.
 - `apply` also writes the G-43 password, lock-out, reset and share-key settings into System Settings
-  (docs/contracts.md section 8). The values are exact: a migrate writes them back when they differ.
+  (docs/contracts.md section 8). The values are the weakest allowed ones: a migrate replaces a weaker
+  value and keeps a stricter one (docs/decisions/0021-g43-settings-floor.md). The idle limit is exact.
 - Idle time is measured from real user activity (important finding 2 in the review). Frappe renews
   a session on every request, including background polling. `before_request` keeps its own activity
   key per session and user in Redis. Site cache clears preserve those keys. Background requests do
@@ -45,6 +46,18 @@ SYSTEM_SETTINGS = {
 	"password_reset_limit": 3,
 	"document_share_key_expiry": 7,
 }
+# docs/decisions/0021-g43-settings-floor.md: a stricter value chosen by an administrator stays.
+# For these fields a higher number is stricter.
+AT_LEAST_FIELDS = frozenset({"minimum_password_score", "allow_login_after_fail"})
+# For these fields a lower number is stricter. Zero switches the limit off, so zero is replaced.
+AT_MOST_FIELDS = frozenset(
+	{
+		"allow_consecutive_login_attempts",
+		"reset_password_link_expiry_duration",
+		"password_reset_limit",
+		"document_share_key_expiry",
+	}
+)
 ACTIVITY_PREFIX = "kimlik_activity"
 AUTH_TIME_LEEWAY = 30
 BACKGROUND_HEADER = "X-Platform-Background"
@@ -58,7 +71,12 @@ BACKGROUND_METHOD_PREFIXES = (
 )
 
 
-def _differs(current, wanted) -> bool:
+def _needs_write(field: str, current, wanted) -> bool:
+	"""True when the stored value is weaker than G-43, or differs where the value must be exact."""
+	if field in AT_LEAST_FIELDS:
+		return cint(current) < cint(wanted)
+	if field in AT_MOST_FIELDS:
+		return not 0 < cint(current) <= wanted
 	if isinstance(wanted, int):
 		return cint(current) != wanted
 	return cstr(current) != wanted
@@ -67,12 +85,13 @@ def _differs(current, wanted) -> bool:
 def apply() -> None:
 	"""Writes the G-43 settings into System Settings. Called by `after_install` and `after_migrate`.
 
-	Only values that differ are written, so a second run changes nothing.
+	Only weaker values are replaced, so a second run changes nothing and a stricter value stays.
+	The idle limit and the two switches are exact.
 	"""
 	changes = {
 		field: wanted
 		for field, wanted in SYSTEM_SETTINGS.items()
-		if _differs(frappe.db.get_single_value("System Settings", field), wanted)
+		if _needs_write(field, frappe.db.get_single_value("System Settings", field), wanted)
 	}
 	if changes:
 		# V-1 exception: plain fields of a single DocType, no validation side effects are wanted here.
