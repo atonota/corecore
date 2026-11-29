@@ -3717,7 +3717,7 @@
     "file": "backend/dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "f47ec5fdabb64657e748975347471ee3c47ec801da5293ab5f4b7361c59dcfd4",
-    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. It passes the runner's full environment and adds a RESULTS value that the test itself builds from fixed job results.",
+    "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. It passes the runner's full environment and adds an empty RESULTS value that the test itself sets to check the empty case.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
