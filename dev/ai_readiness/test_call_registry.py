@@ -108,7 +108,12 @@ def contract_version(path):
 
 
 def contract_paths(directory):
-    return sorted(path for path in directory.iterdir() if path.suffix in {".yaml", ".yml", ".json"})
+    # A `*.schema.json` file is a JSON Schema data contract (for example tax_result). It defines no call.
+    return sorted(
+        path
+        for path in directory.iterdir()
+        if path.suffix in {".yaml", ".yml", ".json"} and not path.name.endswith(".schema.json")
+    )
 
 
 def valid_security(security):
@@ -227,6 +232,13 @@ class CallRegistryTests(unittest.TestCase):
             [path.name for path in contract_paths(case.root / "contracts")],
             ["one.json", "three.yaml", "two.yml"],
         )
+
+    def test_registry_skips_json_schema_data_contracts(self):
+        # A JSON Schema file describes data, not a call. It has no info.version and no paths.
+        case = self.fixture()
+        for name in ("call.openapi.json", "tax_result.schema.json"):
+            case.write(f"contracts/{name}", "{}")
+        self.assertEqual([path.name for path in contract_paths(case.root / "contracts")], ["call.openapi.json"])
 
     def test_contract_version_reads_only_the_direct_info_field(self):
         case = self.fixture()
