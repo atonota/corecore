@@ -13,14 +13,16 @@ API_FIXTURE = "fixture-secret"
 LOGIN_FIXTURE = "fixture-password"
 
 
+def refuse(message, exception=PermissionError):
+	raise exception(message)
+
+
 class OperatorPolicyTest(TestCase):
 	def setUp(self):
 		self.framework = Mock()
 		self.framework._ = lambda text, **kwargs: text
 		self.framework.PermissionError = PermissionError
-		self.framework.throw.side_effect = lambda message, exception=PermissionError: (_ for _ in ()).throw(
-			exception(message)
-		)
+		self.framework.throw.side_effect = refuse
 		self.framework.conf = {
 			"press_operator_accounts": {
 				"billing@example.test": {
@@ -126,8 +128,8 @@ class OperatorPolicyTest(TestCase):
 			flags=SimpleNamespace(ignore_permissions=False),
 		)
 		self.framework.get_doc.return_value = doc
-		helper = Mock()
-		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": helper}):
+		account_module = Mock()
+		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": account_module}):
 			link = self.policy.bind_operator(claims)
 		self.assertEqual(link.user, "billing@example.test")
 		self.framework.get_doc.assert_called_with("User", "billing@example.test", for_update=True)
@@ -156,6 +158,11 @@ class OperatorPolicyTest(TestCase):
 		hooks = runpy.run_path(str(SOURCE.parents[1] / "hooks.py"))
 		self.assertIn("press_tr.press_identity.operators.guard_request", hooks["auth_hooks"])
 		self.assertIn("press_tr.press_identity.financial_policy.guard_request", hooks["auth_hooks"])
+		# The financial guard relies on the operator guard having run first in the same request.
+		self.assertLess(
+			hooks["auth_hooks"].index("press_tr.press_identity.operators.guard_request"),
+			hooks["auth_hooks"].index("press_tr.press_identity.financial_policy.guard_request"),
+		)
 		self.assertNotIn("Invoice", hooks["doc_events"])
 		self.assertNotIn("Balance Transaction", hooks["doc_events"])
 		self.assertIn("press_tr.press_identity.operators.install_permissions", hooks["after_install"])
@@ -177,12 +184,12 @@ class OperatorPolicyTest(TestCase):
 			flags=SimpleNamespace(ignore_permissions=False),
 		)
 		self.framework.get_doc.return_value = doc
-		helper = Mock()
-		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": helper}):
+		account_module = Mock()
+		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": account_module}):
 			with self.assertRaises(PermissionError):
 				self.policy.bind_operator(claims)
 		doc.remove.assert_called_once_with(doc.roles[0])
-		helper.save_authorized_document.assert_called_once_with(doc)
+		account_module.save_authorized_document.assert_called_once_with(doc)
 		self.framework.db.commit.assert_called_once()
 
 	def test_role_profile_cannot_restore_billing_role(self):

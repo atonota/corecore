@@ -11,14 +11,16 @@ SOURCE = Path(__file__).parents[1] / "staff.py"
 ISSUER = "https://login.example.test/realms/platform"
 
 
+def refuse(message, exception=PermissionError):
+	raise exception(message)
+
+
 class StaffPolicyTest(TestCase):
 	def setUp(self):
 		self.framework = Mock()
 		self.framework._ = lambda text, **kwargs: text
 		self.framework.PermissionError = PermissionError
-		self.framework.throw.side_effect = lambda message, exception=PermissionError: (_ for _ in ()).throw(
-			exception(message)
-		)
+		self.framework.throw.side_effect = refuse
 		self.framework.conf = {
 			"platform_staff_login": True,
 			"platform_staff_helpdesk_revision": "1" * 40,
@@ -144,6 +146,35 @@ class StaffPolicyTest(TestCase):
 		self.assertEqual(agent.is_active, 0)
 		self.user.remove.assert_called_once()
 		self.framework.db.commit.assert_called_once()
+
+	def test_missing_group_or_role_claim_still_persists_revocation(self):
+		# Keycloak can omit an empty claim. An absent claim must revoke exactly like an empty list.
+		for missing in ["groups", "realm_access"]:
+			with self.subTest(missing=missing):
+				self.user.roles = [SimpleNamespace(role="Agent"), SimpleNamespace(role="Accounts Manager")]
+				self.user.remove.reset_mock()
+				self.framework.db.commit.reset_mock()
+				self.framework.db.exists.side_effect = (
+					lambda doctype, *args, **kwargs: "support@example.test" if doctype == "HD Agent" else True
+				)
+				agent = Mock(is_active=1, flags=SimpleNamespace(ignore_permissions=False))
+				self.framework.get_doc.side_effect = (
+					lambda doctype, *args, agent=agent, **kwargs: agent if doctype == "HD Agent" else self.user
+				)
+				claims = {key: self.claims[key] for key in self.claims if key != missing}
+				with self.assertRaises(PermissionError):
+					self.policy.synchronize_staff("support@example.test", claims)
+				self.assertEqual(agent.is_active, 0)
+				self.assertEqual(self.user.remove.call_count, 2)
+				self.framework.db.commit.assert_called_once()
+
+	def test_malformed_group_or_role_claim_is_denied_before_writes(self):
+		for changes in [{"groups": "/platform-operator"}, {"groups": [1]}, {"realm_access": []}]:
+			with self.subTest(changes=changes):
+				with self.assertRaises(PermissionError):
+					self.policy.synchronize_staff("support@example.test", self.claims | changes)
+		self.framework.get_doc.assert_not_called()
+		self.framework.db.commit.assert_not_called()
 
 	def test_role_profiles_are_refused_before_saving(self):
 		self.user.role_profiles = [SimpleNamespace(role_profile="Old Billing")]

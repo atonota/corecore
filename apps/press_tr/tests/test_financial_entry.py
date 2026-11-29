@@ -8,14 +8,16 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 
+def refuse(message, exception=PermissionError):
+	raise exception(message)
+
+
 class FinancialEntryTest(TestCase):
 	def setUp(self):
 		self.framework = Mock()
 		self.framework._ = lambda text, **kwargs: text
 		self.framework.PermissionError = PermissionError
-		self.framework.throw.side_effect = lambda message, exception=PermissionError: (_ for _ in ()).throw(
-			exception(message)
-		)
+		self.framework.throw.side_effect = refuse
 		self.framework.session.user = "customer@example.test"
 		self.framework.form_dict = {}
 		self.framework.request.method = "POST"
@@ -114,7 +116,55 @@ class FinancialEntryTest(TestCase):
 		self.operators.accounts.return_value = {"billing@example.test": {}}
 		self.framework.get_roles.return_value = ["Press Ops Billing"]
 		self.policy.guard_request()
-		self.operators.guard_request.assert_called_once()
+		# The operator hook has already checked and recorded this request once.
+		self.operators.guard_request.assert_not_called()
+		self.operators.audit.assert_called_once_with("financial_request")
+
+	def test_desk_can_open_financial_records_without_billing_role(self):
+		# The desk form and list views only read. A support agent and Administrator must still open them.
+		reads = [
+			("frappe.desk.form.load", "getdoc"),
+			("frappe.desk.form.load", "getdoctype"),
+			("frappe.desk.form.load", "get_docinfo"),
+			("frappe.desk.search", "search_link"),
+			("frappe.desk.search", "search_widget"),
+			("frappe.desk.search", "get_link_title"),
+			("frappe.client", "validate_link"),
+			("frappe.client", "validate_link_and_fetch"),
+			("frappe.desk.reportview", "get_sidebar_stats"),
+			("frappe.desk.reportview", "get_stats"),
+			("frappe.desk.listview", "get_list_settings"),
+			("frappe.desk.listview", "get_group_by_count"),
+			("frappe.desk.notifications", "get_open_count"),
+			("frappe.desk.form.linked_with", "get_linked_docs"),
+			("frappe.desk.form.linked_with", "get_linked_doctypes"),
+			("frappe.desk.form.linked_with", "get_submitted_linked_docs"),
+			("frappe.desk.form.utils", "get_next"),
+			("frappe.model.workflow", "get_transitions"),
+			("frappe.utils.print_format", "download_pdf"),
+			("frappe.www.printview", "get_html_and_style"),
+		]
+		for user in ["support@example.test", "Administrator"]:
+			self.framework.session.user = user
+			for module, name in reads:
+				with self.subTest(user=user, module=module, name=name):
+					self.route(module, name, payload={"doctype": "Invoice", "name": "fixture-invoice"})
+					self.policy.guard_request()
+		self.framework.throw.assert_not_called()
+
+	def test_desk_read_name_in_another_module_stays_closed(self):
+		# The desk read list is bound to the module. A write module cannot borrow a read name.
+		for module, name in [
+			("frappe.desk.form.save", "getdoc"),
+			("frappe.client", "search_link"),
+			("frappe.desk.listview", "set_list_settings"),
+			("frappe.desk.form.linked_with", "cancel_all_linked_docs"),
+			("frappe.desk.reportview", "delete_items"),
+		]:
+			with self.subTest(module=module, name=name):
+				self.route(module, name, payload={"doctype": "Invoice", "name": "fixture-invoice"})
+				with self.assertRaises(PermissionError):
+					self.policy.guard_request()
 
 	def test_existing_file_cannot_write_linked_financial_field(self):
 		self.route(
