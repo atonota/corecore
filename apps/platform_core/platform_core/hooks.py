@@ -165,6 +165,7 @@ website_user_allowed_methods = [
 	# G-98: the panel's user management. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_permission_logs",
 	"platform_core.api.identity.set_user_role_profiles",
+	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
 	# `atonota_login` action decisions (G-161, G-166). The server collects the evidence; roles are not read.
 	"platform_core.api.atonota_login.evaluate",
@@ -187,6 +188,11 @@ ai_tools = [
 clear_cache = ["platform_core.shell.cache.clear_cache"]
 
 doc_events = {
+	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
+	"*": {
+		"validate": ["platform_core.html_sanitize.sanitize_rich_text"],
+		"before_update_after_submit": ["platform_core.html_sanitize.sanitize_rich_text_after_submit"],
+	},
 	"User": {
 		# G-62: only a System Manager gives or takes the two protected roles.
 		"validate": ["platform_core.access.tenant_admin.guard_user"],
