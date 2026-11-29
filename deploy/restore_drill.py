@@ -56,6 +56,10 @@ DROP = (
     'if [ ! -d "sites/$1" ]; then exit 0; fi; '
     'exec bench drop-site "$1" --force --no-backup --db-root-password "$MARIADB_ROOT_PASSWORD"'
 )
+# The image entrypoint prints a line before it starts the command ("Linking fresh assets
+# to volume..."). The command's own output begins after this start line.
+OUTPUT_START = "restore-drill-output-starts"
+START_THEN_RUN = 'printf "%s\\n" "$0"; exec "$@"'
 
 Runner = Callable[[list[str]], str]
 
@@ -66,7 +70,10 @@ class DrillError(Exception):
 
 def compose_runner(argv: list[str]) -> str:
     """Run one command in a one-off tenant-web container and return its output."""
-    command = [str(DEV_COMPOSE), "run", "--rm", "--no-deps", "-T", "tenant-web", *argv]
+    command = [
+        str(DEV_COMPOSE), "run", "--rm", "--no-deps", "-T", "tenant-web",
+        "sh", "-c", START_THEN_RUN, OUTPUT_START, *argv,
+    ]
     try:
         completed = subprocess.run(command, capture_output=True, text=True, check=False)
     except OSError as error:
@@ -74,7 +81,10 @@ def compose_runner(argv: list[str]) -> str:
     if completed.returncode != 0:
         tail = "\n".join(completed.stderr.strip().splitlines()[-5:])
         raise DrillError(f"{' '.join(argv[:4])} exited with {completed.returncode}: {tail}")
-    return completed.stdout
+    _, started, output = completed.stdout.partition(OUTPUT_START + "\n")
+    if not started:
+        raise DrillError(f"{' '.join(argv[:4])} printed no start line")
+    return output
 
 
 def last_value(output: str) -> str | None:
