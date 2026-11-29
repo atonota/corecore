@@ -98,4 +98,4 @@ class MarketGateTest(IntegrationTestCase):
 			for node in ast.walk(tree)
 			if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.isupper()
 		]
-		self.assertEqual([value for value in literals if len(value) == 2], [])
+		self.assertEqual([literal for literal in literals if len(literal) == 2], [])
