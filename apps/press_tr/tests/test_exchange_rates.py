@@ -347,6 +347,18 @@ class InvoiceRateTest(RateCase):
 		self.rates.set_invoice_rate(doc)
 		self.assertIsNone(doc.get("try_exchange_rate"))
 
+	def test_rate_typed_on_a_draft_invoice_is_dropped(self):
+		self.store("TCMB", TUESDAY, "41.3088")
+		doc = self.invoice(try_exchange_rate="1.0000", try_exchange_rate_source="TCMB", try_total="100")
+		self.rates.set_invoice_rate(doc)
+		self.assertIsNone(doc.get("try_exchange_rate"))
+		self.assertIsNone(doc.get("try_exchange_rate_source"))
+		self.assertIsNone(doc.get("try_total"))
+		draft = SimpleNamespace(get=lambda field: "Draft" if field == "status" else None)
+		doc = self.invoice(before=draft, status="Unpaid", try_exchange_rate="1.0000")
+		self.rates.set_invoice_rate(doc)
+		self.assertEqual(doc.try_exchange_rate, "41.3088")
+
 	def test_invoice_takes_the_rate_of_its_day_when_it_is_issued(self):
 		self.store("TCMB", MONDAY, "41.1000")
 		self.store("TCMB", TUESDAY, "41.3088")
