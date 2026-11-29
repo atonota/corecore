@@ -200,6 +200,29 @@ def nested_documents(payload, depth: int = 0) -> list[dict]:
 	return found
 
 
+def written_types(sources: list[dict]) -> set[str]:
+	"""Document types that the request writes into link fields, such as attached_to_doctype."""
+	# AJA-3485: set_value sends the target through fieldname and value. They can come from the
+	# route or the body, so both sources are read as one request.
+	merged = {}
+	for source in sources:
+		merged.update(source)
+	documents = [merged] + [
+		document
+		for source in sources
+		for key in PAYLOAD_KEYS
+		for document in nested_documents(source.get(key), 1)
+	]
+	found = set()
+	for document in documents:
+		for key, entry in written_fields(document).items():
+			if key in DOCUMENT_KEYS and entry is not None:
+				if not isinstance(entry, str):
+					deny()
+				found.add(entry)
+	return found
+
+
 def stored_parents(doctype: str, names: list[str]) -> tuple[set[str], bool]:
 	"""Parent types stored on the named rows, and whether every name was found."""
 	rows = frappe.db.get_all(doctype, filters={"name": ["in", names]}, fields=["name", "parenttype"])
@@ -288,6 +311,7 @@ def guard_request() -> None:
 	sources = [source for source in (arguments, payload) if isinstance(source, dict)]
 	if any(is_file_target(source) for source in sources):
 		doctypes.update(file_parents([name for source in sources for name in file_names(source)]))
+	doctypes.update(written_types(sources))
 	if module == "frappe.core.doctype.data_import.data_import":
 		import_name = payload.get("data_import") or payload.get("data_import_name") or payload.get("doc_name")
 		if isinstance(import_name, str):

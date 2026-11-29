@@ -377,6 +377,27 @@ class FinancialEntryTest(TestCase):
 				with self.assertRaises(PermissionError):
 					self.policy.guard_request()
 
+	def test_set_value_cannot_attach_file_to_financial_record(self):
+		# AJA-3485: the new attachment target arrives through fieldname and value, not as a key.
+		self.framework.db.get_value.return_value = None
+		file = {"doctype": "File", "name": "fixture-file"}
+		for arguments, payload in [
+			({}, {**file, "fieldname": "attached_to_doctype", "value": "Invoice"}),
+			({}, {**file, "fieldname": {"attached_to_doctype": "Balance Transaction"}}),
+			({}, {**file, "fieldname": '{"attached_to_doctype": "Invoice", "attached_to_name": "x"}'}),
+			(file, {"fieldname": "attached_to_doctype", "value": "Invoice"}),
+		]:
+			with self.subTest(arguments=arguments, payload=payload):
+				self.route("frappe.client", "set_value", arguments, payload)
+				with self.assertRaises(PermissionError):
+					self.policy.guard_request()
+		self.route(
+			"frappe.client",
+			"set_value",
+			payload={**file, "fieldname": "attached_to_doctype", "value": "ToDo"},
+		)
+		self.policy.guard_request()
+
 	def test_split_file_names_must_be_strings(self):
 		self.route("frappe.client", "set_value", {"doctype": "File"}, {"name": 0})
 		with self.assertRaises(PermissionError):
