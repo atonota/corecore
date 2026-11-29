@@ -22,7 +22,8 @@ def assignments(path):
     return {
         node.targets[0].id: ast.literal_eval(node.value)
         for node in tree.body
-        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Name)
         and isinstance(node.value, (ast.List, ast.Dict, ast.Constant, ast.Tuple))
     }
 
@@ -39,9 +40,7 @@ class AuditedDoctypeHookTest(unittest.TestCase):
     def test_platform_core_does_not_list_its_own_types(self):
         # Platform Core and Press TR keep their settings of today (AJA-3164, item 8).
         self.assertNotIn("audited_doctypes", assignments(PLATFORM_HOOKS))
-        self.assertNotIn(
-            "audited_doctypes", assignments(ROOT / "apps/press_tr/press_tr/hooks.py")
-        )
+        self.assertNotIn("audited_doctypes", assignments(ROOT / "apps/press_tr/press_tr/hooks.py"))
 
     def test_the_step_knows_no_sold_app(self):
         source = STEP.read_text(encoding="utf-8")
@@ -50,7 +49,8 @@ class AuditedDoctypeHookTest(unittest.TestCase):
                 self.assertNotIn(name, source)
 
     def test_hrms_tr_removes_its_setters_on_uninstall(self):
-        self.assertIn("platform_core.setup.audited_doctypes.remove", HRMS_TR_SETUP.read_text(encoding="utf-8"))
+        source = HRMS_TR_SETUP.read_text(encoding="utf-8")
+        self.assertIn("platform_core.setup.audited_doctypes.remove", source)
 
 
 if __name__ == "__main__":
