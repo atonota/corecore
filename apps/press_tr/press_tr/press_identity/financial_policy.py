@@ -156,19 +156,30 @@ def financial_tables() -> set[str]:
 	}
 
 
+def parent_fields(payload, depth: int = 0) -> bool:
+	if depth > MAX_DOCUMENT_DEPTH:
+		deny()
+	if isinstance(payload, str):
+		if not payload.lstrip().startswith(("{", "[")):
+			return payload.startswith("parent")
+		try:
+			payload = json.loads(payload)
+		except ValueError, RecursionError:
+			deny()
+	if isinstance(payload, list):
+		return any(parent_fields(row, depth + 1) for row in payload)
+	if not isinstance(payload, dict):
+		return False
+	if any(isinstance(key, str) and key.startswith("parent") for key in payload):
+		return True
+	nested = [payload[key] for key in (*PAYLOAD_KEYS, "fieldname") if payload.get(key) is not None]
+	return any(parent_fields(entry, depth + 1) for entry in nested)
+
+
 def moves_parent(sources: list[dict]) -> bool:
-	# set_value can rewrite the parent link and move an existing row under a financial record.
-	for source in sources:
-		field = source.get("fieldname")
-		if isinstance(field, str) and field.lstrip().startswith("{"):
-			try:
-				field = json.loads(field)
-			except ValueError, RecursionError:
-				deny()
-		fields = field.keys() if isinstance(field, dict) else [field]
-		if any(isinstance(key, str) and key.startswith("parent") for key in fields):
-			return True
-	return False
+	# AJA-3485: an update can rewrite the parent link and move an existing row under a financial
+	# record. The link can come through set_value's fieldname or directly in the document body.
+	return any(parent_fields(source) for source in sources)
 
 
 def child_rows_are_financial(children: list[str], sources: list[dict]) -> bool:

@@ -134,6 +134,22 @@ class FinancialEntryTest(TestCase):
 				with self.assertRaises(PermissionError):
 					self.policy.guard_request()
 
+	def test_document_update_cannot_move_shared_row_under_financial_record(self):
+		# AJA-3485: a document update can send the parent link in the body, outside fieldname.
+		self.table_meta({"Invoice": ["Shared Row"], "ToDo": ["Shared Row"]})
+		self.framework.db.get_all.return_value = [{"name": "todo-row", "parenttype": "ToDo"}]
+		row = {"doctype": "Shared Row", "name": "todo-row"}
+		for module, name, arguments, payload in [
+			("frappe.api.v2", "update_doc", row, {"parent": "fixture-invoice"}),
+			("frappe.api.v1", "update_doc", row, {"data": '{"parent": "fixture-invoice"}'}),
+			("frappe.client", "save", {}, {"doc": {**row, "parentfield": "items"}}),
+			("frappe.client", "save", {}, {**row, "parent": "fixture-invoice"}),
+		]:
+			with self.subTest(module=module, name=name, payload=payload):
+				self.route(module, name, arguments, payload)
+				with self.assertRaises(PermissionError):
+					self.policy.guard_request()
+
 	def test_custom_table_field_on_financial_record_is_protected(self):
 		# AJA-3485: a Custom Field adds the table. DocField does not list it, but the meta does.
 		self.table_meta({"Invoice": ["Custom Row"]})
