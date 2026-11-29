@@ -144,3 +144,16 @@ Recovery request limit reached.,Kurtarma isteği sınırına ulaşıldı.,press_
 Send the title of a role of this team.,Bu takımın bir rolünün adını gönderin.,press_tr
 "Title of a Press Role of the organization's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.",Kuruluşun takımındaki bir Press rolünün adı. Press bu rolü üyeye yalnız üyeyi eklerken verir. Ad gelmezse üye rol almaz.,press_tr.openapi
 The role is not a role of the organization's team. Press adds no user or member.,Bu rol kuruluşun takımına ait değil. Press kullanıcı ve üye eklemez.,press_tr.openapi
+Turkish lira rate could not be updated,Türk lirası kuru güncellenemedi,press_tr
+TCMB and ECB did not answer. The last known rate stays in use.,TCMB ve ECB yanıt vermedi. Son bilinen kur kullanılmaya devam ediyor.,press_tr
+Turkish lira rate deviation,Türk lirası kurunda büyük sapma,press_tr
+A source gave a rate that moved more than 15 percent. The rate was not recorded.,Bir kaynak yüzde 15'ten çok değişen bir kur verdi. Kur kaydedilmedi.,press_tr
+No Turkish lira rate is recorded yet.,Henüz kayıtlı bir Türk lirası kuru yok.,press_tr
+The Turkish lira rate is older than 3 days. Rate date: {0}.,Türk lirası kuru 3 günden eski. Kur tarihi: {0}.,press_tr
+Daily US dollar to Turkish lira rate.,Günlük dolar ve Türk lirası kuru.,PTR Exchange Rate
+Rate Date,Kur Tarihi,PTR Exchange Rate
+Date the source published the rate.,Kaynağın kuru yayımladığı tarih.,PTR Exchange Rate
+Source,Kaynak,PTR Exchange Rate
+TCMB is the main source. ECB is used when TCMB fails.,Ana kaynak TCMB'dir. TCMB yanıt vermezse ECB kullanılır.,PTR Exchange Rate
+Rate,Kur,PTR Exchange Rate
+Turkish lira for one US dollar.,Bir dolar karşılığı Türk lirası.,PTR Exchange Rate
