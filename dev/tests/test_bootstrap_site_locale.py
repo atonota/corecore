@@ -38,7 +38,7 @@ class NewTenantSiteLocaleTests(unittest.TestCase):
         self.frappe.destroy = Mock()
         self.frappe.db = SimpleNamespace(
             set_single_value=Mock(side_effect=lambda doctype, values: self.system_settings.update(values)),
-            set_default=Mock(side_effect=lambda key, value: self.defaults.update({key: value})),
+            set_default=Mock(side_effect=lambda key, default_value: self.defaults.update({key: default_value})),
             commit=Mock(),
         )
         self.new_site = Mock(side_effect=self.create_site_files)
@@ -95,10 +95,10 @@ class NewTenantSiteLocaleTests(unittest.TestCase):
         self.assertEqual(self.system_settings["time_zone"], "Europe/Berlin")
 
     def test_invalid_time_zone_stops_before_the_site_is_created(self):
-        for value in ("Mars/Olympus", "", "GMT+3", "../etc/passwd"):
-            with self.subTest(value=value):
+        for bad_time_zone in ("Mars/Olympus", "", "GMT+3", "../etc/passwd"):
+            with self.subTest(time_zone=bad_time_zone):
                 with self.assertRaises(SystemExit) as raised:
-                    self.run_in_sites(time_zone=value)
+                    self.run_in_sites(time_zone=bad_time_zone)
                 self.assertIn("time zone", str(raised.exception))
                 self.assertIn("IANA", str(raised.exception))
                 self.new_site.assert_not_called()
