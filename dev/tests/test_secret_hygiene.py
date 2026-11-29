@@ -80,6 +80,9 @@ class GitleaksHookTests(unittest.TestCase):
             "bash",
             "-c",
             'source "$1"; "${docker_command[@]}" image inspect "$gitleaks_image" >/dev/null 2>&1 '
+            # GitHub CI sets CI=true. Only there the test pulls the image, pinned by digest.
+            # A developer machine never pulls: the run stays offline and fails with a hint.
+            '|| { [ "${CI:-}" = true ] && "${docker_command[@]}" pull --quiet "$gitleaks_image" >&2; } '
             '|| { echo "missing image: $gitleaks_image" >&2; exit 125; }; '
             'exec "${docker_command[@]}" run "${container_flags[@]}" "$gitleaks_image" -es',
             "run",
