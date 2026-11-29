@@ -60,10 +60,10 @@ class TaxResultContract(unittest.TestCase):
         self.assertEqual(self.openapi["openapi"], "3.1.0")
         self.assertEqual(self.openapi["jsonSchemaDialect"],
                          "https://json-schema.org/draft/2020-12/schema")
-        info = self.openapi["info"]
-        self.assertTrue(info["title"])
-        self.assertEqual(info["version"], "1.0.0")
-        self.assertIn("contracts/tax-result.md", info["description"])
+        info_block = self.openapi["info"]
+        self.assertTrue(info_block["title"])
+        self.assertEqual(info_block["version"], "1.0.0")
+        self.assertIn("contracts/tax-result.md", info_block["description"])
         self.assertEqual(self.openapi["paths"], {})
         for name in ("money", "taxStatus", "reasonCode", "line", "totals", "invoiceSnapshot"):
             self.assertIn(name, self.defs)
