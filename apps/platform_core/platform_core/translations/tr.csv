@@ -874,6 +874,8 @@ The provider {0} already has an exception for another organisation.,{0} sağlay�
 Only the approval endpoint fills the approval fields.,Onay alanlarını yalnız onay ucu doldurur.,platform_core.identity
 "An approved exception record cannot change. Open a new record that supersedes it.",Onaylı istisna kaydı değişmez. Bu kaydın yerine geçen yeni bir kayıt açın.,platform_core.identity
 An exception record cannot be deleted. Open a revocation record instead.,İstisna kaydı silinmez. Bunun yerine bir kapanış kaydı açın.,platform_core.identity
+Only the system writes the Added By field.,Ekleyen alanını yalnız sistem yazar.,platform_core.identity
+"The user already has an active membership in this organisation: {0}.",Kullanıcının bu kuruluşta etkin bir üyeliği zaten var: {0}.,platform_core.identity
 Only a grant record waiting for approval can be approved.,Yalnız onay bekleyen izin kaydı onaylanabilir.,platform_core.identity
 This action needs a human session.,Bu işlem için insan oturumu gerekir.,platform_core.identity
 You cannot open this exception record.,Bu istisna kaydını açamazsınız.,platform_core.identity
@@ -1034,3 +1036,5 @@ Only a shared workspace can change here.,Burada yalnız ortak çalışma alanı 
 Only the operator changes the workspace {0}.,{0} çalışma alanını yalnız operatör değiştirir.,
 The order must be a number from 0 up.,Sıra 0 ya da daha büyük bir sayı olmalıdır.,
 "Send the hidden flag, the order or both.","Gizlilik değerini, sırayı ya da ikisini gönderin.",
+"The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
+Home page not saved,Ana sayfa kaydedilmedi,
