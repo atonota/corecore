@@ -222,6 +222,14 @@ class TestCustomization(IntegrationTestCase):
 		# No general permission on “Property Setter”: only the endpoints write it.
 		self.assertNotIn("Property Setter", tenant_admin.GRANTS)
 
+	def test_setup_takes_back_the_workspace_write_right(self):
+		# A site that ran the first version of this work gave the role a write right (AJA-2633).
+		row = {"parent": "Workspace", "role": tenant_admin.ROLE, "permlevel": 0, "if_owner": 0}
+		name = frappe.db.get_value("Custom DocPerm", row)
+		frappe.db.set_value("Custom DocPerm", name, "write", 1)
+		tenant_admin.ensure_permissions()
+		self.assertEqual(frappe.db.get_value("Custom DocPerm", name, ["read", "write"]), (1, 0))
+
 	def test_guards_are_bound_to_the_document_events(self):
 		events = frappe.get_hooks("doc_events")
 		field_guard = "platform_core.access.tenant_admin.guard_custom_field"
