@@ -30,8 +30,8 @@ Bir dal şu sırayla ana dala girer:
 2. Geliştirici `main` dalına PR açar.
 3. GitHub CI kendiliğinden koşar.
 4. ProPR PR'ı inceler. Geliştirici ProPR bulgularını düzeltir. Ayrıntı aşağıdaki bölümdedir.
-5. QA ve Committer PR'ı inceler.
-6. Committer onay verince göreve “birleştirmeye hazır” yazar.
+5. QA PR'ı dener.
+6. QA geçince Committer PR'ı inceler ve `auto-merge` etiketini koyar. Committer göreve “birleştirmeye hazır” yazar.
 7. ProPR, PR'ı birleştirir.
 
 İki yasak vardır:
@@ -56,6 +56,7 @@ Her PR, QA'dan önce ProPR yapay zekâ incelemesinden geçer. Sıra şöyledir:
 `propr` etiketi `auto-merge` etiketinden ayrıdır. Bu adımda `auto-merge` etiketini eklemeyin.
 
 QA, ProPR incelemesi bitmeden denemeye başlamaz. PR'da `/review` yorumu yoksa QA işi geliştiriciye geri verir.
+QA, PR'da ProPR inceleme sonucunu da arar. İnceleme sonucu yoksa QA işi geliştiriciye geri verir.
 
 Geliştirici bir bulguyu düzeltmezse nedenini PR'a yazar. Örnek: "Bulgu yanlış, çünkü bu dosya test verisidir."
 

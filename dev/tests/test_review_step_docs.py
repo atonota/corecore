@@ -65,6 +65,18 @@ class ReviewStepOrderMixin:
 class DefinitionOfDoneTest(ReviewStepOrderMixin, unittest.TestCase):
     path = DEFINITION_OF_DONE
 
+    def test_qa_checks_propr_review_result(self):
+        self.assertIn("QA, PR'da ProPR inceleme sonucunu da arar.", self.text)
+        self.assertIn(
+            "İnceleme sonucu yoksa QA işi geliştiriciye geri verir.", self.text
+        )
+
+    def test_committer_labels_pr_after_qa_passes(self):
+        self.assertIn(
+            "QA geçince Committer PR'ı inceler ve `auto-merge` etiketini koyar.",
+            self.text,
+        )
+
 
 class ReviewTemplateTest(ReviewStepOrderMixin, unittest.TestCase):
     path = REVIEW_TEMPLATE
