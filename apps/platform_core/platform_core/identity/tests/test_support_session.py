@@ -4,7 +4,9 @@ Run: python3 -B -m unittest discover -s backend/apps/platform_core/platform_core
 -p test_support_session.py
 """
 
+import csv
 import importlib.util
+import re
 import io
 import json
 import sys
@@ -15,6 +17,7 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
 
 MODULE = Path(__file__).resolve().parents[1] / "support_session.py"
+TURKISH_CATALOG = Path(__file__).resolve().parents[2] / "translations" / "tr.csv"
 SITE = "tenant.example.test"
 SUPPORT_USER = "support-session@platform.invalid"
 SESSION_KEY = "k" * 43
@@ -26,8 +29,8 @@ class FakeCache:
 		self.values = {}
 		self.lifetimes = {}
 
-	def set_value(self, key, value, expires_in_sec=None):
-		self.values[key] = value
+	def set_value(self, key, cached_value, expires_in_sec=None):
+		self.values[key] = cached_value
 		self.lifetimes[key] = expires_in_sec
 
 	def get_value(self, key):
@@ -123,8 +126,8 @@ class TenantSupportSessionTest(unittest.TestCase):
 
 	# 1: a valid consent opens a limited session for this site.
 	def test_valid_ticket_opens_a_session_for_the_support_user(self):
-		result = self.start()
-		self.assertEqual(result, {"user": SUPPORT_USER, "expires_in": 3600})
+		started = self.start()
+		self.assertEqual(started, {"user": SUPPORT_USER, "expires_in": 3600})
 		self.framework.local.login_manager.login_as.assert_called_once_with(SUPPORT_USER)
 		self.assertEqual(
 			self.requests, [("press_tr.api.support.redeem_tenant_session", {"ticket": TICKET, "site": SITE})]
@@ -310,8 +313,19 @@ class TenantSupportSessionTest(unittest.TestCase):
 		self.sessions.delete_session.assert_called_once()
 
 	def test_session_key_is_never_returned_to_the_browser(self):
-		result = self.start()
-		self.assertNotIn(SESSION_KEY, json.dumps(result))
+		started = self.start()
+		self.assertNotIn(SESSION_KEY, json.dumps(started))
+
+
+class SupportSessionTranslationTest(unittest.TestCase):
+	# The tenant user sees the refusal text, so every message needs its Turkish row with the same context.
+	def test_every_message_has_a_turkish_row_with_its_context(self):
+		source = MODULE.read_text(encoding="utf-8")
+		messages = set(re.findall(r'_\(\s*"([^"]+)",\s*context="([^"]+)"', source))
+		self.assertTrue(messages)
+		with TURKISH_CATALOG.open(encoding="utf-8", newline="") as catalog:
+			rows = {(row[0], row[2]) for row in csv.reader(catalog) if len(row) == 3 and row[1]}
+		self.assertEqual(messages - rows, set())
 
 
 if __name__ == "__main__":

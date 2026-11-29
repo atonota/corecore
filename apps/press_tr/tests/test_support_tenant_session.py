@@ -20,8 +20,8 @@ class FakeCache:
 	def make_key(self, key):
 		return "site|" + key
 
-	def set_value(self, key, value, expires_in_sec=None):
-		self.values[self.make_key(key)] = value
+	def set_value(self, key, cached_value, expires_in_sec=None):
+		self.values[self.make_key(key)] = cached_value
 		self.lifetimes[self.make_key(key)] = expires_in_sec
 
 	def get_value(self, key):
@@ -177,7 +177,7 @@ class TenantSessionServiceTest(unittest.TestCase):
 
 	def test_session_lifetime_does_not_outlive_consent(self):
 		session = self.started()
-		lifetimes = [value for value in self.framework.cache.lifetimes.values() if value != 60]
+		lifetimes = [lifetime for lifetime in self.framework.cache.lifetimes.values() if lifetime != 60]
 		self.assertEqual(lifetimes, [3 * 3600])
 		self.assertEqual(session["expires_in"], 3 * 3600)
 

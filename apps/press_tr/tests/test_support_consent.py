@@ -14,7 +14,7 @@ NOW = datetime(2026, 11, 23, 12)
 
 
 def request(**changes):
-	value = {
+	record = {
 		"name": "consent-1",
 		"status": "Pending",
 		"requested_by": "support@example.test",
@@ -29,8 +29,8 @@ def request(**changes):
 		"allowed_for": "3",
 		"access_allowed_till": None,
 	}
-	value.update(changes)
-	return value
+	record.update(changes)
+	return record
 
 
 def accepted(**changes):
@@ -80,7 +80,7 @@ class SupportConsentTest(unittest.TestCase):
 				self.validate(request(**change))
 
 	def test_scope_reason_identity_and_admin_mode_are_immutable(self):
-		for field, value in [
+		for field, changed in [
 			("reason", "Different purpose"),
 			("requested_by", "other@example.test"),
 			("requested_team", "other-team"),
@@ -89,7 +89,7 @@ class SupportConsentTest(unittest.TestCase):
 			("resources", [{"document_type": "Site", "document_name": "other.example.test"}]),
 		]:
 			with self.subTest(field=field), self.assertRaises(ConsentDenied):
-				self.validate(accepted(**{field: value}), request(), actor="owner@example.test")
+				self.validate(accepted(**{field: changed}), request(), actor="owner@example.test")
 
 	def test_customer_chooses_bounded_duration_at_approval(self):
 		self.validate(accepted(allowed_for="6"), request(), actor="owner@example.test")

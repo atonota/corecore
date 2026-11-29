@@ -70,11 +70,11 @@ def _press_url() -> str:
 	return base.rstrip("/")
 
 
-def _call_press(method: str, data: dict) -> dict:
+def _call_press(method: str, payload: dict) -> dict:
 	"""POST to Press. Any failure, including an unreachable Press, is a refusal."""
 	request = Request(
 		f"{_press_url()}/api/method/{method}",
-		data=json.dumps(data).encode(),
+		data=json.dumps(payload).encode(),
 		headers={"Content-Type": "application/json", "Accept": "application/json"},
 		method="POST",
 	)
@@ -108,17 +108,17 @@ def _support_user() -> str:
 
 
 def _seconds(reply: dict) -> int:
-	value = reply.get("expires_in")
-	if type(value) is not int or value <= 0:
+	expires_in = reply.get("expires_in")
+	if type(expires_in) is not int or expires_in <= 0:
 		deny()
-	return value
+	return expires_in
 
 
 def _consent(reply: dict) -> str:
-	value = reply.get("consent")
-	if not isinstance(value, str) or not value:
+	consent = reply.get("consent")
+	if not isinstance(consent, str) or not consent:
 		deny()
-	return value
+	return consent
 
 
 def start(ticket: str) -> dict:

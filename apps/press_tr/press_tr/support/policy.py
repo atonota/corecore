@@ -19,9 +19,9 @@ def _require(condition: bool) -> None:
 
 
 def _enabled(record: dict[str, Any], field: str) -> bool:
-	value = record.get(field, 0)
-	_require(value in (0, 1, "0", "1", None))
-	return value in (1, "1")
+	flag = record.get(field, 0)
+	_require(flag in (0, 1, "0", "1", None))
+	return flag in (1, "1")
 
 
 def _sites(record: dict[str, Any]) -> frozenset[str]:
@@ -38,9 +38,9 @@ def _sites(record: dict[str, Any]) -> frozenset[str]:
 
 
 def _hours(record: dict[str, Any]) -> int:
-	value = str(record.get("allowed_for", ""))
-	_require(value in {"3", "6", "12", "24"})
-	hours = int(value)
+	allowed_for = str(record.get("allowed_for", ""))
+	_require(allowed_for in {"3", "6", "12", "24"})
+	hours = int(allowed_for)
 	maximum = MAX_ADMIN_HOURS if _enabled(record, "login_as_administrator") else MAX_SUPPORT_HOURS
 	_require(hours <= maximum)
 	return hours
@@ -48,8 +48,8 @@ def _hours(record: dict[str, Any]) -> int:
 
 def _shape(record: dict[str, Any]) -> None:
 	for field in IMMUTABLE_FIELDS:
-		value = record.get(field)
-		_require(isinstance(value, str) and bool(value.strip()))
+		field_value = record.get(field)
+		_require(isinstance(field_value, str) and bool(field_value.strip()))
 	_require(len(record["reason"]) <= 2000)
 	_require(record["requested_by"] not in {"Guest", "Administrator"})
 	_require(record["requested_team"] != record["target_team"])

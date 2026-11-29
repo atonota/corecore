@@ -25,17 +25,17 @@ def deny() -> None:
 	frappe.throw(_("Valid customer consent is required for support access."), frappe.PermissionError)
 
 
-def _name(value: str) -> None:
-	if not isinstance(value, str) or not value.strip() or len(value) > 140:
+def _name(name: str) -> None:
+	if not isinstance(name, str) or not name.strip() or len(name) > 140:
 		deny()
 
 
 def _record(doc) -> dict:
-	data = doc.as_dict()
+	record = doc.as_dict()
 	for field in ("access_allowed_till", "custom_ptr_approved_at"):
-		if data.get(field):
-			data[field] = get_datetime(data[field])
-	return data
+		if record.get(field):
+			record[field] = get_datetime(record[field])
+	return record
 
 
 def _customer_owner(team: str) -> str:
@@ -171,21 +171,21 @@ def _checked_grant(name: str, *, actor: str, team: str, lock: bool = True):
 	_name(name)
 	lock_args = {"for_update": True} if lock else {}
 	doc = frappe.get_doc("Support Access", name, **lock_args)
-	data = _record(doc)
+	record = _record(doc)
 	owner = _customer_owner(doc.target_team)
 	if (
-		data.get("custom_ptr_consent_version") != 1
+		record.get("custom_ptr_consent_version") != 1
 		or not owner
-		or data.get("custom_ptr_approved_by") != owner
-		or not data.get("custom_ptr_approved_at")
+		or record.get("custom_ptr_approved_by") != owner
+		or not record.get("custom_ptr_approved_at")
 	):
 		deny()
 	try:
-		rows = data.get("resources", [])
+		rows = record.get("resources", [])
 		if len(rows) != 1:
 			deny()
 		site = rows[0]["document_name"]
-		authorize(data, actor=actor, team=team, site=site, administrator=False, now=now_datetime())
+		authorize(record, actor=actor, team=team, site=site, administrator=False, now=now_datetime())
 	except (ConsentDenied, TypeError, ValueError, KeyError):
 		deny()
 	# Check current ownership too. A transferred site never inherits its old customer's consent.
@@ -210,12 +210,12 @@ def _remaining_seconds(doc) -> int:
 def _take(key: str):
 	"""Read and delete a single-use value. Only the caller whose delete succeeds may use it."""
 	try:
-		value = frappe.cache.get_value(key)
+		cached_value = frappe.cache.get_value(key)
 		removed = frappe.cache.delete(frappe.cache.make_key(key))
 	except Exception:
 		# An unavailable cache is a refusal, not a server error.
 		return None
-	return value if removed == 1 else None
+	return cached_value if removed == 1 else None
 
 
 def _bound_grant(prefix: str, secret, site, *, single_use: bool):

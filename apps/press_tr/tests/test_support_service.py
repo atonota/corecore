@@ -29,13 +29,13 @@ class FakeDocument:
 		return getattr(self, field, None)
 
 	def as_dict(self):
-		result = {
-			key: value
-			for key, value in vars(self).items()
+		record = {
+			key: field_value
+			for key, field_value in vars(self).items()
 			if key not in {"previous", "add_comment", "save", "insert"}
 		}
-		result["resources"] = [vars(row).copy() for row in self.resources]
-		return result
+		record["resources"] = [vars(row).copy() for row in self.resources]
+		return record
 
 	def get_doc_before_save(self):
 		return self.previous
@@ -69,19 +69,19 @@ class SupportServiceTest(unittest.TestCase):
 			raise exception(message)
 
 		self.framework.throw = throw
-		utils = ModuleType("frappe.utils")
-		utils.get_datetime = lambda value: value
-		utils.now_datetime = lambda: NOW
-		handler = ModuleType("frappe.handler")
-		handler.logout = object()
+		frappe_utils = ModuleType("frappe.utils")
+		frappe_utils.get_datetime = lambda moment: moment
+		frappe_utils.now_datetime = lambda: NOW
+		frappe_handler = ModuleType("frappe.handler")
+		frappe_handler.logout = object()
 		press_utils = ModuleType("press.utils")
 		press_utils.get_current_team = lambda: "support-team"
 		self.modules = patch.dict(
 			sys.modules,
 			{
 				"frappe": self.framework,
-				"frappe.utils": utils,
-				"frappe.handler": handler,
+				"frappe.utils": frappe_utils,
+				"frappe.handler": frappe_handler,
 				"press": ModuleType("press"),
 				"press.utils": press_utils,
 			},
