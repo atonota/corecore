@@ -88,7 +88,8 @@ class FakeBench:
             self.sites[site] = copy
             return f"Site {site} has been restored with files\n"
         if argv[:2] == ["sh", "-c"] and "drop-site" in argv[2]:
-            self.sites.pop(argv[4])
+            # The real command exits with 0 when the site folder does not exist.
+            self.sites.pop(argv[4], None)
             return ""
         if argv[:2] == ["rm", "-rf"]:
             self.backups.pop(argv[3], None)
@@ -100,11 +101,11 @@ class FakeBench:
         return {"DocType": site["DocType"], "User": site["User"], "Note": set(site["Note"])}
 
     def execute(self, site, method, rest):
-        data = self.sites[site]
+        records = self.sites[site]
         if method == "frappe.client.insert":
             doc = json.loads(rest[1])["doc"]
             assert doc["doctype"] == "Note" and doc["title"].startswith("restore-drill-")
-            data["Note"].add("n-marker")
+            records["Note"].add("n-marker")
             self.titles["n-marker"] = doc["title"]
             if self.insert_then_fail:
                 raise restore_drill.DrillError("command failed after the insert")
@@ -113,17 +114,17 @@ class FakeBench:
         args = json.loads(rest[1])
         if method == "frappe.db.get_value":
             assert args[0] == "Note" and args[2] == "name"
-            names = sorted(n for n in data["Note"] if self.titles.get(n) == args[1]["title"])
+            names = sorted(n for n in records["Note"] if self.titles.get(n) == args[1]["title"])
             # bench execute prints a string result without quotes.
             return f"{names[0]}\n" if names else ""
         if method == "frappe.db.count":
-            value = len(data["Note"]) if args[0] == "Note" else data[args[0]]
+            counted = len(records["Note"]) if args[0] == "Note" else records[args[0]]
             # bench execute prints nothing for a falsy result such as 0.
-            return f"{value}\n" if value else ""
+            return f"{counted}\n" if counted else ""
         if method == "frappe.db.exists":
-            return f"{args[1]}\n" if args[1] in data["Note"] else ""
+            return f"{args[1]}\n" if args[1] in records["Note"] else ""
         if method == "frappe.client.delete":
-            data["Note"].discard(args[1])
+            records["Note"].discard(args[1])
             return ""
         raise AssertionError(f"unexpected method {method}")
 
@@ -135,16 +136,16 @@ def drill(bench, site=SOURCE):
 class RestoreDrillTests(unittest.TestCase):
     def test_full_drill_passes_and_cleans_up(self):
         bench = FakeBench()
-        result = drill(bench)
-        self.assertEqual(result["status"], "pass", result)
-        self.assertEqual(restore_drill.evaluate(result), [])
-        self.assertEqual(result["source_site"], SOURCE)
-        self.assertEqual(result["drill_site"], DRILL)
-        self.assertEqual(result["parts"], ["database", "public", "private"])
-        self.assertTrue(result["checks"]["marker_restored"])
-        self.assertEqual(result["checks"]["counts"]["Note"], [2, 2])
+        report = drill(bench)
+        self.assertEqual(report["status"], "pass", report)
+        self.assertEqual(restore_drill.evaluate(report), [])
+        self.assertEqual(report["source_site"], SOURCE)
+        self.assertEqual(report["drill_site"], DRILL)
+        self.assertEqual(report["parts"], ["database", "public", "private"])
+        self.assertTrue(report["checks"]["marker_restored"])
+        self.assertEqual(report["checks"]["counts"]["Note"], [2, 2])
         self.assertEqual(
-            result["cleanup"],
+            report["cleanup"],
             {"drill_site_dropped": True, "backup_removed": True, "marker_removed": True},
         )
         # The source is as before and the drill site and backup are gone.
@@ -153,26 +154,26 @@ class RestoreDrillTests(unittest.TestCase):
 
     def test_missing_marker_fails_the_drill_and_still_cleans_up(self):
         bench = FakeBench(lose_marker=True)
-        result = drill(bench)
-        self.assertEqual(result["status"], "fail")
-        self.assertIn("marker", " ".join(restore_drill.evaluate(result)))
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("marker", " ".join(restore_drill.evaluate(report)))
         self.assertNotIn(DRILL, bench.sites)
         self.assertEqual(bench.backups, {})
 
     def test_different_record_count_fails_the_drill(self):
-        result = drill(FakeBench(lose_user=True))
-        self.assertEqual(result["status"], "fail")
-        self.assertEqual(result["checks"]["counts"]["User"], [3, 2])
-        self.assertIn("User", " ".join(restore_drill.evaluate(result)))
+        report = drill(FakeBench(lose_user=True))
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(report["checks"]["counts"]["User"], [3, 2])
+        self.assertIn("User", " ".join(restore_drill.evaluate(report)))
 
     def test_backup_without_private_files_stops_before_restore(self):
         bench = FakeBench(files=[
             "x-database.sql.gz",
             "x-files.tar",
         ])
-        result = drill(bench)
-        self.assertEqual(result["status"], "fail")
-        self.assertIn("private", result["error"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("private", report["error"])
         self.assertFalse(any("restore" in " ".join(call[:3]) for call in bench.calls if call[0] == "sh"
                              and " restore " in call[2]))
         self.assertEqual(bench.backups, {})
@@ -181,11 +182,11 @@ class RestoreDrillTests(unittest.TestCase):
     def test_failed_restore_is_reported_and_the_drill_site_is_dropped(self):
         bench = FakeBench(fail_on="--force restore")
         bench.sites[DRILL] = {"DocType": 0, "User": 0, "Note": set()}  # half-created by restore
-        result = drill(bench)
-        self.assertEqual(result["status"], "fail")
-        self.assertIn("restore", result["error"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("restore", report["error"])
         self.assertNotIn(DRILL, bench.sites)
-        self.assertTrue(result["cleanup"]["drill_site_dropped"])
+        self.assertTrue(report["cleanup"]["drill_site_dropped"])
 
     def test_only_local_development_sites_are_accepted(self):
         for site in ["demo.app.example.com", "tenant1.localhost.evil.com", "../x.localhost", ""]:
@@ -203,39 +204,39 @@ class RestoreDrillTests(unittest.TestCase):
 
     def test_marker_is_found_by_its_title_when_bench_prints_extra_lines(self):
         bench = FakeBench(noisy_insert=True)
-        result = drill(bench)
-        self.assertEqual(result["status"], "pass", result)
-        self.assertTrue(result["cleanup"]["marker_removed"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "pass", report)
+        self.assertTrue(report["cleanup"]["marker_removed"])
         self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
 
     def test_marker_is_removed_when_the_insert_step_fails_after_saving_it(self):
         bench = FakeBench(insert_then_fail=True)
-        result = drill(bench)
-        self.assertEqual(result["status"], "fail")
-        self.assertTrue(result["cleanup"]["marker_removed"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertTrue(report["cleanup"]["marker_removed"])
         self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
 
     def test_marker_removed_is_not_true_when_the_marker_cannot_be_looked_up(self):
         bench = FakeBench(fail_on=("frappe.client.insert", "frappe.db.get_value"))
-        result = drill(bench)
-        self.assertEqual(result["status"], "fail")
-        self.assertFalse(result["cleanup"]["marker_removed"])
-        self.assertIn("cleanup", " ".join(restore_drill.evaluate(result)))
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertFalse(report["cleanup"]["marker_removed"])
+        self.assertIn("cleanup", " ".join(restore_drill.evaluate(report)))
 
     def test_marker_removed_is_not_true_when_the_delete_fails(self):
         bench = FakeBench(fail_on="frappe.client.delete")
-        result = drill(bench)
-        self.assertEqual(result["status"], "fail")
-        self.assertFalse(result["cleanup"]["marker_removed"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertFalse(report["cleanup"]["marker_removed"])
         self.assertIn("n-marker", bench.sites[SOURCE]["Note"])
 
     def test_unexpected_error_in_one_cleanup_step_does_not_stop_the_others(self):
         bench = FakeBench(raise_on="drop-site")
-        result = drill(bench)
-        self.assertEqual(result["status"], "fail")
-        self.assertIn("drop-site", result["error"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("drop-site", report["error"])
         self.assertEqual(
-            result["cleanup"],
+            report["cleanup"],
             {"drill_site_dropped": False, "backup_removed": True, "marker_removed": True},
         )
         self.assertEqual(bench.backups, {})
@@ -243,11 +244,11 @@ class RestoreDrillTests(unittest.TestCase):
 
     def test_unexpected_error_in_a_drill_step_is_reported_and_cleaned_up(self):
         bench = FakeBench(raise_on="--force restore")
-        result = drill(bench)
-        self.assertEqual(result["status"], "fail")
-        self.assertIn("restore", result["error"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("restore", report["error"])
         self.assertEqual(
-            result["cleanup"],
+            report["cleanup"],
             {"drill_site_dropped": True, "backup_removed": True, "marker_removed": True},
         )
         self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
@@ -261,24 +262,24 @@ class RestoreDrillTests(unittest.TestCase):
 
     def test_record_added_during_the_backup_does_not_fail_the_drill(self):
         bench = FakeBench(new_users=1)
-        result = drill(bench)
-        self.assertEqual(result["status"], "pass", result)
-        self.assertEqual(result["checks"]["counts"]["User"], [4, 4])
+        report = drill(bench)
+        self.assertEqual(report["status"], "pass", report)
+        self.assertEqual(report["checks"]["counts"]["User"], [4, 4])
         self.assertEqual(bench.backups, {})
 
     def test_source_that_keeps_changing_is_reported_as_not_idle(self):
         bench = FakeBench(new_users=99)
-        result = drill(bench)
-        self.assertEqual(result["status"], "fail")
-        self.assertIn("idle", result["error"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("idle", report["error"])
         self.assertFalse(any(call[0] == "sh" and " restore " in call[2] for call in bench.calls))
         self.assertEqual(bench.backups, {})
         self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
 
     def test_evaluate_rejects_incomplete_cleanup(self):
-        result = drill(FakeBench())
-        result["cleanup"]["backup_removed"] = False
-        self.assertIn("cleanup", " ".join(restore_drill.evaluate(result)))
+        report = drill(FakeBench())
+        report["cleanup"]["backup_removed"] = False
+        self.assertIn("cleanup", " ".join(restore_drill.evaluate(report)))
 
     def test_cli_writes_the_result_and_exit_code(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -301,12 +302,12 @@ class RestoreDrillTests(unittest.TestCase):
 
 class RestoreDrillEvidenceTests(unittest.TestCase):
     def test_last_local_drill_passed(self):
-        result = json.loads(EVIDENCE.read_text(encoding="utf-8"))
-        self.assertEqual(result["requirement"], "G-37")
-        self.assertEqual(result["stack"], "local")
-        self.assertTrue(result["source_site"].endswith(".localhost"))
-        self.assertEqual(restore_drill.evaluate(result), [])
-        self.assertEqual(result["status"], "pass")
+        report = json.loads(EVIDENCE.read_text(encoding="utf-8"))
+        self.assertEqual(report["requirement"], "G-37")
+        self.assertEqual(report["stack"], "local")
+        self.assertTrue(report["source_site"].endswith(".localhost"))
+        self.assertEqual(restore_drill.evaluate(report), [])
+        self.assertEqual(report["status"], "pass")
 
 
 if __name__ == "__main__":

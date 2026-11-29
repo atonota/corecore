@@ -3607,8 +3607,8 @@
   {
     "rule": "B603",
     "file": "backend/deploy/backup_export.py",
-    "code": "result = subprocess.run(",
-    "statementSha256": "a429ff01723978a139a4ce6c05aa409d8db467fd4c1bfd2b83121acffa6a1654",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "4a3fc8d30835c8c75c2705816e763a3bc520365ad1543d15e1f9d386dcda6d7f",
     "reason": "GnuPG receives fixed flags, a private temporary ciphertext path and a passphrase on stdin; no shell, plaintext output or secret argv.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-02-23"
@@ -3616,8 +3616,8 @@
   {
     "rule": "B603",
     "file": "backend/deploy/tests/test_backup_export.py",
-    "code": "result = subprocess.run(",
-    "statementSha256": "25bfb33a52b90b38594b6c4235d6d3723d31b1b32b18a8de53c3aa050ec20579",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "c7babdd22505c5228b33f7ab573cb25007446d1241f79062d63badd1c7c2a60a",
     "reason": "Regression test invokes the current Python executable and the fixed local CLI; no shell or external network.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-02-23"
@@ -3652,8 +3652,8 @@
   {
     "rule": "B603",
     "file": "backend/deploy/restore_drill.py",
-    "code": "result = subprocess.run(command, capture_output=True, text=True, check=False)",
-    "statementSha256": "3f8d9222650455e958685665c3a4a3ffd43e003323427a524889d72da35b4972",
+    "code": "completed = subprocess.run(command, capture_output=True, text=True, check=False)",
+    "statementSha256": "45b521cd076b3b2fc39f51e2bef0ccf7acb67fcd263f759964066ef4987dc468",
     "reason": "Runs the repository's dev/bin/compose with a fixed tenant-web command list on local .localhost sites only; passwords stay in the container environment.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-02-28"

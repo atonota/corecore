@@ -48,7 +48,7 @@ class RealEncryptionTests(unittest.TestCase):
             ):
                 backups.BackupGenerator.backup_encryption(backup)
             for path in [database, public, private]:
-                backup_export.verify_encrypted_backup(path, b"synthetic-key")
+                backup_export.verify_backup_encryption(path, b"synthetic-key")
 
     def test_encrypted_backup_wrong_key_tampering_and_plaintext(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -85,17 +85,17 @@ class RealEncryptionTests(unittest.TestCase):
                 check=True,
                 timeout=30,
             )
-            backup_export.verify_encrypted_backup(encrypted, b"synthetic-key")
+            backup_export.verify_backup_encryption(encrypted, b"synthetic-key")
             with self.assertRaises(backup_export.ExportError):
-                backup_export.verify_encrypted_backup(encrypted, b"wrong-key")
+                backup_export.verify_backup_encryption(encrypted, b"wrong-key")
             with self.assertRaises(backup_export.ExportError):
-                backup_export.verify_encrypted_backup(clear, b"synthetic-key")
+                backup_export.verify_backup_encryption(clear, b"synthetic-key")
             damaged = root / "damaged.gpg"
-            data = bytearray(encrypted.read_bytes())
-            data[-3] ^= 1
-            damaged.write_bytes(data)
+            damaged_bytes = bytearray(encrypted.read_bytes())
+            damaged_bytes[-3] ^= 1
+            damaged.write_bytes(damaged_bytes)
             with self.assertRaises(backup_export.ExportError):
-                backup_export.verify_encrypted_backup(damaged, b"synthetic-key")
+                backup_export.verify_backup_encryption(damaged, b"synthetic-key")
 
 
 if __name__ == "__main__":

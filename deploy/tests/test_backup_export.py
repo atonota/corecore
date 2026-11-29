@@ -83,7 +83,7 @@ class BackupPolicyTests(unittest.TestCase):
                     }
                 )
             )
-            result = subprocess.run(
+            completed = subprocess.run(
                 [
                     sys.executable,
                     "-B",
@@ -96,9 +96,9 @@ class BackupPolicyTests(unittest.TestCase):
                 text=True,
                 check=False,
             )
-            self.assertEqual(result.returncode, 1)
-            self.assertNotIn("never-print-this", result.stdout + result.stderr)
-            self.assertNotIn("Traceback", result.stderr)
+            self.assertEqual(completed.returncode, 1)
+            self.assertNotIn("never-print-this", completed.stdout + completed.stderr)
+            self.assertNotIn("Traceback", completed.stderr)
 
 
 class BackupExportTests(unittest.TestCase):
@@ -120,7 +120,7 @@ class BackupExportTests(unittest.TestCase):
             self.credential,
             opener=self,
         )
-        self.verifier = patch.object(backup_export, "verify_encrypted_backup")
+        self.verifier = patch.object(backup_export, "verify_backup_encryption")
         self.verify = self.verifier.start()
         self.addCleanup(self.verifier.stop)
 
@@ -158,8 +158,8 @@ class BackupExportTests(unittest.TestCase):
         )
 
     def test_three_parts_download_without_forwarding_press_auth(self):
-        result = self.export()
-        self.assertEqual(set(result), {"database.gpg", "public.gpg", "private.gpg"})
+        exported = self.export()
+        self.assertEqual(set(exported), {"database.gpg", "public.gpg", "private.gpg"})
         self.assertEqual(self.verify.call_count, 3)
         for request in self.requests:
             if request.full_url.startswith("https://storage.example.test/"):
@@ -169,7 +169,7 @@ class BackupExportTests(unittest.TestCase):
                     request.get_header("Authorization").startswith("token ")
                 )
                 self.assertNotIn("file=config", request.full_url)
-        for name, metadata in result.items():
+        for name, metadata in exported.items():
             self.assertEqual((self.root / "result" / name).read_bytes(), self.payload)
             self.assertEqual(metadata["bytes"], len(self.payload))
             self.assertEqual(len(metadata["sha256"]), 64)
@@ -327,9 +327,9 @@ class BackupExportTests(unittest.TestCase):
             backup_export.read_secret(link)
 
     def test_redirect_handler_never_follows_storage_or_press_redirects(self):
-        handler = backup_export.NoRedirect()
+        no_redirect = backup_export.NoRedirect()
         self.assertIsNone(
-            handler.redirect_request(
+            no_redirect.redirect_request(
                 None, None, 302, "redirect", {}, "https://evil.test"
             )
         )
@@ -349,13 +349,13 @@ class BackupExportTests(unittest.TestCase):
         for status in [b"", b"[GNUPG:] DECRYPTION_OKAY\n", b"[GNUPG:] GOODMDC\n"]:
             with patch.object(subprocess, "run", side_effect=gpg_result(status)):
                 with self.assertRaises(backup_export.ExportError):
-                    backup_export.verify_encrypted_backup(path, b"synthetic-passphrase")
+                    backup_export.verify_backup_encryption(path, b"synthetic-passphrase")
         with patch.object(
             subprocess,
             "run",
             side_effect=gpg_result(b"[GNUPG:] DECRYPTION_OKAY\n[GNUPG:] GOODMDC\n"),
         ) as run:
-            backup_export.verify_encrypted_backup(path, b"synthetic-passphrase")
+            backup_export.verify_backup_encryption(path, b"synthetic-passphrase")
         self.assertNotIn("synthetic-passphrase", " ".join(run.call_args.args[0]))
         self.assertEqual(run.call_args.kwargs["input"], b"synthetic-passphrase\n")
         self.assertEqual(run.call_args.kwargs["stderr"], subprocess.DEVNULL)

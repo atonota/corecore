@@ -43,16 +43,16 @@ def check_plan(
     """Reject plans whose worst-case recovery-point age exceeds 24 hours."""
     values = (interval_hours, completion_hours, retry_hours)
     if any(
-        type(value) not in (int, float) or not math.isfinite(value) or value < 0
-        for value in values
+        type(number) not in (int, float) or not math.isfinite(number) or number < 0
+        for number in values
     ):
         raise ExportError("Backup plan durations must be finite nonnegative numbers")
     if interval_hours <= 0 or sum(values) > RPO_HOURS:
         raise ExportError("Backup plan exceeds the 24-hour recovery-point limit")
 
 
-def require_aware(value: datetime) -> None:
-    if not isinstance(value, datetime) or value.utcoffset() is None:
+def require_aware(moment: datetime) -> None:
+    if not isinstance(moment, datetime) or moment.utcoffset() is None:
         raise ExportError("An explicit timezone is required")
 
 
@@ -94,15 +94,15 @@ def read_secret(path: Path) -> bytes:
                 raise ExportError(
                     "Secret files must be owner-readable private regular files"
                 )
-            value = stream.read(4097)
+            secret = stream.read(4097)
     except OSError:
         raise ExportError("Secret file cannot be read safely") from None
-    if len(value) > 4096:
+    if len(secret) > 4096:
         raise ExportError("Secret file is too large")
-    value = value.rstrip(b"\r\n")
-    if not value or b"\n" in value or b"\r" in value or b"\x00" in value:
+    secret = secret.rstrip(b"\r\n")
+    if not secret or b"\n" in secret or b"\r" in secret or b"\x00" in secret:
         raise ExportError("Secret file must contain one nonempty line")
-    return value
+    return secret
 
 
 def https_origin(url: str) -> tuple[str, int]:
@@ -158,7 +158,7 @@ def require_encrypted_header(path: Path) -> None:
         raise ExportError("Backup does not begin with an encrypted session-key packet")
 
 
-def verify_encrypted_backup(
+def verify_backup_encryption(
     path: Path, passphrase: bytes, *, timeout: int = 300
 ) -> None:
     """Decrypt to the null device and require successful integrity verification."""
@@ -190,7 +190,7 @@ def verify_encrypted_backup(
             str(path),
         ]
         try:
-            result = subprocess.run(
+            completed = subprocess.run(
                 command,
                 input=passphrase + b"\n",
                 stdout=status,
@@ -220,7 +220,7 @@ def verify_encrypted_backup(
             b"UNEXPECTED",
         }
         if (
-            result.returncode != 0
+            completed.returncode != 0
             or len(output) > 65536
             or events & failures
             or not {b"DECRYPTION_OKAY", b"GOODMDC"}.issubset(events)
@@ -271,15 +271,15 @@ class BackupClient:
                 raw = response.read(MAX_JSON_BYTES + 1)
             if len(raw) > MAX_JSON_BYTES:
                 raise ExportError("Press response exceeds the size limit")
-            data = json.loads(raw)
+            answer = json.loads(raw)
         except HTTPError as error:
             error.close()
             raise ExportError("Press request failed") from None
         except (URLError, OSError, ValueError, HTTPException):
             raise ExportError("Press request failed") from None
-        if not isinstance(data, dict) or "message" not in data:
+        if not isinstance(answer, dict) or "message" not in answer:
             raise ExportError("Press response has no result")
-        return data["message"]
+        return answer["message"]
 
     def get_sizes(self, site: str, backup: str) -> dict[str, int]:
         records = self.api("backups", {"name": site})
@@ -375,10 +375,10 @@ class BackupClient:
                 "Verification timeout must be a positive number of seconds"
             )
         if any(
-            not isinstance(value, str)
-            or not 0 < len(value) <= 255
-            or any(ord(char) < 32 or ord(char) > 126 for char in value)
-            for value in (site, backup)
+            not isinstance(identifier, str)
+            or not 0 < len(identifier) <= 255
+            or any(ord(char) < 32 or ord(char) > 126 for char in identifier)
+            for identifier in (site, backup)
         ):
             raise ExportError("A valid site and backup identifier are required")
         passphrase = read_secret(passphrase_file)
@@ -399,19 +399,20 @@ class BackupClient:
                     results[path.name] = self.download(
                         self.get_link(site, backup, part), path, sizes[part], max_bytes
                     )
-                    verify_encrypted_backup(
+                    verify_backup_encryption(
                         path, passphrase, timeout=verification_timeout
                     )
                 for name in results:
                     # link() never overwrites an existing path, even in a publication race.
-                    os.link(Path(staging) / name, output / name)
+                    # The path is recorded first, so an interrupted link is cleaned up too.
                     published.append(output / name)
+                    os.link(Path(staging) / name, output / name)
             completed = True
             return results
         finally:
             if not completed:
                 for path in published:
-                    path.unlink()
+                    path.unlink(missing_ok=True)
                 output.rmdir()
 
 
@@ -454,9 +455,9 @@ def main(argv: list[str] | None = None) -> int:
                 evidence["backup_success"],
                 evidence["offsite_complete"],
             )
-            result = {"policy": "pass", "maximum_recovery_point_age_hours": 24}
+            summary = {"policy": "pass", "maximum_recovery_point_age_hours": 24}
         elif args.command == "retention":
-            result = {
+            summary = {
                 "retain_until": retention_until(
                     datetime.fromisoformat(args.archived_at)
                 ).isoformat()
@@ -465,7 +466,7 @@ def main(argv: list[str] | None = None) -> int:
             client = BackupClient(
                 args.press_url, args.storage_origin, args.credential_file
             )
-            result = client.export(
+            summary = client.export(
                 args.site,
                 args.backup,
                 args.output,
@@ -473,7 +474,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_bytes=args.max_bytes,
                 verification_timeout=args.verification_timeout_seconds,
             )
-        print(json.dumps(result, indent=2))
+        print(json.dumps(summary, indent=2))
         return 0
     except ExportError as error:
         print(str(error), file=sys.stderr)

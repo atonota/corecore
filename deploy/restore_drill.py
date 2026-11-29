@@ -4,6 +4,13 @@ The drill writes a marker note to a local site, backs the site up with its files
 restores the backup into a new temporary site and compares the two sites. It then
 drops the temporary site, removes the backup and deletes the marker.
 
+Run it while nobody else writes to the source site. The record counts are read before
+and after the backup. If they differ, the backup is taken again, at most three times.
+
+Frappe keeps one "Deleted Document" row for the deleted marker note on the source site
+(frappe/model/delete_doc.py, add_to_deleted_document, Frappe 16.56.0). The drill does
+not remove that row.
+
 It runs each step in a one-off tenant-web container of this checkout's stack
 (dev/bin/compose, so PANE_PORT must be set). Database passwords are read inside
 the container from its environment; they never appear in this process's arguments.
@@ -29,6 +36,7 @@ REPORT_INTERVAL_MONTHS = 1
 FULL_RESTORE_INTERVAL_MONTHS = 3
 PARTS = ("database", "public", "private")
 COUNTED_DOCTYPES = ("DocType", "User", "Note")
+BACKUP_ATTEMPTS = 3
 LOCAL_SITE = re.compile(r"(tenant1|test-[a-z0-9-]+)\.localhost")
 DRILL_ROOT = "/home/frappe/frappe-bench/sites/restore-drill"
 DEV_COMPOSE = Path(__file__).resolve().parents[1] / "dev" / "bin" / "compose"
@@ -59,11 +67,14 @@ class DrillError(Exception):
 def compose_runner(argv: list[str]) -> str:
     """Run one command in a one-off tenant-web container and return its output."""
     command = [str(DEV_COMPOSE), "run", "--rm", "--no-deps", "-T", "tenant-web", *argv]
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
-    if result.returncode != 0:
-        tail = "\n".join(result.stderr.strip().splitlines()[-5:])
-        raise DrillError(f"{' '.join(argv[:4])} exited with {result.returncode}: {tail}")
-    return result.stdout
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    except OSError as error:
+        raise DrillError(f"{' '.join(argv[:4])} could not start: {error}") from None
+    if completed.returncode != 0:
+        tail = "\n".join(completed.stderr.strip().splitlines()[-5:])
+        raise DrillError(f"{' '.join(argv[:4])} exited with {completed.returncode}: {tail}")
+    return completed.stdout
 
 
 def last_value(output: str) -> str | None:
@@ -72,13 +83,46 @@ def last_value(output: str) -> str | None:
     return lines[-1] if lines else None
 
 
-def execute(run: Runner, site: str, method: str, flag: str, value) -> str | None:
-    return last_value(run(["bench", "--site", site, "execute", method, flag, json.dumps(value)]))
+def execute(run: Runner, site: str, method: str, flag: str, argument) -> str | None:
+    return last_value(run(["bench", "--site", site, "execute", method, flag, json.dumps(argument)]))
 
 
 def count(run: Runner, site: str, doctype: str) -> int:
-    value = execute(run, site, "frappe.db.count", "--args", [doctype])
-    return int(value) if value else 0
+    printed = execute(run, site, "frappe.db.count", "--args", [doctype])
+    return int(printed) if printed else 0
+
+
+def find_marker(run: Runner, site: str, title: str) -> str | None:
+    """Return the name of the note with this title. The title holds the drill's random token."""
+    return execute(run, site, "frappe.db.get_value", "--args", ["Note", {"title": title}, "name"])
+
+
+def remove_marker(run: Runner, site: str, title: str) -> bool:
+    """Delete the marker note. True only when a lookup by title shows that none is left."""
+    for _ in range(2):
+        name = find_marker(run, site, title)
+        if not name:
+            return True
+        execute(run, site, "frappe.client.delete", "--args", ["Note", name])
+    return False
+
+
+def backup_idle_source(run: Runner, site: str, folder: str) -> dict[str, int]:
+    """Back the site up and return its record counts at the time of the backup.
+
+    The counts are read before and after the backup. If they differ, a record changed
+    in between, so that backup is removed and taken again.
+    """
+    for _ in range(BACKUP_ATTEMPTS):
+        before = {doctype: count(run, site, doctype) for doctype in COUNTED_DOCTYPES}
+        run(["bench", "--site", site, "backup", "--with-files", "--backup-path", folder])
+        if before == {doctype: count(run, site, doctype) for doctype in COUNTED_DOCTYPES}:
+            return before
+        run(["rm", "-rf", "--", folder])
+    raise DrillError(
+        f"The source site changed during each of {BACKUP_ATTEMPTS} backups; "
+        "run the drill while the site is idle"
+    )
 
 
 def classify(names: list[str]) -> dict[str, str]:
@@ -111,7 +155,7 @@ def run_drill(
     drill_site = f"restore-drill-{token}.localhost"
     folder = f"{DRILL_ROOT}/{token}"
     marker_title = f"restore-drill-{token}"
-    result = {
+    report = {
         "requirement": "G-37",
         "kind": "restore-drill",
         "stack": "local",
@@ -123,75 +167,75 @@ def run_drill(
         "cleanup": {"drill_site_dropped": False, "backup_removed": False, "marker_removed": False},
         "error": None,
     }
-    marker = None
     backup_taken = False
     restore_started = False
+
+    def fail(error: Exception) -> None:
+        report["error"] = report["error"] or str(error) or type(error).__name__
+
     try:
-        inserted = execute(
+        # bench may print more lines after the answer, so the name is looked up by the title.
+        execute(
             run, site, "frappe.client.insert", "--kwargs",
             {"doc": {"doctype": "Note", "title": marker_title, "content": "G-37 restore drill marker"}},
         )
-        marker = json.loads(inserted)["name"] if inserted else None
+        marker = find_marker(run, site, marker_title)
         if not marker:
             raise DrillError("The marker note was not created")
-        source_counts = {doctype: count(run, site, doctype) for doctype in COUNTED_DOCTYPES}
         backup_taken = True
-        run(["bench", "--site", site, "backup", "--with-files", "--backup-path", folder])
+        source_counts = backup_idle_source(run, site, folder)
         files = classify(run(["sh", "-c", 'ls -1 "$1"', "sh", folder]).split())
-        result["parts"] = [part for part in PARTS if part in files]
+        report["parts"] = [part for part in PARTS if part in files]
         missing = [part for part in PARTS if part not in files]
         if missing:
             raise DrillError(f"The backup has no {', '.join(missing)} part")
         restore_started = True
         run(["sh", "-c", RESTORE, "sh", drill_site, *(f"{folder}/{files[part]}" for part in PARTS)])
-        result["checks"]["counts"] = {
+        report["checks"]["counts"] = {
             doctype: [source_counts[doctype], count(run, drill_site, doctype)]
             for doctype in COUNTED_DOCTYPES
         }
-        result["checks"]["marker_restored"] = (
+        report["checks"]["marker_restored"] = (
             execute(run, drill_site, "frappe.db.exists", "--args", ["Note", marker]) == marker
         )
-    except (DrillError, ValueError, KeyError) as error:
-        result["error"] = str(error)
-    finally:
-        # Each cleanup step runs even when an earlier one fails.
+    except Exception as error:
+        # An unexpected error must not skip the cleanup or the result file.
+        fail(error)
+
+    def drop_drill_site() -> bool:
         if restore_started:
-            try:
-                run(["sh", "-c", DROP, "sh", drill_site])
-                result["cleanup"]["drill_site_dropped"] = True
-            except DrillError as error:
-                result["error"] = result["error"] or str(error)
-        else:
-            result["cleanup"]["drill_site_dropped"] = True
+            run(["sh", "-c", DROP, "sh", drill_site])
+        return True
+
+    def delete_backup_folder() -> bool:
         if backup_taken:
-            try:
-                run(["rm", "-rf", "--", folder])
-                result["cleanup"]["backup_removed"] = True
-            except DrillError as error:
-                result["error"] = result["error"] or str(error)
-        else:
-            result["cleanup"]["backup_removed"] = True
-        if marker:
-            try:
-                execute(run, site, "frappe.client.delete", "--args", ["Note", marker])
-                result["cleanup"]["marker_removed"] = True
-            except DrillError as error:
-                result["error"] = result["error"] or str(error)
-        else:
-            result["cleanup"]["marker_removed"] = True
-    result["finished_at"] = utc_text(now)
-    result["status"] = "fail" if evaluate(result) else "pass"
-    return result
+            run(["rm", "-rf", "--", folder])
+        return True
+
+    # Each cleanup step runs even when an earlier one fails in any way.
+    # The marker is searched even when its insert failed: the note may still have been saved.
+    for key, step in (
+        ("drill_site_dropped", drop_drill_site),
+        ("backup_removed", delete_backup_folder),
+        ("marker_removed", lambda: remove_marker(run, site, marker_title)),
+    ):
+        try:
+            report["cleanup"][key] = step()
+        except Exception as error:
+            fail(error)
+    report["finished_at"] = utc_text(now)
+    report["status"] = "fail" if evaluate(report) else "pass"
+    return report
 
 
-def evaluate(result: dict) -> list[str]:
+def evaluate(report: dict) -> list[str]:
     """Return the reasons the drill failed. An empty list means it passed."""
     problems = []
-    if result.get("error"):
-        problems.append(f"error: {result['error']}")
-    if result.get("parts") != list(PARTS):
+    if report.get("error"):
+        problems.append(f"error: {report['error']}")
+    if report.get("parts") != list(PARTS):
         problems.append("backup parts are incomplete")
-    checks = result.get("checks", {})
+    checks = report.get("checks", {})
     if checks.get("marker_restored") is not True:
         problems.append("the marker note is missing in the restored site")
     counts = checks.get("counts", {})
@@ -199,7 +243,7 @@ def evaluate(result: dict) -> list[str]:
         pair = counts.get(doctype)
         if not pair or len(pair) != 2 or pair[0] != pair[1] or pair[0] <= 0:
             problems.append(f"{doctype} count differs: {pair}")
-    cleanup = result.get("cleanup", {})
+    cleanup = report.get("cleanup", {})
     if not cleanup or not all(cleanup.get(key) is True for key in
                               ("drill_site_dropped", "backup_removed", "marker_removed")):
         problems.append("cleanup is incomplete")
@@ -218,15 +262,15 @@ def main(
     parser.add_argument("--result", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        result = run_drill(args.site, runner, now=now, token=token)
+        report = run_drill(args.site, runner, now=now, token=token)
     except DrillError as error:
         print(f"restore drill refused: {error}", file=sys.stderr)
         return 2
-    args.result.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    print(f"restore drill {result['status']}: {result['source_site']} -> {result['drill_site']}")
-    for problem in evaluate(result):
+    args.result.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(f"restore drill {report['status']}: {report['source_site']} -> {report['drill_site']}")
+    for problem in evaluate(report):
         print(f"  {problem}")
-    return 0 if result["status"] == "pass" else 1
+    return 0 if report["status"] == "pass" else 1
 
 
 if __name__ == "__main__":
