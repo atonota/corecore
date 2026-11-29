@@ -22,7 +22,7 @@ NOW = 1_800_000_000.0
 def _claims(**changes):
 	claims = {"iss": ISSUER, "sub": "operator-1", "azp": OPS_BFF, "aud": "site-tenant1", "exp": NOW + 60}
 	claims.update(changes)
-	return {key: value for key, value in claims.items() if value is not None}
+	return {name: claim for name, claim in claims.items() if claim is not None}
 
 
 def _session(**changes):

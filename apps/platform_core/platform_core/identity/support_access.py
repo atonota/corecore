@@ -39,10 +39,10 @@ class SupportSession:
 	consent_revoked_at: float | None = None
 
 
-def _time(value: object) -> float | None:
-	if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+def _time(timestamp: object) -> float | None:
+	if isinstance(timestamp, bool) or not isinstance(timestamp, int | float) or not math.isfinite(timestamp):
 		return None
-	return float(value)
+	return float(timestamp)
 
 
 def authorize(claims: dict, session: SupportSession | None, *, now: float) -> dict:
