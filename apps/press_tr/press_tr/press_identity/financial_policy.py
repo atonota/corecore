@@ -200,12 +200,10 @@ def nested_documents(payload, depth: int = 0) -> list[dict]:
 	return found
 
 
-def stored_parents(doctype: str, names: list[str]) -> set[str] | None:
+def stored_parents(doctype: str, names: list[str]) -> tuple[set[str], bool]:
+	"""Parent types stored on the named rows, and whether every name was found."""
 	rows = frappe.db.get_all(doctype, filters={"name": ["in", names]}, fields=["name", "parenttype"])
-	if {row["name"] for row in rows} >= set(names):
-		return {row["parenttype"] for row in rows}
-	# A row that is not stored yet cannot be judged by its parent.
-	return None
+	return {row["parenttype"] for row in rows}, {row["name"] for row in rows} >= set(names)
 
 
 def row_is_financial(doctype: str, fields: dict, names: list[str], tables) -> bool:
@@ -213,13 +211,14 @@ def row_is_financial(doctype: str, fields: dict, names: list[str], tables) -> bo
 	parent_type = fields.get("parenttype")
 	if parent_type is not None and not isinstance(parent_type, str):
 		deny()
-	stored = stored_parents(doctype, names) if names else None
-	if parent_type in FINANCIAL_DOCTYPES or (stored and stored & FINANCIAL_DOCTYPES):
+	stored, complete = stored_parents(doctype, names) if names else (set(), False)
+	# A stored financial parent always counts, even when another name in the batch is unknown.
+	if parent_type in FINANCIAL_DOCTYPES or stored & FINANCIAL_DOCTYPES:
 		return True
 	if parent_type is not None:
 		# The declared parent type governs where the row is written.
 		return False
-	if "parent" in fields or "parentfield" in fields or stored is None:
+	if "parent" in fields or "parentfield" in fields or not complete:
 		# A changed parent link or an unknown row falls back to the financial table definitions.
 		return doctype in tables()
 	return False

@@ -196,6 +196,19 @@ class FinancialEntryTest(TestCase):
 		with self.assertRaises(PermissionError):
 			self.policy.guard_request()
 
+	def test_missing_name_does_not_hide_stored_financial_row(self):
+		# AJA-3485: one unknown name in a batch must not discard the stored invoice link of another row.
+		self.table_meta({"Invoice": ["Shared Row"], "ToDo": ["Shared Row"]})
+		self.framework.db.get_all.return_value = [{"name": "invoice-row", "parenttype": "Invoice"}]
+		for payload in [
+			{"doctype": "Shared Row", "names": ["invoice-row", "missing-row"], "parenttype": "ToDo"},
+			{"doctype": "Shared Row", "names": ["invoice-row", "missing-row"]},
+		]:
+			with self.subTest(payload=payload):
+				self.route("frappe.client", "delete", payload=payload)
+				with self.assertRaises(PermissionError):
+					self.policy.guard_request()
+
 	def test_custom_table_field_on_financial_record_is_protected(self):
 		# AJA-3485: a Custom Field adds the table. DocField does not list it, but the meta does.
 		self.table_meta({"Invoice": ["Custom Row"]})
