@@ -1,6 +1,6 @@
 """identity-sync endpoints. Only the `identity-sync` service token is accepted (docs/sozlesmeler.md, section 5).
 
-The two user management endpoints at the end are different: the panel calls them with the
+The three user management endpoints at the end are different: the panel calls them with the
 session of a “System Manager” or a “Tenant Admin” (G-98).
 
 Parameters are typed `object` (G-8): Frappe's type check then accepts every value, and `provisioning`

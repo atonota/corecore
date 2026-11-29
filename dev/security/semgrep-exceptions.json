@@ -169,8 +169,8 @@
   "additionalReviews": [
     {
       "scope": "backend/apps/platform_core/platform_core",
-      "sha256": "1b145666e5cbbaca17c04de3a9409a20e8519c532e22a453c998793ae2fc103b",
-      "reviewNote": "Digest refreshed on 28 November 2026 (AJA-2327). Since 9de63aad the G-98 read endpoint get_user_role_profiles was added: api/identity.py, api/test_identity.py, hooks.py, identity/user_admin.py and identity/tests/test_user_admin.py changed. The new endpoint is approved at identity.py line 133; invite_user moved from line 133 to line 143. Its first step require_manager allows only System Manager, Administrator and Tenant Admin, the target must be a user of this tenant, and only user, role_profiles and roles are returned. Tenant Admin gets no level 1 right on User. All findings were re-reviewed and stay approved.",
+      "sha256": "612a685ac06e3004184806e7540050ec9a48b4c371aafdb5eb983e8f72c4c3c8",
+      "reviewNote": "Digest refreshed on 28 November 2026 (AJA-2327). Since 9de63aad the G-98 read endpoint get_user_role_profiles was added: api/identity.py, api/test_identity.py, hooks.py, identity/user_admin.py and identity/tests/test_user_admin.py changed. The new endpoint is approved at identity.py line 133; invite_user moved from line 133 to line 143. Its first step require_manager allows only System Manager, Administrator and Tenant Admin, the target must be a user of this tenant, and only user, role_profiles and roles are returned. Tenant Admin gets no level 1 right on User. On 29 November 2026 (AJA-2939) tenant_user began to return the stored user name, so the read endpoint answers with the stored name; the approved save in identity/user_admin.py moved from line 123 to line 127, and a comment in api/identity.py now says three endpoints. No permission check changed. All findings were re-reviewed and stay approved.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -349,7 +349,7 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "backend/apps/platform_core/platform_core/identity/user_admin.py",
-          "line": 123,
+          "line": 127,
           "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer) and a check that the chosen Role Profiles hold no protected or desk role (G-98). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
         },
         {

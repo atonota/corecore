@@ -69,15 +69,19 @@ def _deny_user() -> None:
 
 
 def tenant_user(user: object) -> str:
-	"""The user, if the user is a Website User linked to this tenant. Otherwise 403."""
+	"""The stored name of the user, if the user is a Website User linked to this tenant. Otherwise 403.
+
+	MariaDB finds a user in any letter case. The stored name is given, not the name in the request.
+	"""
 	if not isinstance(user, str) or not user or user in ("Administrator", "Guest"):
 		_deny_user()
 	# A system check of the target user (exception to G-3). The caller was checked before.
-	if frappe.db.get_value("User", user, "user_type") != WEBSITE_USER:
+	stored_name, user_type = frappe.db.get_value("User", user, ["name", "user_type"]) or (None, None)
+	if user_type != WEBSITE_USER or stored_name in ("Administrator", "Guest"):
 		_deny_user()
-	if not frappe.db.exists(LINK, {"issuer": site_settings.issuer(), "user": user}):
+	if not frappe.db.exists(LINK, {"issuer": site_settings.issuer(), "user": stored_name}):
 		_deny_user()
-	return user
+	return stored_name
 
 
 def _profile_names(value: object) -> list[str]:
