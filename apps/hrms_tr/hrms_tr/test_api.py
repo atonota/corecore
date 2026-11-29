@@ -1,6 +1,7 @@
 """Check the leave endpoints' transport and record permission boundaries."""
 
 import json
+import time
 from copy import deepcopy
 from inspect import signature
 from pathlib import Path
@@ -460,7 +461,8 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				},
 			),
 			patch.object(frappe.local, "identity_service_claims", {"azp": "identity-sync"}, create=True),
-			patch.object(frappe.local, "form_dict", {"issuer": issuer, "subject": subject}, create=True),
+			# No `create=True`: on Frappe's proxy object it deletes form_dict on exit, and later tests fail.
+			patch.object(frappe.local, "form_dict", frappe._dict(issuer=issuer, subject=subject)),
 			# Keep the real two-stage write inside the integration test's rollback.
 			patch.object(frappe.db, "commit"),
 		):
@@ -940,6 +942,175 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				{"row_changed": [["education", 0, "old-row", [["idx", 1, 2]]]]} if owner else history
 			)
 			self.assertEqual(json.loads(version.data), expected)
+
+	def test_account_deletion_cleans_the_history_of_a_removed_child_row(self):
+		# AJA-3150 finding 1: the parent has no current row of the person, only a removed one in history.
+		issuer, subject, user = self.make_account()
+		employee = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
+		)
+		employee.db_insert()
+		parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
+		parent.db_insert()
+		history = {
+			"added": [["employees", {"name": "gone-row", "employee": employee.name, "employee_name": "Synthetic Gone"}]],
+			"row_changed": [["employees", 0, "gone-row", [["employee_name", "Synthetic Old", "Synthetic Gone"]]]],
+			"removed": [["employees", {"name": "gone-row", "employee": employee.name, "employee_name": "Synthetic Gone"}]],
+		}
+		version = frappe.get_doc(
+			doctype="Version", ref_doctype="Payroll Entry", docname=parent.name,
+			owner="Administrator", data=json.dumps(history),
+		)
+		version.db_insert()
+		self.delete_account(issuer, subject)
+		version.reload()
+		self.assertNotIn("Synthetic", version.data)
+		cleaned = json.loads(version.data)
+		self.assertEqual(cleaned["removed"][0][1], {"name": "gone-row", "employee": employee.name})
+		self.assertEqual(cleaned["row_changed"], [])
+
+	def test_account_deletion_cleans_the_history_of_a_record_moved_to_another_employee(self):
+		# AJA-3150 finding 2: the record now links to another employee. Its history holds the person's name.
+		issuer, subject, user = self.make_account()
+		names = {}
+		for label, owner in (("current", user), ("other", None)):
+			employee = frappe.get_doc(
+				doctype="Employee", name=f"{subject}-{label}", user_id=owner, first_name="Synthetic"
+			)
+			employee.db_insert()
+			names[label] = employee.name
+		application = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-leave", employee=names["other"],
+			employee_name="Other Person",
+		)
+		application.db_insert()
+		parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
+		parent.db_insert()
+		row = parent.append("employees", {"employee": names["other"], "employee_name": "Other Person"})
+		row.db_insert()
+		histories = (
+			(application, {
+				"changed": [
+					["employee", names["current"], names["other"]],
+					["employee_name", "Synthetic Moved", "Other Person"],
+					["status", "Open", "Approved"],
+				]
+			}),
+			(parent, {
+				"added": [["employees", {"name": row.name, "employee": names["current"], "employee_name": "Synthetic Moved"}]],
+				"row_changed": [["employees", 0, row.name, [
+					["employee", names["current"], names["other"]], ["employee_name", "Synthetic Moved", "Other Person"],
+				]]],
+			}),
+		)
+		versions = []
+		for doc, history in histories:
+			version = frappe.get_doc(
+				doctype="Version", ref_doctype=doc.doctype, docname=doc.name,
+				owner="Administrator", data=json.dumps(history),
+			)
+			version.db_insert()
+			versions.append(version)
+		self.delete_account(issuer, subject)
+		for version in versions:
+			version.reload()
+			self.assertNotIn("Synthetic", version.data)
+		self.assertEqual(
+			json.loads(versions[0].data)["changed"],
+			[["employee", names["current"], names["other"]], ["status", "Open", "Approved"]],
+		)
+		application.reload()
+		row.reload()
+		self.assertEqual((application.employee_name, row.employee_name), ("Other Person", "Other Person"))
+
+	def with_extra_name_copy(self, spec):
+		get_hooks = frappe.get_hooks
+
+		def extended(hook=None, *args, **kwargs):
+			hook_value = get_hooks(hook, *args, **kwargs)
+			if hook != "user_data_fields":
+				return hook_value
+			hook_value = deepcopy(hook_value)
+			for ref in hook_value:
+				if ref.get("doctype") == "Employee":
+					ref.setdefault("linked_name_copies", []).append(spec)
+			return hook_value
+
+		return patch.object(frappe, "get_hooks", side_effect=extended)
+
+	def test_account_deletion_without_employee_ignores_a_required_copy_field(self):
+		# AJA-3150 finding 3: the scope check must not stop a user who has no employee record.
+		issuer, subject, _user = self.make_account()
+		meta = frappe.get_meta("Leave Application")
+		self.assertTrue(meta.get_field("from_date").reqd)
+		spec = {"doctype": "Leave Application", "link_field": "employee", "fields": ["from_date"]}
+		with self.with_extra_name_copy(spec):
+			outcome = self.delete_account(issuer, subject)
+		self.assertEqual(outcome["status"], "Anonymized")
+
+	def test_account_deletion_rejects_a_required_copy_field_when_a_row_is_written(self):
+		issuer, subject, user = self.make_account()
+		employee = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
+		)
+		employee.db_insert()
+		application = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-leave", employee=employee.name,
+			employee_name="Synthetic Employee", from_date="2026-01-01",
+		)
+		application.db_insert()
+		spec = {"doctype": "Leave Application", "link_field": "employee", "fields": ["from_date"]}
+		with self.with_extra_name_copy(spec), self.assertRaises(frappe.ValidationError):
+			self.delete_account(issuer, subject)
+		application.reload()
+		self.assertEqual(str(application.from_date), "2026-01-01")
+
+	def test_account_deletion_writes_a_distinct_value_into_a_unique_copy_field(self):
+		# AJA-3150 finding 4: the same marker in every row would break a unique index.
+		issuer, subject, user = self.make_account()
+		employee = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
+		)
+		employee.db_insert()
+		applications = []
+		for index in range(2):
+			application = frappe.get_doc(
+				doctype="Leave Application", name=f"{subject}-leave-{index}", employee=employee.name,
+				employee_name="Synthetic Employee",
+			)
+			application.db_insert()
+			applications.append(application)
+		field = frappe.get_meta("Leave Application").get_field("employee_name")
+		with patch.object(field, "unique", 1):
+			self.delete_account(issuer, subject)
+		values = []
+		for application in applications:
+			application.reload()
+			self.assertTrue(application.employee_name.startswith("[REDACTED]"), application.employee_name)
+			self.assertNotIn("Synthetic", application.employee_name)
+			values.append(application.employee_name)
+		self.assertEqual(len(set(values)), 2, values)
+
+	def test_account_deletion_of_an_employee_with_many_work_records(self):
+		# AJA-3150 measurement: 500 records of one employee are cleaned in one deletion.
+		issuer, subject, user = self.make_account()
+		employee = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
+		)
+		employee.db_insert()
+		count = 500
+		for index in range(count):
+			frappe.get_doc(
+				doctype="Attendance", name=f"{subject}-attendance-{index}", employee=employee.name,
+				employee_name="Synthetic Employee", docstatus=1,
+			).db_insert()
+		started = time.perf_counter()
+		self.delete_account(issuer, subject)
+		elapsed = time.perf_counter() - started
+		print(f"AJA-3150 measurement: {count} Attendance records, deletion took {elapsed:.2f} s")
+		self.assertEqual(
+			frappe.db.count("Attendance", {"employee": employee.name, "employee_name": "[REDACTED]"}), count
+		)
 
 
 class LeaveRequestContextCleanupTest(TestCase):
