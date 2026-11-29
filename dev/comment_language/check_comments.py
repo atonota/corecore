@@ -407,6 +407,9 @@ class JsScanner:
                     return
                 depth -= 1
                 self.prev = "}"
+            elif (self.startswith("++") or self.startswith("--")) and not self.expression_position():
+                # Postfix `i++` ends a value, so a following `/` is division.
+                self.i += 2
             else:
                 m = WORD.match(self.s, self.i)
                 if m:

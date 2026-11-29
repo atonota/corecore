@@ -125,6 +125,14 @@ class ScannerEdgeCaseTests(unittest.TestCase):
         source = "{# bkz. https://example.com açıklama #}\n<p>x</p>\n<!-- ikinci yorum çok -->\n"
         self.assertEqual(self.lines("b.html", source), [1, 3])
 
+    def test_division_after_postfix_increment_is_not_a_regex(self):
+        source = "x = i++ / 2; // yorum şu\ny = j-- / 2; // ikinci yorum çok\n"
+        self.assertEqual(self.lines("a.ts", source), [1, 2])
+
+    def test_prefix_increment_still_allows_a_regex(self):
+        source = "x = ++i; y = /ş#/.test(s);\n"
+        self.assertEqual(self.lines("a.ts", source), [])
+
 
 class FalseAlarmTests(unittest.TestCase):
     def setUp(self):
