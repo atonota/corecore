@@ -16,8 +16,16 @@ HERE = Path(__file__).resolve().parent
 FOLDER = HERE / "advisories"
 
 REQUIRED_COMPONENTS = {
-    "frappe", "erpnext", "hrms", "press", "agent", "crm", "helpdesk",
-    "keycloak", "hocuspocus", "frontend-dependencies",
+    "frappe",
+    "erpnext",
+    "hrms",
+    "press",
+    "agent",
+    "crm",
+    "helpdesk",
+    "keycloak",
+    "hocuspocus",
+    "frontend-dependencies",
 }
 
 
@@ -74,8 +82,15 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(self.errors(valid_record()), [])
 
     def test_empty_required_field_fails(self):
-        for field in ("advisory_id", "deployed_version", "affected_range",
-                      "attack_precondition", "fixed_version", "rationale", "decided_by"):
+        for field in (
+            "advisory_id",
+            "deployed_version",
+            "affected_range",
+            "attack_precondition",
+            "fixed_version",
+            "rationale",
+            "decided_by",
+        ):
             with self.subTest(field=field):
                 self.assertTrue(self.errors(valid_record(**{field: "  "})))
 
@@ -111,11 +126,23 @@ class RecordTests(unittest.TestCase):
     def test_not_applicable_needs_version_and_configuration_evidence(self):
         base = {"decision": "not_applicable", "feature_enabled": "no"}
         self.assertTrue(self.errors(valid_record(**base)))
-        self.assertTrue(self.errors(valid_record(
-            **base, evidence={"version": "bench version output", "configuration": ""})))
-        self.assertEqual(self.errors(valid_record(
-            **base, evidence={"version": "bench version output",
-                              "configuration": "site_config.json has no such key"})), [])
+        self.assertTrue(
+            self.errors(
+                valid_record(**base, evidence={"version": "bench version output", "configuration": ""})
+            )
+        )
+        self.assertEqual(
+            self.errors(
+                valid_record(
+                    **base,
+                    evidence={
+                        "version": "bench version output",
+                        "configuration": "site_config.json has no such key",
+                    },
+                )
+            ),
+            [],
+        )
 
     def test_duplicate_advisory_for_same_component_fails(self):
         with tempfile.TemporaryDirectory() as directory:

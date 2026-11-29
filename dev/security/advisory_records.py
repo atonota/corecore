@@ -15,13 +15,29 @@ from pathlib import Path
 FOLDER = Path(__file__).resolve().parent / "advisories"
 
 FIELDS = (
-    "advisory_id", "component", "severity", "known_exploited", "deployed_version",
-    "affected_range", "feature_enabled", "attack_precondition", "fixed_version",
-    "decision", "rationale", "evidence", "decided_by", "decided_on",
+    "advisory_id",
+    "component",
+    "severity",
+    "known_exploited",
+    "deployed_version",
+    "affected_range",
+    "feature_enabled",
+    "attack_precondition",
+    "fixed_version",
+    "decision",
+    "rationale",
+    "evidence",
+    "decided_by",
+    "decided_on",
 )
 TEXT_FIELDS = (
-    "advisory_id", "deployed_version", "affected_range", "attack_precondition",
-    "fixed_version", "rationale", "decided_by",
+    "advisory_id",
+    "deployed_version",
+    "affected_range",
+    "attack_precondition",
+    "fixed_version",
+    "rationale",
+    "decided_by",
 )
 CHOICES = {
     "severity": ("low", "medium", "high", "critical"),
@@ -36,8 +52,8 @@ def load_sources(path=FOLDER / "sources.json"):
     return {source["component"]: source for source in json.loads(path.read_text())["sources"]}
 
 
-def filled(value):
-    return isinstance(value, str) and value.strip() != ""
+def filled(field_text):
+    return isinstance(field_text, str) and field_text.strip() != ""
 
 
 def validate(record, sources=None):
@@ -47,8 +63,7 @@ def validate(record, sources=None):
     sources = load_sources() if sources is None else sources
     errors = [f"missing field: {name}" for name in FIELDS if name not in record]
     errors += [f"unknown field: {name}" for name in record if name not in FIELDS]
-    errors += [f"empty field: {name}" for name in TEXT_FIELDS
-               if name in record and not filled(record[name])]
+    errors += [f"empty field: {name}" for name in TEXT_FIELDS if name in record and not filled(record[name])]
     for name, choices in CHOICES.items():
         if name in record and record[name] not in choices:
             errors.append(f"{name} must be one of {', '.join(choices)}")
@@ -62,12 +77,14 @@ def validate(record, sources=None):
         except ValueError:
             errors.append("decided_on must be a YYYY-MM-DD date")
     evidence = record.get("evidence")
-    if "evidence" in record and not (
-            isinstance(evidence, dict) and set(evidence) == set(EVIDENCE_FIELDS)):
+    if "evidence" in record and not (isinstance(evidence, dict) and set(evidence) == set(EVIDENCE_FIELDS)):
         errors.append("evidence must hold exactly: " + ", ".join(EVIDENCE_FIELDS))
     elif record.get("decision") == "not_applicable":
-        errors += [f"not_applicable needs evidence.{name}" for name in EVIDENCE_FIELDS
-                   if not filled(evidence.get(name))]
+        errors += [
+            f"not_applicable needs evidence.{name}"
+            for name in EVIDENCE_FIELDS
+            if not filled(evidence.get(name))
+        ]
     return errors
 
 
