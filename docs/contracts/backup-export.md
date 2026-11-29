@@ -2,6 +2,7 @@
 
 Bu sözleşme müşterinin kendi yedeğini indirmesini tanımlar.
 Araç elle çalışır. Yeni sunucu ucu açmaz.
+Bu, D-9 kuralının bir istisnasıdır. Gerekçe [0022 numaralı karar notundadır](../decisions/0022-backup-tools-without-http-endpoint.md).
 Panel bağlantısı ve sunucu denemeleri devir işidir.
 
 ## Politika

@@ -32,6 +32,8 @@ Sonra siteyi dosyalarıyla birlikte yedekler.
 Yedeği yeni ve geçici bir siteye yükler.
 İki sitedeki kayıt sayılarını karşılaştırır. İşaret notunu yeni sitede arar.
 Sonunda geçici siteyi, yedeği ve işaret notunu siler.
+Frappe silinen not için kaynak sitede bir `Deleted Document` kaydı tutar. Deneme bu kaydı silmez.
+Deneme sırasında kaynak siteye başka kimse yazmamalıdır.
 Son yerel denemenin sonucu `docs/evidence/g37-restore-drill.json` dosyasındadır.
 
 Araç yalnız `tenant1.localhost` ve `test-*.localhost` sitelerini kabul eder.

@@ -1,6 +1,6 @@
 # G-37 sunucu devri
 
-Teknik sorumlu Hüseyin Cengiz'dir.
+Bu notun teknik sahibi DevOps sorumlusudur.
 Bu not yerel kod ile sunucuda yapılacak işi ayırır.
 Bu görev canlı sunucuya ve canlı veriye dokunmaz.
 Bu görev cron, zamanlayıcı veya launchd kurmaz.
@@ -25,17 +25,17 @@ Bu yüzden dosya adı şifreleme kanıtı sayılmaz.
 
 ## Ön koşullar
 
-1. Hüseyin Cengiz deneme ortamını ve uydurma veriyi hazırlar.
-2. Hüseyin Cengiz Press sürümünü ve izin davranışını kaydeder.
-3. Hüseyin Cengiz G-49 şifreleme ayarını doğrular.
-4. Hüseyin Cengiz G-5 dış kopyasının tamamlandığını doğrular.
-5. Hüseyin Cengiz anahtarların ayrı güvenli yerde bulunduğunu doğrular.
-6. Hüseyin Cengiz deneme ortamına GnuPG erişimini sağlar.
+1. DevOps sorumlusu deneme ortamını ve uydurma veriyi hazırlar.
+2. DevOps sorumlusu Press sürümünü ve izin davranışını kaydeder.
+3. DevOps sorumlusu G-49 şifreleme ayarını doğrular.
+4. DevOps sorumlusu G-5 dış kopyasının tamamlandığını doğrular.
+5. DevOps sorumlusu anahtarların ayrı güvenli yerde bulunduğunu doğrular.
+6. DevOps sorumlusu deneme ortamına GnuPG erişimini sağlar.
 
-Hüseyin Cengiz her sitenin ayrı `backup_encryption_key` kullandığını doğrular.
+DevOps sorumlusu her sitenin ayrı `backup_encryption_key` kullandığını doğrular.
 Ortak `common_site_config.json` dosyasında bu anahtar bulunmamalıdır.
-Hüseyin Cengiz anahtarı yalnız doğrulanmış site sahibine verir.
-Hüseyin Cengiz güvenli aktarım kanalını sunucu kurulumunda belirler.
+DevOps sorumlusu anahtarı yalnız doğrulanmış site sahibine verir.
+DevOps sorumlusu güvenli aktarım kanalını sunucu kurulumunda belirler.
 Kanal seçilip denenmeden müşteriye indirme açılmaz.
 Anahtar e-posta, görev yorumu veya indirme bağlantısıyla birlikte gönderilmez.
 
@@ -46,7 +46,7 @@ Anahtarlar, parolalar ve imzalı indirme adresleri rapora yazılmaz.
 
 ## Veri kaybı sınırı
 
-Hüseyin Cengiz yedek aralığını ve tamamlanma süresini ölçer.
+DevOps sorumlusu yedek aralığını ve tamamlanma süresini ölçer.
 RPO, kaybedilebilecek en uzun veri aralığıdır.
 Yedek aralığına yeniden deneme ve tamamlanma payı eklenir.
 Toplam en fazla 24 saat olmalıdır.
@@ -74,7 +74,7 @@ python3.14 -B deploy/backup_export.py policy --evidence /secure/backup-evidence.
 ```
 
 Bu örnek gerçek başarı kaydı değildir.
-Hüseyin Cengiz gerçek kanıtı sunucudan üretir.
+DevOps sorumlusu gerçek kanıtı sunucudan üretir.
 `backup_interval`, Press'te alt aralık ayarıdır.
 Bu ayar tek başına günlük başarıyı garanti etmez.
 Eksik yedek uyarısı ve gerçek tamamlanma kaydı ayrıca sınanır.
@@ -83,19 +83,19 @@ Bu not zamanlı iş kurulumu için onay değildir.
 
 ## Müşterinin yedeğini indirmesi
 
-1. Hüseyin Cengiz farklı takımlarda iki deneme müşterisi hazırlar.
-2. Hüseyin Cengiz dosyaları içeren şifreli dış yedek oluşturur.
+1. DevOps sorumlusu farklı takımlarda iki deneme müşterisi hazırlar.
+2. DevOps sorumlusu dosyaları içeren şifreli dış yedek oluşturur.
 3. İlk müşteri kendi yedeğini yerel araçla indirir.
 4. İkinci müşteri ilk müşterinin yedeğini indirmeyi dener.
-5. Hüseyin Cengiz ikinci müşterinin reddedildiğini doğrular.
-6. Hüseyin Cengiz süresi dolmuş kimliğin reddedildiğini doğrular.
-7. Hüseyin Cengiz yanlış anahtarın çıktıyı engellediğini doğrular.
-8. Hüseyin Cengiz eksik yedek parçasının çıktıyı engellediğini doğrular.
+5. DevOps sorumlusu ikinci müşterinin reddedildiğini doğrular.
+6. DevOps sorumlusu süresi dolmuş kimliğin reddedildiğini doğrular.
+7. DevOps sorumlusu yanlış anahtarın çıktıyı engellediğini doğrular.
+8. DevOps sorumlusu eksik yedek parçasının çıktıyı engellediğini doğrular.
 
 Yabancı yedek denemesi doğrudan Press isteğini de kapsar.
 İkinci müşteri `name` alanına kendi sitesini yazar.
 İkinci müşteri `backup` alanına ilk müşterinin yedek kimliğini yazar.
-Hüseyin Cengiz bu birleşimin reddedildiğini doğrular.
+DevOps sorumlusu bu birleşimin reddedildiğini doğrular.
 İncelenen Press işlevi sorguda hem siteyi hem yedek kimliğini kullanır.
 Sunucu denemesi yine de yapılmalıdır.
 
@@ -119,22 +119,22 @@ GiB, 1.073.741.824 bayttır.
 Gerekirse `--max-bytes` dosya başına açık bir sınır belirler.
 GnuPG kontrolü varsayılan olarak 300 saniyede durur.
 Büyük dosyalarda `--verification-timeout-seconds` ile uygun sınır verilir.
-Hüseyin Cengiz gerçek dosya boyutuyla bu süreyi doğrular.
+DevOps sorumlusu gerçek dosya boyutuyla bu süreyi doğrular.
 Müşteri çıktıyı APFS veya ext4 gibi desteklenen diske yazar.
 Bu araç exFAT ve FAT diskleri desteklemez.
-Hüseyin Cengiz panel bağlantısını bu izin kurallarıyla bütünleştirir.
+DevOps sorumlusu panel bağlantısını bu izin kurallarıyla bütünleştirir.
 Panel tamamlanmadan panelden indirme doğrulandı denmez.
 
 ## Arşivden sonra saklama
 
 Yedekler, arşiv anından başlayarak en az 6 takvim ayı saklanır.
-Hüseyin Cengiz Press temizleme ayarlarını bu kurala göre denetler.
+DevOps sorumlusu Press temizleme ayarlarını bu kurala göre denetler.
 Depolama yaşam döngüsü de aynı alt sınırı korur.
 Ay sonunda karşılık gelen gün yoksa hedef ayın son günü kullanılır.
 Saklama kilidi veya hukuki bekletme varsa otomatik silme yapılmaz.
 Bu yerel araç hiçbir yedeği silmez.
 
-Hüseyin Cengiz süreyi şu komutla hesaplar:
+DevOps sorumlusu süreyi şu komutla hesaplar:
 
 ```sh
 python3.14 -B deploy/backup_export.py retention \
@@ -147,7 +147,7 @@ Süre dolması tek başına silme yetkisi vermez.
 
 ## Aylık geri yükleme raporu
 
-Hüseyin Cengiz her ay izole ortamda geri yükleme denemesi yapar.
+DevOps sorumlusu her ay izole ortamda geri yükleme denemesi yapar.
 İzole ortamın canlı hizmetlerle bağlantısı bulunmaz.
 E-posta, ödeme ve dış bildirim gönderimleri kapalı olur.
 Rapor şu bilgileri içerir:
@@ -165,9 +165,9 @@ Bu görev zamanlı rapor işi kurmaz.
 
 ## Üç aylık tam dönüş denemesi
 
-Hüseyin Cengiz her üç ayda bir yeni bench hazırlar.
+DevOps sorumlusu her üç ayda bir yeni bench hazırlar.
 Bench, Frappe uygulamalarının çalıştığı kurulum klasörüdür.
-Hüseyin Cengiz şifreli müşteri yedeğini bu yeni kurulumda açar.
+DevOps sorumlusu şifreli müşteri yedeğini bu yeni kurulumda açar.
 Veritabanını, genel dosyaları ve özel dosyaları birlikte yükler.
 Gerekli anahtarları ayrı güvenli kanaldan sağlar.
 Uygulama sürümlerini ve dosya özetlerini rapora ekler.
@@ -193,22 +193,35 @@ Geliştirici denemeyi şu sırayla koşar:
 2. Geliştirici yığını açar: `dev/bin/compose up -d --wait tenant-db tenant-redis`.
 3. Geliştirici yerel siteyi kurar: `dev/bin/compose run --rm --no-deps tenant-web env/bin/python /workspace/dev/bootstrap.py tenant1.localhost`.
 4. Geliştirici denemeyi koşar: `python3.14 -B deploy/restore_drill.py --site tenant1.localhost --result sonuc.json`.
-5. Geliştirici yığını kapatır: `dev/bin/compose down -v`.
+5. Geliştirici yığını kapatır: `dev/bin/compose down`.
+
+Bu komut birimleri silmez. Birim, kapsayıcının verisini tutan disk alanıdır.
+
+Deneme sırasında kaynak siteye başka kimse yazmamalıdır.
+Araç kayıt sayılarını yedekten önce ve sonra okur.
+Sayılar farklıysa araç yedeği siler ve yeniden alır. Araç bunu en çok 3 kez dener.
+Sayılar 3 denemede de değişirse deneme düşer. Hata metni sitenin boşta olmadığını yazar.
+
+Araç işaret notunu adıyla değil başlığıyla arar. Başlık `restore-drill-` ile başlar.
+Araç notu sildikten sonra notu yeniden arar.
+Sonuç dosyası `marker_removed` alanını yalnız not bulunmazsa `true` yazar.
+Frappe silinen not için kaynak sitede bir `Deleted Document` kaydı tutar.
+Deneme bu kaydı silmez. Bu yüzden deneme kaynak sitede bu tek izi bırakır.
 
 ## Sunucuda geri yükleme denemesi
 
-Bu adımların sahibi Hüseyin Cengiz'dir.
+Bu adımların sahibi DevOps sorumlusudur.
 Bu görev sunucuya dokunmadı. Aşağıdaki adımlar yapılmadı.
 
-1. Hüseyin Cengiz canlıdan ayrı bir deneme sunucusu seçer.
-2. Hüseyin Cengiz deneme sunucusunda uydurma veriyle bir kiracı sitesi kurar.
-3. Hüseyin Cengiz `deploy/remote/backup` ile yedek alır.
-4. Hüseyin Cengiz dış kopyanın tamamlandığını `rclone check` çıktısıyla gösterir.
-5. Hüseyin Cengiz yedeği yeni bir bench'e `deploy/remote/restore` ile yükler.
-6. Hüseyin Cengiz iki sitede kayıt sayılarını karşılaştırır.
-7. Hüseyin Cengiz giriş, kayıt okuma ve dosya indirmeyi dener.
-8. Hüseyin Cengiz deneme kaynaklarını siler.
-9. Hüseyin Cengiz sonucu yerel sonuçla aynı alanlarla yazar.
+1. DevOps sorumlusu canlıdan ayrı bir deneme sunucusu seçer.
+2. DevOps sorumlusu deneme sunucusunda uydurma veriyle bir kiracı sitesi kurar.
+3. DevOps sorumlusu `deploy/remote/backup` ile yedek alır.
+4. DevOps sorumlusu dış kopyanın tamamlandığını `rclone check` çıktısıyla gösterir.
+5. DevOps sorumlusu yedeği yeni bir bench'e `deploy/remote/restore` ile yükler.
+6. DevOps sorumlusu iki sitede kayıt sayılarını karşılaştırır.
+7. DevOps sorumlusu giriş, kayıt okuma ve dosya indirmeyi dener.
+8. DevOps sorumlusu deneme kaynaklarını siler.
+9. DevOps sorumlusu sonucu yerel sonuçla aynı alanlarla yazar.
 
 Sonuç dosyası şu alanları taşır: `status`, `parts`, `checks` ve `cleanup`.
 `deploy/restore_drill.py` içindeki `evaluate` işlevi sonucu denetleyebilir.
@@ -217,7 +230,7 @@ Zamanlı deneme kurulumu ayrı onay ister.
 
 ## Kabul ve kanıt
 
-Hüseyin Cengiz sunucu sonuçlarını ayrı kanıt dosyasıyla teslim eder.
+DevOps sorumlusu sunucu sonuçlarını ayrı kanıt dosyasıyla teslim eder.
 Yerel başarı, sunucunun başarılı çalıştığı anlamına gelmez.
 G-37 kapanışı aylık raporu ve üç aylık tam dönüşü gerektirir.
 Müşteri izin sınaması ve 6 aylık saklama kanıtı da gerekir.
