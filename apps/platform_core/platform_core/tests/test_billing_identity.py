@@ -82,7 +82,7 @@ class BillingIdentityTest(IntegrationTestCase):
 		with self.assertRaises(BillingIdentityError) as error:
 			self.save(billing)
 		self.assertEqual(error.exception.http_status_code, 422)
-		return {item["field"] for item in frappe.local.response["billing_errors"]}
+		return {problem["field"] for problem in frappe.local.response["billing_errors"]}
 
 	# 1. Province is required in Turkey. A country without a province field does not need one.
 
@@ -185,9 +185,9 @@ class BillingIdentityTest(IntegrationTestCase):
 		frappe.local.response = frappe._dict()
 		with self.assertRaises(BillingIdentityError):
 			self.save(tr_billing(province=None))
-		(item,) = frappe.local.response["billing_errors"]
+		(problem,) = frappe.local.response["billing_errors"]
 		self.assertEqual(
-			item,
+			problem,
 			{
 				"field": "billing_address.province",
 				"code": "required",

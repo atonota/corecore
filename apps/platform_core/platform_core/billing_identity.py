@@ -76,8 +76,8 @@ def address_format(country: str) -> dict[str, list[str]]:
 	return formats.get(country, formats["default"])
 
 
-def _text(value: Any) -> str:
-	return value.strip() if isinstance(value, str) else ""
+def _text(raw_text: Any) -> str:
+	return raw_text.strip() if isinstance(raw_text, str) else ""
 
 
 def _error(field: str, code: str = "required") -> dict[str, str]:
@@ -114,15 +114,15 @@ def validate(billing: dict[str, Any]) -> dict[str, Any]:
 
 def check_tax_id(country: str, tax_id: str, checker: TaxIdChecker | None) -> dict[str, str]:
 	"""Ask the tax service. A silent or missing service gives `unavailable`, never `invalid`."""
-	result = "unavailable"
+	tax_id_result = "unavailable"
 	if checker is not None:
 		try:
-			result = "valid" if checker(country, tax_id) else "invalid"
+			tax_id_result = "valid" if checker(country, tax_id) else "invalid"
 		except Exception:
 			# Timeout, network error or a service error: the number is not known to be wrong.
 			frappe.log_error(title="Tax number service did not answer")
-			result = "unavailable"
-	return {"result": result, "checked_at": now_datetime().isoformat(), "billing_country": country}
+			tax_id_result = "unavailable"
+	return {"result": tax_id_result, "checked_at": now_datetime().isoformat(), "billing_country": country}
 
 
 def save_draft(doctype: str, values: dict[str, Any], billing: dict[str, Any], checker: TaxIdChecker | None):
