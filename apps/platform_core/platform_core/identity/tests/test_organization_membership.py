@@ -170,7 +170,7 @@ class TestOrganizationMembership(IntegrationTestCase):
 		self.assertEqual(os.stat(path).st_mode & 0o077, 0)
 
 	def count_queries(self, call):
-		"""Runs `call` and returns its result with the number of database queries it sent."""
+		"""Runs `call` and returns its entries with the number of database queries it sent."""
 		original = frappe.db.__class__.sql
 		sent = []
 
@@ -179,8 +179,8 @@ class TestOrganizationMembership(IntegrationTestCase):
 			return original(*args, **kwargs)
 
 		with mock.patch.object(frappe.db.__class__, "sql", counting):
-			result = call()
-		return result, len(sent)
+			entries = call()
+		return entries, len(sent)
 
 	def test_sync_query_count_does_not_grow_with_the_members(self):
 		# The export reads every member in a fixed number of queries (AJA-2872).
