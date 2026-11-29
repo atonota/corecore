@@ -1451,7 +1451,9 @@ paths:
 
         The `open-paid-plan` action is judged per plan, so ask `open_paid_plan` for it.
         This endpoint does not know the plan. It never gives the plan's `pricing-decision` proof.
-        So for `open-paid-plan` this endpoint never answers `ready`. It names `pricing` among the reasons.
+        So for `open-paid-plan` this endpoint never answers `ready`.
+        If the `paid-plan-pricing` rule has a value, the answer is `denied` and `pricing` is among the reasons.
+        If that rule is empty, the answer is `configuration_required` with the reason `configuration-required`.
         The final step of an action collects it again (see `open_paid_plan`).
 
         The result has one of three states:

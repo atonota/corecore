@@ -35,6 +35,8 @@ PRICING_EVIDENCE = "pricing-decision"
 SNAPSHOT = timedelta(microseconds=1)
 FILE_KEYS = {"currency", "plans"}
 PLAN_KEYS = {"id", "monthlyUsd", "selfService", "priceText"}
+# A person opens these plans (AJA-18). The file cannot make them self-service.
+PERSON_OPENED_PLANS = {"enterprise"}
 
 
 class PlanError(ValueError):
@@ -58,6 +60,8 @@ def _plan(plan_entry: object) -> Plan:
         raise PlanError("A plan needs an id.")
     if not isinstance(self_service, bool):
         raise PlanError(f"Plan {plan_id}: selfService must be true or false.")
+    if self_service and plan_id in PERSON_OPENED_PLANS:
+        raise PlanError(f"Plan {plan_id}: a person opens this plan, so it cannot be self-service.")
     if self_service:
         # None means the price is not decided yet. That keeps the plan closed (G-167).
         if price is not None and (isinstance(price, bool) or not isinstance(price, int) or price <= 0):
