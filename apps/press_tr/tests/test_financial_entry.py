@@ -92,10 +92,54 @@ class FinancialEntryTest(TestCase):
 		with self.assertRaises(PermissionError):
 			self.policy.guard_request()
 
+	def table_meta(self, tables):
+		# tables maps a parent DocType to the child DocTypes of its Table fields, custom fields included.
+		def meta(doctype):
+			fields = [SimpleNamespace(options=child) for child in tables.get(doctype, [])]
+			children = {child for listed in tables.values() for child in listed}
+			return SimpleNamespace(istable=doctype in children, get_table_fields=lambda: fields)
+
+		self.framework.get_meta.side_effect = meta
+
 	def test_child_record_cannot_bypass_financial_guard(self):
 		self.route("frappe.client", "set_value", payload={"doctype": "Invoice Item", "name": "row"})
-		self.framework.get_meta.return_value = SimpleNamespace(istable=True)
-		self.framework.db.exists.return_value = True
+		self.table_meta({"Invoice": ["Invoice Item"]})
+		self.framework.db.get_all.return_value = []
+		with self.assertRaises(PermissionError):
+			self.policy.guard_request()
+
+	def test_existing_row_uses_its_stored_parent(self):
+		# AJA-3485: a child table can be shared. The stored parent decides, not the table definition.
+		self.table_meta({"Invoice": ["Shared Row"], "ToDo": ["Shared Row"]})
+		self.route("frappe.client", "set_value", payload={"doctype": "Shared Row", "name": "todo-row"})
+		self.framework.db.get_all.return_value = [{"name": "todo-row", "parenttype": "ToDo"}]
+		self.policy.guard_request()
+		self.framework.throw.assert_not_called()
+		self.route("frappe.client", "set_value", payload={"doctype": "Shared Row", "name": "invoice-row"})
+		self.framework.db.get_all.return_value = [{"name": "invoice-row", "parenttype": "Invoice"}]
+		with self.assertRaises(PermissionError):
+			self.policy.guard_request()
+
+	def test_shared_row_cannot_move_or_hide_behind_another_row(self):
+		# A stored ToDo parent does not help when the request rewrites the parent or nests another row.
+		self.table_meta({"Invoice": ["Shared Row"], "ToDo": ["Shared Row"]})
+		self.framework.db.get_all.return_value = [{"name": "todo-row", "parenttype": "ToDo"}]
+		for payload in [
+			{"doctype": "Shared Row", "name": "todo-row", "fieldname": "parent", "value": "fixture-invoice"},
+			{"doctype": "Shared Row", "name": "todo-row", "fieldname": '{"parenttype": "Invoice"}'},
+			{"doctype": "Shared Row", "name": "todo-row", "doc": {"doctype": "Shared Row", "name": "other"}},
+		]:
+			with self.subTest(payload=payload):
+				self.route("frappe.client", "set_value", payload=payload)
+				with self.assertRaises(PermissionError):
+					self.policy.guard_request()
+
+	def test_custom_table_field_on_financial_record_is_protected(self):
+		# AJA-3485: a Custom Field adds the table. DocField does not list it, but the meta does.
+		self.table_meta({"Invoice": ["Custom Row"]})
+		self.framework.db.exists.return_value = False
+		self.framework.db.get_all.return_value = []
+		self.route("frappe.client", "insert", payload={"doc": {"doctype": "Custom Row"}})
 		with self.assertRaises(PermissionError):
 			self.policy.guard_request()
 
@@ -118,7 +162,16 @@ class FinancialEntryTest(TestCase):
 		self.policy.guard_request()
 		# The operator hook has already checked and recorded this request once.
 		self.operators.guard_request.assert_not_called()
-		self.operators.audit.assert_called_once_with("financial_request")
+		self.operators.audit.assert_called_once_with("financial_request", privileged_support=False)
+
+	def test_financial_audit_records_support_role(self):
+		# AJA-3485: operator_request and financial_request must agree on the support role.
+		self.route("frappe.client", "submit", payload={"doc": {"doctype": "Invoice"}})
+		self.framework.session.user = "billing@example.test"
+		self.operators.accounts.return_value = {"billing@example.test": {}}
+		self.framework.get_roles.return_value = ["Press Ops Billing", "Press Support Agent"]
+		self.policy.guard_request()
+		self.operators.audit.assert_called_once_with("financial_request", privileged_support=True)
 
 	def test_desk_can_open_financial_records_without_billing_role(self):
 		# The desk form and list views only read. A support agent and Administrator must still open them.

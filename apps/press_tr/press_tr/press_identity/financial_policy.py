@@ -89,7 +89,7 @@ def file_names(payload: dict) -> list[str]:
 		if isinstance(batch, str):
 			try:
 				batch = json.loads(batch)
-			except (ValueError, RecursionError):
+			except ValueError, RecursionError:
 				deny()
 		if not isinstance(batch, list) or any(not isinstance(name, str) for name in batch):
 			deny()
@@ -118,7 +118,7 @@ def document_types(payload, depth: int = 0) -> set[str]:
 			return set()
 		try:
 			payload = json.loads(payload)
-		except (ValueError, RecursionError):
+		except ValueError, RecursionError:
 			deny()
 	if isinstance(payload, list):
 		found = set()
@@ -145,6 +145,55 @@ def is_payment_link(arguments, payload) -> bool:
 	if any(source.get("args") for source in sources):
 		return False
 	return document_types(arguments or {}) | document_types(payload) == {"Invoice"}
+
+
+def financial_tables() -> set[str]:
+	# The meta includes Custom Field tables, which a DocField query does not list.
+	return {
+		field.options
+		for doctype in sorted(FINANCIAL_DOCTYPES)
+		for field in frappe.get_meta(doctype).get_table_fields()
+	}
+
+
+def moves_parent(sources: list[dict]) -> bool:
+	# set_value can rewrite the parent link and move an existing row under a financial record.
+	for source in sources:
+		field = source.get("fieldname")
+		if isinstance(field, str) and field.lstrip().startswith("{"):
+			try:
+				field = json.loads(field)
+			except ValueError, RecursionError:
+				deny()
+		fields = field.keys() if isinstance(field, dict) else [field]
+		if any(isinstance(key, str) and key.startswith("parent") for key in fields):
+			return True
+	return False
+
+
+def child_rows_are_financial(children: list[str], sources: list[dict]) -> bool:
+	# AJA-3485: a child table can be shared by several parents. An existing row is judged by the
+	# parent stored on it. Otherwise the request falls back to the financial table definitions.
+	nested = set()
+	for source in sources:
+		for key in PAYLOAD_KEYS:
+			if source.get(key) is not None:
+				nested.update(document_types(source[key], 1))
+	names = sorted({name for source in sources for name in file_names(source)})
+	direct = names and not moves_parent(sources)
+	tables = None
+	for doctype in sorted(children):
+		if direct and doctype not in nested:
+			rows = frappe.db.get_all(doctype, filters={"name": ["in", names]}, fields=["name", "parenttype"])
+			if {row["name"] for row in rows} >= set(names):
+				if any(row["parenttype"] in FINANCIAL_DOCTYPES for row in rows):
+					return True
+				continue
+		if tables is None:
+			tables = financial_tables()
+		if doctype in tables:
+			return True
+	return False
 
 
 def guard_request() -> None:
@@ -181,22 +230,17 @@ def guard_request() -> None:
 			if isinstance(reference, str):
 				doctypes.add(reference)
 	protected = bool(doctypes & FINANCIAL_DOCTYPES)
-	for doctype in doctypes - FINANCIAL_DOCTYPES:
-		if frappe.get_meta(doctype).istable and frappe.db.exists(
-			"DocField",
-			{
-				"parent": ["in", sorted(FINANCIAL_DOCTYPES)],
-				"options": doctype,
-				"fieldtype": ["in", ["Table", "Table MultiSelect"]],
-			},
-		):
-			protected = True
+	children = [doctype for doctype in doctypes - FINANCIAL_DOCTYPES if frappe.get_meta(doctype).istable]
+	if children and not protected:
+		protected = child_rows_are_financial(children, sources)
 	if not protected:
 		return
 	user = frappe.session.user
 	if user in operators.service_users() or user not in operators.accounts():
 		deny()
-	if "Press Ops Billing" not in frappe.get_roles(user):
+	roles = frappe.get_roles(user)
+	if "Press Ops Billing" not in roles:
 		deny()
 	# operators.guard_request is the previous auth hook; it has checked and recorded this request.
-	operators.audit("financial_request")
+	# AJA-3485: this record must agree with operator_request on the support role.
+	operators.audit("financial_request", privileged_support="Press Support Agent" in roles)
