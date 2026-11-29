@@ -131,6 +131,17 @@ def parsed(payload, depth: int):
 	return payload
 
 
+def is_document(payload) -> bool:
+	return isinstance(payload, dict) and any(isinstance(payload.get(key), str) for key in ("doctype", "dt"))
+
+
+def is_parameters(payload: dict, depth: int) -> bool:
+	"""True when doc, data or args in this dict are request parameters, not document fields."""
+	# AJA-3485: the request and its wrappers carry documents in these keys. A nested document can
+	# have its own field named data or args. That value is a field value, not another document.
+	return depth == 0 or not is_document(payload)
+
+
 def document_types(payload, depth: int = 0) -> set[str]:
 	payload = parsed(payload, depth)
 	if isinstance(payload, list):
@@ -143,6 +154,8 @@ def document_types(payload, depth: int = 0) -> set[str]:
 	found = {payload[key] for key in DOCUMENT_KEYS if isinstance(payload.get(key), str)}
 	if is_file_target(payload):
 		found.update(file_parents(file_names(payload)))
+	if not is_parameters(payload, depth):
+		return found
 	for key in PAYLOAD_KEYS:
 		if payload.get(key) is not None:
 			found.update(document_types(payload[key], depth + 1))
@@ -169,10 +182,6 @@ def financial_tables() -> set[str]:
 	}
 
 
-def is_document(payload) -> bool:
-	return isinstance(payload, dict) and any(isinstance(payload.get(key), str) for key in ("doctype", "dt"))
-
-
 def written_fields(payload: dict, depth: int = 0) -> dict:
 	"""Fields the request writes on this document: its own keys, set_value targets and plain bodies."""
 	fields = dict(payload)
@@ -196,6 +205,8 @@ def nested_documents(payload, depth: int = 0) -> list[dict]:
 	if not isinstance(payload, dict):
 		return []
 	found = [payload] if is_document(payload) else []
+	if not is_parameters(payload, depth):
+		return found
 	for key in PAYLOAD_KEYS:
 		if payload.get(key) is not None:
 			found.extend(nested_documents(payload[key], depth + 1))
@@ -216,8 +227,10 @@ def written_types(sources: list[dict]) -> set[str]:
 		for document in nested_documents(source.get(key), 1)
 	]
 	found = set()
-	for document in documents:
-		for key, entry in written_fields(document).items():
+	for position, document in enumerate(documents):
+		# The first entry is the request itself. A nested document writes only its own fields.
+		fields = written_fields(document) if position == 0 else document
+		for key, entry in fields.items():
 			if key in DOCUMENT_KEYS and entry is not None:
 				if not isinstance(entry, str):
 					deny()
@@ -274,7 +287,7 @@ def child_rows_are_financial(children: list[str], sources: list[dict]) -> bool:
 	def nested_document(document: dict):
 		# AJA-3485: a nested document holds its own rows in fields such as items. Only its own
 		# name keys name a stored row.
-		return lambda: (written_fields(document), sorted(set(single_names(document))))
+		return lambda: (dict(document), sorted(set(single_names(document))))
 
 	documents = [(request_types, request_document)]
 	for source in sources:

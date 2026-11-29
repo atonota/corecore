@@ -234,6 +234,22 @@ class FinancialEntryTest(TestCase):
 				self.policy.guard_request()
 		self.framework.throw.assert_not_called()
 
+	def test_document_fields_named_like_parameters_are_plain_values(self):
+		# AJA-3485: a saved document can have its own data or args field. Its value is text, not a document.
+		for payload in [
+			{"doc": {"doctype": "Custom Note", "data": '{"doctype": "Invoice"}'}},
+			{"doc": {"doctype": "Custom Note", "args": {"doctype": "Balance Transaction"}}},
+			{"docs": [{"doctype": "Custom Note", "document": {"parenttype": "Invoice"}}]},
+		]:
+			with self.subTest(payload=payload):
+				self.route("frappe.client", "save", payload=payload)
+				self.policy.guard_request()
+		self.framework.throw.assert_not_called()
+		# The request parameters still carry documents.
+		self.route("frappe.client", "save", payload={"doc": {"data": '{"doctype": "Invoice"}'}})
+		with self.assertRaises(PermissionError):
+			self.policy.guard_request()
+
 	def test_custom_table_field_on_financial_record_is_protected(self):
 		# AJA-3485: a Custom Field adds the table. DocField does not list it, but the meta does.
 		self.table_meta({"Invoice": ["Custom Row"]})
