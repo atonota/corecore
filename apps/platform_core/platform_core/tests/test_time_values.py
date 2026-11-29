@@ -125,8 +125,8 @@ class ClosingInstantTests(unittest.TestCase):
 		payload = closing_payload(datetime(2026, 7, 1, 15, 0, tzinfo=UTC), ISTANBUL)
 		self.assertEqual(parse_instant(payload["closes_at_local"]).isoformat(), payload["closes_at"])
 
-	def test_tzinfo_without_offset_is_read_as_wall_time(self):
-		# Python treats a datetime whose tzinfo gives no offset as naive.
+	def test_other_tzinfo_classes_are_rejected(self):
+		# Only datetime.timezone (fixed offset) and ZoneInfo (wall time) have known rules.
 		class NoOffset(tzinfo):
 			def utcoffset(self, moment):
 				return None
@@ -134,10 +134,20 @@ class ClosingInstantTests(unittest.TestCase):
 			def dst(self, moment):
 				return None
 
-		local = datetime(2026, 7, 1, 9, 30, tzinfo=NoOffset())
-		self.assertEqual(closing_instant(local, ISTANBUL).isoformat(), "2026-07-01T06:30:00+00:00")
+		class LondonLike(tzinfo):
+			def utcoffset(self, moment):
+				return timedelta(hours=1)
+
+			def dst(self, moment):
+				return timedelta(hours=1)
+
+		for zone in (NoOffset(), LondonLike()):
+			local = datetime(2026, 10, 25, 1, 30, tzinfo=zone)
+			for time_zone in (LONDON, "Asia/Tokyo"):
+				with self.subTest(zone=type(zone).__name__, time_zone=time_zone), self.assertRaises(ValueError):
+					closing_instant(local, time_zone)
 		with self.assertRaises(ValueError):
-			closing_payload(local, ISTANBUL)
+			closing_payload(datetime(2026, 7, 1, 9, 30, tzinfo=NoOffset()), ISTANBUL)
 
 	def test_parse_instant_does_not_drop_digits_silently(self):
 		with self.assertRaises(ValueError):
