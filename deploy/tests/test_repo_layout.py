@@ -27,6 +27,9 @@ KEPT = (
     ("dev/security/.gitleaksignore", None, "old commit fingerprints"),
     # This test names the prefix it looks for.
     ("deploy/tests/test_repo_layout.py", None, "the test itself"),
+    # The G-128 Press evidence link is pinned to an old frappesetup commit, where the file sat
+    # under the old folder (AJA-1673).
+    ("dev/bin/check-source-ledger", 'PRESS_EVIDENCE_PATH = "backend/', "pinned old-repository evidence"),
     # This test checks that the Semgrep review lists no file under the old prefix (AJA-1673).
     (
         "deploy/tests/test_moved_config_secrets.py",
@@ -56,6 +59,9 @@ KEPT = (
 OLD_FOLDER_INSIDE = re.compile(r"/backend/")
 # The repository address and the Jenkins credential folder are not paths in this checkout.
 OTHER_BACKEND_NAMES = ("metafrappe/backend/", "deploy/backend/")
+# Links into the old frappesetup repository point to its own history, not to this checkout.
+# The G-128 ledger pins such links, and the old repository kept the code under backend/ (AJA-1673).
+OLD_REPOSITORY_LINK = re.compile(r"https://github\.com/karacaismail/frappesetup/[^\s\"')]*")
 # The old folder as one part of a joined path: worktree / "backend" / "e2e" or join(x, 'backend').
 OLD_FOLDER_PART = r"""/ *["']backend["'] */|join\([^)]*["']backend["']"""
 # Jenkins writes these folders into the root of its workspace, which is the checkout (AJA-2827).
@@ -126,6 +132,14 @@ class SecurityAuditRootTests(unittest.TestCase):
                 self.assertEqual(old_prefix_lines(text), [])
 
 
+class OldRepositoryLinkTests(unittest.TestCase):
+    def test_only_the_old_repository_link_is_removed(self):
+        line = 'see "https://github.com/karacaismail/frappesetup/blob/abc/backend/x.py" and x/backend/y.py'
+        stripped = OLD_REPOSITORY_LINK.sub("", line)
+        self.assertNotIn("frappesetup", stripped)
+        self.assertTrue(OLD_FOLDER_INSIDE.search(stripped))
+
+
 def tracked_files_query(*arguments):
     """Run one read-only Git query over the tracked files of this checkout."""
     command = ["git", "-C", str(ROOT), *arguments]
@@ -157,6 +171,7 @@ class RepositoryPathTests(unittest.TestCase):
                 continue
             for name in OTHER_BACKEND_NAMES:
                 text = text.replace(name, "")
+            text = OLD_REPOSITORY_LINK.sub("", text)
             if OLD_FOLDER_INSIDE.search(text):
                 left.append(line[:160])
         self.assertEqual(left, [], f"{len(left)} lines still have the backend/ folder inside a path")
