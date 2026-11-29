@@ -324,12 +324,17 @@ Sözleşme testi `apps/platform_core/platform_core/tests/test_shell_contract.py`
 
 Takvim günü ile an ayrı türdür. Kod `platform_core/time_values.py` dosyasındadır (AJA-1769).
 
+Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `CalendarDay` sınıfı `CalendarDate` şemasının karşılığıdır. `parse_instant` işlevi `Instant` şemasını okur. İki ad aynı türü anlatır.
+
 - Takvim günü saatsiz bir tarihtir. Örneğin teslim günü bir takvim günüdür.
 - Takvim günü saat dilimiyle kaymaz. `2026-03-29` her saat diliminde `2026-03-29` kalır.
 - API takvim gününü `YYYY-MM-DD` biçiminde verir. Saat ya da fark içeren değer takvim günü sayılmaz.
 - An, zamanda tek bir noktadır. Örneğin kapanış anı bir andır.
 - Sunucu anı UTC olarak saklar. Saklanan değer `+00:00` farkını taşır.
-- Dışarıdan gelen an ISO 8601 biçiminde olur ve saat dilimi farkını taşır. Farksız değeri sunucu reddeder.
+- Dışarıdan gelen an `Instant` şemasının biçiminde olur. Örnek: `2026-11-27T09:30:00+03:00`. Farksız değeri sunucu reddeder.
+- Sunucu şemaya uymayan anı da reddeder. Örneğin `T` yerine boşluk, eksik saniye ve `+0300` yazımı reddedilir.
+- Sunucu saniyenin kesrinde en çok 6 basamak kabul eder. Daha uzun kesir sessizce kısaltılmaz, reddedilir.
+- Metin olmayan girdi de reddedilir. Takvim günü ve an bu durumda aynı hatayı verir: `ValueError`.
 - API kapanış anını üç alanla verir:
   - `closes_at` alanı UTC değeridir.
   - `time_zone` alanı okurun saat dilimidir. Örneğin `Europe/Istanbul`.
@@ -339,6 +344,7 @@ Takvim günü ile an ayrı türdür. Kod `platform_core/time_values.py` dosyası
 - Bazı saatler iki kez yaşanır. Örneğin 25 Ekim 2026 Pazar günü Londra'da 01:30 iki kezdir.
 - Yerel saat iki kez yaşanıyorsa yazan taraf `fold` değerini verir. `fold=0` ilk saattir. `fold=1` ikinci saattir.
 - `fold` verilmezse sunucu yazmayı reddeder. Böylece saklanan an tek kalır.
+- `fold` yalnız `0` ya da `1` olur. Sunucu öteki değerleri her saatte reddeder. Örneğin `2` ve `True` reddedilir.
 - Saat dilimi dilden ve pazardan ayrıdır. Dil seçmek saat dilimini değiştirmez.
 
 ### Website User için yöntem izin listesi

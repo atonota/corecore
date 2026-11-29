@@ -17,6 +17,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 _CALENDAR_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+# Same pattern as the `Instant` schema in `contracts/platform_core-shell.openapi.yaml`.
+_INSTANT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})")
+# Python keeps microseconds. More digits would be cut without a warning, so they are rejected.
+_MAX_FRACTION_DIGITS = 6
 
 
 class AmbiguousLocalTimeError(ValueError):
@@ -64,6 +68,8 @@ def closing_instant(local: datetime, time_zone: str, fold: int | None = None) ->
 
 	An aware `local` keeps its instant. A naive `local` is read as wall time in `time_zone`.
 	"""
+	if fold is not None and (type(fold) is not int or fold not in (0, 1)):
+		raise ValueError(f"fold must be 0 or 1: {fold!r}")
 	zone = _zone(time_zone)
 	if local.tzinfo is not None:
 		return local.astimezone(UTC)
@@ -74,7 +80,7 @@ def closing_instant(local: datetime, time_zone: str, fold: int | None = None) ->
 		round_trip = early.astimezone(UTC).astimezone(zone).replace(tzinfo=None)
 		if round_trip != local:
 			raise NonexistentLocalTimeError(f"{local.isoformat()} does not exist in {time_zone}.")
-		if fold not in (0, 1):
+		if fold is None:
 			raise AmbiguousLocalTimeError(
 				f"{local.isoformat()} happens twice in {time_zone}. Pass fold=0 or fold=1."
 			)
@@ -85,11 +91,16 @@ def closing_instant(local: datetime, time_zone: str, fold: int | None = None) ->
 
 
 def parse_instant(raw: str) -> datetime:
-	"""Read an ISO 8601 instant. The offset is required."""
-	moment = datetime.fromisoformat(raw)
-	if moment.tzinfo is None:
-		raise ValueError(f"Instant needs a time zone offset: {raw!r}")
-	return moment.astimezone(UTC)
+	"""Read an instant in the contract form, such as 2026-11-27T09:30:00+03:00. The offset is required."""
+	if not isinstance(raw, str):
+		raise ValueError(f"Instant must be text: {raw!r}")
+	match = _INSTANT.fullmatch(raw)
+	if match is None:
+		raise ValueError(f"Instant must be YYYY-MM-DDTHH:MM:SS with Z or +HH:MM: {raw!r}")
+	fraction = match.group(1)
+	if fraction is not None and len(fraction) - 1 > _MAX_FRACTION_DIGITS:
+		raise ValueError(f"Instant allows at most {_MAX_FRACTION_DIGITS} fraction digits: {raw!r}")
+	return datetime.fromisoformat(raw).astimezone(UTC)
 
 
 def _require_utc(instant: datetime) -> datetime:
