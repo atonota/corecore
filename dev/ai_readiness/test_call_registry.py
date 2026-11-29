@@ -222,10 +222,24 @@ class CallRegistryTests(unittest.TestCase):
     def test_registry_includes_every_contract_extension_accepted_by_the_gate(self):
         case = self.fixture()
         for name in ("one.json", "two.yml", "three.yaml", "ignored.md"):
-            case.write(f"contracts/{name}", "{}")
+            case.write(f"contracts/{name}", '{"openapi": "3.1.0", "paths": {}}')
         self.assertEqual(
             [path.name for path in contract_paths(case.root / "contracts")],
             ["one.json", "three.yaml", "two.yml"],
+        )
+
+    def test_registry_skips_data_schemas_but_keeps_any_file_with_calls(self):
+        case = self.fixture()
+        case.write("contracts/locales.json", '{"version": 1, "open_languages": ["en", "tr"]}')
+        case.write("contracts/terms.schema.json", '{"$schema": "https://json-schema.org/draft/2020-12/schema"}')
+        case.write("contracts/data.yaml", "version: 1\nitems: []\n")
+        case.write("contracts/paths-only.json", '{"paths": {}}')
+        case.write("contracts/paths-only.yaml", "paths: {}\n")
+        case.write("contracts/openapi-only.yaml", "openapi: 3.1.0\n")
+        case.write("contracts/list.json", "[]")
+        self.assertEqual(
+            [path.name for path in contract_paths(case.root / "contracts")],
+            ["list.json", "openapi-only.yaml", "paths-only.json", "paths-only.yaml"],
         )
 
     def test_contract_version_reads_only_the_direct_info_field(self):
