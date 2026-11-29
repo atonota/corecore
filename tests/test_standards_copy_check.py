@@ -44,8 +44,8 @@ class CopyCheckTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
-    def write_map(self, data):
-        text = data if isinstance(data, str) else json.dumps(data)
+    def write_map(self, map_doc):
+        text = map_doc if isinstance(map_doc, str) else json.dumps(map_doc)
         (self.std / "kopyalar.json").write_text(text, encoding="utf-8")
 
     def run_gate(self, copies=None):
@@ -55,9 +55,9 @@ class CopyCheckTests(unittest.TestCase):
             capture_output=True, text=True,
         )
 
-    def assertExit(self, result, code, needle=None):
-        out = result.stdout + result.stderr
-        self.assertEqual(result.returncode, code, out)
+    def assertExit(self, gate_run, code, needle=None):
+        out = gate_run.stdout + gate_run.stderr
+        self.assertEqual(gate_run.returncode, code, out)
         if needle:
             self.assertIn(needle, out)
 
@@ -81,18 +81,18 @@ class CopyCheckTests(unittest.TestCase):
         (self.std / "yeni-kural.md").write_text("# yeni\n", encoding="utf-8")
         self.assertExit(self.run_gate(), 1, "BULGU: yeni-kural.md")
 
-    def test_missing_copies_folder_exits_2(self):
+    def test_missing_copies_folder_stops_gate(self):
         self.assertExit(self.run_gate(self.tmp / "yok"), 2, "KAPI ÇALIŞMADI")
 
-    def test_broken_map_exits_2(self):
+    def test_broken_map_stops_gate(self):
         self.write_map("{bozuk")
         self.assertExit(self.run_gate(), 2, "KAPI ÇALIŞMADI")
 
-    def test_map_without_copies_exits_2(self):
+    def test_map_without_copies_stops_gate(self):
         self.write_map({"version": 1, "copies": [], "notRules": NOT_RULES})
         self.assertExit(self.run_gate(), 2, "KAPI ÇALIŞMADI")
 
-    def test_path_outside_folders_exits_2(self):
+    def test_path_outside_folders_stops_gate(self):
         self.write_map(
             {
                 "version": 1,
@@ -103,8 +103,8 @@ class CopyCheckTests(unittest.TestCase):
         self.assertExit(self.run_gate(), 2, "KAPI ÇALIŞMADI")
 
     def test_real_map_lists_every_file(self):
-        data = json.loads((ROOT / "docs/standards/kopyalar.json").read_text(encoding="utf-8"))
-        listed = {Path(c["source"]).name for c in data["copies"]} | set(data["notRules"])
+        real_map = json.loads((ROOT / "docs/standards/kopyalar.json").read_text(encoding="utf-8"))
+        listed = {Path(c["source"]).name for c in real_map["copies"]} | set(real_map["notRules"])
         present = {p.name for p in (ROOT / "docs/standards").iterdir() if p.is_file()}
         self.assertEqual(present - listed, set())
 

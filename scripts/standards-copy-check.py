@@ -29,26 +29,26 @@ class GateError(Exception):
     """The gate cannot finish; exit code 2."""
 
 
-def _relative_name(value, field):
-    if not isinstance(value, str) or not value:
-        raise GateError(f"{field} boş olmayan bir dizgi olmalı: {value!r}")
-    path = PurePosixPath(value)
-    if path.is_absolute() or ".." in path.parts or "\\" in value:
-        raise GateError(f"{field} klasör dışına çıkamaz: {value!r}")
+def _relative_name(raw_name, field):
+    if not isinstance(raw_name, str) or not raw_name:
+        raise GateError(f"{field} boş olmayan bir dizgi olmalı: {raw_name!r}")
+    path = PurePosixPath(raw_name)
+    if path.is_absolute() or ".." in path.parts or "\\" in raw_name:
+        raise GateError(f"{field} klasör dışına çıkamaz: {raw_name!r}")
     return path
 
 
 def load_map(root):
     map_path = root / STANDARDS / MAP_NAME
     try:
-        data = json.loads(map_path.read_text(encoding="utf-8"))
+        map_doc = json.loads(map_path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise GateError(f"eşleme dosyası yok: {map_path}")
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise GateError(f"eşleme dosyası okunamadı: {map_path}: {exc}")
-    if not isinstance(data, dict) or data.get("version") != 1:
+    if not isinstance(map_doc, dict) or map_doc.get("version") != 1:
         raise GateError("eşleme dosyasında version 1 olmalı")
-    copies, not_rules = data.get("copies"), data.get("notRules")
+    copies, not_rules = map_doc.get("copies"), map_doc.get("notRules")
     if not isinstance(copies, list) or not copies:
         raise GateError("eşleme dosyasında copies boş olmayan bir liste olmalı")
     if not isinstance(not_rules, list) or MAP_NAME not in not_rules:
