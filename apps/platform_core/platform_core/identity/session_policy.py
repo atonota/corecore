@@ -10,6 +10,9 @@
   Both limits match the Keycloak employee clients (identity/keycloak/realm/platform-realm.json).
 - After the 24 hours the user authenticates again at Keycloak. Activity in another browser does not
   skip this step: the demand stays until Keycloak confirms a sign-in made during the attempt.
+- The Keycloak SSO cookie lives 30 days (platform-realm.json `ssoSessionMaxLifespan`). So the 24 hours
+  count from the Keycloak sign-in (`auth_time`), not only from the Frappe session. A new sign-in on
+  activity alone needs an `auth_time` younger than 24 hours, and the new session keeps that `auth_time`.
 - `apply` also writes the G-43 password, lock-out, reset and share-key settings into System Settings
   (docs/contracts.md section 8). The values are the weakest allowed ones: a migrate replaces a weaker
   value and keeps a stricter one (docs/decisions/0021-g43-settings-floor.md). The idle limit is exact.
@@ -59,6 +62,8 @@ AT_MOST_FIELDS = frozenset(
 	}
 )
 ACTIVITY_PREFIX = "kimlik_activity"
+# Session data field with the Keycloak `auth_time` of the sign-in that opened the session.
+AUTH_TIME_FIELD = "keycloak_auth_time"
 AUTH_TIME_LEEWAY = 30
 BACKGROUND_HEADER = "X-Platform-Background"
 METHOD_PATH = re.compile(r"^/api/(?:v[12]/)?method/([^/?#]+)")
@@ -125,7 +130,8 @@ def recently_active(user: str) -> bool:
 def _demand_fresh_sign_in(user: str) -> None:
 	"""The next sign-in of the user must authenticate at Keycloak again (G-43).
 
-	A Keycloak session lives 24 hours at most, so the demand need not live longer.
+	The demand lives 24 hours. After that the `auth_time` of the old Keycloak sign-in is older than
+	24 hours, and `check_fresh_authentication` asks for a new sign-in on that ground alone.
 	"""
 	frappe.cache.set_value(_fresh_sign_in_key(user), int(time.time()), expires_in_sec=MAX_LIFESPAN_SECONDS)
 
@@ -173,13 +179,21 @@ def _idle_limit_reached(sid: str) -> bool:
 	return not created_at or time_diff_in_seconds(now_datetime(), created_at) >= IDLE_SECONDS
 
 
+def _valid_auth_time(value) -> bool:
+	return type(value) in (int, float)
+
+
 def _lifespan_reached() -> bool:
 	"""True 24 hours after sign-in (G-43). Activity does not extend the total lifespan.
 
-	A session without a creation time counts as too old, like in the idle check above.
+	The age counts from the Keycloak sign-in when the session stores it, because a new Frappe session
+	can rest on an older Keycloak sign-in. A session without a creation time counts as too old.
 	"""
 	created_at = frappe.session.data.get("creation")
-	return not created_at or time_diff_in_seconds(now_datetime(), created_at) >= MAX_LIFESPAN_SECONDS
+	if not created_at or time_diff_in_seconds(now_datetime(), created_at) >= MAX_LIFESPAN_SECONDS:
+		return True
+	auth_time = frappe.session.data.get(AUTH_TIME_FIELD)
+	return _valid_auth_time(auth_time) and time.time() - auth_time >= MAX_LIFESPAN_SECONDS
 
 
 def before_request() -> None:
@@ -226,16 +240,29 @@ def check_fresh_authentication(user: str, claims: dict, record: dict) -> str:
 	`prompt=login`) or "refuse". A user who had real activity in
 	the last hour continues. Otherwise Keycloak must confirm a sign-in made during this very attempt:
 	`auth_time` must not be older than the start of the forced attempt. A user whose session reached
-	24 hours does not continue on activity alone (G-43).
+	24 hours, or whose Keycloak sign-in is older than 24 hours, does not continue on activity alone (G-43).
 	"""
 	# Keycloak confirmed a sign-in made during this attempt: that is a fresh authentication.
 	if _fresh_for_attempt(claims, record):
 		frappe.cache.delete_value(_fresh_sign_in_key(user))
 		return "ok"
 	# docs/sozlesmeler.md section 3: on the tenant site every user gets the employee durations.
-	if recently_active(user) and not _fresh_sign_in_demanded(user):
+	# Review 3 finding 1: activity does not renew a Keycloak sign-in older than 24 hours.
+	if recently_active(user) and not _fresh_sign_in_demanded(user) and _within_lifespan(claims):
 		return "ok"
 	return "refuse" if record.get("force_login") else "force"
+
+
+def _within_lifespan(claims: dict) -> bool:
+	"""True when Keycloak's `auth_time` is younger than 24 hours. A missing `auth_time` is too old."""
+	auth_time = claims.get("auth_time")
+	return _valid_auth_time(auth_time) and time.time() - auth_time < MAX_LIFESPAN_SECONDS
+
+
+def session_auth_time(claims: dict) -> dict:
+	"""Session data that lets the 24 hour limit count from the Keycloak sign-in."""
+	auth_time = claims.get("auth_time")
+	return {AUTH_TIME_FIELD: int(auth_time)} if _valid_auth_time(auth_time) else {}
 
 
 def _fresh_for_attempt(claims: dict, record: dict) -> bool:
