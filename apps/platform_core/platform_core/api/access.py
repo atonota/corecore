@@ -1,6 +1,6 @@
 """Access rule endpoints. The business rule is in the `platform_core.access` module.
 
-Contract: `contracts/platform_core-access.openapi.yaml`.
+Contract: `backend/contracts/platform_core-access.openapi.yaml`.
 """
 
 import frappe

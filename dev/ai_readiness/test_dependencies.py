@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 GATE = Path(__file__).with_name("gate.py").resolve()
-SCRATCH = GATE.parents[2] / ".pane" / "scratch"
+SCRATCH = GATE.parents[3] / ".pane" / "scratch"
 FRAPPE_VERSION = "16.56.0"
 
 
@@ -19,7 +19,7 @@ class DependencyChecksTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.repository = Path(temporary.name)
         subprocess.run(["git", "init", "--quiet", self.repository], check=True)
-        self.root = self.repository
+        self.root = self.repository / "backend"
 
     def write(self, relative, content):
         path = self.root / relative

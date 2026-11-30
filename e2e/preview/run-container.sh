@@ -26,8 +26,8 @@ printf 'Browser runner image: %s\n' "$image"
 docker_preview create --pull never --network "$network" --init --shm-size=512m \
     --label "com.frappesetup.preview=$PREVIEW_PROJECT" --name "$container" "$image" sleep infinity >/dev/null
 docker_preview start "$container" >/dev/null
-docker_preview exec "$container" mkdir -p /suite/e2e /suite/node_modules/.bin /results
-docker_preview cp "$suite_dir/." "$container:/suite/e2e/"
+docker_preview exec "$container" mkdir -p /suite/backend/e2e /suite/node_modules/.bin /results
+docker_preview cp "$suite_dir/." "$container:/suite/backend/e2e/"
 for package in @playwright playwright playwright-core; do
     docker_preview cp "$worktree/node_modules/$package" "$container:/suite/node_modules/"
 done
@@ -43,7 +43,7 @@ done < <(compgen -e)
 
 status=0
 docker_preview exec --workdir /suite "${settings[@]}" "$container" \
-    node /suite/e2e/preview/container-entry.mjs /suite || status=$?
+    node /suite/backend/e2e/preview/container-entry.mjs /suite || status=$?
 
 # Copy only logs that the Node runner has already redacted.
 for log in chromium-launch webkit-launch browser api lifecycle chromium-idle webkit-idle chromium-scenarios webkit-scenarios; do

@@ -44,7 +44,7 @@ class OutboundPrivacyTests(unittest.TestCase):
 				self.assertEqual(failure.exception.code, "data_policy_denied")
 
 	def test_first_provider_payload_contains_only_masked_values(self):
-		raw = "member@example.test +90 532 000 00 67 12345678901"
+		raw = "member@example.test +90 532 123 45 67 12345678901"
 		request = policy.parse(
 			[{"role": "user", "content": raw}],
 			[{"name": "lookup", "description": raw, "parameters": {"description": raw}}],
@@ -82,7 +82,7 @@ class OutboundPrivacyTests(unittest.TestCase):
 			gateway._dispatch(None, [target], request, float("inf"))
 		self.assertEqual(send.call_count, 1)
 		payload = json.dumps(send.call_args.kwargs["json"])
-		for secret in ("member@example.test", "+90 532 000 00 67", "12345678901"):
+		for secret in ("member@example.test", "+90 532 123 45 67", "12345678901"):
 			self.assertNotIn(secret, payload)
 			self.assertNotIn(secret, repr(finish.call_args))
 		self.assertIn("[REDACTED]", payload)
