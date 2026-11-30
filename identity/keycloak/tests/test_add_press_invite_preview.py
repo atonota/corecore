@@ -36,7 +36,9 @@ class FakeKeycloak:
     """An existing platform realm from before AJA-3546: press-service is there, the preview client is not."""
 
     def __init__(self):
-        self.scopes = {name: {"id": f"scope-{name}", "name": name, "protocol": "openid-connect"} for name in REALM_SCOPES}
+        self.scopes = {
+            name: {"id": f"scope-{name}", "name": name, "protocol": "openid-connect"} for name in REALM_SCOPES
+        }
         self.scopes[SCOPE]["description"] = "Only tenant service clients and press-service may request it."
         self.clients = {"press-service": {"id": "id-press-service", "clientId": "press-service"}}
         self.bindings = {"id-press-service": {"default": set(), "optional": {f"scope-{SCOPE}"}}}
@@ -82,7 +84,8 @@ class FakeKeycloak:
             _, _, client_id, kind, *rest = path.split("/")
             category = kind.removesuffix("-client-scopes")
             if method == "GET":
-                data = [{"id": scope, "name": scope.removeprefix("scope-")} for scope in self.bindings[client_id][category]]
+                bound = self.bindings[client_id][category]
+                data = [{"id": scope, "name": scope.removeprefix("scope-")} for scope in bound]
             elif method == "PUT":
                 self.bindings[client_id][category].add(rest[0])
                 status = 204

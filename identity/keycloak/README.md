@@ -203,6 +203,50 @@ Bu betik yalnız yerel geliştirme ve test yığınında çalışır. Betik yaln
 
 Üretimde realm değişikliği ayrı ve onaylı bir iştir. Değişiklik bir değişiklik kaydıyla planlanır. Kimlik ve altyapı sorumlusu değişikliği onaylar. Değişiklik önce bir hazırlık ortamında denenir. Bu betik üretim için kullanılmaz.
 
+### Mevcut realm'e `press-invite-preview` istemcisini ekleme
+
+Press, davet önizlemesi için `press-invite-preview` istemcisini kullanır. Bu istemci AJA-3546 işiyle realm dosyasına girdi.
+Keycloak var olan realm'i yeniden içe almaz. Bu yüzden daha önce kurulan realm'de bu istemci yoktur.
+İstemci yoksa Press belirteç alamaz. O zaman davet önizlemesi çalışmaz.
+
+`bin/add-press-invite-preview.py` komutu bu açığı kapatır. Komutu bir Keycloak yöneticisi çalıştırır. Üretimde komut onaylı değişiklik kaydıyla çalışır. Komut önce hazırlık ortamında denenir.
+
+Komut şu işleri yapar:
+
+- İstemci yoksa istemciyi realm dosyasındaki ayarlarla açar.
+- İstemciye `aud-identity-sync` kapsamını isteğe bağlı kapsam olarak bağlar.
+- `aud-identity-sync` kapsamının açıklamasını realm dosyasıyla eşitler.
+
+Komut hiçbir şey silmez. Komut var olan istemcinin sırrını değiştirmez.
+Var olan istemci realm dosyasıyla çelişebilir. Örneğin tarayıcı girişi açık olabilir. Bu durumda komut hiçbir şey yazmadan durur.
+Komutu ikinci kez çalıştırmak güvenlidir. Her şey yerindeyse komut “0 change(s)” yazar ve Keycloak'a yazmaz.
+
+Adımları bu sırayla yapın:
+
+1. Yeni istemci için bir sır üretin. Sır en az 32 görünür karakter olmalıdır.
+   Örneğin `openssl rand -hex 32` komutunu kullanın.
+2. Sırrı Press ayarında `ATONOTA_PRESS_INVITE_PREVIEW_SECRET` adıyla saklayın.
+   Aynı adı Keycloak ayarına da yazın. Sırrı Git'e yazmayın.
+3. Komutu önce `--preview` ile çalıştırın. Komut Keycloak'a istek göndermez.
+
+   ```bash
+   bin/add-press-invite-preview.py https://identity.example.test --preview
+   ```
+
+4. Önizlemede Keycloak adresini ve istemci ayarlarını kontrol edin.
+5. Ayarlar doğruysa aynı komutu `--preview` olmadan çalıştırın.
+6. Komut sorunca `ADD press-invite-preview` yazın.
+7. Keycloak yönetim yetkisi olan kısa ömürlü erişim belirtecini girin. Komut girişi gizler.
+8. İstemci yoksa komut sırrı sorar. 1. adımdaki sırrı girin. Komut girişi gizler.
+9. Komut “Ready” yazınca istemci hazırdır.
+10. identity-sync ayarında `IDENTITY_SYNC_PREVIEW_AZP` listesine `press-invite-preview` adını ekleyin.
+    Ayrıntı `deploy/settings/identity-sync.production.env.example` dosyasındadır.
+11. identity-sync ve Press servislerini yeni ayarla yeniden başlatın.
+
+Komut yalnız HTTPS adresi kabul eder. Yerel Keycloak için `http://localhost` gibi bir adres de kabul eder.
+Komut yalnız `platform` realm'ine istek atar. Komut çıktıya belirteç ya da sır yazmaz.
+Yerel geliştirme yığını bu adımı gerektirmez. Orada `bin/kc-dev.sh realm-sync` istemciyi zaten ekler.
+
 ## Yeni kiracı için istemci açma
 
 Keycloak, her kiracı sitesini ayrı bir istemci kaydıyla tanır. İstemciyi bir Keycloak yöneticisi açar.
