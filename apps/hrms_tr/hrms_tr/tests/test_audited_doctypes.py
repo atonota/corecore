@@ -2,7 +2,7 @@
 
 The test reads the meta of the running test site after migrate, because the ERPNext version
 of the tenant image was not verified. Run it on a Frappe test site with HRMS TR installed:
-`backend/dev/bin/test hrms_tr --module hrms_tr.tests.test_audited_doctypes`.
+`dev/bin/test hrms_tr --module hrms_tr.tests.test_audited_doctypes`.
 """
 
 import unittest
