@@ -277,7 +277,8 @@ BASH
         printf 'IDENTITY_SYNC_DIGEST_KEY=%s\n' "$(python3 -c 'import secrets; print(secrets.token_urlsafe(36))')"
         printf 'IDENTITY_SYNC_PORT=%s\n' "$sync_port"
         printf '%s\n' 'IDENTITY_SYNC_HOST=0.0.0.0' 'IDENTITY_SYNC_REALM=platform' 'IDENTITY_SYNC_CLIENT_ID=identity-sync' \
-            'IDENTITY_SYNC_ADMIN_SCOPE=admin-api kc-admin-api' 'IDENTITY_SYNC_DB=/tmp/e2e-sync.sqlite' 'IDENTITY_SYNC_SESSION_AZP=site-tenant1-service' 'IDENTITY_SYNC_EXECUTE_AZP=site-tenant1-service'
+            'IDENTITY_SYNC_ADMIN_SCOPE=admin-api kc-admin-api' 'IDENTITY_SYNC_DB=/tmp/e2e-sync.sqlite' 'IDENTITY_SYNC_SESSION_AZP=site-tenant1-service' 'IDENTITY_SYNC_EXECUTE_AZP=site-tenant1-service' \
+            'IDENTITY_SYNC_PREVIEW_AZP=press-invite-preview'
     } > "$sync_env"
     docker_preview create --label "$sidecar_label=$PREVIEW_PROJECT" --name "$sync" --network "$network" --network-alias "$sync_host" --network-alias identity-sync --memory 128m \
         --env-file "$sync_env" -e PYTHONPATH=/tmp --publish "127.0.0.1:$sync_port:$sync_port" \
