@@ -37,9 +37,9 @@ class AgentIdentityTests(unittest.TestCase):
         sessions = types.ModuleType("frappe.sessions")
         sessions.get_expired_threshold = Mock()
         sessions.get_expiry_in_seconds = Mock(return_value=300)
-        utils = types.ModuleType("frappe.utils")
-        utils.now = Mock()
-        utils.time_diff_in_seconds = Mock(return_value=0)
+        frappe_utils = types.ModuleType("frappe.utils")
+        frappe_utils.now = Mock()
+        frappe_utils.time_diff_in_seconds = Mock(return_value=0)
         access = types.ModuleType("platform_core.ai.access")
         access.AGENT = "agent_token"
         access.record_denial = Mock()
@@ -50,7 +50,7 @@ class AgentIdentityTests(unittest.TestCase):
         modules = {
             "frappe": self.frappe,
             "frappe.sessions": sessions,
-            "frappe.utils": utils,
+            "frappe.utils": frappe_utils,
             "platform_core": types.ModuleType("platform_core"),
             "platform_core.ai": ai,
             "platform_core.ai.access": access,
