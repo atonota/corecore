@@ -78,7 +78,7 @@ Yeni uçlar O-55 kararı gereği özel ağda kalır.
 
 ## Bağlantılar ve kayıt alanları
 
-Uç sözleşmesi `backend/contracts/press_tr-support.openapi.yaml` dosyasındadır.
+Uç sözleşmesi `contracts/press_tr-support.openapi.yaml` dosyasındadır.
 Uçlar yalnız `POST` isteği kabul eder.
 Tarayıcı oturumu, Frappe'nin sahte istek korumasını kullanır.
 Bu koruma isteğin oturum sahibinden gelmesini denetler.
@@ -212,12 +212,12 @@ Kontrol Git kayıtlarını okur. Çalışma klasöründeki değişikliği kendil
 
 | Komut | Yerel sonuç |
 | --- | --- |
-| `backend/dev/bin/module-boundaries` | `pass` |
-| `UV_OFFLINE=1 backend/dev/bin/security-audit` | `pass` |
-| `backend/dev/bin/ai-readiness` | `pass` |
-| `~/.local/bin/python3.14 -B -m unittest discover -s backend/dev/tests` | `pass`. 103 test çalıştı. İki test atlandı. |
-| `~/.local/bin/python3.14 -B -m unittest discover -s backend/dev/naming/tests` | 68 test geçti. |
-| `~/.local/bin/python3.14 -B -m unittest discover -s backend/apps/press_tr/tests -p 'test_support_*.py'` | 33 test geçti. |
+| `dev/bin/module-boundaries` | `pass` |
+| `UV_OFFLINE=1 dev/bin/security-audit` | `pass` |
+| `dev/bin/ai-readiness` | `pass` |
+| `~/.local/bin/python3.14 -B -m unittest discover -s dev/tests` | `pass`. 103 test çalıştı. İki test atlandı. |
+| `~/.local/bin/python3.14 -B -m unittest discover -s dev/naming/tests` | 68 test geçti. |
+| `~/.local/bin/python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_support_*.py'` | 33 test geçti. |
 | `SupportAccessTests` sınıfından seçilen `IdentityHttpTest` testleri | Ek ret senaryosuyla birlikte 17 test geçti. |
 
 Ruff 0.14.10 ile kod ve biçim denetimi yapıldı.
@@ -236,12 +236,12 @@ Playwright kapsam dışıdır ve çalıştırılmadı.
 
 QA ayrı bir yerel Press ortamı kullanmalıdır.
 QA önce ortak kapı kilidini almalıdır.
-Kurulum adımları `backend/apps/press_tr/README.md` dosyasındadır.
+Kurulum adımları `apps/press_tr/README.md` dosyasındadır.
 Tam test komutu şu biçimdedir:
 
 ```sh
 PRESS_TEST_COMPOSE_PROJECT=<yerel-proje> PRESS_TEST_PANEL_URL=<panel-adresi> \
-  FS_COLIMA_PROFILE=default sh backend/apps/press_tr/tests/run.sh
+  FS_COLIMA_PROFILE=default sh apps/press_tr/tests/run.sh
 ```
 
 Yalnız destek paketi için mevcut HTTP sunucusunda aşağıdaki seçim kullanılır.

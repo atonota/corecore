@@ -94,7 +94,7 @@ Bu dal rol seçmez ve kullanıcı oluşturmaz.
 
 Semgrep, kodda güvenlik kalıbı arayan bir araçtır.
 Press'in iki misafir ucu için Semgrep onayı yazıldı.
-Onaylar `backend/dev/security/semgrep-exceptions.json` dosyasındadır.
+Onaylar `dev/security/semgrep-exceptions.json` dosyasındadır.
 `tenant_session.py` dosyası onay listesine eklendi.
 İki kapsamın özeti `--snapshot` komutuyla yenilendi.
 Misafir uçları hız sınırı taşır.
@@ -120,8 +120,8 @@ Uçlar Press'in misafir izin listesine eklendi.
 
 Sözleşmeler şu dosyalardadır:
 
-- `backend/contracts/press_tr-support.openapi.yaml`
-- `backend/contracts/platform_core-identity.openapi.yaml`
+- `contracts/press_tr-support.openapi.yaml`
+- `contracts/platform_core-identity.openapi.yaml`
 
 ## Kabul ölçütleri ve testler
 
@@ -210,8 +210,8 @@ Bozuk gövdeli isteğe misafir uçlar 500 döner. Bu, Frappe'nin varsayılanıd�
 Komutlar depo kökünde çalışır:
 
 ```sh
-~/.local/bin/python3.14 -B -m unittest discover -s backend/apps/press_tr/tests -p 'test_support_*.py'
-~/.local/bin/python3.14 -B -m unittest discover -s backend/apps/platform_core/platform_core/identity/tests -p 'test_support_session.py'
+~/.local/bin/python3.14 -B -m unittest discover -s apps/press_tr/tests -p 'test_support_*.py'
+~/.local/bin/python3.14 -B -m unittest discover -s apps/platform_core/platform_core/identity/tests -p 'test_support_session.py'
 ```
 
 Bu belge canlı sunucuyu değiştirme yetkisi vermez.

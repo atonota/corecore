@@ -1,465 +1,466 @@
 {
-  "scope": "backend",
+  "scope": ".",
   "files": [
-    "backend/apps/press_tr/press_tr/api/__init__.py",
-    "backend/apps/press_tr/press_tr/api/account.py",
-    "backend/apps/press_tr/press_tr/api/auth.py",
-    "backend/apps/press_tr/press_tr/api/identity.py",
-    "backend/apps/press_tr/press_tr/api/maintenance.py",
-    "backend/apps/press_tr/press_tr/api/support.py",
-    "backend/apps/press_tr/press_tr/hooks.py",
-    "backend/apps/press_tr/press_tr/press_identity/accounts.py",
-    "backend/apps/press_tr/press_tr/press_identity/anonymization.py",
-    "backend/apps/press_tr/press_tr/press_identity/custom/team.json",
-    "backend/apps/press_tr/press_tr/press_identity/custom/support_access.json",
-    "backend/apps/press_tr/press_tr/press_identity/deletion.py",
-    "backend/apps/press_tr/press_tr/press_identity/doctype/ptr_identity_link/ptr_identity_link.json",
-    "backend/apps/press_tr/press_tr/press_identity/doctype/ptr_identity_link/ptr_identity_link.py",
-    "backend/apps/press_tr/press_tr/press_identity/doctype/ptr_keycloak_session/ptr_keycloak_session.json",
-    "backend/apps/press_tr/press_tr/press_identity/doctype/ptr_keycloak_session/ptr_keycloak_session.py",
-    "backend/apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.json",
-    "backend/apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.py",
-    "backend/apps/press_tr/press_tr/press_identity/identity.py",
-    "backend/apps/press_tr/press_tr/press_identity/machine_routes.py",
-    "backend/apps/press_tr/press_tr/press_identity/oidc.py",
-    "backend/apps/press_tr/press_tr/press_identity/recovery.py",
-    "backend/apps/press_tr/press_tr/press_identity/recovery_keys.py",
-    "backend/apps/press_tr/press_tr/press_identity/request_policy.py",
-    "backend/apps/press_tr/press_tr/press_identity/service.py",
-    "backend/apps/press_tr/press_tr/press_identity/sessions.py",
-    "backend/apps/press_tr/press_tr/support/__init__.py",
-    "backend/apps/press_tr/press_tr/support/policy.py",
-    "backend/apps/press_tr/press_tr/support/service.py",
-    "backend/apps/press_tr/press_tr/support/tenant_session.py",
-    "backend/apps/press_tr/pyproject.toml",
-    "backend/libs/oidc_verify/pyproject.toml",
-    "backend/libs/oidc_verify/src/oidc_verify/__init__.py",
-    "backend/libs/oidc_verify/src/oidc_verify/errors.py",
-    "backend/libs/oidc_verify/src/oidc_verify/jwks.py",
-    "backend/libs/oidc_verify/src/oidc_verify/verification.py"
+    "apps/press_tr/press_tr/api/__init__.py",
+    "apps/press_tr/press_tr/api/account.py",
+    "apps/press_tr/press_tr/api/auth.py",
+    "apps/press_tr/press_tr/api/identity.py",
+    "apps/press_tr/press_tr/api/maintenance.py",
+    "apps/press_tr/press_tr/api/support.py",
+    "apps/press_tr/press_tr/hooks.py",
+    "apps/press_tr/press_tr/press_identity/accounts.py",
+    "apps/press_tr/press_tr/press_identity/anonymization.py",
+    "apps/press_tr/press_tr/press_identity/custom/support_access.json",
+    "apps/press_tr/press_tr/press_identity/custom/team.json",
+    "apps/press_tr/press_tr/press_identity/deletion.py",
+    "apps/press_tr/press_tr/press_identity/doctype/ptr_identity_link/ptr_identity_link.json",
+    "apps/press_tr/press_tr/press_identity/doctype/ptr_identity_link/ptr_identity_link.py",
+    "apps/press_tr/press_tr/press_identity/doctype/ptr_keycloak_session/ptr_keycloak_session.json",
+    "apps/press_tr/press_tr/press_identity/doctype/ptr_keycloak_session/ptr_keycloak_session.py",
+    "apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.json",
+    "apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.py",
+    "apps/press_tr/press_tr/press_identity/identity.py",
+    "apps/press_tr/press_tr/press_identity/machine_routes.py",
+    "apps/press_tr/press_tr/press_identity/oidc.py",
+    "apps/press_tr/press_tr/press_identity/recovery.py",
+    "apps/press_tr/press_tr/press_identity/recovery_keys.py",
+    "apps/press_tr/press_tr/press_identity/request_policy.py",
+    "apps/press_tr/press_tr/press_identity/service.py",
+    "apps/press_tr/press_tr/press_identity/sessions.py",
+    "apps/press_tr/press_tr/support/__init__.py",
+    "apps/press_tr/press_tr/support/policy.py",
+    "apps/press_tr/press_tr/support/service.py",
+    "apps/press_tr/press_tr/support/tenant_session.py",
+    "apps/press_tr/pyproject.toml",
+    "libs/oidc_verify/pyproject.toml",
+    "libs/oidc_verify/src/oidc_verify/__init__.py",
+    "libs/oidc_verify/src/oidc_verify/errors.py",
+    "libs/oidc_verify/src/oidc_verify/jwks.py",
+    "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "d1e74acd2e12fd8520fcac47e47858b353cb771b2f931f1668ae109c90a25116",
+  "sha256": "56fa13ee6db55ba5bccbcdfb8562b3756fe2e54acc518bf188b36b78f752b776",
+  "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3599, third merge): main 0170991a (PR 9 root layout, PR 57 session cleanup) was merged into the G-18 support session branch (metafrappe/backend PR 10). The branch keeps its G-18 files in this list: api/support.py, press_identity/custom/support_access.json and the support package (__init__.py, policy.py, service.py, tenant_session.py). The two approved findings in api/support.py stay at lines 56 and 63; their code is unchanged. No permission check changed. Main note follows. Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
-      "path": "backend/apps/press_tr/press_tr/api/__init__.py",
+      "path": "apps/press_tr/press_tr/api/__init__.py",
       "line": 34,
       "reason": "The contract exempts signature-verified logout notifications from endpoint rate limiting. Rejected notifications are limited to 120 per minute."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/__init__.py",
+      "path": "apps/press_tr/press_tr/api/__init__.py",
       "line": 34,
       "reason": "Verifies the signed logout notification and restricts revocation to matched sessions."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/account.py",
+      "path": "apps/press_tr/press_tr/api/account.py",
       "line": 22,
       "reason": "Uses the current browser session, checks CSRF, and requires fresh reauthentication for deletion."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/auth.py",
+      "path": "apps/press_tr/press_tr/api/auth.py",
       "line": 41,
       "reason": "Starts browser-bound login without reading or modifying an application record."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/auth.py",
+      "path": "apps/press_tr/press_tr/api/auth.py",
       "line": 152,
       "reason": "Consumes browser-bound state once and verifies ID token claims before binding identity."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/identity.py",
+      "path": "apps/press_tr/press_tr/api/identity.py",
       "line": 46,
       "reason": "Validates the Identity Sync service identity and issuer before provisioning."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/identity.py",
+      "path": "apps/press_tr/press_tr/api/identity.py",
       "line": 107,
       "reason": "Validates the Identity Sync service identity and issuer before membership removal."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/identity.py",
+      "path": "apps/press_tr/press_tr/api/identity.py",
       "line": 184,
       "reason": "Validates the Identity Sync service identity and issuer before anonymization."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/identity.py",
+      "path": "apps/press_tr/press_tr/api/identity.py",
       "line": 210,
       "reason": "Validates the Identity Sync service identity and issuer before identity inventory."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/maintenance.py",
+      "path": "apps/press_tr/press_tr/api/maintenance.py",
       "line": 6,
       "reason": "Requires the System Manager role before touching internal session mappings."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/api/__init__.py",
+      "path": "apps/press_tr/press_tr/api/__init__.py",
       "line": 93,
       "reason": "Deletes only session mappings selected by the verified logout notification."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/api/maintenance.py",
+      "path": "apps/press_tr/press_tr/api/maintenance.py",
       "line": 27,
       "reason": "System Manager maintenance deletes expired internal session mappings."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/press_identity/accounts.py",
+      "path": "apps/press_tr/press_tr/press_identity/accounts.py",
       "line": 34,
       "reason": "Internal callers save only the linked account or the site selected during authorized anonymization."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/press_identity/anonymization.py",
+      "path": "apps/press_tr/press_tr/press_identity/anonymization.py",
       "line": 184,
       "reason": "Authorized anonymization selects files owned by or attached to its linked account."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/press_identity/anonymization.py",
+      "path": "apps/press_tr/press_tr/press_identity/anonymization.py",
       "line": 328,
       "reason": "Authorized anonymization selects SSH keys belonging to its linked account."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/press_identity/identity.py",
+      "path": "apps/press_tr/press_tr/press_identity/identity.py",
       "line": 51,
       "reason": "Checks that the current non-guest user owns the identity link before writing the session mapping."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/press_identity/identity.py",
+      "path": "apps/press_tr/press_tr/press_identity/identity.py",
       "line": 95,
       "reason": "Only the verified login callback and authorized service provisioning create identity links."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/press_identity/identity.py",
+      "path": "apps/press_tr/press_tr/press_identity/identity.py",
       "line": 148,
       "reason": "Verified login and service provisioning create a team under its validated local owner."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/press_identity/sessions.py",
+      "path": "apps/press_tr/press_tr/press_identity/sessions.py",
       "line": 37,
       "reason": "Matches the current account and exact logout session ID before deleting the internal mapping."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/account.py",
+      "path": "apps/press_tr/press_tr/api/account.py",
       "line": 50,
       "reason": "Guest recovery request is POST-only and rate limited, rejects extra fields and non-text input, gives the same answer for every address and only queues one background job. The request never looks up the account."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/account.py",
+      "path": "apps/press_tr/press_tr/api/account.py",
       "line": 63,
       "reason": "Desk-only reviewer step after an approved recovery (AJA-420). It requires a browser session without token or impersonation, checks CSRF and rejects extra fields. The caller must hold the Recovery Reviewer role itself, so Administrator and a System Manager without the role are refused before any record is read (AJA-1139). The caller also needs write permission on PTR Recovery Review and must not be the account owner. Only an Approved or Removal Failed record reaches identity-sync, under a row lock."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/press_identity/recovery.py",
+      "path": "apps/press_tr/press_tr/press_identity/recovery.py",
       "line": 53,
       "reason": "The background job runs as Guest, who cannot create records, so it inserts one Open review only for an existing identity link with no open review. The controller freezes the record and a non-owner reviewer decides."
     },
     {
       "rule": "frappe-ignore-permissions",
-      "path": "backend/apps/press_tr/press_tr/press_identity/recovery.py",
+      "path": "apps/press_tr/press_tr/press_identity/recovery.py",
       "line": 101,
       "reason": "Runs only from the after_install and after_migrate hooks, not from any request. It inserts the fixed Recovery Reviewer role only when the role is missing and never changes an existing role (AJA-421)."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/support.py",
+      "path": "apps/press_tr/press_tr/api/support.py",
       "line": 56,
       "reason": "Tenant servers call this over the private network. A single-use 256-bit ticket bound to one site is the credential. Consent, requester role and site owner are rechecked under row locks. Rate limited."
     },
     {
       "rule": "frappe-missing-permission",
-      "path": "backend/apps/press_tr/press_tr/api/support.py",
+      "path": "apps/press_tr/press_tr/api/support.py",
       "line": 63,
       "reason": "Tenant servers call this for each support request over the private network. A 256-bit session key bound to one site is the credential. Consent, expiry, revocation, requester role and site owner are rechecked. Rate limited."
     }
   ],
   "additionalReviews": [
     {
-      "scope": "backend/apps/platform_core/platform_core",
-      "sha256": "d01a913f66ac2fe4cf9b2fbb8fc5d9e35b8c794b826512c82bf8cc44f030dfe2",
-      "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3599, second merge): main 106a45a4 was merged into the G-18 support session branch (metafrappe/backend PR 10) after PR 143, PR 140 and PR 135. In this scope the merge adds no new code: it brings the main side (PR 143 approval of setup/audited_doctypes.py) next to the branch's G-18 support session changes, which are unchanged. The top-level press_tr digest was refreshed too: PR 135 (G-10, AJA-3453) adds press_tr.invoice_schema.sync_invoice_fields to after_install and after_migrate and an Invoice validate doc_event in press_tr/hooks.py. hooks.py has no approved finding and no permission check changed. Notes from both sides follow. Branch: Digest refreshed again on 27 November 2026 (AJA-1620) for the G-18 tenant support session: api/auth.py gains start_support_session, hooks.py rechecks the support user, identity/support_session.py and its tests are new. No existing finding line changed. Digest refreshed on 27 November 2026 (AJA-1283). Since 92f8c277 four files changed: api/atonota_login.py, hooks.py, identity/atonota/decision_api.py and identity/atonota/verification_api.py. Each change replaces the product name with `atonota_login` in a comment, a docstring or the TASK_MARK text. No code path, permission check or finding line changed. All 36 findings were re-reviewed and stay approved. Digest refreshed on 27 November 2026 (AJA-1629, independent security review of metafrappe/backend PR 4, G-160). Of the reviewed files only identity/atonota/decision_api.py changed: membership evidence now comes from an active PLT Organization Membership record instead of User.user_type, and the module docstring is shorter. The ToDo insert with ignore_permissions is unchanged and moved from line 108 to line 105. No permission check was removed. All 36 findings were re-reviewed and stay approved. Main: Digest refreshed on 28 November 2026 (AJA-2327). Since 9de63aad the G-98 read endpoint get_user_role_profiles was added: api/identity.py, api/test_identity.py, hooks.py, identity/user_admin.py and identity/tests/test_user_admin.py changed. The new endpoint is approved at identity.py line 133; invite_user moved from line 133 to line 143. Its first step require_manager allows only System Manager, Administrator and Tenant Admin, the target must be a user of this tenant, and only user, role_profiles and roles are returned. Tenant Admin gets no level 1 right on User. On 29 November 2026 (AJA-2939) tenant_user began to return the stored user name, so the read endpoint answers with the stored name; the approved save in identity/user_admin.py moved from line 123 to line 127, and a comment in api/identity.py now says three endpoints. No permission check changed. All findings were re-reviewed and stay approved. On 29 November 2026 (AJA-3080) main b16b26d8 was merged into this branch. Main had changed identity/atonota/decision_api.py (AJA-1629: membership evidence comes from an active PLT Organization Membership record, the ToDo insert with ignore_permissions moved from line 108 to line 105) and added app module, organization membership, sign-in policy and enterprise sync code with no new Semgrep finding. A pinned Semgrep 1.186.0 scan of the merged tree found 59 findings; every one matches an approved entry and no approved entry is unused. The parentfield change from 071057ad is not part of this branch. Waiting for SecOps approval. On 30 November 2026 (AJA-3589, SecOps finding AJA-3586) the digest was refreshed again. Since main cca75589 only hooks.py in this scope changed: PR #71 (G-146, AJA-2284) registers platform_core.net.frappe_egress.install in before_request, before_migrate and before_job; PR #72 (G-145, AJA-2282) adds the wildcard validate and before_update_after_submit HTML sanitizer doc_events; PR #132 (G-64, AJA-3164) adds platform_core.setup.audited_doctypes.ensure to after_install and after_migrate. hooks.py has no approved finding and no permission check changed. The rule file did not change. PR #132 also added setup/audited_doctypes.py with two ignore_permissions calls (lines 36 and 62); the file joins this list and both calls are approved: they run only in install, migrate and uninstall steps and only write or delete system-generated track_changes Property Setters. A pinned Semgrep 1.186.0 scan of main 4608764f found 39 platform_core findings; every one matches an approved entry. Waiting for SecOps approval.",
+      "scope": "apps/platform_core/platform_core",
+      "sha256": "4d8554cf12cf21ec9f3d00acce732c2011789c4d2ad6c0cc45f2729324fa4d5f",
+      "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3599, third merge): main 0170991a (PR 9 root layout, PR 57 session cleanup) was merged into the G-18 support session branch (metafrappe/backend PR 10). In this scope the merge brings main's changes next to the branch's unchanged G-18 support session code. The branch also drops the old top-level folder prefix from the run command in the docstring of identity/tests/test_support_session.py (PR 9, AJA-1587); that file is outside this review's file list and no code changed. The digest recorded on main (d0f29044) no longer matched main's own tree (fc082ea1 recomputed on main 0170991a); this branch records the digest of the merged tree. Notes from both sides follow. Branch: Digest refreshed again on 27 November 2026 (AJA-1620) for the G-18 tenant support session: api/auth.py gains start_support_session, hooks.py rechecks the support user, identity/support_session.py and its tests are new. No existing finding line changed. Digest refreshed on 27 November 2026 (AJA-1283). Since 92f8c277 four files changed: api/atonota_login.py, hooks.py, identity/atonota/decision_api.py and identity/atonota/verification_api.py. Each change replaces the product name with `atonota_login` in a comment, a docstring or the TASK_MARK text. No code path, permission check or finding line changed. All 36 findings were re-reviewed and stay approved. Digest refreshed on 27 November 2026 (AJA-1629, independent security review of metafrappe/backend PR 4, G-160). Of the reviewed files only identity/atonota/decision_api.py changed: membership evidence now comes from an active PLT Organization Membership record instead of User.user_type, and the module docstring is shorter. The ToDo insert with ignore_permissions is unchanged and moved from line 108 to line 105. No permission check was removed. All 36 findings were re-reviewed and stay approved. Main: Digest refreshed on 28 November 2026 (AJA-2327). Since 9de63aad the G-98 read endpoint get_user_role_profiles was added: api/identity.py, api/test_identity.py, hooks.py, identity/user_admin.py and identity/tests/test_user_admin.py changed. The new endpoint is approved at identity.py line 133; invite_user moved from line 133 to line 143. Its first step require_manager allows only System Manager, Administrator and Tenant Admin, the target must be a user of this tenant, and only user, role_profiles and roles are returned. Tenant Admin gets no level 1 right on User. On 29 November 2026 (AJA-2939) tenant_user began to return the stored user name, so the read endpoint answers with the stored name; the approved save in identity/user_admin.py moved from line 123 to line 127, and a comment in api/identity.py now says three endpoints. No permission check changed. All findings were re-reviewed and stay approved. On 29 November 2026 (AJA-3080) main b16b26d8 was merged into this branch. Main had changed identity/atonota/decision_api.py (AJA-1629: membership evidence comes from an active PLT Organization Membership record, the ToDo insert with ignore_permissions moved from line 108 to line 105) and added app module, organization membership, sign-in policy and enterprise sync code with no new Semgrep finding. A pinned Semgrep 1.186.0 scan of the merged tree found 59 findings; every one matches an approved entry and no approved entry is unused. The parentfield change from 071057ad is not part of this branch. Waiting for SecOps approval. On 30 November 2026 (AJA-3589, SecOps finding AJA-3586) the digest was refreshed again. Since main cca75589 only hooks.py in this scope changed: PR #71 (G-146, AJA-2284) registers platform_core.net.frappe_egress.install in before_request, before_migrate and before_job; PR #72 (G-145, AJA-2282) adds the wildcard validate and before_update_after_submit HTML sanitizer doc_events; PR #132 (G-64, AJA-3164) adds platform_core.setup.audited_doctypes.ensure to after_install and after_migrate. hooks.py has no approved finding and no permission check changed. The rule file did not change. PR #132 also added setup/audited_doctypes.py with two ignore_permissions calls (lines 36 and 62); the file joins this list and both calls are approved: they run only in install, migrate and uninstall steps and only write or delete system-generated track_changes Property Setters. A pinned Semgrep 1.186.0 scan of main 4608764f found 39 platform_core findings; every one matches an approved entry. Waiting for SecOps approval. On 30 November 2026 (AJA-3326) main 5c7a47e1 was merged into the root layout branch of PR 9. The old top-level folder prefix left the paths; findings and lines are main's. Digest recomputed for the merged tree.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/access/link_search.py",
+          "path": "apps/platform_core/platform_core/access/link_search.py",
           "line": 56,
           "reason": "Checks DocType select permission and rejects custom queries on governed types before search."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/access/link_search.py",
+          "path": "apps/platform_core/platform_core/access/link_search.py",
           "line": 90,
           "reason": "Checks DocType select permission and rejects custom queries on governed types before search."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/access/link_search.py",
+          "path": "apps/platform_core/platform_core/access/link_search.py",
           "line": 137,
           "reason": "Checks DocType select permission and rejects custom queries on governed types before link validation."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/access/tenant_admin.py",
+          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
           "line": 362,
           "reason": "Saves the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on save and refuses protected roles, standard roles and closed types."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/access/tenant_admin.py",
+          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
           "line": 364,
           "reason": "Inserts the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs before insert and refuses protected roles, standard roles and closed types."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/access/tenant_admin.py",
+          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
           "line": 381,
           "reason": "Deletes the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on trash."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/access/tenant_admin.py",
+          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
           "line": 410,
           "reason": "Saves the users of a Role Profile that guard_role_profile allowed to hold only plain roles (G-62). Administrator and users with any role that is not plain are skipped. guard_user still runs on each save."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/access.py",
+          "path": "apps/platform_core/platform_core/api/access.py",
           "line": 13,
           "reason": "Lets only a System User or a “Tenant Admin” call it and checks DocType read permission (G-62). explain() refuses another user's explanation unless the caller is a System Manager."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/access.py",
+          "path": "apps/platform_core/platform_core/api/access.py",
           "line": 26,
           "reason": "Checks DocType read permission before returning the session user’s access summary."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/access.py",
+          "path": "apps/platform_core/platform_core/api/access.py",
           "line": 50,
           "reason": "Delegates to tenant_admin.list_role_permissions, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/access.py",
+          "path": "apps/platform_core/platform_core/api/access.py",
           "line": 56,
           "reason": "Delegates to tenant_admin.set_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/access.py",
+          "path": "apps/platform_core/platform_core/api/access.py",
           "line": 69,
           "reason": "Delegates to tenant_admin.remove_role_permission, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62)."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/access.py",
+          "path": "apps/platform_core/platform_core/api/access.py",
           "line": 75,
           "reason": "Refuses unknown query fields, then delegates to permission_log.list_permission_logs, whose first step tenant_admin.require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-62, G-98). Page length is capped at 100. The rows are the Permission Log of this tenant site only."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/atonota_login.py",
+          "path": "apps/platform_core/platform_core/api/atonota_login.py",
           "line": 16,
           "reason": "Answers only for the signed-in session user; a guest gets PermissionError. The server reads that user's own records as evidence and ignores body fields such as user. No document is chosen by the caller. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/atonota_login.py",
+          "path": "apps/platform_core/platform_core/api/atonota_login.py",
           "line": 25,
           "reason": "Signed-in session user only; a guest gets PermissionError. The final step reruns the same decision and stays closed until the price decision (G-166). No document is chosen by the caller. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/identity.py",
+          "path": "apps/platform_core/platform_core/api/identity.py",
           "line": 123,
           "reason": "Refuses unknown fields, then delegates to user_admin.set_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/identity.py",
+          "path": "apps/platform_core/platform_core/api/identity.py",
           "line": 133,
           "reason": "Refuses unknown fields, then delegates to user_admin.get_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer. Only the role profile and role names are returned, no other User field (AJA-913)."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/identity.py",
+          "path": "apps/platform_core/platform_core/api/identity.py",
           "line": 143,
           "reason": "Refuses unknown fields, then delegates to user_admin.invite_user, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The organization comes from site config, and identity-sync checks it is the caller's own. A run needs the digest of its preview. A per-user rate_limit of 20 requests in 600 seconds stops invitation floods (AJA-890)."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/reseller.py",
+          "path": "apps/platform_core/platform_core/api/reseller.py",
           "line": 11,
           "reason": "Calls customers.require, which refuses everyone without Reseller Admin or Reseller Assistant with 403 before any read."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/reseller.py",
+          "path": "apps/platform_core/platform_core/api/reseller.py",
           "line": 17,
           "reason": "Calls customers.require for the two reseller roles; the lookup is filtered by the serving reseller site, other customers get 403."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/reseller.py",
+          "path": "apps/platform_core/platform_core/api/reseller.py",
           "line": 23,
           "reason": "Calls customers.require, which allows only Reseller Admin; name and e-mail are validated server side."
         },
         {
           "rule": "frappe-missing-permission",
-          "path": "backend/apps/platform_core/platform_core/api/reseller.py",
+          "path": "apps/platform_core/platform_core/api/reseller.py",
           "line": 29,
           "reason": "Calls customers.require, which allows only Platform Operator; the endpoint is not on the Website User method list."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/api/test_reseller.py",
+          "path": "apps/platform_core/platform_core/api/test_reseller.py",
           "line": 52,
           "reason": "Test setup inserts the test reseller user; test code is not served."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/api/test_reseller.py",
+          "path": "apps/platform_core/platform_core/api/test_reseller.py",
           "line": 55,
           "reason": "Test setup inserts the own and foreign customer links; test code is not served."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/api/test_reseller.py",
+          "path": "apps/platform_core/platform_core/api/test_reseller.py",
           "line": 80,
           "reason": "Test cleanup deletes the test reseller user; test code is not served."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/api/test_reseller.py",
+          "path": "apps/platform_core/platform_core/api/test_reseller.py",
           "line": 116,
           "reason": "Test helper inserts a foreign reseller request; test code is not served."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/identity/atonota/decision_api.py",
+          "path": "apps/platform_core/platform_core/identity/atonota/decision_api.py",
           "line": 105,
           "reason": "The server opens one owner task per empty rule for the System Manager role (G-167). The text is built from the policy, not from the request. The calling user needs no ToDo write right. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged. Re-reviewed on 27 November 2026 (AJA-1629): the call is unchanged and moved to line 105."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/identity/atonota/verification_api.py",
+          "path": "apps/platform_core/platform_core/identity/atonota/verification_api.py",
           "line": 88,
           "reason": "Writes the verification case only from open_attempt, a server-side call that no endpoint whitelists. The case id is checked for length first (G-164). Both DocTypes are closed to AI writes in hooks.py. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/identity/atonota/verification_api.py",
+          "path": "apps/platform_core/platform_core/identity/atonota/verification_api.py",
           "line": 109,
           "reason": "Stores the notice only after the HMAC signature over the raw body is verified (G-164). The caller is the provider without a session. The unique event_id index refuses duplicates. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/identity/user_admin.py",
+          "path": "apps/platform_core/platform_core/identity/user_admin.py",
           "line": 127,
           "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer) and a check that the chosen Role Profiles hold no protected or desk role (G-98). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/model_gateway/large_file.py",
+          "path": "apps/platform_core/platform_core/model_gateway/large_file.py",
           "line": 318,
           "reason": "Inserts the internal file job only after require_user, route authorization and a File read check on the chosen PDF (G-156). The caller sets only route, file, instruction and limit. Both DocTypes are closed to AI writes in hooks.py."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/model_gateway/large_file.py",
+          "path": "apps/platform_core/platform_core/model_gateway/large_file.py",
           "line": 384,
           "reason": "Saves the chunk plan from prepare_job, a queue step that no endpoint whitelists (G-156). Page and chunk counts are capped by site settings before any row is written. Chunk text is cleared after each attempt and when the job finishes."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/reseller/customers.py",
+          "path": "apps/platform_core/platform_core/reseller/customers.py",
           "line": 33,
           "reason": "Runs after the reseller role check and is filtered by the serving reseller site; returns only the link fields."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/reseller/customers.py",
+          "path": "apps/platform_core/platform_core/reseller/customers.py",
           "line": 78,
           "reason": "Runs after the Reseller Admin check; reseller site, status and requester are set by the server, not the caller."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/reseller/customers.py",
+          "path": "apps/platform_core/platform_core/reseller/customers.py",
           "line": 99,
           "reason": "Runs after the Platform Operator check; only a pending request moves to Approved, with a row lock."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/setup/audited_doctypes.py",
+          "path": "apps/platform_core/platform_core/setup/audited_doctypes.py",
           "line": 36,
           "reason": "Install and migrate step, not a request path; inserts only a system-generated Property Setter that turns track_changes on for a type an installed app lists in its audited_doctypes hook (G-64, AJA-3164)."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/setup/audited_doctypes.py",
+          "path": "apps/platform_core/platform_core/setup/audited_doctypes.py",
           "line": 62,
           "reason": "Called only from the listing app's after_uninstall step (hrms_tr.setup), only once hrms_tr is no longer installed. Deletes only system-generated track_changes Property Setters of that app's modules (G-64, AJA-3164)."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/setup/panel_roles.py",
+          "path": "apps/platform_core/platform_core/setup/panel_roles.py",
           "line": 42,
           "reason": "Install and migrate step, not a request path; inserts only a missing panel role from the bundled role.json."
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "backend/apps/platform_core/platform_core/setup/panel_roles.py",
+          "path": "apps/platform_core/platform_core/setup/panel_roles.py",
           "line": 73,
           "reason": "Install and migrate step, not a request path; inserts only a missing profile from a bundled role_profile.json (platform_core or hrms_tr, AJA-934)."
         }
       ],
       "files": [
-        "backend/apps/platform_core/platform_core/access/engine.py",
-        "backend/apps/platform_core/platform_core/access/explain.py",
-        "backend/apps/platform_core/platform_core/access/hooks.py",
-        "backend/apps/platform_core/platform_core/access/link_search.py",
-        "backend/apps/platform_core/platform_core/access/permission_log.py",
-        "backend/apps/platform_core/platform_core/access/reports.py",
-        "backend/apps/platform_core/platform_core/access/rules.py",
-        "backend/apps/platform_core/platform_core/access/subject.py",
-        "backend/apps/platform_core/platform_core/access/tenant_admin.py",
-        "backend/apps/platform_core/platform_core/api/access.py",
-        "backend/apps/platform_core/platform_core/api/atonota_login.py",
-        "backend/apps/platform_core/platform_core/api/help.py",
-        "backend/apps/platform_core/platform_core/api/identity.py",
-        "backend/apps/platform_core/platform_core/api/reseller.py",
-        "backend/apps/platform_core/platform_core/api/test_reseller.py",
-        "backend/apps/platform_core/platform_core/hooks.py",
-        "backend/apps/platform_core/platform_core/identity/atonota/decision_api.py",
-        "backend/apps/platform_core/platform_core/identity/atonota/verification_api.py",
-        "backend/apps/platform_core/platform_core/identity/user_admin.py",
-        "backend/apps/platform_core/platform_core/model_gateway/large_file.py",
-        "backend/apps/platform_core/platform_core/reseller/customers.py",
-        "backend/apps/platform_core/platform_core/setup/audited_doctypes.py",
-        "backend/apps/platform_core/platform_core/setup/panel_roles.py",
-        "backend/apps/platform_core/platform_core/shell/doctype/plt_help_topic/plt_help_topic.json",
-        "backend/apps/platform_core/platform_core/shell/doctype/plt_help_topic/plt_help_topic.py",
-        "backend/apps/platform_core/platform_core/shell/help.py",
-        "backend/apps/platform_core/platform_core/shell/help_content.py"
+        "apps/platform_core/platform_core/access/engine.py",
+        "apps/platform_core/platform_core/access/explain.py",
+        "apps/platform_core/platform_core/access/hooks.py",
+        "apps/platform_core/platform_core/access/link_search.py",
+        "apps/platform_core/platform_core/access/permission_log.py",
+        "apps/platform_core/platform_core/access/reports.py",
+        "apps/platform_core/platform_core/access/rules.py",
+        "apps/platform_core/platform_core/access/subject.py",
+        "apps/platform_core/platform_core/access/tenant_admin.py",
+        "apps/platform_core/platform_core/api/access.py",
+        "apps/platform_core/platform_core/api/atonota_login.py",
+        "apps/platform_core/platform_core/api/help.py",
+        "apps/platform_core/platform_core/api/identity.py",
+        "apps/platform_core/platform_core/api/reseller.py",
+        "apps/platform_core/platform_core/api/test_reseller.py",
+        "apps/platform_core/platform_core/hooks.py",
+        "apps/platform_core/platform_core/identity/atonota/decision_api.py",
+        "apps/platform_core/platform_core/identity/atonota/verification_api.py",
+        "apps/platform_core/platform_core/identity/user_admin.py",
+        "apps/platform_core/platform_core/model_gateway/large_file.py",
+        "apps/platform_core/platform_core/reseller/customers.py",
+        "apps/platform_core/platform_core/setup/audited_doctypes.py",
+        "apps/platform_core/platform_core/setup/panel_roles.py",
+        "apps/platform_core/platform_core/shell/doctype/plt_help_topic/plt_help_topic.json",
+        "apps/platform_core/platform_core/shell/doctype/plt_help_topic/plt_help_topic.py",
+        "apps/platform_core/platform_core/shell/help.py",
+        "apps/platform_core/platform_core/shell/help_content.py"
       ]
     }
   ]

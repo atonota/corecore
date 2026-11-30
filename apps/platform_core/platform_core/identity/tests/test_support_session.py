@@ -1,6 +1,6 @@
 """Tenant side of the consented support session (G-18, O-65), with isolated framework doubles.
 
-Run: python3 -B -m unittest discover -s backend/apps/platform_core/platform_core/identity/tests
+Run: python3 -B -m unittest discover -s apps/platform_core/platform_core/identity/tests
 -p test_support_session.py
 """
 
