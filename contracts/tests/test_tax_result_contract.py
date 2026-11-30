@@ -1,6 +1,7 @@
 """Checks for the price and tax result contract (AJA-1756).
 
-The contract is contracts/tax_result.schema.json. Its rules are explained in
+The contract is contracts/tax_result.openapi.json, an OpenAPI 3.1 document.
+The result schema is components.schemas.TaxResult. Its rules are explained in
 contracts/tax-result.md. Standard library only.
 
 Run: python3 -I -m unittest discover -s contracts/tests -v
@@ -15,7 +16,7 @@ from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = ROOT / "tax_result.schema.json"
+SCHEMA = ROOT / "tax_result.openapi.json"
 DOC = ROOT / "tax-result.md"
 
 STATUSES = {
@@ -49,9 +50,33 @@ class TaxResultContract(unittest.TestCase):
     def setUp(self) -> None:
         self.assertTrue(SCHEMA.is_file(), f"{SCHEMA} is missing")
         self.assertTrue(DOC.is_file(), f"{DOC} is missing")
-        self.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
-        self.defs = self.schema["$defs"]
+        self.openapi = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        self.defs = self.openapi["components"]["schemas"]
+        self.schema = self.defs["TaxResult"]
         self.doc = DOC.read_text(encoding="utf-8")
+
+    # 0. The file is an OpenAPI 3.1 document. It defines schemas, no paths.
+    def test_openapi_document(self) -> None:
+        self.assertEqual(self.openapi["openapi"], "3.1.0")
+        self.assertEqual(self.openapi["jsonSchemaDialect"],
+                         "https://json-schema.org/draft/2020-12/schema")
+        info_block = self.openapi["info"]
+        self.assertTrue(info_block["title"])
+        self.assertEqual(info_block["version"], "1.0.0")
+        self.assertIn("contracts/tax-result.md", info_block["description"])
+        self.assertEqual(self.openapi["paths"], {})
+        for name in ("money", "taxStatus", "reasonCode", "line", "totals", "invoiceSnapshot"):
+            self.assertIn(name, self.defs)
+        for name in ("$schema", "$id", "$defs"):
+            self.assertNotIn(name, self.openapi)
+            self.assertNotIn(name, self.schema)
+
+    def test_refs_point_to_components(self) -> None:
+        text = SCHEMA.read_text(encoding="utf-8")
+        self.assertNotIn("#/$defs/", text)
+        for ref in re.findall(r'"\$ref":\s*"([^"]+)"', text):
+            self.assertTrue(ref.startswith("#/components/schemas/"), ref)
+            self.assertIn(ref.rsplit("/", 1)[1], self.defs, ref)
 
     # 1. Each status is its own value with its own reason codes.
     def test_status_values(self) -> None:
@@ -146,7 +171,7 @@ class TaxResultContract(unittest.TestCase):
         self.assertTrue(snap.get("readOnly"))
         self.assertEqual(snap["properties"]["issued_on"]["format"], "date")
         # Snapshot lines reuse the line shape, so each keeps its own rate.
-        self.assertEqual(snap["properties"]["lines"]["items"], {"$ref": "#/$defs/line"})
+        self.assertEqual(snap["properties"]["lines"]["items"], {"$ref": "#/components/schemas/line"})
 
     # Examples must follow every rule above.
     def test_examples_cover_every_status(self) -> None:

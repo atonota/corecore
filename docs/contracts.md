@@ -23,6 +23,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 
 “Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
 
@@ -403,6 +404,7 @@ Açılan kullanıcının türü “Website User” olur (Proje kaydı D-5).
 | `press_tr.api.auth.keycloak_callback` | GET | Misafir, `state` ve kod | Kodu belirteçle değiştirir. Kullanıcıyı `(iss, sub)` ile bulur. Takım yoksa açar (G-12). |
 | `press_tr.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Press oturumlarını kapatır. |
 | `press_tr.api.account.request_recovery` | POST | Misafir, yalnız e-posta adresi | Bağlı hesap varsa bir kurtarma inceleme kaydı açar. Kaydı yanıttan sonra bir arka plan işi açar. Yanıt süresi her adreste aynı kalır. Saatte 5 istek sınırı vardır. Her adrese aynı yanıtı verir (G-163). |
+| `press_tr.api.account.remove_recovered_keys` | POST | Desk oturumu, `Recovery Reviewer` rolü ve kayıtta yazma izni olan, hesap sahibi olmayan kişi. `Administrator` hesabı reddedilir | Onaylı kurtarma kaydında eski anahtarları identity-sync ile siler. Kayıt "Completed" ya da "Removal Failed" olur (AJA-420). |
 | `press_tr.api.identity.ensure_team` | POST | Servis belirteci, `azp=identity-sync` | Takımı ve üyeliği hazırlar. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `press_tr.api.identity.remove_team_member` | POST | Servis belirteci, `azp=identity-sync` | Üyeliği kaldırır. |
 | `press_tr.api.identity.anonymize_user` | POST | Servis belirteci, `azp=identity-sync` | Press kullanıcısını kapatır, API anahtarlarını geçersiz kılar ve kişiyi gösteren alanları anonim yapar. Fatura gibi iş kayıtları silinmez. |
@@ -466,6 +468,7 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - Mutabakat elle başlatılan bir komuttur. Komut farkları raporlar.
 - `POST /v1/sessions/revoke` ucu bir Keycloak oturumunu kapatır. Gövde `{"sid": "<oturum kimliği>", "subject": "<kullanıcı>"}` olur. Ucu yalnız `platform_core` servis belirteci çağırır. identity-sync önce oturumun bu kullanıcıya ait olduğunu Keycloak Admin API'den doğrular. Sonra kullanıcının çağıran kiracının kuruluşuna üye olduğunu doğrular. Kiracı, belirtecin `azp` değerinden kiracı listesiyle bulunur. Kullanıcı bu kuruluşa üye değilse uç 403 döner. Oturum bu kullanıcıya ait değilse identity-sync hiçbir oturumu silmez ve 200 döner. Telefon istemcisi `subject` değerini kendi kurulum kaydından alır. identity-sync, Keycloak Admin API ile o oturumu siler. Oturum silinince yenileme belirteci de geçersiz olur. Uç tekrar edilebilir: kapalı oturum için de 200 döner.
 - Telefon kurulumu kayıt anında belirteçteki `sid` değerini saklar. Kurulum iptal edilince `platform_core` bu ucu çağırır. Aynı `sid` ile gelen belirteç de reddedilir (Proje kaydı O-25).
+- `POST /v1/recovery-key-removals` ucu onaylı kurtarmadan sonra eski güçlü anahtarları siler (AJA-420). Ucu yalnız Press çağırır. Gövde `issuer`, `subject`, `review_id` ve `approved_at` alanlarını taşır. Uç yalnız onaydan önce kurulan geçiş anahtarlarını ve donanım anahtarlarını siler. Sonra kullanıcının Keycloak oturumlarını kapatır. Uç tekrar edilebilir.
 - `POST /v1/account-deletions` ucu hesap silme isteğini kaydeder (Proje kaydı O-27). Ucu yalnız Press çağırır. Belirteç `azp=press-service` ve `aud=identity-sync` taşır. Gövde `issuer`, `subject` ve `reauthenticated_at` alanlarını taşır.
 - Müşteri silme isteğini Press'te verir. Press önce kullanıcıyı Keycloak'ta yeniden doğrular (`prompt=login`, `max_age=0`). `reauthenticated_at` bu doğrulamanın zamanıdır. identity-sync 300 saniyeden eski doğrulamayı reddeder.
 - Press bağlantıyı 10 saniye, yanıtı varsayılan olarak 45 saniye bekler.
@@ -543,6 +546,31 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `identity_brand_name` | `<PRODUCT_NAME>` | Düğme metni bundan üretilir |
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
 | `hrms_tr_retention_days` | Ayar verilmez | Hukuk sorumlusu süreyi gün olarak belirler. |
+
+### Parola ve oturum ayarları (G-43)
+
+`platform_core` kurulumda ve her `migrate` işleminde şu `System Settings` değerlerini yazar. Kaynak `platform_core/identity/session_policy.py` dosyasıdır.
+
+| Alan | Değer | Anlamı |
+| --- | --- | --- |
+| `session_expiry` | `01:00` | Oturum 1 saat boşta kalınca biter. |
+| `enable_password_policy` | `1` | Parola kuralı açıktır. |
+| `minimum_password_score` | `3` | Parola puanı en az 3 olur. |
+| `allow_consecutive_login_attempts` | `5` | Art arda 5 hatalı giriş hesabı kilitler. |
+| `allow_login_after_fail` | `300` | Kilit 300 saniye sürer. |
+| `logout_on_password_reset` | `1` | Parola sıfırlanınca açık oturumlar kapanır. |
+| `reset_password_link_expiry_duration` | `900` | Sıfırlama bağlantısı 900 saniye geçerlidir. |
+| `password_reset_limit` | `3` | Bir saatte en çok 3 sıfırlama isteği kabul edilir. |
+| `document_share_key_expiry` | `7` | Belge paylaşım anahtarı 7 gün geçerlidir. |
+
+- Bu değerler izin verilen en zayıf değerlerdir. Yönetici daha zayıf bir değer yazarsa sonraki `migrate` G-43 değerini geri yazar.
+- Yönetici daha sıkı bir değer yazarsa `migrate` o değeri korur. Örneğin parola puanı 4 olarak kalır.
+- Sıfır değeri sınırı kapatır. Bu yüzden `migrate` sıfırı da G-43 değeriyle değiştirir.
+- `session_expiry`, `enable_password_policy` ve `logout_on_password_reset` tam değerdir. Karar notu `docs/decisions/0021-g43-settings-floor.md` dosyasıdır.
+- Oturum girişten 24 saat sonra biter. Kullanıcı o sırada etkin olsa da oturum biter.
+- Frappe'de toplam süre için ayar yoktur. Sınırı `platform_core` her istekte denetler.
+- Oturum 24 saat sınırıyla biterse kullanıcı Keycloak'ta yeniden giriş yapar. Açık Keycloak çerezi bu adımı atlatmaz.
+- Süreler Keycloak'taki kiracı istemcilerinin süreleriyle aynıdır. Bunu `identity/keycloak/tests/test_frappe_session_alignment.py` testi denetler.
 
 ### Kişisel veri silme yolları
 
