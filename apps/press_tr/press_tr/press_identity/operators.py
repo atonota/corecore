@@ -225,6 +225,9 @@ def install_permissions() -> None:
 				"email",
 				"report",
 				"select",
+				# AJA-3485: Frappe 16 std_rights omits these two, but Custom DocPerm stores them.
+				"mask",
+				"impersonate",
 			):
 				doc.set(
 					permission, int(doc.permlevel == 0 and not doc.if_owner and permission in permissions)

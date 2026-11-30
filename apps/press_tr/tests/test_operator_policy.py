@@ -285,5 +285,8 @@ class OperatorPolicyTest(TestCase):
 			self.policy.install_permissions()
 		row.set.assert_any_call("delete", 0)
 		row.set.assert_any_call("write", 0)
+		# AJA-3485: an older install can leave mask or impersonate on. The upgrade clears both.
+		row.set.assert_any_call("mask", 0)
+		row.set.assert_any_call("impersonate", 0)
 		for call in self.framework.get_all.call_args_list:
 			self.assertEqual(call.kwargs["filters"]["role"], "Press Ops Billing")
