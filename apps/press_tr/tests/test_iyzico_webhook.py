@@ -29,7 +29,8 @@ CONF = {
 	"iyzico_secret_key": "sandbox-fake-secret-key",
 	"iyzico_base_url": BASE_URL,
 }
-KEY = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
+# The Idempotency-Key header value of the checkout request.
+REQUEST_ID = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
 PAYMENT = "PTR Iyzico Payment Record"
 WEBHOOK = "PTR Iyzico Webhook Log"
 
@@ -68,7 +69,7 @@ class IyzicoCase(unittest.TestCase):
 		(self.iyzico,) = load(self, self.fake, self.server, "press_tr.iyzico")
 
 	def checkout(self, amount="100.00"):
-		return self.iyzico.start_checkout("team-a", KEY, Decimal(amount))
+		return self.iyzico.start_checkout("team-a", REQUEST_ID, Decimal(amount))
 
 	def deliver(self, body, signature=None):
 		raw = json.dumps(body).encode()
