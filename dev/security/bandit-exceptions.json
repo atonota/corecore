@@ -3814,15 +3814,6 @@
   {
     "rule": "B603",
     "file": "dev/tests/test_ci_workflow.py",
-    "code": "subprocess.run(",
-    "statementSha256": "65b98b5bfa027511b2349befb6c30bc2f274dedd141ebb44a874a0f97c306fde",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
-    "owner": "ci-gates",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
-    "rule": "B603",
-    "file": "dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "026b0beacf42a94bb5e07a1870c45bdb3b79726fe011eb266d976af3e5982117",
     "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. It passes the runner's full environment and adds a RESULTS value that the test itself builds from fixed job results.",
@@ -3952,15 +3943,6 @@
     "code": "return subprocess.run(",
     "statementSha256": "e15bfcd147cb729224e1dd7bee6044d71390a567e4d6fed620fa0a322404eebe",
     "reason": "The test starts Bash by name through the PATH it passes in env. That PATH is the runner PATH, and most tests put a temporary fake-bin folder first in it. Bash then runs a CI step script from the repository.",
-    "owner": "ci-gates",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
-    "rule": "B607",
-    "file": "dev/tests/test_ci_workflow.py",
-    "code": "subprocess.run(",
-    "statementSha256": "65b98b5bfa027511b2349befb6c30bc2f274dedd141ebb44a874a0f97c306fde",
-    "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
