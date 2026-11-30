@@ -619,6 +619,21 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Ara teslim kanıtı `docs/handoff/ai-service-setup-status.md` dosyasındadır.
   - Bu karar önce O-56 numarasını taşıyordu. O-56 ile O-70 arasındaki numaralar başka kararlara verildi. Karar 28 Kasım 2026 Cumartesi günü AJA-2436 taşımasında O-71 oldu.
 
+- **O-74. AJA-84 kullanım ve kredi kapsamı.** Karar 23 Kasım 2026 Pazartesi günü yazıldı.
+  - AJA-133 mimari incelemesi mevcut süre aşımı sözleşmesini korur.
+  - Gönderilmediği kanıtlı çağrı ayrılan krediyi serbest bırakır.
+  - Gönderilmiş olabilecek çağrının tutarı korunur. Yönetici gerçek ücreti doğrular.
+  - Kullanım ve araç günlükleri aynı konuşma izini kullanır. Ham başlık saklanmaz.
+  - Ortak iz üreticisi iki modül arasında döngü kurmaz.
+  - Yönetici özeti aynı sitenin tüketimini gösterir. Kullanıcı ve hesap toplamları ayrı döner.
+  - Para birimleri toplanmaz. Bilinmeyen ücret doğrulanmış ücret sayılmaz.
+  - Konuşma içeriği için kayıt deposu yoktur. 90 günlük saklama kanıtı açık kalır.
+  - Çoklu site takım toplamı Press gerektirir. G-87 bütünüyle kapanmaz.
+  - G-90 hukuki aktarım onayı kod işi değildir. Hukuk sorumlusu bu parçayı tamamlar.
+  - SA-15 ödeme bağı P2'ye bağlıdır. P2, MVP kapsamının dışındadır.
+  - Ayrıntılı devir `docs/handoff/ai-usage-credit.md` dosyasındadır.
+  - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-73 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-74 oldu.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:

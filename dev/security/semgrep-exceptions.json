@@ -38,7 +38,7 @@
     "backend/libs/oidc_verify/src/oidc_verify/jwks.py",
     "backend/libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "d1756a58d3cf9278afede5eac9b7977f1186cb609c9653a63f414690414f47fe",
+  "sha256": "9bec4bfbf48dbf88da1fc381c9f86b72cf0d77bc9aaf180aed6246ec0b94a019",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
