@@ -78,11 +78,11 @@ test("each refusal shows its own text and the form can be sent again", async () 
 	}
 });
 
-test("the start page posts the product with the CSRF token and opens the dashboard", async () => {
+test("the start page posts the product with the CSRF token and stays on a public page", async () => {
 	const page = fixture("baslat.js", {
 		formId: "trial-start",
 		statusId: "trial-start-status",
-		dataset: { error: "Error" },
+		dataset: { error: "Error", started: "Started" },
 		fields: { product: { value: "erp" }, csrf_token: { value: "csrf" } },
 	});
 	const pending = page.submit();
@@ -91,7 +91,10 @@ test("the start page posts the product with the CSRF token and opens the dashboa
 	assert.deepEqual(JSON.parse(options.body), { product: "erp" });
 	page.respond({ ok: true, status: 200, json: async () => ({ message: { name: "r-1" } }) });
 	await pending;
-	assert.deepEqual(page.destinations, ["/dashboard"]);
+	// /dashboard is closed outside Tailscale (O-55), so the page shows the result itself.
+	assert.deepEqual(page.destinations, []);
+	assert.equal(page.status.textContent, "Started");
+	assert.equal(page.form.hidden, true);
 });
 
 test("the return page opens only an http or https sign-in address", async () => {

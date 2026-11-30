@@ -22,7 +22,9 @@ form?.addEventListener("submit", async (event) => {
 		if (!response.ok) {
 			throw new Error();
 		}
-		window.location.assign("/dashboard");
+		// The dashboard is open only on the private network (O-55), so the page shows the result.
+		status.textContent = form.dataset.started;
+		form.hidden = true;
 		return;
 	} catch {
 		status.textContent = form.dataset.error;

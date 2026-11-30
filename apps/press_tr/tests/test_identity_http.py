@@ -1199,8 +1199,8 @@ class IdentityHttpTest(
 			from press_tr.press_identity.trial_signup import email_digest
 
 			product = frappe.db.get_value("Product Trial", {}, "name")
-			if not product:
-				self.skipTest("The test site has no Product Trial.")
+			if not product or not frappe.conf.press_trial_signup_hmac_key:
+				self.skipTest("The test site has no Product Trial or no trial key.")
 			frappe.get_doc(
 				{
 					"doctype": "PTR Trial Signup",

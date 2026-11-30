@@ -110,12 +110,17 @@ class StartPageTest(TrialPageCase):
 		self.assertIn("Start the trial", output)
 		self.assertIn("t&#34;&gt;&lt;x", output)
 
-	def test_without_a_pending_trial_the_page_links_to_the_dashboard(self):
+	def test_without_a_pending_trial_the_page_shows_a_note(self):
+		# Review finding 2: /dashboard is closed outside Tailscale (O-55). The page links nowhere closed.
 		for context in ({}, {"product": None, "start_csrf_token": "t"}):
 			with self.subTest(context=context):
 				output = self.render("baslat.html", **context)
 				self.assertNotIn("<form", output)
-				self.assertIn('href="/dashboard"', output)
+				self.assertNotIn("/dashboard", output)
+				self.assertIn("You have no open trial request.", output)
+		started = self.render("baslat.html", product="erp", start_csrf_token="t")
+		self.assertNotIn("/dashboard", started)
+		self.assertIn("Your trial is being prepared.", started)
 
 
 class PageContextTest(unittest.TestCase):

@@ -102,9 +102,9 @@ Deneme ucunun kuralları şunlardır:
 3. Gövde yalnız `email` ve `request_id` alanlarını alır. Başka alan gelirse servis 400 döner.
 4. Aynı `request_id` ikinci kez gelirse servis işi tekrar yapmaz. Servis bir gün boyunca ilk sonucu döner.
 5. Adres Keycloak'ta yoksa servis parolasız bir hesap açar. Hesabın rolü, grubu ve Organization üyeliği yoktur.
-6. E-postası doğrulanmamış açık hesap bağlantıyı yeniden alır. Doğrulanmış ya da kapalı hesap hiçbir şey almaz.
+6. E-postası doğrulanmamış açık hesap bağlantıyı yeniden alır. Bu hesabın Organization üyeliği ve kimlik bilgisi olmamalıdır. Öteki hesaplar hiçbir şey almaz. Örneğin davet edilen hesap bağlantı almaz. Davet bağlantısı tek kullanımlık kod da ister.
 7. Bağlantı `VERIFY_EMAIL` ve `UPDATE_PASSWORD` adımlarını taşır. Bağlantının ömrünü `IDENTITY_SYNC_TRIAL_LINK_LIFESPAN` ayarı verir. Varsayılan değer 3600 saniyedir.
-8. `IDENTITY_SYNC_TRIAL_REDIRECT_URI` ayarı doluysa Keycloak kişiyi Press'in `/trial/devam/` sayfasına gönderir.
+8. `IDENTITY_SYNC_TRIAL_REDIRECT_URI` ayarı doluysa Keycloak kişiyi Press'in `/trial/devam/` sayfasına gönderir. Press istemcisinin adını `IDENTITY_SYNC_TRIAL_CLIENT_ID` ayarı verir. Varsayılan değer `press` olur.
 9. Uç yapay zekâ aracı değildir. Günlük açık e-postayı yazmaz. Günlük anahtarlı özeti yazar.
 
 Özet yazılacak her şeyi kapsar: her işin adını, hedefini ve bütün alan değerlerini. Örneğin e-posta önizlemeden sonra değişirse özet tutmaz.
