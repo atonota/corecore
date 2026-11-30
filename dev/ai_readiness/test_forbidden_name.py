@@ -12,7 +12,7 @@ from unittest.mock import patch
 from forbidden_name import git_output, tracked_findings
 
 GATE = Path(__file__).with_name("gate.py").resolve()
-SCRATCH = Path(__file__).resolve().parents[2] / ".pane" / "scratch"
+SCRATCH = Path(__file__).resolve().parents[3] / ".pane" / "scratch"
 
 
 class CommitScanTests(unittest.TestCase):
@@ -21,7 +21,8 @@ class CommitScanTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.repository = Path(temporary.name)
         subprocess.run(["git", "init", "--quiet", self.repository], check=True)
-        self.backend = self.repository
+        self.backend = self.repository / "backend"
+        self.backend.mkdir()
 
     def test_gate_rejects_missing_and_relative_git_paths(self):
         tools = self.repository / "tools"

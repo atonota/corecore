@@ -46,7 +46,7 @@ QA, dalın son commit'ini ayrı test ortamında inceler.
 HTTP, ağ üzerinden yapılan sunucu isteğidir.
 Birim testindeki istek gövdesi kaydı gerçek ağ yakalaması değildir.
 QA, dış sağlayıcı yerine yerel sahte sağlayıcı kullanır.
-DevOps mühendisi daha sonra ayrı hazırlık ortamını doğrular.
+Hüseyin Cengiz daha sonra ayrı hazırlık ortamını doğrular.
 Bu not canlı dağıtım veya gerçek veriyle deneme yetkisi vermez.
 
 ## Doğrulama durumu
