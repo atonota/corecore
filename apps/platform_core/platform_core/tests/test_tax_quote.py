@@ -1,7 +1,8 @@
 """Price quote: discount split and tax per line (AJA-1757, AJA-1731).
 
 The expected amounts come from the task, not from the code. The result must follow
-contracts/tax_result.schema.json (AJA-1756). All rates and country codes here are fictional.
+the TaxResult schema in
+contracts/tax_result.openapi.json (AJA-1756, OpenAPI 3.1). All rates and country codes here are fictional.
 
 Standard library only. Run from the repository root:
 
@@ -18,7 +19,9 @@ from pathlib import Path
 from platform_core.tax_quote import quote
 
 REPO = Path(__file__).resolve().parents[4]
-SCHEMA = json.loads((REPO / "contracts" / "tax_result.schema.json").read_text(encoding="utf-8"))
+OPENAPI = json.loads((REPO / "contracts" / "tax_result.openapi.json").read_text(encoding="utf-8"))
+COMPONENTS = OPENAPI["components"]["schemas"]
+SCHEMA = COMPONENTS["TaxResult"]
 
 # Fictional rule table. "ZZ" and "QZ" are user-assigned codes, not real countries.
 RULES = {
@@ -47,7 +50,7 @@ def validate(value, schema, path="$"):
 	"""Small JSON Schema check for the keywords the tax contract uses."""
 	if "$ref" in schema:
 		name = schema["$ref"].rsplit("/", 1)[-1]
-		return validate(value, SCHEMA["$defs"][name], path)
+		return validate(value, COMPONENTS[name], path)
 	if "const" in schema and value != schema["const"]:
 		raise AssertionError(f"{path}: {value!r} is not {schema['const']!r}")
 	if "enum" in schema and value not in schema["enum"]:
@@ -56,6 +59,8 @@ def validate(value, schema, path="$"):
 	checks = {"object": dict, "array": list, "string": str, "null": type(None)}
 	if kind and not isinstance(value, checks[kind]):
 		raise AssertionError(f"{path}: {value!r} is not {kind}")
+	if "minLength" in schema and len(value) < schema["minLength"]:
+		raise AssertionError(f"{path}: {value!r} is too short")
 	if "pattern" in schema and not re.search(schema["pattern"], value):
 		raise AssertionError(f"{path}: {value!r} does not match {schema['pattern']}")
 	if "oneOf" in schema:
@@ -131,6 +136,19 @@ class TaxQuoteTest(unittest.TestCase):
 	def test_discount_larger_than_total_is_refused(self):
 		with self.assertRaises(ValueError):
 			quote([LINE_A], billing_country="ZZ", currency="EUR", discount="100.01", rules=RULES)
+
+	def test_tax_is_rounded_half_to_even_per_line(self):
+		"""Contract x-rounding: line tax is rounded half to even, totals are exact sums."""
+		self.assertEqual(SCHEMA["x-rounding"]["mode"], "ROUND_HALF_EVEN")
+		rules = {"ZZ": {"standard": {"status": "calculated", "reason": "TAX_STANDARD_RATE", "rate": "10.00"}}}
+		lines = [
+			{"line_id": f"L{n}", "description": "x", "net": "10.25", "tax_class": "standard"} for n in (1, 2, 3)
+		]
+		result = quote(lines, billing_country="ZZ", currency="EUR", discount="0", rules=rules)
+		validate(result, SCHEMA)
+		self.assertEqual(values(result, "tax"), ["1.02", "1.02", "1.02"])
+		self.assertEqual(result["totals"]["tax"]["value"], "3.06")
+		self.assertEqual(result["totals"]["gross"]["value"], "33.81")
 
 	# Test 2: each tax state returns its own reason code.
 	def test_each_state_has_its_own_reason_code(self):
