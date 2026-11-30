@@ -6,6 +6,8 @@ from uuid import uuid4
 import frappe
 
 VERSION_KEY = "platform_core:shell:permission_version"
+_BOOTSTRAP_GENERATION_KEY = "platform_core:shell:bootstrap_generation"
+_BOOTSTRAP_GENERATION_SECONDS = 600
 _BOOTSTRAP_NAMESPACE = "platform_core:shell:bootstrap:"
 BOOTSTRAP_KEY_PREFIX = f"{_BOOTSTRAP_NAMESPACE}v2:"
 # Redis KEYS patterns treat these characters as wildcards. A user name may contain them.
@@ -36,6 +38,18 @@ def clear_cache() -> None:
 	bump_permission_version()
 
 
+def bootstrap_generation(user: str) -> str | None:
+	return frappe.cache.get_value(_BOOTSTRAP_GENERATION_KEY, user=user, expires=True, use_local_cache=False)
+
+
+def bump_bootstrap_generation(user: str) -> str:
+	generation = uuid4().hex
+	frappe.cache.set_value(
+		_BOOTSTRAP_GENERATION_KEY, generation, user=user, expires_in_sec=_BOOTSTRAP_GENERATION_SECONDS
+	)
+	return generation
+
+
 def forget_user_bootstrap(user: str) -> None:
 	"""Deletes every cached bootstrap payload of the user on this site (O-73).
 
@@ -44,6 +58,7 @@ def forget_user_bootstrap(user: str) -> None:
 	"""
 	if not user:
 		return
+	bump_bootstrap_generation(user)
 	key_prefix = frappe.cache.make_key(_BOOTSTRAP_NAMESPACE, user=user).decode()
 	pattern = GLOB_CHARACTERS.sub(r"\\\1", key_prefix)
 	keys = frappe.cache.get_keys(pattern, shared=True)
