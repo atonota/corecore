@@ -75,8 +75,8 @@ def _shape(raw: Any) -> dict:
 	return context
 
 
-def _is_text(value: Any) -> bool:
-	return isinstance(value, str) and 0 < len(value) <= MAX_NAME_LENGTH
+def _is_text(candidate: Any) -> bool:
+	return isinstance(candidate, str) and 0 < len(candidate) <= MAX_NAME_LENGTH
 
 
 def _invalid() -> ToolDenied:

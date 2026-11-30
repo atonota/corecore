@@ -78,8 +78,8 @@ def _handle() -> Response:
 		return Response(status=202)
 
 	context.method = payload["method"]
-	result = dispatch(context.method, params, context.version)
-	return transport.json_response(protocol.result_envelope(context.id, result, context.version))
+	method_answer = dispatch(context.method, params, context.version)
+	return transport.json_response(protocol.result_envelope(context.id, method_answer, context.version))
 
 
 def _check_principal() -> None:
@@ -206,7 +206,7 @@ def call_tool(params: dict) -> dict:
 		page = None if raw_page is page_context.ABSENT else page_context.check(raw_page)
 
 		if tool.kind == "write":
-			result, proposal = proposals.open_proposal(tool, arguments)
+			preview, proposal = proposals.open_proposal(tool, arguments)
 			access.record(
 				"preview",
 				decision="allowed",
@@ -214,13 +214,13 @@ def call_tool(params: dict) -> dict:
 				approval_state=proposal.status,
 				**{**context, "target_doctype": proposal.target_doctype, "target_name": proposal.target_name},
 			)
-			return _success(result, page)
+			return _success(preview, page)
 
-		result = tool.handler(**arguments)
+		tool_output = tool.handler(**arguments)
 		# A read tool cannot leave a permanent write. If it wrote, it is rolled back here.
 		frappe.db.rollback()
 		access.record("call", decision="allowed", **context)
-		return _success(result, page)
+		return _success(tool_output, page)
 	except ToolDenied as error:
 		return _deny(context, error.code, str(error))
 	except frappe.PermissionError as error:
@@ -265,14 +265,14 @@ def _deny(context: dict, code: str, message: str) -> dict:
 def _success(value: Any, page: dict | None = None) -> dict:
 	structured = value if isinstance(value, dict) else {"result": value}
 	text = json.dumps(structured, default=json_handler, allow_nan=False, ensure_ascii=False)
-	result = {
+	tool_response = {
 		"content": [{"type": "text", "text": text}],
 		"structuredContent": json.loads(text),
 		"isError": False,
 	}
 	if page is not None:
-		result["_meta"] = {page_context.KEY: page}
-	return result
+		tool_response["_meta"] = {page_context.KEY: page}
+	return tool_response
 
 
 def _error(code: str, message: str) -> dict:
