@@ -43,7 +43,7 @@ GATES = {
         "python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py",
     ),
 }
-MANDATORY_JOBS = ("module-boundaries", "ai-readiness", "naming", "deploy-tests")
+MANDATORY_JOBS = ("module-boundaries", "security", "ai-readiness", "naming", "deploy-tests")
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
     "python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py",
@@ -291,47 +291,22 @@ class WorkflowTests(unittest.TestCase):
                 self.assertRegex(action, r"^[^@]+@[0-9a-f]{40}$")
                 self.assertRegex(rest, r"#\s*v\d")
 
-    @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
-    def test_security_gate_skips_with_tracking_id_until_pr9_removes_backend_prefix(self):
+    def test_security_gate_has_no_skip_path(self):
+        # PR #9 moved the code to the repository root, so the gate no longer checks a prerequisite.
         job = self.jobs["security"]
-        check_step = find_step(job, "Check security gate prerequisites")
-        self.assertEqual(check_step.get("id"), "prerequisites")
-        for gated_name in ("Prepare offline security tools", "Security audit", "Security tool tests"):
-            gated_step = find_step(job, gated_name)
-            self.assertEqual(gated_step.get("if"), "steps.prerequisites.outputs.ready == 'true'")
-
-        with tempfile.TemporaryDirectory() as temp_root:
-            repo_dir = Path(temp_root)
-            (repo_dir / "dev/bin").mkdir(parents=True)
-            (repo_dir / "dev/security").mkdir(parents=True)
-            output_file = repo_dir / "github_output.txt"
-
-            # Prerequisite missing: legacy backend/ prefix still present.
-            (repo_dir / "dev/bin/security-audit").write_text("rules=backend/dev/security/fixtures\n", encoding="utf-8")
-            (repo_dir / "dev/security/scans.py").write_text('SECURITY = Path("backend/dev/security")\n', encoding="utf-8")
-            output_file.write_text("", encoding="utf-8")
-            missing_run = run_workflow_script(
-                check_step["run"],
-                repo_dir,
-                extra_env={"GITHUB_OUTPUT": str(output_file)},
-            )
-            self.assertEqual(missing_run.returncode, 0, missing_run.stderr)
-            self.assertIn("::notice::", missing_run.stdout)
-            self.assertIn("AJA-2619", missing_run.stdout)
-            self.assertEqual(output_file.read_text(encoding="utf-8").strip(), "ready=false")
-
-            # Prerequisite present: PR #9 removed legacy backend/ prefix.
-            (repo_dir / "dev/bin/security-audit").write_text("rules=dev/security/fixtures\n", encoding="utf-8")
-            (repo_dir / "dev/security/scans.py").write_text('SECURITY = Path("dev/security")\n', encoding="utf-8")
-            output_file.write_text("", encoding="utf-8")
-            ready_run = run_workflow_script(
-                check_step["run"],
-                repo_dir,
-                extra_env={"GITHUB_OUTPUT": str(output_file)},
-            )
-            self.assertEqual(ready_run.returncode, 0, ready_run.stderr)
-            self.assertNotIn("::notice::", ready_run.stdout)
-            self.assertEqual(output_file.read_text(encoding="utf-8").strip(), "ready=true")
+        self.assertNotIn("Check security gate prerequisites", [step.get("name") for step in job["steps"]])
+        for step in job["steps"]:
+            self.assertNotIn("id", step)
+            self.assertNotIn("if", step)
+            self.assertNotIn("::notice::", step.get("run", ""))
+            self.assertNotIn("ready=false", step.get("run", ""))
+        self.assertEqual(run_lines(find_step(job, "Security audit")), ["dev/bin/security-audit"])
+        self.assertEqual(
+            run_lines(find_step(job, "Security tool tests")),
+            ["python3.12 -B -m unittest discover -s dev/security"],
+        )
+        self.assertNotIn("steps.prerequisites", self.text)
+        self.assertNotIn("AJA-2619", self.text)
 
     @unittest.skipIf(shutil.which("bash") is None or shutil.which("git") is None, "bash and git are required")
     def test_dev_tests_runs_passing_tests_when_prerequisites_missing_and_full_suite_when_present(self):

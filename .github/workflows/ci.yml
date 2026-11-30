@@ -13,10 +13,10 @@
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
 #
-# Temporary Path 1 (AJA-2624): four gates whose prerequisite code is not on main yet skip only
-# while their prerequisite is absent, print a CI notice with their tracking issue (AJA-2619,
-# AJA-2620, AJA-2622, AJA-2623), and automatically become mandatory as soon as the prerequisite
-# PR merges. deploy-tests (AJA-2621) always runs since PR #31 merged.
+# Temporary Path 1 (AJA-2624): three gates whose prerequisite code is not on main yet skip only
+# while their prerequisite is absent, print a CI notice with their tracking issue (AJA-2620,
+# AJA-2622, AJA-2623), and automatically become mandatory as soon as the prerequisite PR merges.
+# deploy-tests (AJA-2621) always runs since PR #31 merged. security always runs since PR #9 merged.
 #
 # ProPR waits for the check named "build-and-test". The name must not change. The job runs with
 # "if: always()", so a failed, cancelled or skipped gate cannot count as green.
@@ -61,22 +61,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check security gate prerequisites
-        id: prerequisites
-        run: |
-          if grep -Fq 'backend/dev/security/' dev/bin/security-audit || grep -Fq 'backend/dev/security' dev/security/scans.py; then
-            echo '::notice::Skipping security gate until PR #9 removes the legacy backend/ path prefix (tracking: AJA-2619).'
-            echo 'ready=false' >> "$GITHUB_OUTPUT"
-          else
-            echo 'ready=true' >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: |
             3.12
             3.14
       - name: Prepare offline security tools
-        if: steps.prerequisites.outputs.ready == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -92,12 +82,10 @@ jobs:
           docker pull "ghcr.io/gitleaks/gitleaks:v${GITLEAKS_VERSION}@${GITLEAKS_DIGEST}"
           dev/security/osv-setup --if-stale
       - name: Security audit
-        if: steps.prerequisites.outputs.ready == 'true'
         env:
           UV_OFFLINE: '1'
         run: dev/bin/security-audit
       - name: Security tool tests
-        if: steps.prerequisites.outputs.ready == 'true'
         run: python3.12 -B -m unittest discover -s dev/security
 
   ai-readiness:
