@@ -4,6 +4,12 @@ import ast
 import unittest
 from pathlib import Path
 
+try:
+    import jsonschema
+    import yaml
+except ImportError:  # The schema tests need the packages of `requirements-openapi-tests.txt`.
+    jsonschema = yaml = None
+
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "apps" / "platform_core" / "platform_core" / "api" / "customization.py"
 CONTRACT = ROOT / "contracts" / "platform_core-customization.openapi.yaml"
@@ -26,6 +32,36 @@ class CustomizationContractTests(unittest.TestCase):
         for endpoint in endpoints():
             with self.subTest(endpoint=endpoint):
                 self.assertIn(f"\n  /platform_core.api.customization.{endpoint}:\n", text)
+
+
+@unittest.skipUnless(jsonschema and yaml, "jsonschema and PyYAML are not installed")
+class SetFieldPropertySchemaTests(unittest.TestCase):
+    """The request schema refuses what the server refuses (`customization._value`)."""
+
+    def setUp(self):
+        contract = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
+        operation = contract["paths"]["/platform_core.api.customization.set_field_property"]["post"]
+        schema = operation["requestBody"]["content"]["application/json"]["schema"]
+        # The schema points to shared parts of the contract.
+        whole = {**schema, "components": contract["components"]}
+        self.validator = jsonschema.Draft202012Validator(whole)
+
+    def request(self, prop, property_value):
+        body = {"doctype": "Employee", "fieldname": "middle_name"}
+        return {**body, "property": prop, "property_value": property_value}
+
+    def test_schema_accepts_the_values_the_server_accepts(self):
+        cases = [("label", "İkinci ad"), ("hidden", 0), ("hidden", 1), ("hidden", "0"), ("hidden", "1")]
+        cases += [("hidden", True), ("hidden", False)]
+        for prop, property_value in cases:
+            with self.subTest(property=prop, property_value=property_value):
+                self.assertTrue(self.validator.is_valid(self.request(prop, property_value)))
+
+    def test_schema_refuses_the_values_the_server_refuses(self):
+        cases = [("label", True), ("label", 1), ("label", ""), ("hidden", "yes"), ("hidden", 2)]
+        for prop, property_value in cases:
+            with self.subTest(property=prop, property_value=property_value):
+                self.assertFalse(self.validator.is_valid(self.request(prop, property_value)))
 
 
 if __name__ == "__main__":
