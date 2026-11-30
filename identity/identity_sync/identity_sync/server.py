@@ -38,6 +38,7 @@ from identity_sync.events import (
     looks_like_keycloak,
     parse_event,
 )
+from identity_sync.deadline import remaining
 from identity_sync.httpjson import HttpError, TransportError, deadline
 from identity_sync.keycloak_admin import InviteResult, PlanChanged
 from identity_sync.mapping import Tenant, service_client_id
@@ -469,11 +470,16 @@ class _Api:
             raise _BadRequest
         if approved_at <= 0 or approved_at > now + CLOCK_SKEW_SECONDS:
             raise _BadRequest
-        try:
-            removed = self._app.keycloak.remove_recovery_keys(subject, approved_at * 1000)
-        except (HttpError, TransportError):
-            self._audit_key_removal(azp, review_id, "upstream_failed")
-            raise
+        # All Keycloak calls of one request share the anonymize timeout, like the deletion route
+        # (AJA-4335). Each call also keeps its own timeout. When the time is up, the next call is
+        # not sent and the sessions stay. Press may call again.
+        with deadline(self._settings.anonymize_timeout):
+            try:
+                removed = self._app.keycloak.remove_recovery_keys(subject, approved_at * 1000)
+            except (HttpError, TransportError):
+                outcome = "deadline_passed" if remaining() == 0 else "upstream_failed"
+                self._audit_key_removal(azp, review_id, outcome)
+                raise
         self._audit_key_removal(azp, review_id, "done", removed)
         return 200, {"status": "done", "removed": removed}
 

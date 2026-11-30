@@ -227,6 +227,8 @@ Anahtarını kaybeden kullanıcı Press'te kurtarma ister. Hesap sahibi olmayan 
 - Servis en son kullanıcının bütün Keycloak oturumlarını kapatır.
 - Uç tekrar edilebilir. Zaten silinmiş anahtar silinmiş sayılır. Tekrarlanan çağrı `removed` değerini 0 döner.
 - Keycloak hata verirse yanıt 502 olur. Press kaydı "Removal Failed" yapar. İnceleyici ucu yeniden çağırabilir.
+- Bir isteğin bütün Keycloak çağrıları tek bir toplam süreyi paylaşır (AJA-4335). Bu süre `IDENTITY_SYNC_ANONYMIZE_TIMEOUT` ayarıdır.
+- Süre dolarsa servis kalan Keycloak çağrılarını yapmaz. Oturumlar da kapanmaz. Yanıt 502 olur. Günlük satırı `outcome=deadline_passed` yazar.
 - Günlük satırı yalnız inceleme kaydının adını yazar. Örnek: `execute operation=remove_recovery_keys azp=press-service request_id=<kayıt adı> outcome=done removed=2`.
 
 `tests.test_server.RecoveryKeyRemovalEndpointTest` ve `tests.test_keycloak_admin.RecoveryKeyRemovalTest` sınıfları bu kuralları sınar.
