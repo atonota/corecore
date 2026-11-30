@@ -7,6 +7,7 @@ The baseline lists today's comments per file and may only go down.
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -224,6 +225,40 @@ class BaselineTests(unittest.TestCase):
         code, output = self.repo.run("--check", "--base-ref", "main")
         self.assertEqual(code, 0, output)
 
+    def test_comment_from_base_ref_above_baseline_passes(self):
+        self.repo.write("apps/core/reader.py", TURKISH_COMMENT)
+        self.repo.commit()
+        self.repo.baseline({})
+        code, output = self.repo.run("--check", "--base-ref", "main")
+        self.assertEqual(code, 0, output)
+        self.assertIn("NOTE apps/core/reader.py", output)
+        self.assertIn("already on main", output)
+
+    def test_comment_from_base_ref_fails_without_base_ref(self):
+        self.repo.write("apps/core/reader.py", TURKISH_COMMENT)
+        self.repo.commit()
+        self.repo.baseline({})
+        code, output = self.repo.run("--check")
+        self.assertEqual(code, 1, output)
+
+    def test_comment_added_on_top_of_base_ref_fails(self):
+        self.repo.write("apps/core/reader.py", TURKISH_COMMENT)
+        self.repo.commit()
+        self.repo.write("apps/core/reader.py", TURKISH_COMMENT + "# Kaydı sil\n")
+        self.repo.baseline({})
+        code, output = self.repo.run("--check", "--base-ref", "main")
+        self.assertEqual(code, 1, output)
+        self.assertIn("1 on main", output)
+
+    def test_turkish_comment_in_file_missing_on_base_ref_fails(self):
+        self.repo.write("apps/core/reader.py", ENGLISH_COMMENT)
+        self.repo.commit()
+        self.repo.write("apps/core/new.py", TURKISH_COMMENT)
+        self.repo.baseline({})
+        code, output = self.repo.run("--check", "--base-ref", "main")
+        self.assertEqual(code, 1, output)
+        self.assertIn("FAIL apps/core/new.py", output)
+
     def test_update_baseline_lowers_counts(self):
         self.repo.write("apps/core/reader.py", ENGLISH_COMMENT)
         self.repo.write("apps/core/other.py", TURKISH_COMMENT)
@@ -247,11 +282,26 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(self.repo.run("--init-baseline")[0], 1)
 
 
+def repository_base_ref() -> list:
+    """The target branch of this checkout: BASE_REF in CI, else origin/main when it exists.
+
+    Comments that are already on the target branch do not fail this change.
+    """
+    candidates = [os.environ.get("BASE_REF", ""), "origin/main"]
+    for ref in candidates:
+        if not ref:
+            continue
+        command = ["git", "-C", str(REPO), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"]
+        if subprocess.run(command, capture_output=True).returncode == 0:
+            return ["--base-ref", ref]
+    return []
+
+
 class RepositoryTests(unittest.TestCase):
     def test_repository_passes_its_own_baseline(self):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
-            code = gate.main(["--check"], root=REPO)
+            code = gate.main(["--check", *repository_base_ref()], root=REPO)
         self.assertEqual(code, 0, out.getvalue() + err.getvalue())
 
 
