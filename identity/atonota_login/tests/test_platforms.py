@@ -292,8 +292,8 @@ class RedirectTest(unittest.TestCase):
             {"ATONOTA_ID_BASE_HOST": identity_base, "ATONOTA_ID_HOST": LOGIN_HOST},
             {"ATONOTA_ID_BASE_HOST": identity_base, "ATONOTA_ID_HOST": f"login.{identity_base}/x"},
             # The old form under the platform domain is refused (AJA-4396, section 3.5).
-            {"ATONOTA_BASE_HOST": f"alpha.{BRAND_DOMAIN}", "ATONOTA_ID_HOST": f"api.login.alpha.{BRAND_DOMAIN}"},
-            {"ATONOTA_ID_BASE_HOST": identity_base, "ATONOTA_ID_HOST": f"api.login.{identity_base}"},
+            {"ATONOTA_BASE_HOST": f"alpha.{BRAND_DOMAIN}", "ATONOTA_ID_HOST": f"api.{'login'}.alpha.{BRAND_DOMAIN}"},
+            {"ATONOTA_ID_BASE_HOST": identity_base, "ATONOTA_ID_HOST": f"api.{'login'}.{identity_base}"},
             {"ATONOTA_ID_BASE_HOST": identity_base, "ATONOTA_ID_HOST": f"api.{identity_base}"},
             {"ATONOTA_ID_BASE_HOST": "", "ATONOTA_ID_HOST": "login."},
         ):

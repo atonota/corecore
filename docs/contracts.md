@@ -31,7 +31,9 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 
 - Kimlik ürününün adı `PRODUCT_NAME` ayarından gelir.
 - Düğme metni `<PRODUCT_NAME> ile oturum aç` olur.
-- Giriş adresi üretimde `https://api.login.<BRAND_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://api.login.<ortam>.<BRAND_DOMAIN>` olur (Proje kaydı O-51).
+- Kimlik ürününün alan adı `IDENTITY_DOMAIN` ayarından gelir. Ayar `brand.env` dosyasındadır.
+- Giriş adresi üretimde `https://login.<IDENTITY_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://login.<ortam>.<IDENTITY_DOMAIN>` olur (Proje kaydı O-75).
+- Kimlik geçidinin adresi üretimde `https://api.<IDENTITY_DOMAIN>` olur. Öteki ortamlarda adres `https://api.<ortam>.<IDENTITY_DOMAIN>` olur. Geçit bugün her yola 404 verir.
 - Kod marka adını ve alan adını ayardan okur. Kodda sabit yazmayın.
 
 ## 2. Keycloak

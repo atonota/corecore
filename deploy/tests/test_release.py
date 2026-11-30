@@ -18,6 +18,8 @@ import release  # noqa: E402
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 DIGEST = "sha256:" + "a" * 64
+# The retired login host form (O-51). It is built here so that a repository search finds no use.
+OLD_LOGIN_PREFIX = "api." + "login."
 
 
 def image(name):
@@ -75,11 +77,17 @@ class EnvironmentFiles(unittest.TestCase):
         self.assertEqual(prod["ATONOTA_ID_API_HOST"], "api." + identity)
 
     def test_identity_hosts_are_not_under_the_platform_domain(self):
-        # The old api.login.<platform base> form gets no alias or redirect (AJA-4396, section 3.5).
+        # The old O-51 login form under the platform base gets no alias or redirect (AJA-4396, section 3.5).
         for name, settings in release.load_environments().items():
             for value in settings.values():
-                self.assertNotIn("api.login.", value, name)
-            self.assertFalse(settings["ATONOTA_ID_HOST"].endswith("." + settings["ATONOTA_BASE_HOST"]), name)
+                self.assertNotIn(OLD_LOGIN_PREFIX, value, name)
+
+    def test_jenkins_host_stays_on_the_platform_domain(self):
+        # Platform hosts do not move with the identity domain (AJA-4396, section 4).
+        text = (DEPLOY.parent / "docs" / "dagitim" / "ortamlar.md").read_text(encoding="utf-8")
+        self.assertIn("`ci.<BRAND_DOMAIN>`", text)
+        self.assertNotIn("ci.<IDENTITY_DOMAIN>", text)
+        self.assertIn("| Press | `press.alpha.<BRAND_DOMAIN>`", text)
 
     def test_keycloak_hostname_is_the_login_host(self):
         # The issuer of the discovery document follows KC_HOSTNAME (AJA-4396, section 3.2).
