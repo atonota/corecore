@@ -130,13 +130,17 @@ def forget_session(sid: str | None, user: str | None) -> None:
 	A cache failure is logged, not raised. Sign-out must still close the session, and the keys expire on
 	their own: the activity key after the idle limit, the bootstrap cache after 60 seconds.
 	"""
-	try:
-		if sid and sid != "Guest":
+	# Each delete has its own guard: a failing first delete still lets the second one run.
+	if sid and sid != "Guest":
+		try:
 			frappe.cache.delete_value(_session_key(sid))
-		if user and user != "Guest":
+		except Exception:
+			frappe.log_error(title="Session activity key cleanup failed")
+	if user and user != "Guest":
+		try:
 			forget_user_bootstrap(user)
-	except Exception:
-		frappe.log_error(title="Session cache cleanup failed")
+		except Exception:
+			frappe.log_error(title="Session bootstrap cache cleanup failed")
 
 
 def _fresh_sign_in_key(user: str) -> str:

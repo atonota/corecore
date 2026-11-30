@@ -255,3 +255,13 @@ class TestForgetSession(FrappeAPITestCase):
 
 		self.assertIsNone(read(BOOTSTRAP_KEY, user=wildcard))
 		self.assertEqual(read(BOOTSTRAP_KEY, user=neighbour), {"user": neighbour})
+
+	def test_bootstrap_cache_is_cleared_when_the_activity_key_delete_fails(self):
+		user = "cleanup-split@example.com"
+		store_bootstrap(user)
+		self.addCleanup(frappe.cache.delete_value, BOOTSTRAP_KEY, user=user)
+
+		with patch.object(session_policy, "_session_key", side_effect=ConnectionError("cache")):
+			session_policy.forget_session("cleanup-split-sid", user)
+
+		self.assertIsNone(read(BOOTSTRAP_KEY, user=user))
