@@ -100,6 +100,43 @@ class EnvironmentFiles(unittest.TestCase):
             for value in settings.values():
                 self.assertFalse(value.startswith("id.") or " id." in value, f"{name}: {value}")
 
+    def load_with_fake_brand(self, folder, brand_domain, identity_domain):
+        # A fake brand file in a temporary folder; the real brand.env is never changed.
+        path = Path(folder) / f"{brand_domain}-{identity_domain}.env"
+        path.write_text(
+            f"PRODUCT_NAME=Example\nBRAND_DOMAIN={brand_domain}\nIDENTITY_DOMAIN={identity_domain}\n",
+            encoding="utf-8",
+        )
+        return release.load_environments(brand_file=path)
+
+    def test_brand_domain_and_identity_domain_change_independently(self):
+        # Two products, two domains (AJA-4446, AJA-4496). Each domain moves only its own hosts.
+        identity_keys = ("ATONOTA_ID_BASE_HOST", "ATONOTA_ID_HOST", "ATONOTA_ID_API_HOST")
+        platform_keys = (
+            "ATONOTA_BASE_HOST",
+            "ATONOTA_PRESS_HOST",
+            "ATONOTA_TENANT_ZONE",
+            "ATONOTA_TENANT_SITES",
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            start = self.load_with_fake_brand(folder, "platform-a.test", "identity-a.test")
+            new_brand = self.load_with_fake_brand(folder, "platform-b.test", "identity-a.test")
+            new_identity = self.load_with_fake_brand(folder, "platform-a.test", "identity-b.test")
+        self.assertEqual(list(start), list(release.ORDER))
+        for name in release.ORDER:
+            with self.subTest(env=name, changed="BRAND_DOMAIN"):
+                for key in identity_keys:
+                    self.assertEqual(new_brand[name][key], start[name][key], key)
+                for key in platform_keys:
+                    self.assertNotEqual(new_brand[name][key], start[name][key], key)
+                    self.assertIn("platform-b.test", new_brand[name][key], key)
+            with self.subTest(env=name, changed="IDENTITY_DOMAIN"):
+                for key in platform_keys:
+                    self.assertEqual(new_identity[name][key], start[name][key], key)
+                for key in identity_keys:
+                    self.assertNotEqual(new_identity[name][key], start[name][key], key)
+                    self.assertIn("identity-b.test", new_identity[name][key], key)
+
     def test_release_candidate_and_prod_are_strict(self):
         environments = release.load_environments()
         for name in ("rc", "prod"):
