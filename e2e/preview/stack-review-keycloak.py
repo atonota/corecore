@@ -16,6 +16,11 @@ The realm file is never changed. Only a plain-HTTP local Keycloak is accepted.
 Every platform account with tenant roles becomes a member of the tenant's Keycloak organization
 (alias `organization`). identity-sync answers the linked accounts read only for such a member
 (G-160, AJA-950). The organization is created when it is missing. Other accounts join none.
+
+With `"action": "organization"` the script only makes sure the tenant organization exists and
+prints its ID. `e2e/stack up` writes that ID to the tenant as `keycloak_organization_id`, so the
+invitation endpoint can call identity-sync (G-98, AJA-3609). Input: keycloak_url,
+admin_username, admin_password and organization.
 """
 
 import http.client
@@ -153,6 +158,23 @@ def add_member(call, organization_id, subject, username):
            f"/admin/realms/{PLATFORM}/organizations/{organization_id}/members", subject)
 
 
+def require_alias(payload):
+    alias = payload.get("organization")
+    if not isinstance(alias, str) or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", alias):
+        raise SystemExit("The tenant organization alias is missing or invalid.")
+    return alias
+
+
+def organization(payload, caller_factory=None):
+    """The ID of the tenant organization. Creates the organization when it is missing."""
+    require_local(payload["keycloak_url"])
+    alias = require_alias(payload)
+    call = (caller_factory or http_caller)(
+        payload["keycloak_url"], payload["admin_username"], payload["admin_password"]
+    )
+    return {"organization_id": ensure_organization(call, alias)}
+
+
 def apply(payload, caller_factory=http_caller):
     require_local(payload["keycloak_url"])
     length = payload["relaxed_length"]
@@ -160,9 +182,7 @@ def apply(payload, caller_factory=http_caller):
         raise SystemExit("The relaxed length must be from 8 to 11.")
     policy = payload.get("restore_policy")
     require_production_policy(policy)
-    alias = payload.get("organization")
-    if not isinstance(alias, str) or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", alias):
-        raise SystemExit("The tenant organization alias is missing or invalid.")
+    alias = require_alias(payload)
     call = caller_factory(payload["keycloak_url"], payload["admin_username"], payload["admin_password"])
     password = payload["password"]
     accounts = payload["accounts"]
@@ -197,7 +217,11 @@ def apply(payload, caller_factory=http_caller):
 
 
 def main():
-    print(json.dumps(apply(json.load(sys.stdin))))
+    payload = json.load(sys.stdin)
+    if payload.get("action") == "organization":
+        print(json.dumps(organization(payload)))
+        return
+    print(json.dumps(apply(payload)))
 
 
 if __name__ == "__main__":

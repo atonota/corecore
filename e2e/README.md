@@ -162,6 +162,13 @@ Pane, `PANE_PORT` değişkeniyle bu çalışma alanına port ayırır.
 
 `e2e/stack up` Keycloak hazır olunca realm eşitleme adımını çalıştırır. Bu adım realm dosyasındaki istemci ve kapsamları korunan veritabanına uygular. Adım kullanıcı ve oturum silmez. Ayrıntı `identity/keycloak/README.md` dosyasının "Korunan veritabanında realm eşitleme" bölümündedir.
 
+`e2e/stack up` kiracıya iki davet ayarını da yazar. Bu ayarlar olmazsa davet ucu 503 döner.
+
+- `keycloak_organization_id` yerel Keycloak'taki `tenant1` kuruluşunun kimliğidir. Kuruluş yoksa komut kuruluşu açar.
+- `mobile_identity_sync_url` değeri `http://identity-sync.localhost:6115` olur. Bu adres yalnız yığının iç ağında çalışır.
+
+Düz HTTP adresi yalnız geliştirme kipinde kabul edilir. Bu yüzden komut `mobile_allow_development_http` değerini `1` yapar.
+
 Ayrı Vite arayüzü için yerel yığını şu komutla açın.
 
 ```sh

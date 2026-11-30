@@ -40,7 +40,7 @@ class StackTenantTest(unittest.TestCase):
         configure = runpy.run_path(str(STACK))["configure_tenant"]
         environment = stack_environment()
         with patch.dict(configure.__globals__, {"run": Mock()}) as scope:
-            configure(["compose"], environment)
+            configure(["compose"], environment, "org-tenant1")
             call = scope["run"].call_args
         command, env = call.args
         self.assertIs(env, environment)
@@ -81,8 +81,12 @@ class StackTenantTest(unittest.TestCase):
         environment = stack_environment()
         commands = []
 
+        organization_script = (PREVIEW / "stack-review-keycloak.py").read_text()
+
         def execute(command, env, **kwargs):
             commands.append(list(command))
+            if organization_script in command:
+                return SimpleNamespace(returncode=0, stdout='{"organization_id": "org-tenant1"}\n')
             stdout = "0123456789ab" if command[-1] == "-q" else "realm-id-1"
             return SimpleNamespace(returncode=0, stdout=stdout)
 

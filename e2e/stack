@@ -596,19 +596,58 @@ def require_tenant_settings(environment):
         )
 
 
-def configure_tenant(compose, environment):
+# G-98, AJA-3609: the stack network alias and port of identity-sync (dev/compose.identity-sync.yaml).
+# Plain HTTP is accepted only with developer_mode and mobile_allow_development_http.
+STACK_IDENTITY_SYNC_URL = "http://identity-sync.localhost:6115"
+ORGANIZATION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+
+
+def tenant_organization(compose, environment):
+    """The ID of the stack Keycloak's tenant organization. Creates it when it is missing.
+
+    The invitation endpoint sends this ID to identity-sync, and identity-sync accepts only the
+    organization bound to the calling tenant. The admin password travels on stdin only.
+    """
+    result = _seed_output(
+        run(
+            [*compose, "run", "--rm", "--no-deps", "-T", "identity-sync", "python", "-I", "-c",
+             REVIEW_SCRIPTS["keycloak"].read_text()],
+            environment,
+            input=json.dumps(
+                {
+                    "action": "organization",
+                    "keycloak_url": environment["KC_PUBLIC_URL"],
+                    "admin_username": environment["KC_BOOTSTRAP_ADMIN_USERNAME"],
+                    "admin_password": environment["KC_BOOTSTRAP_ADMIN_PASSWORD"],
+                    "organization": REVIEW_ORGANIZATION,
+                }
+            ),
+            text=True,
+            stdout=subprocess.PIPE,
+        )
+    )
+    return result.get("organization_id")
+
+
+def configure_tenant(compose, environment, organization_id):
     """Write the tenant's Keycloak settings (platform_core identity/README.md, site settings).
 
     Builds on the sign-in settings of `configure_tenant_login`, so the Vite browser origin stays,
-    and adds the realm and the service client that identity-sync calls the tenant with.
+    and adds the realm and the service client that identity-sync calls the tenant with. The two
+    invitation settings are local stack values: the tenant organization and identity-sync's alias.
     """
     require_tenant_settings(environment)
+    if not isinstance(organization_id, str) or not ORGANIZATION_ID.fullmatch(organization_id):
+        raise ValueError("The tenant organization must have one valid Keycloak ID.")
     settings = {
         **tenant_login_settings(environment),
         "keycloak_realm": "platform",
         "keycloak_service_client_id": "site-tenant1-service",
         "keycloak_service_client_secret": environment["ATONOTA_SITE_TENANT1_SERVICE_SECRET"],
         "identity_brand_name": environment["IDENTITY_BRAND_NAME"],
+        "keycloak_organization_id": organization_id,
+        "mobile_identity_sync_url": STACK_IDENTITY_SYNC_URL,
+        "mobile_allow_development_http": 1,
     }
     script = (BACKEND / "e2e/preview/configure-stack-tenant.py").read_text()
     run(
@@ -725,6 +764,7 @@ def up(engine, compose, environment):
         raise ValueError("The platform realm must have one valid internal ID.")
     environment["IDENTITY_SYNC_REALM_ID"] = realm_id
     run([*compose, "up", "-d", "--no-build", "--wait", "identity-sync"], environment)
+    organization_id = tenant_organization(compose, environment)
     run(
         [
             *compose,
@@ -744,7 +784,7 @@ def up(engine, compose, environment):
         [*compose, "up", "-d", "--no-build", "tenant-web", "tenant-socket", "web"],
         environment,
     )
-    configure_tenant(compose, environment)
+    configure_tenant(compose, environment, organization_id)
     run(
         [
             *compose,
