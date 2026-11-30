@@ -60,10 +60,10 @@ class FakeKeycloak:
         method = request.get_method()
         self.calls.append(request)
         body = json.loads(request.data) if request.data else None
-        status, data = 200, None
+        status, reply_body = 200, None
         if method == "GET" and path == "/clients":
             name = parse_qs(parts.query)["clientId"][0]
-            data = [dict(self.clients[name])] if name in self.clients else []
+            reply_body = [dict(self.clients[name])] if name in self.clients else []
         elif method == "POST" and path == "/clients":
             if body["clientId"] in self.clients:
                 raise HTTPError(request.full_url, 409, "Conflict", {}, BytesIO())
@@ -75,7 +75,7 @@ class FakeKeycloak:
             self.bindings[client["id"]] = {"default": default, "optional": optional}
             status = 201
         elif method == "GET" and path == "/client-scopes":
-            data = [dict(scope) for scope in self.scopes.values()]
+            reply_body = [dict(scope) for scope in self.scopes.values()]
         elif method == "PUT" and path.startswith("/client-scopes/"):
             name = next(name for name, scope in self.scopes.items() if scope["id"] == path.rsplit("/", 1)[1])
             self.scopes[name] = body
@@ -85,7 +85,7 @@ class FakeKeycloak:
             category = kind.removesuffix("-client-scopes")
             if method == "GET":
                 bound = self.bindings[client_id][category]
-                data = [{"id": scope, "name": scope.removeprefix("scope-")} for scope in bound]
+                reply_body = [{"id": scope, "name": scope.removeprefix("scope-")} for scope in bound]
             elif method == "PUT":
                 self.bindings[client_id][category].add(rest[0])
                 status = 204
@@ -95,7 +95,7 @@ class FakeKeycloak:
             raise AssertionError(f"Unexpected request {method} {path}")
         response = MagicMock()
         response.__enter__.return_value.status = status
-        response.__enter__.return_value.read.return_value = json.dumps(data).encode()
+        response.__enter__.return_value.read.return_value = json.dumps(reply_body).encode()
         return response
 
 

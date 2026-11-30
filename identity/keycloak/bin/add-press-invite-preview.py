@@ -51,8 +51,8 @@ class UpgradeError(Exception):
     """The upgrade cannot safely continue. The message never holds a secret."""
 
 
-def keycloak_origin(value):
-    match = ORIGIN.fullmatch(value)
+def keycloak_origin(origin):
+    match = ORIGIN.fullmatch(origin)
     if not match:
         raise argparse.ArgumentTypeError("Enter a Keycloak origin without a path, credentials, or wildcard.")
     scheme, host, port = match.groups()
@@ -60,7 +60,7 @@ def keycloak_origin(value):
         raise argparse.ArgumentTypeError("Use HTTPS. Plain HTTP is accepted only for a local Keycloak.")
     if port is not None and not 1 <= int(port) <= 65535:
         raise argparse.ArgumentTypeError("Enter a port between 1 and 65535.")
-    return value.rstrip("/")
+    return origin.rstrip("/")
 
 
 def realm_parts():
@@ -108,8 +108,8 @@ def make_admin_request(keycloak_url, token):
     return request
 
 
-def quoted(value):
-    return urllib.parse.quote(value, safe="")
+def quoted(path_part):
+    return urllib.parse.quote(path_part, safe="")
 
 
 def find_client(request):
@@ -121,7 +121,7 @@ def check_client(existing, client):
     """Stop when a stored client differs from the realm file in a security setting."""
     attributes = existing.get("attributes") or {}
     if any(existing.get(key) != client[key] for key in CONFIGURATION) or any(
-        attributes.get(key) != value for key, value in client["attributes"].items()
+        attributes.get(name) != wanted for name, wanted in client["attributes"].items()
     ):
         raise UpgradeError(f"Existing client {CLIENT_ID} does not match the realm file. Nothing was changed.")
 
@@ -169,7 +169,7 @@ def upgrade(request, client, scope_description, ask_secret):
 
     scope = scopes[SCOPE]
     if scope.get("description") != scope_description:
-        updated = {key: value for key, value in scope.items() if key != "protocolMappers"}
+        updated = {key: setting for key, setting in scope.items() if key != "protocolMappers"}
         updated["description"] = scope_description
         request("PUT", f"/client-scopes/{quoted(scope['id'])}", payload=updated, expected=(204,))
         changes.append(f"client scope {SCOPE}: description updated")
