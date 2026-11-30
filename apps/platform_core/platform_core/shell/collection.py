@@ -19,7 +19,7 @@ FIELD_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]*$"
 FIELD_NAME = Annotated[str, StringConstraints(pattern=FIELD_PATTERN, max_length=140)]
 FILTER_OPERATORS = {"=", "!=", ">", ">=", "<", "<=", "like", "not like", "in", "not in", "between", "is"}
 MAX_GROUPS = 100
-# O-73: one list page holds at most this many rows, whatever the request asks for.
+# O-75: one list page holds at most this many rows, whatever the request asks for.
 MAX_PAGE_LENGTH = 20
 ORDER_PATTERN = r"^([A-Za-z_][A-Za-z0-9_]*)(?: (asc|desc))?$"
 CHILD_SCOPE = ("parent", "parenttype", "parentfield")

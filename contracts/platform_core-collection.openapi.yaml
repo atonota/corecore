@@ -137,7 +137,7 @@ paths:
       summary: Read one page of readable records or child table rows
       description: |
         Returns one page of rows through the permission-aware Frappe list query.
-        A page holds at most 20 rows. A larger limit_page_length is cut to 20 (O-73).
+        A page holds at most 20 rows. A larger limit_page_length is cut to 20 (O-75).
         A child table is read only inside one parent record. The filters must then
         name parent, parenttype and parentfield with the = operator, and the parent
         parameter must equal parenttype. The parent DocType, the parent record and the

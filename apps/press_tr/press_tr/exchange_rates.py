@@ -44,6 +44,8 @@ RATE_PLACES = Decimal("0.0001")
 MONEY_PLACES = Decimal("0.01")
 XML_DECLARATION = re.compile(rb"\A\s*<\?xml[^>]*?encoding=[\"']([A-Za-z0-9_-]+)[\"'][^>]*\?>")
 ALLOWED_ENCODINGS = {"utf-8", "iso-8859-9", "windows-1254"}
+# G-10: an issued invoice keeps these values. ``try_total`` follows the invoice total.
+INVOICE_FIELDS = ("try_exchange_rate", "try_exchange_rate_date", "try_exchange_rate_source")
 # G-10 rate checks, fixed by the product owner. Lira per one US dollar, limits included.
 MIN_RATE = Decimal("1")
 MAX_RATE = Decimal("500")
@@ -54,6 +56,11 @@ MAX_DEVIATION = Decimal("0.15")
 def commercial_round(amount: Decimal, places: Decimal = MONEY_PLACES) -> Decimal:
 	"""Frappe's "Commercial Rounding": a half rounds away from zero."""
 	return Decimal(amount).quantize(places, rounding=ROUND_HALF_UP)
+
+
+def to_try(price_usd, rate) -> Decimal:
+	"""Turn a US dollar amount into Turkish lira with Commercial Rounding."""
+	return commercial_round(Decimal(str(price_usd)) * Decimal(str(rate)))
 
 
 class RateSourceError(ValueError):
@@ -332,3 +339,33 @@ def rate_warning(rate):
 			"The Turkish lira rate is older than 3 days. Rate date: {0}.", context="press_tr"
 		).format(rate["rate_date"].isoformat())
 	return None
+
+
+def set_invoice_rate(doc, method=None):
+	"""Fix the rate when an invoice leaves Draft. The rate never changes after that.
+
+	The rate is the newest one on the day the invoice is issued. The lira total follows the dollar
+	total with that fixed rate and Commercial Rounding. A draft invoice has no rate: a rate typed on
+	a draft is dropped, so only this function sets it.
+	"""
+	before = doc.get_doc_before_save()
+	if doc.get("status") == "Draft" and not (before and before.get("try_exchange_rate")):
+		for field in (*INVOICE_FIELDS, "try_total"):
+			setattr(doc, field, None)
+		return
+	if before and before.get("try_exchange_rate"):
+		if any(str(doc.get(field) or "") != str(before.get(field) or "") for field in INVOICE_FIELDS):
+			frappe.throw(frappe._("You cannot change the invoice exchange rate.", context="press_tr"))
+	elif doc.get("status") != "Draft" and (before is None or before.get("status") == "Draft"):
+		rate = current_rate()
+		if rate is None:
+			frappe.log_error(
+				title=frappe._("Invoice has no Turkish lira rate", context="press_tr"),
+				message=str(doc.get("name") or ""),
+			)
+			return
+		doc.try_exchange_rate = str(rate["rate"])
+		doc.try_exchange_rate_date = rate["rate_date"]
+		doc.try_exchange_rate_source = rate["source"]
+	if doc.get("try_exchange_rate"):
+		doc.try_total = str(to_try(doc.get("total") or 0, doc.try_exchange_rate))

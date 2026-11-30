@@ -32,6 +32,8 @@ import time
 import frappe
 from frappe.utils import cint, cstr, now_datetime, time_diff_in_seconds
 
+from platform_core.shell.api import forget_user_bootstrap
+
 # System Settings validates hh:mm. Frappe's session parser expects hh:mm:ss.
 SYSTEM_SETTINGS_IDLE_TIMEOUT = "01:00"
 IDLE_TIMEOUT = f"{SYSTEM_SETTINGS_IDLE_TIMEOUT}:00"
@@ -119,6 +121,28 @@ def mark_activity(sid: str | None, user: str) -> None:
 	frappe.cache.set_value(_user_key(user), int(time.time()), expires_in_sec=IDLE_SECONDS)
 
 
+def forget_session(sid: str | None, user: str | None) -> None:
+	"""Deletes the server-side data a closed session leaves behind (O-73).
+
+	Removes the activity key of the session and the shell bootstrap cache of the user. The user activity
+	key stays: other sessions of the same user read it. Every sign-out path calls this function.
+
+	A cache failure is logged, not raised. Sign-out must still close the session, and the keys expire on
+	their own: the activity key after the idle limit, the bootstrap cache after 60 seconds.
+	"""
+	# Each delete has its own guard: a failing first delete still lets the second one run.
+	if sid and sid != "Guest":
+		try:
+			frappe.cache.delete_value(_session_key(sid))
+		except Exception:
+			frappe.log_error(title="Session activity key cleanup failed")
+	if user and user != "Guest":
+		try:
+			forget_user_bootstrap(user)
+		except Exception:
+			frappe.log_error(title="Session bootstrap cache cleanup failed")
+
+
 def _fresh_sign_in_key(user: str) -> str:
 	return f"{ACTIVITY_PREFIX}:fresh_sign_in:{user}"
 
@@ -144,6 +168,23 @@ def on_session_creation(login_manager=None) -> None:
 	"""`on_session_creation` hook (frappe/auth.py:246): a new session counts as activity."""
 	if not frappe.flags.identity_sign_in_pending:
 		mark_activity(frappe.session.sid, frappe.session.user)
+
+
+def on_logout(login_manager=None) -> None:
+	"""Clean up the current cookie session before Frappe switches it to Guest."""
+	# LoginManager also fires this hook when an admin signs out another user. The hook
+	# receives no target user, so only handle Frappe's native logout methods here.
+	request = getattr(frappe.local, "request", None)
+	if request is None:
+		return
+
+	# Frappe dispatches cmd before looking at the API path.
+	method = frappe.form_dict.get("cmd")
+	if not method:
+		match = METHOD_PATH.match(request.path or "")
+		method = match[1] if match else None
+	if method in ("logout", "web_logout", "frappe.handler.logout", "frappe.handler.web_logout"):
+		forget_session(frappe.session.sid, frappe.session.user)
 
 
 def is_background_request(request) -> bool:
@@ -225,6 +266,7 @@ def before_request() -> None:
 		delete_session(sid, user=user, reason=reason)
 		if reason == "Session lifetime":
 			_demand_fresh_sign_in(user)
+		forget_session(sid, user)
 		clear_cookies()
 		frappe.local.session = frappe._dict({"user": "Guest", "sid": "Guest", "data": frappe._dict()})
 		frappe.set_user("Guest")

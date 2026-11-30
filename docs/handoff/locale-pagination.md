@@ -6,7 +6,7 @@ Panel işi kapsam dışı: atonota-web.
 ## Yapılanlar
 
 1. Liste ucu `platform_core.api.collection.list_records` adını taşır.
-2. Uç bir sayfada en çok 20 satır döndürür. Karar O-73'tür.
+2. Uç bir sayfada en çok 20 satır döndürür. Karar O-75'tir.
 3. Alt tablo yalnız tek üst kaydın içinde okunur.
 4. Sabit metin denetimi `dev/check_translations.py` dosyasındadır.
 5. Denetimin testi `dev/tests/test_translation_guard.py` dosyasındadır. Bu test 4. dal kapısında koşar.
