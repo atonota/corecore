@@ -12,6 +12,7 @@ instead of opening plain HTTP in product code.
 
 import json
 import runpy
+import secrets
 import sys
 import unittest
 from pathlib import Path
@@ -33,7 +34,7 @@ def organization_payload(url="http://identity.localhost:6700", alias="tenant1"):
         "action": "organization",
         "keycloak_url": url,
         "admin_username": "synthetic-admin",
-        "admin_password": "synthetic-value",
+        "admin_password": secrets.token_urlsafe(16),
         "organization": alias,
     }
 
