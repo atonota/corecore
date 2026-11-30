@@ -34,10 +34,10 @@ Bir dal şu sırayla ana dala girer:
 6. QA geçince Committer PR'ı inceler ve `auto-merge` etiketini koyar. Committer göreve “birleştirmeye hazır” yazar.
 7. Committer karar betiğini çalıştırır. Betik tek bir karar ve rol yazar.
 
-Yalnız Committer birleştirir. Committer karar betiğinin yazdığı komutu aynen çalıştırır. Aşağıdaki `<metaops>`, metaops deposunun yerel klasörüdür. Betiği şu komutla çalıştırın:
+Yalnız Committer birleştirir. Committer karar betiğinin yazdığı komutu aynen çalıştırır. Betiği şu komutla çalıştırın:
 
 ```bash
-python3 -I <metaops>/birlestirme/pr_karar.py <sahip/depo> --pr <numara>
+python3 -I /Users/w6x/Documents/metaops/birlestirme/pr_karar.py <sahip/depo> --pr <numara>
 ```
 
 Şu kurallar da geçerlidir:

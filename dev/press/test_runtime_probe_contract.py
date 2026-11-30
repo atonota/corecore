@@ -12,7 +12,7 @@ import test_unpatched_runtime as runtime_probe
 
 class RuntimeProbeContractTest(unittest.TestCase):
     def setUp(self):
-        scratch = Path(__file__).resolve().parents[2] / ".pane/scratch/press-py314"
+        scratch = Path(__file__).resolve().parents[3] / ".pane/scratch/press-py314"
         scratch.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(prefix="probe-contract-", dir=scratch)
         self.addCleanup(temporary.cleanup)

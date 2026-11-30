@@ -389,6 +389,7 @@
 {"path": "dev/security/scans.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'process'.", "count": 3},
 {"path": "dev/security/scans.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 14},
 {"path": "dev/security/scans.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 11},
+{"path": "dev/security/semgrep_exceptions.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
 {"path": "dev/security/test_report_safety.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 4},
 {"path": "dev/security/test_report_safety.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
 {"path": "dev/security/test_review.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'process'.", "count": 1},

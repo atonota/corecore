@@ -16,7 +16,7 @@ CHECK = Path(__file__).resolve().parents[1] / "check_names.py"
 
 class NamingGateTests(unittest.TestCase):
     def setUp(self):
-        scratch = CHECK.parents[2] / ".pane/scratch"
+        scratch = CHECK.parents[3] / ".pane/scratch"
         scratch.mkdir(parents=True, exist_ok=True)
         workspace = tempfile.TemporaryDirectory(dir=scratch)
         self.addCleanup(workspace.cleanup)
