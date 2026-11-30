@@ -4566,5 +4566,23 @@
     "reason": "The gate test runs Git in a temporary repository with separate arguments and no shell.",
     "owner": "comment-language-gate",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "identity/keycloak/tests/test_theme_image.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no subprocess; call sites are reviewed separately.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B603",
+    "file": "identity/keycloak/tests/test_theme_image.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "2e8df1235f1745794837ef2f01e9582a089622baaec1d6ca7b0081d61a7ec4ea",
+    "reason": "The test runs the repository check script with a fixed argument list and no shell, against fake docker and unzip commands.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-24"
   }
 ]
