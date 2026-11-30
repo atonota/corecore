@@ -297,10 +297,18 @@ def _close_new_session() -> None:
 	frappe.local.cookie_manager.cookies.clear()
 	clear_cookies()
 	frappe.local.cookie_manager.delete_cookie(_cookie_name())
-	if sid and sid != "Guest":
-		frappe.cache.delete_value(session_policy._session_key(sid))
-		delete_session(sid, reason="Sign-in identity recheck failed")
-	frappe.set_user("Guest")
+	user = frappe.session.user
+	try:
+		if sid and sid != "Guest":
+			# The session row goes first. A failing cache cleanup cannot leave the refused session open.
+			delete_session(sid, reason="Sign-in identity recheck failed")
+			try:
+				session_policy.forget_session(sid, user)
+			except Exception:
+				# The cache keys expire on their own (O-73). The caller re-raises the recheck error.
+				frappe.log_error(title="Sign-in session cache cleanup failed")
+	finally:
+		frappe.set_user("Guest")
 
 
 def _staff_login_enabled() -> bool:

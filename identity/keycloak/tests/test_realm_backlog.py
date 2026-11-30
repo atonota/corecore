@@ -1,4 +1,4 @@
-"""Realm file rules from the gap backlog (backend/docs/gap-backlog.md, kimlik-realm items 2-12).
+"""Realm file rules from the gap backlog (docs/gap-backlog.md, kimlik-realm items 2-12).
 
 Expected values come from the backlog, the contract (docs/sozlesmeler.md section 2, d699082),
 mobile.md GR-2 and GR-3, and project record O-25 and O-27. Keycloak is not needed.
@@ -19,7 +19,8 @@ COMPOSE = DIRECTORY.parents[1] / "dev" / "compose.keycloak.yaml"
 MOBILE_CLIENT = "mobile-app"
 TENANT_SERVICE_CLIENTS = {"site-tenant1-service"}
 # Contract 42f8e32: press-service may also request aud-identity-sync.
-IDENTITY_SYNC_AUDIENCE_CLIENTS = TENANT_SERVICE_CLIENTS | {"press-service"}
+# AJA-3546: Press previews invitations with its own client, press-invite-preview.
+IDENTITY_SYNC_AUDIENCE_CLIENTS = TENANT_SERVICE_CLIENTS | {"press-service", "press-invite-preview"}
 
 
 def _env_values(path) -> dict:
@@ -113,7 +114,7 @@ class RealmBacklogFileTest(unittest.TestCase):
         self.assertEqual(self.realm["displayName"], "${IDENTITY_BRAND_NAME}")
         self.assertEqual(self.realm["displayNameHtml"], "${IDENTITY_BRAND_NAME}")
         self.assertEqual(self.realm["smtpServer"]["fromDisplayName"], "${IDENTITY_BRAND_NAME}")
-        # AJA-1062: the value comes from PRODUCT_NAME in backend/brand.env. Examples hold a placeholder.
+        # AJA-1062: the value comes from PRODUCT_NAME in brand.env. Examples hold a placeholder.
         self.assertEqual(self.dev_env["IDENTITY_BRAND_NAME"], "<PRODUCT_NAME>")
         self.assertEqual(self.prod_env["IDENTITY_BRAND_NAME"], "<PRODUCT_NAME>")
         brand = _env_values(DIRECTORY.parents[1] / "brand.env")

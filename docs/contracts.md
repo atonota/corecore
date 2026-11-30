@@ -57,6 +57,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `site-tenant1-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `identity-sync` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
+| `press-invite-preview` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `agent-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `mobile-app` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | `ATONOTA_MOBILE_REDIRECT_URI` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
@@ -71,6 +72,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 - Yeni kiracı için aynı biçimi kullanın. Örneğin `site-kiraci2` yazın.
 - Her kiracının iki istemcisi vardır. `site-<kiracı>` yalnız tarayıcı girişi içindir. Servis hesabı kapalıdır ve isteğe bağlı servis kapsamı taşımaz. `site-<kiracı>-service` yalnız servis hesabıdır. Tarayıcı akışı kapalıdır. Kiracının iki istemcisi içinde `aud-identity-sync` kapsamını yalnız servis istemcisi isteyebilir. Böylece tarayıcı girişi servis hedefli belirteç alamaz. Press'teki `press` ve `press-service` ayrımı da böyledir.
 - `site-ops` operasyon sitesinin istemcisidir (G-77). Çalışan oturum sınırlarını kullanır: 1 saat boşta kalma ve 24 saat toplam süre.
+- `press-invite-preview` Press'in davet önizleme istemcisidir (AJA-3546). Press davet önizlemesini bu istemciyle ister. Hesap silme isteği `press-service` ile kalır. identity-sync bir istemciyi tek listeye koyar. Bu yüzden Press'in iki ayrı servis istemcisi vardır. İstemcinin tarayıcı akışı kapalıdır. Tek hedef kapsamı `aud-identity-sync` olur.
 - `agent-service` yapay zekâ aracı servisinin istemcisidir (G-77, G-148). Kiracı ayarındaki `ai_agent_audience` değeri bu adı taşır. İstemcinin tarayıcı akışı ve isteğe bağlı hedef kapsamı yoktur.
 - `ops-bff` bu turda yoktur.
 
@@ -82,7 +84,7 @@ Hedef kapsamı, belirtece tek bir `aud` değeri ekleyen isteğe bağlı kapsamd�
 | --- | --- | --- |
 | `aud-site-tenant1` | `site-tenant1` | `identity-sync`, `press-service`, `mobile-app` |
 | `aud-press` | `press` | `identity-sync` |
-| `aud-identity-sync` | `identity-sync` | Kiracı sitelerinin servis istemcileri ve `press-service`. Örnek: `site-tenant1-service` |
+| `aud-identity-sync` | `identity-sync` | Kiracı sitelerinin servis istemcileri, `press-service` ve `press-invite-preview`. Örnek: `site-tenant1-service` |
 
 - Bu kapsamlar varsayılan değildir. İstekte `scope` ile istenir.
 - Servisler her uygulama isteği için tek hedef kapsamı ister. Keycloak birleşik kapsam isteğinde birden çok hedef verebilir. Alıcı, birden çok hedef taşıyan belirteci `wrong_audience` ile reddeder. Ayrı yönetim belirteci aşağıdaki kurala uyar.
@@ -456,7 +458,7 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - Kullanıcı Keycloak'ta kapatılınca ya da silinince Press kullanıcıyı da kapatır. Kullanıcının Press API anahtarları geçersiz olur.
 - Misafir istek sınırı istemcinin gerçek adresine bağlıdır. Üretimdeki ara sunucu `X-Forwarded-For` başlığının üzerine yazar. Ara sunucu ayarı depoda durur.
 
-### Operatör ve personel girişi (O-72)
+### Operatör ve personel girişi (O-75)
 
 SA-1, SA-2 ve SA-3 için mevcut Keycloak dönüş uçları kullanılır.
 Yeni hesap açılmaz. Önceden bağlı kimlik gerekir.

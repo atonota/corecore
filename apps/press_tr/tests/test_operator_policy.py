@@ -1,6 +1,7 @@
 """SA-1/SA-2 acceptance: individual actors, closed service roles and financial writes."""
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -227,8 +228,11 @@ class OperatorPolicyTest(TestCase):
 			hooks["auth_hooks"].index("press_tr.press_identity.operators.guard_request"),
 			hooks["auth_hooks"].index("press_tr.press_identity.financial_policy.guard_request"),
 		)
-		self.assertNotIn("Invoice", hooks["doc_events"])
-		self.assertNotIn("Balance Transaction", hooks["doc_events"])
+		# No identity hook refuses financial saves. Press's internal billing must keep writing.
+		# The G-10 exchange rate hook on Invoice validate only fills the rate (AJA-3453).
+		for doctype in ["Invoice", "Balance Transaction"]:
+			handlers = json.dumps(hooks["doc_events"].get(doctype, {}))
+			self.assertNotIn("press_tr.press_identity", handlers)
 		self.assertIn("press_tr.press_identity.operators.install_permissions", hooks["after_install"])
 		self.assertIn("press_tr.press_identity.operators.install_permissions", hooks["after_migrate"])
 

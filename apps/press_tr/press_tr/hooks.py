@@ -85,13 +85,16 @@ required_apps = ["press"]
 # before_install = "press_tr.install.before_install"
 # AJA-421: the setup step opens the "Recovery Reviewer" role only when it is missing.
 # The role is not a fixture: Frappe rewrites every fixture on each migrate (AJA-857).
+# G-10: the read-only Invoice fields keep the Turkish lira rate of the invoice day.
 after_install = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.press_identity.operators.install_permissions",
+	"press_tr.invoice_schema.sync_invoice_fields",
 ]
 after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.press_identity.operators.install_permissions",
+	"press_tr.invoice_schema.sync_invoice_fields",
 ]
 
 # Uninstallation
@@ -299,6 +302,8 @@ doc_events = {
 	},
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
 	"Site": {"validate": "press_tr.backup_keys.validate_site_keys"},
+	# G-10: an issued invoice keeps the Turkish lira rate of its day.
+	"Invoice": {"validate": "press_tr.exchange_rates.set_invoice_rate"},
 }
 extend_doctype_class = {"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"]}
 
@@ -306,3 +311,24 @@ extend_doctype_class = {"Account Request": ["press_tr.press_identity.accounts.Ac
 scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
 
 ai_write_closed_doctypes = ["PTR Identity Link", "PTR Keycloak Session", "PTR Exchange Rate"]
+
+fixtures = [
+	{
+		"dt": "Site Config Key",
+		"filters": [
+			[
+				"key",
+				"in",
+				[
+					"backup_encryption_key",
+					"encryption_key",
+					"host_name",
+					"keycloak_client_secret",
+					"mail_password",
+					"plan_limit",
+					"server_script_enabled",
+				],
+			],
+		],
+	},
+]
