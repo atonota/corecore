@@ -1,20 +1,35 @@
 """Tests for scripts/standards-copy-check.py (Kapı 4b, AJA-1344, AJA-1561).
 
 Each test builds a throwaway repository and a throwaway shared folder in a
-temporary directory, then runs the gate as a subprocess. Exit codes:
-0 = all copies equal, 1 = a finding, 2 = the gate could not finish.
+temporary directory, then calls the gate's main() in this process. The
+tests start no subprocess, so the Bandit approval list does not grow
+(AJA-4112). Exit codes: 0 = all copies equal, 1 = a finding, 2 = the gate
+could not finish.
 """
+import contextlib
+import importlib.util
+import io
 import json
 from pathlib import Path
 import shutil
-import subprocess
-import sys
 import tempfile
+import types
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "standards-copy-check.py"
 NOT_RULES = ["README.md", "KARARLAR.md", "kopyalar.json"]
+
+
+def load_gate():
+    # The file name has dashes, so a plain import statement cannot load it.
+    spec = importlib.util.spec_from_file_location("standards_copy_check", SCRIPT)
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    return gate
+
+
+GATE = load_gate()
 
 
 class CopyCheckTests(unittest.TestCase):
@@ -49,10 +64,13 @@ class CopyCheckTests(unittest.TestCase):
         (self.std / "kopyalar.json").write_text(text, encoding="utf-8")
 
     def run_gate(self, copies=None):
-        return subprocess.run(
-            [sys.executable, "-I", str(SCRIPT), "--root", str(self.repo),
-             "--copies", str(copies or self.copies)],
-            capture_output=True, text=True,
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            returncode = GATE.main(
+                ["--root", str(self.repo), "--copies", str(copies or self.copies)]
+            )
+        return types.SimpleNamespace(
+            returncode=returncode, stdout=stdout.getvalue(), stderr=stderr.getvalue()
         )
 
     def assertExit(self, gate_run, code, needle=None):
