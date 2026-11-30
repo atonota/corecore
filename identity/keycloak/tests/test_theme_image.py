@@ -90,6 +90,7 @@ class ThemeImageFileTest(unittest.TestCase):
 
 FAKE_DOCKER = """#!/bin/sh
 [ -n "$FAKE_DOCKER_LOG" ] && echo "$*" >> "$FAKE_DOCKER_LOG"
+[ "$1" = "--context" ] && shift 2
 case "$1" in
   build)
     while [ $# -gt 0 ]; do
@@ -113,6 +114,23 @@ exit "${FAKE_UNZIP_CODE:-0}"
 """
 
 
+CONTEXT_VARS = ("CI", "DOCKER_CONTEXT", "FS_COLIMA_PROFILE")
+
+
+def _without_context(call: str) -> str:
+    parts = call.split(" ")
+    return " ".join(parts[2:]) if parts[:1] == ["--context"] else call
+
+
+def _docker_calls(**env):
+    """Runs the check and returns the outcome and every docker call as logged."""
+    with tempfile.TemporaryDirectory() as log_dir:
+        log = Path(log_dir) / "docker.log"
+        outcome = _run_check(FAKE_DOCKER_LOG=str(log), FAKE_UNZIP_LIST="META-INF/keycloak-themes.json", **env)
+        calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    return outcome, calls
+
+
 def _run_check(**env):
     """Runs the check script with fake docker and unzip commands first on PATH."""
     with tempfile.TemporaryDirectory() as bin_dir:
@@ -120,7 +138,9 @@ def _run_check(**env):
             path = Path(bin_dir) / name
             path.write_text(body, encoding="utf-8")
             path.chmod(path.stat().st_mode | stat.S_IEXEC)
-        merged = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", **env}
+        # The context choice reads these; the host or CI values must not leak into a test.
+        base = {k: v for k, v in os.environ.items() if k not in CONTEXT_VARS}
+        merged = {**base, "PATH": f"{bin_dir}:{os.environ['PATH']}", **env}
         return subprocess.run(
             [str(CHECK_SCRIPT)], env=merged, capture_output=True, text=True, timeout=60, check=False
         )
@@ -154,7 +174,7 @@ class CheckScriptBehaviourTest(unittest.TestCase):
             log = Path(log_dir) / "docker.log"
             outcome = _run_check(FAKE_DOCKER_LOG=str(log), FAKE_UNZIP_LIST="META-INF/keycloak-themes.json")
             self.assertEqual(outcome.returncode, 0, outcome.stderr)
-            calls = log.read_text(encoding="utf-8").splitlines()
+            calls = [_without_context(c) for c in log.read_text(encoding="utf-8").splitlines()]
         build = [c for c in calls if c.startswith("build ")]
         self.assertEqual(len(build), 1)
         self.assertIn("--iidfile", build[0])
@@ -172,6 +192,34 @@ class CheckScriptBehaviourTest(unittest.TestCase):
     def test_fails_when_a_build_tool_is_found(self):
         outcome = _run_check(FAKE_TOOL_CODE="0", FAKE_UNZIP_LIST="x")
         self.assertNotEqual(outcome.returncode, 0)
+
+
+class CheckScriptContextTest(unittest.TestCase):
+    """AGENTS.md container rule: local docker calls name the Colima context, never the active one."""
+
+    def _assert_every_call_uses(self, context: str, **env):
+        outcome, calls = _docker_calls(**env)
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+        self.assertTrue(calls)
+        for call in calls:
+            self.assertTrue(call.startswith(f"--context {context} "), call)
+
+    def test_local_default_is_the_colima_factory_context(self):
+        self._assert_every_call_uses("colima-factory")
+
+    def test_default_profile_selects_the_colima_context(self):
+        self._assert_every_call_uses("colima", FS_COLIMA_PROFILE="default")
+
+    def test_unknown_profile_stops_before_any_docker_call(self):
+        outcome, calls = _docker_calls(FS_COLIMA_PROFILE="other")
+        self.assertEqual(outcome.returncode, 2)
+        self.assertEqual(calls, [])
+
+    def test_explicit_docker_context_wins(self):
+        self._assert_every_call_uses("my-ctx", DOCKER_CONTEXT="my-ctx", FS_COLIMA_PROFILE="default")
+
+    def test_ci_keeps_its_own_docker_engine(self):
+        self._assert_every_call_uses("default", CI="true")
 
 
 if __name__ == "__main__":

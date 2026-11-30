@@ -1,7 +1,21 @@
 #!/usr/bin/env bash
 # AJA-4522: builds the "prod" image and proves that the theme archive is inside it and that no
 # build tool is. Colima or Docker Engine must run. Usage: bin/check-theme-image.sh [image-tag]
+# Docker context: DOCKER_CONTEXT if set; "default" under CI; else the Colima profile from
+# FS_COLIMA_PROFILE (factory -> colima-factory, default -> colima), like dev/bin/compose.
 set -euo pipefail
+if [ -n "${DOCKER_CONTEXT:-}" ]; then
+  CONTEXT="$DOCKER_CONTEXT"
+elif [ "${CI:-}" = "true" ]; then
+  CONTEXT=default
+else
+  case "${FS_COLIMA_PROFILE:-factory}" in
+    factory) CONTEXT=colima-factory ;;
+    default) CONTEXT=colima ;;
+    *) echo "FS_COLIMA_PROFILE must be factory or default." >&2; exit 2 ;;
+  esac
+fi
+docker() { command docker --context "$CONTEXT" "$@"; }
 cd "$(dirname "$0")/.."
 TAG="${1:-atonota-keycloak-theme-check}"
 JAR=keycloak-theme-atonota.jar
