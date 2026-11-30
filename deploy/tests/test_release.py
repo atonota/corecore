@@ -79,8 +79,8 @@ class EnvironmentFiles(unittest.TestCase):
     def test_identity_hosts_are_not_under_the_platform_domain(self):
         # The old O-51 login form under the platform base gets no alias or redirect (AJA-4396, section 3.5).
         for name, settings in release.load_environments().items():
-            for value in settings.values():
-                self.assertNotIn(OLD_LOGIN_PREFIX, value, name)
+            for host in settings.values():
+                self.assertNotIn(OLD_LOGIN_PREFIX, host, name)
 
     def test_jenkins_host_stays_on_the_platform_domain(self):
         # Platform hosts do not move with the identity domain (AJA-4396, section 4).
