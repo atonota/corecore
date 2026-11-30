@@ -190,14 +190,14 @@ iyzico üç kimlik kullanır.
 Akış şöyledir:
 
 1. Kullanıcı ödeme düğmesine basar. İstemci `Idempotency-Key` gönderir.
-2. Sunucu bir "Iyzico Payment Record" açar. Kaydın adı `conversationId` olur. Anahtar kaydın `idempotency_key` sütununa girer.
+2. Sunucu bir "PTR Iyzico Payment Record" açar. Kaydın adı `conversationId` olur. Anahtar kaydın `idempotency_key` sütununa girer.
 3. Sunucu ödeme kaydını iyzico'yu çağırmadan önce kalıcı yapar. Dış çağrı açık bir veritabanı işleminin içinde yapılmaz.
 4. Sunucu iyzico'dan formu ister. Gelen `token` değerini aynı kayda yazar.
 5. Aynı anahtarla ikinci istek gelebilir. Sunucu ödeme kaydını `idempotency_key` ile bulur. Yeni kayıt açmaz.
 6. Kayıtta `token` varsa sunucu aynı formu döner.
 7. Kayıtta `token` yoksa ilk çağrının yanıtı kaybolmuştur. Sunucu formu aynı `conversationId` ile yeniden ister.
 8. iyzico bildirimi gönderir. Sunucu önce imzayı denetler.
-9. Sunucu bildirimi "Iyzico Webhook Log" kaydına yazar. `iyziReferenceCode` bu kayıtta tekildir. Kayıtta `processed` adlı bir alan vardır.
+9. Sunucu bildirimi "PTR Iyzico Webhook Log" kaydına yazar. `iyziReferenceCode` bu kayıtta tekildir. Kayıtta `processed` adlı bir alan vardır.
 10. Aynı `iyziReferenceCode` ikinci kez gelebilir. Kayıt `processed` ise sunucu 200 kodu döner ve işi yinelemez. Kayıt `processed` değilse sunucu işi yeniden dener.
 11. Sunucu ödeme kaydını `token` ile bulur. `conversationId` uyuşmazsa bildirimi reddeder.
 12. Sunucu ödemenin durumunu iyzico'dan kendisi sorar.

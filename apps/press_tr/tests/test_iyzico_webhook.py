@@ -25,8 +25,8 @@ CONF = {
 	"iyzico_base_url": BASE_URL,
 }
 KEY = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
-PAYMENT = "Iyzico Payment Record"
-WEBHOOK = "Iyzico Webhook Log"
+PAYMENT = "PTR Iyzico Payment Record"
+WEBHOOK = "PTR Iyzico Webhook Log"
 
 
 def sign(body, secret=CONF["iyzico_secret_key"]):
@@ -127,7 +127,7 @@ class TwoTabsLostAnswer(IyzicoCase):
 		form = self.checkout()
 		self.assertEqual(len(self.payments()), 1)
 		self.assertEqual(self.server.count(FakeIyzico.INITIALIZE), 2)
-		initialize = [body for path, body, _ in self.server.calls if path == FakeIyzico.INITIALIZE]
+		initialize = [body for path, body, _headers in self.server.calls if path == FakeIyzico.INITIALIZE]
 		self.assertEqual(initialize[0]["conversationId"], initialize[1]["conversationId"])
 
 		# The first tab retries too. It gets the same form, iyzico is not called again.

@@ -17,6 +17,8 @@ from unittest.mock import patch
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 11, 30, 14, 0, 0)
+# Unique indexes the real DocTypes declare. The name is always unique.
+UNIQUE_INDEXES = {"PTR Iyzico Payment Record": (("team", "idempotency_key"), ("token",))}
 
 
 class Rejected(Exception):
@@ -69,9 +71,6 @@ class AfterCommit:
 class FakeFrappe:
 	"""Holds the records and builds a ``frappe`` module that reads and writes them."""
 
-	# Unique indexes the real DocTypes declare. The name is always unique.
-	UNIQUE = {"Iyzico Payment Record": (("team", "idempotency_key"), ("token",))}
-
 	def __init__(self, conf):
 		self.records = {"Team": {"team-a": {"user": "owner@example.test"}}}
 		self.committed = copy.deepcopy(self.records)
@@ -117,7 +116,7 @@ class FakeFrappe:
 		rows = self.records.setdefault(doctype, {})
 		if values["name"] in rows:
 			raise FakeDuplicateEntryError(values["name"])
-		for fields in self.UNIQUE.get(doctype, ()):
+		for fields in UNIQUE_INDEXES.get(doctype, ()):
 			key = tuple(values.get(field) for field in fields)
 			if None in key:
 				continue
@@ -145,8 +144,8 @@ class FakeFrappe:
 			return None
 		return row.get(field)
 
-	def set_value(self, doctype, name, field, value):
-		self.records[doctype][name][field] = value
+	def set_value(self, doctype, name, field, new_value):
+		self.records[doctype][name][field] = new_value
 
 	def commit(self):
 		self.committed = copy.deepcopy(self.records)
@@ -225,9 +224,9 @@ class FakeIyzico:
 		self.payment_status = "SUCCESS"
 		self.counter = 0
 
-	def post(self, url, data=None, headers=None, **_kwargs):
+	def post(self, url, headers=None, **options):
 		path = url.removeprefix(self.base_url)
-		body = json.loads(data)
+		body = json.loads(options["data"])
 		self.calls.append((path, body, headers or {}))
 		if path == self.INITIALIZE:
 			self.counter += 1
