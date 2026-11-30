@@ -67,7 +67,6 @@ _RESOLVE_PATH = re.compile(r"^/v1/operations/([A-Za-z0-9_-]{1,128})/resolve$")
 RESOLVE_ROUTE = "/v1/operations/{operation_id}/resolve"
 # A finished trial request is remembered this long, so Press can repeat it safely (G-79).
 TRIAL_RESULT_KEEP_SECONDS = 86400
-TRIAL_CLIENT_ID = "press"
 # The platform list holds no personal data and may be kept for a short time (AJA-459).
 LOGIN_PROVIDER_CACHE_SECONDS = 30.0
 
@@ -517,7 +516,7 @@ class _Api:
             if user is None:
                 subject = keycloak.create_trial_user(email)
                 status = "created"
-            elif user.get("enabled") is True and user.get("emailVerified") is False:
+            elif self._is_open_trial_account(user):
                 subject = str(user["id"])
                 status = "resent"
             else:
@@ -527,7 +526,7 @@ class _Api:
                 keycloak.send_execute_actions_email(
                     subject,
                     TRIAL_ACTIONS,
-                    client_id=TRIAL_CLIENT_ID if redirect else None,
+                    client_id=self._settings.trial_client_id if redirect else None,
                     redirect_uri=redirect or None,
                     lifespan=self._settings.trial_link_lifespan,
                 )
@@ -537,6 +536,19 @@ class _Api:
         store.record_trial_signup(request_id, status, keep_seconds=TRIAL_RESULT_KEEP_SECONDS)
         self._audit_trial(azp, request_id, email_digest, status)
         return 200, {"status": status, "request_id": request_id}
+
+    def _is_open_trial_account(self, user: Mapping[str, object]) -> bool:
+        """An account the trial flow may have opened: enabled, unverified, and not set up yet.
+
+        An invited account is unverified too. Its invitation link asks for a one-time code as
+        well, so a trial link would skip that step. A member of an Organization, or an account
+        with any credential, gets nothing.
+        """
+        if user.get("enabled") is not True or user.get("emailVerified") is not False:
+            return False
+        subject = str(user["id"])
+        keycloak = self._app.keycloak
+        return not keycloak.list_user_organizations(subject) and not keycloak.list_credentials(subject)
 
     @staticmethod
     def _audit_trial(azp: str, request_id: str, email_digest: str, outcome: str) -> None:

@@ -951,11 +951,12 @@ paths:
         The email of this user is not verified. Keycloak applies the user profile rules, so a disposable domain is refused.
         Then the service asks Keycloak to send an `execute-actions-email` message with `VERIFY_EMAIL` and `UPDATE_PASSWORD`.
         The request always gives `lifespan`. The default is 3600 seconds, set by `IDENTITY_SYNC_TRIAL_LINK_LIFESPAN`.
-        When `IDENTITY_SYNC_TRIAL_REDIRECT_URI` is set, the request also gives `client_id=press` and that `redirect_uri`.
+        When `IDENTITY_SYNC_TRIAL_REDIRECT_URI` is set, the request also gives that `redirect_uri` and the Press client from `IDENTITY_SYNC_TRIAL_CLIENT_ID`. The default client is `press`.
 
         An existing account is never changed.
-        An enabled account with an unverified email only gets the link again. The status is `resent`.
-        A verified or disabled account gets nothing. The status is `skipped`.
+        An enabled account with an unverified email, no Organization and no credential only gets the link again. The status is `resent`.
+        Any other account gets nothing. The status is `skipped`.
+        For example, an invited account is a member of an Organization. Its invitation link also asks for a one-time code, so a trial link would skip that step.
         Press shows the same answer to the person in every case. So the person does not learn whether an account exists.
 
         This endpoint does not pass the approval layer. The approval is the email owner opening the link.
@@ -967,7 +968,7 @@ paths:
 
         The body carries only `email` and `request_id`. Any other field gets 400.
         A repeated `request_id` does no work again. The service returns the first result for one day.
-        A failed request is not remembered, so Press can send it again.
+        A failed request is not remembered, so Press can send it again. Press tries again after 502, 503 and 504.
         The log names the request and a keyed digest of the email. It never names the address.
       x-durum: uygulandi
       x-yikici: false
@@ -1742,7 +1743,7 @@ components:
           description: |
             `created` shows that a new account was opened and its link was sent.
             `resent` shows that an unverified account got the link again.
-            `skipped` shows that a verified or disabled account exists. Nothing was sent.
+            `skipped` shows that another account exists, for example a verified, disabled or invited one. Nothing was sent.
             Press does not show this value to the person.
         request_id:
           $ref: "#/components/schemas/ResourceId"

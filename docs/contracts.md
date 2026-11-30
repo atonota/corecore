@@ -628,7 +628,7 @@ Deneme ucunun istisnası yalnız şu koşullarla geçerlidir:
 3. Gövde yalnız `email` ve `request_id` alanlarını alır. Başka alan gelirse servis 400 döner.
 4. Aynı `request_id` ikinci kez gelirse servis işi tekrar yapmaz. Servis ilk sonucu döner.
 5. Uç yeni hesaba rol, grup ve Organization üyeliği vermez. Uç parola da koymaz.
-6. Uç var olan hesabı değiştirmez. Yalnız doğrulanmamış hesaba bağlantıyı yeniden gönderir.
+6. Uç var olan hesabı değiştirmez. Yalnız doğrulanmamış hesaba bağlantıyı yeniden gönderir. Bu hesabın Organization üyeliği ve kimlik bilgisi olmamalıdır. Örneğin davet edilen hesap bağlantı almaz.
 7. Uç yapay zekâ katmanında araç olarak bildirilmez. Sözleşmede `x-ai-tool: false` yazar.
 8. Servis her çağrıyı günlüğe yazar. Günlükte açık e-posta durmaz. Günlükte anahtarlı özet durur.
 9. `execute-actions-email` isteği `lifespan` değerini her zaman açıkça verir. Varsayılan değer 3600 saniyedir.

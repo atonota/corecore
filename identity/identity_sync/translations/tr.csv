@@ -31,11 +31,11 @@ The names of the steps that finished with definite success in this call.,Bu ça�
 ",identity_sync.openapi.yaml: components.schemas.AccountDeletionResult.properties.status.description
 "`created` shows that a new account was opened and its link was sent.
 `resent` shows that an unverified account got the link again.
-`skipped` shows that a verified or disabled account exists. Nothing was sent.
+`skipped` shows that another account exists, for example a verified, disabled or invited one. Nothing was sent.
 Press does not show this value to the person.
 ","`created` yeni hesabın açıldığını ve bağlantısının gönderildiğini söyler.
 `resent` doğrulanmamış hesabın bağlantıyı yeniden aldığını söyler.
-`skipped` doğrulanmış ya da kapalı bir hesabın var olduğunu söyler. Hiçbir şey gönderilmedi.
+`skipped` başka bir hesabın var olduğunu söyler. Örneğin hesap doğrulanmış, kapalı ya da davet edilmiş olabilir. Hiçbir şey gönderilmedi.
 Press bu değeri kişiye göstermez.
 ",identity_sync.openapi.yaml: components.schemas.TrialSignupResult.properties.status.description
 "The id of the approval record in the approval layer.
@@ -1461,11 +1461,12 @@ If the address is unknown, the service creates a user without a password, role, 
 The email of this user is not verified. Keycloak applies the user profile rules, so a disposable domain is refused.
 Then the service asks Keycloak to send an `execute-actions-email` message with `VERIFY_EMAIL` and `UPDATE_PASSWORD`.
 The request always gives `lifespan`. The default is 3600 seconds, set by `IDENTITY_SYNC_TRIAL_LINK_LIFESPAN`.
-When `IDENTITY_SYNC_TRIAL_REDIRECT_URI` is set, the request also gives `client_id=press` and that `redirect_uri`.
+When `IDENTITY_SYNC_TRIAL_REDIRECT_URI` is set, the request also gives that `redirect_uri` and the Press client from `IDENTITY_SYNC_TRIAL_CLIENT_ID`. The default client is `press`.
 
 An existing account is never changed.
-An enabled account with an unverified email only gets the link again. The status is `resent`.
-A verified or disabled account gets nothing. The status is `skipped`.
+An enabled account with an unverified email, no Organization and no credential only gets the link again. The status is `resent`.
+Any other account gets nothing. The status is `skipped`.
+For example, an invited account is a member of an Organization. Its invitation link also asks for a one-time code, so a trial link would skip that step.
 Press shows the same answer to the person in every case. So the person does not learn whether an account exists.
 
 This endpoint does not pass the approval layer. The approval is the email owner opening the link.
@@ -1477,7 +1478,7 @@ The endpoint is not an AI tool. Only the Press background job calls it.
 
 The body carries only `email` and `request_id`. Any other field gets 400.
 A repeated `request_id` does no work again. The service returns the first result for one day.
-A failed request is not remembered, so Press can send it again.
+A failed request is not remembered, so Press can send it again. Press tries again after 502, 503 and 504.
 The log names the request and a keyed digest of the email. It never names the address.
 ","Kaynak G-79 gereksinimi, AJA-3547 işindeki tasarım ve AJA-3554 işindeki karardır.
 Keycloak kayıt sayfası kapalıdır. Oturumu olmayan kişi Press'ten deneme ister.
@@ -1488,11 +1489,12 @@ Adres yoksa servis bir kullanıcı açar. Kullanıcının parolası, rolü, grub
 Kullanıcının e-postası doğrulanmamıştır. Keycloak kullanıcı profili kurallarını uygular. Bu yüzden geçici e-posta alan adı reddedilir.
 Sonra servis Keycloak'tan bir `execute-actions-email` iletisi ister. İletide `VERIFY_EMAIL` ve `UPDATE_PASSWORD` adımları vardır.
 İstek `lifespan` değerini her zaman verir. Varsayılan değer 3600 saniyedir. Değeri `IDENTITY_SYNC_TRIAL_LINK_LIFESPAN` ayarı verir.
-`IDENTITY_SYNC_TRIAL_REDIRECT_URI` ayarı doluysa istek `client_id=press` değerini ve bu `redirect_uri` değerini de verir.
+`IDENTITY_SYNC_TRIAL_REDIRECT_URI` ayarı doluysa istek bu `redirect_uri` değerini de verir. İstek Press istemcisini de verir. İstemciyi `IDENTITY_SYNC_TRIAL_CLIENT_ID` ayarı verir. Varsayılan istemci `press` olur.
 
 Servis var olan hesabı hiç değiştirmez.
-E-postası doğrulanmamış açık hesap yalnız bağlantıyı yeniden alır. Durum `resent` olur.
-Doğrulanmış ya da kapalı hesap hiçbir şey almaz. Durum `skipped` olur.
+E-postası doğrulanmamış açık hesap yalnız bağlantıyı yeniden alır. Bu hesabın Organization üyeliği ve kimlik bilgisi olmamalıdır. Durum `resent` olur.
+Öteki hesaplar hiçbir şey almaz. Durum `skipped` olur.
+Örneğin davet edilen hesap bir Organization üyesidir. Davet bağlantısı tek kullanımlık kod da ister. Deneme bağlantısı bu adımı atlatırdı.
 Press kişiye her durumda aynı yanıtı gösterir. Böylece kişi bir hesabın var olup olmadığını öğrenmez.
 
 Bu uç onay katmanından geçmez. Onay, e-posta sahibinin bağlantıyı açmasıdır.
@@ -1504,7 +1506,7 @@ Uç bir yapay zekâ aracı değildir. Ucu yalnız Press'in arka plan işi çağ�
 
 Gövde yalnız `email` ve `request_id` alanlarını taşır. Başka alan gelirse yanıt 400 olur.
 Aynı `request_id` ikinci kez gelirse servis işi tekrar yapmaz. Servis bir gün boyunca ilk sonucu döner.
-Başarısız istek saklanmaz. Böylece Press isteği yeniden gönderebilir.
+Başarısız istek saklanmaz. Böylece Press isteği yeniden gönderebilir. Press 502, 503 ve 504 yanıtından sonra yeniden dener.
 Günlük isteği ve e-postanın anahtarlı özetini yazar. Günlük adresi hiç yazmaz.
 ",identity_sync.openapi.yaml: paths./v1/trial-signups.post.description
 "The account was created, the link was sent again, or nothing was needed.","Hesap açıldı, bağlantı yeniden gönderildi ya da iş gerekmedi.",identity_sync.openapi.yaml: paths./v1/trial-signups.post.responses.200.description

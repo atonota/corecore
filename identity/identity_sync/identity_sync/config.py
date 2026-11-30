@@ -81,6 +81,8 @@ class Settings:
     trial_link_lifespan: int = DEFAULT_TRIAL_LINK_LIFESPAN
     # Where Keycloak sends the person after the link. Empty means Keycloak shows its own page.
     trial_redirect_uri: str = ""
+    # The Press browser client the link returns to. It must equal `keycloak_client_id` of Press.
+    trial_client_id: str = "press"
 
     @property
     def staff_azp(self) -> frozenset[str]:
@@ -251,6 +253,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         deletion_azp=deletion_azp,
         trial_azp=trial_azp,
         trial_link_lifespan=trial_link_lifespan,
+        trial_client_id=get("TRIAL_CLIENT_ID", "press"),
         trial_redirect_uri=_url(f"{PREFIX}TRIAL_REDIRECT_URI", trial_redirect) + "/" if trial_redirect else "",
         lock_timeout=lock_timeout,
         rate_limit=rate_limit,

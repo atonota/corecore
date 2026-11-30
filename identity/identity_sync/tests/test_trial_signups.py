@@ -92,7 +92,7 @@ class TrialSignupTest(ServerCase):
         query = email.query
         # Condition 9 and the PO decision: the link lives one hour.
         self.assertEqual(query["lifespan"], ["3600"])
-        self.assertEqual(query["client_id"], ["press"])
+        self.assertEqual(query["client_id"], [self.stack.settings.trial_client_id])
         self.assertEqual(query["redirect_uri"], ["https://press.example.test/trial/devam/"])
 
         # Condition 8: the log names the call with a keyed digest, never the email.
@@ -116,6 +116,20 @@ class TrialSignupTest(ServerCase):
         ])
         query = self.emails()[0].query
         self.assertEqual(query["lifespan"], ["3600"])
+
+    def test_invited_or_set_up_account_gets_no_trial_link(self) -> None:
+        # Review finding 3: an invited user is unverified too. A trial link would skip the
+        # CONFIGURE_TOTP step of the invitation. A member of an Organization or an account with a
+        # credential gets nothing.
+        kc = self.stack.keycloak
+        invited = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        kc.add_user(keycloak_user(subject=invited, email="davetli@example.test", verified=False),
+                    [kc.add_organization("33333333-3333-4333-8333-333333333333", "tenant1")])
+        self.assertEqual(self.request(email="davetli@example.test"), (200, {"status": "skipped", "request_id": REQUEST_ID}))
+        kc.add_credential(UNVERIFIED_ID, "password")
+        status, body = self.post_json(PATH, {"email": "bekleyen@example.test", "request_id": "r-9"}, PRESS_TOKEN)
+        self.assertEqual((status, body), (200, {"status": "skipped", "request_id": "r-9"}))
+        self.assertEqual(self.keycloak_writes(), [])
 
     def test_verified_account_gets_nothing(self) -> None:
         status, body = self.request(email="ayse@example.test")
@@ -180,6 +194,14 @@ class TrialSignupTest(ServerCase):
         self.assertEqual(self.keycloak_writes(), [])
 
 
+class TrialClientSettingTest(TrialSignupTest):
+    stack_settings = {**TrialSignupTest.stack_settings, "trial_client_id": "press-tr"}
+
+    def test_the_link_names_the_configured_press_client(self) -> None:
+        self.request()
+        self.assertEqual(self.emails()[0].query["client_id"], ["press-tr"])
+
+
 class TrialLinkWithoutRedirectTest(ServerCase):
     def test_link_lifespan_is_given_even_without_a_redirect(self) -> None:
         kc = self.stack.keycloak
@@ -204,6 +226,8 @@ class TrialConfigTest(unittest.TestCase):
 
         self.assertEqual(settings.trial_azp, frozenset({"press-service"}))
         self.assertEqual(settings.trial_link_lifespan, 3600)
+        self.assertEqual(settings.trial_client_id, "press")
+        self.assertEqual(load_settings({**self.ENV, "IDENTITY_SYNC_TRIAL_CLIENT_ID": "press-tr"}).trial_client_id, "press-tr")
         # The trial client may also stay in the deletion list (decision AJA-3554, item 2).
         self.assertEqual(settings.deletion_azp, frozenset({"press-service"}))
 

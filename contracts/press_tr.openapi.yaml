@@ -505,7 +505,7 @@ paths:
         "429":
           description: The IP address sent more than 5 requests in one hour.
         "503":
-          description: The privacy notice is not configured, so trial sign-up is closed.
+          description: The privacy notice or the trial key is not configured, or the request could not be kept. Trial sign-up is closed for this request.
   /api/method/press_tr.api.trial.start:
     post:
       operationId: startTrial

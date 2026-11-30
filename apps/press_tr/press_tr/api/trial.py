@@ -15,7 +15,6 @@ from press_tr.press_identity.trial_signup import finish_pending, request_trial_s
 MAX_PRODUCT_LENGTH = 140
 MAX_EMAIL_LENGTH = 254
 SIGNUP_FIELDS = {"cmd", "email", "product", "consent"}
-CONSENT_VALUES = (True, 1, "1", "true")
 
 
 def redact_email(endpoint):
@@ -46,7 +45,8 @@ def request_signup(email: str, product: str, consent=None) -> dict[str, bool]:
 	if not frappe.conf.press_trial_privacy_notice_url:
 		# Consent needs the privacy notice. Without its address the trial form is closed.
 		raise ServiceUnavailable(_("Trial sign-up is not open yet.", context="press_tr"))
-	if consent not in CONSENT_VALUES:
+	# The contract allows only `true`. The page sends JSON, so the value is a real boolean.
+	if consent is not True:
 		frappe.throw(_("Accept the privacy notice to continue.", context="press_tr"), frappe.ValidationError)
 	address = _address(email)
 	reject_disposable(address)

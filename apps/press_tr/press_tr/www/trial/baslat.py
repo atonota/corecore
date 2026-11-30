@@ -13,7 +13,7 @@ def get_context(context):
 	context.no_cache = 1
 	if frappe.session.user == "Guest":
 		frappe.local.flags.redirect_location = "/trial/devam/"
-		raise frappe.Redirect
+		raise frappe.Redirect(302)
 	human_identity()
 	context.title = _("Start your trial", context="press_tr")
 	context.product = pending_product(frappe.session.user)

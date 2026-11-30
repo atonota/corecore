@@ -210,10 +210,9 @@ The person accepted the privacy notice shown on the trial page.,Kişi deneme say
 The request carries a field that is not in the schema.,İstek şemada olmayan bir alan taşıyor.,press_tr.openapi
 "The address is malformed or disposable, or the privacy notice was not accepted. The answer looks only at the text and the domain, never at accounts.",Adres bozuk ya da geçicidir. Ya da aydınlatma metni onaylanmadı. Yanıt yalnız metne ve alan adına bakar. Yanıt hesaplara hiç bakmaz.,press_tr.openapi
 The IP address sent more than 5 requests in one hour.,IP adresi bir saatte 5 istekten fazla gönderdi.,press_tr.openapi
-"The privacy notice is not configured, so trial sign-up is closed.",Aydınlatma metni ayarlanmadı. Bu yüzden deneme kaydı kapalıdır.,press_tr.openapi
+"The privacy notice or the trial key is not configured, or the request could not be kept. Trial sign-up is closed for this request.",Aydınlatma metni ya da deneme anahtarı ayarlanmadı. Ya da istek saklanamadı. Bu istek için deneme kaydı kapalıdır.,press_tr.openapi
 Check your email address and accept the privacy notice.,E-posta adresinizi denetleyin ve aydınlatma metnini onaylayın.,press_tr
 Email address,E-posta adresi,press_tr
-Go to your dashboard,Panelinize gidin,press_tr
 I read the privacy notice.,Aydınlatma metnini okudum.,press_tr
 Product,Ürün,press_tr
 Read the privacy notice,Aydınlatma metnini okuyun,press_tr
@@ -233,3 +232,5 @@ Write your email address and choose a product. We send you a link to set your pa
 You have no open trial request.,Açık bir deneme isteğiniz yok.,press_tr
 Your email address is verified.,E-posta adresiniz doğrulandı.,press_tr
 Your trial product:,Deneme ürününüz:,press_tr
+Your trial is being prepared.,Denemeniz hazırlanıyor.,press_tr
+Ask for a new trial,Yeni deneme isteyin,press_tr

@@ -67,6 +67,9 @@ class FakeCache:
 	def expire(self, key, seconds):
 		self.expiry[key] = seconds
 
+	def ttl(self, key):
+		return self.expiry.get(key, -1)
+
 	def setex(self, key, seconds, stored):
 		self.values[key] = stored
 		self.expiry[key] = seconds
@@ -160,7 +163,8 @@ class RequestSignupEndpointTest(unittest.TestCase):
 		self.request.assert_not_called()
 
 	def test_consent_is_required(self):
-		for consent in (False, None, "", "no", 0):
+		# The contract allows only `true`.
+		for consent in (False, None, "", "no", 0, 1, "1", "true"):
 			with self.subTest(consent=consent), self.assertRaises(frappe.ValidationError):
 				self.call(self.valid(consent=consent))
 
@@ -251,13 +255,46 @@ class TrialSignupRecordTest(unittest.TestCase):
 			facade.conf.press_trial_signup_hmac_key = "another-key-0123456789"
 			self.assertNotEqual(first, self.module.email_digest("yeni@example.test"))
 
-	def test_digest_needs_a_key(self):
+	def test_digest_needs_its_own_key(self):
+		# Review finding 9: a fallback key could change later, and deletion would miss old records.
 		facade = _facade()
 		facade.conf.press_trial_signup_hmac_key = None
-		facade.conf.press_anonymization_hmac_key = None
-		facade.conf.encryption_key = None
-		with patch.object(self.module, "frappe", facade), self.assertRaises(ServiceUnavailable):
-			self.module.email_digest("yeni@example.test")
+		facade.conf.press_anonymization_hmac_key = "another-key-0123456789"
+		facade.conf.encryption_key = "frappe-key-0123456789"
+		with patch.object(self.module, "frappe", facade):
+			with self.assertRaises(ServiceUnavailable):
+				self.module.email_digest("yeni@example.test")
+			# Without the key no trial record can exist, so the readers have nothing to find.
+			self.assertIsNone(self.module.pending_product("yeni@example.test"))
+			self.module.finish_pending("yeni@example.test", "erp")
+			self.module.forget("yeni@example.test")
+		facade.get_all.assert_not_called()
+		facade.db.delete.assert_not_called()
+
+	def test_a_counter_without_expiry_gets_one(self):
+		# Review finding 5: if the first expire was lost, the next request sets it.
+		facade = _facade()
+		self.run_request(facade)
+		key = next(key for key in facade.cache.values if ":trial-email:" in key)
+		del facade.cache.expiry[key]
+		self.run_request(facade)
+		self.assertEqual(facade.cache.expiry[key], 3600)
+
+	def test_request_removes_records_past_their_time(self):
+		# Review finding 9: old records do not stay. No scheduled job is needed.
+		facade = _facade()
+		self.run_request(facade)
+		facade.db.delete.assert_called_once_with("PTR Trial Signup", {"expires_at": ("<", NOW)})
+
+	def test_unexpected_error_hides_the_address(self):
+		# Review finding 1: Frappe writes the variables of every frame into the Error Log.
+		facade = _facade()
+		facade.get_doc.side_effect = RuntimeError("database down")
+		with patch.object(self.module, "frappe", facade), self.assertRaises(ServiceUnavailable) as caught:
+			self.module.request_trial_signup("yeni@example.test", "erp")
+		self.assertIsNone(caught.exception.__cause__)
+		self.assertTrue(caught.exception.__suppress_context__)
+		self.assertNotIn("yeni@example.test", str(facade.logger.return_value.warning.call_args_list))
 
 	def test_one_address_gets_at_most_three_links_in_one_hour(self):
 		# PO decision: 3 links per email in one hour. The counter key is the digest.
@@ -284,11 +321,13 @@ class TrialSignupRecordTest(unittest.TestCase):
 		day_key = next(key for key in facade.cache.values if ":trial-day:" in key)
 		self.assertEqual(facade.cache.expiry[day_key], 86400)
 
-		facade = _facade(conf={})
-		facade.conf.press_trial_signup_daily_limit = 2
-		for index in range(4):
-			self.run_request(facade, email=f"kisi{index}@example.test")
-		self.assertEqual(len(facade.inserted), 2)
+		for limit, expected in ((2, 2), ("2", 2), (0, 0), (-1, 0), ("yanlis", 0)):
+			with self.subTest(limit=limit):
+				facade = _facade()
+				facade.conf.press_trial_signup_daily_limit = limit
+				for index in range(4):
+					self.run_request(facade, email=f"kisi{index}@example.test")
+				self.assertEqual(len(facade.inserted), expected)
 
 
 class TrialSignupJobTest(unittest.TestCase):
@@ -297,7 +336,7 @@ class TrialSignupJobTest(unittest.TestCase):
 
 		self.module = trial_signup
 
-	def run_job(self, facade, response=None, *, cached="yeni@example.test", error=None):
+	def run_job(self, facade, response=None, *, cached="yeni@example.test", error=None, token_error=None):
 		if cached is not None:
 			facade.cache.setex(facade.cache.make_key("press_tr:trial-signup:trial-1"), 3600, cached)
 		post = Mock(return_value=response or SimpleNamespace(status_code=200, json=lambda: {"status": "created", "request_id": "trial-1"}))
@@ -307,8 +346,12 @@ class TrialSignupJobTest(unittest.TestCase):
 			patch.object(self.module, "frappe", facade),
 			patch.object(self.module, "service_token", return_value="service-token") as token,
 			patch.object(self.module.requests, "post", post),
+			patch.object(self.module.time, "sleep") as sleep,
 		):
+			if token_error is not None:
+				token.side_effect = token_error
 			self.module.send_trial_signup("trial-1")
+		self.sleeps = sleep.call_args_list
 		return post, token
 
 	def test_job_asks_identity_sync_and_forgets_the_address(self):
@@ -340,6 +383,36 @@ class TrialSignupJobTest(unittest.TestCase):
 				facade.db.set_value.assert_called_once_with("PTR Trial Signup", "trial-1", "link_status", "Failed")
 				logged = str(facade.logger.return_value.warning.call_args_list)
 				self.assertNotIn("yeni@example.test", logged)
+				# Review finding 4: the address leaves the cache on every final outcome.
+				self.assertEqual(facade.cache.values, {})
+
+	def test_short_failures_are_tried_again(self):
+		# Review finding 4: identity-sync answers 503 while it is busy. The same request id is safe.
+		facade = _facade()
+		busy = SimpleNamespace(status_code=503, json=lambda: {"error": "busy"})
+		done = SimpleNamespace(status_code=200, json=lambda: {"status": "created", "request_id": "trial-1"})
+		post = Mock(side_effect=[busy, done])
+		facade.cache.setex(facade.cache.make_key("press_tr:trial-signup:trial-1"), 3600, "yeni@example.test")
+		with (
+			patch.object(self.module, "frappe", facade),
+			patch.object(self.module, "service_token", return_value="t"),
+			patch.object(self.module.requests, "post", post),
+			patch.object(self.module.time, "sleep") as sleep,
+		):
+			self.module.send_trial_signup("trial-1")
+		self.assertEqual(post.call_count, 2)
+		self.assertEqual(sleep.call_count, 1)
+		facade.db.set_value.assert_called_once_with("PTR Trial Signup", "trial-1", "link_status", "Sent")
+
+	def test_any_error_in_the_job_is_caught_without_the_address(self):
+		# Review finding 1: an uncaught error would put the job variables into the Error Log.
+		facade = _facade()
+		post, _token = self.run_job(facade, token_error=frappe.PermissionError("token yeni@example.test"))
+		post.assert_not_called()
+		self.assertEqual(len(self.sleeps), 2)
+		facade.db.set_value.assert_called_once_with("PTR Trial Signup", "trial-1", "link_status", "Failed")
+		self.assertNotIn("yeni@example.test", str(facade.logger.return_value.warning.call_args_list))
+		self.assertEqual(facade.cache.values, {})
 
 	def test_job_without_the_cached_address_does_nothing_but_mark_the_record(self):
 		facade = _facade()
