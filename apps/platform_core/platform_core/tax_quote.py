@@ -104,7 +104,7 @@ def _tax_line(
 	status, reason = rule["status"], rule["reason"]
 	if status not in KNOWN_TAX or reason not in REASONS[status]:
 		raise ValueError(f"rule has a wrong status or reason: {status} {reason}")
-	if status == "reverse_charge" and not buyer_tax_id:
+	if status == "reverse_charge" and not (buyer_tax_id or "").strip():
 		return {**out, **_status("not_calculated", "TAX_MISSING_TAX_ID")}
 
 	tax = Decimal("0.00")
@@ -132,9 +132,14 @@ def quote(
 	"""Return a quote result that follows the tax result contract. Writes nothing."""
 	del language  # The language never decides the tax (contracts/tax-result.md).
 	country = (billing_country or "").strip().upper()
-	if len(country) != 2 or not country.isalpha():
-		# The contract needs a billing country on every result.
-		raise ValueError("billing country is required")
+	if not (country.isascii() and country.isalpha() and len(country) == 2):
+		# The contract needs two capital ASCII letters on every result.
+		raise ValueError("billing country must be two capital ASCII letters")
+	if not (
+		isinstance(currency, str) and currency.isascii() and currency.isalpha()
+		and currency.isupper() and len(currency) == 3
+	):
+		raise ValueError("currency must be three capital ASCII letters")
 	if not lines:
 		raise ValueError("a quote needs at least one line")
 

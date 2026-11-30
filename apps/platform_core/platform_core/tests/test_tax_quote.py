@@ -187,6 +187,31 @@ class TaxQuoteTest(unittest.TestCase):
 		self.assertEqual(quote_result["lines"][0]["tax_status"], "not_calculated")
 		self.assertEqual(quote_result["lines"][0]["reason_code"], "TAX_MISSING_TAX_ID")
 
+	def test_blank_buyer_tax_id_counts_as_missing(self):
+		for blank in ("", "   ", "\t\n"):
+			with self.subTest(blank=repr(blank)):
+				quote_result = self.run_quote([{**LINE_A, "tax_class": "b2b"}], buyer_tax_id=blank)
+				line = quote_result["lines"][0]
+				self.assertEqual(line["tax_status"], "not_calculated")
+				self.assertEqual(line["reason_code"], "TAX_MISSING_TAX_ID")
+				self.assertIsNone(line["tax"])
+
+	def test_buyer_tax_id_is_trimmed_before_the_check(self):
+		quote_result = self.run_quote([{**LINE_A, "tax_class": "b2b"}], buyer_tax_id="  DE123  ")
+		self.assertEqual(quote_result["lines"][0]["tax_status"], "reverse_charge")
+
+	def test_country_must_be_two_ascii_capital_letters(self):
+		for bad in ("ÜÜ", "Z", "ZZZ", "Z1", ""):
+			with self.subTest(country=bad):
+				with self.assertRaises(ValueError):
+					self.run_quote([LINE_A], country=bad)
+
+	def test_currency_must_be_three_ascii_capital_letters(self):
+		for bad in ("eur", "EU", "EURO", "ÜÜÜ", "E1R", "", " EUR"):
+			with self.subTest(currency=bad):
+				with self.assertRaises(ValueError):
+					quote([LINE_A], billing_country="ZZ", currency=bad, discount="0", rules=RULES)
+
 	def test_rule_service_down_is_not_zero(self):
 		quote_result = quote([LINE_A], billing_country="ZZ", currency="EUR", discount="0", rules=None)
 		validate(quote_result, SCHEMA)
