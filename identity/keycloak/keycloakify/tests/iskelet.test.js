@@ -14,7 +14,7 @@ function listArchive(archivePath) {
     try {
         return execFileSync("unzip", ["-Z1", archivePath], { encoding: "utf8" }).split("\n").filter(Boolean);
     } catch (error) {
-        if (error.code !== "ENOENT") throw hata;
+        if (error.code !== "ENOENT") throw error;
         return execFileSync("jar", ["tf", archivePath], { encoding: "utf8" }).split("\n").filter(Boolean);
     }
 }
