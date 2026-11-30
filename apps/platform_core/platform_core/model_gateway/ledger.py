@@ -27,10 +27,12 @@ def money_as_text(table, field):
 	return Cast(table[field], "CHAR").as_(field)
 
 
-def _usage(filters):
+def _usage(filters, *, ignore_permissions=True):
 	log = frappe.qb.DocType("PLT AI Usage Log")
 	fields = [
 		"name",
+		"user",
+		"account",
 		"input_tokens",
 		"output_tokens",
 		"usage_known",
@@ -44,7 +46,12 @@ def _usage(filters):
 	]
 	while True:
 		page = frappe.qb.get_query(
-			"PLT AI Usage Log", filters=filters, fields=fields, order_by="name asc", limit=USAGE_PAGE_SIZE
+			"PLT AI Usage Log",
+			filters=filters,
+			fields=fields,
+			order_by="name asc",
+			limit=USAGE_PAGE_SIZE,
+			ignore_permissions=ignore_permissions,
 		).run(as_dict=True)
 		yield from page
 		if len(page) < USAGE_PAGE_SIZE:

@@ -12,6 +12,7 @@ import frappe
 from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
+from platform_core import conversation
 from platform_core.model_gateway import adapters, ledger, policy, routing
 from platform_core.model_gateway.policy import Denied
 
@@ -448,7 +449,7 @@ def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None):
 	request = policy.parse(messages, tools, schema, limit)
 	route, targets = route_targets(route)
 	# Only a completion belongs to a conversation. A manager's test call never does.
-	session = policy.session_id()
+	session = conversation.session_id()
 	try:
 		return _dispatch(route, targets, request, deadline, tag, session=session)
 	except RedisError:

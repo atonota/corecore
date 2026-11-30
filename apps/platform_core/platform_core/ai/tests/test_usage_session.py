@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 
 import frappe
 
+from platform_core import conversation
 from platform_core.ai import access
 from platform_core.model_gateway import api as gateway_api
 
@@ -24,7 +25,7 @@ def request_with(header):
 		request=object(),
 		get_request_header=lambda name: header if name == access.CONVERSATION_HEADER else None,
 	)
-	return patch.object(gateway_api.policy, "frappe", fake)
+	return patch.object(conversation, "frappe", fake)
 
 
 class SharedConversationTests(unittest.TestCase):
@@ -74,7 +75,8 @@ class SharedConversationTests(unittest.TestCase):
 		return get_doc.call_args.args[0]
 
 	def test_one_helper_serves_both_modules(self):
-		self.assertIs(access.session_id, gateway_api.session_id)
+		self.assertIs(access.session_id, conversation.session_id)
+		self.assertIs(gateway_api.session_id, conversation.session_id)
 		self.assertEqual(access.CONVERSATION_HEADER, gateway_api.CONVERSATION_HEADER)
 
 	def test_tool_call_and_model_call_share_the_session_id(self):

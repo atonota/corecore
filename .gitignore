@@ -11,5 +11,17 @@
 __pycache__/
 *.pyc
 
+# Folders that the Jenkins jobs write into the root of their workspace (deploy/jenkins)
+/release/
+/source/
+/server/
+/archive/
+/resumed/
+/alpha-web/
+/web/
+
+# Playwright packages of the merge preview (e2e/bin/merge-preview)
+/node_modules/
+
 # Local Pane state and temporary test data
 /.pane/

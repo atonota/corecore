@@ -9,10 +9,9 @@ from typing import Any
 import frappe
 from frappe import _
 
+from platform_core import conversation
 from platform_core.ai import store
 from platform_core.ai.errors import CONTEXT
-from platform_core.model_gateway.api import CONVERSATION_HEADER as CONVERSATION_HEADER
-from platform_core.model_gateway.api import session_id as session_id
 
 HUMAN = "human_session"
 AGENT = "agent_token"
@@ -142,6 +141,12 @@ def _existing(proposal: str | None) -> str | None:
 def args_hash(arguments: Any) -> str:
 	text = json.dumps(arguments, sort_keys=True, default=str, ensure_ascii=False)
 	return hashlib.sha256(text.encode()).hexdigest()
+
+
+# The model gateway writes the same digest to its usage log. The helper lives only in
+# `platform_core.conversation` (G-64).
+CONVERSATION_HEADER = conversation.CONVERSATION_HEADER
+session_id = conversation.session_id
 
 
 def record(

@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from platform_core import conversation
 from platform_core.model_gateway import gateway, ledger, policy
 
 HEADER = "Mcp-Conversation-Id"
@@ -21,29 +22,29 @@ def request_with(header):
 	fake = SimpleNamespace(
 		request=object(), get_request_header=lambda name: header if name == HEADER else None
 	)
-	return patch.object(policy, "frappe", fake)
+	return patch.object(conversation, "frappe", fake)
 
 
 class ConversationDigestTests(unittest.TestCase):
 	def test_header_becomes_its_sha256_digest(self):
 		with request_with(RAW):
-			self.assertEqual(policy.session_id(), DIGEST)
+			self.assertEqual(conversation.session_id(), DIGEST)
 
 	def test_missing_header_gives_no_value(self):
 		with request_with(None):
-			self.assertIsNone(policy.session_id())
+			self.assertIsNone(conversation.session_id())
 		with request_with(""):
-			self.assertIsNone(policy.session_id())
+			self.assertIsNone(conversation.session_id())
 
 	def test_background_work_without_a_request_gives_no_value(self):
-		with patch.object(policy, "frappe", SimpleNamespace(request=None)):
-			self.assertIsNone(policy.session_id())
+		with patch.object(conversation, "frappe", SimpleNamespace(request=None)):
+			self.assertIsNone(conversation.session_id())
 
 	def test_different_conversations_get_different_values(self):
 		with request_with("conversation-1"):
-			first = policy.session_id()
+			first = conversation.session_id()
 		with request_with("conversation-2"):
-			second = policy.session_id()
+			second = conversation.session_id()
 		self.assertNotEqual(first, second)
 
 
@@ -76,7 +77,7 @@ class UsageLogSessionTests(unittest.TestCase):
 
 	def test_raw_conversation_id_reaches_no_field(self):
 		with request_with(RAW):
-			row = self._begin(session_id=policy.session_id())
+			row = self._begin(session_id=conversation.session_id())
 		self.assertNotIn(RAW, json.dumps(row, default=str))
 
 	def test_reservation_passes_the_digest_to_the_ledger(self):
