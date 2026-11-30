@@ -4,7 +4,7 @@ Bu belge AJA-101 dilimini ve AJA-176 düzeltmesini anlatır.
 Son güncelleme 24 Kasım 2026 Salı günü yapıldı.
 Gereksinim kimliği G-18 olur.
 Dal `pc/support-access-consent` adını taşır.
-Kararlar O-63 ve O-71 olur.
+Kararlar O-75 ve O-76 olur.
 
 ## Yerel kapsam
 

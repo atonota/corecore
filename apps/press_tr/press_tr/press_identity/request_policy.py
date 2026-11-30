@@ -62,7 +62,12 @@ LOCAL_IDENTITY_METHODS = (
 	"press.api.marketplace.login_via_token",
 )
 API_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
-ADMIN_METHOD = "press_tr.api.maintenance.cleanup_expired_sessions"
+# Desk methods for a System Manager. They answer only on Tailscale.
+ADMIN_METHOD = (
+	"press_tr.api.maintenance.cleanup_expired_sessions",
+	# AJA-420: a reviewer removes the old keys after an approved recovery.
+	"press_tr.api.account.remove_recovered_keys",
+)
 ACCOUNT_METHOD = "press_tr.api.account.request_deletion"
 
 
@@ -123,9 +128,9 @@ def allowed_guest_targets():
 def blocked_identity_targets():
 	local = {frappe.get_attr(name) for name in LOCAL_IDENTITY_METHODS}
 	social = {
-		value
-		for value in vars(oauth2_logins).values()
-		if callable(value) and getattr(value, "__module__", None) == oauth2_logins.__name__
+		member
+		for member in vars(oauth2_logins).values()
+		if callable(member) and getattr(member, "__module__", None) == oauth2_logins.__name__
 	}
 	return local | social
 
@@ -170,6 +175,9 @@ def reject_mismatched_command(path):
 
 
 def before_request():
+	# The Frappe website router ignores a trailing slash, so "/login/" still shows the login page.
+	# Strip it so the page rules below also catch that spelling. Press compares the raw path, so a
+	# slash spelling of a documented route stays closed (test_press_access.py covers both).
 	path = frappe.request.path.rstrip("/")
 	reject_mismatched_command(path)
 	if path == ACCOUNT_DELETION_PAGE:
@@ -198,7 +206,7 @@ def before_request():
 	routes = {prefix + name for prefix in API_PREFIXES for name in GUEST_METHODS}
 	routes.update(
 		f"/api/method/{name}"
-		for name in (*SERVICE_PARAMETERS, *MACHINE_METHODS, *SUPPORT_METHODS, ADMIN_METHOD, ACCOUNT_METHOD)
+		for name in (*SERVICE_PARAMETERS, *MACHINE_METHODS, *SUPPORT_METHODS, *ADMIN_METHOD, ACCOUNT_METHOD)
 	)
 	if path in routes and path not in ALLOWED_PATHS:
 		ALLOWED_PATHS.append(path)

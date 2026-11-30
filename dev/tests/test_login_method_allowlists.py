@@ -92,9 +92,10 @@ EXPECTED = {
     "platform_core.api.identity.set_enabled": SERVICE,
     "platform_core.api.identity.change_email": SERVICE,
     "platform_core.api.identity.anonymize_user": SERVICE,
-    # The tenant admin panel invites users and assigns Role Profiles (G-98, AJA-791).
+    # The tenant admin panel invites users, reads and assigns Role Profiles (G-98, AJA-791, AJA-913).
     "platform_core.api.identity.invite_user": PANEL,
     "platform_core.api.identity.set_user_role_profiles": PANEL,
+    "platform_core.api.identity.get_user_role_profiles": PANEL,
     # Reseller endpoints (G-169, G-170). The reseller panel lists, reads and requests customers.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,
@@ -111,12 +112,14 @@ EXPECTED = {
     "press_tr.api.keycloak_backchannel_logout": GUEST,
     "press_tr.api.account.request_deletion": PANEL,
     "press_tr.api.account.request_recovery": GUEST,
+    # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
+    "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,
     "press_tr.api.identity.remove_team_member": SERVICE,
     "press_tr.api.identity.anonymize_user": SERVICE,
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
-    # Support consent on Press (G-18, O-63). The support module checks the role and the owner.
+    # Support consent on Press (G-18, O-75). The support module checks the role and the owner.
     "press_tr.api.support.request_access": SUPPORT,
     "press_tr.api.support.approve_access": SUPPORT,
     "press_tr.api.support.revoke_access": SUPPORT,

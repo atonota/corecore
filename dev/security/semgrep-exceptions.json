@@ -23,6 +23,7 @@
     "backend/apps/press_tr/press_tr/press_identity/machine_routes.py",
     "backend/apps/press_tr/press_tr/press_identity/oidc.py",
     "backend/apps/press_tr/press_tr/press_identity/recovery.py",
+    "backend/apps/press_tr/press_tr/press_identity/recovery_keys.py",
     "backend/apps/press_tr/press_tr/press_identity/request_policy.py",
     "backend/apps/press_tr/press_tr/press_identity/service.py",
     "backend/apps/press_tr/press_tr/press_identity/sessions.py",
@@ -37,7 +38,7 @@
     "backend/libs/oidc_verify/src/oidc_verify/jwks.py",
     "backend/libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "7dbdbfeac2499cb8d506d4f8483939318ccf6031b808586fe8815172ec9ea606",
+  "sha256": "d1756a58d3cf9278afede5eac9b7977f1186cb609c9653a63f414690414f47fe",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -54,7 +55,7 @@
     {
       "rule": "frappe-missing-permission",
       "path": "backend/apps/press_tr/press_tr/api/account.py",
-      "line": 21,
+      "line": 22,
       "reason": "Uses the current browser session, checks CSRF, and requires fresh reauthentication for deletion."
     },
     {
@@ -156,19 +157,25 @@
     {
       "rule": "frappe-missing-permission",
       "path": "backend/apps/press_tr/press_tr/api/account.py",
-      "line": 49,
+      "line": 50,
       "reason": "Guest recovery request is POST-only and rate limited, rejects extra fields and non-text input, gives the same answer for every address and only queues one background job. The request never looks up the account."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "backend/apps/press_tr/press_tr/api/account.py",
+      "line": 63,
+      "reason": "Desk-only reviewer step after an approved recovery (AJA-420). It requires a browser session without token or impersonation, checks CSRF and rejects extra fields. The caller must hold the Recovery Reviewer role itself, so Administrator and a System Manager without the role are refused before any record is read (AJA-1139). The caller also needs write permission on PTR Recovery Review and must not be the account owner. Only an Approved or Removal Failed record reaches identity-sync, under a row lock."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "backend/apps/press_tr/press_tr/press_identity/recovery.py",
-      "line": 43,
+      "line": 53,
       "reason": "The background job runs as Guest, who cannot create records, so it inserts one Open review only for an existing identity link with no open review. The controller freezes the record and a non-owner reviewer decides."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "backend/apps/press_tr/press_tr/press_identity/recovery.py",
-      "line": 88,
+      "line": 101,
       "reason": "Runs only from the after_install and after_migrate hooks, not from any request. It inserts the fixed Recovery Reviewer role only when the role is missing and never changes an existing role (AJA-421)."
     },
     {
@@ -187,8 +194,8 @@
   "additionalReviews": [
     {
       "scope": "backend/apps/platform_core/platform_core",
-      "sha256": "6586b5efbf69e2804315ff49780ca964f7bae981d95b165fe68a3c27f3cd8357",
-      "reviewNote": "Digest refreshed again on 27 November 2026 (AJA-1620) for the G-18 tenant support session: api/auth.py gains start_support_session, hooks.py rechecks the support user, identity/support_session.py and its tests are new. No existing finding line changed. Digest refreshed on 27 November 2026 (AJA-1283). Since 92f8c277 four files changed: api/atonota_login.py, hooks.py, identity/atonota/decision_api.py and identity/atonota/verification_api.py. Each change replaces the product name with `atonota_login` in a comment, a docstring or the TASK_MARK text. No code path, permission check or finding line changed. All 36 findings were re-reviewed and stay approved. Digest refreshed on 27 November 2026 (AJA-1629, independent security review of metafrappe/backend PR 4, G-160). Of the reviewed files only identity/atonota/decision_api.py changed: membership evidence now comes from an active PLT Organization Membership record instead of User.user_type, and the module docstring is shorter. The ToDo insert with ignore_permissions is unchanged and moved from line 108 to line 105. No permission check was removed. All 36 findings were re-reviewed and stay approved.",
+      "sha256": "6db0da3e2e91a4ffd5f349c9d3a27c460922b2863eae4011762a209c74088a05",
+      "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3599): main was merged into the G-18 support session branch (metafrappe/backend PR 10). Notes from both sides follow. Branch: Digest refreshed again on 27 November 2026 (AJA-1620) for the G-18 tenant support session: api/auth.py gains start_support_session, hooks.py rechecks the support user, identity/support_session.py and its tests are new. No existing finding line changed. Digest refreshed on 27 November 2026 (AJA-1283). Since 92f8c277 four files changed: api/atonota_login.py, hooks.py, identity/atonota/decision_api.py and identity/atonota/verification_api.py. Each change replaces the product name with `atonota_login` in a comment, a docstring or the TASK_MARK text. No code path, permission check or finding line changed. All 36 findings were re-reviewed and stay approved. Digest refreshed on 27 November 2026 (AJA-1629, independent security review of metafrappe/backend PR 4, G-160). Of the reviewed files only identity/atonota/decision_api.py changed: membership evidence now comes from an active PLT Organization Membership record instead of User.user_type, and the module docstring is shorter. The ToDo insert with ignore_permissions is unchanged and moved from line 108 to line 105. No permission check was removed. All 36 findings were re-reviewed and stay approved. Main: Digest refreshed on 28 November 2026 (AJA-2327). Since 9de63aad the G-98 read endpoint get_user_role_profiles was added: api/identity.py, api/test_identity.py, hooks.py, identity/user_admin.py and identity/tests/test_user_admin.py changed. The new endpoint is approved at identity.py line 133; invite_user moved from line 133 to line 143. Its first step require_manager allows only System Manager, Administrator and Tenant Admin, the target must be a user of this tenant, and only user, role_profiles and roles are returned. Tenant Admin gets no level 1 right on User. On 29 November 2026 (AJA-2939) tenant_user began to return the stored user name, so the read endpoint answers with the stored name; the approved save in identity/user_admin.py moved from line 123 to line 127, and a comment in api/identity.py now says three endpoints. No permission check changed. All findings were re-reviewed and stay approved. On 29 November 2026 (AJA-3080) main b16b26d8 was merged into this branch. Main had changed identity/atonota/decision_api.py (AJA-1629: membership evidence comes from an active PLT Organization Membership record, the ToDo insert with ignore_permissions moved from line 108 to line 105) and added app module, organization membership, sign-in policy and enterprise sync code with no new Semgrep finding. A pinned Semgrep 1.186.0 scan of the merged tree found 59 findings; every one matches an approved entry and no approved entry is unused. The parentfield change from 071057ad is not part of this branch. Waiting for SecOps approval.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -290,6 +297,12 @@
           "rule": "frappe-missing-permission",
           "path": "backend/apps/platform_core/platform_core/api/identity.py",
           "line": 133,
+          "reason": "Refuses unknown fields, then delegates to user_admin.get_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer. Only the role profile and role names are returned, no other User field (AJA-913)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "backend/apps/platform_core/platform_core/api/identity.py",
+          "line": 143,
           "reason": "Refuses unknown fields, then delegates to user_admin.invite_user, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The organization comes from site config, and identity-sync checks it is the caller's own. A run needs the digest of its preview. A per-user rate_limit of 20 requests in 600 seconds stops invitation floods (AJA-890)."
         },
         {
@@ -361,7 +374,7 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "backend/apps/platform_core/platform_core/identity/user_admin.py",
-          "line": 123,
+          "line": 127,
           "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer) and a check that the chosen Role Profiles hold no protected or desk role (G-98). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
         },
         {

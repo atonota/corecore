@@ -13,6 +13,8 @@ from hrms_tr.users import APPROVER_PROFILES, EMPLOYEE_ROLE, HRMS_TR_ROLES, NATIV
 RULE_FIXTURE = "03_access_rule.json"
 OWNED_POLICY_FIXTURES = (RULE_FIXTURE, "04_property_setter.json", "05_custom_docperm.json")
 USER_BATCH_SIZE = 100
+# G-64: the change tracking setters of HRMS TR belong to its module (AJA-3164).
+AUDIT_CLEANUP = "platform_core.setup.audited_doctypes.remove"
 
 
 def fixture_rows(filename):
@@ -220,6 +222,13 @@ def after_uninstall():
 	remove_policy_fixtures(frappe.local.hrms_tr_uninstall_policy)
 
 
+def remove_audited_setters():
+	"""Remove the change tracking setters of HRMS TR. Frappe also deletes them with the module."""
+	if "hrms_tr" in frappe.get_installed_apps():
+		return
+	frappe.get_attr(AUDIT_CLEANUP)("hrms_tr")
+
+
 def remove_policy_fixtures(keys=None):
 	"""Remove owned permissions after a real uninstall; retries are safe."""
 	if "hrms_tr" in frappe.get_installed_apps():
@@ -227,6 +236,7 @@ def remove_policy_fixtures(keys=None):
 	for doctype, name in policy_fixture_keys() if keys is None else keys:
 		if frappe.db.exists("DocType", doctype) and frappe.db.exists(doctype, name):
 			frappe.delete_doc(doctype, name)
+	remove_audited_setters()
 	# The framework commits app removal before after_uninstall and does not commit again.
 	frappe.db.commit()
 	frappe.clear_cache(doctype=DOCTYPE)
