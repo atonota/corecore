@@ -4386,5 +4386,14 @@
     "reason": "The test starts git from the developer's PATH for a read-only git ls-files. The arguments are fixed.",
     "owner": "security-tooling",
     "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B105",
+    "file": "backend/identity/keycloak/tests/test_press_invite_preview.py",
+    "code": "SECRET = \"ATONOTA_PRESS_INVITE_PREVIEW_SECRET\"",
+    "statementSha256": "ef6daa3394bd05098237b759f0bcb67eaf0420de8b023435d948b26bfee0eb4f",
+    "reason": "The string is the name of an environment variable, not a credential. The test checks that the realm, env examples and compose file refer to this variable name.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-28"
   }
 ]
