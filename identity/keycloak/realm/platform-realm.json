@@ -686,7 +686,7 @@
     },
     {
       "name": "aud-identity-sync",
-      "description": "Adds only the identity-sync audience to the token. Not a default scope; request it with scope. Only tenant service clients and press-service may request it.",
+      "description": "Adds only the identity-sync audience to the token. Not a default scope; request it with scope. Only tenant service clients, press-service and press-invite-preview may request it.",
       "protocol": "openid-connect",
       "attributes": {
         "include.in.token.scope": "false",

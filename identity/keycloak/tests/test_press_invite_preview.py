@@ -51,6 +51,10 @@ class PressInvitePreviewClientTest(unittest.TestCase):
         self.assertEqual(client["optionalClientScopes"], ["aud-identity-sync"])
         self.assertEqual(set(client["defaultClientScopes"]), {"roles", "service_account", "basic"})
 
+    def test_audience_scope_description_names_the_client(self):
+        scopes = {scope["name"]: scope for scope in read_realm()["clientScopes"]}
+        self.assertIn(CLIENT, scopes["aud-identity-sync"]["description"])
+
     def test_client_is_not_a_tenant_client(self):
         # identity-sync refuses a `site-` client in the preview list.
         self.assertFalse(CLIENT.startswith("site-"))
