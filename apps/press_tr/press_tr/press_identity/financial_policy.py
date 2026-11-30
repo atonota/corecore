@@ -131,6 +131,38 @@ def parsed(payload, depth: int):
 	return payload
 
 
+class DocumentFields(dict):
+	"""The fields of one document. Keys such as data or doc are field values, not parameters."""
+
+
+# AJA-3485: Frappe 16 frappe/api/v1.py and v2.py build the route's document from the body.
+REST_DOCUMENT_METHODS = frozenset(
+	{
+		("frappe.api.v1", "create_doc"),
+		("frappe.api.v1", "update_doc"),
+		("frappe.api.v2", "create_doc"),
+		("frappe.api.v2", "update_doc"),
+	}
+)
+
+
+def rest_body(module: str, name: str, arguments, payload):
+	"""Returns the body as document fields when a REST call writes the route's document."""
+	if (module, name) not in REST_DOCUMENT_METHODS or not isinstance(payload, dict):
+		return payload
+	if not isinstance(arguments, dict) or not isinstance(arguments.get("doctype"), str):
+		return payload
+	body = dict(payload)
+	if module == "frappe.api.v1" and body.get("data") is not None:
+		# v1 get_request_form_data reads the data parameter as the document. If it is not JSON,
+		# v1 falls back to the whole form, which the other keys already describe.
+		decoded = parsed(body["data"], 1)
+		if isinstance(decoded, dict):
+			body.pop("data")
+			body.update(decoded)
+	return DocumentFields(body)
+
+
 def is_document(payload) -> bool:
 	return isinstance(payload, dict) and any(isinstance(payload.get(key), str) for key in ("doctype", "dt"))
 
@@ -139,6 +171,8 @@ def is_parameters(payload: dict, depth: int) -> bool:
 	"""True when doc, data or args in this dict are request parameters, not document fields."""
 	# AJA-3485: the request and its wrappers carry documents in these keys. A nested document can
 	# have its own field named data or args. That value is a field value, not another document.
+	if isinstance(payload, DocumentFields):
+		return False
 	return depth == 0 or not is_document(payload)
 
 
@@ -185,6 +219,8 @@ def financial_tables() -> set[str]:
 def written_fields(payload: dict, depth: int = 0) -> dict:
 	"""Fields the request writes on this document: its own keys, set_value targets and plain bodies."""
 	fields = dict(payload)
+	if isinstance(payload, DocumentFields):
+		return fields
 	target = parsed(payload.get("fieldname"), depth + 1)
 	if isinstance(target, dict):
 		fields.update(target)
@@ -213,16 +249,20 @@ def nested_documents(payload, depth: int = 0) -> list[dict]:
 	return found
 
 
+def parameter_sources(sources: list[dict]) -> list[dict]:
+	return [source for source in sources if not isinstance(source, DocumentFields)]
+
+
 def written_types(sources: list[dict]) -> set[str]:
 	"""Document types that the request writes into link fields, such as attached_to_doctype."""
 	# AJA-3485: set_value sends the target through fieldname and value. They can come from the
 	# route or the body, so both sources are read as one request.
-	merged = {}
+	merged = DocumentFields() if any(isinstance(source, DocumentFields) for source in sources) else {}
 	for source in sources:
 		merged.update(source)
 	documents = [merged] + [
 		document
-		for source in sources
+		for source in parameter_sources(sources)
 		for key in PAYLOAD_KEYS
 		for document in nested_documents(source.get(key), 1)
 	]
@@ -290,7 +330,7 @@ def child_rows_are_financial(children: list[str], sources: list[dict]) -> bool:
 		return lambda: (dict(document), sorted(set(single_names(document))))
 
 	documents = [(request_types, request_document)]
-	for source in sources:
+	for source in parameter_sources(sources):
 		for key in PAYLOAD_KEYS:
 			for document in nested_documents(source.get(key), 1):
 				types = {
@@ -333,6 +373,7 @@ def guard_request() -> None:
 	# Other handler entry points are unrelated to arbitrary document writes.
 	if module == "frappe.handler" and name not in {"run_doc_method", "upload_file"}:
 		return
+	payload = rest_body(module, name, arguments, payload)
 	doctypes = document_types(arguments or {}) | document_types(payload)
 	# AJA-3446: the route and the body are one request. The File type can come from one source and
 	# its name from the other, so the attachment parent is resolved from both together.

@@ -250,6 +250,32 @@ class FinancialEntryTest(TestCase):
 		with self.assertRaises(PermissionError):
 			self.policy.guard_request()
 
+	def test_rest_body_is_the_fields_of_the_route_document(self):
+		# AJA-3485: a REST create or update body holds the fields of the route's document.
+		# A field named data or doc keeps its text. It is not a second document.
+		note = {"doctype": "Custom Note", "name": "fixture-note"}
+		for module, name, payload in [
+			("frappe.api.v2", "update_doc", {"data": '{"doctype": "Invoice"}'}),
+			("frappe.api.v2", "create_doc", {"doc": {"doctype": "Invoice"}, "args": '{"dt": "Invoice"}'}),
+			("frappe.api.v1", "update_doc", {"data": '{"data": "{\\"doctype\\": \\"Invoice\\"}"}'}),
+			("frappe.api.v1", "create_doc", {"data": '{"doc": {"doctype": "Balance Transaction"}}'}),
+		]:
+			with self.subTest(module=module, name=name, payload=payload):
+				self.route(module, name, note, payload)
+				self.policy.guard_request()
+		self.framework.throw.assert_not_called()
+		# Link fields in the body are still checked, in v2 and inside the v1 data body.
+		file = {"doctype": "File", "name": "fixture-file"}
+		self.framework.db.get_value.return_value = None
+		for module, payload in [
+			("frappe.api.v2", {"attached_to_doctype": "Invoice"}),
+			("frappe.api.v1", {"data": '{"attached_to_doctype": "Balance Transaction"}'}),
+		]:
+			with self.subTest(module=module, payload=payload):
+				self.route(module, "update_doc", file, payload)
+				with self.assertRaises(PermissionError):
+					self.policy.guard_request()
+
 	def test_custom_table_field_on_financial_record_is_protected(self):
 		# AJA-3485: a Custom Field adds the table. DocField does not list it, but the meta does.
 		self.table_meta({"Invoice": ["Custom Row"]})
