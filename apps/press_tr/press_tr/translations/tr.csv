@@ -171,3 +171,12 @@ Source,Kaynak,PTR Exchange Rate
 TCMB is the main source. ECB is used when TCMB fails.,Ana kaynak TCMB'dir. TCMB yanıt vermezse ECB kullanılır.,PTR Exchange Rate
 Rate,Kur,PTR Exchange Rate
 Turkish lira for one US dollar.,Bir dolar karşılığı Türk lirası.,PTR Exchange Rate
+You cannot change the invoice exchange rate.,Faturanın kurunu değiştiremezsiniz.,press_tr
+Invoice has no Turkish lira rate,Faturada Türk lirası kuru yok,press_tr
+Turkish Lira Rate,Türk Lirası Kuru,press_tr
+US dollar selling rate on the invoice day.,Fatura günündeki dolar satış kuru.,press_tr
+Turkish Lira Rate Date,Türk Lirası Kuru Tarihi,press_tr
+Turkish Lira Rate Source,Türk Lirası Kuru Kaynağı,press_tr
+Total in Turkish Lira,Türk Lirası Toplam,press_tr
+The {0} plan has missing limits: {1}.,{0} planının sınırları eksik: {1}.,press_tr
+Contact us to open an Enterprise plan.,Kurumsal plan için bize ulaşın.,press_tr
