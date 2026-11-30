@@ -319,6 +319,45 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 		self.framework.has_permission.assert_not_called()
 		self.service.assert_not_called()
 
+	def _assert_refused_before_the_service(self, doc, message):
+		with self.assertRaises(PermissionError):
+			self._call(doc)
+		self.assertEqual(self.framework.throw.call_args.args[0], message)
+		# The service call fetches the service token, so no token is requested either.
+		self.service.assert_not_called()
+		self.assertNotEqual(doc.status, "Completed")
+		self.assertIsNone(doc.completed_at)
+		doc.save.assert_not_called()
+
+	def test_approved_record_without_an_approval_time_removes_no_key(self):
+		# AJA-4334: in Frappe 16 get_datetime(None) is the current time, so newer keys would be removed too.
+		self.framework.utils.get_datetime.side_effect = lambda moment: (
+			datetime(2026, 11, 22, 8, 0, 0) if not moment else moment
+		)
+		for status in ("Approved", "Removal Failed"):
+			for reviewed_at in (None, ""):
+				with self.subTest(status=status, reviewed_at=reviewed_at):
+					self.service.reset_mock()
+					doc = self._doc(status)
+					doc.reviewed_at = reviewed_at
+					self._assert_refused_before_the_service(doc, "The approval time is missing.")
+
+	def test_approved_record_without_an_identity_link_removes_no_key(self):
+		# AJA-4334: a missing link failed on link.issuer after the service token was fetched.
+		self.link = None
+		for status in ("Approved", "Removal Failed"):
+			with self.subTest(status=status):
+				self.service.reset_mock()
+				self._assert_refused_before_the_service(self._doc(status), "The identity link is missing.")
+
+	def test_identity_link_without_issuer_or_subject_removes_no_key(self):
+		for missing in ({"issuer": None}, {"subject": ""}):
+			with self.subTest(missing=missing):
+				self.service.reset_mock()
+				self.link = SimpleNamespace(**{**vars(self.link), **missing})
+				self._assert_refused_before_the_service(self._doc("Approved"), "The identity link is missing.")
+				self.link = SimpleNamespace(issuer="https://login.example.test/realms/platform", subject="sub-1")
+
 	def test_review_name_must_be_text(self):
 		for review in ("", None, 5, ["a1b2c3d4e5"]):
 			with self.subTest(review=review), self.assertRaises(PermissionError):
