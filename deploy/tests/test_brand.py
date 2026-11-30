@@ -95,6 +95,26 @@ class BrandDeployment(unittest.TestCase):
         self.assertEqual(result.stdout, product)
         self.assertFalse(marker.exists())
 
+    def test_real_product_name_is_data_in_both_shell_readers(self):
+        # AJA-4316: the real name is lower case and holds a space.
+        product = release.load_brand()["PRODUCT_NAME"]
+        self.write_brand(product, "example.test")
+        packed = self.pack("real-name")
+        self.assertEqual(self.read_host(packed, "alpha")["PRODUCT_NAME"], product)
+        result = subprocess.run(
+            [
+                "bash",
+                "-c",
+                '. "$1"; load_env alpha; printf "%s" "$PRODUCT_NAME"',
+                "brand-test",
+                str(self.source / "bin" / "lib.sh"),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, product)
+
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose CLI is not installed")
     def test_compose_reads_display_name_without_interpolation(self):
         product = "Örnek's Login $UNSET ${UNSET} # title\\"
