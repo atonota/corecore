@@ -235,8 +235,9 @@ def handle_notification(raw, signature):
 	except frappe.DuplicateEntryError:
 		frappe.db.rollback()
 		replayed = True
-		log = frappe.get_doc(WEBHOOK_DOCTYPE, reference, for_update=True)
-		if log.processed:
+		# No lock here: the payment lock in settle_payment guards the charge, and no transaction
+		# may stay open over the iyzico query.
+		if frappe.db.get_value(WEBHOOK_DOCTYPE, reference, "processed"):
 			return {"processed": True, "replayed": True}
 	settle_payment(body["token"], body["paymentConversationId"], reference)
 	return {"processed": True, "replayed": replayed}
