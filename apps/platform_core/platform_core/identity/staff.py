@@ -82,8 +82,15 @@ def resolve_staff_user(issuer: str, claims: dict) -> str:
 	if len(users) != 1 or users[0] in {"Guest", "Administrator"}:
 		deny()
 	user = users[0]
-	linked = frappe.db.get_value("PLT Identity Link", {"issuer": issuer, "subject": claims["sub"]}, "user")
-	if linked != user:
+	# AJA-3485: a database that ignores letter case can return another link. Python compares the
+	# stored issuer, subject and user exactly, like operators.exact_link in press_tr.
+	link = frappe.db.get_value(
+		"PLT Identity Link",
+		{"issuer": issuer, "subject": claims["sub"]},
+		["user", "issuer", "subject"],
+		as_dict=True,
+	)
+	if not link or link.user != user or link.issuer != issuer or link.subject != claims["sub"]:
 		deny()
 	if frappe.db.get_value("User", user, ["enabled", "user_type"]) != (1, "System User"):
 		deny()

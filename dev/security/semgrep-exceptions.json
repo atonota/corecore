@@ -457,18 +457,18 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/staff.py",
-          "line": 98,
+          "line": 105,
           "reason": "AJA-197 and O-75: after verified OIDC, exact issuer/subject prebinding and enabled System User checks, writes only that user or its HD Agent. Role profiles and System Manager are denied. The helper restores the original flag in finally. Independently reviewed in AJA-98 and moved in AJA-2370."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/staff.py",
-          "line": 100,
+          "line": 107,
           "reason": "AJA-197 and O-75: after verified OIDC, exact issuer/subject prebinding and enabled System User checks, writes only that user or its HD Agent. Role profiles and System Manager are denied. The helper restores the original flag in finally. Independently reviewed in AJA-98 and moved in AJA-2370."
         }
       ],
-      "sha256": "7d518ca9a77f8e6acddbf3282d702a22671c20095eb76baf69efa4cc6fbd7534",
-      "reviewNote": "Added on 30 November 2026 (AJA-3485) when main was merged into PR 78. save_authorized in staff.py moved to lines 98 and 100. It still runs only after resolve_staff_user has checked the OIDC issuer and subject, the PLT Identity Link and an enabled System User, and it restores the flag in finally. A pinned Semgrep 1.186.0 scan of the merged tree found 64 findings. Every one matches an approved entry and no approved entry is unused."
+      "sha256": "a107425661e3a2e36626fce578fe96120616b51f96eec41d09507fed0f38b948",
+      "reviewNote": "Added on 30 November 2026 (AJA-3485) when main was merged into PR 78. save_authorized in staff.py moved to lines 98 and 100, and later the same day to lines 105 and 107, after resolve_staff_user began to compare the stored link letter by letter. It still runs only after resolve_staff_user has checked the OIDC issuer and subject, the PLT Identity Link and an enabled System User, and it restores the flag in finally. A pinned Semgrep 1.186.0 scan of the merged tree found 64 findings. Every one matches an approved entry and no approved entry is unused."
     }
   ]
 }

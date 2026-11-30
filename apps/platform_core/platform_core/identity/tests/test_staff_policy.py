@@ -26,8 +26,11 @@ class StaffPolicyTest(TestCase):
 			"platform_staff_helpdesk_revision": "1" * 40,
 			"platform_staff_accounts": {"support@example.test": {"issuer": ISSUER, "subject": "support-sub"}},
 		}
+		self.link_subject = "support-sub"
 		self.framework.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
-			"support@example.test" if doctype == "PLT Identity Link" else (1, "System User")
+			SimpleNamespace(user="support@example.test", issuer=ISSUER, subject=self.link_subject)
+			if doctype == "PLT Identity Link"
+			else (1, "System User")
 		)
 		self.framework.db.exists.side_effect = lambda doctype, *args, **kwargs: doctype in {"DocType", "Role"}
 		self.framework.get_installed_apps.return_value = ["frappe", "platform_core", "helpdesk"]
@@ -86,6 +89,15 @@ class StaffPolicyTest(TestCase):
 			with self.subTest(changes=changes):
 				with self.assertRaises(PermissionError):
 					self.policy.synchronize_staff("support@example.test", self.claims | changes)
+
+	def test_identity_link_must_match_letter_by_letter(self):
+		# AJA-3485: a database that ignores letter case can return another person's link.
+		self.link_subject = "SUPPORT-SUB"
+		with self.assertRaises(PermissionError):
+			self.policy.resolve_staff_user(ISSUER, self.claims)
+		with self.assertRaises(PermissionError):
+			self.policy.synchronize_staff("support@example.test", self.claims)
+		self.framework.get_doc.assert_not_called()
 
 	def test_missing_identity_link_cannot_be_created_by_email(self):
 		self.framework.db.get_value.side_effect = None
