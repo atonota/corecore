@@ -15,7 +15,9 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 
+from identity_sync import server
 from identity_sync.events import Event
 from identity_sync.server import TokenRejected, make_server
 
@@ -1703,6 +1705,51 @@ class RecoveryKeyRemovalEndpointTest(ServerCase):
         self.assertIn("operation=remove_recovery_keys", audit)
         self.assertIn("outcome=upstream_failed", audit)
         self.assertNotIn(SUBJECT, audit)
+
+    def slow_keycloak(self, pause: float) -> None:
+        """Make the credential list and the delete of the old key each answer after `pause` seconds."""
+        kc = self.stack.keycloak
+        for method, path in (
+            ("GET", f"{kc.admin}/users/{SUBJECT}/credentials"),
+            ("DELETE", f"{kc.admin}/users/{SUBJECT}/credentials/{self.old_key}"),
+        ):
+            answer = kc.routes[(method, path)]
+
+            def late(req: fakes.Recorded, answer: fakes.Route = answer) -> fakes.Reply:
+                time.sleep(pause)
+                return answer(req)
+
+            kc.on(method, path, late)
+
+    def test_keycloak_calls_share_one_total_deadline(self) -> None:
+        # AJA-1138: list, delete and logout are separate Keycloak calls. Each one is quick enough
+        # alone, but together they pass the total time. The request must stop there (AJA-2694).
+        self.slow_keycloak(0.2)
+
+        with mock.patch.object(server, "KEY_REMOVAL_BUDGET_SECONDS", 0.3):
+            with self.assertLogs("identity_sync", level="INFO") as logs:
+                started = time.monotonic()
+                reply = self.request()
+                waited = time.monotonic() - started
+
+        self.assertEqual(reply, (502, {"error": "upstream_failed"}))
+        self.assertLess(waited, 0.39)
+        # The sessions end last, so a request cut short never reaches the logout.
+        self.assertEqual(self.stack.keycloak.logged_out, [])
+        self.assertIn("outcome=upstream_failed", "\n".join(logs.output))
+
+    def test_total_deadline_is_shorter_than_the_wait_of_press(self) -> None:
+        # Press waits 30 seconds for the reply (`KEY_REMOVAL_TIMEOUT` in press_tr). The service
+        # must answer before that, or Press records `unknown` while the service still works.
+        self.assertGreater(server.KEY_REMOVAL_BUDGET_SECONDS, 0)
+        self.assertLess(server.KEY_REMOVAL_BUDGET_SECONDS, 30)
+
+    def test_quick_keycloak_is_not_cut_short(self) -> None:
+        self.slow_keycloak(0.05)
+
+        with mock.patch.object(server, "KEY_REMOVAL_BUDGET_SECONDS", 2.0):
+            self.assertEqual(self.request(), (200, {"status": "done", "removed": 1}))
+        self.assertEqual(self.stack.keycloak.logged_out, [SUBJECT])
 
     def test_user_missing_in_keycloak_counts_as_done(self) -> None:
         self.stack.keycloak.remove_user(SUBJECT)

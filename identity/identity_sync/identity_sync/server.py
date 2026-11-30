@@ -57,6 +57,9 @@ _NUMBER = re.compile(r"^[0-9]{1,7}$")
 # docs/sozlesmeler.md, section 7: a re-authentication older than this is refused.
 REAUTHENTICATION_MAX_AGE_SECONDS = 300
 CLOCK_SKEW_SECONDS = 30
+# Listing the keys, each delete and the logout are separate Keycloak calls. Together they end
+# here. Press waits 30 seconds for the reply, so the service answers first (AJA-1138, AJA-2694).
+KEY_REMOVAL_BUDGET_SECONDS = 20.0
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,189}$")
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _TIMESTAMP = re.compile(r"^[0-9]{1,12}$")
@@ -470,7 +473,9 @@ class _Api:
         if approved_at <= 0 or approved_at > now + CLOCK_SKEW_SECONDS:
             raise _BadRequest
         try:
-            removed = self._app.keycloak.remove_recovery_keys(subject, approved_at * 1000)
+            # The server handles one request at a time. A slow Keycloak must not hold the others.
+            with deadline(KEY_REMOVAL_BUDGET_SECONDS):
+                removed = self._app.keycloak.remove_recovery_keys(subject, approved_at * 1000)
         except (HttpError, TransportError):
             self._audit_key_removal(azp, review_id, "upstream_failed")
             raise
