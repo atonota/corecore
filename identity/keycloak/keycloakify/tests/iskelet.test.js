@@ -9,7 +9,7 @@ import path from "node:path";
 const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const paket = JSON.parse(readFileSync(path.join(kok, "package.json"), "utf8"));
 
-// unzip yoksa (Maven imajında yok) JDK'nin jar aracı listeyi verir.
+// Without unzip (the Maven image has none) the JDK jar tool lists the archive.
 function arsivListesi(yol) {
     try {
         return execFileSync("unzip", ["-Z1", yol], { encoding: "utf8" }).split("\n").filter(Boolean);

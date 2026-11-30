@@ -37,8 +37,8 @@ RUN --mount=type=cache,target=/root/.m2 mvn -q -B -Dkeycloak.version=${KEYCLOAK_
 
 FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION} AS keycloak-base
 
-# Giriş teması (docs/decisions/0021-keycloakify-login-screens.md, P2). Node, Maven ve JDK 21 yalnız
-# bu derleme aşamasındadır. Son imaja yalnız .jar arşivi girer. Keycloak çalışırken derleme yapılmaz.
+# Login theme (docs/decisions/0021-keycloakify-login-screens.md, P2). Node, Maven and JDK 21 exist only
+# in this build stage. Only the .jar archive enters the final image. Keycloak builds nothing while it runs.
 FROM ${NODE_IMAGE} AS node-runtime
 
 FROM ${MAVEN_IMAGE} AS theme-build
@@ -50,7 +50,7 @@ WORKDIR /theme
 COPY keycloakify/package.json keycloakify/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY keycloakify/ ./
-# Arşiv üretilir. Java sınıfı testi (G-152) arşivi okur ve derlemeyi durdurabilir.
+# The archive is built. The Java class test (G-152) reads it and can stop the build.
 RUN npm run build-keycloak-theme && npm test && npm run audit
 
 # The account theme selects this provider. Compile it with the same Keycloak jars the server uses.
