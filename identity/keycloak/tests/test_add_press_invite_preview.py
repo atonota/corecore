@@ -43,6 +43,10 @@ class FakeKeycloak:
         self.clients = {"press-service": {"id": "id-press-service", "clientId": "press-service"}}
         self.bindings = {"id-press-service": {"default": set(), "optional": {f"scope-{SCOPE}"}}}
         self.calls = []
+        # A path ending; a GET to it gets an HTML page, as from a proxy login screen.
+        self.html_for = None
+        # Settings Keycloak stores differently from the request when it creates a client.
+        self.create_overrides = {}
 
     def writes(self):
         return [call for call in self.calls if call.get_method() != "GET"]
@@ -55,6 +59,12 @@ class FakeKeycloak:
         self.bindings[client["id"]] = {"default": default, "optional": optional}
 
     def open(self, request, *, timeout):
+        if self.html_for and request.get_method() == "GET" and request.full_url.endswith(self.html_for):
+            self.calls.append(request)
+            response = MagicMock()
+            response.__enter__.return_value.status = 200
+            response.__enter__.return_value.read.return_value = b"<html><body>Sign in</body></html>"
+            return response
         parts = urlsplit(request.full_url)
         path = parts.path.removeprefix("/admin/realms/platform")
         method = request.get_method()
@@ -67,7 +77,7 @@ class FakeKeycloak:
         elif method == "POST" and path == "/clients":
             if body["clientId"] in self.clients:
                 raise HTTPError(request.full_url, 409, "Conflict", {}, BytesIO())
-            client = {**body, "id": f"id-{body['clientId']}"}
+            client = {**body, **self.create_overrides, "id": f"id-{body['clientId']}"}
             # Keycloak binds the named scopes when it creates the client.
             default = {f"scope-{name}" for name in client.pop("defaultClientScopes", [])}
             optional = {f"scope-{name}" for name in client.pop("optionalClientScopes", [])}
@@ -172,6 +182,48 @@ class AddPressInvitePreviewTest(unittest.TestCase):
         code, _, _, _ = self.run_command(server=server)
         self.assertEqual(code, 1)
         self.assertEqual(server.writes(), [])
+
+    def test_conflict_before_any_write_says_nothing_was_changed(self):
+        server = FakeKeycloak()
+        server.add_client(standardFlowEnabled=True)
+        _, _, output, _ = self.run_command(server=server)
+        self.assertIn("Nothing was changed.", output)
+
+    def test_html_reply_is_a_keycloak_error_not_a_secret_error(self):
+        server = FakeKeycloak()
+        server.html_for = "/client-scopes"
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertIn("Keycloak", output)
+        self.assertIn("not JSON", output)
+        self.assertNotIn("32 visible characters", output)
+        self.assertEqual(server.writes(), [])
+
+    def test_html_reply_after_create_names_the_created_client(self):
+        server = FakeKeycloak()
+        server.html_for = "-client-scopes"
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertIn("not JSON", output)
+        self.assertNotIn("32 visible characters", output)
+        self.assertNotIn("Nothing was changed.", output)
+        self.assertIn(f"client {CLIENT}: created", output)
+
+    def test_failure_after_create_lists_the_created_client(self):
+        server = FakeKeycloak()
+        server.create_overrides = {"standardFlowEnabled": True}
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertEqual(len(server.writes()), 1)
+        self.assertNotIn("Nothing was changed.", output)
+        self.assertIn(f"client {CLIENT}: created", output)
+
+    def test_readme_explains_hidden_prompt_and_first_install_variable(self):
+        readme = (DIRECTORY / "README.md").read_text(encoding="utf-8")
+        section = readme.split("### Mevcut realm'e `press-invite-preview` istemcisini ekleme", 1)[1]
+        step = section.split("\n2. ", 1)[1].split("\n3. ", 1)[0]
+        self.assertIn("ilk kurulum", step)
+        self.assertIn("gizli", step)
 
     def test_extra_audience_on_existing_client_is_refused(self):
         server = FakeKeycloak()
