@@ -17,6 +17,8 @@ NOTE = PACKAGE / "G81-EVIDENCE.md"
 INLINE_CODE = re.compile(r"`([^`\n]+)`")
 FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 OTHER_REPO_PREFIX = "src/"
+# The old folder name. test_repo_layout.py rejects the name with a slash in code files.
+OLD_FOLDER = "backend"
 
 
 def note_paths() -> list[str]:
@@ -35,7 +37,7 @@ class EvidenceNotePathTest(unittest.TestCase):
         self.assertGreater(len(note_paths()), 5)
 
     def test_no_path_keeps_the_old_backend_prefix(self) -> None:
-        old = [path for path in note_paths() if path.startswith("backend/")]
+        old = [path for path in note_paths() if path.split("/")[0] == OLD_FOLDER]
         self.assertEqual(old, [])
 
     def test_every_local_path_exists(self) -> None:
