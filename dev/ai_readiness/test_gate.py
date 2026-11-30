@@ -37,7 +37,7 @@ class GateTests(unittest.TestCase):
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(textwrap.dedent(content).lstrip("\n"), encoding="utf-8")
 
-    def scan(self, *rules):
+    def scan(self, *rules, distinct=False):
         result = subprocess.run(
             [sys.executable, "-B", str(GATE), "--root", str(self.root), "--json"],
             check=False,
@@ -47,7 +47,11 @@ class GateTests(unittest.TestCase):
         self.assertEqual(result.returncode, int(bool(rules)), result.stderr)
         self.assertTrue(result.stdout, result.stderr)
         violations = json.loads(result.stdout)["findings"]
-        self.assertCountEqual([item["rule"] for item in violations], rules, violations)
+        found = [violation["rule"] for violation in violations]
+        if distinct:
+            self.assertEqual(set(found), set(rules), violations)
+        else:
+            self.assertCountEqual(found, rules, violations)
         for item in violations:
             self.assertTrue(item["message"])
             self.assertFalse(Path(item["path"]).is_absolute())
@@ -214,8 +218,6 @@ class GateTests(unittest.TestCase):
         line = f'scheduler_events = {{"daily": ["{self.RATE_JOB}"]}}'
         for scheduler in (
             f'JOB = "{self.RATE_JOB}"\nscheduler_events = {{"daily": [JOB]}}',
-            f'{line}\nscheduler_events["all"] = ["press_tr.plans.sync_plans"]',
-            f'{line}\nscheduler_events["daily"].append("press_tr.plans.sync_plans")',
             f'{line}\nscheduler_events |= {{"all": ["press_tr.plans.sync_plans"]}}',
             f'{line}\n{line}',
             f'scheduler_events: dict = {{"daily": ["{self.RATE_JOB}"]}}',
@@ -224,6 +226,13 @@ class GateTests(unittest.TestCase):
             with self.subTest(scheduler=scheduler):
                 self.write_rate_hooks(scheduler)
                 self.scan("scheduler")
+        for scheduler in (
+            f'{line}\nscheduler_events["all"] = ["press_tr.plans.sync_plans"]',
+            f'{line}\nscheduler_events["daily"].append("press_tr.plans.sync_plans")',
+        ):
+            with self.subTest(scheduler=scheduler):
+                self.write_rate_hooks(scheduler)
+                self.scan("scheduler", "hook-dynamic")
 
     def test_forbidden_name_in_tracked_contents_and_paths(self):
         name = "".join(map(chr, (99, 114, 111, 110, 104, 114)))
@@ -387,8 +396,8 @@ class GateTests(unittest.TestCase):
             f"{APP}/hooks.py",
             'METHODS = []\nwebsite_user_allowed_methods = METHODS\nMETHODS.append("frappe.auth.login")',
         )
-        (finding,) = self.scan("website-user")
-        self.assertEqual(finding["line"], 2)
+        findings = {item["rule"]: item["line"] for item in self.scan("website-user", "hook-dynamic")}
+        self.assertEqual(findings, {"website-user": 2, "hook-dynamic": 3})
 
     def test_website_user_rejects_privileged_override_of_core_method(self):
         self.write(
@@ -1466,7 +1475,7 @@ class GateTests(unittest.TestCase):
         ):
             with self.subTest(syntax=syntax):
                 self.write(f"{APP}/hooks.py", syntax)
-                self.scan("hook-dynamic")
+                self.scan("hook-dynamic", distinct=True)
 
     def test_indirect_sys_module_access_is_finding(self):
         """AJA-3637: importlib and getattr reach sys.modules without the sys.modules name."""
@@ -1484,6 +1493,52 @@ class GateTests(unittest.TestCase):
             with self.subTest(syntax=syntax):
                 self.write(f"{APP}/hooks.py", syntax)
                 self.scan("hook-dynamic")
+
+    def test_exec_and_frame_scheduler_registration_is_finding(self):
+        """AJA-3758: exec, __getattribute__ and frame globals register scheduler_events in Frappe."""
+        for syntax in (
+            'exec(\'scheduler_events = {"all": ["sample_app.jobs.run"]}\')',
+            'import sys\nsys.__getattribute__("modules")[__name__].scheduler_events = '
+            '{"all": ["sample_app.jobs.run"]}',
+            'import inspect\ninspect.currentframe().f_globals["scheduler_events"] = '
+            '{"all": ["sample_app.jobs.run"]}',
+        ):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/hooks.py", syntax)
+                self.scan("hook-dynamic")
+
+    def test_hooks_allow_only_declarations(self):
+        """AJA-3758: app hooks.py is an allow list of imports and plain top-level assignments."""
+        for syntax in (
+            "print('hello')",
+            "if True:\n    app_name = 'sample_app'",
+            "def helper():\n    return 1",
+            "class Holder:\n    pass",
+            "try:\n    app_name = 'sample_app'\nexcept Exception:\n    pass",
+            "for name in ('a',):\n    pass",
+            "app_name = str('sample_app')",
+            "app_name = (lambda: 'sample_app')",
+            "holder = {}\nholder['scheduler'] = 1",
+            "holder = []\ndel holder",
+        ):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/hooks.py", syntax)
+                self.scan("hook-dynamic")
+
+    def test_plain_hooks_declarations_pass(self):
+        self.write(
+            f"{APP}/hooks.py",
+            '"""Hooks."""\nimport os\nfrom os import path\napp_name = "sample_app"\n'
+            'app_title: str = "Sample"\nrequired_apps = ["frappe"]\nrequired_apps += []\n'
+            'doc_events = {"*": {"on_update": ["sample_app.events.run"]}}\n',
+        )
+        self.scan()
+
+    def test_nested_hooks_module_is_not_an_app_hooks_file(self):
+        """A helper module named hooks.py below the package root is ordinary code."""
+        self.write(f"{APP}/access/__init__.py", "")
+        self.write(f"{APP}/access/hooks.py", "def has_permission(doc):\n    return bool(doc)\n")
+        self.scan()
 
     def test_scheduled_job_type_fixture_is_finding(self):
         """AJA-3586: a Scheduled Job Type fixture adds a scheduled job without hooks.py."""

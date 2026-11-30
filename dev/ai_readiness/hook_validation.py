@@ -101,3 +101,52 @@ def opaque_hook_lines(tree):
         and node.attr in NAMESPACE_ATTRIBUTES
         or isinstance(node, ast.Name) and node.id in modules
     }
+
+
+# AJA-3758: an app hooks.py is an allow list, not a block list. Blocking forms one by one kept
+# missing new ones (exec, __getattribute__, frame globals). Frappe reads hooks as module globals,
+# so only imports and plain name assignments with inert values may appear at the top level.
+DECLARATION_VALUE_NODES = (
+    ast.expr_context,
+    ast.Constant,
+    ast.Name,
+    ast.List,
+    ast.Tuple,
+    ast.Set,
+    ast.Dict,
+    ast.BinOp,
+    ast.UnaryOp,
+    ast.operator,
+    ast.unaryop,
+)
+
+
+def declaration_value(node):
+    return node is None or all(isinstance(child, DECLARATION_VALUE_NODES) for child in ast.walk(node))
+
+
+def declaration_statement(statement, first):
+    if isinstance(statement, ast.Import):
+        return True
+    if isinstance(statement, ast.ImportFrom):
+        return all(alias.name != "*" for alias in statement.names)
+    if isinstance(statement, ast.Expr):
+        return first and isinstance(statement.value, ast.Constant) and isinstance(statement.value.value, str)
+    if isinstance(statement, ast.Assign):
+        targets = statement.targets
+    elif isinstance(statement, (ast.AnnAssign, ast.AugAssign)):
+        targets = [statement.target]
+        if isinstance(statement, ast.AnnAssign) and not declaration_value(statement.annotation):
+            return False
+    else:
+        return False
+    return all(isinstance(target, ast.Name) for target in targets) and declaration_value(statement.value)
+
+
+def undeclared_hook_lines(tree):
+    """Top-level statements of an app hooks.py outside the declaration allow list."""
+    return {
+        statement.lineno
+        for index, statement in enumerate(tree.body)
+        if not declaration_statement(statement, index == 0)
+    }

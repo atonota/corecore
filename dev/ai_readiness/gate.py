@@ -14,7 +14,7 @@ from pathlib import Path
 from contracts import METHOD_PATH, operations
 from dependencies import FRAPPE_VERSION, dependency_checks
 from forbidden_name import find_path_code, match_lines, redact_path, require_git_executable, tracked_findings
-from hook_validation import HOOK_RULES, invalid_hook_uses, node_names, opaque_hook_lines
+from hook_validation import HOOK_RULES, invalid_hook_uses, node_names, opaque_hook_lines, undeclared_hook_lines
 from shellcheck_step import run_shellcheck
 from source import (
     FUNCTIONS,
@@ -475,8 +475,17 @@ def approved_scheduler(relative, tree):
     )
 
 
+def app_hooks_file(relative):
+    """Frappe loads only <app>.hooks; apps/<app>/<package>/hooks.py is that module."""
+    parts = (relative or "").split("/")
+    return len(parts) == 4 and parts[0] == "apps"
+
+
 def hook_checks(path, tree, bindings, emit, relative=None):
-    for line in opaque_hook_lines(tree):
+    dynamic = opaque_hook_lines(tree)
+    if app_hooks_file(relative):
+        dynamic |= undeclared_hook_lines(tree)
+    for line in sorted(dynamic):
         emit(
             path, line, "hook-dynamic", "Use explicit hook declarations instead of dynamic namespace changes."
         )
