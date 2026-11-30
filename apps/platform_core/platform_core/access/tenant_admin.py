@@ -338,6 +338,9 @@ def guard_custom_field(doc, method=None, *args, **kwargs) -> None:
 	if before is not None and (before.is_system_generated or cint(before.permlevel)):
 		_deny(_field_message(before.fieldname))
 	if method == "on_trash":
+		# A fixture file of an application can install a field without the prefix.
+		if not (doc.fieldname or "").startswith("custom_"):
+			_deny(_field_message(doc.fieldname))
 		# A “Property Setter” record holds the level of a field too (exception to G-3).
 		setter = {"doc_type": doc.dt, "field_name": doc.fieldname, "property": "permlevel"}
 		if frappe.db.exists("Property Setter", setter):
