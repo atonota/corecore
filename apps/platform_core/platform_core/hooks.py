@@ -72,6 +72,8 @@ after_install = [
 	"platform_core.access.tenant_admin.ensure_permissions",
 	# G-53: Desk notices off, the panel is the home page.
 	"platform_core.config.desk_policy.apply",
+	# G-64: change tracking on the types that installed apps list in `audited_doctypes` (AJA-3164).
+	"platform_core.setup.audited_doctypes.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 before_migrate = ["platform_core.net.frappe_egress.install"]
@@ -84,6 +86,7 @@ after_migrate = [
 	"platform_core.setup.panel_roles.ensure",
 	"platform_core.access.tenant_admin.ensure_permissions",
 	"platform_core.config.desk_policy.apply",
+	"platform_core.setup.audited_doctypes.ensure",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
