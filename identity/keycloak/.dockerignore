@@ -16,9 +16,9 @@ event-listener/target/
 keycloakify/node_modules
 keycloakify/dist
 keycloakify/dist_keycloak
-keycloakify/.npmrc
-keycloakify/.env*
-keycloakify/.keycloakify
+keycloakify/**/.npmrc
+keycloakify/**/.env*
+keycloakify/**/.keycloakify
 !magic-link-fork/**
 !themes/**
 themes/**/*.md

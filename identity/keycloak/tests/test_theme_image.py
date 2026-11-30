@@ -95,7 +95,7 @@ class ThemeImageFileTest(unittest.TestCase):
         lines = [line.strip() for line in DOCKERIGNORE.splitlines()]
         order = {line: index for index, line in enumerate(lines)}
         include = order["!keycloakify/**"]
-        for secret in ("keycloakify/.npmrc", "keycloakify/.env*", "keycloakify/.keycloakify"):
+        for secret in ("keycloakify/**/.npmrc", "keycloakify/**/.env*", "keycloakify/**/.keycloakify"):
             self.assertIn(secret, order)
             self.assertGreater(order[secret], include)
 
