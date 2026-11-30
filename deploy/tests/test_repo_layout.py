@@ -77,8 +77,6 @@ JENKINS_OUTPUT = (
     ("archive", "promote.Jenkinsfile", "target: 'archive'"),
     ("resumed", "promote.Jenkinsfile", "resumed/release.json"),
 )
-# The docs/standartlar paths change in a later task (AJA-1587, "Sınır").
-KEPT_TEXT = ("backend/docs/standartlar",)
 # The Semgrep rule ID prefix from the time when the rules sat under the old folder.
 OLD_RULE_ID = "backend.dev.security.fixtures."
 
@@ -147,8 +145,6 @@ class RepositoryPathTests(unittest.TestCase):
         for line in grep_run.stdout.splitlines():
             path = line.split(":", 1)[0]
             if any(path == kept and (text is None or text in line) for kept, text, _ in KEPT):
-                continue
-            if any(text in line for text in KEPT_TEXT):
                 continue
             left.append(line[:160])
         self.assertEqual(left, [], f"{len(left)} lines still use the backend/ prefix")
@@ -256,6 +252,38 @@ class RepositoryPathTests(unittest.TestCase):
             with self.subTest(path=path, text=text):
                 content = (ROOT / path).read_text(encoding="utf-8")
                 self.assertTrue(text is None or text in content)
+
+
+class StandardsFolderTests(unittest.TestCase):
+    """The rule files sit in docs/standards/ (AJA-1526)."""
+
+    RULE_FILES = (
+        "ACIK-ISLER.md",
+        "KARARLAR.md",
+        "README.md",
+        "SURECLER-VE-SONUCLAR.md",
+        "frappe-python-disi-standartlari.md",
+        "frappe-python-standartlari.md",
+        "headless-frontend-standartlari.md",
+        "mobile.md",
+    )
+
+    def test_decision_record_is_in_docs_standards(self):
+        self.assertTrue((ROOT / "docs" / "standards" / "KARARLAR.md").is_file())
+
+    def test_all_rule_files_are_in_docs_standards(self):
+        for name in self.RULE_FILES:
+            with self.subTest(name=name):
+                self.assertTrue((ROOT / "docs" / "standards" / name).is_file())
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_code_files_do_not_name_the_old_folder(self):
+        old = "docs/" + "standartlar"
+        grep_run = tracked_files_query(
+            "grep", "-n", old, "--", "*.py", "*.ts", "*.mjs", "*.json", "*.txt", "*.sh",
+        )
+        self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
+        self.assertEqual(grep_run.stdout, "")
 
 
 if __name__ == "__main__":

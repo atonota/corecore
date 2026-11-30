@@ -446,7 +446,7 @@ class WorkflowTests(unittest.TestCase):
                 "# legacy site test\n", encoding="utf-8"
             )
             (repo_dir / "brand-exclusions.txt").write_text(
-                "docs/standartlar/KARARLAR.md  # missing\n", encoding="utf-8"
+                "docs/" "standartlar/KARARLAR.md  # missing\n", encoding="utf-8"
             )
             ready_run = run_workflow_script(step["run"], repo_dir, extra_env=env)
             self.assertEqual(ready_run.returncode, 0, ready_run.stderr)
