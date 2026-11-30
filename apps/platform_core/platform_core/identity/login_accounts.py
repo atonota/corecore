@@ -196,16 +196,16 @@ def reject_parameters(*allowed: str) -> None:
 	)
 
 
-def checked_alias(value: object) -> str:
+def checked_alias(provider: object) -> str:
 	"""A platform alias in the panel's form (G-159). Anything else is refused before any call."""
-	if not isinstance(value, str) or not _ALIAS.fullmatch(value):
+	if not isinstance(provider, str) or not _ALIAS.fullmatch(provider):
 		frappe.throw(_("This sign-in platform is not valid.", context="platform_core.identity"), InvalidInput)
-	return value
+	return provider
 
 
-def require_open_provider(value: object) -> str:
+def require_open_provider(provider: object) -> str:
 	"""The alias of an open sign-in platform of this site (AJA-473). The list comes from identity-sync."""
-	alias = checked_alias(value)
+	alias = checked_alias(provider)
 	if alias not in {row["alias"] for row in list_login_providers()["providers"]}:
 		frappe.throw(
 			_("This sign-in platform is not open on this site.", context="platform_core.identity"),

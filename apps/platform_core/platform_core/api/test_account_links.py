@@ -63,7 +63,7 @@ def replies(**extra):
 
 
 def location_query(response) -> dict:
-	return {key: value[0] for key, value in parse_qs(urlparse(response.headers["Location"]).query).items()}
+	return {key: values[0] for key, values in parse_qs(urlparse(response.headers["Location"]).query).items()}
 
 
 class AccountLinkCase(FrappeAPITestCase):

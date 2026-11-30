@@ -126,7 +126,7 @@ def remaining_ways_in(
     Local credentials count. Links count only for platforms in the tenant's list: the tenant's
     sign-in page shows no other platform. A second factor such as `otp` does not count.
     """
-    shown = {item.alias for item in platforms}
+    shown = {platform.alias for platform in platforms}
     linked = {str(row.get("identityProvider", "")) for row in federated}
     local = sum(1 for row in credentials if row.get("type") in LOCAL_SIGN_IN_TYPES)
     return local + len((linked & shown) - {removed})

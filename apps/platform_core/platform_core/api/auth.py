@@ -92,12 +92,12 @@ def start_link(provider: str | None = None, redirect_to: str | None = None) -> N
 		alias = login_accounts.checked_alias(provider)
 		subject = login_accounts.session_subject()
 		login_accounts.require_open_provider(alias)
-		result = sign_in.build_login_url(redirect_to, provider=alias, link_subject=subject)
+		attempt = sign_in.build_login_url(redirect_to, provider=alias, link_subject=subject)
 	except _BROWSER_REFUSALS as error:
 		_refuse_in_browser(error)
 		return
 	frappe.local.response["type"] = "redirect"
-	frappe.local.response["location"] = result["login_url"]
+	frappe.local.response["location"] = attempt["login_url"]
 
 
 _BROWSER_REFUSALS = (

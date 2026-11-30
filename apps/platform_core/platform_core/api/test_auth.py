@@ -183,14 +183,14 @@ class TestAuthEndpointAccess(FrappeAPITestCase):
 		self.assertEqual(calls, [])
 
 	def test_start_link_foreign_data_denied(self):
-		"""Ayşe cannot start a link for Mehmet's account by naming him."""
+		"""A caller cannot start a link for another account by naming its owner."""
 		calls = self._refusing_identity_sync()
 		self.login(h.MEHMET, "fixture-second")
 		caller = self.login(h.AYSE, "fixture-first")
-		for name, value in (("subject", "fixture-second"), ("user", h.MEHMET)):
+		for name, forged in (("subject", "fixture-second"), ("user", h.MEHMET)):
 			with self.subTest(name=name):
 				response = h.request(
-					caller.get, PREFIX + "start_link", query_string={"provider": "google", name: value}
+					caller.get, PREFIX + "start_link", query_string={"provider": "google", name: forged}
 				)
 				self.assertEqual(response.status_code, 400)
 				self.assertNotIn("Location", response.headers)
@@ -204,16 +204,16 @@ class TestAuthEndpointAccess(FrappeAPITestCase):
 		self.assertEqual(calls, [])
 
 	def test_unlink_account_foreign_data_denied(self):
-		"""Ayşe cannot remove Mehmet's link by naming him."""
+		"""A caller cannot remove another person's link by naming the owner."""
 		calls = self._refusing_identity_sync()
 		self.login(h.MEHMET, "fixture-second")
 		caller = self.login(h.AYSE, "fixture-first")
-		for name, value in (("subject", "fixture-second"), ("user", h.MEHMET)):
+		for name, forged in (("subject", "fixture-second"), ("user", h.MEHMET)):
 			with self.subTest(name=name):
 				response = h.request(
 					caller.post,
 					PREFIX + "unlink_account",
-					json={"provider": "google", name: value},
+					json={"provider": "google", name: forged},
 					headers=h.csrf_headers(caller),
 				)
 				self.assertEqual(response.status_code, 400)

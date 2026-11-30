@@ -587,7 +587,7 @@ class _Api:
                 _LOG.warning("write operation=%s azp=%s outcome=forbidden", operation, azp)
                 raise _Forbidden
             platforms = login_reads.visible_to(self._platforms.get(), tenant.organization)
-            if provider not in {item.alias for item in platforms}:
+            if provider not in {platform.alias for platform in platforms}:
                 _LOG.warning("write operation=%s azp=%s outcome=unknown_platform", operation, azp)
                 raise _BadRequest
             federated = keycloak.list_federated_identities(subject)
