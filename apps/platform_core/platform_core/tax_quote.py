@@ -1,7 +1,8 @@
 """Price quote: split the discount over the lines, then work out the tax per line (AJA-1757).
 
-The result follows contracts/tax_result.schema.json (AJA-1756). A quote is a read: it writes
-no record, so it needs no idempotency key and has no invoice copy.
+The result follows the TaxResult schema in contracts/tax_result.openapi.json (AJA-1756).
+Tax is rounded per line, half to even, as the contract's x-rounding says. A quote is a read:
+it writes no record, so it needs no idempotency key and has no invoice copy.
 
 The billing country decides the tax. The interface language never does. Callers may pass the
 language, but it does not reach the calculation or the result.
@@ -18,7 +19,7 @@ Amounts are Decimal and leave as decimal text. A float never takes part.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_EVEN, Decimal
 from typing import Any
 
 CENT = Decimal("0.01")
@@ -32,16 +33,16 @@ REASONS = {
 }
 
 
-def _money(value: Decimal, currency: str) -> dict[str, str]:
-	return {"value": str(value.quantize(CENT)), "currency": currency}
+def _money(amount: Decimal, currency: str) -> dict[str, str]:
+	return {"value": str(amount.quantize(CENT)), "currency": currency}
 
 
-def _cents(value: Any) -> Decimal:
-	if isinstance(value, float):
+def _cents(raw_amount: Any) -> Decimal:
+	if isinstance(raw_amount, float):
 		raise TypeError("amounts must be decimal text, not float")
-	amount = Decimal(str(value))
+	amount = Decimal(str(raw_amount))
 	if amount != amount.quantize(CENT):
-		raise ValueError(f"amount has more than two decimals: {value}")
+		raise ValueError(f"amount has more than two decimals: {raw_amount}")
 	return amount
 
 
@@ -57,7 +58,7 @@ def split_discount(nets: Sequence[Decimal], discount: Decimal) -> list[Decimal]:
 	if discount > total:
 		raise ValueError("discount cannot be larger than the total")
 	if discount == 0:
-		return [Decimal("0.00") for _ in nets]
+		return [Decimal("0.00")] * len(nets)
 	exact = [net * discount / total for net in nets]
 	shares = [part.quantize(CENT, rounding=ROUND_DOWN) for part in exact]
 	left = int((discount - sum(shares, Decimal(0))) / CENT)
@@ -110,7 +111,7 @@ def _tax_line(
 	if status in {"calculated", "zero_rated"}:
 		rate = Decimal(str(rule["rate"]))
 		out["tax_rate"] = str(rule["rate"])
-		tax = (net * rate / 100).quantize(CENT, rounding=ROUND_HALF_UP)
+		tax = (net * rate / 100).quantize(CENT, rounding=ROUND_HALF_EVEN)
 	if status != "calculated" and tax != 0:
 		raise ValueError(f"{status} must have zero tax")
 	out["tax"] = _money(tax, currency)
