@@ -1,11 +1,11 @@
-"""An in-memory ``frappe`` for the G-10 exchange rate tests.
+"""An in-memory ``frappe`` for the G-9 plan tests and the G-10 exchange rate tests.
 
 The tests need no Frappe install. Records live in ``{doctype: {name: {field: value}}}``.
 """
 
 import importlib
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
@@ -34,6 +34,10 @@ class Document(SimpleNamespace):
 		self._store.inserted.append((values["doctype"], name))
 		return self
 
+	def suspend(self, reason=None, skip_reload=False):
+		self._store.suspended.append((self.name, reason))
+		self._store.records["Site"][self.name]["status"] = "Suspended"
+
 
 class FakeFrappe:
 	"""Holds the records and builds a ``frappe`` module that reads and writes them."""
@@ -43,6 +47,8 @@ class FakeFrappe:
 		self.records = records if records is not None else {}
 		self.roles = list(roles)
 		self.inserted = []
+		self.suspended = []
+		self.singles = {}
 		self.today = TODAY
 
 	def _matches(self, name, row, filters):
@@ -85,9 +91,12 @@ class FakeFrappe:
 		frappe.db = SimpleNamespace(
 			exists=lambda doctype, name: name in self.records.get(doctype, {}),
 			get_value=self.get_value,
+			set_single_value=self.set_single_value,
+			get_single_value=lambda doctype, field: self.singles.get((doctype, field)),
 		)
 		frappe.utils = SimpleNamespace(
 			getdate=lambda day=None: day if isinstance(day, date) else self.today,
+			add_days=lambda day, days: (day if isinstance(day, date) else self.today) + timedelta(days=days),
 		)
 		frappe.PermissionError = PermissionError
 		return frappe
@@ -106,6 +115,9 @@ class FakeFrappe:
 		if isinstance(field, (list, tuple)):
 			return SimpleNamespace(**{key: row.get(key) for key in field})
 		return row.get(field)
+
+	def set_single_value(self, doctype, field, setting):
+		self.singles[(doctype, field)] = setting
 
 
 def load(test, fake, *modules, extra_modules=None):
