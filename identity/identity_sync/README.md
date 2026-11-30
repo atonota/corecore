@@ -90,6 +90,23 @@ Yapay zekâ bu servisin yazma uçlarını doğrudan yürütemez. Kural ortak sö
 8. Servis yalnız onaylanan planı yürütür. Servis her olaydan hemen önce planı bir kez daha denetler.
 9. Servis çağıranı, onay kimliğini, özeti ve sonucu günlüğe yazar.
 
+İki uç bu akıştan geçmez. Bu uçlarda onayı işin sahibi verir. Kural ortak sözleşmenin 10. bölümündedir.
+
+- `POST /v1/account-deletions` ucunda onay, hesap sahibinin yeni girişidir.
+- `POST /v1/trial-signups` ucunda onay, e-posta sahibinin bağlantıyı açmasıdır (G-79). Kararın kaydı AJA-3554 işindedir.
+
+Deneme ucunun kuralları şunlardır:
+
+1. Ucu yalnız `IDENTITY_SYNC_TRIAL_AZP` listesindeki istemci çağırır. Varsayılan değer `press-service` olur.
+2. Bu liste silme listesiyle istemci paylaşabilir. Öteki listelerle istemci paylaşamaz. Paylaşırsa servis açılmaz.
+3. Gövde yalnız `email` ve `request_id` alanlarını alır. Başka alan gelirse servis 400 döner.
+4. Aynı `request_id` ikinci kez gelirse servis işi tekrar yapmaz. Servis bir gün boyunca ilk sonucu döner.
+5. Adres Keycloak'ta yoksa servis parolasız bir hesap açar. Hesabın rolü, grubu ve Organization üyeliği yoktur.
+6. E-postası doğrulanmamış açık hesap bağlantıyı yeniden alır. Doğrulanmış ya da kapalı hesap hiçbir şey almaz.
+7. Bağlantı `VERIFY_EMAIL` ve `UPDATE_PASSWORD` adımlarını taşır. Bağlantının ömrünü `IDENTITY_SYNC_TRIAL_LINK_LIFESPAN` ayarı verir. Varsayılan değer 3600 saniyedir.
+8. `IDENTITY_SYNC_TRIAL_REDIRECT_URI` ayarı doluysa Keycloak kişiyi Press'in `/trial/devam/` sayfasına gönderir.
+9. Uç yapay zekâ aracı değildir. Günlük açık e-postayı yazmaz. Günlük anahtarlı özeti yazar.
+
 Özet yazılacak her şeyi kapsar: her işin adını, hedefini ve bütün alan değerlerini. Örneğin e-posta önizlemeden sonra değişirse özet tutmaz.
 
 Özet anahtarlıdır. Servis özeti HMAC-SHA256 ile üretir. Anahtar `IDENTITY_SYNC_DIGEST_KEY` ortam sırrındadır. Anahtarı bilmeyen biri bir e-posta tahminini özetle karşılaştıramaz.
@@ -440,6 +457,7 @@ Bu tablo her ucu her çağıran türüyle gösterir. Tabloyu `tests/test_access_
 | `GET /v1/login-providers` | 401 | 401 | 403 | 401 | 401 | 200, kendi listesi | 200 |
 | `POST /v1/linked-accounts` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/recovery-key-removals` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
+| `POST /v1/trial-signups` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/account-deletions` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/events` | 401 | 401 | 401 | 401 | 401 | 401 | 202, imzayla |
 | `GET /healthz` | 200 | 200 | 200 | 200 | 200 | 200 | 200 |

@@ -1,0 +1,55 @@
+.trial-content {
+	--trial-control-size: 2.75rem;
+	max-inline-size: 40rem;
+}
+
+.trial-content :is(p, label, legend, button, a, input) {
+	font-size: 1rem;
+}
+
+.trial-content form {
+	display: grid;
+	gap: 1rem;
+}
+
+.trial-content fieldset {
+	border: 0;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 0.5rem;
+}
+
+.trial-choice {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-block-size: var(--trial-control-size);
+}
+
+.trial-content input[type="email"],
+.trial-content button {
+	min-block-size: var(--trial-control-size);
+}
+
+.trial-content :is(button, a, input):focus-visible {
+	outline: none;
+	box-shadow: none;
+}
+
+.trial-content :is(button, a):focus-visible,
+.trial-choice:has(input:focus-visible) span {
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+
+.trial-content input[type="email"]:focus-visible {
+	border-block-end-width: 3px;
+}
+
+@media (forced-colors: active) {
+	.trial-content :is(button, a, input):focus-visible {
+		outline: 2px solid CanvasText;
+		text-decoration: none;
+	}
+}

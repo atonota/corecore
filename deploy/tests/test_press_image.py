@@ -389,7 +389,27 @@ class StackServesPress(unittest.TestCase):
         # G-79: self sign-up opens only through the trial flow, so a signed-in customer reaches it.
         "/api/method/press_tr.api.trial.start",
         "/api/method/press_tr.api.team.invite",
+        # G-79 (O-55, item 8): a new person has no session and is not on Tailscale. The three trial
+        # pages and the guest request are open. Each page is named, there is no `/trial/*` wildcard.
+        "/trial",
+        "/trial/",
+        "/trial/devam",
+        "/trial/devam/",
+        "/trial/baslat",
+        "/trial/baslat/",
+        "/api/method/press_tr.api.trial.request_signup",
     }
+
+    def test_trial_settings_are_documented_for_production(self):
+        # G-79: identity-sync sends the person back to the Press trial page. Press needs the
+        # privacy notice address and its own digest key for trial requests.
+        identity = (DEPLOY / "settings" / "identity-sync.production.env.example").read_text()
+        self.assertRegex(identity, r"(?m)^IDENTITY_SYNC_TRIAL_AZP=press-service$")
+        self.assertRegex(identity, r"(?m)^IDENTITY_SYNC_TRIAL_LINK_LIFESPAN=3600$")
+        self.assertRegex(identity, r"(?m)^IDENTITY_SYNC_TRIAL_REDIRECT_URI=<https://Press adresi/trial/devam/>$")
+        press = (DEPLOY / "settings" / "press-site.production.env.example").read_text()
+        self.assertRegex(press, r"(?m)^press_trial_privacy_notice_url=<")
+        self.assertRegex(press, r"(?m)^press_trial_signup_hmac_key=<")
 
     def press_block(self):
         template = (DEPLOY / "compose" / "site.caddy.template").read_text()

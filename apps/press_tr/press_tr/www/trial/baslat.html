@@ -1,0 +1,20 @@
+{% extends "templates/web.html" %}
+
+{% block page_content %}
+<section class="trial-content">
+<h1>{{ _("Start your trial", context="press_tr") | e }}</h1>
+{% if product | default(none) and start_csrf_token | default(false) %}
+<p>{{ _("Your trial product:", context="press_tr") | e }} <strong>{{ (product_title | default(none) or product) | e }}</strong></p>
+<form id="trial-start" method="post" action="/api/method/press_tr.api.trial.start"
+    data-error="{{ _("The trial could not start. Try again.", context="press_tr") | e }}">
+    <input type="hidden" name="product" value="{{ product | e }}">
+    <input type="hidden" name="csrf_token" value="{{ start_csrf_token | e }}">
+    <button type="submit" class="btn btn-primary">{{ _("Start the trial", context="press_tr") | e }}</button>
+</form>
+<p role="status" id="trial-start-status"></p>
+{% else %}
+<p>{{ _("You have no open trial request.", context="press_tr") | e }}</p>
+<a href="/dashboard">{{ _("Go to your dashboard", context="press_tr") | e }}</a>
+{% endif %}
+</section>
+{% endblock %}

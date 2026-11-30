@@ -89,6 +89,10 @@ def redact_profile(profile, placeholder: str) -> None:
 	user = profile.name
 	email = profile.email
 	redact_email_queue(email, placeholder)
+	# G-79: the trial requests of the address go too. They carry only a keyed digest of it.
+	from press_tr.press_identity.trial_signup import forget as forget_trial_signups
+
+	forget_trial_signups(email)
 	for field in ("cc", "bcc"):
 		redact_address_lists("Communication", field, email, placeholder, dict.fromkeys(COMMUNICATION_BODIES))
 

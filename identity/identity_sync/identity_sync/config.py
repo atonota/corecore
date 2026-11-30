@@ -15,6 +15,11 @@ from identity_sync.mapping import Tenant, browser_client_id, service_client_id
 PREFIX = "IDENTITY_SYNC_"
 DEFAULT_ADMIN_SCOPE = "admin-api kc-admin-api"
 DEFAULT_DELETION_AZP = "press-service"
+# G-79: the Press service client asks for trial accounts (decision AJA-3554).
+DEFAULT_TRIAL_AZP = "press-service"
+# Lifetime of the trial link in seconds. The PO chose one hour. The realm default is 12 hours.
+DEFAULT_TRIAL_LINK_LIFESPAN = 3600
+MAX_TRIAL_LINK_LIFESPAN = 43200
 DEFAULT_ANONYMIZE_TIMEOUT = 30.0
 # Press waits at most 90 seconds. A deletion request answers within this timeout plus 5 seconds.
 MAX_ANONYMIZE_TIMEOUT = 80.0
@@ -69,6 +74,13 @@ class Settings:
 
     # Trusted clients for platform-wide reconciliation and queue operations.
     operator_azp: frozenset[str] = frozenset()
+    # Clients that may ask for a trial account (G-79). Only Press does. The list may share a client
+    # with the deletion list, never with the execute, preview, session or operator lists.
+    trial_azp: frozenset[str] = frozenset()
+    # Lifetime of the link in the trial email, in seconds. It is always sent to Keycloak.
+    trial_link_lifespan: int = DEFAULT_TRIAL_LINK_LIFESPAN
+    # Where Keycloak sends the person after the link. Empty means Keycloak shows its own page.
+    trial_redirect_uri: str = ""
 
     @property
     def staff_azp(self) -> frozenset[str]:
@@ -77,7 +89,9 @@ class Settings:
 
     @property
     def known_azp(self) -> frozenset[str]:
-        return self.execute_azp | self.preview_azp | self.session_azp | self.deletion_azp | self.operator_azp
+        return (
+            self.execute_azp | self.preview_azp | self.session_azp | self.deletion_azp | self.operator_azp | self.trial_azp
+        )
 
     @property
     def issuer(self) -> str:
@@ -150,10 +164,11 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         lock_timeout = float(get("LOCK_TIMEOUT", "10"))
         anonymize_timeout = float(get("ANONYMIZE_TIMEOUT", str(DEFAULT_ANONYMIZE_TIMEOUT)))
         rate_limit = int(get("RATE_LIMIT", "600"))
+        trial_link_lifespan = int(get("TRIAL_LINK_LIFESPAN", str(DEFAULT_TRIAL_LINK_LIFESPAN)))
     except ValueError:
         raise ConfigError(
             f"{PREFIX}PORT, {PREFIX}HTTP_TIMEOUT, {PREFIX}ANONYMIZE_TIMEOUT, {PREFIX}LOCK_TIMEOUT "
-            f"and {PREFIX}RATE_LIMIT must be numbers"
+            f"{PREFIX}RATE_LIMIT and {PREFIX}TRIAL_LINK_LIFESPAN must be numbers"
         ) from None
     if not 0 < port < 65536 or timeout <= 0 or lock_timeout <= 0 or not 0 < rate_limit <= 100_000:
         raise ConfigError(f"{PREFIX}PORT, {PREFIX}HTTP_TIMEOUT, {PREFIX}LOCK_TIMEOUT or {PREFIX}RATE_LIMIT is out of range")
@@ -164,11 +179,14 @@ def load_settings(env: Mapping[str, str]) -> Settings:
     session_azp = _names(get("SESSION_AZP"))
     operator_azp = _names(get("OPERATOR_AZP"))
     deletion_azp = _names(get("DELETION_AZP", DEFAULT_DELETION_AZP))
+    trial_azp = _names(get("TRIAL_AZP", DEFAULT_TRIAL_AZP))
+    if not 0 < trial_link_lifespan <= MAX_TRIAL_LINK_LIFESPAN:
+        raise ConfigError(f"{PREFIX}TRIAL_LINK_LIFESPAN must be more than 0 and at most {MAX_TRIAL_LINK_LIFESPAN} seconds")
     # Each list grants a different right. One overlap is intended: a tenant site client both
     # executes approved work and ends sessions (docs/sozlesmeler.md, section 7). A preview
     # client must never execute, and the Press client only requests deletions.
     tenants = _tenants(get("TENANTS"))
-    listed = execute_azp | preview_azp | session_azp | deletion_azp | operator_azp
+    listed = execute_azp | preview_azp | session_azp | deletion_azp | operator_azp | trial_azp
     for tenant in tenants:
         # `site-<tenant>` is the browser login client. It has no service account, so a token
         # with that `azp` is a user's login token. It must never be accepted as a service caller.
@@ -196,11 +214,18 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         left & right for index, left in enumerate(platform_groups) for right in platform_groups[index + 1:]
     ):
         raise ConfigError("operator, preview and deletion lists must be disjoint from each other and tenant clients")
+    # Decision AJA-3554, item 2: the trial client may also request deletions, but it never
+    # executes, previews, ends sessions or operates queues.
+    if any(client.startswith("site-") for client in trial_azp) or trial_azp & (
+        execute_azp | preview_azp | session_azp | operator_azp
+    ):
+        raise ConfigError(f"{PREFIX}TRIAL_AZP must be disjoint from the execute, preview, session and operator lists")
     if len(get("WEBHOOK_SECRET")) < MIN_WEBHOOK_SECRET_LENGTH:
         raise ConfigError(f"{PREFIX}WEBHOOK_SECRET must be at least {MIN_WEBHOOK_SECRET_LENGTH} characters long")
     if len(get("DIGEST_KEY")) < MIN_DIGEST_KEY_LENGTH:
         raise ConfigError(f"{PREFIX}DIGEST_KEY must be at least {MIN_DIGEST_KEY_LENGTH} characters long")
     internal = get("KEYCLOAK_INTERNAL_URL")
+    trial_redirect = get("TRIAL_REDIRECT_URI")
     return Settings(
         keycloak_public_url=_url(f"{PREFIX}KEYCLOAK_PUBLIC_URL", get("KEYCLOAK_PUBLIC_URL")),
         keycloak_internal_url=_url(f"{PREFIX}KEYCLOAK_INTERNAL_URL", internal) if internal else "",
@@ -224,6 +249,9 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         preview_azp=preview_azp,
         session_azp=session_azp,
         deletion_azp=deletion_azp,
+        trial_azp=trial_azp,
+        trial_link_lifespan=trial_link_lifespan,
+        trial_redirect_uri=_url(f"{PREFIX}TRIAL_REDIRECT_URI", trial_redirect) + "/" if trial_redirect else "",
         lock_timeout=lock_timeout,
         rate_limit=rate_limit,
     )
