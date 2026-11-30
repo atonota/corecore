@@ -556,6 +556,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Yeni sunucu ucu açılmadı. Siteler arası çağrı kanalı da açılmadı. Böyle bir kanal G-13 sözleşmesini bozar.
   - Kiracı değişiminde arayüz eski sitenin `logout` ucunu çağırır. Sunucu aynı temizliği yapar. Arayüz adımları kapsam dışıdır: atonota-web.
   - Çağrı gitmezse kayıtlar kendi sürelerinde düşer. Oturum 1 saat boşta kalınca kapanır (O-25). Başlangıç verisi 60 saniye sonra düşer.
+  - Önce oturum silinir, sonra önbellek temizlenir. Önbellek temizliği hata verirse sunucu hatayı günlüğe yazar. Oturum yine kapanır. Kayıtlar kendi sürelerinde düşer.
   - Testler `identity/tests/test_session_cleanup.py` dosyasındadır. Gerçek iki siteli deneme [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
 
 - **O-74. AJA-84 kullanım ve kredi kapsamı.** Karar 23 Kasım 2026 Pazartesi günü yazıldı.

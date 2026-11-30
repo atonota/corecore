@@ -5,6 +5,7 @@ stays, because other sessions of the same user read it. Keys of other users and 
 """
 
 import time
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.test_api import FrappeAPITestCase
@@ -192,6 +193,29 @@ class TestSessionCleanup(FrappeAPITestCase):
 		store_bootstrap(h.MEHMET)
 		h.request(self.client.post, LOGOUT, headers=h.csrf_headers(self.client))
 		self.assertEqual(read(BOOTSTRAP_KEY, user=h.MEHMET), {"user": h.MEHMET})
+
+	def test_back_channel_logout_closes_every_session_when_the_cache_cleanup_fails(self):
+		# The token jti is spent before the loop. Keycloak cannot resend it, so no session may stay open.
+		self.sign_in(self.client)
+		self.sign_in(h.new_client())
+		self.assertEqual(h.session_count(h.AYSE), 2)
+
+		with patch.object(session_policy, "forget_user_bootstrap", side_effect=ConnectionError("cache")):
+			response = self.back_channel(h.logout_payload(sub="sub-ayse", sid=SID))
+
+		self.assertEqual(response.json["message"], {"closed_sessions": 2}, response.data[:300])
+		self.assertEqual(h.session_count(h.AYSE), 0)
+
+	def test_native_logout_closes_the_session_when_the_cache_cleanup_fails(self):
+		frappe_sid = self.sign_in(self.client)
+
+		with patch.object(session_policy, "forget_user_bootstrap", side_effect=ConnectionError("cache")):
+			response = h.request(self.client.post, "/api/method/logout", headers=h.csrf_headers(self.client))
+
+		self.assertEqual(response.status_code, 200, response.data[:300])
+		self.assertEqual(h.session_count(h.AYSE), 0)
+		self.client.set_cookie("sid", frappe_sid)
+		self.assertEqual(h.logged_user(self.client), "Guest")
 
 
 class TestForgetSession(FrappeAPITestCase):

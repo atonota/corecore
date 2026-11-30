@@ -126,11 +126,17 @@ def forget_session(sid: str | None, user: str | None) -> None:
 
 	Removes the activity key of the session and the shell bootstrap cache of the user. The user activity
 	key stays: other sessions of the same user read it. Every sign-out path calls this function.
+
+	A cache failure is logged, not raised. Sign-out must still close the session, and the keys expire on
+	their own: the activity key after the idle limit, the bootstrap cache after 60 seconds.
 	"""
-	if sid and sid != "Guest":
-		frappe.cache.delete_value(_session_key(sid))
-	if user and user != "Guest":
-		forget_user_bootstrap(user)
+	try:
+		if sid and sid != "Guest":
+			frappe.cache.delete_value(_session_key(sid))
+		if user and user != "Guest":
+			forget_user_bootstrap(user)
+	except Exception:
+		frappe.log_error(title="Session cache cleanup failed")
 
 
 def _fresh_sign_in_key(user: str) -> str:
