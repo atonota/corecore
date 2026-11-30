@@ -5,7 +5,7 @@ info:
   summary: Endpoints for Keycloak sign-in, callback, sign-out and user sync.
   description: |
     This contract describes the identity endpoints of the `platform_core` app.
-    The rules are in sections 3, 4, 5 and 8 of the `backend/docs/sozlesmeler.md` file.
+    The rules are in sections 3, 4, 5 and 8 of the `docs/sozlesmeler.md` file.
 
     The goal is this. A user of the tenant site signs in with Keycloak.
     Keycloak is the identity server. Passwords and user records live there.
@@ -172,7 +172,7 @@ x-site-settings:
     - key: identity_brand_name
       example: <PRODUCT_NAME>
       required: true
-      note: The sign-in button label uses PRODUCT_NAME from backend/brand.env, injected into this site setting.
+      note: The sign-in button label uses PRODUCT_NAME from brand.env, injected into this site setting.
     - key: platform_panel_url
       example: http://tenant1.localhost:8661/panel
       required: true
@@ -561,6 +561,10 @@ paths:
         **This endpoint closes a session.** The endpoint closes the Frappe session of the caller at once.
         After this the `sid` cookie is not valid. This cannot be undone.
 
+        When the Frappe session closes, the server deletes its session activity key
+        (`kimlik_activity:sid:<sid>`). It clears the user's v1 and v2 bootstrap cache entries.
+        The server keeps the user activity key (`kimlik_activity:user:<user>`) for the user's other sessions.
+
         The endpoint returns the Keycloak logout address. The panel redirects the browser to this address.
         Only then does the Keycloak session close.
         The address carries `client_id` and `post_logout_redirect_uri`. The return address is the `platform_panel_url` setting.
@@ -870,6 +874,10 @@ paths:
         This endpoint is the OpenID Connect “Back-Channel Logout” endpoint. The browser does not call this endpoint.
 
         **This endpoint closes sessions.** All matching Frappe sessions close at once. This cannot be undone.
+
+        For each Frappe session it closes, the server deletes its session activity key
+        (`kimlik_activity:sid:<sid>`). It clears the user's v1 and v2 bootstrap cache entries.
+        The server keeps the user activity key (`kimlik_activity:user:<user>`) for the user's other sessions.
 
         The token is verified like this: signature, `iss`, `aud`, `iat`, `exp`, `jti`, the logout event key,
         presence of `sid` or `sub` and absence of `nonce`. The clock skew allowance is 30 seconds.

@@ -12,7 +12,7 @@ The paid plan step also checks the plan (`atonota_login.plans`, decision AJA-18)
 The server has no payment card source yet: there is no Team Tier code. So `collect_evidence` never
 gives a "payment-card" proof and no paid plan opens. A card proof must come from a server record.
 Membership comes from an active `PLT Organization Membership` record (G-160). A desk role gives none.
-Contract: `backend/contracts/platform_core-identity.openapi.yaml`, tag `atonota-login`.
+Contract: `contracts/platform_core-identity.openapi.yaml`, tag `atonota-login`.
 """
 
 from collections.abc import Callable
