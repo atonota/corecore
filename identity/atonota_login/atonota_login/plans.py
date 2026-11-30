@@ -97,7 +97,8 @@ class Plans:
 def load_plans(path: Path = PLANS_FILE) -> Plans:
     try:
         plan_file = json.loads(Path(path).read_text(encoding="utf-8"))
-    except ValueError as error:
+    except (ValueError, RecursionError) as error:
+        # A file nested too deep gives RecursionError. It is refused like any other bad file.
         raise PlanError(f"The plan file is not valid JSON ({error.__class__.__name__}).") from None
     except OSError as error:
         raise PlanError(f"The plan file cannot be read ({error.__class__.__name__}).") from None

@@ -1614,8 +1614,13 @@ paths:
                     exception: "platform_core.identity.atonota.decision_api.ActionRefused: The action open-paid-plan is not allowed now (denied: not-self-service)."
         "409":
           description: |
-            The gate passed, but the P2 billing flow is not connected yet. The `exc_type` value is `BillingNotConnected`.
-            Nothing is written.
+            One of two cases. The `exc_type` value tells them apart.
+
+            - `BillingNotConnected`: the gate passed, but the P2 billing flow is not connected yet.
+            - `PendingWrites`: the request already holds unsaved writes. The final step does not start
+              and the plan is not checked.
+
+            Nothing is written in either case.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
