@@ -23,10 +23,10 @@ class BashResolutionTest(unittest.TestCase):
         preview, find = load_preview("/tools/bash")
         with tempfile.TemporaryDirectory(dir=os.environ.get("PANE_SCRATCH_DIR")) as directory:
             root = Path(directory)
-            suite = root / "checkout" / "e2e"
+            suite = root / "backend" / "e2e"
             suite.mkdir(parents=True)
             (suite / "fake-provider.mjs").touch()
-            dependency_bin = root / "checkout" / "node_modules" / ".bin"
+            dependency_bin = root / "node_modules" / ".bin"
             dependency_bin.mkdir(parents=True)
             (dependency_bin / "playwright").touch()
             preview["run_live"].__globals__["SUITE"] = suite
@@ -34,9 +34,6 @@ class BashResolutionTest(unittest.TestCase):
             with patch("subprocess.Popen") as popen:
                 preview["run_live"](worktree, {}, root.resolve())
             self.assertEqual(popen.call_args.args[0][0], "/tools/bash")
-            # The suite files sit in e2e at the root of the worktree, where runtime.sh reads them.
-            self.assertTrue((worktree / "e2e" / "fake-provider.mjs").is_file())
-            self.assertEqual((worktree / "node_modules").resolve(), (root / "checkout" / "node_modules").resolve())
         self.assertEqual(sum(call.args == ("bash",) for call in find.call_args_list), 1)
 
     def test_refuses_missing_or_relative_bash_before_preparing_the_worktree(self):

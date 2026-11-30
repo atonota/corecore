@@ -392,7 +392,7 @@ def naming_findings(root: Path) -> list[Finding] | None:
         return [Finding(relative, 1, "naming", "Naming checker must be a regular in-tree file.")]
     try:
         result = subprocess.run(
-            # The checker scans the repository root itself. Its paths are relative to that root.
+            # The checker scans the repository root itself. Its paths have no "backend/" prefix.
             [sys.executable, "-I", "-B", str(checker), "--root", str(root),
              "--json", "--include-source-text"],
             cwd=root,
@@ -718,7 +718,7 @@ def tool_sql_checks(targets, functions, sources, reexports, emit):
 
 DECISION_NUMBER = re.compile(r"^([0-9]{4})(?![0-9])")
 WEBSITE_HOOK = "website_user_allowed_methods"
-# Built-in methods permitted by section 5 of docs/sozlesmeler.md.
+# Built-in methods permitted by section 5 of backend/docs/sozlesmeler.md.
 WEBSITE_CORE_METHODS = {"frappe.auth.get_logged_user", "logout", "frappe.desk.search.search_link"}
 # These repository methods require a manager or a service identity.
 WEBSITE_PRIVILEGED_METHODS = {

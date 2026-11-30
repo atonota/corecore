@@ -304,24 +304,3 @@ extend_doctype_class = {"Account Request": ["press_tr.press_identity.accounts.Ac
 scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
 
 ai_write_closed_doctypes = ["PTR Identity Link", "PTR Keycloak Session", "PTR Exchange Rate"]
-
-fixtures = [
-	{
-		"dt": "Site Config Key",
-		"filters": [
-			[
-				"key",
-				"in",
-				[
-					"backup_encryption_key",
-					"encryption_key",
-					"host_name",
-					"keycloak_client_secret",
-					"mail_password",
-					"plan_limit",
-					"server_script_enabled",
-				],
-			],
-		],
-	},
-]

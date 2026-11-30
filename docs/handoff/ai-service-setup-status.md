@@ -14,7 +14,7 @@ Taşımada G-88 uygulama kodu yoktu. `test_page_context.py` bu kod yazılınca g
 - Caddy ile yerel şifreli bağlantı tanımı eklendi.
 - Kurulum ve model seçimi testleri yazıldı.
 - G-88 bağlam sözleşmesi ve HTTP testleri yazıldı.
-- DevOps mühendisi için devir notu hazırlandı.
+- Hüseyin Cengiz için devir notu hazırlandı.
 - AJA-111 görevinde bağımsız mimari görüş alındı.
 
 G-88 uygulama kodu yazılmadı.

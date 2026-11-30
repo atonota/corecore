@@ -1,6 +1,6 @@
 # G-83 ve G-88 devir notu
 
-Bu not DevOps mühendisi'e yöneliktir.
+Bu not Hüseyin Cengiz'e yöneliktir.
 İlk çalışma eski `pc/ai-service-setup` dalında yapıldı.
 Yerel kurulum canlı kurulum kanıtı değildir.
 Test kapısı ortak kilidi bekliyor.
@@ -94,24 +94,24 @@ Başarısız denemeden sonra yönetici yönlendirme kaydını etkinleştirmez.
 Olmayan model kaydı dış isteğe ulaşamaz.
 Bu test gerçek sağlayıcı kataloğunun güncelliğini kanıtlamaz.
 
-## DevOps mühendisinin sunucu adımları
+## Hüseyin Cengiz'in sunucu adımları
 
 Bu adımlar canlıya geçiş yetkisi vermez.
-DevOps mühendisi, dağıtım onayı alındığında adımları uygular.
+Hüseyin Cengiz, dağıtım onayı alındığında adımları uygular.
 
-1. DevOps mühendisi hedef Hetzner sunucusunu doğrular.
-2. DevOps mühendisi veritabanı ve kuyruk birimlerinin konumunu doğrular.
-3. DevOps mühendisi yedeklerin konumunu doğrular.
-4. DevOps mühendisi üretim sertifikasını ve zincirini doğrular.
-5. DevOps mühendisi model kaydını ve izin listesini doğrular.
-6. DevOps mühendisi kısa model denemesini yapar.
-7. DevOps mühendisi yetkisiz bağlam çağrısının reddedildiğini doğrular.
-8. DevOps mühendisi önizlemesiz yazmanın reddedildiğini doğrular.
+1. Hüseyin Cengiz hedef Hetzner sunucusunu doğrular.
+2. Hüseyin Cengiz veritabanı ve kuyruk birimlerinin konumunu doğrular.
+3. Hüseyin Cengiz yedeklerin konumunu doğrular.
+4. Hüseyin Cengiz üretim sertifikasını ve zincirini doğrular.
+5. Hüseyin Cengiz model kaydını ve izin listesini doğrular.
+6. Hüseyin Cengiz kısa model denemesini yapar.
+7. Hüseyin Cengiz yetkisiz bağlam çağrısının reddedildiğini doğrular.
+8. Hüseyin Cengiz önizlemesiz yazmanın reddedildiğini doğrular.
 
 Üretim tanımı `deploy/` altında bulunur.
 Bu yerel tanım üretim dağıtım betiğinin yerine geçmez.
 Üretim doğrulamasında çalışan süreç, imaj özeti ve test sonucu kaydedilir.
-DevOps mühendisi eski sürümü geri yükleme yolunu ayrıca doğrular.
+Hüseyin Cengiz eski sürümü geri yükleme yolunu ayrıca doğrular.
 
 ## Veri sınırı
 

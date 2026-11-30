@@ -9,7 +9,7 @@ code. This module is the thin Frappe layer around it:
 
 The caller never supplies evidence. Request fields and token roles are not read.
 Membership comes from an active `PLT Organization Membership` record (G-160). A desk role gives none.
-Contract: `contracts/platform_core-identity.openapi.yaml`, tag `atonota-login`.
+Contract: `backend/contracts/platform_core-identity.openapi.yaml`, tag `atonota-login`.
 """
 
 from collections.abc import Callable

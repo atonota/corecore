@@ -11,7 +11,7 @@ from pathlib import Path
 
 COMMAND = Path(__file__).resolve().parents[1] / "bin" / "ai-readiness"
 GATE = COMMAND.parents[1] / "ai_readiness" / "gate.py"
-SCRATCH = COMMAND.parents[2] / ".pane" / "scratch"
+SCRATCH = COMMAND.parents[3] / ".pane" / "scratch"
 APP = "apps/sample_app/sample_app"
 DOCTYPE = f"{APP}/records/doctype/contact_card/contact_card.json"
 CONTRACT = "contracts/sample_app.openapi.yaml"
@@ -28,7 +28,7 @@ class GateTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.repository = Path(temporary.name).resolve()
         subprocess.run(["git", "init", "--quiet", self.repository], check=True)
-        self.root = self.repository
+        self.root = self.repository / "backend"
         self.write(f"{APP}/__init__.py", "")
         self.write(f"{APP}/hooks.py", 'app_name = "sample_app"\n')
 
@@ -461,7 +461,7 @@ class GateTests(unittest.TestCase):
 
     def write_naming_findings(self, *rules):
         records = [
-            {"path": f"{APP}/hooks.py", "line": 1, "rule": rule, "message": f"Review {rule}."}
+            {"path": f"backend/{APP}/hooks.py", "line": 1, "rule": rule, "message": f"Review {rule}."}
             for rule in rules
         ]
         self.write(
@@ -496,7 +496,7 @@ class GateTests(unittest.TestCase):
         self.write("dev/naming/check_names.py", checker.read_text(encoding="utf-8"))
         self.write("dev/naming/rename-map.json", "[]")
         self.write("dev/bin/dev-resources", '#!/usr/bin/env python3\nprint("| Bağlam | Durum |")\n')
-        subprocess.run(["git", "-C", str(self.repository), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(self.repository), "add", "backend"], check=True)
 
         result = self.run_gate("--json")
         self.assertEqual(result.returncode, 0, result.stderr)
