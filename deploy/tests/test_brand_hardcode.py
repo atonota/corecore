@@ -180,6 +180,18 @@ class BrandScannerTests(unittest.TestCase):
                 read_brand(path)
 
 
+class DocumentationBrandTests(unittest.TestCase):
+    def test_public_docs_do_not_use_legacy_brand(self):
+        legacy_brand = re.compile(
+            r"atonota[.]net|(?<![\w-])atonota(?![\w-])", re.IGNORECASE
+        )
+        for filename in ("AGENTS.md", "README.md"):
+            with self.subTest(filename=filename):
+                document = (BACKEND / filename).read_text(encoding="utf-8")
+                document = document.replace("`identity/keycloak/themes/atonota/`", "")
+                self.assertNotRegex(document, legacy_brand)
+
+
 class RepositoryBrandTests(unittest.TestCase):
     """The real repository: the two values live only in the setting file."""
 
