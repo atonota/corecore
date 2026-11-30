@@ -1,0 +1,284 @@
+"""An in-memory ``frappe`` and a fake iyzico server for the iyzico notification tests (AJA-1753).
+
+The tests need no Frappe install and never reach iyzico. Records live in
+``{doctype: {name: {field: value}}}``. ``commit`` keeps a copy of the records and ``rollback``
+returns to that copy, so a failed transition leaves no half write. Callbacks added with
+``frappe.db.after_commit.add`` run only on ``commit``.
+"""
+
+import copy
+import importlib
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from unittest.mock import patch
+
+APP_ROOT = Path(__file__).resolve().parents[1]
+NOW = datetime(2026, 11, 30, 14, 0, 0)
+
+
+class Rejected(Exception):
+	pass
+
+
+class FakeValidationError(Exception):
+	pass
+
+
+class FakeDuplicateEntryError(Exception):
+	pass
+
+
+class FakeDoesNotExistError(Exception):
+	pass
+
+
+class Document(SimpleNamespace):
+	def __init__(self, store, values):
+		super().__init__(**values)
+		self._store = store
+
+	def get(self, field, default=None):
+		return getattr(self, field, default)
+
+	def _values(self):
+		return {key: field for key, field in vars(self).items() if not key.startswith("_")}
+
+	def insert(self, ignore_permissions=False):
+		self._store.insert(self)
+		return self
+
+	def save(self, ignore_permissions=False):
+		self._store.records[self.doctype][self.name] = self._values()
+		return self
+
+	def allocate_credit_amount(self, amount, source, remark=None):
+		self._store.allocate_credit(self.name, amount, source, remark)
+
+
+class AfterCommit:
+	def __init__(self):
+		self.callbacks = []
+
+	def add(self, callback):
+		self.callbacks.append(callback)
+
+
+class FakeFrappe:
+	"""Holds the records and builds a ``frappe`` module that reads and writes them."""
+
+	# Unique indexes the real DocTypes declare. The name is always unique.
+	UNIQUE = {"Iyzico Payment Record": (("team", "idempotency_key"), ("token",))}
+
+	def __init__(self, conf):
+		self.records = {"Team": {"team-a": {"user": "owner@example.test"}}}
+		self.committed = copy.deepcopy(self.records)
+		self.conf = dict(conf)
+		self.after_commit = AfterCommit()
+		self.mails = []
+		self.errors = []
+		self.counter = 0
+		# A test sets this to hide one lookup and so simulate a second tab that inserts first.
+		self.hide_next_lookup = False
+
+	def _matches(self, name, row, filters):
+		for field, expected in (filters or {}).items():
+			actual = name if field == "name" else row.get(field)
+			if actual != expected:
+				return False
+		return True
+
+	def get_all(self, doctype, filters=None, pluck=None, **_kwargs):
+		if self.hide_next_lookup:
+			self.hide_next_lookup = False
+			return []
+		rows = self.records.get(doctype, {})
+		names = sorted(name for name, row in rows.items() if self._matches(name, row, filters))
+		if pluck == "name":
+			return names
+		return [{"name": name, **rows[name]} for name in names]
+
+	def get_doc(self, doctype_or_values, name=None, for_update=False):
+		if isinstance(doctype_or_values, dict):
+			return Document(self, dict(doctype_or_values))
+		if name not in self.records.get(doctype_or_values, {}):
+			raise FakeDoesNotExistError(f"{doctype_or_values} {name}")
+		row = copy.deepcopy(self.records[doctype_or_values][name])
+		return Document(self, {**row, "doctype": doctype_or_values, "name": name})
+
+	def insert(self, document):
+		values = document._values()
+		doctype = values["doctype"]
+		if not values.get("name"):
+			self.counter += 1
+			values["name"] = document.name = f"conv-{self.counter:04d}"
+		rows = self.records.setdefault(doctype, {})
+		if values["name"] in rows:
+			raise FakeDuplicateEntryError(values["name"])
+		for fields in self.UNIQUE.get(doctype, ()):
+			key = tuple(values.get(field) for field in fields)
+			if None in key:
+				continue
+			if any(tuple(row.get(field) for field in fields) == key for row in rows.values()):
+				raise FakeDuplicateEntryError(fields)
+		rows[values["name"]] = values
+
+	def allocate_credit(self, team, amount, source, remark):
+		self.counter += 1
+		self.records.setdefault("Balance Transaction", {})[f"bt-{self.counter:04d}"] = {
+			"team": team,
+			"amount": amount,
+			"source": source,
+			"remark": remark,
+		}
+
+	def get_value(self, doctype, filters, field, for_update=False):
+		rows = self.records.get(doctype, {})
+		if isinstance(filters, str):
+			row = rows.get(filters)
+		else:
+			found = [row for name, row in rows.items() if self._matches(name, row, filters)]
+			row = found[0] if found else None
+		if row is None:
+			return None
+		return row.get(field)
+
+	def set_value(self, doctype, name, field, value):
+		self.records[doctype][name][field] = value
+
+	def commit(self):
+		self.committed = copy.deepcopy(self.records)
+		callbacks, self.after_commit.callbacks = self.after_commit.callbacks, []
+		for callback in callbacks:
+			callback()
+
+	def rollback(self):
+		self.records = copy.deepcopy(self.committed)
+		self.after_commit.callbacks = []
+
+	def sendmail(self, recipients=None, subject=None, message=None, **_kwargs):
+		self.mails.append({"recipients": list(recipients or []), "subject": subject})
+
+	def log_error(self, title=None, message=None, **_kwargs):
+		self.errors.append(title)
+
+	def throw(self, message, exc=None, *args, **kwargs):
+		raise (exc or Rejected)(message)
+
+	def module(self):
+		frappe = ModuleType("frappe")
+		frappe._ = lambda message, *args, **kwargs: message
+		frappe.throw = self.throw
+		frappe.get_all = self.get_all
+		frappe.get_doc = self.get_doc
+		frappe.get_conf = lambda: SimpleNamespace(**self.conf)
+		frappe.conf = SimpleNamespace(**self.conf)
+		frappe.sendmail = self.sendmail
+		frappe.log_error = self.log_error
+		frappe.db = SimpleNamespace(
+			exists=lambda doctype, name: name in self.records.get(doctype, {}),
+			get_value=self.get_value,
+			set_value=self.set_value,
+			commit=self.commit,
+			rollback=self.rollback,
+			after_commit=self.after_commit,
+		)
+		frappe.utils = SimpleNamespace(now_datetime=lambda: NOW)
+		frappe.ValidationError = FakeValidationError
+		frappe.PermissionError = PermissionError
+		frappe.DuplicateEntryError = FakeDuplicateEntryError
+		frappe.DoesNotExistError = FakeDoesNotExistError
+		return frappe
+
+
+class FakeTimeout(Exception):
+	pass
+
+
+class FakeResponse:
+	def __init__(self, payload, status_code=200):
+		self.payload, self.status_code = payload, status_code
+
+	def json(self):
+		return self.payload
+
+
+class FakeIyzico:
+	"""A fake iyzico API. It serves ``requests.post`` and keeps its own payment state.
+
+	``lose_next_initialize`` makes iyzico create the form and then lose the answer, the way a
+	timeout after the server accepted the request looks to the caller.
+	"""
+
+	RequestException = FakeTimeout
+	INITIALIZE = "/payment/iyzipos/checkoutform/initialize/auth/ecom"
+	RETRIEVE = "/payment/iyzipos/checkoutform/auth/ecom/detail"
+
+	def __init__(self, base_url):
+		self.base_url = base_url
+		self.forms = {}
+		self.calls = []
+		self.lose_next_initialize = False
+		self.retrieve_down = False
+		self.payment_status = "SUCCESS"
+		self.counter = 0
+
+	def post(self, url, data=None, headers=None, **_kwargs):
+		path = url.removeprefix(self.base_url)
+		body = json.loads(data)
+		self.calls.append((path, body, headers or {}))
+		if path == self.INITIALIZE:
+			self.counter += 1
+			token = f"token-{self.counter}"
+			self.forms[token] = {"conversationId": body["conversationId"], "paidPrice": body["paidPrice"]}
+			if self.lose_next_initialize:
+				self.lose_next_initialize = False
+				raise FakeTimeout("read timed out")
+			return FakeResponse(
+				{
+					"status": "success",
+					"conversationId": body["conversationId"],
+					"token": token,
+					"paymentPageUrl": f"https://sandbox-cpp.iyzipay.com?token={token}",
+				}
+			)
+		if path == self.RETRIEVE:
+			if self.retrieve_down:
+				raise FakeTimeout("connect timed out")
+			form = self.forms[body["token"]]
+			return FakeResponse(
+				{
+					"status": "success",
+					"paymentStatus": self.payment_status,
+					"token": body["token"],
+					"conversationId": form["conversationId"],
+					"paymentId": "pay-1",
+					"price": form["paidPrice"],
+					"paidPrice": form["paidPrice"],
+					"currency": "TRY",
+					"iyziCommissionRateAmount": "2.50",
+					"iyziCommissionFee": "0.25",
+				}
+			)
+		return FakeResponse({"status": "failure", "errorMessage": "unknown path"}, 404)
+
+	def count(self, path):
+		return sum(1 for called, _body, _headers in self.calls if called == path)
+
+
+def load(test, fake, iyzico, *modules):
+	"""Import press_tr modules against the fake ``frappe`` and the fake iyzico server."""
+	requests = ModuleType("requests")
+	requests.post = iyzico.post
+	requests.RequestException = FakeTimeout
+	for patcher in (
+		patch.object(sys, "path", [str(APP_ROOT), *sys.path]),
+		patch.dict(sys.modules, {"frappe": fake.module(), "requests": requests}),
+	):
+		patcher.start()
+		test.addCleanup(patcher.stop)
+	for name in modules:
+		sys.modules.pop(name, None)
+	return [importlib.import_module(name) for name in modules]
