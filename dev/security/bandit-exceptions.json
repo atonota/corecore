@@ -3389,6 +3389,15 @@
     "ignoreUntil": "2027-02-22"
   },
   {
+    "rule": "B603",
+    "file": "deploy/tests/test_brand.py",
+    "code": "wrong = subprocess.run(",
+    "statementSha256": "c1f54fa293ff471049d77a52173a22b799dfecb2f59e8a48f574b93a43dd75bc",
+    "reason": "Runs the copied bin/health script with a fixed argument list and fake ssh, scp and curl tools. The fake curl returns a wrong issuer, and the test checks that health fails.",
+    "owner": "brand-settings",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
     "rule": "B404",
     "file": "deploy/tests/test_brand_hardcode.py",
     "code": "import subprocess",
