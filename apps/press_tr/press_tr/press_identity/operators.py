@@ -113,6 +113,8 @@ def bind_operator(claims: dict):
 	audit(
 		"operator_sign_in",
 		actor=user,
+		# AJA-3485: the sign-in record agrees with operator_request on the support role.
+		privileged_support="Press Support Agent" in roles,
 		realm_roles=sorted(set(claims["realm_access"]["roles"]) & ROLE_MAP.keys()),
 	)
 	return link

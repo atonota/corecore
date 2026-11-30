@@ -175,6 +175,30 @@ class OperatorPolicyTest(TestCase):
 		self.framework.get_doc.assert_called_with("User", "billing@example.test", for_update=True)
 		doc.append.assert_called_once_with("roles", {"role": "Press Ops Billing"})
 
+	def test_sign_in_record_marks_support_operator(self):
+		# AJA-3485: operator_sign_in must agree with operator_request on the support role.
+		for realm_roles, expected in [(["ops-support"], True), (["ops-billing"], False)]:
+			with self.subTest(realm_roles=realm_roles):
+				claims = {
+					"iss": "https://login.example.test/realms/platform",
+					"sub": "billing-sub",
+					"groups": ["/platform-operator"],
+					"realm_access": {"roles": realm_roles},
+				}
+				self.framework.get_doc.return_value = Mock(
+					enabled=1,
+					user_type="System User",
+					roles=[],
+					role_profiles=[],
+					role_profile_name=None,
+					flags=SimpleNamespace(ignore_permissions=False),
+				)
+				with patch.dict(sys.modules, {"press_tr.press_identity.accounts": Mock()}):
+					self.policy.bind_operator(claims)
+				record = self.framework.logger.return_value.info.call_args.args[0]
+				self.assertEqual(record["event"], "operator_sign_in")
+				self.assertIs(record["privileged_support"], expected)
+
 	def test_removed_operator_role_cannot_fall_back_to_customer_login(self):
 		claims = {
 			"iss": "https://login.example.test/realms/platform",
