@@ -1,8 +1,8 @@
 """The staging, Press provisioning and Keycloak hardening handoff notes are in the repository.
 
-The three notes moved from the old site repository (AJA-2456). They live in docs/handoff/ without a
-"backend/" prefix. Every relative link in them opens a file in this repository. They name no real
-person, no branch and no commit code: those go stale and the release gate forbids person names.
+The three notes moved from the old site repository (AJA-2456). They live in docs/handoff/ without the
+old backend folder prefix. Every relative link in them opens a file in this repository. They name no
+real person, no branch and no commit code: those go stale and the release gate forbids person names.
 
 The Press server setup steps are written once, in dev/press/provisioning-handoff.md. The staging
 Press note links to that note instead of repeating the steps, and the local note links back.
