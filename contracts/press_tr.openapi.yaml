@@ -559,6 +559,7 @@ paths:
                           type: object
                       preview_digest:
                         type: string
+                        pattern: "^[0-9a-f]{64}$"
         "403":
           description: A human Press session of the team owner or a team admin is required.
         "417":
