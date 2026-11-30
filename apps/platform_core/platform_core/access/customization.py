@@ -17,6 +17,7 @@ both applications for `make_property_setter`. `permlevel` never joins the list.
 """
 
 import json
+import os
 from pathlib import Path
 
 import frappe
@@ -86,15 +87,19 @@ def guard_property_setter(doc, method=None, *args, **kwargs) -> None:
 def fixture_keys() -> frozenset[tuple[str, str, str]]:
 	"""(type, field, property) of every “Property Setter” in the fixture files of the installed apps.
 
-	The files are read once in a request. A file that cannot be read stops the request: a skipped
-	file would drop its protected records from the list.
+	The files are read once in a request. A file or a folder that cannot be read stops the request:
+	a skipped file would drop its protected records from the list. Only an application without a
+	fixture folder is skipped.
 	"""
 	keys = set()
 	for app in frappe.get_installed_apps():
 		folder = Path(frappe.get_app_path(app, "fixtures"))
-		if not folder.is_dir():
+		# `Path.glob` and `Path.is_dir` hide the error of a folder they cannot read.
+		try:
+			names = os.listdir(folder)
+		except FileNotFoundError:
 			continue
-		for path in sorted(folder.glob("*.json")):
+		for path in sorted(folder / name for name in names if name.endswith(".json")):
 			rows = json.loads(path.read_text(encoding="utf-8"))
 			# Frappe installs a file that holds one record too (`import_file_by_path`).
 			if isinstance(rows, dict):
@@ -127,8 +132,13 @@ def _application_field(doctype: str, fieldname: str) -> bool:
 
 
 def _system_field(doctype: str, df) -> bool:
-	"""A field no property of which changes: a required field or a field an application added."""
-	return bool(df.reqd) or (bool(df.get("is_custom_field")) and _application_field(doctype, df.fieldname))
+	"""A field no property of which changes: a column of Frappe, a required field or a field an
+	application added. The list and the write endpoints share this answer."""
+	return (
+		df.fieldname in SYSTEM_COLUMNS
+		or bool(df.reqd)
+		or (bool(df.get("is_custom_field")) and _application_field(doctype, df.fieldname))
+	)
 
 
 def _hidden_locked(doctype: str, df) -> bool:
