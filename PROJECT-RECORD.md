@@ -522,7 +522,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - MVP'de ayrı sunucu ajan döngüsü kurulmaz. Model çağrısını mevcut geçit yapar.
   - Ayrı ajan servisi MVP sonrasında kurulur. PostgreSQL ve Redis kurulumu açık kalır.
   - Ortak konuşma verisi kiracı veritabanına taşınmaz.
-  - Hetzner veri konumunu Hüseyin Cengiz sunucuda doğrular.
+  - Hetzner veri konumunu DevOps mühendisi sunucuda doğrular.
   - G-88 bağlamı mevcut MCP çağrısında taşınır. Bağlam ek yetki vermez.
   - Sunucu bütün bağlam kayıtlarının okuma iznini denetler.
   - Her yazma ayrı önizleme ve insan onayı ister.

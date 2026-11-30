@@ -65,7 +65,7 @@ class MergeRuleTests(unittest.TestCase):
         self.assertIn("Yalnız Committer birleştirir.", text)
         self.assertIn("Committer karar betiğinin yazdığı komutu aynen çalıştırır.", text)
         self.assertIn(
-            "python3 -I /Users/w6x/Documents/metaops/birlestirme/pr_karar.py <sahip/depo> --pr <numara>",
+            "python3 -I <metaops>/birlestirme/pr_karar.py <sahip/depo> --pr <numara>",
             text,
         )
         self.assertIn("GitHub'ın \"Update branch\" düğmesi kullanılmaz.", text)

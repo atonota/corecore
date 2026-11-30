@@ -120,11 +120,11 @@ def run_live(worktree, environment, root):
     worktree = worktree.resolve()
     if not worktree.is_relative_to(root):
         raise MergeError("The preview worktree must stay inside the trusted scratch directory.")
-    workspace = worktree / "backend" / "e2e"
+    workspace = worktree / "e2e"
     workspace.mkdir(parents=True, exist_ok=True)
     for filename in (*SUITE.glob("*.ts"), SUITE / "fake-provider.mjs"):
         shutil.copy2(filename, workspace / filename.name)
-    dependencies = SUITE.parents[1] / "node_modules"
+    dependencies = SUITE.parent / "node_modules"
     if not (dependencies / ".bin" / "playwright").is_file():
         raise MergeError("Install the checkout's Playwright dependencies first.")
     (worktree / "node_modules").symlink_to(dependencies, target_is_directory=True)
