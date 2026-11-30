@@ -4,6 +4,8 @@ Press never executes an invitation. The approval layer sends the execute request
 `preview_digest` and its `approval_id` (contracts/identity_sync.openapi.yaml, `/v1/invitations`).
 """
 
+import re
+
 import frappe
 import requests
 from frappe import _
@@ -13,6 +15,8 @@ from press_tr.press_identity.deletion import service_token
 
 CONNECT_TIMEOUT = 10
 READ_TIMEOUT = 30
+# contracts/identity_sync.openapi.yaml, `PreviewDigest`. The approval layer rejects any other value.
+_PREVIEW_DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 def preview_invitation(email: str, first_name: str, last_name: str, organization_id: str | None) -> dict:
@@ -44,7 +48,7 @@ def preview_invitation(email: str, first_name: str, last_name: str, organization
 	if (
 		not isinstance(preview_body, dict)
 		or not isinstance(preview_body.get("previews"), list)
-		or not isinstance(preview_body.get("preview_digest"), str)
+		or not _is_preview_digest(preview_body.get("preview_digest"))
 		or not _is_preview_subject(preview_body)
 	):
 		raise BadGateway()
@@ -53,6 +57,10 @@ def preview_invitation(email: str, first_name: str, last_name: str, organization
 		"previews": preview_body["previews"],
 		"preview_digest": preview_body["preview_digest"],
 	}
+
+
+def _is_preview_digest(digest: object) -> bool:
+	return isinstance(digest, str) and _PREVIEW_DIGEST.fullmatch(digest) is not None
 
 
 def _is_preview_subject(preview_body: dict) -> bool:

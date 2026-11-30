@@ -331,6 +331,32 @@ class TeamInviteTest(unittest.TestCase):
 			with self.subTest(body=body), self.assertRaises(BadGateway):
 				self.call({"email": "member@example.test"}, post=Mock(return_value=self.response(200, body)))
 
+	def test_empty_preview_digest_becomes_bad_gateway(self):
+		body = {"subject": None, "previews": [{"operation": "keycloak.create_user"}], "preview_digest": ""}
+		with self.assertRaises(BadGateway):
+			self.call({"email": "member@example.test"}, post=Mock(return_value=self.response(200, body)))
+
+	def test_preview_digest_outside_the_contract_becomes_bad_gateway(self):
+		# contracts/identity_sync.openapi.yaml, `PreviewDigest`: 64 lowercase hex characters.
+		previews = [{"operation": "keycloak.create_user"}]
+		for digest in ("d" * 63, "d" * 65, "D" * 64, "g" * 64, "d" * 64 + "\n", " " + "d" * 64, 7, None):
+			body = {"subject": None, "previews": previews, "preview_digest": digest}
+			with self.subTest(digest=digest), self.assertRaises(BadGateway):
+				self.call({"email": "member@example.test"}, post=Mock(return_value=self.response(200, body)))
+		with self.subTest(digest="missing"), self.assertRaises(BadGateway):
+			self.call(
+				{"email": "member@example.test"},
+				post=Mock(return_value=self.response(200, {"subject": None, "previews": previews})),
+			)
+
+	def test_valid_preview_digest_is_returned_unchanged(self):
+		digest = "0123456789abcdef" * 4
+		body = {"subject": None, "previews": [], "preview_digest": digest}
+		response_body, _post = self.call(
+			{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
+		)
+		self.assertEqual(response_body["preview_digest"], digest)
+
 	def test_existing_user_subject_is_returned(self):
 		body = {"subject": "kc-sub-1", "previews": [], "preview_digest": "d" * 64}
 		response_body, _post = self.call(
