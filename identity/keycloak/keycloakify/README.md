@@ -1,4 +1,4 @@
-# Keycloakify iskeleti (idp pass giriş teması)
+# Keycloakify iskeleti (giriş teması)
 
 Bu klasör giriş temasının Keycloakify iskeletidir. Ekranlar henüz yazılmadı. Karar notu 0021 bu işi anlatır.
 

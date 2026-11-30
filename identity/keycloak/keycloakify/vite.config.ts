@@ -2,8 +2,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { keycloakify } from "keycloakify/vite-plugin";
 
-// Karar notu 0021: yalnız Keycloak 26 için "all-other-versions" arşivi üretilir.
-// Hesap sayfasının "Multi-Page" seçeneği kapalıdır: Java eklentisi ister, G-152'yi bozar.
+// Decision note 0021: build only the "all-other-versions" archive, for Keycloak 26.
+// The account "Multi-Page" option stays off. It needs a Java extension, which breaks G-152.
 export default defineConfig({
     plugins: [
         react(),
