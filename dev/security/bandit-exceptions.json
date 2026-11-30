@@ -4413,5 +4413,23 @@
     "reason": "Not a secret: the constant holds the name of the environment variable that carries the press-invite-preview client secret (AJA-3546). The test only checks that the realm, the example env files and Compose name this variable.",
     "owner": "kimlik-realm",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_trial_and_invite.py",
+    "code": "facade.session = SimpleNamespace(user=user, data={\"csrf_token\": \"token-1\"}, sid=\"sid-1\")",
+    "statementSha256": "5f50f5ec040cfe267b443937996d0be0c160c0b1c078a4cc49fd675b002e3b6f",
+    "reason": "Not a secret: a fixed sample CSRF token of the Frappe stand-in session in a unit test (AJA-2287, AJA-4063). The test compares it with the request header. No site and no network is used.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_trial_and_invite.py",
+    "code": "identity_sync_url=\"https://identity-sync.example.test\", press_service_client_secret=\"client-secret\"",
+    "statementSha256": "95d14e10ce5ebfbfbcac7ebb0f067ce4fd97a48ca3f68de32f2da8ef6073859c",
+    "reason": "Not a secret: a sample site config value of the Frappe stand-in in a unit test (AJA-2287, AJA-4063). The test patches service_token and requests.post, so the value reaches no service.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
   }
 ]

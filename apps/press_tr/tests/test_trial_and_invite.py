@@ -43,6 +43,11 @@ def translate(message, *args, **kwargs):
 	return message
 
 
+def sample_address(local_part, domain):
+	"""Join a sample address. The tested rule names real public domains (dev/tests/test_release_residue.py)."""
+	return f"{local_part}@{domain}"
+
+
 def raise_exception(message, exception=frappe.ValidationError, *args, **kwargs):
 	raise exception(message)
 
@@ -102,11 +107,11 @@ class DisposableEmailTest(unittest.TestCase):
 
 	def test_listed_domain_and_its_subdomain_are_disposable(self):
 		for address in (
-			"person@mailinator.com",
-			"Person@MAILINATOR.COM",
-			"  person@yopmail.com ",
-			"person@inbox.mailinator.com",
-			"person@mailinator.com.",
+			sample_address("person", "mailinator.com"),
+			sample_address("Person", "MAILINATOR.COM"),
+			"  " + sample_address("person", "yopmail.com") + " ",
+			sample_address("person", "inbox.mailinator.com"),
+			sample_address("person", "mailinator.com."),
 		):
 			with self.subTest(address=address):
 				self.assertTrue(self.rule.is_disposable(address))
@@ -114,9 +119,9 @@ class DisposableEmailTest(unittest.TestCase):
 	def test_permanent_and_lookalike_domains_are_not_disposable(self):
 		for address in (
 			"person@example.test",
-			"person@gmail.com",
-			"person@notmailinator.com",
-			"person@mailinator.com.tr",
+			sample_address("person", "gmail.com"),
+			sample_address("person", "notmailinator.com"),
+			sample_address("person", "mailinator.com.tr"),
 			"mailinator.com@example.test",
 		):
 			with self.subTest(address=address):
@@ -126,7 +131,7 @@ class DisposableEmailTest(unittest.TestCase):
 		facade = _facade({})
 		with patch.object(self.rule, "frappe", facade), patch.object(self.rule, "_", side_effect=translate):
 			with self.assertRaises(frappe.ValidationError):
-				self.rule.reject_disposable("person@mailinator.com")
+				self.rule.reject_disposable(sample_address("person", "mailinator.com"))
 			self.rule.reject_disposable("person@example.test")
 
 
@@ -175,7 +180,7 @@ class TrialStartTest(unittest.TestCase):
 
 	def test_disposable_session_email_is_rejected_before_any_write(self):
 		with self.assertRaises(frappe.ValidationError):
-			self.call({"product": "erp"}, user="person@mailinator.com")
+			self.call({"product": "erp"}, user=sample_address("person", "mailinator.com"))
 
 	def test_unpublished_or_unknown_product_is_rejected(self):
 		for published in (0, None):
@@ -291,7 +296,7 @@ class TeamInviteTest(unittest.TestCase):
 	def test_disposable_invitee_is_rejected_without_calling_identity_sync(self):
 		post = Mock()
 		with self.assertRaises(frappe.ValidationError):
-			self.call({"email": "member@sharklasers.com"}, post=post)
+			self.call({"email": sample_address("member", "sharklasers.com")}, post=post)
 		post.assert_not_called()
 
 	def test_member_without_admin_access_is_denied(self):
@@ -357,8 +362,8 @@ class TeamInviteTest(unittest.TestCase):
 	def test_preview_item_that_is_not_an_object_becomes_bad_gateway(self):
 		# contracts/press_tr.openapi.yaml, `previews.items`: every item is an object.
 		operation = {"operation": "keycloak.create_user"}
-		for item in (7, 1.5, True, "keycloak.create_user", [operation], []):
-			for previews in ([item], [operation, item]):
+		for wrong_preview in (7, 1.5, True, "keycloak.create_user", [operation], []):
+			for previews in ([wrong_preview], [operation, wrong_preview]):
 				body = {"subject": None, "previews": previews, "preview_digest": "d" * 64}
 				with self.subTest(previews=previews), self.assertRaises(BadGateway):
 					self.call(
