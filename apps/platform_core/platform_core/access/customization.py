@@ -86,7 +86,8 @@ def guard_property_setter(doc, method=None, *args, **kwargs) -> None:
 def fixture_keys() -> frozenset[tuple[str, str, str]]:
 	"""(type, field, property) of every “Property Setter” in the fixture files of the installed apps.
 
-	The files are read once in a request.
+	The files are read once in a request. A file that cannot be read stops the request: a skipped
+	file would drop its protected records from the list.
 	"""
 	keys = set()
 	for app in frappe.get_installed_apps():
@@ -94,12 +95,12 @@ def fixture_keys() -> frozenset[tuple[str, str, str]]:
 		if not folder.is_dir():
 			continue
 		for path in sorted(folder.glob("*.json")):
-			try:
-				rows = json.loads(path.read_text(encoding="utf-8"))
-			except (OSError, ValueError):
-				continue
+			rows = json.loads(path.read_text(encoding="utf-8"))
+			# Frappe installs a file that holds one record too (`import_file_by_path`).
+			if isinstance(rows, dict):
+				rows = [rows]
 			if not isinstance(rows, list):
-				continue
+				raise ValueError(f"Fixture file {path} holds neither a record nor a list.")
 			for row in rows:
 				if isinstance(row, dict) and row.get("doctype") == "Property Setter":
 					keys.add((row.get("doc_type"), row.get("field_name"), row.get("property")))
