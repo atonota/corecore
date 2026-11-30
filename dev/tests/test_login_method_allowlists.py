@@ -131,6 +131,9 @@ EXPECTED = {
     "platform_core.api.help.get_help_coverage": ADMIN,
     # G-103 application module manifest. A signed-in panel account reads its installed apps.
     "platform_core.api.app_modules.get_manifest": PANEL,
+    # G-139 tour progress. A signed-in panel account reads and writes only its own progress.
+    "platform_core.api.tour.get_tour_progress": PANEL,
+    "platform_core.api.tour.save_tour_progress": PANEL,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.
