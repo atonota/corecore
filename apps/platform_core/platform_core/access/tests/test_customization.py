@@ -536,6 +536,14 @@ class TestCustomization(IntegrationTestCase):
 					)
 				)
 
+	def test_list_marks_a_system_column_as_a_system_field(self):
+		# The write endpoint refuses these fields. The list must say the same.
+		for fieldname in ("amended_from", "naming_series"):
+			with self.subTest(field=fieldname):
+				df = frappe._dict(fieldname=fieldname, reqd=0, permlevel=0)
+				self.assertTrue(customization._system_field(TARGET, df))
+				self.assertTrue(customization._hidden_locked(TARGET, df))
+
 	def test_application_custom_field_is_a_system_field(self):
 		frappe.get_doc(
 			doctype="Custom Field",
@@ -744,6 +752,20 @@ class TestCustomization(IntegrationTestCase):
 			with self.subTest(case=case), self.broken_fixtures(write):
 				with self.assertRaises((OSError, ValueError)):
 					customization.fixture_keys()
+
+	def test_fixture_folder_that_cannot_be_listed_stops_the_request(self):
+		# `Path.glob` hides the error of a folder it cannot list. The list would come back empty.
+		def refuse(path=".", *args, **kwargs):
+			raise PermissionError(13, "Permission denied", str(path))
+
+		with self.broken_fixtures(lambda folder: None):
+			with patch("os.scandir", side_effect=refuse), patch("os.listdir", side_effect=refuse):
+				with self.assertRaises(PermissionError):
+					customization.fixture_keys()
+
+	def test_app_without_a_fixture_folder_is_skipped(self):
+		with self.broken_fixtures(lambda folder: folder.rmdir()):
+			self.assertIsInstance(customization.fixture_keys(), frozenset)
 
 	def test_fixture_file_with_one_record_is_read(self):
 		# Frappe installs a fixture file that holds one record too.
