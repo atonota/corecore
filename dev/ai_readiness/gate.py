@@ -14,7 +14,15 @@ from pathlib import Path
 from contracts import METHOD_PATH, operations
 from dependencies import FRAPPE_VERSION, dependency_checks
 from forbidden_name import find_path_code, match_lines, redact_path, require_git_executable, tracked_findings
-from hook_validation import HOOK_RULES, invalid_hook_uses, node_names, opaque_hook_lines, undeclared_hook_lines
+from hook_validation import (
+    HOOK_RULES,
+    invalid_hook_uses,
+    load_time_write_lines,
+    node_names,
+    opaque_hook_lines,
+    scheduler_write_lines,
+    undeclared_hook_lines,
+)
 from shellcheck_step import run_shellcheck
 from source import (
     FUNCTIONS,
@@ -475,10 +483,36 @@ def approved_scheduler(relative, tree):
     )
 
 
+def hooks_file(path):
+    """A module named hooks is one hooks.py file or one hooks/__init__.py package file."""
+    return path.name == "hooks.py" or path.name == "__init__.py" and path.parent.name == "hooks"
+
+
 def app_hooks_file(relative):
-    """Frappe loads only <app>.hooks; apps/<app>/<package>/hooks.py is that module."""
+    """Frappe loads only <app>.hooks. That module is apps/<app>/<package>/hooks.py.
+
+    The hooks/__init__.py package form and the apps/<app>/src/<package> layout name the same module.
+    """
     parts = (relative or "").split("/")
-    return len(parts) == 4 and parts[0] == "apps"
+    if parts[-2:] == ["hooks", "__init__.py"]:
+        parts[-2:] = ["hooks.py"]
+    if len(parts) == 5 and parts[2] == "src":
+        del parts[2]
+    return len(parts) == 4 and parts[0] == "apps" and parts[3] == "hooks.py"
+
+
+def load_time_modules(roots, dependencies):
+    """Return the modules that run while the root modules load, through static imports."""
+    seen, pending = set(), set(roots) & dependencies.keys()
+    while pending:
+        seen |= pending
+        names = {name for module in pending for name in dependencies[module]}
+        pending = {
+            module
+            for module in dependencies.keys() - seen
+            if any(matches(name, module) for name in names)
+        }
+    return seen
 
 
 def hook_checks(path, tree, bindings, emit, relative=None):
@@ -920,6 +954,7 @@ def scan(root, commit_base=None, frappe_root=None):
     overrides = {}
     override_candidates = {}
     website_entries = []
+    hook_roots = set()
     referenced = set()
     providers = PROVIDERS
 
@@ -983,8 +1018,15 @@ def scan(root, commit_base=None, frappe_root=None):
         functions.update((f"{module}.{name}", (module, fn)) for name, fn in local.items())
         provider_checks(path, tree, package, aliases, bindings, providers, emit)
         sources[module] = path, source, tree, aliases, bindings, package
-        if path.name == "hooks.py":
-            hook_tools, hook_overrides = hook_checks(path, tree, bindings, emit, path.relative_to(root).as_posix())
+        relative = path.relative_to(root).as_posix()
+        if app_hooks_file(relative):
+            # The app package starts before its hooks module. Both are load-time roots.
+            hook_roots.update({module, module.rpartition(".")[0]})
+        else:
+            for line in sorted(scheduler_write_lines(tree)):
+                emit(path, line, "scheduler", "Scheduler registration is forbidden.")
+        if hooks_file(path):
+            hook_tools, hook_overrides = hook_checks(path, tree, bindings, emit, relative)
             registered.update(hook_tools)
             for public, candidates in hook_overrides.items():
                 overrides[public] = candidates[-1]
@@ -1031,6 +1073,12 @@ def scan(root, commit_base=None, frappe_root=None):
         module: {name for item in ast.walk(tree) for _, name in imports(item, package)}
         for module, (_, _, tree, _, _, package) in sources.items()
     }
+    for module in sorted(load_time_modules(hook_roots, dependencies)):
+        path, _, tree = sources[module][:3]
+        if app_hooks_file(path.relative_to(root).as_posix()):
+            continue
+        for line in sorted(load_time_write_lines(tree)):
+            emit(path, line, "hook-dynamic", "A module that loads with app hooks cannot change a namespace.")
     production = {module for module in sources if not test_module(module)}
     for module in production:
         referenced.update(dependencies[module])

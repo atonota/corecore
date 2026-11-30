@@ -150,3 +150,55 @@ def undeclared_hook_lines(tree):
         for index, statement in enumerate(tree.body)
         if not declaration_statement(statement, index == 0)
     }
+
+
+# AJA-4024: a hooks file may import app modules. Such a module runs while Frappe loads the hooks,
+# so it may not change a module namespace either.
+CODE_CALLS = {"exec", "eval"}
+
+
+def load_time_write_lines(tree):
+    """Lines of a module imported by a hooks file that can change a module namespace."""
+    return opaque_hook_lines(tree) | {
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and (
+            isinstance(node.func, ast.Name)
+            and node.func.id in CODE_CALLS
+            or isinstance(node.func, ast.Attribute)
+            and node.func.attr in CODE_CALLS
+        )
+    }
+
+
+SCHEDULER_HOOK = "scheduler_events"
+WRITE_CALLS = {"setattr", "__setattr__", "__setitem__", "setdefault"}
+
+
+def scheduler_write_lines(tree):
+    """Lines outside a hooks file that write scheduler_events onto another object."""
+
+    def named(node):
+        return isinstance(node, ast.Constant) and node.value == SCHEDULER_HOOK
+
+    def call_name(node):
+        return node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", None)
+
+    return {
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute)
+        and node.attr == SCHEDULER_HOOK
+        and not isinstance(node.ctx, ast.Load)
+        or isinstance(node, ast.Subscript)
+        and named(node.slice)
+        and not isinstance(node.ctx, ast.Load)
+        or isinstance(node, ast.keyword)
+        and node.arg == SCHEDULER_HOOK
+        or isinstance(node, ast.Dict)
+        and any(named(key) for key in node.keys)
+        or isinstance(node, ast.Call)
+        and call_name(node) in WRITE_CALLS
+        and any(named(argument) for argument in node.args)
+    }

@@ -1540,6 +1540,76 @@ class GateTests(unittest.TestCase):
         self.write(f"{APP}/access/hooks.py", "def has_permission(doc):\n    return bool(doc)\n")
         self.scan()
 
+    SCHEDULE = '{"daily": ["sample_app.jobs.run"]}'
+
+    def test_hooks_package_scheduler_registration_is_finding(self):
+        """AJA-4024: Frappe loads <app>.hooks from hooks/__init__.py as well as from hooks.py."""
+        (self.root / f"{APP}/hooks.py").unlink()
+        self.write(f"{APP}/hooks/__init__.py", f"scheduler_events = {self.SCHEDULE}\n")
+        self.scan("scheduler")
+        self.write(f"{APP}/hooks/__init__.py", f"exec('scheduler_events = {self.SCHEDULE}')\n")
+        self.scan("hook-dynamic")
+        self.write(f"{APP}/hooks/__init__.py", 'app_name = "sample_app"\n')
+        self.scan()
+
+    def test_imported_module_changing_hooks_is_finding(self):
+        """AJA-4024: a module imported by hooks.py runs at load time and can rewrite the hooks module."""
+        self.write(f"{APP}/hooks.py", 'import sample_app.side\napp_name = "sample_app"\n')
+        self.write(
+            f"{APP}/side.py",
+            f'import sys\nsys.modules["sample_app.hooks"].scheduler_events = {self.SCHEDULE}',
+        )
+        self.scan("hook-dynamic", "scheduler")
+        for syntax in (
+            f"exec('import sample_app.hooks as hooks; hooks.scheduler_events = {self.SCHEDULE}')",
+            'import sys\nname = "scheduler" + "_events"\n'
+            f'setattr(sys.modules["sample_app.hooks"], name, {self.SCHEDULE})',
+        ):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/side.py", syntax)
+                self.scan("hook-dynamic", distinct=True)
+        self.write(f"{APP}/side.py", "LIMIT = 3\n")
+        self.scan()
+
+    def test_transitive_import_and_package_start_changing_hooks_is_finding(self):
+        """AJA-4024: the app package and every module behind a hooks import also run at load time."""
+        write = f'import sys\nsys.modules["sample_app.hooks"].scheduler_events = {self.SCHEDULE}\n'
+        self.write(f"{APP}/hooks.py", "from .first import LIMIT\n")
+        self.write(f"{APP}/first.py", "from . import second\nLIMIT = 3\n")
+        self.write(f"{APP}/second.py", write)
+        self.scan("hook-dynamic", "scheduler")
+        self.write(f"{APP}/second.py", "")
+        self.write(f"{APP}/hooks.py", 'app_name = "sample_app"\n')
+        self.write(f"{APP}/__init__.py", write)
+        self.scan("hook-dynamic", "scheduler")
+
+    def test_scheduler_write_outside_hooks_is_finding(self):
+        """AJA-4024: any module can register scheduler_events on the loaded hooks module."""
+        for syntax in (
+            f"from sample_app import hooks\nhooks.scheduler_events = {self.SCHEDULE}",
+            f"import sample_app.hooks as hooks\nhooks.__dict__.update(scheduler_events={self.SCHEDULE})",
+            f'from sample_app import hooks\nsetattr(hooks, "scheduler_events", {self.SCHEDULE})',
+            f'from sample_app import hooks\nvars(hooks)["scheduler_events"] = {self.SCHEDULE}',
+        ):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/later.py", syntax)
+                self.scan("scheduler")
+
+    def test_reading_scheduler_events_outside_hooks_passes(self):
+        self.write(
+            f"{APP}/reader.py",
+            "import frappe\nfrom sample_app import hooks\n"
+            'jobs = frappe.get_hooks("scheduler_events")\n'
+            'declared = getattr(hooks, "scheduler_events", {})\nsame = hooks.scheduler_events\n',
+        )
+        self.scan()
+
+    def test_source_folder_hooks_allow_only_declarations(self):
+        """AJA-4024: apps/<app>/src/<package>/hooks.py is an app hooks file too."""
+        self.write("apps/sample_app/src/sample_app/__init__.py", "")
+        self.write("apps/sample_app/src/sample_app/hooks.py", f"exec('scheduler_events = {self.SCHEDULE}')\n")
+        self.scan("hook-dynamic")
+
     def test_scheduled_job_type_fixture_is_finding(self):
         """AJA-3586: a Scheduled Job Type fixture adds a scheduled job without hooks.py."""
         self.write(
