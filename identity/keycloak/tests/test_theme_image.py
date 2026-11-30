@@ -6,8 +6,13 @@ the image and proves that the final image carries no build tool. CI runs both.
 
 from __future__ import annotations
 
+import os
 import re
+import stat
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from helpers import DIRECTORY
 
@@ -81,6 +86,61 @@ class ThemeImageFileTest(unittest.TestCase):
             self.assertIn(tool, text)
         self.assertIn("--target prod", text)
         self.assertIn(JAR, text)
+
+
+FAKE_DOCKER = """#!/bin/sh
+case "$1" in
+  create) echo fake-container ;;
+  cp) : > "$3" ;;
+  run)
+    case "$*" in
+      *"--entrypoint sh"*) exit "${FAKE_TOOL_CODE:-1}" ;;
+    esac
+    exit 0 ;;
+esac
+exit 0
+"""
+FAKE_UNZIP = """#!/bin/sh
+[ -n "$FAKE_UNZIP_LIST" ] && echo "$FAKE_UNZIP_LIST"
+exit "${FAKE_UNZIP_CODE:-0}"
+"""
+
+
+def _run_check(**env):
+    """Runs the check script with fake docker and unzip commands first on PATH."""
+    with tempfile.TemporaryDirectory() as bin_dir:
+        for name, body in (("docker", FAKE_DOCKER), ("unzip", FAKE_UNZIP)):
+            path = Path(bin_dir) / name
+            path.write_text(body, encoding="utf-8")
+            path.chmod(path.stat().st_mode | stat.S_IEXEC)
+        merged = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", **env}
+        return subprocess.run(
+            [str(CHECK_SCRIPT)], env=merged, capture_output=True, text=True, timeout=60, check=False
+        )
+
+
+class CheckScriptBehaviourTest(unittest.TestCase):
+    def test_passes_when_archive_is_clean_and_no_tool_is_found(self):
+        result = _run_check(FAKE_UNZIP_LIST="META-INF/keycloak-themes.json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_fails_when_archive_cannot_be_read(self):
+        result = _run_check(FAKE_UNZIP_CODE="9")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("ok:", result.stdout)
+
+    def test_fails_when_archive_holds_a_class_file(self):
+        result = _run_check(FAKE_UNZIP_LIST="a/B.class")
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_fails_when_container_cannot_be_started(self):
+        result = _run_check(FAKE_TOOL_CODE="125", FAKE_UNZIP_LIST="x")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("ok:", result.stdout)
+
+    def test_fails_when_a_build_tool_is_found(self):
+        result = _run_check(FAKE_TOOL_CODE="0", FAKE_UNZIP_LIST="x")
+        self.assertNotEqual(result.returncode, 0)
 
 
 if __name__ == "__main__":

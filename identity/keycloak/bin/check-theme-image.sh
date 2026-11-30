@@ -13,14 +13,20 @@ WORK="$(mktemp -d)"
 CONTAINER="$(docker create "$TAG")"
 trap 'docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
 docker cp "$CONTAINER:/opt/keycloak/providers/$JAR" "$WORK/$JAR"
-if unzip -Z1 "$WORK/$JAR" | grep -q '\.class$'; then
+# Read the listing first: a failed unzip must stop the script (set -e), not look like "no class".
+LISTING="$(unzip -Z1 "$WORK/$JAR")"
+if printf '%s\n' "$LISTING" | grep -q '\.class$'; then
   echo "The theme archive holds a .class file." >&2
   exit 1
 fi
+# Exit 0 = tool found (fail), 1 = tool missing (good). Any other code means the check itself broke.
 for tool in mvn javac node npm npx; do
-  if docker run --rm --entrypoint sh "$TAG" -c "command -v $tool" >/dev/null 2>&1; then
-    echo "The final image carries a build tool: $tool" >&2
-    exit 1
-  fi
+  code=0
+  docker run --rm --entrypoint sh "$TAG" -c "command -v $tool" >/dev/null 2>&1 || code=$?
+  case "$code" in
+    0) echo "The final image carries a build tool: $tool" >&2; exit 1 ;;
+    1) ;;
+    *) echo "Could not check for $tool in the final image (exit code $code)." >&2; exit 1 ;;
+  esac
 done
 echo "ok: archive present, no build tool in the final image"
