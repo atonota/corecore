@@ -15,7 +15,8 @@ START_KEY = "plt_request_started"
 
 def format_server_timing(metrics: dict[str, float]) -> str:
 	"""Write the metrics as `name;dur=<ms>` entries with one decimal."""
-	return ", ".join(f"{name};dur={round(duration, 1):g}" for name, duration in metrics.items())
+	# `:g` would turn a slow request into `1.23457e+06`, so the value is always fixed-point.
+	return ", ".join(f"{name};dur={duration:.1f}" for name, duration in metrics.items())
 
 
 def start_request_timer(clock=perf_counter) -> None:

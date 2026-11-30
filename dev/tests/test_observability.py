@@ -13,6 +13,7 @@ import subprocess
 import sys
 import types
 import unittest
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -102,6 +103,12 @@ class TestServerTiming(ObservabilityTestCase):
     def test_header_has_no_description_text(self):
         # A description could carry a route, a query or a name. Only the metric name and duration go out.
         self.assertEqual(self.load().format_server_timing({"app": 3.14159}), "app;dur=3.1")
+
+    def test_long_duration_keeps_plain_milliseconds(self):
+        # A slow report can take minutes. The value stays a plain number with one decimal, never 1.2e+06.
+        header = self.load().format_server_timing({"app": 1234567.84})
+        self.assertEqual(header, "app;dur=1234567.8")
+        self.assertRegex(header, SERVER_TIMING)
 
     def test_hooks_register_the_timer(self):
         tree = ast.parse(HOOKS.read_text(encoding="utf-8"))
@@ -231,6 +238,14 @@ class TestRealUserMonitoring(ObservabilityTestCase):
         self.assertIn("platform_core.api.observability.collect_rum", HOOKS.read_text(encoding="utf-8"))
 
 
+class BrokenStatusHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.wfile.write(b"not an http status line\r\n\r\n")
+
+    def log_message(self, *_args):
+        return
+
+
 class TestLoadTrial(unittest.TestCase):
     def run_script(self, *args):
         return subprocess.run(
@@ -261,6 +276,19 @@ class TestLoadTrial(unittest.TestCase):
         self.assertEqual(trial.percentile([1, 2, 3, 4], 95), 4)
         self.assertEqual(trial.server_duration("db;dur=2, app;dur=12.5"), 12.5)
         self.assertIsNone(trial.server_duration(None))
+
+    def test_broken_response_counts_as_an_error(self):
+        # A response without a valid status line must not stop the whole trial.
+        trial = self.load()
+        server = trial.ThreadingHTTPServer(("127.0.0.1", 0), BrokenStatusHandler)
+        thread = trial.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        status, _elapsed, server_ms = trial.one_request("127.0.0.1", server.server_port, "/", None)
+        self.assertIsNone(status)
+        self.assertIsNone(server_ms)
 
     def test_short_trial_against_a_local_server(self):
         script_run = self.run_script("--self-test")

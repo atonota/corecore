@@ -15,7 +15,7 @@ import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from math import ceil
 from threading import Thread
@@ -69,7 +69,8 @@ def one_request(host, port, path, site):
         response.read()
         status = response.status
         timing = response.getheader("Server-Timing")
-    except OSError:
+    except (OSError, HTTPException):
+        # A refused connection or a broken response counts as one error, not the end of the trial.
         status, timing = None, None
     finally:
         connection.close()
