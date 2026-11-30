@@ -303,8 +303,8 @@ class MergePreviewTest(unittest.TestCase):
         runtime = SUITE / "preview" / "runtime.sh"
         preview = self.root / "runtime"
         worktree = preview / "worktree"
-        dev = worktree / "backend" / "dev"
-        keycloak = worktree / "backend" / "identity" / "keycloak"
+        dev = worktree / "dev"
+        keycloak = worktree / "identity" / "keycloak"
         dev.mkdir(parents=True)
         keycloak.mkdir(parents=True)
         shutil.copy2(SUITE.parent / "dev" / "init_env.py", dev / "init_env.py")

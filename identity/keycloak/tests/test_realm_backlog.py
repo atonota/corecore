@@ -19,7 +19,8 @@ COMPOSE = DIRECTORY.parents[1] / "dev" / "compose.keycloak.yaml"
 MOBILE_CLIENT = "mobile-app"
 TENANT_SERVICE_CLIENTS = {"site-tenant1-service"}
 # Contract 42f8e32: press-service may also request aud-identity-sync.
-IDENTITY_SYNC_AUDIENCE_CLIENTS = TENANT_SERVICE_CLIENTS | {"press-service"}
+# AJA-3546: Press previews invitations with its own client, press-invite-preview.
+IDENTITY_SYNC_AUDIENCE_CLIENTS = TENANT_SERVICE_CLIENTS | {"press-service", "press-invite-preview"}
 
 
 def _env_values(path) -> dict:
@@ -66,6 +67,9 @@ class RealmBacklogFileTest(unittest.TestCase):
             "ATONOTA_MCP_REDIRECT_URI",
             "ATONOTA_MCP_RESOURCE_URL",
             "ATONOTA_MCP_INTROSPECTION_SECRET",
+            "ATONOTA_SITE_OPS_URL",
+            "ATONOTA_SITE_OPS_SECRET",
+            "ATONOTA_AGENT_SERVICE_SECRET",
         ):
             with self.subTest(name=name):
                 self.assertIn(name, self.dev_env)

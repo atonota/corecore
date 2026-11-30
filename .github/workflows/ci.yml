@@ -13,9 +13,10 @@
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
 #
-# Temporary Path 1 (AJA-2624): five gates whose prerequisite code is not on main yet skip only
-# while their prerequisite is absent, print a CI notice with their tracking issue (AJA-2619..
-# AJA-2623), and automatically become mandatory as soon as the prerequisite PR merges.
+# Temporary Path 1 (AJA-2624): four gates whose prerequisite code is not on main yet skip only
+# while their prerequisite is absent, print a CI notice with their tracking issue (AJA-2619,
+# AJA-2620, AJA-2622, AJA-2623), and automatically become mandatory as soon as the prerequisite
+# PR merges. deploy-tests (AJA-2621) always runs since PR #31 merged.
 #
 # ProPR waits for the check named "build-and-test". The name must not change. The job runs with
 # "if: always()", so a failed, cancelled or skipped gate cannot count as green.
@@ -63,8 +64,8 @@ jobs:
       - name: Check security gate prerequisites
         id: prerequisites
         run: |
-          if grep -Fq 'backend''/dev/security/' dev/bin/security-audit || grep -Fq 'backend''/dev/security' dev/security/scans.py; then
-            echo '::notice::Skipping security gate until PR #9 removes the legacy backend directory prefix (tracking: AJA-2619).'
+          if grep -Fq 'backend/dev/security/' dev/bin/security-audit || grep -Fq 'backend/dev/security' dev/security/scans.py; then
+            echo '::notice::Skipping security gate until PR #9 removes the legacy backend/ path prefix (tracking: AJA-2619).'
             echo 'ready=false' >> "$GITHUB_OUTPUT"
           else
             echo 'ready=true' >> "$GITHUB_OUTPUT"
@@ -145,7 +146,7 @@ jobs:
             || ! git check-ignore -q --no-index -- e2e/.env \
             || ! git check-ignore -q --no-index -- e2e/.env.production \
             || ! git check-ignore -q --no-index -- e2e/.fs-stack-env.0123456789abcdef.tmp \
-            || grep -Fq 'backend''/e2e/stack' dev/tests/test_e2e_stack.py \
+            || grep -Fq 'backend/e2e/stack' dev/tests/test_e2e_stack.py \
             || grep -Fq 'REPOSITORY = Path(__file__).resolve().parents[2]' e2e/stack; then
             e2e_ready=false
           fi
@@ -212,13 +213,7 @@ jobs:
         with:
           python-version: '3.14'
       - name: Deploy tests
-        run: |
-          if [ -e deploy/tests/test_ci_browser_install.py ] \
-            || grep -Eq '^[[:space:]]*docs/standartlar/KARARLAR\.md([[:space:]]|#|$)' brand-exclusions.txt; then
-            echo '::notice::Skipping deploy-tests gate until PR #31 updates brand-exclusions.txt and removes deploy/tests/test_ci_browser_install.py (tracking: AJA-2621).'
-          else
-            python3.14 -I -m unittest discover -s deploy/tests
-          fi
+        run: python3.14 -I -m unittest discover -s deploy/tests
 
   # tools/press-ai uses the standard library only.
   press-ai:

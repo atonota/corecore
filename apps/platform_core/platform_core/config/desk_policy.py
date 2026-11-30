@@ -5,6 +5,7 @@ The settings below turn off Desk notices and make the panel the site's home page
 """
 
 import frappe
+from frappe import _
 from frappe.core.doctype.system_settings.system_settings import clear_system_settings_cache
 from frappe.website.path_resolver import resolve_path
 from werkzeug.exceptions import HTTPException
@@ -74,6 +75,22 @@ def resolve_website_path(path: str) -> str:
 		frappe.flags.redirect_location = PANEL_PATH
 		raise frappe.Redirect(302)
 	return endpoint
+
+
+def guard_role_home_page(doc, method=None) -> None:
+	"""A user who cannot open the Desk does not make the Desk the home page of a role (AJA-971).
+
+	Frappe checks the "Home Page" of a role with `PathResolver`. The resolver hook above answers
+	some spellings, such as "desk.html", with a redirect, and the save ends without a message.
+	Other spellings, such as "app", pass that check. This hook runs first and names the reason.
+	"""
+	if doc.home_page and is_desk_path(doc.home_page) and _must_leave_desk():
+		frappe.throw(
+			_(
+				"The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}."
+			).format(frappe.bold(OPERATOR_ROLE), frappe.bold(PANEL_ROUTE)),
+			title=_("Home page not saved"),
+		)
 
 
 def _must_leave_desk() -> bool:
