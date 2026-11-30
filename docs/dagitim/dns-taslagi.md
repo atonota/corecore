@@ -83,5 +83,5 @@ Bu yüzden belge bu adları uydurmaz. Adları ve değerleri DevOps sorumlusu bel
 - Kod, klasör, komut ve ortam değişkeni adları bu belgeyle değişmez.
 - Marka ayar dosyası ve sürüm betiği bu belgeyle değişmez.
 - Kodun ürettiği giriş adresi bugün eski biçimdedir. Kodu değiştirme kararı ayrı bir iştir.
-- Eski ad `atonota.net` adresidir. Eski adın kayıtları bu taslağın konusu değildir.
+- Eski ad kayıtları bu taslağın konusu değildir.
 - Bu belgede şifre, anahtar ve başka gizli bilgi yoktur.
