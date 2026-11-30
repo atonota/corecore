@@ -1,5 +1,15 @@
 # Canlı deneme listeleri
 
+> **Bu belge geçersiz.** Belge eski alan adını yazar. Bu belgedeki adresleri kullanmayın.
+>
+> Proje sahibi yeni alan adlarını 30 Kasım 2026 Pazartesi günü seçti (AJA-4446). Yeni adresler şunlardır:
+>
+> - Uygulamanın adresi `corecore.dev` olur.
+> - Giriş ekranının adresi `login.idpass.dev` olur.
+> - Program geçidinin adresi `api.idpass.dev` olur.
+>
+> Ortam adlarının kuralı [ortamlar belgesindedir](../dagitim/ortamlar.md). Kod bugün hâlâ eski giriş adresi kuralını kullanır. Kod değişmeden canlı denemeye başlamayın.
+
 Bu belge DevOps sorumlusu içindir. DevOps sorumlusu kıdemli DevOps mühendisidir. Belgeyi Team A DevOps 25 Kasım 2026 Çarşamba günü yazdı.
 
 Belgede üç liste var:
