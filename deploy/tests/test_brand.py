@@ -101,7 +101,7 @@ class BrandDeployment(unittest.TestCase):
         self.write_brand(product, "example.test")
         packed = self.pack("real-name")
         self.assertEqual(self.read_host(packed, "alpha")["PRODUCT_NAME"], product)
-        result = subprocess.run(
+        shell = subprocess.run(
             [
                 "bash",
                 "-c",
@@ -112,8 +112,8 @@ class BrandDeployment(unittest.TestCase):
             capture_output=True,
             text=True,
         )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, product)
+        self.assertEqual(shell.returncode, 0, shell.stderr)
+        self.assertEqual(shell.stdout, product)
 
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose CLI is not installed")
     def test_compose_reads_display_name_without_interpolation(self):
