@@ -11,7 +11,7 @@ from pathlib import Path
 
 COMMAND = Path(__file__).resolve().parents[1] / "bin" / "ai-readiness"
 GATE = COMMAND.parents[1] / "ai_readiness" / "gate.py"
-SCRATCH = COMMAND.parents[3] / ".pane" / "scratch"
+SCRATCH = COMMAND.parents[2] / ".pane" / "scratch"
 APP = "apps/sample_app/sample_app"
 DOCTYPE = f"{APP}/records/doctype/contact_card/contact_card.json"
 CONTRACT = "contracts/sample_app.openapi.yaml"
@@ -28,7 +28,7 @@ class GateTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.repository = Path(temporary.name).resolve()
         subprocess.run(["git", "init", "--quiet", self.repository], check=True)
-        self.root = self.repository / "backend"
+        self.root = self.repository
         self.write(f"{APP}/__init__.py", "")
         self.write(f"{APP}/hooks.py", 'app_name = "sample_app"\n')
 
@@ -160,6 +160,70 @@ class GateTests(unittest.TestCase):
         self.scan()
         self.write(f"{APP}/hooks.py", "scheduler_events = {}\n")
         self.scan("scheduler")
+
+    RATE_HOOKS = "apps/press_tr/press_tr/hooks.py"
+    RATE_JOB = "press_tr.exchange_rates.update_rate"
+
+    def write_rate_hooks(self, scheduler, path=RATE_HOOKS):
+        self.write("apps/press_tr/press_tr/__init__.py", "")
+        self.write(path, f'app_name = "press_tr"\n{scheduler}\n')
+
+    def test_approved_rate_scheduler_passes(self):
+        self.write_rate_hooks(f'scheduler_events = {{"daily": ["{self.RATE_JOB}"]}}')
+        self.scan()
+        self.write_rate_hooks(f'scheduler_events = {{"daily": ("{self.RATE_JOB}",)}}')
+        self.scan()
+
+    def test_other_scheduler_function_fails(self):
+        self.write_rate_hooks('scheduler_events = {"daily": ["press_tr.exchange_rates.other"]}')
+        self.scan("scheduler")
+        self.write_rate_hooks('scheduler_events = {"daily": ["press_tr.plans.sync_plans"]}')
+        self.scan("scheduler")
+
+    def test_rate_scheduler_in_another_app_fails(self):
+        self.write(f"{APP}/hooks.py", f'scheduler_events = {{"daily": ["{self.RATE_JOB}"]}}\n')
+        self.scan("scheduler")
+
+    def test_rate_function_under_other_event_fails(self):
+        for scheduler in (
+            f'scheduler_events = {{"all": ["{self.RATE_JOB}"]}}',
+            f'scheduler_events = {{"hourly": ["{self.RATE_JOB}"]}}',
+            f'scheduler_events = {{"daily_long": ["{self.RATE_JOB}"]}}',
+            f'scheduler_events = {{"cron": {{"0 0 * * *": ["{self.RATE_JOB}"]}}}}',
+            f'scheduler_events = {{"daily": ["{self.RATE_JOB}"], "all": ["{self.RATE_JOB}"]}}',
+        ):
+            with self.subTest(scheduler=scheduler):
+                self.write_rate_hooks(scheduler)
+                self.scan("scheduler")
+
+    def test_rate_exception_covers_one_exact_function(self):
+        for scheduler in (
+            f'scheduler_events = {{"daily": ["{self.RATE_JOB}", "press_tr.plans.sync_plans"]}}',
+            f'scheduler_events = {{"daily": ["{self.RATE_JOB}", "{self.RATE_JOB}"]}}',
+            'scheduler_events = {"daily": ["press_tr.exchange_rates.*"]}',
+            'scheduler_events = {"daily": ["press_tr.*"]}',
+            'scheduler_events = {"daily": ["*"]}',
+            f'scheduler_events = {{"daily": ["{self.RATE_JOB}*"]}}',
+            f'scheduler_events = {{"*": ["{self.RATE_JOB}"]}}',
+        ):
+            with self.subTest(scheduler=scheduler):
+                self.write_rate_hooks(scheduler)
+                self.scan("scheduler")
+
+    def test_rate_exception_needs_one_literal_assignment(self):
+        line = f'scheduler_events = {{"daily": ["{self.RATE_JOB}"]}}'
+        for scheduler in (
+            f'JOB = "{self.RATE_JOB}"\nscheduler_events = {{"daily": [JOB]}}',
+            f'{line}\nscheduler_events["all"] = ["press_tr.plans.sync_plans"]',
+            f'{line}\nscheduler_events["daily"].append("press_tr.plans.sync_plans")',
+            f'{line}\nscheduler_events |= {{"all": ["press_tr.plans.sync_plans"]}}',
+            f'{line}\n{line}',
+            f'scheduler_events: dict = {{"daily": ["{self.RATE_JOB}"]}}',
+            f'scheduler_events = events = {{"daily": ["{self.RATE_JOB}"]}}',
+        ):
+            with self.subTest(scheduler=scheduler):
+                self.write_rate_hooks(scheduler)
+                self.scan("scheduler")
 
     def test_forbidden_name_in_tracked_contents_and_paths(self):
         name = "".join(map(chr, (99, 114, 111, 110, 104, 114)))
@@ -397,7 +461,7 @@ class GateTests(unittest.TestCase):
 
     def write_naming_findings(self, *rules):
         records = [
-            {"path": f"backend/{APP}/hooks.py", "line": 1, "rule": rule, "message": f"Review {rule}."}
+            {"path": f"{APP}/hooks.py", "line": 1, "rule": rule, "message": f"Review {rule}."}
             for rule in rules
         ]
         self.write(
@@ -432,7 +496,7 @@ class GateTests(unittest.TestCase):
         self.write("dev/naming/check_names.py", checker.read_text(encoding="utf-8"))
         self.write("dev/naming/rename-map.json", "[]")
         self.write("dev/bin/dev-resources", '#!/usr/bin/env python3\nprint("| Bağlam | Durum |")\n')
-        subprocess.run(["git", "-C", str(self.repository), "add", "backend"], check=True)
+        subprocess.run(["git", "-C", str(self.repository), "add", "."], check=True)
 
         result = self.run_gate("--json")
         self.assertEqual(result.returncode, 0, result.stderr)

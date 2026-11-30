@@ -16,8 +16,11 @@ before_request = [
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
 	# G-53: users without the Platform Operator role go from /app and /desk to the panel.
 	"platform_core.config.desk_policy.before_request",
+	# G-146: Frappe paths that fetch a user-supplied address use the shared guard.
+	"platform_core.net.frappe_egress.install",
 ]
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
+on_logout = ["platform_core.identity.session_policy.on_logout"]
 # Keep the idle clock across site cache clears. Frappe matches prefixes.
 persistent_cache_keys = ["kimlik_activity:"]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
@@ -70,7 +73,11 @@ after_install = [
 	"platform_core.access.tenant_admin.ensure_permissions",
 	# G-53: Desk notices off, the panel is the home page.
 	"platform_core.config.desk_policy.apply",
+	# G-64: change tracking on the types that installed apps list in `audited_doctypes` (AJA-3164).
+	"platform_core.setup.audited_doctypes.ensure",
 ]
+# G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
+before_migrate = ["platform_core.net.frappe_egress.install"]
 after_migrate = [
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",
@@ -80,6 +87,7 @@ after_migrate = [
 	"platform_core.setup.panel_roles.ensure",
 	"platform_core.access.tenant_admin.ensure_permissions",
 	"platform_core.config.desk_policy.apply",
+	"platform_core.setup.audited_doctypes.ensure",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -171,6 +179,7 @@ website_user_allowed_methods = [
 	# G-98: the panel's user management. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_permission_logs",
 	"platform_core.api.identity.set_user_role_profiles",
+	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
 	# `atonota_login` action decisions (G-161, G-166). The server collects the evidence; roles are not read.
 	"platform_core.api.atonota_login.evaluate",
@@ -201,6 +210,11 @@ ai_tools = [
 clear_cache = ["platform_core.shell.cache.clear_cache"]
 
 doc_events = {
+	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
+	"*": {
+		"validate": ["platform_core.html_sanitize.sanitize_rich_text"],
+		"before_update_after_submit": ["platform_core.html_sanitize.sanitize_rich_text_after_submit"],
+	},
 	"User": {
 		# G-62: only a System Manager gives or takes the two protected roles.
 		"validate": ["platform_core.access.tenant_admin.guard_user"],
@@ -387,4 +401,8 @@ extend_doctype_class = {
 	"Custom Field": ["platform_core.access.tenant_admin.GuardedCustomField"],
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
-before_job = ["platform_core.access.reports.refuse_prepared_report_job"]
+before_job = [
+	"platform_core.access.reports.refuse_prepared_report_job",
+	# G-146: webhooks and thumbnails also run in background jobs.
+	"platform_core.net.frappe_egress.install",
+]
