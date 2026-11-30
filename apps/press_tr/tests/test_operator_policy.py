@@ -100,6 +100,65 @@ class OperatorPolicyTest(TestCase):
 		with self.assertRaises(PermissionError):
 			self.policy.validate_user_roles(user)
 
+	def operator_document(self, roles, verified=None):
+		flags = SimpleNamespace() if verified is None else SimpleNamespace(press_verified_roles=verified)
+		return SimpleNamespace(
+			name="billing@example.test",
+			roles=[SimpleNamespace(role=role) for role in roles],
+			user_type="System User",
+			flags=flags,
+		)
+
+	def test_local_save_cannot_add_managed_role(self):
+		# AJA-3485: managed roles come only from the verified Keycloak token, not from a desk edit.
+		self.framework.get_all.return_value = ["Press Support Agent"]
+		document = self.operator_document(["Press Support Agent", "Press Ops Billing"])
+		with self.assertRaises(PermissionError):
+			self.policy.validate_user_roles(document)
+		self.framework.get_all.return_value = []
+		with self.assertRaises(PermissionError):
+			self.policy.validate_user_roles(self.operator_document(["Press Ops Billing"]))
+
+	def test_local_save_can_keep_or_remove_managed_roles(self):
+		self.framework.get_all.return_value = ["Press Support Agent", "Press Ops Billing"]
+		self.policy.validate_user_roles(self.operator_document(["Press Support Agent", "Press Ops Billing"]))
+		self.policy.validate_user_roles(self.operator_document(["Press Support Agent"]))
+
+	def test_verified_sign_in_can_add_only_its_roles(self):
+		self.framework.get_all.return_value = []
+		verified = frozenset({"Press Ops Billing"})
+		self.policy.validate_user_roles(self.operator_document(["Press Ops Billing"], verified))
+		with self.assertRaises(PermissionError):
+			self.policy.validate_user_roles(
+				self.operator_document(["Press Ops Billing", "Press Ops Admin"], verified)
+			)
+
+	def test_sign_in_marks_the_verified_roles_before_saving(self):
+		claims = {
+			"iss": "https://login.example.test/realms/platform",
+			"sub": "billing-sub",
+			"groups": ["/platform-operator"],
+			"realm_access": {"roles": ["ops-billing"]},
+		}
+		doc = Mock(
+			enabled=1,
+			user_type="System User",
+			roles=[],
+			role_profiles=[],
+			role_profile_name=None,
+			flags=SimpleNamespace(ignore_permissions=False),
+		)
+		self.framework.get_doc.return_value = doc
+		account_module = Mock()
+		seen = []
+		account_module.save_authorized_document.side_effect = lambda saved: seen.append(
+			saved.flags.press_verified_roles
+		)
+		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": account_module}):
+			self.policy.bind_operator(claims)
+		self.assertEqual(seen, [frozenset({"Press Ops Billing"})])
+		self.assertIsNone(doc.flags.press_verified_roles)
+
 	def test_human_account_cannot_hold_service_role(self):
 		# AJA-3485: Press Service belongs only to the listed service users.
 		for user, roles in [

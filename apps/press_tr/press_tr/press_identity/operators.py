@@ -104,7 +104,12 @@ def bind_operator(claims: dict):
 	# The target comes from an exact, preconfigured issuer/subject binding, never an email claim.
 	from press_tr.press_identity.accounts import save_authorized_document
 
-	save_authorized_document(doc)
+	# validate_user_roles accepts a managed role only when this verified sign-in grants it.
+	doc.flags.press_verified_roles = frozenset(roles)
+	try:
+		save_authorized_document(doc)
+	finally:
+		doc.flags.press_verified_roles = None
 	if not roles:
 		# Persist this verified identity revocation despite the callback refusal rollback.
 		# No business operation or new session has been started.
@@ -134,6 +139,18 @@ def validate_user_roles(doc, method=None) -> None:
 		deny()
 	elif roles & MANAGED_ROLES:
 		if doc.name not in accounts() or doc.user_type != "System User" or "System Manager" in roles:
+			deny()
+		# AJA-3485: a managed role comes only from the verified Keycloak token. A desk edit can keep
+		# or remove a managed role, but only bind_operator may add one, and only the verified roles.
+		stored = set(
+			frappe.get_all(
+				"Has Role",
+				filters={"parent": doc.name, "parenttype": "User", "role": ["in", sorted(MANAGED_ROLES)]},
+				pluck="role",
+			)
+		)
+		verified = getattr(getattr(doc, "flags", None), "press_verified_roles", None) or frozenset()
+		if (roles & MANAGED_ROLES) - stored - verified:
 			deny()
 
 

@@ -465,6 +465,7 @@ Yeni hesap açılmaz. Önceden bağlı kimlik gerekir.
 İnsan hesabı ve servis hesabı ayrı tutulur.
 Grup yolu `/platform-operator` olur.
 Roller doğrulanmış `realm_access.roles` alanından alınır.
+Press masasında yapılan kayıt bu rolleri ekleyemez. Kayıt rolleri yalnız koruyabilir ya da kaldırabilir.
 
 Press, genel mali yazma uçlarını kişisel fatura hesabıyla sınırlar.
 İç faturalama yolları kendi izin denetimini korur.
