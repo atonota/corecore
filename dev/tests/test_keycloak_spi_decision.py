@@ -77,6 +77,21 @@ class KeycloakSpiDecisionTests(unittest.TestCase):
     def test_every_image_jar_is_listed(self):
         listed = {entry["jar"] for entry in self.entries if entry.get("jar")}
         self.assertEqual(image_provider_jars() - listed, set())
+        self.assertEqual(listed - image_provider_jars(), set(), "listed jar is gone from the image")
+
+    def test_magic_link_lists_every_provider_id_the_tests_use(self):
+        source = (KEYCLOAK / "tests" / "test_magic_link.py").read_text(encoding="utf-8")
+        ids = {
+            re.search(rf'^{name} = "([^"]+)"', source, re.MULTILINE).group(1)
+            for name in ("MAGIC_LINK", "MAGIC_LINK_CONTINUATION", "MAGIC_LINK_REST_PATH")
+        }
+        entry = next(entry for entry in self.entries if entry["id"] == "magic-link")
+        self.assertEqual(ids - set(entry["provides"]), set())
+
+    def test_no_exit_relies_on_a_polling_loop(self):
+        for entry in self.entries:
+            with self.subTest(entry=entry["id"]):
+                self.assertNotIn("poll", entry.get("exit", "").lower())
 
     def test_only_the_identity_sync_bridge_is_the_g152_exception(self):
         bridges = [entry for entry in self.entries if entry.get("g152_bridge")]

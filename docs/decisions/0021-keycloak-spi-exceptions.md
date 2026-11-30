@@ -50,7 +50,7 @@ Her eklentinin ayrıntısı aşağıdaki listededir. `dev/tests/test_keycloak_sp
         "recommendation": "keep_exception",
         "reason": "G-152 allows exactly this bridge. It signs user and admin events for the identity-sync service.",
         "contract_test": "identity/keycloak/event-listener JUnit tests and identity/keycloak/tests/test_event_listener.py",
-        "exit": "Replace with admin event polling if the bridge breaks on a Keycloak minor upgrade."
+        "exit": "If the bridge breaks on a Keycloak minor upgrade, replace it with a manually started sync command."
       },
       {
         "id": "account-console-scope-hook",
@@ -92,7 +92,7 @@ Her eklentinin ayrıntısı aşağıdaki listededir. `dev/tests/test_keycloak_sp
       {
         "id": "magic-link",
         "spi": "org.keycloak.authentication.AuthenticatorFactory",
-        "provides": ["magiclink"],
+        "provides": ["magiclink", "magiclink-continuation", "magiclink-login"],
         "source": "upstream_fork",
         "jar": "keycloak-magic-link-7b4ee94.jar",
         "recommendation": "temporary_exception",
@@ -133,6 +133,8 @@ Her eklentinin ayrıntısı aşağıdaki listededir. `dev/tests/test_keycloak_sp
 
 Bu eklenti kullanıcı ve yönetim olaylarını imzalar. Sonra olayları identity-sync servisine gönderir. Seçim gerekçesi 0003 kararındadır. G-152 bu köprüye açıkça izin verir. Bu yüzden köprünün kalmasını öneriyoruz.
 
+Köprü bir Keycloak alt sürümünde bozulabilir. Bu durumda yerine elle başlatılan bir eşitleme komutu gelir. Belli aralıkla çalışan yoklama döngüsü kullanılmaz. Proje kuralı bu döngüyü yasaklar.
+
 ### Hesap ekranı kapsam kancası
 
 Bu sınıf bir olay dinleyicisi gibi kayıtlıdır. Ama olay dinlemez. Realm ilk kurulunca `account-console` istemcisine `roles` kapsamını ekler. Keycloak bu istemciyi kapsamlardan önce kurar. Bu yüzden realm dosyası bu bağı ilk içe almada kuramaz.
@@ -154,6 +156,8 @@ Bu sınıflar geçici istisna olsun. Bu sınıflar kalkarsa bir belirteç başka
 ### Sihirli bağlantı
 
 Şifresiz giriş ürün özelliğidir. Eklentinin yayımlanmış sürümü yoktur. Kaynak sabit bir commit'ten derlenir. G-162 düzeltmeleri çatalda durur. Gerekçe 0003 kararındadır.
+
+Eklenti üç kimlik sunar. Bunlar `magiclink`, `magiclink-continuation` ve `magiclink-login` kimlikleridir. Son kimlik bir REST yoludur.
 
 Bu eklenti geçici istisna olsun. Her Keycloak alt sürümünde `test_magic_link.py` koşmalıdır.
 
