@@ -1,5 +1,6 @@
 """Check how the live preview selects its Bash executable."""
 
+import json
 import os
 import runpy
 import shutil
@@ -8,7 +9,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-COMMAND = Path(__file__).resolve().parents[1] / "bin" / "merge-preview"
+SUITE = Path(__file__).resolve().parents[1]
+COMMAND = SUITE / "bin" / "merge-preview"
+PLAYWRIGHT_VERSION = "1.64.0"
 
 
 def load_preview(bash_path):
@@ -26,7 +29,7 @@ class BashResolutionTest(unittest.TestCase):
             suite = root / "checkout" / "e2e"
             suite.mkdir(parents=True)
             (suite / "fake-provider.mjs").touch()
-            dependency_bin = root / "checkout" / "node_modules" / ".bin"
+            dependency_bin = suite / "node_modules" / ".bin"
             dependency_bin.mkdir(parents=True)
             (dependency_bin / "playwright").touch()
             preview["run_live"].__globals__["SUITE"] = suite
@@ -36,8 +39,30 @@ class BashResolutionTest(unittest.TestCase):
             self.assertEqual(popen.call_args.args[0][0], "/tools/bash")
             # The suite files sit in e2e at the root of the worktree, where runtime.sh reads them.
             self.assertTrue((worktree / "e2e" / "fake-provider.mjs").is_file())
-            self.assertEqual((worktree / "node_modules").resolve(), (root / "checkout" / "node_modules").resolve())
+            self.assertEqual((worktree / "node_modules").resolve(), (suite / "node_modules").resolve())
         self.assertEqual(sum(call.args == ("bash",) for call in find.call_args_list), 1)
+
+    def test_names_the_install_command_when_the_packages_are_missing(self):
+        preview, _ = load_preview("/tools/bash")
+        with tempfile.TemporaryDirectory(dir=os.environ.get("PANE_SCRATCH_DIR")) as directory:
+            root = Path(directory)
+            suite = root / "checkout" / "e2e"
+            suite.mkdir(parents=True)
+            (suite / "fake-provider.mjs").touch()
+            # Packages outside the suite folder do not count: neither the root of the checkout
+            # nor the folder above it.
+            for outside in (root / "checkout", root):
+                outside_bin = outside / "node_modules" / ".bin"
+                outside_bin.mkdir(parents=True)
+                (outside_bin / "playwright").touch()
+            preview["run_live"].__globals__["SUITE"] = suite
+            worktree = root / "worktree"
+            with patch("subprocess.Popen") as popen:
+                with self.assertRaises(preview["MergeError"]) as raised:
+                    preview["run_live"](worktree, {}, root.resolve())
+                popen.assert_not_called()
+            self.assertIn("npm ci --prefix e2e", str(raised.exception))
+            self.assertFalse((worktree / "node_modules").exists())
 
     def test_refuses_missing_or_relative_bash_before_preparing_the_worktree(self):
         for bash_path in (None, "tools/bash"):
@@ -51,3 +76,18 @@ class BashResolutionTest(unittest.TestCase):
                         preview["run_live"](worktree, {}, worktree.resolve())
                     popen.assert_not_called()
                 self.assertEqual(list(worktree.iterdir()), [])
+
+
+class PackageManifestTest(unittest.TestCase):
+    def test_the_manifest_pins_playwright_to_an_exact_version_with_a_lock_file(self):
+        manifest = json.loads((SUITE / "package.json").read_text(encoding="utf-8"))
+        self.assertIs(manifest.get("private"), True)
+        packages = {**manifest.get("dependencies", {}), **manifest.get("devDependencies", {})}
+        # An exact version has no range sign such as ^ or ~ in front of it.
+        self.assertEqual(packages, {"@playwright/test": PLAYWRIGHT_VERSION})
+        lock = json.loads((SUITE / "package-lock.json").read_text(encoding="utf-8"))
+        root = lock["packages"][""]
+        locked = {**root.get("dependencies", {}), **root.get("devDependencies", {})}
+        self.assertEqual(locked, {"@playwright/test": PLAYWRIGHT_VERSION})
+        for name in ("@playwright/test", "playwright", "playwright-core"):
+            self.assertEqual(lock["packages"][f"node_modules/{name}"]["version"], PLAYWRIGHT_VERSION)
