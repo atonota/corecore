@@ -64,7 +64,7 @@ class GateTests(unittest.TestCase):
         return violations
 
     def finding(self, violations, rule):
-        (found,) = (item for item in violations if item["rule"] == rule)
+        (found,) = (violation for violation in violations if violation["rule"] == rule)
         return found
 
     def write_doctype(self, description, field_description):
@@ -1467,7 +1467,8 @@ class GateTests(unittest.TestCase):
             f"{APP}/hooks.py",
             'import sys\nsys.modules[__name__].__dict__["scheduler_events"] = {"daily": ["sample_app.jobs.run"]}\n',
         )
-        self.assertEqual({item["line"] for item in self.scan("hook-dynamic", distinct=True)}, {1, 2})
+        lines = {violation["line"] for violation in self.scan("hook-dynamic", distinct=True)}
+        self.assertEqual(lines, {1, 2})
 
     def test_module_namespace_access_is_finding(self):
         for syntax in (
@@ -1496,7 +1497,7 @@ class GateTests(unittest.TestCase):
         ):
             with self.subTest(syntax=syntax):
                 self.write(f"{APP}/hooks.py", syntax)
-                lines = {item["line"] for item in self.scan("hook-dynamic", distinct=True)}
+                lines = {violation["line"] for violation in self.scan("hook-dynamic", distinct=True)}
                 self.assertIn(len(syntax.splitlines()), lines)
 
     def test_exec_and_frame_scheduler_registration_is_finding(self):
@@ -1510,7 +1511,7 @@ class GateTests(unittest.TestCase):
         ):
             with self.subTest(syntax=syntax):
                 self.write(f"{APP}/hooks.py", syntax)
-                lines = {item["line"] for item in self.scan("hook-dynamic", distinct=True)}
+                lines = {violation["line"] for violation in self.scan("hook-dynamic", distinct=True)}
                 self.assertIn(len(syntax.splitlines()), lines)
 
     def test_hooks_allow_only_declarations(self):
