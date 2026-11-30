@@ -1,0 +1,30 @@
+# Shared identity audit (rules K-07 and K-08). The rule code lives in karacaismail/metaops,
+# in birlestirme/pr_karar.py. This file does not write the rule, it only calls the audit.
+#
+# The call names one full metaops commit SHA. The same SHA is passed as `metaops-ref`, so the
+# workflow file and the audit code come from the same commit. Never use a branch or a tag here.
+# The check is dev/tests/test_kimlik_denetimi_workflow.py.
+#
+# The mode is the `commit_audit_mode` setting in metaops birlestirme/kurallar.json at that
+# commit. It is "rapor" (report only): the audit lists violations and does not fail the PR.
+# This job is not part of the aggregate "build-and-test" check (AJA-3262).
+name: Kimlik denetimi
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kimlik-denetimi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kimlik-denetimi:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: karacaismail/metaops/.github/workflows/kimlik-denetimi.yml@9a1d603453832ce1eb3d431198673b19ad494628
+    with:
+      metaops-ref: 9a1d603453832ce1eb3d431198673b19ad494628
