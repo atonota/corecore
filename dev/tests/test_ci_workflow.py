@@ -253,6 +253,20 @@ class WorkflowTests(unittest.TestCase):
         lock = ROOT / "identity/keycloak/themes/atonota/test/package-lock.json"
         self.assertTrue(lock.is_file(), "npm ci needs the lock file")
 
+    def test_theme_gate_keeps_both_html_reports_in_separate_folders(self):
+        # AJA-4648: the screenshot run must not overwrite the report of the first run.
+        job = self.jobs["theme-tests"]
+        tests = find_step(job, "Theme tests")
+        shots = find_step(job, "Theme screenshots")
+        folder_a = tests.get("env", {}).get("PLAYWRIGHT_HTML_REPORT")
+        folder_b = shots.get("env", {}).get("PLAYWRIGHT_HTML_REPORT")
+        self.assertTrue(folder_a and folder_b)
+        self.assertNotEqual(folder_a, folder_b)
+        upload = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/upload-artifact@"))
+        paths = upload["with"]["path"]
+        for folder in (folder_a, folder_b):
+            self.assertIn(f"identity/keycloak/themes/atonota/test/{folder}/", paths)
+
     def test_naming_gate_reads_the_target_baseline_from_the_target_commit(self):
         # A pull request must not grow the reviewed baseline (AJA-1721, B1). The target commit comes
         # from the event, never from pull request text, and git needs its history to read it.

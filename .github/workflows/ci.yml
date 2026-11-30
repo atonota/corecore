@@ -242,10 +242,13 @@ jobs:
           bin/theme-dev.sh build
           bin/theme-dev.sh up
       - name: Theme tests
+        env:
+          PLAYWRIGHT_HTML_REPORT: playwright-report-tests
         run: npx --no-install playwright test layout accessibility focus --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366
       - name: Theme screenshots
         env:
           VISUAL: '1'
+          PLAYWRIGHT_HTML_REPORT: playwright-report-screenshots
         run: npx --no-install playwright test visual --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366 --output=test-results-visual
       - name: Upload theme report and screenshots
         if: always()
@@ -253,7 +256,8 @@ jobs:
         with:
           name: theme-tests
           path: |
-            identity/keycloak/themes/atonota/test/playwright-report/
+            identity/keycloak/themes/atonota/test/playwright-report-tests/
+            identity/keycloak/themes/atonota/test/playwright-report-screenshots/
             identity/keycloak/themes/atonota/test/reference/*-320/
             identity/keycloak/themes/atonota/test/reference/*-1366/
           retention-days: 14
