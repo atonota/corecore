@@ -64,9 +64,9 @@ class Context:
             if os.path.getsize(path) > 16 * 1024 * 1024:
                 raise ConfigError("pressguide sitemap is larger than expected")
             with open(path, "rb") as handle:
-                data = json.loads(handle.read())
-            self._sitemap = {"meta": {k: data.get(k) for k in ("schemaVersion", "lastUpdated", "auditPhase")},
-                             "nodes": data.get("nodes", [])}
+                sitemap_document = json.loads(handle.read())
+            self._sitemap = {"meta": {k: sitemap_document.get(k) for k in ("schemaVersion", "lastUpdated", "auditPhase")},
+                             "nodes": sitemap_document.get("nodes", [])}
         return self._sitemap
 
 
@@ -118,12 +118,12 @@ def contract_get(ctx, args):
 
 
 def ui_reference_search(ctx, args):
-    data = ctx.sitemap_nodes()
+    sitemap_entries = ctx.sitemap_nodes()
     terms = [t for t in args["query"].lower().split() if t]
     limit = args.get("limit", 20)
-    by_id = {n.get("id"): n for n in data["nodes"] if isinstance(n, dict)}
+    by_id = {n.get("id"): n for n in sitemap_entries["nodes"] if isinstance(n, dict)}
     hits = []
-    for node in data["nodes"]:
+    for node in sitemap_entries["nodes"]:
         if not isinstance(node, dict):
             continue
         text = " ".join(str(node.get(k, "")) for k in ("id", "label", "routeTemplate", "notes")).lower()
@@ -138,7 +138,7 @@ def ui_reference_search(ctx, args):
             hits.append(hit)
             if len(hits) >= limit:
                 break
-    return {"meta": data["meta"], "results": hits,
+    return {"meta": sitemap_entries["meta"], "results": hits,
             "meaning": "UI metadata from the pressguide snapshot. Labels and fields are not evidence that an "
                        "operation works (executed=false, functionalTest=not_run)."}
 
@@ -240,9 +240,9 @@ class Toolbox:
     def __init__(self, ctx):
         self.ctx = ctx
         self.tools = {}
-        for name, description, schema, handler, annotations in TOOLS:
+        for name, description, schema, tool_callback, annotations in TOOLS:
             check_schema(schema, name)
-            self.tools[name] = {"description": description, "schema": schema, "handler": handler,
+            self.tools[name] = {"description": description, "schema": schema, "handler": tool_callback,
                                 "annotations": annotations}
 
     def has(self, name: str) -> bool:

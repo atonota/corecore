@@ -57,14 +57,14 @@ class ProposalStore:
 
     def _read(self, path: str) -> dict | None:
         try:
-            info = os.lstat(path)
+            record_stat = os.lstat(path)
         except FileNotFoundError:
             return None
-        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        if stat.S_ISLNK(record_stat.st_mode) or not stat.S_ISREG(record_stat.st_mode):
             raise ApprovalError("State file is not a regular file: " + os.path.basename(path), code="state_tampered")
-        if info.st_uid != os.getuid():
+        if record_stat.st_uid != os.getuid():
             raise ApprovalError("State file has an unexpected owner: " + os.path.basename(path), code="state_tampered")
-        if info.st_size > _MAX_RECORD:
+        if record_stat.st_size > _MAX_RECORD:
             raise ApprovalError("State file is too large", code="state_tampered")
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         with os.fdopen(fd, "rb") as handle:
@@ -97,10 +97,10 @@ class ProposalStore:
             "confirm_phrase": confirm_phrase,
         }
         record["digest"] = digest_of(record)
-        data = json.dumps(record, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
-        if len(data) > _MAX_RECORD:
+        record_bytes = json.dumps(record, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+        if len(record_bytes) > _MAX_RECORD:
             raise KitError("Proposal is too large to review; narrow the change", code="proposal_too_large")
-        write_private_file(self._path("proposals", record["id"]), data, exclusive=True)
+        write_private_file(self._path("proposals", record["id"]), record_bytes, exclusive=True)
         self.audit({"event": "proposal_created", "proposal_id": record["id"], "operation": operation,
                     "target": target, "kind": kind})
         return record
@@ -126,11 +126,11 @@ class ProposalStore:
             existing = self._read(path)
         except ApprovalError:
             try:
-                info = os.lstat(path)
+                marker_stat = os.lstat(path)
             except FileNotFoundError:
-                info = None
-            if info is not None and (stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode)
-                                     or info.st_uid != os.getuid()):
+                marker_stat = None
+            if marker_stat is not None and (stat.S_ISLNK(marker_stat.st_mode) or not stat.S_ISREG(marker_stat.st_mode)
+                                     or marker_stat.st_uid != os.getuid()):
                 raise
             existing = {}  # okunamayan ya da yarım kayıt tekrar sayılmaz: silinir, yeniden uyarı verilir
         if existing is not None:
@@ -174,16 +174,16 @@ class ProposalStore:
             state = "expired"
         else:
             state = "pending"
-        result = {"proposal_id": proposal_id, "state": state, "operation": record["operation"],
+        proposal_status = {"proposal_id": proposal_id, "state": state, "operation": record["operation"],
                   "target": record["target"], "kind": record["kind"], "approval_level": record["approval_level"],
                   "digest12": record["digest"][:12], "created_at": record["created_at"],
                   "expires_at": record["expires_at"], "outcome": self.outcome(proposal_id)}
         if approval:
-            result["approved_at"] = approval.get("approved_at")
-            result["approval_expires_at"] = approval.get("expires_at")
+            proposal_status["approved_at"] = approval.get("approved_at")
+            proposal_status["approval_expires_at"] = approval.get("expires_at")
         if state == "pending":
-            result["human_approval_command"] = approval_command(proposal_id)
-        return result
+            proposal_status["human_approval_command"] = approval_command(proposal_id)
+        return proposal_status
 
     def require_approved(self, proposal_id: str, kind: str) -> dict:
         """Yürütmeden hemen önce: onaylı, süresi dolmamış, tüketilmemiş ve özeti eşleşen öneriyi döndürür."""
@@ -226,8 +226,8 @@ class ProposalStore:
         path = os.path.join(self._dir("locks"), name)
         fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            lock_stat = os.fstat(fd)
+            if not stat.S_ISREG(lock_stat.st_mode) or lock_stat.st_uid != os.getuid():
                 raise ApprovalError("Lock file is not a private regular file", code="state_tampered")
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -255,9 +255,9 @@ class ProposalStore:
         outcome.update({"proposal_id": proposal_id, "operation": record["operation"], "target": record["target"],
                         "recorded_at": iso(self.clock())})
         path = self._path("outcomes", proposal_id)
-        temp = path + ".tmp-" + uuid.uuid4().hex[:8]
-        write_private_file(temp, json.dumps(outcome, ensure_ascii=False, sort_keys=True).encode("utf-8"))
-        os.replace(temp, path)
+        temporary_path = path + ".tmp-" + uuid.uuid4().hex[:8]
+        write_private_file(temporary_path, json.dumps(outcome, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+        os.replace(temporary_path, path)
         self.audit({"event": "outcome", "proposal_id": proposal_id, "state": outcome.get("state")})
         return outcome
 
@@ -334,7 +334,7 @@ class ProposalStore:
             ensure_private_dir(self.root)
             event = dict(event, at=iso(self.clock()))
             if self.redactor:
-                event = self.redactor.value(event)
+                event = self.redactor.redact_payload(event)
             path = os.path.join(self.root, "audit.jsonl")
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
             with os.fdopen(fd, "ab") as handle:

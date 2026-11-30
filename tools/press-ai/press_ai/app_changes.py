@@ -120,9 +120,9 @@ def _now() -> str:
     return _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S.000000")
 
 
-def as_frappe_json(data) -> str:
+def as_frappe_json(document) -> str:
     """Frappe dışa aktarımıyla aynı biçim: indent=1, sıralı anahtar."""
-    return json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False, separators=(",", ": ")) + "\n"
+    return json.dumps(document, indent=1, sort_keys=True, ensure_ascii=False, separators=(",", ": ")) + "\n"
 
 
 _DENIED_DIRS = {"sites", "env", "logs", "node_modules", "__pycache__"}
@@ -236,7 +236,7 @@ class Plan:
             return None
         return {"apps": sorted({f["app"] for f in self.core_files}), "files": [f["path"] for f in self.core_files]}
 
-    def result(self) -> dict:
+    def preview(self) -> dict:
         diff = []
         for f in self.files:
             old = f.pop("_old", "") if f["action"] == "modify" else ""
@@ -264,10 +264,10 @@ def _hooks_append(plan, package, key, value_source, snippet_note):
     plan.modify(path, text.rstrip("\n") + "\n\n" + "{} = {}\n".format(key, value_source))
 
 
-def _py_literal(value) -> str:
+def _py_literal(field_value) -> str:
     """hooks.py'ye yazılacak Python sabiti (dict/list/str); geri okunabilirliği parse_hooks ile sınanır."""
-    text = pprint.pformat(value, indent=1, width=100, sort_dicts=False)
-    if ast.literal_eval(text) != value:
+    text = pprint.pformat(field_value, indent=1, width=100, sort_dicts=False)
+    if ast.literal_eval(text) != field_value:
         raise KitError("Could not render a hooks literal", code="internal")
     return text
 
@@ -327,17 +327,17 @@ def _lit(text: str) -> str:
     return json.dumps(text, ensure_ascii=False)
 
 
-def _module_dir(ws, info, module) -> str:
-    modules = [m.strip() for m in ws.read_text(info["package"] + "/modules.txt").splitlines() if m.strip()]
+def _module_dir(ws, app_location, module) -> str:
+    modules = [m.strip() for m in ws.read_text(app_location["package"] + "/modules.txt").splitlines() if m.strip()]
     if module not in modules:
         raise ValidationError("Module {!r} is not in modules.txt ({})".format(module, ", ".join(modules) or "empty"))
-    return info["package"] + "/" + scrub(module)
+    return app_location["package"] + "/" + scrub(module)
 
 
-def _existing_doctypes(ws, info) -> dict:
+def _existing_doctypes(ws, app_location) -> dict:
     found = {}
-    for rel in ws.walk(info["package"], max_files=20000):
-        parts = rel[len(info["package"]) + 1:].split("/")
+    for rel in ws.walk(app_location["package"], max_files=20000):
+        parts = rel[len(app_location["package"]) + 1:].split("/")
         if len(parts) == 4 and parts[1] == "doctype" and parts[3] == parts[2] + ".json":
             try:
                 found[json.loads(ws.read_text(rel)).get("name")] = rel
@@ -403,18 +403,18 @@ def _new_app(plan, ws, app_path, c):
         app_path, name), "bench --site <site> migrate"]
 
 
-def _new_doctype(plan, ws, info, c, target):
-    existing = _existing_doctypes(ws, info)
+def _new_doctype(plan, ws, app_location, c, target):
+    existing = _existing_doctypes(ws, app_location)
     if c["doctype"] in existing:
         raise WorkspaceError("DocType {} already exists".format(c["doctype"]), code="conflict")
     _check_fields(c["fields"], existing, child_ok=not c.get("istable"))
-    mdir = _module_dir(ws, info, c["module"])
+    mdir = _module_dir(ws, app_location, c["module"])
     plan.create_if_missing(mdir + "/__init__.py", "")
     plan.create_if_missing(mdir + "/doctype/__init__.py", "")
     folder = mdir + "/doctype/" + scrub(c["doctype"])
     meta = _doctype_json(c["module"], c["doctype"], c["fields"], c.get("istable"), c.get("naming_rule"),
                          c.get("permissions") or [])
-    publisher = _publisher(ws, info["package"])
+    publisher = _publisher(ws, app_location["package"])
     plan.create(folder + "/__init__.py", "")
     plan.create(folder + "/" + scrub(c["doctype"]) + ".json", as_frappe_json(meta))
     plan.create(folder + "/" + scrub(c["doctype"]) + ".py", _controller(publisher, c["doctype"]))
@@ -431,16 +431,16 @@ def _new_doctype(plan, ws, info, c, target):
             plan.notes.append("{} -> {} must be a child table (istable) in this or a required app".format(
                 f["fieldname"], f["options"]))
     plan.followups += ["bench --site <site> migrate  # developer_mode on a development site",
-                       "bench --site <site> run-tests --app {} --doctype \"{}\"".format(info["name"], c["doctype"])]
+                       "bench --site <site> run-tests --app {} --doctype \"{}\"".format(app_location["name"], c["doctype"])]
 
 
-def _add_child_table(plan, ws, info, c, target):
-    existing = _existing_doctypes(ws, info)
+def _add_child_table(plan, ws, app_location, c, target):
+    existing = _existing_doctypes(ws, app_location)
     parent_path = existing.get(c["parent_doctype"])
     if parent_path is None:
         raise ValidationError("Parent DocType {} is not defined in this app. Official DocTypes are extended with a "
                               "Custom Field fixture, not by editing their JSON.".format(c["parent_doctype"]))
-    _new_doctype(plan, ws, info, {"module": c["module"], "doctype": c["child_doctype"], "fields": c["fields"],
+    _new_doctype(plan, ws, app_location, {"module": c["module"], "doctype": c["child_doctype"], "fields": c["fields"],
                                   "istable": True}, target)
     meta = json.loads(ws.read_text(parent_path))
     if any(f.get("fieldname") == c["table_fieldname"] for f in meta.get("fields", [])):
@@ -452,8 +452,8 @@ def _add_child_table(plan, ws, info, c, target):
     plan.modify(parent_path, as_frappe_json(meta))
 
 
-def _add_patch(plan, ws, info, c, target):
-    package = info["package"]
+def _add_patch(plan, ws, app_location, c, target):
+    package = app_location["package"]
     folder = package + "/patches" + ("/" + c["folder"] if c.get("folder") else "")
     plan.create_if_missing(package + "/patches/__init__.py", "")
     if c.get("folder"):
@@ -461,7 +461,7 @@ def _add_patch(plan, ws, info, c, target):
     path = folder + "/" + c["patch_name"] + ".py"
     plan.create(path, 'import frappe\n\n\ndef execute():\n\t"""{}"""\n\n\t# Write your patch here.\n\tpass\n'.format(
         c["description"].replace('"""', "'''")))
-    dotted = info["name"] + ".patches." + ((c["folder"] + ".") if c.get("folder") else "") + c["patch_name"]
+    dotted = app_location["name"] + ".patches." + ((c["folder"] + ".") if c.get("folder") else "") + c["patch_name"]
     patches_path = package + "/patches.txt"
     text = ws.read_text(patches_path) if ws.exists(patches_path) else ""
     if dotted in text.split():
@@ -492,24 +492,24 @@ def _insert_patch(text: str, dotted: str, section: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _add_fixture_filter(plan, ws, info, c, target):
+def _add_fixture_filter(plan, ws, app_location, c, target):
     entry = {"dt": c["doctype"], "filters": c["filters"]}
-    _hooks_append(plan, info["package"], "fixtures", _py_literal([entry]), "add this dict to the fixtures list")
-    plan.followups.append("bench --site <site> export-fixtures --app {}".format(info["name"]))
+    _hooks_append(plan, app_location["package"], "fixtures", _py_literal([entry]), "add this dict to the fixtures list")
+    plan.followups.append("bench --site <site> export-fixtures --app {}".format(app_location["name"]))
     plan.notes.append("Fixtures are re-imported on every migrate; keep filters narrow so other apps' records are "
                       "not exported.")
 
 
-def _add_doc_event(plan, ws, info, c, target):
-    handler = c["handler"]
-    if handler.split(".")[0] != info["name"]:
-        raise ValidationError("Handler must live in this app ({}.*)".format(info["name"]))
-    if handler.count(".") < 2:
+def _add_doc_event(plan, ws, app_location, c, target):
+    event_path = c["handler"]
+    if event_path.split(".")[0] != app_location["name"]:
+        raise ValidationError("Handler must live in this app ({}.*)".format(app_location["name"]))
+    if event_path.count(".") < 2:
         # `app.func` paketin yanına app.py üretirdi; işleyici bir modülde olmalı: app.modul.func.
         raise ValidationError("Handler needs at least app.module.function (e.g. {}.events.sales_invoice.validate)".format(
-            info["name"]))
-    module, func = handler.rsplit(".", 1)
-    parent = info["package"].rsplit("/", 1)[0] if "/" in info["package"] else ""
+            app_location["name"]))
+    module, func = event_path.rsplit(".", 1)
+    parent = app_location["package"].rsplit("/", 1)[0] if "/" in app_location["package"] else ""
     rel = (parent + "/" if parent else "") + module.replace(".", "/") + ".py"
     if ws.exists(rel):
         source = ws.read_text(rel)
@@ -518,14 +518,14 @@ def _add_doc_event(plan, ws, info, c, target):
                         .format(func, c["doctype"], c["event"]))
     else:
         directory = rel.rsplit("/", 1)[0]
-        package_dir = info["package"]
+        package_dir = app_location["package"]
         if directory != package_dir:
             for step in directory[len(package_dir) + 1:].split("/"):
                 package_dir += "/" + step
                 plan.create_if_missing(package_dir + "/__init__.py", "")
         plan.create(rel, "import frappe\n\n\ndef {}(doc, method=None):\n\t\"\"\"{} {}.\"\"\"\n\tpass\n".format(
             func, c["doctype"], c["event"]))
-    _hooks_append(plan, info["package"], "doc_events", _py_literal({c["doctype"]: {c["event"]: handler}}),
+    _hooks_append(plan, app_location["package"], "doc_events", _py_literal({c["doctype"]: {c["event"]: event_path}}),
                   "add the event under doc_events")
     plan.notes.append("The handler is a stub (pass): it registers the hook only; the business logic is still to be "
                       "written and tested by the developer.")
@@ -533,7 +533,7 @@ def _add_doc_event(plan, ws, info, c, target):
                       "avoid commits and slow external calls.")
 
 
-def _extend_class(plan, ws, info, c, target):
+def _extend_class(plan, ws, app_location, c, target):
     if c["mode"] == "extend" and target != "v16":
         raise ValidationError("extend_doctype_class exists only on Frappe v16 (frappe/model/base_document.py); on v15 "
                               "use mode=override with super() or doc_events")
@@ -541,7 +541,7 @@ def _extend_class(plan, ws, info, c, target):
     if base_cls != classname(c["doctype"]):
         plan.notes.append("Base class name {} differs from the DocType's controller class {}; verify the path.".format(
             base_cls, classname(c["doctype"])))
-    module_rel = info["package"] + "/overrides"
+    module_rel = app_location["package"] + "/overrides"
     plan.create_if_missing(module_rel + "/__init__.py", "")
     file_rel = module_rel + "/" + scrub(c["doctype"]) + ".py"
     if c["mode"] == "override":
@@ -549,8 +549,8 @@ def _extend_class(plan, ws, info, c, target):
         body = ("from {mod} import {base}\n\n\nclass {cls}({base}):\n\tdef validate(self):\n"
                 "\t\tif hasattr(super(), \"validate\"):\n\t\t\tsuper().validate()\n"
                 "\t\t# Extra validation for this app goes here.\n").format(mod=base_module, base=base_cls, cls=cls)
-        key, value = "override_doctype_class", _py_literal({c["doctype"]: "{}.overrides.{}.{}".format(
-            info["name"], scrub(c["doctype"]), cls)})
+        key, hook_value = "override_doctype_class", _py_literal({c["doctype"]: "{}.overrides.{}.{}".format(
+            app_location["name"], scrub(c["doctype"]), cls)})
         plan.notes.append("override_doctype_class: if several apps override {} only the last installed app wins; "
                           "v16 rejects a class that is not a subclass of the original.".format(c["doctype"]))
     else:
@@ -558,23 +558,23 @@ def _extend_class(plan, ws, info, c, target):
         body = ("class {cls}:\n\t\"\"\"Mixin placed before the {dt} controller in the MRO (Frappe v16).\"\"\"\n\n"
                 "\tdef validate(self):\n\t\tif hasattr(super(), \"validate\"):\n\t\t\tsuper().validate()\n"
                 "\t\t# Extra validation for this app goes here.\n").format(cls=cls, dt=c["doctype"])
-        key, value = "extend_doctype_class", _py_literal({c["doctype"]: ["{}.overrides.{}.{}".format(
-            info["name"], scrub(c["doctype"]), cls)]})
+        key, hook_value = "extend_doctype_class", _py_literal({c["doctype"]: ["{}.overrides.{}.{}".format(
+            app_location["name"], scrub(c["doctype"]), cls)]})
     plan.create(file_rel, body)
     plan.notes.append("The class is a stub: validate() only calls super(); the extra behaviour is still to be written "
                       "and tested by the developer against the target app version.")
-    _hooks_append(plan, info["package"], key, value, "add the mapping under " + key)
-    plan.followups += ["bench --site <site> clear-cache", "bench --site <site> run-tests --app {}".format(info["name"])]
+    _hooks_append(plan, app_location["package"], key, hook_value, "add the mapping under " + key)
+    plan.followups += ["bench --site <site> clear-cache", "bench --site <site> run-tests --app {}".format(app_location["name"])]
 
 
-def _add_test(plan, ws, info, c, target):
-    path = _existing_doctypes(ws, info).get(c["doctype"])
+def _add_test(plan, ws, app_location, c, target):
+    path = _existing_doctypes(ws, app_location).get(c["doctype"])
     if path is None:
         raise ValidationError("DocType {} is not defined in this app".format(c["doctype"]))
     folder = path.rsplit("/", 1)[0]
-    plan.create(folder + "/test_" + scrub(c["doctype"]) + ".py", _test(_publisher(ws, info["package"]), c["doctype"],
+    plan.create(folder + "/test_" + scrub(c["doctype"]) + ".py", _test(_publisher(ws, app_location["package"]), c["doctype"],
                                                                        c["target_frappe"]))
-    plan.followups.append("bench --site <site> run-tests --app {} --doctype \"{}\"".format(info["name"], c["doctype"]))
+    plan.followups.append("bench --site <site> run-tests --app {} --doctype \"{}\"".format(app_location["name"], c["doctype"]))
 
 
 _BLOCKING_RULES = {"SEC002"}  # güvenlik; özel koddaki EXT001 normal uyarıdır (özel geliştirme yetkili)
@@ -615,7 +615,7 @@ def _note_permission_change(plan, ws, rel, content, current_sha):
     plan.notes.append(text + " Custom development is allowed; review the rows before approving.")
 
 
-def _write_file(plan, ws, info, c, target, app_path):
+def _write_file(plan, ws, app_location, c, target, app_path):
     """Geliştiricinin yazdığı tek kaynak dosyası: metin olarak alınır, ast/json ile yalnız sözdizimi denetlenir;
     kod çalıştırılmaz ve import edilmez. Gizli/secret/state yolu ve ikili dosya yazılmaz; orijinal core dosyası core
     akışına girer (varsayılan ret, uyarı, açık tekrar, CORE onayı). Özel koddaki resmi modül yaması (EXT001) normal
@@ -647,7 +647,7 @@ def _write_file(plan, ws, info, c, target, app_path):
     syntax = "not_python"
     if rel.endswith(".py"):
         from .app_static import _Finder, _imports, app_min_python, parse_python, text_rule_scan
-        target_python = app_min_python(ws, info)
+        target_python = app_min_python(ws, app_location)
         tree, syntax = parse_python(content, rel, target_python)
         if syntax.startswith("invalid"):
             raise ValidationError("Python syntax error " + syntax[len("invalid: "):])
@@ -686,7 +686,7 @@ def _write_file(plan, ws, info, c, target, app_path):
     if findings:
         plan.notes.append("Static findings in the proposed file: " + "; ".join(
             "{} {} line {}".format(f["rule"], f["severity"], f["line"]) for f in findings))
-    plan.followups += ["bench --site <site> run-tests --app {}".format(info["name"]),
+    plan.followups += ["bench --site <site> run-tests --app {}".format(app_location["name"]),
                        "bench --site <site> migrate  # only if DocType JSON, patches or hooks changed"]
 
 
@@ -707,22 +707,22 @@ def build_plan(ws, app_path: str, change: dict) -> dict:
         _new_app(plan, ws, app_path, change)
         app_name = change["app_name"]
     else:
-        info = locate_app(ws, app_path)
-        check_canonical_case(ws, info["package"] + "/hooks.py")
+        app_location = locate_app(ws, app_path)
+        check_canonical_case(ws, app_location["package"] + "/hooks.py")
         # Resmi uygulamadaki her dosya Plan'da core olarak işaretlenir; öneri yalnız uyarı ve açık tekrardan sonra oluşur.
         if kind == "write_file":
-            _write_file(plan, ws, info, change, None, app_path)
+            _write_file(plan, ws, app_location, change, None, app_path)
         else:
-            GENERATORS[kind](plan, ws, info, change, change.get("target_frappe"))
-        if is_official(info["name"]):
+            GENERATORS[kind](plan, ws, app_location, change, change.get("target_frappe"))
+        if is_official(app_location["name"]):
             # Resmi uygulama başka bir dizin adıyla klonlanmış olabilir (ör. erpnext-15/): depo kökündeki dosyalar da core.
-            prefix = (info["repo"] or info["package"]) + "/"
-            for item in plan.files:
-                if item["path"].startswith(prefix):
-                    plan._core(item["path"], info["name"])
-        app_name = info["name"]
-    result = plan.result()
-    if not result["files"]:
-        raise KitError("Nothing to change", code="no_op", details={"manual_merge": result["manual_merge"]})
-    result.update(kind=kind, app=app_name)
-    return result
+            prefix = (app_location["repo"] or app_location["package"]) + "/"
+            for planned_file in plan.files:
+                if planned_file["path"].startswith(prefix):
+                    plan._core(planned_file["path"], app_location["name"])
+        app_name = app_location["name"]
+    proposal_preview = plan.preview()
+    if not proposal_preview["files"]:
+        raise KitError("Nothing to change", code="no_op", details={"manual_merge": proposal_preview["manual_merge"]})
+    proposal_preview.update(kind=kind, app=app_name)
+    return proposal_preview

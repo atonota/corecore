@@ -42,10 +42,10 @@ class ConfigTests(unittest.TestCase):
         self.home.cleanup()
 
     def base(self, **press):
-        data = {"base_url": "https://press.example.test", "principal": "team", "team": "team-alpha",
+        settings = {"base_url": "https://press.example.test", "principal": "team", "team": "team-alpha",
                 "credentials": {"source": "file", "path": self.home.credentials()}}
-        data.update(press)
-        return {"press": data, "approval": {"state_dir": self.home.path("state")}}
+        settings.update(press)
+        return {"press": settings, "approval": {"state_dir": self.home.path("state")}}
 
     def test_requires_https_except_explicit_loopback(self):
         with self.assertRaises(ConfigError):
@@ -64,17 +64,17 @@ class ConfigTests(unittest.TestCase):
             Config(self.base(team=None))
 
     def test_unknown_keys_are_rejected(self):
-        data = self.base()
-        data["press"]["confirm_all"] = True
+        settings = self.base()
+        settings["press"]["confirm_all"] = True
         with self.assertRaises(ConfigError):
-            Config(data)
+            Config(settings)
 
     def test_state_dir_cannot_live_in_repository(self):
         repo_state = os.path.join(os.path.dirname(support.PACKAGE), "..", "state")
-        data = self.base()
-        data["approval"]["state_dir"] = os.path.abspath(repo_state)
+        settings = self.base()
+        settings["approval"]["state_dir"] = os.path.abspath(repo_state)
         with self.assertRaises(ConfigError):
-            Config(data)
+            Config(settings)
 
     def test_operator_with_mutations_needs_team(self):
         with self.assertRaises(ConfigError):
@@ -84,10 +84,10 @@ class ConfigTests(unittest.TestCase):
     def test_example_config_loads(self):
         path = os.path.join(support.PACKAGE, "config", "press-ai.example.json")
         with open(path) as handle:
-            data = json.load(handle)
-        data["workspace"]["root"] = self.home.workspace(copy_fixture=False)
-        data["approval"]["state_dir"] = self.home.path("state")
-        config = Config(data)
+            settings = json.load(handle)
+        settings["workspace"]["root"] = self.home.workspace(copy_fixture=False)
+        settings["approval"]["state_dir"] = self.home.path("state")
+        config = Config(settings)
         self.assertEqual(config.press.enabled_mutations, [])
         self.assertFalse(config.workspace.allow_writes)
         with open(os.path.join(support.PACKAGE, "config", "mcp.example.json")) as handle:
@@ -215,10 +215,10 @@ class ProposalStoreTests(unittest.TestCase):
         self.store.write_approval(record["id"], record)
         path = os.path.join(self.home.path("state"), "proposals", record["id"] + ".json")
         with open(path) as handle:
-            data = json.load(handle)
-        data["params"]["site"] = "other.example.test"
+            proposal_record = json.load(handle)
+        proposal_record["params"]["site"] = "other.example.test"
         with open(path, "w") as handle:
-            json.dump(data, handle)
+            json.dump(proposal_record, handle)
         with self.assertRaises(ApprovalError) as caught:
             self.store.require_approved(record["id"], "press")
         self.assertEqual(caught.exception.code, "state_tampered")

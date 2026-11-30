@@ -31,23 +31,23 @@ LIMIT = {"type": "integer", "minimum": 1, "maximum": 50}
 BOOL = {"type": "boolean"}
 
 
-def obj(required=(), **properties) -> dict:
+def object_schema(required=(), **properties) -> dict:
     return {"type": "object", "additionalProperties": False, "required": list(required), "properties": properties}
 
 
-def _pick(data, keys) -> dict:
-    if not isinstance(data, dict):
+def _pick(response_fields, keys) -> dict:
+    if not isinstance(response_fields, dict):
         return {}
-    return {key: data.get(key) for key in keys if key in data}
+    return {key: response_fields.get(key) for key in keys if key in response_fields}
 
 
-def _rows(data) -> list:
-    return [row for row in data if isinstance(row, dict)] if isinstance(data, list) else []
+def _rows(response_payload) -> list:
+    return [row for row in response_payload if isinstance(row, dict)] if isinstance(response_payload, list) else []
 
 
 def _tail(ctx, text, limit: int) -> str:
-    value, _ = truncate(str(text or ""), limit)
-    return ctx.redactor.text(value)
+    excerpt, _ = truncate(str(text or ""), limit)
+    return ctx.redactor.text(excerpt)
 
 
 # -- okuma işlemleri -----------------------------------------------------------------------------
@@ -80,7 +80,7 @@ def _resolved_team(client) -> str | None:
     return _pick(client.call("press.api.account.current_team"), ("name",)).get("name")
 
 
-@read("team.context", BOTH, obj())
+@read("team.context", BOTH, object_schema())
 def _team_context(ctx, client, p):
     user = client.call("frappe.auth.get_logged_user", http_method="GET")
     out = {"user": user, "principal": client.principal, "team_header": client.config.team}
@@ -93,7 +93,7 @@ def _team_context(ctx, client, p):
     return out
 
 
-@read("release_group.list", BOTH, obj(limit=LIMIT))
+@read("release_group.list", BOTH, object_schema(limit=LIMIT))
 def _release_group_list(ctx, client, p):
     keys = ("name", "title", "version", "status", "team", "enabled", "number_of_sites", "number_of_apps", "creation")
     if client.principal == "team":
@@ -120,28 +120,28 @@ def _group_apps(client, name) -> list:
     return [_pick(a, _APP_KEYS) for a in _rows(client.call("press.api.bench.apps", {"name": name}))]
 
 
-@read("release_group.get", BOTH, obj(["release_group"], release_group=DOCNAME))
+@read("release_group.get", BOTH, object_schema(["release_group"], release_group=DOCNAME))
 def _release_group_get(ctx, client, p):
     return {"group": _group(client, p["release_group"]), "apps": _group_apps(client, p["release_group"])}
 
 
-@read("release_group.dependencies", BOTH, obj(["release_group"], release_group=DOCNAME))
+@read("release_group.dependencies", BOTH, object_schema(["release_group"], release_group=DOCNAME))
 def _release_group_dependencies(ctx, client, p):
     return client.call("press.api.bench.dependencies", {"name": p["release_group"]})
 
 
-@read("app_source.branches", BOTH, obj(["release_group", "app"], release_group=DOCNAME, app=APP))
+@read("app_source.branches", BOTH, object_schema(["release_group", "app"], release_group=DOCNAME, app=APP))
 def _app_source_branches(ctx, client, p):
     return client.call("press.api.bench.branch_list", {"name": p["release_group"], "app": p["app"]})
 
 
-@read("deploy_candidate.list", BOTH, obj(["release_group"], release_group=DOCNAME, limit=LIMIT))
+@read("deploy_candidate.list", BOTH, object_schema(["release_group"], release_group=DOCNAME, limit=LIMIT))
 def _candidate_list(ctx, client, p):
     limit = p.get("limit", 10)
     if client.principal == "team":
-        data = client.call("press.api.bench.candidates", {"filters": {"group": p["release_group"]},
+        candidate_rows = client.call("press.api.bench.candidates", {"filters": {"group": p["release_group"]},
                                                           "limit_page_length": limit})
-        return {"candidates": [_pick(c, ("name", "creation", "status", "apps")) for c in _rows(data)],
+        return {"candidates": [_pick(c, ("name", "creation", "status", "apps")) for c in _rows(candidate_rows)],
                 "note": "Deploy Candidate has no status column at frappe/press@ebf3e22; this list's status may "
                         "be stale. Use deploy_candidate.get or build.get for the build status."}
     rows = _rows(client.get_list("Deploy Candidate", {"group": p["release_group"]}, ["name", "creation"], limit))
@@ -172,13 +172,13 @@ def _candidate_doc(client, name) -> dict:
             "creation": head.get("creation"), "apps": apps, "builds": _rows(builds)}
 
 
-@read("deploy_candidate.get", BOTH, obj(["deploy_candidate"], deploy_candidate=DOCNAME))
+@read("deploy_candidate.get", BOTH, object_schema(["deploy_candidate"], deploy_candidate=DOCNAME))
 def _candidate_get(ctx, client, p):
     if client.principal == "operator":
         return _candidate_doc(client, p["deploy_candidate"])
-    data = client.call("press.api.bench.candidate", {"name": p["deploy_candidate"]})
-    out = _pick(data, ("name", "status", "creation", "build_start", "build_end", "build_duration", "apps", "jobs"))
-    out["build_steps"] = [_step(ctx, s) for s in _rows((data or {}).get("build_steps"))]
+    candidate_details = client.call("press.api.bench.candidate", {"name": p["deploy_candidate"]})
+    out = _pick(candidate_details, ("name", "status", "creation", "build_start", "build_end", "build_duration", "apps", "jobs"))
+    out["build_steps"] = [_step(ctx, s) for s in _rows((candidate_details or {}).get("build_steps"))]
     out["note"] = "status is the latest build's status (press.api.bench.candidate)"
     return out
 
@@ -204,7 +204,7 @@ def _build(ctx, client, name) -> dict:
     return out
 
 
-@read("build.get", BOTH, obj(["build"], build=DOCNAME))
+@read("build.get", BOTH, object_schema(["build"], build=DOCNAME))
 def _build_get(ctx, client, p):
     build = _build(ctx, client, p["build"])
     for step in build["build_steps"]:
@@ -220,8 +220,8 @@ def _deploy_information(client, group) -> dict:
     """ReleaseGroup.deploy_information (press.api.bench.deploy_information): deploy_in_progress son build'i,
     o build'in bench'lerini ve yerinde güncelleme işlerini kapsar. press.api.bench.deploy_status yalnız Release
     Pipeline'a bakar; Desk/press-ai build'i pipeline açmadığı için meşgul durumu kaçırır."""
-    info = client.call("press.api.bench.deploy_information", {"name": group})
-    return info if isinstance(info, dict) else {}
+    deployment_details = client.call("press.api.bench.deploy_information", {"name": group})
+    return deployment_details if isinstance(deployment_details, dict) else {}
 
 
 _BENCH_BUSY = ["Pending", "Installing"]
@@ -231,8 +231,8 @@ def _group_activity(client, group) -> dict:
     """Grupta süren deploy/bench işi. deploy_information'a ek olarak bench'ler doğrudan okunur: Press'in
     last_benches_info'su Bench.candidate'ı build adıyla karşılaştırır (release_group.py) ve bench kurulumunu
     görmez; bench_creation_underway yalnız Release Pipeline varken hesaplanır."""
-    info = _deploy_information(client, group)
-    out = _pick(info, ("deploy_in_progress", "has_running_release_pipeline", "bench_creation_underway", "last_deploy"))
+    deployment_details = _deploy_information(client, group)
+    out = _pick(deployment_details, ("deploy_in_progress", "has_running_release_pipeline", "bench_creation_underway", "last_deploy"))
     if client.principal == "operator":
         out["benches_in_progress"] = _rows(client.get_list(
             "Bench", {"group": group, "status": ["in", _BENCH_BUSY]}, ["name", "status", "server", "candidate"], 20))
@@ -249,11 +249,11 @@ def _group_activity(client, group) -> dict:
     return out
 
 
-@read("deploy.status", BOTH, obj(["release_group"], release_group=DOCNAME))
+@read("deploy.status", BOTH, object_schema(["release_group"], release_group=DOCNAME))
 def _deploy_status(ctx, client, p):
     group = p["release_group"]
-    info = _deploy_information(client, group)
-    out = _pick(info, _DEPLOY_INFO_KEYS)
+    deployment_details = _deploy_information(client, group)
+    out = _pick(deployment_details, _DEPLOY_INFO_KEYS)
     activity = _group_activity(client, group)
     out.update(busy=activity["busy"], benches_in_progress=activity["benches_in_progress"],
                queued_bench_creations=activity["queued_bench_creations"])
@@ -269,12 +269,12 @@ def _deploy_status(ctx, client, p):
     return out
 
 
-@read("bench.list", BOTH, obj(["release_group"], release_group=DOCNAME))
+@read("bench.list", BOTH, object_schema(["release_group"], release_group=DOCNAME))
 def _bench_list(ctx, client, p):
     return client.call("press.api.bench.versions", {"name": p["release_group"]})
 
 
-@read("site.create_options", BOTH, obj(["release_group"], release_group=DOCNAME))
+@read("site.create_options", BOTH, object_schema(["release_group"], release_group=DOCNAME))
 def _site_create_options(ctx, client, p):
     return client.call("press.api.site.get_new_site_options", {"group": p["release_group"]})
 
@@ -284,10 +284,10 @@ _SITE_KEYS = ("name", "host_name", "status", "group", "team", "server", "frappe_
 
 
 def _site(client, name) -> dict:
-    data = client.call("press.api.site.get", {"name": name}) or {}
-    out = _pick(data, _SITE_KEYS)
-    info = data.get("info") if isinstance(data.get("info"), dict) else {}
-    out["info"] = _pick(info, ("created_on", "last_deployed", "auto_updates_enabled"))
+    site_record = client.call("press.api.site.get", {"name": name}) or {}
+    out = _pick(site_record, _SITE_KEYS)
+    site_info = site_record.get("info") if isinstance(site_record.get("info"), dict) else {}
+    out["info"] = _pick(site_info, ("created_on", "last_deployed", "auto_updates_enabled"))
     return out
 
 
@@ -296,7 +296,7 @@ def _installed_apps(client, name) -> list:
     return [_pick(a, ("app", "name", "title", "branch", "hash", "release", "version")) for a in _rows(rows)]
 
 
-@read("site.get", BOTH, obj(["site"], site=SITE))
+@read("site.get", BOTH, object_schema(["site"], site=SITE))
 def _site_get(ctx, client, p):
     return {"site": _site(client, p["site"]), "installed_apps": _installed_apps(client, p["site"])}
 
@@ -306,13 +306,13 @@ def _site_jobs(client, site, limit=20) -> list:
     return [_pick(j, ("name", "job_type", "status", "creation", "start", "end", "duration")) for j in _rows(rows)]
 
 
-@read("site.jobs", BOTH, obj(["site"], site=SITE, limit=LIMIT))
+@read("site.jobs", BOTH, object_schema(["site"], site=SITE, limit=LIMIT))
 def _site_jobs_read(ctx, client, p):
     return {"jobs": _site_jobs(client, p["site"], p.get("limit", 20)),
             "note": "Press shows Undelivered jobs as Pending in this list."}
 
 
-@read("site.https_check", BOTH, obj(["site"], site=SITE))
+@read("site.https_check", BOTH, object_schema(["site"], site=SITE))
 def _site_https_check(ctx, client, p):
     # Yalnız bu principal'ın Press'te görebildiği siteye istek atılır (rastgele hosta değil).
     site = _site(client, p["site"])
@@ -324,21 +324,21 @@ def _site_https_check(ctx, client, p):
 def https_probe(host: str, timeout: float) -> dict:
     """TLS doğrulaması açık iki GET: Frappe `ping` ve `/login`. Yönlendirme izlenmez; içerik döndürülmez."""
     context = ssl.create_default_context()
-    result = {"host": host, "tls_verification": "enabled"}
+    probe_report = {"host": host, "tls_verification": "enabled"}
     try:
         with socket.create_connection((host, 443), timeout=timeout) as raw:
             with context.wrap_socket(raw, server_hostname=host) as tls:
                 cert = tls.getpeercert() or {}
-                result["tls_valid"] = True
-                result["certificate"] = {"not_after": cert.get("notAfter"),
+                probe_report["tls_valid"] = True
+                probe_report["certificate"] = {"not_after": cert.get("notAfter"),
                                          "issuer": dict(x[0] for x in cert.get("issuer", ()) if x)}
-                result["tls_version"] = tls.version()
+                probe_report["tls_version"] = tls.version()
     except ssl.SSLError as error:
-        result.update(tls_valid=False, error="TLS verification failed: " + type(error).__name__)
-        return result
+        probe_report.update(tls_valid=False, error="TLS verification failed: " + type(error).__name__)
+        return probe_report
     except OSError as error:
-        result.update(tls_valid=None, error="Connection failed: " + type(error).__name__)
-        return result
+        probe_report.update(tls_valid=None, error="Connection failed: " + type(error).__name__)
+        return probe_report
     opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=context), _NoFollow())
     for key, path in (("ping", "/api/method/ping"), ("login_page", "/login")):
         try:
@@ -350,14 +350,14 @@ def https_probe(host: str, timeout: float) -> dict:
                         entry["message"] = json.loads(body.decode("utf-8")).get("message")
                     except (ValueError, AttributeError):
                         entry["message"] = None
-                result[key] = entry
+                probe_report[key] = entry
         except urllib.error.HTTPError as error:
-            result[key] = {"http_status": error.code}
+            probe_report[key] = {"http_status": error.code}
         except (OSError, urllib.error.URLError) as error:
-            result[key] = {"error": type(error).__name__}
-    result["meaning"] = ("TLS and HTTP answers only. Login, setup wizard and installed apps are separate checks; "
+            probe_report[key] = {"error": type(error).__name__}
+    probe_report["meaning"] = ("TLS and HTTP answers only. Login, setup wizard and installed apps are separate checks; "
                          "'Active' in Press is not proof that the site works.")
-    return result
+    return probe_report
 
 
 class _NoFollow(urllib.request.HTTPRedirectHandler):
@@ -370,7 +370,7 @@ _JOB_KEYS = ("name", "job_type", "status", "creation", "start", "end", "duration
 _JOB_FILTERS = ("reference_doctype", "reference_name", "job_type", "server", "bench", "site", "status")
 
 
-@read("agent_job.list", BOTH, obj([], site=SITE, release_group=DOCNAME, reference_doctype=DOCNAME,
+@read("agent_job.list", BOTH, object_schema([], site=SITE, release_group=DOCNAME, reference_doctype=DOCNAME,
                                   reference_name=DOCNAME, job_type=DOCNAME, server=DOCNAME, status=DOCNAME, limit=LIMIT))
 def _agent_job_list(ctx, client, p):
     limit = p.get("limit", 20)
@@ -393,26 +393,26 @@ def _agent_job_list(ctx, client, p):
                     "team's site, bench or release_group."}
 
 
-@read("agent_job.get", BOTH, obj(["job"], job=DOCNAME))
+@read("agent_job.get", BOTH, object_schema(["job"], job=DOCNAME))
 def _agent_job_get(ctx, client, p):
     if client.principal == "team":
-        data = client.call("press.api.site.job", {"job": p["job"]}) or {}
-        out = _pick(data, _JOB_KEYS)
+        job_record = client.call("press.api.site.job", {"job": p["job"]}) or {}
+        out = _pick(job_record, _JOB_KEYS)
     else:
         # request_data / request_files / data alanları registry parolası veya build token taşıyabilir: okunmaz.
-        data = client.get_one("Agent Job", p["job"], list(_JOB_KEYS) + ["output", "traceback"])
-        out = _pick(data, _JOB_KEYS)
-        out["output_tail"] = _tail(ctx, data.get("output"), 1200)
-        out["traceback_tail"] = _tail(ctx, data.get("traceback"), 1200)
-        data["steps"] = client.get_list("Agent Job Step", {"agent_job": p["job"]},
+        job_record = client.get_one("Agent Job", p["job"], list(_JOB_KEYS) + ["output", "traceback"])
+        out = _pick(job_record, _JOB_KEYS)
+        out["output_tail"] = _tail(ctx, job_record.get("output"), 1200)
+        out["traceback_tail"] = _tail(ctx, job_record.get("traceback"), 1200)
+        job_record["steps"] = client.get_list("Agent Job Step", {"agent_job": p["job"]},
                                         ["step_name", "status", "start", "end", "duration", "output"], 50,
                                         "creation asc")
     out["steps"] = [dict(_pick(s, ("step_name", "status", "start", "end", "duration")),
-                         output_tail=_tail(ctx, s.get("output"), 600)) for s in _rows(data.get("steps"))]
+                         output_tail=_tail(ctx, s.get("output"), 600)) for s in _rows(job_record.get("steps"))]
     return out
 
 
-@read("error_log.list", OPERATOR, obj([], reference_doctype=DOCNAME, reference_name=DOCNAME,
+@read("error_log.list", OPERATOR, object_schema([], reference_doctype=DOCNAME, reference_name=DOCNAME,
                                       method_contains={"type": "string", "minLength": 3, "maxLength": 80,
                                                        "pattern": r"[A-Za-z0-9 ._:/-]{3,80}"},
                                       limit=LIMIT, include_text=BOOL))
@@ -432,12 +432,12 @@ def _error_log_list(ctx, client, p):
                     "reference document."}
 
 
-@read("press.version", OPERATOR, obj())
+@read("press.version", OPERATOR, object_schema())
 def _press_version(ctx, client, p):
     return client.call("frappe.utils.change_log.get_versions", http_method="GET")
 
 
-@read("site.backups", BOTH, obj(["site"], site=SITE))
+@read("site.backups", BOTH, object_schema(["site"], site=SITE))
 def _site_backups(ctx, client, p):
     keys = ("name", "creation", "status", "with_files", "offsite", "database_size", "public_size", "private_size")
     rows = client.call("press.api.site.backups", {"name": p["site"]})
@@ -445,7 +445,7 @@ def _site_backups(ctx, client, p):
             "note": "Download URLs are omitted on purpose. Only backups whose files are available are listed."}
 
 
-@read("server.list", BOTH, obj(limit=LIMIT))
+@read("server.list", BOTH, object_schema(limit=LIMIT))
 def _server_list(ctx, client, p):
     keys = ("name", "title", "status", "cluster", "team", "app_server", "db_server", "region_info")
     if client.principal == "team":
@@ -456,7 +456,7 @@ def _server_list(ctx, client, p):
     return [_pick(s, keys) for s in _rows(rows)][: p.get("limit", 20)]
 
 
-@read("server.get", BOTH, obj(["server"], server=DOCNAME))
+@read("server.get", BOTH, object_schema(["server"], server=DOCNAME))
 def _server_get(ctx, client, p):
     return _pick(client.call("press.api.server.get", {"name": p["server"]}),
                  ("name", "title", "status", "team", "app_server", "region_info"))
@@ -466,10 +466,10 @@ _SETTINGS_FIELDS = ["suspend_builds", "use_new_deploy_flow", "use_agent_job_call
                     "monitor_server", "build_server", "offsite_backups_count"]
 
 
-@read("press_settings.flags", OPERATOR, obj())
+@read("press_settings.flags", OPERATOR, object_schema())
 def _press_settings(ctx, client, p):
-    data = client.call("frappe.client.get_value", {"doctype": "Press Settings", "fieldname": _SETTINGS_FIELDS})
-    return {"fields": _pick(data, _SETTINGS_FIELDS),
+    settings_record = client.call("frappe.client.get_value", {"doctype": "Press Settings", "fieldname": _SETTINGS_FIELDS})
+    return {"fields": _pick(settings_record, _SETTINGS_FIELDS),
             "note": "Only non-secret flags and links are read; credentials in Press Settings are never requested."}
 
 
@@ -762,7 +762,7 @@ def backup_age_verdict(creation, now_utc):
     return None
 
 
-def _pre_recent_backup(checks):
+def verify_backup_recency(checks):
     rows = _rows(checks.client.call("press.api.site.backups", {"name": checks.params["site"]}))
     ok_rows = [r for r in rows if r.get("status") in (None, "Success")]
     if not ok_rows:
@@ -812,7 +812,7 @@ PRECONDITIONS = {
     "site.owned_by_team": _pre_site_owned,
     "site.active": _pre_site_active,
     "site.no_running_jobs": _pre_site_no_running_jobs,
-    "site.recent_backup": _pre_recent_backup,
+    "site.recent_backup": verify_backup_recency,
     "site.app_available": _pre_app_available,
     "proposal.no_unknown_outcome": _pre_no_unknown,
 }
@@ -850,11 +850,11 @@ def _job_names(checks):
 MUTATIONS = {
     "release_group.create": Mutation(
         "release_group.create", TEAM,
-        obj(["title", "version", "cluster", "apps"], title=DOCNAME, version=DOCNAME, cluster=DOCNAME,
+        object_schema(["title", "version", "cluster", "apps"], title=DOCNAME, version=DOCNAME, cluster=DOCNAME,
             server={"type": ["string", "null"], "minLength": 1, "maxLength": 140,
                     "pattern": DOCNAME["pattern"]},
             apps={"type": "array", "minItems": 1, "maxItems": 50,
-                  "items": obj(["app", "source"], app=APP, source=DOCNAME)}),
+                  "items": object_schema(["app", "source"], app=APP, source=DOCNAME)}),
         ["principal.team", "team.resolved_matches_config", "release_group.title_available", "app_source.matches_app"],
         lambda p: _method("press.api.bench.new", {"bench": {
             "title": p["title"], "version": p["version"], "cluster": p["cluster"], "saas_app": "",
@@ -867,7 +867,7 @@ MUTATIONS = {
         "track.release_group"),
     "release_group.add_app": Mutation(
         "release_group.add_app", BOTH,
-        obj(["release_group", "app", "source"], release_group=DOCNAME, app=APP, source=DOCNAME),
+        object_schema(["release_group", "app", "source"], release_group=DOCNAME, app=APP, source=DOCNAME),
         ["team.resolved_matches_config", "release_group.owned_by_team", "release_group.app_absent",
          "app_source.matches_app", "release_group.no_deploy_in_progress"],
         lambda p: _method("press.api.bench.add_app", {"name": p["release_group"], "source": p["source"],
@@ -880,7 +880,7 @@ MUTATIONS = {
         "track.release_group"),
     "app_release.create": Mutation(
         "app_release.create", BOTH,
-        obj(["release_group", "app"], release_group=DOCNAME, app=APP),
+        object_schema(["release_group", "app"], release_group=DOCNAME, app=APP),
         ["team.resolved_matches_config", "release_group.owned_by_team", "release_group.app_present",
          "release_group.auto_deploy_off"],
         lambda p: _method("press.api.bench.fetch_latest_app_update", {"name": p["release_group"], "app": p["app"]}),
@@ -894,7 +894,7 @@ MUTATIONS = {
                             "release_error_logs": _release_error_logs(c.client, c.params)}),
     "deploy_candidate.create": Mutation(
         "deploy_candidate.create", OPERATOR,
-        obj(["release_group"], release_group=DOCNAME),
+        object_schema(["release_group"], release_group=DOCNAME),
         ["principal.operator", "release_group.owned_by_team", "release_group.no_deploy_in_progress"],
         lambda p: _doc_method("Release Group", p["release_group"], "create_deploy_candidate"),
         lambda p: p["release_group"], "single",
@@ -904,7 +904,7 @@ MUTATIONS = {
         "track.candidate"),
     "build.start": Mutation(
         "build.start", OPERATOR,
-        obj(["deploy_candidate"], deploy_candidate=DOCNAME, no_cache=BOOL),
+        object_schema(["deploy_candidate"], deploy_candidate=DOCNAME, no_cache=BOOL),
         ["principal.operator", "release_group.owned_by_team", "deploy_candidate.apps_released",
          "deploy_candidate.no_active_build"],
         lambda p: _doc_method("Deploy Candidate", p["deploy_candidate"], "build",
@@ -916,7 +916,7 @@ MUTATIONS = {
         "track.build"),
     "deploy.start": Mutation(
         "deploy.start", OPERATOR,
-        obj(["build"], build=DOCNAME),
+        object_schema(["build"], build=DOCNAME),
         ["principal.operator", "release_group.owned_by_team", "build.success_all_steps",
          "deploy.artifact_matches_build", "deploy.not_created_for_candidate", "release_group.no_deploy_in_progress"],
         lambda p: _doc_method("Deploy Candidate Build", p["build"], "deploy"),
@@ -925,7 +925,7 @@ MUTATIONS = {
         confirm=lambda p, c: "DEPLOY {} AUTO-UPDATE {}".format(p["build"], _auto_update_count(c))),
     "site.backup": Mutation(
         "site.backup", BOTH,
-        obj(["site"], site=SITE, with_files=BOOL),
+        object_schema(["site"], site=SITE, with_files=BOOL),
         ["team.resolved_matches_config", "site.owned_by_team", "site.active", "site.no_running_jobs"],
         lambda p: _method("press.api.site.backup", {"name": p["site"], "with_files": bool(p.get("with_files", False))}),
         lambda p: p["site"], "single",
@@ -934,7 +934,7 @@ MUTATIONS = {
         "track.site_backup", snapshot=lambda c: {"job_names": _job_names(c)}),
     "site.migrate": Mutation(
         "site.migrate", BOTH,
-        obj(["site"], site=SITE, skip_failing_patches=BOOL),
+        object_schema(["site"], site=SITE, skip_failing_patches=BOOL),
         ["team.resolved_matches_config", "site.owned_by_team", "site.active", "site.no_running_jobs",
          "site.recent_backup"],
         lambda p: _method("press.api.site.migrate", {"name": p["site"],
@@ -949,7 +949,7 @@ MUTATIONS = {
         confirm=lambda p, c: "MIGRATE " + p["site"]),
     "site.install_app": Mutation(
         "site.install_app", BOTH,
-        obj(["site", "app"], site=SITE, app=APP),
+        object_schema(["site", "app"], site=SITE, app=APP),
         ["team.resolved_matches_config", "site.owned_by_team", "site.active", "site.no_running_jobs",
          "site.app_available", "site.recent_backup"],
         # plan bilinçli olarak hep None: plan verilirse Press Marketplace aboneliği açar (site.py install_marketplace_conf);
@@ -982,8 +982,8 @@ def _release_error_logs(client, p):
 
 
 def _deploy_info_app(client, p) -> dict:
-    info = client.call("press.api.bench.deploy_information", {"name": p["release_group"]}) or {}
-    for app in _rows(info.get("apps")):
+    deployment_details = client.call("press.api.bench.deploy_information", {"name": p["release_group"]}) or {}
+    for app in _rows(deployment_details.get("apps")):
         if (app.get("app") or app.get("name")) == p["app"]:
             return _pick(app, ("app", "source", "release", "hash", "next_release", "update_available"))
     return {}
@@ -1056,8 +1056,8 @@ def press_read(ctx, args):
     client = ctx.press()
     if client.principal not in op.principals:
         raise ConfigError("{} needs the {} principal".format(op_id, "/".join(op.principals)), code="wrong_principal")
-    data = op.fn(ctx, client, params)
-    return {"operation": op_id, "principal": client.principal, "result": envelope(data, ctx.redactor)}
+    operation_payload = op.fn(ctx, client, params)
+    return {"operation": op_id, "principal": client.principal, "result": envelope(operation_payload, ctx.redactor)}
 
 
 def press_triage_build(ctx, args):
@@ -1074,18 +1074,18 @@ def press_triage_build(ctx, args):
                     "explanation": "The candidate has no build yet.", "candidate": candidate["name"]}
         build = _build(ctx, client, builds[0]["name"])
     else:
-        data = client.call("press.api.bench.candidate", {"name": args["candidate"]}) or {}
-        build = {"name": None, "status": data.get("status"), "build_steps": _rows(data.get("build_steps"))}
-    result = triage.classify(build, ctx.redactor)
-    if client.principal == "operator" and build.get("name") and result.get("state") == "failed":
+        candidate_record = client.call("press.api.bench.candidate", {"name": args["candidate"]}) or {}
+        build = {"name": None, "status": candidate_record.get("status"), "build_steps": _rows(candidate_record.get("build_steps"))}
+    build_classification = triage.classify(build, ctx.redactor)
+    if client.principal == "operator" and build.get("name") and build_classification.get("state") == "failed":
         try:
             logs = client.get_list("Error Log", {"reference_name": build["name"]},
                                    ["name", "creation", "method"], 5)
-            result["error_logs"] = _rows(logs)
-            result["error_logs_note"] = "Read the text with press_read error_log.list include_text=true."
+            build_classification["error_logs"] = _rows(logs)
+            build_classification["error_logs_note"] = "Read the text with press_read error_log.list include_text=true."
         except (PressError, PressTimeout) as error:
-            result["error_logs"] = {"unavailable": error.code}
-    return {"operation": "build.triage", "principal": client.principal, "result": envelope(result, ctx.redactor)}
+            build_classification["error_logs"] = {"unavailable": error.code}
+    return {"operation": "build.triage", "principal": client.principal, "result": envelope(build_classification, ctx.redactor)}
 
 
 def _authority(ctx) -> dict:
@@ -1126,7 +1126,7 @@ def press_propose(ctx, args):
     if failed:
         raise PreconditionError("Preconditions not met; nothing was proposed", details={"checks": results})
     request = mutation.request(params)
-    preview = {"checks": results, "impact": ctx.redactor.value(mutation.impact(checks)),
+    preview = {"checks": results, "impact": ctx.redactor.redact_payload(mutation.impact(checks)),
                "contract": _contract_excerpt(ctx, op_id),
                "track": mutation.track, "outcome_rule": "Execution returns 'accepted'. Only press_track can report "
                                                         "success, from Press state."}
@@ -1173,7 +1173,7 @@ def press_execute(ctx, args):
             else:
                 response = client.run_doc_method(request["doctype"], request["name"], request["method"],
                                                  request["args"])
-            outcome.update(state="accepted", phase="sent", response=ctx.redactor.value(_compact_response(response)),
+            outcome.update(state="accepted", phase="sent", response=ctx.redactor.redact_payload(_compact_response(response)),
                            references=_references(record["operation"], record["params"], response),
                            meaning="Press accepted the request. This is not success; call press_track.")
         except PressTimeout as error:
@@ -1198,13 +1198,13 @@ _CONTROL_KEYS = ("proposal_id", "operation", "target", "state", "phase", "track"
                  "last_checked_at", "recorded_at", "resolved_by_human", "checks")
 
 
-def _wrap_result(result, redactor) -> dict:
+def _wrap_result(operation_result, redactor) -> dict:
     """Denetim alanları açık kalır; Press'ten türeyen her şey (yanıt, kanıt, snapshot, referans, hata) zarfa girer.
     `checks` içindeki kanıt zaten zarflıdır."""
-    out = {k: v for k, v in result.items() if k in _CONTROL_KEYS}
-    data = {k: v for k, v in result.items() if k not in _CONTROL_KEYS}
-    if data:
-        out.update(envelope(data, redactor))
+    out = {k: v for k, v in operation_result.items() if k in _CONTROL_KEYS}
+    output_fields = {k: v for k, v in operation_result.items() if k not in _CONTROL_KEYS}
+    if output_fields:
+        out.update(envelope(output_fields, redactor))
     return out
 
 
@@ -1260,7 +1260,7 @@ def press_track(ctx, args):
         state, evidence = outcome.get("state", "unknown"), {"note": "Press read failed", "error": error.as_dict()}
     if outcome.get("state") == "unknown" and state == "in_progress":
         evidence["note"] = "A matching job/record was found after an unknown result."
-    updated = dict(outcome, state=state, evidence=ctx.redactor.value(evidence), last_checked_at=iso(ctx.clock()))
+    updated = dict(outcome, state=state, evidence=ctx.redactor.redact_payload(evidence), last_checked_at=iso(ctx.clock()))
     ctx.store.record_outcome(proposal_id, updated)
     return _wrap_result(dict(updated, proposal_id=proposal_id, operation=record["operation"]), ctx.redactor)
 
@@ -1340,9 +1340,9 @@ def _track_build(ctx, client, record, outcome):
     name = refs.get("created")
     if not name or refs.get("press_reported_error"):
         return "failed" if refs.get("press_reported_error") else "unknown", {"references": refs}
-    result = triage.classify(_build(ctx, client, name), ctx.redactor)
+    build_classification = triage.classify(_build(ctx, client, name), ctx.redactor)
     return {"in_progress": "in_progress", "succeeded": "succeeded", "failed": "failed"}.get(
-        result["state"], "unknown"), {"build": name, "triage": result}
+        build_classification["state"], "unknown"), {"build": name, "triage": build_classification}
 
 
 def _track_deploy(ctx, client, record, outcome):
@@ -1468,4 +1468,4 @@ def implemented_schemas() -> dict:
     return schemas
 
 
-TRIAGE_SCHEMA = obj([], build=DOCNAME, candidate=DOCNAME)
+TRIAGE_SCHEMA = object_schema([], build=DOCNAME, candidate=DOCNAME)

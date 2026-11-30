@@ -75,15 +75,15 @@ class Contract:
                 self.load_errors.append(rel + ": missing")
                 continue
             try:
-                data = _read_json(path)
+                contract_document = _read_json(path)
             except ValueError as error:
                 self.load_errors.append(rel + ": invalid JSON (" + str(error) + ")")
                 continue
-            if not isinstance(data, dict) or not isinstance(data.get("operations"), list):
+            if not isinstance(contract_document, dict) or not isinstance(contract_document.get("operations"), list):
                 self.load_errors.append(rel + ": expected {family, operations[]}")
                 continue
-            self.files[rel] = data.get("family")
-            for op in data["operations"]:
+            self.files[rel] = contract_document.get("family")
+            for op in contract_document["operations"]:
                 op_id = op.get("id") if isinstance(op, dict) else None
                 if not isinstance(op_id, str):
                     self.load_errors.append(rel + ": operation without id")
@@ -106,8 +106,8 @@ class Contract:
         path = os.path.join(self.directory, "sources.json")
         if os.path.exists(path):
             try:
-                data = _read_json(path)
-                self.sources = {s["id"]: s for s in data.get("sources", []) if isinstance(s, dict) and "id" in s}
+                contract_document = _read_json(path)
+                self.sources = {s["id"]: s for s in contract_document.get("sources", []) if isinstance(s, dict) and "id" in s}
             except (ValueError, KeyError, AttributeError) as error:
                 self.load_errors.append("sources.json: invalid (" + str(error) + ")")
         else:
@@ -121,7 +121,7 @@ class Contract:
         return op
 
     def public(self, op: dict) -> dict:
-        return {key: value for key, value in op.items() if not key.startswith("_")}
+        return {key: field_value for key, field_value in op.items() if not key.startswith("_")}
 
     def guide_steps(self) -> list:
         if not isinstance(self.guide, dict):
@@ -165,7 +165,7 @@ class Contract:
                     score += 1
             if score or not terms:
                 scored.append((score, op_id))
-        scored.sort(key=lambda item: (-item[0], self.order.index(item[1])))
+        scored.sort(key=lambda scored_operation: (-scored_operation[0], self.order.index(scored_operation[1])))
         results = [self.compact(self.operations[op_id]) for _, op_id in scored[:limit]]
         steps = []
         for step in self.guide_steps():

@@ -50,17 +50,17 @@ def _loopback(host: str) -> bool:
 
 
 class PressConfig:
-    def __init__(self, data: dict):
+    def __init__(self, settings: dict):
         allowed = {"base_url", "principal", "team", "credentials", "timeout_seconds", "enabled_mutations",
                    "allow_insecure_loopback"}
-        unknown = set(data) - allowed
+        unknown = set(settings) - allowed
         if unknown:
             raise ConfigError("unknown press keys: " + ", ".join(sorted(unknown)))
-        base = data.get("base_url")
+        base = settings.get("base_url")
         if not isinstance(base, str):
             raise ConfigError("press.base_url is required")
         parts = urlsplit(base)
-        insecure_ok = data.get("allow_insecure_loopback") is True
+        insecure_ok = settings.get("allow_insecure_loopback") is True
         if parts.scheme == "http":
             if not (insecure_ok and parts.hostname and _loopback(parts.hostname)):
                 raise ConfigError("press.base_url must use https (plain http only for loopback tests)")
@@ -72,22 +72,22 @@ class PressConfig:
             raise ConfigError("press.base_url has no host")
         self.base_url = "{}://{}".format(parts.scheme, parts.netloc)
         self.host = parts.hostname
-        principal = data.get("principal")
+        principal = settings.get("principal")
         if principal not in ("team", "operator"):
             raise ConfigError("press.principal must be team or operator")
         self.principal = principal
-        team = data.get("team")
+        team = settings.get("team")
         if team is not None and (not isinstance(team, str) or not _TEAM.fullmatch(team)):
             raise ConfigError("press.team has an invalid format")
         if principal == "team" and not team:
             raise ConfigError("press.team is required for the team principal")
         self.team = team
-        self.credentials_spec = _credentials.validate_spec(data.get("credentials"))
-        timeout = data.get("timeout_seconds", 30)
+        self.credentials_spec = _credentials.validate_spec(settings.get("credentials"))
+        timeout = settings.get("timeout_seconds", 30)
         if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 1 <= timeout <= 120:
             raise ConfigError("press.timeout_seconds must be between 1 and 120")
         self.timeout = float(timeout)
-        enabled = data.get("enabled_mutations", [])
+        enabled = settings.get("enabled_mutations", [])
         if not isinstance(enabled, list) or not all(isinstance(x, str) for x in enabled):
             raise ConfigError("press.enabled_mutations must be a list of operation ids")
         self.enabled_mutations = list(dict.fromkeys(enabled))
@@ -102,11 +102,11 @@ class PressConfig:
 
 
 class WorkspaceConfig:
-    def __init__(self, data: dict):
-        unknown = set(data) - {"root", "allow_writes"}
+    def __init__(self, settings: dict):
+        unknown = set(settings) - {"root", "allow_writes"}
         if unknown:
             raise ConfigError("unknown workspace keys: " + ", ".join(sorted(unknown)))
-        root = data.get("root")
+        root = settings.get("root")
         if not isinstance(root, str):
             raise ConfigError("workspace.root is required")
         root = os.path.expanduser(root)
@@ -117,37 +117,37 @@ class WorkspaceConfig:
         if real in ("/", home) or os.path.dirname(real) == real:
             raise ConfigError("workspace.root is too broad; point it at a bench apps directory or one app")
         self.root = real
-        self.allow_writes = data.get("allow_writes", False) is True
+        self.allow_writes = settings.get("allow_writes", False) is True
 
     def summary(self) -> dict:
         return {"root": self.root, "allow_writes": self.allow_writes}
 
 
 class ApprovalConfig:
-    def __init__(self, data: dict, forbidden_roots):
-        unknown = set(data) - {"state_dir", "approver_uid", "approval_ttl_seconds", "proposal_ttl_seconds"}
+    def __init__(self, settings: dict, forbidden_roots):
+        unknown = set(settings) - {"state_dir", "approver_uid", "approval_ttl_seconds", "proposal_ttl_seconds"}
         if unknown:
             raise ConfigError("unknown approval keys: " + ", ".join(sorted(unknown)))
-        state = os.path.expanduser(data.get("state_dir", DEFAULT_STATE_DIR))
+        state = os.path.expanduser(settings.get("state_dir", DEFAULT_STATE_DIR))
         if not os.path.isabs(state):
             raise ConfigError("approval.state_dir must be absolute")
         for root in forbidden_roots:
             if root and _inside(state, root):
                 raise ConfigError("approval.state_dir must live outside the repository and workspace")
         self.state_dir = state
-        if data.get("approver_uid") is not None:
+        if settings.get("approver_uid") is not None:
             # Ayrı OS hesabıyla onay bu sürümde uygulanmadı ve test edilmedi; yarım bir sınır sunulmaz.
             raise ConfigError("approval.approver_uid is not supported: approvals run as the same OS user as the "
                               "server (a speed bump, not a security boundary)")
-        self.approval_ttl = self._ttl(data, "approval_ttl_seconds", 900)
-        self.proposal_ttl = self._ttl(data, "proposal_ttl_seconds", 3600)
+        self.approval_ttl = self._ttl(settings, "approval_ttl_seconds", 900)
+        self.proposal_ttl = self._ttl(settings, "proposal_ttl_seconds", 3600)
 
     @staticmethod
-    def _ttl(data, key, default):
-        value = data.get(key, default)
-        if not isinstance(value, int) or isinstance(value, bool) or not 60 <= value <= 86400:
+    def _ttl(settings, key, default):
+        ttl_seconds = settings.get(key, default)
+        if not isinstance(ttl_seconds, int) or isinstance(ttl_seconds, bool) or not 60 <= ttl_seconds <= 86400:
             raise ConfigError("approval." + key + " must be between 60 and 86400 seconds")
-        return value
+        return ttl_seconds
 
     mode = "same_os_account"
 
@@ -161,20 +161,20 @@ class ApprovalConfig:
 
 
 class Config:
-    def __init__(self, data: dict, path: str | None = None):
-        if not isinstance(data, dict):
+    def __init__(self, settings: dict, path: str | None = None):
+        if not isinstance(settings, dict):
             raise ConfigError("configuration must be a JSON object")
-        unknown = set(data) - _TOP_KEYS
+        unknown = set(settings) - _TOP_KEYS
         if unknown:
             raise ConfigError("unknown configuration keys: " + ", ".join(sorted(unknown)))
         self.path = path
-        self.press = PressConfig(data["press"]) if data.get("press") is not None else None
-        self.workspace = WorkspaceConfig(data["workspace"]) if data.get("workspace") is not None else None
+        self.press = PressConfig(settings["press"]) if settings.get("press") is not None else None
+        self.workspace = WorkspaceConfig(settings["workspace"]) if settings.get("workspace") is not None else None
         self.forbidden_roots = [_repo_root()]
         if self.workspace:
             self.forbidden_roots.append(self.workspace.root)
-        self.approval = ApprovalConfig(data.get("approval") or {}, self.forbidden_roots)
-        refs = data.get("references") or {}
+        self.approval = ApprovalConfig(settings.get("approval") or {}, self.forbidden_roots)
+        refs = settings.get("references") or {}
         if set(refs) - {"pressguide_sitemap"}:
             raise ConfigError("unknown references keys")
         sitemap = refs.get("pressguide_sitemap")
@@ -183,7 +183,7 @@ class Config:
             if not os.path.isabs(sitemap):
                 raise ConfigError("references.pressguide_sitemap must be absolute")
         self.sitemap_path = sitemap
-        contracts = data.get("contracts_dir")
+        contracts = settings.get("contracts_dir")
         self.contracts_dir = os.path.expanduser(contracts) if contracts else DEFAULT_CONTRACTS_DIR
 
     @classmethod
@@ -197,10 +197,10 @@ class Config:
         if len(raw) > 65536:
             raise ConfigError("configuration file is too large")
         try:
-            data = json.loads(raw)
+            settings = json.loads(raw)
         except ValueError:
             raise ConfigError("configuration is not valid JSON") from None
-        return cls(data, path)
+        return cls(settings, path)
 
     @classmethod
     def empty(cls) -> "Config":

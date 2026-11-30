@@ -86,12 +86,12 @@ def load(spec: dict, forbidden_roots=()) -> Credentials:
             if root and _inside(path, root):
                 raise ConfigError("credential file must live outside the repository and workspace")
         try:
-            info = os.lstat(path)
+            file_stat = os.lstat(path)
         except FileNotFoundError:
             raise ConfigError("credential file does not exist") from None
-        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        if stat.S_ISLNK(file_stat.st_mode) or not stat.S_ISREG(file_stat.st_mode):
             raise ConfigError("credential file must be a regular file, not a symlink")
-        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+        if file_stat.st_uid != os.getuid() or file_stat.st_mode & 0o077:
             raise ConfigError("credential file must be owned by the current user with mode 0600")
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         with os.fdopen(fd, "rb") as handle:
@@ -99,24 +99,24 @@ def load(spec: dict, forbidden_roots=()) -> Credentials:
         if len(raw) > 4096:
             raise ConfigError("credential file is too large")
         try:
-            data = json.loads(raw)
+            credential_fields = json.loads(raw)
         except ValueError:
             raise ConfigError("credential file is not valid JSON") from None
-        if not isinstance(data, dict) or set(data) != {"api_key", "api_secret"}:
+        if not isinstance(credential_fields, dict) or set(credential_fields) != {"api_key", "api_secret"}:
             raise ConfigError("credential file must contain exactly api_key and api_secret")
-        return Credentials(str(data["api_key"]), str(data["api_secret"]), "file")
+        return Credentials(str(credential_fields["api_key"]), str(credential_fields["api_secret"]), "file")
     if source == "keychain":
         try:
-            result = subprocess.run(
+            keychain_process = subprocess.run(
                 [_SECURITY, "find-generic-password", "-s", spec["service"], "-a", spec["account"], "-w"],
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10, check=False,
             )
         except (OSError, subprocess.TimeoutExpired):
             raise ConfigError("keychain lookup failed") from None
-        value = result.stdout.decode("utf-8", "replace").strip()
-        if result.returncode != 0 or ":" not in value:
+        keychain_entry = keychain_process.stdout.decode("utf-8", "replace").strip()
+        if keychain_process.returncode != 0 or ":" not in keychain_entry:
             raise ConfigError("keychain item not found or not in key:secret form")
-        key, secret = value.split(":", 1)
+        key, secret = keychain_entry.split(":", 1)
         return Credentials(key, secret, "keychain")
     if source == "env":
         key = os.environ.get(spec["key_env"], "")

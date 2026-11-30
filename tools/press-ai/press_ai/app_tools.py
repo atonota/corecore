@@ -24,7 +24,7 @@ def core_phrase(core: dict, unchecked: list) -> str:
 
 def app_inspect(ctx, args):
     ws = ctx.workspace()
-    result = app_static.inspect(ws, args["app_path"])
+    inspection = app_static.inspect(ws, args["app_path"])
     if args.get("files"):
         # İçerik ve sha256 aynı okumadan gelir: write_file'ın expected_sha256 değeri buradan alınır.
         # Desen maskelemesi yapılmaz: ajan bu içerikle tam dosya önerir; maskelenmiş metin geri yazılırsa dosya bozulur.
@@ -33,16 +33,16 @@ def app_inspect(ctx, args):
             full = args["app_path"].rstrip("/") + "/" + rel
             app_changes.check_readable_path(full)
             app_changes.check_canonical_case(ws, full)
-            data = ws.read_bytes(full, app_changes.WRITE_FILE_MAX)
-            text = data.decode("utf-8", errors="replace")
-            entry = {"path": rel, "sha256": sha256_hex(data), "bytes": len(data), "content": text}
+            source_bytes = ws.read_bytes(full, app_changes.WRITE_FILE_MAX)
+            text = source_bytes.decode("utf-8", errors="replace")
+            entry = {"path": rel, "sha256": sha256_hex(source_bytes), "bytes": len(source_bytes), "content": text}
             if ctx.redactor.looks_secret(text):
                 entry["contains_secret_like_text"] = True
                 entry["note"] = ("Text that looks like a credential is returned unmasked so edits stay exact; "
                                  "do not copy it elsewhere.")
             files.append(entry)
-        result["files"] = envelope_exact(files, ctx.redactor)
-    return result
+        inspection["files"] = envelope_exact(files, ctx.redactor)
+    return inspection
 
 
 def app_check(ctx, args):
@@ -54,21 +54,21 @@ def render_changes(ws, record) -> list:
     """Onay ekranı ve inceleyici için: yazılacak içerik önerideki istekten okunur, diff güncel dosyaya karşı yeniden
     üretilir ve her dosyanın sha256'sı içerikle doğrulanır. `ws` None ise yeni içerik tümüyle gösterilir."""
     lines = []
-    for item in record["request"]["files"]:
-        if sha256_hex(item["content"].encode("utf-8")) != item["sha256"]:
+    for planned_file in record["request"]["files"]:
+        if sha256_hex(planned_file["content"].encode("utf-8")) != planned_file["sha256"]:
             raise KitError("Proposal content does not match its file hash", code="state_tampered")
-        lines.append("== {} {}  base {}  new {}".format(item["action"], item["path"],
-                                                         (item.get("base_sha256") or "none")[:12], item["sha256"][:12]))
+        lines.append("== {} {}  base {}  new {}".format(planned_file["action"], planned_file["path"],
+                                                         (planned_file.get("base_sha256") or "none")[:12], planned_file["sha256"][:12]))
         current = ""
-        if item["action"] == "modify":
+        if planned_file["action"] == "modify":
             if ws is None:
                 lines.append("(workspace not available here: full new content follows)")
             else:
-                current = ws.read_text(item["path"])
-                if sha256_hex(current.encode("utf-8")) != item.get("base_sha256"):
+                current = ws.read_text(planned_file["path"])
+                if sha256_hex(current.encode("utf-8")) != planned_file.get("base_sha256"):
                     lines.append("(the file changed since the proposal; app_apply will refuse it)")
-        lines.extend(difflib.unified_diff(current.splitlines(), item["content"].splitlines(),
-                                          "a/" + item["path"] if current else "/dev/null", "b/" + item["path"],
+        lines.extend(difflib.unified_diff(current.splitlines(), planned_file["content"].splitlines(),
+                                          "a/" + planned_file["path"] if current else "/dev/null", "b/" + planned_file["path"],
                                           lineterm=""))
     return lines
 
@@ -125,15 +125,15 @@ def app_propose_change(ctx, args):
     stored_preview["unchecked"] = plan["unchecked"]
     record = ctx.store.create("workspace", operation, {"workspace_root": ws.root}, args["app_path"], stored_params,
                               request, stored_preview, level, phrase)
-    result = {"proposal_id": record["id"], "state": "pending", "digest12": record["digest"][:12],
+    proposal_summary = {"proposal_id": record["id"], "state": "pending", "digest12": record["digest"][:12],
               "operation": operation, "expires_at": record["expires_at"], "approval_level": level,
               "preview": dict(stored_preview, diff=plan["diff"]),
               "human_approval_command": approval_command(record["id"]),
               "note": "Nothing was written. A human approves this exact plan in a separate terminal."}
     if not ws.allow_writes:
-        result["writes_enabled"] = False
-        result["note"] += " workspace.allow_writes is false, so app_apply will refuse until a human enables it."
-    return result
+        proposal_summary["writes_enabled"] = False
+        proposal_summary["note"] += " workspace.allow_writes is false, so app_apply will refuse until a human enables it."
+    return proposal_summary
 
 
 def app_apply(ctx, args):
@@ -148,18 +148,18 @@ def app_apply(ctx, args):
     core = record["preview"].get("core") or {}
     core_approved = bool(core) and record["approval_level"] == "double" and \
         (record.get("confirm_phrase") or "").startswith("CORE ")
-    for item in files:  # Önce doğrula: onay yalnız taban hâlâ aynıysa tüketilir.
-        app = app_changes.check_mutation_path(ws, item["path"])
-        if app and not (core_approved and item["path"] in core.get("files", [])):
+    for planned_file in files:  # Önce doğrula: onay yalnız taban hâlâ aynıysa tüketilir.
+        app = app_changes.check_mutation_path(ws, planned_file["path"])
+        if app and not (core_approved and planned_file["path"] in core.get("files", [])):
             raise ApprovalError("{} is original core code ({}) but this proposal was not approved as a core change; "
-                                "propose it again".format(item["path"], app), code="core_not_approved")
-        if sha256_hex(item["content"].encode("utf-8")) != item["sha256"]:
+                                "propose it again".format(planned_file["path"], app), code="core_not_approved")
+        if sha256_hex(planned_file["content"].encode("utf-8")) != planned_file["sha256"]:
             raise ApprovalError("Proposal content does not match its file hash", code="state_tampered")
-        current = ws.sha256(item["path"])
-        expected = None if item["action"] == "create" else item["base_sha256"]
+        current = ws.sha256(planned_file["path"])
+        expected = None if planned_file["action"] == "create" else planned_file["base_sha256"]
         if current != expected:
-            raise WorkspaceError("File changed since the proposal: " + item["path"], code="conflict",
-                                 details={"path": item["path"]})
+            raise WorkspaceError("File changed since the proposal: " + planned_file["path"], code="conflict",
+                                 details={"path": planned_file["path"]})
     ctx.store.consume(record["id"])
     try:
         written = ws.apply(files)

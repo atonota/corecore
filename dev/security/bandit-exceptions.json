@@ -4471,8 +4471,8 @@
   {
     "rule": "B603",
     "file": "tools/press-ai/press_ai/credentials.py",
-    "code": "result = subprocess.run(",
-    "statementSha256": "5211213dcc0133c6fe6886033864cdefe8f8cdafe0cd9b2604c1c9de95d18442",
+    "code": "keychain_process = subprocess.run(",
+    "statementSha256": "863cb1e5e94b7522f2ace6158e8259801ee4ba6c1e9e0542c7ca94ab691dd3bb",
     "reason": "Fixed absolute security binary with argument list, no shell, timeout.",
     "owner": "press-ai",
     "ignoreUntil": "2027-02-27"
@@ -4480,8 +4480,8 @@
   {
     "rule": "B603",
     "file": "tools/press-ai/tests/test_transport.py",
-    "code": "result = subprocess.run([sys.executable, \"-I\", SERVER, \"schemas\"], stdout=subprocess.PIPE, timeout=30)",
-    "statementSha256": "24631ba84dab4c07480668881eec3a82974803acf165cb9affae142affba90d7",
+    "code": "command_process = subprocess.run([sys.executable, \"-I\", SERVER, \"schemas\"], stdout=subprocess.PIPE, timeout=30)",
+    "statementSha256": "7dda1900c2fbfb4485f3b954d35152e40341d221b34ac1b33cd759df71cb1d14",
     "reason": "Test starts the local stdio MCP server with sys.executable, no shell.",
     "owner": "press-ai",
     "ignoreUntil": "2027-02-27"

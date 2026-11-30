@@ -25,17 +25,17 @@ _TYPES = {
 }
 
 
-def _is_type(value, name: str) -> bool:
+def _is_type(candidate, name: str) -> bool:
     if name == "integer":
-        return isinstance(value, int) and not isinstance(value, bool)
+        return isinstance(candidate, int) and not isinstance(candidate, bool)
     if name == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
+        return isinstance(candidate, (int, float)) and not isinstance(candidate, bool)
     expected = _TYPES.get(name)
     if expected is None:
         raise ValueError("Unsupported schema type: " + name)
     if expected is dict or expected is list:
-        return isinstance(value, expected)
-    return type(value) is expected
+        return isinstance(candidate, expected)
+    return type(candidate) is expected
 
 
 def check_schema(schema: dict, where: str = "$") -> None:
@@ -62,45 +62,45 @@ def check_schema(schema: dict, where: str = "$") -> None:
         check_schema(schema["items"], where + "[]")
 
 
-def validate(value, schema: dict, where: str = "params") -> None:
+def validate(candidate, schema: dict, where: str = "params") -> None:
     """Değeri şemaya göre doğrular; ilk uyumsuzlukta ValidationError yükseltir."""
     types = schema.get("type")
     if types is not None:
         names = types if isinstance(types, list) else [types]
-        if not any(_is_type(value, name) for name in names):
+        if not any(_is_type(candidate, name) for name in names):
             raise ValidationError(where + ": expected " + " or ".join(names))
-    if "const" in schema and value != schema["const"]:
+    if "const" in schema and candidate != schema["const"]:
         raise ValidationError(where + ": unexpected value")
-    if "enum" in schema and value not in schema["enum"]:
+    if "enum" in schema and candidate not in schema["enum"]:
         raise ValidationError(where + ": must be one of " + ", ".join(map(str, schema["enum"])))
-    if isinstance(value, str):
-        if len(value) < schema.get("minLength", 0):
+    if isinstance(candidate, str):
+        if len(candidate) < schema.get("minLength", 0):
             raise ValidationError(where + ": too short")
-        if "maxLength" in schema and len(value) > schema["maxLength"]:
+        if "maxLength" in schema and len(candidate) > schema["maxLength"]:
             raise ValidationError(where + ": too long")
-        if "pattern" in schema and not re.fullmatch(schema["pattern"], value):
+        if "pattern" in schema and not re.fullmatch(schema["pattern"], candidate):
             raise ValidationError(where + ": invalid format")
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        if "minimum" in schema and value < schema["minimum"]:
+    if isinstance(candidate, (int, float)) and not isinstance(candidate, bool):
+        if "minimum" in schema and candidate < schema["minimum"]:
             raise ValidationError(where + ": below minimum")
-        if "maximum" in schema and value > schema["maximum"]:
+        if "maximum" in schema and candidate > schema["maximum"]:
             raise ValidationError(where + ": above maximum")
-    if isinstance(value, list):
-        if len(value) < schema.get("minItems", 0):
+    if isinstance(candidate, list):
+        if len(candidate) < schema.get("minItems", 0):
             raise ValidationError(where + ": too few items")
-        if "maxItems" in schema and len(value) > schema["maxItems"]:
+        if "maxItems" in schema and len(candidate) > schema["maxItems"]:
             raise ValidationError(where + ": too many items")
         if "items" in schema:
-            for index, item in enumerate(value):
-                validate(item, schema["items"], "{}[{}]".format(where, index))
-    if isinstance(value, dict):
+            for index, entry in enumerate(candidate):
+                validate(entry, schema["items"], "{}[{}]".format(where, index))
+    if isinstance(candidate, dict):
         properties = schema.get("properties", {})
         for key in schema.get("required", []):
-            if key not in value:
+            if key not in candidate:
                 raise ValidationError(where + ": missing " + key)
-        extra = set(value) - set(properties)
+        extra = set(candidate) - set(properties)
         if extra and schema.get("additionalProperties") is False:
             raise ValidationError(where + ": unexpected fields " + ", ".join(sorted(extra)))
         for key, sub in properties.items():
-            if key in value:
-                validate(value[key], sub, where + "." + key)
+            if key in candidate:
+                validate(candidate[key], sub, where + "." + key)

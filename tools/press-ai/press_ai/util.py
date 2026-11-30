@@ -8,13 +8,13 @@ import os
 import stat
 
 
-def canonical_json(value) -> bytes:
+def canonical_json(payload) -> bytes:
     """Özet için kararlı serileştirme: sıralı anahtar, boşluksuz ayraç, UTF-8."""
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def sha256_hex(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+def sha256_hex(content_bytes: bytes) -> str:
+    return hashlib.sha256(content_bytes).hexdigest()
 
 
 def utc_now() -> _dt.datetime:
@@ -47,23 +47,23 @@ def parse_frappe_datetime(text) -> _dt.datetime | None:
 def ensure_private_dir(path: str) -> str:
     """Dizini 0700 oluşturur; sembolik bağ veya başka kullanıcıya ait dizini reddeder."""
     os.makedirs(path, mode=0o700, exist_ok=True)
-    info = os.lstat(path)
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+    directory_stat = os.lstat(path)
+    if stat.S_ISLNK(directory_stat.st_mode) or not stat.S_ISDIR(directory_stat.st_mode):
         raise OSError("State path must be a real directory: " + path)
-    if info.st_uid != os.getuid():
+    if directory_stat.st_uid != os.getuid():
         raise OSError("State directory must be owned by the current user: " + path)
-    if info.st_mode & 0o077:
+    if directory_stat.st_mode & 0o077:
         os.chmod(path, 0o700)
     return path
 
 
-def write_private_file(path: str, data: bytes, exclusive: bool = True) -> None:
+def write_private_file(path: str, content_bytes: bytes, exclusive: bool = True) -> None:
     """0600 dosya yazar; `exclusive` iken var olan dosyanın üzerine yazmaz (O_EXCL)."""
     flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
     flags |= os.O_EXCL if exclusive else os.O_TRUNC
     fd = os.open(path, flags, 0o600)
     with os.fdopen(fd, "wb") as handle:
-        handle.write(data)
+        handle.write(content_bytes)
         handle.flush()
         os.fsync(handle.fileno())
 
@@ -72,7 +72,7 @@ def read_limited(path: str, limit: int) -> bytes:
     """Sembolik bağı izlemeden en fazla `limit` bayt okur; büyük dosyada hata verir."""
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     with os.fdopen(fd, "rb") as handle:
-        data = handle.read(limit + 1)
-    if len(data) > limit:
+        file_bytes = handle.read(limit + 1)
+    if len(file_bytes) > limit:
         raise ValueError("File exceeds size limit: " + path)
-    return data
+    return file_bytes

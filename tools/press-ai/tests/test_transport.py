@@ -51,10 +51,10 @@ class StdioTests(unittest.TestCase):
         self.home.cleanup()
 
     def handshake(self, version="2025-06-18"):
-        result = self.session.request("initialize", {"protocolVersion": version, "capabilities": {},
+        initialization_reply = self.session.request("initialize", {"protocolVersion": version, "capabilities": {},
                                                      "clientInfo": {"name": "test", "version": "0"}})
         self.session.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
-        return result
+        return initialization_reply
 
     def test_full_handshake_list_and_call(self):
         init = self.handshake()
@@ -104,8 +104,8 @@ class StdioTests(unittest.TestCase):
         self.assertNotIn("annotations", tools[0])
 
     def test_newer_protocol_is_negotiated_down(self):
-        result = self.handshake("2099-01-01")
-        self.assertEqual(result["result"]["protocolVersion"], "2025-06-18")
+        initialization_reply = self.handshake("2099-01-01")
+        self.assertEqual(initialization_reply["result"]["protocolVersion"], "2025-06-18")
 
     def test_malformed_input(self):
         self.session.proc.stdin.write(b"{not json\n")
@@ -138,17 +138,17 @@ class CliHumanBoundaryTests(unittest.TestCase):
                               input=b"APPROVE 000000000000\n")
 
     def test_approve_requires_interactive_terminal(self):
-        result = self.run_cli("approve", "p-" + "a" * 20)
-        self.assertEqual(result.returncode, 2)
-        self.assertIn(b"tty_required", result.stderr)
+        command_process = self.run_cli("approve", "p-" + "a" * 20)
+        self.assertEqual(command_process.returncode, 2)
+        self.assertIn(b"tty_required", command_process.stderr)
 
     def test_reject_and_resolve_require_interactive_terminal(self):
         self.assertIn(b"tty_required", self.run_cli("reject", "p-" + "a" * 20).stderr)
         self.assertIn(b"tty_required", self.run_cli("resolve", "p-" + "a" * 20, "--note", "x").stderr)
 
     def test_schemas_command(self):
-        result = subprocess.run([sys.executable, "-I", SERVER, "schemas"], stdout=subprocess.PIPE, timeout=30)
-        schemas = json.loads(result.stdout)
+        command_process = subprocess.run([sys.executable, "-I", SERVER, "schemas"], stdout=subprocess.PIPE, timeout=30)
+        schemas = json.loads(command_process.stdout)
         self.assertIn("deploy.start", schemas)
         self.assertEqual(schemas["deploy.start"]["required"], ["build"])
 

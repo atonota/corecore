@@ -31,9 +31,9 @@ def min_python(spec) -> tuple | None:
     return (int(match.group(1)), int(match.group(2))) if match else None
 
 
-def app_min_python(ws, info) -> tuple | None:
-    if info.get("repo") and ws.exists(info["repo"] + "/pyproject.toml"):
-        return min_python(_pyproject_summary(ws.read_text(info["repo"] + "/pyproject.toml")).get("requires_python"))
+def app_min_python(ws, app_location) -> tuple | None:
+    if app_location.get("repo") and ws.exists(app_location["repo"] + "/pyproject.toml"):
+        return min_python(_pyproject_summary(ws.read_text(app_location["repo"] + "/pyproject.toml")).get("requires_python"))
     return None
 
 
@@ -175,15 +175,15 @@ def inspect(ws, app_path: str) -> dict:
         if ws.exists(package + "/modules.txt") else []
     patches = _patches(ws.read_text(package + "/patches.txt")) if ws.exists(package + "/patches.txt") else []
     doctypes = []
-    for item in _doctype_files(files, package):
+    for doctype_entry in _doctype_files(files, package):
         try:
-            meta = json.loads(ws.read_text(item["path"]))
+            meta = json.loads(ws.read_text(doctype_entry["path"]))
         except ValueError:
-            doctypes.append({"path": item["path"], "error": "invalid JSON"})
+            doctypes.append({"path": doctype_entry["path"], "error": "invalid JSON"})
             continue
         fields = [f for f in meta.get("fields", []) if isinstance(f, dict)]
         doctypes.append({
-            "name": meta.get("name"), "module": meta.get("module"), "path": item["path"],
+            "name": meta.get("name"), "module": meta.get("module"), "path": doctype_entry["path"],
             "istable": bool(meta.get("istable")), "issingle": bool(meta.get("issingle")),
             "is_submittable": bool(meta.get("is_submittable")), "autoname": meta.get("autoname"),
             "fields": len(fields),
@@ -336,14 +336,14 @@ def _defines(ws, path: str, name: str):
     return None
 
 
-def _resolve(ws, info, dotted: str):
+def _resolve(ws, app_location, dotted: str):
     """`app.module.attr` yolunu bu uygulamada çözer; başka uygulamaya aitse None ('external')."""
     if not isinstance(dotted, str) or "." not in dotted:
         return "invalid", None
-    if dotted.split(".")[0] != info["name"]:
+    if dotted.split(".")[0] != app_location["name"]:
         return "external", None
     module, attr = dotted.rsplit(".", 1)
-    parent = info["package"].rsplit("/", 1)[0] if "/" in info["package"] else ""
+    parent = app_location["package"].rsplit("/", 1)[0] if "/" in app_location["package"] else ""
     path = _module_file(ws, parent, module)
     if not path:
         return "missing_module", None
@@ -352,10 +352,10 @@ def _resolve(ws, info, dotted: str):
 
 
 def check(ws, app_path: str, target: str | None, extension_points: dict | None = None) -> dict:
-    info = locate_app(ws, app_path)
-    data = inspect(ws, app_path)
+    app_location = locate_app(ws, app_path)
+    inspection = inspect(ws, app_path)
     findings = []
-    package = info["package"]
+    package = app_location["package"]
     hooks = parse_hooks(ws.read_text(package + "/hooks.py"))
     values, lines = hooks["values"], hooks["lines"]
     hooks_file = package + "/hooks.py"
@@ -364,7 +364,7 @@ def check(ws, app_path: str, target: str | None, extension_points: dict | None =
         findings.append({"rule": rule, "severity": severity, "file": file, "line": line, "message": message})
 
     # Python kaynakları (sözdizimi hedef Python'a göre yorumlanır; bkz. parse_python)
-    target_python = app_min_python(ws, info)
+    target_python = app_min_python(ws, app_location)
     for rel in ws.walk(package, max_files=20000):
         if not rel.endswith(".py"):
             continue
@@ -392,11 +392,11 @@ def check(ws, app_path: str, target: str | None, extension_points: dict | None =
                 add("PERF001", "warning", "doc_events['*'] runs for every DocType write; scope it to the DocTypes you need.",
                     line=lines.get("doc_events"))
             for event, handlers in (events or {}).items() if isinstance(events, dict) else []:
-                for handler in handlers if isinstance(handlers, list) else [handlers]:
-                    state, _ = _resolve(ws, info, handler)
+                for event_path in handlers if isinstance(handlers, list) else [handlers]:
+                    state, _ = _resolve(ws, app_location, event_path)
                     if state in ("missing_module", "missing_attr", "invalid"):
                         add("HOOK001", "error", "doc_events {}.{} handler {} not found in this app ({})".format(
-                            doctype, event, handler, state), line=lines.get("doc_events"))
+                            doctype, event, event_path, state), line=lines.get("doc_events"))
     # hooks: sınıf geçersiz kılma / genişletme
     for key in ("override_doctype_class", "extend_doctype_class"):
         mapping = values.get(key)
@@ -404,7 +404,7 @@ def check(ws, app_path: str, target: str | None, extension_points: dict | None =
             continue
         for doctype, paths in mapping.items():
             for dotted in paths if isinstance(paths, list) else [paths]:
-                state, found = _resolve(ws, info, dotted)
+                state, found = _resolve(ws, app_location, dotted)
                 if state != "ok":
                     if state != "external":
                         add("HOOK002", "error", "{} {} -> {} not found ({})".format(key, doctype, dotted, state),
@@ -412,13 +412,13 @@ def check(ws, app_path: str, target: str | None, extension_points: dict | None =
                     continue
                 path, node = found
                 if isinstance(node, ast.ClassDef):
-                    for item in node.body:
-                        if isinstance(item, ast.FunctionDef) and item.name in LIFECYCLE and \
-                                "super" not in {n.func.id for n in ast.walk(item)
+                    for definition in node.body:
+                        if isinstance(definition, ast.FunctionDef) and definition.name in LIFECYCLE and \
+                                "super" not in {n.func.id for n in ast.walk(definition)
                                                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}:
                             add("EXT002", "warning", "{}.{} overrides a lifecycle hook without calling super(); the "
-                                                     "official logic is skipped.".format(node.name, item.name),
-                                path, item.lineno)
+                                                     "official logic is skipped.".format(node.name, definition.name),
+                                path, definition.lineno)
     if "override_doctype_class" in values:
         add("EXT003", "info", "override_doctype_class: when several apps override the same DocType only the last one "
                               "wins; prefer extend_doctype_class on v16 or doc_events.", line=lines.get(
@@ -431,7 +431,7 @@ def check(ws, app_path: str, target: str | None, extension_points: dict | None =
     if "extend_doctype_class" in values:
         version_rules.append(_versioned("VER001", "extend_doctype_class", target, {"v15": False, "v16": True},
                                         lines.get("extend_doctype_class"), hooks_file))
-    for test in data["tests"]:
+    for test in inspection["tests"]:
         text = ws.read_text(test)
         if "FrappeTestCase" in text:
             version_rules.append(_versioned("VER002", "frappe.tests.utils.FrappeTestCase", target,
@@ -439,7 +439,7 @@ def check(ws, app_path: str, target: str | None, extension_points: dict | None =
         if "IntegrationTestCase" in text:
             version_rules.append(_versioned("VER003", "frappe.tests.IntegrationTestCase", target,
                                             {"v15": None, "v16": True}, None, test))
-    deps = (data.get("pyproject") or {}).get("frappe_dependencies") or {}
+    deps = (inspection.get("pyproject") or {}).get("frappe_dependencies") or {}
     if target and deps.get("frappe"):
         major = target[1:]
         spec = deps["frappe"]
@@ -448,10 +448,10 @@ def check(ws, app_path: str, target: str | None, extension_points: dict | None =
                        for op, num in bounds)
         if excluded:
             add("VER004", "error", "pyproject frappe dependency {!r} excludes the target {}".format(spec, target),
-                (info["repo"] or package) + "/pyproject.toml")
+                (app_location["repo"] or package) + "/pyproject.toml")
     # patches.txt
     listed = set()
-    for entry in data["patches"]:
+    for entry in inspection["patches"]:
         listed.add(entry["entry"])
         if entry["section"] not in ("pre_model_sync", "post_model_sync"):
             add("MIG001", "error", "Unknown patches.txt section [{}]".format(entry["section"]),
@@ -460,22 +460,22 @@ def check(ws, app_path: str, target: str | None, extension_points: dict | None =
             add("MIG002", "warning", "Inline execute: patch; prefer a patch module with execute()",
                 package + "/patches.txt", entry["line"])
             continue
-        state, found = _resolve(ws, info, entry["entry"] + ".execute")
+        state, found = _resolve(ws, app_location, entry["entry"] + ".execute")
         if state not in ("ok", "external"):
             add("MIG003", "error", "patches.txt entry {} has no execute() ({})".format(entry["entry"], state),
                 package + "/patches.txt", entry["line"])
     for rel in ws.walk(package, max_files=20000):
         parts = rel[len(package) + 1:].split("/")
         if "patches" in parts[:-1] and rel.endswith(".py") and not rel.endswith("__init__.py"):
-            dotted = info["name"] + "." + rel[len(package) + 1:-3].replace("/", ".")
+            dotted = app_location["name"] + "." + rel[len(package) + 1:-3].replace("/", ".")
             if dotted not in listed:
                 add("MIG004", "warning", "Patch module {} is not listed in patches.txt (it will never run)".format(
                     dotted), rel)
     # fixtures
     fixtures = values.get("fixtures")
-    for item in fixtures if isinstance(fixtures, list) else []:
-        name = item if isinstance(item, str) else item.get("dt") if isinstance(item, dict) else None
-        has_filters = isinstance(item, dict) and bool(item.get("filters"))
+    for definition in fixtures if isinstance(fixtures, list) else []:
+        name = definition if isinstance(definition, str) else definition.get("dt") if isinstance(definition, dict) else None
+        has_filters = isinstance(definition, dict) and bool(definition.get("filters"))
         if name in ("Custom Field", "Property Setter", "Client Script", "Server Script") and not has_filters:
             add("FIX001", "warning", "fixtures exports every {} on the site, including other apps' records; add "
                                      "filters (e.g. module or name).".format(name), line=lines.get("fixtures"))
@@ -483,16 +483,16 @@ def check(ws, app_path: str, target: str | None, extension_points: dict | None =
             add("FIX002", "warning", "Server Script fixtures ship executable code outside version control review.",
                 line=lines.get("fixtures"))
     # DocType JSON
-    modules = set(data["modules"])
-    by_name = {d.get("name"): d for d in data["doctypes"] if d.get("name")}
-    for d in data["doctypes"]:
+    modules = set(inspection["modules"])
+    by_name = {d.get("name"): d for d in inspection["doctypes"] if d.get("name")}
+    for d in inspection["doctypes"]:
         _check_doctype(ws, d, modules, by_name, add)
-    if data["doctypes"] and not data["tests"]:
+    if inspection["doctypes"] and not inspection["tests"]:
         add("TST001", "warning", "No test_*.py files; DocType behaviour has no regression tests.", package)
     severities = {}
     for f in findings:
         severities[f["severity"]] = severities.get(f["severity"], 0) + 1
-    return {"app": info["name"], "target_frappe": target or "unknown", "findings": findings,
+    return {"app": app_location["name"], "target_frappe": target or "unknown", "findings": findings,
             "version_rules": version_rules, "summary": severities,
             "not_checked": ["runtime behaviour (no code is executed)", "bench migrate / install on a real site",
                             "JavaScript and Vue sources", "translation completeness"],
@@ -504,11 +504,11 @@ def _versioned(rule, feature, target, support, line, file):
         return {"rule": rule, "feature": feature, "result": "unknown", "file": file, "line": line,
                 "message": "Target Frappe version not given; compatibility is unknown."}
     supported = support.get(target)
-    result = "unknown" if supported is None else ("ok" if supported else "error")
+    declaration_status = "unknown" if supported is None else ("ok" if supported else "error")
     message = {"ok": "{} is available on {}".format(feature, target),
                "error": "{} is not available on {}".format(feature, target),
-               "unknown": "{} on {} was not verified".format(feature, target)}[result]
-    return {"rule": rule, "feature": feature, "result": result, "file": file, "line": line, "message": message}
+               "unknown": "{} on {} was not verified".format(feature, target)}[declaration_status]
+    return {"rule": rule, "feature": feature, "result": declaration_status, "file": file, "line": line, "message": message}
 
 
 def _check_doctype(ws, d, modules, by_name, add):

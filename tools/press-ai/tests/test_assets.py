@@ -33,8 +33,8 @@ def _frontmatter(path):
     meta = {}
     for line in match.group(1).splitlines():
         if ":" in line and not line.startswith(" "):
-            key, value = line.split(":", 1)
-            meta[key.strip()] = value.strip()
+            key, field_value = line.split(":", 1)
+            meta[key.strip()] = field_value.strip()
     return meta, text
 
 

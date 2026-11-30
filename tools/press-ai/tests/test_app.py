@@ -121,23 +121,23 @@ class StaticChecks(unittest.TestCase):
     def tearDown(self):
         self.home.cleanup()
 
-    def rules(self, result):
-        return {(f["rule"], f["severity"]) for f in result["findings"]}
+    def rules(self, check_report):
+        return {(f["rule"], f["severity"]) for f in check_report["findings"]}
 
     def test_inspect_reads_structure_without_executing(self):
-        info = app_static.inspect(self.ws, "school_ext")
-        self.assertEqual(info["app"], "school_ext")
-        names = {d["name"] for d in info["doctypes"]}
+        inspection = app_static.inspect(self.ws, "school_ext")
+        self.assertEqual(inspection["app"], "school_ext")
+        names = {d["name"] for d in inspection["doctypes"]}
         self.assertEqual(names, {"Student Record", "Student Subject", "Guardian Note"})
-        record = [d for d in info["doctypes"] if d["name"] == "Student Record"][0]
+        record = [d for d in inspection["doctypes"] if d["name"] == "Student Record"][0]
         self.assertEqual({c["options"] for c in record["child_tables"]}, {"Student Subject", "Guardian Note"})
-        self.assertEqual(info["hooks"]["required_apps"], ["erpnext"])
-        self.assertEqual(info["pyproject"]["frappe_dependencies"]["frappe"], ">=15.0.0,<16.0.0")
-        self.assertEqual([p["section"] for p in info["patches"]], ["pre_model_sync", "post_model_sync"])
+        self.assertEqual(inspection["hooks"]["required_apps"], ["erpnext"])
+        self.assertEqual(inspection["pyproject"]["frappe_dependencies"]["frappe"], ">=15.0.0,<16.0.0")
+        self.assertEqual([p["section"] for p in inspection["patches"]], ["pre_model_sync", "post_model_sync"])
 
     def test_check_finds_the_planted_problems(self):
-        result = app_static.check(self.ws, "school_ext", "v15")
-        rules = self.rules(result)
+        check_report = app_static.check(self.ws, "school_ext", "v15")
+        rules = self.rules(check_report)
         expected = {("EXT001", "warning"), ("SEC001", "warning"), ("SEC002", "error"), ("SEC003", "error"),
                     ("SEC004", "info"), ("HOOK001", "error"), ("PERF001", "warning"), ("EXT002", "warning"),
                     ("EXT003", "info"), ("MIG003", "error"), ("MIG004", "warning"), ("FIX001", "warning"),
@@ -145,9 +145,9 @@ class StaticChecks(unittest.TestCase):
                     ("TST001", "warning")}
         self.assertTrue(expected <= rules, sorted(expected - rules))
         # Filtreli Property Setter fixture'ı uyarı üretmez; yalnız filtresiz Custom Field üretir.
-        self.assertEqual(len([f for f in result["findings"] if f["rule"] == "FIX001"]), 1)
+        self.assertEqual(len([f for f in check_report["findings"] if f["rule"] == "FIX001"]), 1)
         # İki monkey patch ataması da (frappe.whitelist, erpnext utils) ayrı satırda raporlanır.
-        self.assertEqual(len([f for f in result["findings"] if f["rule"] == "EXT001"]), 2)
+        self.assertEqual(len([f for f in check_report["findings"] if f["rule"] == "EXT001"]), 2)
 
     def test_version_rules_need_a_target(self):
         unknown = app_static.check(self.ws, "school_ext", None)
@@ -159,8 +159,8 @@ class StaticChecks(unittest.TestCase):
         self.assertIn(("VER004", "error"), self.rules(v16))  # pyproject frappe <16 hedefi dışlar
 
     def test_clean_app_has_no_errors(self):
-        result = app_static.check(self.ws, "clean_app", "v15")
-        self.assertEqual([f for f in result["findings"] if f["severity"] == "error"], [])
+        check_report = app_static.check(self.ws, "clean_app", "v15")
+        self.assertEqual([f for f in check_report["findings"] if f["severity"] == "error"], [])
 
 
 class AppChangeFlow(unittest.TestCase):
@@ -204,8 +204,8 @@ class AppChangeFlow(unittest.TestCase):
         self.assertEqual(child_meta["permissions"], [])
         test_file = ws.read_text("clean_app/clean_app/clean_app/doctype/lesson_plan/test_lesson_plan.py")
         self.assertIn("FrappeTestCase", test_file)
-        result = app_static.check(ws, "clean_app", "v15")
-        self.assertEqual([f for f in result["findings"] if f["severity"] == "error"], [])
+        check_report = app_static.check(ws, "clean_app", "v15")
+        self.assertEqual([f for f in check_report["findings"] if f["severity"] == "error"], [])
 
     def test_hooks_are_appended_or_left_for_manual_merge(self):
         event = self.propose("clean_app", {"kind": "add_doc_event", "doctype": "Course Plan", "event": "validate",

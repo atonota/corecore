@@ -94,10 +94,10 @@ class Workspace:
 
     def is_dir(self, path: str) -> bool:
         try:
-            info = self._lstat(split_relative(path))
+            directory_stat = self._lstat(split_relative(path))
         except WorkspaceError:
             return False
-        return bool(info) and stat.S_ISDIR(info.st_mode)
+        return bool(directory_stat) and stat.S_ISDIR(directory_stat.st_mode)
 
     def read_bytes(self, path: str, limit: int = MAX_READ) -> bytes:
         parts = split_relative(path)
@@ -112,12 +112,12 @@ class Workspace:
             with os.fdopen(file_fd, "rb") as handle:
                 if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
                     raise WorkspaceError("Not a regular file: " + path, code="invalid_path")
-                data = handle.read(limit + 1)
+                file_bytes = handle.read(limit + 1)
         finally:
             os.close(fd)
-        if len(data) > limit:
+        if len(file_bytes) > limit:
             raise WorkspaceError("File is larger than the read limit: " + path, code="too_large")
-        return data
+        return file_bytes
 
     def read_text(self, path: str, limit: int = MAX_READ) -> str:
         return self.read_bytes(path, limit).decode("utf-8", errors="replace")
@@ -142,12 +142,12 @@ class Workspace:
                 for entry in sorted(os.listdir(fd)):
                     if entry in (".git", "node_modules", "__pycache__"):
                         continue
-                    info = os.lstat(entry, dir_fd=fd)
-                    if stat.S_ISLNK(info.st_mode):
+                    entry_stat = os.lstat(entry, dir_fd=fd)
+                    if stat.S_ISLNK(entry_stat.st_mode):
                         continue
-                    if stat.S_ISDIR(info.st_mode):
+                    if stat.S_ISDIR(entry_stat.st_mode):
                         stack.append(parts + [entry])
-                    elif stat.S_ISREG(info.st_mode):
+                    elif stat.S_ISREG(entry_stat.st_mode):
                         results.append("/".join(parts + [entry]))
                         if len(results) >= max_files:
                             raise WorkspaceError("Too many files under " + path, code="too_large")
@@ -163,28 +163,28 @@ class Workspace:
         if not self.allow_writes:
             raise WorkspaceError("workspace.allow_writes is false; a human must enable writes in the config",
                                  code="writes_disabled")
-        for item in files:
-            current = self.sha256(item["path"])
-            if item["action"] == "create" and current is not None:
-                raise WorkspaceError("File already exists: " + item["path"], code="conflict")
-            if item["action"] == "modify" and current != item.get("base_sha256"):
-                raise WorkspaceError("File changed since the proposal: " + item["path"], code="conflict")
+        for planned_file in files:
+            current = self.sha256(planned_file["path"])
+            if planned_file["action"] == "create" and current is not None:
+                raise WorkspaceError("File already exists: " + planned_file["path"], code="conflict")
+            if planned_file["action"] == "modify" and current != planned_file.get("base_sha256"):
+                raise WorkspaceError("File changed since the proposal: " + planned_file["path"], code="conflict")
         staged = []
         committed = []
         try:
-            for item in files:  # 1. aşama: geçici dosya + yedek
-                parts = split_relative(item["path"])
-                entry = {"item": item, "name": parts[-1], "fd": self._open_dir(parts[:-1], create=True),
+            for planned_file in files:  # 1. aşama: geçici dosya + yedek
+                parts = split_relative(planned_file["path"])
+                entry = {"item": planned_file, "name": parts[-1], "fd": self._open_dir(parts[:-1], create=True),
                          "temp": ".press-ai-" + uuid.uuid4().hex[:10] + ".tmp", "backup": None}
                 staged.append(entry)
-                data = item["content"].encode("utf-8")
+                file_bytes = planned_file["content"].encode("utf-8")
                 file_fd = os.open(entry["temp"], os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
                                   0o644, dir_fd=entry["fd"])
                 with os.fdopen(file_fd, "wb") as handle:
-                    handle.write(data)
+                    handle.write(file_bytes)
                     handle.flush()
                     os.fsync(handle.fileno())
-                if item["action"] == "modify":
+                if planned_file["action"] == "modify":
                     entry["backup"] = ".press-ai-" + uuid.uuid4().hex[:10] + ".bak"
                     os.link(entry["name"], entry["backup"], src_dir_fd=entry["fd"], dst_dir_fd=entry["fd"],
                             follow_symlinks=False)

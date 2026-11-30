@@ -319,7 +319,7 @@ class TeamSiteFlow(PressCase):
                                                             "params": {"deploy_candidate": "c"}})
         self.assertEqual(caught.exception.code, "wrong_principal")
 
-    def test_backup_then_migrate_with_recent_backup(self):
+    def test_migration_accepts_recent_backup_evidence(self):
         # Eski yedek: migrate önerisi engellenir.
         with self.assertRaises(PreconditionError) as caught:
             self.call("press_propose", operation="site.migrate", params={"site": "school.example.test"})
@@ -390,9 +390,9 @@ def _failed_ids(error):
     return [c["id"] for c in error.details["checks"] if c["ok"] is not True]
 
 
-def _untrusted(value):
+def _untrusted(case_label):
     """press_propose önizlemesi, press_track kanıtı ve press_execute yanıtı güvenilmeyen veri zarfındadır."""
-    return value["untrusted_data"]
+    return case_label["untrusted_data"]
 
 
 class OperatorSourceAligned(PressCase):

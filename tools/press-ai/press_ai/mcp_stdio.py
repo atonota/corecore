@@ -85,10 +85,10 @@ class Server:
                 self.ready = True
             return None
         try:
-            result = self.dispatch(method, params)
+            response_payload = self.dispatch(method, params)
         except _RpcError as error:
             return _error(message_id, error.code, error.message)
-        return {"jsonrpc": "2.0", "id": message_id, "result": result}
+        return {"jsonrpc": "2.0", "id": message_id, "result": response_payload}
 
     def dispatch(self, method: str, params: dict) -> dict:
         if method == "initialize":
@@ -99,11 +99,11 @@ class Server:
                 raise _RpcError(-32602, "protocolVersion must be a string")
             self.protocol = requested if requested in SUPPORTED_PROTOCOLS else SUPPORTED_PROTOCOLS[-1]
             self.initialized = True
-            result = {"protocolVersion": self.protocol, "capabilities": {"tools": {"listChanged": False}},
+            initialization_reply = {"protocolVersion": self.protocol, "capabilities": {"tools": {"listChanged": False}},
                       "serverInfo": {"name": SERVER_NAME, "version": __version__}}
             if self.protocol != "2024-11-05":
-                result["instructions"] = INSTRUCTIONS
-            return result
+                initialization_reply["instructions"] = INSTRUCTIONS
+            return initialization_reply
         if method == "ping":
             return {}
         if method in ("tools/list", "tools/call"):

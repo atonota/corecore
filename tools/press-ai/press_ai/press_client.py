@@ -32,12 +32,12 @@ def _server_message(payload: dict) -> str:
     messages = []
     if isinstance(raw, str):
         try:
-            for item in json.loads(raw):
+            for message_entry in json.loads(raw):
                 try:
-                    decoded = json.loads(item) if isinstance(item, str) else item
+                    decoded = json.loads(message_entry) if isinstance(message_entry, str) else message_entry
                     messages.append(str(decoded.get("message", decoded)) if isinstance(decoded, dict) else str(decoded))
                 except ValueError:
-                    messages.append(str(item))
+                    messages.append(str(message_entry))
         except ValueError:
             messages.append(raw)
     if not messages and payload.get("exception"):
@@ -72,8 +72,8 @@ class PressClient:
 
     def _request(self, path: str, body: dict | None, http_method: str):
         url = self.config.base_url + path
-        data = json.dumps(body or {}).encode("utf-8") if http_method == "POST" else None
-        request = urllib.request.Request(url, data=data, headers=self._headers(), method=http_method)
+        request_bytes = json.dumps(body or {}).encode("utf-8") if http_method == "POST" else None
+        request = urllib.request.Request(url, data=request_bytes, headers=self._headers(), method=http_method)
         try:
             with self._opener.open(request, timeout=self.config.timeout) as response:
                 raw = response.read(MAX_RESPONSE + 1)

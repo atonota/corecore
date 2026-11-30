@@ -38,44 +38,44 @@ class Redactor:
         self._secrets = [s for s in (secrets or []) if isinstance(s, str) and len(s) >= 4]
 
     def add_secrets(self, values) -> None:
-        for value in values:
-            if isinstance(value, str) and len(value) >= 4 and value not in self._secrets:
-                self._secrets.append(value)
+        for secret_value in values:
+            if isinstance(secret_value, str) and len(secret_value) >= 4 and secret_value not in self._secrets:
+                self._secrets.append(secret_value)
 
-    def text(self, value: str) -> str:
+    def text(self, source_text: str) -> str:
         for secret in self._secrets:
-            value = value.replace(secret, REDACTED)
+            source_text = source_text.replace(secret, REDACTED)
         for pattern, replacement in _PATTERNS:
-            value = pattern.sub(replacement, value)
-        return value
+            source_text = pattern.sub(replacement, source_text)
+        return source_text
 
-    def secrets_only(self, data):
+    def secrets_only(self, payload):
         """Yalnız yapılandırılmış kimlik değerlerini maskeler (desen yok). Workspace dosyaları için: ajanın ve
         inceleyicinin gördüğü metin, yazılacak ya da var olan metinle birebir aynı kalmalıdır."""
-        if isinstance(data, str):
+        if isinstance(payload, str):
             for secret in self._secrets:
-                data = data.replace(secret, REDACTED)
-            return data
-        if isinstance(data, (list, tuple)):
-            return [self.secrets_only(item) for item in data]
-        if isinstance(data, dict):
-            return {key: self.secrets_only(item) for key, item in data.items()}
-        return data
+                payload = payload.replace(secret, REDACTED)
+            return payload
+        if isinstance(payload, (list, tuple)):
+            return [self.secrets_only(entry) for entry in payload]
+        if isinstance(payload, dict):
+            return {key: self.secrets_only(entry) for key, entry in payload.items()}
+        return payload
 
     def looks_secret(self, text: str) -> bool:
         return isinstance(text, str) and self.text(text) != text
 
-    def value(self, data):
+    def redact_payload(self, payload):
         """dict/list/str ağacında tüm metinleri maskeler; anahtar adları korunur."""
-        if isinstance(data, str):
-            return self.text(data)
-        if isinstance(data, list):
-            return [self.value(item) for item in data]
-        if isinstance(data, tuple):
-            return [self.value(item) for item in data]
-        if isinstance(data, dict):
-            return {key: self.value(item) for key, item in data.items()}
-        return data
+        if isinstance(payload, str):
+            return self.text(payload)
+        if isinstance(payload, list):
+            return [self.redact_payload(entry) for entry in payload]
+        if isinstance(payload, tuple):
+            return [self.redact_payload(entry) for entry in payload]
+        if isinstance(payload, dict):
+            return {key: self.redact_payload(entry) for key, entry in payload.items()}
+        return payload
 
 
 def truncate(text: str, limit: int) -> tuple:
@@ -85,11 +85,11 @@ def truncate(text: str, limit: int) -> tuple:
     return "...[truncated]...\n" + text[-limit:], True
 
 
-def envelope(data, redactor: Redactor) -> dict:
+def envelope(payload, redactor: Redactor) -> dict:
     """Press'ten gelen veriyi maskeleyip modelin talimat sanmaması için açık bir zarfa koyar."""
-    return {"untrusted_data": redactor.value(data), "data_notice": UNTRUSTED_NOTICE}
+    return {"untrusted_data": redactor.redact_payload(payload), "data_notice": UNTRUSTED_NOTICE}
 
 
-def envelope_exact(data, redactor: Redactor) -> dict:
+def envelope_exact(payload, redactor: Redactor) -> dict:
     """Workspace içeriği için zarf: desen maskelemesi yok (metin birebir), yalnız yapılandırılmış kimlik değerleri."""
-    return {"untrusted_data": redactor.secrets_only(data), "data_notice": UNTRUSTED_NOTICE}
+    return {"untrusted_data": redactor.secrets_only(payload), "data_notice": UNTRUSTED_NOTICE}

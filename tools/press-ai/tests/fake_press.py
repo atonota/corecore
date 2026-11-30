@@ -23,8 +23,8 @@ def frappe_error(status, exc_type, message):
                     "_server_messages": json.dumps([json.dumps({"message": message})])}
 
 
-def ok(value):
-    return 200, {"message": value}
+def ok(payload):
+    return 200, {"message": payload}
 
 
 class FakePress:
@@ -163,8 +163,12 @@ class FakePress:
             return frappe_error(401, "AuthenticationError", "Invalid token")
         if method in self.fail:
             return frappe_error(*self.fail[method])
-        handler = getattr(self, "m_" + method.replace(".", "__"), None)
-        if handler is None:
+        callback_name = {
+            "press.api.bench.new": "fake_create_bench",
+            "press.api.site.backup": "fake_enqueue_backup_job",
+        }.get(method, "m_" + method.replace(".", "__"))
+        method_callback = getattr(self, callback_name, None)
+        if method_callback is None:
             return frappe_error(404, "DoesNotExistError", "No such method " + method)
         with self.lock:
             header = headers.get("X-Press-Team")
@@ -174,7 +178,7 @@ class FakePress:
                 self.current = header if header in self.member_teams else self.default_team
             else:
                 self.current = header or self.default_team
-            return handler(args)
+            return method_callback(args)
 
     def m_frappe__auth__get_logged_user(self, a):
         return ok(self.user)
@@ -254,7 +258,7 @@ class FakePress:
             out.append({"name": app, "app": app, "title": app.title(), "sources": sources})
         return ok(out)
 
-    def m_press__api__bench__new(self, a):
+    def fake_create_bench(self, a):
         bench = a["bench"]
         name = "bench-{:04d}".format(43 + len(self.groups))
         self.groups[name] = {"name": name, "title": bench["title"], "team": self.current, "version": bench["version"],
@@ -282,19 +286,19 @@ class FakePress:
         group, err = self._group_or_403(a.get("name"))
         if err:
             return err
-        info = copy.deepcopy(self.deploy_information.get(a["name"], {"apps": []}))
+        deployment_details = copy.deepcopy(self.deploy_information.get(a["name"], {"apps": []}))
         builds = [b for b in self.builds.values() if b["group"] == a["name"]]
         last = builds[-1] if builds else None  # last_dc_info: en yeni Deploy Candidate Build
         # release_group.py last_benches_info: Bench.candidate == <son build adı> (build adıyla karşılaştırır; eşleşmez)
         benches = [b for b in self.benches.values() if last and b.get("candidate") == last["name"]]
         running_pipeline = a["name"] in self.pipelines
-        info.update(
+        deployment_details.update(
             last_deploy={"name": last["name"], "status": last["status"]} if last else None,
             deploy_in_progress=bool(last and last["status"] in ("Scheduled", "Pending", "Preparing", "Running"))
             or any(b["status"] in ("Pending", "Installing") for b in benches),
             has_running_release_pipeline=running_pipeline,
             bench_creation_underway=False)
-        return ok(info)
+        return ok(deployment_details)
 
     def m_press__api__bench__deploy_status(self, a):
         # bench.py deploy_status: yalnız etkin Release Pipeline'a bakar; pipeline yoksa boşta döner.
@@ -416,15 +420,15 @@ class FakePress:
         for row in rows:
             match = True
             for key, cond in filters.items():
-                value = row.get(key)
+                filter_value = row.get(key)
                 if isinstance(cond, list) and len(cond) == 2 and cond[0] == "in":
-                    match = match and value in cond[1]
+                    match = match and filter_value in cond[1]
                 elif isinstance(cond, list) and len(cond) == 2 and cond[0] == "not in":
-                    match = match and value not in cond[1]
+                    match = match and filter_value not in cond[1]
                 elif isinstance(cond, list) and len(cond) == 2 and cond[0] == "like":
-                    match = match and cond[1].strip("%") in str(value or "")
+                    match = match and cond[1].strip("%") in str(filter_value or "")
                 else:
-                    match = match and value == cond
+                    match = match and filter_value == cond
             if match:
                 out.append({f: copy.deepcopy(row.get(f)) for f in a["fields"]})
         return ok(out[: a.get("limit_page_length", 20)])
@@ -514,7 +518,7 @@ class FakePress:
     def m_press__api__site__backups(self, a):
         return ok(copy.deepcopy(self.backups.get(a["name"], [])))
 
-    def m_press__api__site__backup(self, a):
+    def fake_enqueue_backup_job(self, a):
         site, err = self._site_or_403(a["name"])
         if err:
             return err

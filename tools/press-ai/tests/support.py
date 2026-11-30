@@ -66,21 +66,21 @@ class TempHome:
 
 def make_config(home, url=None, principal="team", team="team-alpha", mutations=(), workspace=None,
                 allow_writes=False, approver_uid=None, timeout=5):
-    data = {"approval": {"state_dir": home.path("state")}}
+    settings = {"approval": {"state_dir": home.path("state")}}
     if approver_uid is not None:
-        data["approval"]["approver_uid"] = approver_uid
+        settings["approval"]["approver_uid"] = approver_uid
     if url:
-        data["press"] = {"base_url": url, "principal": principal, "credentials": {"source": "file",
+        settings["press"] = {"base_url": url, "principal": principal, "credentials": {"source": "file",
                                                                                   "path": home.credentials()},
                          "timeout_seconds": timeout, "enabled_mutations": list(mutations),
                          "allow_insecure_loopback": True}
         if team:
-            data["press"]["team"] = team
+            settings["press"]["team"] = team
     if workspace:
-        data["workspace"] = {"root": workspace, "allow_writes": allow_writes}
+        settings["workspace"] = {"root": workspace, "allow_writes": allow_writes}
     path = home.path("config.json")
     with open(path, "w") as handle:
-        json.dump(data, handle)
+        json.dump(settings, handle)
     return path, Config.load(path)
 
 

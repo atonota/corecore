@@ -27,8 +27,8 @@ def _load_config(path):
     return Config.load(path) if path else Config.empty()
 
 
-def _print(data) -> None:
-    sys.stdout.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+def _print(payload) -> None:
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
 
 
 def safe_display(text) -> str:
