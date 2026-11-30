@@ -1,6 +1,7 @@
 # Comment language gate (Decision 44): code comments are written in English.
 # The job fails when a file holds more Turkish comments than dev/comment_language/baseline.json allows,
 # or when a change raises a number in that baseline. The baseline may only go down.
+# Comments that are already on the base ref do not fail a change. So a pull request stays green when main moves.
 name: Comment language
 
 on:
@@ -28,6 +29,8 @@ jobs:
         with:
           python-version: '3.14'
       - name: Gate tests
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
         run: python -I -m unittest discover -s dev/comment_language/tests -v
       - name: Check comments against the baseline
         env:

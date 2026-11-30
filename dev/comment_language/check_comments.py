@@ -25,6 +25,11 @@ Existing Turkish comments are listed per file in ``baseline.json``. The gate fai
 when a file holds more Turkish comments than its baseline entry. The baseline may
 only go down: ``--base-ref`` compares it with the baseline on the target branch.
 
+``--base-ref`` also reads the files on the target branch. A file above its baseline
+does not fail when the target branch already holds as many Turkish comments in it.
+Those comments arrived on the target branch, not in this change. The gate prints a
+NOTE for them. So a pull request does not turn red only because ``main`` moved.
+
 Usage:
   python3 dev/comment_language/check_comments.py --check [--base-ref origin/main]
   python3 dev/comment_language/check_comments.py --list
@@ -694,6 +699,23 @@ def base_baseline(root: Path, ref: str) -> dict[str, int] | None:
     return parse_baseline(text)
 
 
+def base_counts(root: Path, ref: str, paths: Iterable[str]) -> dict[str, int]:
+    """Turkish comments per file on the target branch. A file that is missing there counts 0."""
+    counts: dict[str, int] = {}
+    for path in paths:
+        done = subprocess.run([GIT, "-C", str(root), "show", f"{ref}:{path}"], capture_output=True)
+        if done.returncode != 0:
+            counts[path] = 0
+            continue
+        try:
+            comments = comments_in(path, done.stdout.decode("utf-8"))
+        except (UnicodeDecodeError, ScanError):
+            counts[path] = 0
+            continue
+        counts[path] = sum(1 for c in comments if is_turkish_comment(c.text))
+    return counts
+
+
 def write_baseline(root: Path, counts: dict[str, int]) -> None:
     baseline_document = {
         "note": BASELINE_NOTE,
@@ -722,7 +744,10 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     mode.add_argument("--list", action="store_true", help="print every Turkish comment")
     mode.add_argument("--update-baseline", action="store_true", help="lower the baseline to today's counts")
     mode.add_argument("--init-baseline", action="store_true", help="write the first baseline")
-    parser.add_argument("--base-ref", help="with --check: the baseline may not grow against this ref")
+    parser.add_argument(
+        "--base-ref",
+        help="with --check: the baseline may not grow against this ref, and its own comments do not fail",
+    )
     args = parser.parse_args(argv)
 
     scan_result = scan(root, tracked_files(root))
@@ -767,10 +792,18 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     by_path: dict[str, list[Finding]] = {}
     for f in scan_result.findings:
         by_path.setdefault(f.path, []).append(f)
+    on_base = base_counts(root, args.base_ref, above) if args.base_ref else {}
     for path in above:
+        if args.base_ref and counts[path] <= on_base[path]:
+            print(
+                f"NOTE {path}: {counts[path]} Turkish comments, baseline {baseline.get(path, 0)}. "
+                f"They are already on {args.base_ref}. This change did not add them."
+            )
+            continue
         failed = True
+        from_base = f" ({on_base[path]} on {args.base_ref})" if args.base_ref else ""
         print(
-            f"FAIL {path}: {counts[path]} Turkish comments, baseline {baseline.get(path, 0)}. "
+            f"FAIL {path}: {counts[path]} Turkish comments, baseline {baseline.get(path, 0)}{from_base}. "
             "Write new comments in British English (en-GB).",
             file=sys.stderr,
         )
