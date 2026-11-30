@@ -16,7 +16,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -46,6 +46,28 @@ function fail(message) {
   process.exit(1);
 }
 
+/**
+ * The source must be the panel repository: one of its remotes points to metafrappe/frontend.
+ * Without this, any folder with the same file path could be recorded as the panel source.
+ */
+function assertPanelRepository(source) {
+  let remotes = '';
+  try {
+    remotes = git(source, ['remote', '-v']);
+  } catch {
+    fail(`Kaynak bir Git deposu değil: ${source}. Kaynak ${REPOSITORY} deposu olmalı.`);
+  }
+  const panel = /github\.com[:/]metafrappe\/frontend(?:\.git)?\s/;
+  if (!remotes.split('\n').some((line) => panel.test(`${line} `))) {
+    fail(`Kaynak ${REPOSITORY} deposu değil: ${source}`);
+  }
+}
+
+/** The file as stored in the recorded commit, not the working copy. */
+function fileAt(source, commit) {
+  return execFileSync('git', ['-C', source, 'show', `${commit}:${FILE}`], { stdio: ['ignore', 'pipe', 'ignore'] });
+}
+
 function check(source) {
   if (!existsSync(COPY) || !existsSync(RECORD)) fail('Kopya ya da SOURCE.json yok. Önce kopyalayın: node design/shared/sync.mjs --source ../frontend');
   const copy = readFileSync(COPY);
@@ -54,17 +76,17 @@ function check(source) {
   if (!/^[0-9a-f]{40}$/.test(record.commit ?? '')) fail('SOURCE.json commit kodu 40 karakterlik bir kod değil.');
   if (record.sha256 !== sha256(copy)) fail('Kopya SOURCE.json özetine uymuyor. Kopyayı elle değiştirmeyin.');
   if (source) {
-    const original = readFileSync(resolve(source, FILE));
-    if (!original.equals(copy)) fail(`Kopya panel dosyasından farklı: ${resolve(source, FILE)}`);
+    assertPanelRepository(source);
+    if (!fileAt(source, record.commit).equals(copy)) fail(`Kopya, panelin ${record.commit} commit'indeki dosyadan farklı.`);
   }
   console.log('Ortak token kopyası SOURCE.json kaydına uyuyor.');
 }
 
 function copyFrom(source) {
   if (!source) fail('Kaynak klasör gerekli: --source ../frontend');
-  const original = readFileSync(resolve(source, FILE));
+  assertPanelRepository(source);
   const commit = git(source, ['rev-parse', 'HEAD']);
-  if (git(source, ['status', '--porcelain', '--', FILE]) !== '') fail(`${FILE} panel deposunda commit edilmemiş. Önce commit edin.`);
+  const original = fileAt(source, commit);
   writeFileSync(COPY, original);
   const record = { repository: REPOSITORY, commit, file: FILE, sha256: sha256(original) };
   writeFileSync(RECORD, `${JSON.stringify(record, null, 2)}\n`);

@@ -70,14 +70,21 @@ class SharedCopyTests(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node is not installed")
 class GeneratedSectionTests(unittest.TestCase):
-	def run_node(self, script: str) -> subprocess.CompletedProcess[str]:
+	def run_node(self, script: str, *extra: str) -> subprocess.CompletedProcess[str]:
 		return subprocess.run(
-			[NODE, str(SHARED / script), "--check"], cwd=ROOT, capture_output=True, text=True, timeout=60, check=False
+			[NODE, str(SHARED / script), "--check", *extra],
+			cwd=ROOT, capture_output=True, text=True, timeout=60, check=False,
 		)
 
 	def test_sync_check_passes(self):
 		sync_run = self.run_node("sync.mjs")
 		self.assertEqual(sync_run.returncode, 0, sync_run.stderr + sync_run.stdout)
+
+	def test_sync_rejects_a_source_that_is_not_the_panel_repository(self):
+		# This repository is not the panel repository. Its commit must never be recorded as the source.
+		sync_run = self.run_node("sync.mjs", "--source", str(ROOT))
+		self.assertNotEqual(sync_run.returncode, 0, sync_run.stdout)
+		self.assertIn("metafrappe/frontend", sync_run.stderr)
 
 	def test_every_token_section_is_generated_from_the_copy(self):
 		build_run = self.run_node("build-css.mjs")

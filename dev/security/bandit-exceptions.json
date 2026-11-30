@@ -4580,7 +4580,7 @@
     "rule": "B603",
     "file": "dev/tests/test_shared_design_tokens.py",
     "code": "return subprocess.run(",
-    "statementSha256": "e85ee207cdb43c25ebc9f41965483f70283706212618f3a8cbc57ecdf80c7271",
+    "statementSha256": "94cac5a1501f5039f782efc0dc743462be119d040ce5af59c84af62c89a70e92",
     "reason": "Fixed argument list: the node executable and a repository script with --check. No shell, no user input.",
     "owner": "kimlik-tema",
     "ignoreUntil": "2027-02-22"
