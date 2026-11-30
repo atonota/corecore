@@ -69,8 +69,8 @@ def _role_opening_fixtures(hooks_source):
 	entries = []
 	read = set()  # ids of the `fixtures` names that were read as a literal
 
-	def add_list(value):
-		entries.extend(value if isinstance(value, (list, tuple)) else [UNREADABLE])
+	def add_list(fixture_list):
+		entries.extend(fixture_list if isinstance(fixture_list, (list, tuple)) else [UNREADABLE])
 
 	tree = ast.parse(hooks_source)
 	for node in ast.walk(tree):
@@ -91,12 +91,12 @@ def _role_opening_fixtures(hooks_source):
 			arguments = {"append": 1, "extend": 1, "insert": 2}.get(node.func.attr)
 			if arguments is None or len(node.args) != arguments or node.keywords:
 				continue
-			value = _literal(node.args[-1])
+			fixture_entry = _literal(node.args[-1])
 			read.add(id(node.func.value))
 			if node.func.attr == "append":
-				entries.append(value)
+				entries.append(fixture_entry)
 			else:
-				add_list(value)
+				add_list(fixture_entry)
 	for node in ast.walk(tree):
 		# Any other use (tuple targets, subscripts, reads, imports) cannot be checked.
 		if (_is_fixtures(node) and id(node) not in read) or (
