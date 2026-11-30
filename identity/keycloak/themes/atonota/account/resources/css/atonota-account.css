@@ -886,7 +886,7 @@ body[data-page-id="account"] {
 }
 
 /*
- * A linked account row: a provider icon, the provider name and a short status label such as "Sistem tanımlı".
+ * A linked account row: a provider icon, the provider name and a short status label (for example the label for a system-defined link).
  * The icon keeps its size, so the name never runs into it.
  * The label cell is at least as wide as the label, so the label text is never cut.
  */
