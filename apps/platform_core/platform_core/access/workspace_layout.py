@@ -83,9 +83,14 @@ def _order(number) -> float:
 	# `True` is a number in Python. It is not an order.
 	if isinstance(number, bool) or not isinstance(number, int | float):
 		frappe.throw(_("The order must be a number from 0 up."))
-	if not math.isfinite(number) or number < 0:
+	try:
+		# A whole number too long for a decimal number raises `OverflowError`.
+		order = float(number)
+	except OverflowError:
+		order = math.inf
+	if not math.isfinite(order) or order < 0:
 		frappe.throw(_("The order must be a number from 0 up."))
-	return float(number)
+	return order
 
 
 def list_workspaces() -> dict:
