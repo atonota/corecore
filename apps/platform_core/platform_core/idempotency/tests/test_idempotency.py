@@ -98,7 +98,9 @@ def call(function, key: str | None, extra: dict | None = None, **payload):
 	"""
 	headers = {"Idempotency-Key": key} if key is not None else {}
 	frappe.local.request = EnvironBuilder(method="POST", headers=headers).get_request()
-	frappe.local.form_dict = frappe._dict(cmd="test.endpoint", csrf_token="x", **payload, **(extra or {}))
+	frappe.local.form_dict = frappe._dict(
+		cmd="test.endpoint", csrf_token=frappe.generate_hash(), **payload, **(extra or {})
+	)
 	frappe.local.response_headers = frappe.local.response_headers.__class__()
 	frappe.local.message_log = []
 	return function(**payload)
