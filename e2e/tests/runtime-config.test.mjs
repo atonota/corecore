@@ -30,8 +30,8 @@ test('preview webhook uses the Keycloak development hostname and its network ali
   const root = mkdtempSync(join(process.env.PANE_SCRATCH_DIR || tmpdir(), 'runtime-config-'));
   try {
     const worktree = join(root, 'worktree');
-    const dev = join(worktree, 'backend', 'dev');
-    const keycloak = join(worktree, 'backend', 'identity', 'keycloak');
+    const dev = join(worktree, 'dev');
+    const keycloak = join(worktree, 'identity', 'keycloak');
     const bin = join(root, 'bin');
     for (const path of [join(dev, 'press'), keycloak, bin]) mkdirSync(path, { recursive: true });
     writeFileSync(join(dev, 'press', 'install.sh'), '');

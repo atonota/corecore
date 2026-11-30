@@ -95,6 +95,15 @@ class BrandDeployment(unittest.TestCase):
         self.assertEqual(result.stdout, product)
         self.assertFalse(marker.exists())
 
+    def test_real_product_name_reaches_every_environment_unchanged(self):
+        # AJA-4316: the real name is lower case and holds a space.
+        product = release.load_brand()["PRODUCT_NAME"]
+        self.write_brand(product, "example.test")
+        packed = self.pack("real-name")
+        for env in ("alpha", "beta", "rc", "prod"):
+            with self.subTest(env=env):
+                self.assertEqual(self.read_host(packed, env)["PRODUCT_NAME"], product)
+
     @unittest.skipUnless(shutil.which("docker"), "Docker Compose CLI is not installed")
     def test_compose_reads_display_name_without_interpolation(self):
         product = "Örnek's Login $UNSET ${UNSET} # title\\"
@@ -180,13 +189,13 @@ class BrandDeployment(unittest.TestCase):
         ]
         site = "demo.app.alpha.example.test"
         probe = {site: {"set": required, "differs": []}}
-        self.assertEqual(settings.check_sites(lists, probe, [site]), [])
+        self.assertEqual(settings.check_sites(lists, probe, [site], "alpha"), [])
         probe[site]["set"].append("identity_brand_name")
         probe[site]["differs"].append("identity_brand_name")
         self.assertTrue(
             any(
                 "identity_brand_name" in problem
-                for problem in settings.check_sites(lists, probe, [site])
+                for problem in settings.check_sites(lists, probe, [site], "alpha")
             )
         )
 
@@ -209,8 +218,8 @@ class BrandDeployment(unittest.TestCase):
         files = [
             name
             for name in files
-            if name.startswith("backend/deploy/")
-            or name == "backend/dev/Dockerfile.tenant"
+            if name.startswith("deploy/")
+            or name == "dev/Dockerfile.tenant"
         ]
         self.assertEqual(
             scanner.find_hits(

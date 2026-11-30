@@ -59,6 +59,7 @@ class MeasurementTest(unittest.TestCase):
                 "GET /v1/login-providers": ("read", 500),
                 "POST /v1/linked-accounts": ("read", 500),
                 "POST /v1/linked-accounts/unlink": ("write", 1000),
+                "POST /v1/recovery-key-removals": ("write", 1000),
                 "POST /v1/account-deletions": ("write", 1000),
             },
         )
