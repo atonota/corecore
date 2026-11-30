@@ -40,9 +40,9 @@ class TestUploadSecurity(IntegrationTestCase):
 			},
 		)
 		turkey_setup.apply()
-		for field, value in EXPECTED.items():
+		for field, expected_setting in EXPECTED.items():
 			with self.subTest(field=field):
-				self.assertEqual(frappe.db.get_single_value("System Settings", field), value)
+				self.assertEqual(frappe.db.get_single_value("System Settings", field), expected_setting)
 
 	def test_guest_cannot_upload_a_file(self):
 		frappe.db.set_single_value("System Settings", "allow_guests_to_upload_files", 1)
