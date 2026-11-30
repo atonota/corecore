@@ -399,7 +399,7 @@
           "rule": "frappe-ignore-permissions",
           "path": "backend/apps/platform_core/platform_core/setup/audited_doctypes.py",
           "line": 62,
-          "reason": "Called only from the listing app's before_uninstall step (hrms_tr.setup); deletes only system-generated track_changes Property Setters of that app's modules (G-64, AJA-3164)."
+          "reason": "Called only from the listing app's after_uninstall step (hrms_tr.setup), only once hrms_tr is no longer installed. Deletes only system-generated track_changes Property Setters of that app's modules (G-64, AJA-3164)."
         },
         {
           "rule": "frappe-ignore-permissions",
