@@ -210,17 +210,21 @@ def list_field_properties(doctype: str) -> dict:
 		}
 		for row in rows
 	]
-	fields = [
-		{
-			"fieldname": df.fieldname,
-			"label": df.label,
-			"fieldtype": df.fieldtype,
-			"system": _system_field(doctype, df),
-			"hidden_locked": _hidden_locked(doctype, df),
-		}
-		for df in frappe.get_meta(doctype).fields
-		if df.fieldname
-	]
+	fields = []
+	for df in frappe.get_meta(doctype).fields:
+		if not df.fieldname:
+			continue
+		# One answer serves both flags: `_system_field` may read the database.
+		system = _system_field(doctype, df)
+		fields.append(
+			{
+				"fieldname": df.fieldname,
+				"label": df.label,
+				"fieldtype": df.fieldtype,
+				"system": system,
+				"hidden_locked": system or cint(df.permlevel) > 0,
+			}
+		)
 	return {"doctype": doctype, "properties": properties, "fields": fields}
 
 

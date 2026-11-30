@@ -418,7 +418,9 @@ class TestCustomization(IntegrationTestCase):
 	def test_holder_does_not_delete_a_field_with_an_application_setting(self):
 		# Deleting the field would delete the setting an application fixture file wrote for it.
 		name = self.tenant_field()
-		make_property_setter(TARGET, TENANT_FIELD, "label", "CZ Uyg", "Data", validate_fields_for_doctype=False)
+		make_property_setter(
+			TARGET, TENANT_FIELD, "label", "CZ Uyg", "Data", validate_fields_for_doctype=False
+		)
 		setter = f"{TARGET}-{TENANT_FIELD}-label"
 		key = (TARGET, TENANT_FIELD, "label")
 		client = self.login()

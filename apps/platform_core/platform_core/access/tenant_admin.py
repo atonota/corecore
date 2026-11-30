@@ -345,6 +345,11 @@ def guard_custom_field(doc, method=None, *args, **kwargs) -> None:
 		setter = {"doc_type": doc.dt, "field_name": doc.fieldname, "property": "permlevel"}
 		if frappe.db.exists("Property Setter", setter):
 			_deny(_field_message(doc.fieldname))
+		# Frappe deletes the settings of a deleted field. A setting of an application stays.
+		from platform_core.access import customization
+
+		if any(key[:2] == (doc.dt, doc.fieldname) for key in customization.fixture_keys()):
+			_deny(_field_message(doc.fieldname))
 		return
 	# The name gets its prefix only after `before_insert` (`CustomField.autoname`).
 	if method == "validate" and not (doc.fieldname or "").startswith("custom_"):
