@@ -68,8 +68,8 @@ class _Counters:
 	def get(self, key):
 		return self.values.get(key)
 
-	def setex(self, key, seconds, value):
-		self.values[key] = value
+	def setex(self, key, seconds, stored):
+		self.values[key] = stored
 		self.lifetimes[key] = seconds
 
 	def incrby(self, key, amount):
@@ -444,7 +444,7 @@ class TeamInviteTest(unittest.TestCase):
 				self.assertEqual(response_body, {"previews": [], "preview_digest": "d" * 64})
 
 	def fill_limit(self, counters, post, **options):
-		for _ in range(self.team.INVITE_LIMIT):
+		for _attempt in range(self.team.INVITE_LIMIT):
 			self.call({"email": "member@example.test"}, counters=counters, post=post, **options)
 
 	def test_user_above_the_limit_gets_429_without_any_service_call(self):
