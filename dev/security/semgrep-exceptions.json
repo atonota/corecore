@@ -338,6 +338,42 @@
         },
         {
           "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/api/test_tour.py",
+          "line": 30,
+          "reason": "Test setup deletes a leftover test user; test code is not served."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/api/test_tour.py",
+          "line": 31,
+          "reason": "Test setup inserts the two test panel users; test code is not served."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/api/test_tour.py",
+          "line": 50,
+          "reason": "Test cleanup deletes the two test panel users; test code is not served."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/api/test_tour.py",
+          "line": 218,
+          "reason": "Test setup deletes a leftover test user; test code is not served."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/api/test_tour.py",
+          "line": 220,
+          "reason": "Test setup inserts the test user that is deleted later; test code is not served."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/api/test_tour.py",
+          "line": 236,
+          "reason": "Test deletes its own user to check that the progress is deleted too; test code is not served."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/atonota/decision_api.py",
           "line": 105,
           "reason": "The server opens one owner task per empty rule for the System Manager role (G-167). The text is built from the policy, not from the request. The calling user needs no ToDo write right. Re-reviewed on 27 November 2026 (AJA-1283): since 92f8c277 only the product name in comments, docstrings and the ToDo mark text changed; the check and the line are unchanged. Re-reviewed on 27 November 2026 (AJA-1629): the call is unchanged and moved to line 105."
@@ -413,6 +449,12 @@
           "path": "apps/platform_core/platform_core/setup/panel_roles.py",
           "line": 73,
           "reason": "Install and migrate step, not a request path; inserts only a missing profile from a bundled role_profile.json (platform_core or hrms_tr, AJA-934)."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/shell/tour.py",
+          "line": 88,
+          "reason": "G-139 save path behind api/tour.py. Guests are refused, the user is always frappe.session.user and the payload is validated by tour_rules. Users hold no direct right on PLT Tour Progress, so the insert of the caller's own first record skips the DocType check."
         }
       ],
       "files": [
@@ -431,6 +473,7 @@
         "apps/platform_core/platform_core/api/identity.py",
         "apps/platform_core/platform_core/api/reseller.py",
         "apps/platform_core/platform_core/api/test_reseller.py",
+        "apps/platform_core/platform_core/api/test_tour.py",
         "apps/platform_core/platform_core/hooks.py",
         "apps/platform_core/platform_core/identity/atonota/decision_api.py",
         "apps/platform_core/platform_core/identity/atonota/verification_api.py",
@@ -442,7 +485,8 @@
         "apps/platform_core/platform_core/shell/doctype/plt_help_topic/plt_help_topic.json",
         "apps/platform_core/platform_core/shell/doctype/plt_help_topic/plt_help_topic.py",
         "apps/platform_core/platform_core/shell/help.py",
-        "apps/platform_core/platform_core/shell/help_content.py"
+        "apps/platform_core/platform_core/shell/help_content.py",
+        "apps/platform_core/platform_core/shell/tour.py"
       ]
     }
   ]
