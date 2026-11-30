@@ -4404,5 +4404,14 @@
     "reason": "Git resolves through the trusted test runner PATH; the call only lists tracked files (AJA-2478).",
     "owner": "security-tooling",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "identity/keycloak/tests/test_press_invite_preview.py",
+    "code": "SECRET = \"ATONOTA_PRESS_INVITE_PREVIEW_SECRET\"",
+    "statementSha256": "ef6daa3394bd05098237b759f0bcb67eaf0420de8b023435d948b26bfee0eb4f",
+    "reason": "Not a secret: the constant holds the name of the environment variable that carries the press-invite-preview client secret (AJA-3546). The test only checks that the realm, the example env files and Compose name this variable.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-27"
   }
 ]
