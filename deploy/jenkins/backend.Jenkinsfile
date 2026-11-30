@@ -6,7 +6,8 @@
 // because the rc and prod keys live only in that Jenkins folder.
 //
 // Jenkins setup (DevOps owner): Pipeline job "atonota-delivery/atonota-backend", SCM branch */main,
-// script path deploy/jenkins/backend.Jenkinsfile, "GitHub hook trigger" on. Plugins:
+// script path deploy/jenkins/backend.Jenkinsfile, "GitHub hook trigger" on, no shallow clone
+// (the stage "Checkout" needs the base commit of the security audit). Plugins:
 // Pipeline, Git, GitHub, SSH Agent, Lockable Resources, Pipeline: Milestone Step, Credentials
 // Binding, Copy Artifact, Timestamper. Credentials of the folder "atonota-delivery":
 // atonota-deploy-ssh-alpha and atonota-deploy-ssh-beta (one key per environment and server user),
@@ -82,7 +83,14 @@ pipeline {
                         script {
                             def scmVars = checkout scm
                             env.DEPLOY_COMMIT = scmVars.GIT_COMMIT
+                            // security-audit reads the commit messages after the merge base of
+                            // HEAD and refs/heads/backend. This checkout has no such branch, so
+                            // the stage creates it. The base is the last successful build, then
+                            // the previous build, then the parent commit. A shallow clone has no
+                            // base commit: update-ref fails and the build stops here.
+                            env.AUDIT_BASE = scmVars.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: scmVars.GIT_PREVIOUS_COMMIT ?: ''
                         }
+                        sh 'git update-ref refs/heads/backend "${AUDIT_BASE:-$(git rev-parse --verify HEAD^)}"'
                         stash name: 'deploy', includes: 'deploy/**'
                     }
                 }
