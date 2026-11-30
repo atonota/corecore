@@ -17,7 +17,7 @@ Takım şu sırayı izler:
 9. QA değişikliği kararın kapsamıyla karşılaştırır.
 10. Committer karar kaydını denetler.
 
-PO, takımın işlerini tanımlayan ürün sorumlusudur. QA, işi deneyen kişidir. Committer, dalı inceleyen ve birleştirme kararını yazan kişidir. PR'ı ProPR birleştirir.
+PO, takımın işlerini tanımlayan ürün sorumlusudur. QA, işi deneyen kişidir. Committer, dalı inceleyen ve birleştirme kararını yazan kişidir. Bu depo ProPR'a bağlı değildir. Committer PR'ı karar betiğinin yazdığı komutla birleştirir.
 
 Müşteri yanıt vermezse öneri onaylanmış sayılmaz. Geliştirici karar bekleyen kural değişikliğini uygulamaz. Takım diğer bağımsız işleri sürdürebilir.
 
@@ -46,9 +46,9 @@ AJA-1309 kaynak işinde GILT için müşteri onayının kayıtlı olmadığı be
 
 Örneğin takım IC-9 içindeki İngilizce anahtar şartını kaldırmak istesin. PO bu öneriyi müşteriye sunar. PO müşterinin kararını `KARARLAR.md` dosyasına kaydeder. Müşteri kabul etmeden geliştirici bu değişikliği uygulamaz.
 
-Karar yoksa Committer değişikliği onaylamaz. ProPR bu PR'ı birleştirmez. Bu belge GILT için müşteri onayı vermez. Bu belge mevcut IC-9 kuralını değiştirmez.
+Karar yoksa Committer değişikliği onaylamaz. Committer bu PR'ı birleştirmez. Bu belge GILT için müşteri onayı vermez. Bu belge mevcut IC-9 kuralını değiştirmez.
 
 ## İnceleme ve kapatma
 
-QA ve Committer karar kaydını [inceleme yorumunda](review-template.md) belirtir. PO işi kapatırken [“Bitti” tanımını](definition-of-done.md) kullanır. Otomatik belge denetimi müşteri onayını doğrulamaz.
+QA ve Committer karar kaydını [inceleme yorumunda](review-template.md) belirtir. PO işi kapatırken kabul ölçütünü denetler. Otomatik belge denetimi müşteri onayını doğrulamaz.
 
