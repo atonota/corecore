@@ -4,10 +4,14 @@ The tests need no Frappe install and never reach iyzico. Records live in
 ``{doctype: {name: {field: value}}}``. ``commit`` keeps a copy of the records and ``rollback``
 returns to that copy, so a failed transition leaves no half write. Callbacks added with
 ``frappe.db.after_commit.add`` run only on ``commit``.
+
+``sendmail`` writes an "Email Queue" record, as Frappe does. ``mails`` lists only the committed
+queue records, so a mail queued after the commit is not counted.
 """
 
 import copy
 import importlib
+import importlib.util
 import json
 import sys
 from datetime import datetime
@@ -60,6 +64,14 @@ class Document(SimpleNamespace):
 		self._store.allocate_credit(self.name, amount, source, remark)
 
 
+class FakeRequest:
+	def __init__(self, data=b"", headers=None):
+		self.data, self.headers = data, dict(headers or {})
+
+	def get_data(self, *args, **kwargs):
+		return self.data
+
+
 class AfterCommit:
 	def __init__(self):
 		self.callbacks = []
@@ -76,16 +88,31 @@ class FakeFrappe:
 		self.committed = copy.deepcopy(self.records)
 		self.conf = dict(conf)
 		self.after_commit = AfterCommit()
-		self.mails = []
 		self.errors = []
 		self.counter = 0
 		# A test sets this to hide one lookup and so simulate a second tab that inserts first.
 		self.hide_next_lookup = False
+		# The body and headers of the HTTP request that the endpoint reads.
+		self.request = FakeRequest()
+
+	@property
+	def mails(self):
+		return list(self.committed.get("Email Queue", {}).values())
 
 	def _matches(self, name, row, filters):
 		for field, expected in (filters or {}).items():
 			actual = name if field == "name" else row.get(field)
-			if actual != expected:
+			if isinstance(expected, (list, tuple)):
+				operator, operand = expected
+				if operator == "is" and operand == "not set":
+					if actual not in (None, ""):
+						return False
+				elif operator == "<":
+					if actual is None or not actual < operand:
+						return False
+				else:
+					raise AssertionError(f"filter operator {operator} is not faked")
+			elif actual != expected:
 				return False
 		return True
 
@@ -144,8 +171,17 @@ class FakeFrappe:
 			return None
 		return row.get(field)
 
-	def set_value(self, doctype, name, field, new_value):
-		self.records[doctype][name][field] = new_value
+	def set_value(self, doctype, name, field, new_value=None, update_modified=True):
+		"""Like Frappe: a dict ``name`` is the filter of one UPDATE statement, a dict ``field`` sets
+		several fields."""
+		values = field if isinstance(field, dict) else {field: new_value}
+		rows = self.records.get(doctype, {})
+		if isinstance(name, dict):
+			names = [key for key, row in rows.items() if self._matches(key, row, name)]
+		else:
+			names = [name]
+		for key in names:
+			rows[key].update(values)
 
 	def commit(self):
 		self.committed = copy.deepcopy(self.records)
@@ -158,7 +194,11 @@ class FakeFrappe:
 		self.after_commit.callbacks = []
 
 	def sendmail(self, recipients=None, subject=None, message=None, **_kwargs):
-		self.mails.append({"recipients": list(recipients or []), "subject": subject})
+		self.counter += 1
+		self.records.setdefault("Email Queue", {})[f"mail-{self.counter:04d}"] = {
+			"recipients": list(recipients or []),
+			"subject": subject,
+		}
 
 	def log_error(self, title=None, message=None, **_kwargs):
 		self.errors.append(title)
@@ -176,6 +216,13 @@ class FakeFrappe:
 		frappe.conf = SimpleNamespace(**self.conf)
 		frappe.sendmail = self.sendmail
 		frappe.log_error = self.log_error
+		frappe.whitelist = lambda **_options: lambda function: function
+		frappe.request = self.request
+		frappe.get_request_header = lambda name, default=None: self.request.headers.get(name, default)
+		frappe.local = SimpleNamespace(response={})
+		rate_limiter = ModuleType("frappe.rate_limiter")
+		rate_limiter.rate_limit = lambda **_options: lambda function: function
+		frappe.rate_limiter = rate_limiter
 		frappe.db = SimpleNamespace(
 			exists=lambda doctype, name: name in self.records.get(doctype, {}),
 			get_value=self.get_value,
@@ -223,12 +270,17 @@ class FakeIyzico:
 		self.retrieve_down = False
 		self.payment_status = "SUCCESS"
 		self.counter = 0
+		# A test sets this to run code while iyzico works on a form request, like a second tab.
+		self.during_initialize = None
 
 	def post(self, url, headers=None, **options):
 		path = url.removeprefix(self.base_url)
 		body = json.loads(options["data"])
 		self.calls.append((path, body, headers or {}))
 		if path == self.INITIALIZE:
+			if self.during_initialize is not None:
+				during, self.during_initialize = self.during_initialize, None
+				during()
 			self.counter += 1
 			token = f"token-{self.counter}"
 			self.forms[token] = {"conversationId": body["conversationId"], "paidPrice": body["paidPrice"]}
@@ -269,15 +321,31 @@ class FakeIyzico:
 
 def load(test, fake, iyzico, *modules):
 	"""Import press_tr modules against the fake ``frappe`` and the fake iyzico server."""
+	frappe = fake.module()
 	requests = ModuleType("requests")
 	requests.post = iyzico.post
 	requests.RequestException = FakeTimeout
 	for patcher in (
 		patch.object(sys, "path", [str(APP_ROOT), *sys.path]),
-		patch.dict(sys.modules, {"frappe": fake.module(), "requests": requests}),
+		patch.dict(sys.modules, {"frappe": frappe, "frappe.rate_limiter": frappe.rate_limiter, "requests": requests}),
 	):
 		patcher.start()
 		test.addCleanup(patcher.stop)
+	# press_tr.api/__init__.py needs a real Frappe. The endpoint module does not use it.
+	api = ModuleType("press_tr.api")
+	api.__path__ = [str(APP_ROOT / "press_tr/api")]
+	patcher = patch.dict(sys.modules, {"press_tr.api": api})
+	patcher.start()
+	test.addCleanup(patcher.stop)
 	for name in modules:
 		sys.modules.pop(name, None)
 	return [importlib.import_module(name) for name in modules]
+
+
+def load_file(relative_path):
+	"""Import one file of the app by path, without its package."""
+	path = APP_ROOT / relative_path
+	spec = importlib.util.spec_from_file_location(path.stem, path)
+	module = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(module)
+	return module

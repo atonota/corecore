@@ -12,10 +12,15 @@ HMAC-SHA256 with the secret key over secret key, ``iyziEventType``, ``iyziPaymen
 import hashlib
 import hmac
 import json
+import sys
 import unittest
+from datetime import timedelta
 from decimal import Decimal
 
-from iyzico_stubs import FakeFrappe, FakeIyzico, load
+from iyzico_stubs import NOW, FakeFrappe, FakeIyzico, load, load_file
+
+# The access tests sit next to the endpoint, where the endpoint inventory looks for them.
+IyzicoWebhookAccessTests = load_file("press_tr/api/test_billing.py").IyzicoWebhookAccessTests
 
 BASE_URL = "https://sandbox-api.iyzipay.com"
 # Fake values only. They are not iyzico keys.
@@ -55,6 +60,8 @@ def notification(token, conversation_id, reference="ref-1", status="SUCCESS"):
 
 
 class IyzicoCase(unittest.TestCase):
+	WEBHOOK = WEBHOOK
+
 	def setUp(self):
 		self.fake = FakeFrappe(CONF)
 		self.server = FakeIyzico(BASE_URL)
@@ -72,6 +79,10 @@ class IyzicoCase(unittest.TestCase):
 
 	def payments(self):
 		return self.fake.records.get(PAYMENT, {})
+
+	@staticmethod
+	def notification(*args, **kwargs):
+		return notification(*args, **kwargs)
 
 
 class RepeatedNotification(IyzicoCase):
@@ -155,6 +166,106 @@ class TwoTabsLostAnswer(IyzicoCase):
 		with self.assertRaises(self.iyzico.IdempotencyKeyReusedError):
 			self.checkout("250.00")
 		self.assertEqual(len(self.payments()), 1)
+
+
+class TwoTabsAtTheSameTime(IyzicoCase):
+	"""Two tabs send the same key while the first form request is still with iyzico."""
+
+	def test_only_one_request_may_open_the_form(self):
+		second = {}
+
+		def second_tab():
+			try:
+				second["form"] = self.checkout()
+			except self.iyzico.CheckoutInProgressError as error:
+				second["error"] = error
+
+		self.server.during_initialize = second_tab
+		form = self.checkout()
+
+		self.assertIn("error", second)
+		self.assertEqual(self.iyzico.CheckoutInProgressError.http_status_code, 409)
+		self.assertEqual(self.server.count(FakeIyzico.INITIALIZE), 1)
+		self.assertEqual(self.payments()[form["conversation_id"]]["token"], form["token"])
+		# The second tab tries again after the first finished and gets the same form.
+		self.assertEqual(self.checkout(), form)
+		self.assertEqual(self.server.count(FakeIyzico.INITIALIZE), 1)
+
+	def test_second_request_cannot_replace_the_stored_token(self):
+		self.checkout()
+		name = next(iter(self.payments()))
+		token = self.payments()[name]["token"]
+		# The token is gone from view, but the claim of the first request still holds.
+		self.payments()[name]["token"] = None
+		self.payments()[name]["form_claim_until"] = NOW + timedelta(seconds=30)
+
+		with self.assertRaises(self.iyzico.CheckoutInProgressError):
+			self.checkout()
+		self.assertEqual(self.server.count(FakeIyzico.INITIALIZE), 1)
+		self.payments()[name]["token"] = token
+		self.assertEqual(self.checkout()["token"], token)
+
+	def test_a_stale_claim_is_taken_over(self):
+		# The process of the first request died before it saved the token.
+		self.checkout()
+		name = next(iter(self.payments()))
+		self.payments()[name].update(token=None, form_claim="dead", form_claim_until=NOW - timedelta(seconds=1))
+		self.fake.commit()
+
+		form = self.checkout()
+		self.assertTrue(form["token"])
+		self.assertEqual(self.server.count(FakeIyzico.INITIALIZE), 2)
+
+
+class Receipt(IyzicoCase):
+	def test_receipt_is_queued_in_the_charge_transaction(self):
+		form = self.checkout()
+		self.deliver(notification(form["token"], form["conversation_id"]))
+
+		# The queue record is committed with the charge. No step after the commit is needed.
+		self.assertEqual(self.fake.after_commit.callbacks, [])
+		self.assertEqual(len(self.fake.committed["Email Queue"]), 1)
+		self.assertEqual(len(self.fake.committed["Balance Transaction"]), 1)
+
+	def test_failed_charge_queues_no_receipt(self):
+		form = self.checkout()
+		self.fake.allocate_credit = lambda *args: (_ for _ in ()).throw(RuntimeError("ledger down"))
+		with self.assertRaises(RuntimeError):
+			self.deliver(notification(form["token"], form["conversation_id"]))
+		self.assertEqual(self.fake.records.get("Email Queue", {}), {})
+
+
+class WebhookEndpoint(IyzicoWebhookAccessTests, IyzicoCase):
+	"""``press_tr.api.billing.iyzico_webhook`` is the HTTP endpoint iyzico calls."""
+
+	def setUp(self):
+		super().setUp()
+		(self.billing,) = load(self, self.fake, self.server, "press_tr.api.billing")
+		# load() imported a fresh press_tr.iyzico. Use the one the endpoint calls.
+		self.iyzico = sys.modules["press_tr.iyzico"]
+
+	def post_webhook(self, body, signature=None):
+		self.fake.request.data = json.dumps(body).encode()
+		self.fake.request.headers = {"X-IYZ-SIGNATURE-V3": sign(body) if signature is None else signature}
+		return self.billing.iyzico_webhook()
+
+	def test_signed_notification_through_the_endpoint_charges_once(self):
+		form = self.checkout()
+		body = notification(form["token"], form["conversation_id"])
+
+		self.assertEqual(self.post_webhook(body), {"processed": True, "replayed": False})
+		self.assertEqual(self.post_webhook(body), {"processed": True, "replayed": True})
+
+		self.assertEqual(len(self.charges()), 1)
+		self.assertEqual(len(self.fake.mails), 1)
+
+	def test_endpoint_reads_the_raw_body_for_the_signature(self):
+		form = self.checkout()
+		body = notification(form["token"], form["conversation_id"])
+		signature = sign(body)
+		body["status"] = "FAILURE"
+		with self.assertRaises(self.iyzico.InvalidSignatureError):
+			self.post_webhook(body, signature=signature)
 
 
 class Signature(IyzicoCase):
