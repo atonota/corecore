@@ -46,7 +46,23 @@ def invalid_hook_uses(tree):
     return sorted(findings, key=lambda finding: (finding[1], finding[0]))
 
 
+DYNAMIC_CALLS = {"globals", "vars", "locals", "setattr", "__import__"}
+
+
+def module_aliases(tree):
+    """Return the local names bound to the sys module or to sys.modules."""
+    modules, systems = set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            systems.update(alias.asname or alias.name for alias in node.names if alias.name == "sys")
+        elif isinstance(node, ast.ImportFrom) and node.module == "sys":
+            modules.update(alias.asname or alias.name for alias in node.names if alias.name == "modules")
+    return modules, systems
+
+
 def opaque_hook_lines(tree):
+    """Lines that change the module namespace without a plain top-level assignment."""
+    modules, systems = module_aliases(tree)
     return {
         node.lineno
         for node in ast.walk(tree)
@@ -55,11 +71,19 @@ def opaque_hook_lines(tree):
             isinstance(node, ast.Call)
             and (
                 isinstance(node.func, ast.Name)
-                and node.func.id in {"globals", "vars", "locals", "setattr"}
+                and node.func.id in DYNAMIC_CALLS
                 or isinstance(node.func, ast.Attribute)
                 and isinstance(node.func.value, ast.Name)
                 and node.func.value.id == "builtins"
-                and node.func.attr in {"globals", "vars", "locals", "setattr"}
+                and node.func.attr in DYNAMIC_CALLS
             )
         )
+        or isinstance(node, ast.Attribute)
+        and (
+            node.attr == "__dict__"
+            or node.attr == "modules"
+            and isinstance(node.value, ast.Name)
+            and node.value.id in systems
+        )
+        or isinstance(node, ast.Name) and node.id in modules
     }

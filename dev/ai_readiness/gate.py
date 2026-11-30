@@ -277,6 +277,8 @@ def doctype_checks(path, emit):
         record_type = record.get("doctype")
         if record_type in ("Auto Repeat", "Auto Email Report"):
             emit(path, 1, "scheduler", f"Scheduled {record_type} is forbidden.")
+        elif record_type == "Scheduled Job Type":
+            emit(path, 1, "scheduler", "Scheduled Job Type fixture is forbidden.")
         elif record_type == "Server Script" and record.get("script_type") == "Scheduler Event":
             emit(path, 1, "scheduler", "Scheduled Server Script is forbidden.")
     if not isinstance(document, dict) or document.get("doctype") != "DocType":

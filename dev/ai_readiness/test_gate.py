@@ -1448,6 +1448,36 @@ class GateTests(unittest.TestCase):
                 self.write(f"{APP}/hooks.py", syntax)
                 self.scan("hook-dynamic")
 
+    def test_module_dict_scheduler_registration_is_finding(self):
+        """AJA-3586: a write through the module __dict__ registers scheduler_events in Frappe."""
+        self.write(
+            f"{APP}/hooks.py",
+            'import sys\nsys.modules[__name__].__dict__["scheduler_events"] = {"daily": ["sample_app.jobs.run"]}\n',
+        )
+        self.scan("hook-dynamic")
+
+    def test_module_namespace_access_is_finding(self):
+        for syntax in (
+            'import sys\nmodule = sys.modules[__name__]\nmodule.scheduler_events = {"all": ["sample_app.jobs.run"]}',
+            'import sys as system\nsystem.modules[__name__].ai_tools = []',
+            "from sys import modules\nmodules[__name__].ai_tools = []",
+            '__import__("sys").modules[__name__].ai_tools = []',
+            'module = object()\nmodule.__dict__["ai_tools"] = []',
+        ):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/hooks.py", syntax)
+                self.scan("hook-dynamic")
+
+    def test_scheduled_job_type_fixture_is_finding(self):
+        """AJA-3586: a Scheduled Job Type fixture adds a scheduled job without hooks.py."""
+        self.write(
+            f"{APP}/fixtures/scheduled_job_type.json",
+            json.dumps(
+                [{"doctype": "Scheduled Job Type", "method": "sample_app.jobs.run", "frequency": "All"}]
+            ),
+        )
+        self.scan("scheduler")
+
     def test_sql_in_helpers_referenced_from_nested_syntax(self):
         self.write(f"{APP}/hooks.py", 'ai_tools = ["sample_app.tools.declare"]')
         self.write(f"{APP}/queries.py", "import frappe\ndef read(): frappe.db.sql('SELECT 1')")
