@@ -87,6 +87,7 @@ Bu ayarlar gizli anahtar taşımaz.
 Press, `press_service_users` ayarında servis hesaplarının adlarını tutar.
 Servis hesabı yalnız `Press Service` rolünü alabilir.
 Frappe'nin ortak `All` ve `Guest` rolleri bu sınırın dışındadır.
+Frappe 16 her sistem kullanıcısına `Desk User` rolünü de kendiliğinden verir. Bu rol de sınırın dışındadır.
 Servis hesabı insan hesabı listesine giremez.
 Bu çalışma servis hesabına mali yazma izni vermez.
 

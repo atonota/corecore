@@ -60,6 +60,22 @@ def verified_roles(claims: dict) -> set[str]:
 	return {ROLE_MAP[role] for role in selected}
 
 
+def exact_link(issuer, subject, user: str, *, for_update: bool = False):
+	"""The identity link of this user, with issuer and subject equal letter by letter."""
+	# AJA-3485: a database that ignores letter case can match a different subject. Python compares
+	# the stored values exactly, like identity.find_identity.
+	link = frappe.db.get_value(
+		"PTR Identity Link",
+		{"issuer": issuer, "subject": subject, "user": user},
+		["name", "user", "issuer", "subject"],
+		as_dict=True,
+		for_update=for_update,
+	)
+	if not link or link.user != user or link.issuer != issuer or link.subject != subject:
+		deny()
+	return link
+
+
 def bind_operator(claims: dict):
 	"""Return an existing operator link, or None for the existing customer login flow."""
 	roles = verified_roles(claims)
@@ -79,15 +95,7 @@ def bind_operator(claims: dict):
 	user = registered[0]
 	if user in service_users() or user in {"Guest", "Administrator"}:
 		deny()
-	link = frappe.db.get_value(
-		"PTR Identity Link",
-		{"issuer": claims["iss"], "subject": claims["sub"], "user": user},
-		["name", "user"],
-		as_dict=True,
-		for_update=True,
-	)
-	if not link or link.user != user:
-		deny()
+	link = exact_link(claims["iss"], claims["sub"], user, for_update=True)
 	doc = frappe.get_doc("User", user, for_update=True)
 	if not doc.enabled or doc.user_type != "System User":
 		deny()
@@ -206,14 +214,7 @@ def guard_request() -> None:
 		deny()
 	if frappe.db.get_value("User", user, ["enabled", "user_type"]) != (1, "System User"):
 		deny()
-	link = frappe.db.get_value(
-		"PTR Identity Link",
-		{"issuer": binding["issuer"], "subject": binding["subject"], "user": user},
-		["name", "user"],
-		as_dict=True,
-	)
-	if not link or link.user != user:
-		deny()
+	exact_link(binding["issuer"], binding["subject"], user)
 	audit("operator_request", privileged_support="Press Support Agent" in roles)
 
 

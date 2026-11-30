@@ -38,7 +38,12 @@ class OperatorPolicyTest(TestCase):
 		self.framework.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
 			(1, "System User")
 			if doctype == "User"
-			else SimpleNamespace(name="fixture-link", user="billing@example.test")
+			else SimpleNamespace(
+				name="fixture-link",
+				user="billing@example.test",
+				issuer="https://login.example.test/realms/platform",
+				subject="billing-sub",
+			)
 		)
 		self.framework.db.exists.return_value = False
 		self.framework.request.method = "POST"
@@ -99,6 +104,38 @@ class OperatorPolicyTest(TestCase):
 		)
 		with self.assertRaises(PermissionError):
 			self.policy.validate_user_roles(user)
+
+	def case_only_link(self):
+		# A database that ignores letter case can return a link that differs from the setting.
+		self.framework.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
+			(1, "System User")
+			if doctype == "User"
+			else SimpleNamespace(
+				name="fixture-link",
+				user="billing@example.test",
+				issuer="https://login.example.test/realms/platform",
+				subject="BILLING-SUB",
+			)
+		)
+
+	def test_request_requires_exact_identity_link(self):
+		# AJA-3485: the stored issuer and subject must equal the setting letter by letter.
+		self.case_only_link()
+		with self.assertRaises(PermissionError):
+			self.policy.guard_request()
+
+	def test_sign_in_requires_exact_identity_link(self):
+		self.case_only_link()
+		claims = {
+			"iss": "https://login.example.test/realms/platform",
+			"sub": "billing-sub",
+			"groups": ["/platform-operator"],
+			"realm_access": {"roles": ["ops-billing"]},
+		}
+		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": Mock()}):
+			with self.assertRaises(PermissionError):
+				self.policy.bind_operator(claims)
+		self.framework.get_doc.assert_not_called()
 
 	def operator_document(self, roles, verified=None):
 		flags = SimpleNamespace() if verified is None else SimpleNamespace(press_verified_roles=verified)
