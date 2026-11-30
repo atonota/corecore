@@ -57,12 +57,10 @@ class DnsDraftTests(unittest.TestCase):
         self.assertIn("api.idpass.dev", names)
 
     def test_unknown_values_are_left_to_the_devops_owner(self):
-        targets = [row[2] for row in self.rows]
-        self.assertIn(UNKNOWN, targets)
-        for target in targets:
-            # No invented IP address may stand in a value cell.
-            self.assertIsNone(re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", target), target)
-            self.assertIsNone(re.search(r"\b[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,7}\b", target, re.I), target)
+        # No target is decided yet, so every row must carry the placeholder.
+        self.assertTrue(self.rows, "no record row")
+        for row in self.rows:
+            self.assertEqual(row[2], UNKNOWN, row)
 
     def test_no_secret_material(self):
         for pattern in (r"-----BEGIN", r"(?i)password\s*=", r"(?i)token\s*=", r"(?i)api[_-]?key\s*=", r"ghp_", r"sk-"):
