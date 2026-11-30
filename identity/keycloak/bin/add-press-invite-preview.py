@@ -51,6 +51,10 @@ class UpgradeError(Exception):
     """The upgrade cannot safely continue. The message never holds a secret."""
 
 
+class SecretFormatError(Exception):
+    """The operator entered a secret that is too short or holds invisible characters."""
+
+
 def keycloak_origin(origin):
     match = ORIGIN.fullmatch(origin)
     if not match:
@@ -96,7 +100,14 @@ def make_admin_request(keycloak_url, token):
                     body = response.read(limit + 1)
                     if len(body) > limit:
                         raise UpgradeError("Keycloak returned more than 1 MiB.")
-                    return json.loads(body)
+                    try:
+                        return json.loads(body)
+                    except ValueError:
+                        # A proxy login page or an error page is HTML, not the Admin API.
+                        raise UpgradeError(
+                            f"Keycloak returned a reply that is not JSON for {method} "
+                            f"{urllib.parse.urlsplit(path).path}. Check the Keycloak address."
+                        ) from None
         except urllib.error.HTTPError as error:
             status = error.code
             error.close()
@@ -123,7 +134,7 @@ def check_client(existing, client):
     if any(existing.get(key) != client[key] for key in CONFIGURATION) or any(
         attributes.get(name) != wanted for name, wanted in client["attributes"].items()
     ):
-        raise UpgradeError(f"Existing client {CLIENT_ID} does not match the realm file. Nothing was changed.")
+        raise UpgradeError(f"Existing client {CLIENT_ID} does not match the realm file.")
 
 
 def plan_bindings(request, client_path, client, scope_ids):
@@ -134,9 +145,7 @@ def plan_bindings(request, client_path, client, scope_ids):
         wanted = set(client[key])
         extra = bound - wanted
         if (kind == "optional" and extra) or any(name.startswith("aud-") or "admin" in name for name in extra):
-            raise UpgradeError(
-                f"Client {CLIENT_ID} has the unexpected {kind} scope {', '.join(sorted(extra))}. Nothing was changed."
-            )
+            raise UpgradeError(f"Client {CLIENT_ID} has the unexpected {kind} scope {', '.join(sorted(extra))}.")
         for name in sorted(wanted - bound):
             if name not in scope_ids:
                 raise UpgradeError(f"Client scope {name} is missing in Keycloak.")
@@ -144,13 +153,16 @@ def plan_bindings(request, client_path, client, scope_ids):
     return missing
 
 
-def upgrade(request, client, scope_description, ask_secret):
-    """Add the client and its audience binding. Returns the list of changes, without secrets."""
+def upgrade(request, client, scope_description, ask_secret, changes):
+    """Add the client and its audience binding.
+
+    Each finished write goes into changes at once, without secrets. When a later step fails,
+    the caller can still tell the operator what was already written.
+    """
     scopes = {scope["name"]: scope for scope in request("GET", "/client-scopes")}
     if SCOPE not in scopes:
         raise UpgradeError(f"Client scope {SCOPE} is missing. This realm needs a full review, not this step.")
     scope_ids = {name: scope["id"] for name, scope in scopes.items()}
-    changes = []
 
     existing = find_client(request)
     if existing is None:
@@ -185,8 +197,17 @@ def ask_hidden(prompt):
 def ask_secret():
     secret = ask_hidden(f"{SECRET_NAME} value for the new client: ")
     if len(secret) < 32 or not re.fullmatch(r"[\x21-\x7e]+", secret):
-        raise ValueError("secret")
+        raise SecretFormatError
     return secret
+
+
+def report_partial(changes, code):
+    """After a failure, say whether Keycloak was already changed."""
+    if not changes:
+        print("Nothing was changed.", file=sys.stderr)
+    for change in changes:
+        print(f"Already changed before the error: {change}", file=sys.stderr)
+    return code
 
 
 def main():
@@ -218,20 +239,21 @@ def main():
         print("Invalid access token format.", file=sys.stderr)
         return 2
 
+    changes = []
     try:
-        changes = upgrade(make_admin_request(args.keycloak_url, token), client, scope_description, ask_secret)
+        upgrade(make_admin_request(args.keycloak_url, token), client, scope_description, ask_secret, changes)
     except UpgradeError as error:
         print(error, file=sys.stderr)
-        return 1
-    except ValueError:
+        return report_partial(changes, 1)
+    except SecretFormatError:
         print(f"Enter a {SECRET_NAME} value of at least 32 visible characters.", file=sys.stderr)
-        return 2
+        return report_partial(changes, 2)
     except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
         print("Upgrade cancelled.", file=sys.stderr)
-        return 2
-    except (OSError, KeyError, TypeError):
+        return report_partial(changes, 2)
+    except (OSError, ValueError, KeyError, TypeError):
         print("Keycloak request failed. Check the realm before retrying.", file=sys.stderr)
-        return 1
+        return report_partial(changes, 1)
     for change in changes:
         print(f"Upgrade: {change}")
     print(f"Upgrade: {len(changes)} change(s).")

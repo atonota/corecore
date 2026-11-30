@@ -227,6 +227,8 @@ Adımları bu sırayla yapın:
    Örneğin `openssl rand -hex 32` komutunu kullanın.
 2. Sırrı Press ayarında `ATONOTA_PRESS_INVITE_PREVIEW_SECRET` adıyla saklayın.
    Aynı adı Keycloak ayarına da yazın. Sırrı Git'e yazmayın.
+   Keycloak bu ayarı yalnız ilk kurulumda realm dosyasından okur. Bu komut ayarı okumaz.
+   Komut sırrı 8. adımda terminalden gizli girişle alır.
 3. Komutu önce `--preview` ile çalıştırın. Komut Keycloak'a istek göndermez.
 
    ```bash

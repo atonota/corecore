@@ -137,8 +137,15 @@ class AddPressInvitePreviewTest(unittest.TestCase):
         self.assertEqual(code, 0, output)
         created = server.clients[CLIENT]
         wanted = template()
-        for key in ("standardFlowEnabled", "directAccessGrantsEnabled", "implicitFlowEnabled",
-                    "serviceAccountsEnabled", "publicClient", "fullScopeAllowed", "clientAuthenticatorType"):
+        for key in (
+            "standardFlowEnabled",
+            "directAccessGrantsEnabled",
+            "implicitFlowEnabled",
+            "serviceAccountsEnabled",
+            "publicClient",
+            "fullScopeAllowed",
+            "clientAuthenticatorType",
+        ):
             self.assertEqual(created[key], wanted[key], key)
         self.assertEqual(created["attributes"], wanted["attributes"])
         self.assertEqual(created["secret"], CLIENT_SECRET)
