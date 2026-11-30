@@ -16,6 +16,8 @@
   "status",
   "token",
   "payment_page_url",
+  "form_claim",
+  "form_claim_until",
   "payment_id",
   "transaction_amount",
   "transaction_fee",
@@ -89,6 +91,23 @@
    "description": "iyzico payment page of this checkout form.",
    "read_only": 1,
    "options": "URL"
+  },
+  {
+   "fieldname": "form_claim",
+   "label": "Form Claim",
+   "fieldtype": "Data",
+   "description": "Random value of the one request that may ask iyzico for the checkout form now.",
+   "read_only": 1,
+   "hidden": 1,
+   "length": 32
+  },
+  {
+   "fieldname": "form_claim_until",
+   "label": "Form Claim Until",
+   "fieldtype": "Datetime",
+   "description": "The form claim ends at this time. A request that died does not block the form longer.",
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "payment_id",

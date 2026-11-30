@@ -196,13 +196,18 @@ Akış şöyledir:
 5. Aynı anahtarla ikinci istek gelebilir. Sunucu ödeme kaydını `idempotency_key` ile bulur. Yeni kayıt açmaz.
 6. Kayıtta `token` varsa sunucu aynı formu döner.
 7. Kayıtta `token` yoksa ilk çağrının yanıtı kaybolmuştur. Sunucu formu aynı `conversationId` ile yeniden ister.
-8. iyzico bildirimi gönderir. Sunucu önce imzayı denetler.
+   - iyzico'dan formu aynı anda yalnız bir istek ister. Bu isteğe "form hakkı" denir.
+   - Sunucu form hakkını tek bir koşullu UPDATE komutuyla verir. Komut yalnız `token` boşsa ve hak süresi geçmişse çalışır.
+   - Hakkı alamayan istek 409 kodu ve `CheckoutInProgressError` hatası alır. İstemci biraz sonra aynı anahtarla yeniden dener.
+   - `token` değerini yalnız hakkı tutan istek yazar. Başka bir istek kayıtlı `token` değerini değiştiremez.
+   - iyzico çağrısı hata verirse sunucu hakkı hemen bırakır. Yarıda kalan bir isteğin hakkı 60 saniye sonra biter.
+8. iyzico bildirimi `press_tr.api.billing.iyzico_webhook` ucuna gönderir. Uç oturum istemez. Sunucu önce ham gövdenin imzasını denetler. İmza yanlışsa 401 kodu döner.
 9. Sunucu bildirimi "PTR Iyzico Webhook Log" kaydına yazar. `iyziReferenceCode` bu kayıtta tekildir. Kayıtta `processed` adlı bir alan vardır.
 10. Aynı `iyziReferenceCode` ikinci kez gelebilir. Kayıt `processed` ise sunucu 200 kodu döner ve işi yinelemez. Kayıt `processed` değilse sunucu işi yeniden dener.
 11. Sunucu ödeme kaydını `token` ile bulur. `conversationId` uyuşmazsa bildirimi reddeder.
 12. Sunucu ödemenin durumunu iyzico'dan kendisi sorar.
 13. Sunucu ödeme kaydını kilitler. Kayıt zaten "SUCCESS" ise başka bir şey yapmaz.
-14. Durum "SUCCESS" ise sunucu tek geçişi yapar. Krediyi ekler ve ödenmiş faturayı açar.
+14. Durum "SUCCESS" ise sunucu tek geçişi yapar. Krediyi ekler ve ödenmiş faturayı açar. Makbuz e-postasının kuyruk kaydını da aynı veritabanı işleminde yazar.
 15. Sunucu `processed` alanını geçişle aynı veritabanı işleminde işaretler. Geçiş hata verirse bildirim işlenmemiş kalır.
 
 Kullanıcının dönüş adresi ve iyzico bildirimi aynı anda gelebilir. İkisi de aynı geçiş kodunu çağırır. Kayıt kilidi geçişi bir kez yaptırır.
@@ -250,7 +255,7 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Plan satın alma: kurulumu yeniden deneme | `press_tr.api.billing.retry_installation` | uzun iş | hayır | gerekir | gerekmez | planlanan |
 | Plan satın alma: planı değiştirme | `press.api.site.change_plan` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |
-| Kredi yükleme: iyzico bildirimi | `press_tr.api.billing.iyzico_webhook` | hedef durum | evet | gerekir | gerekmez | planlanan |
+| Kredi yükleme: iyzico bildirimi | `press_tr.api.billing.iyzico_webhook` | hedef durum | evet | gerekir | gerekmez | var |
 | Kredi yükleme: havale kaydı | `press_tr.api.ops.record_bank_transfer` | artış | evet | gerekir | gerekmez | planlanan |
 | Kullanıcı daveti: davet gönderme | `press_tr.api.team.invite` | yeni kayıt | hayır | gerekir | gerekmez | planlanan |
 | Kullanıcı daveti: daveti geri alma | `press_tr.api.team.cancel_invitation` | hedef durum | hayır | gerekmez | gerekmez | planlanan |

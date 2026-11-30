@@ -334,6 +334,7 @@ def load(test, fake, iyzico, *modules):
 	# press_tr.api/__init__.py needs a real Frappe. The endpoint module does not use it.
 	api = ModuleType("press_tr.api")
 	api.__path__ = [str(APP_ROOT / "press_tr/api")]
+	api.rate_limit_namespace = lambda _command: lambda function: function
 	patcher = patch.dict(sys.modules, {"press_tr.api": api})
 	patcher.start()
 	test.addCleanup(patcher.stop)

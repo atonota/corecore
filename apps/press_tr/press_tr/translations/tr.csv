@@ -182,6 +182,7 @@ The {0} plan has missing limits: {1}.,{0} planının sınırları eksik: {1}.,pr
 Contact us to open an Enterprise plan.,Kurumsal plan için bize ulaşın.,press_tr
 Card payment is not available. Try again.,Kartla ödeme şu an yapılamıyor. Yeniden deneyin.,press_tr
 Card payment is not set up.,Kartla ödeme henüz kurulmadı.,press_tr
+The payment form is opening. Try again in a moment.,Ödeme formu açılıyor. Biraz sonra yeniden deneyin.,press_tr
 Payment received,Ödemeniz alındı,press_tr
 Something went wrong. Reload the page.,Bir sorun oldu. Sayfayı yenileyin.,press_tr
 The notification does not match a payment.,Bildirim hiçbir ödemeyle eşleşmiyor.,press_tr
@@ -204,6 +205,10 @@ Pending until iyzico's own answer says SUCCESS. Review means the paid amount did
 Token,Token,PTR Iyzico Payment Record
 Checkout form token from iyzico. One payment record has one token.,iyzico ödeme formunun token değeri. Bir ödeme kaydının bir token değeri olur.,PTR Iyzico Payment Record
 Payment Page URL,Ödeme Sayfası Adresi,PTR Iyzico Payment Record
+Form Claim,Form Hakkı,PTR Iyzico Payment Record
+Random value of the one request that may ask iyzico for the checkout form now.,iyzico'dan ödeme formunu şu an isteyebilen tek isteğin rastgele değeri.,PTR Iyzico Payment Record
+Form Claim Until,Form Hakkının Bitişi,PTR Iyzico Payment Record
+The form claim ends at this time. A request that died does not block the form longer.,Form hakkı bu saatte biter. Yarıda kalan bir istek formu daha uzun süre kapatmaz.,PTR Iyzico Payment Record
 iyzico payment page of this checkout form.,Bu ödeme formunun iyzico ödeme sayfası.,PTR Iyzico Payment Record
 Payment ID,Ödeme Kimliği,PTR Iyzico Payment Record
 iyzico payment identifier after a successful payment.,Başarılı ödemeden sonra iyzico'nun verdiği ödeme kimliği.,PTR Iyzico Payment Record
@@ -230,3 +235,10 @@ Status,Durum,PTR Iyzico Webhook Log
 Status in the notification. The charge never trusts it alone.,Bildirimdeki durum. Tahsilat yalnız bu değere güvenmez.,PTR Iyzico Webhook Log
 Processed,İşlendi,PTR Iyzico Webhook Log
 Set in the same transaction as the payment transition. A processed notification is not run again.,Ödeme geçişiyle aynı veritabanı işleminde işaretlenir. İşlenmiş bildirim yeniden çalışmaz.,PTR Iyzico Webhook Log
+Receive one signed iyzico payment notification.,İmzalı bir iyzico ödeme bildirimini alır.,press_tr.openapi
+iyzico calls this endpoint without a session. A wrong or missing signature changes nothing. The same notification is processed once. A charge is made only after iyzico's own query says SUCCESS with the expected amount.,iyzico bu ucu oturum olmadan çağırır. İmza yanlışsa ya da yoksa hiçbir şey değişmez. Aynı bildirim bir kez işlenir. Tahsilat yalnız iyzico'nun kendi sorgusu beklenen tutarla SUCCESS derse yapılır.,press_tr.openapi
+"Notification processed, including a repeated notification.",Bildirim işlendi. Tekrar gelen bildirim de bu yanıtı alır.,press_tr.openapi
+The signature or the body is not valid.,İmza ya da gövde geçerli değil.,press_tr.openapi
+The notification does not match a payment.,Bildirim hiçbir ödemeyle eşleşmiyor.,press_tr.openapi
+Notification request limit reached.,Bildirim istek sınırı doldu.,press_tr.openapi
+"Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.",Kartla ödeme kurulmadı ya da iyzico ödeme sorgusu şu an yapılamıyor. iyzico bildirimi yeniden gönderir.,press_tr.openapi

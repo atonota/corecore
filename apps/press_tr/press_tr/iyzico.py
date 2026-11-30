@@ -5,13 +5,17 @@ The rules come from ``contracts/idempotency.md`` section 8.
 - ``start_checkout`` opens one "PTR Iyzico Payment Record" per team and ``Idempotency-Key``. The
   record is committed before iyzico is called. The record name is the iyzico ``conversationId``.
   When the first answer was lost, the record has no ``token``: the form is asked again with the
-  same ``conversationId``.
+  same ``conversationId``. Only one request at a time may ask iyzico for the form: it must first
+  take the form claim of the record with one conditional UPDATE. Another request with the same key
+  gets ``CheckoutInProgressError`` (409) and cannot replace the stored ``token``. A claim of a
+  request that died expires after ``FORM_CLAIM_SECONDS``.
 - ``handle_notification`` checks the ``X-IYZ-SIGNATURE-V3`` signature first. It then writes one
   "PTR Iyzico Webhook Log" per ``iyziReferenceCode``. A processed reference is answered without work.
 - ``settle_payment`` asks iyzico for the payment itself. Only ``paymentStatus`` "SUCCESS" with
   the expected amount and currency makes the charge. The payment record is locked, so a second
   caller sees "SUCCESS" and does nothing. The charge, the SA-11 fields and the ``processed`` flag
-  are written in one transaction. The receipt email is sent only after that commit.
+  are written in one transaction. The receipt email is queued in the same transaction, so a charge
+  is never committed without its "Email Queue" record.
 
 Only the iyzico sandbox and live API addresses are allowed. Tests use a fake server.
 """
@@ -23,6 +27,7 @@ import json
 import re
 import secrets
 import time
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 import frappe
@@ -43,6 +48,10 @@ MONEY_PLACES = Decimal("0.01")
 # SA-11: written once, by the transition that makes the charge.
 SA11_FIELDS = ("transaction_amount", "transaction_net", "transaction_fee", "exchange_rate", "amount_paid")
 SIGNED_FIELDS = ("iyziEventType", "iyziPaymentId", "token", "paymentConversationId", "status")
+# A form request takes at most the connect and read timeouts. The claim outlives it with margin.
+FORM_CLAIM_SECONDS = 60
+# The claim time of a record that no request holds.
+NO_CLAIM = datetime(2000, 1, 1)
 IDEMPOTENCY_KEY = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 
@@ -52,6 +61,10 @@ class IdempotencyKeyMissingError(frappe.ValidationError):
 
 class IdempotencyKeyReusedError(frappe.ValidationError):
 	http_status_code = 422
+
+
+class CheckoutInProgressError(frappe.ValidationError):
+	http_status_code = 409
 
 
 class InvalidSignatureError(frappe.PermissionError):
@@ -149,6 +162,7 @@ def start_checkout(team, idempotency_key, amount, details=None):
 					"amount": amount,
 					"currency": CURRENCY,
 					"status": "Pending",
+					"form_claim_until": NO_CLAIM,
 				}
 			).insert(ignore_permissions=True)
 			name = record.name
@@ -167,28 +181,73 @@ def start_checkout(team, idempotency_key, amount, details=None):
 		)
 	if frappe.db.get_value(PAYMENT_DOCTYPE, name, "token"):
 		return checkout_form(name)
-	# No token: this is the first call or its answer was lost. Ask with the same conversationId.
-	answer = call_iyzico(
-		INITIALIZE_PATH,
-		{
-			**(details or {}),
-			"locale": "en",
-			"conversationId": name,
-			"price": str(amount),
-			"paidPrice": str(amount),
-			"currency": CURRENCY,
-			"basketId": name,
-			"paymentGroup": "PRODUCT",
-		},
-	)
-	if answer.get("conversationId") != name or not answer.get("token"):
-		raise PaymentMismatchError(
-			frappe._("The payment answer does not match this payment.", context="press_tr")
+	# No token: this is the first call or its answer was lost. Ask with the same conversationId,
+	# but only with the form claim. Without it another request is asking iyzico right now.
+	claim = take_form_claim(name)
+	try:
+		answer = call_iyzico(
+			INITIALIZE_PATH,
+			{
+				**(details or {}),
+				"locale": "en",
+				"conversationId": name,
+				"price": str(amount),
+				"paidPrice": str(amount),
+				"currency": CURRENCY,
+				"basketId": name,
+				"paymentGroup": "PRODUCT",
+			},
 		)
-	frappe.db.set_value(PAYMENT_DOCTYPE, name, "token", answer["token"])
-	frappe.db.set_value(PAYMENT_DOCTYPE, name, "payment_page_url", answer.get("paymentPageUrl"))
+		if answer.get("conversationId") != name or not answer.get("token"):
+			raise PaymentMismatchError(
+				frappe._("The payment answer does not match this payment.", context="press_tr")
+			)
+	except Exception:
+		release_form_claim(name, claim)
+		raise
+	# Only the claim holder writes, and only while the record has no token.
+	frappe.db.set_value(
+		PAYMENT_DOCTYPE,
+		{"name": name, "form_claim": claim, "token": ["is", "not set"]},
+		{"token": answer["token"], "payment_page_url": answer.get("paymentPageUrl")},
+	)
 	frappe.db.commit()
 	return checkout_form(name)
+
+
+def take_form_claim(name):
+	"""Give the right to ask iyzico for the form to one request. One UPDATE statement decides.
+
+	The row lock of the UPDATE makes a second request wait for the first commit. The second
+	request then sees the new claim time and updates nothing.
+	"""
+	claim = secrets.token_hex(16)
+	now = frappe.utils.now_datetime()
+	frappe.db.set_value(
+		PAYMENT_DOCTYPE,
+		{"name": name, "token": ["is", "not set"], "form_claim_until": ["<", now]},
+		{"form_claim": claim, "form_claim_until": now + timedelta(seconds=FORM_CLAIM_SECONDS)},
+		update_modified=False,
+	)
+	taken = frappe.db.get_value(PAYMENT_DOCTYPE, name, "form_claim") == claim
+	frappe.db.commit()
+	if not taken:
+		raise CheckoutInProgressError(
+			frappe._("The payment form is opening. Try again in a moment.", context="press_tr")
+		)
+	return claim
+
+
+def release_form_claim(name, claim):
+	"""Free the claim after a failed form request, so the next request may try at once."""
+	frappe.db.rollback()
+	frappe.db.set_value(
+		PAYMENT_DOCTYPE,
+		{"name": name, "form_claim": claim},
+		{"form_claim": None, "form_claim_until": NO_CLAIM},
+		update_modified=False,
+	)
+	frappe.db.commit()
 
 
 def expected_signature(body, secret_key):
@@ -201,7 +260,7 @@ def read_notification(raw, signature):
 	_api_key, secret_key, _base_url = settings()
 	try:
 		body = json.loads(raw)
-	except ValueError, TypeError:
+	except (ValueError, TypeError):
 		body = None
 	fields = (*SIGNED_FIELDS, "iyziReferenceCode")
 	if not isinstance(body, dict) or not all(isinstance(body.get(field), str) for field in fields):
@@ -310,8 +369,8 @@ def settle_payment(token, conversation_id, reference=None):
 			paid, source=CREDIT_SOURCE, remark=f"iyzico {name}"
 		)
 		mark_processed(reference)
-		user = frappe.db.get_value("Team", payment.team, "user")
-		frappe.db.after_commit.add(lambda: send_receipt(user, paid))
+		# The Email Queue record is part of this transaction. A rollback removes it with the charge.
+		send_receipt(frappe.db.get_value("Team", payment.team, "user"), paid)
 		frappe.db.commit()
 		return "charged"
 	except Exception:
