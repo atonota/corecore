@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DRAFT = ROOT / "docs" / "dagitim" / "dns-taslagi.md"
-UNKNOWN = "Hüseyin Cengiz belirler"
+UNKNOWN = "DevOps sorumlusu belirler"
 HEADER = ["Tür", "Ad", "Değer", "Ortam", "Not"]
 
 
@@ -20,7 +20,7 @@ def cells(line):
 
 
 def record_rows(text):
-    """Return the body rows of every table whose header is Tür, Ad, Değer, Ortam, Not."""
+    """Return the body rows of every record table, found by its five-column header."""
     rows, in_table = [], False
     for line in text.splitlines():
         if not line.startswith("|"):
@@ -45,8 +45,8 @@ class DnsDraftTests(unittest.TestCase):
         self.assertTrue(self.rows, "no record table with Tür, Ad, Değer, Ortam, Not")
         for row in self.rows:
             self.assertEqual(len(row), len(HEADER), row)
-            kind, name, value = row[:3]
-            self.assertTrue(kind and name and value, row)
+            kind, name, target = row[:3]
+            self.assertTrue(kind and name and target, row)
 
     def test_no_api_login_spelling(self):
         self.assertNotIn("api.login.", self.text)
@@ -57,21 +57,21 @@ class DnsDraftTests(unittest.TestCase):
         self.assertIn("api.idpass.dev", names)
 
     def test_unknown_values_are_left_to_the_devops_owner(self):
-        values = [row[2] for row in self.rows]
-        self.assertIn(UNKNOWN, values)
-        for value in values:
+        targets = [row[2] for row in self.rows]
+        self.assertIn(UNKNOWN, targets)
+        for target in targets:
             # No invented IP address may stand in a value cell.
-            self.assertIsNone(re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", value), value)
-            self.assertIsNone(re.search(r"\b[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,7}\b", value, re.I), value)
+            self.assertIsNone(re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", target), target)
+            self.assertIsNone(re.search(r"\b[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,7}\b", target, re.I), target)
 
     def test_no_secret_material(self):
         for pattern in (r"-----BEGIN", r"(?i)password\s*=", r"(?i)token\s*=", r"(?i)api[_-]?key\s*=", r"ghp_", r"sk-"):
             self.assertIsNone(re.search(pattern, self.text), pattern)
 
     def test_steps_come_first(self):
-        self.assertIn("Hüseyin Cengiz taslağı kesinleştirir", self.text)
-        self.assertIn("Asistan Hüseyin", self.text)
-        self.assertLess(self.text.index("Asistan Hüseyin"), self.text.index("| Tür |"))
+        self.assertIn("DevOps sorumlusu taslağı kesinleştirir", self.text)
+        self.assertIn("Alan adı sorumlusu GoDaddy", self.text)
+        self.assertLess(self.text.index("Alan adı sorumlusu"), self.text.index("| Tür |"))
 
 
 if __name__ == "__main__":
