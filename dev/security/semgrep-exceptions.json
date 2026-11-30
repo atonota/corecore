@@ -34,8 +34,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "ee2431850e81e5386b7a50175fb666b7c346d0dfe31c35a6eabf9512538d1048",
-  "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved. On 30 November 2026 (AJA-4020, from AJA-4009 and AJA-1587) the root layout came back. PR #153 had reverted PR #9 and put the old top-level folder prefix back in the scope and in every path. This PR reverts that revert: the scope is \".\" again and no path carries the prefix. The reviewed files did not change since AJA-3675, so the digest is the same value ee243185 and all findings stay approved.",
+  "sha256": "5604998f832c8efd07ff587c60ca5c291f85b168832ec37b8ae37fb083ea8823",
+  "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved. On 30 November 2026 (AJA-4020, from AJA-4009 and AJA-1587) the root layout came back. PR #153 had reverted PR #9 and put the old top-level folder prefix back in the scope and in every path. This PR reverts that revert: the scope is \".\" again and no path carries the prefix. The reviewed files did not change since AJA-3675, so the digest is the same value ee243185 and all findings stay approved. On 30 November 2026 (AJA-3485) PR 78 was updated with main. The review now also covers press_identity/financial_policy.py and press_identity/operators.py; neither has a Semgrep finding. hooks.py also runs press_tr.press_identity.operators.install_permissions after install and migrate. No finding line changed.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -457,17 +457,18 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/staff.py",
-          "line": 74,
+          "line": 98,
           "reason": "AJA-197 and O-75: after verified OIDC, exact issuer/subject prebinding and enabled System User checks, writes only that user or its HD Agent. Role profiles and System Manager are denied. The helper restores the original flag in finally. Independently reviewed in AJA-98 and moved in AJA-2370."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/staff.py",
-          "line": 76,
+          "line": 100,
           "reason": "AJA-197 and O-75: after verified OIDC, exact issuer/subject prebinding and enabled System User checks, writes only that user or its HD Agent. Role profiles and System Manager are denied. The helper restores the original flag in finally. Independently reviewed in AJA-98 and moved in AJA-2370."
         }
       ],
-      "sha256": "x"
+      "sha256": "7d518ca9a77f8e6acddbf3282d702a22671c20095eb76baf69efa4cc6fbd7534",
+      "reviewNote": "Added on 30 November 2026 (AJA-3485) when main was merged into PR 78. save_authorized in staff.py moved to lines 98 and 100. It still runs only after resolve_staff_user has checked the OIDC issuer and subject, the PLT Identity Link and an enabled System User, and it restores the flag in finally. A pinned Semgrep 1.186.0 scan of the merged tree found 64 findings. Every one matches an approved entry and no approved entry is unused."
     }
   ]
 }

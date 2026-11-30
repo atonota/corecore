@@ -379,6 +379,58 @@ class FinancialEntryTest(TestCase):
 				with self.assertRaises(PermissionError):
 					self.policy.guard_request()
 
+	def test_generic_reads_stay_open_in_their_own_module(self):
+		# AJA-3485: each generic read is bound to the Frappe 16 module that defines it.
+		reads = [
+			("frappe.client", "get"),
+			("frappe.client", "get_list"),
+			("frappe.client", "get_count"),
+			("frappe.client", "get_value"),
+			("frappe.client", "get_single_value"),
+			("frappe.client", "has_permission"),
+			("frappe.client", "get_doc_permissions"),
+			("frappe.desk.reportview", "get"),
+			("frappe.desk.reportview", "get_list"),
+			("frappe.desk.reportview", "get_count"),
+			("frappe.api.v1", "document_list"),
+			("frappe.api.v1", "read_doc"),
+			("frappe.api.v2", "document_list"),
+			("frappe.api.v2", "read_doc"),
+			("frappe.api.v2", "get_meta"),
+			("frappe.api.v2", "count"),
+			("frappe.api.v2", "copy_doc"),
+			("frappe.core.doctype.data_import.data_import", "get_import_status"),
+			("frappe.core.doctype.data_import.data_import", "get_import_log_count"),
+			("frappe.core.doctype.data_import.data_import", "get_import_logs"),
+			("frappe.core.doctype.data_import.data_import", "get_import_fields"),
+			("frappe.core.doctype.data_import.data_import", "download_template"),
+			("frappe.share", "get_users"),
+			("frappe.share", "get_shared"),
+			("press.api.client", "get"),
+			("press.api.client", "get_list"),
+		]
+		for module, name in reads:
+			with self.subTest(module=module, name=name):
+				self.route(module, name, {"doctype": "Invoice"}, {"doctype": "Invoice", "name": "fixture-invoice"})
+				self.policy.guard_request()
+		self.framework.throw.assert_not_called()
+
+	def test_read_name_in_another_module_stays_closed(self):
+		# AJA-3485: a write function that shares a read name must not skip the billing check.
+		for module, name in [
+			("frappe.custom.doctype.customize_form.customize_form", "get"),
+			("frappe.desk.form.save", "get_value"),
+			("frappe.model.rename_doc", "get_list"),
+			("frappe.desk.doctype.todo.todo", "get_permission"),
+			("press.api.client", "get_count"),
+			("frappe.client", "read_doc"),
+			("frappe.share", "copy_doc"),
+		]:
+			with self.subTest(module=module, name=name):
+				self.route(module, name, payload={"doctype": "Invoice", "name": "fixture-invoice"})
+				with self.assertRaises(PermissionError):
+					self.policy.guard_request()
+
 	def test_existing_file_cannot_write_linked_financial_field(self):
 		self.route(
 			"frappe.client",

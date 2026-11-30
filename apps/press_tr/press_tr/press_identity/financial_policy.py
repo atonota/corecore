@@ -8,30 +8,38 @@ from frappe import _
 from press_tr.press_identity import operators
 
 FINANCIAL_DOCTYPES = frozenset({"Invoice", "Balance Transaction"})
+# AJA-3485: each generic read is bound to the Frappe 16 or Press module that defines it, so a write
+# function in another module cannot borrow a read name.
 READ_METHODS = frozenset(
 	{
-		"get",
-		"get_doc",
-		"get_list",
-		"get_count",
-		"get_value",
-		"get_single_value",
-		"get_meta",
-		"get_doc_permissions",
-		"has_permission",
-		"get_permission",
-		"document_list",
-		"count",
-		"copy_doc",
-		"get_import_status",
-		"get_import_log_count",
-		"get_import_logs",
-		"get_import_fields",
-		"download_template",
-		"get_users",
-		"get_shared",
+		("frappe.client", "get"),
+		("frappe.client", "get_list"),
+		("frappe.client", "get_count"),
+		("frappe.client", "get_value"),
+		("frappe.client", "get_single_value"),
+		("frappe.client", "has_permission"),
+		("frappe.client", "get_doc_permissions"),
+		("frappe.desk.reportview", "get"),
+		("frappe.desk.reportview", "get_list"),
+		("frappe.desk.reportview", "get_count"),
+		("frappe.api.v1", "document_list"),
+		("frappe.api.v2", "document_list"),
+		("frappe.api.v2", "get_meta"),
+		("frappe.api.v2", "count"),
+		("frappe.api.v2", "copy_doc"),
+		("frappe.core.doctype.data_import.data_import", "get_import_status"),
+		("frappe.core.doctype.data_import.data_import", "get_import_log_count"),
+		("frappe.core.doctype.data_import.data_import", "get_import_logs"),
+		("frappe.core.doctype.data_import.data_import", "get_import_fields"),
+		("frappe.core.doctype.data_import.data_import", "download_template"),
+		("frappe.share", "get_users"),
+		("frappe.share", "get_shared"),
+		("press.api.client", "get"),
+		("press.api.client", "get_list"),
 	}
 )
+# A REST read runs a document method when run_method is sent, so it is open only without it.
+REST_READS = frozenset({("frappe.api.v1", "read_doc"), ("frappe.api.v2", "read_doc")})
 # Desk form, list and print views read through these endpoints. Each entry is bound to its module,
 # so a write module cannot borrow a read name. Frappe's own read permission still applies.
 DESK_READS = frozenset(
@@ -103,7 +111,7 @@ def file_names(payload: dict) -> list[str]:
 		if isinstance(batch, str):
 			try:
 				batch = json.loads(batch)
-			except ValueError, RecursionError:
+			except (ValueError, RecursionError):
 				deny()
 		if not isinstance(batch, list) or any(not isinstance(name, str) for name in batch):
 			deny()
@@ -368,9 +376,9 @@ def guard_request() -> None:
 	if not module.startswith("frappe.") and module != "press.api.client":
 		return
 	payload = frappe.form_dict
-	if name in READ_METHODS or (module, name) in DESK_READS:
+	if (module, name) in READ_METHODS or (module, name) in DESK_READS:
 		return
-	if name == "read_doc" and not payload.get("run_method"):
+	if (module, name) in REST_READS and not payload.get("run_method"):
 		return
 	# Press checks invoice ownership; this exception covers no other method or document.
 	if module == "press.api.client" and name == "run_doc_method" and is_payment_link(arguments, payload):
