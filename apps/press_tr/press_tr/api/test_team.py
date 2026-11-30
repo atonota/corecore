@@ -28,6 +28,6 @@ class TeamAccessTests:
 
 		headers = self.customer_headers()
 		body = json.dumps({"email": "invited@example.test"})
-		statuses = [self.exchange("POST", ROUTE, headers, body)[0] for _ in range(INVITE_LIMIT + 1)]
+		statuses = [self.exchange("POST", ROUTE, headers, body)[0] for _attempt in range(INVITE_LIMIT + 1)]
 		self.assertEqual(statuses[-1], 429)
 		self.assertNotIn(403, statuses)
