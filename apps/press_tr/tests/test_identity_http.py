@@ -1181,12 +1181,13 @@ class IdentityHttpTest(
 				if order == "callback first":
 					self.sign_in(subject, email, uuid4().hex)
 					self.assertEqual(len(self.owned_teams(email)), 1)
-				status, result = self.call("ensure_team", body, token)
+				status, reply = self.call("ensure_team", body, token)
 				self.assertEqual(status, 200)
+				team = reply["message"]["team"]
 				if order != "callback first":
 					self.sign_in(subject, email, uuid4().hex)
-				self.assertEqual(self.owned_teams(email), [result["message"]["team"]])
-				self.assertEqual(self.call("ensure_team", body, token)[1]["message"]["team"], result["message"]["team"])
+				self.assertEqual(self.owned_teams(email), [team])
+				self.assertEqual(self.call("ensure_team", body, token)[1]["message"]["team"], team)
 
 	def test_pending_trial_returns_to_the_trial_start_page(self):
 		# G-79: after the first sign-in an open trial request leads to /trial/baslat/.
