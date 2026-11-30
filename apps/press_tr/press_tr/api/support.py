@@ -12,7 +12,8 @@ def request_access(site: str, reason: str, administrator: bool = False) -> dict:
 	frappe.only_for("Press Support Agent")
 	if not frappe.has_permission("Support Access", ptype="create"):
 		frappe.throw(
-			frappe._("Valid customer consent is required for support access."), frappe.PermissionError
+			frappe._("Valid customer consent is required for support access.", context="press_tr"),
+			frappe.PermissionError,
 		)
 	return service.request_access(site, reason, administrator)
 

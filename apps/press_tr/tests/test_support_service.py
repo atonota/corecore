@@ -44,7 +44,7 @@ class FakeDocument:
 class SupportServiceTest(unittest.TestCase):
 	def setUp(self):
 		self.framework = ModuleType("frappe")
-		self.framework._ = lambda text: text
+		self.framework._ = lambda text, context=None: text
 		self.framework.PermissionError = PermissionError
 		self.framework.session = SimpleNamespace(user="support@example.test")
 		self.framework.local = SimpleNamespace(request=SimpleNamespace(path="/app", method="GET"), job=None)

@@ -38,8 +38,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "56fa13ee6db55ba5bccbcdfb8562b3756fe2e54acc518bf188b36b78f752b776",
-  "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3599, third merge): main 0170991a (PR 9 root layout, PR 57 session cleanup) was merged into the G-18 support session branch (metafrappe/backend PR 10). The branch keeps its G-18 files in this list: api/support.py, press_identity/custom/support_access.json and the support package (__init__.py, policy.py, service.py, tenant_session.py). The two approved findings in api/support.py stay at lines 56 and 63; their code is unchanged. No permission check changed. Main note follows. Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved.",
+  "sha256": "a738ec0e7280309362d9214c8009092ee5c8338f675bf1a417bc6e037272b2a8",
+  "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3776, QA finding AJA-3745): api/support.py and support/service.py now pass context press_tr to the consent error translation, and the call in api/support.py is wrapped over two lines. The two approved findings in api/support.py moved from lines 56 and 63 to lines 57 and 64; their code is unchanged. No permission check changed. Earlier note follows. Digest refreshed on 30 November 2026 (AJA-3599, third merge): main 0170991a (PR 9 root layout, PR 57 session cleanup) was merged into the G-18 support session branch (metafrappe/backend PR 10). The branch keeps its G-18 files in this list: api/support.py, press_identity/custom/support_access.json and the support package (__init__.py, policy.py, service.py, tenant_session.py). The two approved findings in api/support.py stay at lines 56 and 63; their code is unchanged. No permission check changed. Main note follows. Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -182,13 +182,13 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/support.py",
-      "line": 56,
+      "line": 57,
       "reason": "Tenant servers call this over the private network. A single-use 256-bit ticket bound to one site is the credential. Consent, requester role and site owner are rechecked under row locks. Rate limited."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/support.py",
-      "line": 63,
+      "line": 64,
       "reason": "Tenant servers call this for each support request over the private network. A 256-bit session key bound to one site is the credential. Consent, expiry, revocation, requester role and site owner are rechecked. Rate limited."
     }
   ],

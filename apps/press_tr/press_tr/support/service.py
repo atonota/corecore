@@ -22,7 +22,10 @@ SUPPORT_ROLE = "Press Support Agent"
 
 
 def deny() -> None:
-	frappe.throw(_("Valid customer consent is required for support access."), frappe.PermissionError)
+	frappe.throw(
+		_("Valid customer consent is required for support access.", context="press_tr"),
+		frappe.PermissionError,
+	)
 
 
 def _name(name: str) -> None:
