@@ -12,7 +12,7 @@ from unittest.mock import patch
 from forbidden_name import git_output, tracked_findings
 
 GATE = Path(__file__).with_name("gate.py").resolve()
-SCRATCH = Path(__file__).resolve().parents[3] / ".pane" / "scratch"
+SCRATCH = Path(__file__).resolve().parents[2] / ".pane" / "scratch"
 
 
 class CommitScanTests(unittest.TestCase):

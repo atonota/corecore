@@ -561,6 +561,10 @@ paths:
         **This endpoint closes a session.** The endpoint closes the Frappe session of the caller at once.
         After this the `sid` cookie is not valid. This cannot be undone.
 
+        When the Frappe session closes, the server deletes its session activity key
+        (`kimlik_activity:sid:<sid>`). It clears the user's v1 and v2 bootstrap cache entries.
+        The server keeps the user activity key (`kimlik_activity:user:<user>`) for the user's other sessions.
+
         The endpoint returns the Keycloak logout address. The panel redirects the browser to this address.
         Only then does the Keycloak session close.
         The address carries `client_id` and `post_logout_redirect_uri`. The return address is the `platform_panel_url` setting.
@@ -870,6 +874,10 @@ paths:
         This endpoint is the OpenID Connect “Back-Channel Logout” endpoint. The browser does not call this endpoint.
 
         **This endpoint closes sessions.** All matching Frappe sessions close at once. This cannot be undone.
+
+        For each Frappe session it closes, the server deletes its session activity key
+        (`kimlik_activity:sid:<sid>`). It clears the user's v1 and v2 bootstrap cache entries.
+        The server keeps the user activity key (`kimlik_activity:user:<user>`) for the user's other sessions.
 
         The token is verified like this: signature, `iss`, `aud`, `iat`, `exp`, `jti`, the logout event key,
         presence of `sid` or `sub` and absence of `nonce`. The clock skew allowance is 30 seconds.
@@ -2716,6 +2724,52 @@ paths:
           description: The caller has neither of the two manager roles, the user is not a user of this tenant, or a profile holds a protected, desk or closed role.
         "404":
           description: A role profile does not exist.
+
+  /platform_core.api.identity.get_user_role_profiles:
+    get:
+      tags: [user-admin]
+      operationId: getUserRoleProfiles
+      summary: Returns the role profiles and the roles of a user of this tenant (G-98).
+      description: |
+        The two lists are on level 1 of the User document. The “Tenant Admin” role has no level 1 right on User.
+        Level 1 also holds `api_key`, `restrict_ip` and `login_after`. This endpoint gives only the two lists.
+        No other field of the user is given.
+
+        Only the “System Manager” and “Tenant Admin” roles call this endpoint.
+        A user of the tenant is a Website User with an identity link to the site's issuer.
+        Any other user gets 403: a user of another tenant, a desk user, the Administrator or a missing user.
+        The answer does not tell whether the person exists.
+        The endpoint changes no record. An unknown query field gets 400.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: user
+          in: query
+          required: true
+          description: The user's name (the e-mail address).
+          schema: {type: string}
+      responses:
+        "200":
+          description: The profiles and the roles of the user, sorted by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [user, role_profiles, roles]
+                    properties:
+                      user: {type: string}
+                      role_profiles: {type: array, items: {type: string}}
+                      roles: {type: array, items: {type: string}}
+        "400":
+          description: An unknown query field. `exc_type` is `InvalidInput`.
+        "403":
+          description: The caller has neither of the two manager roles, or the user is not a user of this tenant.
 
   /platform_core.api.identity.invite_user:
     post:
