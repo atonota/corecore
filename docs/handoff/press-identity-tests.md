@@ -64,13 +64,13 @@ Joker adres, birden fazla dönüş adresini kabul eden tanımdır.
 
 ## Sunucu denemesinin sahibi ve sırası
 
-Hüseyin Cengiz ayrı bir test ortamı hazırlar.
+DevOps mühendisi ayrı bir test ortamı hazırlar.
 Bu devir canlı sunucuda işlem yapma yetkisi vermez.
-A Takımı QA aşağıdaki denemeleri bu ortamda yürütür.
+Team A QA aşağıdaki denemeleri bu ortamda yürütür.
 QA yalnız uydurma hesaplar ve ayrı test takımları kullanır.
 Test kayıtlarında sır ve gerçek kişi verisi bulunmaz.
 
-1. Hüseyin Cengiz ortamın kaynak commit'ini ve çalışan sürümlerini kaydeder.
+1. DevOps mühendisi ortamın kaynak commit'ini ve çalışan sürümlerini kaydeder.
 2. QA izinli Press çağrısını kendi takımının kaydıyla dener.
 3. QA aynı çağrıyı başka takımın kaydıyla dener.
 4. QA yetkisiz belge türünün reddedildiğini doğrular.
@@ -82,7 +82,7 @@ Test kayıtlarında sır ve gerçek kişi verisi bulunmaz.
 10. QA başarısız olay kuyruğunu ve elle yeniden denemeyi doğrular.
 11. QA aynı olayı tekrar gönderir ve kayıt sayısını karşılaştırır.
 12. QA kayıtlı kimlik ayarlarıyla test ortamının ayarlarını karşılaştırır.
-13. Hüseyin Cengiz Keycloak yükseltmesini ayrı test ortamında dener.
+13. DevOps mühendisi Keycloak yükseltmesini ayrı test ortamında dener.
 14. QA yükseltme sonrasında olay eklentisinin eşitlemesini doğrular.
 
 Kabul için yabancı takım erişimi reddedilmelidir.
@@ -129,7 +129,7 @@ Sahte sunucu kapsam eşlemesini hep `aud-site-acme` adıyla arıyordu.
 Bu yüzden ikinci kiracının isteği düşüyordu.
 Düzeltme `test_create_tenant_client.py` dosyasındadır. Uygulama kodu değişmedi.
 
-Dalı A Takımı QA bağımsız olarak incelemelidir.
+Dalı Team A QA bağımsız olarak incelemelidir.
 Bağımsız QA incelemesi henüz yapılmadı.
 
 Canlı ortam, gerçek Press ve Keycloak yükseltmesi `not_run` durumundadır.

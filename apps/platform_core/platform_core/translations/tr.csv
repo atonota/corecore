@@ -738,7 +738,7 @@ Status of the proposal when this row was written.,Bu satır yazıldığında ön
 Result,Sonuç,PLT AI Action Log
 Outcome of an executed write. Unknown means the outcome could not be confirmed.,"Yürütülen yazmanın sonucu. unknown, sonucun doğrulanamadığını gösterir.",PLT AI Action Log
 Version,Sürüm kaydı,PLT AI Action Log
-"Name of the Version document the write produced, if any.",Yazmanın ürettiği sürüm kaydının adı. Kayıt yoksa boş kalır.,PLT AI Action Log
+"Version document the write produced, if any.",Yazmanın ürettiği sürüm kaydı. Kayıt yoksa boş kalır.,PLT AI Action Log
 IP Address,IP adresi,PLT AI Action Log
 Network address the request came from.,İsteğin geldiği ağ adresi.,PLT AI Action Log
 Duration (ms),Süre (ms),PLT AI Action Log
@@ -865,7 +865,8 @@ The action field must be a non-empty text of at most 140 characters.,İşlem ala
 The action {0} is not allowed now ({1}).,{0} işlemine şu an izin yok ({1}).,platform_core.identity
 A final step cannot run inside a transaction with pending writes.,Bekleyen yazma varken son adım çalışamaz.,platform_core.identity
 The action {0} is not allowed now ({1}: {2}).,{0} işlemine şu an izin yok ({1}: {2}).,platform_core.identity
-Paid plans are not available yet.,Ücretli planlar henüz açık değil.,platform_core.identity
+"The plan {0} passed the gate, but billing is not connected yet. Nothing was written.","{0} planı kapıdan geçti, ama ödeme akışı henüz bağlı değil. Hiçbir kayıt yazılmadı.",platform_core.identity
+The plan field must be a non-empty text of at most 140 characters.,Plan alanı boş olmayan ve en çok 140 karakterlik bir metin olmalıdır.,platform_core.identity
 The corporate provider exception breaks the rule {0}.,Kurumsal sağlayıcı istisnası {0} kuralını bozuyor.,platform_core.identity
 The first record of a provider and organisation supersedes no record.,Sağlayıcı ve kuruluşun ilk kaydı başka bir kaydın yerine geçmez.,platform_core.identity
 This record must supersede the current record {0}.,Bu kayıt geçerli {0} kaydının yerine geçmelidir.,platform_core.identity
@@ -1019,5 +1020,14 @@ Something went wrong. Reload the page.,Bir sorun oldu. Sayfayı yenileyin.,platf
 This action was sent with different details. Reload the page and try again.,Bu işlem başka bilgilerle gönderilmiş. Sayfayı yenileyin ve yeniden deneyin.,platform_core.idempotency
 Processing,İşleniyor,platform_core.idempotency
 Idempotency keys are internal.,İş anahtarları sistemin iç kaydıdır.,platform_core.idempotency
+Conversation Digest,Konuşma izi,
+"SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","SHA-256, konuşma başlığından sabit uzunlukta bir iz üretir. Ham başlık saklanmaz. Alan Keycloak oturumu veya yetki bilgisi değildir. Araç günlüğü aynı izi kullanır.",
+This record changed after you opened it.,Bu kayıt siz açtıktan sonra değişti.,platform_core.version_check
+New task: {title},Yeni iş: {title},platform_core.notification
+You have a new task: {title}. Due date: {due_date}.,Size yeni bir iş verildi: {title}. Son gün: {due_date}.,platform_core.notification
+An event key is required.,Olay anahtarını yazın.,platform_core.notification
+Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_core.market_gate
+Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
+Contact us for pricing.,Fiyat için bize ulaşın,platform_core.identity
