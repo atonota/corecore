@@ -12,7 +12,7 @@ Panel ve giriş ekranları aynı tasarım değerlerini kullanır. Örneğin vurg
 | `build-css.mjs` | CSS dosyalarındaki token bölümünü kopyadan yazar. `--check` bölümü denetler. |
 | `targets.json` | Hedef CSS dosyaları, seçiciler ve yerel değişken adları. |
 
-Ana dosya panel deposundadır. Depo `metafrappe/frontend` deposudur. Yol `design/shared/tokens.json` yoludur.
+Ana dosya panel deposundadır. Depo `atonota/corecore-web` deposudur. Yol `design/shared/tokens.json` yoludur.
 
 ## Değer değişince
 

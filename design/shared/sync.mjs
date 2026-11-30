@@ -2,7 +2,7 @@
 /* global process, console */
 // Copies the shared design token file from the panel repository (AJA-4518, decision note AJA-4517).
 //
-// The panel repository (metafrappe/frontend) owns design/shared/tokens.json. This repository keeps a
+// The panel repository (atonota/corecore-web) owns design/shared/tokens.json. This repository keeps a
 // byte-for-byte copy in the same path. SOURCE.json records the panel commit and the SHA-256 digest.
 // Never edit the copy by hand: change the panel, then copy again.
 //
@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const REPOSITORY = 'metafrappe/frontend';
+export const REPOSITORY = 'atonota/corecore-web';
 export const FILE = 'design/shared/tokens.json';
 const COPY = join(here, 'tokens.json');
 const RECORD = join(here, 'SOURCE.json');
@@ -47,7 +47,7 @@ function fail(message) {
 }
 
 /**
- * The source must be the panel repository: one of its remotes points to metafrappe/frontend.
+ * The source must be the panel repository: one of its remotes points to atonota/corecore-web (the old address is also accepted until the move).
  * Without this, any folder with the same file path could be recorded as the panel source.
  */
 function assertPanelRepository(source) {
@@ -57,7 +57,8 @@ function assertPanelRepository(source) {
   } catch {
     fail(`Kaynak bir Git deposu değil: ${source}. Kaynak ${REPOSITORY} deposu olmalı.`);
   }
-  const panel = /github\.com[:/]metafrappe\/frontend(?:\.git)?\s/;
+  // Transition: the old address is accepted until the repository move is done. Then remove it.
+  const panel = /github\.com[:/](?:atonota\/corecore-web|metafrappe\/frontend)(?:\.git)?\s/;
   if (!remotes.split('\n').some((line) => panel.test(`${line} `))) {
     fail(`Kaynak ${REPOSITORY} deposu değil: ${source}`);
   }

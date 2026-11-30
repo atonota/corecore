@@ -1,6 +1,6 @@
 """Shared design tokens: the panel and the sign-in themes read one file (AJA-4518, decision note AJA-4517).
 
-The panel repository (metafrappe/frontend) owns `design/shared/tokens.json`. This repository keeps a
+The panel repository (atonota/corecore-web) owns `design/shared/tokens.json`. This repository keeps a
 byte-for-byte copy in the same path. `design/shared/build-css.mjs` writes the token section of every
 target CSS file from that copy. These tests keep the copy, the record and the CSS files in step.
 """
@@ -57,7 +57,7 @@ class SharedCopyTests(unittest.TestCase):
 
 	def test_record_digest_matches_copy(self):
 		record = json.loads(SOURCE.read_text(encoding="utf-8"))
-		self.assertEqual(record["repository"], "metafrappe/frontend")
+		self.assertEqual(record["repository"], "atonota/corecore-web")
 		self.assertEqual(record["file"], "design/shared/tokens.json")
 		self.assertRegex(record["commit"], r"^[0-9a-f]{40}$")
 		self.assertEqual(record["sha256"], hashlib.sha256(TOKENS.read_bytes()).hexdigest())
@@ -84,7 +84,7 @@ class GeneratedSectionTests(unittest.TestCase):
 		# This repository is not the panel repository. Its commit must never be recorded as the source.
 		sync_run = self.run_node("sync.mjs", "--source", str(ROOT))
 		self.assertNotEqual(sync_run.returncode, 0, sync_run.stdout)
-		self.assertIn("metafrappe/frontend", sync_run.stderr)
+		self.assertIn("atonota/corecore-web", sync_run.stderr)
 
 	def test_every_token_section_is_generated_from_the_copy(self):
 		build_run = self.run_node("build-css.mjs")

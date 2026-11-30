@@ -19,7 +19,7 @@ const root = resolve(here, '..', '..');
 const START = '/* tokens:start */';
 const END = '/* tokens:end */';
 const NOTE =
-  '/* Generated section. Do not edit by hand. design/shared/build-css.mjs writes it from design/shared/tokens.json, a copy of the panel file (metafrappe/frontend). */';
+  '/* Generated section. Do not edit by hand. design/shared/build-css.mjs writes it from design/shared/tokens.json, a copy of the panel file (atonota/corecore-web). */';
 
 /** Turns a px font or space value into rem, so the user's browser text size is kept. 1rem = 16px. */
 function toRem(value) {
