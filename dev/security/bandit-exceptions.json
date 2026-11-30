@@ -4206,5 +4206,203 @@
     "reason": "Git resolves through the trusted test runner PATH; the call only reads tracked files (G-112).",
     "owner": "secret-hygiene",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/session_policy.py",
+    "code": "\"enable_password_policy\": 1,",
+    "statementSha256": "b3b7b6abebcf19a60c783390249f2b4fd8cd61ca4c4dd8dfc93a7c96e7377af4",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 password and session policy, and the value is a policy number or switch written on install and migrate.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/session_policy.py",
+    "code": "\"minimum_password_score\": \"3\",",
+    "statementSha256": "b3b7b6abebcf19a60c783390249f2b4fd8cd61ca4c4dd8dfc93a7c96e7377af4",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 password and session policy, and the value is a policy number or switch written on install and migrate.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/session_policy.py",
+    "code": "\"logout_on_password_reset\": 1,",
+    "statementSha256": "b3b7b6abebcf19a60c783390249f2b4fd8cd61ca4c4dd8dfc93a7c96e7377af4",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 password and session policy, and the value is a policy number or switch written on install and migrate.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/session_policy.py",
+    "code": "\"reset_password_link_expiry_duration\": 900,",
+    "statementSha256": "b3b7b6abebcf19a60c783390249f2b4fd8cd61ca4c4dd8dfc93a7c96e7377af4",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 password and session policy, and the value is a policy number or switch written on install and migrate.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/session_policy.py",
+    "code": "\"password_reset_limit\": 3,",
+    "statementSha256": "b3b7b6abebcf19a60c783390249f2b4fd8cd61ca4c4dd8dfc93a7c96e7377af4",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 password and session policy, and the value is a policy number or switch written on install and migrate.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"enable_password_policy\": 1,",
+    "statementSha256": "8048f264a1062873655853497e61adeac5a064a551e694a82582d3c7aa0bc106",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"minimum_password_score\": \"3\",",
+    "statementSha256": "8048f264a1062873655853497e61adeac5a064a551e694a82582d3c7aa0bc106",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"logout_on_password_reset\": 1,",
+    "statementSha256": "8048f264a1062873655853497e61adeac5a064a551e694a82582d3c7aa0bc106",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"reset_password_link_expiry_duration\": 900,",
+    "statementSha256": "8048f264a1062873655853497e61adeac5a064a551e694a82582d3c7aa0bc106",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"password_reset_limit\": 3,",
+    "statementSha256": "8048f264a1062873655853497e61adeac5a064a551e694a82582d3c7aa0bc106",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"enable_password_policy\": 0,",
+    "statementSha256": "54636f90bfec47e3877523e088bdf62527b6f27bab1e83b393e39d4e7a2a629f",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"minimum_password_score\": \"2\",",
+    "statementSha256": "54636f90bfec47e3877523e088bdf62527b6f27bab1e83b393e39d4e7a2a629f",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"logout_on_password_reset\": 0,",
+    "statementSha256": "54636f90bfec47e3877523e088bdf62527b6f27bab1e83b393e39d4e7a2a629f",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"reset_password_link_expiry_duration\": 1200,",
+    "statementSha256": "54636f90bfec47e3877523e088bdf62527b6f27bab1e83b393e39d4e7a2a629f",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"password_reset_limit\": 10,",
+    "statementSha256": "54636f90bfec47e3877523e088bdf62527b6f27bab1e83b393e39d4e7a2a629f",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"minimum_password_score\": \"4\",",
+    "statementSha256": "3758d7c5b74cdef83c36d8586a225231811d08b58bad4bc0ca9f2d8d67e6992b",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"reset_password_link_expiry_duration\": 600,",
+    "statementSha256": "3758d7c5b74cdef83c36d8586a225231811d08b58bad4bc0ca9f2d8d67e6992b",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_password_session_settings.py",
+    "code": "\"password_reset_limit\": 1,",
+    "statementSha256": "3758d7c5b74cdef83c36d8586a225231811d08b58bad4bc0ca9f2d8d67e6992b",
+    "reason": "Not a password: the key names a Frappe System Settings field of the G-43 policy, and the value is a test expectation (a policy number or switch).",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B104",
+    "file": "apps/platform_core/platform_core/net/tests/test_safe_fetch.py",
+    "code": "\"0.0.0.0\",",
+    "statementSha256": "3a9601cd4d045de8dac820fad00c2116f01b36ce2864e22e6ad4ab5ec2b7cc27",
+    "reason": "Test data only: 0.0.0.0 is one of the private and reserved addresses that safe_fetch must refuse (G-121). Nothing binds to it.",
+    "owner": "platform-core-gecit",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/security/test_lock_manifest.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/security/test_lock_manifest.py",
+    "code": "files = subprocess.check_output([\"git\", \"ls-files\", \"-z\"], cwd=REPO, text=True).split(\"\\0\")",
+    "statementSha256": "bdeddc7f41d0d02358b3b6ab4ed7cc05ec9dd006e33f2c71cca38cc8676624b4",
+    "reason": "Fixed read-only `git ls-files -z` in this checkout as an argument list without a shell; it lists the tracked pyproject.toml files for the lock digest (AJA-2478).",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/security/test_lock_manifest.py",
+    "code": "files = subprocess.check_output([\"git\", \"ls-files\", \"-z\"], cwd=REPO, text=True).split(\"\\0\")",
+    "statementSha256": "bdeddc7f41d0d02358b3b6ab4ed7cc05ec9dd006e33f2c71cca38cc8676624b4",
+    "reason": "Git resolves through the trusted test runner PATH; the call only lists tracked files (AJA-2478).",
+    "owner": "security-tooling",
+    "ignoreUntil": "2027-02-27"
   }
 ]

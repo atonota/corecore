@@ -66,7 +66,7 @@ Joker adres, birden fazla dönüş adresini kabul eden tanımdır.
 
 DevOps mühendisi ayrı bir test ortamı hazırlar.
 Bu devir canlı sunucuda işlem yapma yetkisi vermez.
-A Takımı QA aşağıdaki denemeleri bu ortamda yürütür.
+Team A QA aşağıdaki denemeleri bu ortamda yürütür.
 QA yalnız uydurma hesaplar ve ayrı test takımları kullanır.
 Test kayıtlarında sır ve gerçek kişi verisi bulunmaz.
 
@@ -129,7 +129,7 @@ Sahte sunucu kapsam eşlemesini hep `aud-site-acme` adıyla arıyordu.
 Bu yüzden ikinci kiracının isteği düşüyordu.
 Düzeltme `test_create_tenant_client.py` dosyasındadır. Uygulama kodu değişmedi.
 
-Dalı A Takımı QA bağımsız olarak incelemelidir.
+Dalı Team A QA bağımsız olarak incelemelidir.
 Bağımsız QA incelemesi henüz yapılmadı.
 
 Canlı ortam, gerçek Press ve Keycloak yükseltmesi `not_run` durumundadır.
