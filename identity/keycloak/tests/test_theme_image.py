@@ -89,7 +89,13 @@ class ThemeImageFileTest(unittest.TestCase):
 
 
 FAKE_DOCKER = """#!/bin/sh
+[ -n "$FAKE_DOCKER_LOG" ] && echo "$*" >> "$FAKE_DOCKER_LOG"
 case "$1" in
+  build)
+    while [ $# -gt 0 ]; do
+      [ "$1" = "--iidfile" ] && printf 'sha256:fakeimageid' > "$2"
+      shift
+    done ;;
   create) echo fake-container ;;
   cp) : > "$3" ;;
   run)
@@ -141,6 +147,22 @@ class CheckScriptBehaviourTest(unittest.TestCase):
                 outcome = _run_check(FAKE_UNZIP_LIST="a/B.class", FAKE_UNZIP_EXTRA=extra)
                 self.assertEqual(outcome.returncode, 1, outcome.stderr)
                 self.assertNotIn("ok:", outcome.stdout)
+
+    def test_checks_the_image_it_built_not_a_shared_tag(self):
+        # Two parallel runs share the default tag; the second build could move it under the first run.
+        with tempfile.TemporaryDirectory() as log_dir:
+            log = Path(log_dir) / "docker.log"
+            outcome = _run_check(FAKE_DOCKER_LOG=str(log), FAKE_UNZIP_LIST="META-INF/keycloak-themes.json")
+            self.assertEqual(outcome.returncode, 0, outcome.stderr)
+            calls = log.read_text(encoding="utf-8").splitlines()
+        build = [c for c in calls if c.startswith("build ")]
+        self.assertEqual(len(build), 1)
+        self.assertIn("--iidfile", build[0])
+        later = [c for c in calls if c.split(" ")[0] in ("create", "run")]
+        self.assertTrue(later)
+        for call in later:
+            self.assertIn("sha256:fakeimageid", call)
+            self.assertNotIn("atonota-keycloak-theme-check", call)
 
     def test_fails_when_container_cannot_be_started(self):
         outcome = _run_check(FAKE_TOOL_CODE="125", FAKE_UNZIP_LIST="x")

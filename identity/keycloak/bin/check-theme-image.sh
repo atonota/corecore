@@ -6,12 +6,15 @@ cd "$(dirname "$0")/.."
 TAG="${1:-atonota-keycloak-theme-check}"
 JAR=keycloak-theme-atonota.jar
 
-docker build --target prod -t "$TAG" .
-docker run --rm --entrypoint test "$TAG" -f "/opt/keycloak/providers/$JAR"
-# The archive must hold no Java class (G-152). The check copies it out and lists it on the host.
 WORK="$(mktemp -d)"
-CONTAINER="$(docker create "$TAG")"
-trap 'docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
+CONTAINER=""
+trap '[ -z "$CONTAINER" ] || docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
+# Every later step uses the image ID of this build. A shared tag could move under a parallel run.
+docker build --target prod -t "$TAG" --iidfile "$WORK/image-id" .
+IMAGE="$(cat "$WORK/image-id")"
+docker run --rm --entrypoint test "$IMAGE" -f "/opt/keycloak/providers/$JAR"
+# The archive must hold no Java class (G-152). The check copies it out and lists it on the host.
+CONTAINER="$(docker create "$IMAGE")"
 docker cp "$CONTAINER:/opt/keycloak/providers/$JAR" "$WORK/$JAR"
 # Read the listing first: a failed unzip must stop the script (set -e), not look like "no class".
 LISTING="$(unzip -Z1 "$WORK/$JAR")"
@@ -23,7 +26,7 @@ fi
 # Exit 0 = tool found (fail), 1 = tool missing (good). Any other code means the check itself broke.
 for tool in mvn javac node npm npx; do
   code=0
-  docker run --rm --entrypoint sh "$TAG" -c "command -v $tool" >/dev/null 2>&1 || code=$?
+  docker run --rm --entrypoint sh "$IMAGE" -c "command -v $tool" >/dev/null 2>&1 || code=$?
   case "$code" in
     0) echo "The final image carries a build tool: $tool" >&2; exit 1 ;;
     1) ;;
