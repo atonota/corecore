@@ -9,6 +9,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
+from forbidden_name import git_output
+
 COMMAND = Path(__file__).resolve().parents[1] / "bin" / "ai-readiness"
 GATE = COMMAND.parents[1] / "ai_readiness" / "gate.py"
 SCRATCH = COMMAND.parents[2] / ".pane" / "scratch"
@@ -249,7 +251,7 @@ class GateTests(unittest.TestCase):
         self.scan()
         self.write("apps/frappe/frappe/__init__.py", '__version__ = "16.56.0"\n')
         self.scan()
-        subprocess.run(["git", "-C", str(self.root), "add", "-f", "apps/frappe"], check=True)
+        git_output(self.root, "add", "-f", "apps/frappe")
         self.scan("frappe-tracked")
 
     def test_notification_and_job_log_hooks_fail(self):

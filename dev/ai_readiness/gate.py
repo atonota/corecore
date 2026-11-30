@@ -13,7 +13,14 @@ from pathlib import Path
 
 from contracts import METHOD_PATH, operations
 from dependencies import FRAPPE_VERSION, dependency_checks
-from forbidden_name import find_path_code, match_lines, redact_path, require_git_executable, tracked_findings
+from forbidden_name import (
+    find_path_code,
+    git_output,
+    match_lines,
+    redact_path,
+    require_git_executable,
+    tracked_findings,
+)
 from hook_validation import (
     HOOK_RULES,
     hook_module_write_lines,
@@ -1187,14 +1194,10 @@ def scan(root, commit_base=None, frappe_root=None):
 def tracked_frappe_files(root):
     """Files Git tracks under apps/frappe. The checkout belongs outside the repository."""
     try:
-        listing = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z", "--", "apps/frappe"],
-            check=True,
-            capture_output=True,
-        )
+        listing = git_output(root, "ls-files", "-z", "--", "apps/frappe")
     except (OSError, subprocess.CalledProcessError):
         return []
-    return [name for name in listing.stdout.decode("utf-8", "replace").split("\0") if name][:1]
+    return [name for name in listing.decode("utf-8", "replace").split("\0") if name][:1]
 
 
 def supports_python():
