@@ -232,10 +232,10 @@ Bu parçalar marka işlerinden sonra gelir. Koşulları [AJA-4307](/AJA/issues/A
 4. T4: platform ve dağıtım ortam değişkenleri.
 5. T5: tema, akış adları ve stil adları.
 6. T6: Java paketi ve sağlayıcı kimlikleri.
-7. T7: sunucu yolları, kullanıcıları ve Jenkins adları. Hüseyin Cengiz sunucu tarafını yapar.
+7. T7: sunucu yolları, kullanıcıları ve Jenkins adları. DevOps mühendisi sunucu tarafını yapar.
 8. T8: tarihsel olmayan belge adları.
 
-Eski ad için takma ad yazılmaz. Dayanak, ürünün canlıda olmamasıdır ([AJA-4396](/AJA/issues/AJA-4396)). T5, T6 ve T7 başlamadan Hüseyin Cengiz kurulu ortam olup olmadığını yazar. Kurulu ortam varsa takım önce taşıma adımlarını mimara sunar.
+Eski ad için takma ad yazılmaz. Dayanak, ürünün canlıda olmamasıdır ([AJA-4396](/AJA/issues/AJA-4396)). T5, T6 ve T7 başlamadan DevOps mühendisi kurulu ortam olup olmadığını yazar. Kurulu ortam varsa takım önce taşıma adımlarını mimara sunar.
 
 ## 9. Sınırlar ve riskler
 
