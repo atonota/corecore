@@ -415,6 +415,19 @@ class TestCustomization(IntegrationTestCase):
 		self.assertEqual(response.status_code, 403, response.json)
 		self.assertTrue(frappe.db.exists("Custom Field", doc.name))
 
+	def test_holder_does_not_delete_a_field_with_an_application_setting(self):
+		# Deleting the field would delete the setting an application fixture file wrote for it.
+		name = self.tenant_field()
+		make_property_setter(TARGET, TENANT_FIELD, "label", "CZ Uyg", "Data", validate_fields_for_doctype=False)
+		setter = f"{TARGET}-{TENANT_FIELD}-label"
+		key = (TARGET, TENANT_FIELD, "label")
+		client = self.login()
+		with patch.object(customization, "fixture_keys", return_value=frozenset({key})):
+			response = self.resource(client, "DELETE", "Custom Field", name)
+		self.assertEqual(response.status_code, 403, response.json)
+		self.assertTrue(frappe.db.exists("Custom Field", name))
+		self.assertEqual(self.setter_value(setter), "CZ Uyg")
+
 	def test_field_setting_is_deleted_only_with_its_field(self):
 		self.tenant_field()
 		client = self.login()
