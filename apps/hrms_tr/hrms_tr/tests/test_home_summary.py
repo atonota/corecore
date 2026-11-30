@@ -6,7 +6,7 @@ rejects an open leave with the same rules as `approve_leave`.
 
 The rule tests at the top need no site. The request tests go through the WSGI application of
 Frappe with a real session and need a test site with HRMS TR and platform_core installed:
-`backend/dev/bin/test hrms_tr --module hrms_tr.tests.test_home_summary`.
+`dev/bin/test hrms_tr --module hrms_tr.tests.test_home_summary`.
 All people, companies and records are made up.
 """
 
@@ -39,7 +39,7 @@ DOCTYPE = "Leave Application"
 REJECT = "/api/method/hrms_tr.api.reject_leave"
 SUMMARY = "/api/method/hrms_tr.api.get_home_summary"
 # Required fields of each part, as `contracts/hrms_tr.openapi.yaml` states them.
-# `backend/dev/hrms/test_contract.py` checks that the contract says the same.
+# `dev/hrms/test_contract.py` checks that the contract says the same.
 SUMMARY_PARTS = {"pending_approvals", "problems", "recent_changes", "counts"}
 PENDING_FIELDS = {
 	"name",
@@ -395,8 +395,11 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 
 		response = self.reject("manager", "open_b", version="2000-01-01 00:00:00.000001")
 
-		self.assertEqual(response.status_code, 417, response.data[:300])
-		self.assertEqual(response.json["exc_type"], "TimestampMismatchError")
+		# The contract's conflict reply: 409, its error name and the latest version (AJA-1751).
+		self.assertEqual(response.status_code, 409, response.data[:300])
+		self.assertEqual(response.json["exc_type"], "VersionConflictError")
+		self.assertEqual(response.json["conflict"]["code"], "VersionConflictError")
+		self.assertEqual(response.json["conflict"]["current_version"], before)
 		self.assertEqual(self.state("open_b"), ("Open", 0))
 		self.assertEqual(self.version("open_b"), before)
 
