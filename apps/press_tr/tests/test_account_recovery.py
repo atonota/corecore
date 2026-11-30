@@ -99,8 +99,13 @@ def _role_opening_fixtures(hooks_source):
 				add_list(fixture_entry)
 	for node in ast.walk(tree):
 		# Any other use (tuple targets, subscripts, reads, imports) cannot be checked.
-		if (_is_fixtures(node) and id(node) not in read) or (
-			isinstance(node, ast.alias) and (node.asname or node.name) == "fixtures"
+		# AJA-4647: a star import, a `.fixtures` attribute or any text holding "fixtures"
+		# (globals(), vars(), setattr() or exec()) can also set fixtures, so it cannot be checked.
+		if (
+			(_is_fixtures(node) and id(node) not in read)
+			or (isinstance(node, ast.alias) and (node.asname or node.name) in {"fixtures", "*"})
+			or (isinstance(node, ast.Attribute) and node.attr == "fixtures")
+			or (isinstance(node, ast.Constant) and isinstance(node.value, str) and "fixtures" in node.value)
 		):
 			entries.append(UNREADABLE)
 	return [name for name in _fixture_names(entries) if name == UNREADABLE or name in ROLE_OPENING_DOCTYPES]
@@ -621,6 +626,27 @@ class ReviewerRoleSetupTest(unittest.TestCase):
 		for source in cases:
 			with self.subTest(source=source):
 				self.assertIn("<unreadable>", _role_opening_fixtures(source))
+
+	def test_fixture_check_refuses_dynamic_and_star_imports(self):
+		# AJA-4647: these uses set fixtures without naming it, so the check cannot read them.
+		cases = (
+			"globals()['fixtures'] = ['Role']\n",
+			"from baska_dosya import *\n",
+			"vars()['fixtures'] = ['Role']\n",
+			"exec(\"fixtures = ['Role']\")\n",
+			"import sys\nsetattr(sys.modules[__name__], 'fixtures', ['Role'])\n",
+			"import sys\nsys.modules[__name__].fixtures = ['Role']\n",
+		)
+		for source in cases:
+			with self.subTest(source=source):
+				self.assertIn("<unreadable>", _role_opening_fixtures(source))
+
+	def test_fixture_check_fails_on_real_hooks_with_dynamic_additions(self):
+		# AJA-4647: the real hooks.py with an unreadable addition at the end must fail the check.
+		hooks_source = (APP / "hooks.py").read_text(encoding="utf-8")
+		for addition in ("globals()['fixtures'] = ['Role']\n", "from press_tr.baska_dosya import *\n"):
+			with self.subTest(addition=addition):
+				self.assertIn("<unreadable>", _role_opening_fixtures(hooks_source + "\n" + addition))
 
 	def test_fixture_check_keeps_harmless_additions(self):
 		source = "fixtures = []\nfixtures.append('Country')\nfixtures += [{'doctype': 'Country'}]\n"
