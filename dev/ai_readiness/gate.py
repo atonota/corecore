@@ -22,6 +22,7 @@ from hook_validation import (
     opaque_hook_lines,
     scheduler_write_lines,
     undeclared_hook_lines,
+    unlisted_import_lines,
 )
 from shellcheck_step import run_shellcheck
 from source import (
@@ -501,6 +502,24 @@ def app_hooks_file(relative):
     return len(parts) == 4 and parts[0] == "apps" and parts[3] == "hooks.py"
 
 
+def app_package_file(relative):
+    """The app package start is apps/<app>/<package>/__init__.py. It runs before <app>.hooks."""
+    parts = (relative or "").split("/")
+    if len(parts) == 5 and parts[2] == "src":
+        del parts[2]
+    return len(parts) == 4 and parts[0] == "apps" and parts[3] == "__init__.py"
+
+
+HOOK_FORM = "Use explicit hook declarations instead of dynamic namespace changes."
+HOOK_IMPORT = "A hooks file and an app package __init__.py may import only __version__ of their own app."
+
+
+def load_time_form_checks(path, dynamic, imported, emit):
+    """Report each line once. An import line names the import rule."""
+    for line in sorted(dynamic | imported):
+        emit(path, line, "hook-dynamic", HOOK_IMPORT if line in imported else HOOK_FORM)
+
+
 def load_time_modules(roots, dependencies):
     """Return the modules that run while the root modules load, through static imports."""
     seen, pending = set(), set(roots) & dependencies.keys()
@@ -515,14 +534,11 @@ def load_time_modules(roots, dependencies):
     return seen
 
 
-def hook_checks(path, tree, bindings, emit, relative=None):
+def hook_checks(path, tree, bindings, emit, relative=None, imported=frozenset()):
     dynamic = opaque_hook_lines(tree)
     if app_hooks_file(relative):
         dynamic |= undeclared_hook_lines(tree)
-    for line in sorted(dynamic):
-        emit(
-            path, line, "hook-dynamic", "Use explicit hook declarations instead of dynamic namespace changes."
-        )
+    load_time_form_checks(path, dynamic, imported, emit)
     for name, line in invalid_hook_uses(tree):
         emit(path, line, HOOK_RULES[name], f"{name} must use one direct top-level assignment.")
 
@@ -1019,14 +1035,20 @@ def scan(root, commit_base=None, frappe_root=None):
         provider_checks(path, tree, package, aliases, bindings, providers, emit)
         sources[module] = path, source, tree, aliases, bindings, package
         relative = path.relative_to(root).as_posix()
+        imported = frozenset()
         if app_hooks_file(relative):
             # The app package starts before its hooks module. Both are load-time roots.
             hook_roots.update({module, module.rpartition(".")[0]})
-        else:
+            imported = frozenset(unlisted_import_lines(tree, package, module.rpartition(".")[0]))
+        elif app_package_file(relative):
+            load_time_form_checks(
+                path, undeclared_hook_lines(tree), unlisted_import_lines(tree, package, module), emit
+            )
+        if not app_hooks_file(relative):
             for line in sorted(scheduler_write_lines(tree)):
                 emit(path, line, "scheduler", "Scheduler registration is forbidden.")
         if hooks_file(path):
-            hook_tools, hook_overrides = hook_checks(path, tree, bindings, emit, relative)
+            hook_tools, hook_overrides = hook_checks(path, tree, bindings, emit, relative, imported)
             registered.update(hook_tools)
             for public, candidates in hook_overrides.items():
                 overrides[public] = candidates[-1]
@@ -1075,7 +1097,8 @@ def scan(root, commit_base=None, frappe_root=None):
     }
     for module in sorted(load_time_modules(hook_roots, dependencies)):
         path, _, tree = sources[module][:3]
-        if app_hooks_file(path.relative_to(root).as_posix()):
+        relative = path.relative_to(root).as_posix()
+        if app_hooks_file(relative) or app_package_file(relative):
             continue
         for line in sorted(load_time_write_lines(tree)):
             emit(path, line, "hook-dynamic", "A module that loads with app hooks cannot change a namespace.")

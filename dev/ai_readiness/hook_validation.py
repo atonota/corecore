@@ -2,6 +2,8 @@
 
 import ast
 
+from source import imports
+
 HOOK_RULES = {
     "ai_tools": "sql",
     "override_whitelisted_methods": "endpoint",
@@ -152,8 +154,27 @@ def undeclared_hook_lines(tree):
     }
 
 
-# AJA-4024: a hooks file may import app modules. Such a module runs while Frappe loads the hooks,
-# so it may not change a module namespace either.
+# AJA-4067: a load-time file imports no module. Load-time files are the app hooks file and the app
+# package __init__.py, which runs first. Scanning the imported modules for forbidden forms kept
+# missing new ones (a hook name built from parts, caller frame globals), so the import itself is
+# the finding. The one named exception is __version__ of the app's own package, the form the
+# Frappe app template writes: `from . import __version__ as app_version`.
+VERSION_NAME = "__version__"
+
+
+def unlisted_import_lines(tree, package, owner):
+    """Import lines of a load-time file that name anything but the owner package __version__."""
+    allowed = {f"{owner}.{VERSION_NAME}"}
+    return {
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        or isinstance(node, ast.ImportFrom)
+        and {name for _, name in imports(node, package)} != allowed
+    }
+
+
+# AJA-4024: a module that still loads with the hooks may not change a module namespace either.
 CODE_CALLS = {"exec", "eval"}
 
 

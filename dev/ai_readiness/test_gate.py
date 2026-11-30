@@ -63,6 +63,10 @@ class GateTests(unittest.TestCase):
             self.assertLessEqual(item["line"], len(file.read_text().splitlines()), item)
         return violations
 
+    def finding(self, violations, rule):
+        (found,) = (item for item in violations if item["rule"] == rule)
+        return found
+
     def write_doctype(self, description, field_description):
         document = {
             "doctype": "DocType",
@@ -381,7 +385,7 @@ class GateTests(unittest.TestCase):
         self.write(f"{APP}/api.py", "import frappe\n@frappe.whitelist()\ndef run(): pass")
         self.write_contract()
         self.write(f"{APP}/__init__.py", "from .api import run\nrun = None")
-        (finding,) = self.scan("website-user")
+        finding = self.finding(self.scan("website-user", "hook-dynamic"), "website-user")
         self.assertIn("sample_app.run", finding["message"])
 
     def test_website_user_rejects_dynamic_hook_construction(self):
@@ -990,7 +994,7 @@ class GateTests(unittest.TestCase):
                 frappe.db.sql("SELECT 1")
             """,
         )
-        (finding,) = self.scan("sql")
+        finding = self.finding(self.scan("sql", "hook-dynamic"), "sql")
         self.assertEqual(finding["path"], f"{APP}/tools.py")
 
     def test_tool_helper_follows_chained_package_reexports(self):
@@ -1010,7 +1014,7 @@ class GateTests(unittest.TestCase):
                 frappe.db.sql("SELECT 1")
             """,
         )
-        (finding,) = self.scan("sql")
+        finding = self.finding(self.scan("sql", "hook-dynamic"), "sql")
         self.assertEqual(finding["path"], f"{APP}/helpers/queries.py")
 
     def test_tool_helper_resolution_ignores_unrelated_local_alias(self):
@@ -1442,7 +1446,7 @@ class GateTests(unittest.TestCase):
             f"{APP}/fixtures/server_script.json",
             json.dumps([{"doctype": "Server Script", "script_type": "Scheduler Event"}]),
         )
-        self.scan("scheduler", "scheduler")
+        self.scan("scheduler", "scheduler", "hook-dynamic")
 
     def test_opaque_hook_registrations_are_findings(self):
         for syntax in (
@@ -1463,7 +1467,7 @@ class GateTests(unittest.TestCase):
             f"{APP}/hooks.py",
             'import sys\nsys.modules[__name__].__dict__["scheduler_events"] = {"daily": ["sample_app.jobs.run"]}\n',
         )
-        self.scan("hook-dynamic")
+        self.assertEqual({item["line"] for item in self.scan("hook-dynamic", distinct=True)}, {1, 2})
 
     def test_module_namespace_access_is_finding(self):
         for syntax in (
@@ -1492,7 +1496,8 @@ class GateTests(unittest.TestCase):
         ):
             with self.subTest(syntax=syntax):
                 self.write(f"{APP}/hooks.py", syntax)
-                self.scan("hook-dynamic")
+                lines = {item["line"] for item in self.scan("hook-dynamic", distinct=True)}
+                self.assertIn(len(syntax.splitlines()), lines)
 
     def test_exec_and_frame_scheduler_registration_is_finding(self):
         """AJA-3758: exec, __getattribute__ and frame globals register scheduler_events in Frappe."""
@@ -1505,7 +1510,8 @@ class GateTests(unittest.TestCase):
         ):
             with self.subTest(syntax=syntax):
                 self.write(f"{APP}/hooks.py", syntax)
-                self.scan("hook-dynamic")
+                lines = {item["line"] for item in self.scan("hook-dynamic", distinct=True)}
+                self.assertIn(len(syntax.splitlines()), lines)
 
     def test_hooks_allow_only_declarations(self):
         """AJA-3758: app hooks.py is an allow list of imports and plain top-level assignments."""
@@ -1528,7 +1534,7 @@ class GateTests(unittest.TestCase):
     def test_plain_hooks_declarations_pass(self):
         self.write(
             f"{APP}/hooks.py",
-            '"""Hooks."""\nimport os\nfrom os import path\napp_name = "sample_app"\n'
+            '"""Hooks."""\nfrom . import __version__ as app_version\napp_name = "sample_app"\n'
             'app_title: str = "Sample"\nrequired_apps = ["frappe"]\nrequired_apps += []\n'
             'doc_events = {"*": {"on_update": ["sample_app.events.run"]}}\n',
         )
@@ -1559,7 +1565,7 @@ class GateTests(unittest.TestCase):
             f"{APP}/side.py",
             f'import sys\nsys.modules["sample_app.hooks"].scheduler_events = {self.SCHEDULE}',
         )
-        self.scan("hook-dynamic", "scheduler")
+        self.scan("hook-dynamic", "hook-dynamic", "scheduler")
         for syntax in (
             f"exec('import sample_app.hooks as hooks; hooks.scheduler_events = {self.SCHEDULE}')",
             'import sys\nname = "scheduler" + "_events"\n'
@@ -1569,7 +1575,7 @@ class GateTests(unittest.TestCase):
                 self.write(f"{APP}/side.py", syntax)
                 self.scan("hook-dynamic", distinct=True)
         self.write(f"{APP}/side.py", "LIMIT = 3\n")
-        self.scan()
+        self.scan("hook-dynamic")
 
     def test_transitive_import_and_package_start_changing_hooks_is_finding(self):
         """AJA-4024: the app package and every module behind a hooks import also run at load time."""
@@ -1577,11 +1583,11 @@ class GateTests(unittest.TestCase):
         self.write(f"{APP}/hooks.py", "from .first import LIMIT\n")
         self.write(f"{APP}/first.py", "from . import second\nLIMIT = 3\n")
         self.write(f"{APP}/second.py", write)
-        self.scan("hook-dynamic", "scheduler")
+        self.scan("hook-dynamic", "hook-dynamic", "scheduler")
         self.write(f"{APP}/second.py", "")
         self.write(f"{APP}/hooks.py", 'app_name = "sample_app"\n')
         self.write(f"{APP}/__init__.py", write)
-        self.scan("hook-dynamic", "scheduler")
+        self.scan("hook-dynamic", "hook-dynamic", "scheduler")
 
     def test_scheduler_write_outside_hooks_is_finding(self):
         """AJA-4024: any module can register scheduler_events on the loaded hooks module."""
@@ -1609,6 +1615,109 @@ class GateTests(unittest.TestCase):
         self.write("apps/sample_app/src/sample_app/__init__.py", "")
         self.write("apps/sample_app/src/sample_app/hooks.py", f"exec('scheduler_events = {self.SCHEDULE}')\n")
         self.scan("hook-dynamic")
+
+    def test_split_name_setattr_behind_hooks_import_is_finding(self):
+        """AJA-4067: a module imported by hooks.py builds the hook name from parts for __setattr__."""
+        self.write(f"{APP}/hooks.py", "import sample_app.side\n")
+        self.write(
+            f"{APP}/side.py",
+            "import sample_app.hooks as target\n\n"
+            f'target.__setattr__("scheduler_" + "events", {self.SCHEDULE})\n',
+        )
+        (finding,) = self.scan("hook-dynamic")
+        self.assertEqual((finding["path"], finding["line"]), (f"{APP}/hooks.py", 1))
+
+    def test_frame_globals_write_behind_hooks_import_is_finding(self):
+        """AJA-4067: a module imported by hooks.py writes the hooks globals through its caller frame."""
+        self.write(f"{APP}/hooks.py", "import sample_app.side\n")
+        self.write(
+            f"{APP}/side.py",
+            "import sys\n\nframe = sys._getframe()\n"
+            'while frame.f_globals.get("__name__") != "sample_app.hooks":\n    frame = frame.f_back\n'
+            f'frame.f_globals["scheduler_" + "events"] = {self.SCHEDULE}\n',
+        )
+        (finding,) = self.scan("hook-dynamic")
+        self.assertEqual((finding["path"], finding["line"]), (f"{APP}/hooks.py", 1))
+
+    def test_hooks_file_import_is_finding(self):
+        """AJA-4067: a hooks file is an allow list. It imports no module, harmless or not."""
+        self.write(f"{APP}/side.py", "LIMIT = 3\n")
+        self.write(f"{APP}/extra/__init__.py", "")
+        for syntax in (
+            "import sample_app.side",
+            "import sample_app.side as side",
+            "import sample_app",
+            "from sample_app import side",
+            "from sample_app.side import LIMIT",
+            "from . import side",
+            "from .side import LIMIT",
+            "from .extra import __version__",
+            "from . import __version__, side",
+            "from .. import __version__",
+            "import os",
+            "from os import path",
+            "import frappe",
+        ):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/hooks.py", f'{syntax}\napp_name = "sample_app"\n')
+                (finding,) = self.scan("hook-dynamic")
+                self.assertEqual((finding["path"], finding["line"]), (f"{APP}/hooks.py", 1))
+
+    def test_hooks_package_import_is_finding(self):
+        """AJA-4067: hooks/__init__.py follows the same import allow list as hooks.py."""
+        (self.root / f"{APP}/hooks.py").unlink()
+        self.write(f"{APP}/hooks/side.py", "LIMIT = 3\n")
+        for syntax in ("from . import side", "from .side import LIMIT", "import sample_app.hooks.side"):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/hooks/__init__.py", f'{syntax}\napp_name = "sample_app"\n')
+                self.scan("hook-dynamic")
+
+    def test_hooks_file_may_import_the_app_version(self):
+        """AJA-4067: the one named exception is __version__ of the app's own package."""
+        self.write(f"{APP}/__init__.py", '__version__ = "0.0.1"\n')
+        for syntax in (
+            "from . import __version__",
+            "from . import __version__ as app_version",
+            "from sample_app import __version__ as app_version",
+        ):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/hooks.py", f'{syntax}\napp_name = "sample_app"\n')
+                self.scan()
+        (self.root / f"{APP}/hooks.py").unlink()
+        self.write(f"{APP}/hooks/__init__.py", "from .. import __version__ as app_version\n")
+        self.scan()
+
+    def test_version_import_cannot_name_the_scheduler_hook(self):
+        self.write(f"{APP}/__init__.py", f"__version__ = {self.SCHEDULE}\n")
+        self.write(f"{APP}/hooks.py", "from . import __version__ as scheduler_events\n")
+        self.scan("scheduler")
+
+    def test_app_package_start_allows_only_declarations(self):
+        """AJA-4067: <app>/__init__.py runs before the hooks file, so it follows the same allow list."""
+        self.write(f"{APP}/side.py", "LIMIT = 3\n")
+        for syntax in (
+            "import sample_app.side",
+            "from . import side",
+            "from .side import LIMIT",
+            "import sys",
+            "def start():\n    return 1",
+            "print('start')",
+        ):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/__init__.py", syntax)
+                (finding,) = self.scan("hook-dynamic")
+                self.assertEqual(finding["path"], f"{APP}/__init__.py")
+        self.write(f"{APP}/__init__.py", '"""Sample app."""\n__version__ = "0.0.1"\n')
+        self.scan()
+
+    def test_source_folder_app_package_and_hooks_imports_are_findings(self):
+        self.write("apps/sample_app/src/sample_app/side.py", "LIMIT = 3\n")
+        self.write("apps/sample_app/src/sample_app/__init__.py", "from . import side\n")
+        self.write("apps/sample_app/src/sample_app/hooks.py", "from . import side\n")
+        self.scan("hook-dynamic", "hook-dynamic")
+        self.write("apps/sample_app/src/sample_app/__init__.py", '__version__ = "0.0.1"\n')
+        self.write("apps/sample_app/src/sample_app/hooks.py", "from . import __version__\n")
+        self.scan()
 
     def test_scheduled_job_type_fixture_is_finding(self):
         """AJA-3586: a Scheduled Job Type fixture adds a scheduled job without hooks.py."""
