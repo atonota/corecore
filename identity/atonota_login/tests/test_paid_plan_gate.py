@@ -275,6 +275,15 @@ class PlanFileTest(unittest.TestCase):
             with self.assertRaises(plans.PlanError):
                 plans.load_plans(path)
 
+    def test_5i_a_plan_file_nested_too_deep_is_a_plan_error(self):
+        # The JSON reader gives RecursionError here, not ValueError (ProPR review of PR 63).
+        depth = 100_000
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "plans.json"
+            path.write_text("[" * depth + "]" * depth, encoding="utf-8")
+            with self.assertRaises(plans.PlanError):
+                plans.load_plans(path)
+
 
 if __name__ == "__main__":
     unittest.main()

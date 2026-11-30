@@ -49,5 +49,15 @@ class PaidPlanContractPriceTests(unittest.TestCase):
                 self.assertIsNone(amount.search(line), "the contract repeats a plan price")
 
 
+class PaidPlanContractConflictTests(unittest.TestCase):
+    def test_contract_names_both_409_reasons(self):
+        # The endpoint answers 409 for two reasons. A client must tell them apart (ProPR review of PR 63).
+        section = paid_plan_section()
+        conflict = section[section.index('        "409":'):]
+        for exc_type in ("BillingNotConnected", "PendingWrites"):
+            with self.subTest(exc_type=exc_type):
+                self.assertIn(f"`{exc_type}`", conflict)
+
+
 if __name__ == "__main__":
     unittest.main()
