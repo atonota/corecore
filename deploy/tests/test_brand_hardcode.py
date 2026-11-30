@@ -215,7 +215,7 @@ OLD_PRODUCT_NAME = " ".join(("AtonotA", "Login"))
 
 
 class ProductNameDecisionTests(unittest.TestCase):
-    """The owner's brand decision (AJA-4292): the product is named idp pass."""
+    """The owner's brand decision (AJA-4292) sets a new product name."""
 
     @classmethod
     def setUpClass(cls):
