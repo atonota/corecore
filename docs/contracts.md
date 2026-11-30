@@ -23,6 +23,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 
 “Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
 
@@ -56,6 +57,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `site-tenant1-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `identity-sync` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
+| `press-invite-preview` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `agent-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `mobile-app` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | `ATONOTA_MOBILE_REDIRECT_URI` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
@@ -70,6 +72,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 - Yeni kiracı için aynı biçimi kullanın. Örneğin `site-kiraci2` yazın.
 - Her kiracının iki istemcisi vardır. `site-<kiracı>` yalnız tarayıcı girişi içindir. Servis hesabı kapalıdır ve isteğe bağlı servis kapsamı taşımaz. `site-<kiracı>-service` yalnız servis hesabıdır. Tarayıcı akışı kapalıdır. Kiracının iki istemcisi içinde `aud-identity-sync` kapsamını yalnız servis istemcisi isteyebilir. Böylece tarayıcı girişi servis hedefli belirteç alamaz. Press'teki `press` ve `press-service` ayrımı da böyledir.
 - `site-ops` operasyon sitesinin istemcisidir (G-77). Çalışan oturum sınırlarını kullanır: 1 saat boşta kalma ve 24 saat toplam süre.
+- `press-invite-preview` Press'in davet önizleme istemcisidir (AJA-3546). Press davet önizlemesini bu istemciyle ister. Hesap silme isteği `press-service` ile kalır. identity-sync bir istemciyi tek listeye koyar. Bu yüzden Press'in iki ayrı servis istemcisi vardır. İstemcinin tarayıcı akışı kapalıdır. Tek hedef kapsamı `aud-identity-sync` olur.
 - `agent-service` yapay zekâ aracı servisinin istemcisidir (G-77, G-148). Kiracı ayarındaki `ai_agent_audience` değeri bu adı taşır. İstemcinin tarayıcı akışı ve isteğe bağlı hedef kapsamı yoktur.
 - `ops-bff` bu turda yoktur.
 
@@ -81,7 +84,7 @@ Hedef kapsamı, belirtece tek bir `aud` değeri ekleyen isteğe bağlı kapsamd�
 | --- | --- | --- |
 | `aud-site-tenant1` | `site-tenant1` | `identity-sync`, `press-service`, `mobile-app` |
 | `aud-press` | `press` | `identity-sync` |
-| `aud-identity-sync` | `identity-sync` | Kiracı sitelerinin servis istemcileri ve `press-service`. Örnek: `site-tenant1-service` |
+| `aud-identity-sync` | `identity-sync` | Kiracı sitelerinin servis istemcileri, `press-service` ve `press-invite-preview`. Örnek: `site-tenant1-service` |
 
 - Bu kapsamlar varsayılan değildir. İstekte `scope` ile istenir.
 - Servisler her uygulama isteği için tek hedef kapsamı ister. Keycloak birleşik kapsam isteğinde birden çok hedef verebilir. Alıcı, birden çok hedef taşıyan belirteci `wrong_audience` ile reddeder. Ayrı yönetim belirteci aşağıdaki kurala uyar.
@@ -546,6 +549,31 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
 | `hrms_tr_retention_days` | Ayar verilmez | Hukuk sorumlusu süreyi gün olarak belirler. |
 
+### Parola ve oturum ayarları (G-43)
+
+`platform_core` kurulumda ve her `migrate` işleminde şu `System Settings` değerlerini yazar. Kaynak `platform_core/identity/session_policy.py` dosyasıdır.
+
+| Alan | Değer | Anlamı |
+| --- | --- | --- |
+| `session_expiry` | `01:00` | Oturum 1 saat boşta kalınca biter. |
+| `enable_password_policy` | `1` | Parola kuralı açıktır. |
+| `minimum_password_score` | `3` | Parola puanı en az 3 olur. |
+| `allow_consecutive_login_attempts` | `5` | Art arda 5 hatalı giriş hesabı kilitler. |
+| `allow_login_after_fail` | `300` | Kilit 300 saniye sürer. |
+| `logout_on_password_reset` | `1` | Parola sıfırlanınca açık oturumlar kapanır. |
+| `reset_password_link_expiry_duration` | `900` | Sıfırlama bağlantısı 900 saniye geçerlidir. |
+| `password_reset_limit` | `3` | Bir saatte en çok 3 sıfırlama isteği kabul edilir. |
+| `document_share_key_expiry` | `7` | Belge paylaşım anahtarı 7 gün geçerlidir. |
+
+- Bu değerler izin verilen en zayıf değerlerdir. Yönetici daha zayıf bir değer yazarsa sonraki `migrate` G-43 değerini geri yazar.
+- Yönetici daha sıkı bir değer yazarsa `migrate` o değeri korur. Örneğin parola puanı 4 olarak kalır.
+- Sıfır değeri sınırı kapatır. Bu yüzden `migrate` sıfırı da G-43 değeriyle değiştirir.
+- `session_expiry`, `enable_password_policy` ve `logout_on_password_reset` tam değerdir. Karar notu `docs/decisions/0021-g43-settings-floor.md` dosyasıdır.
+- Oturum girişten 24 saat sonra biter. Kullanıcı o sırada etkin olsa da oturum biter.
+- Frappe'de toplam süre için ayar yoktur. Sınırı `platform_core` her istekte denetler.
+- Oturum 24 saat sınırıyla biterse kullanıcı Keycloak'ta yeniden giriş yapar. Açık Keycloak çerezi bu adımı atlatmaz.
+- Süreler Keycloak'taki kiracı istemcilerinin süreleriyle aynıdır. Bunu `identity/keycloak/tests/test_frappe_session_alignment.py` testi denetler.
+
 ### Kişisel veri silme yolları
 
 Aşağıdaki tablo, HRMS TR kayıtlarında kişisel verinin nasıl silindiğini gösterir.
@@ -824,6 +852,39 @@ Parça metni yalnız iş sürerken tutulur. Bekleyen metin için iki süre sın�
 | `platform_core.api.model.start_file_job` | POST | İşin sahibi ya da yönetici | Planlanmış işin parçalarını kuyruğa koyar. Her parça ücretli olabilir. |
 | `platform_core.api.model.retry_file_chunk` | POST | İşin sahibi ya da yönetici | Başarısız tek parçayı yeniden kuyruğa koyar. |
 
+
+### AJA-84 kullanım özeti ve konuşma bağı
+
+Yönetici `platform_core.api.model.usage_summary` ucuna POST isteği gönderir.
+Uç insan oturumu ister. "PLT AI Manager" ve "System Manager" rolleri kullanabilir.
+Özet, mevcut ayın başından isteğin başladığı ana kadar olan kayıtları kapsar.
+Kaynak aynı sitenin "PLT AI Usage Log" kayıtlarıdır.
+Sistem yöneticinin kayıt izinlerini uygular. Özet yalnız okunabilen kayıtları toplar.
+
+- `team`, yöneticinin okuyabildiği kayıtların toplamıdır. Bu alan çoklu site toplamı değildir.
+- `users`, tüketimi kullanıcıya göre ayırır.
+- `accounts`, tüketimi sağlayıcı hesabına göre ayırır.
+- Her grup para birimini ayrı tutar. Tutarlar ondalık metin olarak döner.
+- `cost`, doğrulanmış ücrettir. `reserved_cost`, henüz kapanmayan ayrılmış tutardır.
+- `cost_unknown`, ücreti bilinmeyen çağrı sayısıdır. Ayrılan tutar doğrulanmış ücrete eklenmez.
+- `usage_unknown`, kullanım miktarı bilinmeyen çağrı sayısıdır.
+- Özet mesaj içeriğini ve gizli bağlantı değerlerini döndürmez.
+
+Kullanım kaydı, `Mcp-Conversation-Id` başlığının SHA-256 özetini `session_id` alanında tutar.
+SHA-256, metinden sabit uzunlukta bir iz üretir. Ham başlık saklanmaz.
+Başlık yoksa alan boş kalır. Alan Keycloak oturum kimliği değildir.
+Araç ve onay günlüğü aynı izi kullanır. İz, kimlik veya yetki kanıtı değildir.
+Birleştiren tüketici site ve kullanıcı sınırını da korumalıdır.
+Eski kullanım kayıtlarının boş alanları geriye dönük doldurulmaz.
+
+Konuşma içeriği için kayıt deposu yoktur. Bu yüzden 90 günlük saklama kanıtı açık kalır.
+Araç günlüğünün varsayılan saklaması 365 gündür. Kullanım günlüğünün süresi sabit 365 gündür.
+Onay önerisinin mevcut 30 günlük süresi değişmez.
+
+Gönderilmediği kanıtlı süre aşımı ayrılan krediyi serbest bırakır.
+Gönderilmiş olabilecek çağrı `unknown` kalır. Yönetici gerçek ücreti doğrulayana kadar tutar korunur.
+Aynı kullanım kaydının tekrar kapanması ikinci ücret oluşturmaz.
+Yeni bir HTTP isteği ayrı çağrıdır. Bu uç istek tekrarını tek çağrıya indirmez.
 ## 12. Uygulama modülü listesi (G-103)
 
 Arayüz, siteye kurulu uygulamaları girişten sonra bu adresten okur.
