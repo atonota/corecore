@@ -34,32 +34,76 @@ ROLE_OPENING_DOCTYPES = frozenset(
 )
 
 
+UNREADABLE = "<unreadable>"
+
+
+def _fixture_names(entries):
+	"""Return the DocType names of fixture entries. A name or a "dt" or "doctype" key is read."""
+	names = set()
+	for entry in entries:
+		name = entry if isinstance(entry, str) else None
+		if isinstance(entry, dict):
+			name = entry.get("dt") or entry.get("doctype")
+		names.add(name if isinstance(name, str) else UNREADABLE)
+	return names
+
+
+def _literal(node):
+	try:
+		return ast.literal_eval(node)
+	except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+		return UNREADABLE
+
+
+def _is_fixtures(node):
+	return isinstance(node, ast.Name) and node.id == "fixtures"
+
+
 def _role_opening_fixtures(hooks_source):
 	"""Return the fixture DocTypes in a hooks.py source that can open a role or give a permission.
 
-	A fixture entry that cannot be read as a literal is reported as "<unreadable>".
+	Every place that sets or changes `fixtures` is read: assignments (also inside if or try blocks),
+	annotated and augmented assignments, and append, extend and insert calls.
+	Any use that cannot be read as a literal is reported as "<unreadable>".
 	"""
-	for node in ast.parse(hooks_source).body:
-		if isinstance(node, ast.Assign) and any(
-			isinstance(target, ast.Name) and target.id == "fixtures" for target in node.targets
+	entries = []
+	read = set()  # ids of the `fixtures` names that were read as a literal
+
+	def add_list(value):
+		entries.extend(value if isinstance(value, (list, tuple)) else [UNREADABLE])
+
+	tree = ast.parse(hooks_source)
+	for node in ast.walk(tree):
+		if isinstance(node, ast.Assign) and any(_is_fixtures(target) for target in node.targets):
+			read.update(id(target) for target in node.targets if _is_fixtures(target))
+			add_list(_literal(node.value))
+		elif isinstance(node, (ast.AnnAssign, ast.AugAssign)) and _is_fixtures(node.target):
+			if isinstance(node, ast.AugAssign) and not isinstance(node.op, ast.Add):
+				continue
+			read.add(id(node.target))
+			if node.value is not None:
+				add_list(_literal(node.value))
+		elif (
+			isinstance(node, ast.Call)
+			and isinstance(node.func, ast.Attribute)
+			and _is_fixtures(node.func.value)
 		):
-			break
-	else:
-		return []
-	try:
-		entries = ast.literal_eval(node.value)
-	except ValueError:
-		return ["<unreadable>"]
-	found = []
-	for entry in entries if isinstance(entries, (list, tuple)) else [None]:
-		doctype = entry if isinstance(entry, str) else None
-		if isinstance(entry, dict):
-			doctype = entry.get("dt") or entry.get("doctype")
-		if not isinstance(doctype, str):
-			found.append("<unreadable>")
-		elif doctype in ROLE_OPENING_DOCTYPES:
-			found.append(doctype)
-	return found
+			arguments = {"append": 1, "extend": 1, "insert": 2}.get(node.func.attr)
+			if arguments is None or len(node.args) != arguments or node.keywords:
+				continue
+			value = _literal(node.args[-1])
+			read.add(id(node.func.value))
+			if node.func.attr == "append":
+				entries.append(value)
+			else:
+				add_list(value)
+	for node in ast.walk(tree):
+		# Any other use (tuple targets, subscripts, reads, imports) cannot be checked.
+		if (_is_fixtures(node) and id(node) not in read) or (
+			isinstance(node, ast.alias) and (node.asname or node.name) == "fixtures"
+		):
+			entries.append(UNREADABLE)
+	return [name for name in _fixture_names(entries) if name == UNREADABLE or name in ROLE_OPENING_DOCTYPES]
 
 
 def _framework(
@@ -549,6 +593,39 @@ class ReviewerRoleSetupTest(unittest.TestCase):
 		self.assertEqual([], _role_opening_fixtures(source))
 		self.assertEqual([], _role_opening_fixtures("app_name = 'press_tr'\n"))
 
+	def test_fixture_check_catches_roles_added_later(self):
+		# AJA-4634: a role fixture added after the first assignment must still fail the check.
+		cases = {
+			"second assignment": "fixtures = [{'dt': 'Site Config Key'}]\nfixtures = [{'dt': 'Role'}]\n",
+			"augmented assignment": "fixtures = []\nfixtures += [{'dt': 'Role'}]\n",
+			"append": "fixtures = []\nfixtures.append('Role')\n",
+			"extend": "fixtures = []\nfixtures.extend(['Has Role'])\n",
+			"insert": "fixtures = []\nfixtures.insert(0, {'doctype': 'Custom DocPerm'})\n",
+			"inside if": "fixtures = []\nif True:\n\tfixtures = ['Role']\n",
+			"annotated assignment": "fixtures: list = ['Role']\n",
+		}
+		for name, source in cases.items():
+			with self.subTest(case=name):
+				self.assertTrue(_role_opening_fixtures(source), name)
+
+	def test_fixture_check_refuses_every_use_it_cannot_read(self):
+		cases = (
+			"fixtures = []\nfixtures.append(make())\n",
+			"fixtures = []\nfixtures += more()\n",
+			"fixtures = []\nfixtures.sort()\n",
+			"fixtures = []\nfixtures[0] = 'Role'\n",
+			"fixtures = []\nfixtures = fixtures + extra\n",
+			"from elsewhere import fixtures\n",
+			"fixtures, other = [], []\n",
+		)
+		for source in cases:
+			with self.subTest(source=source):
+				self.assertIn("<unreadable>", _role_opening_fixtures(source))
+
+	def test_fixture_check_keeps_harmless_additions(self):
+		source = "fixtures = []\nfixtures.append('Country')\nfixtures += [{'doctype': 'Country'}]\n"
+		self.assertEqual([], _role_opening_fixtures(source))
+
 	def test_fixture_check_refuses_fixtures_it_cannot_read(self):
 		# A computed list cannot be checked, so the check treats it as a role fixture.
 		self.assertEqual(["<unreadable>"], _role_opening_fixtures("fixtures = build_fixtures()\n"))
@@ -556,7 +633,12 @@ class ReviewerRoleSetupTest(unittest.TestCase):
 
 	def test_site_config_key_fixture_is_kept(self):
 		fixtures = ast.literal_eval(self._hooks()["fixtures"])
-		self.assertIn("Site Config Key", {entry["dt"] for entry in fixtures})
+		self.assertIn("Site Config Key", _fixture_names(fixtures))
+
+	def test_fixture_names_read_plain_and_doctype_entries(self):
+		# AJA-4634: a harmless fixture in any accepted form must not break this check.
+		fixtures = ["Country", {"doctype": "Language"}, {"dt": "Site Config Key"}]
+		self.assertEqual({"Country", "Language", "Site Config Key"}, _fixture_names(fixtures))
 
 	def test_setup_step_runs_after_install_and_migrate(self):
 		hooks = self._hooks()
