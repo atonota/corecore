@@ -41,12 +41,12 @@ Bu akış AJA-1548 kararından gelir. Her iş şu 7 adımla ilerler:
 
 ## Birleştirme kuralı
 
-Bu bölüm `kurallar.md` 1.0.2 sürümünden gelir. Kural dosyası `/Users/w6x/Documents/metaops/birlestirme/kurallar.md` yolundadır. Kullanıcı kuralları 29 Kasım 2026 Pazar günü onayladı.
+Bu bölüm `kurallar.md` 1.0.2 sürümünden gelir. Kural dosyası metaops deposunda `birlestirme/kurallar.md` yolundadır. Aşağıdaki `<metaops>`, bu deponun yerel klasörüdür. Kullanıcı kuralları 29 Kasım 2026 Pazar günü onayladı.
 
 Yalnız Committer birleştirir. Committer karar betiğinin yazdığı komutu aynen çalıştırır. Betiği şu komutla çalıştırın:
 
 ```bash
-python3 -I /Users/w6x/Documents/metaops/birlestirme/pr_karar.py <sahip/depo> --pr <numara>
+python3 -I <metaops>/birlestirme/pr_karar.py <sahip/depo> --pr <numara>
 ```
 
 - Betik "gh ile birleştir" derse Committer betiğin yazdığı `gh` komutunu çalıştırır.
