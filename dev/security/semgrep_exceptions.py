@@ -49,9 +49,9 @@ def source_digest(root, scope, files=None):
     return digest.hexdigest()
 
 
-def review_path(value):
-    path = Path(value)
-    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != value:
+def review_path(raw_path):
+    path = Path(raw_path)
+    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != raw_path:
         raise ValueError("Invalid Semgrep review path.")
     return path
 
