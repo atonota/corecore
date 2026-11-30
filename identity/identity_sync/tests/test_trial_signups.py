@@ -226,9 +226,9 @@ class TrialConfigTest(unittest.TestCase):
 
     def test_link_lifespan_is_bounded(self) -> None:
         self.assertEqual(load_settings({**self.ENV, "IDENTITY_SYNC_TRIAL_LINK_LIFESPAN": "900"}).trial_link_lifespan, 900)
-        for value in ("0", "-5", "43201", "bir saat"):
-            with self.subTest(value=value), self.assertRaises(ConfigError):
-                load_settings({**self.ENV, "IDENTITY_SYNC_TRIAL_LINK_LIFESPAN": value})
+        for lifespan in ("0", "-5", "43201", "bir saat"):
+            with self.subTest(lifespan=lifespan), self.assertRaises(ConfigError):
+                load_settings({**self.ENV, "IDENTITY_SYNC_TRIAL_LINK_LIFESPAN": lifespan})
 
     def test_redirect_must_be_a_url(self) -> None:
         settings = load_settings({**self.ENV, "IDENTITY_SYNC_TRIAL_REDIRECT_URI": "https://press.example.test/trial/devam/"})

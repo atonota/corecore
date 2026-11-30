@@ -67,8 +67,8 @@ class FakeCache:
 	def expire(self, key, seconds):
 		self.expiry[key] = seconds
 
-	def setex(self, key, seconds, value):
-		self.values[key] = value
+	def setex(self, key, seconds, stored):
+		self.values[key] = stored
 		self.expiry[key] = seconds
 
 	def get(self, key):
@@ -102,7 +102,7 @@ def _facade(form=None, *, conf=None):
 	facade.request = None
 	facade.__version__ = frappe.__version__
 	facade.utils.now_datetime.return_value = NOW
-	facade.utils.add_to_date.side_effect = lambda value, **delta: value + datetime.timedelta(**delta)
+	facade.utils.add_to_date.side_effect = lambda moment, **delta: moment + datetime.timedelta(**delta)
 	inserted = []
 
 	def get_doc(values):
@@ -135,7 +135,7 @@ class RequestSignupEndpointTest(unittest.TestCase):
 		):
 			self.request = request
 			# Frappe passes only the declared parameters. Other fields stay in the form.
-			arguments = {key: value for key, value in form.items() if key in {"email", "product", "consent"}}
+			arguments = {key: field for key, field in form.items() if key in {"email", "product", "consent"}}
 			answer = self.trial.request_signup(**arguments)
 		return answer, request, facade
 
@@ -199,7 +199,7 @@ class RequestSignupEndpointTest(unittest.TestCase):
 		function = next(
 			node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "request_signup"
 		)
-		decorators = [ast.unparse(item) for item in function.decorator_list]
+		decorators = [ast.unparse(decorator) for decorator in function.decorator_list]
 		self.assertIn("frappe.whitelist(allow_guest=True, methods=['POST'])", decorators)
 		self.assertIn("rate_limit(limit=5, seconds=3600)", decorators)
 		self.assertIn("rate_limit_namespace('press_tr.api.trial.request_signup')", decorators)
@@ -225,8 +225,8 @@ class TrialSignupRecordTest(unittest.TestCase):
 		self.assertEqual(doc.status, "Pending")
 		self.assertEqual(doc.expires_at, NOW + datetime.timedelta(hours=24))
 		self.assertRegex(doc.email_digest, r"^[0-9a-f]{64}$")
-		for value in vars(doc).values():
-			self.assertNotIn("yeni@example.test", str(value))
+		for stored in vars(doc).values():
+			self.assertNotIn("yeni@example.test", str(stored))
 
 	def test_the_job_gets_the_record_name_and_never_the_address(self):
 		facade = _facade()
@@ -499,10 +499,10 @@ class OneTeamTest(unittest.TestCase):
 			patch.object(self.identity, "bind_identity", return_value=frappe._dict(name="l", user="kisi@example.test")),
 			patch.object(self.identity, "create_team") as create,
 		):
-			result = self.identity.provision_team("iss", "sub", "kisi@example.test", True, "org-1", "t-sub")
+			team_reply = self.identity.provision_team("iss", "sub", "kisi@example.test", True, "org-1", "t-sub")
 
 		create.assert_not_called()
-		self.assertEqual(result, {"team": "team-personal", "created": False})
+		self.assertEqual(team_reply, {"team": "team-personal", "created": False})
 		facade.db.set_value.assert_called_once_with("Team", "team-personal", "custom_ptr_keycloak_org_id", "org-1")
 
 	def test_ensure_team_locks_the_user_before_it_looks_for_a_team(self):
@@ -514,9 +514,9 @@ class OneTeamTest(unittest.TestCase):
 			patch.object(self.identity, "bind_identity", return_value=frappe._dict(name="l", user="kisi@example.test")),
 			patch.object(self.identity, "create_team", return_value="team-new") as create,
 		):
-			result = self.identity.provision_team("iss", "sub", "kisi@example.test", True, "org-1", "t-sub")
+			team_reply = self.identity.provision_team("iss", "sub", "kisi@example.test", True, "org-1", "t-sub")
 
-		self.assertEqual(result, {"team": "team-new", "created": True})
+		self.assertEqual(team_reply, {"team": "team-new", "created": True})
 		create.assert_called_once_with("kisi@example.test", "t-sub", "org-1")
 		first = facade.db.get_value.call_args_list[0]
 		self.assertEqual(first, call("User", "kisi@example.test", "name", for_update=True))
@@ -537,9 +537,9 @@ class OneTeamTest(unittest.TestCase):
 			patch.object(self.identity, "bind_identity", return_value=frappe._dict(name="l", user="kisi@example.test")),
 			patch.object(self.identity, "create_team", return_value="team-org") as create,
 		):
-			result = self.identity.provision_team("iss", "sub", "kisi@example.test", True, "org-1", "Firma")
+			team_reply = self.identity.provision_team("iss", "sub", "kisi@example.test", True, "org-1", "Firma")
 
-		self.assertEqual(result, {"team": "team-org", "created": True})
+		self.assertEqual(team_reply, {"team": "team-org", "created": True})
 		create.assert_called_once_with("kisi@example.test", "Firma", "org-1")
 		facade.db.set_value.assert_not_called()
 
