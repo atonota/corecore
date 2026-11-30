@@ -40,8 +40,8 @@ if [[ ! "$available" =~ ^[0-9]+$ ]] || (( available < 3 )); then
 fi
 printf 'Colima available memory: %s GiB\n' "$available"
 
-dev_dir="$worktree/backend/dev"
-identity_dir="$worktree/backend/identity"
+dev_dir="$worktree/dev"
+identity_dir="$worktree/identity"
 tenant="$PREVIEW_PROJECT-tenant-web-1"
 press="$PREVIEW_PROJECT-web-1"
 sync="$PREVIEW_PROJECT-identity"
@@ -249,14 +249,14 @@ owner="$(id -u frappe):$(id -g frappe)"
 chown "$owner" /home/frappe/benches
 install -d -o "$(id -u frappe)" -g "$(id -g frappe)" /home/frappe/benches/source
 BASH
-    docker_preview cp "$worktree/backend/apps/press_tr" "$press:/home/frappe/benches/source/press_tr"
+    docker_preview cp "$worktree/apps/press_tr" "$press:/home/frappe/benches/source/press_tr"
     docker_preview exec -u root "$press" bash -c "chown -R \"\$(id -u frappe):\$(id -g frappe)\" /home/frappe/benches/source/press_tr"
     docker_preview exec -i -e GOMAXPROCS=2 -e NODE_OPTIONS=--max-old-space-size=2048 -e SENTRY_TELEMETRY=false "$press" bash -s < "$dev_dir/press/install.sh"
 
     "${compose[@]}" up --no-build -d --wait --wait-timeout 120 tenant-db tenant-redis keycloak-db mailpit
     "${compose[@]}" up --no-build -d tenant-web keycloak
-    docker_preview cp "$worktree/backend/apps/platform_core" "$tenant:/tmp/platform_core"
-    docker_preview cp "$worktree/backend/libs/oidc_verify" "$tenant:/tmp/oidc_verify"
+    docker_preview cp "$worktree/apps/platform_core" "$tenant:/tmp/platform_core"
+    docker_preview cp "$worktree/libs/oidc_verify" "$tenant:/tmp/oidc_verify"
     docker_preview cp "$dev_dir/bootstrap.py" "$tenant:/tmp/preview-bootstrap.py"
     docker_preview exec -i -u root "$tenant" bash -s <<'BASH'
 if [[ -d apps/platform_core ]]; then mv apps/platform_core /tmp/previous-platform-core; fi
@@ -277,13 +277,14 @@ BASH
         printf 'IDENTITY_SYNC_DIGEST_KEY=%s\n' "$(python3 -c 'import secrets; print(secrets.token_urlsafe(36))')"
         printf 'IDENTITY_SYNC_PORT=%s\n' "$sync_port"
         printf '%s\n' 'IDENTITY_SYNC_HOST=0.0.0.0' 'IDENTITY_SYNC_REALM=platform' 'IDENTITY_SYNC_CLIENT_ID=identity-sync' \
-            'IDENTITY_SYNC_ADMIN_SCOPE=admin-api kc-admin-api' 'IDENTITY_SYNC_DB=/tmp/e2e-sync.sqlite' 'IDENTITY_SYNC_SESSION_AZP=site-tenant1-service' 'IDENTITY_SYNC_EXECUTE_AZP=site-tenant1-service'
+            'IDENTITY_SYNC_ADMIN_SCOPE=admin-api kc-admin-api' 'IDENTITY_SYNC_DB=/tmp/e2e-sync.sqlite' 'IDENTITY_SYNC_SESSION_AZP=site-tenant1-service' 'IDENTITY_SYNC_EXECUTE_AZP=site-tenant1-service' \
+            'IDENTITY_SYNC_PREVIEW_AZP=press-invite-preview'
     } > "$sync_env"
     docker_preview create --label "$sidecar_label=$PREVIEW_PROJECT" --name "$sync" --network "$network" --network-alias "$sync_host" --network-alias identity-sync --memory 128m \
         --env-file "$sync_env" -e PYTHONPATH=/tmp --publish "127.0.0.1:$sync_port:$sync_port" \
         --entrypoint /home/frappe/frappe-bench/env/bin/python "$tenant_image" -m identity_sync serve
     docker_preview cp "$identity_dir/identity_sync/identity_sync" "$sync:/tmp/identity_sync"
-    docker_preview cp "$worktree/backend/libs/oidc_verify/src/oidc_verify" "$sync:/tmp/oidc_verify"
+    docker_preview cp "$worktree/libs/oidc_verify/src/oidc_verify" "$sync:/tmp/oidc_verify"
     docker_preview start "$sync"
 
     docker_preview run -d --rm --label "$sidecar_label=$PREVIEW_PROJECT" --name "$provider" --network "$network" --network-alias "$E2E_PROVIDER_HOST" --memory 96m \
