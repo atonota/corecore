@@ -47,7 +47,7 @@ def preview_invitation(email: str, first_name: str, last_name: str, organization
 		raise BadGateway() from None
 	if (
 		not isinstance(preview_body, dict)
-		or not isinstance(preview_body.get("previews"), list)
+		or not _is_preview_list(preview_body.get("previews"))
 		or not _is_preview_digest(preview_body.get("preview_digest"))
 		or not _is_preview_subject(preview_body)
 	):
@@ -57,6 +57,11 @@ def preview_invitation(email: str, first_name: str, last_name: str, organization
 		"previews": preview_body["previews"],
 		"preview_digest": preview_body["preview_digest"],
 	}
+
+
+def _is_preview_list(previews: object) -> bool:
+	"""contracts/press_tr.openapi.yaml, `previews`: a list in which every item is an object."""
+	return isinstance(previews, list) and all(isinstance(preview, dict) for preview in previews)
 
 
 def _is_preview_digest(digest: object) -> bool:
