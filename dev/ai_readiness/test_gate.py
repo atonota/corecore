@@ -191,6 +191,37 @@ class GateTests(unittest.TestCase):
         self.write(f"{APP}/install.py", 'import frappe\n\ndef after_install():\n    frappe.get_doc({"doctype": "ToDo"})\n')
         self.scan()
 
+    def test_named_allow_list_is_exact(self):
+        # AJA-4232: the repository's own guards name scheduled types. The allow list is per file and per name.
+        base = "apps/platform_core/platform_core"
+        guard = 'AUTO_EMAIL_REPORT = "Auto Email Report"\n'
+        self.write(
+            "dev/module-boundaries.json",
+            '{"path_owners": {"platform_core.api.ai": "platform_core.ai", "platform_core.api.mcp": "platform_core.ai"}}',
+        )
+        self.write(f"{base}/__init__.py", "")
+        self.write(f"{base}/ai/__init__.py", "")
+        self.write(f"{base}/access/__init__.py", "")
+        self.write(f"{base}/access/reports.py", guard)
+        self.scan()
+        # Another name in the same file is still a finding.
+        self.write(f"{base}/access/reports.py", 'NAME = "Auto Repeat"\n')
+        self.scan("scheduler")
+        # The same name in a file that is not listed is still a finding.
+        self.write(f"{base}/access/reports.py", "")
+        self.write(f"{base}/access/other.py", guard)
+        self.scan("scheduler")
+        # A listed test file may replace frappe.get_hooks. A file next to it may not.
+        stub = "import frappe\n\ndef run():\n    frappe.get_hooks = lambda *args: {}\n"
+        self.write(f"{base}/other.py", "")
+        self.write(f"{base}/access/other.py", "")
+        self.write(f"{base}/identity/__init__.py", "")
+        self.write(f"{base}/identity/tests/__init__.py", "")
+        self.write(f"{base}/identity/tests/mobile_stub.py", stub)
+        self.scan()
+        self.write(f"{base}/identity/tests/other_stub.py", stub)
+        self.scan("scheduler")
+
     def test_hook_module_writes_fail(self):
         # AJA-4232 path B: later code can change the hooks module or frappe.get_hooks.
         cases = (

@@ -58,3 +58,10 @@ Kapı, onaylı bir işlevin dosyasında yapılan değişikliği tek başına yak
 Onaylı işlev şu an `press_tr.exchange_rates.update_rate` işlevidir.
 Bu işlevin dosyasını değiştiren her PR'ı SecOps inceler.
 İnceleme bitmeden PR birleşmez.
+
+## Adlı izin listesi
+
+`dev/ai_readiness/scheduler_allow_list.py` dosyası `scheduler` kuralının tek istisna yeridir.
+Liste dosya yolunu ve adı birlikte yazar. Joker ve klasör girdisi yoktur.
+Her girdinin yanında nedeni yazılıdır.
+Bu dosyayı ya da listedeki bir dosyayı değiştiren her PR'ı SecOps inceler.

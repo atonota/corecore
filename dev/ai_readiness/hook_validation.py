@@ -233,20 +233,25 @@ def folded_text(node):
         left, right = folded_text(node.left), folded_text(node.right)
         return left + right if left is not None and right is not None else None
     if isinstance(node, ast.JoinedStr):
-        parts = [folded_text(item) for item in node.values]
+        parts = [folded_text(piece) for piece in node.values]
         return "".join(parts) if None not in parts else None
     return None
 
 
-def scheduled_name_lines(tree):
-    """Lines that spell a scheduled record type, a date notification event or the job log."""
-    lines = set()
+def scheduled_name_hits(tree):
+    """Pairs of line and name for each spelled scheduled record type, date notification event or job log."""
+    hits = set()
     for node in ast.walk(tree):
         if isinstance(node, (ast.Constant, ast.BinOp, ast.JoinedStr)):
             text = folded_text(node)
             if text is not None and text.strip() in SCHEDULED_NAMES:
-                lines.add(node.lineno)
-    return lines
+                hits.add((node.lineno, text.strip()))
+    return hits
+
+
+def scheduled_name_lines(tree):
+    """Lines that spell a scheduled record type, a date notification event or the job log."""
+    return {line for line, _ in scheduled_name_hits(tree)}
 
 
 # AJA-4232 path B: any write to a hooks module or to frappe.get_hooks changes what Frappe reads.
@@ -287,8 +292,8 @@ def hook_module_write_lines(tree):
         name = dotted(node)
         return name is not None and (name in references or name.split(".")[-1] == "hooks")
 
-    def literal(node, value):
-        return isinstance(node, ast.Constant) and node.value == value
+    def literal(node, expected):
+        return isinstance(node, ast.Constant) and node.value == expected
 
     lines = set()
     for node in ast.walk(tree):

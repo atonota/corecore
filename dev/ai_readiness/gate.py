@@ -22,10 +22,11 @@ from hook_validation import (
     load_time_write_lines,
     node_names,
     opaque_hook_lines,
-    scheduled_name_lines,
+    scheduled_name_hits,
     scheduler_write_lines,
     undeclared_hook_lines,
 )
+from scheduler_allow_list import ALLOWED_HOOK_WRITES, ALLOWED_NAMES
 from shellcheck_step import run_shellcheck
 from source import (
     FUNCTIONS,
@@ -1045,9 +1046,13 @@ def scan(root, commit_base=None, frappe_root=None):
             referenced.add(module)
         functions.update((f"{module}.{name}", (module, fn)) for name, fn in local.items())
         provider_checks(path, tree, package, aliases, bindings, providers, emit)
-        for line in sorted(scheduled_name_lines(tree)):
-            emit(path, line, "scheduler", "Code that names a scheduled record type is forbidden.")
-        module_writes[module] = path, hook_module_write_lines(tree) - scheduler_write_lines(tree)
+        relative_path = path.relative_to(root).as_posix()
+        allowed_names = ALLOWED_NAMES.get(relative_path, {})
+        for line, name in sorted(scheduled_name_hits(tree)):
+            if name not in allowed_names:
+                emit(path, line, "scheduler", "Code that names a scheduled record type is forbidden.")
+        hook_writes = set() if relative_path in ALLOWED_HOOK_WRITES else hook_module_write_lines(tree)
+        module_writes[module] = path, hook_writes - scheduler_write_lines(tree)
         sources[module] = path, source, tree, aliases, bindings, package
         relative = path.relative_to(root).as_posix()
         imported = frozenset()
@@ -1182,14 +1187,14 @@ def scan(root, commit_base=None, frappe_root=None):
 def tracked_frappe_files(root):
     """Files Git tracks under apps/frappe. The checkout belongs outside the repository."""
     try:
-        result = subprocess.run(
+        listing = subprocess.run(
             ["git", "-C", str(root), "ls-files", "-z", "--", "apps/frappe"],
             check=True,
             capture_output=True,
         )
     except (OSError, subprocess.CalledProcessError):
         return []
-    return [name for name in result.stdout.decode("utf-8", "replace").split("\0") if name][:1]
+    return [name for name in listing.stdout.decode("utf-8", "replace").split("\0") if name][:1]
 
 
 def supports_python():
