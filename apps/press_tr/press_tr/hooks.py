@@ -85,8 +85,15 @@ required_apps = ["press"]
 # before_install = "press_tr.install.before_install"
 # AJA-421: the setup step opens the "Recovery Reviewer" role only when it is missing.
 # The role is not a fixture: Frappe rewrites every fixture on each migrate (AJA-857).
-after_install = ["press_tr.press_identity.recovery.ensure_reviewer_role"]
-after_migrate = ["press_tr.press_identity.recovery.ensure_reviewer_role"]
+# G-10: the read-only Invoice fields keep the Turkish lira rate of the invoice day.
+after_install = [
+	"press_tr.press_identity.recovery.ensure_reviewer_role",
+	"press_tr.invoice_schema.sync_invoice_fields",
+]
+after_migrate = [
+	"press_tr.press_identity.recovery.ensure_reviewer_role",
+	"press_tr.invoice_schema.sync_invoice_fields",
+]
 
 # Uninstallation
 # ------------
@@ -288,7 +295,12 @@ doc_events = {
 	},
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
 	"Site": {"validate": "press_tr.backup_keys.validate_site_keys"},
+	# G-10: an issued invoice keeps the Turkish lira rate of its day.
+	"Invoice": {"validate": "press_tr.exchange_rates.set_invoice_rate"},
 }
 extend_doctype_class = {"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"]}
 
-ai_write_closed_doctypes = ["PTR Identity Link", "PTR Keycloak Session"]
+# G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
+scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
+
+ai_write_closed_doctypes = ["PTR Identity Link", "PTR Keycloak Session", "PTR Exchange Rate"]

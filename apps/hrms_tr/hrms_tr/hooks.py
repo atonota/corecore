@@ -21,10 +21,13 @@ before_install = "hrms_tr.setup.check_install"
 before_migrate = "hrms_tr.setup.before_migrate"
 # The Role Profiles are not fixtures: a profile write leaves a lock (AJA-934). The setup step opens
 # only the missing ones. `after_sync` runs on install after the fixtures, so the roles exist.
-after_sync = ["hrms_tr.role_profiles.ensure"]
+after_sync = ["hrms_tr.role_profiles.ensure", "platform_core.setup.audited_doctypes.ensure"]
 after_migrate = ["hrms_tr.role_profiles.ensure", "hrms_tr.setup.after_migrate"]
 before_uninstall = "hrms_tr.setup.before_uninstall"
 after_uninstall = "hrms_tr.setup.after_uninstall"
+
+# G-64: platform_core turns on change tracking for these sold types after migrate (AJA-3164).
+audited_doctypes = ["Leave Application", "Employee", "Leave Type", "Leave Allocation", "Attendance Request"]
 
 ai_tools = ["hrms_tr.ai_tools.declarations"]
 permission_query_conditions = {"Leave Application": "hrms_tr.access.query_condition"}
