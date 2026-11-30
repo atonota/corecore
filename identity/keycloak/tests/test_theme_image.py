@@ -121,26 +121,26 @@ def _run_check(**env):
 
 class CheckScriptBehaviourTest(unittest.TestCase):
     def test_passes_when_archive_is_clean_and_no_tool_is_found(self):
-        result = _run_check(FAKE_UNZIP_LIST="META-INF/keycloak-themes.json")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        outcome = _run_check(FAKE_UNZIP_LIST="META-INF/keycloak-themes.json")
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
 
     def test_fails_when_archive_cannot_be_read(self):
-        result = _run_check(FAKE_UNZIP_CODE="9")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertNotIn("ok:", result.stdout)
+        outcome = _run_check(FAKE_UNZIP_CODE="9")
+        self.assertNotEqual(outcome.returncode, 0)
+        self.assertNotIn("ok:", outcome.stdout)
 
     def test_fails_when_archive_holds_a_class_file(self):
-        result = _run_check(FAKE_UNZIP_LIST="a/B.class")
-        self.assertNotEqual(result.returncode, 0)
+        outcome = _run_check(FAKE_UNZIP_LIST="a/B.class")
+        self.assertNotEqual(outcome.returncode, 0)
 
     def test_fails_when_container_cannot_be_started(self):
-        result = _run_check(FAKE_TOOL_CODE="125", FAKE_UNZIP_LIST="x")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertNotIn("ok:", result.stdout)
+        outcome = _run_check(FAKE_TOOL_CODE="125", FAKE_UNZIP_LIST="x")
+        self.assertNotEqual(outcome.returncode, 0)
+        self.assertNotIn("ok:", outcome.stdout)
 
     def test_fails_when_a_build_tool_is_found(self):
-        result = _run_check(FAKE_TOOL_CODE="0", FAKE_UNZIP_LIST="x")
-        self.assertNotEqual(result.returncode, 0)
+        outcome = _run_check(FAKE_TOOL_CODE="0", FAKE_UNZIP_LIST="x")
+        self.assertNotEqual(outcome.returncode, 0)
 
 
 if __name__ == "__main__":
