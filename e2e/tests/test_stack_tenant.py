@@ -51,7 +51,8 @@ class StackTenantTest(unittest.TestCase):
             self.assertNotIn(environment[key], joined)
         config = json.loads(call.kwargs["input"])
         self.assertEqual(config["keycloak_public_url"], environment["KC_PUBLIC_URL"])
-        self.assertEqual(config["keycloak_internal_url"], environment["KC_PUBLIC_URL"])
+        # The back channel (token, keys) goes through the HTTPS relay (AJA-3609).
+        self.assertEqual(config["keycloak_internal_url"], "https://identity-sync:9444")
         self.assertEqual(config["keycloak_realm"], "platform")
         self.assertEqual(config["keycloak_client_id"], "site-tenant1")
         self.assertEqual(config["keycloak_client_secret"], environment["ATONOTA_SITE_TENANT1_SECRET"])

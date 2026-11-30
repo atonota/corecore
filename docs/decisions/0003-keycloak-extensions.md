@@ -117,6 +117,7 @@ Bu karar 24 Kasım 2026 Salı günü yazıldı.
 3. Yerel yığında Keycloak HTTP kullanır. Bu yüzden iki okuma ucu yerel yığında 503 verir. Telefon oturumu kapatma ucu da aynı nedenle yerelde çalışmaz.
 4. Yerel çözüm, birleştirme önizlemesindeki HTTPS aktarıcısıdır: `e2e/preview/session-tls.sh`. Aktarıcı `identity-sync` kapsayıcısında çalışır. Keycloak belirteç ucunu 9444 portunda, `identity-sync` uçlarını 9443 portunda HTTPS ile sunar.
 5. Aktarıcı yalnız adı yazılı yolları geçirir. İki okuma ucu bu listeye eklendi.
+   `e2e/stack up` komutu da bu aktarıcıyı açar. Kiracının iki iç adresi aktarıcıya gider. Bu ekleme 30 Kasım 2026 Pazartesi günü AJA-3609 işiyle yapıldı.
 6. Gerekçe şudur: belirteç bir sırla alınır. Sırrın düz HTTP ile gitmesine kod izin vermemelidir. Yerel kolaylık için üretim kodunda istisna açılmaz.
 
 ### Olay dinleyici eklentisi (sözleşme 26a274c, Proje kaydı A-10)

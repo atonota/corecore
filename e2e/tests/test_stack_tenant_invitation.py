@@ -2,7 +2,12 @@
 
 Without `keycloak_organization_id` and `mobile_identity_sync_url` the invitation endpoint
 answers 503 `IdentityServiceUnavailable`. The values are local stack values only: the stack's
-identity-sync alias and the ID of the stack Keycloak's `tenant1` organization.
+HTTPS relay in the identity-sync container and the ID of the stack Keycloak's `tenant1` organization.
+
+The invitation first takes a service token from Keycloak with a secret. The token address must be
+HTTPS in every environment (docs/decisions/0003-keycloak-extensions.md, "Yerel yığında servis
+belirteci"). So the stack starts the merge preview's HTTPS relay (e2e/preview/session-tls.sh)
+instead of opening plain HTTP in product code.
 """
 
 import json
@@ -18,7 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_stack_review_accounts import COMPOSE_ORGANIZATION, KEYCLOAK_SCRIPT, REALM, FakeKeycloak  # noqa: E402
 from test_stack_tenant import PREVIEW, STACK, stack_environment  # noqa: E402
 
-LOCAL_SYNC = "http://identity-sync.localhost:6115"
+LOCAL_SYNC = "https://identity-sync:9443"
+LOCAL_KEYCLOAK = "https://identity-sync:9444"
+SESSION_TLS = PREVIEW / "session-tls.sh"
 
 
 def organization_payload(url="http://identity.localhost:6700", alias="tenant1"):
@@ -40,9 +47,10 @@ class TenantInvitationSettingsTest(unittest.TestCase):
             config = json.loads(scope["run"].call_args.kwargs["input"])
         self.assertEqual(config["keycloak_organization_id"], "org-tenant1")
         self.assertEqual(config["mobile_identity_sync_url"], LOCAL_SYNC)
-        # identity-sync answers plain HTTP only on the stack network. The client accepts that
-        # only with developer_mode (dev/bootstrap.py) and this switch.
-        self.assertEqual(config["mobile_allow_development_http"], 1)
+        # The service token request carries a secret, so it goes to the relay over HTTPS.
+        self.assertEqual(config["keycloak_internal_url"], LOCAL_KEYCLOAK)
+        # No plain HTTP exception is needed any more.
+        self.assertNotIn("mobile_allow_development_http", config)
 
     def test_tenant_config_refuses_an_invalid_organization_id(self):
         configure = runpy.run_path(str(STACK))["configure_tenant"]
@@ -52,14 +60,21 @@ class TenantInvitationSettingsTest(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         configure(["compose"], stack_environment(), organization_id)
 
-    def test_the_sync_address_is_the_stack_alias_of_identity_sync(self):
-        compose = (STACK.parents[1] / "dev/compose.identity-sync.yaml").read_text()
-        self.assertIn("- identity-sync.localhost", compose)
-        self.assertIn(":6115", compose)
+    def test_the_relay_serves_the_invitation_and_token_routes_on_the_configured_ports(self):
+        relay = runpy.run_path(str(PREVIEW / "session_tls.py"))
+        self.assertIn(("POST", "/v1/invitations"), relay["RELAY_TARGETS"]["sessions"])
+        self.assertIn(
+            ("POST", "/realms/platform/protocol/openid-connect/token"), relay["RELAY_TARGETS"]["keycloak"]
+        )
+        source = (PREVIEW / "session_tls.py").read_text()
+        self.assertIn('"127.0.0.1", 9443', source)
+        self.assertIn('"keycloak", 9444', source)
+        # The relay certificate names the identity-sync service.
+        self.assertIn("subjectAltName=DNS:identity-sync", SESSION_TLS.read_text())
 
-    def test_up_reads_the_tenant_organization_and_writes_it_to_the_tenant(self):
+    def run_up(self, relay_running=False):
         namespace = runpy.run_path(str(STACK))
-        environment = stack_environment()
+        environment = {**stack_environment(), "KC_PORT": "6700"}
         script = KEYCLOAK_SCRIPT.read_text()
         commands = []
 
@@ -67,6 +82,12 @@ class TenantInvitationSettingsTest(unittest.TestCase):
             commands.append((list(command), kwargs))
             if script in command:
                 return SimpleNamespace(returncode=0, stdout='noise\n{"organization_id": "org-tenant1"}\n')
+            if namespace["RELAY_PROBE"] in command:
+                return SimpleNamespace(returncode=0 if relay_running else 1, stdout="")
+            if command[-2:] == ["-q", "identity-sync"]:
+                return SimpleNamespace(returncode=0, stdout="aaaaaaaaaaaa\n")
+            if command[-2:] == ["-q", "tenant-web"]:
+                return SimpleNamespace(returncode=0, stdout="bbbbbbbbbbbb\n")
             stdout = "0123456789ab" if command[-1] == "-q" else "realm-id-1"
             return SimpleNamespace(returncode=0, stdout=stdout)
 
@@ -81,7 +102,56 @@ class TenantInvitationSettingsTest(unittest.TestCase):
                 "run": execute,
             },
         ):
-            namespace["up"](["docker"], ["compose"], environment)
+            namespace["up"](["docker", "--context", "colima-factory"], ["compose"], environment)
+        return commands, environment, script
+
+    @staticmethod
+    def position(commands, predicate):
+        return next(index for index, (command, _) in enumerate(commands) if predicate(command))
+
+    def test_up_starts_the_https_relay_before_the_tenant_settings(self):
+        commands, environment, _ = self.run_up()
+        tenant_script = (PREVIEW / "configure-stack-tenant.py").read_text()
+        tenant_up = self.position(commands, lambda command: command[:3] == ["compose", "up", "-d"] and "tenant-web" in command)
+        relay = self.position(commands, lambda command: str(SESSION_TLS) in command)
+        restart = self.position(commands, lambda command: command == ["compose", "restart", "tenant-web"])
+        tenant = self.position(commands, lambda command: tenant_script in command)
+        self.assertLess(tenant_up, relay)
+        self.assertLess(relay, restart)
+        self.assertLess(restart, tenant)
+        command = commands[relay][0]
+        self.assertEqual(command[:2], ["bash", str(SESSION_TLS)])
+        self.assertEqual(
+            command[2:7], ["colima-factory", "aaaaaaaaaaaa", "bbbbbbbbbbbb", "6115", environment["KC_PORT"]]
+        )
+        # The relay key is written to a temporary directory and removed afterwards.
+        self.assertFalse(Path(command[7]).exists())
+        # No secret travels in the relay command.
+        for key in ("ATONOTA_SITE_TENANT1_SERVICE_SECRET", "KC_BOOTSTRAP_ADMIN_PASSWORD"):
+            self.assertNotIn(environment[key], " ".join(command))
+
+    def test_up_keeps_a_running_relay_and_its_certificate(self):
+        commands, _, _ = self.run_up(relay_running=True)
+        self.assertFalse(any(str(SESSION_TLS) in command for command, _ in commands))
+        self.assertFalse(any(command == ["compose", "restart", "tenant-web"] for command, _ in commands))
+
+    def test_up_refuses_an_invalid_container_id_before_the_relay(self):
+        namespace = runpy.run_path(str(STACK))
+        start = namespace["start_identity_relay"]
+
+        def execute(command, env, **kwargs):
+            if namespace["RELAY_PROBE"] in command:
+                return SimpleNamespace(returncode=1, stdout="")
+            if str(SESSION_TLS) in command:
+                raise AssertionError("relay ran")
+            return SimpleNamespace(returncode=0, stdout="--not-an-id\n")
+
+        with patch.dict(start.__globals__, {"run": execute}):
+            with self.assertRaises(ValueError):
+                start(["docker", "--context", "colima"], ["compose"], {"KC_PORT": "6700"})
+
+    def test_up_reads_the_tenant_organization_and_writes_it_to_the_tenant(self):
+        commands, environment, script = self.run_up()
         index = next(i for i, (command, _) in enumerate(commands) if script in command)
         command, kwargs = commands[index]
         self.assertEqual(
