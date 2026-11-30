@@ -10,12 +10,12 @@ const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const paket = JSON.parse(readFileSync(path.join(kok, "package.json"), "utf8"));
 
 // Without unzip (the Maven image has none) the JDK jar tool lists the archive.
-function arsivListesi(yol) {
+function listArchive(archivePath) {
     try {
-        return execFileSync("unzip", ["-Z1", yol], { encoding: "utf8" }).split("\n").filter(Boolean);
-    } catch (hata) {
-        if (hata.code !== "ENOENT") throw hata;
-        return execFileSync("jar", ["tf", yol], { encoding: "utf8" }).split("\n").filter(Boolean);
+        return execFileSync("unzip", ["-Z1", archivePath], { encoding: "utf8" }).split("\n").filter(Boolean);
+    } catch (error) {
+        if (error.code !== "ENOENT") throw hata;
+        return execFileSync("jar", ["tf", archivePath], { encoding: "utf8" }).split("\n").filter(Boolean);
     }
 }
 
@@ -54,9 +54,9 @@ test("derleme çıktısı .jar arşivinde .class dosyası yok (G-152)", (t) => {
     }
     assert.deepEqual(jarlar, ["keycloak-theme-atonota.jar"], "yalnız tek arşiv çıkmalı");
     for (const jar of jarlar) {
-        const liste = arsivListesi(path.join(dizin, jar));
-        assert.ok(liste.length > 0, "arşiv boş");
-        const siniflar = liste.filter((g) => g.endsWith(".class"));
+        const entries = listArchive(path.join(dizin, jar));
+        assert.ok(entries.length > 0, "arşiv boş");
+        const siniflar = entries.filter((g) => g.endsWith(".class"));
         assert.deepEqual(siniflar, [], `.class dosyası bulundu: ${siniflar.join(", ")}`);
     }
 });
