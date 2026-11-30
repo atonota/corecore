@@ -13,8 +13,27 @@ from pathlib import Path
 
 from contracts import METHOD_PATH, operations
 from dependencies import FRAPPE_VERSION, dependency_checks
-from forbidden_name import find_path_code, match_lines, redact_path, require_git_executable, tracked_findings
-from hook_validation import HOOK_RULES, invalid_hook_uses, node_names, opaque_hook_lines
+from forbidden_name import (
+    find_path_code,
+    git_output,
+    match_lines,
+    redact_path,
+    require_git_executable,
+    tracked_findings,
+)
+from hook_validation import (
+    HOOK_RULES,
+    hook_module_write_lines,
+    import_lines,
+    invalid_hook_uses,
+    load_time_write_lines,
+    node_names,
+    opaque_hook_lines,
+    scheduled_name_hits,
+    scheduler_write_lines,
+    undeclared_hook_lines,
+)
+from scheduler_allow_list import ALLOWED_HOOK_WRITES, ALLOWED_NAMES
 from shellcheck_step import run_shellcheck
 from source import (
     FUNCTIONS,
@@ -277,8 +296,17 @@ def doctype_checks(path, emit):
         record_type = record.get("doctype")
         if record_type in ("Auto Repeat", "Auto Email Report"):
             emit(path, 1, "scheduler", f"Scheduled {record_type} is forbidden.")
+        elif record_type == "Scheduled Job Type":
+            emit(path, 1, "scheduler", "Scheduled Job Type fixture is forbidden.")
         elif record_type == "Server Script" and record.get("script_type") == "Scheduler Event":
             emit(path, 1, "scheduler", "Scheduled Server Script is forbidden.")
+        elif record_type == "Server Script" and "Scheduled Job Log" in (
+            record.get("reference_doctype"),
+            record.get("doctype_event"),
+        ):
+            emit(path, 1, "scheduler", "Server Script on the scheduled job log is forbidden.")
+        elif record_type == "Notification" and record.get("event") in ("Days Before", "Days After"):
+            emit(path, 1, "scheduler", "Date based Notification is forbidden.")
     if not isinstance(document, dict) or document.get("doctype") != "DocType":
         return
     if not has_text(document.get("description")):
@@ -392,7 +420,7 @@ def naming_findings(root: Path) -> list[Finding] | None:
         return [Finding(relative, 1, "naming", "Naming checker must be a regular in-tree file.")]
     try:
         result = subprocess.run(
-            # The checker scans the repository root itself. Its paths have no "backend/" prefix.
+            # The checker scans the repository root itself. Its paths are relative to that root.
             [sys.executable, "-I", "-B", str(checker), "--root", str(root),
              "--json", "--include-source-text"],
             cwd=root,
@@ -428,21 +456,117 @@ def naming_findings(root: Path) -> list[Finding] | None:
         return [Finding(relative, 1, "naming", "Naming checker could not complete.")]
 
 
-def hook_checks(path, tree, bindings, emit):
-    for line in opaque_hook_lines(tree):
-        emit(
-            path, line, "hook-dynamic", "Use explicit hook declarations instead of dynamic namespace changes."
-        )
+# The only approved scheduler_events registration. Decision: 25 November 2026 (AJA-600, G-10).
+# Reason: the product's own Frappe scheduler fetches the Turkish lira rate once a day; no system
+# cron is involved. The entry names one hooks file, one event and one exact function. Every other
+# scheduler_events registration stays forbidden. SecOps review of this entry is required.
+SCHEDULER_EXCEPTION = ("apps/press_tr/press_tr/hooks.py", "daily", "press_tr.exchange_rates.update_rate")
+if not METHOD_PATH.fullmatch(SCHEDULER_EXCEPTION[2]):
+    raise SystemExit("SCHEDULER_EXCEPTION must name one exact function.")
+
+
+def approved_scheduler(relative, tree):
+    """Accept only the exact literal declaration named by SCHEDULER_EXCEPTION."""
+    hooks, event, function = SCHEDULER_EXCEPTION
+    if relative != hooks:
+        return False
+    declarations = [
+        statement
+        for statement in tree.body
+        if isinstance(statement, ast.Assign)
+        and len(statement.targets) == 1
+        and isinstance(statement.targets[0], ast.Name)
+        and statement.targets[0].id == "scheduler_events"
+    ]
+    if len(declarations) != 1:
+        return False
+    target = declarations[0].targets[0]
+    if any(
+        node is not target and "scheduler_events" in node_names(node)
+        or isinstance(node, ast.Attribute) and node.attr == "scheduler_events"
+        for node in ast.walk(tree)
+    ):
+        return False
+    events = declarations[0].value
+    if not isinstance(events, ast.Dict) or len(events.keys) != 1:
+        return False
+    key, jobs = events.keys[0], events.values[0]
+    return (
+        isinstance(key, ast.Constant)
+        and key.value == event
+        and isinstance(jobs, (ast.List, ast.Tuple))
+        and len(jobs.elts) == 1
+        and isinstance(jobs.elts[0], ast.Constant)
+        and jobs.elts[0].value == function
+    )
+
+
+def hooks_file(path):
+    """A module named hooks is one hooks.py file or one hooks/__init__.py package file."""
+    return path.name == "hooks.py" or path.name == "__init__.py" and path.parent.name == "hooks"
+
+
+def app_hooks_file(relative):
+    """Frappe loads only <app>.hooks. That module is apps/<app>/<package>/hooks.py.
+
+    The hooks/__init__.py package form and the apps/<app>/src/<package> layout name the same module.
+    """
+    parts = (relative or "").split("/")
+    if parts[-2:] == ["hooks", "__init__.py"]:
+        parts[-2:] = ["hooks.py"]
+    if len(parts) == 5 and parts[2] == "src":
+        del parts[2]
+    return len(parts) == 4 and parts[0] == "apps" and parts[3] == "hooks.py"
+
+
+def app_package_file(relative):
+    """The app package start is apps/<app>/<package>/__init__.py. It runs before <app>.hooks."""
+    parts = (relative or "").split("/")
+    if len(parts) == 5 and parts[2] == "src":
+        del parts[2]
+    return len(parts) == 4 and parts[0] == "apps" and parts[3] == "__init__.py"
+
+
+HOOK_FORM = "Use explicit hook declarations instead of dynamic namespace changes."
+HOOK_IMPORT = "A hooks file and an app package __init__.py may not import anything."
+
+
+def load_time_form_checks(path, dynamic, imported, emit):
+    """Report each line once. An import line names the import rule."""
+    for line in sorted(dynamic | imported):
+        emit(path, line, "hook-dynamic", HOOK_IMPORT if line in imported else HOOK_FORM)
+
+
+def load_time_modules(roots, dependencies):
+    """Return the modules that run while the root modules load, through static imports."""
+    seen, pending = set(), set(roots) & dependencies.keys()
+    while pending:
+        seen |= pending
+        names = {name for module in pending for name in dependencies[module]}
+        pending = {
+            module
+            for module in dependencies.keys() - seen
+            if any(matches(name, module) for name in names)
+        }
+    return seen
+
+
+def hook_checks(path, tree, bindings, emit, relative=None, imported=frozenset()):
+    dynamic = opaque_hook_lines(tree)
+    if app_hooks_file(relative):
+        dynamic |= undeclared_hook_lines(tree)
+    load_time_form_checks(path, dynamic, imported, emit)
     for name, line in invalid_hook_uses(tree):
         emit(path, line, HOOK_RULES[name], f"{name} must use one direct top-level assignment.")
 
-    if "scheduler_events" in bindings or any(
+    scheduler = "scheduler_events" in bindings or any(
         isinstance(item, ast.Name)
         and isinstance(item.ctx, ast.Store)
         and item.id == "scheduler_events"
         or any(alias == "scheduler_events" for alias, _ in imports(item, "hooks"))
         for item in ast.walk(tree)
-    ):
+    )
+    if scheduler and not approved_scheduler(relative, tree):
         emit(path, 1, "scheduler", "Scheduler registration is forbidden.")
 
     registrations = {}
@@ -672,7 +796,7 @@ def tool_sql_checks(targets, functions, sources, reexports, emit):
 
 DECISION_NUMBER = re.compile(r"^([0-9]{4})(?![0-9])")
 WEBSITE_HOOK = "website_user_allowed_methods"
-# Built-in methods permitted by section 5 of backend/docs/sozlesmeler.md.
+# Built-in methods permitted by section 5 of docs/sozlesmeler.md.
 WEBSITE_CORE_METHODS = {"frappe.auth.get_logged_user", "logout", "frappe.desk.search.search_link"}
 # These repository methods require a manager or a service identity.
 WEBSITE_PRIVILEGED_METHODS = {
@@ -863,6 +987,8 @@ def scan(root, commit_base=None, frappe_root=None):
     overrides = {}
     override_candidates = {}
     website_entries = []
+    hook_roots = set()
+    module_writes = {}
     referenced = set()
     providers = PROVIDERS
 
@@ -906,6 +1032,8 @@ def scan(root, commit_base=None, frappe_root=None):
                 doctype_checks(path, emit)
             if path.suffix in MODEL_ASSETS:
                 model_checks(path, path.read_text(encoding="utf-8"), emit)
+            if path.suffix in (".pyc", ".pyo"):
+                emit(path, 1, "bytecode", "Compiled Python files cannot be inspected and are forbidden.")
             if path.suffix != ".py":
                 continue
             with tokenize.open(path) as stream:
@@ -925,9 +1053,27 @@ def scan(root, commit_base=None, frappe_root=None):
             referenced.add(module)
         functions.update((f"{module}.{name}", (module, fn)) for name, fn in local.items())
         provider_checks(path, tree, package, aliases, bindings, providers, emit)
+        relative_path = path.relative_to(root).as_posix()
+        allowed_names = ALLOWED_NAMES.get(relative_path, {})
+        for line, name in sorted(scheduled_name_hits(tree)):
+            if name not in allowed_names:
+                emit(path, line, "scheduler", "Code that names a scheduled record type is forbidden.")
+        hook_writes = set() if relative_path in ALLOWED_HOOK_WRITES else hook_module_write_lines(tree)
+        module_writes[module] = path, hook_writes - scheduler_write_lines(tree)
         sources[module] = path, source, tree, aliases, bindings, package
-        if path.name == "hooks.py":
-            hook_tools, hook_overrides = hook_checks(path, tree, bindings, emit)
+        relative = path.relative_to(root).as_posix()
+        imported = frozenset()
+        if app_hooks_file(relative):
+            # The app package starts before its hooks module. Both are load-time roots.
+            hook_roots.update({module, module.rpartition(".")[0]})
+            imported = frozenset(import_lines(tree))
+        elif app_package_file(relative):
+            load_time_form_checks(path, undeclared_hook_lines(tree), import_lines(tree), emit)
+        if not app_hooks_file(relative):
+            for line in sorted(scheduler_write_lines(tree)):
+                emit(path, line, "scheduler", "Scheduler registration is forbidden.")
+        if hooks_file(path):
+            hook_tools, hook_overrides = hook_checks(path, tree, bindings, emit, relative, imported)
             registered.update(hook_tools)
             for public, candidates in hook_overrides.items():
                 overrides[public] = candidates[-1]
@@ -974,6 +1120,18 @@ def scan(root, commit_base=None, frappe_root=None):
         module: {name for item in ast.walk(tree) for _, name in imports(item, package)}
         for module, (_, _, tree, _, _, package) in sources.items()
     }
+    for module in sorted(load_time_modules(hook_roots, dependencies)):
+        path, _, tree = sources[module][:3]
+        relative = path.relative_to(root).as_posix()
+        if app_hooks_file(relative) or app_package_file(relative):
+            continue
+        for line in sorted(load_time_write_lines(tree)):
+            emit(path, line, "hook-dynamic", "A module that loads with app hooks cannot change a namespace.")
+    loaded = load_time_modules(hook_roots, dependencies)
+    for module, (path, lines) in module_writes.items():
+        if module not in loaded:
+            for line in sorted(lines):
+                emit(path, line, "scheduler", "Writing to a hooks module or frappe.get_hooks is forbidden.")
     production = {module for module in sources if not test_module(module)}
     for module in production:
         referenced.update(dependencies[module])
@@ -1022,6 +1180,8 @@ def scan(root, commit_base=None, frappe_root=None):
         if target in endpoints and public not in originals_by_target.get(target, set()):
             emit(path, line, "endpoint", f"Missing x-frappe-original for {public} on {target}.")
 
+    for tracked in tracked_frappe_files(root):
+        emit(root / tracked, 1, "frappe-tracked", "A tracked file under apps/frappe is forbidden.")
     for path, line, message in tracked_findings(root, commit_base):
         findings.add(Finding(path, line, "forbidden-name", message))
     checks = naming_checks(root, findings)
@@ -1029,6 +1189,15 @@ def scan(root, commit_base=None, frappe_root=None):
     checks.update(dependency_checks(app_manifests, frappe_manifest, frappe_package, root, emit))
     checks["shellcheck"] = shellcheck_checks(root, excluded_roots, findings)
     return sorted(findings, key=lambda item: (item.owner is not None, item.owner or "", item)), checks
+
+
+def tracked_frappe_files(root):
+    """Files Git tracks under apps/frappe. The checkout belongs outside the repository."""
+    try:
+        listing = git_output(root, "ls-files", "-z", "--", "apps/frappe")
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    return [name for name in listing.decode("utf-8", "replace").split("\0") if name][:1]
 
 
 def supports_python():
