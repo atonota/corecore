@@ -58,6 +58,20 @@ class OperatorPolicyTest(TestCase):
 		self.assertNotIn(LOGIN_FIXTURE, str(record))
 		self.assertNotIn("Authorization", str(record))
 
+	def test_impersonated_request_records_both_people(self):
+		# AJA-3485: an Administrator can act as the operator. The record keeps both people apart.
+		self.framework.session.data = {"impersonated_by": "admin@example.test"}
+		self.policy.guard_request()
+		record = self.framework.logger.return_value.info.call_args.args[0]
+		self.assertEqual(record["actor"], "billing@example.test")
+		self.assertEqual(record["impersonated_by"], "admin@example.test")
+
+	def test_own_session_has_no_impersonator_field(self):
+		self.framework.session.data = {}
+		self.policy.guard_request()
+		record = self.framework.logger.return_value.info.call_args.args[0]
+		self.assertNotIn("impersonated_by", record)
+
 	def test_service_account_cannot_hold_any_human_role(self):
 		for role in ["Press Ops Billing", "Press Support Agent", "System Manager", "Press User"]:
 			with self.subTest(role=role):

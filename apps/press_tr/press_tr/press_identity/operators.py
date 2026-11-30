@@ -149,6 +149,11 @@ def audit(
 	logger = frappe.logger("press_operator_audit", with_more_info=False, allow_site=True)
 	logger.setLevel(logging.INFO)
 	record = {"event": event, "actor": actor or frappe.session.user, "privileged_support": privileged_support}
+	# AJA-3485: when an Administrator acts as this account, the record names both people.
+	session_data = getattr(frappe.session, "data", None)
+	impersonator = session_data.get("impersonated_by") if isinstance(session_data, dict) else None
+	if isinstance(impersonator, str) and impersonator:
+		record["impersonated_by"] = impersonator
 	if doctype in FINANCIAL_DOCTYPES:
 		record["doctype"] = doctype
 	if realm_roles is not None:

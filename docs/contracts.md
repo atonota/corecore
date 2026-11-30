@@ -469,6 +469,7 @@ Roller doğrulanmış `realm_access.roles` alanından alınır.
 Press, genel mali yazma uçlarını kişisel fatura hesabıyla sınırlar.
 İç faturalama yolları kendi izin denetimini korur.
 Destek istekleri kişisel hesap adıyla kaydedilir.
+Yönetici başka bir hesap adına çalışırsa kayıt yöneticiyi `impersonated_by` alanına yazar.
 İstek gövdesi ve gizli anahtar denetim kaydına girmez.
 
 Operasyon sitesi personel girişini ayrı ayarla açar.
