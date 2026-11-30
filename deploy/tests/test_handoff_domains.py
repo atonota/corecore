@@ -10,7 +10,7 @@ test does not see these two documents. This test reads them directly.
 A document passes in one of two ways:
 1. It names neither the old domain nor an "api.login." identity host.
 2. Its preamble (the text before the first "## " heading) holds the
-   invalid-document warning line: "> **Bu belge geçersiz.**".
+   invalid-document warning line that INVALID_WARNING matches.
 
 The old domain is built from parts so this file never writes it out.
 """
