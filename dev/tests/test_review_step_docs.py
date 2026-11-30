@@ -7,8 +7,10 @@ findings, and only then QA starts.
 ProPR only handles labelled PRs, so the `propr` label must be added before
 the `/review` comment (PM decision on AJA-2159, 28 November 2026).
 
-Each check runs only when its document exists on the current branch, so the
-same test file can live on both documentation branches.
+The review template on main says this repository is not linked to ProPR for
+merging and only the Committer merges (kurallar.md 1.0.2, AJA-3184). So the
+`/review` step lives in the definition of done only, and that document must
+follow the same merge rule as the template (AJA-3388).
 
     python3 -B -m unittest dev/tests/test_review_step_docs.py
 """
@@ -31,9 +33,6 @@ ORDERED_STEPS = (
 )
 QA_RETURN_RULE = "PR'da `/review` yorumu yoksa QA işi geliştiriciye geri verir"
 LABEL_RULE = "`/review` yorumundan önce PR'a `propr` etiketi eklenir"
-TEMPLATE_CHECKBOX = (
-    "- [ ] PR'a `propr` etiketi eklendi, `/review` yorumu yazıldı ve ProPR incelemesi bitti."
-)
 
 
 def _read(path: Path) -> str:
@@ -44,8 +43,6 @@ class ReviewStepOrderMixin:
     path: Path
 
     def setUp(self):
-        if not self.path.exists():
-            self.skipTest(f"{self.path.name} is not on this branch")
         self.text = _read(self.path)
 
     def test_steps_in_order(self):
@@ -65,12 +62,48 @@ class ReviewStepOrderMixin:
 class DefinitionOfDoneTest(ReviewStepOrderMixin, unittest.TestCase):
     path = DEFINITION_OF_DONE
 
+    def test_qa_checks_propr_review_result(self):
+        self.assertIn("QA, PR'da ProPR inceleme sonucunu da arar.", self.text)
+        self.assertIn(
+            "İnceleme sonucu yoksa QA işi geliştiriciye geri verir.", self.text
+        )
 
-class ReviewTemplateTest(ReviewStepOrderMixin, unittest.TestCase):
-    path = REVIEW_TEMPLATE
+    def test_committer_labels_pr_after_qa_passes(self):
+        self.assertIn(
+            "QA geçince Committer PR'ı inceler ve `auto-merge` etiketini koyar.",
+            self.text,
+        )
 
-    def test_checkbox_before_qa(self):
-        self.assertIn(TEMPLATE_CHECKBOX, self.text)
+
+class DefinitionOfDoneMergeRuleTest(unittest.TestCase):
+    """AJA-3388: the merge section matches review-template.md and kurallar.md 1.0.2."""
+
+    def setUp(self):
+        self.text = _read(DEFINITION_OF_DONE)
+
+    def test_old_no_gh_merge_rule_is_gone(self):
+        self.assertNotIn("`gh pr merge` ile birleştirmez", self.text)
+        self.assertNotIn("ProPR, PR'ı birleştirir", self.text)
+        self.assertNotIn("ProPR PR'ı birleştirir", self.text)
+
+    def test_only_the_committer_merges_with_the_script_command(self):
+        self.assertIn("Yalnız Committer birleştirir.", self.text)
+        self.assertIn("Committer karar betiğinin yazdığı komutu aynen çalıştırır.", self.text)
+        self.assertIn(
+            "python3 -I <metaops>/birlestirme/pr_karar.py <sahip/depo> --pr <numara>",
+            self.text,
+        )
+        self.assertIn("GitHub'ın \"Update branch\" düğmesi kullanılmaz.", self.text)
+        self.assertIn("`kurallar.md` 1.0.2", self.text)
+
+    def test_propr_only_reviews_here(self):
+        self.assertIn("Bu depoda ProPR yalnız inceleme yapar.", self.text)
+
+    def test_template_keeps_its_own_merge_rule(self):
+        # The template is not changed by this branch; it must not gain the /review step.
+        template = _read(REVIEW_TEMPLATE)
+        self.assertIn("Bu depo ProPR'a bağlı değildir.", template)
+        self.assertIn("Yalnız Committer birleştirir.", template)
 
 
 if __name__ == "__main__":

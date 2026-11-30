@@ -41,12 +41,12 @@ Bu akış AJA-1548 kararından gelir. Her iş şu 7 adımla ilerler:
 
 ## Birleştirme kuralı
 
-Bu bölüm `kurallar.md` 1.0.2 sürümünden gelir. Kural dosyası `/Users/w6x/Documents/metaops/birlestirme/kurallar.md` yolundadır. Kullanıcı kuralları 29 Kasım 2026 Pazar günü onayladı.
+Bu bölüm `kurallar.md` 1.0.2 sürümünden gelir. Kural dosyası metaops deposunda `birlestirme/kurallar.md` yolundadır. Aşağıdaki `<metaops>`, bu deponun yerel klasörüdür. Kullanıcı kuralları 29 Kasım 2026 Pazar günü onayladı.
 
 Yalnız Committer birleştirir. Committer karar betiğinin yazdığı komutu aynen çalıştırır. Betiği şu komutla çalıştırın:
 
 ```bash
-python3 -I /Users/w6x/Documents/metaops/birlestirme/pr_karar.py <sahip/depo> --pr <numara>
+python3 -I <metaops>/birlestirme/pr_karar.py <sahip/depo> --pr <numara>
 ```
 
 - Betik "gh ile birleştir" derse Committer betiğin yazdığı `gh` komutunu çalıştırır.
@@ -69,30 +69,6 @@ Backend deposunda CI vardır. CI her PR'da koşar. Toplayıcı denetimin adı `b
 Birleştirme kapıları birleştirmenin parçasıdır. Ajan dalı kendisi birleştirirse bu kapılar koşmaz. Örneğin CI denetimi atlanır.
 
 Müşteri bu kararı 27 Kasım 2026 Cuma günü verdi.
-
-## QA'dan önce ProPR incelemesi
-
-Her PR, QA'dan önce ProPR yapay zekâ incelemesinden geçer. Sıra şöyledir:
-
-1. PR açılınca Committer ya da geliştirici PR'a `propr` etiketini ekler.
-2. Aynı kişi PR'a `/review` yorumu yazar.
-3. ProPR incelemesi biter. İnceleme sonucu PR'da görünür.
-4. Geliştirici bulguları düzeltir. Düzeltmeyi aynı dala gönderir.
-5. QA bundan sonra başlar.
-
-`/review` yorumundan önce PR'a `propr` etiketi eklenir. ProPR yalnız etiketli PR'ları işler. Etiket yoksa ProPR `/review` yorumunu görmez.
-
-`propr` etiketi `auto-merge` etiketinden ayrıdır. Bu adımda `auto-merge` etiketini eklemeyin.
-
-QA, ProPR incelemesi bitmeden denemeye başlamaz. PR'da `/review` yorumu yoksa QA işi geliştiriciye geri verir.
-
-Geliştirici bir bulguyu düzeltmezse nedenini PR'a yazar. Örnek: "Bulgu yanlış, çünkü bu dosya test verisidir."
-
-QA incelemeye başlamadan önce şu maddeyi işaretler:
-
-- [ ] PR'a `propr` etiketi eklendi, `/review` yorumu yazıldı ve ProPR incelemesi bitti.
-
-Müşteri bu kararı 28 Kasım 2026 Cumartesi günü verdi (AJA-2151). Etiket adımı aynı gün eklendi (AJA-2159).
 
 ## Yorum şablonu
 
