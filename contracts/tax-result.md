@@ -2,7 +2,11 @@
 
 Bu belge A ve B takımının ortak sözleşmesidir. Kaynak iş AJA-1756, üst iş AJA-1731'dir.
 
-Sözleşmenin kendisi `contracts/tax_result.schema.json` dosyasıdır. Bu belge kuralları açıklar.
+Sözleşmenin kendisi `contracts/tax_result.openapi.json` dosyasıdır. Bu belge kuralları açıklar.
+
+Dosya bir OpenAPI 3.1 belgesidir. OpenAPI, uçları ve veri şekillerini tarif eden belge biçimidir.
+Belgede uç yoktur. Sonucun şeması `components.schemas.TaxResult` alanındadır.
+Şema JSON Schema 2020-12 kurallarını kullanır.
 
 Ekran, fatura belgesi ve muhasebe kaydı aynı alanları kullanır. Böylece üç yer aynı tutarı gösterir.
 
