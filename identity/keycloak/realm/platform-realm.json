@@ -686,7 +686,7 @@
     },
     {
       "name": "aud-identity-sync",
-      "description": "Adds only the identity-sync audience to the token. Not a default scope; request it with scope. Only tenant service clients and press-service may request it.",
+      "description": "Adds only the identity-sync audience to the token. Not a default scope; request it with scope. Only tenant service clients, press-service and press-invite-preview may request it.",
       "protocol": "openid-connect",
       "attributes": {
         "include.in.token.scope": "false",
@@ -1036,6 +1036,116 @@
         "aud-site-tenant1",
         "aud-identity-sync"
       ]
+    },
+    {
+      "clientId": "press-invite-preview",
+      "name": "Press invitation preview",
+      "description": "Press previews team invitations at identity-sync with this client (AJA-3546). Service account only. identity-sync lists it in IDENTITY_SYNC_PREVIEW_AZP and nowhere else.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${ATONOTA_PRESS_INVITE_PREVIEW_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "consentRequired": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "use.refresh.tokens": "false",
+        "client_credentials.use_refresh_token": "false",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false"
+      },
+      "defaultClientScopes": [
+        "roles",
+        "service_account",
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "aud-identity-sync"
+      ]
+    },
+    {
+      "clientId": "site-ops",
+      "name": "Operations site",
+      "description": "Operations site (G-77). Confidential browser client: authorization code with PKCE S256, exact redirect (G-144). Employee session limits (O-25).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${ATONOTA_SITE_OPS_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "consentRequired": false,
+      "rootUrl": "${ATONOTA_SITE_OPS_URL}",
+      "baseUrl": "${ATONOTA_SITE_OPS_URL}/panel",
+      "redirectUris": [
+        "${ATONOTA_SITE_OPS_URL}/api/method/platform_core.api.auth.keycloak_callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "backchannel.logout.url": "${ATONOTA_SITE_OPS_URL}/api/method/platform_core.api.keycloak_backchannel_logout",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false",
+        "post.logout.redirect.uris": "${ATONOTA_SITE_OPS_URL}/panel",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "use.refresh.tokens": "true",
+        "client_credentials.use_refresh_token": "false",
+        "pkce.code.challenge.method": "S256",
+        "client.session.idle.timeout": "3600",
+        "client.session.max.lifespan": "86400",
+        "acr.loa.map": "{\"employee\": 1}",
+        "default.acr.values": "employee",
+        "minimum.acr.value": "employee"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "roles",
+        "profile",
+        "email",
+        "basic"
+      ],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "agent-service",
+      "name": "Agent service",
+      "description": "AI agent service (G-77, G-148). The tenant setting ai_agent_audience names this client. Service account only, no browser flow and no audience scopes.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${ATONOTA_AGENT_SERVICE_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "consentRequired": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "use.refresh.tokens": "false",
+        "client_credentials.use_refresh_token": "false",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false"
+      },
+      "defaultClientScopes": [
+        "roles",
+        "service_account",
+        "basic"
+      ],
+      "optionalClientScopes": []
     },
     {
       "clientId": "mobile-app",

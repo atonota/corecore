@@ -267,6 +267,7 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 		raise
 	adopt_token_locale(user, claims)
 	frappe.local.session.data.update(helpers.session_claims(claims, settings.issuer))
+	frappe.local.session.data.update(session_policy.session_auth_time(claims))
 	# G-163 item 3: the encrypted refresh token lets each cookie request ask Keycloak about its session.
 	frappe.local.session.data.update(keycloak_session.session_values(tokens.get("refresh_token")))
 	frappe.local.session.data["session_expiry"] = session_policy.IDLE_TIMEOUT
@@ -331,11 +332,19 @@ def _close_new_session() -> None:
 	frappe.local.cookie_manager.cookies.clear()
 	clear_cookies()
 	frappe.local.cookie_manager.delete_cookie(_cookie_name())
-	if sid and sid != "Guest":
-		frappe.cache.delete_value(session_policy._session_key(sid))
-		delete_session(sid, reason="Sign-in identity recheck failed")
-		keycloak_session.forget(sid)
-	frappe.set_user("Guest")
+	user = frappe.session.user
+	try:
+		if sid and sid != "Guest":
+			# The session row goes first. A failing cache cleanup cannot leave the refused session open.
+			delete_session(sid, reason="Sign-in identity recheck failed")
+			try:
+				session_policy.forget_session(sid, user)
+				keycloak_session.forget(sid)
+			except Exception:
+				# The cache keys expire on their own (O-73). The caller re-raises the recheck error.
+				frappe.log_error(title="Sign-in session cache cleanup failed")
+	finally:
+		frappe.set_user("Guest")
 
 
 def resolve_user(issuer: str, claims: dict) -> str:
@@ -439,6 +448,8 @@ def exchange_code(settings, code: str, code_verifier: str, redirect_uri: str) ->
 			},
 			headers={"Accept": "application/json"},
 			timeout=EXCHANGE_TIMEOUT,
+			# G-146, O-58: the token endpoint is pinned; a redirect is a failure.
+			allow_redirects=False,
 		)
 	except requests.RequestException as error:
 		raise ExchangeFailedError("request failed") from error

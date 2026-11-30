@@ -11,9 +11,11 @@
       "platform_core.shell",
       "platform_core.model_gateway",
       "platform_core.access",
-      "platform_core.mobile"
+      "platform_core.mobile",
+      "platform_core.conversation"
     ],
     "platform_core.model_gateway": [
+      "platform_core.conversation",
       "platform_core.identity"
     ],
     "platform_core.access": [
@@ -31,7 +33,8 @@
     ],
     "oidc_verify": [],
     "atonota_login": [],
-    "platform_core.reseller": []
+    "platform_core.reseller": [],
+    "platform_core.conversation": []
   },
   "public_paths": {
     "platform_core.identity": [
@@ -71,10 +74,14 @@
     "atonota_login": [
       "atonota_login",
       "atonota_login.decision",
+      "atonota_login.plans",
       "atonota_login.verification_inbox"
     ],
     "platform_core.reseller": [
       "platform_core.api.reseller"
+    ],
+    "platform_core.conversation": [
+      "platform_core.conversation"
     ]
   },
   "path_owners": {
