@@ -11,7 +11,7 @@ Content comes from Git objects, never from the working folder. The default
 snapshot is HEAD. Set RELEASE_REV to another commit, or to ":" to scan the
 staged content before a commit:
 
-    RELEASE_REV=: python3 -B -m unittest backend/dev/tests/test_release_residue.py
+    RELEASE_REV=: python3 -B -m unittest dev/tests/test_release_residue.py
 
 Real names are never written in this file. Only SHA-256 digests of the
 normalised two-word name are stored, the same way the naming gate stores the
@@ -30,7 +30,7 @@ from pathlib import Path
 
 STAGED = ":"
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 
 # SHA-256 of "<first> <last>" after normalise(): lower case, no diacritics.
 NAME_DIGESTS = {
@@ -77,7 +77,7 @@ PUBLIC_EXAMPLES = {"1.1.1.1", "8.8.8.8", "9.9.9.9", "2606:4700:4700::1111", "200
 # A version string such as "WhatsApp/2.23.20.0" is not an address.
 VERSION_PREFIX = re.compile(r"[A-Za-z]/$")
 # Third-party data that is not ours: the common password list for Keycloak.
-PUBLIC_IP_EXEMPT = {"backend/identity/keycloak/realm/password-blacklists/common-passwords.txt"}
+PUBLIC_IP_EXEMPT = {"identity/keycloak/realm/password-blacklists/common-passwords.txt"}
 ENV_FILE = re.compile(r"(?:^|/)(?:\.env(?:\.[^/]+)?|[^/]+\.env(?:\.[^/]+)?)$")
 ENV_SECRET = re.compile(
     r"^\s*(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|PRIVATE_KEY)[A-Za-z0-9_]*)"
@@ -85,6 +85,9 @@ ENV_SECRET = re.compile(
     re.IGNORECASE,
 )
 PLACEHOLDER = re.compile(r"(?i)^(?:|<[^>]*>?.*|\$\{?\w+\}?|/[\w./<>-]*)$|example|sahte|degistir|change|fake|dummy")
+# G-112: a complete sops value holds only ciphertext. A broken or partial value still counts.
+SOPS_B64 = r"[A-Za-z0-9+/]+={0,2}"
+SOPS_VALUE = re.compile(rf"^ENC\[AES256_GCM,data:{SOPS_B64},iv:{SOPS_B64},tag:{SOPS_B64},type:str\]$")
 # AJA-1074: JSON and YAML files, also their .example copies.
 STRUCTURED_FILE = re.compile(r"(?:^|/)[^/]+\.(?:json|ya?ml)(?:\.example)?$")
 # A quoted "name": "value" pair anywhere on a line, also inside a one-line object.
@@ -128,7 +131,7 @@ def env_secret(name, line):
     if not match:
         return False
     value = match.group(2).strip().strip("\"'")
-    return not PLACEHOLDER.search(value)
+    return not (PLACEHOLDER.search(value) or SOPS_VALUE.fullmatch(value))
 
 
 def field_words(name):
@@ -306,6 +309,15 @@ class ScannerSelfTest(unittest.TestCase):
             {kind for kind, _ in scan_text("dev/.env.example", "API_TOKEN=" + "Gercek" + "Deger42")},
             {"env-secret"},
         )
+
+    def test_sops_encrypted_env_value_is_not_a_secret(self):
+        """A sops value holds only ciphertext (G-112). A plain value in the same file still fails."""
+        sealed = "ENC[AES256_GCM,data:" + "QWJj" * 4 + ",iv:" + "SXZ2" * 3 + ",tag:" + "VGFn" * 3 + ",type:str]"
+        name = "deploy/secrets/sample.sops.env"
+        self.assertEqual(scan_text(name, "SMTP_PASSWORD=" + sealed), [])
+        self.assertEqual({kind for kind, _ in scan_text(name, "SMTP_PASSWORD=" + "Gercek" + "Deger42")}, {"env-secret"})
+        broken = "ENC[AES256_GCM,data:" + "Gercek" + "Deger42"
+        self.assertEqual({kind for kind, _ in scan_text(name, "SMTP_PASSWORD=" + broken)}, {"env-secret"})
 
     def test_new_rules_pass_on_reserved_and_placeholder_values(self):
         clean = (

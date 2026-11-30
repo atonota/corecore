@@ -522,7 +522,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - MVP'de ayrı sunucu ajan döngüsü kurulmaz. Model çağrısını mevcut geçit yapar.
   - Ayrı ajan servisi MVP sonrasında kurulur. PostgreSQL ve Redis kurulumu açık kalır.
   - Ortak konuşma verisi kiracı veritabanına taşınmaz.
-  - Hetzner veri konumunu Hüseyin Cengiz sunucuda doğrular.
+  - Hetzner veri konumunu DevOps mühendisi sunucuda doğrular.
   - G-88 bağlamı mevcut MCP çağrısında taşınır. Bağlam ek yetki vermez.
   - Sunucu bütün bağlam kayıtlarının okuma iznini denetler.
   - Her yazma ayrı önizleme ve insan onayı ister.
@@ -531,6 +531,33 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu karar hedef sözleşmedir. G-88 uygulaması ortak test kilidini bekler.
   - Ara teslim kanıtı `docs/handoff/ai-service-setup-status.md` dosyasındadır.
   - Bu karar önce O-56 numarasını taşıyordu. O-56 ile O-70 arasındaki numaralar başka kararlara verildi. Karar 28 Kasım 2026 Cumartesi günü AJA-2436 taşımasında O-71 oldu.
+
+- **O-72. Panel oturumu ve başlangıç verisi yerel testlerle sınanır.**
+  - İki kullanıcı yalnız kendi yetkisine açık çalışma alanlarını görür.
+  - Çalışma alanı yetkisi değişince sunucu eski yanıtı kullanmaz.
+  - Operatör adresi ve anlık olay akışı üretim benzeri ortamda ayrıca sınanır.
+  - Kalan adımlar [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
+  - Bu karar önce O-57 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-63 oldu.
+  - O-63 numarası başka bir karara verildi. Bu karar O-72 oldu.
+
+- **O-73. Çıkışta oturumun sunucu kayıtları hemen silinir.** B Takımı Architect bu kararı 23 Kasım 2026 Pazartesi günü verdi.
+  - Bu karar önce O-58 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-64 oldu. O-64 numarası `main` dalında başka bir karara verildi. O-63 ile O-69 arasındaki numaraları açık PR'lar kullanıyor. Karar 29 Kasım 2026 Pazar günü O-71 oldu. Ana dal da bu numarayı kullandığı için çıkış kararı O-73 oldu.
+  - Her kiracı ayrı bir Frappe sitesidir. Redis anahtarlarının başında site adı vardır. Bu yüzden bir sitenin kaydı öteki siteye açılmaz.
+  - Çıkışta iki kayıt daha silinir. Birincisi oturumun etkinlik anahtarıdır: `kimlik_activity:sid:<sid>`.
+  - İkincisi kullanıcının başlangıç verisi önbelleğidir. Sunucu `v2` ön ekli kayıt yazar. Çıkışta sunucu kullanıcının `v1` ve `v2` kayıtlarını siler.
+  - Kullanıcının etkinlik anahtarı silinmez: `kimlik_activity:user:<kullanıcı>`. Kullanıcının başka cihazdaki oturumu bu anahtarı okur.
+  - Silme işini tek bir işlev yapar: `session_policy.forget_session`. İşlevi beş yol çağırır.
+  - Birinci yol kullanıcının kendi çıkışıdır: `sign_out.logout_current_session`.
+  - İkinci yol Keycloak'ın arka kanal çıkışıdır: `sign_out.handle_logout_token`. Bu yol Frappe'nin `on_logout` tetiğini çalıştırmaz. Bu yüzden işlev burada açıkça çağrılır.
+  - Üçüncü yol yeni oturumun kimlik denetimi düşünce çalışır: `sign_in._close_new_session`.
+  - Dördüncü yol Frappe'nin yerleşik çıkış adresidir. Bu yol `on_logout` kancasını çağırır.
+  - Beşinci yol oturumun boşta kalma süresinin dolmasıdır. Sunucu oturumu kapatınca kayıtları siler.
+  - Önbellek araması site önekini ve kullanıcı adını taşır. Kullanıcı adındaki `*`, `?`, `[`, `]` ve `\` işaretleri kaçışlıdır. Böylece arama başka kullanıcının anahtarını bulmaz.
+  - Yeni sunucu ucu açılmadı. Siteler arası çağrı kanalı da açılmadı. Böyle bir kanal G-13 sözleşmesini bozar.
+  - Kiracı değişiminde arayüz eski sitenin `logout` ucunu çağırır. Sunucu aynı temizliği yapar. Arayüz adımları kapsam dışıdır: atonota-web.
+  - Çağrı gitmezse kayıtlar kendi sürelerinde düşer. Oturum 1 saat boşta kalınca kapanır (O-25). Başlangıç verisi 60 saniye sonra düşer.
+  - Önce oturum silinir, sonra önbellek temizlenir. Önbellek temizliği hata verirse sunucu hatayı günlüğe yazar. Oturum yine kapanır. Kayıtlar kendi sürelerinde düşer.
+  - Testler `identity/tests/test_session_cleanup.py` dosyasındadır. Gerçek iki siteli deneme [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
 
 - **O-74. AJA-84 kullanım ve kredi kapsamı.** Karar 23 Kasım 2026 Pazartesi günü yazıldı.
   - AJA-133 mimari incelemesi mevcut süre aşımı sözleşmesini korur.
