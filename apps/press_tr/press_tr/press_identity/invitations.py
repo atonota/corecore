@@ -52,11 +52,8 @@ def preview_invitation(email: str, first_name: str, last_name: str, organization
 		or not _is_preview_subject(preview_body)
 	):
 		raise BadGateway()
-	return {
-		"subject": preview_body["subject"],
-		"previews": preview_body["previews"],
-		"preview_digest": preview_body["preview_digest"],
-	}
+	# `subject` tells whether the address has an account. The customer does not get it (AJA-4097).
+	return {"previews": preview_body["previews"], "preview_digest": preview_body["preview_digest"]}
 
 
 def _is_preview_list(previews: object) -> bool:
