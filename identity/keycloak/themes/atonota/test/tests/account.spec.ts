@@ -406,6 +406,15 @@ test.describe('account style source', () => {
     expect(tokenBlock(accountCssPath)).toBe(tokenBlock(loginCssPath));
   });
 
+  test('account tokens carry the shared copy values (AJA-4518)', () => {
+    const repoRoot = fileURLToPath(new URL('../../../../../../', import.meta.url));
+    const tokens = JSON.parse(readFileSync(`${repoRoot}design/shared/tokens.json`, 'utf8')) as { light: Record<string, string> };
+    const block = tokenBlock(accountCssPath);
+    for (const name of ['color-primary', 'color-link', 'focus-indicator-size', 'font-ui']) {
+      expect(block, name).toContain(`--at-${name}: ${tokens.light[name]};`);
+    }
+  });
+
   test('motion comes from central tokens only', () => {
     const body = strip(readFileSync(accountCssPath, 'utf8'));
     expect(body.match(/transition\s*:\s*all/g) ?? []).toEqual([]);
