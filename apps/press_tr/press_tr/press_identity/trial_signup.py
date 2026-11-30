@@ -66,11 +66,11 @@ def _counted(name: str, limit: int, seconds: int) -> bool:
 
 
 def _daily_limit() -> int:
-	value = frappe.conf.press_trial_signup_daily_limit
-	if value is None:
+	configured = frappe.conf.press_trial_signup_daily_limit
+	if configured is None:
 		return DAILY_LIMIT
 	try:
-		return max(int(value), 0)
+		return max(int(configured), 0)
 	except (TypeError, ValueError):
 		# A broken setting closes the trial form. It never opens it without a limit.
 		return 0
