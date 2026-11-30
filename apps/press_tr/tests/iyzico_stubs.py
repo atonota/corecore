@@ -65,11 +65,11 @@ class Document(SimpleNamespace):
 
 
 class FakeRequest:
-	def __init__(self, data=b"", headers=None):
-		self.data, self.headers = data, dict(headers or {})
+	def __init__(self, body=b"", headers=None):
+		self.body, self.headers = body, dict(headers or {})
 
 	def get_data(self, *args, **kwargs):
-		return self.data
+		return self.body
 
 
 class AfterCommit:

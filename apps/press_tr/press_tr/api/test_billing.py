@@ -12,7 +12,7 @@ class IyzicoWebhookAccessTests:
 		# A guest without iyzico's signature is refused before anything is written.
 		form = self.checkout()
 		body = self.notification(form["token"], form["conversation_id"])
-		self.fake.request.data = json.dumps(body).encode()
+		self.fake.request.body = json.dumps(body).encode()
 		self.fake.request.headers = {}
 
 		with self.assertRaises(self.iyzico.InvalidSignatureError):

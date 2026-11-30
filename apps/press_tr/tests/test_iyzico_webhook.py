@@ -229,7 +229,10 @@ class Receipt(IyzicoCase):
 
 	def test_failed_charge_queues_no_receipt(self):
 		form = self.checkout()
-		self.fake.allocate_credit = lambda *args: (_ for _ in ()).throw(RuntimeError("ledger down"))
+		def broken(*args):
+			raise RuntimeError("ledger down")
+
+		self.fake.allocate_credit = broken
 		with self.assertRaises(RuntimeError):
 			self.deliver(notification(form["token"], form["conversation_id"]))
 		self.assertEqual(self.fake.records.get("Email Queue", {}), {})
@@ -245,7 +248,7 @@ class WebhookEndpoint(IyzicoWebhookAccessTests, IyzicoCase):
 		self.iyzico = sys.modules["press_tr.iyzico"]
 
 	def post_webhook(self, body, signature=None):
-		self.fake.request.data = json.dumps(body).encode()
+		self.fake.request.body = json.dumps(body).encode()
 		self.fake.request.headers = {"X-IYZ-SIGNATURE-V3": sign(body) if signature is None else signature}
 		return self.billing.iyzico_webhook()
 
