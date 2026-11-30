@@ -67,11 +67,11 @@ Ortam komutları Pane'in verdiği `PANE_PORT` değerini kullanır.
 
 | Denetim | Komut | Klasör |
 | --- | --- | --- |
-| Frappe kurulum testleri | `backend/dev/bin/test platform_core` | Depo kökü |
-| Python kod ve biçim denetimi | `backend/dev/bin/ruff` | Depo kökü |
-| Modül sınırları | `backend/dev/bin/module-boundaries` | Depo kökü |
-| Ortam betiklerinin Python testleri | `python3 -m unittest discover -s backend/dev/tests` | Depo kökü |
-| Atonota giriş teması | Komut ve dosya listesi `backend/identity/keycloak/themes/atonota/README.md` dosyasındadır. Her sayfaya yüklenen stil ve betik ile ileti dosyalarının yolu da oradadır. | Depo kökü |
+| Frappe kurulum testleri | `dev/bin/test platform_core` | Depo kökü |
+| Python kod ve biçim denetimi | `dev/bin/ruff` | Depo kökü |
+| Modül sınırları | `dev/bin/module-boundaries` | Depo kökü |
+| Ortam betiklerinin Python testleri | `python3 -m unittest discover -s dev/tests` | Depo kökü |
+| Atonota giriş teması | Komut ve dosya listesi `identity/keycloak/themes/atonota/README.md` dosyasındadır. Her sayfaya yüklenen stil ve betik ile ileti dosyalarının yolu da oradadır. | Depo kökü |
 
 ## Proje sahibinin kararları
 

@@ -10,7 +10,7 @@ Bu belge Press'in üretim imajını anlatır. Belge 23 Kasım 2026 Pazartesi gü
 
 ## İmajın içi
 
-İmajı `backend/deploy/images/press.Dockerfile` dosyası derler. İmaj şunları taşır:
+İmajı `deploy/images/press.Dockerfile` dosyası derler. İmaj şunları taşır:
 
 | Parça | Sürüm | Nasıl doğrulanır |
 | --- | --- | --- |
@@ -19,8 +19,8 @@ Bu belge Press'in üretim imajını anlatır. Belge 23 Kasım 2026 Pazartesi gü
 | Python | 3.14.10 | Taban imajdan gelir. |
 | Press | v0.154.1 | Derleme commit kodunu denetler: `7a4384d5eec9f0f0dce4124e9dd48b106e51222f`. |
 | frappe-mcp | `b5c9730d18401c85d4b3ea68d20e2ba6f2bb7e7c` | Derleme commit kodunu denetler. |
-| `press_tr` | Depodaki kod | `backend/apps/press_tr` klasöründen kopyalanır. |
-| `oidc_verify` | Depodaki kod | `backend/libs/oidc_verify` klasöründen kurulur. |
+| `press_tr` | Depodaki kod | `apps/press_tr` klasöründen kopyalanır. |
+| `oidc_verify` | Depodaki kod | `libs/oidc_verify` klasöründen kurulur. |
 
 İmajda site verisi yoktur. `site_config.json` dosyası ve sırlar da yoktur. Bu dosyalar sunucudaki birimde ve sır dosyasında durur.
 
@@ -28,7 +28,7 @@ Bu belge Press'in üretim imajını anlatır. Belge 23 Kasım 2026 Pazartesi gü
 
 ## Yama dizisi
 
-Press v0.154.1, Python 3.14 ve Frappe 16 ile yamasız açılmaz. Bu yüzden imaj beş yama uygular. Yamalar `backend/deploy/images/press-patches/` klasöründedir.
+Press v0.154.1, Python 3.14 ve Frappe 16 ile yamasız açılmaz. Bu yüzden imaj beş yama uygular. Yamalar `deploy/images/press-patches/` klasöründedir.
 
 Derleme her yamadan önce `git apply --check` çalıştırır. Bir yama tutmazsa derleme durur. Çalışan kapta kod değiştirilmez. Bu kural proje kaydındaki O-52 kararıdır.
 
@@ -62,9 +62,9 @@ Karar gerekçesi şudur: sunucular için tek mimari yeterlidir. Yalnız arm64'ü
 
 ### Açık taraması
 
-Güvenlik kapısı kilidi OSV-Scanner 2.7.1 ile tarar. OSV-Scanner, paket sürümlerini açık veritabanıyla karşılaştıran bir araçtır. Komut `backend/dev/security/scans.py press-lock` olur. `backend/dev/bin/security-audit` bu komutu çalıştırır. Açık bulunursa kapı düşer. Araç ya da veritabanı yoksa kapı yine düşer.
+Güvenlik kapısı kilidi OSV-Scanner 2.7.1 ile tarar. OSV-Scanner, paket sürümlerini açık veritabanıyla karşılaştıran bir araçtır. Komut `dev/security/scans.py press-lock` olur. `dev/bin/security-audit` bu komutu çalıştırır. Açık bulunursa kapı düşer. Araç ya da veritabanı yoksa kapı yine düşer.
 
-Tarama ağsız çalışır. Yalnız yerel dosyaları okur. Aracı ve veritabanını `backend/dev/security/osv-setup` betiği indirir. Bu betik ağ ister. Veritabanı en çok yedi gün eski olabilir. Bu yüzden betiği en az haftada bir çalıştırın.
+Tarama ağsız çalışır. Yalnız yerel dosyaları okur. Aracı ve veritabanını `dev/security/osv-setup` betiği indirir. Bu betik ağ ister. Veritabanı en çok yedi gün eski olabilir. Bu yüzden betiği en az haftada bir çalıştırın.
 
 23 Kasım 2026 Pazartesi günü ilk tarama eski kilitte 4 pakette 8 açık buldu. Yapılanlar şunlardır:
 
@@ -73,7 +73,7 @@ Tarama ağsız çalışır. Yalnız yerel dosyaları okur. Aracı ve veritabanı
 | `dnspython` 1.16.0 | CVE-2023-29483 ve iki yeni hizmet engelleme açığı | 2.9.2 sürümüne yükseldi. Press `Resolver.query` işlevini kullanır. Bu işlev 2.9.2'de de vardır. |
 | `paramiko` 3.3.1 | Terrapin (CVE-2023-48795) ve SHA-1 RSA imzası (CVE-2026-44405) | 5.1.0 sürümüne yükseldi. Press kodu `paramiko` kullanmaz. Ansible eklentileri ve `docker` paketi kullanır. Yeni sürüm `invoke` paketini de getirdi. |
 | `setuptools` 80.9.0 | CVE-2026-59890 ve GHSA-xmj3-9gf7-h52w | 84.2.1 sürümüne yükseldi. Bu sürümde `pkg_resources` yoktur. İmajda bu modülü açan her satır `try` bloğu içindedir. |
-| `wcmatch` 8.5.2 | GHSA-53pm-wgxf-c6qf | İstisna kaydına yazıldı. Semgrep 1.79.0, `wcmatch~=8.3` ister. Semgrep yalnız kapalı Marketplace denetiminde çalışır. Kayıt `backend/dev/security/osv-exceptions-press.toml` dosyasındadır. Bu dosya yalnız Press kilidinde kullanılır. Bitiş tarihi 23 Şubat 2027 Salı günüdür. |
+| `wcmatch` 8.5.2 | GHSA-53pm-wgxf-c6qf | İstisna kaydına yazıldı. Semgrep 1.79.0, `wcmatch~=8.3` ister. Semgrep yalnız kapalı Marketplace denetiminde çalışır. Kayıt `dev/security/osv-exceptions-press.toml` dosyasındadır. Bu dosya yalnız Press kilidinde kullanılır. Bitiş tarihi 23 Şubat 2027 Salı günüdür. |
 
 Yükseltmeler `0005` yamasıyla Press'in `pyproject.toml` dosyasına da yazıldı. Böylece `uv pip check` yine yalnız izinli iki satırı bildirir.
 
@@ -94,7 +94,7 @@ frappe-mcp artık bakımı bırakılmış bir pakettir. Frappe 16'nın kendi MCP
 
 ## Servisler
 
-`backend/deploy/compose/stack.yaml` dosyası Press'i altı servisle çalıştırır:
+`deploy/compose/stack.yaml` dosyası Press'i altı servisle çalıştırır:
 
 | Servis | Görevi |
 | --- | --- |

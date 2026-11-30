@@ -25,9 +25,9 @@ Yeni ortam gerekiyorsa aşağıdaki adımları izleyin.
 
    ```sh
    docker --context colima image inspect fs-tenant-dev:v16.55.0 >/dev/null 2>&1 ||
-     docker --context colima build -t fs-tenant-dev:v16.55.0 -f backend/dev/Dockerfile.tenant backend
+     docker --context colima build -t fs-tenant-dev:v16.55.0 -f dev/Dockerfile.tenant .
    docker --context colima image inspect fs-ilk-dikey-dilim:hrms_tr >/dev/null 2>&1 ||
-     docker --context colima build -t fs-ilk-dikey-dilim:hrms_tr -f backend/dev/hrms/Dockerfile backend
+     docker --context colima build -t fs-ilk-dikey-dilim:hrms_tr -f dev/hrms/Dockerfile .
    ```
 
 3. `.env.example` dosyasını aynı klasöre `.env` adıyla kopyalayın.
@@ -35,18 +35,18 @@ Yeni ortam gerekiyorsa aşağıdaki adımları izleyin.
 4. Veritabanını ve Redis hizmetini başlatın. Ardından test sitesini kurun.
 
    ```sh
-   backend/dev/hrms/compose up -d --no-build tenant-db tenant-redis
-   backend/dev/hrms/compose run --rm web env/bin/python /workspace/dev/bootstrap.py \
+   dev/hrms/compose up -d --no-build tenant-db tenant-redis
+   dev/hrms/compose run --rm web env/bin/python /workspace/dev/bootstrap.py \
      test-hrms-tr.localhost --app hrms --app platform_core --app hrms_tr
-   backend/dev/hrms/compose up -d --no-build web
+   dev/hrms/compose up -d --no-build web
    ```
 
 5. Uydurma kayıtları ekleyin. Testleri web konteynerinde çalıştırın.
 
    ```sh
-   backend/dev/hrms/compose exec -T web env/bin/python /workspace/hrms/seed.py \
+   dev/hrms/compose exec -T web env/bin/python /workspace/hrms/seed.py \
      --site test-hrms-tr.localhost --manifest /tmp/hrms_tr-manifest.json
-   backend/dev/hrms/compose exec -T web sh -c \
+   dev/hrms/compose exec -T web sh -c \
      'env/bin/python /workspace/hrms/test_http.py --url "http://127.0.0.1:$FS_TENANT_WEB_PORT" \
       --site test-hrms-tr.localhost --manifest /tmp/hrms_tr-manifest.json --with-ai'
    ```
@@ -59,7 +59,7 @@ Yeni ortam gerekiyorsa aşağıdaki adımları izleyin.
    Komutu depo kökünde ve bilgisayarda çalıştırın.
 
    ```sh
-   UV_OFFLINE=1 python3 -B backend/dev/hrms/contract.py --site test-hrms-tr.localhost
+   UV_OFFLINE=1 python3 -B dev/hrms/contract.py --site test-hrms-tr.localhost
    ```
 
    Komut önce deneme çalışanıyla oturum açar. Sonra aynı uçları misafir olarak dener.
@@ -76,7 +76,7 @@ Yeni ortam gerekiyorsa aşağıdaki adımları izleyin.
    Komut bu Compose projesinin test verisini siler. Aynı anda bir test sitesi açık tutun.
 
    ```sh
-   backend/dev/hrms/compose down --volumes
+   dev/hrms/compose down --volumes
    ```
 
 ## Yerel yükseltme denemesi
@@ -86,8 +86,8 @@ Siteyi yükselttikten sonra Frappe'nin rol kuyruğunu boşaltın.
 Yerel ortamda bu kuyruğu sürekli işleyen bir hizmet yoktur.
 
 ```sh
-backend/dev/hrms/compose exec -T web bench --site test-hrms-tr.localhost migrate --skip-search-index
-backend/dev/hrms/compose exec -T web bench worker --queue long --burst
+dev/hrms/compose exec -T web bench --site test-hrms-tr.localhost migrate --skip-search-index
+dev/hrms/compose exec -T web bench worker --queue long --burst
 ```
 
 İkinci yükseltme denemesinden önce ilk kuyruğun bitmesini bekleyin.
@@ -100,7 +100,7 @@ Kuyrukta bekleyen veya çalışan iş varsa komut veri oluşturmadan durur.
 Ölçüm komutu 200 çalışan ve 2.000 izin kaydı üretir.
 
 ```sh
-backend/dev/hrms/measure perf-hrms-tr.localhost .pane/prompts/durum.md
+dev/hrms/measure perf-hrms-tr.localhost .pane/prompts/durum.md
 ```
 
 Komut her yolu 50 kez çağırır. Onay ve iptal aynı 50 test kaydında çalışır.

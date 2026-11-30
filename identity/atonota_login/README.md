@@ -1,6 +1,6 @@
 # Giriş ürünü (`atonota_login`)
 
-Bu klasör bağımsız bir giriş ürünüdür (G-157, O-51). Ürünün görünen adı `backend/brand.env` dosyasındaki `PRODUCT_NAME` değeridir. Alan adı aynı dosyadaki `BRAND_DOMAIN` değeridir. Ürün Keycloak üzerinde çalışır. Keycloak'ın eksik bıraktığı işleri Frappe tamamlar.
+Bu klasör bağımsız bir giriş ürünüdür (G-157, O-51). Ürünün görünen adı `brand.env` dosyasındaki `PRODUCT_NAME` değeridir. Alan adı aynı dosyadaki `BRAND_DOMAIN` değeridir. Ürün Keycloak üzerinde çalışır. Keycloak'ın eksik bıraktığı işleri Frappe tamamlar.
 
 Bu klasör ürünün kendi kodunu tutar. Kod MIT lisanslıdır (`LICENSE`). Keycloak ve eklentileri Apache-2.0 lisanslıdır. Bu parçaların listesi `THIRD-PARTY-NOTICES.md` dosyasındadır.
 
@@ -51,9 +51,9 @@ Platform işini bitirince tarayıcıyı şu adrese döndürür:
 https://<giriş adresi>/realms/platform/broker/<platform>/endpoint
 ```
 
-Komut, alan adını `backend/brand.env` dosyasındaki `BRAND_DOMAIN` değerinden okur.
-Komut, ortam adını `backend/deploy/environments/` dosyalarındaki `ATONOTA_HOST_LABEL` değerinden alır.
-Komut bu değerleri `backend/deploy/release.py` içindeki `load_environments` işleviyle okur.
+Komut, alan adını `brand.env` dosyasındaki `BRAND_DOMAIN` değerinden okur.
+Komut, ortam adını `deploy/environments/` dosyalarındaki `ATONOTA_HOST_LABEL` değerinden alır.
+Komut bu değerleri `deploy/release.py` içindeki `load_environments` işleviyle okur.
 Giriş adresi prod'da `api.login.<alan adı>` olur.
 alpha, beta ve rc ortamlarında adres `api.login.<ortam>.<alan adı>` olur.
 Eksik veya geçersiz ayarda komut hata verir.
@@ -120,7 +120,7 @@ Bağ, ikinci adımdan ve kurumsal giriş denetiminden önce kaydedilir. Bu sıra
 ## Testler
 
 ```bash
-cd backend/identity/atonota_login
+cd identity/atonota_login
 python3 -I -m unittest discover -s tests -t .
 ```
 

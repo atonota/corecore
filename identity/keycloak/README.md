@@ -142,7 +142,7 @@ Colima'nın factory profili depo klasörünü sanal makineye bağlamaz. Bu yüzd
 
 ## Eklentiler
 
-Üç eklenti imaja eklenir. Seçim gerekçesi `backend/docs/decisions/0003-keycloak-extensions.md` notundadır.
+Üç eklenti imaja eklenir. Seçim gerekçesi `docs/decisions/0003-keycloak-extensions.md` notundadır.
 
 - Olay dinleyiciyi `keycloak-webhook-listener` çatalı sağlar. Kaynak `event-listener/` klasöründedir. İmaj derlemesinde JUnit testleriyle derlenir. Olayları identity-sync servisine imzalı gönderir. Adres HTTPS olmalıdır. Düz HTTP yalnız `conf/webhook-plain-http-hosts.txt` listesindeki adrese izinlidir. Bu liste yalnız geliştirme imajına girer.
 - Hesap ekranı `account-deletion-link-provider` eklentisini kullanır. Keycloak imajı eklentiyi `themes/atonota/account-provider/build.sh` ile derler. Geliştirme örnekleri, yeni kullanıcılarla aynı varsayılan rolü alır.
@@ -190,7 +190,7 @@ Betik yalnız ekler ve düzeltir. Betik istemci, kapsam, kullanıcı ve oturum s
 
 Betik çıktıya yalnız değişen öğenin adını yazar. Sır değeri yazmaz. Sırlar komut satırına girmez.
 
-Ortak yığın betiği `backend/e2e/stack up` bu adımı kendisi çalıştırır. Adım Keycloak hazır olunca çalışır. Betik yığının ağında, `identity-sync` imajıyla çalışır. Yalnız Keycloak yığınında adımı elle çalıştırın:
+Ortak yığın betiği `e2e/stack up` bu adımı kendisi çalıştırır. Adım Keycloak hazır olunca çalışır. Betik yığının ağında, `identity-sync` imajıyla çalışır. Yalnız Keycloak yığınında adımı elle çalıştırın:
 
 ```bash
 bin/kc-dev.sh tunnel

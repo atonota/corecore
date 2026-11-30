@@ -4,17 +4,17 @@ Bu iş telefon uygulamasının sunucu tarafını kurar. Telefon uygulaması inte
 
 Önce şu dosyaları okuyun:
 
-1. `backend/AGENTS.md`
-2. `backend/PROJECT-RECORD.md`
-3. `backend/docs/contracts.md`
+1. `AGENTS.md`
+2. `PROJECT-RECORD.md`
+3. `docs/contracts.md`
 4. `docs/standards/mobile.md`. Özellikle 7. bölüm (eşitleme) ve 13. bölüm (sunucu önlemleri) önemlidir. Ek B'deki Frappe davranışlarını da okuyun.
 
 ## Sahip olduğunuz yerler
 
-- `backend/apps/platform_core/platform_core/mobile/`
-- `backend/apps/platform_core/platform_core/api/mobile.py`
-- `backend/contracts/platform_core-mobile.openapi.yaml`
-- `backend/docs/decisions/0007-mobile-sync.md`
+- `apps/platform_core/platform_core/mobile/`
+- `apps/platform_core/platform_core/api/mobile.py`
+- `contracts/platform_core-mobile.openapi.yaml`
+- `docs/decisions/0007-mobile-sync.md`
 - `modules.txt` dosyasında yalnız `Mobile` satırı
 - `hooks.py` içinde yalnız bu işin satırları
 

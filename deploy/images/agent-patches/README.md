@@ -14,12 +14,12 @@ Press, Agent'a depolama adresini `ENDPOINT_URL` adıyla gönderir. Yamasız Agen
 
 ## Nasıl denenir
 
-Test `backend/deploy/tests/test_agent_patches.py` dosyasındadır. Test, yamanın eklediği yardımcı kodu Agent kaynağı olmadan dener.
+Test `deploy/tests/test_agent_patches.py` dosyasındadır. Test, yamanın eklediği yardımcı kodu Agent kaynağı olmadan dener.
 
 Yamanın Agent kaynağına uyduğunu denemek için `AGENT_SOURCE` değişkenini verin. Değişken, yukarıdaki sürümdeki bir Agent kopyasını göstermelidir. Bu kipte test, kurtarma yüklemesini sahte bir depolama istemcisiyle de çalıştırır:
 
 ```bash
-AGENT_SOURCE=<Agent kopyası> python3 -I -m unittest discover -s backend/deploy/tests -p test_agent_patches.py
+AGENT_SOURCE=<Agent kopyası> python3 -I -m unittest discover -s deploy/tests -p test_agent_patches.py
 ```
 
 ## Henüz yapılmayanlar

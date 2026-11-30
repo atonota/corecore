@@ -24,7 +24,7 @@ Pane terminali `PANE_PORT` değerini verir. Bu değeri değiştirmeyin.
 Kiracı, Keycloak ve Press için ayrı ortamlar da vardır.
 Bu ortamlar aynı Pane'de ortak ortamla aynı portları kullanır.
 Bu portlardan birini kendi ortamınız kullanıyorsa önce ilgili ortamı kapatın.
-Kiracı ortamınızı kapatmak için `backend/dev/bin/stop` komutunu çalıştırın.
+Kiracı ortamınızı kapatmak için `dev/bin/stop` komutunu çalıştırın.
 
 1. Colima profilini seçin.
 
@@ -35,26 +35,26 @@ Kiracı ortamınızı kapatmak için `backend/dev/bin/stop` komutunu çalıştı
 2. Ortak yapılandırmayı denetleyin.
 
    ```sh
-   backend/e2e/stack config
+   e2e/stack config
    ```
 
-   Betik yerel parolaları `backend/e2e/.env` dosyasına üretir.
+   Betik yerel parolaları `e2e/.env` dosyasına üretir.
    Dosya yalnız sahibince okunabilir. Git bu dosyayı izlemez.
    Betik mevcut parolaları değiştirmez. Çıktı parolaları içermez.
    `E2E_ENV_FILE` değişkeniyle başka bir özel dosya seçebilirsiniz.
    Bu dosya deponun içinde olmalı. Git de bu dosyayı yok saymalı.
    Betik parolaları önce aynı klasörde geçici bir dosyaya yazar.
    Git bu geçici dosyayı yalnız iki klasörde yok sayar.
-   Bu klasörler `backend/e2e/` ve `.pane/` klasörleridir.
+   Bu klasörler `e2e/` ve `.pane/` klasörleridir.
    Bu yüzden dosyayı bu iki klasörden birine koyun.
-   Örneğin `backend/e2e/.env.production` ya da `.pane/scratch/e2e.env` olabilir.
+   Örneğin `e2e/.env.production` ya da `.pane/scratch/e2e.env` olabilir.
    Betik depo dışındaki yolu reddeder. Git'in izleyebileceği yolu da reddeder.
    Yol bir sembolik bağsa betik onu da reddeder.
 
 3. Bütün ortamı açın.
 
    ```sh
-   backend/e2e/stack up
+   e2e/stack up
    ```
 
    Betik önce boş disk alanını ve kullanılabilir belleği ölçer.
@@ -75,14 +75,14 @@ Kiracı ortamınızı kapatmak için `backend/dev/bin/stop` komutunu çalıştı
 Press Dockerfile dosyası veya imajın bağımlılıkları değişirse önce `build` komutunu çalıştırın.
 
 ```sh
-backend/e2e/stack build
+e2e/stack build
 ```
 
 Bu komut yalnız Press'in `web` imajını yeniden derler.
 Derleme tamamlanınca ortamı açın.
 
 ```sh
-backend/e2e/stack up
+e2e/stack up
 ```
 
 Kiracı ve Keycloak imajlarını kendi mevcut betikleriyle derleyin.
@@ -107,7 +107,7 @@ Colima portları bilgisayara taşımıyorsa ayrı bağlantıyı açın.
 Bu bağlantı Colima'yı veya başka servisleri yeniden başlatmaz.
 
 ```sh
-backend/dev/bin/tunnel open "$PANE_PORT" "$((PANE_PORT + 1))" \
+dev/bin/tunnel open "$PANE_PORT" "$((PANE_PORT + 1))" \
   "$((PANE_PORT + 2))" "$((PANE_PORT + 3))" \
   "$((PANE_PORT + 4))" "$((PANE_PORT + 5))" "$((PANE_PORT + 6))"
 ```
@@ -117,8 +117,8 @@ backend/dev/bin/tunnel open "$PANE_PORT" "$((PANE_PORT + 1))" \
 Servislerin gerçek yanıtlarını yeniden denetleyin.
 
 ```sh
-backend/e2e/stack check
-backend/e2e/stack resources
+e2e/stack check
+e2e/stack resources
 ```
 
 `check` kapalı servisleri açmaz. Eksik veya sağlıksız servis varsa başarısız olur.
@@ -139,7 +139,7 @@ Eşitleme kayıtları `identity-sync-data` biriminde saklanır.
 Canlı olay testini çalıştırın.
 
 ```sh
-python3.14 backend/e2e/keycloak_delivery.py
+python3.14 e2e/keycloak_delivery.py
 ```
 
 Test, Keycloak'ta yalnız örnek bir hesap oluşturur ve değiştirir.
@@ -155,19 +155,19 @@ Bu sınama MVP testi 2'nin 5e satırını kapatır. Zincir Press'te başlar ve k
 Betik önce bir deneme hesabı hazırlar. Hazırlık Keycloak'a, kiracıya ve Press'e yazar.
 
 ```sh
-backend/e2e/stack seed-deletion
+e2e/stack seed-deletion
 ```
 
 Betik test ayarlarını `.pane/scratch/e2e-deletion.env` dosyasına yazar. Dosya yalnız sahibince okunur.
 Başka bir yol için `E2E_FIXTURE_FILE` değişkenini kullanın. Yol depo içinde ve Git'in yok saydığı bir yer olmalıdır.
 Her çağrı yeni bir deneme hesabı açar. Eski deneme hesapları kiracıda anonim kalır.
-Sonra testi çalıştırın. Ayrıntı `backend/e2e/README.md` dosyasının "Press'ten hesap silme" bölümündedir.
+Sonra testi çalıştırın. Ayrıntı `e2e/README.md` dosyasının "Press'ten hesap silme" bölümündedir.
 
 İş bitince bu projenin servislerini kapatın.
 
 ```sh
-backend/e2e/stack down
-backend/dev/bin/tunnel close
+e2e/stack down
+dev/bin/tunnel close
 ```
 
 `down` yalnız `fs-e2e-ortam` projesini kapatır. Veri birimlerini silmez.
@@ -183,10 +183,10 @@ Mevcut kiracı betikleri `compose.tenant.yaml` dosyasını kullanır.
 Bu betikler Keycloak veya Press parolası istemez.
 
 ```sh
-backend/dev/bin/start
-backend/dev/bin/test platform_core
-backend/dev/bin/ruff
-backend/dev/bin/stop
+dev/bin/start
+dev/bin/test platform_core
+dev/bin/ruff
+dev/bin/stop
 ```
 
 `bin/test` testleri `test-<uygulama>.localhost` adlı ayrı bir sitede koşar. Bu sitede `allow_tests` açıktır. `tenant1.localhost` sitesinde `allow_tests` bilerek kapalıdır. Testler kayıt açar ve siler. Kapalı sitede Frappe'nin `run-tests` komutu "Testing is disabled" yazar ve 0 koduyla biter. Bu davranış Frappe'nin `frappe/commands/testing.py` dosyasındadır. Bu yüzden `bin/test` önce sitenin ayarını okur. `allow_tests` açık değilse komut 3 koduyla durur.
@@ -196,9 +196,9 @@ backend/dev/bin/stop
 Bu komutlar modül sınırlarını, yapay zekâ kurallarını ve betik testlerini denetler.
 
 ```sh
-backend/dev/bin/module-boundaries
-backend/dev/bin/ai-readiness
-python3.14 -B -m unittest discover -s backend/dev/tests
+dev/bin/module-boundaries
+dev/bin/ai-readiness
+python3.14 -B -m unittest discover -s dev/tests
 ```
 
 Ortak ortam testi gerçek Compose yapılandırmasını çözer. Servisleri başlatmaz.

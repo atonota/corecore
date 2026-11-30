@@ -39,7 +39,7 @@ Organization, Keycloak'ta bir müşteri kuruluşunu temsil eden kayıttır. Kura
 
 ## Komutlar
 
-Komutları `backend/identity/identity_sync` klasöründe çalıştırın. Her komut elle başlar. Zamanlanmış iş yoktur (Proje kaydı D-6).
+Komutları `identity/identity_sync` klasöründe çalıştırın. Her komut elle başlar. Zamanlanmış iş yoktur (Proje kaydı D-6).
 
 | Komut | İşi | HTTP karşılığı |
 | --- | --- | --- |
@@ -529,7 +529,7 @@ Bu test sahte kiracı kullanır. Telefon sunucusunun iç uygulaması bu paketin 
 
 ## Testler
 
-Testleri `backend/identity/identity_sync` klasöründe çalıştırın:
+Testleri `identity/identity_sync` klasöründe çalıştırın:
 
 ```bash
 python3 -I -W error -m unittest discover -s tests -t .
@@ -537,7 +537,7 @@ python3 -I -W error -m unittest discover -s tests -t .
 
 Testler ağa çıkmaz. Sahte sunucular Keycloak, Press ve kiracı sitesi yerine geçer. Örnek kullanıcılar uydurmadır ve `example.test` alan adını kullanır.
 
-Bu komut 16 testi atlar. Atlanan testler gerçek belirteç doğrulamasını sınar ve `oidc_verify` kitaplığını ister. Kitaplık `backend/libs/oidc_verify` klasörüne gelince şu komutu çalıştırın:
+Bu komut 16 testi atlar. Atlanan testler gerçek belirteç doğrulamasını sınar ve `oidc_verify` kitaplığını ister. Kitaplık `libs/oidc_verify` klasörüne gelince şu komutu çalıştırın:
 
 ```bash
 PYTHONPATH=../../libs/oidc_verify/src uv run --no-project --with 'pyjwt>=2.13,<3' --with 'cryptography>=50,<51' python -m unittest discover -s tests -t .
@@ -549,7 +549,7 @@ Bu komutta hiçbir test atlanmamalıdır. Testler RSA anahtarını kendisi üret
 
 Servisin container dosyası bu klasördeki `Dockerfile` dosyasıdır. İmaj servisi `oidc_verify` kitaplığıyla kurar.
 
-Kitaplık `backend/libs/oidc_verify` klasöründedir. Bu yüzden derlemeyi `backend` klasöründen başlatın:
+Kitaplık `libs/oidc_verify` klasöründedir. Bu yüzden derlemeyi depo kökünden başlatın:
 
 ```bash
 docker --context colima-factory build -f identity/identity_sync/Dockerfile -t fs-identity-sync .

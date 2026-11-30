@@ -6,7 +6,7 @@ Bu belgedeki `<PRODUCT_NAME>` ve `<BRAND_DOMAIN>` alanlarını bu değerlerle do
 
 Bu belge ürünün Hetzner sunucularına nasıl çıkacağını anlatır. Belge 23 Kasım 2026 Pazartesi günü yazıldı.
 
-Kod `backend/deploy/` klasöründedir. Bu belge o kodun tasarımıdır.
+Kod `deploy/` klasöründedir. Bu belge o kodun tasarımıdır.
 
 Belge yalnız tasarımdır. Henüz hiçbir sunucu kurulmadı. Hiçbir dağıtım yapılmadı.
 
@@ -43,7 +43,7 @@ Bu belgede şu kelimeler geçer:
 | rc | Prod'un aynısında son kabul denemesi | Test ekibi ve DevOps sorumlusu | Jenkins'te "Move to rc" düğmesiyle |
 | prod | Müşteriye açılacak canlı ortam. Bugün yalnız deneme verisi girer | Ürün sahibi ve test ekibi | Jenkins'te "Move to prod" düğmesiyle |
 
-Her ortamın kuralları `backend/deploy/environments/` klasöründedir. Bu dosyalarda sır yoktur.
+Her ortamın kuralları `deploy/environments/` klasöründedir. Bu dosyalarda sır yoktur.
 
 rc ve prod ortamları daha sıkıdır:
 
@@ -227,7 +227,7 @@ E-8 engeli, yük ölçümü tamamlanana kadar açık kalır.
 Yerel denetim depo kökünde şu komutla çalışır:
 
 ```sh
-python3 -I -m unittest discover -s backend/deploy/tests -p test_settings.py -k WorkerSizingProposal -v
+python3 -I -m unittest discover -s deploy/tests -p test_settings.py -k WorkerSizingProposal -v
 ```
 
 Test, doğrulanmadı notunu, hesapları ve geçici komutları denetler.
@@ -250,10 +250,10 @@ Ortamlar aynı ağı paylaşmaz. Bu yüzden alpha'daki bir konteyner beta'nın K
 
 Dosyalar şunlardır:
 
-- `backend/deploy/compose/stack.yaml` dosyası bir ortamın servislerini tanımlar.
-- `backend/deploy/compose/edge.yaml` dosyası ön vekili tanımlar.
-- `backend/deploy/compose/Caddyfile` dosyası ön vekilin genel ayarını tutar.
-- `backend/deploy/compose/site.caddy.template` dosyası bir ortamın adlarını tutar. Dağıtım betiği bu şablonu doldurur.
+- `deploy/compose/stack.yaml` dosyası bir ortamın servislerini tanımlar.
+- `deploy/compose/edge.yaml` dosyası ön vekili tanımlar.
+- `deploy/compose/Caddyfile` dosyası ön vekilin genel ayarını tutar.
+- `deploy/compose/site.caddy.template` dosyası bir ortamın adlarını tutar. Dağıtım betiği bu şablonu doldurur.
 
 ### Ağ ve erişim
 
@@ -271,10 +271,10 @@ Kural şudur: kod bir kez derlenir. Her ortam aynı paketi çalıştırır.
 
 Arka uç paketinde dört imaj vardır:
 
-- `atonota-tenant` imajı kiracı sitesini taşır. İçinde ERPNext, HRMS, `platform_core` ve `hrms_tr` vardır. İmajı `backend/deploy/images/tenant.Dockerfile` dosyası derler.
-- `atonota-keycloak` imajı Keycloak'ı taşır. İmajı `backend/identity/keycloak/Dockerfile` dosyasının `prod` hedefi derler.
-- `atonota-identity-sync` imajı kullanıcı eşitleme servisini taşır. İmajı `backend/identity/identity_sync/Dockerfile` dosyası derler.
-- `atonota-press` imajı Press'i taşır. İçinde Press v0.154.1, `press_tr` ve `oidc_verify` vardır. İmajı `backend/deploy/images/press.Dockerfile` dosyası derler. Ayrıntı [Press imajı belgesindedir](press-imaji.md).
+- `atonota-tenant` imajı kiracı sitesini taşır. İçinde ERPNext, HRMS, `platform_core` ve `hrms_tr` vardır. İmajı `deploy/images/tenant.Dockerfile` dosyası derler.
+- `atonota-keycloak` imajı Keycloak'ı taşır. İmajı `identity/keycloak/Dockerfile` dosyasının `prod` hedefi derler.
+- `atonota-identity-sync` imajı kullanıcı eşitleme servisini taşır. İmajı `identity/identity_sync/Dockerfile` dosyası derler.
+- `atonota-press` imajı Press'i taşır. İçinde Press v0.154.1, `press_tr` ve `oidc_verify` vardır. İmajı `deploy/images/press.Dockerfile` dosyası derler. Ayrıntı [Press imajı belgesindedir](press-imaji.md).
 
 `build-release` betiği bütün imajları `linux/amd64` için derler. Derleme ajanının mimarisi sonucu değiştirmez (E-15).
 
@@ -372,7 +372,7 @@ Arka uç tarafı hazırdır. Arayüz tarafındaki ayar ayrı bir iştir (E-3).
 
 ## Jenkins hattı
 
-Üç Jenkins işi vardır. Dosyalar `backend/deploy/jenkins/` klasöründedir.
+Üç Jenkins işi vardır. Dosyalar `deploy/jenkins/` klasöründedir.
 
 | Dosya | Ne yapar | Nasıl başlar |
 | --- | --- | --- |
@@ -430,7 +430,7 @@ Jenkins arşivi son 100 derlemeyi tutar. Daha eski bir paket taşınamaz.
 
 Dağıtım dosyası olmadan arşivlenmiş eski bir paket de taşınamaz. Bu paketi yeniden derleyin.
 
-Taşıma denetimi `backend/deploy/release.py` dosyasındadır. Denetim şu durumlarda taşımayı reddeder:
+Taşıma denetimi `deploy/release.py` dosyasındadır. Denetim şu durumlarda taşımayı reddeder:
 
 - Paket dosyasının biçimi bozuksa. Örneğin derleme numarası tam sayı değilse.
 
@@ -455,7 +455,7 @@ Her ortamın bir kilidi vardır. Örneğin `atonota-beta`. İki iş aynı ortama
 
 ### Dağıtım sırası
 
-Sunucudaki `backend/deploy/remote/apply` betiği arka uç paketini şu sırayla kurar:
+Sunucudaki `deploy/remote/apply` betiği arka uç paketini şu sırayla kurar:
 
 1. Betik paketi "bekleyen sürüm" bağına yazar. Bağın adı `backend-pending` olur. Sonra paketin dosyalarını kopyalar.
 2. Betik yeni imajları indirir. Eski sürüm bu sırada çalışmaya devam eder.
@@ -612,7 +612,7 @@ Bu bölüm E-4 engelinin çözümüdür. Her sır dosyasının bir anahtar liste
 
 ### Listeler nerede
 
-Listeler `backend/deploy/settings/` klasöründedir. Her listenin adı `<servis>.production.env.example` biçimindedir.
+Listeler `deploy/settings/` klasöründedir. Her listenin adı `<servis>.production.env.example` biçimindedir.
 
 Listede gerçek değer yoktur. Her satırda anahtar adı ve değerin biçimi vardır. Örnek:
 
@@ -637,7 +637,7 @@ Bir değerin tamamı `<` ile `>` arasındaysa denetim onu yer tutucu sayar. Örn
 | `offsite` | `/etc/atonota/<ortam>/offsite.env` | rc ve prod'da her zaman. Öteki ortamlarda dosya varsa |
 | `edge` | `/etc/atonota/edge.env` | Her arka uç dağıtımında |
 
-Keycloak listesinin asıl dosyası `backend/identity/keycloak/production.env.example` dosyasıdır. `settings/` klasöründeki Keycloak listesi bu dosyaya bağdır. Böylece tek liste vardır.
+Keycloak listesinin asıl dosyası `identity/keycloak/production.env.example` dosyasıdır. `settings/` klasöründeki Keycloak listesi bu dosyaya bağdır. Böylece tek liste vardır.
 
 Bir yorum satırı listedeki anahtarın kuralını söyleyebilir:
 
@@ -716,7 +716,7 @@ Acil girişin adımları [kimlik belgesindeki "Geri açma yolu" bölümündedir]
 
 ### Listenin eksiksiz kalması
 
-`backend/deploy/tests/test_settings.py` dosyası kodu tarar. Kodda okunan bir ayar listede yoksa test düşer. Tarananlar şunlardır:
+`deploy/tests/test_settings.py` dosyası kodu tarar. Kodda okunan bir ayar listede yoksa test düşer. Tarananlar şunlardır:
 
 - Keycloak realm dosyasındaki `${...}` yer tutucuları,
 - Keycloak eklentilerinin ayarları,
@@ -732,7 +732,7 @@ Test, sır taşıyan her anahtarın değerinin yer tutucu olduğunu da denetler.
 
 ## Kabul ölçütleri
 
-Jenkins her dağıtımdan sonra `backend/deploy/bin/health` betiğini koşar. Betik ortama dışarıdan, HTTPS ile bakar.
+Jenkins her dağıtımdan sonra `deploy/bin/health` betiğini koşar. Betik ortama dışarıdan, HTTPS ile bakar.
 
 Arka uç için şu denetimler geçmelidir:
 
@@ -777,7 +777,7 @@ Bu belge karar sitesini değiştirmedi. Düzeltmeleri orkestratör ayrı bir iş
 | E-1 | Press'in sunucu kurma akışı Frappe 16'da çalışmıyor. 23 Kasım 2026 Pazartesi günü üretim imajında ansible-core 2.21.6 yerel bir oyunu çalıştırdı. Gerçek sunucu kurma denenmedi | MVP'de Press sunucu kurmaz. Kiracı sitesini DevOps sorumlusu ilk kurulumda elle açar. Kurma akışı hazırlık sunucusunda ayrıca sınanır | press-tr işi ve DevOps sorumlusu |
 | E-2 | Press üretim imajı yazıldı ve Colima'da denendi ([Press imajı belgesi](press-imaji.md)). Press yalnız `ATONOTA_PRESS_ENABLED=1` olan ortamda açılır. Anahtar bütün ortamlarda bugün 0'dır. Kalan iş şudur: `remote/backup`, `remote/restore` ve `remote/apply` Press sitesini yedeklemez, geri yüklemez ve Press sitesinde `migrate` çalıştırmaz. `remote/site-probe.py` Press sitesinin ayarlarını denetlemez. Press'in migrate adımı Press'in kendi denetimi için internetten chromedriver indirmeye çalışır. İmaj sunucuda ve amd64'te denenmedi. Telegram yaması (0004) Press'in uyarılarını kapatır. Uyarı yalnız hata kaydına düşer. Örneğin bir sunucu düşerse kimse uyarıyı görmez | press-tr işi betiklere Press sitesini ekler. Ekleme bitmeden `release.py` rc ve prod'da anahtarı reddeder. Sunucudaki `remote/apply` de aynı kuralı yeniden denetler. Press açılmadan önce başka bir uyarı kanalı belirlenir. Kanal belirlenmeden hiçbir ortamda `ATONOTA_PRESS_ENABLED=1` yazılmaz. DevOps sorumlusu Press sitesini alpha'da elle açar. Açılışta üç denemeyi yapar. Press Keycloak'a genel adresle ulaşmalıdır (`keycloak_internal_url` boştur). `press-web` identity-sync'e `press-identity` ağından ulaşmalıdır. Masa Tailscale'den açılmalı ve birkaç ekran çalışmalıdır. `press_tr`, yolun yöntemini adlandırmayan `cmd` alanını reddeder (O-55). Bir ekran bu yüzden bozulursa ekran ve istek bu satıra yazılır. Sonucu bu satıra yazar | press-tr işi ve DevOps sorumlusu. Uyarı kanalının sahibi DevOps sorumlusudur |
 | E-3 | Arka uç tarafı hazır. `/panel` sayfası Vite listesini okur ve `/panel/assets/` dosyalarını yükler. Arayüz henüz bu adrese göre ayarlanmadı | atonota-web işi altı ayar yapar. (1) Yönlendiricinin kök yolu `/panel` olur. (2) Ant Design `ConfigProvider` nonce'u `csp-nonce` öğesinin `.nonce` özelliğinden alır. (3) Küçük dosyalar `data:` adresine çevrilmez. Gerekirse `build.assetsInlineLimit: 0` verilir. (4) Kök öğenin kimliği `root` olur. (5) `public/` klasörü kullanılmaz. Ön vekil `/panel/<ad>` adresini sunmaz. (6) Yerel derleme de `--base=/panel/ --manifest` kullanır. Jenkins bu seçenekleri zaten verir. Ayrıca atonota-web işi tarayıcıda politika ihlali olup olmadığını denetler. Örneğin `setAttribute('style', ...)` ile yazılan stil engellenir | atonota-web işi |
-| E-4 | Çözüldü. Listeler `backend/deploy/settings/` klasöründedir. Dağıtım eksik ayarda durur ("Üretim ayarları" bölümü). Gerçek değerleri sunucuya yazmak kaldı | DevOps sorumlusu sırları sunucuya yazar | DevOps sorumlusu |
+| E-4 | Çözüldü. Listeler `deploy/settings/` klasöründedir. Dağıtım eksik ayarda durur ("Üretim ayarları" bölümü). Gerçek değerleri sunucuya yazmak kaldı | DevOps sorumlusu sırları sunucuya yazar | DevOps sorumlusu |
 | E-5 | CI'da güvenlik kapısı yok (O-29) | `docs/handoff/ci-security.md` işleri Jenkins kapılarına eklenir | DevOps sorumlusu |
 | E-6 | identity-sync testleri CI'da koşmuyor | Testler Jenkins kapılarına eklenir | DevOps sorumlusu |
 | E-7 | Proje sahibi 26 Kasım 2026 Perşembe günü karar verdi. Frappe zamanlayıcısı ve düzenli yedek sunucularda açıktır. Geliştirme Mac'inde zamanlanmış iş kurulmaz. Sunucuda kurulum henüz yapılmadı. Çalışma durumu doğrulanmadı | DevOps sorumlusu zamanlayıcıyı sunucuda `COMPOSE_PROFILES=scheduler` ile açar. Düzenli yedeği de sunucuda kurar. Sorumlu, ayrı sunucu işinde sonucu doğrular. Bu görev yalnız kaynak payını hesaplar | DevOps sorumlusu |
@@ -793,15 +793,15 @@ Bu belge karar sitesini değiştirmedi. Düzeltmeleri orkestratör ayrı bir iş
 
 ## Neler sınandı
 
-- `backend/deploy/tests/test_release.py` dosyası paket kurallarını ve taşıma denetimini sınar.
-- `backend/deploy/tests/test_remote.py` dosyası sunucu betiklerini sınar. Test sahte bir `docker` komutu kullanır. Test dağıtım sırasını, bağları ve geri dönüşü denetler. Test Linux'ta koşar.
+- `deploy/tests/test_release.py` dosyası paket kurallarını ve taşıma denetimini sınar.
+- `deploy/tests/test_remote.py` dosyası sunucu betiklerini sınar. Test sahte bir `docker` komutu kullanır. Test dağıtım sırasını, bağları ve geri dönüşü denetler. Test Linux'ta koşar.
 - Geri dönüş testleri her aşamadaki hatayı ayrı sınar. Örneğin eksik dosya, imaj indirme hatası, yedek hatası, yarım taşıma ve sağlık hatası sınanır.
 - Aynı paketin yeniden taşınması sınanır. Yarım taşımada yeniden taşıma reddedilir. Bekleyen bağ kalır ve sonraki paket kurulmaz. `resume` yolu iki aşamadan ayrı sınanır.
-- `backend/deploy/tests/test_jenkins_side.py` dosyası Jenkins tarafını sınar. Test sahte `ssh` ve `scp` komutları kullanır. Test uzak komutun tırnaklandığını denetler. Test Jenkins dosyalarının anahtar ve aşama kurallarını da denetler.
+- `deploy/tests/test_jenkins_side.py` dosyası Jenkins tarafını sınar. Test sahte `ssh` ve `scp` komutları kullanır. Test uzak komutun tırnaklandığını denetler. Test Jenkins dosyalarının anahtar ve aşama kurallarını da denetler.
 - Sunucuya giden her dosyanın paketten geldiği sınanır. Değişmiş, eksik ya da başka commit'ten gelen dağıtım dosyası iş bağlanmadan reddedilir.
 - Üretim kiracı imajı yerelde derlendi. İçinde `panel.bundle.css` ve `panel-focus.bundle.js` dosyaları var.
 - Jenkins dosyaları Jenkins'in kendi denetleyicisinden geçti.
-- `backend/deploy/tests/test_settings.py` dosyası listelerin eksiksiz olduğunu ve sunucu denetimini sınar.
+- `deploy/tests/test_settings.py` dosyası listelerin eksiksiz olduğunu ve sunucu denetimini sınar.
 - Sunucu betiği testleri eksik sır dosyasını, eksik anahtarı ve eksik site ayarını sınar. Eksik sırda hiçbir `docker` komutu çalışmaz. Eksik site ayarında eski sürüm durmaz.
 - `/panel` sayfası yerel Frappe web sürecinde denendi. Sayfa Vite listesindeki dosyaları yükledi. Liste yokken yer tutucu göründü.
 

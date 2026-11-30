@@ -10,7 +10,7 @@ Kapanış kanıtının kaynağı `.pane/prompts/frappesetup-faz-1-mvp-bitmeyenle
 
 ## Koşu komutları
 
-Komutları `backend/identity/identity_sync` klasöründe çalıştırın.
+Komutları `identity/identity_sync` klasöründe çalıştırın.
 
 Kitaplıksız koşu şudur:
 
@@ -49,7 +49,7 @@ Bu komutla 646 test koştu. Hepsi geçti. 2 test atlandı. Bu iki test ortak tab
 | Mutabakat farkları kaynak hesaplarla bulur | `reconcile.py` | `test_reconcile`, `test_reconcile_flow` | pass |
 | İşlenen hesap mutabakatta fark vermez | `reconcile.py` | `test_g81_closure.SourceComparisonTest` (yeni) | pass |
 | Mutabakat onarımı önizleme ve onay ister | `cli.py`, `server.py` | `test_config_cli` reconcile testleri, `test_contract.test_reconcile` | pass |
-| Keycloak eklentisi olayı imzalı gönderir | `backend/identity/keycloak/event-listener` | Java testleri | not_run, aşağıya bakın |
+| Keycloak eklentisi olayı imzalı gönderir | `identity/keycloak/event-listener` | Java testleri | not_run, aşağıya bakın |
 | Gerçek Keycloak, Press ve kiracıyla deneme | tüm servis | yok | C, aşağıya bakın |
 
 ## Yeni testler

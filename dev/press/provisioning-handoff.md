@@ -24,8 +24,8 @@ Yerel deneme, Press'in kurulum görevini çalıştırıp sonucunu yazdığını 
 
 ```sh
 provision_compose() {
-  backend/dev/press/compose.sh --project-name fs-pd-press-provision \
-    --file "$PWD/backend/dev/press/compose.provisioning.yaml" "$@"
+  dev/press/compose.sh --project-name fs-pd-press-provision \
+    --file "$PWD/dev/press/compose.provisioning.yaml" "$@"
 }
 provision_compose up -d --build target
 ```
@@ -58,7 +58,7 @@ printf '%s %s\n' "$target_ip" "$target_public_key" |
     umask 077
     cat >> "$HOME/.ssh/known_hosts"
   '
-backend/dev/press/provisioning_smoke.sh
+dev/press/provisioning_smoke.sh
 ```
 
 Betik hedefin dış ağ yolunu kapatır. Paket indirme isteğini hedefin kendi içine yönlendirir.

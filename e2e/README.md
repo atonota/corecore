@@ -1,22 +1,22 @@
-Headless paneli `http://localhost:5180` adresinde `inceleme-panel@example.test` hesabıyla açın. Parola `backend/e2e/.env` dosyasındaki `E2E_REVIEW_PASSWORD` değeridir.
+Headless paneli `http://localhost:5180` adresinde `inceleme-panel@example.test` hesabıyla açın. Parola `e2e/.env` dosyasındaki `E2E_REVIEW_PASSWORD` değeridir.
 
 # Uçtan uca entegrasyon testleri
 
 ## Yerel inceleme hesapları
 
 Bu hesaplar yalnız yerel yığında kullanılır.
-Yerel yığın, `backend/e2e/stack up` komutunun açtığı Keycloak, kiracı ve Press ortamıdır.
+Yerel yığın, `e2e/stack up` komutunun açtığı Keycloak, kiracı ve Press ortamıdır.
 Önce yığını açın.
 Sonra depo kökünden bu komutu çalıştırın.
 Komut hesapları kurar ya da günceller.
 
 ```sh
-PANE_PORT=<port> backend/e2e/stack review-accounts
+PANE_PORT=<port> e2e/stack review-accounts
 ```
 
 Bütün hesapların parolası aynıdır.
 Parola depoda durmaz, çünkü depo herkese açıktır.
-Parola `backend/e2e/.env` dosyasındaki `E2E_REVIEW_PASSWORD` değeridir.
+Parola `e2e/.env` dosyasındaki `E2E_REVIEW_PASSWORD` değeridir.
 Git bu dosyayı yok sayar. Dosyayı yalnız siz okuyabilirsiniz.
 Yığın ilk açılışta bu dosyayı kendisi yazar.
 O sırada `E2E_REVIEW_PASSWORD` için rastgele bir parola üretir.
@@ -26,7 +26,7 @@ Eski bir `.env` dosyasında bu satır yoksa satırı siz ekleyin.
 Satır yoksa komut durur. Komut o durumda hiçbir hesabı değiştirmez.
 Değeri değiştirince komutu yeniden çalıştırın.
 Komut parolayı hesaplara yeniden yazar.
-Hesap listesi `backend/e2e/review-accounts.json` dosyasındadır.
+Hesap listesi `e2e/review-accounts.json` dosyasındadır.
 Bu dosyaya parola yazmayın. Gizli bilgi testi dosyadaki parolayı yakalar.
 
 | Hesap | Nerede | Ne için |
@@ -85,7 +85,7 @@ Aynı parolanın yeniden yazılabilmesi için parola geçmişi kuralı da o sür
 Parolalar yazılınca komut kuralı geri yükler.
 Komut hata verse bile kural geri yüklenir.
 Geri yüklenen kural her zaman realm dosyasındaki kuraldır.
-Realm dosyası `backend/identity/keycloak/realm/platform-realm.json` dosyasıdır.
+Realm dosyası `identity/keycloak/realm/platform-realm.json` dosyasıdır.
 Komut kuralı çalışan Keycloak'tan okumaz.
 Süreç yarıda ölürse yerel Keycloak gevşek kuralla kalabilir.
 Bu durumda komutu yeniden çalıştırın.
@@ -101,7 +101,7 @@ Kimlik bağı, Keycloak hesabını yerel kullanıcıya bağlayan kayıttır.
 Resmî birleşme öncesi depo kökünden bu komutu çalıştırın.
 
 ```sh
-backend/e2e/bin/merge-preview
+e2e/bin/merge-preview
 ```
 
 Komut O-19 sırasını `preview/branches.txt` dosyasından okur.
@@ -124,9 +124,9 @@ Rapor ve günlükler komutun yazdığı yerel klasörde kalır.
 Yalnız birleşme ve kanca denetimi için şu komutu kullanın.
 
 ```sh
-backend/e2e/bin/merge-preview --merge-only
-python3 -m unittest discover -s backend/e2e/tests -v
-node --experimental-strip-types --test backend/e2e/tests/*.test.*
+e2e/bin/merge-preview --merge-only
+python3 -m unittest discover -s e2e/tests -v
+node --experimental-strip-types --test e2e/tests/*.test.*
 ```
 
 Hata kalırsa API denemesi, geçidin hata kodunu ve sahte sağlayıcı yanıtlarını gösterir.
@@ -165,7 +165,7 @@ Pane, `PANE_PORT` değişkeniyle bu çalışma alanına port ayırır.
 Ayrı Vite arayüzü için yerel yığını şu komutla açın.
 
 ```sh
-PANE_PORT=7400 FS_STACK_VITE=1 backend/e2e/stack up
+PANE_PORT=7400 FS_STACK_VITE=1 e2e/stack up
 ```
 
 Girişi `http://localhost:5180` üzerinden başlatın.
@@ -191,7 +191,7 @@ Kiracı kodu değişirse imajı güncelleyin ve sonra testleri çalıştırın.
 ### Tarayıcıları Colima içinde çalıştırma
 
 ```sh
-E2E_BROWSER_RUNTIME=container FS_COLIMA_PROFILE=default backend/e2e/bin/merge-preview
+E2E_BROWSER_RUNTIME=container FS_COLIMA_PROFILE=default e2e/bin/merge-preview
 ```
 
 Komut mevcut Playwright imajını kullanır. İmaj ve kurulu paket aynı ana ve alt sürümde olmalıdır.
@@ -209,19 +209,19 @@ Sertifika yalnız geçici kiracı ortamında güvenilir sayılır. Ortam kapanı
 
 ### Press gerektirmeyen testler
 
-1. Yeni kiracı için `FS_COLIMA_PROFILE=default backend/e2e/environment.sh up` çalıştırın.
+1. Yeni kiracı için `FS_COLIMA_PROFILE=default e2e/environment.sh up` çalıştırın.
 2. Aşağıdaki örnek veriyi hazırlayın.
 3. İlgili test grubunu çalıştırın.
-4. `FS_COLIMA_PROFILE=default backend/e2e/environment.sh down` komutuyla ortamı kapatın.
+4. `FS_COLIMA_PROFILE=default e2e/environment.sh down` komutuyla ortamı kapatın.
 
 Varsayılan profilde `down`, geçici birimleri ve bu ortamın imaj etiketini siler.
 Factory'de `down`, yeniden kullanılan mevcut veri birimlerini korur.
 Aynı Pane için bir seferde tek ortam açın.
 
 ```sh
-npx --no-install playwright test -c backend/e2e/playwright.config.ts --list
-npx --no-install playwright test -c backend/e2e/playwright.config.ts --project=chromium --project=webkit
-npx --no-install playwright test -c backend/e2e/playwright.config.ts --project=api
+npx --no-install playwright test -c e2e/playwright.config.ts --list
+npx --no-install playwright test -c e2e/playwright.config.ts --project=chromium --project=webkit
+npx --no-install playwright test -c e2e/playwright.config.ts --project=api
 ```
 
 Silme testinin ayar dosyası yüklüyken iki motorlu genel komutu çalıştırmayın. `E2E_PRESS_DELETION=1` ayarı silme testlerini açar.
@@ -241,14 +241,14 @@ Parolaları, oturum çerezlerini ve anahtarları yalnız yerel ortam değişkenl
 - **Kullanıcı eşitleme.** Keycloak'ta kullanıcı ve kuruluş yazabilen bir servis istemcisi açın. İstemci kimliğini `E2E_SYNC_KEYCLOAK_CLIENT`, sırrını `E2E_SYNC_KEYCLOAK_SECRET` değişkenine verin. Test her koşuda `e2e-sync-<kimlik>@example.test` biçiminde yeni bir örnek hesap üretir ve `tenant1` kuruluşuna ekler. Servis ile teste aynı `IDENTITY_SYNC_WEBHOOK_SECRET` değerini verin.
 - **Yetki ve onay.** Örnek kayıt türünü `E2E_DOCTYPE` değişkenine verin. Örnek kayıt adlarını `E2E_VISIBLE_RECORD` ve `E2E_HIDDEN_RECORD` değişkenlerine verin. Okuyucu yalnız ilk kayda erişebilmeli. Yetkili test hesabı iki kaydı da okuyabilmeli. Bu hesap ilk kaydı değiştirebilmeli. Yazılabilir metin alanının adını `E2E_UPDATE_FIELD` değişkenine verin.
 - **Oturumlar.** Okuyucu için `E2E_READER_COOKIE` ve `E2E_READER_CSRF` kullanın. Yetkili hesap için `E2E_OPERATOR_COOKIE` ve `E2E_OPERATOR_CSRF` kullanın. CSRF değeri, sitenin yazma isteğini doğruladığı oturum anahtarıdır.
-- **Model geçidi.** `backend/e2e/environment.sh provider` komutuyla sahte sağlayıcıyı açın. `e2e-local-only` yoluna iki kimliksiz Ollama uyumlu adres ekleyin. Yol kaydının adını `E2E_MODEL_ROUTE` değişkenine verin. İlk adres `http://e2e-provider:<PANE_PORT+7>/limited` olur. İkinci adres `http://e2e-provider:<PANE_PORT+7>/fallback` olur. İkinci API kaydının adını `E2E_FALLBACK_API` değişkenine verin. Bu yola gerçek sağlayıcı eklemeyin. Tekrar öncesi ilk adresin bekleme süresi dolmalı.
+- **Model geçidi.** `e2e/environment.sh provider` komutuyla sahte sağlayıcıyı açın. `e2e-local-only` yoluna iki kimliksiz Ollama uyumlu adres ekleyin. Yol kaydının adını `E2E_MODEL_ROUTE` değişkenine verin. İlk adres `http://e2e-provider:<PANE_PORT+7>/limited` olur. İkinci adres `http://e2e-provider:<PANE_PORT+7>/fallback` olur. İkinci API kaydının adını `E2E_FALLBACK_API` değişkenine verin. Bu yola gerçek sağlayıcı eklemeyin. Tekrar öncesi ilk adresin bekleme süresi dolmalı.
 
 ### Yığında örnek veri hazırlama
 
-`backend/e2e/stack seed-preview` komutu açık yığına API ve tarayıcı test verisini yükler. Komut birleştirme önizlemesinin örnek veri işlevlerini kullanır.
+`e2e/stack seed-preview` komutu açık yığına API ve tarayıcı test verisini yükler. Komut birleştirme önizlemesinin örnek veri işlevlerini kullanır.
 
-1. Yığını `backend/e2e/stack up` ile açın.
-2. `PANE_PORT=<port> backend/e2e/stack seed-preview` komutunu çalıştırın.
+1. Yığını `e2e/stack up` ile açın.
+2. `PANE_PORT=<port> e2e/stack seed-preview` komutunu çalıştırın.
 3. Komutun yazdığı dosyayı Playwright ortamına yükleyin.
 
 Dosya varsayılan olarak `.pane/scratch/e2e-preview.env` yoluna yazılır. `E2E_FIXTURE_FILE` değişkeni yolu değiştirir. Dosyanın izni 0600'dür ve Git bu dosyayı yok sayar.
@@ -302,9 +302,9 @@ Negatif test yalnız okur. İki test aynı deneme hesabını sırayla kullanır.
 Komutları depo kökünden çalıştırın.
 
 ```sh
-backend/e2e/stack seed-deletion
+e2e/stack seed-deletion
 set -a; . .pane/scratch/e2e-deletion.env; set +a
-npx --no-install playwright test -c backend/e2e/playwright.config.ts --project=chromium press-deletion.spec.ts
+npx --no-install playwright test -c e2e/playwright.config.ts --project=chromium press-deletion.spec.ts
 ```
 
 WebKit için komutları yeniden çalıştırın. Önce yeni `seed-deletion`, sonra `--project=webkit` ile test. Bir deneme hesabı tek motor için yeter.
@@ -341,7 +341,7 @@ Silme ve iptal için her koşuda yeni örnek veri hazırlayın.
 - **Keycloak okuma yetkisi.** İlk iki senaryo `E2E_LIFECYCLE_KEYCLOAK_READER_TOKEN` ayarını ister. Bu belirteç yerel örnek kullanıcı ve oturumlarını okumalıdır.
 - **Çalışan oturumu.** `E2E_EMPLOYEE_IDLE=1` kullanın. Çalışan hesabı `e2e-employee-` ile başlamalı ve `@example.test` ile bitmeli. Hesabı `E2E_EMPLOYEE_EMAIL` ile verin. Parolayı `E2E_EMPLOYEE_PASSWORD` ile verin. Test gerçek saatte bir saat bekler. Test bu sırada yalnız Keycloak oturumunu kontrol eder.
 
-`playwright test -c backend/e2e/playwright.config.ts --project=chromium lifecycle.spec.ts` komutunu kullanın.
+`playwright test -c e2e/playwright.config.ts --project=chromium lifecycle.spec.ts` komutunu kullanın.
 
 ### Press silme sayfası test sözleşmesi
 
