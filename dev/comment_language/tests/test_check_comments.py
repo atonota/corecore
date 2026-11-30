@@ -130,7 +130,9 @@ class ScannerEdgeCaseTests(unittest.TestCase):
         self.assertEqual(self.lines("a.ts", source), [1, 2])
 
     def test_prefix_increment_still_allows_a_regex(self):
-        source = "x = ++i; y = /ş#/.test(s);\n"
+        # The regex follows the prefix `++` directly. If `++` were taken as
+        # postfix, `/` would be division and `//]ş...` a false comment.
+        source = "x = ++/[//]ş/.lastIndex;\n"
         self.assertEqual(self.lines("a.ts", source), [])
 
 
