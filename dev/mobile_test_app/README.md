@@ -37,8 +37,8 @@ Komut, her uçtaki istek ve yanıt örneklerini sözleşmenin şemasına göre d
 Depo kökünden çalıştırın.
 
 ```bash
-uv run --no-project --with-requirements backend/dev/requirements-contract-tests.txt \
-  python -m unittest discover -s backend/dev/mobile_test_app/tests
+uv run --no-project --with-requirements dev/requirements-contract-tests.txt \
+  python -m unittest discover -s dev/mobile_test_app/tests
 ```
 
 ## Eşzamanlı telefon yükü

@@ -4,17 +4,17 @@ Bu iş kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis belir
 
 Önce şu dosyaları okuyun:
 
-1. `backend/AGENTS.md`
-2. `backend/PROJECT-RECORD.md`
-3. `backend/docs/contracts.md`, özellikle 2, 3, 4, 5 ve 8. bölümler
+1. `AGENTS.md`
+2. `PROJECT-RECORD.md`
+3. `docs/contracts.md`, özellikle 2, 3, 4, 5 ve 8. bölümler
 4. Karar sitesinde `src/content/docs/rail-4-keycloak.md`
 5. `docs/standards/mobile.md` içindeki AU-3, AU-4, AU-5 ve AU-19 kuralları
 
 ## Sahip olduğunuz yerler
 
-- `backend/apps/platform_core/platform_core/identity/`
-- `backend/apps/platform_core/platform_core/api/__init__.py`, `api/auth.py`, `api/identity.py`
-- `backend/contracts/platform_core-identity.openapi.yaml`
+- `apps/platform_core/platform_core/identity/`
+- `apps/platform_core/platform_core/api/__init__.py`, `api/auth.py`, `api/identity.py`
+- `contracts/platform_core-identity.openapi.yaml`
 - `hooks.py` içinde yalnız bu işin satırları
 
 ## Önkoşullar

@@ -6,7 +6,7 @@ Bu klasördeki kod henüz gerçek sunucuda çalışmadı.
 
 ## Marka ayarı
 
-Ürün adı ve kök alan adı `backend/brand.env` dosyasından gelir.
+Ürün adı ve kök alan adı `brand.env` dosyasından gelir.
 Dosya yalnız `PRODUCT_NAME` ve `BRAND_DOMAIN` anahtarlarını taşır.
 Bu dosyaya gizli bilgi yazmayın.
 
@@ -19,7 +19,7 @@ Adresler ana adres, giriş adresi, Press adresi, kiracı bölgesi ve örnek kira
 Çözülen ayarı şu komut gösterir:
 
 ```sh
-python3 -I backend/deploy/release.py env-show alpha
+python3 -I deploy/release.py env-show alpha
 ```
 
 `pack-deploy`, çözülen değerleri sürüm paketine yazar.
@@ -44,7 +44,7 @@ DevOps sorumlusu farkın nedenini incelemelidir.
 Marka denetimini şu komutla çalıştırın:
 
 ```sh
-python3 -I -m unittest discover -s backend/deploy/tests -p test_brand.py -v
+python3 -I -m unittest discover -s deploy/tests -p test_brand.py -v
 ```
 
 Dağıtım komutları Python 3.9 ve sonrasını destekler.
@@ -72,7 +72,7 @@ Sunucu betiği testleri sahte komutlarla çalışır.
 Testleri depo kökünde şu komutla çalıştırın:
 
 ```sh
-python3 -I -m unittest discover -s backend/deploy/tests
+python3 -I -m unittest discover -s deploy/tests
 ```
 
 Sunucu betiği testleri yalnız Linux'ta koşar. macOS'ta bu testler atlanır. GitHub'daki PR kapısı Linux'ta koşar.
@@ -80,7 +80,7 @@ Sunucu betiği testleri yalnız Linux'ta koşar. macOS'ta bu testler atlanır. G
 Betikleri `shellcheck` ile denetleyin:
 
 ```sh
-shellcheck -x -P backend/deploy/bin:backend/deploy/remote backend/deploy/bin/* backend/deploy/remote/*
+shellcheck -x -P deploy/bin:deploy/remote deploy/bin/* deploy/remote/*
 ```
 
 ## Kurallar

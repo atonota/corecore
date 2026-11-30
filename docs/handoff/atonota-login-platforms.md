@@ -25,7 +25,7 @@ Açma komutunun biçimi şudur:
 
 ```bash
 KC_PUBLIC_URL=https://api.login.atonota.net \
-  backend/identity/atonota_login/bin/atonota-login apply --from-env --remote-host api.login.atonota.net
+  identity/atonota_login/bin/atonota-login apply --from-env --remote-host api.login.atonota.net
 ```
 
 Komut yönetici adını ve parolasını `KC_BOOTSTRAP_ADMIN_USERNAME` ve `KC_BOOTSTRAP_ADMIN_PASSWORD` değişkenlerinden okur. Platform sırlarını da ortamdan okur. Komut hiçbir sırrı ekrana yazmaz. Uzak sunucuda bu komut onaylı bir değişikliktir. Önce ortamın sorumlusundan onay alın.
@@ -46,7 +46,7 @@ https://api.login.<ortam tabanı>/realms/platform/broker/<platform>/endpoint
 Prod ortamında ortam tabanı `atonota.net` olur. alpha ortamında `alpha.atonota.net` olur. Bütün adresleri şu komut yazar:
 
 ```bash
-backend/identity/atonota_login/bin/atonota-login redirects --env all
+identity/atonota_login/bin/atonota-login redirects --env all
 ```
 
 Her ortam için platform panelinde ayrı istemci açın. Böylece alpha'nın sırrı prod'da çalışmaz.

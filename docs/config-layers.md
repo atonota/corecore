@@ -27,7 +27,7 @@ Denetim, tablonun dışında kalan ayarları değiştirmez veya reddetmez.
 Depo kökünden şu komutu çalıştırın.
 
 ```sh
-python3 backend/dev/config_layers.py <bench-sites-directory>
+python3 dev/config_layers.py <bench-sites-directory>
 ```
 
 Betik ortak dosyayı ve alt klasörlerdeki site dosyalarını okur.
@@ -36,7 +36,7 @@ Yanlış katmanda bir ayar bulursa 1 koduyla çıkar.
 
 ## Yerel test
 
-Depo kökünden `backend/dev/bin/verify-config-layers` komutunu çalıştırın.
+Depo kökünden `dev/bin/verify-config-layers` komutunu çalıştırın.
 Komut, yerelde bulunan sabit sürümlü imajı kullanır.
 Komut ağ erişimi kapalı, geçici bir ortam açar.
 Test iki site ayar dosyası oluşturur.

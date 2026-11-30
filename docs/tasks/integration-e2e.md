@@ -4,15 +4,15 @@ Bu iş bütün backend parçalarını birlikte çalıştırır ve uçtan uca sı
 
 Önce şu dosyaları okuyun:
 
-1. `backend/AGENTS.md`. Yeni dosya ve kod adları İngilizce olur (D-12).
-2. `backend/PROJECT-RECORD.md`
-3. `backend/docs/contracts.md`
-4. `backend/README.md` ve `backend/dev/` klasörü
+1. `AGENTS.md`. Yeni dosya ve kod adları İngilizce olur (D-12).
+2. `PROJECT-RECORD.md`
+3. `docs/contracts.md`
+4. `README.md` ve `dev/` klasörü
 
 ## Sahip olduğunuz yerler
 
-- `backend/e2e/` (yeni klasör)
-- `backend/dev/compose.yaml` içinde yalnız öteki compose dosyalarını birleştiren satırlar
+- `e2e/` (yeni klasör)
+- `dev/compose.yaml` içinde yalnız öteki compose dosyalarını birleştiren satırlar
 
 ## Parçalar ve durumları
 
@@ -32,8 +32,8 @@ Parçalar `backend` dalına birleştikçe senaryolara eklenir. Orkestratör her 
 
 ## Kontrol noktası 1: ortam
 
-1. `backend/dev/compose.yaml` dosyasını genişletin. Dosya kiracı, Keycloak ve Press compose dosyalarını tek projede birleştirsin. Henüz birleşmemiş dosyayı eklemeyin.
-2. Tek komutla bütün ortamı açan ve kapatan betik yazın. Betik `backend/e2e/` altında dursun.
+1. `dev/compose.yaml` dosyasını genişletin. Dosya kiracı, Keycloak ve Press compose dosyalarını tek projede birleştirsin. Henüz birleşmemiş dosyayı eklemeyin.
+2. Tek komutla bütün ortamı açan ve kapatan betik yazın. Betik `e2e/` altında dursun.
 3. Disk ve bellek kullanımını ölçün. `colima-factory` diski dardır. Boş yer 5 GB'ın altına inerse raporlayın.
 4. Commit atın ve `ready` raporlayın.
 
@@ -64,6 +64,6 @@ Gerçek sağlayıcıya, gerçek Google'a ve gerçek Apple'a istek atmayın. Saht
 
 ## Kontrol noktası 3: rapor
 
-1. Senaryoların sonucunu `backend/e2e/README.md` dosyasına tablo olarak yazın. Sonuçlar `pass`, `fail`, `not_run` ya da `not_applicable` olur.
+1. Senaryoların sonucunu `e2e/README.md` dosyasına tablo olarak yazın. Sonuçlar `pass`, `fail`, `not_run` ya da `not_applicable` olur.
 2. Bulduğunuz her hatayı ilgili işin dalına yönelik kısa notla raporlayın. Başka işin kodunu siz düzeltmeyin.
 3. Commit atın ve `done` raporlayın.

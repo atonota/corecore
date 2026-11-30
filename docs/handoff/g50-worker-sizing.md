@@ -5,9 +5,9 @@ Adımlar önce yetkili deneme ortamında denenir.
 
 ## Kaynaklar
 
-- Başlangıç değerleri `backend/dev/worker_sizing.json` dosyasında durur.
-- Denetim betiği `backend/dev/worker_sizing.py` dosyasıdır.
-- Betik `backend/dev/config_layers.py` dosyasını da kullanır.
+- Başlangıç değerleri `dev/worker_sizing.json` dosyasında durur.
+- Denetim betiği `dev/worker_sizing.py` dosyasıdır.
+- Betik `dev/config_layers.py` dosyasını da kullanır.
 - Bu değerler ilk değerlerdir. G-149 yük ölçümünden sonra değerler değişir.
 
 Betik yalnız Python'un kendi parçalarını kullanır. Betik ağa çıkmaz.

@@ -6,7 +6,7 @@ Set `PANEL_TEST_URL`, `PANEL_TEST_USERNAME` and `PANEL_TEST_PASSWORD` as for
 the panel browser tests. Run from the repository root.
 
 ```sh
-uv run --no-project --with openapi-spec-validator==0.7.2 python backend/apps/platform_core/platform_core/shell/contract_tests/responses.py
+uv run --no-project --with openapi-spec-validator==0.7.2 python apps/platform_core/platform_core/shell/contract_tests/responses.py
 ```
 
 This uses the existing OpenAPI validation tool's JSON Schema dependency.
@@ -35,7 +35,7 @@ the authoritative OpenAPI schemas. From the repository root, regenerate
 the snapshot whenever a covered component changes:
 
 ```sh
-python3 backend/apps/platform_core/platform_core/shell/contract_tests/generate_snapshot.py
+python3 apps/platform_core/platform_core/shell/contract_tests/generate_snapshot.py
 ```
 
 Add `--check` to verify that the tracked snapshot matches without writing it.
