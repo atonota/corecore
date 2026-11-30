@@ -4566,5 +4566,23 @@
     "reason": "The gate test runs Git in a temporary repository with separate arguments and no shell.",
     "owner": "comment-language-gate",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_shared_design_tokens.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the two fixed design token check scripts.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_shared_design_tokens.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "e85ee207cdb43c25ebc9f41965483f70283706212618f3a8cbc57ecdf80c7271",
+    "reason": "Fixed argument list: the node executable and a repository script with --check. No shell, no user input.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-22"
   }
 ]
