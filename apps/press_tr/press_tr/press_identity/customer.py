@@ -28,5 +28,20 @@ def team_admin(allowed_fields: set[str]):
 	return team
 
 
+def limit_user_requests(command: str, limit: int, seconds: int) -> None:
+	"""Count one request of the signed-in user. More than `limit` requests in `seconds` end with 429.
+
+	Frappe's `rate_limit` decorator counts by IP address or by a request field that the caller
+	chooses. This count follows the session user, so another address does not reset it.
+	"""
+	cache_key = frappe.cache.make_key(f"rl:{command}:{frappe.session.user}:{seconds}")
+	if not frappe.cache.get(cache_key):
+		frappe.cache.setex(cache_key, seconds, 0)
+	if frappe.cache.incrby(cache_key, 1) > limit:
+		frappe.throw(
+			_("Too many requests. Try again later.", context="press_tr"), frappe.RateLimitExceededError
+		)
+
+
 def _deny():
 	frappe.throw(_("This Press request is not allowed.", context="press_tr"), frappe.PermissionError)

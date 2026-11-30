@@ -154,7 +154,7 @@ A human Press session of the team owner or a team admin is required.,Takım sahi
 The trial product does not exist or is not published.,Deneme ürünü yok ya da yayımlanmamış.,press_tr.openapi
 The email address of the session is a disposable address.,Oturumdaki e-posta adresi geçici bir adres.,press_tr.openapi
 Preview an invitation to your own team.,Kendi takımınıza yapılacak davetin önizlemesini alın.,press_tr.openapi
-"Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called.","Press, takımın kuruluşu için Identity Sync servisinden davet önizlemesi ister (G-16, G-79). Press daveti hiçbir zaman yürütmez. Daveti yalnız onay katmanı önizleme özetiyle yürütür. Geçici e-posta adresi Identity Sync çağrılmadan önce reddedilir.",press_tr.openapi
+"Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds.","Press, takımın kuruluşu için Identity Sync servisinden davet önizlemesi ister (G-16, G-79). Press daveti hiçbir zaman yürütmez. Daveti yalnız onay katmanı önizleme özetiyle yürütür. Geçici e-posta adresi Identity Sync çağrılmadan önce reddedilir. Bir kullanıcı 3600 saniyede 20 önizleme isteyebilir.",press_tr.openapi
 The invitation preview from Identity Sync.,Identity Sync servisinden gelen davet önizlemesi.,press_tr.openapi
 The email address is invalid or disposable.,E-posta adresi geçersiz ya da geçici.,press_tr.openapi
 The invitation service or the Keycloak organization of the team is not configured.,Davet servisi ya da takımın Keycloak kuruluşu yapılandırılmamış.,press_tr.openapi
@@ -234,3 +234,14 @@ Your email address is verified.,E-posta adresiniz doğrulandı.,press_tr
 Your trial product:,Deneme ürününüz:,press_tr
 Your trial is being prepared.,Denemeniz hazırlanıyor.,press_tr
 Ask for a new trial,Yeni deneme isteyin,press_tr
+You cannot change the invoice exchange rate.,Faturanın kurunu değiştiremezsiniz.,press_tr
+Invoice has no Turkish lira rate,Faturada Türk lirası kuru yok,press_tr
+Turkish Lira Rate,Türk Lirası Kuru,press_tr
+US dollar selling rate on the invoice day.,Fatura günündeki dolar satış kuru.,press_tr
+Turkish Lira Rate Date,Türk Lirası Kuru Tarihi,press_tr
+Turkish Lira Rate Source,Türk Lirası Kuru Kaynağı,press_tr
+Total in Turkish Lira,Türk Lirası Toplam,press_tr
+The {0} plan has missing limits: {1}.,{0} planının sınırları eksik: {1}.,press_tr
+Contact us to open an Enterprise plan.,Kurumsal plan için bize ulaşın.,press_tr
+Too many requests. Try again later.,Çok fazla istek gönderdiniz. Daha sonra yeniden deneyin.,press_tr
+The user reached the invitation preview limit. Press did not call Keycloak or Identity Sync.,Kullanıcı davet önizleme sınırına ulaştı. Press bu durumda Keycloak ve Identity Sync servisini çağırmadı.,press_tr.openapi

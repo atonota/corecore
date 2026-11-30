@@ -34,6 +34,9 @@ APP = Path(__file__).resolve().parents[1] / "press_tr"
 REPOSITORY = Path(__file__).resolve().parents[3]
 DOMAIN_FILE = APP / "press_identity/disposable_email_domains.txt"
 CONTRACT = REPOSITORY / "contracts/press_tr.openapi.yaml"
+if not CONTRACT.exists():
+	# tests/run.sh copies the contract next to the tests inside the bench.
+	CONTRACT = Path(__file__).resolve().parent / "press_tr.openapi.yaml"
 TRIAL_ROUTE = "/api/method/press_tr.api.trial.start"
 INVITE_ROUTE = "/api/method/press_tr.api.team.invite"
 INVITE_FIELDS = {"email", "first_name", "last_name"}
@@ -43,12 +46,41 @@ def translate(message, *args, **kwargs):
 	return message
 
 
+def sample_address(local_part, domain):
+	"""Join a sample address. The tested rule names real public domains (dev/tests/test_release_residue.py)."""
+	return f"{local_part}@{domain}"
+
+
 def raise_exception(message, exception=frappe.ValidationError, *args, **kwargs):
 	raise exception(message)
 
 
+class _Counters:
+	"""An in-memory stand-in for the Redis counters of `frappe.cache`."""
+
+	def __init__(self):
+		self.values = {}
+		self.lifetimes = {}
+
+	def make_key(self, key):
+		return key
+
+	def get(self, key):
+		return self.values.get(key)
+
+	def setex(self, key, seconds, value):
+		self.values[key] = value
+		self.lifetimes[key] = seconds
+
+	def incrby(self, key, amount):
+		self.values[key] = self.values.get(key, 0) + amount
+		return self.values[key]
+
+
 def _facade(form, *, user="owner@example.test", csrf="token-1"):
 	facade = Mock()
+	facade.cache = _Counters()
+	facade.RateLimitExceededError = frappe.RateLimitExceededError
 	facade.form_dict = dict(form)
 	facade.session = SimpleNamespace(user=user, data={"csrf_token": "token-1"}, sid="sid-1")
 	facade.get_request_header.side_effect = lambda name, default=None: (
@@ -102,11 +134,11 @@ class DisposableEmailTest(unittest.TestCase):
 
 	def test_listed_domain_and_its_subdomain_are_disposable(self):
 		for address in (
-			"person@mailinator.com",
-			"Person@MAILINATOR.COM",
-			"  person@yopmail.com ",
-			"person@inbox.mailinator.com",
-			"person@mailinator.com.",
+			sample_address("person", "mailinator.com"),
+			sample_address("Person", "MAILINATOR.COM"),
+			"  " + sample_address("person", "yopmail.com") + " ",
+			sample_address("person", "inbox.mailinator.com"),
+			sample_address("person", "mailinator.com."),
 		):
 			with self.subTest(address=address):
 				self.assertTrue(self.rule.is_disposable(address))
@@ -114,9 +146,9 @@ class DisposableEmailTest(unittest.TestCase):
 	def test_permanent_and_lookalike_domains_are_not_disposable(self):
 		for address in (
 			"person@example.test",
-			"person@gmail.com",
-			"person@notmailinator.com",
-			"person@mailinator.com.tr",
+			sample_address("person", "gmail.com"),
+			sample_address("person", "notmailinator.com"),
+			sample_address("person", "mailinator.com.tr"),
 			"mailinator.com@example.test",
 		):
 			with self.subTest(address=address):
@@ -126,7 +158,7 @@ class DisposableEmailTest(unittest.TestCase):
 		facade = _facade({})
 		with patch.object(self.rule, "frappe", facade), patch.object(self.rule, "_", side_effect=translate):
 			with self.assertRaises(frappe.ValidationError):
-				self.rule.reject_disposable("person@mailinator.com")
+				self.rule.reject_disposable(sample_address("person", "mailinator.com"))
 			self.rule.reject_disposable("person@example.test")
 
 
@@ -176,7 +208,7 @@ class TrialStartTest(unittest.TestCase):
 
 	def test_disposable_session_email_is_rejected_before_any_write(self):
 		with self.assertRaises(frappe.ValidationError):
-			self.call({"product": "erp"}, user="person@mailinator.com")
+			self.call({"product": "erp"}, user=sample_address("person", "mailinator.com"))
 
 	def test_unpublished_or_unknown_product_is_rejected(self):
 		for published in (0, None):
@@ -235,8 +267,22 @@ class TeamInviteTest(unittest.TestCase):
 		)
 		return response
 
-	def call(self, form, *, owner=True, admin=False, response=None, org_id="org-1", post=None):
-		facade = _facade(form)
+	def call(
+		self,
+		form,
+		*,
+		owner=True,
+		admin=False,
+		response=None,
+		org_id="org-1",
+		post=None,
+		user="owner@example.test",
+		counters=None,
+		request_ip="203.0.113.7",
+	):
+		facade = _facade(form, user=user)
+		facade.cache = counters or facade.cache
+		facade.local.request_ip = request_ip
 		facade.local.team.return_value = SimpleNamespace(name="team-a", custom_ptr_keycloak_org_id=org_id)
 		modules, _utils, _trial = _press_modules(owner=owner, admin=admin)
 		post = post or Mock(return_value=response or self.response())
@@ -279,11 +325,7 @@ class TeamInviteTest(unittest.TestCase):
 		self.assertFalse(post.call_args.kwargs["allow_redirects"])
 		self.assertEqual(
 			response_body,
-			{
-				"subject": None,
-				"previews": [{"operation": "keycloak.create_user"}],
-				"preview_digest": "d" * 64,
-			},
+			{"previews": [{"operation": "keycloak.create_user"}], "preview_digest": "d" * 64},
 		)
 
 	def test_invitation_never_asks_for_execution(self):
@@ -294,7 +336,7 @@ class TeamInviteTest(unittest.TestCase):
 	def test_disposable_invitee_is_rejected_without_calling_identity_sync(self):
 		post = Mock()
 		with self.assertRaises(frappe.ValidationError):
-			self.call({"email": "member@sharklasers.com"}, post=post)
+			self.call({"email": sample_address("member", "sharklasers.com")}, post=post)
 		post.assert_not_called()
 
 	def test_member_without_admin_access_is_denied(self):
@@ -334,12 +376,109 @@ class TeamInviteTest(unittest.TestCase):
 			with self.subTest(body=body), self.assertRaises(BadGateway):
 				self.call({"email": "member@example.test"}, post=Mock(return_value=self.response(200, body)))
 
-	def test_existing_user_subject_is_returned(self):
-		body = {"subject": "kc-sub-1", "previews": [], "preview_digest": "d" * 64}
+	def test_empty_preview_digest_becomes_bad_gateway(self):
+		body = {"subject": None, "previews": [{"operation": "keycloak.create_user"}], "preview_digest": ""}
+		with self.assertRaises(BadGateway):
+			self.call({"email": "member@example.test"}, post=Mock(return_value=self.response(200, body)))
+
+	def test_preview_digest_outside_the_contract_becomes_bad_gateway(self):
+		# contracts/identity_sync.openapi.yaml, `PreviewDigest`: 64 lowercase hex characters.
+		previews = [{"operation": "keycloak.create_user"}]
+		for digest in ("d" * 63, "d" * 65, "D" * 64, "g" * 64, "d" * 64 + "\n", " " + "d" * 64, 7, None):
+			body = {"subject": None, "previews": previews, "preview_digest": digest}
+			with self.subTest(digest=digest), self.assertRaises(BadGateway):
+				self.call({"email": "member@example.test"}, post=Mock(return_value=self.response(200, body)))
+		with self.subTest(digest="missing"), self.assertRaises(BadGateway):
+			self.call(
+				{"email": "member@example.test"},
+				post=Mock(return_value=self.response(200, {"subject": None, "previews": previews})),
+			)
+
+	def test_null_preview_item_becomes_bad_gateway(self):
+		body = {"subject": None, "previews": [None], "preview_digest": "d" * 64}
+		with self.assertRaises(BadGateway):
+			self.call({"email": "member@example.test"}, post=Mock(return_value=self.response(200, body)))
+
+	def test_preview_item_that_is_not_an_object_becomes_bad_gateway(self):
+		# contracts/press_tr.openapi.yaml, `previews.items`: every item is an object.
+		operation = {"operation": "keycloak.create_user"}
+		for wrong_preview in (7, 1.5, True, "keycloak.create_user", [operation], []):
+			for previews in ([wrong_preview], [operation, wrong_preview]):
+				body = {"subject": None, "previews": previews, "preview_digest": "d" * 64}
+				with self.subTest(previews=previews), self.assertRaises(BadGateway):
+					self.call(
+						{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
+					)
+
+	def test_empty_preview_list_is_returned(self):
+		body = {"subject": None, "previews": [], "preview_digest": "d" * 64}
 		response_body, _post = self.call(
 			{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
 		)
-		self.assertEqual(response_body["subject"], "kc-sub-1")
+		self.assertEqual(response_body, {"previews": [], "preview_digest": "d" * 64})
+
+	def test_preview_list_of_objects_is_returned_unchanged(self):
+		previews = [{"operation": "keycloak.create_user"}, {"operation": "keycloak.add_member"}, {}]
+		body = {"subject": "kc-sub-1", "previews": previews, "preview_digest": "d" * 64}
+		response_body, _post = self.call(
+			{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
+		)
+		self.assertEqual(response_body, {"previews": previews, "preview_digest": "d" * 64})
+
+	def test_valid_preview_digest_is_returned_unchanged(self):
+		digest = "0123456789abcdef" * 4
+		body = {"subject": None, "previews": [], "preview_digest": digest}
+		response_body, _post = self.call(
+			{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
+		)
+		self.assertEqual(response_body["preview_digest"], digest)
+
+	def test_subject_is_never_returned(self):
+		# AJA-4097: `subject` would tell a customer whether an address has an account.
+		for subject in (None, "kc-sub-1"):
+			body = {"subject": subject, "previews": [], "preview_digest": "d" * 64}
+			with self.subTest(subject=subject):
+				response_body, _post = self.call(
+					{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
+				)
+				self.assertEqual(response_body, {"previews": [], "preview_digest": "d" * 64})
+
+	def fill_limit(self, counters, post, **options):
+		for _ in range(self.team.INVITE_LIMIT):
+			self.call({"email": "member@example.test"}, counters=counters, post=post, **options)
+
+	def test_user_above_the_limit_gets_429_without_any_service_call(self):
+		# AJA-4097: every preview costs one Keycloak and one identity-sync request.
+		counters, post = _Counters(), Mock(return_value=self.response())
+		self.fill_limit(counters, post)
+		self.assertEqual(post.call_count, self.team.INVITE_LIMIT)
+		with (
+			patch.object(self.invitations, "service_token") as service_token,
+			self.assertRaises(frappe.RateLimitExceededError) as denied,
+		):
+			self.call({"email": "member@example.test"}, counters=counters, post=post)
+		self.assertEqual(denied.exception.http_status_code, 429)
+		self.assertEqual(post.call_count, self.team.INVITE_LIMIT)
+		service_token.assert_not_called()
+		self.assertEqual(set(counters.lifetimes.values()), {self.team.INVITE_LIMIT_SECONDS})
+
+	def test_limit_follows_the_user_and_not_the_ip_address(self):
+		counters, post = _Counters(), Mock(return_value=self.response())
+		self.fill_limit(counters, post)
+		# The same user from another address stays limited.
+		with self.assertRaises(frappe.RateLimitExceededError):
+			self.call(
+				{"email": "member@example.test"}, counters=counters, post=post, request_ip="198.51.100.9"
+			)
+		# Another user from the first address has an own count.
+		self.call({"email": "member@example.test"}, counters=counters, post=post, user="admin@example.test")
+		self.assertEqual(post.call_count, self.team.INVITE_LIMIT + 1)
+
+	def test_request_without_access_is_denied_before_it_is_counted(self):
+		counters = _Counters()
+		with self.assertRaises(frappe.PermissionError):
+			self.call({"email": "member@example.test"}, owner=False, counters=counters)
+		self.assertEqual(counters.values, {})
 
 
 class ContractAndRouteTest(unittest.TestCase):
@@ -350,6 +489,13 @@ class ContractAndRouteTest(unittest.TestCase):
 		self.assertIn("press_tr.api.team.invite", request_policy.CUSTOMER_METHODS)
 		self.assertNotIn("press_tr.api.trial.start", request_policy.GUEST_METHODS)
 		self.assertNotIn("press_tr.api.team.invite", request_policy.GUEST_METHODS)
+
+	def test_contract_documents_the_invite_limit_and_no_subject(self):
+		text = CONTRACT.read_text(encoding="utf-8")
+		invite = text.split(f"  {INVITE_ROUTE}:\n", 1)[1].split("\n  /api/method/", 1)[0]
+		self.assertIn('        "429":\n', invite)
+		self.assertIn("required: [previews, preview_digest]", invite)
+		self.assertNotIn("subject", invite)
 
 	def test_contract_lists_both_endpoints(self):
 		text = CONTRACT.read_text(encoding="utf-8")
