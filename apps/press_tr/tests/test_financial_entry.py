@@ -276,6 +276,24 @@ class FinancialEntryTest(TestCase):
 				with self.assertRaises(PermissionError):
 					self.policy.guard_request()
 
+	def test_rest_body_fields_are_not_record_names(self):
+		# AJA-3485: in a REST body, items or names are fields of the route's record. The name comes from the route.
+		file = {"doctype": "File", "name": "fixture-file"}
+		self.framework.db.get_value.return_value = None
+		for module, payload in [
+			("frappe.api.v2", {"items": "draft", "names": 3, "dn": ["x"]}),
+			("frappe.api.v1", {"data": '{"items": "draft", "docnames": {"a": 1}}'}),
+		]:
+			with self.subTest(module=module, payload=payload):
+				self.route(module, "update_doc", file, payload)
+				self.policy.guard_request()
+		self.framework.throw.assert_not_called()
+		# The stored attachment of the route's file is still checked.
+		self.framework.db.get_value.return_value = "Invoice"
+		self.route("frappe.api.v2", "update_doc", file, {"items": "draft"})
+		with self.assertRaises(PermissionError):
+			self.policy.guard_request()
+
 	def test_custom_table_field_on_financial_record_is_protected(self):
 		# AJA-3485: a Custom Field adds the table. DocField does not list it, but the meta does.
 		self.table_meta({"Invoice": ["Custom Row"]})

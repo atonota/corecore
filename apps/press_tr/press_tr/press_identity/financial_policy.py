@@ -67,6 +67,10 @@ FILE_BATCH_KEYS = ("names", "docnames", "items")
 PAYMENT_LINK = {"dt": "Invoice", "method": "stripe_payment_url"}
 
 
+class DocumentFields(dict):
+	"""The fields of one document. Keys such as data or doc are field values, not parameters."""
+
+
 def deny() -> None:
 	frappe.throw(
 		_("Financial changes require a billing operator.", context="press_tr"), frappe.PermissionError
@@ -78,6 +82,9 @@ def is_file_target(payload: dict) -> bool:
 
 
 def single_names(payload: dict) -> list[str]:
+	if isinstance(payload, DocumentFields):
+		# AJA-3485: a REST body holds fields of the route's record. The route carries its name.
+		return []
 	names = []
 	for key in FILE_NAME_KEYS:
 		if key in payload:
@@ -89,6 +96,8 @@ def single_names(payload: dict) -> list[str]:
 
 def file_names(payload: dict) -> list[str]:
 	names = single_names(payload)
+	if isinstance(payload, DocumentFields):
+		return names
 	for key in FILE_BATCH_KEYS:
 		batch = payload.get(key, [])
 		if isinstance(batch, str):
@@ -129,10 +138,6 @@ def parsed(payload, depth: int):
 			# so text that fails here never reaches a handler as a document.
 			return payload
 	return payload
-
-
-class DocumentFields(dict):
-	"""The fields of one document. Keys such as data or doc are field values, not parameters."""
 
 
 # AJA-3485: Frappe 16 frappe/api/v1.py and v2.py build the route's document from the body.
