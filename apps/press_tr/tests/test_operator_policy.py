@@ -104,6 +104,22 @@ class OperatorPolicyTest(TestCase):
 		self.framework.session.user = "bridge@example.test"
 		self.framework.get_roles.return_value = ["Press Service", "All"]
 		self.policy.guard_request()
+
+	def test_service_account_keeps_frappe_automatic_desk_role(self):
+		# AJA-3485: Frappe 16 get_roles adds "Desk User" for every System User (frappe/permissions.py,
+		# version-16). Press Service has desk access, so a real service user always carries it.
+		self.framework.session.user = "bridge@example.test"
+		self.framework.get_roles.return_value = ["Press Service", "All", "Guest", "Desk User"]
+		self.policy.guard_request()
+		bridge = SimpleNamespace(
+			name="bridge@example.test",
+			roles=[SimpleNamespace(role="Press Service"), SimpleNamespace(role="Desk User")],
+			user_type="System User",
+		)
+		self.policy.validate_user_roles(bridge)
+		self.framework.get_roles.return_value = ["Press Service", "All", "Guest", "Desk User", "Press User"]
+		with self.assertRaises(PermissionError):
+			self.policy.guard_request()
 		bridge = SimpleNamespace(
 			name="bridge@example.test", roles=[SimpleNamespace(role="Press Service")], user_type="System User"
 		)

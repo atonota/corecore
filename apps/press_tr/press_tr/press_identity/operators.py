@@ -13,7 +13,9 @@ ROLE_MAP = {
 }
 MANAGED_ROLES = frozenset(ROLE_MAP.values())
 SERVICE_ROLE = "Press Service"
-SERVICE_ROLES = frozenset({SERVICE_ROLE, "All", "Guest"})
+# AJA-3485: Frappe 16 get_roles adds "All", "Guest" and, for a System User, "Desk User"
+# (frappe/permissions.py AUTOMATIC_ROLES, version-16). A service user with desk access carries them.
+SERVICE_ROLES = frozenset({SERVICE_ROLE, "All", "Guest", "Desk User"})
 FINANCIAL_DOCTYPES = frozenset({"Invoice", "Balance Transaction"})
 BILLING_PERMISSIONS = {
 	"Invoice": ("read", "write", "create", "submit", "print"),
