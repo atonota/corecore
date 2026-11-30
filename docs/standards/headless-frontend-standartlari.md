@@ -253,7 +253,7 @@ GILT dört işin ortak adıdır: küreselleştirme, i18n, yerelleştirme ve çev
 
 **GV-1 (ZORUNLU).** Tarayıcı çıktısını açık sayın. Her `VITE_` veya Astro `PUBLIC_` değeri istemci koduna girebilir. API anahtarını ve gizli değeri tarayıcıya koymayın.
 
-**GV-2 (ZORUNLU).** `dangerouslySetInnerHTML` ve `innerHTML` kullanmayın. Zorunluysa temizleyici kullanın ve tek ortak bileşende toplayın.
+**GV-2 (ZORUNLU).** `dangerouslySetInnerHTML` ve `innerHTML` kullanmayın. Zorunluysa temizleyici kullanın ve tek ortak bileşende toplayın. Bu kuralı ESLint kapısı denetler. ESLint, kodu yazım kurallarına göre denetleyen araçtır. ESLint kuralı yalnız söz dizimine bakar. Söz dizimi, kodun yazılış biçimidir. Kural `Object.assign(el, { innerHTML })` gibi dolaylı yazımı göremez. Bu yazımı tarayıcıda Trusted Types raporlar. Trusted Types, güvenilmeyen HTML yazımını bildiren tarayıcı özelliğidir.
 
 **GV-3 (ZORUNLU).** Bağlantı türünü ve hedefini izin listesiyle doğrulayın. İç yönlendirmede aynı kökeni doğrulayın.
 
