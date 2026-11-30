@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
 import { StrictMode } from "react";
 
-// Boş ekran kabuğu. Keycloak yalnız derlenmiş tema dosyalarını sunar.
+// Empty screen shell. Keycloak serves only the built theme files.
 createRoot(document.getElementById("root")!).render(<StrictMode />);

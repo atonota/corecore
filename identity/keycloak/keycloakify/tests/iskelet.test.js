@@ -44,10 +44,10 @@ test("derleme çıktısı .jar arşivinde .class dosyası yok (G-152)", (t) => {
     }
     assert.deepEqual(jarlar, ["keycloak-theme-atonota.jar"], "yalnız tek arşiv çıkmalı");
     for (const jar of jarlar) {
-        const liste = execFileSync("unzip", ["-Z1", path.join(dizin, jar)], { encoding: "utf8" })
+        const entries = execFileSync("unzip", ["-Z1", path.join(dizin, jar)], { encoding: "utf8" })
             .split("\n").filter(Boolean);
-        assert.ok(liste.length > 0, "arşiv boş");
-        const siniflar = liste.filter((g) => g.endsWith(".class"));
+        assert.ok(entries.length > 0, "arşiv boş");
+        const siniflar = entries.filter((g) => g.endsWith(".class"));
         assert.deepEqual(siniflar, [], `.class dosyası bulundu: ${siniflar.join(", ")}`);
     }
 });
