@@ -121,6 +121,7 @@ python3 -m identity_sync resolve-operation <kimlik> --resolution completed
 Servis beş istemci listesi tutar. O-38 kararı yetkileri şöyle ayırır:
 
 - `IDENTITY_SYNC_PREVIEW_AZP` listesindeki istemci yalnız davetleri önizler.
+- Press davetleri `press-invite-preview` istemcisiyle önizler. Bu istemci yalnız önizleme listesinde durur. Daveti yürütemez ve hesap silme isteyemez (AJA-3546).
 - `IDENTITY_SYNC_EXECUTE_AZP` listesindeki istemci yürütebilir. Bu liste kiracı sitelerinin servis istemcilerini taşır. Örnek: `site-tenant1-service`.
 - `IDENTITY_SYNC_SESSION_AZP` listesindeki istemci oturum kapatabilir. Bu liste aynı kiracı istemcilerini taşır.
 - `IDENTITY_SYNC_OPERATOR_AZP` listesi platform işlemlerini açar. Bu istemci mutabakatı ve kuyruk yeniden işletmesini yürütür. Kuyruk ve işlem listelerini yalnız bu istemci okuyabilir.
