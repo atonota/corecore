@@ -1,10 +1,15 @@
-"""Site-local permission generations."""
+"""Site-local permission generations and the per-user shell bootstrap cache."""
 
+import re
 from uuid import uuid4
 
 import frappe
 
 VERSION_KEY = "platform_core:shell:permission_version"
+_BOOTSTRAP_NAMESPACE = "platform_core:shell:bootstrap:"
+BOOTSTRAP_KEY_PREFIX = f"{_BOOTSTRAP_NAMESPACE}v2:"
+# Redis KEYS patterns treat these characters as wildcards. A user name may contain them.
+GLOB_CHARACTERS = re.compile(r"([\\*?\[\]])")
 
 
 def permission_version() -> str:
@@ -29,3 +34,17 @@ def invalidate_permissions(doc=None, method=None) -> None:
 def clear_cache() -> None:
 	"""Frappe calls the global clear_cache hook without arguments."""
 	bump_permission_version()
+
+
+def forget_user_bootstrap(user: str) -> None:
+	"""Deletes every cached bootstrap payload of the user on this site (O-73).
+
+	The pattern carries the site prefix and the escaped user name. Keys of other sites and other users
+	never match it.
+	"""
+	if not user:
+		return
+	key_prefix = frappe.cache.make_key(_BOOTSTRAP_NAMESPACE, user=user).decode()
+	pattern = GLOB_CHARACTERS.sub(r"\\\1", key_prefix)
+	keys = frappe.cache.get_keys(pattern, shared=True)
+	frappe.cache.delete_value(keys, make_keys=False)

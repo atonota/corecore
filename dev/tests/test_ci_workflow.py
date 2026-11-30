@@ -43,7 +43,7 @@ GATES = {
         "python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py",
     ),
 }
-MANDATORY_JOBS = ("module-boundaries", "ai-readiness", "naming")
+MANDATORY_JOBS = ("module-boundaries", "ai-readiness", "naming", "deploy-tests")
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
     "python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py",
@@ -418,8 +418,18 @@ class WorkflowTests(unittest.TestCase):
             )
             self.assertEqual(failing_ready_run.returncode, 1)
 
+    def test_deploy_tests_gate_has_no_skip_path(self):
+        step = find_step(self.jobs["deploy-tests"], "Deploy tests")
+        self.assertNotIn("if", step)
+        self.assertFalse(step.get("continue-on-error"))
+        self.assertEqual(
+            run_lines(step), ["python3.14 -I -m unittest discover -s deploy/tests"]
+        )
+        self.assertNotIn("::notice::", step["run"])
+        self.assertNotIn("AJA-2621", step["run"])
+
     @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
-    def test_deploy_tests_skips_with_tracking_id_until_pr31_lands(self):
+    def test_deploy_tests_always_runs_and_propagates_failure(self):
         step = find_step(self.jobs["deploy-tests"], "Deploy tests")
         with tempfile.TemporaryDirectory() as temp_root:
             base = Path(temp_root)
@@ -431,30 +441,13 @@ class WorkflowTests(unittest.TestCase):
                 "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}",
                 "FAKE_PYTHON_LOG": str(log_file),
             }
-
-            # Case 1: both stale markers exist.
-            browser_test = repo_dir / "deploy/tests/test_ci_browser_install.py"
-            browser_test.write_text("# legacy site test\n", encoding="utf-8")
-            exclusions = repo_dir / "brand-exclusions.txt"
-            exclusions.write_text(
-                "brand.env  # source\ndocs/standartlar/KARARLAR.md  # missing\n",
-                encoding="utf-8",
+            # The old skip markers must no longer turn the gate off.
+            (repo_dir / "deploy/tests/test_ci_browser_install.py").write_text(
+                "# legacy site test\n", encoding="utf-8"
             )
-            missing_run = run_workflow_script(step["run"], repo_dir, extra_env=env)
-            self.assertEqual(missing_run.returncode, 0, missing_run.stderr)
-            self.assertIn("::notice::", missing_run.stdout)
-            self.assertIn("AJA-2621", missing_run.stdout)
-            self.assertFalse(log_file.exists())
-
-            # Case 2: browser test removed, stale brand exclusion still present -> still skips.
-            browser_test.unlink()
-            partial_run = run_workflow_script(step["run"], repo_dir, extra_env=env)
-            self.assertEqual(partial_run.returncode, 0, partial_run.stderr)
-            self.assertIn("AJA-2621", partial_run.stdout)
-            self.assertFalse(log_file.exists())
-
-            # Case 3: both fixed (PR #31 landed) -> runs full deploy/tests and propagates failure.
-            exclusions.write_text("brand.env  # source\n", encoding="utf-8")
+            (repo_dir / "brand-exclusions.txt").write_text(
+                "docs/" "standartlar/KARARLAR.md  # missing\n", encoding="utf-8"
+            )
             ready_run = run_workflow_script(step["run"], repo_dir, extra_env=env)
             self.assertEqual(ready_run.returncode, 0, ready_run.stderr)
             self.assertNotIn("::notice::", ready_run.stdout)
