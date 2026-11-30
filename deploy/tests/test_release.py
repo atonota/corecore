@@ -50,19 +50,41 @@ class EnvironmentFiles(unittest.TestCase):
         )
 
     def test_host_names_follow_the_domain_map(self):
+        brand = release.load_brand()
         for name, settings in release.load_environments().items():
-            domain = release.load_brand()["BRAND_DOMAIN"]
+            domain = brand["BRAND_DOMAIN"]
             base = domain if name == "prod" else f"{name}.{domain}"
+            identity = brand["IDENTITY_DOMAIN"]
+            id_base = identity if name == "prod" else f"{name}.{identity}"
             self.assertEqual(settings["ATONOTA_BASE_HOST"], base)
-            self.assertEqual(settings["ATONOTA_ID_HOST"], f"api.login.{base}")
+            # The identity product has its own domain; platform hosts keep BRAND_DOMAIN (AJA-4396).
+            self.assertEqual(settings["ATONOTA_ID_BASE_HOST"], id_base)
+            self.assertEqual(settings["ATONOTA_ID_HOST"], f"login.{id_base}")
+            self.assertEqual(settings["ATONOTA_ID_API_HOST"], f"api.{id_base}")
             self.assertEqual(settings["ATONOTA_PRESS_HOST"], f"press.{base}")
             self.assertEqual(settings["ATONOTA_TENANT_ZONE"], f"app.{base}")
             for site in settings["ATONOTA_TENANT_SITES"].split():
                 self.assertTrue(site.endswith("." + settings["ATONOTA_TENANT_ZONE"]), site)
 
-    def test_prod_keycloak_host_stays_as_recorded(self):
-        # PROJECT-RECORD.md O-51 (replaces the address in O-1).
-        self.assertEqual(release.load_environments()["prod"]["ATONOTA_ID_HOST"], "api.login." + release.load_brand()["BRAND_DOMAIN"])
+    def test_prod_identity_hosts_stay_as_recorded(self):
+        # The identity domain decision replaces the address rule of O-51 (AJA-4396).
+        prod = release.load_environments()["prod"]
+        identity = release.load_brand()["IDENTITY_DOMAIN"]
+        self.assertEqual(prod["ATONOTA_ID_BASE_HOST"], identity)
+        self.assertEqual(prod["ATONOTA_ID_HOST"], "login." + identity)
+        self.assertEqual(prod["ATONOTA_ID_API_HOST"], "api." + identity)
+
+    def test_identity_hosts_are_not_under_the_platform_domain(self):
+        # The old api.login.<platform base> form gets no alias or redirect (AJA-4396, section 3.5).
+        for name, settings in release.load_environments().items():
+            for value in settings.values():
+                self.assertNotIn("api.login.", value, name)
+            self.assertFalse(settings["ATONOTA_ID_HOST"].endswith("." + settings["ATONOTA_BASE_HOST"]), name)
+
+    def test_keycloak_hostname_is_the_login_host(self):
+        # The issuer of the discovery document follows KC_HOSTNAME (AJA-4396, section 3.2).
+        stack = (DEPLOY / "compose" / "stack.yaml").read_text()
+        self.assertIn("KC_HOSTNAME: https://${ATONOTA_ID_HOST:?}", stack)
 
     def test_old_identity_host_names_are_gone(self):
         # O-51: the old id.* names get no alias or redirect.
