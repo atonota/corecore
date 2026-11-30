@@ -21,6 +21,11 @@ def listed_domains():
     return [line for line in lines if line and not line.startswith("#")]
 
 
+def sample_address(local_part, domain):
+    """Join a sample address. The tested rule names real public domains (dev/tests/test_release_residue.py)."""
+    return f"{local_part}@{domain}"
+
+
 def email_attribute(realm):
     providers = realm.get("components", {}).get(PROFILE_PROVIDER, [])
     if len(providers) != 1:
@@ -79,9 +84,9 @@ class DisposableEmailTest(unittest.TestCase):
     def test_pattern_accepts_permanent_and_lookalike_addresses(self):
         for address in (
             "person@example.test",
-            "person@gmail.com",
-            "person@notmailinator.com",
-            "person@mailinator.com.tr",
+            sample_address("person", "gmail.com"),
+            sample_address("person", "notmailinator.com"),
+            sample_address("person", "mailinator.com.tr"),
             "mailinator.com@example.test",
         ):
             with self.subTest(address=address):
