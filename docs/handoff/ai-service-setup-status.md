@@ -16,7 +16,7 @@ G-88 sunucu kodu 30 Kasım 2026 Pazartesi günü AJA-2660 işinde yazıldı.
 - Caddy ile yerel şifreli bağlantı tanımı eklendi.
 - Kurulum ve model seçimi testleri yazıldı.
 - G-88 bağlam sözleşmesi ve HTTP testleri yazıldı.
-- Hüseyin Cengiz için devir notu hazırlandı.
+- DevOps mühendisi için devir notu hazırlandı.
 - AJA-111 görevinde bağımsız mimari görüş alındı.
 
 G-88 uygulama kodu yazılmadı.
