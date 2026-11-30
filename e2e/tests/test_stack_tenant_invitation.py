@@ -46,11 +46,11 @@ class TenantInvitationSettingsTest(unittest.TestCase):
 
     def test_tenant_config_refuses_an_invalid_organization_id(self):
         configure = runpy.run_path(str(STACK))["configure_tenant"]
-        for value in ("", "a b", "x" * 129, None):
-            with self.subTest(value=value):
+        for organization_id in ("", "a b", "x" * 129, None):
+            with self.subTest(organization_id=organization_id):
                 with patch.dict(configure.__globals__, {"run": Mock(side_effect=AssertionError("ran"))}):
                     with self.assertRaises(ValueError):
-                        configure(["compose"], stack_environment(), value)
+                        configure(["compose"], stack_environment(), organization_id)
 
     def test_the_sync_address_is_the_stack_alias_of_identity_sync(self):
         compose = (STACK.parents[1] / "dev/compose.identity-sync.yaml").read_text()
@@ -95,7 +95,7 @@ class TenantInvitationSettingsTest(unittest.TestCase):
         self.assertEqual(payload["admin_password"], environment["KC_BOOTSTRAP_ADMIN_PASSWORD"])
         tenant_script = (PREVIEW / "configure-stack-tenant.py").read_text()
         tenant_index, (_, tenant_kwargs) = next(
-            (i, item) for i, item in enumerate(commands) if tenant_script in item[0]
+            (position, recorded) for position, recorded in enumerate(commands) if tenant_script in recorded[0]
         )
         self.assertLess(index, tenant_index)
         config = json.loads(tenant_kwargs["input"])
@@ -109,14 +109,14 @@ class OrganizationScriptTest(unittest.TestCase):
         self.keycloak = FakeKeycloak(json.loads(REALM.read_text())["passwordPolicy"])
 
     def test_an_existing_organization_gives_its_id_and_nothing_is_written(self):
-        result = self.script["organization"](organization_payload(), caller_factory=lambda *_: self.keycloak)
-        self.assertEqual(result, {"organization_id": "org-tenant1"})
+        organization = self.script["organization"](organization_payload(), caller_factory=lambda *_: self.keycloak)
+        self.assertEqual(organization, {"organization_id": "org-tenant1"})
         self.assertEqual([method for method, _ in self.keycloak.calls], ["GET"])
 
     def test_a_missing_organization_is_created_with_the_tenant_alias(self):
         del self.keycloak.organizations["org-tenant1"], self.keycloak.members["org-tenant1"]
-        result = self.script["organization"](organization_payload(), caller_factory=lambda *_: self.keycloak)
-        self.assertEqual(result, {"organization_id": "org-tenant1"})
+        organization = self.script["organization"](organization_payload(), caller_factory=lambda *_: self.keycloak)
+        self.assertEqual(organization, {"organization_id": "org-tenant1"})
         self.assertEqual(self.keycloak.organizations["org-tenant1"]["alias"], "tenant1")
 
     def test_a_remote_keycloak_or_a_bad_alias_is_refused_before_signing_in(self):
