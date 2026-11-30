@@ -10,6 +10,9 @@ type gets no general permission and every other path is closed.
 """
 
 import json
+import shutil
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import quote
 
@@ -43,6 +46,8 @@ WORKSPACE_PRIVATE = "CZ Ozel Alan"
 WORKSPACE_RENAMED = "CZ Yeni Ad"
 FIELD_PREFIX = "custom_cz_"
 TENANT_FIELD = "custom_cz_kiraci"
+# A field an application installed with a fixture file can have a name without the prefix.
+UNPREFIXED_FIELD = "cz_oneksiz"
 ENDPOINTS = ("list_field_properties", "set_field_property", "remove_field_property")
 
 
@@ -105,10 +110,11 @@ class TestCustomization(IntegrationTestCase):
 			"Property Setter",
 			{"doc_type": ("in", [TARGET, PERSONAL_TYPE]), "property": ("in", ["label", "hidden"])},
 		)
-		for name in frappe.get_all(
-			"Custom Field", filters={"dt": TARGET, "fieldname": ("like", FIELD_PREFIX + "%")}, pluck="name"
-		):
-			frappe.delete_doc("Custom Field", name, ignore_permissions=True, force=True)
+		for fieldname in (("like", FIELD_PREFIX + "%"), UNPREFIXED_FIELD):
+			for name in frappe.get_all(
+				"Custom Field", filters={"dt": TARGET, "fieldname": fieldname}, pluck="name"
+			):
+				frappe.delete_doc("Custom Field", name, ignore_permissions=True, force=True)
 		names = [WORKSPACE, WORKSPACE_PRIVATE, WORKSPACE_RENAMED]
 		frappe.db.delete("Workspace", {"name": ("in", names)})
 		# The child rows too: a row left behind would load into the next workspace of the same name.
@@ -388,6 +394,26 @@ class TestCustomization(IntegrationTestCase):
 		self.assertEqual(response.status_code, 403, response.json)
 		self.assertTrue(frappe.db.exists("Custom Field", name))
 		self.assertEqual(self.setter_value(setter), "1")
+
+	# --- review of PR 123 (AJA-4046): the prefix on delete ---
+
+	def test_holder_does_not_delete_a_field_without_the_prefix(self):
+		# The save path refuses a name without `custom_`. The delete path refuses it too.
+		doc = frappe.get_doc(
+			doctype="Custom Field",
+			dt=TARGET,
+			fieldname=UNPREFIXED_FIELD,
+			label="CZ Oneksiz",
+			fieldtype="Data",
+			is_system_generated=0,
+		).insert(ignore_permissions=True)
+		self.assertEqual(doc.fieldname, UNPREFIXED_FIELD)
+		# Frappe lets only the Administrator delete a field the Administrator owns (417).
+		frappe.db.set_value("Custom Field", doc.name, "owner", HOLDER)
+		client = self.login()
+		response = self.resource(client, "DELETE", "Custom Field", doc.name)
+		self.assertEqual(response.status_code, 403, response.json)
+		self.assertTrue(frappe.db.exists("Custom Field", doc.name))
 
 	def test_field_setting_is_deleted_only_with_its_field(self):
 		self.tenant_field()
@@ -688,6 +714,50 @@ class TestCustomization(IntegrationTestCase):
 			self.assertGreater(read, 0)
 			self.assertEqual(customization.fixture_keys(), first)
 			self.assertEqual(loads.call_count, read)
+
+	# --- review of PR 123 (AJA-4046): a fixture file that cannot be read ---
+
+	def broken_fixtures(self, write):
+		"""Patches the fixture folder of platform_core with a folder `write` fills."""
+		folder = Path(tempfile.mkdtemp())
+		self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+		write(folder)
+		real = frappe.get_app_path
+
+		def app_path(app, *parts):
+			if app == "platform_core" and parts == ("fixtures",):
+				return str(folder)
+			return real(app, *parts)
+
+		frappe.local.request_cache.clear()
+		self.addCleanup(frappe.local.request_cache.clear)
+		return patch.object(frappe, "get_app_path", side_effect=app_path)
+
+	def test_fixture_file_that_cannot_be_read_stops_the_request(self):
+		# A skipped file would drop its protected records from the list.
+		cases = {
+			"broken json": lambda folder: (folder / "01_setter.json").write_text("[{", encoding="utf-8"),
+			"not a file": lambda folder: (folder / "01_setter.json").mkdir(),
+			"not a list": lambda folder: (folder / "01_setter.json").write_text('"x"', encoding="utf-8"),
+		}
+		for case, write in cases.items():
+			with self.subTest(case=case), self.broken_fixtures(write):
+				with self.assertRaises((OSError, ValueError)):
+					customization.fixture_keys()
+
+	def test_fixture_file_with_one_record_is_read(self):
+		# Frappe installs a fixture file that holds one record too.
+		row = {"doctype": "Property Setter", "doc_type": TARGET, "field_name": "x", "property": "hidden"}
+		with self.broken_fixtures(lambda folder: (folder / "01.json").write_text(json.dumps(row))):
+			self.assertIn((TARGET, "x", "hidden"), customization.fixture_keys())
+
+	def test_endpoint_fails_when_a_fixture_file_is_broken(self):
+		self.tenant_field()
+		client = self.login()
+		with self.broken_fixtures(lambda folder: (folder / "01_setter.json").write_text("[{")):
+			response = self.set_hidden(client, 1)
+		self.assertEqual(response.status_code, 500, response.json)
+		self.assertIsNone(self.hidden_setter())
 
 	# --- acceptance 6: the assistant role ---
 

@@ -21,7 +21,7 @@ from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
 from frappe.utils.password import update_password
 
-from platform_core.access import tenant_admin
+from platform_core.access import tenant_admin, workspace_layout
 from platform_core.access.tests.base import PASSWORD
 
 API = "/api/method/platform_core.api.customization."
@@ -265,6 +265,18 @@ class TestWorkspaceLayout(IntegrationTestCase):
 				self.assertEqual(response.status_code, 417, response.json)
 		self.assertEqual(self.set_layout(client, "WL Olmayan Alan", hidden=1).status_code, 404)
 		self.assertEqual(self.call(client, "reset_workspace_layout", workspace="WL Olmayan").status_code, 404)
+		self.assertIsNone(self.layer())
+
+	def test_order_too_large_for_a_number_is_refused(self):
+		# Python reads a long whole number as it is. It does not fit in a decimal number.
+		client = self.login()
+		response = self.set_layout(client, FIRST, sequence_id=10**400)
+		self.assertEqual(response.status_code, 417, response.json)
+		# The request parser may turn the long number into a decimal one. A call from server
+		# code sends the whole number itself.
+		frappe.set_user(HOLDER)
+		with self.assertRaises(frappe.ValidationError):
+			workspace_layout.set_workspace_layout(FIRST, sequence_id=10**400)
 		self.assertIsNone(self.layer())
 
 	# --- acceptance 3: reset ---
