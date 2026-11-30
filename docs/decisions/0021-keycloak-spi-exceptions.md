@@ -209,7 +209,7 @@ Keycloak sürümü tek yerde yazılır: `identity/keycloak/Dockerfile` içindeki
 3. İmaj açılır. Test `/admin/serverinfo` yanıtını okur. Listedeki her eklenti kimliği yanıtta olmalıdır. Yanıtta listede olmayan özel eklenti varsa test düşer.
 4. Her eklentinin listede yazan sözleşme testi koşar.
 
-Testi CI'daki bir iş koşar. İş iki sürümle koşar: bugünkü sürüm ve bir sonraki alt sürüm adayı. `KEYCLOAK_VERSION` değeri değişen bir PR bu iş geçmeden birleşmez. Backend CI henüz main dalında değil (AJA-2135). Bu iş o CI gelince eklenir.
+Testi CI'daki bir iş koşar. İş iki sürümle koşar: bugünkü sürüm ve bir sonraki alt sürüm adayı. `KEYCLOAK_VERSION` değeri değişen bir PR bu iş geçmeden birleşmez. Backend CI artık main dalındadır (`.github/workflows/ci.yml`). Bu iş o dosyada henüz yok. İşi DevOps ekler, çünkü CI dosyasını yalnız DevOps değiştirir.
 
 ## Karar için sorular
 
@@ -227,4 +227,4 @@ Karar verilince şu işler açılır:
 1. Rapor kipi ve testi.
 2. Hesap ekranı kapsam kancasının kaldırılması.
 3. Güvenlik başlığı sağlayıcısının kaldırılması.
-4. Alt sürüm sözleşme testi işi. Bu iş backend CI'ı bekler.
+4. Alt sürüm sözleşme testi işi. DevOps bu işi backend CI'a ekler.
