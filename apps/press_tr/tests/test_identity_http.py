@@ -24,6 +24,8 @@ from press_tr.api.test_account import AccountAccessTests
 from press_tr.api.test_auth import AuthAccessTests
 from press_tr.api.test_identity import IdentityAccessTests
 from press_tr.api.test_maintenance import MaintenanceAccessTests
+from press_tr.api.test_team import TeamAccessTests
+from press_tr.api.test_trial import TrialAccessTests
 
 ISSUER = "http://keycloak.example.test/realms/platform"
 KID = uuid4().hex
@@ -40,6 +42,8 @@ class IdentityHttpTest(
 	AuthAccessTests,
 	IdentityAccessTests,
 	MaintenanceAccessTests,
+	TeamAccessTests,
+	TrialAccessTests,
 	PressHttpClient,
 	unittest.TestCase,
 ):
@@ -1151,6 +1155,15 @@ class IdentityHttpTest(
 		self.assertEqual(status, 403)
 
 		return {"Cookie": f"sid={sid}"}
+
+	def customer_headers(self):
+		"""Sign a new customer in. Return the session cookie, the CSRF token and the JSON content type."""
+		subject = uuid4().hex
+		session = self.sign_in(subject, f"{subject}@example.test", uuid4().hex)
+		status, _headers, page = self.exchange("GET", "/account-deletion", session)
+		self.assertEqual(status, 200)
+		csrf = re.search(rb'name="csrf_token" value="([^"]+)"', page).group(1).decode()
+		return {**session, "X-Frappe-CSRF-Token": csrf, "Content-Type": "application/json"}
 
 	def test_callback_validates_nonce_and_audience(self):
 		for claims in ({"nonce": "wrong"}, {"audience": "wrong"}):
