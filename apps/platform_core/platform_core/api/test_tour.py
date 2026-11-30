@@ -91,15 +91,15 @@ class TestTourEndpoints(IntegrationTestCase):
 		return get_test_client(use_cookies=False)
 
 	def progress(self, **changes):
-		value = {
+		progress = {
 			"tour_id": TOUR,
 			"version": 1,
 			"status": "active",
 			"current_step": "leave-type",
 			"seen_steps": ["intro"],
 		}
-		value.update(changes)
-		return value
+		progress.update(changes)
+		return progress
 
 	def save(self, client, **changes):
 		return self.send(client, "POST", "save_tour_progress", body=self.progress(**changes))

@@ -23,20 +23,20 @@ class TourProgressError(ValueError):
 		self.code = code
 
 
-def _identifier(value: object, code: str) -> str:
-	if not isinstance(value, str) or not IDENTIFIER.fullmatch(value) or ".." in value:
+def _identifier(identifier: object, code: str) -> str:
+	if not isinstance(identifier, str) or not IDENTIFIER.fullmatch(identifier) or ".." in identifier:
 		raise TourProgressError(code)
-	return value
+	return identifier
 
 
-def _version(value: object) -> int:
-	if isinstance(value, bool):
+def _version(version: object) -> int:
+	if isinstance(version, bool):
 		raise TourProgressError("version")
-	if isinstance(value, str) and value.isdigit():
-		value = int(value)
-	if not isinstance(value, int) or not 1 <= value <= MAX_VERSION:
+	if isinstance(version, str) and version.isdigit():
+		version = int(version)
+	if not isinstance(version, int) or not 1 <= version <= MAX_VERSION:
 		raise TourProgressError("version")
-	return value
+	return version
 
 
 def _unique(steps: list[str]) -> list[str]:

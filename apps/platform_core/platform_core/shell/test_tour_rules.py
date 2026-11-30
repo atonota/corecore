@@ -17,15 +17,15 @@ from platform_core.shell.tour_rules import (
 
 
 def payload(**changes):
-	value = {
+	progress = {
 		"tour_id": "leave-application",
 		"version": 1,
 		"status": "active",
 		"current_step": "leave-type",
 		"seen_steps": ["intro"],
 	}
-	value.update(changes)
-	return value
+	progress.update(changes)
+	return progress
 
 
 class TestNormalizeProgress(unittest.TestCase):
@@ -50,8 +50,8 @@ class TestNormalizeProgress(unittest.TestCase):
 		self.assertIsNone(normalize_progress(payload(current_step=None))["current_step"])
 
 	def test_seen_steps_keep_first_order_without_duplicates(self):
-		value = normalize_progress(payload(seen_steps=["a", "b", "a", "c"]))
-		self.assertEqual(value["seen_steps"], ["a", "b", "c"])
+		progress = normalize_progress(payload(seen_steps=["a", "b", "a", "c"]))
+		self.assertEqual(progress["seen_steps"], ["a", "b", "c"])
 
 	def test_version_may_arrive_as_text_from_a_query(self):
 		self.assertEqual(normalize_progress(payload(version="3"))["version"], 3)
@@ -75,17 +75,17 @@ class TestNormalizeProgress(unittest.TestCase):
 			payload(seen_steps=["Bad Step"]),
 			payload(seen_steps=[f"s{n}" for n in range(MAX_SEEN_STEPS + 1)]),
 		]
-		for value in bad:
-			with self.subTest(value=value), self.assertRaises(TourProgressError):
-				normalize_progress(value)
+		for bad_payload in bad:
+			with self.subTest(payload=bad_payload), self.assertRaises(TourProgressError):
+				normalize_progress(bad_payload)
 
 	def test_rejects_unknown_and_missing_keys(self):
 		with self.assertRaises(TourProgressError):
 			normalize_progress(payload(user="someone@example.test"))
-		value = payload()
-		del value["status"]
+		progress = payload()
+		del progress["status"]
 		with self.assertRaises(TourProgressError):
-			normalize_progress(value)
+			normalize_progress(progress)
 
 
 class TestMergeProgress(unittest.TestCase):
