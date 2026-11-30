@@ -90,6 +90,15 @@ class ThemeImageFileTest(unittest.TestCase):
         for local in ("keycloakify/node_modules", "keycloakify/dist", "keycloakify/dist_keycloak"):
             self.assertIn(local, lines)
 
+    def test_local_secret_files_stay_out_of_the_theme_layer(self):
+        # The theme stage copies the whole folder, so a local token would stay in the build cache.
+        lines = [line.strip() for line in DOCKERIGNORE.splitlines()]
+        order = {line: index for index, line in enumerate(lines)}
+        include = order["!keycloakify/**"]
+        for secret in ("keycloakify/.npmrc", "keycloakify/.env*", "keycloakify/.keycloakify"):
+            self.assertIn(secret, order)
+            self.assertGreater(order[secret], include)
+
     def test_check_script_proves_the_final_image_has_no_build_tool(self):
         text = CHECK_SCRIPT.read_text(encoding="utf-8")
         for tool in ("mvn", "javac", "node", "npm"):
