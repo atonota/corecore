@@ -4413,5 +4413,41 @@
     "reason": "Not a secret: the constant holds the name of the environment variable that carries the press-invite-preview client secret (AJA-3546). The test only checks that the realm, the example env files and Compose name this variable.",
     "owner": "kimlik-realm",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/comment_language/check_comments.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "comment-language-gate",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/comment_language/check_comments.py",
+    "code": "done = subprocess.run([GIT, \"-C\", str(root), *args], check=True, capture_output=True)",
+    "statementSha256": "33c393efadadc6c4d3adac6a2f6eb85cd699579413cb126775bfc862bbde9809",
+    "reason": "The comment language gate invokes the resolved Git executable with separate arguments and no shell.",
+    "owner": "comment-language-gate",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/comment_language/tests/test_check_comments.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "comment-language-gate",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/comment_language/tests/test_check_comments.py",
+    "code": "return subprocess.run(command, check=True, capture_output=True, text=True).stdout",
+    "statementSha256": "9639e81550677593215e9ef312463426799bad0c59e154e02dc240457c4c7f4d",
+    "reason": "The gate test runs Git in a temporary repository with separate arguments and no shell.",
+    "owner": "comment-language-gate",
+    "ignoreUntil": "2027-02-22"
   }
 ]

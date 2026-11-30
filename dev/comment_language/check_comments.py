@@ -703,13 +703,9 @@ def base_counts(root: Path, ref: str, paths: Iterable[str]) -> dict[str, int]:
     """Turkish comments per file on the target branch. A file that is missing there counts 0."""
     counts: dict[str, int] = {}
     for path in paths:
-        done = subprocess.run([GIT, "-C", str(root), "show", f"{ref}:{path}"], capture_output=True)
-        if done.returncode != 0:
-            counts[path] = 0
-            continue
         try:
-            comments = comments_in(path, done.stdout.decode("utf-8"))
-        except (UnicodeDecodeError, ScanError):
+            comments = comments_in(path, git(root, "show", f"{ref}:{path}"))
+        except (subprocess.CalledProcessError, UnicodeDecodeError, ScanError):
             counts[path] = 0
             continue
         counts[path] = sum(1 for c in comments if is_turkish_comment(c.text))

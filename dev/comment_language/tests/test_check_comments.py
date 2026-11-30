@@ -291,9 +291,11 @@ def repository_base_ref() -> list:
     for ref in candidates:
         if not ref:
             continue
-        command = ["git", "-C", str(REPO), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"]
-        if subprocess.run(command, capture_output=True).returncode == 0:
-            return ["--base-ref", ref]
+        try:
+            gate.git(REPO, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        except subprocess.CalledProcessError:
+            continue
+        return ["--base-ref", ref]
     return []
 
 
