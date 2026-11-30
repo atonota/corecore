@@ -1,0 +1,31 @@
+const form = document.getElementById("trial-request");
+
+form?.addEventListener("submit", async (event) => {
+	event.preventDefault();
+	const button = form.querySelector("button");
+	if (button.disabled) {
+		return;
+	}
+	const status = document.getElementById("trial-request-status");
+	button.disabled = true;
+	status.textContent = "";
+	const { email, product, consent } = form.elements;
+	try {
+		const response = await fetch(form.action, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Accept: "application/json" },
+			body: JSON.stringify({ email: email.value.trim(), product: product.value, consent: consent.checked }),
+		});
+		if (response.ok) {
+			// Every address gets the same answer, so the page never says whether an account exists.
+			status.textContent = form.dataset.sent;
+			form.hidden = true;
+			return;
+		}
+		const texts = { 417: "invalid", 429: "limited", 404: "unavailable", 503: "unavailable" };
+		status.textContent = form.dataset[texts[response.status] || "error"];
+	} catch {
+		status.textContent = form.dataset.error;
+	}
+	button.disabled = false;
+});

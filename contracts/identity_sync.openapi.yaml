@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: identity_sync
-  version: 0.17.0
+  version: 0.18.0
   summary: Endpoints of the user sync service
   description: |
     This service carries user changes from Keycloak to Press and to the tenant sites (G-81).
@@ -23,6 +23,8 @@ info:
     `otomatik` means the endpoint needs no human approval. For example, the event endpoint is like this.
     `yalniz-okur` means the endpoint changes no record.
     `press-only` means only the Press service client starts the work. The account deletion endpoint is like this.
+
+    `x-ai-tool: false` means the endpoint is never offered to the AI layer as a tool. The trial endpoint is like this.
 
     ## AI and human approval
 
@@ -59,7 +61,7 @@ info:
     The service writes no event in that request.
     The service computes the plan once more at execution time. If the plan is not exactly the same, the operation does not run.
 
-    The service keeps five client lists (O-38).
+    The service keeps six client lists (O-38).
     `IDENTITY_SYNC_EXECUTE_AZP` and `IDENTITY_SYNC_SESSION_AZP` hold the same configured tenant service clients.
     A tenant client executes approved invitations and resolves operations only for its own organization.
     It can also revoke sessions of its own members. Another organization's invitation or operation returns 403.
@@ -75,6 +77,8 @@ info:
     This service opens no client in Keycloak. The job that owns the realm opens the client of a new tenant with a command a human starts.
     A client in the `IDENTITY_SYNC_DELETION_AZP` list can only request an account deletion. It is the Press client.
     The same client can also remove the old keys of a user after an approved recovery. That is a narrower permission than a deletion.
+    A client in the `IDENTITY_SYNC_TRIAL_AZP` list can only ask for a trial account (G-79). It is the Press client too.
+    The trial list may share a client with the deletion list. It never shares one with the other lists.
     Only a trusted service client goes into the execute list.
     The agent token and the model identity do not go into this list.
     The trust boundary is this. Only the client of the approval layer can call execution.
@@ -933,6 +937,69 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "502":
           $ref: "#/components/responses/UpstreamFailed"
+  /v1/trial-signups:
+    post:
+      operationId: requestTrialSignup
+      summary: Opens a trial account without a password, or sends its link again.
+      description: |
+        The source is requirement G-79, the design in task AJA-3547 and the decision in task AJA-3554.
+        Keycloak registration is closed. A person without a session asks Press for a trial.
+        Press calls this endpoint from a background job. No other caller exists.
+
+        The service looks up the email in Keycloak.
+        If the address is unknown, the service creates a user without a password, role, group or Organization.
+        The email of this user is not verified. Keycloak applies the user profile rules, so a disposable domain is refused.
+        Then the service asks Keycloak to send an `execute-actions-email` message with `VERIFY_EMAIL` and `UPDATE_PASSWORD`.
+        The request always gives `lifespan`. The default is 3600 seconds, set by `IDENTITY_SYNC_TRIAL_LINK_LIFESPAN`.
+        When `IDENTITY_SYNC_TRIAL_REDIRECT_URI` is set, the request also gives `client_id=press` and that `redirect_uri`.
+
+        An existing account is never changed.
+        An enabled account with an unverified email only gets the link again. The status is `resent`.
+        A verified or disabled account gets nothing. The status is `skipped`.
+        Press shows the same answer to the person in every case. So the person does not learn whether an account exists.
+
+        This endpoint does not pass the approval layer. The approval is the email owner opening the link.
+        The exception is in section 10 of `docs/contracts.md`, next to the account deletion exception.
+        Only a client in `IDENTITY_SYNC_TRIAL_AZP` can call the endpoint. The default is `press-service`.
+        That list may share a client with the deletion list. It never shares one with the execute, preview, session or operator lists.
+        The service refuses to start when it does.
+        The endpoint is not an AI tool. Only the Press background job calls it.
+
+        The body carries only `email` and `request_id`. Any other field gets 400.
+        A repeated `request_id` does no work again. The service returns the first result for one day.
+        A failed request is not remembered, so Press can send it again.
+        The log names the request and a keyed digest of the email. It never names the address.
+      x-durum: uygulandi
+      x-yikici: false
+      x-yurutme: press-only
+      x-ai-tool: false
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrialSignupRequest"
+      responses:
+        "200":
+          description: The account was created, the link was sent again, or nothing was needed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrialSignupResult"
+        "400":
+          description: The body is invalid. For example, a field is missing, the body carries another field or the email is malformed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          $ref: "#/components/responses/UpstreamFailed"
   /v1/invitations:
     post:
       operationId: inviteUser
@@ -1655,6 +1722,30 @@ components:
           description: The names of the steps that finished with definite success in this call.
           items:
             type: string
+      additionalProperties: false
+    TrialSignupRequest:
+      type: object
+      required: [email, request_id]
+      properties:
+        email:
+          $ref: "#/components/schemas/Email"
+        request_id:
+          $ref: "#/components/schemas/ResourceId"
+      additionalProperties: false
+    TrialSignupResult:
+      type: object
+      required: [status, request_id]
+      properties:
+        status:
+          type: string
+          enum: [created, resent, skipped]
+          description: |
+            `created` shows that a new account was opened and its link was sent.
+            `resent` shows that an unverified account got the link again.
+            `skipped` shows that a verified or disabled account exists. Nothing was sent.
+            Press does not show this value to the person.
+        request_id:
+          $ref: "#/components/schemas/ResourceId"
       additionalProperties: false
     RecoveryKeyRemovalRequest:
       type: object

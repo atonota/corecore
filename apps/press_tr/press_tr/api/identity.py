@@ -16,6 +16,8 @@ from press_tr.press_identity.oidc import issuer as configured_issuer
 from press_tr.press_identity.service import require_service
 
 IDENTITY_PAGE_SIZE = 500
+# identity-sync names the Organization of a self-registered person `t-<sub>` (G-79).
+PERSONAL_ORGANIZATION_PREFIX = "t-"
 # MariaDB offsets support unsigned 64-bit integers.
 MAX_IDENTITY_START = (1 << 64) - 1
 
@@ -88,6 +90,20 @@ def provision_team(
 	doc = lock_team(organization_id)
 	link = bind_identity({"iss": issuer, "sub": subject, "email": email, "email_verified": email_verified})
 	if doc is None:
+		if title == f"{PERSONAL_ORGANIZATION_PREFIX}{subject}":
+			# G-79: identity-sync sets up the team of a self-registered person. The sign-in callback
+			# adds a personal team only as a fallback. Both lock the user row first, so one always
+			# sees the team of the other. This team takes over that personal team.
+			frappe.db.get_value("User", link.user, "name", for_update=True)
+			personal = frappe.db.get_value(
+				"Team",
+				{"user": link.user, "custom_ptr_keycloak_org_id": ("is", "not set")},
+				"name",
+				for_update=True,
+			)
+			if personal:
+				frappe.db.set_value("Team", personal, "custom_ptr_keycloak_org_id", organization_id)
+				return {"team": personal, "created": False}
 		return {"team": create_team(link.user, title, organization_id), "created": True}
 	owner_disabled = not frappe.db.get_value("User", doc.user, "enabled")
 	if not any(member.user == link.user for member in doc.team_members):

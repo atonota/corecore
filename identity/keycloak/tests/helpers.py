@@ -222,3 +222,30 @@ def jwt_payload(jwt: str) -> dict:
         raise ValueError("Belirteç üç parçalı değil")
     body = chunks[1] + "=" * (-len(chunks[1]) % 4)
     return json.loads(base64.urlsafe_b64decode(body).decode("utf-8"))
+
+
+def social_signup_violations(realm: dict) -> list:
+    """Aliases of enabled sign-in platforms whose first broker login flow can create a user (G-79).
+
+    A flow that the realm does not define counts as a violation: it cannot be checked.
+    """
+    flows = {flow["alias"]: flow for flow in realm.get("authenticationFlows", [])}
+
+    def creates_users(alias: str, seen: frozenset) -> bool:
+        flow = flows.get(alias)
+        if flow is None or alias in seen:
+            return flow is None
+        for step in flow.get("authenticationExecutions", []):
+            if step.get("requirement") == "DISABLED":
+                continue
+            if step.get("authenticator") == "idp-create-user-if-unique":
+                return True
+            if step.get("authenticatorFlow") and creates_users(step.get("flowAlias", ""), seen | {alias}):
+                return True
+        return False
+
+    return [
+        provider["alias"]
+        for provider in realm.get("identityProviders", [])
+        if provider.get("enabled") and creates_users(provider.get("firstBrokerLoginFlowAlias", "first broker login"), frozenset())
+    ]

@@ -1,17 +1,83 @@
+from email.errors import HeaderParseError
+from email.headerregistry import Address
+from functools import wraps
+
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
+from werkzeug.exceptions import ServiceUnavailable
 
+from press_tr.api import rate_limit_namespace
 from press_tr.press_identity.customer import team_admin
 from press_tr.press_identity.disposable_email import reject_disposable
+from press_tr.press_identity.trial_signup import finish_pending, request_trial_signup
 
 MAX_PRODUCT_LENGTH = 140
+MAX_EMAIL_LENGTH = 254
+SIGNUP_FIELDS = {"cmd", "email", "product", "consent"}
+CONSENT_VALUES = (True, 1, "1", "true")
+
+
+def redact_email(endpoint):
+	@wraps(endpoint)
+	def redacted(*args, **kwargs):
+		# Frappe writes form fields into error logs, rate limit errors too. The address stays out.
+		frappe.form_dict.pop("email", None)
+		return endpoint(*args, **kwargs)
+
+	return redacted
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@redact_email
+@rate_limit_namespace("press_tr.api.trial.request_signup")
+@rate_limit(limit=5, seconds=3600)
+def request_signup(email: str, product: str, consent=None) -> dict[str, bool]:
+	# G-79: a person without a session asks for a trial. Keycloak registration stays closed.
+	# The answer is the same for every address. The account work runs later in a background job,
+	# so neither the answer nor its time shows whether an account exists.
+	if (
+		set(frappe.form_dict) - SIGNUP_FIELDS
+		or not isinstance(email, str)
+		or not isinstance(product, str)
+		or not 1 <= len(product) <= MAX_PRODUCT_LENGTH
+	):
+		_deny()
+	if not frappe.conf.press_trial_privacy_notice_url:
+		# Consent needs the privacy notice. Without its address the trial form is closed.
+		raise ServiceUnavailable(_("Trial sign-up is not open yet.", context="press_tr"))
+	if consent not in CONSENT_VALUES:
+		frappe.throw(_("Accept the privacy notice to continue.", context="press_tr"), frappe.ValidationError)
+	address = _address(email)
+	reject_disposable(address)
+	if not frappe.db.get_value("Product Trial", product, "published"):
+		frappe.throw(_("This trial product is not available.", context="press_tr"), frappe.DoesNotExistError)
+	request_trial_signup(address, product)
+	return {"received": True}
+
+
+def _address(email: str) -> str:
+	address = email.strip().lower()
+	try:
+		parsed = Address(addr_spec=address)
+	except (ValueError, HeaderParseError, IndexError):
+		parsed = None
+	if (
+		parsed is None
+		or len(address) > MAX_EMAIL_LENGTH
+		or parsed.addr_spec != address
+		or not parsed.username
+		or "." not in parsed.domain
+	):
+		frappe.throw(_("Enter a valid email address.", context="press_tr"), frappe.ValidationError)
+	return address
 
 
 @frappe.whitelist(methods=["POST"])
 def start(product: str) -> dict[str, str | None]:
 	# G-79: self sign-up opens only through this trial flow. Keycloak registration is closed.
 	if not isinstance(product, str) or not 1 <= len(product) <= MAX_PRODUCT_LENGTH:
-		frappe.throw(_("This Press request is not allowed.", context="press_tr"), frappe.PermissionError)
+		_deny()
 	team = team_admin({"product"})
 	reject_disposable(frappe.session.user)
 	if not frappe.db.get_value("Product Trial", product, "published"):
@@ -20,9 +86,14 @@ def start(product: str) -> dict[str, str | None]:
 	from press.api.product_trial import _get_or_create_site_request
 
 	request = _get_or_create_site_request(product, team.name, None)
+	finish_pending(frappe.session.user, product)
 	return {
 		"name": request.name,
 		"site": request.site,
 		"status": request.status,
 		"product_trial": request.product_trial,
 	}
+
+
+def _deny():
+	frappe.throw(_("This Press request is not allowed.", context="press_tr"), frappe.PermissionError)

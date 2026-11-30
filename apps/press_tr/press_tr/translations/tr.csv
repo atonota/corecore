@@ -32,7 +32,7 @@ Login URL request limit reached.,Giriş adresi istek sınırına ulaşıldı.,pr
 The Keycloak client or issuer is not configured.,Keycloak istemcisi veya kimlik sunucusu ayarlanmamış.,press_tr.openapi
 Exchange the authorization code and open a Press session.,Yetki kodunu değiştirip Press oturumu açın.,press_tr.openapi
 Requires the initiating browser cookie and consumes the matching state record atomically before verifying Keycloak identity. May create a local user and a team. Does not start billing.,Girişi başlatan tarayıcının çerezini ister. Keycloak kimliğini doğrulamadan önce eşleşen kaydı tek işlemde kullanıp siler. Yerel kullanıcı ve takım açabilir. Faturalamayı başlatmaz.,press_tr.openapi
-Redirected to the Press dashboard after sign-in or to account deletion after reauthentication.,Girişten sonra Press paneli açılır. Kimlik yeniden doğrulanınca hesap silme sayfası açılır.,press_tr.openapi
+"Redirected to the Press dashboard after sign-in, to the trial start page `/trial/baslat/` when the address has an open trial request (G-79), or to account deletion after reauthentication.",Giriş sonrası Press paneline yönlendirilir. Adresin açık deneme isteği varsa deneme başlatma sayfası `/trial/baslat/` açılır (G-79). Yeniden kimlik doğrulama sonrası hesap silme sayfası açılır.,press_tr.openapi
 "State, token or identity binding was rejected.","Press giriş kaydını, belirteci veya kimlik bağını kabul etmedi.",press_tr.openapi
 A concurrent account update interrupted sign-in. Start a new login.,Başka bir hesap güncellemesi girişi kesti. Girişi yeniden başlatın.,press_tr.openapi
 Keycloak configuration or verification keys are unavailable.,"Press, Keycloak ayarına veya doğrulama anahtarlarına ulaşamadı.",press_tr.openapi
@@ -77,7 +77,7 @@ Press SaaS wrapper validates a site secret or site access token before dispatch.
 Login callback request limit reached.,Giriş dönüşü istek sınırına ulaşıldı.,press_tr.openapi
 Irreversibly anonymizes a linked account after revoking access. Invoices remain unchanged. An unknown identity returns found false. A repeat of a completed request returns the same result.,Press erişimi kapatır ve hesabı geri alınamaz biçimde anonim yapar. Faturalar değişmez. Kimlik yoksa found false olur. Tamamlanan istek tekrar gelirse sonuç değişmez.,press_tr.openapi
 An account update is in progress or a database lock timed out. Retry the request.,Hesap güncelleniyor veya kilit bekleme süresi doldu. İsteği yeniden gönderin.,press_tr.openapi
-"This account is being updated. Try again.",Hesap güncelleniyor. Yeniden deneyin.,press_tr
+This account is being updated. Try again.,Hesap güncelleniyor. Yeniden deneyin.,press_tr
 Anonymize account data without changing invoices or unrelated accounts.,Hesap verilerini anonim yapar. Faturalar ve ilgisiz hesaplar korunur.,press_tr.docstring
 Configure the account deletion service.,Hesap silme servisini ayarlayın.,press_tr
 Verify your identity again before deleting your account.,Hesabınızı silmeden önce kimliğinizi yeniden doğrulayın.,press_tr
@@ -135,7 +135,7 @@ A named recovery reviewer must make this decision.,Bu kararı adı belli bir kur
 Only a Recovery Reviewer can decide a recovery request.,Kurtarma isteğine yalnız Recovery Reviewer rolündeki kişi karar verir.,press_tr
 Only Administrator can give or take the Recovery Reviewer role.,Recovery Reviewer rolünü yalnız Administrator verir ya da alır.,press_tr
 Ask for account recovery after losing a strong key.,Güçlü anahtarınızı kaybettiyseniz hesap kurtarma isteyin.,press_tr.openapi
-"Opens a recovery review record when the address belongs to a linked account. Email access alone never recovers an account. The request does not change credentials, send a sign-in link or open a session. A reviewer who is not the account owner approves or rejects the record. The answer is the same for every address. A background job looks up the account after the answer, so the answer time does not show whether an account exists.","Adres bağlı bir hesaba aitse sistem bir kurtarma inceleme kaydı açar. E-posta erişimi tek başına hesabı kurtarmaz. İstek giriş bilgilerini değiştirmez. İstek giriş bağlantısı göndermez ve oturum açmaz. Hesap sahibi olmayan bir inceleyici kaydı onaylar ya da reddeder. Yanıt her adres için aynıdır. Sistem hesabı yanıttan sonra bir arka plan işinde arar. Bu yüzden yanıt süresi hesabın olup olmadığını göstermez.",press_tr.openapi
+"Opens a recovery review record when the address belongs to a linked account. Email access alone never recovers an account. The request does not change credentials, send a sign-in link or open a session. A reviewer who is not the account owner approves or rejects the record. The answer is the same for every address. A background job looks up the account after the answer, so the answer time does not show whether an account exists.",Adres bağlı bir hesaba aitse sistem bir kurtarma inceleme kaydı açar. E-posta erişimi tek başına hesabı kurtarmaz. İstek giriş bilgilerini değiştirmez. İstek giriş bağlantısı göndermez ve oturum açmaz. Hesap sahibi olmayan bir inceleyici kaydı onaylar ya da reddeder. Yanıt her adres için aynıdır. Sistem hesabı yanıttan sonra bir arka plan işinde arar. Bu yüzden yanıt süresi hesabın olup olmadığını göstermez.,press_tr.openapi
 Email address of the account to recover.,Kurtarılacak hesabın e-posta adresi.,press_tr.openapi
 The request was received. The answer does not show whether an account exists.,İstek alındı. Yanıt hesabın var olup olmadığını göstermez.,press_tr.openapi
 The request had extra fields.,İstekte fazladan alan vardı.,press_tr.openapi
@@ -147,7 +147,7 @@ The name is too long.,Ad çok uzun.,press_tr
 Enter a valid email address.,Geçerli bir e-posta adresi yazın.,press_tr
 Configure the invitation service.,Davet servisini yapılandırın.,press_tr
 Start a trial site request for your own team.,Kendi takımınız için deneme sitesi isteği başlatın.,press_tr.openapi
-Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request.,Kendi kendine kayıt yalnız bu deneme akışıyla açılır. Keycloak kayıt sayfası kapalıdır (G-79). Takımın sahibi ya da bir takım yöneticisi bu ucu açık Press oturumundan çağırır. Geçici e-posta adresi reddedilir. İkinci çağrı aynı açık isteği döndürür.,press_tr.openapi
+Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request. A successful call closes the open trial request of the session address for this product.,"Kendi kendine kayıt yalnız bu deneme akışıyla açılır. Keycloak kayıt sayfası kapalıdır (G-79). Takımın sahibi ya da bir takım yöneticisi bu ucu açık Press oturumundan çağırır. Geçici e-posta adresi reddedilir. İkinci çağrı aynı açık isteği döndürür. Başarılı çağrı, oturum adresinin bu ürün için açık deneme isteğini kapatır.",press_tr.openapi
 The name of a published Product Trial.,Yayımlanmış bir Product Trial kaydının adı.,press_tr.openapi
 The trial site request of the team.,Takımın deneme sitesi isteği.,press_tr.openapi
 A human Press session of the team owner or a team admin is required.,Takım sahibinin ya da bir takım yöneticisinin kişisel Press oturumu gerekir.,press_tr.openapi
@@ -189,3 +189,47 @@ Source,Kaynak,PTR Exchange Rate
 TCMB is the main source. ECB is used when TCMB fails.,Ana kaynak TCMB'dir. TCMB yanıt vermezse ECB kullanılır.,PTR Exchange Rate
 Rate,Kur,PTR Exchange Rate
 Turkish lira for one US dollar.,Bir dolar karşılığı Türk lirası.,PTR Exchange Rate
+"Records a trial request of a person without a session (G-79). It keeps a keyed digest of the email, never the address.",Oturumu olmayan kişinin deneme isteğini kaydeder (G-79). Kayıt e-postanın anahtarlı özetini tutar. Adresi hiç tutmaz.,PTR Trial Signup
+Email Digest,E-posta Özeti,PTR Trial Signup
+Keyed digest of the email address. Only the site key turns an address into this value.,E-posta adresinin anahtarlı özeti. Bir adresi bu değere yalnız site anahtarı çevirir.,PTR Trial Signup
+Product,Ürün,PTR Trial Signup
+Trial product the person chose on the trial page.,Kişinin deneme sayfasında seçtiği deneme ürünü.,PTR Trial Signup
+Status,Durum,PTR Trial Signup
+Pending until the trial starts. Started after a successful trial start. Expired after the expiry time.,Deneme başlayana kadar “Pending” olur. Deneme başarıyla başlayınca “Started” olur. Süre dolunca “Expired” olur.,PTR Trial Signup
+Link Status,Bağlantı Durumu,PTR Trial Signup
+Queued until the background job asks identity-sync. Sent when identity-sync accepted the request. Failed otherwise.,Arka plan işi identity-sync'e sorana kadar “Queued” olur. identity-sync isteği kabul edince “Sent” olur. Öteki durumlarda “Failed” olur.,PTR Trial Signup
+Expires At,Bitiş Zamanı,PTR Trial Signup
+After this time the request no longer leads the person to the trial start page.,Bu zamandan sonra istek kişiyi deneme başlatma sayfasına götürmez.,PTR Trial Signup
+Trial sign-up is not open yet.,Deneme kaydı şu an açık değil.,press_tr
+Accept the privacy notice to continue.,Devam etmek için aydınlatma metnini onaylayın.,press_tr
+Configure a stable site key for trial requests.,Deneme istekleri için kalıcı bir site anahtarı ayarlayın.,press_tr
+Ask for a trial without a session.,Oturum açmadan deneme isteyin.,press_tr.openapi
+"A new person asks for a trial on the Press trial page (G-79, design AJA-3547). Keycloak registration stays closed. Press rejects a disposable address before any work. Then Press keeps a pending trial request with a keyed digest of the address and asks Identity Sync in a background job (`POST /v1/trial-signups`). Identity Sync opens a Keycloak account without a password or sends the link again. The answer is the same for every address, so it does not show whether an account exists. One IP address may send 5 requests in one hour. One address gets at most 3 links in one hour. All trial requests together stop at 200 in one day. The site setting `press_trial_signup_daily_limit` changes this value. Over the address or daily limit the answer stays the same and no link is sent. The endpoint is closed until the site setting `press_trial_privacy_notice_url` names the privacy notice. Logs and records never carry the address.","Yeni kişi Press deneme sayfasında deneme ister (G-79, tasarım AJA-3547). Keycloak kayıt sayfası kapalı kalır. Press geçici adresi her işten önce reddeder. Sonra Press bekleyen bir deneme isteği tutar. İstek adresin anahtarlı özetini taşır. Press arka plan işinde Identity Sync'e sorar (`POST /v1/trial-signups`). Identity Sync parolasız bir Keycloak hesabı açar ya da bağlantıyı yeniden gönderir. Yanıt her adres için aynıdır. Bu yüzden yanıt bir hesabın var olup olmadığını göstermez. Bir IP adresi bir saatte 5 istek gönderebilir. Bir adres bir saatte en çok 3 bağlantı alır. Bütün deneme istekleri bir günde 200 istekte durur. Bu değeri `press_trial_signup_daily_limit` site ayarı değiştirir. Adres sınırı ya da günlük sınır aşılırsa yanıt aynı kalır. Bu durumda bağlantı gönderilmez. `press_trial_privacy_notice_url` site ayarı aydınlatma metnini gösterene kadar uç kapalıdır. Günlük ve kayıt adresi hiç taşımaz.",press_tr.openapi
+Email address of the new person.,Yeni kişinin e-posta adresi.,press_tr.openapi
+The person accepted the privacy notice shown on the trial page.,Kişi deneme sayfasındaki aydınlatma metnini onayladı.,press_tr.openapi
+The request carries a field that is not in the schema.,İstek şemada olmayan bir alan taşıyor.,press_tr.openapi
+"The address is malformed or disposable, or the privacy notice was not accepted. The answer looks only at the text and the domain, never at accounts.",Adres bozuk ya da geçicidir. Ya da aydınlatma metni onaylanmadı. Yanıt yalnız metne ve alan adına bakar. Yanıt hesaplara hiç bakmaz.,press_tr.openapi
+The IP address sent more than 5 requests in one hour.,IP adresi bir saatte 5 istekten fazla gönderdi.,press_tr.openapi
+"The privacy notice is not configured, so trial sign-up is closed.",Aydınlatma metni ayarlanmadı. Bu yüzden deneme kaydı kapalıdır.,press_tr.openapi
+Check your email address and accept the privacy notice.,E-posta adresinizi denetleyin ve aydınlatma metnini onaylayın.,press_tr
+Email address,E-posta adresi,press_tr
+Go to your dashboard,Panelinize gidin,press_tr
+I read the privacy notice.,Aydınlatma metnini okudum.,press_tr
+Product,Ürün,press_tr
+Read the privacy notice,Aydınlatma metnini okuyun,press_tr
+Send the link,Bağlantıyı gönder,press_tr
+Sign in,Giriş yap,press_tr
+Sign in to start your trial,Denemeyi başlatmak için giriş yapın,press_tr
+Sign in with your email address and your new password.,E-posta adresiniz ve yeni parolanızla giriş yapın.,press_tr
+Start a free trial,Ücretsiz denemeyi başlatın,press_tr
+Start the trial,Denemeyi başlat,press_tr
+Start your trial,Denemenizi başlatın,press_tr
+The request could not be sent. Try again.,İstek gönderilemedi. Yeniden deneyin.,press_tr
+The sign-in could not start. Try again.,Giriş başlatılamadı. Yeniden deneyin.,press_tr
+The trial could not start. Try again.,Deneme başlatılamadı. Yeniden deneyin.,press_tr
+Too many requests. Try again in one hour.,Çok fazla istek geldi. Bir saat sonra yeniden deneyin.,press_tr
+We sent a link to your email address.,E-posta kutunuza bir bağlantı gönderdik.,press_tr
+Write your email address and choose a product. We send you a link to set your password.,E-posta adresinizi yazın ve bir ürün seçin. Size parolanızı belirlemeniz için bir bağlantı göndeririz.,press_tr
+You have no open trial request.,Açık bir deneme isteğiniz yok.,press_tr
+Your email address is verified.,E-posta adresiniz doğrulandı.,press_tr
+Your trial product:,Deneme ürününüz:,press_tr

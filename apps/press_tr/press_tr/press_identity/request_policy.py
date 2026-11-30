@@ -21,6 +21,9 @@ GUEST_METHODS = (
 	# G-163: a person who lost their key cannot sign in. The method is rate limited and gives the
 	# same answer for every address.
 	"press_tr.api.account.request_recovery",
+	# G-79: a new person asks for a trial without a session. The method is rate limited and gives the
+	# same answer for every address.
+	"press_tr.api.trial.request_signup",
 )
 LOCAL_IDENTITY_METHODS = (
 	"frappe.core.doctype.user.user.sign_up",

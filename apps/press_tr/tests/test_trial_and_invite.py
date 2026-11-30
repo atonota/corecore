@@ -145,6 +145,7 @@ class TrialStartTest(unittest.TestCase):
 		with (
 			patch.dict(sys.modules, modules),
 			patch.object(self.trial, "frappe", facade),
+			patch.object(self.trial, "finish_pending"),
 			patch.object(self.customer, "frappe", facade),
 			patch.object(self.trial, "_", side_effect=translate),
 			patch.object(self.customer, "_", side_effect=translate),
@@ -186,6 +187,8 @@ class TrialStartTest(unittest.TestCase):
 				with (
 					patch.dict(sys.modules, modules),
 					patch.object(self.trial, "frappe", facade),
+					patch.object(self.trial, "finish_pending"),
+			patch.object(self.trial, "finish_pending"),
 					patch.object(self.customer, "frappe", facade),
 					patch.object(self.trial, "_", side_effect=translate),
 					patch.object(self.customer, "human_identity", return_value=SimpleNamespace(name="l")),

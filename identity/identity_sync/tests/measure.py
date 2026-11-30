@@ -84,6 +84,7 @@ class _Bench:
             execute_azp=sites,
             session_azp=sites,
             deletion_azp=frozenset({PRESS}),
+            trial_azp=frozenset({PRESS}),
             rate_limit=max(settings.rate_limit, requests_needed),
         )
         self.keycloak, self.issuer = self.stack.keycloak, self.stack.issuer
@@ -227,6 +228,11 @@ class _Bench:
         self.keycloak.add_credential(subject, "webauthn-passwordless", created=1000)
         body = {"issuer": self.issuer, "subject": subject, "review_id": self.fresh("review"), "approved_at": int(time.time())}
         return self.call("POST", "/v1/recovery-key-removals", body, PRESS)
+
+    def trial_signup(self) -> Callable[[], int]:
+        # A new address per call: the service opens the account and sends the link (G-79).
+        body = {"email": f"{self.fresh('trial')}@example.test", "request_id": self.fresh("trial-request")}
+        return self.call("POST", "/v1/trial-signups", body, PRESS)
 
     def preview_reconcile(self) -> Callable[[], int]:
         return self.call("POST", "/v1/reconcile", {"dry_run": True}, OPERATOR)
@@ -393,6 +399,7 @@ def run(
             ("POST /v1/sessions/revoke", "write", bench.revoke_session),
             ("POST /v1/recovery-key-removals", "write", bench.remove_recovery_keys),
             ("POST /v1/account-deletions", "write", bench.delete_account),
+            ("POST /v1/trial-signups", "write", bench.trial_signup),
             # Last: every call adds one account to Keycloak, so the lists grow.
             ("POST /v1/reconcile (execute)", "write", bench.execute_reconcile),
         ]
