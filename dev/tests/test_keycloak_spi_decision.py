@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
-DECISION = BACKEND / "docs" / "decisions" / "0021-keycloak-spi-exceptions.md"
+DECISION = BACKEND / "docs" / "decisions" / "0023-keycloak-spi-exceptions.md"
 KEYCLOAK = BACKEND / "identity" / "keycloak"
 RULE_KEY = "keycloak_spi_inventory"
 RECOMMENDATIONS = {"keep_exception", "temporary_exception", "remove"}
@@ -118,7 +118,7 @@ class KeycloakSpiDecisionTests(unittest.TestCase):
 
     def test_decision_index_files_point_to_the_draft(self):
         older = (BACKEND / "docs" / "decisions" / "0003-keycloak-extensions.md").read_text(encoding="utf-8")
-        self.assertIn("0021-keycloak-spi-exceptions.md", older)
+        self.assertIn("0023-keycloak-spi-exceptions.md", older)
 
 
 if __name__ == "__main__":

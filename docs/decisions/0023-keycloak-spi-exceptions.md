@@ -1,4 +1,4 @@
-# 0021. Keycloak SPI istisnaları ve realm fark raporu (G-152)
+# 0023. Keycloak SPI istisnaları ve realm fark raporu (G-152)
 
 Durum: taslak. Kararı Team SAFe PM verir. Taslağı Team A mimarı 28 Kasım 2026 Cumartesi günü yazdı (AJA-2290).
 

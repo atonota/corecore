@@ -2,7 +2,7 @@
 
 Bu not T-2 kuralına göre yazıldı. Karar 22 Kasım 2026 Pazar günü kimlik-realm işinde alındı. Proje sahibi kararı ajana bıraktı (Proje kaydı D-10 ve O-6).
 
-G-152 kuralına göre bütün Keycloak eklentilerinin listesi ve önerisi [0021 karar taslağındadır](0021-keycloak-spi-exceptions.md).
+G-152 kuralına göre bütün Keycloak eklentilerinin listesi ve önerisi [0023 karar taslağındadır](0023-keycloak-spi-exceptions.md).
 
 ## İhtiyaç
 
