@@ -16,13 +16,13 @@ from dependencies import FRAPPE_VERSION, dependency_checks
 from forbidden_name import find_path_code, match_lines, redact_path, require_git_executable, tracked_findings
 from hook_validation import (
     HOOK_RULES,
+    import_lines,
     invalid_hook_uses,
     load_time_write_lines,
     node_names,
     opaque_hook_lines,
     scheduler_write_lines,
     undeclared_hook_lines,
-    unlisted_import_lines,
 )
 from shellcheck_step import run_shellcheck
 from source import (
@@ -511,7 +511,7 @@ def app_package_file(relative):
 
 
 HOOK_FORM = "Use explicit hook declarations instead of dynamic namespace changes."
-HOOK_IMPORT = "A hooks file and an app package __init__.py may import only __version__ of their own app."
+HOOK_IMPORT = "A hooks file and an app package __init__.py may not import anything."
 
 
 def load_time_form_checks(path, dynamic, imported, emit):
@@ -1039,11 +1039,9 @@ def scan(root, commit_base=None, frappe_root=None):
         if app_hooks_file(relative):
             # The app package starts before its hooks module. Both are load-time roots.
             hook_roots.update({module, module.rpartition(".")[0]})
-            imported = frozenset(unlisted_import_lines(tree, package, module.rpartition(".")[0]))
+            imported = frozenset(import_lines(tree))
         elif app_package_file(relative):
-            load_time_form_checks(
-                path, undeclared_hook_lines(tree), unlisted_import_lines(tree, package, module), emit
-            )
+            load_time_form_checks(path, undeclared_hook_lines(tree), import_lines(tree), emit)
         if not app_hooks_file(relative):
             for line in sorted(scheduler_write_lines(tree)):
                 emit(path, line, "scheduler", "Scheduler registration is forbidden.")

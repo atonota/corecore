@@ -1535,7 +1535,7 @@ class GateTests(unittest.TestCase):
     def test_plain_hooks_declarations_pass(self):
         self.write(
             f"{APP}/hooks.py",
-            '"""Hooks."""\nfrom . import __version__ as app_version\napp_name = "sample_app"\n'
+            '"""Hooks."""\napp_name = "sample_app"\n'
             'app_title: str = "Sample"\nrequired_apps = ["frappe"]\nrequired_apps += []\n'
             'doc_events = {"*": {"on_update": ["sample_app.events.run"]}}\n',
         )
@@ -1673,8 +1673,32 @@ class GateTests(unittest.TestCase):
                 self.write(f"{APP}/hooks/__init__.py", f'{syntax}\napp_name = "sample_app"\n')
                 self.scan("hook-dynamic")
 
-    def test_hooks_file_may_import_the_app_version(self):
-        """AJA-4067: the one named exception is __version__ of the app's own package."""
+    FRAME_WRITE = (
+        "import sys\n\nframe = sys._getframe()\n"
+        'while frame.f_globals.get("__name__") != "sample_app.hooks":\n    frame = frame.f_back\n'
+        'frame.f_globals["scheduler_" + "events"] = {"daily": ["sample_app.jobs.run"]}\n'
+    )
+
+    def test_version_module_behind_hooks_import_is_finding(self):
+        """AJA-4137: with no __version__ value in the package, Python runs <app>/__version__.py."""
+        self.write(f"{APP}/__init__.py", "")
+        self.write(f"{APP}/__version__.py", self.FRAME_WRITE)
+        for syntax in ("from . import __version__", "from sample_app import __version__"):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/hooks.py", f"{syntax}\n")
+                (finding,) = self.scan("hook-dynamic")
+                self.assertEqual((finding["path"], finding["line"]), (f"{APP}/hooks.py", 1))
+
+    def test_version_package_behind_hooks_import_is_finding(self):
+        """AJA-4137: <app>/__version__/__init__.py runs the same way as <app>/__version__.py."""
+        self.write(f"{APP}/__init__.py", "")
+        self.write(f"{APP}/__version__/__init__.py", self.FRAME_WRITE)
+        self.write(f"{APP}/hooks.py", "from . import __version__\n")
+        (finding,) = self.scan("hook-dynamic")
+        self.assertEqual((finding["path"], finding["line"]), (f"{APP}/hooks.py", 1))
+
+    def test_app_version_import_is_finding(self):
+        """AJA-4137: the import rule has no exception. The harmless template line is a finding too."""
         self.write(f"{APP}/__init__.py", '__version__ = "0.0.1"\n')
         for syntax in (
             "from . import __version__",
@@ -1683,15 +1707,26 @@ class GateTests(unittest.TestCase):
         ):
             with self.subTest(syntax=syntax):
                 self.write(f"{APP}/hooks.py", f'{syntax}\napp_name = "sample_app"\n')
-                self.scan()
+                (finding,) = self.scan("hook-dynamic")
+                self.assertEqual((finding["path"], finding["line"]), (f"{APP}/hooks.py", 1))
         (self.root / f"{APP}/hooks.py").unlink()
         self.write(f"{APP}/hooks/__init__.py", "from .. import __version__ as app_version\n")
-        self.scan()
+        (finding,) = self.scan("hook-dynamic")
+        self.assertEqual(finding["path"], f"{APP}/hooks/__init__.py")
+
+    def test_app_package_start_version_import_is_finding(self):
+        """AJA-4137: <app>/__init__.py may not import __version__ either."""
+        self.write(f"{APP}/__version__.py", self.FRAME_WRITE)
+        for syntax in ("from . import __version__", "from sample_app import __version__"):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/__init__.py", f"{syntax}\n")
+                (finding,) = self.scan("hook-dynamic")
+                self.assertEqual((finding["path"], finding["line"]), (f"{APP}/__init__.py", 1))
 
     def test_version_import_cannot_name_the_scheduler_hook(self):
         self.write(f"{APP}/__init__.py", f"__version__ = {self.SCHEDULE}\n")
         self.write(f"{APP}/hooks.py", "from . import __version__ as scheduler_events\n")
-        self.scan("scheduler")
+        self.scan("hook-dynamic", "scheduler")
 
     def test_app_package_start_allows_only_declarations(self):
         """AJA-4067: <app>/__init__.py runs before the hooks file, so it follows the same allow list."""
@@ -1718,7 +1753,8 @@ class GateTests(unittest.TestCase):
         self.scan("hook-dynamic", "hook-dynamic")
         self.write("apps/sample_app/src/sample_app/__init__.py", '__version__ = "0.0.1"\n')
         self.write("apps/sample_app/src/sample_app/hooks.py", "from . import __version__\n")
-        self.scan()
+        (finding,) = self.scan("hook-dynamic")
+        self.assertEqual(finding["path"], "apps/sample_app/src/sample_app/hooks.py")
 
     def test_scheduled_job_type_fixture_is_finding(self):
         """AJA-3586: a Scheduled Job Type fixture adds a scheduled job without hooks.py."""
