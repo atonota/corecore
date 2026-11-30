@@ -295,7 +295,6 @@
 {"path": "apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.json", "rule": "glossary", "message": "DocType 'PTR Recovery Review' is missing from docs/glossary.yaml.", "count": 1},
 {"path": "apps/press_tr/press_tr/press_identity/oidc.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 2},
 {"path": "apps/press_tr/press_tr/press_identity/recovery.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
-{"path": "apps/press_tr/press_tr/press_identity/request_policy.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
 {"path": "apps/press_tr/tests/measure_anonymization.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 1},
 {"path": "apps/press_tr/tests/press_core_guard.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'info'.", "count": 1},
 {"path": "apps/press_tr/tests/test_account_recovery.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 2},
