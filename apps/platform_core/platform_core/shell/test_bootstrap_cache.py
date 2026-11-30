@@ -5,8 +5,11 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from platform_core.shell import bootstrap
 from platform_core.shell.bootstrap import SidebarContext, get_bootstrap
-from platform_core.shell.cache import bump_permission_version
+from platform_core.shell.cache import bump_permission_version, forget_user_bootstrap
+
+BOOTSTRAP_GENERATION_KEY = "platform_core:shell:bootstrap_generation"
 
 
 class TestBootstrapCache(IntegrationTestCase):
@@ -31,3 +34,56 @@ class TestBootstrapCache(IntegrationTestCase):
 			version = bump_permission_version()
 			self.assertEqual(get_bootstrap(user)["perm_version"], version)
 			self.assertEqual(build.call_count, 3)
+
+	def real_bootstrap_keys(self, user: str) -> list:
+		return frappe.cache.get_keys("platform_core:shell:bootstrap:", user=user)
+
+	def bootstrap_during(self, interleave):
+		user = frappe.session.user
+		forget_user_bootstrap(user)
+		self.addCleanup(frappe.cache.delete_value, BOOTSTRAP_GENERATION_KEY, user=user)
+		self.addCleanup(forget_user_bootstrap, user)
+		payload = {"user": user}
+
+		def build(*args):
+			interleave()
+			return payload
+
+		with patch.object(bootstrap, "_build_bootstrap", side_effect=build) as builder:
+			self.assertEqual(get_bootstrap(user), payload)
+		builder.assert_called_once()
+
+	def test_logout_during_bootstrap_build_removes_late_write(self):
+		user = frappe.session.user
+		self.bootstrap_during(lambda: forget_user_bootstrap(user))
+		self.assertEqual(self.real_bootstrap_keys(user), [])
+
+	def test_other_worker_logout_during_build_ignores_local_generation(self):
+		user = frappe.session.user
+
+		def other_worker_logout():
+			key = frappe.cache.make_key(BOOTSTRAP_GENERATION_KEY, user=user)
+			old_generation = frappe.cache.get_value(
+				BOOTSTRAP_GENERATION_KEY, user=user, expires=True, use_local_cache=False
+			)
+			forget_user_bootstrap(user)
+			# Another worker shares Redis but cannot replace this request's local value.
+			frappe.local.cache[key] = old_generation
+
+		self.bootstrap_during(other_worker_logout)
+		self.assertEqual(self.real_bootstrap_keys(user), [])
+
+	def test_generation_eviction_during_bootstrap_build_removes_late_write(self):
+		user = frappe.session.user
+		self.bootstrap_during(lambda: frappe.cache.delete_value(BOOTSTRAP_GENERATION_KEY, user=user))
+		self.assertEqual(self.real_bootstrap_keys(user), [])
+
+	def test_bootstrap_cache_hit_skips_build(self):
+		user = frappe.session.user
+		self.bootstrap_during(lambda: None)
+		keys = self.real_bootstrap_keys(user)
+		self.assertEqual(len(keys), 1)
+		frappe.local.cache.pop(keys[0], None)
+		with patch.object(bootstrap, "_build_bootstrap") as builder:
+			self.assertEqual(get_bootstrap(user), {"user": user})
+		builder.assert_not_called()

@@ -12,7 +12,6 @@ from frappe.tests.test_api import FrappeAPITestCase
 
 from platform_core.identity import provider_setup, session_policy
 from platform_core.identity.tests import helpers as h
-from platform_core.shell import bootstrap
 from platform_core.shell.api import BOOTSTRAP_KEY_PREFIX, get_bootstrap
 
 BACKCHANNEL = "/api/method/platform_core.api.keycloak_backchannel_logout"
@@ -22,7 +21,6 @@ LOGOUT_EMPLOYEE = "cikis.ornek@example.test"
 BOOTSTRAP_KEY = f"{BOOTSTRAP_KEY_PREFIX}generation:scope"
 # Every bootstrap key version of the user. The check does not trust the constant under test.
 ANY_BOOTSTRAP_VERSION = "platform_core:shell:bootstrap:"
-BOOTSTRAP_GENERATION_KEY = "platform_core:shell:bootstrap_generation"
 
 
 def read(key: str, user: str | None = None):
@@ -175,51 +173,6 @@ class TestSessionCleanup(FrappeAPITestCase):
 		self.assertEqual(response.json["message"], {"closed_sessions": 1}, response.data[:300])
 		self.assertEqual(self.real_bootstrap_keys(h.AYSE), [])
 		self.assert_cleaned(frappe_sid)
-
-	def bootstrap_during(self, interleave):
-		user = h.AYSE
-		session_policy.forget_session(None, user)
-		self.addCleanup(frappe.cache.delete_value, BOOTSTRAP_GENERATION_KEY, user=user)
-		self.addCleanup(session_policy.forget_session, None, user)
-		frappe.set_user(user)
-		self.addCleanup(frappe.set_user, "Administrator")
-		payload = {"user": user}
-
-		def build(*args):
-			interleave()
-			return payload
-
-		with patch.object(bootstrap, "_build_bootstrap", side_effect=build) as builder:
-			self.assertEqual(get_bootstrap(user), payload)
-		builder.assert_called_once()
-
-	def test_logout_during_bootstrap_build_removes_late_write(self):
-		self.bootstrap_during(lambda: session_policy.forget_session(None, h.AYSE))
-		self.assertEqual(self.real_bootstrap_keys(h.AYSE), [])
-
-	def test_other_worker_logout_during_build_ignores_local_generation(self):
-		def other_worker_logout():
-			key = frappe.cache.make_key(BOOTSTRAP_GENERATION_KEY, user=h.AYSE)
-			old_generation = read(BOOTSTRAP_GENERATION_KEY, user=h.AYSE)
-			session_policy.forget_session(None, h.AYSE)
-			# Another worker shares Redis but cannot replace this request's local value.
-			frappe.local.cache[key] = old_generation
-
-		self.bootstrap_during(other_worker_logout)
-		self.assertEqual(self.real_bootstrap_keys(h.AYSE), [])
-
-	def test_generation_eviction_during_bootstrap_build_removes_late_write(self):
-		self.bootstrap_during(lambda: frappe.cache.delete_value(BOOTSTRAP_GENERATION_KEY, user=h.AYSE))
-		self.assertEqual(self.real_bootstrap_keys(h.AYSE), [])
-
-	def test_bootstrap_cache_hit_skips_build(self):
-		self.bootstrap_during(lambda: None)
-		keys = self.real_bootstrap_keys(h.AYSE)
-		self.assertEqual(len(keys), 1)
-		frappe.local.cache.pop(keys[0], None)
-		with patch.object(bootstrap, "_build_bootstrap") as builder:
-			self.assertEqual(get_bootstrap(h.AYSE), {"user": h.AYSE})
-		builder.assert_not_called()
 
 	def test_back_channel_logout_by_sid_clears_the_same_keys(self):
 		frappe_sid = self.sign_in(self.client)
