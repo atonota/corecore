@@ -349,6 +349,37 @@ class TeamInviteTest(unittest.TestCase):
 				post=Mock(return_value=self.response(200, {"subject": None, "previews": previews})),
 			)
 
+	def test_null_preview_item_becomes_bad_gateway(self):
+		body = {"subject": None, "previews": [None], "preview_digest": "d" * 64}
+		with self.assertRaises(BadGateway):
+			self.call({"email": "member@example.test"}, post=Mock(return_value=self.response(200, body)))
+
+	def test_preview_item_that_is_not_an_object_becomes_bad_gateway(self):
+		# contracts/press_tr.openapi.yaml, `previews.items`: every item is an object.
+		operation = {"operation": "keycloak.create_user"}
+		for item in (7, 1.5, True, "keycloak.create_user", [operation], []):
+			for previews in ([item], [operation, item]):
+				body = {"subject": None, "previews": previews, "preview_digest": "d" * 64}
+				with self.subTest(previews=previews), self.assertRaises(BadGateway):
+					self.call(
+						{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
+					)
+
+	def test_empty_preview_list_is_returned(self):
+		body = {"subject": None, "previews": [], "preview_digest": "d" * 64}
+		response_body, _post = self.call(
+			{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
+		)
+		self.assertEqual(response_body, body)
+
+	def test_preview_list_of_objects_is_returned_unchanged(self):
+		previews = [{"operation": "keycloak.create_user"}, {"operation": "keycloak.add_member"}, {}]
+		body = {"subject": "kc-sub-1", "previews": previews, "preview_digest": "d" * 64}
+		response_body, _post = self.call(
+			{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
+		)
+		self.assertEqual(response_body, body)
+
 	def test_valid_preview_digest_is_returned_unchanged(self):
 		digest = "0123456789abcdef" * 4
 		body = {"subject": None, "previews": [], "preview_digest": digest}
