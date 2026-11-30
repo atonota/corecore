@@ -19,6 +19,47 @@ DOCTYPE = APP / "press_identity/doctype/ptr_recovery_review/ptr_recovery_review.
 FIXTURES = APP / "fixtures"
 SETUP_STEP = "press_tr.press_identity.recovery.ensure_reviewer_role"
 REVIEWER = "Recovery Reviewer"
+# AJA-4336: fixtures of these DocTypes can open a role or give a permission.
+ROLE_OPENING_DOCTYPES = frozenset(
+	{
+		"Role",
+		"Has Role",
+		"Role Profile",
+		"Custom Role",
+		"DocPerm",
+		"Custom DocPerm",
+		"User Permission",
+		"User",
+	}
+)
+
+
+def _role_opening_fixtures(hooks_source):
+	"""Return the fixture DocTypes in a hooks.py source that can open a role or give a permission.
+
+	A fixture entry that cannot be read as a literal is reported as "<unreadable>".
+	"""
+	for node in ast.parse(hooks_source).body:
+		if isinstance(node, ast.Assign) and any(
+			isinstance(target, ast.Name) and target.id == "fixtures" for target in node.targets
+		):
+			break
+	else:
+		return []
+	try:
+		entries = ast.literal_eval(node.value)
+	except ValueError:
+		return ["<unreadable>"]
+	found = []
+	for entry in entries if isinstance(entries, (list, tuple)) else [None]:
+		doctype = entry if isinstance(entry, str) else None
+		if isinstance(entry, dict):
+			doctype = entry.get("dt") or entry.get("doctype")
+		if not isinstance(doctype, str):
+			found.append("<unreadable>")
+		elif doctype in ROLE_OPENING_DOCTYPES:
+			found.append(doctype)
+	return found
 
 
 def _framework(
@@ -492,7 +533,30 @@ class ReviewerRoleSetupTest(unittest.TestCase):
 			for path in FIXTURES.glob("*.json"):
 				records = json.loads(path.read_text(encoding="utf-8"))
 				self.assertNotIn(REVIEWER, {record.get("name") for record in records}, path.name)
-		self.assertNotIn("fixtures", self._hooks())
+		self.assertEqual([], _role_opening_fixtures((APP / "hooks.py").read_text(encoding="utf-8")))
+
+	def test_fixture_check_catches_role_and_permission_fixtures(self):
+		# AJA-4336: a fixture of any role or permission DocType must still fail the check above.
+		for doctype in ("Role", "Custom DocPerm", "Has Role", "DocPerm", "Role Profile", "User Permission"):
+			for entry in (repr(doctype), f"{{'dt': {doctype!r}}}", f"{{'doctype': {doctype!r}}}"):
+				with self.subTest(entry=entry):
+					source = f"fixtures = [{{'dt': 'Site Config Key'}}, {entry}]\n"
+					self.assertEqual([doctype], _role_opening_fixtures(source))
+
+	def test_fixture_check_allows_site_config_key(self):
+		# AJA-1673 ships Site Config Key records. They describe config keys and open no role.
+		source = "fixtures = [{'dt': 'Site Config Key', 'filters': [['key', 'in', ['plan_limit']]]}]\n"
+		self.assertEqual([], _role_opening_fixtures(source))
+		self.assertEqual([], _role_opening_fixtures("app_name = 'press_tr'\n"))
+
+	def test_fixture_check_refuses_fixtures_it_cannot_read(self):
+		# A computed list cannot be checked, so the check treats it as a role fixture.
+		self.assertEqual(["<unreadable>"], _role_opening_fixtures("fixtures = build_fixtures()\n"))
+		self.assertEqual(["<unreadable>"], _role_opening_fixtures("fixtures = [{'filters': []}]\n"))
+
+	def test_site_config_key_fixture_is_kept(self):
+		fixtures = ast.literal_eval(self._hooks()["fixtures"])
+		self.assertIn("Site Config Key", {entry["dt"] for entry in fixtures})
 
 	def test_setup_step_runs_after_install_and_migrate(self):
 		hooks = self._hooks()
