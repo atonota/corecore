@@ -75,10 +75,6 @@ class TestCustomizationEndpoints(IntegrationTestCase):
 	def clean():
 		frappe.db.delete("Workspace", {"name": PRIVATE_PAGE})
 		frappe.db.delete("Custom Workspace", {"name": PRIVATE_PAGE})
-		frappe.db.delete(
-			"Property Setter",
-			{"doc_type": CLOSED_TYPE, "field_name": CLOSED_FIELD, "property": ("in", ["label", "hidden"])},
-		)
 
 	# --- request helpers ---
 
@@ -116,9 +112,13 @@ class TestCustomizationEndpoints(IntegrationTestCase):
 	def assert_denied(self, response):
 		self.assertEqual(response.status_code, 403, response.data[:300])
 
-	def assert_no_field_setting(self):
-		self.assertFalse(
-			frappe.db.exists("Property Setter", {"doc_type": CLOSED_TYPE, "field_name": CLOSED_FIELD})
+	def field_settings(self) -> list:
+		# The site's own records of the field. The tests leave them as they are.
+		return frappe.get_all(
+			"Property Setter",
+			filters={"doc_type": CLOSED_TYPE, "field_name": CLOSED_FIELD},
+			fields=["name", "property", "value"],
+			order_by="name asc",
 		)
 
 	def assert_page_unchanged(self):
@@ -138,21 +138,27 @@ class TestCustomizationEndpoints(IntegrationTestCase):
 
 	def test_set_field_property_guest_denied(self):
 		body = self.field_setting(property_value="Ad")
+		before = self.field_settings()
 		self.assert_denied(self.send(self.guest(), "POST", "set_field_property", **body))
-		self.assert_no_field_setting()
+		self.assertEqual(self.field_settings(), before)
 
 	def test_set_field_property_foreign_data_denied(self):
 		body = self.field_setting(property_value="Ad")
+		before = self.field_settings()
 		self.assert_denied(self.send(self.login(), "POST", "set_field_property", **body))
-		self.assert_no_field_setting()
+		self.assertEqual(self.field_settings(), before)
 
 	def test_remove_field_property_guest_denied(self):
+		before = self.field_settings()
 		response = self.send(self.guest(), "POST", "remove_field_property", **self.field_setting())
 		self.assert_denied(response)
+		self.assertEqual(self.field_settings(), before)
 
 	def test_remove_field_property_foreign_data_denied(self):
+		before = self.field_settings()
 		response = self.send(self.login(), "POST", "remove_field_property", **self.field_setting())
 		self.assert_denied(response)
+		self.assertEqual(self.field_settings(), before)
 
 	# --- workspaces ---
 

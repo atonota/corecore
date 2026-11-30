@@ -164,10 +164,18 @@ paths:
                     For `label` a text of 1 to 140 characters. Spaces at the ends are removed.
                     For `hidden` one of `0`, `1`, `"0"`, `"1"`, `true` and `false`.
                     A number equal to 0 or 1, such as `1.0`, is stored as `"0"` or `"1"`.
-                  oneOf:
-                    - {type: string, minLength: 1, maxLength: 140}
-                    - {type: integer, enum: [0, 1]}
-                    - {type: boolean}
+              # The value depends on the property: the server refuses a flag as a label.
+              oneOf:
+                - properties:
+                    property: {const: label}
+                    property_value: {type: string, minLength: 1, maxLength: 140}
+                - properties:
+                    property: {const: hidden}
+                    property_value:
+                      oneOf:
+                        - {type: string, enum: ["0", "1"]}
+                        - {type: integer, enum: [0, 1]}
+                        - {type: boolean}
             examples:
               label:
                 value: {doctype: Employee, fieldname: middle_name, property: label, property_value: İkinci ad}
