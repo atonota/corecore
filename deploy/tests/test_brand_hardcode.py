@@ -208,5 +208,36 @@ class RepositoryBrandTests(unittest.TestCase):
             )
 
 
+# The values are built from parts. A literal would itself match the scan.
+EXPECTED_PRODUCT_NAME = " ".join(("idp", "pass"))
+EXPECTED_BRAND_DOMAIN = ".".join(("atonota", "net"))
+OLD_PRODUCT_NAME = " ".join(("AtonotA", "Login"))
+
+
+class ProductNameDecisionTests(unittest.TestCase):
+    """The owner's brand decision (AJA-4292) sets a new product name."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.values = read_brand(BRAND_ENV)
+        cls.entries = read_exclusions(EXCLUSIONS)
+        cls.root, cls.files = tracked_files()
+
+    def test_product_name_is_idp_pass(self):
+        self.assertEqual(self.values["PRODUCT_NAME"], EXPECTED_PRODUCT_NAME)
+
+    def test_brand_domain_is_unchanged(self):
+        self.assertEqual(self.values["BRAND_DOMAIN"], EXPECTED_BRAND_DOMAIN)
+
+    def test_old_product_name_is_gone(self):
+        old = {key: OLD_PRODUCT_NAME for key in KEYS}
+        hits = find_hits(self.root, self.files, old, self.entries)
+        if hits:
+            self.fail(
+                f"Eski ürün adı {len(hits)} satırda yazılı. "
+                "Adı brand.env dosyasından okuyun.\n" + "\n".join(hits)
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
