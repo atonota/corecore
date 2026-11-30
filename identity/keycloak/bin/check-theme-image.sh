@@ -15,7 +15,8 @@ trap 'docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
 docker cp "$CONTAINER:/opt/keycloak/providers/$JAR" "$WORK/$JAR"
 # Read the listing first: a failed unzip must stop the script (set -e), not look like "no class".
 LISTING="$(unzip -Z1 "$WORK/$JAR")"
-if printf '%s\n' "$LISTING" | grep -q '\.class$'; then
+# A here-string, not a pipe: grep -q closes a pipe at the first match and pipefail would hide it.
+if grep -q '\.class$' <<<"$LISTING"; then
   echo "The theme archive holds a .class file." >&2
   exit 1
 fi

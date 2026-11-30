@@ -102,6 +102,7 @@ exit 0
 """
 FAKE_UNZIP = """#!/bin/sh
 [ -n "$FAKE_UNZIP_LIST" ] && echo "$FAKE_UNZIP_LIST"
+[ -n "$FAKE_UNZIP_EXTRA" ] && seq 1 "$FAKE_UNZIP_EXTRA" | sed 's|^|assets/file-|'
 exit "${FAKE_UNZIP_CODE:-0}"
 """
 
@@ -132,6 +133,14 @@ class CheckScriptBehaviourTest(unittest.TestCase):
     def test_fails_when_archive_holds_a_class_file(self):
         outcome = _run_check(FAKE_UNZIP_LIST="a/B.class")
         self.assertNotEqual(outcome.returncode, 0)
+
+    def test_fails_when_class_file_is_first_in_a_long_listing(self):
+        # grep -q closes the pipe at the first match; a long listing must not hide the match.
+        for extra in ("2000", "12000", "100000"):
+            with self.subTest(extra=extra):
+                outcome = _run_check(FAKE_UNZIP_LIST="a/B.class", FAKE_UNZIP_EXTRA=extra)
+                self.assertEqual(outcome.returncode, 1, outcome.stderr)
+                self.assertNotIn("ok:", outcome.stdout)
 
     def test_fails_when_container_cannot_be_started(self):
         outcome = _run_check(FAKE_TOOL_CODE="125", FAKE_UNZIP_LIST="x")
