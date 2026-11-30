@@ -9,6 +9,16 @@ import path from "node:path";
 const kok = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const paket = JSON.parse(readFileSync(path.join(kok, "package.json"), "utf8"));
 
+// unzip yoksa (Maven imajında yok) JDK'nin jar aracı listeyi verir.
+function arsivListesi(yol) {
+    try {
+        return execFileSync("unzip", ["-Z1", yol], { encoding: "utf8" }).split("\n").filter(Boolean);
+    } catch (hata) {
+        if (hata.code !== "ENOENT") throw hata;
+        return execFileSync("jar", ["tf", yol], { encoding: "utf8" }).split("\n").filter(Boolean);
+    }
+}
+
 test("keycloakify sürümü tam 11.16.4 olur", () => {
     assert.equal(paket.dependencies.keycloakify, "11.16.4");
     for (const grup of ["dependencies", "devDependencies"]) {
@@ -44,8 +54,7 @@ test("derleme çıktısı .jar arşivinde .class dosyası yok (G-152)", (t) => {
     }
     assert.deepEqual(jarlar, ["keycloak-theme-atonota.jar"], "yalnız tek arşiv çıkmalı");
     for (const jar of jarlar) {
-        const liste = execFileSync("unzip", ["-Z1", path.join(dizin, jar)], { encoding: "utf8" })
-            .split("\n").filter(Boolean);
+        const liste = arsivListesi(path.join(dizin, jar));
         assert.ok(liste.length > 0, "arşiv boş");
         const siniflar = liste.filter((g) => g.endsWith(".class"));
         assert.deepEqual(siniflar, [], `.class dosyası bulundu: ${siniflar.join(", ")}`);

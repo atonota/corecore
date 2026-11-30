@@ -6,6 +6,7 @@
 # version as its default for builds outside Docker; a test keeps the two equal.
 ARG KEYCLOAK_VERSION=26.8.2
 ARG MAVEN_IMAGE=maven:3.9.16-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
+ARG NODE_IMAGE=node:22.23.4-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d
 
 # Magic link extension (docs/decisions/0003-keycloak-extensions.md): built from a pinned source commit
 # against the running Keycloak version. No release jar exists upstream.
@@ -36,6 +37,22 @@ RUN --mount=type=cache,target=/root/.m2 mvn -q -B -Dkeycloak.version=${KEYCLOAK_
 
 FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION} AS keycloak-base
 
+# Giriş teması (docs/decisions/0021-keycloakify-login-screens.md, P2). Node, Maven ve JDK 21 yalnız
+# bu derleme aşamasındadır. Son imaja yalnız .jar arşivi girer. Keycloak çalışırken derleme yapılmaz.
+FROM ${NODE_IMAGE} AS node-runtime
+
+FROM ${MAVEN_IMAGE} AS theme-build
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+WORKDIR /theme
+COPY keycloakify/package.json keycloakify/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY keycloakify/ ./
+# Arşiv üretilir. Java sınıfı testi (G-152) arşivi okur ve derlemeyi durdurabilir.
+RUN npm run build-keycloak-theme && npm test && npm run audit
+
 # The account theme selects this provider. Compile it with the same Keycloak jars the server uses.
 FROM ${MAVEN_IMAGE} AS account-provider-build
 COPY --from=keycloak-base /opt/keycloak/lib/lib /keycloak-lib
@@ -43,6 +60,7 @@ COPY themes/atonota/account-provider /provider
 RUN /provider/build.sh /keycloak-lib /provider/src /out
 
 FROM keycloak-base AS prod
+COPY --from=theme-build --chown=1000:0 /theme/dist_keycloak/keycloak-theme-atonota.jar /opt/keycloak/providers/keycloak-theme-atonota.jar
 COPY --from=account-provider-build --chown=1000:0 /out/account-deletion-link-provider.jar /opt/keycloak/providers/account-deletion-link-provider.jar
 COPY --from=event-listener-build --chown=1000:0 /build/keycloak-webhook-listener.jar /opt/keycloak/providers/keycloak-webhook-listener-identity-sync.jar
 COPY --from=magiclink-build --chown=1000:0 /build/keycloak-magic-link.jar /opt/keycloak/providers/keycloak-magic-link-7b4ee94.jar

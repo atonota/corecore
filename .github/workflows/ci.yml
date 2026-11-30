@@ -1,4 +1,4 @@
-# Backend CI: runs the eight backend gates on every pull request and on every push to main.
+# Backend CI: runs the nine backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
@@ -9,6 +9,7 @@
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
 #   8. contract           press-ai check-contract and the OpenAPI tests that need no Frappe bench
+#   9. keycloak-theme     Keycloakify theme archive build, Java class test and Keycloak image build (AJA-4522)
 #
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
@@ -226,6 +227,24 @@ jobs:
             python3.14 -I tools/press-ai/server.py check-contract
           fi
 
+  # Decision 0021, P2: Node, Maven and JDK 21 run only inside the "theme-build" stage of the Keycloak
+  # Dockerfile. Base images are pinned by digest there. The script builds the "prod" target, which runs
+  # the theme tests (archive exists, no Java class), then checks that the final image has no build tool.
+  keycloak-theme:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - name: Theme image file tests
+        run: python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_image.py
+      - name: Build theme archive and Keycloak image
+        run: identity/keycloak/bin/check-theme-image.sh
+
   build-and-test:
     name: build-and-test
     if: always()
@@ -238,6 +257,7 @@ jobs:
       - deploy-tests
       - press-ai
       - contract
+      - keycloak-theme
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the eight backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the nine backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -42,8 +42,14 @@ GATES = {
         "python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py",
         "python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py",
     ),
+    "keycloak-theme": (
+        "python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_image.py",
+        "identity/keycloak/bin/check-theme-image.sh",
+    ),
 }
-MANDATORY_JOBS = ("module-boundaries", "ai-readiness", "dev-tests", "naming", "deploy-tests")
+MANDATORY_JOBS = (
+    "module-boundaries", "ai-readiness", "dev-tests", "naming", "deploy-tests", "keycloak-theme",
+)
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
     "python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py",
