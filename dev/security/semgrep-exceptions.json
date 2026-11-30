@@ -21,6 +21,7 @@
     "backend/apps/press_tr/press_tr/press_identity/machine_routes.py",
     "backend/apps/press_tr/press_tr/press_identity/oidc.py",
     "backend/apps/press_tr/press_tr/press_identity/recovery.py",
+    "backend/apps/press_tr/press_tr/press_identity/recovery_keys.py",
     "backend/apps/press_tr/press_tr/press_identity/request_policy.py",
     "backend/apps/press_tr/press_tr/press_identity/service.py",
     "backend/apps/press_tr/press_tr/press_identity/sessions.py",
@@ -31,7 +32,7 @@
     "backend/libs/oidc_verify/src/oidc_verify/jwks.py",
     "backend/libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "6f2f2ccdd6e22545b78abbf947b9b4c41b6b1f6c1f6fe62abfc28379282735a8",
+  "sha256": "6a859fb86af169c43a2172c91b6627a879f079e21735904a0d93839a70d21138",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -48,7 +49,7 @@
     {
       "rule": "frappe-missing-permission",
       "path": "backend/apps/press_tr/press_tr/api/account.py",
-      "line": 21,
+      "line": 22,
       "reason": "Uses the current browser session, checks CSRF, and requires fresh reauthentication for deletion."
     },
     {
@@ -150,19 +151,25 @@
     {
       "rule": "frappe-missing-permission",
       "path": "backend/apps/press_tr/press_tr/api/account.py",
-      "line": 49,
+      "line": 50,
       "reason": "Guest recovery request is POST-only and rate limited, rejects extra fields and non-text input, gives the same answer for every address and only queues one background job. The request never looks up the account."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "backend/apps/press_tr/press_tr/api/account.py",
+      "line": 63,
+      "reason": "Desk-only reviewer step after an approved recovery (AJA-420). It requires a browser session without token or impersonation, checks CSRF and rejects extra fields. The caller must hold the Recovery Reviewer role itself, so Administrator and a System Manager without the role are refused before any record is read (AJA-1139). The caller also needs write permission on PTR Recovery Review and must not be the account owner. Only an Approved or Removal Failed record reaches identity-sync, under a row lock."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "backend/apps/press_tr/press_tr/press_identity/recovery.py",
-      "line": 43,
+      "line": 53,
       "reason": "The background job runs as Guest, who cannot create records, so it inserts one Open review only for an existing identity link with no open review. The controller freezes the record and a non-owner reviewer decides."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "backend/apps/press_tr/press_tr/press_identity/recovery.py",
-      "line": 88,
+      "line": 101,
       "reason": "Runs only from the after_install and after_migrate hooks, not from any request. It inserts the fixed Recovery Reviewer role only when the role is missing and never changes an existing role (AJA-421)."
     }
   ],
