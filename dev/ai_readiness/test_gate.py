@@ -1468,6 +1468,23 @@ class GateTests(unittest.TestCase):
                 self.write(f"{APP}/hooks.py", syntax)
                 self.scan("hook-dynamic")
 
+    def test_indirect_sys_module_access_is_finding(self):
+        """AJA-3637: importlib and getattr reach sys.modules without the sys.modules name."""
+        for syntax in (
+            'import importlib\nimportlib.import_module("sys").modules[__name__].scheduler_events = '
+            '{"all": ["sample_app.jobs.run"]}',
+            'import sys\ngetattr(sys, "modules")[__name__].scheduler_events = {"all": ["sample_app.jobs.run"]}',
+            'from importlib import import_module\nimport_module("sys").modules[__name__].ai_tools = []',
+            'import importlib as loader\nloader.import_module("sys").modules[__name__].ai_tools = []',
+            'import sys\nname = "modules"\ngetattr(sys, name)[__name__].ai_tools = []',
+            'import sys\ngetattr(sys.modules[__name__], "__dict__")["ai_tools"] = []',
+            'from importlib import import_module as load\nload("sys").modules[__name__].ai_tools = []',
+            'from builtins import getattr as read\nimport sys\nread(sys, "modules")[__name__].ai_tools = []',
+        ):
+            with self.subTest(syntax=syntax):
+                self.write(f"{APP}/hooks.py", syntax)
+                self.scan("hook-dynamic")
+
     def test_scheduled_job_type_fixture_is_finding(self):
         """AJA-3586: a Scheduled Job Type fixture adds a scheduled job without hooks.py."""
         self.write(
