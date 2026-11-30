@@ -32,8 +32,18 @@ def _stage(name: str) -> str:
 
 class ThemeImageFileTest(unittest.TestCase):
     def test_build_images_are_pinned_by_digest(self):
-        self.assertRegex(DOCKERFILE, rf"(?m)^ARG NODE_IMAGE=node:22\.\d+\.\d+-\S+{DIGEST}$")
-        self.assertRegex(DOCKERFILE, rf"(?m)^ARG MAVEN_IMAGE=\S*eclipse-temurin-21\S*{DIGEST}$")
+        # Exact tool versions: a moved tag with a valid digest must still fail this test.
+        self.assertRegex(DOCKERFILE, rf"(?m)^ARG NODE_IMAGE=node:22\.23\.4-\S+{DIGEST}$")
+        self.assertRegex(DOCKERFILE, rf"(?m)^ARG MAVEN_IMAGE=maven:3\.9\.16-eclipse-temurin-21{DIGEST}$")
+
+    def test_decision_paths_in_the_dockerfile_exist_or_name_their_repository(self):
+        # Decision 0021 lives in the frappesetup repository; a bare path would point at this repo.
+        repo_root = DIRECTORY.parent.parent
+        for match in re.finditer(r"(\S*)(docs/decisions/\S+?\.md)", DOCKERFILE):
+            prefix, path = match.groups()
+            if prefix.startswith("frappesetup"):
+                continue
+            self.assertTrue((repo_root / path).is_file(), f"{path} is not in this repository")
 
     def test_theme_build_stage_has_node_maven_and_jdk_21(self):
         header = re.search(r"FROM [^\n]+ AS theme-build", DOCKERFILE)

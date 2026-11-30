@@ -37,8 +37,8 @@ RUN --mount=type=cache,target=/root/.m2 mvn -q -B -Dkeycloak.version=${KEYCLOAK_
 
 FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION} AS keycloak-base
 
-# Login theme (docs/decisions/0021-keycloakify-login-screens.md, P2). Node, Maven and JDK 21 exist only
-# in this build stage. Only the .jar archive enters the final image. Keycloak builds nothing while it runs.
+# Login theme, decision 0021 step P2: frappesetup/backend/docs/decisions/0021-keycloakify-login-screens.md
+# (frappesetup repository). Node, Maven and JDK 21 exist only in this build stage. Only the .jar archive enters the final image. Keycloak builds nothing while it runs.
 FROM ${NODE_IMAGE} AS node-runtime
 
 FROM ${MAVEN_IMAGE} AS theme-build
