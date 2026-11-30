@@ -16,11 +16,13 @@ from dependencies import FRAPPE_VERSION, dependency_checks
 from forbidden_name import find_path_code, match_lines, redact_path, require_git_executable, tracked_findings
 from hook_validation import (
     HOOK_RULES,
+    hook_module_write_lines,
     import_lines,
     invalid_hook_uses,
     load_time_write_lines,
     node_names,
     opaque_hook_lines,
+    scheduled_name_lines,
     scheduler_write_lines,
     undeclared_hook_lines,
 )
@@ -290,6 +292,13 @@ def doctype_checks(path, emit):
             emit(path, 1, "scheduler", "Scheduled Job Type fixture is forbidden.")
         elif record_type == "Server Script" and record.get("script_type") == "Scheduler Event":
             emit(path, 1, "scheduler", "Scheduled Server Script is forbidden.")
+        elif record_type == "Server Script" and "Scheduled Job Log" in (
+            record.get("reference_doctype"),
+            record.get("doctype_event"),
+        ):
+            emit(path, 1, "scheduler", "Server Script on the scheduled job log is forbidden.")
+        elif record_type == "Notification" and record.get("event") in ("Days Before", "Days After"):
+            emit(path, 1, "scheduler", "Date based Notification is forbidden.")
     if not isinstance(document, dict) or document.get("doctype") != "DocType":
         return
     if not has_text(document.get("description")):
@@ -971,6 +980,7 @@ def scan(root, commit_base=None, frappe_root=None):
     override_candidates = {}
     website_entries = []
     hook_roots = set()
+    module_writes = {}
     referenced = set()
     providers = PROVIDERS
 
@@ -1014,6 +1024,8 @@ def scan(root, commit_base=None, frappe_root=None):
                 doctype_checks(path, emit)
             if path.suffix in MODEL_ASSETS:
                 model_checks(path, path.read_text(encoding="utf-8"), emit)
+            if path.suffix in (".pyc", ".pyo"):
+                emit(path, 1, "bytecode", "Compiled Python files cannot be inspected and are forbidden.")
             if path.suffix != ".py":
                 continue
             with tokenize.open(path) as stream:
@@ -1033,6 +1045,9 @@ def scan(root, commit_base=None, frappe_root=None):
             referenced.add(module)
         functions.update((f"{module}.{name}", (module, fn)) for name, fn in local.items())
         provider_checks(path, tree, package, aliases, bindings, providers, emit)
+        for line in sorted(scheduled_name_lines(tree)):
+            emit(path, line, "scheduler", "Code that names a scheduled record type is forbidden.")
+        module_writes[module] = path, hook_module_write_lines(tree) - scheduler_write_lines(tree)
         sources[module] = path, source, tree, aliases, bindings, package
         relative = path.relative_to(root).as_posix()
         imported = frozenset()
@@ -1100,6 +1115,11 @@ def scan(root, commit_base=None, frappe_root=None):
             continue
         for line in sorted(load_time_write_lines(tree)):
             emit(path, line, "hook-dynamic", "A module that loads with app hooks cannot change a namespace.")
+    loaded = load_time_modules(hook_roots, dependencies)
+    for module, (path, lines) in module_writes.items():
+        if module not in loaded:
+            for line in sorted(lines):
+                emit(path, line, "scheduler", "Writing to a hooks module or frappe.get_hooks is forbidden.")
     production = {module for module in sources if not test_module(module)}
     for module in production:
         referenced.update(dependencies[module])
@@ -1148,6 +1168,8 @@ def scan(root, commit_base=None, frappe_root=None):
         if target in endpoints and public not in originals_by_target.get(target, set()):
             emit(path, line, "endpoint", f"Missing x-frappe-original for {public} on {target}.")
 
+    for tracked in tracked_frappe_files(root):
+        emit(root / tracked, 1, "frappe-tracked", "A tracked file under apps/frappe is forbidden.")
     for path, line, message in tracked_findings(root, commit_base):
         findings.add(Finding(path, line, "forbidden-name", message))
     checks = naming_checks(root, findings)
@@ -1155,6 +1177,19 @@ def scan(root, commit_base=None, frappe_root=None):
     checks.update(dependency_checks(app_manifests, frappe_manifest, frappe_package, root, emit))
     checks["shellcheck"] = shellcheck_checks(root, excluded_roots, findings)
     return sorted(findings, key=lambda item: (item.owner is not None, item.owner or "", item)), checks
+
+
+def tracked_frappe_files(root):
+    """Files Git tracks under apps/frappe. The checkout belongs outside the repository."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--", "apps/frappe"],
+            check=True,
+            capture_output=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    return [name for name in result.stdout.decode("utf-8", "replace").split("\0") if name][:1]
 
 
 def supports_python():

@@ -211,3 +211,98 @@ def scheduler_write_lines(tree):
         and call_name(node) in WRITE_CALLS
         and any(named(argument) for argument in node.args)
     }
+
+
+# AJA-4232 path A and E: code can create scheduled records, so the names themselves are findings.
+SCHEDULED_NAMES = {
+    "Scheduled Job Type",
+    "Auto Repeat",
+    "Auto Email Report",
+    "Scheduler Event",
+    "Days Before",
+    "Days After",
+    "Scheduled Job Log",
+}
+
+
+def folded_text(node):
+    """Return the text of a string expression built from literals, or None."""
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, str) else None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = folded_text(node.left), folded_text(node.right)
+        return left + right if left is not None and right is not None else None
+    if isinstance(node, ast.JoinedStr):
+        parts = [folded_text(item) for item in node.values]
+        return "".join(parts) if None not in parts else None
+    return None
+
+
+def scheduled_name_lines(tree):
+    """Lines that spell a scheduled record type, a date notification event or the job log."""
+    lines = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Constant, ast.BinOp, ast.JoinedStr)):
+            text = folded_text(node)
+            if text is not None and text.strip() in SCHEDULED_NAMES:
+                lines.add(node.lineno)
+    return lines
+
+
+# AJA-4232 path B: any write to a hooks module or to frappe.get_hooks changes what Frappe reads.
+GET_HOOKS = "get_hooks"
+
+
+def hooks_references(tree):
+    """Dotted names bound to a hooks module by an import."""
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[-1] == "hooks":
+                    names.add(alias.asname or alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name == "hooks":
+                    names.add(alias.asname or alias.name)
+    return names
+
+
+def dotted(node):
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+        return ".".join(reversed(parts))
+    return None
+
+
+def hook_module_write_lines(tree):
+    """Lines that write to an imported hooks module or replace frappe.get_hooks."""
+    references = hooks_references(tree)
+
+    def is_hooks(node):
+        name = dotted(node)
+        return name is not None and (name in references or name.split(".")[-1] == "hooks")
+
+    def literal(node, value):
+        return isinstance(node, ast.Constant) and node.value == value
+
+    lines = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
+            if node.attr == GET_HOOKS or is_hooks(node.value):
+                lines.add(node.lineno)
+        elif isinstance(node, ast.Subscript) and not isinstance(node.ctx, ast.Load):
+            if is_hooks(node.value) or literal(node.slice, GET_HOOKS):
+                lines.add(node.lineno)
+        elif isinstance(node, ast.Call):
+            name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", None)
+            if name not in WRITE_CALLS | {"update", "delattr", "__delattr__"} or not node.args:
+                continue
+            target = node.func.value if isinstance(node.func, ast.Attribute) else node.args[0]
+            if is_hooks(target) or any(literal(argument, GET_HOOKS) for argument in node.args):
+                lines.add(node.lineno)
+    return lines

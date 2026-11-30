@@ -169,8 +169,80 @@ class GateTests(unittest.TestCase):
         self.write(f"{APP}/hooks.py", "scheduler_events = {}\n")
         self.scan("scheduler")
 
+    def test_install_code_creating_scheduled_records_fails(self):
+        # AJA-4232 path A: code that runs at install time can create scheduled records.
+        for name in ("Scheduled Job Type", "Auto Repeat", "Auto Email Report"):
+            with self.subTest(name=name):
+                self.write(
+                    f"{APP}/install.py",
+                    f'import frappe\n\ndef after_install():\n    frappe.get_doc({{"doctype": "{name}"}}).insert()\n',
+                )
+                self.scan("scheduler")
+        self.write(
+            f"{APP}/install.py",
+            'import frappe\n\ndef after_install():\n    frappe.get_doc({"doctype": "Auto " + "Repeat"}).insert()\n',
+        )
+        self.scan("scheduler")
+        self.write(
+            f"{APP}/install.py",
+            'import frappe\n\ndef after_install():\n    frappe.get_doc(doctype="Server Script", script_type="Scheduler Event")\n',
+        )
+        self.scan("scheduler")
+        self.write(f"{APP}/install.py", 'import frappe\n\ndef after_install():\n    frappe.get_doc({"doctype": "ToDo"})\n')
+        self.scan()
+
+    def test_hook_module_writes_fail(self):
+        # AJA-4232 path B: later code can change the hooks module or frappe.get_hooks.
+        cases = (
+            "from sample_app import hooks\n\ndef run(name, value):\n    setattr(hooks, name, value)\n",
+            "from sample_app import hooks\n\ndef run():\n    hooks.app_name = 'x'\n",
+            "import sample_app.hooks as loaded\n\ndef run():\n    loaded.app_name = 'x'\n",
+            "import sample_app.hooks\n\ndef run():\n    sample_app.hooks.app_name = 'x'\n",
+            "import frappe\n\ndef run():\n    frappe.get_hooks = lambda *args: {}\n",
+            "import frappe\n\ndef run(name):\n    setattr(frappe, 'get_hooks', name)\n",
+        )
+        for source in cases:
+            with self.subTest(source=source):
+                self.write(f"{APP}/later.py", source)
+                self.scan("scheduler")
+        self.write(f"{APP}/later.py", "from sample_app import hooks\n\ndef run():\n    return hooks.app_name\n")
+        self.scan()
+
+    def test_compiled_python_and_tracked_frappe_fail(self):
+        # AJA-4232 path C: the gate cannot read compiled files or a committed frappe tree.
+        compiled = self.root / APP / "__pycache__" / "jobs.cpython-314.pyc"
+        compiled.parent.mkdir(parents=True)
+        compiled.write_bytes(b"\x00\x00")
+        self.scan("bytecode")
+        compiled.unlink()
+        self.scan()
+        self.write("apps/frappe/frappe/__init__.py", '__version__ = "16.56.0"\n')
+        self.scan()
+        subprocess.run(["git", "-C", str(self.root), "add", "-f", "apps/frappe"], check=True)
+        self.scan("frappe-tracked")
+
+    def test_notification_and_job_log_hooks_fail(self):
+        # AJA-4232 path E: date based notifications and job log hooks run on the scheduler.
+        for event in ("Days Before", "Days After"):
+            with self.subTest(event=event):
+                self.write(DOCTYPE, json.dumps({"doctype": "Notification", "event": event}))
+                self.scan("scheduler")
+        self.write(DOCTYPE, json.dumps({"doctype": "Notification", "event": "New"}))
+        self.scan()
+        self.write(
+            DOCTYPE,
+            json.dumps({"doctype": "Server Script", "script_type": "DocType Event", "reference_doctype": "Scheduled Job Log"}),
+        )
+        self.scan("scheduler")
+        self.write(
+            f"{APP}/hooks.py",
+            'app_name = "sample_app"\ndoc_events = {"Scheduled Job Log": {"after_insert": "sample_app.jobs.run"}}\n',
+        )
+        self.write(DOCTYPE, json.dumps({"doctype": "ToDo"}))
+        self.scan("scheduler")
+
     RATE_HOOKS = "apps/press_tr/press_tr/hooks.py"
-    RATE_JOB = "press_tr.exchange_rates.update_rate"
+    RATE_JOB ="press_tr.exchange_rates.update_rate"
 
     def write_rate_hooks(self, scheduler, path=RATE_HOOKS):
         self.write("apps/press_tr/press_tr/__init__.py", "")
