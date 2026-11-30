@@ -128,9 +128,9 @@ def allowed_guest_targets():
 def blocked_identity_targets():
 	local = {frappe.get_attr(name) for name in LOCAL_IDENTITY_METHODS}
 	social = {
-		value
-		for value in vars(oauth2_logins).values()
-		if callable(value) and getattr(value, "__module__", None) == oauth2_logins.__name__
+		member
+		for member in vars(oauth2_logins).values()
+		if callable(member) and getattr(member, "__module__", None) == oauth2_logins.__name__
 	}
 	return local | social
 
@@ -175,6 +175,9 @@ def reject_mismatched_command(path):
 
 
 def before_request():
+	# The Frappe website router ignores a trailing slash, so "/login/" still shows the login page.
+	# Strip it so the page rules below also catch that spelling. Press compares the raw path, so a
+	# slash spelling of a documented route stays closed (test_press_access.py covers both).
 	path = frappe.request.path.rstrip("/")
 	reject_mismatched_command(path)
 	if path == ACCOUNT_DELETION_PAGE:

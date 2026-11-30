@@ -564,7 +564,7 @@ paths:
     post:
       operationId: inviteTeamMember
       summary: Preview an invitation to your own team.
-      description: Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called.
+      description: Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds.
       security:
         - pressSession: []
       parameters:
@@ -602,20 +602,21 @@ paths:
                 properties:
                   message:
                     type: object
-                    required: [subject, previews, preview_digest]
+                    required: [previews, preview_digest]
                     properties:
-                      subject:
-                        type: [string, "null"]
                       previews:
                         type: array
                         items:
                           type: object
                       preview_digest:
                         type: string
+                        pattern: "^[0-9a-f]{64}$"
         "403":
           description: A human Press session of the team owner or a team admin is required.
         "417":
           description: The email address is invalid or disposable.
+        "429":
+          description: The user reached the invitation preview limit. Press did not call Keycloak or Identity Sync.
         "502":
           description: Keycloak or Identity Sync did not accept the service request.
         "503":

@@ -123,7 +123,7 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
 - **D-15. Yalnız Frappe 16.x kullanılır. Kural dosyaları son karardır.** Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “namin dosyasından frappe 15 ile ilgili talimat gelse bile, tamamen frappe 16.x ile geliştirme yap. frappe 16.x nimetlerinden faydalan.” Ayrıca kural dosyaları için “bunlar son kararım” dedi.
   - Kural dosyalarındaki Frappe 15 uyum notları uygulanmaz. Frappe 16 davranışı esas alınır.
   - Frappe 16'nın hazır özellikleri tercih edilir. Örneğin API v2, `UnitTestCase` ve `IntegrationTestCase`, `extend_doctype_class`, `autoname: UUID` ve `frappe.qb`. Her kullanım Frappe 16.56.0 kaynağında doğrulanır.
-  - Kural dosyaları `docs/standartlar/` klasöründedir. Asıl kopya proje sahibinin `rules ai` klasöründedir. İki kopya aynı tutulur.
+  - Kural dosyaları `docs/standards/` klasöründedir. Asıl kopya proje sahibinin `rules ai` klasöründedir. İki kopya aynı tutulur.
   - Sihirli bağlantı ve Apple ile giriş MVP'ye girer (karar dosyası, 786. satır). Eklenti lisansı Apache-2.0 ya da MIT olur.
 
 - **D-16. 26 Kasım 2026 kararları.** Proje sahibi 26 Kasım 2026 Perşembe günü beş karar verdi:
@@ -183,7 +183,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
 - **O-18. Press'in geliştirme yaması geçici bir istisnadır.** `dev/press/patch-py314.sh` betiği Press'in kurulu kodunu değiştirir. Bu, M-4 kuralına aykırıdır. Yama yalnız geliştirme imajında çalışır. Üretim imajına girmez. 22 Kasım 2026 Pazar günü temiz Press v0.154.1 kaynağı denendi. Python 3.14.10 ve Frappe 16.56.0 kullanıldı. Ansible, Telegram ve Stripe paket adayları içe aktarıldı. Press kaynak farkı boştu. Eski `TypedDict` tanımı ve kaldırılan `init_telemetry` işlevi modül açılışını engelledi. İnceleme, `press/api/cookies.py:7` satırında üçüncü kaynak engelini doğruladı. Frappe 16, `get_cookie_dict_from_headers` işlevini sunmuyor. `pyproject.toml` bağımlılık şartları da aday paketlerle karşılanmadı. `--no-deps` tanı kurulumu tam çözüm veya bağımlılık kilidi değildir. İnceleme sonrası başlangıç kaynağında 13 test çalıştı. Yedi test geçti ve altı test başarısız oldu. Kaynak bütünlüğü ve yama izi denetimleri geçti. `uv pip check`, 177 pakette 32 uyumsuzluk buldu. Site ve masa denemeleri çalıştırılmadı. Yama kaldırılmadı ve borç açık kaldı. [Press değişiklik önerisi](docs/press-python314-upstream.md) hazırlandı. Öneri henüz gönderilmedi. Ardından 162 yeni etikette iki kaynak dosyası tarandı. İki dalın aynı dosyalara ait geçmişi de tarandı. `TypedDict` ve telemetri engelleri hepsinde korundu. Bu tarama çerez dosyasını veya bağımlılık çözümünü kapsamadı. Son develop commit koduyla ilk dar kapsamlı kabul testleri de başarısız oldu. [Sürüm taramasının kanıtı](docs/press-python314-version-audit.md) kaydedildi. Bu araştırma kolu kapatıldı. Kapanma koşulu borç tablosundadır. 23 Kasım 2026 Pazartesi günü O-52 kararı üretim imajı için açık bir yama dizisi kabul etti.
 - **O-19. Dallar sırayla birleşir.** Sıra şudur: kimlik-realm, platform-core-kimlik, identity-sync, press-tr, platform-core-kabuk, platform-core-yz, platform-core-gecit, erisim-kurali, platform-core-mobil, ilk-dikey-dilim, kimlik-tema, integration-e2e.
   - Her birleştirmeden önce bağımsız inceleme `pass` olur.
-  - `hooks.py` dosyasını orkestratör birleştirir. Liste değerleri birleşir, hiçbiri silinmez. Örneğin iki dalın `override_whitelisted_methods` satırları yan yana kalır.
+  - `hooks.py` dosyasında çakışma çıkarsa dalın geliştiricisi çözer. Geliştirici dalı yerelde `git merge origin/main` ile günceller. Liste değerleri birleşir, hiçbiri silinmez. Örneğin iki dalın `override_whitelisted_methods` satırları yan yana kalır.
   - Birleştirmede kurulum testinin modül listesi güncellenir. `oidc_verify` kiracı imajına eklenir.
 - **O-20. Ad düzeltmesi geliştirme sitelerini yeniden kurar.** Sitelerde gerçek veri yok. Bu yüzden veri taşıma yaması yazılmaz. `frappe.rename_doc` da kullanılmaz.
   - Kiracı sitesi, Press sitesi ve Keycloak realm'i silinir ve yeniden kurulur.
@@ -195,7 +195,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Eski Türkçe metin çeviri dosyasına girer. Böylece ekran Türkçe kalır.
   - Çeviri betik çalıştıktan sonra yapılır. Bir ad kapısı kalan Türkçe adı ve etiketi bulur.
 - **O-22. İki belge eski adıyla bir yönlendirme dosyası bırakır.** `PROJE-KAYDI.md` ve `docs/sozlesmeler.md` dosyalarının adı değişir. Proje sahibinin karar dosyası bu iki yolu anar. Bu yüzden eski yolda tek satırlık bir dosya kalır. Dosya yeni adı gösterir.
-- **O-23. Çeviri dosyası bağlam sütunu taşır.** Biçim Frappe 16'nın CSV biçimidir: kaynak, çeviri, bağlam. Aynı İngilizce sözcük iki anlam taşıyorsa bağlam sütunu doldurulur. `tr.csv` ortak dosyadır ve orkestratör birleştirir.
+- **O-23. Çeviri dosyası bağlam sütunu taşır.** Biçim Frappe 16'nın CSV biçimidir: kaynak, çeviri, bağlam. Aynı İngilizce sözcük iki anlam taşıyorsa bağlam sütunu doldurulur. `tr.csv` ortak dosyadır. Bu dosyada çakışma çıkarsa dalın geliştiricisi çözer. Geliştirici dalı yerelde `git merge origin/main` ile günceller.
 - **O-24. DocType JSON dosyaları Frappe'nin dışa aktarma biçimindedir.** Dosyayı Frappe'nin kendi yazdığı biçimde tutun. Anahtarlar sıralı, girinti bir boşluktur. Elle yazılan dosya bu biçime çevrilir.
 - **O-25. Karar 19 süreleri bu turda uygulanır.** Bu karar O-5'in ikinci cümlesinin yerine geçer. Mobil iş başladı. Süreler şunlardır:
 
@@ -250,14 +250,15 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Yazma önce öneri olur. İnsan ayrı uçtan onay verir.
   - Hassas DocType'lar genel yazma araçlarına kapalıdır. Bunlar kimlik bağı, erişim kuralı, AI API, AI Account ve telefon kurulumudur. Her sahip kendi DocType'ını `ai_write_closed_doctypes` kancasına ekler. Bu kayıtlar yalnız kendi özel araçlarıyla değişir.
 - **O-29. Güvenlik taramaları elle başlatılan komutlardır.** Zamanlanmış tarama kurulmaz (D-6). Komutları security-tooling işi yazar. Bandit, gizli bilgi taraması, sözleşme tabanlı API testi ve yerel DAST taraması bu kapsamdadır. CI kurulumunun teknik sahibi DevOps sorumlusudur. Ajanlar CI dosyasını değiştirmez, devir notu yazar.
-- **O-30. Ad denetimi geçiş süresinde uyarı verir.** Ad denetim betiği birleşince kapı bütün dallarda 389 ad bulgusu verdi. Eski adlar ancak ad değiştirme betiği bütün dallarda çalışınca kalkar. Bu yüzden kapı ad bulgularını şimdilik yalnız yazar ve başarısız olmaz. Kip `backend/dev/naming/enforcement.json` dosyasındaki `mode` alanında durur. Değer `advisory` ya da `enforce` olur. Başlangıç değeri `advisory` olur. Ad değiştirme bütün dallarda bitince orkestratör değeri `enforce` yapar. `enforce` kipinde `legacy-name`, `turkish-name`, `module-name` ve `translation-binding` bulguları kapıyı durdurur. Öteki ad bulguları yine yalnız uyarıdır. Kip dosyası yoksa kapı `advisory` kabul eder ve bunu çıktısına yazar.
+- **O-30. Ad denetimi geçiş süresinde uyarı verir.** Ad denetim betiği birleşince kapı bütün dallarda 389 ad bulgusu verdi. Eski adlar ancak ad değiştirme betiği bütün dallarda çalışınca kalkar. Bu yüzden kapı ad bulgularını şimdilik yalnız yazar ve başarısız olmaz. Kip `dev/naming/enforcement.json` dosyasındaki `mode` alanında durur. Değer `advisory` ya da `enforce` olur. Başlangıç değeri `advisory` olur. Ad değiştirme bütün dallarda bitince PO bir görev açar. Geliştirici bu görevde değeri `enforce` yapar ve PR açar. `enforce` kipinde `legacy-name`, `turkish-name`, `module-name` ve `translation-binding` bulguları kapıyı durdurur. Öteki ad bulguları yine yalnız uyarıdır. Kip dosyası yoksa kapı `advisory` kabul eder ve bunu çıktısına yazar.
 - **O-31. MVP performans sınırı.** Sunucu süresi okuma uçlarında p95 500 milisaniyeyi, yazma uçlarında p95 1 saniyeyi geçmez. Ölçüm geliştirme sitesinde örnek veriyle yapılır. Örnek veri 200 çalışan ve 2.000 izin kaydıdır. Her uç en az 50 kez çağrılır. Ölçümü elle başlatılan bir komut yapar ve sonucu durum dosyasına yazar. Frappe dışındaki servisler, örneğin identity-sync, kendi geliştirme kurulumunda sahte hedeflerle ölçülür. Bu ölçüm O-31 için geçerlidir, çünkü servis süresi hedef servisten ayrı ölçülür. identity-sync'te bir olay kuyruktaki silme işlerini de sürdürebilir (O-27). Bu ek iş olay başına en çok 3 iştir. Kuyruk okuması, ağ okumaları ve yeniden deneme araları birlikte en çok 5 saniye sürer. Sonucu kayda yazmak bu sürenin dışındadır. Kuyruk boşken olay yanıtı bu işten etkilenmez. 5 saniye p95 sınırı değildir. Bu süre en kötü durumun sınırıdır. Grafana ve gerçek kullanıcı ölçümü P1 işidir (G-149). Bu yüzden teknik borç tablosuna yazıldı.
 - **O-32. Saklama temizliği kopya bırakmaz.** Saklama süresi dolan kayıt kalıcı silinir. Kod `frappe.delete_doc` çağrısına `delete_permanently=True` verir. Böylece “Deleted Document” tablosunda kopya kalmaz. Geri dönüş yolu veritabanı yedeğidir. V-10 kuralının geri yükleme kopyası yalnız yöneticinin iş kaydını elle silmesi için geçerlidir. Bu kural bütün modüllerin saklama temizliğine uygulanır. Örneğin model geçidi ve yapay zekâ katmanının günlük temizliği böyledir.
-- **O-33. Bağımsız dal sırayı beklemez.** O-19 sırası bağımlılık içindir. Bağımsız inceleme `pass` veren ve başka dala bağlı olmayan dal hemen birleşir. Bağımlı dal bağlı olduğu daldan sonra birleşir. Örneğin press-tr ve identity-sync dalları kimlik-realm dalından sonra birleşir, çünkü ikisi de `oidc_verify` kitaplığını kullanır. ilk-dikey-dilim dalı platform-core-yz ve erisim-kurali dallarından sonra birleşir. Her birleşmeden sonra orkestratör kapıları, modül sınırını ve ortak dosya denetimlerini çalıştırır.
-- **O-34. Yasaklı adı taşıyan commit mesajı yayımlanmaz.** Yasaklı ürün adı (D-13) yerel geçmişte sekiz commit mesajında kaldı. Biri `backend` dalındaki `58e8dbc` kaydıdır. Yedisi `ilk-dikey-dilim` dalının ilk kayıtlarıdır. Bu kayıtlar hiçbir uzak depoya gönderilmedi. Geçmişi yeniden yazmak öteki dalların ortak atasını bozar. Bu yüzden şu kurallar uygulanır:
-  - `ilk-dikey-dilim` dalı `backend` dalına `git merge --squash` ile girer. Birleşme commit'i yeni ve temiz bir mesaj taşır.
-  - `backend` dalı `main` dalına tek commit olarak girer. Yasaklı adı taşıyan hiçbir commit uzak depoya gönderilmez. Gönderim için proje sahibinin onayı gerekir.
+- **O-33. Bağımsız dal sırayı beklemez.** O-19 sırası bağımlılık içindir. Bağımsız inceleme `pass` veren ve başka dala bağlı olmayan dal hemen birleşir. Bağımlı dal bağlı olduğu daldan sonra birleşir. Örneğin press-tr ve identity-sync dalları kimlik-realm dalından sonra birleşir, çünkü ikisi de `oidc_verify` kitaplığını kullanır. ilk-dikey-dilim dalı platform-core-yz ve erisim-kurali dallarından sonra birleşir. Kapıları, modül sınırını ve ortak dosya denetimlerini GitHub CI çalıştırır. CI bu denetimleri her PR'da birleşmeden önce koşar.
+- **O-34. Yasaklı adı taşıyan commit mesajı yayımlanmaz.** Yasaklı ürün adı (D-13) eski `karacaismail/frappesetup` deposunda sekiz commit mesajında kaldı. Biri `58e8dbc` kaydıdır. Müşteri 27 Kasım 2026 Cuma günü bu kaydın GitHub'a gitmesine karar verdi. Eski depoda geçmiş yeniden yazılmadı. Kod sonra `metafrappe/backend` deposuna taşındı (AJA-1518). Bu depo yeni bir geçmişle başladı. `58e8dbc` kaydı bu depoda yoktur. Bu depoda şu kurallar uygulanır:
+  - Her iş `main` dalına PR ile girer. Yasaklı adı taşıyan commit hiçbir dala gönderilmez.
+  - Geliştirici commit mesajını göndermeden önce denetler. Örneğin `git log origin/main..HEAD` çıktısını okur.
   - Uygunluk kapısı commit mesajlarındaki yasaklı adı yakalamaya devam eder.
+  - Geçmiş yeniden yazılmaz. Zorla gönderim yapılmaz.
   - integration-e2e işinin geçici önizleme dalları uzak depoya gönderilmez. İş bitince silinir.
 - **O-35. Ölçüm komutları yalnız ayrı deneme sitesinde çalışır.** Performans ölçüm komutu var olan veriye ve kuyruğa dokunmaz. Kurallar şunlardır:
   - Komut yalnız adı `perf-` ile başlayan ve `.localhost` ile biten sitede çalışır. Site ayarında `allow_performance_fixture` değeri 1 olmalıdır. Öteki sitede komut veri oluşturmadan durur.
@@ -529,7 +530,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - MVP'de ayrı sunucu ajan döngüsü kurulmaz. Model çağrısını mevcut geçit yapar.
   - Ayrı ajan servisi MVP sonrasında kurulur. PostgreSQL ve Redis kurulumu açık kalır.
   - Ortak konuşma verisi kiracı veritabanına taşınmaz.
-  - Hetzner veri konumunu Hüseyin Cengiz sunucuda doğrular.
+  - Hetzner veri konumunu DevOps mühendisi sunucuda doğrular.
   - G-88 bağlamı mevcut MCP çağrısında taşınır. Bağlam ek yetki vermez.
   - Sunucu bütün bağlam kayıtlarının okuma iznini denetler.
   - Her yazma ayrı önizleme ve insan onayı ister.
@@ -538,6 +539,48 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu karar hedef sözleşmedir. G-88 uygulaması ortak test kilidini bekler.
   - Ara teslim kanıtı `docs/handoff/ai-service-setup-status.md` dosyasındadır.
   - Bu karar önce O-56 numarasını taşıyordu. O-56 ile O-70 arasındaki numaralar başka kararlara verildi. Karar 28 Kasım 2026 Cumartesi günü AJA-2436 taşımasında O-71 oldu.
+
+- **O-72. Panel oturumu ve başlangıç verisi yerel testlerle sınanır.**
+  - İki kullanıcı yalnız kendi yetkisine açık çalışma alanlarını görür.
+  - Çalışma alanı yetkisi değişince sunucu eski yanıtı kullanmaz.
+  - Operatör adresi ve anlık olay akışı üretim benzeri ortamda ayrıca sınanır.
+  - Kalan adımlar [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
+  - Bu karar önce O-57 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-63 oldu.
+  - O-63 numarası başka bir karara verildi. Bu karar O-72 oldu.
+
+- **O-73. Çıkışta oturumun sunucu kayıtları hemen silinir.** B Takımı Architect bu kararı 23 Kasım 2026 Pazartesi günü verdi.
+  - Bu karar önce O-58 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-64 oldu. O-64 numarası `main` dalında başka bir karara verildi. O-63 ile O-69 arasındaki numaraları açık PR'lar kullanıyor. Karar 29 Kasım 2026 Pazar günü O-71 oldu. Ana dal da bu numarayı kullandığı için çıkış kararı O-73 oldu.
+  - Her kiracı ayrı bir Frappe sitesidir. Redis anahtarlarının başında site adı vardır. Bu yüzden bir sitenin kaydı öteki siteye açılmaz.
+  - Çıkışta iki kayıt daha silinir. Birincisi oturumun etkinlik anahtarıdır: `kimlik_activity:sid:<sid>`.
+  - İkincisi kullanıcının başlangıç verisi önbelleğidir. Sunucu `v2` ön ekli kayıt yazar. Çıkışta sunucu kullanıcının `v1` ve `v2` kayıtlarını siler.
+  - Kullanıcının etkinlik anahtarı silinmez: `kimlik_activity:user:<kullanıcı>`. Kullanıcının başka cihazdaki oturumu bu anahtarı okur.
+  - Silme işini tek bir işlev yapar: `session_policy.forget_session`. İşlevi beş yol çağırır.
+  - Birinci yol kullanıcının kendi çıkışıdır: `sign_out.logout_current_session`.
+  - İkinci yol Keycloak'ın arka kanal çıkışıdır: `sign_out.handle_logout_token`. Bu yol Frappe'nin `on_logout` tetiğini çalıştırmaz. Bu yüzden işlev burada açıkça çağrılır.
+  - Üçüncü yol yeni oturumun kimlik denetimi düşünce çalışır: `sign_in._close_new_session`.
+  - Dördüncü yol Frappe'nin yerleşik çıkış adresidir. Bu yol `on_logout` kancasını çağırır.
+  - Beşinci yol oturumun boşta kalma süresinin dolmasıdır. Sunucu oturumu kapatınca kayıtları siler.
+  - Önbellek araması site önekini ve kullanıcı adını taşır. Kullanıcı adındaki `*`, `?`, `[`, `]` ve `\` işaretleri kaçışlıdır. Böylece arama başka kullanıcının anahtarını bulmaz.
+  - Yeni sunucu ucu açılmadı. Siteler arası çağrı kanalı da açılmadı. Böyle bir kanal G-13 sözleşmesini bozar.
+  - Kiracı değişiminde arayüz eski sitenin `logout` ucunu çağırır. Sunucu aynı temizliği yapar. Arayüz adımları kapsam dışıdır: atonota-web.
+  - Çağrı gitmezse kayıtlar kendi sürelerinde düşer. Oturum 1 saat boşta kalınca kapanır (O-25). Başlangıç verisi 60 saniye sonra düşer.
+  - Önce oturum silinir, sonra önbellek temizlenir. Önbellek temizliği hata verirse sunucu hatayı günlüğe yazar. Oturum yine kapanır. Kayıtlar kendi sürelerinde düşer.
+  - Testler `identity/tests/test_session_cleanup.py` dosyasındadır. Gerçek iki siteli deneme [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
+
+- **O-74. AJA-84 kullanım ve kredi kapsamı.** Karar 23 Kasım 2026 Pazartesi günü yazıldı.
+  - AJA-133 mimari incelemesi mevcut süre aşımı sözleşmesini korur.
+  - Gönderilmediği kanıtlı çağrı ayrılan krediyi serbest bırakır.
+  - Gönderilmiş olabilecek çağrının tutarı korunur. Yönetici gerçek ücreti doğrular.
+  - Kullanım ve araç günlükleri aynı konuşma izini kullanır. Ham başlık saklanmaz.
+  - Ortak iz üreticisi iki modül arasında döngü kurmaz.
+  - Yönetici özeti aynı sitenin tüketimini gösterir. Kullanıcı ve hesap toplamları ayrı döner.
+  - Para birimleri toplanmaz. Bilinmeyen ücret doğrulanmış ücret sayılmaz.
+  - Konuşma içeriği için kayıt deposu yoktur. 90 günlük saklama kanıtı açık kalır.
+  - Çoklu site takım toplamı Press gerektirir. G-87 bütünüyle kapanmaz.
+  - G-90 hukuki aktarım onayı kod işi değildir. Hukuk sorumlusu bu parçayı tamamlar.
+  - SA-15 ödeme bağı P2'ye bağlıdır. P2, MVP kapsamının dışındadır.
+  - Ayrıntılı devir `docs/handoff/ai-usage-credit.md` dosyasındadır.
+  - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-73 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-74 oldu.
 
 ## Karar sitesine işlenecek farklar
 
@@ -559,7 +602,10 @@ Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bi
 
 - Türkiye'deki kişilerin verisi güvence kurulmadan Hetzner'e konmaz (Karar 27). Bu tur yalnız yerel ortamda ve örnek veriyle yürür.
 - Sunucu, DNS, yasal kutu ve ödeme hesabı işleri insanda kalır.
-- Push, pull request ve canlıya yükleme bu turda yapılmaz.
+- Kod `metafrappe/backend` deposundadır (AJA-1518).
+- İş `main` dalına PR ile girer. PR'ı ProPR birleştirir.
+- Hiçbir ajan `main` dalına yerelde birleştirme yapmaz. Hiçbir ajan `main` dalına doğrudan push etmez.
+- Canlıya yükleme bu turda yapılmaz.
 
 ## Kişisel veri
 
