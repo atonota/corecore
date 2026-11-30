@@ -459,6 +459,35 @@ class TestKeycloakSignIn(FrappeAPITestCase):
 				)
 				self.assertEqual(h.logged_user(client), "Guest")
 
+	def test_cache_failure_while_closing_still_deletes_the_new_session(self):
+		# The session row goes first. A failing cache cleanup cannot leave the refused session open.
+		lock_identity = anonymization.lock_identity
+		attempts = 0
+
+		def fail_second_lock(*args, **kwargs):
+			nonlocal attempts
+			attempts += 1
+			if attempts >= 2:
+				raise frappe.QueryTimeoutError("Test lock failure after the session commit")
+			return lock_identity(*args, **kwargs)
+
+		def failing_cleanup(*args, **kwargs):
+			raise ConnectionError("Test cache failure during the cleanup")
+
+		client = h.new_client()
+		with (
+			patch.object(anonymization, "lock_identity", side_effect=fail_second_lock),
+			patch.object(session_policy, "forget_session", side_effect=failing_cleanup) as cleanup,
+		):
+			response = h.login_with_keycloak(client, h.userinfo("sub-ayse", h.AYSE))
+
+		self.assertEqual(cleanup.call_count, 1)
+		self.assertEqual(response.status_code, 500)
+		self.assertEqual(response.json.get("exc_type"), "IdentityInternalError")
+		h.refresh()
+		self.assertEqual(h.session_count(h.AYSE), 0)
+		self.assertEqual(h.logged_user(client), "Guest")
+
 	def test_logout_is_closed_to_guests(self):
 		response = h.request(self.client.post, "/api/method/platform_core.api.auth.logout")
 		self.assertEqual(response.status_code, 403)
