@@ -288,8 +288,10 @@ class DrillTest(unittest.TestCase):
 
     def test_handoff_commands_run_from_the_repository_root(self):
         handoff = (DEV.parent / "docs" / "handoff" / "g55-db-server.md").read_text(encoding="utf-8")
-        self.assertNotIn("backend/dev/", handoff)
+        for command in re.findall(r"^python3 -I (\S+)", handoff, re.MULTILINE):
+            self.assertTrue((DEV.parent / command).is_file(), command)
         self.assertIn("python3 -I dev/binlog_drill.py", handoff)
+        self.assertIn("python3 -I dev/db_server_settings.py", handoff)
 
     def test_sequence_tables_name_the_drill_database(self):
         # The client starts without a default database, so bare seq_1_to_N does not resolve.
