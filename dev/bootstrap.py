@@ -23,7 +23,7 @@ def check_time_zone(time_zone: str) -> str:
 
 
 def apply_locale(site: str, time_zone: str) -> None:
-    """Write the language and time zone of a site that was just created."""
+    """Write the language and time zone of a new site whose setup is not finished."""
     import frappe
     from frappe.translate import set_default_language
 
@@ -68,7 +68,10 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
     configure()
     os.chdir(BENCH / "sites")
     path = Path(site) / "site_config.json"
+    # This marker outlives a failed run, so the next run finishes the locale step.
+    pending = Path(f"{site}.locale-pending")
     if not path.exists():
+        pending.touch()
         # Run the actual new-site command without placing secrets in process arguments.
         new_site.main(
             [
@@ -87,8 +90,10 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
             standalone_mode=False,
         )
         frappe.destroy()
-        # Only a new site gets these values; a second run never creates or changes a site.
+    if pending.exists():
+        # Only an unfinished new site gets these values; a finished site is never changed.
         apply_locale(site, time_zone)
+        pending.unlink()
     config = json.loads(path.read_text())
     config.update(
         allow_tests=site.startswith("test-"),
