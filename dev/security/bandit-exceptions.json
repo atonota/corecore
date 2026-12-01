@@ -3814,15 +3814,6 @@
   {
     "rule": "B603",
     "file": "dev/tests/test_ci_workflow.py",
-    "code": "subprocess.run(",
-    "statementSha256": "65b98b5bfa027511b2349befb6c30bc2f274dedd141ebb44a874a0f97c306fde",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
-    "owner": "ci-gates",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
-    "rule": "B603",
-    "file": "dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "026b0beacf42a94bb5e07a1870c45bdb3b79726fe011eb266d976af3e5982117",
     "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. It passes the runner's full environment and adds a RESULTS value that the test itself builds from fixed job results.",
@@ -3952,15 +3943,6 @@
     "code": "return subprocess.run(",
     "statementSha256": "e15bfcd147cb729224e1dd7bee6044d71390a567e4d6fed620fa0a322404eebe",
     "reason": "The test starts Bash by name through the PATH it passes in env. That PATH is the runner PATH, and most tests put a temporary fake-bin folder first in it. Bash then runs a CI step script from the repository.",
-    "owner": "ci-gates",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
-    "rule": "B607",
-    "file": "dev/tests/test_ci_workflow.py",
-    "code": "subprocess.run(",
-    "statementSha256": "65b98b5bfa027511b2349befb6c30bc2f274dedd141ebb44a874a0f97c306fde",
-    "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -4548,5 +4530,59 @@
     "reason": "Test proves that bidirectional control characters are shown safely.",
     "owner": "press-ai",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/comment_language/check_comments.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "comment-language-gate",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/comment_language/check_comments.py",
+    "code": "done = subprocess.run([GIT, \"-C\", str(root), *args], check=True, capture_output=True)",
+    "statementSha256": "33c393efadadc6c4d3adac6a2f6eb85cd699579413cb126775bfc862bbde9809",
+    "reason": "The comment language gate invokes the resolved Git executable with separate arguments and no shell.",
+    "owner": "comment-language-gate",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/comment_language/tests/test_check_comments.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "comment-language-gate",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/comment_language/tests/test_check_comments.py",
+    "code": "return subprocess.run(command, check=True, capture_output=True, text=True).stdout",
+    "statementSha256": "9639e81550677593215e9ef312463426799bad0c59e154e02dc240457c4c7f4d",
+    "reason": "The gate test runs Git in a temporary repository with separate arguments and no shell.",
+    "owner": "comment-language-gate",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_iyzico_webhook.py",
+    "code": "\"iyzico_secret_key\": \"sandbox-fake-secret-key\",",
+    "statementSha256": "684ddba7777f44481b22c6af55a5557f5f12e3e42c9331804d5fce5276a44097",
+    "reason": "Fake iyzico sandbox key of the in-memory test. It is not an iyzico key.",
+    "owner": "press-tr-odeme",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_iyzico_webhook.py",
+    "code": "wrong = sign(body, secret=\"not-the-secret\")",
+    "statementSha256": "ab2035b4bb16034b6abe80dce3bc155b92ff3d05a6faee958c365f4a4b5bb084",
+    "reason": "A wrong fake secret that the signature test must refuse. It is not an iyzico key.",
+    "owner": "press-tr-odeme",
+    "ignoreUntil": "2027-02-22"
   }
 ]
