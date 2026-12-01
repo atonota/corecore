@@ -47,14 +47,17 @@ fi
 #   component and utility classes, and their CSS variables:  "<stock>-v5-" -> "at-"
 #   modifier classes:                                         "<stock>-m-"  -> "at-m-"
 #   the class on the html element:                            ".login-<stock>" -> ".at-html"
-#   ids and classes that the theme templates renamed:         "#kc-header-wrapper", ".kc-feedback-text"
+#   ids and classes that the theme templates renamed:         "#kc-header-wrapper", "#kc-social-providers",
+#                                                             ".kc-feedback-text", ".kc-login-divider"
 rename() {
   sed -E \
     -e 's/pf-v5-/at-/g' \
     -e 's/pf-m-/at-m-/g' \
     -e 's/\.login-pf([^A-Za-z0-9_-]|$)/.at-html\1/g' \
     -e 's/#kc-header-wrapper/#at-header-wrapper/g' \
-    -e 's/\.kc-feedback-text/.at-feedback-text/g'
+    -e 's/#kc-social-providers/#at-social-providers/g' \
+    -e 's/\.kc-feedback-text/.at-feedback-text/g' \
+    -e 's/\.kc-login-divider/.at-login-divider/g'
 }
 
 mkdir -p "$out/css/assets" "$out/js"

@@ -900,7 +900,7 @@
 
 /* ---------- Ayırıcı, QR kodu, ipucu ---------- */
 
-.kc-login-divider {
+.at-login-divider {
   color: var(--at-color-text-quiet);
   font-size: var(--at-font-min);
 }

@@ -220,7 +220,7 @@ Bunu üç parça sağlar:
 
 Bir ad değişemez. Dil bağlantılarındaki dil parametresini sunucu kendisi yazar. Test bu adı istisna sayar.
 
-`tests/white-label.spec.ts` testi üç sayfanın HTML'ini tarar. Yasak adlar testte açık yazılmaz. Test yalnız küçük harfli adların SHA-256 özetini saklar. Depo herkese açık olduğu için bu yol seçildi.
+`tests/white-label.spec.ts` testi üç sayfanın HTML'ini tarar. Giriş sayfası bir kez de sosyal giriş hizmetiyle taranır. Yasak adlar testte açık yazılmaz. Test yalnız küçük harfli adların SHA-256 özetini saklar. Depo herkese açık olduğu için bu yol seçildi.
 
 Hesap konsolu bu işin dışındadır. Konsolun işi AJA-4513 kaydındadır. Öteki giriş sayfalarında bazı eski kimlik adları kalır.
 
@@ -241,7 +241,7 @@ Tema, Keycloak 26.8.2 kaynağındaki on bir şablonun değiştirilmiş kopyasın
 | `login/login.ftl` | E-posta yalnız yazı olarak görünüyorsa form gizli bir kullanıcı adı alanı taşır. Başlığın altında kısa bir açıklama vardır. “Parolamı unuttum” bağlantısı giriş düğmesinden sonra gelir. Boş alan kendi adıyla bildirilir. |
 | `login/login-password.ftl` | Form gizli bir kullanıcı adı alanı taşır. |
 | `login/login-update-password.ftl` | Form gizli bir kullanıcı adı alanı taşır. Tarayıcı yeni parolayı doğru hesaba kaydeder. |
-| `login/buttons.ftl`, `login/login-reset-password.ftl`, `login/register.ftl`, `login/delete-account-confirm.ftl`, `login/oid4vc-credential-offer.ftl` | Hazır temanın sınıf adları `at-` önekini taşır (AJA-5436). Düğme ve parola sıfırlama formunun kimlikleri `at-` ile başlar. |
+| `login/buttons.ftl`, `login/login-reset-password.ftl`, `login/login-username.ftl`, `login/social-providers.ftl`, `login/register.ftl`, `login/delete-account-confirm.ftl`, `login/oid4vc-credential-offer.ftl` | Hazır temanın sınıf adları `at-` önekini taşır (AJA-5436). Giriş formu, düğme, sosyal giriş bölümü ve parola sıfırlama formunun kimlikleri `at-` ile başlar. |
 
 ### Giriş ekranında boş alan
 
