@@ -1,4 +1,4 @@
-// AJA-4521: Keycloakify skeleton tests. Kaynak: karar notu 0021, G-152.
+// AJA-4521: Keycloakify skeleton tests. Kaynak: frappesetup deposundaki 0021-keycloakify-login-screens.md karar notu (D-17), G-152.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
