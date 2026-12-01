@@ -24,8 +24,8 @@ import re
 import zipfile
 from collections.abc import Mapping
 from decimal import Decimal
+from html import escape
 from typing import Any
-from xml.sax.saxutils import escape
 
 COLUMNS = (
 	"row_type",
@@ -48,6 +48,8 @@ CSV_FORMATS = {"csv": (",", "."), "csv_semicolon": (";", ",")}
 
 _AMOUNT = re.compile(r"-?\d+\.\d{2}")
 _RATE = re.compile(r"\d+(\.\d{1,4})?")
+# With these statuses the tax is unknown, whatever amount the line carries.
+_UNKNOWN_TAX_STATUSES = ("not_calculated", "service_unavailable")
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 # XML 1.0 allows no control character except tab, line feed and carriage return.
 _XML_FORBIDDEN = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]")
@@ -85,6 +87,8 @@ def _rows(invoice: Mapping[str, Any]) -> list[dict[str, str | Decimal | None]]:
 	rows: list[dict[str, str | Decimal | None]] = []
 	for line in invoice["lines"]:
 		where = f"line {line['line_id']!r}"
+		if line["tax_status"] in _UNKNOWN_TAX_STATUSES:
+			raise ValueError(f"{where}: the tax is unknown ({line['tax_status']})")
 		rows.append(
 			{
 				**shared,
@@ -148,7 +152,7 @@ def _sheet_cell(reference: str, name: str, cell_value: str | Decimal | None) -> 
 	if isinstance(cell_value, Decimal):
 		style = ' s="1"' if name in AMOUNT_COLUMNS else ""
 		return f'<c r="{reference}"{style}><v>{_plain(cell_value)}</v></c>'
-	text = escape(_XML_FORBIDDEN.sub("", cell_value))
+	text = escape(_XML_FORBIDDEN.sub("", cell_value), quote=False)
 	return f'<c r="{reference}" t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c>'
 
 

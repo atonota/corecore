@@ -58,10 +58,15 @@ def invoice(**changes):
 	return snapshot
 
 
+def read_part(workbook, name):
+	"""Parse one XML part of the workbook that the code under test has just written."""
+	with zipfile.ZipFile(io.BytesIO(workbook)) as archive:
+		return ElementTree.fromstring(archive.read(name))
+
+
 def sheet_rows(workbook):
 	"""Read the first sheet back as rows of {column name: (cell type, value)}."""
-	with zipfile.ZipFile(io.BytesIO(workbook)) as archive:
-		root = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+	root = read_part(workbook, "xl/worksheets/sheet1.xml")
 	rows = []
 	for row in root.iterfind("m:sheetData/m:row", NS):
 		cells = {}
@@ -133,9 +138,9 @@ class InvoiceExportTest(unittest.TestCase):
 		self.assertEqual(last["currency"], "EUR")
 
 	def test_amount_keeps_two_decimals_in_the_sheet(self):
-		with zipfile.ZipFile(io.BytesIO(to_xlsx(invoice()))) as archive:
-			sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
-			styles = ElementTree.fromstring(archive.read("xl/styles.xml"))
+		workbook = to_xlsx(invoice())
+		sheet = read_part(workbook, "xl/worksheets/sheet1.xml")
+		styles = read_part(workbook, "xl/styles.xml")
 		net_cell = sheet.find("m:sheetData/m:row[2]/m:c[@r='I2']", NS)
 		self.assertEqual(COLUMNS[8], "net")
 		style = styles.findall("m:cellXfs/m:xf", NS)[int(net_cell.get("s"))]
@@ -193,6 +198,11 @@ class InvoiceExportTest(unittest.TestCase):
 		self.assertEqual(sheet_rows(to_xlsx(document))[1]["description"], ("text", "=1+1"))
 		# CSV has no cell types, so the text gets a leading apostrophe.
 		self.assertEqual(csv_rows(to_csv(document), ",")[0]["description"], "'=1+1")
+
+	def test_markup_characters_in_text_survive_the_sheet(self):
+		document = invoice()
+		document["lines"][0]["description"] = 'A & B <c> "d"'
+		self.assertEqual(sheet_rows(to_xlsx(document))[1]["description"], ("text", 'A & B <c> "d"'))
 
 	def test_same_invoice_gives_the_same_bytes(self):
 		self.assertEqual(to_xlsx(invoice()), to_xlsx(invoice()))

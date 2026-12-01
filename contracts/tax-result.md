@@ -160,6 +160,7 @@ Kurallar şunlardır:
 - Tutar yeniden hesaplanmaz. Dosya, fatura kopyasındaki tutarı aynen taşır.
 - Ondalık ayracı dosya biçimi seçer. Dil girdi değildir.
 - Vergisi bilinmeyen satır dosyaya sıfır olarak yazılmaz. Kod bu faturayı reddeder.
+- Satırın durumu `not_calculated` ya da `service_unavailable` olabilir. Kod bu faturayı satırda tutar yazsa bile reddeder.
 
 Üç dosya biçimi vardır:
 
