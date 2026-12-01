@@ -64,7 +64,13 @@ class ThemeImageFileTest(unittest.TestCase):
         self.assertIn("npm test", runs)
         self.assertLess(runs.index("npm ci"), runs.index("npm run build-keycloak-theme"))
         self.assertLess(runs.index("npm run build-keycloak-theme"), runs.index("npm test"))
-        self.assertIn("npm run audit", runs)
+
+    def test_no_build_step_runs_the_dependency_audit(self):
+        # A RUN step is a cached layer: with unchanged theme files Docker would skip the audit and a
+        # newly published advisory would go unseen. The check script runs the audit in a container.
+        steps = [line for line in DOCKERFILE.replace("\\\n", " ").splitlines() if not line.lstrip().startswith("#")]
+        for step in steps:
+            self.assertNotRegex(step, r"\baudit\b")
 
     def test_archive_enters_the_image_at_build_time(self):
         self.assertRegex(
@@ -113,13 +119,16 @@ FAKE_DOCKER = """#!/bin/sh
 case "$1" in
   build)
     while [ $# -gt 0 ]; do
-      [ "$1" = "--iidfile" ] && printf 'sha256:fakeimageid' > "$2"
+      [ "$1" = "--target" ] && target="$2"
+      [ "$1" = "--iidfile" ] && iidfile="$2"
       shift
-    done ;;
+    done
+    printf 'sha256:fakeimageid-%s' "$target" > "$iidfile" ;;
   create) echo fake-container ;;
   cp) : > "$3" ;;
   run)
     case "$*" in
+      *"run audit"*) exit "${FAKE_AUDIT_CODE:-0}" ;;
       *"--entrypoint sh"*) exit "${FAKE_TOOL_CODE:-1}" ;;
     esac
     exit 0 ;;
@@ -195,13 +204,36 @@ class CheckScriptBehaviourTest(unittest.TestCase):
             self.assertEqual(outcome.returncode, 0, outcome.stderr)
             calls = [_without_context(c) for c in log.read_text(encoding="utf-8").splitlines()]
         build = [c for c in calls if c.startswith("build ")]
-        self.assertEqual(len(build), 1)
-        self.assertIn("--iidfile", build[0])
+        self.assertEqual(len(build), 2)
+        for call in build:
+            self.assertIn("--iidfile", call)
         later = [c for c in calls if c.split(" ")[0] in ("create", "run")]
         self.assertTrue(later)
         for call in later:
-            self.assertIn("sha256:fakeimageid", call)
+            self.assertIn("sha256:fakeimageid-", call)
             self.assertNotIn("atonota-keycloak-theme-check", call)
+        # Only the audit uses the build stage image. Every check of the final image uses "prod".
+        for call in later:
+            expected = "theme-build" if "run audit" in call else "prod"
+            self.assertIn(f"sha256:fakeimageid-{expected}", call)
+
+    def test_audit_runs_in_a_container_on_every_check(self):
+        # "docker run" has no layer cache, so the advisory database is asked on every check.
+        outcome, calls = _docker_calls()
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+        calls = [_without_context(c) for c in calls]
+        audits = [c for c in calls if "run audit" in c]
+        self.assertEqual(len(audits), 1, calls)
+        self.assertTrue(audits[0].startswith("run --rm --entrypoint npm sha256:fakeimageid-theme-build "), audits[0])
+        self.assertTrue(any(c.startswith("build ") and "--target theme-build" in c for c in calls))
+
+    def test_fails_when_the_audit_fails(self):
+        # A found advisory and an unreachable registry both end non-zero; neither may print "ok".
+        for code in ("1", "7"):
+            with self.subTest(code=code):
+                outcome = _run_check(FAKE_AUDIT_CODE=code, FAKE_UNZIP_LIST="META-INF/keycloak-themes.json")
+                self.assertNotEqual(outcome.returncode, 0)
+                self.assertNotIn("ok:", outcome.stdout)
 
     def test_fails_when_container_cannot_be_started(self):
         outcome = _run_check(FAKE_TOOL_CODE="125", FAKE_UNZIP_LIST="x")
