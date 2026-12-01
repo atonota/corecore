@@ -6,17 +6,18 @@ tests start no subprocess, so the Bandit approval list does not grow
 (AJA-4112). Exit codes: 0 = all copies equal, 1 = a finding, 2 = the gate
 could not finish.
 """
+
 import contextlib
 import importlib.util
 import io
 import json
-from pathlib import Path
 import shutil
 import tempfile
 import types
 import unittest
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "standards-copy-check.py"
 NOT_RULES = ["README.md", "KARARLAR.md", "kopyalar.json"]
 
@@ -66,9 +67,7 @@ class CopyCheckTests(unittest.TestCase):
     def run_gate(self, copies=None):
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            returncode = GATE.main(
-                ["--root", str(self.repo), "--copies", str(copies or self.copies)]
-            )
+            returncode = GATE.main(["--root", str(self.repo), "--copies", str(copies or self.copies)])
         return types.SimpleNamespace(
             returncode=returncode, stdout=stdout.getvalue(), stderr=stderr.getvalue()
         )

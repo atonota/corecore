@@ -258,10 +258,10 @@ Kapı, birleştirmeden önce koşan denetimdir. Committer her PR'ı birleştirme
    - Betik `docs/standards/` klasörünü ortak kural klasörüyle karşılaştırır.
    - Eşleme `docs/standards/kopyalar.json` dosyasındadır.
    - Klasöre eklenen her dosyayı bu eşlemeye yazın. Dosya kuralsa `copies` listesine girer. Dosya kural değilse `notRules` listesine girer.
-   - Betiğin testi eşlenmemiş dosyayı da yakalar. Testi şöyle koşun:
+   - Betiğin testi eşlenmemiş dosyayı da yakalar. GitHub CI bu testi `dev-tests` denetiminde koşar. Testi yerelde şöyle koşun:
 
      ```bash
-     python3 -I -m unittest discover -s tests -p 'test_*.py'
+     python3 -I -m unittest discover -s dev/tests -p 'test_standards_copy_check.py'
      ```
 
    - Kapı fark bulursa ortak klasörü kendiniz değiştirmeyin. Farkı göreve yazın.
