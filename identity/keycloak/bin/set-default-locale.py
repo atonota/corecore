@@ -16,6 +16,7 @@ This command sets the default locale from the realm file with a human operator's
 
 import argparse
 import getpass
+import http.client
 import json
 import re
 import sys
@@ -197,7 +198,8 @@ def main():
     except (EOFError, KeyboardInterrupt):
         print("Upgrade cancelled.", file=sys.stderr)
         return report_partial(changes, unverified, 2)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+        # BadStatusLine and IncompleteRead are HTTPException, not OSError.
         print("Keycloak request failed. Check the realm before retrying.", file=sys.stderr)
         return report_partial(changes, unverified, 1)
     for change in changes:

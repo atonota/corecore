@@ -219,8 +219,6 @@ Komut şu işleri yapar:
 
 Komut hiçbir şey silmez. Komut var olan istemcinin sırrını değiştirmez.
 Var olan istemci realm dosyasıyla çelişebilir. Örneğin tarayıcı girişi açık olabilir. Bu durumda komut hiçbir şey yazmadan durur.
-Komut yazma isteğini gönderir ama yanıt gelmeyebilir. Bu durumda komut “could not be verified” yazar ve hata verir.
-Keycloak ayarı kaydetmiş olabilir. Realm'i kontrol edin ve komutu yeniden çalıştırın.
 Komutu ikinci kez çalıştırmak güvenlidir. Her şey yerindeyse komut “0 change(s)” yazar ve Keycloak'a yazmaz.
 
 Adımları bu sırayla yapın:
