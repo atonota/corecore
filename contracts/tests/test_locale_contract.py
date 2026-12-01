@@ -18,7 +18,6 @@ import ast
 import csv
 import json
 import re
-import subprocess
 import unittest
 from pathlib import Path
 
@@ -65,20 +64,20 @@ def read_frappe_csv(path: Path) -> list[list[str]]:
         return [row for row in csv.reader(handle) if row and not row[0].startswith("#")]
 
 
-def tracked_source_files(app_dir: Path) -> list[Path]:
-    """Return tracked files of a Frappe app, without its translation files."""
-    output = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-files", "--", str(app_dir.relative_to(ROOT))],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
+def source_files(app_dir: Path) -> list[Path]:
+    """Return source files of a Frappe app, without its tests and translation files.
+
+    The folder is read directly, so no Git process is needed. Hidden folders and
+    node_modules hold no app source and are skipped.
+    """
     files = []
-    for name in output.splitlines():
-        path = ROOT / name
-        if "/translations/" in name or "/tests/" in name or path.name.startswith("test_"):
+    for path in sorted(app_dir.rglob("*")):
+        parts = path.relative_to(app_dir).parts
+        if any(part.startswith(".") or part == "node_modules" for part in parts):
             continue
-        if path.suffix in {".py", ".js", ".html", ".json"}:
+        if "translations" in parts[:-1] or "tests" in parts[:-1] or path.name.startswith("test_"):
+            continue
+        if path.suffix in {".py", ".js", ".html", ".json"} and path.is_file():
             files.append(path)
     return files
 
@@ -209,7 +208,7 @@ class CriticalMessagesTest(unittest.TestCase):
                     with self.subTest(key=message["key"], language=language):
                         if language == "en":
                             # English is the Frappe source text. It must be in the code.
-                            found = any(source in path.read_text(encoding="utf-8") for path in tracked_source_files(app_dir))
+                            found = any(source in path.read_text(encoding="utf-8") for path in source_files(app_dir))
                             self.assertTrue(found, f"English source text is not in {place['app']}")
                             continue
                         path = app_dir / "translations" / f"{language}.csv"
