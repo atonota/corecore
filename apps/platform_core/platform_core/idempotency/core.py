@@ -5,6 +5,9 @@ decorator. The client sends a lowercase UUID 4 in the `Idempotency-Key` header. 
 together with the organization, the account and the endpoint. The server never returns another
 organization's result.
 
+AJA-1750 supplies the shared layer. The new-record endpoints listed as planned in contract
+section 10 adopt it in their respective implementation tasks.
+
 Order of work (contract section 6):
 
 1. The layer writes the key row as `processing` and commits it at once.
@@ -95,14 +98,10 @@ def default_render(doc: Document) -> dict:
 	return {"doctype": doc.doctype, "name": doc.name}
 
 
-def no_permission_check() -> None:
-	return None
-
-
 def idempotent(
 	*,
 	organization: Callable[[], str] = default_organization,
-	permission: Callable[[], None] = no_permission_check,
+	permission: Callable[[], None],
 	render: Callable[[Document], object] = default_render,
 ):
 	"""Make a top-level whitelisted new-record endpoint idempotent.
@@ -295,6 +294,9 @@ def reserve(
 	)
 	try:
 		query.run()
+	except (frappe.QueryTimeoutError, frappe.QueryDeadlockError):
+		frappe.db.rollback()
+		in_progress()
 	except Exception as error:
 		if frappe.db.is_duplicate_entry(error):
 			return None

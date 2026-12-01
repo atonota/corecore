@@ -29,7 +29,12 @@ def current_organization() -> str:
 	return ORGANIZATION["value"]
 
 
-@idempotent(organization=current_organization)
+def check_allowed():
+	if not FLAGS["allowed"]:
+		frappe.throw("Not permitted", frappe.PermissionError)
+
+
+@idempotent(organization=current_organization, permission=check_allowed)
 def create_note(description: str, slow: int = 0):
 	"""A new-record endpoint for the tests. It opens one ToDo."""
 	note = frappe.get_doc({"doctype": "ToDo", "description": description}).insert()
@@ -41,18 +46,13 @@ def create_note(description: str, slow: int = 0):
 FLAGS = {"fail": False, "allowed": True}
 
 
-@idempotent(organization=current_organization)
+@idempotent(organization=current_organization, permission=check_allowed)
 def failing_note(description: str):
 	"""Fails after its insert while FLAGS["fail"] is set."""
 	note = frappe.get_doc({"doctype": "ToDo", "description": description}).insert()
 	if FLAGS["fail"]:
 		raise frappe.ValidationError("Test failure after the insert.")
 	return note
-
-
-def check_allowed():
-	if not FLAGS["allowed"]:
-		frappe.throw("Not permitted", frappe.PermissionError)
 
 
 @idempotent(organization=current_organization, permission=check_allowed)
@@ -64,12 +64,12 @@ def broken_render(_doc):
 	raise RuntimeError("Test failure while rendering.")
 
 
-@idempotent(organization=current_organization, render=broken_render)
+@idempotent(organization=current_organization, permission=check_allowed, render=broken_render)
 def unrenderable_note(description: str):
 	return frappe.get_doc({"doctype": "ToDo", "description": description}).insert()
 
 
-@idempotent(organization=current_organization)
+@idempotent(organization=current_organization, permission=check_allowed)
 def overtaken_note(description: str):
 	"""Another request takes the key row over while this one still works."""
 	note = frappe.get_doc({"doctype": "ToDo", "description": description}).insert()
@@ -124,6 +124,20 @@ class IdempotencyCase(IntegrationTestCase):
 
 	def notes(self) -> int:
 		return frappe.db.count("ToDo", {"description": ("like", f"{self.marker}%")})
+
+	def test_permission_callback_is_required(self):
+		with self.assertRaisesRegex(TypeError, "permission"):
+			idempotent()
+
+	def test_reservation_lock_errors_return_in_progress(self):
+		for error in (frappe.QueryTimeoutError, frappe.QueryDeadlockError):
+			with self.subTest(error=error.__name__):
+				with mock.patch.object(frappe.qb, "into") as insert:
+					insert.return_value.columns.return_value.insert.return_value.run.side_effect = error
+					with self.assertRaises(IdempotencyInProgressError) as caught:
+						call(create_note, str(uuid.uuid4()), description=self.marker)
+				self.assertEqual(caught.exception.http_status_code, 409)
+				self.assertEqual(frappe.local.response_headers.get("Retry-After"), "2")
 
 	# 1. Same key, same body: one record, the second call returns the same record.
 	def test_same_key_same_body_returns_the_first_record(self):
@@ -304,8 +318,10 @@ class IdempotencyCase(IntegrationTestCase):
 		call(guarded_note, key, description=self.marker)
 		frappe.db.commit()
 		FLAGS["allowed"] = False
-		with self.assertRaises(frappe.PermissionError):
+		with self.assertRaises(frappe.PermissionError) as caught:
 			call(guarded_note, key, description=self.marker)
+		self.assertEqual(caught.exception.http_status_code, 403)
+		self.assertIsNone(frappe.local.response_headers.get("Idempotent-Replayed"))
 
 	# Review M2: a request whose row another request took over does not finish the work.
 	def test_overtaken_request_does_not_finish(self):
