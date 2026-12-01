@@ -1,4 +1,6 @@
 {
+  "info": {"title": "Critical message keys", "version": "0.1.0"},
+  "paths": {},
   "$comment": "Critical message keys (AJA-1776). Every key must exist in every language in locales.json. The contract test checks the keycloak and backend places. The atonota-web test checks the ui places. A backend place names the Frappe English source text, because Frappe uses that text as the key.",
   "messages": [
     {

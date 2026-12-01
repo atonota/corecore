@@ -14,6 +14,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-shell.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-collection.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/press_tr.openapi.yaml` | press-tr | Etkin |
+| `contracts/press_tr-support.openapi.yaml` | press-tr | Etkin |
 | `contracts/identity_sync.openapi.yaml` | identity-sync | Etkin |
 | `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit | Etkin |
 | `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
@@ -23,14 +24,24 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/locales.json` | platform-core-kabuk | Etkin |
+| `contracts/critical_messages.json` | platform-core-kabuk | Etkin |
+| `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
+| `contracts/billing_identity.schema.json` | press-tr | Etkin |
+| `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
+| `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 
 “Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
+
+Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden `paths` alanları boştur. Her dosya sürümünü `info.version` alanında taşır.
 
 ## 1. Marka
 
 - Kimlik ürününün adı `PRODUCT_NAME` ayarından gelir.
 - Düğme metni `<PRODUCT_NAME> ile oturum aç` olur.
-- Giriş adresi üretimde `https://api.login.<BRAND_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://api.login.<ortam>.<BRAND_DOMAIN>` olur (Proje kaydı O-51).
+- Kimlik ürününün alan adı `IDENTITY_DOMAIN` ayarından gelir. Ayar `brand.env` dosyasındadır.
+- Giriş adresi üretimde `https://login.<IDENTITY_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://login.<ortam>.<IDENTITY_DOMAIN>` olur (Proje kaydı O-78).
+- Kimlik geçidinin adresi üretimde `https://api.<IDENTITY_DOMAIN>` olur. Öteki ortamlarda adres `https://api.<ortam>.<IDENTITY_DOMAIN>` olur. Geçit bugün her yola 404 verir.
 - Kod marka adını ve alan adını ayardan okur. Kodda sabit yazmayın.
 
 ## 2. Keycloak
@@ -43,7 +54,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 - Sunucu Keycloak'a başka adresten ulaşacaksa `keycloak_internal_url` ayarını kullanın. Bu ayar boşsa genel adres kullanılır.
 - Realm'in görünen adı `PRODUCT_NAME` ayarından gelir. Realm adı, istemci kimlikleri ve tema adı değişmez. Giriş ve e-posta teması `atonota` adını taşır.
 - Tema Keycloak'ın kendi tema yapısıyla kurulur (Proje kaydı O-4).
-- Varsayılan dil `en-GB` olur (Karar 44). Açık diller `contracts/locales.json` dosyasındadır. Kurallar 12. bölümdedir.
+- Varsayılan dil `en-GB` olur (Karar 44). Açık diller `contracts/locales.json` dosyasındadır. Kurallar 13. bölümdedir.
 
 ### İstemciler
 
@@ -56,6 +67,9 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `site-tenant1-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `identity-sync` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
+| `press-invite-preview` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
+| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `agent-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `mobile-app` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | `ATONOTA_MOBILE_REDIRECT_URI` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `account-console` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | Realm dosyasındaki Keycloak hesap sayfaları | Yok |
 
@@ -67,7 +81,10 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 - Keycloak bir istemciye tek çıkış adresi verir. Bu adres `site-tenant1` sitesidir. Yeni kiracının telefon oturumu bu bildirimi almaz. O oturum en çok 300 saniye daha açık kalır.
 - Yeni kiracı için aynı biçimi kullanın. Örneğin `site-kiraci2` yazın.
 - Her kiracının iki istemcisi vardır. `site-<kiracı>` yalnız tarayıcı girişi içindir. Servis hesabı kapalıdır ve isteğe bağlı servis kapsamı taşımaz. `site-<kiracı>-service` yalnız servis hesabıdır. Tarayıcı akışı kapalıdır. Kiracının iki istemcisi içinde `aud-identity-sync` kapsamını yalnız servis istemcisi isteyebilir. Böylece tarayıcı girişi servis hedefli belirteç alamaz. Press'teki `press` ve `press-service` ayrımı da böyledir.
-- `agent-service`, `ops-bff` ve `site-ops` bu turda yoktur.
+- `site-ops` operasyon sitesinin istemcisidir (G-77). Çalışan oturum sınırlarını kullanır: 1 saat boşta kalma ve 24 saat toplam süre.
+- `press-invite-preview` Press'in davet önizleme istemcisidir (AJA-3546). Press davet önizlemesini bu istemciyle ister. Hesap silme isteği `press-service` ile kalır. identity-sync bir istemciyi tek listeye koyar. Bu yüzden Press'in iki ayrı servis istemcisi vardır. İstemcinin tarayıcı akışı kapalıdır. Tek hedef kapsamı `aud-identity-sync` olur.
+- `agent-service` yapay zekâ aracı servisinin istemcisidir (G-77, G-148). Kiracı ayarındaki `ai_agent_audience` değeri bu adı taşır. İstemcinin tarayıcı akışı ve isteğe bağlı hedef kapsamı yoktur.
+- `ops-bff` bu turda yoktur.
 
 ### Hedef kapsamları
 
@@ -77,7 +94,7 @@ Hedef kapsamı, belirtece tek bir `aud` değeri ekleyen isteğe bağlı kapsamd�
 | --- | --- | --- |
 | `aud-site-tenant1` | `site-tenant1` | `identity-sync`, `press-service`, `mobile-app` |
 | `aud-press` | `press` | `identity-sync` |
-| `aud-identity-sync` | `identity-sync` | Kiracı sitelerinin servis istemcileri ve `press-service`. Örnek: `site-tenant1-service` |
+| `aud-identity-sync` | `identity-sync` | Kiracı sitelerinin servis istemcileri, `press-service` ve `press-invite-preview`. Örnek: `site-tenant1-service` |
 
 - Bu kapsamlar varsayılan değildir. İstekte `scope` ile istenir.
 - Servisler her uygulama isteği için tek hedef kapsamı ister. Keycloak birleşik kapsam isteğinde birden çok hedef verebilir. Alıcı, birden çok hedef taşıyan belirteci `wrong_audience` ile reddeder. Ayrı yönetim belirteci aşağıdaki kurala uyar.
@@ -249,7 +266,9 @@ Ayrı arayüz üretimde aynı kökende düz dosya olarak sunulur. Dosyalar kirac
 ### Dil ve biçim
 
 - Açılış verisi kullanıcının dilini `user.language` alanında döner.
-- Oturum açmış kullanıcıda sunucu dili Frappe 16 sırasıyla bulur. Önce `_lang` değerine bakar. Sonra kullanıcının diline bakar. Sonra site ayarındaki dile bakar. En son `en` dilini seçer.
+- Oturum açmış kullanıcıda sunucu dili Frappe 16 sırasıyla bulur. Önce `_lang` değerine bakar. Sonra kullanıcının diline bakar. Sonra site ayarındaki dile bakar.
+- Yeni sitede site ayarındaki dil `en-GB` olur (Karar 44). Bu değer `contracts/locales.json` dosyasındaki `default_locale` alanıdır. Site kurulumunu PR #38 (AJA-1778) yapar.
+- Site ayarındaki dil boşsa Frappe en son `en` dilini seçer. Bu yalnız Frappe'nin kendi yedeğidir. Ürünün varsayılan dili değildir.
 - Oturum açmış kullanıcıda `Accept-Language` başlığı kullanılmaz.
 - `formatting` alanı tarih biçimini (`date_format`) taşır.
 - `formatting` alanı saat biçimini (`time_format`) taşır.
@@ -329,6 +348,41 @@ Takvim günü ile an iki ayrı türdür:
 
 Sözleşme testi `apps/platform_core/platform_core/tests/test_shell_contract.py` dosyasındaki `TestLocaleContract` sınıfıdır. Test şema kopyasını denetler. Kopya `apps/platform_core/platform_core/tests/shell_contract_components.json` dosyasıdır. Kopya `generate_snapshot.py` ile üretilir.
 
+### Takvim günü ve an
+
+Takvim günü ile an ayrı türdür. Kod `platform_core/time_values.py` dosyasındadır (AJA-1769).
+
+Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `CalendarDay` sınıfı `CalendarDate` şemasının karşılığıdır. `parse_instant` işlevi `Instant` şemasını okur. İki ad aynı türü anlatır.
+
+- Takvim günü saatsiz bir tarihtir. Örneğin teslim günü bir takvim günüdür.
+- Takvim günü saat dilimiyle kaymaz. `2026-03-29` her saat diliminde `2026-03-29` kalır.
+- API takvim gününü `YYYY-MM-DD` biçiminde verir. Saat ya da fark içeren değer takvim günü sayılmaz.
+- An, zamanda tek bir noktadır. Örneğin kapanış anı bir andır.
+- Sunucu anı UTC olarak saklar. Saklanan değer `+00:00` farkını taşır.
+- Dışarıdan gelen an `Instant` şemasının biçiminde olur. Örnek: `2026-11-27T09:30:00+03:00`. Farksız değeri sunucu reddeder.
+- Sunucu şemaya uymayan anı da reddeder. Örneğin `T` yerine boşluk, eksik saniye ve `+0300` yazımı reddedilir.
+- Sunucu saniyenin kesrinde en çok 6 basamak kabul eder. Daha uzun kesir sessizce kısaltılmaz, reddedilir.
+- Farkın dakikası en çok 59 olur. Örneğin `+03:99` ve `+00:60` reddedilir. `Instant` şeması da bu kuralı taşır.
+- Sunucu yalnız 1 ile 9999 arasındaki yılları işler. UTC'ye çevrilince bu aralıktan çıkan an reddedilir. Örneğin `0001-01-01T00:00:00+03:00` reddedilir. Hata yine `ValueError` olur.
+- Metin olmayan girdi de reddedilir. Takvim günü ve an bu durumda aynı hatayı verir: `ValueError`.
+- API kapanış anını üç alanla verir:
+  - `closes_at` alanı UTC değeridir.
+  - `time_zone` alanı okurun saat dilimidir. Örneğin `Europe/Istanbul`.
+  - `closes_at_local` alanı aynı anı okurun saatiyle ve farkıyla verir.
+- Bildirim metni `closes_at_local` değerinin aynısını yazar. Böylece API ve bildirim aynı anı gösterir.
+- Eski tarihlerde bazı saat dilimlerinin farkı saniye taşır. Örneğin 1900 yılında İstanbul'un farkı `+01:56:56` idi. `Instant` şeması saniyeli farkı taşımaz. Bu yüzden sunucu böyle bir `closes_at_local` değeri üretmez ve `ValueError` verir.
+- `closing_instant` işlevi yalnız `datetime` değeri alır. Metin ya da boş değer gelirse `ValueError` verir.
+- Yaz saati geçişinde bazı saatler hiç yaşanmaz. Örneğin 29 Mart 2026 Pazar günü Londra'da 01:30 yoktur. Sunucu bu saati reddeder.
+- Bazı saatler iki kez yaşanır. Örneğin 25 Ekim 2026 Pazar günü Londra'da 01:30 iki kezdir.
+- Yerel saat iki kez yaşanıyorsa yazan taraf `fold` değerini verir. `fold=0` ilk saattir. `fold=1` ikinci saattir.
+- `fold` verilmezse sunucu yazmayı reddeder. Böylece saklanan an tek kalır.
+- Kod yerel saati saat dilimiyle birlikte de alabilir. Örneğin `ZoneInfo("Europe/London")` ile. Sunucu bu saati de duvar saati sayar. Aynı yaz saati kuralları geçerlidir.
+- Girdinin saat dilimi `time_zone` değerinden farklıysa sunucu `ValueError` verir.
+- Sabit farklı girdi anını korur. Örneğin `datetime.timezone` ile `+01:00` farklı bir saat doğrudan UTC'ye çevrilir.
+- Sunucu öteki saat dilimi nesnelerini reddeder ve `ValueError` verir. Bu nesnelerin yaz saati kuralı denetlenemez.
+- `fold` yalnız `0` ya da `1` olur. Sunucu öteki değerleri her saatte reddeder. Örneğin `2` ve `True` reddedilir.
+- Saat dilimi dilden ve pazardan ayrıdır. Dil seçmek saat dilimini değiştirmez.
+
 ### Website User için yöntem izin listesi
 
 - Website User yalnız izin listesindeki yöntemleri çağırabilir. Öteki her yöntem 403 döner. Kural `/api/method`, `/api/v1/method`, `/api/v2/method` ve `cmd` biçimlerinin hepsine uygulanır.
@@ -356,6 +410,34 @@ Sözleşme testi `apps/platform_core/platform_core/tests/test_shell_contract.py`
 
 Açılan kullanıcının türü “Website User” olur (Proje kaydı D-5).
 
+### Alan ayarı kayıtlarının koruması (G-97)
+
+Karar AJA-2961 işinin `karar` belgesidir. Kod `platform_core/access/customization.py` ve `platform_core/access/tenant_admin.py` dosyalarındadır.
+
+`Property Setter` kaydını genel yoldan yalnız güvenilen çağrıcı yazar. Güvenilen çağrıcı kurulum, geçiş, “Administrator” ve “System Manager” demektir. Panel yalnız `platform_core.api.customization` uçlarını kullanır.
+
+Bilinen üç sonuç şudur:
+
+1. **Altı özellik kuralı.** ERPNext ve HRMS bir ayar kaydı kaydedilince alan ayarı yazar. Örneğin `HR Settings` kaydı `Employee.naming_series` alanının `hidden` kaydını yazar. Koruma bu yazmayı dört koşulun hepsi sağlanınca geçirir:
+   - Yazmayı sunucu kodu yapar. Bunu kayıttaki `flags.ignore_permissions` işareti gösterir.
+   - Kayıt alan düzeyindedir. `doctype_or_field` değeri `DocField` olur.
+   - Özellik şu altı özellikten biridir: `hidden`, `print_hide`, `reqd`, `read_only`, `precision`, `mandatory_depends_on`.
+   - Uygulamanın fixture dosyası aynı kaydı kurmamıştır.
+2. **Özel sayfa reddi.** “System Manager” olmayan masa kullanıcısı özel çalışma alanı açamaz. Kullanıcı 403 alır.
+3. **Boyut alanı reddi.** “System Manager” olmayan kullanıcı `Inventory Dimension` kaydedemez. Kullanıcı 403 alır ve kayıt geri alınır.
+
+Altı özellik kuralının ek kuralları şunlardır:
+
+- `mandatory_depends_on` değeri yalnız boş metin ya da `eval: doc.discount_amount` olur. Koruma başka değeri reddeder.
+- Kural silmede de geçerlidir. Frappe yeni kaydı yazmadan önce eski kaydı siler.
+- `permlevel` listede yoktur. Sunucu kodu istese bile koruma `permlevel` kaydını yazdırmaz ve sildirmez.
+- İstek gövdesindeki `flags` anahtarı korumayı açmaz. REST isteği 403 alır.
+- Tür düzeyindeki kayıt 403 alır.
+
+**Sürüm denetimi.** Liste ERPNext 16.55.0, HRMS 16.54.1 ve Frappe 16.56.0 kaynağından okundu. ERPNext ya da HRMS sürümü değişince geliştirici listeyi yeniden denetler. Geliştirici iki uygulamada `make_property_setter` çağrılarını arar. Liste `customization.py` dosyasındaki `SERVER_PROPERTIES` sabitidir. İzinli iki değer `SERVER_EXPRESSIONS` sabitidir.
+
+Testler `apps/platform_core/platform_core/access/tests/test_setting_guards.py` dosyasındadır. `HR Settings` ve `Payroll Settings` testleri HRMS ister. Bu testler `test-hrms-tr.localhost` sitesinde koşar.
+
 ## 6. `press_tr` uçları
 
 | Yol | Yöntem | Kimlik | İşi |
@@ -364,6 +446,7 @@ Açılan kullanıcının türü “Website User” olur (Proje kaydı D-5).
 | `press_tr.api.auth.keycloak_callback` | GET | Misafir, `state` ve kod | Kodu belirteçle değiştirir. Kullanıcıyı `(iss, sub)` ile bulur. Takım yoksa açar (G-12). |
 | `press_tr.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Press oturumlarını kapatır. |
 | `press_tr.api.account.request_recovery` | POST | Misafir, yalnız e-posta adresi | Bağlı hesap varsa bir kurtarma inceleme kaydı açar. Kaydı yanıttan sonra bir arka plan işi açar. Yanıt süresi her adreste aynı kalır. Saatte 5 istek sınırı vardır. Her adrese aynı yanıtı verir (G-163). |
+| `press_tr.api.account.remove_recovered_keys` | POST | Desk oturumu, `Recovery Reviewer` rolü ve kayıtta yazma izni olan, hesap sahibi olmayan kişi. `Administrator` hesabı reddedilir | Onaylı kurtarma kaydında eski anahtarları identity-sync ile siler. Kayıt "Completed" ya da "Removal Failed" olur (AJA-420). |
 | `press_tr.api.identity.ensure_team` | POST | Servis belirteci, `azp=identity-sync` | Takımı ve üyeliği hazırlar. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `press_tr.api.identity.remove_team_member` | POST | Servis belirteci, `azp=identity-sync` | Üyeliği kaldırır. |
 | `press_tr.api.identity.anonymize_user` | POST | Servis belirteci, `azp=identity-sync` | Press kullanıcısını kapatır, API anahtarlarını geçersiz kılar ve kişiyi gösteren alanları anonim yapar. Fatura gibi iş kayıtları silinmez. |
@@ -427,6 +510,7 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - Mutabakat elle başlatılan bir komuttur. Komut farkları raporlar.
 - `POST /v1/sessions/revoke` ucu bir Keycloak oturumunu kapatır. Gövde `{"sid": "<oturum kimliği>", "subject": "<kullanıcı>"}` olur. Ucu yalnız `platform_core` servis belirteci çağırır. identity-sync önce oturumun bu kullanıcıya ait olduğunu Keycloak Admin API'den doğrular. Sonra kullanıcının çağıran kiracının kuruluşuna üye olduğunu doğrular. Kiracı, belirtecin `azp` değerinden kiracı listesiyle bulunur. Kullanıcı bu kuruluşa üye değilse uç 403 döner. Oturum bu kullanıcıya ait değilse identity-sync hiçbir oturumu silmez ve 200 döner. Telefon istemcisi `subject` değerini kendi kurulum kaydından alır. identity-sync, Keycloak Admin API ile o oturumu siler. Oturum silinince yenileme belirteci de geçersiz olur. Uç tekrar edilebilir: kapalı oturum için de 200 döner.
 - Telefon kurulumu kayıt anında belirteçteki `sid` değerini saklar. Kurulum iptal edilince `platform_core` bu ucu çağırır. Aynı `sid` ile gelen belirteç de reddedilir (Proje kaydı O-25).
+- `POST /v1/recovery-key-removals` ucu onaylı kurtarmadan sonra eski güçlü anahtarları siler (AJA-420). Ucu yalnız Press çağırır. Gövde `issuer`, `subject`, `review_id` ve `approved_at` alanlarını taşır. Uç yalnız onaydan önce kurulan geçiş anahtarlarını ve donanım anahtarlarını siler. Sonra kullanıcının Keycloak oturumlarını kapatır. Uç tekrar edilebilir.
 - `POST /v1/account-deletions` ucu hesap silme isteğini kaydeder (Proje kaydı O-27). Ucu yalnız Press çağırır. Belirteç `azp=press-service` ve `aud=identity-sync` taşır. Gövde `issuer`, `subject` ve `reauthenticated_at` alanlarını taşır.
 - Müşteri silme isteğini Press'te verir. Press önce kullanıcıyı Keycloak'ta yeniden doğrular (`prompt=login`, `max_age=0`). `reauthenticated_at` bu doğrulamanın zamanıdır. identity-sync 300 saniyeden eski doğrulamayı reddeder.
 - Press bağlantıyı 10 saniye, yanıtı varsayılan olarak 45 saniye bekler.
@@ -504,6 +588,31 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `identity_brand_name` | `<PRODUCT_NAME>` | Düğme metni bundan üretilir |
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
 | `hrms_tr_retention_days` | Ayar verilmez | Hukuk sorumlusu süreyi gün olarak belirler. |
+
+### Parola ve oturum ayarları (G-43)
+
+`platform_core` kurulumda ve her `migrate` işleminde şu `System Settings` değerlerini yazar. Kaynak `platform_core/identity/session_policy.py` dosyasıdır.
+
+| Alan | Değer | Anlamı |
+| --- | --- | --- |
+| `session_expiry` | `01:00` | Oturum 1 saat boşta kalınca biter. |
+| `enable_password_policy` | `1` | Parola kuralı açıktır. |
+| `minimum_password_score` | `3` | Parola puanı en az 3 olur. |
+| `allow_consecutive_login_attempts` | `5` | Art arda 5 hatalı giriş hesabı kilitler. |
+| `allow_login_after_fail` | `300` | Kilit 300 saniye sürer. |
+| `logout_on_password_reset` | `1` | Parola sıfırlanınca açık oturumlar kapanır. |
+| `reset_password_link_expiry_duration` | `900` | Sıfırlama bağlantısı 900 saniye geçerlidir. |
+| `password_reset_limit` | `3` | Bir saatte en çok 3 sıfırlama isteği kabul edilir. |
+| `document_share_key_expiry` | `7` | Belge paylaşım anahtarı 7 gün geçerlidir. |
+
+- Bu değerler izin verilen en zayıf değerlerdir. Yönetici daha zayıf bir değer yazarsa sonraki `migrate` G-43 değerini geri yazar.
+- Yönetici daha sıkı bir değer yazarsa `migrate` o değeri korur. Örneğin parola puanı 4 olarak kalır.
+- Sıfır değeri sınırı kapatır. Bu yüzden `migrate` sıfırı da G-43 değeriyle değiştirir.
+- `session_expiry`, `enable_password_policy` ve `logout_on_password_reset` tam değerdir. Karar notu `docs/decisions/0021-g43-settings-floor.md` dosyasıdır.
+- Oturum girişten 24 saat sonra biter. Kullanıcı o sırada etkin olsa da oturum biter.
+- Frappe'de toplam süre için ayar yoktur. Sınırı `platform_core` her istekte denetler.
+- Oturum 24 saat sınırıyla biterse kullanıcı Keycloak'ta yeniden giriş yapar. Açık Keycloak çerezi bu adımı atlatmaz.
+- Süreler Keycloak'taki kiracı istemcilerinin süreleriyle aynıdır. Bunu `identity/keycloak/tests/test_frappe_session_alignment.py` testi denetler.
 
 ### Kişisel veri silme yolları
 
@@ -783,6 +892,39 @@ Parça metni yalnız iş sürerken tutulur. Bekleyen metin için iki süre sın�
 | `platform_core.api.model.start_file_job` | POST | İşin sahibi ya da yönetici | Planlanmış işin parçalarını kuyruğa koyar. Her parça ücretli olabilir. |
 | `platform_core.api.model.retry_file_chunk` | POST | İşin sahibi ya da yönetici | Başarısız tek parçayı yeniden kuyruğa koyar. |
 
+
+### AJA-84 kullanım özeti ve konuşma bağı
+
+Yönetici `platform_core.api.model.usage_summary` ucuna POST isteği gönderir.
+Uç insan oturumu ister. "PLT AI Manager" ve "System Manager" rolleri kullanabilir.
+Özet, mevcut ayın başından isteğin başladığı ana kadar olan kayıtları kapsar.
+Kaynak aynı sitenin "PLT AI Usage Log" kayıtlarıdır.
+Sistem yöneticinin kayıt izinlerini uygular. Özet yalnız okunabilen kayıtları toplar.
+
+- `team`, yöneticinin okuyabildiği kayıtların toplamıdır. Bu alan çoklu site toplamı değildir.
+- `users`, tüketimi kullanıcıya göre ayırır.
+- `accounts`, tüketimi sağlayıcı hesabına göre ayırır.
+- Her grup para birimini ayrı tutar. Tutarlar ondalık metin olarak döner.
+- `cost`, doğrulanmış ücrettir. `reserved_cost`, henüz kapanmayan ayrılmış tutardır.
+- `cost_unknown`, ücreti bilinmeyen çağrı sayısıdır. Ayrılan tutar doğrulanmış ücrete eklenmez.
+- `usage_unknown`, kullanım miktarı bilinmeyen çağrı sayısıdır.
+- Özet mesaj içeriğini ve gizli bağlantı değerlerini döndürmez.
+
+Kullanım kaydı, `Mcp-Conversation-Id` başlığının SHA-256 özetini `session_id` alanında tutar.
+SHA-256, metinden sabit uzunlukta bir iz üretir. Ham başlık saklanmaz.
+Başlık yoksa alan boş kalır. Alan Keycloak oturum kimliği değildir.
+Araç ve onay günlüğü aynı izi kullanır. İz, kimlik veya yetki kanıtı değildir.
+Birleştiren tüketici site ve kullanıcı sınırını da korumalıdır.
+Eski kullanım kayıtlarının boş alanları geriye dönük doldurulmaz.
+
+Konuşma içeriği için kayıt deposu yoktur. Bu yüzden 90 günlük saklama kanıtı açık kalır.
+Araç günlüğünün varsayılan saklaması 365 gündür. Kullanım günlüğünün süresi sabit 365 gündür.
+Onay önerisinin mevcut 30 günlük süresi değişmez.
+
+Gönderilmediği kanıtlı süre aşımı ayrılan krediyi serbest bırakır.
+Gönderilmiş olabilecek çağrı `unknown` kalır. Yönetici gerçek ücreti doğrulayana kadar tutar korunur.
+Aynı kullanım kaydının tekrar kapanması ikinci ücret oluşturmaz.
+Yeni bir HTTP isteği ayrı çağrıdır. Bu uç istek tekrarını tek çağrıya indirmez.
 ## 12. Uygulama modülü listesi (G-103)
 
 Arayüz, siteye kurulu uygulamaları girişten sonra bu adresten okur.
