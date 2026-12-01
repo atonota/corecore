@@ -1,0 +1,58 @@
+// AJA-4521: Keycloakify skeleton tests. Kaynak: karar notu 0021, G-152.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+
+test("keycloakify sürümü tam 11.16.4 olur", () => {
+    assert.equal(pkg.dependencies.keycloakify, "11.16.4");
+    for (const group of ["dependencies", "devDependencies"]) {
+        for (const [name, version] of Object.entries(pkg[group] ?? {})) {
+            assert.match(version, /^\d+\.\d+\.\d+$/, `${name} version is not pinned: ${version}`);
+        }
+    }
+});
+
+test("audit komutu dev bağımlılıkları dahil tüm ağacı tarar", () => {
+    assert.equal(pkg.scripts.audit, "npm audit");
+    assert.doesNotMatch(pkg.scripts.audit, /--omit|--production|--only/);
+});
+
+test("tema adı atonota kalır", () => {
+    const config = readFileSync(path.join(root, "vite.config.ts"), "utf8");
+    assert.match(config, /themeName:\s*"atonota"/);
+});
+
+test("yalnız all-other-versions arşivi üretilir", () => {
+    const config = readFileSync(path.join(root, "vite.config.ts"), "utf8");
+    assert.match(config, /keycloakVersionTargets/);
+    assert.match(config, /"22-to-25":\s*false/);
+    assert.match(config, /"all-other-versions":\s*"keycloak-theme-atonota\.jar"/);
+});
+
+test("hesap sayfası Multi-Page seçeneği kapalıdır", () => {
+    const config = readFileSync(path.join(root, "vite.config.ts"), "utf8");
+    assert.match(config, /accountThemeImplementation:\s*"none"/);
+    assert.doesNotMatch(config, /accountThemeImplementation:\s*"Multi-Page"/);
+});
+
+test("derleme çıktısı .jar arşivinde .class dosyası yok (G-152)", (t) => {
+    const distDir = path.join(root, "dist_keycloak");
+    const jars = existsSync(distDir) ? readdirSync(distDir).filter((f) => f.endsWith(".jar")) : [];
+    if (jars.length === 0) {
+        assert.fail("dist_keycloak altında .jar yok. Önce npm run build-keycloak-theme çalıştırın.");
+    }
+    assert.deepEqual(jars, ["keycloak-theme-atonota.jar"], "yalnız tek arşiv çıkmalı");
+    for (const jar of jars) {
+        const entries = execFileSync("unzip", ["-Z1", path.join(distDir, jar)], { encoding: "utf8" })
+            .split("\n").filter(Boolean);
+        assert.ok(entries.length > 0, "arşiv boş");
+        const classes = entries.filter((e) => e.endsWith(".class"));
+        assert.deepEqual(classes, [], `.class dosyası bulundu: ${classes.join(", ")}`);
+    }
+});
