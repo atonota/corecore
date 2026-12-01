@@ -208,6 +208,40 @@ class TestTourEndpoints(IntegrationTestCase):
 		self.assertEqual(response.status_code, 417)
 		self.assertFalse(frappe.db.exists(DOCTYPE, {"tour_id": TOUR}))
 
+	def test_a_full_record_refuses_a_new_step_and_stays_unchanged(self):
+		"""The limit is 200 seen steps. A step over the limit is refused, not dropped in silence."""
+		owner = self.login(OWNER)
+		full = [f"step-{number}" for number in range(200)]
+		self.assertEqual(self.save(owner, seen_steps=full).status_code, 200)
+
+		response = self.save(owner, version=2, current_step="late", seen_steps=["late"])
+
+		self.assertEqual(response.status_code, 417)
+		message = self.read(owner).json["message"]
+		self.assertEqual((message["version"], message["current_step"]), (1, "leave-type"))
+		self.assertEqual(message["seen_steps"], full)
+
+	def test_a_missing_current_step_is_rejected(self):
+		"""The contract requires current_step. A body without it must not erase the resume step."""
+		owner = self.login(OWNER)
+		self.assertEqual(self.save(owner, current_step="dates").status_code, 200)
+		body = self.progress()
+		del body["current_step"]
+
+		response = self.send(owner, "POST", "save_tour_progress", body=body)
+
+		self.assertEqual(response.status_code, 417)
+		self.assertEqual(self.read(owner).json["message"]["current_step"], "dates")
+
+	def test_an_explicit_null_current_step_is_accepted(self):
+		owner = self.login(OWNER)
+		self.assertEqual(self.save(owner, current_step="dates").status_code, 200)
+
+		response = self.save(owner, status="completed", current_step=None)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertIsNone(self.read(owner).json["message"]["current_step"])
+
 	def test_get_requires_the_post_method_for_writes(self):
 		response = self.send(self.login(OWNER), "GET", "save_tour_progress", query=self.progress())
 		self.assertNotEqual(response.status_code, 200)

@@ -122,10 +122,24 @@ class TestMergeProgress(unittest.TestCase):
 		self.assertEqual(merged["status"], "active")
 		self.assertEqual(merged["current_step"], "new")
 
-	def test_merged_seen_steps_stay_within_the_limit(self):
+	def test_a_full_record_accepts_steps_it_already_holds(self):
+		stored = normalize_progress(payload(seen_steps=[f"a{n}" for n in range(MAX_SEEN_STEPS)]))
+		incoming = normalize_progress(payload(seen_steps=["a0", "a1"]))
+		self.assertEqual(merge_progress(stored, incoming)["seen_steps"], stored["seen_steps"])
+
+	def test_a_merge_over_the_limit_is_refused_instead_of_dropping_a_step(self):
+		"""A dropped step would be shown again on the next visit. The caller answers 417."""
+		stored = normalize_progress(payload(seen_steps=[f"a{n}" for n in range(MAX_SEEN_STEPS)]))
+		for version in (1, 2):
+			incoming = normalize_progress(payload(version=version, seen_steps=["late"]))
+			with self.subTest(version=version), self.assertRaises(TourProgressError) as raised:
+				merge_progress(stored, incoming)
+			self.assertEqual(raised.exception.code, "seen_steps")
+
+	def test_restart_is_not_limited_by_the_stored_steps(self):
 		stored = normalize_progress(payload(seen_steps=[f"a{n}" for n in range(MAX_SEEN_STEPS)]))
 		incoming = normalize_progress(payload(seen_steps=["late"]))
-		self.assertEqual(len(merge_progress(stored, incoming)["seen_steps"]), MAX_SEEN_STEPS)
+		self.assertEqual(merge_progress(stored, incoming, restart=True)["seen_steps"], ["late"])
 
 
 class TestProgressName(unittest.TestCase):
