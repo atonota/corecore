@@ -17,7 +17,13 @@ from frappe.utils import add_days, now_datetime
 from frappe.utils.password import get_decrypted_password, set_encrypted_password
 from pypdf import PdfWriter
 
+from platform_core.identity import helpers, step_up
 from platform_core.model_gateway import adapters, gateway, policy
+
+# G-163: these methods call `step_up.require` before any other check.
+STEP_UP_ENDPOINTS = ("purge_usage", "clear_api_credential", "save_connection")
+# Sessions that carry a token instead of a cookie.
+TOKEN_ACTORS = {"oauth", "api_key", "manager_key"}
 
 
 class TestModelHTTP(unittest.TestCase):
@@ -41,6 +47,24 @@ class TestModelHTTP(unittest.TestCase):
 		frappe.cache.delete_keys("rl:platform_core.model_gateway.connections.")
 		frappe.db.commit()
 		self.fixture["provider_status"]["/first/api/chat"] = 429
+		# The password form opens a session without a Keycloak sign-in. Most tests here check other rules,
+		# so every cookie session gets a fresh `admin` sign-in. The step-up tests below change it.
+		for actor in self.fixture["sessions"]:
+			self._record_sign_in(actor)
+
+	def _record_sign_in(self, actor, *, acr=helpers.ADMIN_ACR, age=0):
+		"""Write the values that the Keycloak callback stores (`sign_in.py`) into the actor's session."""
+		if actor in TOKEN_ACTORS:
+			return
+		sid = self.fixture["sessions"][actor].cookies.get("sid")
+		session = frappe.cache.hget("session", sid) if sid and sid != "Guest" else None
+		if not session:
+			return
+		for key in ("keycloak_acr", "keycloak_auth_time"):
+			session["data"].pop(key, None)
+		if acr is not None:
+			session["data"].update(keycloak_acr=acr, keycloak_auth_time=int(time()) - age)
+		frappe.cache.hset("session", sid, session)
 
 	def _cooldown_key(self, api):
 		return frappe.cache.make_key(f"model_gateway:cooldown:{api}")
@@ -254,8 +278,108 @@ class TestModelHTTP(unittest.TestCase):
 		for endpoint, payload in checks.items():
 			with self.subTest(endpoint=endpoint):
 				response = self._maintenance("manager_key", endpoint, payload)
-				self.assertEqual(response.status_code, 401)
-				self.assertEqual(response.json()["message"]["error"], "authentication_required")
+				if endpoint in STEP_UP_ENDPOINTS:
+					# A token carries no sign-in time, so the step-up check stops it first (G-163).
+					self._assert_reauthentication_required(response)
+				else:
+					self.assertEqual(response.status_code, 401)
+					self.assertEqual(response.json()["message"]["error"], "authentication_required")
+
+	def _assert_reauthentication_required(self, response):
+		self.assertEqual(response.status_code, 403, response.text[:300])
+		body = response.json()
+		self.assertEqual(body["error"], step_up.ERROR_CODE)
+		self.assertEqual(body["exc_type"], "ReauthenticationRequired")
+		self.assertIn("prompt=login", body["reauthentication_url"])
+		self.assertIn(f"acr_values={helpers.ADMIN_ACR}", body["reauthentication_url"])
+
+	def _disabled_credential(self, api_name):
+		frappe.db.set_value("PLT AI API", api_name, "enabled", 0)
+		set_encrypted_password("PLT AI API", api_name, self.fixture["credential"], "api_key")
+		frappe.db.commit()
+
+	def test_token_request_needs_reauthentication_for_sensitive_operations(self):
+		api_name = self.fixture["d6_clearable_api"]
+		self._disabled_credential(api_name)
+		log = self._probe_log()
+		frappe.db.set_value("PLT AI Usage Log", log, "attempted_at", add_days(now_datetime(), -366))
+		frappe.db.commit()
+		payloads = {
+			"purge_usage": {"dry_run": True},
+			"clear_api_credential": {"api": api_name},
+			"save_connection": self._connection_payload(),
+		}
+		for actor in ("manager_key", "oauth"):
+			for endpoint, payload in payloads.items():
+				with self.subTest(actor=actor, endpoint=endpoint):
+					self._assert_reauthentication_required(self._maintenance(actor, endpoint, payload))
+		frappe.db.rollback()
+		self.assertEqual(
+			get_decrypted_password("PLT AI API", api_name, "api_key", raise_exception=False),
+			self.fixture["credential"],
+		)
+		self.assertTrue(frappe.db.exists("PLT AI Usage Log", log))
+		self.assertFalse(
+			frappe.db.exists("PLT AI API", {"api_name": payloads["save_connection"]["api_name"]})
+		)
+
+	def test_sensitive_operations_need_a_fresh_strong_sign_in(self):
+		api_name = self.fixture["d6_clearable_api"]
+		max_age = step_up.SENSITIVE_OPERATIONS["platform_core.api.model.purge_usage"].max_age
+		sign_ins = {
+			"password only": {"acr": None},
+			"employee level": {"acr": helpers.EMPLOYEE_ACR},
+			"older than the limit": {"age": max_age + step_up.CLOCK_LEEWAY + 60},
+		}
+		for case, sign_in in sign_ins.items():
+			self._disabled_credential(api_name)
+			self._record_sign_in("system_manager", **sign_in)
+			for endpoint, payload in (
+				("purge_usage", {"dry_run": True}),
+				("clear_api_credential", {"api": api_name}),
+				("save_connection", self._connection_payload()),
+			):
+				with self.subTest(sign_in=case, endpoint=endpoint):
+					self._assert_reauthentication_required(
+						self._maintenance("system_manager", endpoint, payload)
+					)
+			frappe.db.rollback()
+			self.assertEqual(
+				get_decrypted_password("PLT AI API", api_name, "api_key", raise_exception=False),
+				self.fixture["credential"],
+			)
+
+	def test_system_manager_with_fresh_sign_in_purges_and_clears(self):
+		self._record_sign_in("system_manager")
+		api_name = self.fixture["d6_clearable_api"]
+		self._disabled_credential(api_name)
+		cleared = self._maintenance("system_manager", "clear_api_credential", {"api": api_name})
+		self.assertEqual(cleared.status_code, 200, cleared.text[:300])
+		frappe.db.rollback()
+		self.assertFalse(get_decrypted_password("PLT AI API", api_name, "api_key", raise_exception=False))
+		log = self._probe_log()
+		frappe.db.set_value(
+			"PLT AI Usage Log", log, {"attempted_at": add_days(now_datetime(), -366), "result": "success"}
+		)
+		frappe.db.commit()
+		preview = self._maintenance("system_manager", "purge_usage", {"dry_run": True})
+		self.assertEqual(preview.status_code, 200, preview.text[:300])
+		self.assertEqual(preview.json()["message"]["targets"], [log])
+		purged = self._maintenance(
+			"system_manager",
+			"purge_usage",
+			{"dry_run": False, "preview_token": preview.json()["message"]["preview_token"]},
+		)
+		self.assertEqual(purged.status_code, 200, purged.text[:300])
+		self.assertEqual(purged.json()["message"]["deleted"], 1)
+		frappe.db.rollback()
+		self.assertFalse(frappe.db.exists("PLT AI Usage Log", log))
+		audit = frappe.db.exists(
+			"Activity Log",
+			{"subject": "Model gateway usage logs purged", "user": self.fixture["users"]["system_manager"]},
+		)
+		if audit:
+			self.addCleanup(self._delete_activity_log, audit)
 
 	def test_ordinary_user_with_matching_role_can_complete(self):
 		count = len(self.fixture["attempts"])
@@ -524,9 +648,7 @@ class TestModelHTTP(unittest.TestCase):
 		api_name = self.fixture["d6_clearable_api"]
 
 		def request(actor):
-			frappe.db.set_value("PLT AI API", api_name, "enabled", 0)
-			set_encrypted_password("PLT AI API", api_name, self.fixture["credential"], "api_key")
-			frappe.db.commit()
+			self._disabled_credential(api_name)
 			return self._maintenance(actor, "clear_api_credential", {"api": api_name})
 
 		self._assert_d6_access("clear_api_credential", request)
