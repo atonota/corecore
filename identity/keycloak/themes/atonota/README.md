@@ -289,6 +289,8 @@ Bu özellikler konsolun menüsüne yeni satırlar ekler. Bu yüzden ayrı realm'
 
 Realm'i test başlarken `tests/helpers.ts` kurar. Kaynak `realm/theme-test-realm.json` dosyasıdır. Ek ayarlar `realm/theme-features.json` dosyasındadır. Kuruluşlar açık olunca Keycloak önce e-postayı, sonra parolayı ayrı ekranda ister.
 
+Playwright 4 işçiyle koşar. Temiz ortamda dört işçi realm'i aynı anda kurmak ister. Kurulumu yalnız bir işçi tamamlar. Keycloak öteki işçilere 409 ya da 500 yanıtı verir. Bu yüzden kurulum hata yanıtına bakmaz. Kurulum sonucu sunucuda arar. Sonuç henüz yoksa kurulum kısa süre bekler ve yeniden bakar.
+
 ## Testler
 
 Testler Playwright ile yazıldı. Tarayıcılar Chromium ve WebKit'tir. Firefox testi yoktur.
@@ -316,6 +318,7 @@ npx playwright test
 | `tests/delete-account.spec.ts` | Hesap silme bağlantısı: müşteri görür, çalışan görmez, adres ayardan gelir |
 | `tests/session-states.spec.ts` | Misafir, oturumlu kullanıcı ve sunucuda biten oturum: giriş, hesap konsolu ve silme bağlantısı doğru davranır |
 | `tests/dev-script.spec.ts` | Deneme betiği rastgele değerleri güvenle yazar. Üretim başarısızsa dolu ayar dosyası değişmez. |
+| `tests/features-realm.spec.ts` | İkinci deneme realm'inin kurulumu, aynı anda başlayan dört çağrıda hata vermez. Test kendi geçici realm'ini kurar ve sonunda siler. |
 | `tests/realm-settings.spec.ts` | Keycloak'ın silme eylemi yanlışlıkla açılsa da konsol onu sunmaz. Test bu yanlış ayarı ayrı bir realm'de kurar. Adı `theme-test-delete-action-on` olur. Asıl deneme realm'inin ayarını hiçbir test değiştirmez. |
 | `tests/security.spec.ts` | Güvenlik başlıkları, XSS denemeleri, tarayıcı deposu ve kaynak denetimi |
 | `tests/brand.spec.ts` | Marka adı değişkenden gelir: giriş, e-posta, hesap konsolu ve kaynak denetimi |
