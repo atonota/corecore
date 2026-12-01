@@ -1,0 +1,220 @@
+"""G-55 database server settings and the local binlog recovery drill."""
+
+import importlib.util
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+DEV = Path(__file__).resolve().parents[1]
+SETTINGS = DEV / "db_server_settings.json"
+SIZING = DEV / "worker_sizing.json"
+GIB = 1024 ** 3
+MIB = 1024 ** 2
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, DEV / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+db = load("db_server_settings")
+drill = load("binlog_drill")
+
+
+class BufferPoolTest(unittest.TestCase):
+    """G-55: innodb_buffer_pool_size is about 60-70 % of the server RAM."""
+
+    def test_three_ram_sizes_stay_between_60_and_70_percent(self):
+        for ram in (4 * GIB, 16 * GIB, 64 * GIB):
+            with self.subTest(ram_gib=ram // GIB):
+                size = db.buffer_pool_bytes(ram)
+                self.assertGreaterEqual(size, 0.60 * ram)
+                self.assertLessEqual(size, 0.70 * ram)
+                self.assertEqual(size % db.BUFFER_POOL_CHUNK, 0)
+
+    def test_known_values(self):
+        self.assertEqual(db.buffer_pool_bytes(16 * GIB), 10624 * MIB)
+        self.assertEqual(db.buffer_pool_bytes(4 * GIB), 2560 * MIB)
+
+    def test_odd_ram_size_rounds_into_the_range(self):
+        ram = 1536 * MIB
+        size = db.buffer_pool_bytes(ram)
+        self.assertGreaterEqual(size, 0.60 * ram)
+        self.assertLessEqual(size, 0.70 * ram)
+
+    def test_too_small_ram_is_refused(self):
+        with self.assertRaises(ValueError):
+            db.buffer_pool_bytes(256 * MIB)
+
+
+class ConnectionsTest(unittest.TestCase):
+    """G-55: max_connections >= sum(worker x thread) + background + margin."""
+
+    def test_limit_is_not_below_the_worker_total(self):
+        sizing = json.loads(SIZING.read_text(encoding="utf-8"))
+        group = sizing["release_group"]
+        for benches in (1, 3, 10):
+            with self.subTest(benches=benches):
+                workers = benches * (
+                    group["max_gunicorn_workers"] * group["gunicorn_threads_per_worker"]
+                    + group["max_background_workers"]
+                )
+                limit = db.max_connections(group, benches=benches, margin=0)
+                self.assertGreaterEqual(limit, workers)
+
+    def test_margin_is_added(self):
+        group = {"max_gunicorn_workers": 4, "gunicorn_threads_per_worker": 2,
+                 "max_background_workers": 3}
+        # 4 x 2 + 3 + 1 scheduler = 12 per bench.
+        self.assertEqual(db.max_connections(group, benches=2, margin=0), 24)
+        self.assertEqual(db.max_connections(group, benches=2, margin=30), 54)
+
+    def test_bad_input_is_refused(self):
+        group = {"max_gunicorn_workers": 4, "gunicorn_threads_per_worker": 2,
+                 "max_background_workers": 3}
+        for benches, margin in ((0, 10), (1, -1), (True, 10)):
+            with self.subTest(benches=benches, margin=margin), self.assertRaises(ValueError):
+                db.max_connections(group, benches=benches, margin=margin)
+
+
+class SettingsFileTest(unittest.TestCase):
+    def setUp(self):
+        self.settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        self.fields = self.settings["database_server"]
+
+    def test_audit_log_is_on_write_only_and_kept_365_days(self):
+        self.assertEqual(self.fields["is_database_audit_log_enabled"], 1)
+        self.assertEqual(self.fields["audit_log_retention_days"], 365)
+        events = self.settings["mariadb_system_variables"]["server_audit_events"]
+        self.assertEqual(set(events.split(",")), {"QUERY_DDL", "QUERY_DML_NO_SELECT"})
+
+    def test_performance_schema_physical_backup_and_binlog(self):
+        self.assertEqual(self.fields["is_performance_schema_enabled"], 1)
+        self.assertEqual(self.fields["enable_physical_backup"], 1)
+        self.assertEqual(self.fields["enable_binlog_indexing"], 1)
+        days = self.fields["binlog_retention_days"]
+        self.assertIsInstance(days, int)
+        self.assertGreaterEqual(days, 1)
+        self.assertEqual(self.fields["memory_allocator"], "jemalloc")
+
+    def test_no_secret_like_keys(self):
+        text = SETTINGS.read_text(encoding="utf-8").lower()
+        for word in ("password", "secret", "token", "key_id"):
+            self.assertNotIn(word, text)
+
+
+class RenderTest(unittest.TestCase):
+    def test_render_fills_calculated_variables(self):
+        out = db.render(ram_bytes=16 * GIB, benches=2)
+        variables = out["mariadb_system_variables"]
+        self.assertEqual(variables["innodb_buffer_pool_size"], str(10624 * MIB))
+        sizing = json.loads(SIZING.read_text(encoding="utf-8"))["release_group"]
+        margin = json.loads(SETTINGS.read_text(encoding="utf-8"))["connection_margin"]
+        self.assertEqual(variables["max_connections"],
+                         str(db.max_connections(sizing, benches=2, margin=margin)))
+        self.assertEqual(variables["tmp_table_size"], variables["max_heap_table_size"])
+        self.assertEqual(out["database_server"]["audit_log_retention_days"], 365)
+
+    def test_cli_prints_json(self):
+        result = subprocess.run(
+            [sys.executable, "-B", str(DEV / "db_server_settings.py"), "--ram-gib", "16",
+             "--benches", "1"],
+            capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = json.loads(result.stdout)
+        self.assertIn("innodb_buffer_pool_size", out["mariadb_system_variables"])
+
+    def test_cli_refuses_too_small_ram(self):
+        result = subprocess.run(
+            [sys.executable, "-B", str(DEV / "db_server_settings.py"), "--ram-gib", "0.25"],
+            capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 2)
+
+
+class FakeDocker:
+    """Records docker calls and answers the drill's queries."""
+
+    def __init__(self, fail_on=None, restored_rows=None):
+        self.calls = []
+        self.fail_on = fail_on
+        self.restored_rows = restored_rows
+
+    def __call__(self, args, stdin=None):
+        self.calls.append(list(args))
+        sql = stdin or ""
+        joined = " ".join(args)
+        if self.fail_on and self.fail_on in joined + sql:
+            raise drill.DrillError(f"fake failure at {self.fail_on}")
+        if "SHOW MASTER STATUS" in sql:
+            return "mysql-bin.000002\t900\n"
+        if "SHOW BINARY LOGS" in sql:
+            return "mysql-bin.000001\t300\nmysql-bin.000002\t900\n"
+        if "CHECKSUM TABLE" in sql:
+            rows = self.restored_rows if self.restored_rows is not None else 60
+            return f"{rows}\t12345\n"
+        if "head -c" in joined:
+            return "-- CHANGE MASTER TO MASTER_LOG_FILE='mysql-bin.000001', MASTER_LOG_POS=300;\n"
+        return ""
+
+
+class DrillTest(unittest.TestCase):
+    def test_container_is_isolated_and_always_removed(self):
+        docker = FakeDocker()
+        result = drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t1")
+        self.assertEqual(result["status"], "pass")
+        start = docker.calls[0]
+        self.assertEqual(start[:2], ["run", "-d"])
+        self.assertIn("--network=none", start)
+        self.assertIn("--log-bin=mysql-bin", start)
+        self.assertNotIn("-p", start)
+        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", "fs-binlog-drill-t1"])
+
+    def test_replay_stops_before_the_accident(self):
+        docker = FakeDocker()
+        drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t2")
+        replay = [c for c in docker.calls if any("mariadb-binlog" in part for part in c)]
+        self.assertEqual(len(replay), 1)
+        script = replay[0][-1]
+        self.assertIn("--start-position=300", script)
+        self.assertIn("--stop-position=900", script)
+        self.assertIn("mysql-bin.000001 mysql-bin.000002", script)
+
+    def test_checksum_mismatch_fails(self):
+        docker = FakeDocker()
+        original = docker.__call__
+        seen = []
+
+        def answer(args, stdin=None):
+            out = original(args, stdin)
+            if stdin and "CHECKSUM TABLE" in stdin:
+                seen.append(1)
+                if len(seen) > 1:
+                    return "60\t99999\n"
+            return out
+
+        result = drill.run_drill(answer, image="mariadb:test", name="fs-binlog-drill-t3")
+        self.assertEqual(result["status"], "fail")
+        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", "fs-binlog-drill-t3"])
+
+    def test_failure_still_removes_the_container(self):
+        docker = FakeDocker(fail_on="DROP DATABASE")
+        with self.assertRaises(drill.DrillError):
+            drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t4")
+        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", "fs-binlog-drill-t4"])
+
+    def test_only_drill_container_names_are_accepted(self):
+        with self.assertRaises(drill.DrillError):
+            drill.run_drill(FakeDocker(), image="mariadb:test", name="tenant-db")
+
+    def test_image_comes_from_the_local_stack(self):
+        image = drill.stack_image()
+        self.assertTrue(image.startswith("mariadb:"))
+        self.assertIn("@sha256:", image)
+
+
+if __name__ == "__main__":
+    unittest.main()
