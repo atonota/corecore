@@ -152,6 +152,17 @@ class NewTenantSiteLocaleTests(unittest.TestCase):
         self.assertEqual(self.system_settings["time_zone"], "Europe/Berlin")
         self.assertEqual(self.defaults["time_zone"], "Europe/Berlin")
 
+    def test_setup_stopped_before_site_files_keeps_the_first_choice(self):
+        # The new-site command can stop before site_config.json exists.
+        self.new_site.side_effect = [ConnectionError("database went away"), self.create_site_files]
+        with self.assertRaises(ConnectionError):
+            self.run_in_sites(time_zone="Europe/Berlin")
+        self.new_site.side_effect = self.create_site_files
+        self.run_in_sites()
+        self.assertEqual(self.new_site.call_count, 2)
+        self.assertEqual(self.system_settings["time_zone"], "Europe/Berlin")
+        self.assertEqual(self.defaults["time_zone"], "Europe/Berlin")
+
     def test_finished_site_is_not_changed_after_a_resumed_setup(self):
         self.frappe.connect.side_effect = [ConnectionError("database went away"), None, None]
         with self.assertRaises(ConnectionError):
