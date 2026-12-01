@@ -1032,11 +1032,13 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		row.reload()
 		self.assertEqual((application.employee_name, row.employee_name), ("Other Person", "Other Person"))
 
-	def insert_history(self, doc, changes, minute):
+	def insert_history(self, doc, changes, minute, ensure_ascii=True):
 		version = frappe.get_doc(
 			doctype="Version", ref_doctype=doc.doctype, docname=doc.name, owner="Administrator",
 			creation=f"2026-01-01 10:{minute:02d}:00",
-			data=json.dumps(changes if isinstance(changes, dict) else {"changed": changes}),
+			data=json.dumps(
+				changes if isinstance(changes, dict) else {"changed": changes}, ensure_ascii=ensure_ascii
+			),
 		)
 		version.db_insert()
 		return version
@@ -1047,7 +1049,8 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		for show_title in (1, 0):
 			with self.subTest(show_title=show_title):
 				issuer, subject, user = self.make_account()
-				moved, earlier = f"Synthetic Moved {subject}", f"Synthetic Earlier {subject}"
+				# Frappe stores the history as UTF-8 JSON. A quote in a Turkish name is escaped, the letters are not.
+				moved, earlier = f'Synthetic "Taşınan" {subject}', f"Synthetic Earlier {subject}"
 				current = frappe.get_doc(
 					doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
 					employee_name=moved,
@@ -1070,7 +1073,7 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 						["employee", title, "Other Person"],
 						["employee_name", title, "Other Person"],
 						["status", "Open", "Approved"],
-					], 2))
+					], 2, ensure_ascii=False))
 				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
 					self.delete_account(issuer, subject)
 				for version in versions:
