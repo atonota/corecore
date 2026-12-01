@@ -1134,16 +1134,20 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 	def test_account_deletion_keeps_the_link_title_history_of_a_namesake(self):
 		# AJA-4982 review: two employees share a title. A title in a history then names neither of them.
 		# The namesake holds the title now, held it before a later name change, or has it as record name.
-		for case in ("title", "earlier title", "record name"):
+		# In the last case the person's own record name is the namesake's title.
+		for case in ("title", "earlier title", "record name", "own record name"):
 			with self.subTest(case=case):
 				issuer, subject, user = self.make_account()
 				# The title is unique to this case, so employees of the other cases are not namesakes.
 				shared = f"Synthetic Same {subject}"
 				for name, owner, title in (
-					(f"{subject}-current", user, shared),
+					(
+						shared if case == "own record name" else f"{subject}-current", user,
+						"Synthetic Own" if case == "own record name" else shared,
+					),
 					(
 						shared if case == "record name" else f"{subject}-namesake", None,
-						shared if case == "title" else "Synthetic Renamed",
+						shared if case in ("title", "own record name") else "Synthetic Renamed",
 					),
 					(f"{subject}-other", None, "Other Person"),
 				):
