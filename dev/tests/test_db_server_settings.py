@@ -388,7 +388,7 @@ class DrillErrorPathTest(unittest.TestCase):
 
         return docker, answer
 
-    def run_main(self, docker, result):
+    def run_main(self, docker, result_file):
         def fake_cli(call, stdin=None, profile="factory"):
             return docker(call, stdin)
 
@@ -397,7 +397,7 @@ class DrillErrorPathTest(unittest.TestCase):
             mock.patch.object(drill, "stack_image", return_value="mariadb:test"),
             mock.patch("sys.stdout"),
         ):
-            return drill.main(["--result", str(result), "--profile", "factory"])
+            return drill.main(["--result", str(result_file), "--profile", "factory"])
 
     def test_empty_master_status_is_a_drill_error(self):
         docker, answer = self.empty_master_status()
@@ -408,10 +408,10 @@ class DrillErrorPathTest(unittest.TestCase):
     def test_empty_master_status_overwrites_an_old_pass(self):
         docker, answer = self.empty_master_status()
         with tempfile.TemporaryDirectory() as folder:
-            result = Path(folder) / "result.json"
-            result.write_text(json.dumps({"requirement": "G-55", "status": "pass"}), encoding="utf-8")
-            code = self.run_main(answer, result)
-            report = json.loads(result.read_text(encoding="utf-8"))
+            result_file = Path(folder) / "result_file.json"
+            result_file.write_text(json.dumps({"requirement": "G-55", "status": "pass"}), encoding="utf-8")
+            code = self.run_main(answer, result_file)
+            report = json.loads(result_file.read_text(encoding="utf-8"))
         self.assertEqual(code, 1)
         self.assertEqual(report["status"], "fail")
         self.assertIn("binary log position", report["error"])
@@ -421,10 +421,10 @@ class DrillErrorPathTest(unittest.TestCase):
             raise ValueError("unexpected answer")
 
         with tempfile.TemporaryDirectory() as folder:
-            result = Path(folder) / "result.json"
-            result.write_text(json.dumps({"requirement": "G-55", "status": "pass"}), encoding="utf-8")
-            code = self.run_main(docker, result)
-            report = json.loads(result.read_text(encoding="utf-8"))
+            result_file = Path(folder) / "result_file.json"
+            result_file.write_text(json.dumps({"requirement": "G-55", "status": "pass"}), encoding="utf-8")
+            code = self.run_main(docker, result_file)
+            report = json.loads(result_file.read_text(encoding="utf-8"))
         self.assertEqual(code, 1)
         self.assertEqual(report["status"], "fail")
         self.assertIn("unexpected answer", report["error"])
@@ -453,10 +453,10 @@ class DrillErrorPathTest(unittest.TestCase):
 
     def test_report_shows_both_errors_when_cleanup_fails(self):
         with tempfile.TemporaryDirectory() as folder:
-            result = Path(folder) / "result.json"
+            result_file = Path(folder) / "result_file.json"
             with mock.patch.object(drill, "READY_TRIES", 1):
-                code = self.run_main(self.cleanup_also_fails(), result)
-            report = json.loads(result.read_text(encoding="utf-8"))
+                code = self.run_main(self.cleanup_also_fails(), result_file)
+            report = json.loads(result_file.read_text(encoding="utf-8"))
         self.assertEqual(code, 1)
         self.assertEqual(report["status"], "fail")
         self.assertIn("fake exec failure", report["error"])
