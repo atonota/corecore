@@ -5,7 +5,7 @@ from functools import wraps
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from werkzeug.exceptions import ServiceUnavailable
+from werkzeug.exceptions import HTTPException, ServiceUnavailable
 
 from press_tr.api import rate_limit_namespace
 from press_tr.press_identity.customer import team_admin
@@ -22,7 +22,17 @@ def redact_email(endpoint):
 	def redacted(*args, **kwargs):
 		# Frappe writes form fields into error logs, rate limit errors too. The address stays out.
 		frappe.form_dict.pop("email", None)
-		return endpoint(*args, **kwargs)
+		try:
+			return endpoint(*args, **kwargs)
+		except Exception as error:
+			# Frappe also writes the variables of every frame into the Error Log, the address too.
+			if isinstance(error, HTTPException) or getattr(error, "http_status_code", 500) < 500:
+				# A refusal keeps its answer. Developer mode would record it, so the record is skipped.
+				error.skip_error_log = True
+				raise
+			# An unexpected error becomes a 503. Frappe answers it without a record.
+			frappe.logger("press_tr").warning("Trial request failed: %s", type(error).__name__)
+			raise ServiceUnavailable(_("Trial sign-up is not open yet.", context="press_tr")) from None
 
 	return redacted
 
