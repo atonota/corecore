@@ -19,7 +19,7 @@ import unittest
 
 from platform_core.tax_invoice import InvoiceBook, PurchaseBlockedError, purchase
 from platform_core.tax_quote import quote
-from platform_core.tests.test_tax_quote import LINE_A, LINE_B, RULES, SCHEMA, validate
+from platform_core.tests.test_tax_quote import COMPONENTS, LINE_A, LINE_B, RULES, SCHEMA, validate
 
 KEY = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
 ISSUED = datetime.date(2026, 11, 27)
@@ -41,17 +41,19 @@ def buy(book, rules, number="INV-TEST-0001", **extra):
 
 class TaxServiceDownTest(unittest.TestCase):
 	def test_quote_says_service_down_and_tax_is_not_zero(self):
-		result = quote([LINE_A, LINE_B], billing_country="ZZ", currency="EUR", discount="15.00", rules=None)
-		validate(result, SCHEMA)
-		for line in result["lines"]:
+		down_quote = quote(
+			[LINE_A, LINE_B], billing_country="ZZ", currency="EUR", discount="15.00", rules=None
+		)
+		validate(down_quote, SCHEMA)
+		for line in down_quote["lines"]:
 			self.assertEqual(line["tax_status"], "service_unavailable")
 			self.assertEqual(line["reason_code"], "TAX_SERVICE_UNAVAILABLE")
 			self.assertEqual(line["label_key_short"], "tax.status.service_unavailable.short")
 			self.assertIsNone(line["tax"])
 			self.assertIsNone(line["gross"])
-		self.assertIsNone(result["totals"]["tax"])
-		self.assertIsNone(result["totals"]["gross"])
-		self.assertNotIn('"0.00"', repr([line["tax"] for line in result["lines"]]))
+		self.assertIsNone(down_quote["totals"]["tax"])
+		self.assertIsNone(down_quote["totals"]["gross"])
+		self.assertNotIn('"0.00"', repr([line["tax"] for line in down_quote["lines"]]))
 
 	def test_purchase_does_not_finish_when_service_down(self):
 		book = InvoiceBook()
@@ -88,13 +90,13 @@ class TaxServiceDownTest(unittest.TestCase):
 
 	def test_purchase_works_when_service_is_up(self):
 		book = InvoiceBook()
-		result = buy(book, rules=RULES)
-		validate(result, SCHEMA)
-		self.assertEqual(result["operation"], "purchase")
-		self.assertEqual(result["idempotency_key"], KEY)
-		self.assertEqual(result["totals"]["gross"]["value"], "153.00")
-		self.assertEqual(result["invoice"]["invoice_number"], "INV-TEST-0001")
-		self.assertEqual(result["invoice"]["issued_on"], "2026-11-27")
+		receipt = buy(book, rules=RULES)
+		validate(receipt, SCHEMA)
+		self.assertEqual(receipt["operation"], "purchase")
+		self.assertEqual(receipt["idempotency_key"], KEY)
+		self.assertEqual(receipt["totals"]["gross"]["value"], "153.00")
+		self.assertEqual(receipt["invoice"]["invoice_number"], "INV-TEST-0001")
+		self.assertEqual(receipt["invoice"]["issued_on"], "2026-11-27")
 		self.assertEqual(len(book), 1)
 
 
@@ -113,7 +115,7 @@ class OldInvoiceTest(unittest.TestCase):
 		self.assertEqual([line["tax_rate"] for line in today["lines"]], ["25", "30"])
 
 		old = book.open("INV-TEST-0001")
-		validate(old, SCHEMA["$defs"]["invoiceSnapshot"])
+		validate(old, COMPONENTS["invoiceSnapshot"])
 		self.assertEqual(old["issued_on"], "2026-11-27")
 		self.assertEqual([line["tax_rate"] for line in old["lines"]], ["10", "20"])
 		self.assertEqual([line["tax"]["value"] for line in old["lines"]], ["9.00", "9.00"])
