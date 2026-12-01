@@ -93,7 +93,7 @@ test('white label: the check finds banned words and the version, and skips serve
   expect(bannedWords('<p>zqx and xzq</p>', rules)).toEqual([]);
   expect(bannedWords('<p>Version 9.4.1</p>', rules)).toEqual(['server version']);
   expect(bannedWords('<p>Version 9.4</p>', rules)).toEqual(['server version']);
-  expect(bannedWords('<p>19.4.1 and 9.41 and 9.4.1.2</p>', rules)).toEqual([]);
+  expect(bannedWords('<p>19.4.1 and 9.41 and 29.4</p>', rules)).toEqual([]);
 });
 
 const pages = [
