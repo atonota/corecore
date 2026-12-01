@@ -25,16 +25,16 @@ class DeliveryDenied(Exception):
 	"""The message was not sent. The text never includes credentials or message content."""
 
 
-def address_of(value):
-	return parseaddr(str(value or ""))[1].strip().lower()
+def address_of(header):
+	return parseaddr(str(header or ""))[1].strip().lower()
 
 
-def _flag(value):
-	if isinstance(value, bool):
-		return value
+def _flag(setting):
+	if isinstance(setting, bool):
+		return setting
 	try:
-		return int(value) == 1
-	except TypeError, ValueError:
+		return int(setting) == 1
+	except (TypeError, ValueError):
 		return False
 
 
@@ -45,7 +45,7 @@ def _check_transport(account):
 		raise DeliveryDenied("outgoing account must use STARTTLS on the submission port")
 	try:
 		port = int(account.get("smtp_port"))
-	except TypeError, ValueError:
+	except (TypeError, ValueError):
 		port = None
 	if port != SUBMISSION_PORT:
 		raise DeliveryDenied("outgoing account must use the submission port")
@@ -118,7 +118,7 @@ def deliver(*, site, sender, recipient, message, account, policy, reserve, timeo
 		connection.ehlo()
 		try:
 			connection.starttls(context=tls_context())
-		except ssl.SSLError, smtplib.SMTPException, OSError:
+		except (ssl.SSLError, smtplib.SMTPException, OSError):
 			raise DeliveryDenied("relay did not accept a verified TLS connection") from None
 		connection.ehlo()
 		if account.get("login_id"):

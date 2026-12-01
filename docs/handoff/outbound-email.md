@@ -51,26 +51,26 @@ Kiracı kendi gönderici adresini Frappe'nin “Email Account” kaydıyla tanı
 
 ## Üç kurulum adımı
 
-1. Hüseyin Cengiz e-posta sunucusunu hazırlar.
-   - Hüseyin Cengiz her DNS kaydının türünü, adını ve değerini yazar.
+1. DevOps mühendisi e-posta sunucusunu hazırlar.
+   - DevOps mühendisi her DNS kaydının türünü, adını ve değerini yazar.
    - Kayıtlar SPF, DKIM, DMARC ve PTR kayıtlarıdır.
    - Sunucu 587 portunda STARTTLS kullanır.
    - Sunucunun sertifikası geçerli olmalıdır.
    - Şifreler sunucudaki güvenli ayar alanında kalır. Şifreler bu nota ve Git'e yazılmaz.
 
-2. Asistan Hüseyin hazırlanan kayıtları GoDaddy'de girer.
-   - Asistan Hüseyin kayıtları Hüseyin Cengiz'in yazdığı türde, adda ve değerde girer.
-   - PTR kaydı GoDaddy'de değildir. PTR kaydını Hüseyin Cengiz sunucu sağlayıcısında girer.
+2. Alan adı sorumlusu hazırlanan kayıtları GoDaddy'de girer.
+   - Alan adı sorumlusu kayıtları DevOps mühendisinin yazdığı türde, adda ve değerde girer.
+   - PTR kaydı GoDaddy'de değildir. PTR kaydını DevOps mühendisi sunucu sağlayıcısında girer.
 
-3. Hüseyin Cengiz sonucu doğrular.
-   - Hüseyin Cengiz dört DNS denetiminin geçtiğini görür.
+3. DevOps mühendisi sonucu doğrular.
+   - DevOps mühendisi dört DNS denetiminin geçtiğini görür.
    - Sonra `outbound_email_policy` ayarını Press sitesine yazar.
    - Sonra bir deneme e-postası gönderir.
    - Doğrulama bitmeden `enabled` değeri `true` yapılmaz.
 
 ## Kabul için gereken kanıt
 
-Hüseyin Cengiz şu sonuçları kanıt dosyasına yazar:
+DevOps mühendisi şu sonuçları kanıt dosyasına yazar:
 
 - Gönderen alanının SPF, DKIM ve DMARC denetimleri geçer.
 - PTR kaydı gönderen sunucunun adresiyle eşleşir.

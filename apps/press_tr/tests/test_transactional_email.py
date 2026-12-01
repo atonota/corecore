@@ -124,10 +124,10 @@ class TransactionalEmailTest(unittest.TestCase):
 		self.assertIsNone(prepare("custom_tenant_notice", {}, translate=self.translate))
 
 	def test_untrusted_names_are_escaped_without_losing_data(self):
-		_, body = self.render(
+		body = self.render(
 			"invite_team_member",
 			{"invited_by": "<img src=x onerror=alert(1)>", "link": "https://panel.example.test/invite"},
-		)
+		)[1]
 		self.assertIn("&lt;img", body)
 		self.assertNotIn("<img", body)
 

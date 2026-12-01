@@ -4,6 +4,7 @@ The rules live in a module that does not import Frappe, so these tests run witho
 """
 
 import copy
+import secrets
 import ssl
 import sys
 import unittest
@@ -24,7 +25,7 @@ class DeliveryTest(unittest.TestCase):
 			"use_tls": 1,
 			"use_ssl_for_outgoing": 0,
 			"login_id": "synthetic-user",
-			"password": "synthetic-password",
+			"password": secrets.token_urlsafe(16),
 			"always_use_account_email_id_as_sender": 1,
 		}
 		self.policy = {
@@ -85,12 +86,12 @@ class DeliveryTest(unittest.TestCase):
 		)
 
 	def test_approval_cannot_be_reused_after_sender_or_relay_change(self):
-		for field, value in (
+		for field, changed in (
 			("email_id", "notice@other.example.test"),
 			("smtp_server", "other.example.test"),
 		):
 			with self.subTest(field=field):
-				account = {**self.account, field: value}
+				account = {**self.account, field: changed}
 				with self.assertRaises(DeliveryDenied):
 					self.send(account=account)
 		self.smtp.assert_not_called()
@@ -144,9 +145,9 @@ class DeliveryTest(unittest.TestCase):
 
 	def test_quota_store_failure_does_not_send(self):
 		self.reserve.side_effect = ConnectionError("synthetic credential in an error")
-		with self.assertRaisesRegex(DeliveryDenied, "quota") as result:
+		with self.assertRaisesRegex(DeliveryDenied, "quota") as denied:
 			self.send()
-		self.assertNotIn("credential", str(result.exception))
+		self.assertNotIn("credential", str(denied.exception))
 		self.smtp.assert_not_called()
 
 	def test_disabled_policy_blocks_without_external_calls(self):

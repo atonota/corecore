@@ -4,6 +4,7 @@ A small stand-in replaces `frappe`, so the test runs without a site. Values are 
 """
 
 import importlib
+import secrets
 import sys
 import types
 import unittest
@@ -50,7 +51,7 @@ class FakeAccount:
 	login_id_is_different = 0
 	no_smtp_authentication = 0
 	always_use_account_email_id_as_sender = 1
-	_password = "synthetic-password"
+	_password = secrets.token_urlsafe(16)
 
 
 class HooksTest(unittest.TestCase):
@@ -77,7 +78,7 @@ class HooksTest(unittest.TestCase):
 		self.assertEqual(kwargs["sender"], "notice@tenant.example.test")
 		self.assertEqual(kwargs["policy"], policy)
 		self.assertEqual(kwargs["account"]["login_id"], "notice@tenant.example.test")
-		self.assertEqual(kwargs["account"]["password"], "synthetic-password")
+		self.assertEqual(kwargs["account"]["password"], FakeAccount._password)
 		self.assertEqual(kwargs["account"]["smtp_port"], 587)
 
 	def test_missing_policy_denies_delivery(self):
@@ -98,7 +99,7 @@ class HooksTest(unittest.TestCase):
 	def test_daily_quota_counter_is_per_site_and_stops_after_the_limit(self):
 		frappe = fake_frappe()
 		hooks = self.load(frappe)
-		results = [hooks.reserve_daily(site="tenant-a", plan="p", limit=2) for _ in range(3)]
+		results = [hooks.reserve_daily(site="tenant-a", plan="p", limit=2) for attempt in range(3)]
 		self.assertEqual(results, [True, True, False])
 		(key,) = frappe.cache.values
 		self.assertTrue(key.startswith(b"db-a|outbound_email_daily:"))

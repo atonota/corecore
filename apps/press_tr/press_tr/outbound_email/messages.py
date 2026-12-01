@@ -43,8 +43,8 @@ PRESS_SUBJECTS = (
 )
 
 
-def _empty(value):
-	return value is None or (isinstance(value, (str, list, tuple, dict)) and not value)
+def _empty(argument):
+	return argument is None or (isinstance(argument, (str, list, tuple, dict)) and not argument)
 
 
 def check_link(url):
@@ -62,7 +62,7 @@ def prepare(template, args, translate):
 	"""Return the template, Turkish subject and checked arguments, or None for a kind outside G-17."""
 	if template not in KINDS:
 		return None
-	_, required, links = KINDS[template]
+	required, links = KINDS[template][1:]
 	args = dict(args or {})
 	missing = [name for name in required if _empty(args.get(name))]
 	if missing:
