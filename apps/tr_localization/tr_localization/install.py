@@ -72,7 +72,12 @@ def install_identity_permissions() -> None:
     for role in roles:
         # Frappe requires the same role at level zero before allowing level one.
         # An existing level zero rule is the administrator's decision and is never widened.
-        if not any(p.role == role and p.permlevel == 0 and not p.if_owner for p in permissions):
+        general_rules = [p for p in permissions if p.role == role and p.permlevel == 0]
+        if general_rules and all(p.if_owner for p in general_rules):
+            # An owner-only role must not receive access to every address.
+            missing.append(role)
+            continue
+        if not general_rules:
             add_permission("Address", role, permlevel=0)
         general = frappe.get_doc(
             "Custom DocPerm", {"parent": "Address", "role": role, "permlevel": 0, "if_owner": 0}
@@ -90,7 +95,7 @@ def install_identity_permissions() -> None:
             identity.save()
     if missing:
         message = _(
-            "Address level 0 read and write permission is missing for: {0}. Installation does not widen level 0 permissions. These roles cannot edit the identity number until an administrator grants level 0 write permission on Address."  # noqa: E501
+            "Address level 0 read and write permission for all addresses is missing for: {0}. Installation does not widen level 0 permissions. These roles cannot edit the identity number until an administrator grants this permission on Address."  # noqa: E501
         ).format(", ".join(missing))
         frappe.log_error(title=_("Turkish localization: identity field permission"), message=message)
         print(message)

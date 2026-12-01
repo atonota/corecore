@@ -86,6 +86,17 @@ class AddressPermissionTest(FrappeFixture):
         self.assertIn("Accounts Manager", reported)
         self.assertIn("level 0", reported)
 
+    def test_owner_only_level_zero_is_not_widened_and_is_reported(self):
+        owned = Document(role="Accounts Manager", permlevel=0, read=1, write=1, if_owner=1)
+        self.permissions.append(owned)
+        original = [dict(p) for p in self.permissions]
+        self.load("install").install_address_fields()
+        accounts = [dict(p) for p in self.permissions if p.role == "Accounts Manager"]
+        self.assertEqual(accounts, [dict(owned)])
+        self.assertEqual(self.permissions[: len(original)], original)
+        reported = " ".join(str(call) for call in self.frappe.log_error.call_args_list)
+        self.assertIn("Accounts Manager", reported)
+
     def test_writable_level_zero_is_not_reported(self):
         self.permissions.append(Document(role="Accounts Manager", permlevel=0, read=1, write=1, if_owner=0))
         self.load("install").install_address_fields()
