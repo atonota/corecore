@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kapı 4b: compare the shared agent rule folder with docs/standards (AJA-1344, AJA-1561).
+"""Gate 4b: compare the shared agent rule folder with docs/standards (AJA-1344, AJA-1561).
 
 docs/standards/ is the single source of truth. docs/standards/kopyalar.json
 maps each rule file to its copy in the shared folder and lists the files that are

@@ -1,4 +1,4 @@
-"""Tests for scripts/standards-copy-check.py (Kapı 4b, AJA-1344, AJA-1561).
+"""Tests for scripts/standards-copy-check.py (Gate 4b, AJA-1344, AJA-1561).
 
 Each test builds a throwaway repository and a throwaway shared folder in a
 temporary directory, then calls the gate's main() in this process. The
