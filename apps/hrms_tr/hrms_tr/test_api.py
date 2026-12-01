@@ -1142,6 +1142,55 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				version.reload()
 				self.assertEqual(json.loads(version.data)["changed"], changes)
 
+	def test_account_deletions_in_any_order_clean_a_record_that_moved_twice(self):
+		# AJA-4982 review: the record went from the first person to the second, then to a third employee.
+		# The second person is deleted first. The link history must still lead to the first person.
+		accounts = [self.make_account() for _ in range(2)]
+		titles = [f"Synthetic First {accounts[0][1]}", f"Synthetic Second {accounts[1][1]}", "Other Third"]
+		for (_issuer, subject, user), title in zip(accounts, titles, strict=False):
+			frappe.get_doc(
+				doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic",
+				employee_name=title,
+			).db_insert()
+		subject = accounts[0][1]
+		third = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-third", first_name="Other", employee_name=titles[2]
+		)
+		third.db_insert()
+		parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
+		parent.db_insert()
+		row = parent.append("employees", {"employee": third.name, "employee_name": "Other Fixed"})
+		row.db_insert()
+		application = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-leave", employee=third.name,
+			employee_name="Other Fixed",
+		)
+		application.db_insert()
+		third_fix = ["employee_name", titles[2], "Other Fixed"]
+		cases = (
+			([["employee_name", "Synthetic Old", titles[0]]], []),
+			([["employee", titles[0], titles[1]], ["employee_name", titles[0], titles[1]]],
+				[["employee", "[REDACTED]", "[REDACTED]"]]),
+			([["employee", titles[1], titles[2]], ["employee_name", titles[1], titles[2]]],
+				[["employee", "[REDACTED]", titles[2]]]),
+			([third_fix], [third_fix]),
+		)
+		versions = []
+		for minute, (changes, expected) in enumerate(cases, start=1):
+			versions.append((self.insert_history(application, changes, minute), "changed", expected))
+			versions.append((
+				self.insert_history(parent, {"row_changed": [["employees", 0, row.name, changes]]}, minute),
+				"row_changed",
+				[["employees", 0, row.name, expected]] if expected else [],
+			))
+		with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", 1):
+			for issuer, account_subject, _user in reversed(accounts):
+				self.delete_account(issuer, account_subject)
+		for version, key, expected in versions:
+			version.reload()
+			self.assertEqual(json.loads(version.data)[key], expected)
+			self.assertNotIn("Synthetic", version.data)
+
 	def test_account_deletion_keeps_the_child_row_history_of_the_next_employee(self):
 		# AJA-4982 review: a child row moved to another employee. Only the person's time on the row is cleaned.
 		for show_title in (0, 1):
