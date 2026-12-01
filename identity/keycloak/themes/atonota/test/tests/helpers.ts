@@ -501,35 +501,35 @@ type FeaturesFile = {
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as T;
 
 /** Finds an organization of the features realm by its alias. The search parameter of the API matches names, not aliases. */
-async function findOrganization(alias: string): Promise<{ id: string } | undefined> {
-  const all = (await (await admin('/organizations?first=0&max=100&briefRepresentation=true', {}, FEATURES_REALM)).json()) as { id: string; alias: string }[];
+async function findOrganization(alias: string, realm = FEATURES_REALM): Promise<{ id: string } | undefined> {
+  const all = (await (await admin('/organizations?first=0&max=100&briefRepresentation=true', {}, realm)).json()) as { id: string; alias: string }[];
   return all.find((item) => item.alias === alias);
 }
 
 /** Creates the features realm from the test realm file and realm/theme-features.json when it does not exist yet. */
-export async function ensureFeaturesRealm(): Promise<void> {
+export async function ensureFeaturesRealm(realm = FEATURES_REALM): Promise<void> {
   const features = readJson<FeaturesFile>('../realm/theme-features.json');
-  if (!(await admin('', {}, FEATURES_REALM)).ok) {
+  if (!(await admin('', {}, realm)).ok) {
     const base = readJson<Record<string, unknown>>('../realm/theme-test-realm.json');
     const created = await fetch(`${KC}/admin/realms`, {
       method: 'POST',
       headers: { authorization: `Bearer ${await adminToken()}`, 'content-type': 'application/json' },
       // Keycloak replaces ${...} placeholders only when it imports a realm file at start. This realm is created
       // through the API, so the brand name is filled in here.
-      body: JSON.stringify({ ...base, ...features.realm, realm: FEATURES_REALM, displayName: BRAND }),
+      body: JSON.stringify({ ...base, ...features.realm, realm, displayName: BRAND }),
     });
     // Another worker may have created the realm a moment ago. That answers 409.
-    if (!created.ok && created.status !== 409) throw new Error(`Could not create ${FEATURES_REALM}: ${created.status} ${await created.text()}`);
+    if (!created.ok && created.status !== 409) throw new Error(`Could not create ${realm}: ${created.status} ${await created.text()}`);
   }
   for (const organization of features.organizations) {
-    if (await findOrganization(organization.alias)) continue;
-    const res = await admin('/organizations', { method: 'POST', body: organization }, FEATURES_REALM);
+    if (await findOrganization(organization.alias, realm)) continue;
+    const res = await admin('/organizations', { method: 'POST', body: organization }, realm);
     if (!res.ok && res.status !== 409) throw new Error(`Could not create the organization: ${res.status} ${await res.text()}`);
   }
-  const profile = (await (await admin('/users/profile', {}, FEATURES_REALM)).json()) as { attributes: { name: string }[] };
+  const profile = (await (await admin('/users/profile', {}, realm)).json()) as { attributes: { name: string }[] };
   const missing = features.userProfileAttributes.filter((attribute) => !profile.attributes.some((item) => item.name === attribute.name));
   if (missing.length > 0) {
-    const res = await admin('/users/profile', { method: 'PUT', body: { ...profile, attributes: [...profile.attributes, ...missing] } }, FEATURES_REALM);
+    const res = await admin('/users/profile', { method: 'PUT', body: { ...profile, attributes: [...profile.attributes, ...missing] } }, realm);
     if (!res.ok) throw new Error(`Could not update the user profile: ${res.status} ${await res.text()}`);
   }
 }
