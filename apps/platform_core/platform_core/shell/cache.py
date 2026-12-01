@@ -1,6 +1,5 @@
 """Site-local permission generations and the per-user shell bootstrap cache."""
 
-import pickle
 import re
 from contextlib import suppress
 from uuid import uuid4
@@ -42,7 +41,13 @@ def clear_cache() -> None:
 
 
 def bootstrap_generation(user: str) -> str | None:
-	return frappe.cache.get_value(_BOOTSTRAP_GENERATION_KEY, user=user, expires=True, use_local_cache=False)
+	# Read Redis directly to bypass Frappe's request-local cache and value serialization.
+	key = frappe.cache.make_key(_BOOTSTRAP_GENERATION_KEY, user=user)
+	with suppress(RedisConnectionError):
+		value = frappe.cache.get(key)
+		if value is not None and re.fullmatch(rb"[0-9a-f]{32}", value):
+			return value.decode("ascii")
+	return None
 
 
 def initialize_bootstrap_generation(user: str) -> str | None:
@@ -50,16 +55,16 @@ def initialize_bootstrap_generation(user: str) -> str | None:
 	generation = uuid4().hex
 	key = frappe.cache.make_key(_BOOTSTRAP_GENERATION_KEY, user=user)
 	with suppress(RedisConnectionError):
-		if frappe.cache.set(key, pickle.dumps(generation), ex=_BOOTSTRAP_GENERATION_SECONDS, nx=True):
+		if frappe.cache.set(key, generation, ex=_BOOTSTRAP_GENERATION_SECONDS, nx=True):
 			return generation
 	return None
 
 
 def bump_bootstrap_generation(user: str) -> str:
 	generation = uuid4().hex
-	frappe.cache.set_value(
-		_BOOTSTRAP_GENERATION_KEY, generation, user=user, expires_in_sec=_BOOTSTRAP_GENERATION_SECONDS
-	)
+	key = frappe.cache.make_key(_BOOTSTRAP_GENERATION_KEY, user=user)
+	with suppress(RedisConnectionError):
+		frappe.cache.set(key, generation, ex=_BOOTSTRAP_GENERATION_SECONDS)
 	return generation
 
 

@@ -9,6 +9,7 @@ from platform_core.shell import bootstrap
 from platform_core.shell.bootstrap import SidebarContext, get_bootstrap
 from platform_core.shell.cache import (
 	bootstrap_generation,
+	bump_bootstrap_generation,
 	bump_permission_version,
 	forget_user_bootstrap,
 	initialize_bootstrap_generation,
@@ -68,9 +69,7 @@ class TestBootstrapCache(IntegrationTestCase):
 
 		def other_worker_logout():
 			key = frappe.cache.make_key(BOOTSTRAP_GENERATION_KEY, user=user)
-			old_generation = frappe.cache.get_value(
-				BOOTSTRAP_GENERATION_KEY, user=user, expires=True, use_local_cache=False
-			)
+			old_generation = bootstrap_generation(user)
 			forget_user_bootstrap(user)
 			# Another worker shares Redis but cannot replace this request's local value.
 			frappe.local.cache[key] = old_generation
@@ -89,8 +88,18 @@ class TestBootstrapCache(IntegrationTestCase):
 		self.addCleanup(frappe.cache.delete_value, BOOTSTRAP_GENERATION_KEY, user=user)
 		generation = initialize_bootstrap_generation(user)
 		self.assertIsNotNone(generation)
+		key = frappe.cache.make_key(BOOTSTRAP_GENERATION_KEY, user=user)
+		self.assertEqual(frappe.cache.get(key), generation.encode("ascii"))
 		self.assertEqual(bootstrap_generation(user), generation)
 		self.assertIsNone(initialize_bootstrap_generation(user))
+		self.assertEqual(bootstrap_generation(user), generation)
+
+	def test_generation_bump_stores_plain_text(self):
+		user = frappe.session.user
+		self.addCleanup(frappe.cache.delete_value, BOOTSTRAP_GENERATION_KEY, user=user)
+		generation = bump_bootstrap_generation(user)
+		key = frappe.cache.make_key(BOOTSTRAP_GENERATION_KEY, user=user)
+		self.assertEqual(frappe.cache.get(key), generation.encode("ascii"))
 		self.assertEqual(bootstrap_generation(user), generation)
 
 	def test_bootstrap_cache_hit_skips_build(self):
