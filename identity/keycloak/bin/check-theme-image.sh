@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # AJA-4522: builds the "prod" image and proves that the theme archive is inside it and that no
-# build tool is. Colima or Docker Engine must run. Usage: bin/check-theme-image.sh [image-tag]
+# build tool is. It also runs "npm audit" for the theme on every run; that step needs the network.
+# Colima or Docker Engine must run. Usage: bin/check-theme-image.sh [image-tag]
 # Docker context: DOCKER_CONTEXT if set; "default" under CI; else the Colima profile from
 # FS_COLIMA_PROFILE (factory -> colima-factory, default -> colima), like dev/bin/compose.
 set -euo pipefail
@@ -23,6 +24,11 @@ JAR=keycloak-theme-atonota.jar
 WORK="$(mktemp -d)"
 CONTAINER=""
 trap '[ -z "$CONTAINER" ] || docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
+# The dependency audit runs in a container, not in a build step: a cached layer would skip it and
+# an advisory published after the last build would go unseen. Any non-zero exit stops the script.
+docker build --target theme-build --iidfile "$WORK/theme-image-id" .
+THEME_IMAGE="$(cat "$WORK/theme-image-id")"
+docker run --rm --entrypoint npm "$THEME_IMAGE" run audit
 # Every later step uses the image ID of this build. A shared tag could move under a parallel run.
 docker build --target prod -t "$TAG" --iidfile "$WORK/image-id" .
 IMAGE="$(cat "$WORK/image-id")"
@@ -47,4 +53,4 @@ for tool in mvn javac node npm npx; do
     *) echo "Could not check for $tool in the final image (exit code $code)." >&2; exit 1 ;;
   esac
 done
-echo "ok: archive present, no build tool in the final image"
+echo "ok: audit clean, archive present, no build tool in the final image"

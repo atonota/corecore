@@ -52,7 +52,9 @@ COPY keycloakify/package.json keycloakify/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY keycloakify/ ./
 # The archive is built. The Java class test (G-152) reads it and can stop the build.
-RUN npm run build-keycloak-theme && npm test && npm run audit
+# No dependency scan here: this step is a cached layer, so the scan would not run again while the
+# theme files stay the same. bin/check-theme-image.sh runs it in a container on every check.
+RUN npm run build-keycloak-theme && npm test
 
 # The account theme selects this provider. Compile it with the same Keycloak jars the server uses.
 FROM ${MAVEN_IMAGE} AS account-provider-build

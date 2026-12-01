@@ -70,7 +70,7 @@ class ThemeImageFileTest(unittest.TestCase):
         # newly published advisory would go unseen. The check script runs the audit in a container.
         steps = [line for line in DOCKERFILE.replace("\\\n", " ").splitlines() if not line.lstrip().startswith("#")]
         for step in steps:
-            self.assertNotRegex(step, r"\baudit\b")
+            self.assertNotRegex(step, r"npm (run )?audit\b")
 
     def test_archive_enters_the_image_at_build_time(self):
         self.assertRegex(
