@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import copy
 import datetime
+import threading
 import unittest
 
 from platform_core.tax_invoice import InvoiceBook, PurchaseBlockedError, purchase
@@ -88,6 +89,19 @@ class TaxServiceDownTest(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			buy(InvoiceBook(), rules=RULES, idempotency_key=None)
 
+	def test_idempotency_key_with_trailing_newline_is_refused(self):
+		book = InvoiceBook()
+		with self.assertRaises(ValueError):
+			buy(book, rules=RULES, idempotency_key=OPERATION_ID + "\n")
+		self.assertEqual(len(book), 0)
+
+	def test_invoice_number_must_be_text(self):
+		book = InvoiceBook()
+		for bad_number in (123, "", None):
+			with self.subTest(invoice_number=bad_number), self.assertRaises(ValueError):
+				buy(book, rules=RULES, number=bad_number)
+		self.assertEqual(len(book), 0)
+
 	def test_purchase_works_when_service_is_up(self):
 		book = InvoiceBook()
 		receipt = buy(book, rules=RULES)
@@ -148,6 +162,41 @@ class OldInvoiceTest(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			buy(book, rules=new_rules)
 		self.assertEqual(book.open("INV-TEST-0001")["lines"][0]["tax_rate"], "10")
+
+	def test_two_calls_at_once_cannot_both_issue_one_number(self):
+		# The first lookup waits inside the book, so a second call arrives before the first write.
+		first_lookup_started = threading.Event()
+		first_lookup_may_end = threading.Event()
+
+		class SlowFirstLookup(dict):
+			def get(self, *args):
+				if not first_lookup_started.is_set():
+					first_lookup_started.set()
+					first_lookup_may_end.wait(5)
+				return super().get(*args)
+
+		book = InvoiceBook()
+		book._frozen = SlowFirstLookup()
+		refused = []
+
+		def issue(gross):
+			try:
+				book.issue({"invoice_number": "INV-TEST-0001", "gross": gross})
+			except ValueError:
+				refused.append(gross)
+
+		first = threading.Thread(target=issue, args=("153.00",))
+		second = threading.Thread(target=issue, args=("999.00",))
+		first.start()
+		self.assertTrue(first_lookup_started.wait(5))
+		second.start()
+		second.join(0.3)
+		first_lookup_may_end.set()
+		first.join(5)
+		second.join(5)
+
+		self.assertEqual(refused, ["999.00"])
+		self.assertEqual(book.open("INV-TEST-0001")["gross"], "153.00")
 
 
 if __name__ == "__main__":
