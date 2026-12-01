@@ -887,7 +887,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
 					self.delete_account(issuer, subject)
 				version.reload()
-				self.assertEqual(json.loads(version.data)["changed"], [] if show_title else [change])
+				# The link change stays and loses the person's side. The earlier holder is another employee.
+				cleaned = [["employee", "Synthetic Old", "[REDACTED]"]] if show_title else [change]
+				self.assertEqual(json.loads(version.data)["changed"], cleaned)
 
 	def test_account_deletion_skips_absent_hook_schema(self):
 		issuer, subject, user = self.make_account()
@@ -1065,7 +1067,10 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		for version in versions:
 			version.reload()
 			self.assertNotIn("Synthetic", version.data)
-			self.assertEqual(json.loads(version.data)["changed"], [["status", "Open", "Approved"]])
+			self.assertEqual(
+				json.loads(version.data)["changed"],
+				[["employee", "[REDACTED]", "Other Person"], ["status", "Open", "Approved"]],
+			)
 
 	def test_account_deletion_keeps_the_name_history_of_the_next_employee(self):
 		# AJA-4982 finding 2: only the entries from the person's time on the record lose the copied name.
@@ -1145,7 +1150,7 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 	def test_account_deletions_in_any_order_clean_a_record_that_moved_twice(self):
 		# AJA-4982 review: the record went from the first person to the second, then to a third employee.
 		# The second person is deleted first. The link history must still lead to the first person.
-		accounts = [self.make_account() for _ in range(2)]
+		accounts = [self.make_account(), self.make_account()]
 		titles = [f"Synthetic First {accounts[0][1]}", f"Synthetic Second {accounts[1][1]}", "Other Third"]
 		for (_issuer, subject, user), title in zip(accounts, titles, strict=False):
 			frappe.get_doc(
@@ -1183,8 +1188,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				"row_changed",
 				[["employees", 0, row.name, expected]] if expected else [],
 			))
-		with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", 1):
-			for issuer, account_subject, _user in reversed(accounts):
+		for issuer, account_subject, _user in reversed(accounts):
+			# A deletion renews the cached Employee type, so each deletion sets the option again.
+			with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", 1):
 				self.delete_account(issuer, account_subject)
 		for version, key, expected in versions:
 			version.reload()
@@ -1214,7 +1220,10 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				other_fix = ["employee_name", "Other Person", "Other Fixed"]
 				cases = (
 					([["employee_name", "Synthetic Old", "Synthetic Moved"], ["idx", 1, 2]], 1, [["idx", 1, 2]]),
-					([move, ["employee_name", "Synthetic Moved", "Other Person"]], 2, [] if show_title else [move]),
+					(
+						[move, ["employee_name", "Synthetic Moved", "Other Person"]], 2,
+						[["employee", "[REDACTED]", "Other Person"]] if show_title else [move],
+					),
 					([other_fix], 3, [other_fix]),
 				)
 				versions = [

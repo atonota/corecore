@@ -603,6 +603,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Sistem geçmişi bugünkü bağlantıyla sınırlamaz. Örneğin çalışanı X'ten Y'ye geçen kaydın geçmişinde X'in adı temizlenir. Tablodan silinmiş satırın üst kaydı da temizlenir. Bu kural 29 Kasım 2026 Pazar günü AJA-3150 ile eklendi.
   - Sistem satırları sayfa sayfa yazar. Bir sayfada 500 satır vardır. Değer satıra göre değişmiyorsa sayfa tek komutla yazılır.
   - Çalışan bağlantısı başlığı gösteriyorsa iş kaydının geçmişindeki çalışan alanı da temizlenir. Başlık gösterilmiyorsa bu alan kalır.
+  - Sistem çalışan alanının değişiklik satırını silmez. Sistem yalnız silinen kişinin tarafına `[REDACTED]` yazar. Öteki çalışanın tarafı kalır. Böylece sonraki bir hesap silme, kaydın eskiden kime bağlı olduğunu yine bulur. Bu kural 1 Aralık 2026 Salı günü AJA-4982 ile eklendi.
   - Başlık gösterilirken geçmiş, çalışanın kayıt kimliğini değil görünen adını taşır. Sistem bu durumda geçmişi çalışanın bugünkü ve eski adlarıyla arar. Eski adlar çalışan kaydının kendi geçmişinden okunur. Bu kural 1 Aralık 2026 Salı günü AJA-4982 ile eklendi.
   - İş kaydı başka çalışana geçtiyse sistem yalnız silinen kişinin dönemindeki ad değişikliklerini temizler. Örneğin kayıt X'ten Y'ye geçer ve Y'nin adı sonra düzeltilir. X silinince Y'nin ad düzeltmesi geçmişte kalır. Bu kural 1 Aralık 2026 Salı günü AJA-4982 ile eklendi.
   - Aynı dönem kuralı alt tablo satırlarında da geçerlidir. Örneğin bordro satırı X'ten Y'ye geçer. X silinince Y'nin o satırdaki ad düzeltmesi geçmişte kalır.

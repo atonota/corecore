@@ -617,15 +617,43 @@ def _redact_link_history(
 		bound = docname in linked
 		for row in rows:
 			history, changes = _history_changes(row)
-			bound_before = bound
-			for change in changes:
-				if change[0] == link_field:
-					bound_before = isinstance(change[1], str) and change[1] in person
-			kept = [change for change in changes if change[0] not in fields]
-			if (bound or bound_before) and kept != changes:
+			bound_before, bound = _link_sides(changes, link_field, person, bound)
+			kept = _without_person(changes, link_field, fields, bound_before, bound)
+			if kept != changes:
 				history["changed"] = kept
 				frappe.db.set_value("Version", row.name, "data", json.dumps(history), update_modified=False)
 			bound = bound_before
+
+
+def _link_sides(changes: list, link_field: str, person: set[str], bound: bool) -> tuple[bool, bool]:
+	"""Whether the link points to the person before and after an entry. `bound` is the state after it."""
+	bound_before = bound
+	for change in changes:
+		if isinstance(change, list) and len(change) == 3 and change[0] == link_field:
+			bound_before = isinstance(change[1], str) and change[1] in person
+			bound = bound or (isinstance(change[2], str) and change[2] in person)
+	return bound_before, bound
+
+
+def _without_person(
+	changes: list, link_field: str, fields: set[str], bound_before: bool, bound: bool
+) -> list:
+	"""The changes of an entry without `fields`, when the link points to the person before or after it.
+
+	A selected link change stays and loses only the person's side. The other side still tells a later
+	deletion who held the record.
+	"""
+	if not (bound_before or bound):
+		return changes
+	kept = []
+	for change in changes:
+		if change[0] == link_field and link_field in fields:
+			kept.append(
+				[link_field, REDACTED if bound_before else change[1], REDACTED if bound else change[2]]
+			)
+		elif change[0] not in fields:
+			kept.append(change)
+	return kept
 
 
 def _redact_child_link_history(
@@ -649,10 +677,13 @@ def _redact_child_link_history(
 			history, _changes = _history_changes(row)
 			changed_rows = _person_rows_in_entry(history, tables, link_field, person, bound)
 
-			def bound_row(row_name, child, changed_rows=changed_rows):
-				if child is None:
-					return row_name in changed_rows
-				return isinstance(child.get(link_field), str) and child[link_field] in person
+			def bound_row(_row_name, child):
+				# Changed rows are handled below: their link change stays without the person's side.
+				return (
+					child is not None
+					and isinstance(child.get(link_field), str)
+					and child[link_field] in person
+				)
 
 			cleaned = _clean_child_history(history, child_fields, bound_row)
 			if cleaned is None:
@@ -661,17 +692,26 @@ def _redact_child_link_history(
 						"Repair Version record {0} before account deletion.", context="platform_core.identity"
 					).format(row.name)
 				)
+			if "row_changed" in cleaned:
+				entries = [
+					[*entry[:3], _without_person(entry[3], link_field, fields, *changed_rows[entry[2]])]
+					if entry[0] in tables and entry[2] in changed_rows
+					else entry
+					for entry in cleaned["row_changed"]
+				]
+				cleaned["row_changed"] = [entry for entry in entries if entry[3]]
 			if cleaned != history:
 				frappe.db.set_value("Version", row.name, "data", json.dumps(cleaned), update_modified=False)
 
 
 def _person_rows_in_entry(
 	history: dict, tables: set[str], link_field: str, person: set[str], bound: dict[str, bool]
-) -> set[str]:
+) -> dict[str, tuple[bool, bool]]:
 	"""Rows whose `row_changed` part of this entry belongs to the person. Other shapes are skipped here.
 
-	`bound` tells which rows link to the person after the entry. It leaves with the state before the
-	entry: a removed row has the link it shows, and a changed link has its old side.
+	Each row comes with whether its link points to the person before and after the entry. `bound` tells
+	which rows link to the person after the entry. It leaves with the state before the entry: a removed
+	row has the link it shows, and a changed link has its old side.
 	"""
 	for entry in history.get("removed") or ():
 		if (
@@ -683,7 +723,7 @@ def _person_rows_in_entry(
 		):
 			link = entry[1].get(link_field)
 			bound[entry[1]["name"]] = isinstance(link, str) and link in person
-	changed_rows = set()
+	changed_rows = {}
 	for entry in history.get("row_changed") or ():
 		if not (
 			isinstance(entry, list)
@@ -693,13 +733,9 @@ def _person_rows_in_entry(
 			and isinstance(entry[3], list)
 		):
 			continue
-		bound_after = bound.get(entry[2], False)
-		bound_before = bound_after
-		for change in entry[3]:
-			if isinstance(change, list) and len(change) == 3 and change[0] == link_field:
-				bound_before = isinstance(change[1], str) and change[1] in person
+		bound_before, bound_after = _link_sides(entry[3], link_field, person, bound.get(entry[2], False))
 		if bound_after or bound_before:
-			changed_rows.add(entry[2])
+			changed_rows[entry[2]] = (bound_before, bound_after)
 		bound[entry[2]] = bound_before
 	return changed_rows
 
