@@ -33,17 +33,19 @@ else
 fi
 settings="$(python3 -I "$DEPLOY_DIR/remote/settings.py" host-env "$scratch/host.env")" ||
     fail "cannot read release hosts"
-unset ATONOTA_BASE_HOST ATONOTA_ID_HOST ATONOTA_PRESS_HOST ATONOTA_TENANT_ZONE ATONOTA_TENANT_SITES ATONOTA_PRESS_ENABLED
+unset ATONOTA_BASE_HOST ATONOTA_ID_HOST ATONOTA_ID_API_HOST ATONOTA_PRESS_HOST ATONOTA_TENANT_ZONE \
+    ATONOTA_TENANT_SITES ATONOTA_PRESS_ENABLED
 host_environment=""
 while IFS='=' read -r key value; do
     case "$key" in
     ATONOTA_ENV) host_environment="$value" ;;
-    ATONOTA_BASE_HOST | ATONOTA_ID_HOST | ATONOTA_PRESS_HOST | ATONOTA_TENANT_ZONE | ATONOTA_TENANT_SITES | ATONOTA_PRESS_ENABLED)
+    ATONOTA_BASE_HOST | ATONOTA_ID_HOST | ATONOTA_ID_API_HOST | ATONOTA_PRESS_HOST | ATONOTA_TENANT_ZONE | \
+        ATONOTA_TENANT_SITES | ATONOTA_PRESS_ENABLED)
         export "$key=$value" ;;
     esac
 done <<<"$settings"
 [[ "$host_environment" == "$env" ]] || fail "release hosts belong to another environment"
-: "${ATONOTA_BASE_HOST:?}" "${ATONOTA_ID_HOST:?}" "${ATONOTA_PRESS_HOST:?}" \
+: "${ATONOTA_BASE_HOST:?}" "${ATONOTA_ID_HOST:?}" "${ATONOTA_ID_API_HOST:?}" "${ATONOTA_PRESS_HOST:?}" \
     "${ATONOTA_TENANT_ZONE:?}" "${ATONOTA_TENANT_SITES:?}" "${ATONOTA_PRESS_ENABLED:?}"
 
 probe() {
@@ -70,6 +72,10 @@ if [[ "$kind" == backend ]]; then
     status="$(curl --silent --max-time 15 -o /dev/null -w '%{http_code}' "https://$ATONOTA_ID_HOST/admin/")"
     [[ "$status" == 404 ]] || fail "Keycloak admin console is open on the public host ($status)"
     printf 'pass admin console closed\n'
+    # The identity gateway opens no path yet (AJA-4396), so its root answers 404.
+    status="$(curl --silent --max-time 15 -o /dev/null -w '%{http_code}' "https://$ATONOTA_ID_API_HOST/")"
+    [[ "$status" == 404 ]] || fail "identity gateway answered $status, expected 404"
+    printf 'pass identity gateway closed\n'
     for site in $ATONOTA_TENANT_SITES; do
         probe "https://$site/api/method/ping" '"message":"pong"'
         redirect "https://$site/panel" "/login"
