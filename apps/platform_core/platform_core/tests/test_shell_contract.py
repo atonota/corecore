@@ -251,7 +251,13 @@ class TestLocaleContract(unittest.TestCase):
 			"2026-11-27T06:30:00.125Z",
 		):
 			self.assertTrue(self.valid("Instant", instant_text), instant_text)
-		for invalid_instant in ("2026-11-27T09:30:00", "2026-11-27", "09:30:00+03:00"):
+		for invalid_instant in (
+			"2026-11-27T09:30:00",
+			"2026-11-27",
+			"09:30:00+03:00",
+			"2026-11-27T09:30:00+03:99",
+			"2026-11-27T09:30:00+00:60",
+		):
 			self.assertFalse(self.valid("Instant", invalid_instant), invalid_instant)
 
 	def test_bootstrap_adds_locale_and_keeps_the_old_fields(self):
