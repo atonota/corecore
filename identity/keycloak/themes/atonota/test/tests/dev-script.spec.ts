@@ -117,7 +117,7 @@ test('the account provider is built in one place only', () => {
   // Every image that needs the provider calls account-provider/build.sh. No other tracked file compiles it.
   const repo = fileURLToPath(new URL('../../../../../../', import.meta.url));
   const single = 'identity/keycloak/themes/atonota/account-provider/build.sh';
-  const tracked = execFileSync('git', ['-C', repo, 'ls-files', '-z', '--', 'backend'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  const tracked = execFileSync('git', ['-C', repo, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     .split('\0')
     .filter((file) => file && !/\.(png|woff2|jar|ico|svg|md)$/.test(file) && !file.endsWith('dev-script.spec.ts'));
   expect(tracked).toContain(single);

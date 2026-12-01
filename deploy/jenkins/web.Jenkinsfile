@@ -1,13 +1,13 @@
-// Web delivery line of metafrappe/frontend. Design: docs/dagitim/ortamlar.md.
+// Web delivery line of atonota/corecore-web. Design: docs/dagitim/ortamlar.md.
 //
-// Same shape as backend.Jenkinsfile: a push to metafrappe/frontend main builds one bundle, deploys it to
+// Same shape as backend.Jenkinsfile: a push to atonota/corecore-web main builds one bundle, deploys it to
 // alpha and checks alpha; beta waits for the button and moves the same bundle. rc and prod move
 // with the job "atonota-release/atonota-promote" (promote.Jenkinsfile).
 // The bundle is the built "dist" folder as a tar.gz with its SHA-256 in release.json.
 //
 // Jenkins setup (DevOps owner): Pipeline job "atonota-delivery/atonota-web" whose SCM is
-// metafrappe/backend, branch */main, script path deploy/jenkins/web.Jenkinsfile,
-// "GitHub hook trigger" on. The job checks out metafrappe/frontend itself, so a push to either repository
+// atonota/corecore, branch */main, script path deploy/jenkins/web.Jenkinsfile,
+// "GitHub hook trigger" on. The job checks out atonota/corecore-web itself, so a push to either repository
 // starts it. The "Skip unchanged" stage stops a run whose frontend commit already runs in alpha.
 // Credentials and plugins as in backend.Jenkinsfile (list: docs/handoff/jenkins-credentials.md). Agents with label atonota-build need Node 24
 // and the Playwright system packages.
@@ -74,7 +74,7 @@ pipeline {
                         }
                         stash name: 'deploy', includes: 'deploy/**'
                         dir('web') {
-                            git url: 'https://github.com/metafrappe/frontend.git', branch: 'main'
+                            git url: 'https://github.com/atonota/corecore-web.git', branch: 'main'
                         }
                         script {
                             env.WEB_COMMIT = sh(returnStdout: true, script: 'git -C web rev-parse HEAD').trim()
