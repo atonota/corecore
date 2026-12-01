@@ -1133,33 +1133,32 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 
 	def test_account_deletion_keeps_the_link_title_history_of_a_namesake(self):
 		# AJA-4982 review: two employees share a title. A title in a history then names neither of them.
-		# The namesake holds the title now, or held it before a later name change.
-		for renamed in (False, True):
-			with self.subTest(renamed=renamed):
+		# The namesake holds the title now, held it before a later name change, or has it as record name.
+		for case in ("title", "earlier title", "record name"):
+			with self.subTest(case=case):
 				issuer, subject, user = self.make_account()
-				# The title is unique to this case, so employees of the other case are not namesakes.
+				# The title is unique to this case, so employees of the other cases are not namesakes.
 				shared = f"Synthetic Same {subject}"
-				for label, owner, title in (
-					("current", user, shared),
-					("namesake", None, "Synthetic Renamed" if renamed else shared),
-					("other", None, "Other Person"),
+				for name, owner, title in (
+					(f"{subject}-current", user, shared),
+					(
+						shared if case == "record name" else f"{subject}-namesake", None,
+						shared if case == "title" else "Synthetic Renamed",
+					),
+					(f"{subject}-other", None, "Other Person"),
 				):
 					employee = frappe.get_doc(
-						doctype="Employee", name=f"{subject}-{label}", user_id=owner, first_name="Synthetic",
-						employee_name=title,
+						doctype="Employee", name=name, user_id=owner, first_name="Synthetic", employee_name=title
 					)
 					employee.db_insert()
-					if renamed and label == "namesake":
+					if case == "earlier title" and owner is None and title != "Other Person":
 						self.insert_history(employee, [["employee_name", shared, "Synthetic Renamed"]], 1)
 				application = frappe.get_doc(
 					doctype="Leave Application", name=f"{subject}-leave", employee=f"{subject}-other",
 					employee_name="Other Person",
 				)
 				application.db_insert()
-				changes = [
-					["employee", shared, "Other Person"],
-					["employee_name", shared, "Other Person"],
-				]
+				changes = [["employee", shared, "Other Person"], ["employee_name", shared, "Other Person"]]
 				version = self.insert_history(application, changes, 2)
 				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", 1):
 					self.delete_account(issuer, subject)
