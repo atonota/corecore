@@ -7,7 +7,7 @@ Değerleri yalnız Jenkins'e girin. Değerleri depoya, yoruma ve Jenkinsfile dos
 
 Jenkinsfile gizli değeri yalnız kayıt adıyla okur.
 Örneğin `withCredentials([usernamePassword(credentialsId: 'atonota-registry', ...)])` ya da `sshagent(credentials: [...])` kullanılır.
-`backend/deploy/tests/test_jenkins_gates.py` bu listeyi Jenkinsfile dosyalarıyla karşılaştırır.
+`deploy/tests/test_jenkins_gates.py` bu listeyi Jenkinsfile dosyalarıyla karşılaştırır.
 Yeni kayıt adı gelirse tabloya satır ekleyin.
 
 ## Kayıtlar
@@ -61,5 +61,5 @@ Jenkins onay adımında bekler. Onaylanmayan iş sunucuya dokunmaz.
 ## Kurallar
 
 - Zamanlanmış tetikleyici eklemeyin. `cron` ve `pollSCM` kullanmayın. İşi yalnız GitHub push tetikler.
-- Sunucu adresini Jenkinsfile dosyasına yazmayın. Adresler `backend/deploy/environments/` dosyalarındadır.
+- Sunucu adresini Jenkinsfile dosyasına yazmayın. Adresler `deploy/environments/` dosyalarındadır.
 - Alan adı gerekirse tek ayardan okuyun. Sabit alan adı yazmayın.
