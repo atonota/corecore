@@ -20,7 +20,7 @@ Proje sahibi şu kararları 23 Kasım 2026 Pazartesi günü verdi:
 4. Ana dal güncellenince alpha ortamı kendiliğinden güncellenir.
 5. Sonraki ortamlara geçiş Jenkins'te elle basılan düğmeyle olur. Sıra alpha, beta, rc ve prod şeklindedir.
 6. alpha, beta ve rc birer alt alan adıdır. Prod ana alan adındadır: `<BRAND_DOMAIN>`.
-7. Giriş adresi prod'da `login.<IDENTITY_DOMAIN>` olur. Giriş ürünü Keycloak üzerinde çalışır. Ürünün görünen adı `PRODUCT_NAME` ayarından gelir. Bu adres proje kaydındaki O-75 kararıdır.
+7. Giriş adresi prod'da `login.<IDENTITY_DOMAIN>` olur. Giriş ürünü Keycloak üzerinde çalışır. Ürünün görünen adı `PRODUCT_NAME` ayarından gelir. Bu adres proje kaydındaki O-76 kararıdır.
 
 ## Sözlük
 
@@ -79,7 +79,7 @@ Jenkins için ayrıca `ci.<BRAND_DOMAIN>` adı açılır. Bu ad yalnız GitHub b
 ### Gerekçe
 
 1. Her ortamda adların biçimi aynıdır. Ortam dosyası yalnız temel adı değiştirir.
-2. Kimlik ürününün kendi alan adı vardır. Alan adı `brand.env` dosyasındaki `IDENTITY_DOMAIN` ayarından gelir. Giriş adresi `login.<kimlik tabanı>` biçimindedir. Geçit adresi `api.<kimlik tabanı>` biçimindedir. Kimlik tabanı prod'da `<IDENTITY_DOMAIN>` olur. Öteki ortamlarda `<ortam>.<IDENTITY_DOMAIN>` olur. Eski `id.` adları ve eski giriş adı kalkar. Ürün canlıda olmadığı için yönlendirme gerekmez (O-75).
+2. Kimlik ürününün kendi alan adı vardır. Alan adı `brand.env` dosyasındaki `IDENTITY_DOMAIN` ayarından gelir. Giriş adresi `login.<kimlik tabanı>` biçimindedir. Geçit adresi `api.<kimlik tabanı>` biçimindedir. Kimlik tabanı prod'da `<IDENTITY_DOMAIN>` olur. Öteki ortamlarda `<ortam>.<IDENTITY_DOMAIN>` olur. Eski `id.` adları ve eski giriş adı kalkar. Ürün canlıda olmadığı için yönlendirme gerekmez (O-76).
    - Kimlik geçidi bugün her yola 404 verir. Bir yol hizmeti hazır olunca tek tek açılır. Nedeni proje kaydına yazılır.
    - Keycloak'ın kendi uçları giriş adresinde kalır. Keycloak yönetim konsolu hiçbir açık adreste yoktur.
 3. Kiracı adları karar sitesindeki K-2 biçimini korur. K-2'de kiracılar `<kiracı>.app.<marka>` biçimindedir.
