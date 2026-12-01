@@ -1,7 +1,7 @@
 """The product name and the brand domain come from one setting file (AJA-1053).
 
-backend/brand.env holds the two values. No other tracked file may write them out,
-except the paths in backend/brand-exclusions.txt. The test reads the values from
+brand.env holds the two values. No other tracked file may write them out,
+except the paths in brand-exclusions.txt. The test reads the values from
 brand.env, so this file never writes them itself.
 
 Technical names stay as they are and do not match: the package name uses an
@@ -19,7 +19,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[2]
 BRAND_ENV = BACKEND / "brand.env"
 EXCLUSIONS = BACKEND / "brand-exclusions.txt"
-KEYS = ("PRODUCT_NAME", "BRAND_DOMAIN")
+KEYS = ("PRODUCT_NAME", "BRAND_DOMAIN", "IDENTITY_DOMAIN")
 
 
 def read_brand(path):
@@ -119,7 +119,11 @@ def tracked_files():
 class BrandScannerTests(unittest.TestCase):
     """The scanner itself, on a small fake tree with fake values."""
 
-    VALUES = {"PRODUCT_NAME": "Ornek Giris", "BRAND_DOMAIN": "ornek.test"}
+    VALUES = {
+        "PRODUCT_NAME": "Ornek Giris",
+        "BRAND_DOMAIN": "ornek.test",
+        "IDENTITY_DOMAIN": "ornek-kimlik.test",
+    }
 
     def scan(self, files, entries=()):
         with tempfile.TemporaryDirectory() as tmp:
@@ -136,6 +140,11 @@ class BrandScannerTests(unittest.TestCase):
     def test_domain_outside_setting_fails(self):
         hits = self.scan({"deploy/a.env": "HOST=beta.Ornek.Test\n"})
         self.assertEqual(hits, ["deploy/a.env:1: HOST=beta.Ornek.Test"])
+
+    def test_identity_domain_outside_setting_fails(self):
+        # The identity hosts come from IDENTITY_DOMAIN in brand.env (AJA-4396).
+        hits = self.scan({"deploy/a.env": "HOST=login.Ornek-Kimlik.test\n"})
+        self.assertEqual(hits, ["deploy/a.env:1: HOST=login.Ornek-Kimlik.test"])
 
     def test_technical_names_pass(self):
         hits = self.scan({"app/x.py": "import ornek_giris\nrun('ornek-giris')\nornektest\n"})
@@ -202,9 +211,45 @@ class RepositoryBrandTests(unittest.TestCase):
         if hits:
             self.fail(
                 f"Ürün adı ya da alan adı ayar dışında {len(hits)} satırda yazılı. "
-                "Değeri backend/brand.env dosyasından okuyun ya da yolu "
-                "backend/brand-exclusions.txt listesine nedeniyle ekleyin.\n"
+                "Değeri brand.env dosyasından okuyun ya da yolu "
+                "brand-exclusions.txt listesine nedeniyle ekleyin.\n"
                 + "\n".join(hits)
+            )
+
+
+# The values are built from parts. A literal would itself match the scan.
+EXPECTED_PRODUCT_NAME = " ".join(("idp", "pass"))
+EXPECTED_BRAND_DOMAIN = ".".join(("atonota", "net"))
+EXPECTED_IDENTITY_DOMAIN = ".".join(("idpass", "dev"))
+OLD_PRODUCT_NAME = " ".join(("AtonotA", "Login"))
+
+
+class ProductNameDecisionTests(unittest.TestCase):
+    """The owner's brand decision (AJA-4292) sets a new product name."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.values = read_brand(BRAND_ENV)
+        cls.entries = read_exclusions(EXCLUSIONS)
+        cls.root, cls.files = tracked_files()
+
+    def test_product_name_is_idp_pass(self):
+        self.assertEqual(self.values["PRODUCT_NAME"], EXPECTED_PRODUCT_NAME)
+
+    def test_brand_domain_is_unchanged(self):
+        self.assertEqual(self.values["BRAND_DOMAIN"], EXPECTED_BRAND_DOMAIN)
+
+    def test_identity_domain_is_idpass(self):
+        # The owner's domain decision for the identity product (AJA-4305, AJA-4396).
+        self.assertEqual(self.values["IDENTITY_DOMAIN"], EXPECTED_IDENTITY_DOMAIN)
+
+    def test_old_product_name_is_gone(self):
+        old = {key: OLD_PRODUCT_NAME for key in KEYS}
+        hits = find_hits(self.root, self.files, old, self.entries)
+        if hits:
+            self.fail(
+                f"Eski ürün adı {len(hits)} satırda yazılı. "
+                "Adı brand.env dosyasından okuyun.\n" + "\n".join(hits)
             )
 
 

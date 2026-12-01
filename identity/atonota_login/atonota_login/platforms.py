@@ -24,7 +24,10 @@ REGISTRY_DIR = PRODUCT_DIR / "platforms"
 REALM = "platform"
 FIRST_BROKER_FLOW = "atonota-first-broker-login"
 POST_BROKER_FLOW = "atonota-post-broker"
-LOGIN_HOST_PREFIX = "api.login."
+# The post-broker flow refuses a social sign-in of a user who holds this realm role (G-160).
+# The membership layer in Frappe decides who needs it; `atonota-login apply` writes it.
+ENTERPRISE_SSO_ROLE = "enterprise-sso-required"
+LOGIN_HOST_PREFIX = "login."
 
 ALIAS = re.compile(r"[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?")
 PROVIDER_ID = re.compile(r"[a-z][a-z0-9-]{0,62}")
@@ -255,13 +258,13 @@ def read_env_file(path: Path) -> dict:
 
 
 def login_host(environment: Mapping[str, str]) -> str:
-    """The login host of an environment, checked against the api.login.<base> rule (ortamlar.md)."""
-    base = environment.get("ATONOTA_BASE_HOST", "")
+    """The login host of an environment, checked against the login.<identity base> rule (AJA-4396)."""
+    base = environment.get("ATONOTA_ID_BASE_HOST", "")
     host = environment.get("ATONOTA_ID_HOST", "")
     if not HOST.fullmatch(base):
-        raise RegistryError("ATONOTA_BASE_HOST is not a host name.")
+        raise RegistryError("ATONOTA_ID_BASE_HOST is not a host name.")
     if host != LOGIN_HOST_PREFIX + base:
-        raise RegistryError("ATONOTA_ID_HOST must be api.login.<ATONOTA_BASE_HOST>.")
+        raise RegistryError("ATONOTA_ID_HOST must be login.<ATONOTA_ID_BASE_HOST>.")
     return host
 
 

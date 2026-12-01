@@ -20,7 +20,7 @@ Proje sahibi şu kararları 23 Kasım 2026 Pazartesi günü verdi:
 4. Ana dal güncellenince alpha ortamı kendiliğinden güncellenir.
 5. Sonraki ortamlara geçiş Jenkins'te elle basılan düğmeyle olur. Sıra alpha, beta, rc ve prod şeklindedir.
 6. alpha, beta ve rc birer alt alan adıdır. Prod ana alan adındadır: `<BRAND_DOMAIN>`.
-7. Giriş adresi prod'da `api.login.<BRAND_DOMAIN>` olur. Giriş ürünü Keycloak üzerinde çalışır. Ürünün görünen adı `PRODUCT_NAME` ayarından gelir. Bu adres proje kaydındaki O-51 kararıdır.
+7. Giriş adresi prod'da `login.<IDENTITY_DOMAIN>` olur. Giriş ürünü Keycloak üzerinde çalışır. Ürünün görünen adı `PRODUCT_NAME` ayarından gelir. Bu adres proje kaydındaki O-78 kararıdır.
 
 ## Sözlük
 
@@ -66,7 +66,9 @@ Kararım şudur: her ortamın bir temel adı vardır. Öteki adlar bu temel adı
 | Ad | alpha | beta | rc | prod |
 | --- | --- | --- | --- | --- |
 | Temel ad | `alpha.<BRAND_DOMAIN>` | `beta.<BRAND_DOMAIN>` | `rc.<BRAND_DOMAIN>` | `<BRAND_DOMAIN>` |
-| Giriş ürünü (Keycloak) | `api.login.alpha.<BRAND_DOMAIN>` | `api.login.beta.<BRAND_DOMAIN>` | `api.login.rc.<BRAND_DOMAIN>` | `api.login.<BRAND_DOMAIN>` |
+| Kimlik temel adı | `alpha.<IDENTITY_DOMAIN>` | `beta.<IDENTITY_DOMAIN>` | `rc.<IDENTITY_DOMAIN>` | `<IDENTITY_DOMAIN>` |
+| Giriş ürünü (Keycloak) | `login.alpha.<IDENTITY_DOMAIN>` | `login.beta.<IDENTITY_DOMAIN>` | `login.rc.<IDENTITY_DOMAIN>` | `login.<IDENTITY_DOMAIN>` |
+| Kimlik geçidi | `api.alpha.<IDENTITY_DOMAIN>` | `api.beta.<IDENTITY_DOMAIN>` | `api.rc.<IDENTITY_DOMAIN>` | `api.<IDENTITY_DOMAIN>` |
 | Press | `press.alpha.<BRAND_DOMAIN>` | `press.beta.<BRAND_DOMAIN>` | `press.rc.<BRAND_DOMAIN>` | `press.<BRAND_DOMAIN>` |
 | Kiracı bölgesi | `*.app.alpha.<BRAND_DOMAIN>` | `*.app.beta.<BRAND_DOMAIN>` | `*.app.rc.<BRAND_DOMAIN>` | `*.app.<BRAND_DOMAIN>` |
 | İlk kiracı | `demo.app.alpha.<BRAND_DOMAIN>` | `demo.app.beta.<BRAND_DOMAIN>` | `demo.app.rc.<BRAND_DOMAIN>` | `demo.app.<BRAND_DOMAIN>` |
@@ -77,13 +79,15 @@ Jenkins için ayrıca `ci.<BRAND_DOMAIN>` adı açılır. Bu ad yalnız GitHub b
 ### Gerekçe
 
 1. Her ortamda adların biçimi aynıdır. Ortam dosyası yalnız temel adı değiştirir.
-2. Giriş adresi `api.login.<ortam tabanı>` biçimindedir. Bu biçim öteki adların kuralını korur. Eski `id.` adları kalkar. Ürün canlıda olmadığı için yönlendirme gerekmez (O-51).
+2. Kimlik ürününün kendi alan adı vardır. Alan adı `brand.env` dosyasındaki `IDENTITY_DOMAIN` ayarından gelir. Giriş adresi `login.<kimlik tabanı>` biçimindedir. Geçit adresi `api.<kimlik tabanı>` biçimindedir. Kimlik tabanı prod'da `<IDENTITY_DOMAIN>` olur. Öteki ortamlarda `<ortam>.<IDENTITY_DOMAIN>` olur. Eski `id.` adları ve eski giriş adı kalkar. Ürün canlıda olmadığı için yönlendirme gerekmez (O-78).
+   - Kimlik geçidi bugün her yola 404 verir. Bir yol hizmeti hazır olunca tek tek açılır. Nedeni proje kaydına yazılır.
+   - Keycloak'ın kendi uçları giriş adresinde kalır. Keycloak yönetim konsolu hiçbir açık adreste yoktur.
 3. Kiracı adları karar sitesindeki K-2 biçimini korur. K-2'de kiracılar `<kiracı>.app.<marka>` biçimindedir.
 4. Panel her kiracının kendi adresinde `/panel` yolundadır. Ayrı bir `panel.` adı açılmaz. Nedeni şudur: panel Frappe çerezini ve CSRF belirtecini aynı kökten okur (SZ-7). CSRF belirteci, sahte istekleri engelleyen tek kullanımlık koddur.
 5. `press.` adı DNS'te geneldir. Kenar vekil bu adı yalnız Tailscale ağına tam açar. Müşteri yalnız hesap silme akışının yollarına ve hesap kurtarma isteğine ulaşır. Öteki her istek 404 alır. Yol listesi O-55 kararındadır. Bu kural G-6, G-13 ve G-119 ile uyumludur.
 6. Prod temel adı `<BRAND_DOMAIN>` markanın tanıtım sayfasıdır. Tanıtım sayfası henüz yok. Bu yüzden temel ad şimdilik ilk kiracının paneline yönlendirir.
 
-Bir kural daha geçerlidir. Hiçbir servis `Domain=<BRAND_DOMAIN>` çerezi yazmaz. Yazarsa prod çerezi alpha'ya da gider. Frappe ve Keycloak çerezleri yalnız kendi adlarında geçerlidir.
+Bir kural daha geçerlidir. Hiçbir servis `Domain=<BRAND_DOMAIN>` ya da `Domain=<IDENTITY_DOMAIN>` çerezi yazmaz. Yazarsa prod çerezi alpha'ya da gider. Frappe ve Keycloak çerezleri yalnız kendi adlarında geçerlidir.
 
 ## Hetzner yerleşimi
 
@@ -645,6 +649,13 @@ Bir yorum satırı listedeki anahtarın kuralını söyleyebilir:
 - `[sabit]` etiketli anahtarın değeri listedeki değerle aynı olur. Örneğin `ATONOTA_SSL_REQUIRED=all` böyledir.
 - Etiketsiz anahtar zorunludur.
 
+Bazı site ayarlarının kuralı ortama göre değişir. Bu kurallar `deploy/remote/settings.py` dosyasındaki `ENV_SITE_FIXED` tablosundadır.
+
+- `identity_keycloak_only` ayarı listede `[isteğe bağlı]` yazılıdır. alpha ve beta ortamında ayar kapalı kalabilir.
+- rc ve prod ortamında bu ayarın değeri `1` olmalıdır (G-163, AJA-422).
+- Değer `1` değilse ya da ayar yazılmamışsa rc ve prod dağıtımı durur. Çalışan sürüm değişmez.
+- Hata iletisi ayarın adını ve beklenen değeri yazar. İleti sitedeki değeri yazmaz.
+
 ### Sırlar nereye konur
 
 Sırlar yalnız sunucuda durur. Depoya, Jenkins'e ve sohbet kayıtlarına yazılmaz.
@@ -694,6 +705,18 @@ Site denetimi kapsayıcıdan yalnız anahtar adlarını alır. `[sabit]` değerl
 Press sitesinin ayarları bugün denetlenmez. Press imajı vardır, ama Press sitesi hiçbir ortamda açılmadı (E-2). Site açılınca `press-site` listesi denetime eklenir.
 
 Paket listeleri kendi commit'inden taşır. Böylece rc, alpha'da kullanılan listeyle denetlenir.
+
+### Acil yönetici girişi
+
+`identity_keycloak_only` ayarı kiracı sitesinde yerel girişi kapatır. Değer `1` ise yalnız Keycloak ile giriş açılır.
+
+rc ve prod ortamlarında değer `1` olmalıdır. Dağıtım betiği her kiracı sitesinde bu değeri denetler. Değer `1` değilse rc ya da prod dağıtımı durur. Eski sürüm çalışmaya devam eder. alpha ve beta ortamlarında bu denetim yoktur.
+
+Keycloak çalışmazsa DevOps sorumlusu değeri kısa süre `0` yapabilir. Böylece yerel yönetici girişi açılır. Bu iş acil yönetici girişidir.
+
+Acil iş bitince DevOps sorumlusu değeri yeniden `1` yapar. Değer `0` kalırsa sonraki rc ya da prod dağıtımı durur. Bu kural ayarın unutulmasını önler.
+
+Acil girişin adımları [kimlik belgesindeki "Geri açma yolu" bölümündedir](../../apps/platform_core/platform_core/identity/README.md#geri-açma-yolu).
 
 ### Listenin eksiksiz kalması
 
