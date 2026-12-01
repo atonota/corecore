@@ -8,9 +8,9 @@ again, so a later rate change cannot move the refunded amount. Refund amounts ar
 
 The ledger keeps the refund records and the accounting entries. One ledger stands for one
 institution: a key of another institution lives in another ledger and is unknown here. This
-module holds the rule only. `RefundLedger` keeps its records in memory; the database-backed
-store and the wait for a request still in progress (section 6) belong to the shared idempotency
-layer.
+module holds the rule only. `RefundLedger` keeps its records in memory and its lock orders the
+requests of one process. The database-backed store, which also orders requests across processes
+(section 6), belongs to the shared idempotency layer.
 
 Amounts are Decimal and leave as decimal text. A float never takes part.
 """
@@ -21,6 +21,7 @@ import copy
 import hashlib
 import json
 import re
+import threading
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
@@ -52,6 +53,8 @@ class RefundLedger:
 	def __init__(self) -> None:
 		self.refunds: dict[str, dict[str, Any]] = {}
 		self.entries: list[dict[str, Any]] = []
+		# Guards the check and the write of one refund inside this process.
+		self.lock = threading.RLock()
 
 	def refunded_line_ids(self, invoice_number: str) -> set[str]:
 		return {
@@ -115,66 +118,69 @@ def refund(
 	invoice_number = invoice["invoice_number"]
 	content = json.dumps({"invoice_number": invoice_number, "line_ids": sorted(wanted)}, sort_keys=True)
 	digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-	known = ledger.refunds.get(idempotency_key)
-	if known is not None:
-		if known["digest"] != digest:
-			raise IdempotencyKeyReusedError("this idempotency key was used for another refund")
-		return copy.deepcopy(known["result"])
+	# One request at a time: the key check, the line check and both writes are one step.
+	# Two requests that arrive together would otherwise both pass the checks and both write.
+	with ledger.lock:
+		known = ledger.refunds.get(idempotency_key)
+		if known is not None:
+			if known["digest"] != digest:
+				raise IdempotencyKeyReusedError("this idempotency key was used for another refund")
+			return copy.deepcopy(known["result"])
 
-	if not (refund_number or "").strip():
-		raise ValueError("a refund needs a document number")
-	if not DATE_PATTERN.fullmatch(issued_on or ""):
-		raise ValueError("issued_on must be a YYYY-MM-DD date")
-	date.fromisoformat(issued_on)
-	invoice_ids = [line["line_id"] for line in invoice["lines"]]
-	if len(set(invoice_ids)) != len(invoice_ids):
-		raise ValueError("the invoice repeats a line id, so a line id is not a single line")
-	by_id = {line["line_id"]: line for line in invoice["lines"]}
-	unknown = [line_id for line_id in wanted if line_id not in by_id]
-	if unknown:
-		raise ValueError(f"lines are not on the invoice: {unknown}")
-	taken = ledger.refunded_line_ids(invoice_number).intersection(wanted)
-	if taken:
-		raise ValueError(f"lines are already refunded: {sorted(taken)}")
+		if not (refund_number or "").strip():
+			raise ValueError("a refund needs a document number")
+		if not DATE_PATTERN.fullmatch(issued_on or ""):
+			raise ValueError("issued_on must be a YYYY-MM-DD date")
+		date.fromisoformat(issued_on)
+		invoice_ids = [line["line_id"] for line in invoice["lines"]]
+		if len(set(invoice_ids)) != len(invoice_ids):
+			raise ValueError("the invoice repeats a line id, so a line id is not a single line")
+		by_id = {line["line_id"]: line for line in invoice["lines"]}
+		unknown = [line_id for line_id in wanted if line_id not in by_id]
+		if unknown:
+			raise ValueError(f"lines are not on the invoice: {unknown}")
+		taken = ledger.refunded_line_ids(invoice_number).intersection(wanted)
+		if taken:
+			raise ValueError(f"lines are already refunded: {sorted(taken)}")
 
-	currency = invoice["currency"]
-	# Keep the invoice order. The contract lets no line with unknown tax onto an invoice.
-	lines = [copy.deepcopy(line) for line in invoice["lines"] if line["line_id"] in wanted]
-	net, tax = _total(lines, "net"), _total(lines, "tax")
-	totals = {
-		"net": _money(net, currency),
-		"tax": _money(tax, currency),
-		"gross": _money(net + tax, currency),
-	}
-	refund_result = {
-		"operation": "refund",
-		"idempotency_key": idempotency_key,
-		"billing_country": purchase["billing_country"],
-		"currency": currency,
-		"lines": lines,
-		"totals": totals,
-		"invoice": {
-			"invoice_number": refund_number.strip(),
-			"issued_on": issued_on,
-			"currency": currency,
-			"lines": copy.deepcopy(lines),
-			"totals": copy.deepcopy(totals),
-		},
-	}
-	ledger.refunds[idempotency_key] = {
-		"digest": digest,
-		"invoice_number": invoice_number,
-		"line_ids": tuple(wanted),
-		"result": copy.deepcopy(refund_result),
-	}
-	ledger.entries.append(
-		{
-			"entry_type": "refund",
-			"idempotency_key": idempotency_key,
-			"invoice_number": invoice_number,
-			"refund_number": refund_number.strip(),
-			"issued_on": issued_on,
-			**copy.deepcopy(totals),
+		currency = invoice["currency"]
+		# Keep the invoice order. The contract lets no line with unknown tax onto an invoice.
+		lines = [copy.deepcopy(line) for line in invoice["lines"] if line["line_id"] in wanted]
+		net, tax = _total(lines, "net"), _total(lines, "tax")
+		totals = {
+			"net": _money(net, currency),
+			"tax": _money(tax, currency),
+			"gross": _money(net + tax, currency),
 		}
-	)
-	return refund_result
+		refund_result = {
+			"operation": "refund",
+			"idempotency_key": idempotency_key,
+			"billing_country": purchase["billing_country"],
+			"currency": currency,
+			"lines": lines,
+			"totals": totals,
+			"invoice": {
+				"invoice_number": refund_number.strip(),
+				"issued_on": issued_on,
+				"currency": currency,
+				"lines": copy.deepcopy(lines),
+				"totals": copy.deepcopy(totals),
+			},
+		}
+		ledger.refunds[idempotency_key] = {
+			"digest": digest,
+			"invoice_number": invoice_number,
+			"line_ids": tuple(wanted),
+			"result": copy.deepcopy(refund_result),
+		}
+		ledger.entries.append(
+			{
+				"entry_type": "refund",
+				"idempotency_key": idempotency_key,
+				"invoice_number": invoice_number,
+				"refund_number": refund_number.strip(),
+				"issued_on": issued_on,
+				**copy.deepcopy(totals),
+			}
+		)
+		return refund_result
