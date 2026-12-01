@@ -78,11 +78,15 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
         label = settings["ATONOTA_HOST_LABEL"]
         if label != ("" if name == "prod" else name) or (label and not LABEL.fullmatch(label)):
             raise ReleaseError(f"{name}.env: ATONOTA_HOST_LABEL must match the environment")
-        base = f"{label}." if label else ""
-        base += brand["BRAND_DOMAIN"]
+        prefix = f"{label}." if label else ""
+        base = prefix + brand["BRAND_DOMAIN"]
+        # The identity product has its own domain; platform hosts keep BRAND_DOMAIN (AJA-4396).
+        id_base = prefix + brand["IDENTITY_DOMAIN"]
         settings.update({
             "ATONOTA_BASE_HOST": base,
-            "ATONOTA_ID_HOST": f"api.login.{base}",
+            "ATONOTA_ID_BASE_HOST": id_base,
+            "ATONOTA_ID_HOST": f"login.{id_base}",
+            "ATONOTA_ID_API_HOST": f"api.{id_base}",
             "ATONOTA_PRESS_HOST": f"press.{base}",
             "ATONOTA_TENANT_ZONE": f"app.{base}",
             "ATONOTA_TENANT_SITES": f"demo.app.{base}",

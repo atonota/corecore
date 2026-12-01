@@ -1225,24 +1225,6 @@
   },
   {
     "rule": "B105",
-    "file": "apps/platform_core/platform_core/identity/tests/helpers.py",
-    "code": "\"access_token\": \"fake-access-token\",",
-    "statementSha256": "bca83bdab72b5b668d049ddd3cb5af8890b5b95fa4fefa9c942abe3214f19a01",
-    "reason": "This fixture uses a synthetic credential with a mocked or rejected request.",
-    "owner": "platform-core-kimlik",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B105",
-    "file": "apps/platform_core/platform_core/identity/tests/helpers.py",
-    "code": "\"token_type\": \"Bearer\",",
-    "statementSha256": "bca83bdab72b5b668d049ddd3cb5af8890b5b95fa4fefa9c942abe3214f19a01",
-    "reason": "This OAuth response type names the Bearer scheme in a mocked token response.",
-    "owner": "platform-core-kimlik",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B105",
     "file": "apps/platform_core/platform_core/identity/tests/test_login_page.py",
     "code": "with h.SiteSettings({\"keycloak_client_secret\": \"\"}):",
     "statementSha256": "f72fed1c2a146f789b8538a7ebb69738e251bd9cb1d8f5028a93ae03f0b53f0c",
@@ -3389,6 +3371,15 @@
     "ignoreUntil": "2027-02-22"
   },
   {
+    "rule": "B603",
+    "file": "deploy/tests/test_brand.py",
+    "code": "wrong = subprocess.run(",
+    "statementSha256": "c1f54fa293ff471049d77a52173a22b799dfecb2f59e8a48f574b93a43dd75bc",
+    "reason": "Runs the copied bin/health script with a fixed argument list and fake ssh, scp and curl tools. The fake curl returns a wrong issuer, and the test checks that health fails.",
+    "owner": "brand-settings",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
     "rule": "B404",
     "file": "deploy/tests/test_brand_hardcode.py",
     "code": "import subprocess",
@@ -4584,6 +4575,88 @@
     "reason": "The gate test runs Git in a temporary repository with separate arguments and no shell.",
     "owner": "comment-language-gate",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
+    "code": "\"token_type_hint\": \"refresh_token\",",
+    "statementSha256": "dceb8dd52bc1fa42d368df74666518e396bde488b0b377761bb4960ef35b2218",
+    "reason": "The flagged string \"refresh_token\" is the fixed token_type_hint value of the RFC 7662 introspection request. It names the kind of token and is not a token; the real refresh token travels in the separate token field.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
+    "code": "SESSION_TOKEN_FIELD = \"keycloak_refresh_token\"",
+    "statementSha256": "82cbb5f045945277571fe4a1047abef7350e0ed36dc4243e808d783762edfc2d",
+    "reason": "SESSION_TOKEN_FIELD is the name of the session data key under which the refresh token is kept. The constant is a key name, not a credential; the stored value is encrypted with the site key by encrypt_token.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
+    "code": "TOKEN_PREFIX = \"kimlik_kc_refresh\"",
+    "statementSha256": "7275cc35db668984d0b5f6ce747149e402d58c1658ced388aa2109f799bdef38",
+    "reason": "TOKEN_PREFIX is the prefix of the cache key that holds a renewed refresh token; the session id is appended to it. The prefix is a key name, not a credential; the cached value is encrypted with the site key.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/helpers.py",
+    "code": "\"access_token\": \"fake-access-token\",",
+    "statementSha256": "feced0ace1761f7ec4edcf32a51b1a9e4142bdd39dac86d44b7df16094e35387",
+    "reason": "This fixture uses a synthetic credential with a mocked or rejected request.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/helpers.py",
+    "code": "\"refresh_token\": \"fake-refresh-token\",",
+    "statementSha256": "feced0ace1761f7ec4edcf32a51b1a9e4142bdd39dac86d44b7df16094e35387",
+    "reason": "This fixture uses a synthetic credential with a mocked or rejected request.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/helpers.py",
+    "code": "\"token_type\": \"Bearer\",",
+    "statementSha256": "feced0ace1761f7ec4edcf32a51b1a9e4142bdd39dac86d44b7df16094e35387",
+    "reason": "This OAuth response type names the Bearer scheme in a mocked token response.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_session_introspection.py",
+    "code": "200, {\"refresh_token\": RENEWED_TOKEN, \"access_token\": \"fake\", \"token_type\": \"Bearer\"}",
+    "statementSha256": "862b552c590b6cda52785b73fb40830d64f0e27359429294967a0921970019ef",
+    "reason": "The test uses a synthetic refresh token in a mocked Keycloak response.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24",
+    "occurrences": 2
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_session_introspection.py",
+    "code": "REFRESH_TOKEN = \"plain-refresh-token-0123456789abcdef\"",
+    "statementSha256": "5590a4d8f6f9c8a4349d971b73d38d10846cdbaa9f6c7d7f9f22a05c78eda013",
+    "reason": "The test uses a synthetic refresh token in a mocked Keycloak response.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_session_introspection.py",
+    "code": "RENEWED_TOKEN = \"renewed-refresh-token-fedcba9876543210\"",
+    "statementSha256": "89440f745de0d9b67da819100fd24509b46ebc7c81688250cdc104f2da4cb886",
+    "reason": "The test uses a synthetic refresh token in a mocked Keycloak response.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
   },
   {
     "rule": "B105",
