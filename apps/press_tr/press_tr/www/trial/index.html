@@ -1,0 +1,38 @@
+{% extends "templates/web.html" %}
+
+{% block page_content %}
+<section class="trial-content">
+<h1>{{ _("Start a free trial", context="press_tr") | e }}</h1>
+{% set trial_products = products | default([]) %}
+{% set notice = privacy_notice_url | default("") %}
+{% if trial_products and notice %}
+<p>{{ _("Write your email address and choose a product. We send you a link to set your password.", context="press_tr") | e }}</p>
+<form id="trial-request" method="post" action="/api/method/press_tr.api.trial.request_signup"
+    data-sent="{{ _("We sent a link to your email address.", context="press_tr") | e }}"
+    data-invalid="{{ _("Check your email address and accept the privacy notice.", context="press_tr") | e }}"
+    data-limited="{{ _("Too many requests. Try again in one hour.", context="press_tr") | e }}"
+    data-unavailable="{{ _("This trial product is not available.", context="press_tr") | e }}"
+    data-error="{{ _("The request could not be sent. Try again.", context="press_tr") | e }}">
+    <label class="trial-field" for="trial-email">{{ _("Email address", context="press_tr") | e }}</label>
+    <input id="trial-email" name="email" type="email" required maxlength="254" autocomplete="email" inputmode="email">
+    <fieldset class="trial-products">
+        <legend>{{ _("Product", context="press_tr") | e }}</legend>
+        {% for product in trial_products %}
+        <label class="trial-choice">
+            <input type="radio" name="product" value="{{ product.name | e }}" required{% if trial_products | length == 1 %} checked{% endif %}>
+            <span>{{ (product.title or product.name) | e }}</span>
+        </label>
+        {% endfor %}
+    </fieldset>
+    <label class="trial-choice">
+        <input type="checkbox" name="consent" required>
+        <span>{{ _("I read the privacy notice.", context="press_tr") | e }} <a href="{{ notice | e }}" target="_blank" rel="noopener">{{ _("Read the privacy notice", context="press_tr") | e }}</a></span>
+    </label>
+    <button type="submit" class="btn btn-primary">{{ _("Send the link", context="press_tr") | e }}</button>
+</form>
+<p role="status" id="trial-request-status"></p>
+{% else %}
+<p role="status">{{ _("Trial sign-up is not open yet.", context="press_tr") | e }}</p>
+{% endif %}
+</section>
+{% endblock %}

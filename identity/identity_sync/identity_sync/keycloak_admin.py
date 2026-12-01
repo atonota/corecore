@@ -19,6 +19,8 @@ from identity_sync.tokens import TokenProvider
 
 PAGE_SIZE = 100
 INVITE_ACTIONS = ("UPDATE_PASSWORD", "CONFIGURE_TOTP")
+# G-79: the trial link verifies the email and lets the owner set the first password.
+TRIAL_ACTIONS = ("VERIFY_EMAIL", "UPDATE_PASSWORD")
 SITE_BACKCHANNEL_LOGOUT_PATH = "/api/method/platform_core.api.keycloak_backchannel_logout"
 # The two strong key types of Keycloak: a passkey and a hardware security key (AJA-420).
 STRONG_KEY_TYPES = ("webauthn-passwordless", "webauthn")
@@ -246,6 +248,15 @@ class KeycloakAdmin:
         }
         response = _expect(self._call("POST", "/users", json_body=body), 201)
         return Outcome(preview, executed=True, value=_id_from_location(response))
+
+    def create_trial_user(self, email: str) -> str:
+        """Create a trial user (G-79) and return its `sub` ID.
+
+        The user has no password, no role, no group and no Organization. The email is not verified.
+        Keycloak applies the user profile rules here too, so a disposable domain is refused.
+        """
+        body = {"username": email, "email": email, "enabled": True, "emailVerified": False}
+        return _id_from_location(_expect(self._call("POST", "/users", json_body=body), 201))
 
     def send_execute_actions_email(
         self,

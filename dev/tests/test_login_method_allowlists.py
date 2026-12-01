@@ -103,6 +103,8 @@ EXPECTED = {
     "press_tr.api.keycloak_backchannel_logout": GUEST,
     "press_tr.api.account.request_deletion": PANEL,
     "press_tr.api.account.request_recovery": GUEST,
+    # G-79: a new person asks for a trial without a session. Rate limited, same answer for every address.
+    "press_tr.api.trial.request_signup": GUEST,
     # G-79: a signed-in team owner or team admin starts a trial or previews an invitation.
     "press_tr.api.trial.start": PANEL,
     "press_tr.api.team.invite": PANEL,

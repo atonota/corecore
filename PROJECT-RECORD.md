@@ -400,6 +400,14 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
     5. `press_tr.api.keycloak_backchannel_logout` Keycloak'ın oturum kapatma bildirimini alır. Bildirim imzalıdır. Keycloak bu bildirimi genel adresten gönderir.
     6. `press_tr.api.account.request_deletion` silme isteğini alır.
     7. `press_tr.api.account.request_recovery` hesap kurtarma isteğini alır (G-163). Bu yol 24 Kasım 2026 Salı günü eklendi. Gerekçe şudur. Anahtarını kaybeden kişi giriş yapamaz ve Tailscale ağında değildir. Yol kapalı kalırsa kurtarma akışı başlayamaz. Yöntem yalnız POST kabul eder. Bir adresten saatte en çok 5 istek gelebilir. Yöntem yalnız e-posta adresi alır ve her adrese aynı yanıtı verir. Yöntem yalnız bir inceleme kaydı açar. Anahtar değiştirmez, oturum açmaz, bağlantı göndermez. Bu sınırın IPv6 için bir açığı var. Caddy, IPv6 ile gelen kişiyi Docker ağ geçidi adresinden görür. Bu yüzden bütün IPv6 kullanıcıları aynı 5 isteklik sınırı paylaşır. Bir saldırgan bu 5 isteği harcarsa IPv6 kullanıcıları bir saat kurtarma isteği gönderemez. Bu açığı `docs/decisions/0003-keycloak-extensions.md` dosyası da yazar. Düzeltme bu kararın parçası değildir. Düzeltme ayrı bir altyapı işidir. DevOps sorumlusu bu işi AJA-507 görevinde yapar.
+    8. Deneme yolu açıktır (G-79). Bu yol 30 Kasım 2026 Pazartesi günü eklendi. İş AJA-3555 işidir.
+       - Gerekçe şudur. Keycloak kayıt sayfası kapalıdır. Yeni kişinin oturumu yoktur. Kişi Tailscale ağında da değildir.
+       - Açılan sayfalar `/trial/`, `/trial/devam/` ve `/trial/baslat/` sayfalarıdır. Her sayfa sonundaki eğik çizgiyle ve eğik çizgisiz açılır.
+       - `press_tr.api.trial.request_signup` deneme isteğini alır. Yöntem yalnız POST kabul eder.
+       - Bir adresten saatte en çok 5 istek gelebilir. Bir e-posta adresine saatte en çok 3 bağlantı gider. Bütün istekler günde 200 istekte durur.
+       - Yöntem her adrese aynı yanıtı verir. Hesabı identity-sync arka planda açar. Hesabın parolası yoktur.
+       - O-55'in 7. maddesindeki IPv6 açığı bu yol için de geçerlidir. Bütün IPv6 kullanıcıları aynı 5 isteklik sınırı paylaşır.
+       - Joker yol eklenmedi. `/trial/*` yolu açık değildir.
   - API yolları `/api/method/` önekiyle açılır. `/api/v1/` ve `/api/v2/` önekleri açılmaz.
   - Öteki bütün yollar yalnız Tailscale adreslerinden açılır. Örneğin `/app`, `/desk`, `/dashboard` ve `/api/resource/` böyledir. Tailscale adresleri `100.64.0.0/10` ve `fd7a:115c:a1e0::/48` aralıklarıdır. Başka istek 404 alır.
   - Yerel ağ aralıkları özel sayılmaz. Gerekçe şudur. Docker, IPv6 ile gelen genel isteği `172.16.0.0/12` içinden bir adresle gösterebilir.

@@ -472,6 +472,7 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - Telefon kurulumu kayıt anında belirteçteki `sid` değerini saklar. Kurulum iptal edilince `platform_core` bu ucu çağırır. Aynı `sid` ile gelen belirteç de reddedilir (Proje kaydı O-25).
 - `POST /v1/recovery-key-removals` ucu onaylı kurtarmadan sonra eski güçlü anahtarları siler (AJA-420). Ucu yalnız Press çağırır. Gövde `issuer`, `subject`, `review_id` ve `approved_at` alanlarını taşır. Uç yalnız onaydan önce kurulan geçiş anahtarlarını ve donanım anahtarlarını siler. Sonra kullanıcının Keycloak oturumlarını kapatır. Uç tekrar edilebilir.
 - `POST /v1/account-deletions` ucu hesap silme isteğini kaydeder (Proje kaydı O-27). Ucu yalnız Press çağırır. Belirteç `azp=press-service` ve `aud=identity-sync` taşır. Gövde `issuer`, `subject` ve `reauthenticated_at` alanlarını taşır.
+- `POST /v1/trial-signups` ucu deneme hesabı açar (G-79, AJA-3547). Ucu yalnız Press'in arka plan işi çağırır. Belirteç `azp=press-service` ve `aud=identity-sync` taşır. Gövde yalnız `email` ve `request_id` alanlarını taşır. Uç parolasız ve e-postası doğrulanmamış bir Keycloak hesabı açar. Ya da doğrulanmamış hesaba bağlantıyı yeniden gönderir. Uç var olan hesabı değiştirmez. Uç onay katmanından geçmez. İstisna 10. bölümdedir.
 - Müşteri silme isteğini Press'te verir. Press önce kullanıcıyı Keycloak'ta yeniden doğrular (`prompt=login`, `max_age=0`). `reauthenticated_at` bu doğrulamanın zamanıdır. identity-sync 300 saniyeden eski doğrulamayı reddeder.
 - Press bağlantıyı 10 saniye, yanıtı varsayılan olarak 45 saniye bekler.
 - `press_deletion_request_timeout` yanıt süresini değiştirir. Sayı 0'dan büyük ve en çok 90 olmalıdır.
@@ -640,6 +641,27 @@ Proje sahibinin kararı şudur: Her şey yapay zekâyla yönetilebilir olacak. K
 7. Kuyruğa alınma başarı sayılmaz. Başarı kaydın son durumundan okunur. Sonucu bilinmeyen iş “unknown” kalır. Aynı hedefe kör tekrar yapılmaz.
 8. Frappe uygulamalarına model sağlayıcısı kitaplığı eklenmez. Kodda model adı yazılmaz.
 9. Dış arayüz açık standartlardır: MCP ve OpenAPI. MCP, modellerin araç kullandığı açık protokoldür. Her sağlayıcının istemcisi bağlanabilir.
+
+### Onay katmanından geçmeyen uçlar
+
+Bazı yazma uçları onay katmanından geçmez. Bu uçlarda onayı işin sahibi kendisi verir. Liste şudur:
+
+1. `POST /v1/account-deletions` ucu hesabı siler (O-27). Onay, hesap sahibinin yeni girişidir. Giriş 300 saniyeden eski olamaz.
+2. `POST /v1/trial-signups` ucu deneme hesabı açar (G-79). Onay, e-posta sahibinin bağlantıyı açmasıdır. Kararı Team SAFe System Architect 30 Kasım 2026 Pazartesi günü verdi. Kayıt AJA-3554 işindedir.
+
+Deneme ucunun istisnası yalnız şu koşullarla geçerlidir:
+
+1. Ucu yalnız `IDENTITY_SYNC_TRIAL_AZP` listesindeki istemci çağırır. Varsayılan değer `press-service` olur.
+2. Bu liste silme listesiyle istemci paylaşabilir. Yürütme, önizleme, oturum ve operatör listeleriyle istemci paylaşamaz. Paylaşırsa servis açılmaz.
+3. Gövde yalnız `email` ve `request_id` alanlarını alır. Başka alan gelirse servis 400 döner.
+4. Aynı `request_id` ikinci kez gelirse servis işi tekrar yapmaz. Servis ilk sonucu döner.
+5. Uç yeni hesaba rol, grup ve Organization üyeliği vermez. Uç parola da koymaz.
+6. Uç var olan hesabı değiştirmez. Yalnız doğrulanmamış hesaba bağlantıyı yeniden gönderir. Bu hesabın Organization üyeliği ve kimlik bilgisi olmamalıdır. Örneğin davet edilen hesap bağlantı almaz.
+7. Uç yapay zekâ katmanında araç olarak bildirilmez. Sözleşmede `x-ai-tool: false` yazar.
+8. Servis her çağrıyı günlüğe yazar. Günlükte açık e-posta durmaz. Günlükte anahtarlı özet durur.
+9. `execute-actions-email` isteği `lifespan` değerini her zaman açıkça verir. Varsayılan değer 3600 saniyedir.
+
+Her koşulun testi `identity/identity_sync/tests/test_trial_signups.py` dosyasındadır.
 
 ### Araç türleri
 
