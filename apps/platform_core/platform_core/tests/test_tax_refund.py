@@ -159,6 +159,23 @@ class TaxRefundTest(unittest.TestCase):
 		self.assertEqual(self.ledger.entries, [])
 		self.assertEqual(self.ledger.refunds, {})
 
+	def test_line_ids_must_be_a_list_of_strings(self):
+		"""A single string is not a line list. "AB" must not refund lines A and B."""
+		for bad in ("AB", "B", b"B", ["B", 2]):
+			with self.subTest(line_ids=bad):
+				with self.assertRaises(ValueError):
+					self.refund_b(line_ids=bad)
+		self.assertEqual(self.ledger.entries, [])
+		self.assertEqual(self.ledger.refunds, {})
+
+	def test_invoice_with_a_repeated_line_id_is_refused(self):
+		"""Two lines share the id A. One id must not refund both lines."""
+		self.invoice["invoice"]["lines"][1]["line_id"] = "A"
+		with self.assertRaises(ValueError):
+			self.refund_b(line_ids=("A",))
+		self.assertEqual(self.ledger.entries, [])
+		self.assertEqual(self.ledger.refunds, {})
+
 	def test_quote_without_invoice_is_not_refunded(self):
 		priced = quote([LINE_A, LINE_B], billing_country="ZZ", currency="EUR", discount="15.00", rules=RULES)
 		with self.assertRaises(ValueError):
