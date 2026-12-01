@@ -130,3 +130,35 @@ class TranslationChecksTests(unittest.TestCase):
         payload = json.loads(result.stdout)
         self.assertEqual(payload["findings"], [])
         self.assertEqual(payload["checks"]["translation_core"], "pass")
+
+    def test_recorded_core_typo_may_be_corrected_without_context(self):
+        self.write(TR, "Connected App,Bağlı Uygulamalar,\n")
+        self.write(f"{CORE}/locale/tr.po", 'msgid "Connected App"\nmsgstr "Bağlı Uyulamalar"\n')
+        result = self.scan()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["findings"], [])
+        self.assertEqual(payload["checks"]["translation_core"], "pass")
+
+    def test_core_correction_ends_when_core_text_changes(self):
+        self.write(TR, "Connected App,Bağlı Uygulamalar,\n")
+        self.write(f"{CORE}/locale/tr.po", 'msgid "Connected App"\nmsgstr "Bağlantılı Uygulama"\n')
+        result = self.scan()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        findings = json.loads(result.stdout)["findings"]
+        self.assertEqual([(row["line"], row["rule"]) for row in findings], [(1, "translation-core")])
+
+    def test_core_correction_covers_one_source_in_one_language(self):
+        spanish = TR.replace("tr.csv", "es.csv")
+        self.write(TR, "Connected App,Bağlı Uygulamalar,\nToken Cache,Bağlı Uygulamalar,\n")
+        self.write(spanish, "Connected App,Bağlı Uygulamalar,\n")
+        typo = 'msgid "Connected App"\nmsgstr "Bağlı Uyulamalar"\n'
+        self.write(f"{CORE}/locale/tr.po", typo + '\nmsgid "Token Cache"\nmsgstr "Bağlı Uyulamalar"\n')
+        self.write(f"{CORE}/locale/es.po", typo)
+        result = self.scan()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        findings = json.loads(result.stdout)["findings"]
+        self.assertCountEqual(
+            [(row["path"], row["line"], row["rule"]) for row in findings],
+            [(TR, 2, "translation-core"), (spanish, 1, "translation-core")],
+        )

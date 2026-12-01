@@ -7,12 +7,24 @@ standard library only:
 """
 
 import csv
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SHELL = ROOT / "apps/platform_core/platform_core/shell"
 CSV_PATH = ROOT / "apps/platform_core/platform_core/translations/tr.csv"
+READINESS = ROOT / "dev/ai_readiness"
+FRAPPE_TYPO = "Bağlı Uyulamalar"
+
+
+def readiness_translations():
+    sys.path.insert(0, str(READINESS))
+    try:
+        import translations
+    finally:
+        sys.path.remove(str(READINESS))
+    return translations
 
 
 class MenuTranslationLayoutTests(unittest.TestCase):
@@ -27,6 +39,19 @@ class MenuTranslationLayoutTests(unittest.TestCase):
         _source, translation, *context = rows[0]
         self.assertEqual(translation, "Bağlı Uygulamalar")
         self.assertFalse(any(context), context)
+
+    def test_readiness_gate_accepts_only_this_typo_fix(self):
+        translations = readiness_translations()
+        self.assertEqual(translations.CORE_CORRECTIONS, {("tr", "Connected App"): FRAPPE_TYPO})
+        findings = []
+
+        def emit(_path, line, rule, _message):
+            findings.append((line, rule))
+
+        translations.check_csv(CSV_PATH, {"Connected App": FRAPPE_TYPO}, emit)
+        self.assertEqual(findings, [])
+        translations.check_csv(CSV_PATH, {"Connected App": "Bağlantılı Uygulama"}, emit)
+        self.assertEqual([rule for _line, rule in findings], ["translation-core"])
 
 
 if __name__ == "__main__":
