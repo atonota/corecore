@@ -94,7 +94,7 @@ def _facade(form=None, *, conf=None):
 	facade.conf = SimpleNamespace(
 		**{
 			"press_trial_privacy_notice_url": NOTICE,
-			"press_trial_signup_hmac_key": "trial-key-0123456789",
+			"press_trial_signup_hmac_key": "trial-key-for-tests",
 			"press_trial_signup_daily_limit": None,
 			"identity_sync_url": "https://identity-sync.example.test",
 			"press_service_client_secret": "client-secret",
@@ -261,7 +261,7 @@ class TrialSignupRecordTest(unittest.TestCase):
 		facade = _facade()
 		facade.conf.press_trial_signup_hmac_key = None
 		facade.conf.press_anonymization_hmac_key = "another-key-0123456789"
-		facade.conf.encryption_key = "frappe-key-0123456789"
+		facade.conf.encryption_key = "frappe-key-for-tests"
 		with patch.object(self.module, "frappe", facade):
 			with self.assertRaises(ServiceUnavailable):
 				self.module.email_digest("yeni@example.test")
