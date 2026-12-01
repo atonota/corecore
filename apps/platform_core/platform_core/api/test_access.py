@@ -268,27 +268,27 @@ class TestRecordLinks(AccessRuleTestCase):
 		self.assertTrue(image.data.startswith(b"\x89PNG\r\n\x1a\n"))
 
 	def test_create_record_link_guest_denied(self):
-		result = self.rpc(
+		response = self.rpc(
 			self.anonymous(), "create_record_link", doctype=DOCTYPE, name=self.records[EMPLOYEE_2]
 		)
-		self.assertEqual(result.status_code, 403)
+		self.assertEqual(response.status_code, 403)
 
 	def test_create_record_link_foreign_data_denied(self):
 		reader = self.login(EMPLOYEE_1)
-		result = self.rpc(reader, "create_record_link", doctype=DOCTYPE, name=self.records[EMPLOYEE_2])
+		response = self.rpc(reader, "create_record_link", doctype=DOCTYPE, name=self.records[EMPLOYEE_2])
 		missing = self.rpc(reader, "create_record_link", doctype=DOCTYPE, name="missing-record")
-		self.assertEqual(result.status_code, 404)
-		self.assertEqual(result.json, {"message": {"status": "unavailable"}})
-		self.assertEqual(result.json, missing.json)
+		self.assertEqual(response.status_code, 404)
+		self.assertEqual(response.json, {"message": {"status": "unavailable"}})
+		self.assertEqual(response.json, missing.json)
 
 	def test_open_record_link_guest_denied(self):
-		result = self.rpc(self.anonymous(), "open_record_link", token=secrets.token_urlsafe(32))
-		self.assertEqual(result.status_code, 403)
+		response = self.rpc(self.anonymous(), "open_record_link", token=secrets.token_urlsafe(32))
+		self.assertEqual(response.status_code, 403)
 
 	def test_open_record_link_foreign_data_denied(self):
 		sharer = self.login(SHARER)
-		result = self.rpc(sharer, "create_record_link", doctype=DOCTYPE, name=self.records[EMPLOYEE_2])
-		link = result.json["message"]
+		response = self.rpc(sharer, "create_record_link", doctype=DOCTYPE, name=self.records[EMPLOYEE_2])
+		link = response.json["message"]
 		self.addCleanup(self.clean_link, link["id"])
 		reader = self.login(EMPLOYEE_1)
 		denied = self.rpc(reader, "open_record_link", token=link["path"].split("#", 1)[1])
@@ -298,24 +298,24 @@ class TestRecordLinks(AccessRuleTestCase):
 		self.assertEqual(denied.json, missing.json)
 
 	def test_revoke_record_link_guest_denied(self):
-		result = self.rpc(self.anonymous(), "revoke_record_link", link_id=secrets.token_hex(16))
-		self.assertEqual(result.status_code, 403)
+		response = self.rpc(self.anonymous(), "revoke_record_link", link_id=secrets.token_hex(16))
+		self.assertEqual(response.status_code, 403)
 
 	def test_revoke_record_link_foreign_data_denied(self):
 		sharer = self.login(SHARER)
-		result = self.rpc(sharer, "create_record_link", doctype=DOCTYPE, name=self.records[EMPLOYEE_2])
-		link_id = result.json["message"]["id"]
+		response = self.rpc(sharer, "create_record_link", doctype=DOCTYPE, name=self.records[EMPLOYEE_2])
+		link_id = response.json["message"]["id"]
 		self.addCleanup(self.clean_link, link_id)
 		reader = self.login(EMPLOYEE_1)
-		result = self.rpc(reader, "revoke_record_link", link_id=link_id)
+		response = self.rpc(reader, "revoke_record_link", link_id=link_id)
 		missing = self.rpc(reader, "revoke_record_link", link_id=secrets.token_hex(16))
-		self.assertEqual(result.status_code, 404)
-		self.assertEqual(result.json, {"message": {"status": "unavailable"}})
-		self.assertEqual(result.json, missing.json)
+		self.assertEqual(response.status_code, 404)
+		self.assertEqual(response.json, {"message": {"status": "unavailable"}})
+		self.assertEqual(response.json, missing.json)
 		self.assertFalse(frappe.db.get_value(LINK, link_id, "revoked_at"))
 
 	def test_request_record_access_guest_denied(self):
-		result = self.rpc(
+		response = self.rpc(
 			self.anonymous(), "request_record_access", doctype=DOCTYPE, name=self.records[EMPLOYEE_2]
 		)
-		self.assertEqual(result.status_code, 403)
+		self.assertEqual(response.status_code, 403)
