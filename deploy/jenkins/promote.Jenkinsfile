@@ -4,7 +4,7 @@
 //   atonota-delivery/atonota-promote  keys alpha and beta: promote to beta, roll back or resume alpha or beta
 //   atonota-release/atonota-promote   keys beta, rc and prod: promote to rc or prod, roll back or resume rc or prod
 // A request for an environment whose key the folder does not hold fails at its first ssh step.
-// Jenkins setup (DevOps owner): Pipeline job, SCM metafrappe/backend branch */main,
+// Jenkins setup (DevOps owner): Pipeline job, SCM atonota/corecore branch */main,
 // script path deploy/jenkins/promote.Jenkinsfile, no trigger.
 //
 // Promotion moves the release that is current and healthy in the previous environment. The server

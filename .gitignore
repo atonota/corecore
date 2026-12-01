@@ -20,8 +20,9 @@ __pycache__/
 /alpha-web/
 /web/
 
-# Playwright packages of the merge preview (e2e/bin/merge-preview)
+# Playwright packages of the merge preview (e2e/bin/merge-preview, npm ci --prefix e2e)
 /node_modules/
+/e2e/node_modules/
 
 # Local Pane state and temporary test data
 /.pane/
