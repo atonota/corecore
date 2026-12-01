@@ -147,10 +147,9 @@ CONTAINER_ID = "c0ffee" * 10 + "abcd"  # 64 hex characters, like docker run -d
 class FakeDocker:
     """Records docker calls and answers the drill's queries."""
 
-    def __init__(self, fail_on=None, restored_rows=None):
+    def __init__(self, fail_on=None):
         self.calls = []
         self.fail_on = fail_on
-        self.restored_rows = restored_rows
 
     def __call__(self, args, stdin=None):
         self.calls.append(list(args))
@@ -165,8 +164,7 @@ class FakeDocker:
         if "SHOW BINARY LOGS" in sql:
             return "mysql-bin.000001\t300\nmysql-bin.000002\t900\n"
         if drill.STATE_SQL in sql:
-            rows = self.restored_rows if self.restored_rows is not None else 60
-            return f"{rows}\t12345\n"
+            return "1\tstart-1\t2026-01-01 00:00:00\n2\tstart-2\t2026-01-01 00:00:00\n"
         if "head -c" in joined:
             return "-- CHANGE MASTER TO MASTER_LOG_FILE='mysql-bin.000001', MASTER_LOG_POS=300;\n"
         return ""
@@ -242,7 +240,7 @@ class DrillTest(unittest.TestCase):
             if stdin and drill.STATE_SQL in stdin:
                 seen.append(1)
                 if len(seen) > 1:
-                    return "60\t99999\n"
+                    return "1\tstart-1\t2026-01-01 00:00:00\n"
             return out
 
         outcome = drill.run_drill(answer, image="mariadb:test", name="fs-binlog-drill-t3")

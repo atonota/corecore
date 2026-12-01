@@ -10,7 +10,7 @@ The drill starts a throwaway database container from the image of the local tena
    This is the accident.
 4. It restores the backup and replays the binary log from the backup position up to
    the position before the accident.
-5. It compares the table with the recorded state. Equal state means "pass".
+5. It compares every row, in id order, with the recorded rows. Equal rows mean "pass".
 
 The container and its volume are always removed at the end. The drill never touches
 a server or the running development stack.
@@ -19,6 +19,7 @@ Usage: python3 -I dev/binlog_drill.py --result result.json
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -52,7 +53,9 @@ LAST_HOUR_SQL = (
     "UPDATE drill.note SET body = CONCAT(body, '-edited'), changed = NOW() WHERE id % 7 = 0; "
     "DELETE FROM drill.note WHERE id % 11 = 0;"
 )
-STATE_SQL = "SELECT COUNT(*), COALESCE(BIT_XOR(CRC32(CONCAT_WS('|', id, body, changed))), 0) FROM drill.note;"
+# Every row in id order. An order-free sum (for example BIT_XOR of CRC32) stays equal when
+# two rows swap their bodies, so the drill compares the full rows instead.
+STATE_SQL = "SELECT id, body, changed FROM drill.note ORDER BY id;"
 # Values reach the shell scripts as positional parameters; they are never joined into the text.
 DUMP_SCRIPT = 'mariadb-dump --single-transaction --master-data=2 --databases drill > "$1"'
 HEADER_SCRIPT = 'head -c 65536 "$1" | grep -m1 MASTER_LOG_FILE'
@@ -157,7 +160,7 @@ def run_drill(docker, image, name, sleep=time.sleep):
 
         stop_file, stop_pos = sql("SHOW MASTER STATUS;").split()[:2]
         stop_pos = int(stop_pos)
-        expected = sql(STATE_SQL).strip()
+        expected = sql(STATE_SQL)
 
         sql("DROP DATABASE drill;")
 
@@ -170,7 +173,7 @@ def run_drill(docker, image, name, sleep=time.sleep):
 
         shell(RESTORE_SCRIPT, DUMP)
         shell(REPLAY_SCRIPT, REPLAY, str(start_pos), str(stop_pos), *files)
-        restored = sql(STATE_SQL).strip()
+        restored = sql(STATE_SQL)
 
         report = {
             "requirement": "G-55",
@@ -179,8 +182,11 @@ def run_drill(docker, image, name, sleep=time.sleep):
             "backup_position": f"{start_file}:{start_pos}",
             "stop_position": f"{stop_file}:{stop_pos}",
             "binary_logs_replayed": files,
-            "expected_state": expected,
-            "restored_state": restored,
+            # The full rows stay out of the report; the row count and a digest identify them.
+            "expected_rows": len(expected.splitlines()),
+            "restored_rows": len(restored.splitlines()),
+            "expected_sha256": hashlib.sha256(expected.encode("utf-8")).hexdigest(),
+            "restored_sha256": hashlib.sha256(restored.encode("utf-8")).hexdigest(),
         }
     except BaseException:
         # Remove only the container this run started, by its id. If the start failed,

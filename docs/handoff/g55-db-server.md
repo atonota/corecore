@@ -83,7 +83,7 @@ Tatbikat şu adımları yapar:
 4. Betik tablonun durumunu kaydeder. Sonra veritabanını siler. Bu adım kazayı temsil eder.
 5. Betik yedeği geri yükler.
 6. Betik binlog'u kazadan hemen önceki noktaya kadar yeniden oynatır.
-7. Betik tabloyu kaydettiği durumla karşılaştırır. Durum aynıysa sonuç "pass" olur.
+7. Betik bütün satırları kimlik sırasıyla okur. Satırları kaydettiği satırlarla tek tek karşılaştırır. Satırlar aynıysa sonuç "pass" olur.
 8. Betik kendi açtığı kapsayıcıyı ve verisini her durumda siler.
 
 Betik kapsayıcıyı açılışta aldığı kimlikle siler. Kapsayıcı açılamazsa betik hiçbir kapsayıcıyı silmez.
