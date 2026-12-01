@@ -1025,6 +1025,87 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		row.reload()
 		self.assertEqual((application.employee_name, row.employee_name), ("Other Person", "Other Person"))
 
+	def insert_history(self, doc, changes, minute):
+		version = frappe.get_doc(
+			doctype="Version", ref_doctype=doc.doctype, docname=doc.name, owner="Administrator",
+			creation=f"2026-01-01 10:{minute:02d}:00", data=json.dumps({"changed": changes}),
+		)
+		version.db_insert()
+		return version
+
+	def test_account_deletion_cleans_link_titles_of_a_record_moved_to_another_employee(self):
+		# AJA-4982 finding 1: the link shows its title, so the history holds the person's name, not the record name.
+		issuer, subject, user = self.make_account()
+		current = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+			employee_name="Synthetic Moved",
+		)
+		current.db_insert()
+		other = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name="Other Person"
+		)
+		other.db_insert()
+		# The person's name changed once. A record that moved before the change holds the earlier name.
+		self.insert_history(current, [["employee_name", "Synthetic Earlier", "Synthetic Moved"]], 1)
+		versions = []
+		for label, title in (("early", "Synthetic Earlier"), ("late", "Synthetic Moved")):
+			application = frappe.get_doc(
+				doctype="Leave Application", name=f"{subject}-{label}", employee=other.name,
+				employee_name="Other Person",
+			)
+			application.db_insert()
+			versions.append(self.insert_history(application, [
+				["employee", title, "Other Person"],
+				["employee_name", title, "Other Person"],
+				["status", "Open", "Approved"],
+			], 2))
+		with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", 1):
+			self.delete_account(issuer, subject)
+		for version in versions:
+			version.reload()
+			self.assertNotIn("Synthetic", version.data)
+			self.assertEqual(json.loads(version.data)["changed"], [["status", "Open", "Approved"]])
+
+	def test_account_deletion_keeps_the_name_history_of_the_next_employee(self):
+		# AJA-4982 finding 2: only the entries from the person's time on the record lose the copied name.
+		issuer, subject, user = self.make_account()
+		names = {}
+		for label, owner in (("current", user), ("other", None)):
+			employee = frappe.get_doc(
+				doctype="Employee", name=f"{subject}-{label}", user_id=owner, first_name="Synthetic"
+			)
+			employee.db_insert()
+			names[label] = employee.name
+		moved_away = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-away", employee=names["other"],
+			employee_name="Other Fixed",
+		)
+		moved_away.db_insert()
+		moved_here = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-here", employee=names["current"],
+			employee_name="Synthetic Back",
+		)
+		moved_here.db_insert()
+		away_move = ["employee", names["current"], names["other"]]
+		here_move = ["employee", names["other"], names["current"]]
+		other_fix = ["employee_name", "Other Person", "Other Fixed"]
+		cases = (
+			(moved_away, [["employee_name", "Synthetic Old", "Synthetic Moved"]], 1, []),
+			(moved_away, [away_move, ["employee_name", "Synthetic Moved", "Other Person"]], 2, [away_move]),
+			(moved_away, [other_fix, ["status", "Open", "Approved"]], 3, [other_fix, ["status", "Open", "Approved"]]),
+			(moved_here, [other_fix], 1, [other_fix]),
+			(moved_here, [here_move, ["employee_name", "Other Fixed", "Synthetic Back"]], 2, [here_move]),
+			(moved_here, [["employee_name", "Synthetic Back", "Synthetic Last"]], 3, []),
+		)
+		versions = [
+			(self.insert_history(doc, changes, minute), expected) for doc, changes, minute, expected in cases
+		]
+		self.delete_account(issuer, subject)
+		for version, expected in versions:
+			version.reload()
+			self.assertEqual(json.loads(version.data)["changed"], expected)
+			self.assertNotIn("Synthetic", version.data)
+
 	def with_extra_name_copy(self, spec):
 		get_hooks = frappe.get_hooks
 
