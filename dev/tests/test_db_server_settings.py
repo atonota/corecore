@@ -293,6 +293,16 @@ class DrillTest(unittest.TestCase):
         self.assertIn("python3 -I dev/binlog_drill.py", handoff)
         self.assertIn("python3 -I dev/db_server_settings.py", handoff)
 
+    def test_every_exec_targets_the_started_container_id(self):
+        # Another container could take the name during the drill; DROP DATABASE must not reach it.
+        docker = FakeDocker()
+        drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t10")
+        execs = [c for c in docker.calls if c[0] == "exec"]
+        self.assertTrue(execs)
+        for call in execs:
+            target = call[2] if call[1] == "-i" else call[1]
+            self.assertEqual(target, CONTAINER_ID, call)
+
     def test_sequence_tables_name_the_drill_database(self):
         # The client starts without a default database, so bare seq_1_to_N does not resolve.
         for text in (drill.SETUP_SQL, drill.LAST_HOUR_SQL):
