@@ -52,4 +52,6 @@ def apply(private_settings_path: str | Path | None = None) -> bool:
 def apply_panel_settings() -> dict[str, bool]:
 	"""Apply managed settings from the server's configuration."""
 	frappe.only_for("System Manager")
+	if not frappe.has_permission("Press Settings", "write"):
+		frappe.throw("You do not have permission to write panel settings.", frappe.PermissionError)
 	return {"changed": apply(frappe.conf.get("panel_settings_path"))}

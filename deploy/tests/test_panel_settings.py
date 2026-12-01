@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 APP = Path(__file__).resolve().parents[2] / "apps" / "press_tr" / "press_tr"
+REGISTRY_CREDENTIAL_FIELD = "docker_registry_password"
 FIXED = {
 	"realtime_job_updates": 1,
 	"enable_google_oauth": 0,
@@ -48,9 +49,12 @@ class PanelSettingsTest(unittest.TestCase):
 		self.values = {"domain": "existing.invalid", "bench_configuration": "{}"}
 		self.doc.get.side_effect = self.values.get
 		self.doc.set.side_effect = self.values.__setitem__
-		self.frappe = Mock(spec=["get_single", "whitelist", "only_for", "conf"])
+		self.frappe = Mock(spec=["get_single", "whitelist", "only_for", "conf", "has_permission", "throw", "PermissionError"])
 		self.frappe.whitelist.side_effect = lambda **options: lambda method: method
 		self.frappe.conf = {}
+		self.frappe.PermissionError = PermissionError
+		self.frappe.throw.side_effect = PermissionError
+		self.frappe.has_permission.return_value = True
 		self.frappe.get_single.return_value = self.doc
 
 	def load_applicator(self):
@@ -89,8 +93,8 @@ class PanelSettingsTest(unittest.TestCase):
 			for invalid_config in (
 				{"trial_sites_count": 2},
 				{"bench_configuration": "{}"},
-				{"docker_registry_password": ""},
-				{"docker_registry_password": "********"},
+				{REGISTRY_CREDENTIAL_FIELD: ""},
+				{REGISTRY_CREDENTIAL_FIELD: "********"},
 				[],
 			):
 				with self.subTest(config=invalid_config):
@@ -100,8 +104,8 @@ class PanelSettingsTest(unittest.TestCase):
 		self.frappe.get_single.assert_not_called()
 
 	def test_password_mask_does_not_cause_a_second_save(self):
-		field = "docker_registry_password"
-		password = "test-only-password"
+		field = REGISTRY_CREDENTIAL_FIELD
+		fixture_value = "test-only-value"
 		stored_passwords = {}
 		self.doc.get_password.side_effect = lambda field, **options: stored_passwords.get(field)
 
@@ -115,7 +119,7 @@ class PanelSettingsTest(unittest.TestCase):
 		apply = self.load_applicator().apply
 		with tempfile.TemporaryDirectory() as folder:
 			path = Path(folder) / "settings.json"
-			path.write_text(json.dumps({field: password}), encoding="utf-8")
+			path.write_text(json.dumps({field: fixture_value}), encoding="utf-8")
 			self.assertTrue(apply(path))
 			self.assertEqual(self.values[field], "********")
 			self.assertFalse(apply(path))
@@ -143,3 +147,11 @@ class PanelSettingsTest(unittest.TestCase):
 			self.assertEqual(endpoint(), {"changed": False})
 		self.assertEqual(self.values["cluster"], "test-cluster")
 		self.doc.save.assert_called_once_with()
+
+	def test_http_requires_write_permission_for_panel_settings(self):
+		endpoint = self.load_applicator().apply_panel_settings
+		self.frappe.has_permission.return_value = False
+		with self.assertRaises(PermissionError):
+			endpoint()
+		self.frappe.has_permission.assert_called_once_with("Press Settings", "write")
+		self.frappe.get_single.assert_not_called()
