@@ -153,6 +153,8 @@ Choose a recovery review.,Bir kurtarma incelemesi seçin.,press_tr
 You cannot remove keys for this recovery review.,Bu kurtarma incelemesi için anahtar silemezsiniz.,press_tr
 The account owner cannot remove keys for their own recovery request.,Hesap sahibi kendi kurtarma isteği için anahtar silemez.,press_tr
 Keys are removed only after a recovery review is approved.,Anahtarlar yalnız kurtarma incelemesi onaylandıktan sonra silinir.,press_tr
+The approval time is missing.,Onay saati eksik.,press_tr
+The identity link is missing.,Kimlik bağı eksik.,press_tr
 Remove the old keys after an approved recovery.,Onaylı kurtarmadan sonra eski anahtarları siler.,press_tr.openapi
 "A named person with the Recovery Reviewer role and write permission on the recovery review, who is not the account owner, starts this from the desk form. The Administrator account and a person without the role are refused. Press asks identity-sync to remove the passkeys and security keys set up before the approval and to end the user's sessions. A Completed record does not call the service again. A failed call sets Removal Failed with a short error code.","Bu işi Kurtarma İnceleyicisi rolü olan, kurtarma incelemesinde yazma izni olan ve hesap sahibi olmayan adı belli bir kişi Desk formundan başlatır. Administrator hesabının ve bu rolü olmayan kişinin isteği reddedilir. Press, identity-sync servisinden iki iş ister. Servis onaydan önce kurulan geçiş anahtarlarını ve güvenlik anahtarlarını siler. Sonra kullanıcının oturumlarını kapatır. Tamamlandı durumundaki kayıt servisi yeniden çağırmaz. Başarısız çağrı kaydı Silme Başarısız yapar ve kısa bir hata kodu yazar.",press_tr.openapi
 Name of the approved recovery review record.,Onaylı kurtarma inceleme kaydının adı.,press_tr.openapi
