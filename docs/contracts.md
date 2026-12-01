@@ -24,6 +24,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
+| `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 
 “Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.

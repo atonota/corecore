@@ -1,6 +1,6 @@
 """G-149 RUM collection point. The rules are in `platform_core.observability.rum`.
 
-Contract: `backend/contracts/platform_core-observability.openapi.yaml`.
+Contract: `contracts/platform_core-observability.openapi.yaml`.
 """
 
 import json

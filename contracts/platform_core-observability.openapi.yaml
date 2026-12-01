@@ -15,13 +15,11 @@ info:
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
-security:
-  - {}
-  - session: []
 paths:
   /platform_core.api.observability.collect_rum:
     post:
       operationId: collectRum
+      security: []
       summary: Store one web-vitals beacon
       description: |
         Stores one RUM beacon after the checks. Guests may call it, so the sign-in page is
@@ -69,11 +67,6 @@ paths:
         '429':
           description: Too many beacons from one address.
 components:
-  securitySchemes:
-    session:
-      type: apiKey
-      in: cookie
-      name: sid
   schemas:
     RumBeacon:
       type: object
