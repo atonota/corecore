@@ -518,7 +518,8 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Çalışan bağlantısı başlığı gösteriyorsa iş kaydının geçmişindeki çalışan alanı da temizlenir. Başlık gösterilmiyorsa bu alan kalır.
   - Başlık gösterilirken geçmiş, çalışanın kayıt kimliğini değil görünen adını taşır. Sistem bu durumda geçmişi çalışanın bugünkü ve eski adlarıyla arar. Eski adlar çalışan kaydının kendi geçmişinden okunur. Bu kural 1 Aralık 2026 Salı günü AJA-4982 ile eklendi.
   - İş kaydı başka çalışana geçtiyse sistem yalnız silinen kişinin dönemindeki ad değişikliklerini temizler. Örneğin kayıt X'ten Y'ye geçer ve Y'nin adı sonra düzeltilir. X silinince Y'nin ad düzeltmesi geçmişte kalır. Bu kural 1 Aralık 2026 Salı günü AJA-4982 ile eklendi.
-  - Bu dönem ayrımı alt tablo satırlarında yoktur. Başka çalışana geçen bir satırın sonraki ad değişikliği de silinir.
+  - Aynı dönem kuralı alt tablo satırlarında da geçerlidir. Örneğin bordro satırı X'ten Y'ye geçer. X silinince Y'nin o satırdaki ad düzeltmesi geçmişte kalır.
+  - Bir eksik bilinir. İki çalışan aynı görünen adı taşıyabilir. Geçmiş yalnız görünen adı taşıyorsa sistem bu adın kime ait olduğunu bilemez. Sistem bu durumda o adla arama yapmaz. Başka çalışana geçmiş kayıtta silinen kişinin adı kalabilir. Adaş çalışanın geçmişi ise korunur.
   - Geçmiş verisi bozuksa hesap silme durur. Sistem bütün yazıları geri alır.
   - Kurulu olmayan belge türü ve alan atlanır. Örneğin bordro modülü yoksa bordro adımı çalışmaz.
   - Testler `apps/hrms_tr/hrms_tr/test_api.py` dosyasındaki `EmployeeAnonymizationTest` sınıfındadır.
