@@ -295,6 +295,8 @@ O kurulumda giriş ekranı Türkçe açılır. Yeni kurulumda giriş ekranı İn
 
 `bin/set-default-locale.py` komutu bu farkı kapatır. Komutu bir Keycloak yöneticisi çalıştırır. Üretimde komut onaylı değişiklik kaydıyla çalışır. Komut önce hazırlık ortamında denenir.
 
+Bu komutun HTTP ucu yoktur. Bu, D-9 kuralının bir istisnasıdır. Gerekçe [0025 numaralı karar notundadır](../../docs/decisions/0025-default-locale-tool-without-http-endpoint.md).
+
 Komut yalnız `defaultLocale` ayarını yazar. Komut Keycloak'a başka ayar göndermez.
 Açık diller listesi olduğu gibi kalır. Örneğin liste `en` ve `tr` ise yine `en` ve `tr` olur.
 Realm `en` dilini sunmuyorsa komut hiçbir şey yazmadan durur.
