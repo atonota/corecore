@@ -1,7 +1,7 @@
 """`atonota_login` endpoints: action decisions (G-161, G-166) and the verification inbox (G-164).
 
 The Frappe links are in `platform_core.identity.atonota.decision_api` and `.verification_api`. The rules are in the
-`atonota_login` package. Contract: `backend/contracts/platform_core-identity.openapi.yaml`, tag `atonota-login`.
+`atonota_login` package. Contract: `contracts/platform_core-identity.openapi.yaml`, tag `atonota-login`.
 """
 
 from typing import Any
@@ -23,9 +23,12 @@ def evaluate(action: Any = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def open_paid_plan() -> dict:
-	"""Opens a paid `atonota_login` plan. Closed until the price decision (G-166)."""
-	return decision_api.open_paid_plan()
+def open_paid_plan(plan: Any = None) -> dict:
+	"""Opens the paid `atonota_login` plan `plan` (G-166, AJA-18). Needs a payment card proof.
+
+	`plan` has no narrow type on purpose: the link checks it and answers `InvalidInput` (contract: 400).
+	"""
+	return decision_api.open_paid_plan(plan)
 
 
 # The provider carries no session. The signature over the raw body authorizes the notice.
