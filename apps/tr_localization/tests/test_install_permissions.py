@@ -30,16 +30,24 @@ class AddressPermissionTest(FrappeFixture):
         def get_doc(doctype, filters):
             self.assertEqual(doctype, "Custom DocPerm")
             self.assertEqual(filters["parent"], "Address")
-            return next(
-                p
-                for p in self.permissions
-                if p.role == filters["role"]
-                and p.permlevel == filters["permlevel"]
-                and p.if_owner == filters["if_owner"]
-            )
+            for p in self.permissions:
+                if (
+                    not p.standard
+                    and p.role == filters["role"]
+                    and p.permlevel == filters["permlevel"]
+                    and p.if_owner == filters["if_owner"]
+                ):
+                    return p
+            raise LookupError("Custom DocPerm not found")
 
         self.frappe.get_doc.side_effect = get_doc
-        self.native = SimpleNamespace(add_permission=add_permission)
+
+        def setup_custom_perms(doctype):
+            self.assertEqual(doctype, "Address")
+            for p in self.permissions:
+                p.pop("standard", None)
+
+        self.native = SimpleNamespace(add_permission=add_permission, setup_custom_perms=setup_custom_perms)
         self.patches = patch.dict(
             "sys.modules",
             {
@@ -104,6 +112,14 @@ class AddressPermissionTest(FrappeFixture):
         self.assertEqual([dict(p) for p in self.permissions[: len(original)]], original)
         reported = " ".join(str(call) for call in self.frappe.log_error.call_args_list)
         self.assertIn("Accounts Manager", reported)
+
+    def test_migration_reads_standard_level_zero_rule_without_custom_copy(self):
+        for p in self.permissions:
+            p.standard = 1
+        self.load("install").install_address_fields()
+        self.assertFalse(any(p.role == "Accounts Manager" for p in self.permissions))
+        granted = {(p.role, p.read, p.write) for p in self.permissions if p.permlevel == 1}
+        self.assertEqual(granted, {("System Manager", 1, 1)})
 
     def test_writable_level_zero_is_not_reported(self):
         self.permissions.append(Document(role="Accounts Manager", permlevel=0, read=1, write=1, if_owner=0))

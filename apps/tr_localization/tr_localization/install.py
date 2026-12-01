@@ -63,7 +63,7 @@ def install_identity_permissions(first_install: bool = False) -> None:
     Only the first installation may add a missing level zero rule. A migration never restores
     a level zero rule that an administrator removed.
     """
-    from frappe.permissions import add_permission
+    from frappe.permissions import add_permission, setup_custom_perms
 
     roles = ("Accounts Manager", "System Manager")
     meta = frappe.get_meta("Address")
@@ -73,21 +73,28 @@ def install_identity_permissions(first_install: bool = False) -> None:
     if any(p.permlevel == 1 and p.role not in roles and (p.read or p.write) for p in permissions):
         frappe.throw(_("Address permission level one is already granted to another role."))
     missing = []
+    custom_rules_ready = False
     for role in roles:
         # Frappe requires the same role at level zero before allowing level one.
         # An existing level zero rule is the administrator's decision and is never widened.
-        general_rules = [p for p in permissions if p.role == role and p.permlevel == 0]
-        if not general_rules and first_install:
+        # Level zero is read from the merged metadata because it may still be a standard DocPerm.
+        role_rules = [p for p in permissions if p.role == role and p.permlevel == 0]
+        general_rules = [p for p in role_rules if not p.if_owner]
+        if general_rules:
+            if not any(p.read and p.write for p in general_rules):
+                missing.append(role)
+        elif first_install and not role_rules:
+            # The new rule is read only, so the role still needs an administrator decision.
             add_permission("Address", role, permlevel=0)
-        elif not any(not p.if_owner for p in general_rules):
+            missing.append(role)
+        else:
             # A removed or owner-only rule must not become access to every address.
             missing.append(role)
             continue
-        general = frappe.get_doc(
-            "Custom DocPerm", {"parent": "Address", "role": role, "permlevel": 0, "if_owner": 0}
-        )
-        if not general.read or not general.write:
-            missing.append(role)
+        if not custom_rules_ready:
+            # Level one rules are stored as Custom DocPerm records.
+            setup_custom_perms("Address")
+            custom_rules_ready = True
         if not any(p.role == role and p.permlevel == 1 and not p.if_owner for p in permissions):
             add_permission("Address", role, permlevel=1)
         identity = frappe.get_doc(
