@@ -59,6 +59,25 @@ def _is_fixtures(node):
 	return isinstance(node, ast.Name) and node.id == "fixtures"
 
 
+def _only_fixture_list(hooks_source):
+	"""Return the `fixtures` list of a hooks.py source, or None when it cannot be trusted.
+
+	The list is trusted only when `fixtures` is named once in the whole file,
+	in a plain top level assignment of a literal list. Any later change returns None.
+	"""
+	tree = ast.parse(hooks_source)
+	uses = [node for node in ast.walk(tree) if _is_fixtures(node)]
+	assignments = [
+		node
+		for node in tree.body
+		if isinstance(node, ast.Assign) and len(node.targets) == 1 and _is_fixtures(node.targets[0])
+	]
+	if len(uses) != 1 or len(assignments) != 1:
+		return None
+	fixture_list = _literal(assignments[0].value)
+	return fixture_list if isinstance(fixture_list, list) else None
+
+
 def _role_opening_fixtures(hooks_source):
 	"""Return the fixture DocTypes in a hooks.py source that can open a role or give a permission.
 
@@ -683,8 +702,25 @@ class ReviewerRoleSetupTest(unittest.TestCase):
 		self.assertEqual(["<unreadable>"], _role_opening_fixtures("fixtures = [{'filters': []}]\n"))
 
 	def test_site_config_key_fixture_is_kept(self):
-		fixtures = ast.literal_eval(self._hooks()["fixtures"])
+		fixtures = _only_fixture_list((APP / "hooks.py").read_text(encoding="utf-8"))
+		self.assertIsNotNone(fixtures, "hooks.py must set fixtures once, as a plain list")
 		self.assertIn("Site Config Key", _fixture_names(fixtures))
+
+	def test_site_config_key_check_refuses_a_later_change(self):
+		# AJA-4647: a later change can drop the fixture, so the list is read only when it is set once.
+		hooks_source = (APP / "hooks.py").read_text(encoding="utf-8")
+		for addition in (
+			"if True:\n\tfixtures = []\n",
+			"fixtures = []\n",
+			"fixtures.clear()\n",
+			"fixtures.pop()\n",
+			"del fixtures\n",
+		):
+			with self.subTest(addition=addition):
+				self.assertIsNone(_only_fixture_list(hooks_source + "\n" + addition))
+		self.assertIsNone(_only_fixture_list("if True:\n\tfixtures = [{'dt': 'Site Config Key'}]\n"))
+		self.assertIsNone(_only_fixture_list("fixtures = build_fixtures()\n"))
+		self.assertEqual(["Country"], _only_fixture_list("fixtures = ['Country']\n"))
 
 	def test_fixture_names_read_plain_and_doctype_entries(self):
 		# AJA-4634: a harmless fixture in any accepted form must not break this check.
