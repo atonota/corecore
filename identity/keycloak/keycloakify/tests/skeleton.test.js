@@ -23,6 +23,13 @@ test("audit komutu dev bağımlılıkları dahil tüm ağacı tarar", () => {
     assert.doesNotMatch(pkg.scripts.audit, /--omit|--production|--only/);
 });
 
+test("en düşük Node sürümü derleme araçlarının sınırıyla aynıdır", () => {
+    // vite 8.4.0, @vitejs/plugin-react 6.3.0 and rolldown 1.3.4 need Node >=22.12.0.
+    assert.equal(pkg.engines.node, ">=22.12.0");
+    const lock = JSON.parse(readFileSync(path.join(root, "package-lock.json"), "utf8"));
+    assert.equal(lock.packages[""].engines.node, ">=22.12.0");
+});
+
 test("tema adı atonota kalır", () => {
     const config = readFileSync(path.join(root, "vite.config.ts"), "utf8");
     assert.match(config, /themeName:\s*"atonota"/);
