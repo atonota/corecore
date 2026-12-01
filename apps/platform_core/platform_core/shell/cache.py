@@ -44,9 +44,9 @@ def bootstrap_generation(user: str) -> str | None:
 	# Read Redis directly to bypass Frappe's request-local cache and value serialization.
 	key = frappe.cache.make_key(_BOOTSTRAP_GENERATION_KEY, user=user)
 	with suppress(RedisConnectionError):
-		value = frappe.cache.get(key)
-		if value is not None and re.fullmatch(rb"[0-9a-f]{32}", value):
-			return value.decode("ascii")
+		stored_generation = frappe.cache.get(key)
+		if stored_generation is not None and re.fullmatch(rb"[0-9a-f]{32}", stored_generation):
+			return stored_generation.decode("ascii")
 	return None
 
 
