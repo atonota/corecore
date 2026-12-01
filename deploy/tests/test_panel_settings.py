@@ -40,8 +40,8 @@ class PanelSettingsTest(unittest.TestCase):
 	def test_template_contains_only_approved_constants_and_empty_placeholders(self):
 		config = json.loads((APP / "panel_settings.json").read_text(encoding="utf-8"))
 		self.assertEqual(config, FIXED | dict.fromkeys(PLACEHOLDERS))
-		for field, value in FIXED.items():
-			self.assertIs(type(config[field]), type(value))
+		for field, expected in FIXED.items():
+			self.assertIs(type(config[field]), type(expected))
 
 	def setUp(self):
 		self.doc = Mock()
@@ -84,9 +84,9 @@ class PanelSettingsTest(unittest.TestCase):
 		apply = self.load_applicator()
 		with tempfile.TemporaryDirectory() as folder:
 			path = Path(folder) / "settings.json"
-			for value in ({"trial_sites_count": 2}, {"bench_configuration": "{}"}, []):
-				with self.subTest(value=value):
-					path.write_text(json.dumps(value), encoding="utf-8")
+			for invalid_config in ({"trial_sites_count": 2}, {"bench_configuration": "{}"}, []):
+				with self.subTest(config=invalid_config):
+					path.write_text(json.dumps(invalid_config), encoding="utf-8")
 					with self.assertRaises(ValueError):
 						apply(path)
 		self.frappe.get_single.assert_not_called()
