@@ -4602,5 +4602,23 @@
     "reason": "A wrong fake secret that the signature test must refuse. It is not an iyzico key.",
     "owner": "press-tr-odeme",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_shared_design_tokens.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the two fixed design token check scripts.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_shared_design_tokens.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "2968bba17979c30bd17c8b5b39c023a83da17b60a2c78b4dd18c6897725a732f",
+    "reason": "Fixed argument lists: the node executable with a repository script, or git inside a temporary fixture repository. No shell, no user input.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-22"
   }
 ]
