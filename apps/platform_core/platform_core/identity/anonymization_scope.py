@@ -255,11 +255,11 @@ def _redact_fields(ref: dict, user: str, anon: str, owned: frappe._dict) -> None
 		if not current:
 			continue
 		# Read before the record and its history lose the title.
-		titles = _link_titles(doctype, name, meta) if name_copies else set()
+		person = _history_names(doctype, name, meta) if name_copies else set()
 		frappe.db.set_value(doctype, name, values, update_modified=False)
 		_redact_version_fields(doctype, name, redacted_fields, child_fields)
 		_redact_child_rows(doctype, name, child_tables)
-		_redact_name_copies(name, name_copies, titles)
+		_redact_name_copies(name, name_copies, person)
 		if attachment_fields:
 			removed_urls = {current[field] for field in attachment_fields if current[field]}
 			retained_urls = {current[field] for field in retained_attachment_fields}
@@ -370,18 +370,19 @@ def _redact_child_rows(doctype: str, name: str, tables: dict[str, tuple[str, dic
 			_write_rows(child_doctype, list(page), values)
 
 
-def _link_titles(doctype: str, name: str, meta) -> set[str]:
-	"""Titles that Frappe wrote into histories in place of the record name (Version.get_diff).
+def _history_names(doctype: str, name: str, meta) -> set[str]:
+	"""Values that name this record, and no other record, as a link in histories.
 
-	The set holds the current title and the earlier ones from the record's own history. The option that
-	shows titles in links can be off now and have been on earlier, so it is not read here. A title that
-	another record holds now or held earlier is left out: in a history it does not tell the two records
-	apart, and the other record keeps its history.
+	Frappe writes the record name, or the title when links show titles (Version.get_diff). The set holds
+	the record name, the current title and the earlier titles from the record's own history. The option
+	that shows titles in links can be off now and have been on earlier, so it is not read here. A value
+	that another record has as name or title, now or earlier, is left out: in a history it does not tell
+	the two records apart, and the other record keeps its history.
 	"""
 	title_field = meta.get_title_field()
 	if title_field == "name":
-		return set()
-	titles = [frappe.db.get_value(doctype, name, title_field)]
+		return {name}
+	names = [name, frappe.db.get_value(doctype, name, title_field)]
 	for stored in _rows("Version", filters={"ref_doctype": doctype, "docname": name}, pluck="data"):
 		try:
 			history = json.loads(stored or "{}")
@@ -390,11 +391,11 @@ def _link_titles(doctype: str, name: str, meta) -> set[str]:
 		changes = history.get("changed") if isinstance(history, dict) else None
 		for change in changes if isinstance(changes, list) else ():
 			if isinstance(change, list) and len(change) == 3 and change[0] == title_field:
-				titles.extend(change[1:])
+				names.extend(change[1:])
 	return {
-		title
-		for title in titles
-		if isinstance(title, str) and title and not _title_of_another(doctype, name, title_field, title)
+		known
+		for known in names
+		if isinstance(known, str) and known and not _title_of_another(doctype, name, title_field, known)
 	}
 
 
@@ -411,10 +412,10 @@ def _title_of_another(doctype: str, name: str, title_field: str, title: str) -> 
 
 
 def _redact_name_copies(
-	name: str, copies: list[tuple[str, str, dict, set[str], bool]], titles: set[str]
+	name: str, copies: list[tuple[str, str, dict, set[str], bool]], person: set[str]
 ) -> None:
 	# A history names the person by record name, or by title when the link showed its title at that time.
-	person = {name, *titles}
+	titles = person - {name}
 	for doctype, link_field, values, history_fields, is_child in copies:
 		if is_child:
 			_redact_child_name_copies(name, doctype, link_field, values, history_fields, person)
@@ -459,14 +460,15 @@ def _redact_child_name_copies(
 				parent_tables = tables.setdefault(row["parenttype"], [])
 				if row["parentfield"] not in parent_tables:
 					parent_tables.append(row["parentfield"])
-	for alias in sorted(person):
+	# A row in `added` or `removed` shows the record name itself, so the name counts here in any case.
+	for alias in sorted({name, *person}):
 		for row, history in _histories_mentioning(tuple(tables), alias):
 			if _rows_linked_in_history(history, set(tables[row.ref_doctype]), link_field, alias):
 				rows.setdefault((row.ref_doctype, row.docname), set())
 	for parenttype in sorted({parenttype for parenttype, _parent in rows}):
 		linked = {parent: row_names for (owner, parent), row_names in rows.items() if owner == parenttype}
 		_redact_child_link_history(
-			parenttype, linked, set(tables[parenttype]), link_field, person, person - {name}, history_fields
+			parenttype, linked, set(tables[parenttype]), link_field, name, person, history_fields
 		)
 
 
@@ -680,30 +682,28 @@ def _redact_child_link_history(
 	linked: dict[str, set[str]],
 	tables: set[str],
 	link_field: str,
+	name: str,
 	person: set[str],
-	titles: set[str],
 	fields: set[str],
 ) -> None:
 	"""Remove `fields` from the child rows in parents' histories, only for the time a row linked to the person.
 
 	`linked` holds the parents to read and, for each, the rows that link to the person now. As in
 	`_redact_link_history`, each parent's entries are read from the newest to the oldest. An added or
-	removed row is judged by the link it shows. A malformed record stops the deletion.
+	removed row is judged by the link it shows: it holds the record `name`, never a title. A malformed
+	record stops the deletion.
 	"""
+	titles = person - {name}
 	child_fields = dict.fromkeys(tables, fields)
 	for parent, rows in _histories_newest_first(parenttype, sorted(linked)):
 		bound = dict.fromkeys(linked[parent], True)
 		for row in rows:
 			history, _changes = _history_changes(row)
-			changed_rows = _person_rows_in_entry(history, tables, link_field, person, bound)
+			changed_rows = _person_rows_in_entry(history, tables, link_field, name, person, bound)
 
 			def bound_row(_row_name, child):
 				# Changed rows are handled below: their link change stays without the person's side.
-				return (
-					child is not None
-					and isinstance(child.get(link_field), str)
-					and child[link_field] in person
-				)
+				return child is not None and child.get(link_field) == name
 
 			cleaned = _clean_child_history(history, child_fields, bound_row)
 			if cleaned is None:
@@ -728,7 +728,7 @@ def _redact_child_link_history(
 
 
 def _person_rows_in_entry(
-	history: dict, tables: set[str], link_field: str, person: set[str], bound: dict[str, bool]
+	history: dict, tables: set[str], link_field: str, name: str, person: set[str], bound: dict[str, bool]
 ) -> dict[str, tuple[bool, bool]]:
 	"""Rows whose `row_changed` part of this entry belongs to the person. Other shapes are skipped here.
 
@@ -744,8 +744,7 @@ def _person_rows_in_entry(
 			and isinstance(entry[1], dict)
 			and isinstance(entry[1].get("name"), str)
 		):
-			link = entry[1].get(link_field)
-			bound[entry[1]["name"]] = isinstance(link, str) and link in person
+			bound[entry[1]["name"]] = entry[1].get(link_field) == name
 	changed_rows = {}
 	for entry in history.get("row_changed") or ():
 		if not (
