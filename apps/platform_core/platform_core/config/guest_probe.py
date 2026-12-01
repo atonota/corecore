@@ -40,7 +40,7 @@ def after_auth() -> None:
 		return
 	if not any(name in request.headers for name in EDGE_HEADERS):
 		return
-	if any(is_probe(name) for name in _asked_methods(request)):
+	if _requests_probe(request):
 		# The guest session cookies are known for the framework as well, so they are not sent.
 		if cookies := getattr(frappe.local, "cookie_manager", None):
 			cookies.cookies.clear()
@@ -50,13 +50,11 @@ def after_auth() -> None:
 
 
 def is_probe(name) -> bool:
-	"""True when the framework would run its probe function for this method name or address.
+	"""True when the framework would run its probe function for this method name.
 
 	The check follows the function, not the spelling: the same function answers under a short name,
 	under its full name and under every module that imports it.
 	"""
-	if name is frappe.ping:
-		return True
 	if not isinstance(name, str):
 		return False
 	try:
@@ -70,27 +68,24 @@ def is_probe(name) -> bool:
 	return target is frappe.ping
 
 
-def _asked_methods(request) -> list:
-	"""The method names of this request. The app server runs a "cmd" field before it reads the path.
-
-	An address that is bound to the probe function itself gives that function instead of a name.
-	"""
-	names = [frappe.form_dict.get("cmd")]
+def _requests_probe(request) -> bool:
+	"""Check the command field and the endpoint selected by the API router."""
+	if is_probe(frappe.form_dict.get("cmd")):
+		return True
 	if not request.path.startswith("/api/"):
-		return names
+		return False
 	try:
 		endpoint, arguments = API_URL_MAP.bind_to_environ(request.environ).match()
-		method = arguments.get("method")
 		if endpoint is frappe.ping:
-			# The second API version maps the short name straight to the function, with no name lookup.
-			names.append(endpoint)
-		elif endpoint is v1.handle_rpc_call:
-			names.append(method.partition("/")[0])
-		elif endpoint is v2.handle_rpc_call:
+			return True
+		method = arguments.get("method")
+		if endpoint is v1.handle_rpc_call:
+			return is_probe(method.partition("/")[0])
+		if endpoint is v2.handle_rpc_call:
 			if doctype := arguments.get("doctype"):
 				method = f"{load_doctype_module(doctype).__name__}.{method}"
 			# A trailing "/" is cut here too, so both API versions get the same answer.
-			names.append(method.rstrip("/"))
+			return is_probe(method.rstrip("/"))
 	except (HTTPException, *LOOKUP_ERRORS):
 		pass
-	return names
+	return False
