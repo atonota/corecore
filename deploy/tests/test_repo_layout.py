@@ -48,14 +48,12 @@ KEPT = (
         "quotes the commands of decision 0009",
     ),
     # The CI workflow skips a gate only while the code on main still has the old prefix (AJA-2624).
-    # Each check has to name the old path it looks for. The checks leave with AJA-2619 and AJA-2620.
+    # Each check has to name the old path it looks for. The checks leave with AJA-2619.
     (".github/workflows/ci.yml", "backend/dev/security", "prerequisite check of the security gate"),
     (".github/workflows/ci.yml", "legacy backend/ path prefix", "notice of the security gate"),
-    (".github/workflows/ci.yml", "backend/e2e/stack", "prerequisite check of the dev-tests gate"),
     # These tests build a repository with the old paths and check that the workflow skips the gate.
     ("dev/tests/test_ci_workflow.py", "backend/ prefix", "comments on the two prerequisite cases"),
     ("dev/tests/test_ci_workflow.py", "backend/dev/security", "fixture with the old security path"),
-    ("dev/tests/test_ci_workflow.py", "backend/e2e/stack", "fixture with the old stack path"),
 )
 # The old folder in the middle of a path, as in $worktree/backend/dev or /suite/backend/e2e.
 # The first search skips these, because a slash stands before the folder name (AJA-2827).
@@ -205,12 +203,15 @@ class RepositoryPathTests(unittest.TestCase):
         self.assertEqual(tracked.stdout.splitlines(), [])
 
     def test_the_preview_packages_folder_is_ignored(self):
-        # merge-preview reads Playwright from node_modules at the root of the checkout. The secret
-        # scan lists untracked files, so it must not walk the installed packages (AJA-2827).
+        # merge-preview reads Playwright from e2e/node_modules, never from a folder outside the
+        # checkout (AJA-2825). The secret scan lists untracked files, so it must not walk the
+        # installed packages (AJA-2827).
         preview = (ROOT / "e2e" / "bin" / "merge-preview").read_text(encoding="utf-8")
-        self.assertIn('dependencies = SUITE.parent / "node_modules"', preview)
-        ignored = tracked_files_query("check-ignore", "-q", "--no-index", "--", "node_modules/playwright/package.json")
-        self.assertEqual(ignored.returncode, 0, "node_modules/ is not in .gitignore")
+        self.assertIn('dependencies = SUITE / "node_modules"', preview)
+        self.assertNotIn("SUITE.parent /", preview)
+        package = "e2e/node_modules/playwright/package.json"
+        ignored = tracked_files_query("check-ignore", "-q", "--no-index", "--", package)
+        self.assertEqual(ignored.returncode, 0, "e2e/node_modules/ is not in .gitignore")
 
     def test_no_suppression_comment_names_a_rule_under_the_old_folder(self):
         # Semgrep builds a rule ID from the path of the rule file. The rules moved from the old
