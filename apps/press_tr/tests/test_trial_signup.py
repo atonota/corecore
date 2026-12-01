@@ -22,7 +22,7 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, call, patch
 
 import frappe
-from werkzeug.exceptions import ServiceUnavailable
+from werkzeug.exceptions import HTTPException, ServiceUnavailable
 
 try:
 	import press
@@ -124,9 +124,11 @@ class RequestSignupEndpointTest(unittest.TestCase):
 
 		self.trial = trial
 
-	def call(self, form, *, published=1, conf=None):
+	def call(self, form, *, published=1, conf=None, failure=None):
 		facade = _facade(form, conf=conf)
+		self.facade = facade
 		facade.db.get_value.return_value = published
+		facade.db.get_value.side_effect = failure
 		with (
 			patch.object(self.trial, "frappe", facade),
 			patch("frappe.rate_limiter.frappe", facade),
@@ -197,6 +199,52 @@ class RequestSignupEndpointTest(unittest.TestCase):
 	def test_without_a_privacy_notice_the_endpoint_is_closed(self):
 		with self.assertRaises(ServiceUnavailable):
 			self.call(self.valid(), conf={"press_trial_privacy_notice_url": ""})
+
+	def error_log_record(self, form, **options):
+		"""Return the text Frappe 16 would write into the Error Log for this request.
+
+		frappe/app.py answers a werkzeug HTTPException without a record. Any other error gets a record
+		unless it carries `skip_error_log`. In developer mode the record holds the variables of every frame.
+		"""
+		from traceback_with_variables import iter_exc_lines
+
+		try:
+			self.call(form, **options)
+		except HTTPException as answer:
+			self.answer = answer
+			return ""
+		except Exception as error:
+			self.answer = error
+			if getattr(error, "skip_error_log", False):
+				return ""
+			return "\n".join(iter_exc_lines(fmt=frappe.utils._get_traceback_sanitizer()))
+		self.fail("The request did not fail.")
+
+	def test_failed_product_query_keeps_the_address_out_of_the_error_log(self):
+		# SecOps note on PR 144: a failing Product Trial query put `email` and `address` into the Error Log.
+		record = self.error_log_record(self.valid(), failure=RuntimeError("database down"))
+
+		self.assertNotIn("yeni.kisi@example.test", record.lower())
+		self.assertIsInstance(self.answer, ServiceUnavailable)
+		self.assertIsNone(self.answer.__cause__)
+		self.assertTrue(self.answer.__suppress_context__)
+		self.facade.db.get_value.assert_called_once_with("Product Trial", "erp", "published")
+		warnings = str(self.facade.logger.return_value.warning.call_args_list)
+		self.assertIn("RuntimeError", warnings)
+		self.assertNotIn("yeni.kisi@example.test", warnings.lower())
+		self.request.assert_not_called()
+
+	def test_refusals_keep_their_answer_and_leave_no_record_with_the_address(self):
+		# Developer mode records refusals too. The answer of each refusal stays as it was.
+		for form, options, expected in (
+			(self.valid(email="adres-yok@"), {}, frappe.ValidationError),
+			(self.valid(), {"published": 0}, frappe.DoesNotExistError),
+			({**self.valid(), "team": "x"}, {}, frappe.PermissionError),
+		):
+			with self.subTest(expected=expected):
+				record = self.error_log_record(form, **options)
+				self.assertIs(type(self.answer), expected)
+				self.assertNotIn(form["email"].lower(), record.lower())
 
 	def test_endpoint_is_a_rate_limited_guest_post(self):
 		# PO decision: at most 5 requests from one IP address in one hour.
