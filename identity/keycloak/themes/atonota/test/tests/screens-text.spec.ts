@@ -63,7 +63,7 @@ for (const [name, want] of Object.entries(expected)) {
     await screen(name).open(page);
     await expect(page.locator('.at-brand')).toContainText(BRAND);
     expect(await page.locator('link[href*="css/atonota.css"]').count(), 'theme stylesheet').toBe(1);
-    await expect(page.locator('#kc-page-title')).toHaveText(want.title);
+    await expect(page.locator('#at-page-title')).toHaveText(want.title);
     const main = page.locator('main, #kc-content').first();
     for (const control of await main.locator('[tabindex]').all()) {
       expect(Number(await control.getAttribute('tabindex')), 'natural tab order').toBeLessThanOrEqual(0);
@@ -88,7 +88,7 @@ for (const [name, want] of Object.entries(expected)) {
     expect(pieces.filter((piece) => /[,;]$/.test(piece)), 'texts that end with a comma').toEqual([]);
     expect(pieces.filter((piece) => /\b(Warning|alert|Submit|Cancel|Delete|Logout|Recovery)\b/.test(piece)), 'English leftovers').toEqual([]);
     // The theme speaks to "siz". The informal imperative of the stock translation must not appear on a button.
-    const buttons = await main.locator('button, input[type=submit], a.pf-v5-c-button').evaluateAll((elements) => elements.map((element) => ((element as HTMLInputElement).value || element.textContent || '').trim()).filter(Boolean));
+    const buttons = await main.locator('button, input[type=submit], a.at-c-button').evaluateAll((elements) => elements.map((element) => ((element as HTMLInputElement).value || element.textContent || '').trim()).filter(Boolean));
     expect(buttons.filter((label) => /^(Sil|Gönder|Reddet|Yazdır|İndir|Kopyala|İptal et|Oturumu kapat|Onayla)$/.test(label)), 'informal button labels').toEqual([]);
   });
 }

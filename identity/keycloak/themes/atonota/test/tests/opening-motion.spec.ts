@@ -23,7 +23,7 @@ const runningTransitions = (page: Page) =>
 
 /** Ana düğmenin geçiş süresi. Sayfa açılışı bitince merkezi tokena (200 ms) döner. */
 const primaryDuration = (page: Page) =>
-  page.locator('#kc-login').evaluate((element) => getComputedStyle(element).transitionDuration);
+  page.locator('#at-login').evaluate((element) => getComputedStyle(element).transitionDuration);
 
 /** Ekrana yalnız adresle gelinir. Kullanıcı form göndermez. Bu ekranlarda açılışta hiç geçiş çalışmamalıdır. */
 const openedOnly = new Set(['sign-in', 'register', 'password-reset']);
@@ -33,7 +33,7 @@ for (const scheme of ['dark', 'light'] as const) {
     test(`${item.name}: açılışta renk geçişi yok, axe beklemeden temiz (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await item.open(page);
-      if (scheme === 'dark') await expect(page.locator('html')).toHaveClass(/pf-v5-theme-dark/);
+      if (scheme === 'dark') await expect(page.locator('html')).toHaveClass(/at-theme-dark/);
       // Bilerek beklenmez. Renkler sayfa açılır açılmaz son değerinde olmalıdır.
       // Form gönderen ekranlarda geçişi kullanıcının işlemi başlatır. O geçiş doğrudur, burada sayılmaz.
       if (openedOnly.has(item.name)) expect(await runningTransitions(page), 'açılışta çalışan geçiş').toEqual([]);
@@ -48,7 +48,7 @@ for (const selector of ['#at-forgot-password', '#authenticateWebAuthnButton']) {
   test(`açılıştan sonra ${selector} hover geçişi iki yönde 200 ms tokenıyla çalışır (koyu)`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await screen('sign-in').open(page);
-    await expect(page.locator('html')).toHaveClass(/pf-v5-theme-dark/);
+    await expect(page.locator('html')).toHaveClass(/at-theme-dark/);
     await expect.poll(() => primaryDuration(page), 'açılış bitince geçiş açılır').toBe('0.2s, 0.2s, 0.2s');
     const target = page.locator(selector);
     const transitionsOn = () =>
@@ -72,12 +72,12 @@ test('açılıştan sonra odak ve hover kurallarının geçişi merkezi tokendad
   await screen('sign-in').open(page);
   await expect.poll(() => primaryDuration(page)).toBe('0.2s, 0.2s, 0.2s');
   const durations = await page.evaluate(() =>
-    ['#kc-login', '.pf-v5-c-form-control:has(#username)', '#at-forgot-password'].map((selector) => {
+    ['#at-login', '.at-c-form-control:has(#username)', '#at-forgot-password'].map((selector) => {
       const element = document.querySelector(selector);
       return `${selector} ${element ? getComputedStyle(element).transitionDuration : 'yok'}`;
     }),
   );
-  expect(durations).toEqual(['#kc-login 0.2s, 0.2s, 0.2s', '.pf-v5-c-form-control:has(#username) 0.2s', '#at-forgot-password 0.2s']);
+  expect(durations).toEqual(['#at-login 0.2s, 0.2s, 0.2s', '.at-c-form-control:has(#username) 0.2s', '#at-forgot-password 0.2s']);
 });
 
 test('azaltılmış hareket tercihinde açılıştan sonra da hover geçişi çalışmaz', async ({ page }) => {

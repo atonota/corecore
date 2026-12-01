@@ -4,14 +4,14 @@
 // Hata alanın erişilebilir açıklamasıdır (aria-describedby). İlk boş alan odak alır.
 // Betik çalışmazsa sunucu yine boş e-posta alanını adıyla bildirir (login.ftl).
 (function () {
-  var ERROR_CLASS = 'pf-m-error';
+  var ERROR_CLASS = 'at-m-error';
 
   function fieldParts(form, name) {
     var input = form.querySelector('[name="' + name + '"]');
     if (!input) return null;
     return {
       input: input,
-      control: input.closest('.pf-v5-c-form-control'),
+      control: input.closest('.at-c-form-control'),
       container: document.getElementById('input-error-container-' + name),
     };
   }
@@ -36,14 +36,14 @@
   function showError(parts, name, text) {
     var id = 'input-error-' + name;
     var helper = document.createElement('div');
-    helper.className = 'pf-v5-c-form__helper-text';
+    helper.className = 'at-c-form__helper-text';
     var list = document.createElement('div');
-    list.className = 'pf-v5-c-helper-text';
+    list.className = 'at-c-helper-text';
     var item = document.createElement('div');
-    item.className = 'pf-v5-c-helper-text__item ' + ERROR_CLASS;
+    item.className = 'at-c-helper-text__item ' + ERROR_CLASS;
     item.id = id;
     var span = document.createElement('span');
-    span.className = 'pf-v5-c-helper-text__item-text pf-m-error kc-feedback-text';
+    span.className = 'at-c-helper-text__item-text at-m-error at-feedback-text';
     span.textContent = text;
     item.appendChild(span);
     list.appendChild(item);

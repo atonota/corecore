@@ -90,8 +90,8 @@ test('G-80: keyboard opens and leaves the Turkish recovery screen without a focu
   await expect.poll(() => forgot.evaluate((element) => Number.parseFloat(getComputedStyle(element).textDecorationThickness))).toBeGreaterThanOrEqual(2);
   await testInfo.attach('sign-in-keyboard', { body: await page.screenshot(), contentType: 'image/png' });
   await page.keyboard.press('Enter');
-  await expect(page.locator('#kc-reset-password-form')).toBeVisible();
-  await expect(page.locator('#kc-page-title')).toHaveText('Parolanızı sıfırlayın');
+  await expect(page.locator('#at-reset-password-form')).toBeVisible();
+  await expect(page.locator('#at-page-title')).toHaveText('Parolanızı sıfırlayın');
   await expect(page.getByRole('button', { name: 'Gönderin', exact: true })).toBeVisible();
   await expectReadablePage(page);
   const back = page.getByRole('link', { name: 'Giriş ekranına dönün', exact: true });
@@ -99,7 +99,7 @@ test('G-80: keyboard opens and leaves the Turkish recovery screen without a focu
   await back.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await expect(page.locator('html')).toHaveAttribute('data-at-focus', 'keyboard');
   await expect(back).toHaveCSS('outline-width', '0px');
-  // The back link is styled as a secondary button (.pf-v5-c-button), so keyboard focus draws the bottom bar.
+  // The back link is styled as a secondary button (.at-c-button), so keyboard focus draws the bottom bar.
   const { diff, rect } = await focusDiff(page, back);
   expect(diff.count, 'visible keyboard focus bar').toBeGreaterThanOrEqual(24);
   expect(diff.contrast, 'focus bar contrast').toBeGreaterThanOrEqual(3);
@@ -109,7 +109,7 @@ test('G-80: keyboard opens and leaves the Turkish recovery screen without a focu
   expect(diff.maxY - diff.minY, 'focus indicator is a flat bottom bar').toBeLessThanOrEqual(6);
   await testInfo.attach('password-reset-keyboard', { body: await page.screenshot(), contentType: 'image/png' });
   await page.keyboard.press('Enter');
-  await expect(page.locator('#kc-form-login')).toBeVisible();
+  await expect(page.locator('#at-form-login')).toBeVisible();
 });
 
 const personalInputs = [
@@ -139,7 +139,7 @@ for (const input of personalInputs) {
         await page.locator('#username').fill(input.value);
         beforeSubmit = navigations.length;
         await page.getByRole('button', { name: 'Gönderin', exact: true }).click();
-        await expect(page.locator('.pf-v5-c-alert')).toContainText('Bu adres kayıtlıysa size bir e-posta gönderdik.');
+        await expect(page.locator('.at-c-alert')).toContainText('Bu adres kayıtlıysa size bir e-posta gönderdik.');
       }
       // Opening the screen already navigates, so only requests after the submit prove the form was sent.
       const submitted = navigations.slice(beforeSubmit);

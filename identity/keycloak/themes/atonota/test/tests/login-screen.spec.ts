@@ -54,7 +54,7 @@ test('sign-in: brand mark and brand name sit at the top of the card', async ({ p
   await expect(mark).toHaveText(BRAND.slice(0, 1).toUpperCase());
   const order = await page.evaluate(() => {
     const brandBox = document.querySelector('.at-brand')!;
-    const title = document.querySelector('#kc-page-title')!;
+    const title = document.querySelector('#at-page-title')!;
     return Boolean(brandBox.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
   expect(order, 'brand comes before the page title').toBe(true);
@@ -65,7 +65,7 @@ test('sign-in: the forgot-password link comes after the sign-in button, as in th
   const link = page.getByRole('link', { name: 'Parolamı unuttum' });
   await expect(link).toHaveCount(1);
   const after = await page.evaluate(() => {
-    const button = document.querySelector('#kc-login')!;
+    const button = document.querySelector('#at-login')!;
     const forgot = document.querySelector('#at-forgot-password')!;
     return Boolean(button.compareDocumentPosition(forgot) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
@@ -75,7 +75,7 @@ test('sign-in: the forgot-password link comes after the sign-in button, as in th
 test('sign-in: light theme uses the draft colours and #00aacc is never a text colour', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await openLogin(page);
-  const button = page.locator('#kc-login');
+  const button = page.locator('#at-login');
   await expect(button).toHaveCSS('background-color', 'rgb(0, 170, 204)');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 245, 247)');
   await expect(page.getByRole('main')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
@@ -90,7 +90,7 @@ test('sign-in: light theme uses the draft colours and #00aacc is never a text co
 
 test('sign-in: card width and title size come from the tokens', async ({ page }) => {
   await openLogin(page);
-  await expect(page.locator('#kc-page-title')).toHaveCSS('font-size', '26px');
+  await expect(page.locator('#at-page-title')).toHaveCSS('font-size', '26px');
   const width = await page.getByRole('main').evaluate((element) => element.getBoundingClientRect().width);
   expect(width).toBeLessThanOrEqual(420.5);
 });
@@ -110,7 +110,7 @@ test.describe('empty fields', () => {
   test('only the email is empty: the screen says so under the email field', async ({ page }) => {
     await openLogin(page);
     await fillFields(page, '', 'bir-parola-degil');
-    await page.locator('#kc-login').click();
+    await page.locator('#at-login').click();
     const email = page.locator('#username');
     await expect(page.locator('#input-error-username')).toHaveText(EMPTY_EMAIL);
     await expect(email).toHaveAttribute('aria-invalid', 'true');
@@ -123,7 +123,7 @@ test.describe('empty fields', () => {
   test('only the password is empty: the screen says so under the password field', async ({ page }) => {
     await openLogin(page);
     await fillFields(page, 'biri@ornek.test', '');
-    await page.locator('#kc-login').click();
+    await page.locator('#at-login').click();
     const password = page.locator('#password');
     await expect(page.locator('#input-error-password')).toHaveText(EMPTY_PASSWORD);
     await expect(password).toHaveAttribute('aria-invalid', 'true');
@@ -136,7 +136,7 @@ test.describe('empty fields', () => {
   test('both are empty: two errors appear, each under its own field', async ({ page }) => {
     await openLogin(page);
     await fillFields(page, '', '');
-    await page.locator('#kc-login').click();
+    await page.locator('#at-login').click();
     await expect(page.locator('#input-error-username')).toHaveText(EMPTY_EMAIL);
     await expect(page.locator('#input-error-password')).toHaveText(EMPTY_PASSWORD);
     await expect(page.locator('#username')).toBeFocused();
@@ -156,7 +156,7 @@ test.describe('empty fields', () => {
     const email = await createUser();
     await openLogin(page);
     await fillFields(page, '', '');
-    await page.locator('#kc-login').click();
+    await page.locator('#at-login').click();
     await expect(page.locator('#input-error-username')).toBeVisible();
     await submitPassword(page, email);
     await expect(page).toHaveURL(/\/account/);
@@ -166,7 +166,7 @@ test.describe('empty fields', () => {
     test.use({ javaScriptEnabled: false });
     test('an empty email is named by the server, not reported as a wrong password', async ({ page }) => {
       await openLogin(page);
-      await page.locator('#kc-login').click();
+      await page.locator('#at-login').click();
       await expect(page.locator('#input-error-username')).toHaveText(EMPTY_EMAIL);
       await expect(page.getByText(GENERIC)).toHaveCount(0);
     });
@@ -191,8 +191,8 @@ test('the shared design tokens are generated from the shared copy (AJA-4518)', (
   // The same value on both sides: the panel value in the copy and the value in the theme.
   const tokens = JSON.parse(copy.toString('utf8')) as { light: Record<string, string>; dark: Record<string, string> };
   const block = loginCss.slice(loginCss.indexOf('/* tokens:start */'), loginCss.indexOf('/* tokens:end */'));
-  const light = block.slice(0, block.indexOf(':root.pf-v5-theme-dark'));
-  const dark = block.slice(block.indexOf(':root.pf-v5-theme-dark'));
+  const light = block.slice(0, block.indexOf(':root.at-theme-dark'));
+  const dark = block.slice(block.indexOf(':root.at-theme-dark'));
   const value = (part: string, name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(part)?.[1].trim();
   expect(tokens.light['color-primary']).toBe('#00aacc');
   expect(tokens.light['focus-indicator-size']).toBe('2px');
@@ -227,8 +227,8 @@ test('the Turkish texts of the login theme say "giriş yap", never "oturum aç"'
 
 test('sign-in: the title is "Giriş yapın" and the button is "Giriş yap"', async ({ page }) => {
   await openLogin(page, 'tr');
-  await expect(page.locator('#kc-page-title')).toHaveText('Giriş yapın');
-  await expect(page.locator('#kc-login')).toHaveText('Giriş yap');
+  await expect(page.locator('#at-page-title')).toHaveText('Giriş yapın');
+  await expect(page.locator('#at-login')).toHaveText('Giriş yap');
   await expect(page.locator('body')).not.toContainText(SIGN_IN_OLD);
 });
 

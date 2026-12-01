@@ -89,7 +89,9 @@ class LoginForm(HTMLParser):
         attrs = dict(attributes)
         if tag == "form":
             consent = urlsplit(attrs.get("action") or "").path.endswith("/login-actions/consent")
-            self.inside = attrs.get("id") == "kc-form-login" or consent
+            # The project login theme names the form "at-form-login" (AJA-5436, white label). A realm with the
+            # stock theme still writes the stock id.
+            self.inside = attrs.get("id") in ("at-form-login", "kc-form-login") or consent
             if self.inside:
                 self.kind = "kc-oauth" if consent else "kc-form-login"
                 self.action = attrs.get("action")
