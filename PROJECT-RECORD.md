@@ -585,10 +585,18 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
 
 - **O-67. AJA-72 mevcut yetki ve oturum davranışlarını sınar.** Kararı sistem mimarı AJA-163 görevinde doğruladı.
   - A Takımı bu test işinde yeni rol yönetimi kurmaz.
-  - Kaynakta `Tenant Admin` rolü ve sınırlı rol yönetimi uçları yoktur.
-  - Frappe parola ve başarısız giriş ayarlarını kuran kod da yoktur.
-  - O-25 oturum süresi geçerlidir. G-43, G-53 ve G-62 açık kalır.
-  - A Takımı eksikleri `docs/handoff/identity-role-test-gaps.md` dosyasında izler.
+  - Aşağıdaki iki tespit eski kaynağa aittir. Eski kaynak `karacaismail/frappesetup` deposudur.
+  - Tespitin dalı `pc/p1-identity-tests-roles` dalıdır. Commit `2c3ddc46` kodludur. Tarih 23 Kasım 2026 Pazartesi günüdür.
+  - O kaynakta `Tenant Admin` rolü ve sınırlı rol yönetimi uçları yoktu.
+  - O kaynakta Frappe parola ve başarısız giriş ayarlarını kuran kod da yoktu.
+  - Bu depoda iki tespit geçerli değildir. Durum 1 Aralık 2026 Salı günü kaynaktan okundu.
+  - `Tenant Admin` rolü bu depoda vardır. Rolü `aa03d82d` kodlu commit 25 Kasım 2026 Çarşamba günü ekledi.
+  - Rolün kuralları `apps/platform_core/platform_core/access/tenant_admin.py` dosyasındadır.
+  - Rol yönetimi uçları `apps/platform_core/platform_core/api/access.py` dosyasındadır.
+  - Uçlar `list_role_permissions`, `set_role_permission`, `remove_role_permission` ve `list_permission_logs` adlarını taşır.
+  - Parola ve başarısız giriş ayarlarını `identity/session_policy.py` dosyasındaki `apply` işlevi kurar.
+  - O-25 oturum süresi geçerlidir. Bu karar G-43, G-53 ve G-62 için kapanış kararı vermez.
+  - Kalan test açığı ayrı bir konudur. A Takımı açığı `docs/handoff/identity-role-test-gaps.md` dosyasında izler.
   - A Takımı PO sonraki işleri AJA-165 görevinde ayırır.
   - Bu karar önce O-57 numarasını taşıyordu. O-57 ile O-66 arasındaki numaralar başka kararlara verildi. Karar 27 Kasım 2026 Cuma günü O-67 oldu.
 
