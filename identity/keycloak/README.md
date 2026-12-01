@@ -249,6 +249,38 @@ Komut yalnız HTTPS adresi kabul eder. Yerel Keycloak için `http://localhost` g
 Komut yalnız `platform` realm'ine istek atar. Komut çıktıya belirteç ya da sır yazmaz.
 Yerel geliştirme yığını bu adımı gerektirmez. Orada `bin/kc-dev.sh realm-sync` istemciyi zaten ekler.
 
+### Mevcut realm'de varsayılan dili `en` yapma
+
+Realm dosyasında varsayılan dil `en` değeridir. Bu değer AJA-1777 işiyle realm dosyasına girdi.
+Keycloak var olan realm'i yeniden içe almaz. Bu yüzden daha önce kurulan realm'de varsayılan dil `tr` kalır.
+O kurulumda giriş ekranı Türkçe açılır. Yeni kurulumda giriş ekranı İngilizce açılır.
+
+`bin/set-default-locale.py` komutu bu farkı kapatır. Komutu bir Keycloak yöneticisi çalıştırır. Üretimde komut onaylı değişiklik kaydıyla çalışır. Komut önce hazırlık ortamında denenir.
+
+Komut yalnız `defaultLocale` ayarını yazar. Komut Keycloak'a başka ayar göndermez.
+Açık diller listesi olduğu gibi kalır. Örneğin liste `en` ve `tr` ise yine `en` ve `tr` olur.
+Realm `en` dilini sunmuyorsa komut hiçbir şey yazmadan durur.
+Komut yazdıktan sonra realm'i yeniden okur. Başka bir ayar değiştiyse komut ayarın adını yazar ve hata verir.
+Komutu ikinci kez çalıştırmak güvenlidir. Varsayılan dil zaten `en` ise komut “0 change(s)” yazar ve Keycloak'a yazmaz.
+
+Adımları bu sırayla yapın:
+
+1. Komutu önce `--preview` ile çalıştırın. Komut Keycloak'a istek göndermez.
+
+   ```bash
+   bin/set-default-locale.py https://identity.example.test --preview
+   ```
+
+2. Önizlemede Keycloak adresini ve dil değerini kontrol edin.
+3. Değerler doğruysa aynı komutu `--preview` olmadan çalıştırın.
+4. Komut sorunca `SET defaultLocale en` yazın.
+5. Keycloak yönetim yetkisi olan kısa ömürlü erişim belirtecini girin. Komut girişi gizler.
+6. Komut “Ready” yazınca varsayılan dil `en` olur.
+
+Komut yalnız HTTPS adresi kabul eder. Yerel Keycloak için `http://localhost` gibi bir adres de kabul eder.
+Komut yalnız `platform` realm'ine istek atar. Komut çıktıya belirteç yazmaz.
+Kullanıcının kendi seçtiği dil değişmez. Komut yalnız dil seçmemiş kullanıcının gördüğü dili değiştirir.
+
 ## Yeni kiracı için istemci açma
 
 Keycloak, her kiracı sitesini ayrı bir istemci kaydıyla tanır. İstemciyi bir Keycloak yöneticisi açar.
