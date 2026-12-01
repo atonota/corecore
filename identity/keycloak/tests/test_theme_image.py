@@ -50,7 +50,16 @@ class ThemeImageFileTest(unittest.TestCase):
         # of other projects. The README must show how to remove one image by its ID instead.
         readme = (DIRECTORY / "README.md").read_text(encoding="utf-8")
         self.assertNotRegex(readme, r"\b(image|system|builder) prune\b")
-        self.assertRegex(readme, r"docker --context colima-factory rmi <")
+
+    def test_readme_removes_an_image_only_by_a_tag_of_one_run(self):
+        # A tag without a run name is shared: removing it takes the image of a parallel check. The
+        # README must name the tag per run and remove the image by that same tag, never by force.
+        readme = (DIRECTORY / "README.md").read_text(encoding="utf-8")
+        removals = re.findall(r"docker[^`\n]*? rmi [^`\n]*", readme)
+        self.assertTrue(removals, "the README shows no image removal")
+        for command in removals:
+            self.assertRegex(command, r" rmi atonota-keycloak-theme-check:<ad>$", command)
+        self.assertIn("bin/check-theme-image.sh atonota-keycloak-theme-check:<ad>", readme)
 
     def test_theme_build_stage_has_node_maven_and_jdk_21(self):
         header = re.search(r"FROM [^\n]+ AS theme-build", DOCKERFILE)
@@ -160,16 +169,18 @@ def _without_context(call: str) -> str:
     return " ".join(parts[2:]) if parts[:1] == ["--context"] else call
 
 
-def _docker_calls(**env):
+def _docker_calls(*args, **env):
     """Runs the check and returns the outcome and every docker call as logged."""
     with tempfile.TemporaryDirectory() as log_dir:
         log = Path(log_dir) / "docker.log"
-        outcome = _run_check(FAKE_DOCKER_LOG=str(log), FAKE_UNZIP_LIST="META-INF/keycloak-themes.json", **env)
+        outcome = _run_check(
+            *args, FAKE_DOCKER_LOG=str(log), FAKE_UNZIP_LIST="META-INF/keycloak-themes.json", **env
+        )
         calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
     return outcome, calls
 
 
-def _run_check(**env):
+def _run_check(*args, **env):
     """Runs the check script with fake docker and unzip commands first on PATH."""
     with tempfile.TemporaryDirectory() as bin_dir:
         for name, body in (("docker", FAKE_DOCKER), ("unzip", FAKE_UNZIP)):
@@ -180,7 +191,7 @@ def _run_check(**env):
         base = {k: v for k, v in os.environ.items() if k not in CONTEXT_VARS}
         merged = {**base, "PATH": f"{bin_dir}:{os.environ['PATH']}", **env}
         return subprocess.run(
-            [str(CHECK_SCRIPT)], env=merged, capture_output=True, text=True, timeout=60, check=False
+            [str(CHECK_SCRIPT), *args], env=merged, capture_output=True, text=True, timeout=60, check=False
         )
 
 
@@ -255,13 +266,17 @@ class CheckScriptBehaviourTest(unittest.TestCase):
         self.assertNotEqual(outcome.returncode, 0)
 
 
-def _theme_build_tag(calls) -> str:
-    """Returns the tag that the theme-build image got in this run, or an empty string."""
+def _build_tag(calls, target: str) -> str:
+    """Returns the tag that the image of this build target got in this run, or an empty string."""
     for call in calls:
         parts = _without_context(call).split(" ")
-        if parts[0] == "build" and "theme-build" in parts and "-t" in parts:
+        if parts[0] == "build" and target in parts and "-t" in parts:
             return parts[parts.index("-t") + 1]
     return ""
+
+
+def _theme_build_tag(calls) -> str:
+    return _build_tag(calls, "theme-build")
 
 
 class CheckScriptCleanupTest(unittest.TestCase):
@@ -287,9 +302,42 @@ class CheckScriptCleanupTest(unittest.TestCase):
         calls = [_without_context(c) for c in calls]
         tag = _theme_build_tag(calls)
         self.assertTrue(tag)
+        prod = _build_tag(calls, "prod")
         removals = [c for c in calls if c.split(" ")[0] in ("rmi", "image")]
-        self.assertEqual(removals, [f"rmi {tag}"])
-        self.assertEqual(calls[-1], f"rmi {tag}")
+        self.assertEqual(sorted(removals), sorted([f"rmi {prod}", f"rmi {tag}"]))
+        self.assertEqual(calls[-2:], removals)
+
+    def test_prod_image_gets_a_tag_of_its_own_run_when_no_tag_is_given(self):
+        # A fixed default tag is shared by every run: whoever removes it takes the image of a
+        # parallel check. Without an argument the tag belongs to one run and the run removes it.
+        tags = []
+        for _ in range(2):
+            outcome, calls = _docker_calls()
+            self.assertEqual(outcome.returncode, 0, outcome.stderr)
+            tag = _build_tag(calls, "prod")
+            self.assertRegex(tag, r"^atonota-keycloak-theme-check:.+")
+            self.assertIn(f"rmi {tag}", [_without_context(c) for c in calls])
+            tags.append(tag)
+        self.assertNotEqual(tags[0], tags[1])
+
+    def test_a_given_tag_stays_and_the_check_does_not_remove_it(self):
+        # The caller named the image, so the caller owns it: the check must leave it on the disk.
+        given = "atonota-keycloak-theme-check:aja-0000"
+        outcome, calls = _docker_calls(given)
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+        calls = [_without_context(c) for c in calls]
+        self.assertEqual(_build_tag(calls, "prod"), given)
+        removals = [c for c in calls if c.split(" ")[0] in ("rmi", "image")]
+        self.assertEqual(removals, [f"rmi {_theme_build_tag(calls)}"])
+
+    def test_prod_tag_of_the_run_is_removed_when_a_step_fails(self):
+        for env in ({"FAKE_UNZIP_CODE": "9"}, {"FAKE_TOOL_CODE": "0"}, {"FAKE_TOOL_CODE": "125"}):
+            with self.subTest(env=env):
+                outcome, calls = _docker_calls(**env)
+                self.assertNotEqual(outcome.returncode, 0)
+                tag = _build_tag(calls, "prod")
+                self.assertRegex(tag, r"^atonota-keycloak-theme-check:.+")
+                self.assertIn(f"rmi {tag}", [_without_context(c) for c in calls])
 
     def test_cleanup_runs_when_a_step_fails(self):
         failures = (
