@@ -2,34 +2,48 @@
 # ruff: noqa: RUF001  # Expected Turkish text contains the dotless i on purpose.
 
 import csv
+import importlib
+import re
+import runpy
 import sys
+import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from jinja2 import DebugUndefined, FileSystemLoader
+from jinja2.sandbox import SandboxedEnvironment
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP_ROOT))
 
-from press_tr.outbound_email.messages import prepare
+from press_tr.outbound_email.messages import KINDS, prepare, subject_for
+
+TEMPLATES = APP_ROOT / "press_tr/templates/emails"
+METHODS = "press_tr.outbound_email.template_methods"
 
 
 class TransactionalEmailTest(unittest.TestCase):
 	def setUp(self):
 		with (APP_ROOT / "press_tr/translations/tr.csv").open(newline="") as source:
 			self.translations = {(row[0], row[2]): row[1] for row in csv.reader(source)}
-		self.env = Environment(loader=FileSystemLoader(APP_ROOT / "press_tr"), undefined=StrictUndefined)
+		frappe = types.ModuleType("frappe")
+		frappe._ = self.translate
+		self.enterContext(patch.dict(sys.modules, {"frappe": frappe}))
+		sys.modules.pop(METHODS, None)
+		self.addCleanup(sys.modules.pop, METHODS, None)
+		self.methods = importlib.import_module(METHODS)
+		# Frappe renders e-mail templates in a sandbox, with DebugUndefined and the `jinja` hook methods.
+		self.env = SandboxedEnvironment(loader=FileSystemLoader(APP_ROOT / "press_tr"), undefined=DebugUndefined)
 		self.env.globals["_"] = self.translate
+		self.env.globals["ptr_email_args"] = self.methods.ptr_email_args
 
 	def translate(self, message, **kwargs):
 		return self.translations[(message, "press_tr.email")]
 
 	def render(self, template, args):
-		prepared = prepare(template, args, translate=self.translate)
-		body = self.env.get_template("templates/emails/" + prepared["template"] + ".html").render(
-			prepared["args"]
-		)
-		return prepared, body
+		"""Render the way Press sends: `frappe.sendmail(template=..., args=...)` with no call before it."""
+		return self.env.get_template("templates/emails/" + template + ".html").render(args)
 
 	def test_each_required_event_selects_its_own_turkish_template(self):
 		cases = [
@@ -89,13 +103,24 @@ class TransactionalEmailTest(unittest.TestCase):
 		selected = set()
 		for name, args, expected_subject, fact in cases:
 			with self.subTest(event=name):
-				prepared, body = self.render(name, args)
-				self.assertEqual(prepared["subject"], expected_subject)
-				self.assertIn("Atonota", body)
+				body = self.render(name, args)
+				self.assertEqual(subject_for(name, self.translate), expected_subject)
+				self.assertIn(expected_subject, body)
+				self.assertIn("corecore", body)
+				self.assertNotIn("Atonota", body)
 				self.assertIn(fact, body)
 				self.assertNotIn("Frappe Cloud", body)
-				selected.add(prepared["template"])
-		self.assertEqual(len(selected), 7)
+				selected.add(name)
+		self.assertEqual(selected, set(KINDS))
+
+	def test_new_customer_text_does_not_carry_the_old_product_name(self):
+		for path in sorted(TEMPLATES.glob("*.html")):
+			with self.subTest(template=path.name):
+				self.assertNotIn("atonota", path.read_text().lower())
+		for (message, context), text in self.translations.items():
+			if context == "press_tr.email":
+				with self.subTest(message=message):
+					self.assertNotIn("atonota", (message + text).lower())
 
 	def test_press_subjects_are_replaced_with_the_turkish_subject_of_their_kind(self):
 		from press_tr.outbound_email.messages import localized_subject
@@ -127,7 +152,7 @@ class TransactionalEmailTest(unittest.TestCase):
 		body = self.render(
 			"invite_team_member",
 			{"invited_by": "<img src=x onerror=alert(1)>", "link": "https://panel.example.test/invite"},
-		)[1]
+		)
 		self.assertIn("&lt;img", body)
 		self.assertNotIn("<img", body)
 
@@ -140,8 +165,11 @@ class TransactionalEmailTest(unittest.TestCase):
 		):
 			with self.subTest(template=template), self.assertRaises(ValueError):
 				prepare(template, {}, translate=self.translate)
+			with self.subTest(sent_template=template), self.assertRaises(ValueError):
+				self.render(template, {})
 
-	def test_unsafe_action_url_is_rejected(self):
+	def test_unsafe_action_url_stops_the_real_send(self):
+		"""Press renders the template directly. The link check must run there too, not only in `prepare`."""
 		for url in (
 			"javascript:alert(1)",
 			"http://panel.example.test/invite",
@@ -150,6 +178,49 @@ class TransactionalEmailTest(unittest.TestCase):
 		):
 			with self.subTest(url=url), self.assertRaises(ValueError):
 				prepare("invite_team_member", {"invited_by": "Team", "link": url}, translate=self.translate)
+			with self.subTest(sent_url=url), self.assertRaises(ValueError):
+				self.render("invite_team_member", {"invited_by": "Team", "link": url})
+		with self.assertRaises(ValueError):
+			self.render(
+				"payment_failed",
+				{
+					"amount": "125,00 TRY",
+					"account_update_link": "https://panel.example.test/billing",
+					"payment_link": "http://pay.example.test/invoice",
+				},
+			)
+
+	def test_real_send_goes_through_prepare_and_check_link(self):
+		from press_tr.outbound_email import messages
+
+		args = {"invited_by": "Example Team", "link": "https://panel.example.test/invite"}
+		with (
+			patch.object(messages, "prepare", wraps=messages.prepare) as prepare_call,
+			patch.object(messages, "check_link", wraps=messages.check_link) as link_call,
+		):
+			self.render("invite_team_member", args)
+		self.assertEqual(prepare_call.call_args.args[:2], ("invite_team_member", args))
+		link_call.assert_called_once_with("https://panel.example.test/invite")
+
+	def test_every_template_checks_its_data_and_writes_only_checked_links(self):
+		for name, (_subject, _required, links) in KINDS.items():
+			source = (TEMPLATES / f"{name}.html").read_text()
+			with self.subTest(template=name):
+				self.assertIn(f'{{% set checked = ptr_email_args("{name}") %}}', source)
+				self.assertEqual(
+					sorted(re.findall(r'href="\{\{ ([^|} ]+)', source)), sorted("checked." + link for link in links)
+				)
+
+	def test_frappe_loads_the_template_method_from_the_jinja_hook(self):
+		hooks = runpy.run_path(str(APP_ROOT / "press_tr/hooks.py"))
+		self.assertEqual(hooks["jinja"], {"methods": [METHODS]})
+		# Frappe exports every plain function that the hook module defines itself.
+		exported = [
+			name
+			for name, member in vars(self.methods).items()
+			if isinstance(member, types.FunctionType) and member.__module__ == METHODS
+		]
+		self.assertEqual(exported, ["ptr_email_args"])
 
 	def test_retry_and_operational_settings_have_no_secret_or_real_domain(self):
 		from press_tr.outbound_email.configuration import release_group_defaults
