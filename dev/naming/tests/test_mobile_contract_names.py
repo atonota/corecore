@@ -43,7 +43,7 @@ class MobileContractNameTests(unittest.TestCase):
         new_name = "platform_core-mobile.openapi.yaml"
         expected = tuple(MOBILE_OPERATIONS.values())
         self.assertEqual(len(set(expected)), len(expected))
-        scratch = RENAMER.parents[3] / ".pane/scratch"
+        scratch = RENAMER.parents[2] / ".pane/scratch"
         scratch.mkdir(parents=True, exist_ok=True)
         for current_name in (old_name, new_name):
             with self.subTest(current_name=current_name), tempfile.TemporaryDirectory(dir=scratch) as work:
