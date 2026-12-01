@@ -34,11 +34,11 @@ def digest(text: str) -> str:
 
 
 def load_digests(path: Path = DIGESTS) -> tuple[dict[int, set[str]], set[str]]:
-	data = json.loads(path.read_text(encoding="utf-8"))
+	digest_document = json.loads(path.read_text(encoding="utf-8"))
 	parts: dict[int, set[str]] = {}
-	for entry in data["part"]:
+	for entry in digest_document["part"]:
 		parts.setdefault(int(entry["length"]), set()).add(entry["sha256"])
-	return parts, set(data["word"])
+	return parts, set(digest_document["word"])
 
 
 def banned_hits(text: str, parts: dict[int, set[str]], words: set[str]) -> list[str]:
@@ -60,12 +60,12 @@ def theme_dirs() -> list[Path]:
 
 
 def properties(path: Path) -> dict[str, str]:
-	values = {}
+	settings = {}
 	for line in path.read_text(encoding="utf-8").splitlines():
 		if "=" in line and not line.lstrip().startswith("#"):
-			key, value = line.split("=", 1)
-			values[key.strip()] = value.strip()
-	return values
+			key, setting = line.split("=", 1)
+			settings[key.strip()] = setting.strip()
+	return settings
 
 
 class ScannerTest(unittest.TestCase):
@@ -79,11 +79,11 @@ class ScannerTest(unittest.TestCase):
 		self.assertEqual(banned_hits("/a/demonstration.css", parts, words), [])
 
 	def test_digest_file_holds_digests_only(self):
-		data = json.loads(DIGESTS.read_text(encoding="utf-8"))
-		values = [entry["sha256"] for entry in data["part"]] + list(data["word"])
-		self.assertTrue(values)
-		for value in values:
-			self.assertRegex(value, r"^[0-9a-f]{64}$")
+		digest_document = json.loads(DIGESTS.read_text(encoding="utf-8"))
+		digests = [entry["sha256"] for entry in digest_document["part"]] + list(digest_document["word"])
+		self.assertTrue(digests)
+		for sha in digests:
+			self.assertRegex(sha, r"^[0-9a-f]{64}$")
 
 
 class ThemeNameTest(unittest.TestCase):

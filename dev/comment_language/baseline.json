@@ -1,6 +1,6 @@
 {
   "note": "Turkish code comments allowed per file (Decision 44). The numbers may only go down. Translate a comment, then run: python3 dev/comment_language/check_comments.py --update-baseline",
-  "total": 577,
+  "total": 573,
   "files": {
     ".propr/workflow.yml": 3,
     "apps/hrms_tr/hrms_tr/tests/test_panel_roles.py": 1,
@@ -58,7 +58,6 @@
     "identity/keycloak/themes/identity/login/resources/js/identity-form.js": 10,
     "identity/keycloak/themes/identity/login/select-authenticator.ftl": 1,
     "identity/keycloak/themes/identity/login/template.ftl": 4,
-    "identity/keycloak/themes/identity/login/theme.properties": 4,
     "identity/keycloak/themes/identity/login/webauthn-register.ftl": 2,
     "identity/keycloak/themes/identity/test/.env.example": 2,
     "identity/keycloak/themes/identity/test/Dockerfile": 3,
