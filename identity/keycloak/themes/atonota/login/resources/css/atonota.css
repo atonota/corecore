@@ -8,16 +8,6 @@
  * Kuralların içinde sabit değer yazılmaz.
  */
 
-/* tokens:start */
-/*
- * Ortak tasarım tokenları. Giriş ve hesap temaları bu bölümü birebir aynı taşır. Bir test iki bölümü karşılaştırır.
- * Kaynak: atonota-web deposu, src/design/ klasörü, dal pc/aja997-tokenlar, commit d21799c (AJA-997).
- * Keycloak teması o dosyayı içe aktaramaz. Değerler aynı adla, başına "at-" eklenerek buraya taşındı.
- * Örneğin kaynaktaki --color-primary burada --at-color-primary olur.
- * Kaynak değerler hesaplanır. Buradaki sayılar d21799c commit'inde css-variables.ts çıktısıdır.
- * "taslak" yazan değerler kaynakta yoktur. Onlar onaylı taslaktan gelir: AJA-880, 3. sürüm.
- */
-
 /* ---------- Yazı tipi: Outfit kendi sunucumuzdan gelir (SIL OFL 1.1, fonts/OFL.txt) ---------- */
 
 @font-face {
@@ -40,159 +30,115 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* tokens:start */
+/* Generated section. Do not edit by hand. design/shared/build-css.mjs writes it from design/shared/tokens.json, a copy of the panel file (atonota/corecore-web). */
 :root {
-  /* Yazı. Kaynak: tokens.ts fontFamily ve typography. Boyutlar kaynakta px'tir.
-     Burada aynı değer rem ile yazılır: kullanıcının tarayıcı yazı boyutu korunur. 1rem = 16px. */
-  --at-font-ui: "Outfit Variable", Outfit, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --at-font-code: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --at-font-min: 0.875rem; /* 14px */
-  --at-font-body: 1rem; /* 16px */
-  --at-font-h1: 1.625rem; /* 26px */
-  --at-font-h2: 1.25rem; /* 20px */
-  --at-font-h3: 1.125rem; /* 18px */
-  --at-line-height: 1.5; /* taslak --lh-body */
-  --at-line-height-tight: 1.25; /* taslak --lh-tight */
-  --at-font-weight-sm: 400;
-  --at-font-weight-md: 500;
-  --at-font-weight-lg: 600;
-
-  /* Kontrol yüksekliği. Kaynak: tokens.ts sizes.button. */
-  --at-control-h-sm: 36px;
-  --at-control-h-md: 42px;
-  --at-control-h-lg: 48px;
-
-  /* Boşluk. Kaynak: tokens.ts space. */
-  --at-space-xxs: 4px;
-  --at-space-xs: 8px;
-  --at-space-sm: 12px;
-  --at-space-md: 16px;
-  --at-space-lg: 24px;
-  --at-space-xl: 32px;
-  --at-space-xxl: 48px;
-
-  /* Yerleşim. Kaynak: tokens.ts layout ve radius. */
-  --at-form-max-width: 420px;
+  --at-border-width: 1px;
   --at-card-padding: 24px;
-  --at-icon-size: 20px;
-  --at-radius: 5px;
   --at-card-radius: 10px;
-  --at-border-width: 1px; /* tokens.ts border.width */
-
-  /* Dokunma alanı. Kaynak: tokens.ts hitTarget. Görünen boyuttan ayrıdır. */
-  --at-hit-target: 44px;
-
-  /* Odak göstergesi. Kaynak: tokens.ts focusIndicator. Çevreleyen halka değildir, alt kenarda tek çizgidir. */
-  --at-focus-indicator-size: 2px;
-
-  /* Hareket. Kaynak: motion.ts. */
-  --at-motion-easing-standard: cubic-bezier(.65, 0, .35, 1);
-  --at-motion-duration-fast: 100ms;
-  --at-motion-duration-mid: 200ms;
-  --at-motion-duration-instant: 0ms;
-
-  /* Birincil renk. Kaynak: tokens.ts primary. #00aacc açık temada yazı rengi olmaz, yalnız düğme zeminidir. */
-  --at-color-primary: #00aacc;
-  --at-color-primary-hover: #00b2dd;
-  --at-color-primary-active: #00baee;
-  /* Açık temada birincil düğme zemini birincil renktir. Koyu temada kaynak ayrı bir düz zemin verir. */
-  --at-primary-bg: var(--at-color-primary);
-  --at-primary-bg-hover: var(--at-color-primary-hover);
-  --at-primary-bg-active: var(--at-color-primary-active);
-  --at-primary-text: rgba(0, 0, 0, 0.85);
-  --at-primary-text-hover: rgba(0, 0, 0, 1);
-
-  /* Zemin, metin ve çizgi: açık tema. Kaynak: tokens.ts palette.light ve link.light. */
+  --at-color-bg-button: #eef0f3;
+  --at-color-bg-button-hover: #e2e5ea;
+  --at-color-bg-elevated: #ffffff;
+  --at-color-bg-input: #ffffff;
   --at-color-bg-layout: #f4f5f7;
   --at-color-bg-panel: #ffffff;
   --at-color-bg-panel-alt: #eef0f3;
-  --at-color-bg-elevated: #ffffff;
-  --at-color-bg-input: #ffffff;
-  --at-color-bg-button: #eef0f3;
-  --at-color-bg-button-hover: #e2e5ea;
+  --at-color-error: #ab3335;
+  --at-color-error-tint: rgba(185, 28, 28, 0.1);
+  --at-color-ink: #006f86;
+  --at-color-line: #cfd4dc;
+  --at-color-link: #006f86;
+  --at-color-link-active: #006e8e;
+  --at-color-link-hover: #006e89;
+  --at-color-ok: #166534;
+  --at-color-ok-tint: rgba(21, 128, 61, 0.12);
+  --at-color-primary: #00aacc;
+  --at-color-primary-active: #00baee;
+  --at-color-primary-hover: #00b2dd;
   --at-color-text: #1b1f24;
   --at-color-text-quiet: #4b5563;
-  --at-color-line: #cfd4dc;
-  --at-color-ink: #006f86;
-  --at-color-tint: rgba(0, 170, 204, 0.12);
-  --at-color-ok: #166534;
+  --at-color-tint: rgba(0,170,204,0.12);
   --at-color-warn: #92400e;
-  --at-color-link: #006f86;
-  --at-color-link-hover: #006e89;
-  --at-color-link-active: #006e8e;
-  --at-focus-indicator-color: #006f86;
-  /* Hata yazısı. Kaynak: tokens.ts danger.light.color (antd colorError, 4.5:1 için koyulaştırılmış). */
-  --at-color-error: #ab3335;
-  /* Durum zeminleri. Kaynakta yok. Değerler taslaktan: --ok-tint, --warn-tint, --danger-tint. */
-  --at-color-ok-tint: rgba(21, 128, 61, 0.12);
   --at-color-warn-tint: rgba(180, 83, 9, 0.12);
-  --at-color-error-tint: rgba(185, 28, 28, 0.1);
-
-  /* Gölge. Kaynak: tokens.ts shadows.light. */
-  --at-shadow-card: 0.13px 0.13px 0.19px 0 rgba(11, 18, 32, 0.01), 0.27px 0.27px 0.38px 0 rgba(11, 18, 32, 0.01),
-    0.53px 0.53px 0.75px 0 rgba(11, 18, 32, 0.01), 1.06px 1.06px 1.5px 0 rgba(11, 18, 32, 0.01),
-    2.12px 2.12px 3px 0 rgba(11, 18, 32, 0.01), 4.24px 4.24px 6px 0 rgba(11, 18, 32, 0.01),
-    8.49px 8.49px 12px 0 rgba(11, 18, 32, 0.01);
-  --at-shadow-dropdown: 0px 0.06px 0.14px 0 rgba(11, 18, 32, 0.02), 0px 0.13px 0.28px 0 rgba(11, 18, 32, 0.02),
-    0px 0.25px 0.56px 0 rgba(11, 18, 32, 0.02), 0px 0.5px 1.13px 0 rgba(11, 18, 32, 0.02),
-    0px 1px 2.25px 0 rgba(11, 18, 32, 0.02), 0px 2px 4.5px 0 rgba(11, 18, 32, 0.02),
-    0px 4px 9px 0 rgba(11, 18, 32, 0.02), 0px 8px 18px 0 rgba(11, 18, 32, 0.02),
-    0px 16px 36px 0 rgba(11, 18, 32, 0.02);
+  --at-control-h-lg: 48px;
+  --at-control-h-md: 42px;
+  --at-control-h-sm: 36px;
+  --at-focus-indicator-color: #006f86;
+  --at-focus-indicator-size: 2px;
+  --at-font-body: 1rem;
+  --at-font-code: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --at-font-h1: 1.625rem;
+  --at-font-h2: 1.25rem;
+  --at-font-h3: 1.125rem;
+  --at-font-min: 0.875rem;
+  --at-font-ui: 'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --at-font-weight-lg: 600;
+  --at-font-weight-md: 500;
+  --at-font-weight-sm: 400;
+  --at-form-max-width: 420px;
+  --at-hit-target: 44px;
+  --at-icon-size: 20px;
+  --at-line-height: 1.5;
+  --at-line-height-tight: 1.25;
+  --at-motion-duration-fast: 100ms;
+  --at-motion-duration-instant: 0ms;
+  --at-motion-duration-mid: 200ms;
+  --at-motion-easing-standard: cubic-bezier(.65, 0, .35, 1);
+  --at-primary-bg: #00aacc;
+  --at-primary-bg-active: #00baee;
+  --at-primary-bg-hover: #00b2dd;
+  --at-primary-text: rgba(0,0,0,0.85);
+  --at-primary-text-hover: rgba(0,0,0,1);
+  --at-radius: 5px;
+  --at-shadow-card: 0.13px 0.13px 0.19px 0 rgba(11,18,32,0.01), 0.27px 0.27px 0.38px 0 rgba(11,18,32,0.01), 0.53px 0.53px 0.75px 0 rgba(11,18,32,0.01), 1.06px 1.06px 1.5px 0 rgba(11,18,32,0.01), 2.12px 2.12px 3px 0 rgba(11,18,32,0.01), 4.24px 4.24px 6px 0 rgba(11,18,32,0.01), 8.49px 8.49px 12px 0 rgba(11,18,32,0.01);
+  --at-shadow-dropdown: 0px 0.06px 0.14px 0 rgba(11,18,32,0.02), 0px 0.13px 0.28px 0 rgba(11,18,32,0.02), 0px 0.25px 0.56px 0 rgba(11,18,32,0.02), 0px 0.5px 1.13px 0 rgba(11,18,32,0.02), 0px 1px 2.25px 0 rgba(11,18,32,0.02), 0px 2px 4.5px 0 rgba(11,18,32,0.02), 0px 4px 9px 0 rgba(11,18,32,0.02), 0px 8px 18px 0 rgba(11,18,32,0.02), 0px 16px 36px 0 rgba(11,18,32,0.02);
+  --at-space-lg: 24px;
+  --at-space-md: 16px;
+  --at-space-sm: 12px;
+  --at-space-xl: 32px;
+  --at-space-xs: 8px;
+  --at-space-xxl: 48px;
+  --at-space-xxs: 4px;
 }
 
-/* Koyu tema. Keycloak bu sınıfı işletim sistemi koyu temadayken ekler. Kaynak: tokens.ts darkVariables. */
 :root.pf-v5-theme-dark {
-  /* Koyu temada birincil düğme düz zemindir. Kaynak: tokens.ts primary.dark. */
-  --at-primary-bg: #142c33;
-  --at-primary-bg-hover: #123741;
-  --at-primary-bg-active: #123943;
-  --at-primary-text: rgba(0, 170, 204, 0.89);
-  --at-primary-text-hover: rgba(0, 170, 204, 1);
-
-  --at-color-bg-layout: #17171a;
-  --at-color-bg-panel: #1f1f23;
-  --at-color-bg-panel-alt: #2a2a30;
-  --at-color-bg-elevated: #2a2a30;
+  --at-color-bg-button: #34343B;
+  --at-color-bg-button-hover: #3F3F47;
+  --at-color-bg-elevated: #2A2A30;
   --at-color-bg-input: #141418;
-  --at-color-bg-button: #34343b;
-  --at-color-bg-button-hover: #3f3f47;
+  --at-color-bg-layout: #17171A;
+  --at-color-bg-panel: #1F1F23;
+  --at-color-bg-panel-alt: #2A2A30;
+  --at-color-error: #e88182;
+  --at-color-error-tint: rgba(248, 113, 113, 0.12);
+  --at-color-ink: #16b1d0;
+  --at-color-line: #3a3a42;
+  --at-color-link: #16b1d0;
+  --at-color-link-active: #00baee;
+  --at-color-link-hover: #00b2dd;
+  --at-color-ok: #4ade80;
+  --at-color-ok-tint: rgba(74, 222, 128, 0.12);
   --at-color-text: #ececf0;
   --at-color-text-quiet: #a8a8b3;
-  --at-color-line: #3a3a42;
-  --at-color-ink: #16b1d0;
-  --at-color-tint: rgba(0, 170, 204, 0.14);
-  --at-color-ok: #4ade80;
+  --at-color-tint: rgba(0,170,204,0.14);
   --at-color-warn: #fbbf24;
-  --at-color-link: #16b1d0;
-  --at-color-link-hover: #00b2dd;
-  --at-color-link-active: #00baee;
-  --at-focus-indicator-color: #16b1d0;
-  /* Kaynak: tokens.ts danger.dark.color. */
-  --at-color-error: #e88182;
-  /* Taslaktaki koyu tema değerleri. */
-  --at-color-ok-tint: rgba(74, 222, 128, 0.12);
   --at-color-warn-tint: rgba(251, 191, 36, 0.12);
-  --at-color-error-tint: rgba(248, 113, 113, 0.12);
-
-  /* Kaynak: tokens.ts shadows.dark. */
-  --at-shadow-card: 0.13px 0.13px 0.19px 0 rgba(0, 0, 0, 0.03), 0.27px 0.27px 0.38px 0 rgba(0, 0, 0, 0.03),
-    0.53px 0.53px 0.75px 0 rgba(0, 0, 0, 0.03), 1.06px 1.06px 1.5px 0 rgba(0, 0, 0, 0.03),
-    2.12px 2.12px 3px 0 rgba(0, 0, 0, 0.03), 4.24px 4.24px 6px 0 rgba(0, 0, 0, 0.03),
-    8.49px 8.49px 12px 0 rgba(0, 0, 0, 0.03);
-  --at-shadow-dropdown: 0px 0.06px 0.14px 0 rgba(0, 0, 0, 0.05), 0px 0.13px 0.28px 0 rgba(0, 0, 0, 0.05),
-    0px 0.25px 0.56px 0 rgba(0, 0, 0, 0.05), 0px 0.5px 1.13px 0 rgba(0, 0, 0, 0.05),
-    0px 1px 2.25px 0 rgba(0, 0, 0, 0.05), 0px 2px 4.5px 0 rgba(0, 0, 0, 0.05),
-    0px 4px 9px 0 rgba(0, 0, 0, 0.05), 0px 8px 18px 0 rgba(0, 0, 0, 0.05),
-    0px 16px 36px 0 rgba(0, 0, 0, 0.05);
+  --at-focus-indicator-color: #16b1d0;
+  --at-primary-bg: #142c33;
+  --at-primary-bg-active: #123943;
+  --at-primary-bg-hover: #123741;
+  --at-primary-text: rgba(0,170,204,0.89);
+  --at-primary-text-hover: rgba(0,170,204,1);
+  --at-shadow-card: 0.13px 0.13px 0.19px 0 rgba(0,0,0,0.03), 0.27px 0.27px 0.38px 0 rgba(0,0,0,0.03), 0.53px 0.53px 0.75px 0 rgba(0,0,0,0.03), 1.06px 1.06px 1.5px 0 rgba(0,0,0,0.03), 2.12px 2.12px 3px 0 rgba(0,0,0,0.03), 4.24px 4.24px 6px 0 rgba(0,0,0,0.03), 8.49px 8.49px 12px 0 rgba(0,0,0,0.03);
+  --at-shadow-dropdown: 0px 0.06px 0.14px 0 rgba(0,0,0,0.05), 0px 0.13px 0.28px 0 rgba(0,0,0,0.05), 0px 0.25px 0.56px 0 rgba(0,0,0,0.05), 0px 0.5px 1.13px 0 rgba(0,0,0,0.05), 0px 1px 2.25px 0 rgba(0,0,0,0.05), 0px 2px 4.5px 0 rgba(0,0,0,0.05), 0px 4px 9px 0 rgba(0,0,0,0.05), 0px 8px 18px 0 rgba(0,0,0,0.05), 0px 16px 36px 0 rgba(0,0,0,0.05);
 }
 
-/* Dokunmatik ekranda dokunma alanı büyür. Kaynak: tokens.ts hitTarget.coarse. Görünen kontrol boyutu değişmez. */
 @media (any-pointer: coarse) {
   :root {
     --at-hit-target: 48px;
   }
 }
 
-/* Azaltılmış hareket: süreler sıfır olur. Kaynak: motion.ts instantMs. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --at-motion-duration-fast: 0ms;
@@ -1085,6 +1031,18 @@
 .login-pf *::after {
   transition-timing-function: var(--at-motion-easing-standard);
   animation-timing-function: var(--at-motion-easing-standard);
+}
+
+/*
+ * Açılışta renk geçişi çalışmaz (AJA-1293). Koyu tema sınıfı sayfa çizildikten sonra gelebilir.
+ * atonota-focus.js açılış bitince html öğesine data-at-motion işaretini koyar. Ondan önce süre sıfırdır.
+ * JavaScript kapalıysa işaret gelmez. O zaman renkler geçişsiz değişir, hover ve odak yine görünür.
+ */
+:root:not([data-at-motion]) *,
+:root:not([data-at-motion]) *::before,
+:root:not([data-at-motion]) *::after {
+  /* !important: temel temanın satır içi ve bileşen geçişleri de açılışta durmalıdır. */
+  transition-duration: var(--at-motion-duration-instant) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

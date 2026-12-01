@@ -5,7 +5,7 @@ info:
   summary: Endpoints for Keycloak sign-in, callback, sign-out and user sync.
   description: |
     This contract describes the identity endpoints of the `platform_core` app.
-    The rules are in sections 3, 4, 5 and 8 of the `backend/docs/sozlesmeler.md` file.
+    The rules are in sections 3, 4, 5 and 8 of the `docs/sozlesmeler.md` file.
 
     The goal is this. A user of the tenant site signs in with Keycloak.
     Keycloak is the identity server. Passwords and user records live there.
@@ -172,7 +172,7 @@ x-site-settings:
     - key: identity_brand_name
       example: <PRODUCT_NAME>
       required: true
-      note: The sign-in button label uses PRODUCT_NAME from backend/brand.env, injected into this site setting.
+      note: The sign-in button label uses PRODUCT_NAME from brand.env, injected into this site setting.
     - key: platform_panel_url
       example: http://tenant1.localhost:8661/panel
       required: true
@@ -196,6 +196,55 @@ x-site-settings:
         Secret key of the HMAC-SHA256 digest in the deletion record (docs/contracts.md section 7, rule 2).
         It lives only in the site setting and in the `.env` file. Changing it later makes old deletion records unreadable.
         If it is missing, `anonymize_user`, `provision`, `set_enabled` and `change_email` return 503 `DeletionKeyMissing`.
+
+x-sensitive-operations:
+  description: |
+    Sensitive operations need a fresh and strong sign-in (G-163, item 2).
+    Each listed method calls the step-up check `platform_core.identity.step_up.require` in its first statement.
+    The check reads `keycloak_acr` and `keycloak_auth_time` from the Frappe session record. The Keycloak callback writes both.
+    The request is refused when the sign-in is older than `max_age_seconds`. It is also refused when the `acr` level is lower than `min_acr`.
+    The levels are `employee` (1) and `admin` (2). They come from the `acr.loa.map` setting of the tenant client in Keycloak.
+    A refused request gets 403. The body has `exc_type: ReauthenticationRequired` and `error: reauthentication_required`.
+    The body also has `reauthentication_url`. It is the `start_login` address of this site with `prompt=login`, `max_age=0` and `acr_values`.
+    Requests with a token (an `Authorization` header) carry no session record. They cannot call these methods. They get the same 403.
+    The default limit is 300 seconds. It equals `REAUTHENTICATION_TTL` of the press_tr account deletion.
+    `approve_proposal` needs only `employee`. End users approve their own AI proposals and have no strong key.
+    They still need a sign-in made in the last 300 seconds. A System Manager always has `admin`, which is higher.
+    Known limit: the check guards these methods only. Standard Frappe endpoints can still change the same records.
+    For example, a System Manager can write `Custom DocPerm` or `Property Setter` through `frappe.client.save`.
+    A separate task must decide whether document hooks on those DocTypes need the same check.
+  default_max_age_seconds: 300
+  operations:
+    - method: platform_core.api.access.set_field_level
+      min_acr: admin
+      max_age_seconds: 300
+    - method: platform_core.api.access.set_level_access
+      min_acr: admin
+      max_age_seconds: 300
+    - method: platform_core.api.ai.approve_proposal
+      min_acr: employee
+      max_age_seconds: 300
+    - method: platform_core.api.ai.purge_logs
+      min_acr: admin
+      max_age_seconds: 300
+    - method: platform_core.api.model.save_connection
+      min_acr: admin
+      max_age_seconds: 300
+    - method: platform_core.api.model.clear_api_credential
+      min_acr: admin
+      max_age_seconds: 300
+    - method: platform_core.api.model.purge_usage
+      min_acr: admin
+      max_age_seconds: 300
+  checked_elsewhere:
+    - method: press_tr account deletion
+      note: press_tr checks it itself. Its own re-authentication limit is 300 seconds.
+  not_applicable:
+    - method: platform_core.api.mobile.revoke_user_installations
+      note: |
+        Only the identity-sync service calls this method, with its service token. A person never calls it.
+        A token request cannot pass the step-up check, so the check would stop the revocation of a closed user's phones.
+        The service token check protects this method instead.
 
 x-yerel-giris-kapisi:
   description: |
@@ -371,6 +420,17 @@ paths:
           examples:
             panel:
               value: /panel
+        - name: provider
+          in: query
+          required: false
+          description: |
+            The alias of an open sign-in platform of this site (G-159, AJA-473). Example: `google`.
+            The server checks the alias against the `list_login_providers` list. It then adds `kc_idp_hint=<alias>`.
+            The browser goes straight to the platform page. Any other value returns 400 and makes no redirect.
+            If identity-sync does not answer, the endpoint returns 503. Without `provider` the Keycloak sign-in page opens.
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
         - name: switch_account
           in: query
           description: |
@@ -380,6 +440,34 @@ paths:
           schema:
             type: integer
             default: 0
+        - name: prompt
+          in: query
+          required: false
+          description: |
+            Only `login` is accepted. Keycloak then asks for the credentials even with an open session.
+            The re-authentication address of a sensitive operation sends it (see `x-sensitive-operations`). Another value returns 400.
+          schema:
+            type: string
+            enum: [login]
+        - name: max_age
+          in: query
+          required: false
+          description: |
+            Only 0 is accepted. Keycloak must confirm a sign-in made during this attempt.
+            The callback refuses the sign-in with 403 when `auth_time` is older than the start of the attempt. Another value returns 400.
+          schema:
+            type: integer
+            enum: [0]
+        - name: acr_values
+          in: query
+          required: false
+          description: |
+            The level of authentication asked from Keycloak. `admin` needs a passkey or a hardware key. Another value returns 400.
+            A user with the System Manager role must come back with `acr=admin`. Otherwise no session opens.
+            The first attempt of such a user restarts with `acr_values=admin`. The restarted attempt is refused with 403 if `acr` is still not `admin`.
+          schema:
+            type: string
+            enum: [employee, admin]
       responses:
         "302":
           description: The flow has started. The browser goes to the Keycloak authorization address.
@@ -550,6 +638,59 @@ paths:
             text/html:
               schema: {$ref: "#/components/schemas/HtmlSayfa"}
 
+  /platform_core.api.auth.start_support_session:
+    post:
+      tags: [login]
+      operationId: startSupportSession
+      summary: Opens a customer-approved support session on this tenant site (G-18, O-65).
+      description: |
+        A Press support agent gets a single-use ticket from Press. The ticket lives for 60 seconds.
+        This endpoint sends the ticket and this site's name to Press over the private network.
+        Press checks the customer consent again and returns a session key bound to this site.
+        The endpoint opens a session for the `support_session_user` site setting.
+        That user must exist, be enabled and hold neither `Administrator` nor `System Manager`.
+        An Administrator session needs its own consent and is not opened here.
+        The browser never receives the Press session key.
+
+        Every later request of that user is checked with Press again.
+        Expiry, revocation, a transferred site or an unreachable Press ends the session with 403.
+        The check runs as an auth hook after the credential hooks.
+        The support user may use only its cookie session.
+        A request with an `Authorization` header gets 403. So does `frappe.realtime.get_user_info`.
+        An open realtime socket would keep receiving events after the consent ends.
+        An administrator role given to the user later also ends the session.
+        A signed-in user cannot call this endpoint. At most 20 requests per minute are accepted.
+      x-yikici: false
+      x-site-settings: [support_press_url, support_session_user]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ticket]
+              properties:
+                ticket: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        "200":
+          description: The session cookie is set. The body names the user and the remaining seconds.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [user, expires_in]
+                    properties:
+                      user: {type: string}
+                      expires_in: {type: integer, minimum: 1}
+        "403": {description: Press refused the ticket, the setting is missing or the caller is signed in.}
+        "429": {description: Too many requests.}
   /platform_core.api.auth.logout:
     post:
       tags: [login]
@@ -560,6 +701,10 @@ paths:
 
         **This endpoint closes a session.** The endpoint closes the Frappe session of the caller at once.
         After this the `sid` cookie is not valid. This cannot be undone.
+
+        When the Frappe session closes, the server deletes its session activity key
+        (`kimlik_activity:sid:<sid>`). It clears the user's v1 and v2 bootstrap cache entries.
+        The server keeps the user activity key (`kimlik_activity:user:<user>`) for the user's other sessions.
 
         The endpoint returns the Keycloak logout address. The panel redirects the browser to this address.
         Only then does the Keycloak session close.
@@ -796,6 +941,124 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
 
+  /platform_core.api.auth.start_link:
+    get:
+      tags: [login]
+      operationId: startLink
+      summary: Starts the account link for one platform and redirects the browser to Keycloak.
+      description: |
+        The source is the panel contract (`atonota-web`, `src/auth/README.md`, G-160) and the security review AJA-458. The work item is AJA-473.
+        The link on the account page goes to this endpoint. This endpoint is a browser flow.
+        The response is a redirect or an HTML page.
+
+        The method needs a signed-in session. A guest gets 403.
+        The person comes only from the session and its `PLT Identity Link` record. Without the record the endpoint returns 403.
+        The platform must be in the `list_login_providers` list. Any other value returns 400.
+        A `subject`, a `user` or any other parameter returns 400. The `redirect_to` rule is the same as on `start_login`.
+
+        The server keeps the subject of the session in the `state` record.
+        Keycloak gets `kc_action=idp_link:<provider>`. Keycloak links the platform by its own user id, never by e-mail.
+        The `keycloak_callback` endpoint accepts only an ID token of the same subject. Another subject gets 403 and no session.
+        After the link the browser goes back to `redirect_to`. The panel then reads the list again.
+        The limit is 20 requests per minute per signed-in user.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: provider
+          in: query
+          required: true
+          description: The alias of an open sign-in platform of this site, for example `facebook`.
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+        - name: redirect_to
+          in: query
+          required: false
+          description: The relative path to return to after the link. The rule is the same as on `start_login`.
+          schema:
+            type: string
+            maxLength: 2048
+      responses:
+        "302":
+          description: The link flow has started. The browser goes to the Keycloak authorization address with `kc_action`.
+        "400":
+          description: The platform, a parameter or `redirect_to` is not valid. The response is an HTML page.
+        "403":
+          description: The request has no session, the session has no matching identity link, or identity-sync refused the site.
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+        "503":
+          description: identity-sync or Keycloak did not answer. The response is an HTML page.
+
+  /platform_core.api.auth.unlink_account:
+    post:
+      tags: [login]
+      operationId: unlinkAccount
+      summary: Removes one platform link of the signed-in user.
+      description: |
+        The source is the panel contract (`atonota-web`, `src/auth/README.md`, G-160) and the security review AJA-458. The work item is AJA-473.
+        The body is `{"provider": "<alias>"}`. The method needs a signed-in session and the CSRF token. A guest gets 403.
+        The person comes only from the session and its `PLT Identity Link` record. Without the record the method makes no call and returns 403 and `IdentityLinkMissing`.
+        A `subject`, a `user` or any other value returns 400 and `InvalidInput`. A badly formed alias returns 400 too.
+        The site calls identity-sync (`POST /v1/linked-accounts/unlink`) with its own service token.
+
+        identity-sync never removes the last way to sign in. The method then returns 409 and `LastSignInMethod`. The link stays.
+        A platform outside the list of this site returns 400 and `InvalidInput`. A person of another tenant gets 403 and `LoginReadForbidden`.
+        The reply is the new list. It has the `list_linked_accounts` shape and is built from an allow list.
+        The reply carries `Cache-Control: private, no-store`. The limit is 10 requests per minute per signed-in user.
+      x-yikici: true
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider:
+                  type: string
+                  pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+              additionalProperties: false
+      responses:
+        "200":
+          description: The link is gone, or it did not exist. The reply is the new list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/LinkedAccounts"}
+        "400":
+          description: The body or the platform is not valid. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: |
+            The request has no session, the session has no matching identity link, or the person is not a member of this tenant.
+            The `exc_type` value is `PermissionError`, `IdentityLinkMissing` or `LoginReadForbidden`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "409":
+          description: The link is the last way to sign in. The link stays. The `exc_type` value is `LastSignInMethod`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+        "503":
+          description: identity-sync or Keycloak did not answer. The `exc_type` value is `IdentityServiceUnavailable`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+
   /platform_core.api.auth.setup_keycloak_login:
     post:
       tags: [setup]
@@ -870,6 +1133,10 @@ paths:
         This endpoint is the OpenID Connect “Back-Channel Logout” endpoint. The browser does not call this endpoint.
 
         **This endpoint closes sessions.** All matching Frappe sessions close at once. This cannot be undone.
+
+        For each Frappe session it closes, the server deletes its session activity key
+        (`kimlik_activity:sid:<sid>`). It clears the user's v1 and v2 bootstrap cache entries.
+        The server keeps the user activity key (`kimlik_activity:user:<user>`) for the user's other sessions.
 
         The token is verified like this: signature, `iss`, `aud`, `iat`, `exp`, `jti`, the logout event key,
         presence of `sid` or `sub` and absence of `nonce`. The clock skew allowance is 30 seconds.
@@ -1448,6 +1715,12 @@ paths:
         - `membership`: the user is enabled and is a `System User` of this tenant site.
 
         Evidence collected in one request holds for that request only.
+
+        The `open-paid-plan` action is judged per plan, so ask `open_paid_plan` for it.
+        This endpoint does not know the plan. It never gives the plan's `pricing-decision` proof.
+        So for `open-paid-plan` this endpoint never answers `ready`.
+        If the `paid-plan-pricing` rule has a value, the answer is `denied` and `pricing` is among the reasons.
+        If that rule is empty, the answer is `configuration_required` with the reason `configuration-required`.
         The final step of an action collects it again (see `open_paid_plan`).
 
         The result has one of three states:
@@ -1496,11 +1769,11 @@ paths:
                   value:
                     message:
                       status: configuration_required
-                      action: open-paid-plan
+                      action: guest-action
                       policy_version: 0f3c0b5e2d9a4c1b8e7f6a5d4c3b2a190817263544536271809a8b7c6d5e4f3a
                       reasons: [configuration-required]
                       owner_tasks:
-                        - {rule: paid-plan-pricing, owner: product-owner, action: open-paid-plan}
+                        - {rule: guest-actions, owner: product-owner, action: guest-action}
         "400":
           description: The `action` field is missing, is not text or is longer than 140 characters. The `exc_type` value is `InvalidInput`.
           content:
@@ -1518,27 +1791,58 @@ paths:
     post:
       tags: [atonota-login]
       operationId: atonotaLoginOpenPaidPlan
-      summary: Opens a paid identity product plan. The gate is closed until the price decision (G-166).
+      summary: Opens a paid identity product plan. Needs membership and a payment card (G-166, AJA-18).
       description: |
-        This endpoint is the example final step of an action (G-161).
-        It judges the `open-paid-plan` action, collects the evidence again and calls `Policy.confirm` right before the write.
-        The write runs only when the final check says `ready` again.
-        A policy change between the two checks refuses the action with the reason `policy-changed`.
+        This endpoint is the final step of the `open-paid-plan` action (G-161).
+        It judges the plan, collects the evidence again and checks again right before the write.
 
-        **The gate is closed today.** The `paid-plan-pricing` rule has no value. The price decision is open (G-166, K-61).
-        So every call returns 403 and `ActionRefused`, and the rule owner gets a task.
+        The plans come from the plan decision (AJA-18). They are kept in `atonota_login/policy/plans.json`.
+        That file is the only place with prices. Prices are kept in US dollars (`USD`).
+        This contract gives no amount. Read the monthly price of a plan from that file.
+
+        | Plan | Monthly price | Who opens it |
+        | --- | --- | --- |
+        | `starter` | In `plans.json` | The customer |
+        | `growth` | In `plans.json` | The customer |
+        | `enterprise` | No price. The screen text is "Contact us for pricing." (Turkish: "Fiyat için bize ulaşın"). | A person, not this endpoint |
+
+        The order of checks is:
+
+        1. The caller must be signed in. A guest gets 403 and `PermissionError`.
+        2. The `plan` field must be text of 1 to 140 characters. Otherwise the answer is 400 and `InvalidInput`.
+        3. An unknown plan is refused with the reason `unknown-plan`.
+        4. `enterprise` is refused with the reason `not-self-service`.
+        5. A plan without a price gives `configuration_required` and a task for the product owner (G-167).
+           An empty `paid-plan-pricing` rule gives the same result.
+        6. The server needs a membership proof and a payment card proof (Team Tier table).
+           A missing proof is refused with the reason `membership` or `payment-card`.
+        7. The final check runs the same checks again. A changed plan or policy file gives `policy-changed`.
+        8. A plan file that cannot be read or breaks a rule keeps the gate closed: 403 with the reason `plan-file-invalid`.
+
+        **No paid plan opens today.** The server has no payment card source yet, because there is no Team Tier code.
+        So the server never holds a `payment-card` proof, and every customer is refused with `payment-card`.
         A system manager or administrator cannot pass the gate. The caller cannot send evidence.
-        A refused call writes no plan record and no billing record.
-        The plan record and its price come with the price decision. This file holds no price, currency or amount.
 
-        The request has no body fields. Extra fields are dropped.
+        A passed gate still writes nothing today. Billing uses the P2 commercial flow, and that flow is not connected here.
+        The answer is then 409 and `BillingNotConnected`.
+        A refused call writes no plan record and no billing record. The lira amount is not computed here (AJA-581).
       security:
         - frappeSession: []
           csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AtonotaPaidPlanRequest"
+            examples:
+              starter:
+                summary: Ask for the Starter plan.
+                value: {plan: starter}
       responses:
         "200":
           description: |
-            Not reachable today. The gate is closed. When the price decision closes, this response returns the new plan.
+            Not reachable today. The card source and the P2 billing flow are not connected yet.
           content:
             application/json:
               schema:
@@ -1546,18 +1850,39 @@ paths:
                 required: [message]
                 properties:
                   message: {type: object}
+        "400":
+          description: The `plan` field is missing, is not text or is longer than 140 characters. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "403":
           description: |
             Guest request (`PermissionError`), or the action is refused (`ActionRefused`).
-            The message names the decision state, for example `configuration_required`.
+            The message names the decision state and the reasons, for example `denied: payment-card`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
               examples:
-                kapali:
+                no_card:
                   value:
                     exc_type: ActionRefused
-                    exception: "platform_core.identity.atonota.decision_api.ActionRefused: The action open-paid-plan is not allowed now (configuration_required)."
+                    exception: "platform_core.identity.atonota.decision_api.ActionRefused: The action open-paid-plan is not allowed now (denied: payment-card)."
+                enterprise:
+                  value:
+                    exc_type: ActionRefused
+                    exception: "platform_core.identity.atonota.decision_api.ActionRefused: The action open-paid-plan is not allowed now (denied: not-self-service)."
+        "409":
+          description: |
+            One of two cases. The `exc_type` value tells them apart.
+
+            - `BillingNotConnected`: the gate passed, but the P2 billing flow is not connected yet.
+            - `PendingWrites`: the request already holds unsaved writes. The final step does not start
+              and the plan is not checked.
+
+            Nothing is written in either case.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "401":
           $ref: "#/components/responses/OturumBitti"
 
@@ -2717,6 +3042,52 @@ paths:
         "404":
           description: A role profile does not exist.
 
+  /platform_core.api.identity.get_user_role_profiles:
+    get:
+      tags: [user-admin]
+      operationId: getUserRoleProfiles
+      summary: Returns the role profiles and the roles of a user of this tenant (G-98).
+      description: |
+        The two lists are on level 1 of the User document. The “Tenant Admin” role has no level 1 right on User.
+        Level 1 also holds `api_key`, `restrict_ip` and `login_after`. This endpoint gives only the two lists.
+        No other field of the user is given.
+
+        Only the “System Manager” and “Tenant Admin” roles call this endpoint.
+        A user of the tenant is a Website User with an identity link to the site's issuer.
+        Any other user gets 403: a user of another tenant, a desk user, the Administrator or a missing user.
+        The answer does not tell whether the person exists.
+        The endpoint changes no record. An unknown query field gets 400.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: user
+          in: query
+          required: true
+          description: The user's name (the e-mail address).
+          schema: {type: string}
+      responses:
+        "200":
+          description: The profiles and the roles of the user, sorted by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [user, role_profiles, roles]
+                    properties:
+                      user: {type: string}
+                      role_profiles: {type: array, items: {type: string}}
+                      roles: {type: array, items: {type: string}}
+        "400":
+          description: An unknown query field. `exc_type` is `InvalidInput`.
+        "403":
+          description: The caller has neither of the two manager roles, or the user is not a user of this tenant.
+
   /platform_core.api.identity.invite_user:
     post:
       tags: [user-admin]
@@ -3290,12 +3661,24 @@ components:
           minLength: 1
           maxLength: 140
           description: Id of the action in `actions.json`, for example `place-order` or `open-paid-plan`.
+    AtonotaPaidPlanRequest:
+      type: object
+      required: [plan]
+      description: Other fields are dropped. They cannot name another user or bring evidence.
+      properties:
+        plan:
+          type: string
+          minLength: 1
+          maxLength: 140
+          description: |
+            Id of the plan in `plans.json`: `starter`, `growth` or `enterprise`.
+            `enterprise` is always refused here. Another id is refused with `unknown-plan`.
     AtonotaOwnerTask:
       type: object
       additionalProperties: false
       required: [rule, owner, action]
       properties:
-        rule: {type: string, description: Id of the rule that has no value yet.}
+        rule: {type: string, description: "Id of the rule that has no value yet. A plan without a price gives `plan-price-<plan id>`."}
         owner: {type: string, description: Role name of the rule owner, for example `product-owner`.}
         action: {type: string, description: The action that waits for the rule.}
     AtonotaDecision:

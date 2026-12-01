@@ -152,8 +152,46 @@ Colima'nın factory profili depo klasörünü sanal makineye bağlamaz. Bu yüzd
 - Sihirli bağlantıyı `cloudflightio/keycloak-magic-link` eklentisi sağlar. Jar adı `keycloak-magic-link` olur. Eklenti imaj derlemesinde sabit bir commit'ten derlenir. Bağlantı akışın adımıdır. Tıklamadan sonra ikinci adım sorulur. Bağlantı yalnız isteyen tarayıcıda, 300 saniye ve tek kullanım geçerlidir. REST ucu ve çapraz cihaz yolu `conf/keycloak.conf` ayarıyla kapalıdır.
 - Sihirli bağlantıdan sonra kullanıcının sahip olduğu her güçlü anahtar sorulur (G-163). Güçlü anahtar geçiş anahtarı ya da donanım anahtarıdır. Yalnız geçiş anahtarı olan hesap da e-postayla tek başına açılmaz.
 - Parola sıfırlama `atonota-reset-credentials` akışıyla yürür (G-163). E-posta bağlantısı yalnız posta kutusunu kanıtlar. Kullanıcının ikinci adımı varsa yeni paroladan önce bu adım sorulur. Akış TOTP'yi ya da anahtarı silmez ve yenisini kurdurmaz. Keycloak'ın hazır akışı e-postadan sonra yeni TOTP kurduruyordu.
-- İlk anahtar kaydı ile kayıp anahtar değişimi ayrıdır. Anahtarı olmayan kullanıcı ilk anahtarını sihirli bağlantıyla girdikten sonra kaydeder. Anahtarını kaybeden kullanıcı Press'te kurtarma isteği açar. İstek `PTR Recovery Review` kaydı olur. Kaydı "Recovery Reviewer" rolündeki bir inceleyici onaylar ya da reddeder. Bu rolü yalnız Administrator verir. İnceleyici kendi hesabının kaydına karar veremez.
+- İlk anahtar kaydı ile kayıp anahtar değişimi ayrıdır. Anahtarı olmayan kullanıcı ilk anahtarını sihirli bağlantıyla girdikten sonra kaydeder. Bu yol yöneticiler için kapalıdır. Yöneticinin yolu “Yönetici girişi ve güçlü anahtar” bölümündedir. Anahtarını kaybeden kullanıcı Press'te kurtarma isteği açar. İstek `PTR Recovery Review` kaydı olur. Kaydı "Recovery Reviewer" rolündeki bir inceleyici onaylar ya da reddeder. Bu rolü yalnız Administrator verir. İnceleyici kendi hesabının kaydına karar veremez.
 - Apple ile girişi `klausbetz/apple-identity-provider-keycloak` 1.17.0 eklentisi sağlar. Jar adı `apple-identity-provider` olur. Sağlayıcı realm'de kapalıdır. Gerçek anahtar gelince `.env` dosyasındaki `ATONOTA_APPLE_*` değerleri doldurulur. Sonra sağlayıcı açılır.
+
+## Yönetici girişi ve güçlü anahtar
+
+Bu bölüm G-163 isteğinin 1. maddesini anlatır.
+
+Güçlü anahtar iki türlüdür. Biri geçiş anahtarıdır. Öteki donanım anahtarıdır. Geçiş anahtarı, telefonda ya da bilgisayarda saklanan giriş anahtarıdır. TOTP güçlü anahtar sayılmaz. TOTP, uygulamanın ürettiği altı haneli koddur.
+
+Platform yöneticisi realm'de `platform-admin` rolünü taşır. Frappe'de “System Manager” olan kullanıcı bu rolü eşitlemeyle alır.
+
+Yönetici her girişte güçlü anahtarını gösterir. Uygulamanın istediği düzey bunu değiştirmez. Örneğin uygulama 1. düzeyi isterse yönetici yine anahtar sorusunu görür. Yöneticiye TOTP sorulmaz.
+
+Güçlü anahtarı olmayan yönetici giremez. Keycloak bu kişiye “Erişim reddedildi” sayfasını gösterir. Yönetici kendi başına anahtar ekleyemez. Sosyal giriş ve e-posta bağlantısı da anahtar eklemez.
+
+Uygulama `admin` düzeyini isteyebilir. Bu düzeyin numarası 2'dir. Bu düzey her istekte güçlü anahtarı yeniden sorar. Anahtarı olmayan kullanıcı bu düzeyde reddedilir.
+
+Yalnız geçiş anahtarı olan kullanıcıya da paroladan sonra anahtar sorulur (AJA-356).
+
+### İlk anahtarı realm yöneticisi açar
+
+Yöneticinin ilk anahtar kaydını yalnız realm yöneticisi açar. Realm yöneticisi, Keycloak yönetim konsoluna giren kişidir.
+
+1. Realm yöneticisi, yöneticiyle kayıt zamanını konuşur.
+2. Realm yöneticisi konsolda “Users” sayfasını açar.
+3. Realm yöneticisi kullanıcıya `strong-key-enrollment` rolünü verir.
+4. Yönetici, kullanıcı adı ve parolasıyla girer.
+5. Yöneticinin TOTP'si varsa Keycloak TOTP kodunu sorar.
+6. Keycloak anahtar kayıt sayfasını açar. Yönetici anahtarını kaydeder.
+7. Realm yöneticisi `strong-key-enrollment` rolünü kaldırır.
+
+Kayıt bitmeden giriş tamamlanmaz. Kayıt sayfasında atlama düğmesi yoktur.
+
+Kayıt yolu yalnız parolayla açılır. Yönetici e-posta bağlantısıyla girerse reddedilir.
+
+Yöneticinin anahtarı varsa kayıt yolu açılmaz. Keycloak önce var olan anahtarı sorar.
+
+Konsoldan yalnız kayıt işi eklemek yetmez. Örneğin `webauthn-register-passwordless` işi eklenirse giriş yine reddedilir. Bunun nedeni şudur: Keycloak kayıt işlerini girişten sonra çalıştırır. Anahtarı olmayan yöneticinin girişi daha önce durur.
+
+Bu yolda kaydedilen anahtar `webauthn` türündedir. Bu tür donanım anahtarını ve cihaz anahtarını kapsar. Kayıp anahtar bu yolla değiştirilmez. Kayıp anahtar Press'teki kurtarma kaydıyla yürür.
 
 ## İmaj çekme hatası
 
@@ -202,6 +240,52 @@ bin/kc-dev.sh realm-sync
 Bu betik yalnız yerel geliştirme ve test yığınında çalışır. Betik yalnız `localhost`, `127.0.0.1` ve `.localhost` ile biten adresleri kabul eder. Başka adreste betik istek atmadan durur.
 
 Üretimde realm değişikliği ayrı ve onaylı bir iştir. Değişiklik bir değişiklik kaydıyla planlanır. Kimlik ve altyapı sorumlusu değişikliği onaylar. Değişiklik önce bir hazırlık ortamında denenir. Bu betik üretim için kullanılmaz.
+
+### Mevcut realm'e `press-invite-preview` istemcisini ekleme
+
+Press, davet önizlemesi için `press-invite-preview` istemcisini kullanır. Bu istemci AJA-3546 işiyle realm dosyasına girdi.
+Keycloak var olan realm'i yeniden içe almaz. Bu yüzden daha önce kurulan realm'de bu istemci yoktur.
+İstemci yoksa Press belirteç alamaz. O zaman davet önizlemesi çalışmaz.
+
+`bin/add-press-invite-preview.py` komutu bu açığı kapatır. Komutu bir Keycloak yöneticisi çalıştırır. Üretimde komut onaylı değişiklik kaydıyla çalışır. Komut önce hazırlık ortamında denenir.
+
+Komut şu işleri yapar:
+
+- İstemci yoksa istemciyi realm dosyasındaki ayarlarla açar.
+- İstemciye `aud-identity-sync` kapsamını isteğe bağlı kapsam olarak bağlar.
+- `aud-identity-sync` kapsamının açıklamasını realm dosyasıyla eşitler.
+
+Komut hiçbir şey silmez. Komut var olan istemcinin sırrını değiştirmez.
+Var olan istemci realm dosyasıyla çelişebilir. Örneğin tarayıcı girişi açık olabilir. Bu durumda komut hiçbir şey yazmadan durur.
+Komutu ikinci kez çalıştırmak güvenlidir. Her şey yerindeyse komut “0 change(s)” yazar ve Keycloak'a yazmaz.
+
+Adımları bu sırayla yapın:
+
+1. Yeni istemci için bir sır üretin. Sır en az 32 görünür karakter olmalıdır.
+   Örneğin `openssl rand -hex 32` komutunu kullanın.
+2. Sırrı Press ayarında `ATONOTA_PRESS_INVITE_PREVIEW_SECRET` adıyla saklayın.
+   Aynı adı Keycloak ayarına da yazın. Sırrı Git'e yazmayın.
+   Keycloak bu ayarı yalnız ilk kurulumda realm dosyasından okur. Bu komut ayarı okumaz.
+   Komut sırrı 8. adımda terminalden gizli girişle alır.
+3. Komutu önce `--preview` ile çalıştırın. Komut Keycloak'a istek göndermez.
+
+   ```bash
+   bin/add-press-invite-preview.py https://identity.example.test --preview
+   ```
+
+4. Önizlemede Keycloak adresini ve istemci ayarlarını kontrol edin.
+5. Ayarlar doğruysa aynı komutu `--preview` olmadan çalıştırın.
+6. Komut sorunca `ADD press-invite-preview` yazın.
+7. Keycloak yönetim yetkisi olan kısa ömürlü erişim belirtecini girin. Komut girişi gizler.
+8. İstemci yoksa komut sırrı sorar. 1. adımdaki sırrı girin. Komut girişi gizler.
+9. Komut “Ready” yazınca istemci hazırdır.
+10. identity-sync ayarında `IDENTITY_SYNC_PREVIEW_AZP` listesine `press-invite-preview` adını ekleyin.
+    Ayrıntı `deploy/settings/identity-sync.production.env.example` dosyasındadır.
+11. identity-sync ve Press servislerini yeni ayarla yeniden başlatın.
+
+Komut yalnız HTTPS adresi kabul eder. Yerel Keycloak için `http://localhost` gibi bir adres de kabul eder.
+Komut yalnız `platform` realm'ine istek atar. Komut çıktıya belirteç ya da sır yazmaz.
+Yerel geliştirme yığını bu adımı gerektirmez. Orada `bin/kc-dev.sh realm-sync` istemciyi zaten ekler.
 
 ## Yeni kiracı için istemci açma
 

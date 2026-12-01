@@ -14,10 +14,10 @@ Run: python3 -I -m unittest discover -s contracts/tests -v
 
 from __future__ import annotations
 
+import ast
 import csv
 import json
 import re
-import subprocess
 import unittest
 from pathlib import Path
 
@@ -34,6 +34,7 @@ KEYCLOAK_THEME = ROOT / "identity" / "keycloak" / "themes" / "atonota"
 SURFACES = {"backend", "keycloak", "ui"}
 KEYCLOAK_THEME_TYPES = {"login", "account", "email"}
 TAX_ID_RESULTS = {"valid", "invalid", "unavailable"}
+PROCESS_MODULES = {"subprocess", "os", "pty", "multiprocessing"}
 LANGUAGE = re.compile(r"^[a-z]{2}$")
 LOCALE = re.compile(r"^[a-z]{2}(-[A-Z]{2})?$")
 CRITICAL_KEY = re.compile(r"^[a-z]+(\.[a-z_]+)+$")
@@ -63,20 +64,20 @@ def read_frappe_csv(path: Path) -> list[list[str]]:
         return [row for row in csv.reader(handle) if row and not row[0].startswith("#")]
 
 
-def tracked_source_files(app_dir: Path) -> list[Path]:
-    """Return tracked files of a Frappe app, without its translation files."""
-    output = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-files", "--", str(app_dir.relative_to(ROOT))],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
+def source_files(app_dir: Path) -> list[Path]:
+    """Return source files of a Frappe app, without its tests and translation files.
+
+    The folder is read directly, so no Git process is needed. Hidden folders and
+    node_modules hold no app source and are skipped.
+    """
     files = []
-    for name in output.splitlines():
-        path = ROOT / name
-        if "/translations/" in name or "/tests/" in name or path.name.startswith("test_"):
+    for path in sorted(app_dir.rglob("*")):
+        parts = path.relative_to(app_dir).parts
+        if any(part.startswith(".") or part == "node_modules" for part in parts):
             continue
-        if path.suffix in {".py", ".js", ".html", ".json"}:
+        if "translations" in parts[:-1] or "tests" in parts[:-1] or path.name.startswith("test_"):
+            continue
+        if path.suffix in {".py", ".js", ".html", ".json"} and path.is_file():
             files.append(path)
     return files
 
@@ -165,6 +166,37 @@ class CriticalMessagesTest(unittest.TestCase):
                         text = read_properties(path).get(place["message_key"], "")
                         self.assertTrue(text, f"{place['message_key']} is missing in {path.name}")
 
+    def test_locked_account_text_matches_failed_sign_in(self):
+        # The same text keeps a locked account from telling that the account exists.
+        places = {
+            message["key"]: [place for place in message["used_in"] if place["surface"] == "keycloak"]
+            for message in self.messages
+        }
+        failed = {place["theme"]: place["message_key"] for place in places["auth.sign_in_failed"]}
+        self.assertTrue(places["auth.account_locked"], "auth.account_locked has no keycloak place")
+        for place in places["auth.account_locked"]:
+            self.assertIn(place["theme"], failed, "auth.sign_in_failed has no text in the same theme")
+            folder = KEYCLOAK_THEME / place["theme"] / "messages"
+            for language in open_languages():
+                with self.subTest(theme=place["theme"], language=language):
+                    texts = read_properties(folder / f"messages_{language}.properties")
+                    locked_text = texts.get(place["message_key"], "")
+                    self.assertTrue(locked_text)
+                    self.assertEqual(locked_text, texts.get(failed[place["theme"]], ""))
+
+    def test_contract_tests_start_no_process(self):
+        # The contract tests only read files. A process call would need a security exception.
+        for path in sorted(Path(__file__).resolve().parent.glob("test_*.py")):
+            with self.subTest(file=path.name):
+                tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+                imported = set()
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        imported.update(alias.name.split(".")[0] for alias in node.names)
+                    elif isinstance(node, ast.ImportFrom) and node.module:
+                        imported.add(node.module.split(".")[0])
+                self.assertFalse(imported & PROCESS_MODULES, "contract tests must not start a process")
+
     def test_backend_message_exists_in_every_open_language(self):
         for message in self.messages:
             for place in message["used_in"]:
@@ -176,7 +208,7 @@ class CriticalMessagesTest(unittest.TestCase):
                     with self.subTest(key=message["key"], language=language):
                         if language == "en":
                             # English is the Frappe source text. It must be in the code.
-                            found = any(source in path.read_text(encoding="utf-8") for path in tracked_source_files(app_dir))
+                            found = any(source in path.read_text(encoding="utf-8") for path in source_files(app_dir))
                             self.assertTrue(found, f"English source text is not in {place['app']}")
                             continue
                         path = app_dir / "translations" / f"{language}.csv"
@@ -188,7 +220,7 @@ class CriticalMessagesTest(unittest.TestCase):
 
     def test_file_does_not_hold_a_language_list(self):
         critical = load(CRITICAL)
-        self.assertEqual(set(critical), {"$comment", "messages"})
+        self.assertEqual(set(critical), {"$comment", "info", "paths", "messages"})
 
 
 class NotificationLocaleTest(unittest.TestCase):
@@ -258,6 +290,19 @@ class BillingIdentityTest(unittest.TestCase):
     def test_turkey_requires_province(self):
         self.assertIn("province", self.schema["x-address-formats"]["TR"]["required"])
         self.assertNotIn("province", self.schema["x-address-formats"]["default"]["required"])
+
+    def test_address_schema_enforces_country_required_fields(self):
+        # A schema validator must reject a TR address without province.
+        formats = self.schema["x-address-formats"]
+        rules = self.schema["$defs"]["address"].get("allOf", [])
+        self.assertEqual(len(rules), 1, "the address needs one if/then/else rule for the billing country")
+        rule = rules[0]
+        self.assertEqual(rule["if"]["properties"]["billing_country"]["const"], "TR")
+        self.assertIn("billing_country", rule["if"]["required"])
+        self.assertEqual(set(rule["then"]["required"]), set(formats["TR"]["required"]))
+        self.assertEqual(set(rule["else"]["required"]), set(formats["default"]["required"]))
+        for field in formats["TR"]["required"] + formats["default"]["required"]:
+            self.assertIn(field, self.schema["$defs"]["address"]["properties"])
 
     def test_single_part_name_is_allowed(self):
         name = self.schema["$defs"]["party"]["properties"]["name"]
