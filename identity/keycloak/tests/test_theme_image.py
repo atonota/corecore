@@ -126,9 +126,12 @@ case "$1" in
     printf 'sha256:fakeimageid-%s' "$target" > "$iidfile" ;;
   create) echo fake-container ;;
   cp) : > "$3" ;;
+  rmi) exit "${FAKE_RMI_CODE:-0}" ;;
   run)
     case "$*" in
-      *"run audit"*) exit "${FAKE_AUDIT_CODE:-0}" ;;
+      *"run audit"*)
+        [ -n "$FAKE_AUDIT_SIGNAL" ] && kill -s "$FAKE_AUDIT_SIGNAL" "$PPID"
+        exit "${FAKE_AUDIT_CODE:-0}" ;;
       *"--entrypoint sh"*) exit "${FAKE_TOOL_CODE:-1}" ;;
     esac
     exit 0 ;;
@@ -243,6 +246,76 @@ class CheckScriptBehaviourTest(unittest.TestCase):
     def test_fails_when_a_build_tool_is_found(self):
         outcome = _run_check(FAKE_TOOL_CODE="0", FAKE_UNZIP_LIST="x")
         self.assertNotEqual(outcome.returncode, 0)
+
+
+def _theme_build_tag(calls) -> str:
+    """Returns the tag that the theme-build image got in this run, or an empty string."""
+    for call in calls:
+        parts = _without_context(call).split(" ")
+        if parts[0] == "build" and "theme-build" in parts and "-t" in parts:
+            return parts[parts.index("-t") + 1]
+    return ""
+
+
+class CheckScriptCleanupTest(unittest.TestCase):
+    """The theme-build image holds Node, Maven and a JDK; a check must not leave it on the local disk."""
+
+    def test_theme_build_image_gets_a_tag_of_its_own_run(self):
+        # The tag is the handle for the cleanup. Two runs must never share it.
+        tags = []
+        for _ in range(2):
+            outcome, calls = _docker_calls()
+            self.assertEqual(outcome.returncode, 0, outcome.stderr)
+            tags.append(_theme_build_tag(calls))
+        self.assertTrue(tags[0], "the theme-build build carries no -t tag")
+        self.assertNotEqual(tags[0], tags[1])
+        for tag in tags:
+            self.assertNotEqual(tag.split(":")[0], "atonota-keycloak-theme-check")
+
+    def test_exit_removes_only_the_tag_of_this_run_and_never_by_force(self):
+        # Removing the tag deletes the image only when no other run still holds a tag on it. A forced
+        # removal, or a removal by image ID, would take the image away from a parallel check.
+        outcome, calls = _docker_calls()
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+        calls = [_without_context(c) for c in calls]
+        tag = _theme_build_tag(calls)
+        self.assertTrue(tag)
+        removals = [c for c in calls if c.split(" ")[0] in ("rmi", "image")]
+        self.assertEqual(removals, [f"rmi {tag}"])
+        self.assertEqual(calls[-1], f"rmi {tag}")
+
+    def test_cleanup_runs_when_a_step_fails(self):
+        failures = (
+            {"FAKE_AUDIT_CODE": "1"},
+            {"FAKE_UNZIP_CODE": "9"},
+            {"FAKE_TOOL_CODE": "0"},
+            {"FAKE_TOOL_CODE": "125"},
+        )
+        for env in failures:
+            with self.subTest(env=env):
+                outcome, calls = _docker_calls(**env)
+                self.assertNotEqual(outcome.returncode, 0)
+                tag = _theme_build_tag(calls)
+                self.assertTrue(tag)
+                self.assertIn(f"rmi {tag}", [_without_context(c) for c in calls])
+
+    def test_a_failed_cleanup_does_not_change_the_outcome(self):
+        # Another run may still use the image; then the removal fails and the check result stands.
+        outcome, _ = _docker_calls(FAKE_RMI_CODE="1")
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+        self.assertIn("ok:", outcome.stdout)
+        outcome, _ = _docker_calls(FAKE_RMI_CODE="1", FAKE_AUDIT_CODE="7")
+        self.assertEqual(outcome.returncode, 7)
+        self.assertNotIn("ok:", outcome.stdout)
+
+    def test_cleanup_runs_when_the_check_is_interrupted(self):
+        # Ctrl-C or a job timeout must not leave a tagged image behind.
+        outcome, calls = _docker_calls(FAKE_AUDIT_SIGNAL="TERM")
+        self.assertNotEqual(outcome.returncode, 0)
+        self.assertNotIn("ok:", outcome.stdout)
+        tag = _theme_build_tag(calls)
+        self.assertTrue(tag)
+        self.assertIn(f"rmi {tag}", [_without_context(c) for c in calls])
 
 
 class CheckScriptContextTest(unittest.TestCase):
