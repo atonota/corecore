@@ -53,13 +53,6 @@ KEPT = (
         "backend/dev/",
         "quotes the commands of decision 0009",
     ),
-    # The CI workflow skips a gate only while the code on main still has the old prefix (AJA-2624).
-    # Each check has to name the old path it looks for. The checks leave with AJA-2619.
-    (".github/workflows/ci.yml", "backend/dev/security", "prerequisite check of the security gate"),
-    (".github/workflows/ci.yml", "legacy backend/ path prefix", "notice of the security gate"),
-    # These tests build a repository with the old paths and check that the workflow skips the gate.
-    ("dev/tests/test_ci_workflow.py", "backend/ prefix", "comments on the two prerequisite cases"),
-    ("dev/tests/test_ci_workflow.py", "backend/dev/security", "fixture with the old security path"),
 )
 # The old folder in the middle of a path, as in $worktree/backend/dev or /suite/backend/e2e.
 # The first search skips these, because a slash stands before the folder name (AJA-2827).
