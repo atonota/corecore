@@ -8,6 +8,7 @@ standard library only:
 
 import csv
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -40,9 +41,20 @@ class MenuTranslationLayoutTests(unittest.TestCase):
         self.assertEqual(translation, "Bağlı Uygulamalar")
         self.assertFalse(any(context), context)
 
+    def test_wrong_connected_app_translation_conflicts_with_core(self):
+        translations = readiness_translations()
+        findings = []
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "tr.csv"
+            path.write_text("Connected App,Yanlış,\n", encoding="utf-8")
+            translations.check_csv(path, {"Connected App": FRAPPE_TYPO}, lambda *args: findings.append(args))
+        self.assertEqual([(line, rule) for _, line, rule, _ in findings], [(1, "translation-core")])
+
     def test_readiness_gate_accepts_only_this_typo_fix(self):
         translations = readiness_translations()
-        self.assertEqual(translations.CORE_CORRECTIONS, {("tr", "Connected App"): FRAPPE_TYPO})
+        self.assertEqual(
+            translations.CORE_CORRECTIONS, {("tr", "Connected App"): (FRAPPE_TYPO, "Bağlı Uygulamalar")}
+        )
         findings = []
 
         def emit(_path, line, rule, _message):
