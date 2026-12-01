@@ -90,6 +90,7 @@ class PanelSettingsTest(unittest.TestCase):
 				{"trial_sites_count": 2},
 				{"bench_configuration": "{}"},
 				{"docker_registry_password": ""},
+				{"docker_registry_password": "********"},
 				[],
 			):
 				with self.subTest(config=invalid_config):

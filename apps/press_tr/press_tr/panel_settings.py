@@ -26,8 +26,8 @@ def apply(private_settings_path: str | Path | None = None) -> bool:
 				raise ValueError(f"Invalid value type for {field}.")
 			if field == "enable_site_pooling" and setting_value not in (0, 1):
 				raise ValueError("Site pooling must be 0 or 1.")
-			if field == "docker_registry_password" and not setting_value:
-				raise ValueError("The registry password must not be empty.")
+			if field == "docker_registry_password" and not setting_value.strip("*"):
+				raise ValueError("The registry password must not be empty or masked.")
 			desired[field] = setting_value
 
 	settings = frappe.get_single("Press Settings")
