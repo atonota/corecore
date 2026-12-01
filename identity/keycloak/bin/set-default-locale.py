@@ -105,18 +105,18 @@ def make_realm_request(keycloak_url, token):
 
 def comparable(key, realm):
     """A realm setting in a form where only a real change makes a difference."""
-    value = realm.get(key)
+    setting = realm.get(key)
     # Keycloak keeps the supported locales as a set, so their order carries no meaning.
-    if key == "supportedLocales" and isinstance(value, list) and all(isinstance(item, str) for item in value):
-        return sorted(value)
-    return value
+    if key == "supportedLocales" and isinstance(setting, list) and all(isinstance(locale, str) for locale in setting):
+        return sorted(setting)
+    return setting
 
 
 def upgrade(request, wanted, changes, unverified):
     """Set the default locale.
 
-    A finished write goes into changes at once. A write that was sent stays in unverified
-    until Keycloak confirms or refuses it.
+    A write that was sent stays in unverified until Keycloak refuses it or the last read
+    shows the wanted value. Only then does it go into changes.
     """
     before = request("GET")
     current = before.get(SETTING)
@@ -134,17 +134,16 @@ def upgrade(request, wanted, changes, unverified):
     except Refused:
         unverified.clear()
         raise
-    unverified.clear()
-    changes.append(change)
 
+    # A 204 alone does not prove the stored value. A failed read leaves the write unverified.
     after = request("GET")
     if after.get(SETTING) != wanted:
         # Keycloak said 204, so the realm may have changed and changed again. Promise nothing.
-        changes.clear()
-        unverified.append(change)
         raise UpgradeError(
             f"Keycloak accepted the write, but the last read shows {SETTING} {after.get(SETTING) or '(none)'}."
         )
+    unverified.clear()
+    changes.append(change)
     changed = sorted(
         key for key in before.keys() | after.keys() if key != SETTING and comparable(key, before) != comparable(key, after)
     )
