@@ -1,16 +1,15 @@
 /* Tenant sign-in page of platform_core. Tokens are central on :root; components use tokens only.
    Rules: Outfit self-hosted, text >= 14 CSS px (body 16), mobile first from 320 px, no surrounding focus
    ring (a non-surrounding underline indicator that appears only after Tab), forced-colors exception,
-   no coloured accent edge on rounded boxes. The login and panel styles still define their tokens separately.
-   BORC(mvp): owners platform-core-kimlik and platform-core-kabuk. Closes when the login page and the panel
-   share one token file and one font folder (the Outfit files are also in public/panel/fonts). */
+   no coloured accent edge on rounded boxes. The login page and the panel read one token file
+   (design/shared/tokens.json) and one font folder (public/panel/fonts). AJA-4518. */
 
 @font-face {
 	font-family: "Outfit Variable";
 	font-style: normal;
 	font-weight: 100 900;
 	font-display: swap;
-	src: url("/assets/platform_core/identity/fonts/outfit-latin-wght-normal.woff2") format("woff2");
+	src: url("/assets/platform_core/panel/fonts/outfit-latin-wght-normal.woff2") format("woff2");
 	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -19,55 +18,68 @@
 	font-style: normal;
 	font-weight: 100 900;
 	font-display: swap;
-	src: url("/assets/platform_core/identity/fonts/outfit-latin-ext-wght-normal.woff2") format("woff2");
+	src: url("/assets/platform_core/panel/fonts/outfit-latin-ext-wght-normal.woff2") format("woff2");
 	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
+:root { color-scheme: light dark; }
+
+/* tokens:start */
+/* Generated section. Do not edit by hand. design/shared/build-css.mjs writes it from design/shared/tokens.json, a copy of the panel file (atonota/corecore-web). */
 :root {
-	color-scheme: light dark;
-	--fs-font: "Outfit Variable", Outfit, system-ui, sans-serif;
+	--fs-font: 'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 	--fs-size-body: 1rem;
 	--fs-size-small: 0.875rem;
-	--fs-size-title: 1.5rem;
+	--fs-size-title: 1.625rem;
 	--fs-size-subtitle: 1.125rem;
 	--fs-space-1: 0.5rem;
 	--fs-space-2: 1rem;
 	--fs-space-3: 1.5rem;
-	--fs-space-4: 2.5rem;
-	--fs-radius: 0.5rem;
+	--fs-space-4: 2rem;
+	--fs-radius: 0.3125rem;
 	--fs-hit: 44px;
 	--fs-surface: #ffffff;
-	--fs-surface-2: #f3f5f7;
-	--fs-ink: #17202a;
-	--fs-quiet: #4f5b66;
-	--fs-line: #c9d1d9;
-	--fs-accent: #0b5d6b;
-	--fs-accent-ink: #ffffff;
-	--fs-accent-hover: #094c57;
-	--fs-danger: #a4262c;
-	--fs-focus: #0b5d6b;
-	--fs-focus-width: 3px;
-	--fs-motion: 160ms cubic-bezier(.65, 0, .35, 1);
+	--fs-surface-2: #f4f5f7;
+	--fs-ink: #1b1f24;
+	--fs-quiet: #4b5563;
+	--fs-line: #cfd4dc;
+	--fs-accent: #00aacc;
+	--fs-accent-ink: rgba(0,0,0,0.85);
+	--fs-accent-hover: #00b2dd;
+	--fs-danger: #ab3335;
+	--fs-focus: #006f86;
+	--fs-focus-width: 2px;
+	--fs-motion-duration: 200ms;
+	--fs-motion-easing: cubic-bezier(.65, 0, .35, 1);
 }
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--fs-surface: #0f1419;
-		--fs-surface-2: #1a2129;
-		--fs-ink: #e8edf2;
-		--fs-quiet: #aab6c2;
-		--fs-line: #39444f;
-		--fs-accent: #6fd3e0;
-		--fs-accent-ink: #0b1a1e;
-		--fs-accent-hover: #8fe0ea;
-		--fs-danger: #ff9a9e;
-		--fs-focus: #6fd3e0;
+		--fs-surface: #1F1F23;
+		--fs-surface-2: #17171A;
+		--fs-ink: #ececf0;
+		--fs-quiet: #a8a8b3;
+		--fs-line: #3a3a42;
+		--fs-accent: #142c33;
+		--fs-accent-ink: rgba(0,170,204,0.89);
+		--fs-accent-hover: #123741;
+		--fs-danger: #e88182;
+		--fs-focus: #16b1d0;
+	}
+}
+
+@media (any-pointer: coarse) {
+	:root {
+		--fs-hit: 48px;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	:root { --fs-motion: 0ms linear; }
+	:root {
+		--fs-motion-duration: 0ms;
+	}
 }
+/* tokens:end */
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -118,7 +130,7 @@ body {
 	font-weight: 600;
 	text-decoration: none;
 	cursor: pointer;
-	transition: background-color var(--fs-motion), color var(--fs-motion);
+	transition: background-color var(--fs-motion-duration) var(--fs-motion-easing), color var(--fs-motion-duration) var(--fs-motion-easing);
 }
 
 .button--primary {

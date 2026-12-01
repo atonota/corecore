@@ -118,7 +118,7 @@ class RealmBacklogFileTest(unittest.TestCase):
         self.assertEqual(self.dev_env["IDENTITY_BRAND_NAME"], "<PRODUCT_NAME>")
         self.assertEqual(self.prod_env["IDENTITY_BRAND_NAME"], "<PRODUCT_NAME>")
         brand = _env_values(DIRECTORY.parents[1] / "brand.env")
-        self.assertEqual(set(brand), {"PRODUCT_NAME", "BRAND_DOMAIN"})
+        self.assertEqual(set(brand), {"PRODUCT_NAME", "BRAND_DOMAIN", "IDENTITY_DOMAIN"})
         self.assertTrue(brand["PRODUCT_NAME"].strip())
         # The account console theme reads the same variable from the Keycloak container (kimlik-tema request).
         self.assertIn("IDENTITY_BRAND_NAME: ${IDENTITY_BRAND_NAME:?}", self.compose)
