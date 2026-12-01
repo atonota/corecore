@@ -498,13 +498,14 @@ def _escape_like(text: str) -> str:
 def _histories_mentioning(doctypes: Iterable[str], name: str) -> Iterator[tuple[frappe._dict, dict]]:
 	"""Version entries of `doctypes` whose text holds `name`, with the parsed data.
 
-	The search reads the plain name and its JSON escaped form. A malformed entry stops the deletion.
+	The search reads the plain name and its two JSON forms: escaped to ASCII, and UTF-8 as Frappe stores
+	it. A malformed entry stops the deletion.
 	"""
 	doctypes = tuple(doctypes)
 	if not doctypes:
 		return
 	seen = set()
-	for form in dict.fromkeys((name, json.dumps(name)[1:-1])):
+	for form in dict.fromkeys((name, json.dumps(name)[1:-1], json.dumps(name, ensure_ascii=False)[1:-1])):
 		for row in _rows(
 			"Version",
 			filters={"ref_doctype": ("in", doctypes), "data": ("like", f"%{_escape_like(form)}%")},
