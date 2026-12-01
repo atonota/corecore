@@ -189,8 +189,8 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                 inspect_block(stmt.body, ())
             elif _is_try_stmt(stmt):
                 inspect_block(stmt.body, (*active_tries, stmt))
-                for handler in stmt.handlers:
-                    inspect_block(handler.body, active_tries)
+                for except_clause in stmt.handlers:
+                    inspect_block(except_clause.body, active_tries)
                 inspect_block(stmt.orelse, active_tries)
                 inspect_block(stmt.finalbody, active_tries)
             else:
@@ -538,8 +538,8 @@ class _FakeFlags(dict):
     def __getattr__(self, name: str):
         return self.get(name)
 
-    def __setattr__(self, name: str, value) -> None:
-        self[name] = value
+    def __setattr__(self, name: str, flag_state) -> None:
+        self[name] = flag_state
 
 
 class _FakeExceptionDoc:
@@ -576,12 +576,18 @@ class _FakeExceptionDoc:
         return self
 
 
+FORM_CODE = "session-form-code"
+
+
 def _load_enterprise_membership(doc: _FakeExceptionDoc):
     frappe_mod = types.ModuleType("frappe")
     frappe_mod._ = lambda text, context=None: text
     frappe_mod.ValidationError = type("ValidationError", (Exception,), {})
     frappe_mod.PermissionError = type("PermissionError", (Exception,), {})
-    frappe_mod.session = types.SimpleNamespace(user="security@example.test", data={})
+    # approve() takes the principal from the request: a cookie session with a checked CSRF token.
+    frappe_mod.session = types.SimpleNamespace(user="security@example.test", data={"csrf_token": FORM_CODE})
+    frappe_mod.local = types.SimpleNamespace(request=object())
+    frappe_mod.get_request_header = {"X-Frappe-CSRF-Token": FORM_CODE}.get
     frappe_mod.only_for = lambda role: None
     frappe_mod.get_doc = lambda doctype, name: doc
     frappe_mod.get_all = lambda *args, **kwargs: []
@@ -593,10 +599,16 @@ def _load_enterprise_membership(doc: _FakeExceptionDoc):
     frappe_mod.throw = _throw
 
     utils_mod = types.ModuleType("frappe.utils")
-    utils_mod.get_datetime = lambda value: value
+    utils_mod.get_datetime = lambda moment: moment
     utils_mod.get_system_timezone = lambda: "UTC"
     utils_mod.now_datetime = lambda: None
     frappe_mod.utils = utils_mod
+
+    # The membership module reads one role name from the sign-in package at import time.
+    login_pkg = types.ModuleType("atonota_login")
+    login_platforms = types.ModuleType("atonota_login.platforms")
+    login_platforms.ENTERPRISE_SSO_ROLE = "enterprise-sso"
+    login_pkg.platforms = login_platforms
 
     pkg_root = types.ModuleType("platform_core")
     pkg_identity = types.ModuleType("platform_core.identity")
@@ -610,6 +622,8 @@ def _load_enterprise_membership(doc: _FakeExceptionDoc):
     stubs = {
         "frappe": frappe_mod,
         "frappe.utils": utils_mod,
+        "atonota_login": login_pkg,
+        "atonota_login.platforms": login_platforms,
         "platform_core": pkg_root,
         "platform_core.identity": pkg_identity,
         "platform_core.identity.enterprise_rules": rules_mod,
@@ -631,9 +645,10 @@ class EnterpriseMembershipApproveFlagTest(unittest.TestCase):
                 doc = _FakeExceptionDoc(initial_ignore_permissions=previous)
                 module, stubs = _load_enterprise_membership(doc)
                 with mock.patch.dict(sys.modules, stubs):
-                    returned = module.approve(doc.name, principal="human_session")
+                    returned = module.approve(doc.name)
                 self.assertIs(returned, doc)
                 self.assertEqual(doc.save_calls, [True])
+                self.assertEqual(doc.approval_principal, "human_session")
                 self.assertEqual(returned.flags.ignore_permissions, previous)
 
     def test_approve_restores_ignore_permissions_when_save_raises(self):
@@ -641,7 +656,7 @@ class EnterpriseMembershipApproveFlagTest(unittest.TestCase):
         module, stubs = _load_enterprise_membership(doc)
         with mock.patch.dict(sys.modules, stubs):
             with self.assertRaisesRegex(RuntimeError, "save failed"):
-                module.approve(doc.name, principal="human_session")
+                module.approve(doc.name)
         self.assertEqual(doc.save_calls, [True])
         self.assertFalse(doc.flags.ignore_permissions)
 
