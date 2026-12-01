@@ -103,6 +103,15 @@ def make_realm_request(keycloak_url, token):
     return request
 
 
+def comparable(key, realm):
+    """A realm setting in a form where only a real change makes a difference."""
+    value = realm.get(key)
+    # Keycloak keeps the supported locales as a set, so their order carries no meaning.
+    if key == "supportedLocales" and isinstance(value, list) and all(isinstance(item, str) for item in value):
+        return sorted(value)
+    return value
+
+
 def upgrade(request, wanted, changes, unverified):
     """Set the default locale.
 
@@ -136,7 +145,9 @@ def upgrade(request, wanted, changes, unverified):
         raise UpgradeError(
             f"Keycloak accepted the write, but the last read shows {SETTING} {after.get(SETTING) or '(none)'}."
         )
-    changed = sorted(key for key in before.keys() | after.keys() if key != SETTING and before.get(key) != after.get(key))
+    changed = sorted(
+        key for key in before.keys() | after.keys() if key != SETTING and comparable(key, before) != comparable(key, after)
+    )
     if changed:
         raise UpgradeError(f"Other realm settings changed during the upgrade: {', '.join(changed)}. Review the realm.")
     return changes
