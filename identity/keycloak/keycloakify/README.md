@@ -1,6 +1,8 @@
 # Keycloakify iskeleti (giriş teması)
 
-Bu klasör giriş temasının Keycloakify iskeletidir. Ekranlar henüz yazılmadı. Karar notu 0021 bu işi anlatır.
+Bu klasör giriş temasının Keycloakify iskeletidir. Ekranlar henüz yazılmadı. Bu işi Keycloakify karar notu (D-17) anlatır.
+
+Karar notu `frappesetup` deposundadır: [0021-keycloakify-login-screens.md](https://github.com/karacaismail/frappesetup/blob/main/backend/docs/decisions/0021-keycloakify-login-screens.md). Bu depodaki `docs/decisions/0021-g43-settings-floor.md` dosyası başka bir karardır.
 
 - `keycloakify` sürümü tam `11.16.4` olur. Başında `^` veya `~` olmaz.
 - Tema adı `atonota` kalır.

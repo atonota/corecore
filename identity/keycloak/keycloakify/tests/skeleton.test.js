@@ -1,4 +1,4 @@
-// AJA-4521: Keycloakify skeleton tests. Kaynak: karar notu 0021, G-152.
+// AJA-4521: Keycloakify skeleton tests. Kaynak: frappesetup deposundaki 0021-keycloakify-login-screens.md karar notu (D-17), G-152.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
@@ -33,6 +33,13 @@ test("audit komutu dev bağımlılıkları dahil tüm ağacı tarar", () => {
     assert.doesNotMatch(pkg.scripts.audit, /--omit|--production|--only/);
 });
 
+test("en düşük Node sürümü derleme araçlarının sınırıyla aynıdır", () => {
+    // vite 8.4.0, @vitejs/plugin-react 6.3.0 and rolldown 1.3.4 need Node >=22.12.0.
+    assert.equal(pkg.engines.node, ">=22.12.0");
+    const lock = JSON.parse(readFileSync(path.join(root, "package-lock.json"), "utf8"));
+    assert.equal(lock.packages[""].engines.node, ">=22.12.0");
+});
+
 test("tema adı atonota kalır", () => {
     const config = readFileSync(path.join(root, "vite.config.ts"), "utf8");
     assert.match(config, /themeName:\s*"atonota"/);
@@ -49,6 +56,13 @@ test("hesap sayfası Multi-Page seçeneği kapalıdır", () => {
     const config = readFileSync(path.join(root, "vite.config.ts"), "utf8");
     assert.match(config, /accountThemeImplementation:\s*"none"/);
     assert.doesNotMatch(config, /accountThemeImplementation:\s*"Multi-Page"/);
+});
+
+test("giriş noktası Keycloak bağlamını tema bileşenine verir", () => {
+    const entry = readFileSync(path.join(root, "src", "main.tsx"), "utf8");
+    assert.match(entry, /import\s*\{\s*KcPage\s*\}\s*from\s*"\.\/kc\.gen"/);
+    assert.match(entry, /<KcPage\s+kcContext=\{window\.kcContext\}\s*\/>/);
+    assert.doesNotMatch(entry, /<StrictMode\s*\/>/, "the entry point must not render an empty shell");
 });
 
 test("derleme çıktısı .jar arşivinde .class dosyası yok (G-152)", (t) => {
