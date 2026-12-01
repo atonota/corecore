@@ -4724,9 +4724,9 @@
   {
     "rule": "B603",
     "file": "dev/binlog_drill.py",
-    "code": "completed = subprocess.run([docker, *args], input=stdin, capture_output=True, text=True, check=False)",
-    "statementSha256": "fce5445648348b64c40b599453bd5a863d717a90cb86faffb6f27238f081bd3c",
-    "reason": "Runs the docker command with an argument list and no host shell. The container name is pattern-checked. In the container, sh -c runs only constant scripts; positions and pattern-checked binlog file names reach them as positional parameters.",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "81cf45ef069d17fc3ea778193923d8c124cbdbca60c5a422951aac22ee06a69a",
+    "reason": "Runs the docker command with an argument list and no host shell. --context pins a local Colima profile from a fixed list, and DOCKER_HOST and DOCKER_CONTEXT are removed from the environment. The container name is pattern-checked. In the container, sh -c runs only constant scripts; positions and pattern-checked binlog file names reach them as positional parameters.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-03-02"
   },

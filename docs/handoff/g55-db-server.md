@@ -84,7 +84,11 @@ Tatbikat şu adımları yapar:
 5. Betik yedeği geri yükler.
 6. Betik binlog'u kazadan hemen önceki noktaya kadar yeniden oynatır.
 7. Betik tabloyu kaydettiği durumla karşılaştırır. Durum aynıysa sonuç "pass" olur.
-8. Betik kapsayıcıyı ve verisini her durumda siler.
+8. Betik kendi açtığı kapsayıcıyı ve verisini her durumda siler.
+
+Betik kapsayıcıyı açılışta aldığı kimlikle siler. Kapsayıcı açılamazsa betik hiçbir kapsayıcıyı silmez.
+
+Betik Docker'a her çağrıda yerel Colima profilini açıkça verir. Varsayılan profil `colima-factory` profilidir. `FS_COLIMA_PROFILE=default` ya da `--profile default` ile `colima` profili seçilir.
 
 Tatbikatı şu komutla koşun:
 

@@ -141,7 +141,7 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(completed.returncode, 2)
 
 
-CONTAINER_ID = "c0ffee" * 10 + "abcd"
+CONTAINER_ID = "c0ffee" * 10 + "abcd"  # 64 hex characters, like docker run -d
 
 
 class FakeDocker:
@@ -294,11 +294,15 @@ class DrillTest(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0, stdout="ok", stderr="")
 
         environ = {"PATH": "/usr/bin", "DOCKER_HOST": "tcp://remote:2376", "DOCKER_CONTEXT": "remote"}
-        with mock.patch.object(drill.shutil, "which", return_value="/usr/local/bin/docker"), \
-                mock.patch.object(drill.subprocess, "run", side_effect=fake_run), \
-                mock.patch.dict(drill.os.environ, environ, clear=True):
+        with (
+            mock.patch.object(drill.shutil, "which", return_value="/usr/local/bin/docker"),
+            mock.patch.object(drill.subprocess, "run", side_effect=fake_run),
+            mock.patch.dict(drill.os.environ, environ, clear=True),
+        ):
             drill.docker_cli(["ps"])
-            self.assertEqual(seen["command"][:4], ["/usr/local/bin/docker", "--context", "colima-factory", "ps"])
+            self.assertEqual(
+                seen["command"][:4], ["/usr/local/bin/docker", "--context", "colima-factory", "ps"]
+            )
             self.assertNotIn("DOCKER_HOST", seen["env"])
             self.assertNotIn("DOCKER_CONTEXT", seen["env"])
             drill.docker_cli(["ps"], profile="default")

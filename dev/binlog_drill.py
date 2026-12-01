@@ -20,6 +20,7 @@ Usage: python3 -I dev/binlog_drill.py --result result.json
 
 import argparse
 import json
+import os
 import re
 import secrets
 import shutil
@@ -36,17 +37,18 @@ BINLOG_FILE = re.compile(r"mysql-bin\.[0-9]{6}")
 # The dump stays inside the throwaway container; it is removed with the container.
 DUMP = "/root/drill.sql"
 # All SQL is constant text. seq_1_to_N tables come from the built-in Sequence engine.
+# The client opens without a default database, so every table names the drill database.
 SETUP_SQL = (
     "CREATE DATABASE drill; "
     "CREATE TABLE drill.note (id INT AUTO_INCREMENT PRIMARY KEY, "
     "body VARCHAR(64) NOT NULL, changed DATETIME NOT NULL); "
     "INSERT INTO drill.note (body, changed) "
-    "SELECT CONCAT('start-', seq), '2026-01-01 00:00:00' FROM seq_1_to_20;"
+    "SELECT CONCAT('start-', seq), '2026-01-01 00:00:00' FROM drill.seq_1_to_20;"
 )
 # Work after the backup. It stands for the last hour before the accident.
 LAST_HOUR_SQL = (
     "INSERT INTO drill.note (body, changed) "
-    "SELECT CONCAT('last-hour-', seq), '2026-01-01 00:00:00' FROM seq_1_to_40; "
+    "SELECT CONCAT('last-hour-', seq), '2026-01-01 00:00:00' FROM drill.seq_1_to_40; "
     "UPDATE drill.note SET body = CONCAT(body, '-edited'), changed = NOW() WHERE id % 7 = 0; "
     "DELETE FROM drill.note WHERE id % 11 = 0;"
 )
@@ -60,6 +62,9 @@ REPLAY_SCRIPT = (
     'mariadb-binlog --start-position="$start" --stop-position="$stop" "$@" | mariadb'
 )
 READY_TRIES = 90
+# Local Colima profiles only; the active Docker context may point at another server.
+CONTEXTS = {"factory": "colima-factory", "default": "colima"}
+CONTAINER_ID = re.compile(r"[0-9a-f]{64}")
 
 
 class DrillError(Exception):
@@ -74,11 +79,22 @@ def stack_image(compose=TENANT_COMPOSE):
     return match.group(1)
 
 
-def docker_cli(args, stdin=None):
+def docker_cli(args, stdin=None, profile="factory"):
+    if profile not in CONTEXTS:
+        raise DrillError("profile must be factory or default")
     docker = shutil.which("docker")
     if not docker:
         raise DrillError("docker command not found")
-    completed = subprocess.run([docker, *args], input=stdin, capture_output=True, text=True, check=False)
+    # --context names the local profile; DOCKER_HOST and DOCKER_CONTEXT must not redirect it.
+    env = {k: v for k, v in os.environ.items() if k not in ("DOCKER_HOST", "DOCKER_CONTEXT")}
+    completed = subprocess.run(
+        [docker, "--context", CONTEXTS[profile], *args],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
     if completed.returncode != 0:
         raise DrillError(f"docker {args[0]} failed: {completed.stderr.strip()[-400:]}")
     return completed.stdout
@@ -94,8 +110,9 @@ def run_drill(docker, image, name, sleep=time.sleep):
     def shell(script, *params):
         return docker(["exec", name, "sh", "-c", script, "sh", *params])
 
+    container = None
     try:
-        docker(
+        started = docker(
             [
                 "run",
                 "-d",
@@ -109,7 +126,10 @@ def run_drill(docker, image, name, sleep=time.sleep):
                 "--binlog-format=ROW",
                 "--server-id=1",
             ]
-        )
+        ).strip()
+        if not CONTAINER_ID.fullmatch(started):
+            raise DrillError("docker run returned no container id")
+        container = started
         for attempt in range(READY_TRIES):
             try:
                 docker(["exec", name, "healthcheck.sh", "--connect", "--innodb_initialized"])
@@ -157,13 +177,16 @@ def run_drill(docker, image, name, sleep=time.sleep):
             "restored_state": restored,
         }
     except BaseException:
+        # Remove only the container this run started, by its id. If the start failed,
+        # the name may belong to another container, so nothing is removed.
         # Keep the first error; a failing cleanup must not replace it.
-        try:
-            docker(["rm", "-f", "-v", name])
-        except DrillError:
-            pass
+        if container:
+            try:
+                docker(["rm", "-f", "-v", container])
+            except DrillError:
+                pass
         raise
-    docker(["rm", "-f", "-v", name])
+    docker(["rm", "-f", "-v", container])
     return report
 
 
@@ -172,15 +195,28 @@ def main(argv=None):
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--result", type=Path, required=True, help="JSON result file")
+    parser.add_argument(
+        "--profile",
+        choices=sorted(CONTEXTS),
+        default=os.environ.get("FS_COLIMA_PROFILE", "factory"),
+        help="local Colima profile (default: FS_COLIMA_PROFILE or factory)",
+    )
     args = parser.parse_args(argv)
+    if args.profile not in CONTEXTS:
+        parser.error("FS_COLIMA_PROFILE must be factory or default")
+
+    def docker(call, stdin=None):
+        return docker_cli(call, stdin, profile=args.profile)
+
     name = f"fs-binlog-drill-{secrets.token_hex(4)}"
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     try:
-        report = run_drill(docker_cli, stack_image(), name)
+        report = run_drill(docker, stack_image(), name)
     except DrillError as error:
         report = {"requirement": "G-55", "status": "fail", "error": str(error)}
     report["started"] = started
     report["container"] = name
+    report["docker_context"] = CONTEXTS[args.profile]
     args.result.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"binlog drill: {report['status']}")
     return 0 if report["status"] == "pass" else 1
