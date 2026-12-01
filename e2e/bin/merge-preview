@@ -124,9 +124,13 @@ def run_live(worktree, environment, root):
     workspace.mkdir(parents=True, exist_ok=True)
     for filename in (*SUITE.glob("*.ts"), SUITE / "fake-provider.mjs"):
         shutil.copy2(filename, workspace / filename.name)
-    dependencies = SUITE.parent / "node_modules"
+    # The packages come from e2e/package-lock.json. No folder outside the checkout is read.
+    dependencies = SUITE / "node_modules"
     if not (dependencies / ".bin" / "playwright").is_file():
-        raise MergeError("Install the checkout's Playwright dependencies first.")
+        raise MergeError(
+            "Install the checkout's Playwright dependencies first. "
+            "Run this command at the root of the checkout: npm ci --prefix e2e"
+        )
     (worktree / "node_modules").symlink_to(dependencies, target_is_directory=True)
     runtime = SUITE / "preview" / "runtime.sh"
     with subprocess.Popen([BASH_PATH, str(runtime), str(worktree)], env=environment, start_new_session=True) as child:
