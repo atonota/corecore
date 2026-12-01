@@ -16,10 +16,10 @@ def configure_currency() -> None:
     currency.save()
 
 
-def install_address_fields() -> None:
+def install_address_fields(first_install: bool = False) -> None:
     from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-    install_identity_permissions()
+    install_identity_permissions(first_install)
     create_custom_fields(
         {
             "Address": [
@@ -57,8 +57,12 @@ def install_address_fields() -> None:
     )
 
 
-def install_identity_permissions() -> None:
-    """Reserve Address level one for the approved roles without replacing other permissions."""
+def install_identity_permissions(first_install: bool = False) -> None:
+    """Reserve Address level one for the approved roles without replacing other permissions.
+
+    Only the first installation may add a missing level zero rule. A migration never restores
+    a level zero rule that an administrator removed.
+    """
     from frappe.permissions import add_permission
 
     roles = ("Accounts Manager", "System Manager")
@@ -73,12 +77,12 @@ def install_identity_permissions() -> None:
         # Frappe requires the same role at level zero before allowing level one.
         # An existing level zero rule is the administrator's decision and is never widened.
         general_rules = [p for p in permissions if p.role == role and p.permlevel == 0]
-        if general_rules and all(p.if_owner for p in general_rules):
-            # An owner-only role must not receive access to every address.
+        if not general_rules and first_install:
+            add_permission("Address", role, permlevel=0)
+        elif not any(not p.if_owner for p in general_rules):
+            # A removed or owner-only rule must not become access to every address.
             missing.append(role)
             continue
-        if not general_rules:
-            add_permission("Address", role, permlevel=0)
         general = frappe.get_doc(
             "Custom DocPerm", {"parent": "Address", "role": role, "permlevel": 0, "if_owner": 0}
         )
@@ -108,7 +112,8 @@ def after_migrate() -> None:
 
 
 def after_install() -> None:
-    after_migrate()
+    configure_currency()
+    install_address_fields(first_install=True)
     if not frappe.db.exists("Tax Category", "TRL Exempt"):
         frappe.get_doc({"doctype": "Tax Category", "title": "TRL Exempt"}).insert()
     # Installation is an administrator operation. No caller-selected company is queried.

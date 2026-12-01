@@ -234,7 +234,7 @@ class LocalizationTest(FrappeFixture):
         ):
             module.after_install()
         currency.assert_called_once_with()
-        fields.assert_called_once_with()
+        fields.assert_called_once_with(first_install=True)
 
 
 class ExchangeContractTest(FrappeFixture):

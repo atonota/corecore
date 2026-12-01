@@ -51,6 +51,13 @@ Frappe'nin "Administrator" hesabı yerleşik tam yetkisini korur.
 Başka rolün 1. düzey okuma veya yazma izni varsa kurulum durur.
 Kurulum mevcut izinleri silmez. Yönetici önce çakışmayı çözer.
 Başka alan 1. izin düzeyini kullanıyorsa kurulum yine durur.
+Kurulum, rolün 0. düzey adres iznini genişletmez.
+Rolün 0. düzey adres kuralı hiç yoksa yalnız ilk kurulum okuma kuralı ekler.
+Migrate komutu eksik 0. düzey kuralını geri eklemez.
+Rolün 0. düzey kuralı yalnız kendi adresleri içinse kurulum o rolü değiştirmez.
+Rolün 0. düzey yazma izni yoksa kurulum yazma izni vermez.
+Bu durumlarda kurulum Hata Günlüğü'ne bir uyarı yazar.
+Uyarı, kimlik numarasını düzenleyemeyen rolleri sayar.
 Vergi istisnasının kaynak adı "TRL Exempt" olur. Türkçe çevirisi "İstisna" olur.
 Bu alanlara gerçek kişi verisiyle test yapılmaz.
 

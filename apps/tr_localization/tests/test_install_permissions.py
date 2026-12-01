@@ -54,7 +54,7 @@ class AddressPermissionTest(FrappeFixture):
 
     def test_install_grants_two_roles_and_keeps_sales_user_at_level_zero(self):
         module = self.load("install")
-        module.install_address_fields()
+        module.install_address_fields(first_install=True)
         module.install_address_fields()
         identity = next(
             f
@@ -76,7 +76,7 @@ class AddressPermissionTest(FrappeFixture):
         restricted.write = 0
         restricted.save = Mock()
         module = self.load("install")
-        module.install_address_fields()
+        module.install_address_fields(first_install=True)
         module.install_address_fields()
         self.assertEqual((restricted.read, restricted.write), (1, 0))
         accounts = next(p for p in self.permissions if p.role == "Accounts Manager" and p.permlevel == 0)
@@ -97,6 +97,14 @@ class AddressPermissionTest(FrappeFixture):
         reported = " ".join(str(call) for call in self.frappe.log_error.call_args_list)
         self.assertIn("Accounts Manager", reported)
 
+    def test_migration_does_not_restore_removed_level_zero_rule(self):
+        original = [dict(p) for p in self.permissions]
+        self.load("install").install_address_fields()
+        self.assertFalse(any(p.role == "Accounts Manager" for p in self.permissions))
+        self.assertEqual([dict(p) for p in self.permissions[: len(original)]], original)
+        reported = " ".join(str(call) for call in self.frappe.log_error.call_args_list)
+        self.assertIn("Accounts Manager", reported)
+
     def test_writable_level_zero_is_not_reported(self):
         self.permissions.append(Document(role="Accounts Manager", permlevel=0, read=1, write=1, if_owner=0))
         self.load("install").install_address_fields()
@@ -105,7 +113,7 @@ class AddressPermissionTest(FrappeFixture):
     def test_owner_only_grant_is_preserved_while_unconditional_grant_is_added(self):
         owned = Document(role="Accounts Manager", permlevel=1, read=1, write=0, if_owner=1)
         self.permissions.append(owned)
-        self.load("install").install_address_fields()
+        self.load("install").install_address_fields(first_install=True)
         self.assertEqual(owned.write, 0)
         self.assertTrue(
             any(

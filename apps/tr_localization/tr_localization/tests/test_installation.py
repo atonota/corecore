@@ -12,7 +12,7 @@ class TestTurkeyInstallation(IntegrationTestCase):
     def test_identity_field_is_readable_and_writable_only_by_approved_roles(self):
         from tr_localization.install import install_address_fields
 
-        install_address_fields()
+        install_address_fields(first_install=True)
         install_address_fields()
         for role in ("Accounts Manager", "System Manager", "Sales User"):
             user = frappe.get_doc(
