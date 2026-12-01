@@ -475,7 +475,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu üç eksik kapanana kadar G-126 durumu "in-progress" kalır.
   - Bu karar önce O-57 numarasını taşıyordu. O-57 başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
 
-- **O-75. Destek erişimi müşteri onayına bağlı dar bir yoldan açılır.**
+- **O-77. Destek erişimi müşteri onayına bağlı dar bir yoldan açılır.**
   Karar 23 Kasım 2026 Pazartesi günü AJA-101 kapsamında alındı.
   Sistem mimarı mevcut Press yollarını AJA-162 görevinde inceledi.
   Mimar, destek onayının açık kiracı oturumunu bitirmediğini bildirdi.
@@ -508,7 +508,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Yönetici onayı kaydedilir. Bu onay henüz yönetici oturumu açmaz.
   - Gerçek ağ isteğiyle doğrulama tamamlanmadan G-18 bütünü kapanmaz.
   - [Devir notu](docs/handoff/support-access-consent.md) eksik işleri ve yerel kanıtı açıklar.
-  - Bu karar önce O-57 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-63 oldu. `main` dalı O-63 numarasını çağrı testi kararına verdi. Karar 30 Kasım 2026 Pazartesi günü AJA-3599 kapsamında O-75 oldu.
+  - Bu karar önce O-57 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-63 oldu. `main` dalı O-63 numarasını çağrı testi kararına verdi. Karar 30 Kasım 2026 Pazartesi günü AJA-3599 kapsamında O-75 oldu. `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü AJA-4963 kapsamında O-77 oldu.
 
 - **O-76. Destek kısıtı müşterinin kendi takım girişini kapatmaz.**
   Karar 24 Kasım 2026 Salı günü AJA-176 kapsamında kaydedildi.
@@ -526,12 +526,12 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - HTTP isteği varsa bu kayıt yönetici girişini açmaz.
   - İş kaydı yoksa yönetici girişi yine reddedilir.
   - Bu değişiklik yeni zamanlanmış iş kurmaz.
-  - O-75 kapsamındaki kiracı destek oturumu eksikliği devam eder.
+  - O-77 kapsamındaki kiracı destek oturumu eksikliği devam eder.
   - Bu karar önce O-58 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-64 oldu. `main` dalı O-64 numarasını MCP kararına verdi. Karar 29 Kasım 2026 Pazar günü AJA-3114 kapsamında O-71 oldu. `main` dalı O-71 numarasını başka bir karara verdi. Karar 30 Kasım 2026 Pazartesi günü AJA-3599 kapsamında O-76 oldu.
 
 - **O-65. Kiracı destek oturumu her istekte Press'teki onaya bağlıdır.**
   Karar 24 Kasım 2026 Salı günü AJA-177 kapsamında alındı.
-  Karar O-75'teki kiracı oturumu eksikliğini kapatır.
+  Karar O-77'deki kiracı oturumu eksikliğini kapatır.
   - Destek çalışanı Press'ten tek kullanımlık bir bilet alır. Bilet 60 saniye geçerlidir.
   - Press bileti vermeden önce onayı denetler. Açılışı gerekçesiyle yorum kaydına yazar.
   - Kiracı bileti bir kez Press'e sorar. Press bileti siler ve siteye bağlı bir anahtar verir.

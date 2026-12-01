@@ -125,7 +125,7 @@ EXPECTED = {
     "press_tr.api.identity.anonymize_user": SERVICE,
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
-    # Support consent on Press (G-18, O-75). The support module checks the role and the owner.
+    # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
     "press_tr.api.support.request_access": SUPPORT,
     "press_tr.api.support.approve_access": SUPPORT,
     "press_tr.api.support.revoke_access": SUPPORT,
