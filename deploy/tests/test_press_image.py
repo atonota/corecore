@@ -398,6 +398,8 @@ class StackServesPress(unittest.TestCase):
         "/trial/baslat",
         "/trial/baslat/",
         "/api/method/press_tr.api.trial.request_signup",
+        # AJA-1753: iyzico is not on Tailscale. Its notification is signed and rate limited.
+        "/api/method/press_tr.api.billing.iyzico_webhook",
     }
 
     def test_trial_settings_are_documented_for_production(self):
