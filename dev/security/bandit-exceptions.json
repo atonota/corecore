@@ -4792,5 +4792,23 @@
     "reason": "Fixed argument lists: the node executable with a repository script, or git inside a temporary fixture repository. No shell, no user input.",
     "owner": "kimlik-tema",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B405",
+    "file": "apps/platform_core/platform_core/tests/test_invoice_export.py",
+    "code": "from xml.etree import ElementTree",
+    "statementSha256": "148e3a00c82b623b1ffdffae199d4bb46ce9aa3fb8ce8159a465bddec027e5f3",
+    "reason": "The test imports the parser only to read back the workbook XML that the code under test has just written; no outside XML reaches it.",
+    "owner": "platform-core-fatura",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B314",
+    "file": "apps/platform_core/platform_core/tests/test_invoice_export.py",
+    "code": "return ElementTree.fromstring(archive.read(name))",
+    "statementSha256": "7b70edce9d5bea1fa69348a5df62f852e4afeb4035930df76f236e9339c58cf7",
+    "reason": "The parsed bytes come straight from to_xlsx inside the same test process, so the document is trusted and holds no entity or DTD.",
+    "owner": "platform-core-fatura",
+    "ignoreUntil": "2027-02-28"
   }
 ]
