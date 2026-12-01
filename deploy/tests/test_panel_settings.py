@@ -48,7 +48,9 @@ class PanelSettingsTest(unittest.TestCase):
 		self.values = {"domain": "existing.invalid", "bench_configuration": "{}"}
 		self.doc.get.side_effect = self.values.get
 		self.doc.set.side_effect = self.values.__setitem__
-		self.frappe = Mock(spec=["get_single"])
+		self.frappe = Mock(spec=["get_single", "whitelist", "only_for", "conf"])
+		self.frappe.whitelist.side_effect = lambda **options: lambda method: method
+		self.frappe.conf = {}
 		self.frappe.get_single.return_value = self.doc
 
 	def load_applicator(self):
@@ -56,10 +58,10 @@ class PanelSettingsTest(unittest.TestCase):
 		module = importlib.util.module_from_spec(spec)
 		with patch.dict(sys.modules, frappe=self.frappe):
 			spec.loader.exec_module(module)
-		return module.apply
+		return module
 
 	def test_second_run_makes_no_changes(self):
-		apply = self.load_applicator()
+		apply = self.load_applicator().apply
 		with tempfile.TemporaryDirectory() as folder:
 			path = Path(folder) / "settings.json"
 			path.write_text('{"cluster": "test-cluster", "enable_site_pooling": 0}', encoding="utf-8")
@@ -80,13 +82,63 @@ class PanelSettingsTest(unittest.TestCase):
 			},
 		)
 
-	def test_private_values_cannot_override_fixed_or_unmanaged_fields(self):
-		apply = self.load_applicator()
+	def test_invalid_private_values_are_rejected_before_loading_settings(self):
+		apply = self.load_applicator().apply
 		with tempfile.TemporaryDirectory() as folder:
 			path = Path(folder) / "settings.json"
-			for invalid_config in ({"trial_sites_count": 2}, {"bench_configuration": "{}"}, []):
+			for invalid_config in (
+				{"trial_sites_count": 2},
+				{"bench_configuration": "{}"},
+				{"docker_registry_password": ""},
+				[],
+			):
 				with self.subTest(config=invalid_config):
 					path.write_text(json.dumps(invalid_config), encoding="utf-8")
 					with self.assertRaises(ValueError):
 						apply(path)
 		self.frappe.get_single.assert_not_called()
+
+	def test_password_mask_does_not_cause_a_second_save(self):
+		field = "docker_registry_password"
+		password = "test-only-password"
+		stored_passwords = {}
+		self.doc.get_password.side_effect = lambda field, **options: stored_passwords.get(field)
+
+		def store_password(field, setting_value):
+			if field == "docker_registry_password":
+				stored_passwords[field] = setting_value
+				setting_value = "********"
+			self.values[field] = setting_value
+
+		self.doc.set.side_effect = store_password
+		apply = self.load_applicator().apply
+		with tempfile.TemporaryDirectory() as folder:
+			path = Path(folder) / "settings.json"
+			path.write_text(json.dumps({field: password}), encoding="utf-8")
+			self.assertTrue(apply(path))
+			self.assertEqual(self.values[field], "********")
+			self.assertFalse(apply(path))
+		self.doc.get_password.assert_called_with(field, raise_exception=False)
+		self.doc.save.assert_called_once_with()
+
+	def test_http_rejects_unauthorized_users_before_applying_settings(self):
+		endpoint = self.load_applicator().apply_panel_settings
+		self.frappe.only_for.side_effect = PermissionError
+		with self.assertRaises(PermissionError):
+			endpoint()
+		self.frappe.only_for.assert_called_once_with("System Manager")
+		self.frappe.get_single.assert_not_called()
+
+	def test_http_uses_only_server_configured_private_file(self):
+		endpoint = self.load_applicator().apply_panel_settings
+		self.frappe.whitelist.assert_called_once_with(methods=["POST"])
+		with tempfile.TemporaryDirectory() as folder:
+			path = Path(folder) / "settings.json"
+			path.write_text('{"cluster": "test-cluster"}', encoding="utf-8")
+			self.frappe.conf["panel_settings_path"] = str(path)
+			with self.assertRaises(TypeError):
+				endpoint(private_settings_path=str(path))
+			self.assertEqual(endpoint(), {"changed": True})
+			self.assertEqual(endpoint(), {"changed": False})
+		self.assertEqual(self.values["cluster"], "test-cluster")
+		self.doc.save.assert_called_once_with()

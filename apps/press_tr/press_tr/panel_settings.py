@@ -1,4 +1,4 @@
-"""Apply G-4 through the operator's site console, with normal document validation."""
+"""Apply G-4 through the site console or HTTP, with normal document validation."""
 
 import json
 from pathlib import Path
@@ -10,7 +10,7 @@ INTEGER_FIELDS = {"enable_site_pooling", "tls_renewal_queue_size"}
 
 
 def apply(private_settings_path: str | Path | None = None) -> bool:
-	"""Save only when managed settings differ. Bench handles the transaction."""
+	"""Save only when managed settings differ. The caller handles the transaction."""
 	template = json.loads(TEMPLATE.read_text(encoding="utf-8"))
 	desired = {field: setting_value for field, setting_value in template.items() if setting_value is not None}
 	if private_settings_path is not None:
@@ -26,10 +26,19 @@ def apply(private_settings_path: str | Path | None = None) -> bool:
 				raise ValueError(f"Invalid value type for {field}.")
 			if field == "enable_site_pooling" and setting_value not in (0, 1):
 				raise ValueError("Site pooling must be 0 or 1.")
+			if field == "docker_registry_password" and not setting_value:
+				raise ValueError("The registry password must not be empty.")
 			desired[field] = setting_value
 
 	settings = frappe.get_single("Press Settings")
-	changes = {field: setting_value for field, setting_value in desired.items() if settings.get(field) != setting_value}
+	changes = {}
+	for field, setting_value in desired.items():
+		if field == "docker_registry_password":
+			current_value = settings.get_password(field, raise_exception=False)
+		else:
+			current_value = settings.get(field)
+		if current_value != setting_value:
+			changes[field] = setting_value
 	if not changes:
 		return False
 
@@ -37,3 +46,10 @@ def apply(private_settings_path: str | Path | None = None) -> bool:
 		settings.set(field, setting_value)
 	settings.save()
 	return True
+
+
+@frappe.whitelist(methods=["POST"])
+def apply_panel_settings() -> dict[str, bool]:
+	"""Apply managed settings from the server's configuration."""
+	frappe.only_for("System Manager")
+	return {"changed": apply(frappe.conf.get("panel_settings_path"))}
