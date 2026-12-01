@@ -8,7 +8,8 @@
 #   5. naming             dev/naming/tests and check_names.py against the reviewed baseline
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
-#   8. contract           press-ai check-contract and the OpenAPI tests that need no Frappe bench
+#   8. contract           press-ai check-contract, the OpenAPI tests and the customization schema tests
+#                         that need no Frappe bench
 #   9. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
 #
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
@@ -207,6 +208,10 @@ jobs:
           python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py
           python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py
           python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py
+      # dev-tests runs this file too, but its log does not name skipped tests. Verbose output here
+      # shows each schema test as "ok" after the validators above are installed (AJA-5299).
+      - name: Customization contract schema tests
+        run: python3.14 -B -m unittest discover -s dev/tests -p test_customization_contract.py -v
       - name: press-ai contract check
         run: |
           if [ ! -f tools/press-ai/server.py ]; then

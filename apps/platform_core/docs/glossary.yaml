@@ -119,3 +119,7 @@
   code: plt_terms_acceptance
   doctype: PLT Terms Acceptance
   definition_tr: Bu kayıt bir kullanıcının kabul ettiği koşul sürümünü ve dili saklar.
+- term_tr: Tur ilerlemesi
+  code: plt_tour_progress
+  doctype: PLT Tour Progress
+  definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.
