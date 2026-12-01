@@ -31,9 +31,9 @@ def integrations_labels() -> dict[str, str]:
 		sidebars = get_bootstrap(frappe.session.user)["sidebars"]
 	integrations = next(sidebar for sidebar in sidebars if sidebar["name"] == "Integrations")
 	return {
-		item["link_to"]: item["label"]
-		for item in integrations["data"]["items"]
-		if item.get("type") == "Link" and item.get("link_to")
+		sidebar_link["link_to"]: sidebar_link["label"]
+		for sidebar_link in integrations["data"]["items"]
+		if sidebar_link.get("type") == "Link" and sidebar_link.get("link_to")
 	}
 
 
