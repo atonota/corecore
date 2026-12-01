@@ -161,14 +161,16 @@ paths:
                 property: {$ref: "#/components/schemas/Property"}
                 property_value:
                   description: |
-                    For `label` a text of 1 to 140 characters. Spaces at the ends are removed.
+                    For `label` a text of 1 to 140 characters with at least one character that is not a space.
+                    Spaces at the ends are removed.
                     For `hidden` one of `0`, `1`, `"0"`, `"1"`, `true` and `false`.
                     A number equal to 0 or 1, such as `1.0`, is stored as `"0"` or `"1"`.
               # The value depends on the property: the server refuses a flag as a label.
               oneOf:
                 - properties:
                     property: {const: label}
-                    property_value: {type: string, minLength: 1, maxLength: 140}
+                    # The server removes the spaces at the ends. A label of spaces alone is empty.
+                    property_value: {type: string, minLength: 1, maxLength: 140, pattern: "\\S"}
                 - properties:
                     property: {const: hidden}
                     property_value:
@@ -323,7 +325,9 @@ paths:
               properties:
                 workspace: {type: string, maxLength: 140}
                 hidden:
+                  description: One of `0`, `1`, `"0"`, `"1"`, `true` and `false`.
                   oneOf:
+                    - {type: string, enum: ["0", "1"]}
                     - {type: integer, enum: [0, 1]}
                     - {type: boolean}
                 sequence_id: {type: number, minimum: 0}
