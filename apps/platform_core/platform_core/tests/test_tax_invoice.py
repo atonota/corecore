@@ -21,7 +21,7 @@ from platform_core.tax_invoice import InvoiceBook, PurchaseBlockedError, purchas
 from platform_core.tax_quote import quote
 from platform_core.tests.test_tax_quote import COMPONENTS, LINE_A, LINE_B, RULES, SCHEMA, validate
 
-KEY = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
+OPERATION_ID = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
 ISSUED = datetime.date(2026, 11, 27)
 
 
@@ -31,7 +31,7 @@ def buy(book, rules, number="INV-TEST-0001", **extra):
 		"currency": "EUR",
 		"discount": "15.00",
 		"rules": rules,
-		"idempotency_key": KEY,
+		"idempotency_key": OPERATION_ID,
 		"invoice_number": number,
 		"issued_on": ISSUED,
 		"book": book,
@@ -75,7 +75,7 @@ class TaxServiceDownTest(unittest.TestCase):
 				currency="EUR",
 				discount="0",
 				rules=RULES,
-				idempotency_key=KEY,
+				idempotency_key=OPERATION_ID,
 				invoice_number="INV-TEST-0001",
 				issued_on=ISSUED,
 				book=book,
@@ -93,7 +93,7 @@ class TaxServiceDownTest(unittest.TestCase):
 		receipt = buy(book, rules=RULES)
 		validate(receipt, SCHEMA)
 		self.assertEqual(receipt["operation"], "purchase")
-		self.assertEqual(receipt["idempotency_key"], KEY)
+		self.assertEqual(receipt["idempotency_key"], OPERATION_ID)
 		self.assertEqual(receipt["totals"]["gross"]["value"], "153.00")
 		self.assertEqual(receipt["invoice"]["invoice_number"], "INV-TEST-0001")
 		self.assertEqual(receipt["invoice"]["issued_on"], "2026-11-27")
