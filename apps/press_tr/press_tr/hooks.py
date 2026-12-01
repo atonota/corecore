@@ -300,7 +300,11 @@ doc_events = {
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
 	"Site": {"validate": "press_tr.backup_keys.validate_site_keys"},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
-	"Invoice": {"validate": "press_tr.exchange_rates.set_invoice_rate"},
+	# G-17: an issued invoice sends the ptr_invoice e-mail once.
+	"Invoice": {
+		"validate": "press_tr.exchange_rates.set_invoice_rate",
+		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
+	},
 }
 extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
@@ -338,3 +342,9 @@ fixtures = [
 		],
 	},
 ]
+
+# G-17 and G-47 (AJA-103, O-69): checked delivery and Turkish subjects for outgoing e-mail.
+override_email_send = "press_tr.outbound_email.hooks.send_queued"
+make_email_body_message = "press_tr.outbound_email.hooks.localize_subject"
+# G-17: the e-mail templates check their own data and links, because Press renders them directly.
+jinja = {"methods": ["press_tr.outbound_email.template_methods"]}
