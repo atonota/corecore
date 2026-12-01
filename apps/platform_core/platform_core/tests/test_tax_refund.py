@@ -12,6 +12,7 @@ python3 -I -m unittest discover -s apps/platform_core/platform_core/tests -t app
 from __future__ import annotations
 
 import copy
+import threading
 import unittest
 import uuid
 
@@ -53,6 +54,28 @@ def purchase_invoice():
 	}
 	validate(purchase, SCHEMA)
 	return purchase
+
+
+class MeetingLedger(RefundLedger):
+	"""A ledger that makes two requests meet between the key check and the write.
+
+	`refund` reads the refunded lines after the key check and before it writes. Each request
+	waits here for the other one. Without a lock both requests pass the checks and both write.
+	With a lock the second request never arrives, so the first one stops waiting and goes on.
+	"""
+
+	def __init__(self) -> None:
+		super().__init__()
+		self.meeting = threading.Barrier(2, timeout=0.5)
+
+	def refunded_line_ids(self, invoice_number: str) -> set[str]:
+		# Read first, then wait. Both requests then hold a reading taken before any write.
+		found = super().refunded_line_ids(invoice_number)
+		try:
+			self.meeting.wait()
+		except threading.BrokenBarrierError:
+			pass
+		return found
 
 
 class TaxRefundTest(unittest.TestCase):
@@ -114,6 +137,49 @@ class TaxRefundTest(unittest.TestCase):
 		first["totals"]["gross"]["value"] = "0.00"
 		self.assertEqual(self.refund_b()["totals"]["gross"]["value"], "54.00")
 		self.assertEqual(self.ledger.refunded_gross("INV-0001"), "54.00")
+
+	def refund_b_twice_at_once(self, keys):
+		"""Run two refunds of line B at the same time. Return what each call got."""
+		self.ledger = MeetingLedger()
+		outcomes = [None, None]
+
+		def call(index):
+			try:
+				outcomes[index] = self.refund_b(key=keys[index], number=f"CRN-000{index + 1}")
+			except ValueError as error:
+				outcomes[index] = error
+
+		threads = [threading.Thread(target=call, args=(index,)) for index in range(2)]
+		for thread in threads:
+			thread.start()
+		for thread in threads:
+			thread.join(timeout=10)
+		self.assertFalse(any(thread.is_alive() for thread in threads))
+		return outcomes
+
+	def test_same_key_twice_at_once_writes_one_entry(self):
+		"""Two requests with the same key arrive together. Only one may write."""
+		first, second = self.refund_b_twice_at_once((REFUND_KEY, REFUND_KEY))
+
+		# Acceptance 2: the repeated refund opens no second accounting entry.
+		self.assertEqual(len(self.ledger.entries), 1)
+		self.assertEqual(len(self.ledger.refunds), 1)
+		self.assertEqual(self.ledger.refunded_gross("INV-0001"), "54.00")
+		self.assertEqual(self.ledger.remaining_gross(self.invoice), "99.00")
+		# Both calls get the first result.
+		self.assertIsInstance(first, dict)
+		self.assertEqual(second, first)
+		self.assertEqual(first["invoice"]["invoice_number"], self.ledger.entries[0]["refund_number"])
+
+	def test_same_line_twice_at_once_with_two_keys_is_refunded_once(self):
+		"""Two requests with different keys refund line B together. Only one may win."""
+		outcomes = self.refund_b_twice_at_once((REFUND_KEY, OTHER_KEY))
+
+		self.assertEqual(len(self.ledger.entries), 1)
+		self.assertEqual(self.ledger.refunded_gross("INV-0001"), "54.00")
+		self.assertEqual(self.ledger.remaining_gross(self.invoice), "99.00")
+		self.assertEqual(sum(isinstance(outcome, dict) for outcome in outcomes), 1)
+		self.assertEqual(sum(isinstance(outcome, ValueError) for outcome in outcomes), 1)
 
 	def test_same_key_with_other_content_is_refused(self):
 		self.refund_b()
