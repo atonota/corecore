@@ -250,6 +250,20 @@ class SetDefaultLocaleTest(unittest.TestCase):
         code, _, output, _ = self.run_command(server=server)
         self.assertEqual(code, 1)
         self.assertNotIn("Ready", output)
+        # Keycloak said 204, so the command cannot promise that nothing changed.
+        self.assertNotIn("Nothing was changed.", output)
+        self.assertIn("defaultLocale tr", output)
+
+    def test_accepted_write_that_reads_back_differently_is_not_nothing_changed(self):
+        # Keycloak answered 204, then another administrator set a third locale.
+        server = FakeKeycloak()
+        server.side_effect = {"defaultLocale": "de"}
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertNotIn("Nothing was changed.", output)
+        self.assertNotIn("Ready", output)
+        self.assertIn("Keycloak accepted the write", output)
+        self.assertIn("defaultLocale de", output)
 
     def test_changed_other_setting_is_reported_as_an_error(self):
         server = FakeKeycloak()
