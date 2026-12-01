@@ -516,6 +516,9 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Sistem geçmişi bugünkü bağlantıyla sınırlamaz. Örneğin çalışanı X'ten Y'ye geçen kaydın geçmişinde X'in adı temizlenir. Tablodan silinmiş satırın üst kaydı da temizlenir. Bu kural 29 Kasım 2026 Pazar günü AJA-3150 ile eklendi.
   - Sistem satırları sayfa sayfa yazar. Bir sayfada 500 satır vardır. Değer satıra göre değişmiyorsa sayfa tek komutla yazılır.
   - Çalışan bağlantısı başlığı gösteriyorsa iş kaydının geçmişindeki çalışan alanı da temizlenir. Başlık gösterilmiyorsa bu alan kalır.
+  - Başlık gösterilirken geçmiş, çalışanın kayıt kimliğini değil görünen adını taşır. Sistem bu durumda geçmişi çalışanın bugünkü ve eski adlarıyla arar. Eski adlar çalışan kaydının kendi geçmişinden okunur. Bu kural 1 Aralık 2026 Salı günü AJA-4982 ile eklendi.
+  - İş kaydı başka çalışana geçtiyse sistem yalnız silinen kişinin dönemindeki ad değişikliklerini temizler. Örneğin kayıt X'ten Y'ye geçer ve Y'nin adı sonra düzeltilir. X silinince Y'nin ad düzeltmesi geçmişte kalır. Bu kural 1 Aralık 2026 Salı günü AJA-4982 ile eklendi.
+  - Bu dönem ayrımı alt tablo satırlarında yoktur. Başka çalışana geçen bir satırın sonraki ad değişikliği de silinir.
   - Geçmiş verisi bozuksa hesap silme durur. Sistem bütün yazıları geri alır.
   - Kurulu olmayan belge türü ve alan atlanır. Örneğin bordro modülü yoksa bordro adımı çalışmaz.
   - Testler `apps/hrms_tr/hrms_tr/test_api.py` dosyasındaki `EmployeeAnonymizationTest` sınıfındadır.

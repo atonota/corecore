@@ -254,10 +254,12 @@ def _redact_fields(ref: dict, user: str, anon: str, owned: frappe._dict) -> None
 		)
 		if not current:
 			continue
+		# Read before the record and its history lose the title.
+		titles = _link_titles(doctype, name, meta) if name_copies else set()
 		frappe.db.set_value(doctype, name, values, update_modified=False)
 		_redact_version_fields(doctype, name, redacted_fields, child_fields)
 		_redact_child_rows(doctype, name, child_tables)
-		_redact_name_copies(name, name_copies)
+		_redact_name_copies(name, name_copies, titles)
 		if attachment_fields:
 			removed_urls = {current[field] for field in attachment_fields if current[field]}
 			retained_urls = {current[field] for field in retained_attachment_fields}
@@ -368,7 +370,33 @@ def _redact_child_rows(doctype: str, name: str, tables: dict[str, tuple[str, dic
 			_write_rows(child_doctype, list(page), values)
 
 
-def _redact_name_copies(name: str, copies: list[tuple[str, str, dict, set[str], bool]]) -> None:
+def _link_titles(doctype: str, name: str, meta) -> set[str]:
+	"""Titles that Frappe wrote into histories in place of the record name (Version.get_diff).
+
+	The set holds the current title and the earlier ones from the record's own history. It is empty when
+	links to the DocType do not show a title.
+	"""
+	title_field = meta.get_title_field()
+	if not meta.show_title_field_in_link or title_field == "name":
+		return set()
+	titles = [frappe.db.get_value(doctype, name, title_field)]
+	for data in _rows("Version", filters={"ref_doctype": doctype, "docname": name}, pluck="data"):
+		try:
+			history = json.loads(data or "{}")
+		except ValueError:
+			continue
+		changes = history.get("changed") if isinstance(history, dict) else None
+		for change in changes if isinstance(changes, list) else ():
+			if isinstance(change, list) and len(change) == 3 and change[0] == title_field:
+				titles.extend(change[1:])
+	return {title for title in titles if isinstance(title, str) and title}
+
+
+def _redact_name_copies(
+	name: str, copies: list[tuple[str, str, dict, set[str], bool]], titles: set[str]
+) -> None:
+	# A history names the person by record name, or by title when the link showed its title at that time.
+	person = {name, *titles}
 	for doctype, link_field, values, history_fields, is_child in copies:
 		if is_child:
 			_redact_child_name_copies(name, doctype, link_field, values, history_fields)
@@ -379,10 +407,13 @@ def _redact_name_copies(name: str, copies: list[tuple[str, str, dict, set[str], 
 		# AJA-3150: a record that linked to `name` earlier still holds the copied name in its history.
 		earlier = {
 			row.docname
-			for row, history in _histories_mentioning((doctype,), name)
-			if _changes_link(history.get("changed"), link_field, name)
+			for value in sorted(person)
+			for row, history in _histories_mentioning((doctype,), value)
+			if _changes_link(history.get("changed"), link_field, value)
 		}
-		_redact_version_fields(doctype, sorted({*records, *earlier}), history_fields)
+		_redact_link_history(
+			doctype, sorted({*records, *earlier}), link_field, set(records), person, history_fields
+		)
 
 
 def _redact_child_name_copies(
@@ -554,20 +585,7 @@ def _redact_version_fields(
 	for row in rows:
 		if not row.data:
 			continue
-		try:
-			data = json.loads(row.data)
-		except ValueError:
-			data = None
-		changes = data.get("changed", []) if isinstance(data, dict) else None
-		if not isinstance(changes, list) or any(
-			not isinstance(change, list) or len(change) != 3 or not isinstance(change[0], str)
-			for change in changes
-		):
-			frappe.throw(
-				_(
-					"Repair Version record {0} before account deletion.", context="platform_core.identity"
-				).format(row.name)
-			)
+		data, changes = _history_changes(row)
 		cleaned = _clean_child_history(data, child_fields, bound_row) if child_fields else dict(data)
 		if cleaned is None:
 			frappe.throw(
@@ -580,6 +598,61 @@ def _redact_version_fields(
 			cleaned["changed"] = kept
 		if cleaned != data:
 			frappe.db.set_value("Version", row.name, "data", json.dumps(cleaned), update_modified=False)
+
+
+def _redact_link_history(
+	doctype: str, names: list[str], link_field: str, linked: set[str], person: set[str], fields: set[str]
+) -> None:
+	"""Remove `fields` from the history of records, only for the time their link pointed to the person.
+
+	A record can move between people, so its history can hold the names of several of them (AJA-4982).
+	`linked` holds the records that link to the person now. From there each record's entries are read
+	from the newest to the oldest, and each change of the link tells who the older entries belong to. The
+	entry that changes the link loses the fields when either side is the person. `person` holds the record
+	name and its link titles. A malformed record stops the deletion.
+	"""
+	for page in batched(names, PAGE_SIZE, strict=False):
+		entries: dict[str, list] = {}
+		for row in _rows(
+			"Version",
+			filters={"ref_doctype": doctype, "docname": ("in", page)},
+			fields=["docname", "creation", "data"],
+			for_update=True,
+		):
+			if row.data:
+				entries.setdefault(row.docname, []).append(row)
+		for docname, rows in entries.items():
+			bound = docname in linked
+			for row in sorted(rows, key=lambda row: (row.creation, row.name), reverse=True):
+				data, changes = _history_changes(row)
+				bound_before = bound
+				for change in changes:
+					if change[0] == link_field:
+						bound_before = isinstance(change[1], str) and change[1] in person
+				kept = [change for change in changes if change[0] not in fields]
+				if (bound or bound_before) and kept != changes:
+					data["changed"] = kept
+					frappe.db.set_value("Version", row.name, "data", json.dumps(data), update_modified=False)
+				bound = bound_before
+
+
+def _history_changes(row) -> tuple[dict, list]:
+	"""The parsed history of a Version row and its `changed` list. A malformed record stops the deletion."""
+	try:
+		data = json.loads(row.data)
+	except ValueError:
+		data = None
+	changes = data.get("changed", []) if isinstance(data, dict) else None
+	if not isinstance(changes, list) or any(
+		not isinstance(change, list) or len(change) != 3 or not isinstance(change[0], str)
+		for change in changes
+	):
+		frappe.throw(
+			_("Repair Version record {0} before account deletion.", context="platform_core.identity").format(
+				row.name
+			)
+		)
+	return data, changes
 
 
 def _clean_child_history(
