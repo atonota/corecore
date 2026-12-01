@@ -463,6 +463,39 @@ class DrillErrorPathTest(unittest.TestCase):
         self.assertIn("fake rm failure", report["error"])
         self.assertIn(CONTAINER_ID, report["error"])
 
+    def test_malformed_master_position_is_refused(self):
+        docker = FakeDocker()
+        original = docker.__call__
+
+        def answer(args, stdin=None):
+            if stdin and "SHOW MASTER STATUS" in stdin:
+                docker.calls.append(list(args))
+                return "mysql-bin.000002\t123bad\n"
+            return original(args, stdin)
+
+        with self.assertRaisesRegex(drill.DrillError, "binary log position"):
+            drill.run_drill(answer, image="mariadb:test", name="fs-binlog-drill-e3")
+
+    def test_cleanup_os_error_keeps_the_first_error_and_container(self):
+        def docker(args, stdin=None):
+            if args[:2] == ["run", "-d"]:
+                return CONTAINER_ID + "\n"
+            if args[0] == "rm":
+                raise OSError("fake rm os error")
+            raise drill.DrillError("fake exec failure")
+
+        with self.assertRaises(drill.DrillError) as caught:
+            drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-e4", sleep=lambda _: None)
+        message = str(caught.exception)
+        self.assertIn("fake exec failure", message)
+        self.assertIn("fake rm os error", message)
+        self.assertIn(CONTAINER_ID, message)
+
+    def test_cleanup_failure_after_a_finished_drill_names_the_container(self):
+        docker = FakeDocker(fail_on="rm -f")
+        with self.assertRaises(drill.DrillError) as caught:
+            drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-e5")
+        self.assertIn(CONTAINER_ID, str(caught.exception))
 
 if __name__ == "__main__":
     unittest.main()
