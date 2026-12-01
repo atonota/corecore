@@ -90,7 +90,7 @@ def ensure_permissions() -> None:
 		# Frappe turns read on in every new row. A grant without read keeps it off (AJA-1024).
 		if "read" not in ptypes and frappe.db.get_value("Custom DocPerm", name, "read"):
 			missing["read"] = 0
-		for ptype in WITHDRAWN.get((doctype, level), ()):
+		for ptype in WITHDRAWN.get((doctype, level), ()):  # Installation reads its own row (G-3).
 			if frappe.db.get_value("Custom DocPerm", name, ptype):
 				missing[ptype] = 0
 		if missing:
