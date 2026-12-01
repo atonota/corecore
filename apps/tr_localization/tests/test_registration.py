@@ -1,5 +1,6 @@
 """Press owns automatic app selection through its native marketplace relation."""
 
+import ast
 import importlib
 import sys
 from pathlib import Path
@@ -61,9 +62,13 @@ class RegistrationTest(FrappeFixture):
 class PressHookTest(FrappeFixture):
     def test_press_after_migrate_keeps_existing_hooks_and_adds_registration(self):
         source = (Path(__file__).resolve().parents[2] / "press_tr" / "press_tr" / "hooks.py").read_text()
-        namespace = {}
-        exec(compile(source, "hooks.py", "exec"), namespace)
-        hooks = namespace["after_migrate"]
+        hooks = next(
+            ast.literal_eval(node.value)
+            for node in ast.parse(source, "hooks.py").body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "after_migrate" for target in node.targets)
+        )
         self.assertIn("press_tr.press_identity.recovery.ensure_reviewer_role", hooks)
+        self.assertIn("press_tr.invoice_schema.sync_invoice_fields", hooks)
         self.assertIn("press_tr.localization.register_localization", hooks)
         self.assertEqual(source.count("after_migrate ="), 1)
