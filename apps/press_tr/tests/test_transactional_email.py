@@ -34,7 +34,9 @@ class TransactionalEmailTest(unittest.TestCase):
 		self.addCleanup(sys.modules.pop, METHODS, None)
 		self.methods = importlib.import_module(METHODS)
 		# Frappe renders e-mail templates in a sandbox, with DebugUndefined and the `jinja` hook methods.
-		self.env = SandboxedEnvironment(loader=FileSystemLoader(APP_ROOT / "press_tr"), undefined=DebugUndefined)
+		self.env = SandboxedEnvironment(
+			loader=FileSystemLoader(APP_ROOT / "press_tr"), undefined=DebugUndefined
+		)
 		self.env.globals["_"] = self.translate
 		self.env.globals["ptr_email_args"] = self.methods.ptr_email_args
 
@@ -208,7 +210,8 @@ class TransactionalEmailTest(unittest.TestCase):
 			with self.subTest(template=name):
 				self.assertIn(f'{{% set checked = ptr_email_args("{name}") %}}', source)
 				self.assertEqual(
-					sorted(re.findall(r'href="\{\{ ([^|} ]+)', source)), sorted("checked." + link for link in links)
+					sorted(re.findall(r'href="\{\{ ([^|} ]+)', source)),
+					sorted("checked." + link for link in links),
 				)
 
 	def test_frappe_loads_the_template_method_from_the_jinja_hook(self):

@@ -131,7 +131,9 @@ class InvoiceEmailTest(unittest.TestCase):
 		self.assertEqual(
 			hooks["doc_events"]["Invoice"]["on_update"], "press_tr.outbound_email.invoice.send_invoice_email"
 		)
-		self.assertEqual(hooks["doc_events"]["Invoice"]["validate"], "press_tr.exchange_rates.set_invoice_rate")
+		self.assertEqual(
+			hooks["doc_events"]["Invoice"]["validate"], "press_tr.exchange_rates.set_invoice_rate"
+		)
 
 
 if __name__ == "__main__":

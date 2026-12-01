@@ -1,6 +1,7 @@
 {% extends "templates/emails/ptr_base.html" %}
 {% block title %}{{ _("Your trial has ended", context="press_tr.email") }}{% endblock %}
 {% block content %}
+{% set checked = ptr_email_args("product_trial_email") %}
 {#- The operator writes this text in the Product Trial record. It is trusted HTML, as in Press. -#}
 <div style="margin:0;">{{ message }}</div>
 {% endblock %}

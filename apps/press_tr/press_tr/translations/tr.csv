@@ -176,6 +176,7 @@ Rate,Kur,PTR Exchange Rate
 Turkish lira for one US dollar.,Bir dolar karşılığı Türk lirası.,PTR Exchange Rate
 You cannot change the invoice exchange rate.,Faturanın kurunu değiştiremezsiniz.,press_tr
 Invoice has no Turkish lira rate,Faturada Türk lirası kuru yok,press_tr
+Invoice e-mail was not sent,Fatura e-postası gönderilmedi,press_tr
 Turkish Lira Rate,Türk Lirası Kuru,press_tr
 US dollar selling rate on the invoice day.,Fatura günündeki dolar satış kuru.,press_tr
 Turkish Lira Rate Date,Türk Lirası Kuru Tarihi,press_tr
@@ -252,7 +253,7 @@ Your site will be archived,Siteniz arşivlenecek,press_tr.email
 Your trial has ended,Deneme süreniz bitti,press_tr.email
 Update your card details,Kart bilginizi güncelleyin,press_tr.email
 You have been invited to a team,Takıma davet edildiniz,press_tr.email
-You get this e-mail because you have an Atonota account.,Bu e-postayı Atonota hesabınız olduğu için alıyorsunuz.,press_tr.email
+You get this e-mail because you have a corecore account.,Bu e-postayı corecore hesabınız olduğu için alıyorsunuz.,press_tr.email
 Invoice number,Fatura numarası,press_tr.email
 Amount,Tutar,press_tr.email
 Open billing,Faturalara git,press_tr.email

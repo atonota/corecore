@@ -1,7 +1,8 @@
 {% extends "templates/emails/ptr_base.html" %}
 {% block title %}{{ _("Your invoice is ready", context="press_tr.email") }}{% endblock %}
 {% block content %}
+{% set checked = ptr_email_args("ptr_invoice") %}
 <p style="margin:0 0 12px;">{{ _("Invoice number", context="press_tr.email") }}: <strong>{{ invoice_name|e }}</strong></p>
 <p style="margin:0 0 12px;">{{ _("Amount", context="press_tr.email") }}: <strong>{{ amount|e }}</strong></p>
-<p style="margin:24px 0 0;"><a href="{{ billing_link|e }}" style="display:inline-block;padding:12px 20px;background:#1d5f4f;color:#ffffff;text-decoration:none;font-weight:600;">{{ _("Open billing", context="press_tr.email") }}</a></p>
+<p style="margin:24px 0 0;"><a href="{{ checked.billing_link|e }}" style="display:inline-block;padding:12px 20px;background:#1d5f4f;color:#ffffff;text-decoration:none;font-weight:600;">{{ _("Open billing", context="press_tr.email") }}</a></p>
 {% endblock %}

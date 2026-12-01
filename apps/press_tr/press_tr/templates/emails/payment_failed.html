@@ -1,10 +1,11 @@
 {% extends "templates/emails/ptr_base.html" %}
 {% block title %}{{ _("We could not take your payment", context="press_tr.email") }}{% endblock %}
 {% block content %}
+{% set checked = ptr_email_args("payment_failed") %}
 <p style="margin:0 0 12px;">{{ _("Amount", context="press_tr.email") }}: <strong>{{ amount|e }}</strong></p>
 {% if last_4 %}<p style="margin:0 0 12px;">{{ _("Card ending in", context="press_tr.email") }}: <strong>{{ last_4|e }}</strong></p>{% endif %}
 {% if sites %}<p style="margin:0 0 8px;">{{ _("These sites may be stopped if the payment is not made:", context="press_tr.email") }}</p>
 <ul style="margin:0 0 12px;padding-left:20px;">{% for site in sites %}<li>{{ site|e }}</li>{% endfor %}</ul>{% endif %}
-{% if payment_link %}<p style="margin:24px 0 0;"><a href="{{ payment_link|e }}" style="display:inline-block;padding:12px 20px;background:#1d5f4f;color:#ffffff;text-decoration:none;font-weight:600;">{{ _("Pay now", context="press_tr.email") }}</a></p>{% endif %}
-<p style="margin:24px 0 0;"><a href="{{ account_update_link|e }}" style="display:inline-block;padding:12px 20px;background:#1d5f4f;color:#ffffff;text-decoration:none;font-weight:600;">{{ _("Update payment details", context="press_tr.email") }}</a></p>
+{% if checked.payment_link %}<p style="margin:24px 0 0;"><a href="{{ checked.payment_link|e }}" style="display:inline-block;padding:12px 20px;background:#1d5f4f;color:#ffffff;text-decoration:none;font-weight:600;">{{ _("Pay now", context="press_tr.email") }}</a></p>{% endif %}
+<p style="margin:24px 0 0;"><a href="{{ checked.account_update_link|e }}" style="display:inline-block;padding:12px 20px;background:#1d5f4f;color:#ffffff;text-decoration:none;font-weight:600;">{{ _("Update payment details", context="press_tr.email") }}</a></p>
 {% endblock %}
