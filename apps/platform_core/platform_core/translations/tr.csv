@@ -865,7 +865,8 @@ The action field must be a non-empty text of at most 140 characters.,İşlem ala
 The action {0} is not allowed now ({1}).,{0} işlemine şu an izin yok ({1}).,platform_core.identity
 A final step cannot run inside a transaction with pending writes.,Bekleyen yazma varken son adım çalışamaz.,platform_core.identity
 The action {0} is not allowed now ({1}: {2}).,{0} işlemine şu an izin yok ({1}: {2}).,platform_core.identity
-Paid plans are not available yet.,Ücretli planlar henüz açık değil.,platform_core.identity
+"The plan {0} passed the gate, but billing is not connected yet. Nothing was written.","{0} planı kapıdan geçti, ama ödeme akışı henüz bağlı değil. Hiçbir kayıt yazılmadı.",platform_core.identity
+The plan field must be a non-empty text of at most 140 characters.,Plan alanı boş olmayan ve en çok 140 karakterlik bir metin olmalıdır.,platform_core.identity
 The corporate provider exception breaks the rule {0}.,Kurumsal sağlayıcı istisnası {0} kuralını bozuyor.,platform_core.identity
 The first record of a provider and organisation supersedes no record.,Sağlayıcı ve kuruluşun ilk kaydı başka bir kaydın yerine geçmez.,platform_core.identity
 This record must supersede the current record {0}.,Bu kayıt geçerli {0} kaydının yerine geçmelidir.,platform_core.identity
@@ -883,6 +884,11 @@ The sign-in service is not available. Try again later.,Giriş hizmeti şu anda �
 This sign-in information cannot be read on this site.,Bu giriş bilgisi bu sitede okunamaz.,platform_core.identity
 This endpoint takes no parameters.,Bu işlem ek bilgi almaz.,platform_core.identity
 This session is not linked to a {0} account.,Bu oturum bir {0} hesabına bağlı değil.,platform_core.identity
+This endpoint does not take this parameter.,Bu işlem bu bilgiyi almaz.,platform_core.identity
+This sign-in platform is not valid.,Bu giriş platformu geçerli değil.,platform_core.identity
+This sign-in platform is not open on this site.,Bu giriş platformu bu sitede açık değil.,platform_core.identity
+This is your last way to sign in. Add another way before you remove it.,Bu sizin son giriş yolunuz. Kaldırmadan önce başka bir giriş yolu ekleyin.,platform_core.identity
+This account link was finished by a different person.,Bu hesap bağlama işini başka bir kişi bitirdi.,platform_core.identity
 PLT AI File Job,Yapay Zekâ Dosya İşi,
 PLT AI File Chunk,Yapay Zekâ Dosya Parçası,
 Route,Yol,PLT AI File Job
@@ -1014,6 +1020,28 @@ Support URL,Destek bağlantısı,PLT Help Topic
 Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,HTTPS adresini veya site içindeki yolu yazın. Bağlantı yoksa alanı boş bırakın.,PLT Help Topic
 Help links must use HTTPS or a same-site relative path.,Yardım bağlantılarında HTTPS adresi veya site içindeki yol kullanılmalıdır.,
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
+Only a System Manager can add fields to {0}.,{0} türüne alanı yalnız System Manager ekleyebilir.,
+Only a System Manager can change the field {0}.,{0} alanını yalnız System Manager değiştirebilir.,
+A tenant cannot add a field of type {0}.,Kiracı {0} türünde alan ekleyemez.,
+A tenant field cannot link to {0}.,Kiracının alanı {0} türüne bağlanamaz.,
+Only a System Manager can set {0} on a field.,Alanın {0} ayarını yalnız System Manager değiştirebilir.,
+Workspaces cannot be changed while developer mode is on.,Geliştirici kipi açıkken çalışma alanları değişmez.,
+Only a System Manager can add or delete a workspace.,Çalışma alanını yalnız System Manager ekleyebilir ya da silebilir.,
+Only a System Manager can change the workspace {0}.,{0} çalışma alanını yalnız System Manager değiştirebilir.,
+Only a System Manager can change {0} of a workspace.,Çalışma alanının {0} alanını yalnız System Manager değiştirebilir.,
+Only a System Manager can change field properties.,Alan ayarlarını yalnız System Manager değiştirebilir.,
+Only a System Manager can customize {0}.,{0} türünü yalnız System Manager özelleştirebilir.,
+Only the label and the hidden flag of a field can change here.,Burada yalnız alanın adı ve gizliliği değişir.,
+The field {0} is a system field.,{0} bir sistem alanıdır.,
+Field {0} not found in {1}.,{1} türünde {0} alanı bulunamadı.,
+The label must have from 1 to {0} characters.,Alan adı 1 ile {0} karakter arasında olmalıdır.,
+The hidden flag must be 0 or 1.,Gizlilik değeri 0 ya da 1 olmalıdır.,
+The field has no such setting.,Alanda bu ayar yok.,
+Workspace {0} not found.,{0} çalışma alanı bulunamadı.,
+Only a shared workspace can change here.,Burada yalnız ortak çalışma alanı değişir.,
+Only the operator changes the workspace {0}.,{0} çalışma alanını yalnız operatör değiştirir.,
+The order must be a number from 0 up.,Sıra 0 ya da daha büyük bir sayı olmalıdır.,
+"Send the hidden flag, the order or both.","Gizlilik değerini, sırayı ya da ikisini gönderin.",
 Conversation Digest,Konuşma izi,
 "SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","SHA-256, konuşma başlığından sabit uzunlukta bir iz üretir. Ham başlık saklanmaz. Alan Keycloak oturumu veya yetki bilgisi değildir. Araç günlüğü aynı izi kullanır.",
 This record changed after you opened it.,Bu kayıt siz açtıktan sonra değişti.,platform_core.version_check
@@ -1024,6 +1052,7 @@ Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_
 Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
+Contact us for pricing.,Fiyat için bize ulaşın,platform_core.identity
 PLT Tour Progress,Tur İlerlemesi,PLT Tour Progress
 "Progress of one user in one interface tour or task list. The tour engine reads it to resume the tour and to show only new steps after a tour version change. Users change it only through the tour API.","Bir kullanıcının bir arayüz turundaki ya da görev listesindeki ilerlemesi. Tur motoru bu kaydı okur. Turu kaldığı yerden sürdürür. Tur sürümü değişince yalnız yeni adımları gösterir. Kullanıcılar bu kaydı yalnız tur uçlarıyla değiştirir.",PLT Tour Progress
 Tour ID,Tur Kimliği,PLT Tour Progress

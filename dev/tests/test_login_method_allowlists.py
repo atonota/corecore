@@ -37,8 +37,8 @@ PRESS = APPS / "press_tr/press_tr"
 
 # Callers. "guest" has no session: a browser before sign-in, or a provider with a signed body.
 # "closed" is a Frappe local sign-in wrapper: guest by Frappe, refused by the Keycloak-only gate.
-# "public" is called by the sign-in screen before sign-in and also by a signed-in panel account,
-# so it is a guest method and it is on the Website User list too (AJA-516).
+# "public" is called both without a session and by a signed-in panel account, so it is a guest
+# method and it is on the Website User list too (AJA-516, AJA-473).
 GUEST, CLOSED, PANEL, ADMIN, SERVICE, PUBLIC = "guest", "closed", "panel", "admin", "service", "public"
 
 LOCAL_SIGN_IN_WRAPPERS = (
@@ -64,13 +64,17 @@ EXPECTED = {
     # Tenant sign-in (platform_core.api.auth).
     "platform_core.api.auth.get_login_url": GUEST,
     "platform_core.api.auth.start_login": GUEST,
-    "platform_core.api.auth.keycloak_callback": GUEST,
+    # The account link returns here while the panel session is open (AJA-473). So it is on the list too.
+    "platform_core.api.auth.keycloak_callback": PUBLIC,
     "platform_core.api.auth.logout": PANEL,
     "platform_core.api.auth.get_csrf_token": PANEL,
     "platform_core.api.auth.setup_keycloak_login": ADMIN,
     # The sign-in screen reads the platform list before sign-in (AJA-516, panel contract G-159).
     "platform_core.api.auth.list_login_providers": PUBLIC,
     "platform_core.api.auth.list_linked_accounts": PANEL,
+    # The account page links and unlinks one platform of the signed-in person (G-160, AJA-473).
+    "platform_core.api.auth.start_link": PANEL,
+    "platform_core.api.auth.unlink_account": PANEL,
     # Keycloak's logout notice. The signed logout token authorizes it.
     "platform_core.api.keycloak_backchannel_logout": GUEST,
     # atonota_login decisions and the verification inbox.
@@ -103,6 +107,8 @@ EXPECTED = {
     "press_tr.api.keycloak_backchannel_logout": GUEST,
     "press_tr.api.account.request_deletion": PANEL,
     "press_tr.api.account.request_recovery": GUEST,
+    # iyzico's payment notification. The signed body authorizes it (AJA-1753).
+    "press_tr.api.billing.iyzico_webhook": GUEST,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,
@@ -131,6 +137,14 @@ EXPECTED = {
     "platform_core.api.help.get_help_coverage": ADMIN,
     # G-103 application module manifest. A signed-in panel account reads its installed apps.
     "platform_core.api.app_modules.get_manifest": PANEL,
+    # G-97 customization. A signed-in panel manager changes field labels, hidden flags and
+    # workspace layouts. The endpoints refuse everyone but the two manager roles (AJA-2633).
+    "platform_core.api.customization.list_field_properties": PANEL,
+    "platform_core.api.customization.set_field_property": PANEL,
+    "platform_core.api.customization.remove_field_property": PANEL,
+    "platform_core.api.customization.list_workspaces": PANEL,
+    "platform_core.api.customization.set_workspace_layout": PANEL,
+    "platform_core.api.customization.reset_workspace_layout": PANEL,
     # G-139 tour progress. A signed-in panel account reads and writes only its own progress.
     "platform_core.api.tour.get_tour_progress": PANEL,
     "platform_core.api.tour.save_tour_progress": PANEL,
