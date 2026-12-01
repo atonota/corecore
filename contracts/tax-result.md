@@ -146,6 +146,40 @@ Vergisi bilinmeyen satır faturaya giremez. Bu yüzden `not_calculated` ya da `s
 
 Fiyat hesabında (`quote`) `invoice` alanı `null` olur.
 
+## Dışa aktarma
+
+Fatura kopyası dosyaya aktarılabilir. Dışa aktarma okumadır ve iş anahtarı gerekmez. Kaynak iş AJA-1760'tır.
+
+Kod `apps/platform_core/platform_core/invoice_export.py` dosyasındadır. Dosyada uç yoktur.
+
+Kurallar şunlardır:
+
+- Kimlik metin olarak çıkar. Örneğin `00123` fatura numarası `00123` kalır.
+- Tutar sayı olarak çıkar. Tutar hücresinde para birimi işareti olmaz.
+- Para birimi ayrı sütundadır. Sütunun adı `currency` olur.
+- Tutar yeniden hesaplanmaz. Dosya, fatura kopyasındaki tutarı aynen taşır.
+- Ondalık ayracı dosya biçimi seçer. Dil girdi değildir.
+- Vergisi bilinmeyen satır dosyaya sıfır olarak yazılmaz. Kod bu faturayı reddeder.
+- Satırın durumu `not_calculated` ya da `service_unavailable` olabilir. Kod bu faturayı satırda tutar yazsa bile reddeder.
+
+Üç dosya biçimi vardır:
+
+| Biçim | Sütun ayracı | Ondalık ayraç |
+| --- | --- | --- |
+| `xlsx` | Yok. Her değer ayrı hücredir. | Dosyada nokta. Programın ekranı kendi ayarını kullanır. |
+| `csv` | Virgül | Nokta |
+| `csv_semicolon` | Noktalı virgül | Virgül |
+
+Her satırın bir `row_type` değeri vardır. Fatura satırında değer `line` olur. Toplam satırında değer `total` olur.
+
+CSV dosyasında hücre türü yoktur. Bu yüzden `=`, `+`, `-` ya da `@` ile başlayan metnin başına `'` eklenir. Böylece tablo programı metni formül diye çalıştırmaz.
+
+Testi çalıştırmak için şu komutu kullanın:
+
+```bash
+python3 -I -m unittest discover -s apps/platform_core/platform_core/tests -t apps/platform_core -p test_invoice_export.py -v
+```
+
 ## Sonuçlar
 
 Fiyat hesabının üç ayrı sonucu vardır:

@@ -111,3 +111,15 @@
   code: plt_organization_sign_in_policy
   doctype: PLT Organization Sign-in Policy
   definition_tr: Bu kayıt bir kuruluşun giriş kuralını saklar.
+- term_tr: Koşul sürümü
+  code: plt_terms_version
+  doctype: PLT Terms Version
+  definition_tr: Bu kayıt yayımlanan bir koşul metninin sürümünü saklar.
+- term_tr: Koşul kabul kaydı
+  code: plt_terms_acceptance
+  doctype: PLT Terms Acceptance
+  definition_tr: Bu kayıt bir kullanıcının kabul ettiği koşul sürümünü ve dili saklar.
+- term_tr: Tur ilerlemesi
+  code: plt_tour_progress
+  doctype: PLT Tour Progress
+  definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.
