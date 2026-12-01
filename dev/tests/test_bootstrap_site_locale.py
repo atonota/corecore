@@ -143,6 +143,15 @@ class NewTenantSiteLocaleTests(unittest.TestCase):
         self.run_in_sites(time_zone="Europe/Berlin")
         self.assertEqual(self.system_settings["time_zone"], "Europe/Berlin")
 
+    def test_resumed_setup_without_a_time_zone_keeps_the_first_choice(self):
+        # dev/bin/start resumes without --time-zone, so the marker must hold the first choice.
+        self.frappe.connect.side_effect = [ConnectionError("database went away"), None]
+        with self.assertRaises(ConnectionError):
+            self.run_in_sites(time_zone="Europe/Berlin")
+        self.run_in_sites()
+        self.assertEqual(self.system_settings["time_zone"], "Europe/Berlin")
+        self.assertEqual(self.defaults["time_zone"], "Europe/Berlin")
+
     def test_finished_site_is_not_changed_after_a_resumed_setup(self):
         self.frappe.connect.side_effect = [ConnectionError("database went away"), None, None]
         with self.assertRaises(ConnectionError):
