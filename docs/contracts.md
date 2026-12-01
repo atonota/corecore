@@ -14,6 +14,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-shell.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-collection.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/press_tr.openapi.yaml` | press-tr | Etkin |
+| `contracts/press_tr-support.openapi.yaml` | press-tr | Etkin |
 | `contracts/identity_sync.openapi.yaml` | identity-sync | Etkin |
 | `contracts/platform_core-model-gateway.openapi.yaml` | platform-core-gecit | Etkin |
 | `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
@@ -23,6 +24,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 
 “Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
@@ -397,6 +399,34 @@ Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `Calen
 | `role_profiles` | metin listesi | İsteğe bağlı |
 
 Açılan kullanıcının türü “Website User” olur (Proje kaydı D-5).
+
+### Alan ayarı kayıtlarının koruması (G-97)
+
+Karar AJA-2961 işinin `karar` belgesidir. Kod `platform_core/access/customization.py` ve `platform_core/access/tenant_admin.py` dosyalarındadır.
+
+`Property Setter` kaydını genel yoldan yalnız güvenilen çağrıcı yazar. Güvenilen çağrıcı kurulum, geçiş, “Administrator” ve “System Manager” demektir. Panel yalnız `platform_core.api.customization` uçlarını kullanır.
+
+Bilinen üç sonuç şudur:
+
+1. **Altı özellik kuralı.** ERPNext ve HRMS bir ayar kaydı kaydedilince alan ayarı yazar. Örneğin `HR Settings` kaydı `Employee.naming_series` alanının `hidden` kaydını yazar. Koruma bu yazmayı dört koşulun hepsi sağlanınca geçirir:
+   - Yazmayı sunucu kodu yapar. Bunu kayıttaki `flags.ignore_permissions` işareti gösterir.
+   - Kayıt alan düzeyindedir. `doctype_or_field` değeri `DocField` olur.
+   - Özellik şu altı özellikten biridir: `hidden`, `print_hide`, `reqd`, `read_only`, `precision`, `mandatory_depends_on`.
+   - Uygulamanın fixture dosyası aynı kaydı kurmamıştır.
+2. **Özel sayfa reddi.** “System Manager” olmayan masa kullanıcısı özel çalışma alanı açamaz. Kullanıcı 403 alır.
+3. **Boyut alanı reddi.** “System Manager” olmayan kullanıcı `Inventory Dimension` kaydedemez. Kullanıcı 403 alır ve kayıt geri alınır.
+
+Altı özellik kuralının ek kuralları şunlardır:
+
+- `mandatory_depends_on` değeri yalnız boş metin ya da `eval: doc.discount_amount` olur. Koruma başka değeri reddeder.
+- Kural silmede de geçerlidir. Frappe yeni kaydı yazmadan önce eski kaydı siler.
+- `permlevel` listede yoktur. Sunucu kodu istese bile koruma `permlevel` kaydını yazdırmaz ve sildirmez.
+- İstek gövdesindeki `flags` anahtarı korumayı açmaz. REST isteği 403 alır.
+- Tür düzeyindeki kayıt 403 alır.
+
+**Sürüm denetimi.** Liste ERPNext 16.55.0, HRMS 16.54.1 ve Frappe 16.56.0 kaynağından okundu. ERPNext ya da HRMS sürümü değişince geliştirici listeyi yeniden denetler. Geliştirici iki uygulamada `make_property_setter` çağrılarını arar. Liste `customization.py` dosyasındaki `SERVER_PROPERTIES` sabitidir. İzinli iki değer `SERVER_EXPRESSIONS` sabitidir.
+
+Testler `apps/platform_core/platform_core/access/tests/test_setting_guards.py` dosyasındadır. `HR Settings` ve `Payroll Settings` testleri HRMS ister. Bu testler `test-hrms-tr.localhost` sitesinde koşar.
 
 ## 6. `press_tr` uçları
 
