@@ -19,6 +19,7 @@ Ana dosya panel deposundadır. Depo `atonota/corecore-web` deposudur. Yol `desig
 1. Değeri panel deposunda değiştirin. Panel deposunda `npm run tokens:shared` komutunu çalıştırın.
 2. Panel PR'ı birleşsin.
 3. Bu depoda kopyayı alın: `node design/shared/sync.mjs --source ../frontend`.
+   Betik yalnız panelin `main` dalındaki commit'i kabul eder. Kaynak klasörde önce `git fetch` çalıştırın.
 4. Token bölümlerini yazın: `node design/shared/build-css.mjs`.
 5. Değişen dosyaları aynı PR'a koyun.
 
