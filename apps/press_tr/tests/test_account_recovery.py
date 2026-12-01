@@ -59,6 +59,12 @@ def _is_fixtures(node):
 	return isinstance(node, ast.Name) and node.id == "fixtures"
 
 
+def _defines_fixtures(node):
+	"""Tell whether a def, a class or an except clause puts another object under the name `fixtures`."""
+	definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler)
+	return isinstance(node, definitions) and node.name == "fixtures"
+
+
 def _only_fixture_list(hooks_source):
 	"""Return the `fixtures` list of a hooks.py source, or None when it cannot be trusted.
 
@@ -66,7 +72,7 @@ def _only_fixture_list(hooks_source):
 	in a plain top level assignment of a literal list. Any later change returns None.
 	"""
 	tree = ast.parse(hooks_source)
-	uses = [node for node in ast.walk(tree) if _is_fixtures(node)]
+	uses = [node for node in ast.walk(tree) if _is_fixtures(node) or _defines_fixtures(node)]
 	assignments = [
 		node
 		for node in tree.body
@@ -134,6 +140,7 @@ def _role_opening_fixtures(hooks_source):
 		# A call that passes a value named `fixtures` (globals().update(fixtures=...)) is the same.
 		if (
 			(_is_fixtures(node) and id(node) not in read)
+			or _defines_fixtures(node)
 			or (isinstance(node, ast.alias) and (node.asname or node.name) in {"fixtures", "*"})
 			or (isinstance(node, ast.Attribute) and node.attr == "fixtures")
 			or (isinstance(node, ast.keyword) and node.arg == "fixtures")
@@ -737,6 +744,20 @@ class ReviewerRoleSetupTest(unittest.TestCase):
 		):
 			with self.subTest(source=source[-60:]):
 				self.assertIn("<unreadable>", _role_opening_fixtures(source))
+
+	def test_fixture_checks_refuse_a_definition_named_fixtures(self):
+		# AJA-4647: `def fixtures(): pass` puts a function in place of the list without an assignment.
+		hooks_source = (APP / "hooks.py").read_text(encoding="utf-8")
+		for addition in (
+			"def fixtures():\n\tpass\n",
+			"async def fixtures():\n\tpass\n",
+			"class fixtures:\n\tpass\n",
+			"try:\n\tpass\nexcept Exception as fixtures:\n\tpass\n",
+		):
+			with self.subTest(addition=addition):
+				changed = hooks_source + "\n" + addition
+				self.assertIn("<unreadable>", _role_opening_fixtures(changed))
+				self.assertIsNone(_only_fixture_list(changed))
 
 	def test_fixture_check_refuses_fixtures_it_cannot_read(self):
 		# A computed list cannot be checked, so the check treats it as a role fixture.
