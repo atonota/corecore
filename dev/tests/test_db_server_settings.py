@@ -2,10 +2,12 @@
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 DEV = Path(__file__).resolve().parents[1]
 SETTINGS = DEV / "db_server_settings.json"
@@ -139,6 +141,9 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(completed.returncode, 2)
 
 
+CONTAINER_ID = "c0ffee" * 10 + "abcd"
+
+
 class FakeDocker:
     """Records docker calls and answers the drill's queries."""
 
@@ -153,6 +158,8 @@ class FakeDocker:
         joined = " ".join(args)
         if self.fail_on and self.fail_on in joined + sql:
             raise drill.DrillError(f"fake failure at {self.fail_on}")
+        if args[:2] == ["run", "-d"]:
+            return CONTAINER_ID + "\n"
         if "SHOW MASTER STATUS" in sql:
             return "mysql-bin.000002\t900\n"
         if "SHOW BINARY LOGS" in sql:
@@ -175,7 +182,7 @@ class DrillTest(unittest.TestCase):
         self.assertIn("--network=none", start)
         self.assertIn("--log-bin=mysql-bin", start)
         self.assertNotIn("-p", start)
-        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", "fs-binlog-drill-t1"])
+        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", CONTAINER_ID])
 
     def test_replay_stops_before_the_accident(self):
         docker = FakeDocker()
@@ -222,7 +229,7 @@ class DrillTest(unittest.TestCase):
 
         with self.assertRaises(drill.DrillError):
             drill.run_drill(answer, image="mariadb:test", name="fs-binlog-drill-t7")
-        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", "fs-binlog-drill-t7"])
+        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", CONTAINER_ID])
 
     def test_checksum_mismatch_fails(self):
         docker = FakeDocker()
@@ -239,20 +246,65 @@ class DrillTest(unittest.TestCase):
 
         outcome = drill.run_drill(answer, image="mariadb:test", name="fs-binlog-drill-t3")
         self.assertEqual(outcome["status"], "fail")
-        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", "fs-binlog-drill-t3"])
+        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", CONTAINER_ID])
 
     def test_failure_still_removes_the_container(self):
         docker = FakeDocker(fail_on="DROP DATABASE")
         with self.assertRaises(drill.DrillError):
             drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t4")
-        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", "fs-binlog-drill-t4"])
+        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", CONTAINER_ID])
 
     def test_cleanup_error_does_not_hide_the_first_error(self):
         def docker(args, stdin=None):
+            if args[0] == "run":
+                return CONTAINER_ID + "\n"
             raise drill.DrillError(f"fake {args[0]} failure")
 
-        with self.assertRaisesRegex(drill.DrillError, "fake run failure"):
-            drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t5")
+        with self.assertRaisesRegex(drill.DrillError, "fake exec failure"):
+            drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t5", sleep=lambda _: None)
+
+    def test_failed_start_removes_nothing(self):
+        # The name may belong to another container; a failed start must not delete it.
+        docker = FakeDocker(fail_on="run -d")
+        with self.assertRaises(drill.DrillError):
+            drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t8")
+        self.assertFalse([c for c in docker.calls if c[0] == "rm"])
+
+    def test_cleanup_uses_the_started_container_id_not_the_name(self):
+        docker = FakeDocker(fail_on="DROP DATABASE")
+        with self.assertRaises(drill.DrillError):
+            drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t9")
+        removals = [c for c in docker.calls if c[0] == "rm"]
+        self.assertEqual(removals, [["rm", "-f", "-v", CONTAINER_ID]])
+
+    def test_sequence_tables_name_the_drill_database(self):
+        # The client starts without a default database, so bare seq_1_to_N does not resolve.
+        for text in (drill.SETUP_SQL, drill.LAST_HOUR_SQL):
+            tables = re.findall(r"\bFROM\s+([\w.]+)", text)
+            self.assertTrue(tables)
+            for table in tables:
+                self.assertTrue(table.startswith("drill."), table)
+
+    def test_docker_cli_pins_the_local_colima_context(self):
+        seen = {}
+
+        def fake_run(command, **kwargs):
+            seen["command"] = command
+            seen["env"] = kwargs.get("env")
+            return subprocess.CompletedProcess(command, 0, stdout="ok", stderr="")
+
+        environ = {"PATH": "/usr/bin", "DOCKER_HOST": "tcp://remote:2376", "DOCKER_CONTEXT": "remote"}
+        with mock.patch.object(drill.shutil, "which", return_value="/usr/local/bin/docker"), \
+                mock.patch.object(drill.subprocess, "run", side_effect=fake_run), \
+                mock.patch.dict(drill.os.environ, environ, clear=True):
+            drill.docker_cli(["ps"])
+            self.assertEqual(seen["command"][:4], ["/usr/local/bin/docker", "--context", "colima-factory", "ps"])
+            self.assertNotIn("DOCKER_HOST", seen["env"])
+            self.assertNotIn("DOCKER_CONTEXT", seen["env"])
+            drill.docker_cli(["ps"], profile="default")
+            self.assertEqual(seen["command"][1:3], ["--context", "colima"])
+        with self.assertRaises(drill.DrillError):
+            drill.docker_cli(["ps"], profile="remote")
 
     def test_only_drill_container_names_are_accepted(self):
         with self.assertRaises(drill.DrillError):
