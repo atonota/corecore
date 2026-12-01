@@ -158,8 +158,11 @@ def run_drill(docker, image, name, sleep=time.sleep):
 
         sql(LAST_HOUR_SQL)
 
-        stop_file, stop_pos = sql("SHOW MASTER STATUS;").split()[:2]
-        stop_pos = int(stop_pos)
+        # An empty answer means the binary log is off; there is nothing to replay.
+        status = re.match(r"(\S+)\s+(\d+)", sql("SHOW MASTER STATUS;").strip())
+        if not status:
+            raise DrillError("server reports no binary log position")
+        stop_file, stop_pos = status.group(1), int(status.group(2))
         expected = sql(STATE_SQL)
 
         sql("DROP DATABASE drill;")
@@ -188,15 +191,18 @@ def run_drill(docker, image, name, sleep=time.sleep):
             "expected_sha256": hashlib.sha256(expected.encode("utf-8")).hexdigest(),
             "restored_sha256": hashlib.sha256(restored.encode("utf-8")).hexdigest(),
         }
-    except BaseException:
+    except BaseException as error:
         # Remove only the container this run started, by its id. If the start failed,
         # the name may belong to another container, so nothing is removed.
-        # Keep the first error; a failing cleanup must not replace it.
+        # Keep the first error first; a failing cleanup is added after it, never instead of it.
         if container:
             try:
                 docker(["rm", "-f", "-v", container])
-            except DrillError:
-                pass
+            except DrillError as cleanup:
+                left = f"cleanup also failed, container {container} and its volume may remain: {cleanup}"
+                if isinstance(error, Exception):
+                    raise DrillError(f"{error}; {left}") from error
+                print(f"binlog drill: {left}", file=sys.stderr)
         raise
     docker(["rm", "-f", "-v", container])
     return report
@@ -226,6 +232,9 @@ def main(argv=None):
         report = run_drill(docker, stack_image(), name)
     except DrillError as error:
         report = {"requirement": "G-55", "status": "fail", "error": str(error)}
+    except Exception as error:
+        # Any other error must still replace an old "pass" in a reused result file.
+        report = {"requirement": "G-55", "status": "fail", "error": f"{type(error).__name__}: {error}"}
     report["started"] = started
     report["container"] = name
     report["docker_context"] = CONTEXTS[args.profile]
