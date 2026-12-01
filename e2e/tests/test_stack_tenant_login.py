@@ -26,6 +26,7 @@ class StackTenantLoginTest(unittest.TestCase):
             for name in ("require_press_settings", "require_tenant_settings", "require_realm_sync_settings",
                          "check_resources", "config", "ensure_images", "sync_realm")
         }
+        dependencies["tenant_organization"] = Mock(return_value="org-tenant1")
         with patch.dict(up.__globals__, dependencies | {"run": run, "configure_tenant_login": configure}):
             with self.assertRaisesRegex(RuntimeError, "stop after configuring tenant login"):
                 up(["docker"], ["compose"], environment)

@@ -117,6 +117,7 @@ Bu karar 24 Kasım 2026 Salı günü yazıldı.
 3. Yerel yığında Keycloak HTTP kullanır. Bu yüzden iki okuma ucu yerel yığında 503 verir. Telefon oturumu kapatma ucu da aynı nedenle yerelde çalışmaz.
 4. Yerel çözüm, birleştirme önizlemesindeki HTTPS aktarıcısıdır: `e2e/preview/session-tls.sh`. Aktarıcı `identity-sync` kapsayıcısında çalışır. Keycloak belirteç ucunu 9444 portunda, `identity-sync` uçlarını 9443 portunda HTTPS ile sunar.
 5. Aktarıcı yalnız adı yazılı yolları geçirir. İki okuma ucu bu listeye eklendi.
+   `e2e/stack up` komutu da bu aktarıcıyı açar. Kiracının iki iç adresi aktarıcıya gider. Bu ekleme 30 Kasım 2026 Pazartesi günü AJA-3609 işiyle yapıldı.
 6. Gerekçe şudur: belirteç bir sırla alınır. Sırrın düz HTTP ile gitmesine kod izin vermemelidir. Yerel kolaylık için üretim kodunda istisna açılmaz.
 
 ### Olay dinleyici eklentisi (sözleşme 26a274c, Proje kaydı A-10)
@@ -147,7 +148,7 @@ Bu karar verilene kadar olay eklentisi kurulmadı. Durum raporu `blocked` olarak
 
 Google ve Apple sağlayıcıları `postBrokerLoginFlowAlias` olarak `atonota-post-broker` akışını kullanır. Akış, kullanıcının kurulu TOTP ya da güvenlik anahtarını ister. Gerçek sosyal giriş denenmedi, çünkü sağlayıcı anahtarı yok. Akışın bağlı olduğu canlı testle gösterildi.
 
-## G-162 düzeltmesi: tasarım kararı (24 Kasım 2026 Salı günü, B Takımı mimarı)
+## G-162 düzeltmesi: tasarım kararı (24 Kasım 2026 Salı günü, Team B mimarı)
 
 Testçi iki eksik buldu. Testler `backend/identity/keycloak/tests/test_magic_link.py` dosyasındadır. İki test bilerek düşer.
 
@@ -312,7 +313,7 @@ Testte bilinen bir sınır var. `fresh_totp_code` kullanılan kodları yalnız b
 
 İki eklenti de Apache-2.0'dır. Keycloak imajına eklenir. `platform_core` koduna karışmaz. MIT lisanslı kodumuzu etkilemez.
 
-## G-162 ek iş: tek kaynak başkasının girişini engelleyemez (24 Kasım 2026 Salı günü, B Takımı mimarı, AJA-413)
+## G-162 ek iş: tek kaynak başkasının girişini engelleyemez (24 Kasım 2026 Salı günü, Team B mimarı, AJA-413)
 
 Bu bölüm `pc/g162-rate-limit` dalındaki G-162 düzeltmesinin üstüne kurulur. Düzeltmenin tasarımı yukarıdaki "G-162 düzeltmesi" bölümündedir. O bölüm dal `backend` dalına girince bu dosyada görünür.
 
