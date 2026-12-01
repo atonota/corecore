@@ -374,8 +374,8 @@ def _link_titles(doctype: str, name: str, meta) -> set[str]:
 	"""Titles that Frappe wrote into histories in place of the record name (Version.get_diff).
 
 	The set holds the current title and the earlier ones from the record's own history. It is empty when
-	links to the DocType do not show a title. A title that another record holds now is left out: in a
-	history it does not tell the two records apart, and the other record keeps its history.
+	links to the DocType do not show a title. A title that another record holds now or held earlier is
+	left out: in a history it does not tell the two records apart, and the other record keeps its history.
 	"""
 	title_field = meta.get_title_field()
 	if not meta.show_title_field_in_link or title_field == "name":
@@ -393,10 +393,18 @@ def _link_titles(doctype: str, name: str, meta) -> set[str]:
 	return {
 		title
 		for title in titles
-		if isinstance(title, str)
-		and title
-		and not frappe.db.exists(doctype, {title_field: title, "name": ("!=", name)})
+		if isinstance(title, str) and title and not _title_of_another(doctype, name, title_field, title)
 	}
+
+
+def _title_of_another(doctype: str, name: str, title_field: str, title: str) -> bool:
+	"""Tells whether another record of `doctype` holds `title` now or shows it in its own history."""
+	if frappe.db.exists(doctype, {title_field: title, "name": ("!=", name)}):
+		return True
+	return any(
+		row.docname != name and _changes_link(history.get("changed"), title_field, title)
+		for row, history in _histories_mentioning((doctype,), title)
+	)
 
 
 def _redact_name_copies(
