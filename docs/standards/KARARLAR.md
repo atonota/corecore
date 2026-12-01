@@ -61,7 +61,7 @@ Bu dosyanın iki kopyası var. Biri `rules ai` klasöründe, öteki frappesetup 
 14. Düzenli silme için şimdilik cron kurulmaz.
 15. KVKK ve GDPR uyum çalışması şimdilik durdu.
 16. Backend geliştirmesi MVP seviyesinde başladı. Kod frappesetup deposundadır.
-17. Giriş Keycloak ile olur. Giriş ürününün adı AtonotA Login'dir. Giriş adresi `login.idpass.dev` olur (Karar 42, proje kaydı O-76).
+17. Giriş Keycloak ile olur. Giriş ürününün adı AtonotA Login'dir. Giriş adresi `login.idpass.dev` olur (Karar 42, proje kaydı O-78).
 18. İlk turda Press de geliştirilir.
 19. Bütün uygulamalar Frappe 16 ile yazılır. Press de Frappe 16 üzerinde çalışır.
 20. Her şey yapay zekâyla yönetilebilir olur. Katman model sağlayıcısından bağımsızdır.
@@ -702,7 +702,7 @@ Sonuç şudur:
 - Kimlik markası Atonota'dır. Düğme metni “Atonota ile oturum aç” olur. Karar 42 bu adı “AtonotA Login” yaptı.
 - Claude adı alan adından türetti. Proje sahibi adın yazımını ayrıca onaylamadı.
 - Keycloak atonota.net alan adında, platformdan ayrı durur.
-- Tam sunucu adı Karar 42 ile kapandı. Proje kaydındaki O-76 kararı adı `login.idpass.dev` yaptı.
+- Tam sunucu adı Karar 42 ile kapandı. Proje kaydındaki O-78 kararı adı `login.idpass.dev` yaptı.
 - Marka adı ve alan adı koda sabit yazılmaz. İkisi de ayardan gelir.
 
 ### Karar 34. Backend'in seviyesi, yeri ve kapsamı belirlendi
@@ -783,7 +783,7 @@ Sonuç şudur. Claude açık kararları kapattı. Kararların tam listesi `backe
 
 | Konu | Karar |
 |---|---|
-| Keycloak'ın sunucu adı | `login.idpass.dev`. Bu ad proje kaydındaki O-76 kararından gelir. |
+| Keycloak'ın sunucu adı | `login.idpass.dev`. Bu ad proje kaydındaki O-78 kararından gelir. |
 | Giriş teması | Keycloak'ın kendi tema yapısı. Keycloakify sonra yeniden değerlendirilir. |
 | Sihirli bağlantı ve Apple ile giriş | MVP'ye girer. Eklentinin lisansı Apache-2.0 ya da MIT olur. |
 | `press_tr` lisansı | AGPL-3.0. Press AGPL-3.0'dır. Hukuk görüşü alınmadı. |
@@ -888,12 +888,12 @@ Proje sahibi giriş ürününün kararlarını verdi. Kararlar kesindir. Sonuç 
 - Ürünün bir tanıtım sayfası olur. Sayfa ürünün değer önerilerini anlatır.
 - Ürünün kodu MIT lisanslıdır. Keycloak Apache-2.0 lisanslıdır. İki lisans karıştırılmaz.
 - Kullanıcı birçok platformla oturum açabilir. Örnekler Google, Facebook, LinkedIn ve X'tir. Platform listesi veriyle gelir.
-- Giriş adresi `login.idpass.dev` olur. Bu adres proje kaydındaki O-76 kararından gelir.
+- Giriş adresi `login.idpass.dev` olur. Bu adres proje kaydındaki O-78 kararından gelir.
 - Kullanıcı “Google ile oturum aç” düğmesine basarsa tarayıcı `accounts.google.com` adresine gider. Sonra tarayıcı `login.idpass.dev` adresine döner.
 
 Proje sahibi backend kararlarını orkestratöre bıraktı. Orkestratör şunlara karar verdi:
 
-- alpha, beta ve rc ortamlarında adres `login.<ortam>.idpass.dev` olur (O-76).
+- alpha, beta ve rc ortamlarında adres `login.<ortam>.idpass.dev` olur (O-78).
 - Eski `id.atonota.net` adı kalkar. Ürün canlıda olmadığı için yönlendirme gerekmez.
 - MVP'de realm adı, istemci kimlikleri ve tema klasörü değişmez. Yalnız görünen ad “AtonotA Login” olur.
 - Ürünün geliştirilmesi MVP sonrasıdır. MVP'de yalnız bu kararla çelişen yerler düzeltilir.

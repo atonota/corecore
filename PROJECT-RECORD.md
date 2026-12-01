@@ -161,7 +161,7 @@ Proje sahibi bu konularda karar vermedi. Orkestratör şu varsayılanları seçt
 
 Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyorum ve izin veriyorum, karar ver soru sorma”. Bu söz D-10 kararıdır. Orkestratör açık kararları bu yetkiyle kapattı. Proje sahibi her kararı değiştirebilir.
 
-- **O-1. Keycloak'ın sunucu adı `id.atonota.net` olur.** Bu adres O-51 ile değişti. O-51'in adresi de O-76 ile değişti. Yeni adres `login.idpass.dev` olur. Kök alan adı markanın tanıtım sayfasına kalır. DNS değerini DevOps sorumlusu hazırlar. Kaydı alan adı sorumlusu uygular. Ajan DNS'e dokunmaz. Alan adının kayıt yeri doğrulanmadı.
+- **O-1. Keycloak'ın sunucu adı `id.atonota.net` olur.** Bu adres O-51 ile değişti. O-51'in adresi de O-78 ile değişti. Yeni adres `login.idpass.dev` olur. Kök alan adı markanın tanıtım sayfasına kalır. DNS değerini DevOps sorumlusu hazırlar. Kaydı alan adı sorumlusu uygular. Ajan DNS'e dokunmaz. Alan adının kayıt yeri doğrulanmadı.
 - **O-2. Platformun alan adı ayardan gelir.** Karar sitesi `<marka>.com.tr` yazar. Marka belli olunca yalnız ayar değişir.
 - **O-3. Kiracıda son kullanıcı “Website User” olur.** Bu, Karar 10'dur. Frappe 16 bu yolu engellerse işçi engeli kaynakla raporlar.
 - **O-4. Giriş teması Keycloak'ın kendi tema yapısıyla kurulur.** Tema `keycloak.v2` temasından türer. Renkler ve yazılar CSS değişkeniyle verilir. Bu yol yeni teknoloji eklemez (T-1). Keycloakify (G-80), panelin tasarım tokenları hazır olunca yeniden değerlendirilir.
@@ -361,7 +361,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Ürün kodu MIT lisanslıdır (D-2). Keycloak'ın kendisi Apache-2.0 lisanslıdır. `identity/keycloak/event-listener/` klasörü Apache-2.0 lisanslı bir çataldır. Bu klasör kendi lisansını korur. Temadaki şablonlar da Keycloak şablonlarından türer. Bu yüzden şablonların başında kaynak notu kalır.
   - Yeni platform eklemek ve ürünü paketlemek MVP sonrasıdır. MVP'de yalnız bu kararla çelişen yerler düzeltildi.
   - DNS kayıtlarının yeni listesini DevOps sorumlusu hazırlar. Alan adı sorumlusu kayıtları girer. Ajan DNS'e dokunmaz.
-  - Bu karardaki adres hükmü O-76 ile değişti. Yukarıdaki eski adres tarihçe olarak kalır.
+  - Bu karardaki adres hükmü O-78 ile değişti. Yukarıdaki eski adres tarihçe olarak kalır.
 - **O-52. Press üretim imajı açık bir yama dizisiyle derlenir.** Karar 23 Kasım 2026 Pazartesi günü alındı.
   - Bu karar O-18'in "üretim imajına girmez" hükmünü değiştirir. O-18 geçerli kalır. `dev/press/patch-py314.sh` betiği yine yalnız geliştirme imajındadır.
   - Üretim imajı `deploy/images/press.Dockerfile` dosyasıdır. Press v0.154.1 commit koduyla doğrulanır.
@@ -419,7 +419,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Giriş platformları veridir. Her platform `identity/atonota_login/platforms/` klasöründe bir dosyadır. Google, Facebook, LinkedIn, X ve Apple kayıtları hazırdır.
   - Realm dosyasının platform bölümü bu kayıtlardan üretilir. Komut `bin/atonota-login render --write` komutudur. Bir test iki kaynağın aynı kaldığını denetler.
   - Platformun sırları depoya girmez. Kayıt yalnız ortam değişkeninin adını yazar. Bütün değişkenleri dolu olan platform açılır. Bir değişken boşsa platform kapalı kalır ve giriş sayfasında görünmez. Açma işini `bin/atonota-login apply` komutu yapar.
-  - Platformdan dönüş adresi `https://login.<kimlik tabanı>/realms/platform/broker/<platform>/endpoint` olur. Kimlik tabanı `docs/dagitim/ortamlar.md` kuralından gelir. Bu adres O-76 kararıdır.
+  - Platformdan dönüş adresi `https://login.<kimlik tabanı>/realms/platform/broker/<platform>/endpoint` olur. Kimlik tabanı `docs/dagitim/ortamlar.md` kuralından gelir. Bu adres O-78 kararıdır.
   - Hesap bağlama kuralı `atonota-first-broker-login` akışındadır (G-160). E-posta eşleşmesi tek başına bağ kurmaz. E-posta bağlantısı da bağ kurmaz. Kullanıcı bağlamayı onaylar ve var olan hesabın parolasıyla yeniden oturum açar.
   - Parolası olmayan kullanıcı bu yolla bağ kuramaz. Bu kısıtlama bilinçlidir. Güvenli olmayan yol açılmaz.
   - Açık platform e-postanın doğrulandığını bildirmelidir. Kayıt `email_verified` iddiasını zorunlu kılar. Kullanıcı ilk girişte e-postasını kendisi yazamaz. Bu iki kural önceden ele geçirmeyi önler. Önceden ele geçirme, başkasının e-postasıyla kişiden önce hesap açmaktır. Bağımsız inceleme bu açığı buldu.
@@ -672,7 +672,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 numarası burada başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
   - O-63 ile O-74 arasındaki numaralar `main` dalında başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
 
-- **O-76. Kimlik ürününün alan adı ayrı ayardır: `IDENTITY_DOMAIN`.** Proje sahibi `idp pass` adını ve `idpass.dev` alan adını onayladı (AJA-4305). System Architect kuralı 30 Kasım 2026 Pazartesi günü yazdı (AJA-4396). Kod AJA-4427 işiyle geldi. Bu karar O-51'deki adres hükmünün yerine geçer.
+- **O-78. Kimlik ürününün alan adı ayrı ayardır: `IDENTITY_DOMAIN`.** Proje sahibi `idp pass` adını ve `idpass.dev` alan adını onayladı (AJA-4305). System Architect kuralı 30 Kasım 2026 Pazartesi günü yazdı (AJA-4396). Kod AJA-4427 işiyle geldi. Bu karar O-51'deki adres hükmünün yerine geçer.
   - Ayarın adı `IDENTITY_DOMAIN` olur. Değer kök alan adıdır, örneğin `idpass.dev`. Değerde `https://`, yol ve port olmaz.
   - Ayar `brand.env` dosyasında durur. Dosyada `PRODUCT_NAME`, `BRAND_DOMAIN` ve `IDENTITY_DOMAIN` bulunur. Varsayılan değer yoktur. Ayar yazılmazsa derleme durur.
   - Alan adı ortamın değil markanın bilgisidir. Bu yüzden ayar ortam dosyalarına yazılmaz. Ortam farkını `ATONOTA_HOST_LABEL` taşır.
@@ -689,7 +689,8 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Şunlar geçitte hiç durmaz: Keycloak OIDC uçları, Keycloak yönetim konsolu ve yönetim API'si, `identity_sync` işletim yolları, `/v1/events` ve `/healthz`. OIDC uçları `login.` adresinde kalır. Yönetim konsolu hiçbir açık adreste yoktur (G-144).
   - DNS kayıtlarını ve platform panellerindeki dönüş adreslerini insanlar günceller. Ajan DNS'e ve canlı sunucuya dokunmaz.
   - O-58 ile O-74 arasındaki numaralar başka kararlara ya da açık PR'lara verildi. Bu yüzden karar önce O-75 oldu.
-  - `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü O-76 oldu.
+  - `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü önce O-76 oldu.
+  - `main` dalı aynı gün O-76 ve O-77 numaralarını destek erişimi kararlarına verdi. Karar aynı gün O-78 oldu.
 
 ## Karar sitesine işlenecek farklar
 
@@ -705,7 +706,7 @@ Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bi
 | G-57: Kiracıda kullanıcı “System User” olur. | Son kullanıcı “Website User” olur. | D-5, O-3 |
 | G-80: Tema Keycloakify ile yapılır. | Tema Keycloak'ın kendi tema yapısıyla yapılır. | O-4 |
 | Rail 4: Saatlik yoklama ve gece mutabakatı | Zamanlanmış iş yok. Mutabakat elle başlar. | D-6, O-11 |
-| Keycloak'ın sunucu adı `id.atonota.net` | Giriş ürününün adı “AtonotA Login” (O-51). Giriş adresi `login.idpass.dev`, geçit adresi `api.idpass.dev` (O-76) | O-51, O-76 |
+| Keycloak'ın sunucu adı `id.atonota.net` | Giriş ürününün adı “AtonotA Login” (O-51). Giriş adresi `login.idpass.dev`, geçit adresi `api.idpass.dev` (O-78) | O-51, O-78 |
 
 ## Değişmeyen sınırlar
 
