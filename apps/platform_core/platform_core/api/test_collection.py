@@ -101,7 +101,7 @@ class TestCollectionSummary(ShellHTTPFixture):
 		self.assertEqual(status, 200)
 		self.assertEqual(response["message"]["groups"], [{"value": "A", "count": 1, "aggregate": 900}])
 
-	def test_list_hides_records_of_another_web_user(self):
+	def test_list_records_foreign_data_denied(self):
 		params = {
 			"doctype": SUMMARY_DOCTYPE,
 			"filters": json.dumps({"bucket": "A"}),
@@ -190,4 +190,9 @@ class TestCollectionSummary(ShellHTTPFixture):
 
 	def test_group_summary_guest_denied(self):
 		status, _unused_response = self.summary_request(None)
+		self.assertEqual(status, 403)
+
+	def test_list_records_guest_denied(self):
+		params = {"doctype": SUMMARY_DOCTYPE, "fields": json.dumps(["bucket"])}
+		status, _unused_headers, _unused_body = self.request(f"{LIST_PATH}?{urlencode(params)}")
 		self.assertEqual(status, 403)
