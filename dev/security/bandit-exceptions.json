@@ -4604,12 +4604,21 @@
     "ignoreUntil": "2027-02-22"
   },
   {
-    "rule": "B701",
-    "file": "apps/press_tr/tests/test_transactional_email.py",
-    "code": "self.env = Environment(loader=FileSystemLoader(APP_ROOT / \"press_tr\"), undefined=StrictUndefined)",
-    "statementSha256": "25a788e75b0d10b9a144758b32968a972489712fab5f0e83e69610ad0bf1d9ba",
-    "reason": "The isolated e-mail template test keeps default escaping off, as Frappe's Jinja does, to verify that each press_tr e-mail template escapes untrusted values itself (AJA-4966).",
-    "owner": "press-tr",
+    "rule": "B404",
+    "file": "dev/tests/test_shared_design_tokens.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the two fixed design token check scripts.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_shared_design_tokens.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "2968bba17979c30bd17c8b5b39c023a83da17b60a2c78b4dd18c6897725a732f",
+    "reason": "Fixed argument lists: the node executable with a repository script, or git inside a temporary fixture repository. No shell, no user input.",
+    "owner": "kimlik-tema",
     "ignoreUntil": "2027-02-22"
   }
 ]
