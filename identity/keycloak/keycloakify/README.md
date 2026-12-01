@@ -12,4 +12,4 @@ Bu klasör giriş temasının Keycloakify iskeletidir. Ekranlar henüz yazılmad
 1. `npm ci` komutuyla bağımlılıkları kurun.
 2. `npm run build-keycloak-theme` komutuyla arşivi üretin. Maven ve JDK 21 gerekir. Maven yalnız arşivi paketler.
 3. `npm test` komutuyla testleri koşun. Arşiv testi önce 2. adımı ister.
-4. `npm run audit` komutuyla bilinen açıkları denetleyin.
+4. `npm run audit` komutuyla bilinen açıkları denetleyin. Komut `npm audit` olur. Komut geliştirme bağımlılıklarını da tarar. Arşivi Vite üretir.
