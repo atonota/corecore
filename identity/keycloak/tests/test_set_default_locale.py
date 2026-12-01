@@ -7,6 +7,7 @@ Keycloak is not needed.
 """
 
 import copy
+import http.client
 import io
 import json
 import runpy
@@ -50,6 +51,8 @@ class FakeKeycloak:
         self.html = False
         # Keycloak stores the write, then the connection drops before the reply arrives.
         self.drop_write_reply = False
+        # Keycloak stores the write, then the reply is not valid HTTP.
+        self.garble_write_reply = False
         # Keycloak or a proxy answers the write with this HTTP status and stores nothing.
         self.write_status = None
 
@@ -74,6 +77,8 @@ class FakeKeycloak:
             # Keycloak keeps every realm setting that the request leaves out.
             self.realm.update(json.loads(request.data))
             self.realm.update(self.side_effect)
+        if self.garble_write_reply:
+            raise http.client.BadStatusLine("garbled")
         if self.drop_write_reply:
             raise ConnectionResetError("Connection reset by peer")
         response.__enter__.return_value.status = 204
@@ -207,6 +212,17 @@ class SetDefaultLocaleTest(unittest.TestCase):
         self.assertIn("could not be verified", output)
         self.assertIn("defaultLocale tr -> en", output)
 
+    def test_garbled_write_reply_is_reported_as_unverified(self):
+        # BadStatusLine is an HTTPException, not an OSError. It must not end in a traceback.
+        server = FakeKeycloak()
+        server.garble_write_reply = True
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertEqual(server.realm["defaultLocale"], "en")
+        self.assertNotIn("Nothing was changed.", output)
+        self.assertNotIn("Ready", output)
+        self.assertIn("could not be verified", output)
+
     def test_gateway_error_on_the_write_is_reported_as_unverified(self):
         # A proxy answers 502. Keycloak may still have stored the setting.
         server = FakeKeycloak()
@@ -295,6 +311,11 @@ class SetDefaultLocaleTest(unittest.TestCase):
         self.assertIn("bin/set-default-locale.py", section)
         self.assertIn("--preview", section)
         self.assertIn(CONFIRMATION, section)
+        self.assertIn("could not be verified", section)
+
+    def test_readme_promises_the_unverified_message_only_for_this_command(self):
+        readme = (DIRECTORY / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(readme.count("could not be verified"), 1)
 
 
 if __name__ == "__main__":
