@@ -17,6 +17,7 @@ from __future__ import annotations
 import datetime
 import json
 import re
+import threading
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -46,6 +47,7 @@ class InvoiceBook:
 
 	def __init__(self) -> None:
 		self._frozen: dict[str, str] = {}
+		self._lock = threading.Lock()
 
 	def __len__(self) -> int:
 		return len(self._frozen)
@@ -53,10 +55,12 @@ class InvoiceBook:
 	def issue(self, invoice: Mapping[str, Any]) -> None:
 		number = invoice["invoice_number"]
 		text = json.dumps(invoice, sort_keys=True, ensure_ascii=False)
-		known = self._frozen.get(number)
-		if known is not None and known != text:
-			raise ValueError(f"invoice {number} is already issued with other values")
-		self._frozen[number] = text
+		# The lookup and the write share one lock. Two calls cannot both see a free number.
+		with self._lock:
+			known = self._frozen.get(number)
+			if known is not None and known != text:
+				raise ValueError(f"invoice {number} is already issued with other values")
+			self._frozen[number] = text
 
 	def open(self, invoice_number: str) -> dict[str, Any]:
 		"""Read an issued invoice. Raises KeyError when the number is unknown."""
@@ -85,10 +89,10 @@ def purchase(
 	buyer_tax_id: str | None = None,
 ) -> dict[str, Any]:
 	"""Price the lines, then issue the invoice. Raises PurchaseBlockedError when the tax is unknown."""
-	if not isinstance(idempotency_key, str) or not KEY_PATTERN.match(idempotency_key):
+	if not isinstance(idempotency_key, str) or not KEY_PATTERN.fullmatch(idempotency_key):
 		raise ValueError("a purchase needs an idempotency key (contracts/idempotency.md)")
-	if not invoice_number:
-		raise ValueError("a purchase needs an invoice number")
+	if not isinstance(invoice_number, str) or not invoice_number:
+		raise ValueError("a purchase needs an invoice number as text")
 	if not isinstance(issued_on, datetime.date) or isinstance(issued_on, datetime.datetime):
 		raise TypeError("issued_on must be a date")
 
