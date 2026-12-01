@@ -130,8 +130,12 @@ def upgrade(request, wanted, changes, unverified):
 
     after = request("GET")
     if after.get(SETTING) != wanted:
+        # Keycloak said 204, so the realm may have changed and changed again. Promise nothing.
         changes.clear()
-        raise UpgradeError(f"Keycloak did not store {SETTING} {wanted}.")
+        unverified.append(change)
+        raise UpgradeError(
+            f"Keycloak accepted the write, but the last read shows {SETTING} {after.get(SETTING) or '(none)'}."
+        )
     changed = sorted(key for key in before.keys() | after.keys() if key != SETTING and before.get(key) != after.get(key))
     if changed:
         raise UpgradeError(f"Other realm settings changed during the upgrade: {', '.join(changed)}. Review the realm.")
