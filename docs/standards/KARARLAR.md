@@ -70,6 +70,7 @@ Bu dosyanın iki kopyası var. Biri `rules ai` klasöründe, öteki frappesetup 
 23. Bütün kod adları İngilizce ve ASCII olur. Eski adlar da kurallara göre güncellenir (Karar 40).
 24. Kural dosyasının sınırı varsayılan olarak 36.000 bayttır. Özel durumda en çok 39.000 bayttır (Karar 41).
 25. AtonotA Login bağımsız ve ücretli bir üründür. Ürünün geliştirilmesi MVP sonrasıdır (Karar 42).
+26. Ürün kodu marka adını ve alan adını bilmez. Görünen marka değerleri marka klasöründen gelir (Karar 43).
 
 ## 20 Kasım 2026 Cuma günü
 
@@ -902,6 +903,20 @@ Sitedeki karşılığı şudur:
 - Ürün sayfası sitenin “AtonotA Login” bölümüdür.
 - Sitedeki karar kaydı K-61'dir.
 - Ürünün fazı P7'dir. Gereksinimler G-157 ile başlar.
+
+## 30 Kasım 2026 Pazartesi günü
+
+### Karar 43. Ürün kodu marka adına ve alan adına bağlı olmayacak
+
+Proje sahibi ilkeyi verdi. Karar AJA-4586 işinde yazıldı. Sonuç şudur:
+
+- Ürün kodu hiçbir marka adını ve alan adını bilmez.
+- Görünen her marka değeri marka klasöründen gelir.
+- Teknik adlar işi anlatır ve marka taşımaz.
+- Başka marka kurmak için yalnız marka klasörü ve ortam ayarları değişir.
+- İlke yeni kod için bugün geçerlidir.
+
+Tam karar `docs/decisions/0024-brand-independence.md` dosyasındadır.
 
 ## Modellerin kararları
 
