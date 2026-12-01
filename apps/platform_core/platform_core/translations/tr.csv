@@ -1023,6 +1023,7 @@ A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.
 A site administrator must sign in with a passkey or a security key.,Site yöneticisi geçiş anahtarı ya da güvenlik anahtarıyla oturum açmalıdır.,platform_core.identity
 Sign in again to continue this operation.,Bu işleme devam etmek için yeniden oturum açın.,platform_core.identity
 The sign-in options are not valid.,Oturum açma seçenekleri geçerli değil.,platform_core.identity
+The support session is not authorized.,Destek oturumuna izin verilmiyor.,platform_core.identity
 Only a System Manager can add fields to {0}.,{0} türüne alanı yalnız System Manager ekleyebilir.,
 Only a System Manager can change the field {0}.,{0} alanını yalnız System Manager değiştirebilir.,
 A tenant cannot add a field of type {0}.,Kiracı {0} türünde alan ekleyemez.,
