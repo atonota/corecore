@@ -373,12 +373,13 @@ def _redact_child_rows(doctype: str, name: str, tables: dict[str, tuple[str, dic
 def _link_titles(doctype: str, name: str, meta) -> set[str]:
 	"""Titles that Frappe wrote into histories in place of the record name (Version.get_diff).
 
-	The set holds the current title and the earlier ones from the record's own history. It is empty when
-	links to the DocType do not show a title. A title that another record holds now or held earlier is
-	left out: in a history it does not tell the two records apart, and the other record keeps its history.
+	The set holds the current title and the earlier ones from the record's own history. The option that
+	shows titles in links can be off now and have been on earlier, so it is not read here. A title that
+	another record holds now or held earlier is left out: in a history it does not tell the two records
+	apart, and the other record keeps its history.
 	"""
 	title_field = meta.get_title_field()
-	if not meta.show_title_field_in_link or title_field == "name":
+	if title_field == "name":
 		return set()
 	titles = [frappe.db.get_value(doctype, name, title_field)]
 	for stored in _rows("Version", filters={"ref_doctype": doctype, "docname": name}, pluck="data"):
@@ -427,7 +428,7 @@ def _redact_name_copies(
 			if _changes_link(history.get("changed"), link_field, alias)
 		}
 		_redact_link_history(
-			doctype, sorted({*records, *earlier}), link_field, set(records), person, history_fields
+			doctype, sorted({*records, *earlier}), link_field, set(records), person, titles, history_fields
 		)
 
 
@@ -463,7 +464,7 @@ def _redact_child_name_copies(
 	for parenttype in sorted({parenttype for parenttype, _parent in rows}):
 		linked = {parent: row_names for (owner, parent), row_names in rows.items() if owner == parenttype}
 		_redact_child_link_history(
-			parenttype, linked, set(tables[parenttype]), link_field, person, history_fields
+			parenttype, linked, set(tables[parenttype]), link_field, person, person - {name}, history_fields
 		)
 
 
@@ -603,22 +604,28 @@ def _redact_version_fields(
 
 
 def _redact_link_history(
-	doctype: str, names: list[str], link_field: str, linked: set[str], person: set[str], fields: set[str]
+	doctype: str,
+	names: list[str],
+	link_field: str,
+	linked: set[str],
+	person: set[str],
+	titles: set[str],
+	fields: set[str],
 ) -> None:
 	"""Remove `fields` from the history of records, only for the time their link pointed to the person.
 
 	A record can move between people, so its history can hold the names of several of them (AJA-4982).
 	`linked` holds the records that link to the person now. From there each record's entries are read
 	from the newest to the oldest, and each change of the link tells who the older entries belong to. The
-	entry that changes the link loses the fields when either side is the person. `person` holds the record
-	name and its link titles. A malformed record stops the deletion.
+	entry that changes the link loses only the person's side of each field. `person` holds the record
+	name and its link `titles`. A malformed record stops the deletion.
 	"""
 	for docname, rows in _histories_newest_first(doctype, names):
 		bound = docname in linked
 		for row in rows:
 			history, changes = _history_changes(row)
 			bound_before, bound = _link_sides(changes, link_field, person, bound)
-			kept = _without_person(changes, link_field, fields, bound_before, bound)
+			kept = _without_person(changes, link_field, fields, titles, bound_before, bound)
 			if kept != changes:
 				history["changed"] = kept
 				frappe.db.set_value("Version", row.name, "data", json.dumps(history), update_modified=False)
@@ -636,23 +643,33 @@ def _link_sides(changes: list, link_field: str, person: set[str], bound: bool) -
 
 
 def _without_person(
-	changes: list, link_field: str, fields: set[str], bound_before: bool, bound: bool
+	changes: list, link_field: str, fields: set[str], titles: set[str], bound_before: bool, bound: bool
 ) -> list:
-	"""The changes of an entry without `fields`, when the link points to the person before or after it.
+	"""The changes of an entry without the person's values of `fields`.
 
-	A selected link change stays and loses only the person's side. The other side still tells a later
-	deletion who held the record.
+	`bound_before` and `bound` tell whether the link points to the person before and after the entry.
+	With both, the selected changes leave. With one, a selected change keeps the other side: it belongs
+	to another record. The link change itself always stays, so a later deletion can still read who held
+	the record. Its person's side is cleared when it is selected or holds one of the `titles`.
 	"""
 	if not (bound_before or bound):
 		return changes
 	kept = []
 	for change in changes:
-		if change[0] == link_field and link_field in fields:
-			kept.append(
-				[link_field, REDACTED if bound_before else change[1], REDACTED if bound else change[2]]
-			)
-		elif change[0] not in fields:
+		is_link = change[0] == link_field
+		if not is_link and change[0] not in fields:
 			kept.append(change)
+			continue
+		if not is_link and bound_before and bound:
+			continue
+		sides = [
+			REDACTED
+			if of_person
+			and (not is_link or link_field in fields or (isinstance(side, str) and side in titles))
+			else side
+			for side, of_person in zip(change[1:], (bound_before, bound), strict=True)
+		]
+		kept.append([change[0], *sides] if sides != change[1:] else change)
 	return kept
 
 
@@ -662,6 +679,7 @@ def _redact_child_link_history(
 	tables: set[str],
 	link_field: str,
 	person: set[str],
+	titles: set[str],
 	fields: set[str],
 ) -> None:
 	"""Remove `fields` from the child rows in parents' histories, only for the time a row linked to the person.
@@ -694,7 +712,10 @@ def _redact_child_link_history(
 				)
 			if "row_changed" in cleaned:
 				entries = [
-					[*entry[:3], _without_person(entry[3], link_field, fields, *changed_rows[entry[2]])]
+					[
+						*entry[:3],
+						_without_person(entry[3], link_field, fields, titles, *changed_rows[entry[2]]),
+					]
 					if entry[0] in tables and entry[2] in changed_rows
 					else entry
 					for entry in cleaned["row_changed"]
