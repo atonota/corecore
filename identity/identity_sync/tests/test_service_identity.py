@@ -36,6 +36,10 @@ def _answer(token: str, expires_in: int = 300) -> Response:
     return Response(status=200, body={"access_token": token, "expires_in": expires_in}, headers={})
 
 
+def _answer_without_lifetime(token: str) -> Response:
+    return Response(status=200, body={"access_token": token}, headers={})
+
+
 class SingleTargetTest(unittest.TestCase):
     def test_a_request_for_two_targets_is_refused_before_keycloak(self) -> None:
         with mock.patch.object(tokens, "request_json") as send:
@@ -85,10 +89,7 @@ class NoLongLivedKeyTest(unittest.TestCase):
             self.assertEqual(provider.get("aud-press"), "second")
 
     def test_a_token_without_lifetime_is_not_reused(self) -> None:
-        answers = [
-            Response(status=200, body={"access_token": "first"}, headers={}),
-            Response(status=200, body={"access_token": "second"}, headers={}),
-        ]
+        answers = [_answer_without_lifetime("first"), _answer_without_lifetime("second")]
         with mock.patch.object(tokens, "request_json", side_effect=answers):
             provider = _provider()
             self.assertEqual(provider.get("aud-press"), "first")
