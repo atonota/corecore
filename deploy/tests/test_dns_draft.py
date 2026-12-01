@@ -19,9 +19,9 @@ HEADER = ["Tür", "Ad", "Değer", "Ortam", "Not"]
 def identity_domain():
     """Read IDENTITY_DOMAIN from brand.env, so the draft follows the one setting."""
     for line in BRAND_ENV.read_text(encoding="utf-8").splitlines():
-        key, sep, value = line.partition("=")
+        key, sep, domain = line.partition("=")
         if sep and key.strip() == "IDENTITY_DOMAIN":
-            return value.strip()
+            return domain.strip()
     raise AssertionError(f"{BRAND_ENV} has no IDENTITY_DOMAIN")
 
 
