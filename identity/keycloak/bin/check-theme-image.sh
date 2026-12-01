@@ -23,10 +23,24 @@ JAR=keycloak-theme-atonota.jar
 
 WORK="$(mktemp -d)"
 CONTAINER=""
-trap '[ -z "$CONTAINER" ] || docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
+THEME_TAG=""
+# The theme-build image holds Node, Maven and a JDK, so the check does not leave it on the disk.
+# It removes only the tag of this run and never by force: Docker deletes the image when the last
+# tag goes, so a parallel check of the same sources keeps the image until its own exit.
+cleanup() {
+  [ -z "$CONTAINER" ] || docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  [ -z "$THEME_TAG" ] || docker rmi "$THEME_TAG" >/dev/null 2>&1 || true
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+# An interrupted check must clean up too: these turn the signal into an exit, which runs cleanup.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # The dependency audit runs in a container, not in a build step: a cached layer would skip it and
 # an advisory published after the last build would go unseen. Any non-zero exit stops the script.
-docker build --target theme-build --iidfile "$WORK/theme-image-id" .
+THEME_TAG="atonota-keycloak-theme-build-check:$(basename "$WORK")"
+docker build --target theme-build -t "$THEME_TAG" --iidfile "$WORK/theme-image-id" .
 THEME_IMAGE="$(cat "$WORK/theme-image-id")"
 docker run --rm --entrypoint npm "$THEME_IMAGE" run audit
 # Every later step uses the image ID of this build. A shared tag could move under a parallel run.
