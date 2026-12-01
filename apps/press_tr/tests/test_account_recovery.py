@@ -84,6 +84,7 @@ def _role_opening_fixtures(hooks_source):
 	Every place that sets or changes `fixtures` is read: assignments (also inside if or try blocks),
 	annotated and augmented assignments, and append, extend and insert calls.
 	An assignment that also binds another name to the list is not read.
+	A text that stands alone on its line, such as a docstring, is not a use.
 	Any use that cannot be read as a literal is reported as "<unreadable>".
 	"""
 	entries = []
@@ -120,15 +121,28 @@ def _role_opening_fixtures(hooks_source):
 				entries.append(fixture_entry)
 			else:
 				add_list(fixture_entry)
+	# AJA-4647: a text that stands alone on its line (a docstring) sets nothing, so it is not a use.
+	alone = {
+		id(node.value)
+		for node in ast.walk(tree)
+		if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+	}
 	for node in ast.walk(tree):
 		# Any other use (tuple targets, subscripts, reads, imports) cannot be checked.
 		# AJA-4647: a star import, a `.fixtures` attribute or any text holding "fixtures"
 		# (globals(), vars(), setattr() or exec()) can also set fixtures, so it cannot be checked.
+		# A call that passes a value named `fixtures` (globals().update(fixtures=...)) is the same.
 		if (
 			(_is_fixtures(node) and id(node) not in read)
 			or (isinstance(node, ast.alias) and (node.asname or node.name) in {"fixtures", "*"})
 			or (isinstance(node, ast.Attribute) and node.attr == "fixtures")
-			or (isinstance(node, ast.Constant) and isinstance(node.value, str) and "fixtures" in node.value)
+			or (isinstance(node, ast.keyword) and node.arg == "fixtures")
+			or (
+				isinstance(node, ast.Constant)
+				and isinstance(node.value, str)
+				and "fixtures" in node.value
+				and id(node) not in alone
+			)
 		):
 			entries.append(UNREADABLE)
 	return [name for name in _fixture_names(entries) if name == UNREADABLE or name in ROLE_OPENING_DOCTYPES]
@@ -695,6 +709,34 @@ class ReviewerRoleSetupTest(unittest.TestCase):
 		self.assertEqual(
 			["<unreadable>"], _role_opening_fixtures("fixtures = []\nfixtures.insert(0, make())\n")
 		)
+
+	def test_fixture_check_allows_a_text_that_stands_alone(self):
+		# AJA-4647: a docstring is a text on its own line. It sets nothing, so it is not refused.
+		hooks_source = (APP / "hooks.py").read_text(encoding="utf-8")
+		for source in (
+			'"""App fixtures."""\n' + hooks_source,
+			hooks_source + '\n"""App fixtures."""\n',
+			'"""App fixtures."""\nfixtures = [{"dt": "Site Config Key"}]\n',
+			"def helper():\n\t'''Explain fixtures.'''\n",
+		):
+			with self.subTest(source=source[-60:]):
+				self.assertEqual([], _role_opening_fixtures(source))
+		with_role = '"""App fixtures."""\nfixtures = ["Role"]\n'
+		self.assertEqual(["Role"], _role_opening_fixtures(with_role))
+		with_globals = '"""App fixtures."""\nglobals()["fixtures"] = ["Role"]\n'
+		self.assertEqual(["<unreadable>"], _role_opening_fixtures(with_globals))
+
+	def test_fixture_check_refuses_a_call_that_names_fixtures(self):
+		# AJA-4647: `globals().update(fixtures=[...])` sets fixtures through a named value.
+		hooks_source = (APP / "hooks.py").read_text(encoding="utf-8")
+		for source in (
+			"globals().update(fixtures=['Role'])\n",
+			"vars().update(fixtures=['Role'])\n",
+			"globals().update(dict(fixtures=['Role']))\n",
+			hooks_source + "\nglobals().update(fixtures=['Role'])\n",
+		):
+			with self.subTest(source=source[-60:]):
+				self.assertIn("<unreadable>", _role_opening_fixtures(source))
 
 	def test_fixture_check_refuses_fixtures_it_cannot_read(self):
 		# A computed list cannot be checked, so the check treats it as a role fixture.
