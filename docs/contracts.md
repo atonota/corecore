@@ -24,10 +24,16 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/locales.json` | platform-core-kabuk | Etkin |
+| `contracts/critical_messages.json` | platform-core-kabuk | Etkin |
+| `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
+| `contracts/billing_identity.schema.json` | press-tr | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 
 “Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
+
+Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden `paths` alanları boştur. Her dosya sürümünü `info.version` alanında taşır.
 
 ## 1. Marka
 
@@ -46,7 +52,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 - Sunucu Keycloak'a başka adresten ulaşacaksa `keycloak_internal_url` ayarını kullanın. Bu ayar boşsa genel adres kullanılır.
 - Realm'in görünen adı `PRODUCT_NAME` ayarından gelir. Realm adı, istemci kimlikleri ve tema adı değişmez. Giriş ve e-posta teması `atonota` adını taşır.
 - Tema Keycloak'ın kendi tema yapısıyla kurulur (Proje kaydı O-4).
-- Varsayılan dil Türkçedir. İkinci dil İngilizcedir.
+- Varsayılan dil `en-GB` olur (Karar 44). Açık diller `contracts/locales.json` dosyasındadır. Kurallar 13. bölümdedir.
 
 ### İstemciler
 
@@ -258,7 +264,9 @@ Ayrı arayüz üretimde aynı kökende düz dosya olarak sunulur. Dosyalar kirac
 ### Dil ve biçim
 
 - Açılış verisi kullanıcının dilini `user.language` alanında döner.
-- Oturum açmış kullanıcıda sunucu dili Frappe 16 sırasıyla bulur. Önce `_lang` değerine bakar. Sonra kullanıcının diline bakar. Sonra site ayarındaki dile bakar. En son `en` dilini seçer.
+- Oturum açmış kullanıcıda sunucu dili Frappe 16 sırasıyla bulur. Önce `_lang` değerine bakar. Sonra kullanıcının diline bakar. Sonra site ayarındaki dile bakar.
+- Yeni sitede site ayarındaki dil `en-GB` olur (Karar 44). Bu değer `contracts/locales.json` dosyasındaki `default_locale` alanıdır. Site kurulumunu PR #38 (AJA-1778) yapar.
+- Site ayarındaki dil boşsa Frappe en son `en` dilini seçer. Bu yalnız Frappe'nin kendi yedeğidir. Ürünün varsayılan dili değildir.
 - Oturum açmış kullanıcıda `Accept-Language` başlığı kullanılmaz.
 - `formatting` alanı tarih biçimini (`date_format`) taşır.
 - `formatting` alanı saat biçimini (`time_format`) taşır.
@@ -960,3 +968,14 @@ Arayüz paketi ortak renk, yazı ve boşluk değerlerini
 Bu ucun OpenAPI tanımı `contracts/platform_core-app-modules.openapi.yaml` dosyasındadır.
 
 [Arayüz devir notu](handoff/app-module-manifest.md)
+
+## 13. Dil ve bildirim
+
+Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.
+
+- Açık diller yalnız `contracts/locales.json` dosyasında durur. Şimdilik `en` ve `tr` açıktır. Başka dosyalar listeyi kopyalamaz.
+- Kritik iletiler `contracts/critical_messages.json` dosyasındadır. Backend, Keycloak ve arayüz aynı listeyi okur.
+- Bildirim dili şu sırayla seçilir: alıcının dili, kiracının dili, `en-GB`.
+- Koşul kabulü yeni bir kayıttır. Kayıt koşulun sürümünü ve gösterilen dili taşır.
+- Adres şemasını fatura ülkesi belirler. Vergi numarası sonucu `valid`, `invalid` ya da `unavailable` olur.
+- Sözleşme testi: `python3 -I -m unittest discover -s contracts/tests -v`.
