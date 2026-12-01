@@ -1028,7 +1028,8 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 	def insert_history(self, doc, changes, minute):
 		version = frappe.get_doc(
 			doctype="Version", ref_doctype=doc.doctype, docname=doc.name, owner="Administrator",
-			creation=f"2026-01-01 10:{minute:02d}:00", data=json.dumps({"changed": changes}),
+			creation=f"2026-01-01 10:{minute:02d}:00",
+			data=json.dumps(changes if isinstance(changes, dict) else {"changed": changes}),
 		)
 		version.db_insert()
 		return version
@@ -1105,6 +1106,68 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			version.reload()
 			self.assertEqual(json.loads(version.data)["changed"], expected)
 			self.assertNotIn("Synthetic", version.data)
+
+	def test_account_deletion_keeps_the_link_title_history_of_a_namesake(self):
+		# AJA-4982 review: two employees share a title. A title in a history then names neither of them.
+		issuer, subject, user = self.make_account()
+		for label, owner, title in (
+			("current", user, "Synthetic Same"), ("namesake", None, "Synthetic Same"), ("other", None, "Other Person"),
+		):
+			frappe.get_doc(
+				doctype="Employee", name=f"{subject}-{label}", user_id=owner, first_name="Synthetic",
+				employee_name=title,
+			).db_insert()
+		application = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-leave", employee=f"{subject}-other",
+			employee_name="Other Person",
+		)
+		application.db_insert()
+		changes = [["employee", "Synthetic Same", "Other Person"], ["employee_name", "Synthetic Same", "Other Person"]]
+		version = self.insert_history(application, changes, 1)
+		with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", 1):
+			self.delete_account(issuer, subject)
+		version.reload()
+		self.assertEqual(json.loads(version.data)["changed"], changes)
+
+	def test_account_deletion_keeps_the_child_row_history_of_the_next_employee(self):
+		# AJA-4982 review: a child row moved to another employee. Only the person's time on the row is cleaned.
+		for show_title in (0, 1):
+			with self.subTest(show_title=show_title):
+				issuer, subject, user = self.make_account()
+				current = frappe.get_doc(
+					doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+					employee_name="Synthetic Moved",
+				)
+				current.db_insert()
+				other = frappe.get_doc(
+					doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name="Other Person"
+				)
+				other.db_insert()
+				parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
+				parent.db_insert()
+				row = parent.append("employees", {"employee": other.name, "employee_name": "Other Fixed"})
+				row.db_insert()
+				# With a title in the link, the history names the person by title, not by record name.
+				move = ["employee", "Synthetic Moved", "Other Person"] if show_title else ["employee", current.name, other.name]
+				other_fix = ["employee_name", "Other Person", "Other Fixed"]
+				cases = (
+					([["employee_name", "Synthetic Old", "Synthetic Moved"], ["idx", 1, 2]], 1, [["idx", 1, 2]]),
+					([move, ["employee_name", "Synthetic Moved", "Other Person"]], 2, [] if show_title else [move]),
+					([other_fix], 3, [other_fix]),
+				)
+				versions = [
+					(
+						self.insert_history(parent, {"row_changed": [["employees", 0, row.name, changes]]}, minute),
+						[["employees", 0, row.name, expected]] if expected else [],
+					)
+					for changes, minute, expected in cases
+				]
+				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
+					self.delete_account(issuer, subject)
+				for version, expected in versions:
+					version.reload()
+					self.assertEqual(json.loads(version.data)["row_changed"], expected)
+					self.assertNotIn("Synthetic", version.data)
 
 	def with_extra_name_copy(self, spec):
 		get_hooks = frappe.get_hooks
