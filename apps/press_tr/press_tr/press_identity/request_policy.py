@@ -68,6 +68,7 @@ API_PREFIXES = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
 # Desk methods for a System Manager. They answer only on Tailscale.
 ADMIN_METHOD = (
 	"press_tr.api.maintenance.cleanup_expired_sessions",
+	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",
 )
