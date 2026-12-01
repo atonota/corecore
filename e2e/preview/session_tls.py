@@ -13,6 +13,8 @@ RELAY_TARGETS = {
         ("POST", "/v1/sessions/revoke"),
         ("GET", "/v1/login-providers"),
         ("POST", "/v1/linked-accounts"),
+        # The account page removes one platform link (G-160, AJA-473).
+        ("POST", "/v1/linked-accounts/unlink"),
         # The tenant admin panel invites a user (G-98, AJA-791).
         ("POST", "/v1/invitations"),
     },
