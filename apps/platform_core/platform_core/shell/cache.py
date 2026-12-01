@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import frappe
 from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 VERSION_KEY = "platform_core:shell:permission_version"
 _BOOTSTRAP_GENERATION_KEY = "platform_core:shell:bootstrap_generation"
@@ -43,7 +44,7 @@ def clear_cache() -> None:
 def bootstrap_generation(user: str) -> str | None:
 	# Read Redis directly to bypass Frappe's request-local cache and value serialization.
 	key = frappe.cache.make_key(_BOOTSTRAP_GENERATION_KEY, user=user)
-	with suppress(RedisConnectionError):
+	with suppress(RedisConnectionError, RedisTimeoutError):
 		stored_generation = frappe.cache.get(key)
 		if stored_generation is not None and re.fullmatch(rb"[0-9a-f]{32}", stored_generation):
 			return stored_generation.decode("ascii")
@@ -54,7 +55,7 @@ def initialize_bootstrap_generation(user: str) -> str | None:
 	"""Claim a missing generation without replacing one created by another request."""
 	generation = uuid4().hex
 	key = frappe.cache.make_key(_BOOTSTRAP_GENERATION_KEY, user=user)
-	with suppress(RedisConnectionError):
+	with suppress(RedisConnectionError, RedisTimeoutError):
 		if frappe.cache.set(key, generation, ex=_BOOTSTRAP_GENERATION_SECONDS, nx=True):
 			return generation
 	return None
@@ -65,9 +66,9 @@ def bump_bootstrap_generation(user: str) -> str | None:
 	key = frappe.cache.make_key(_BOOTSTRAP_GENERATION_KEY, user=user)
 	try:
 		frappe.cache.set(key, generation, ex=_BOOTSTRAP_GENERATION_SECONDS)
-	except RedisConnectionError:
+	except (RedisConnectionError, RedisTimeoutError):
 		# If Redis recovers, remove the old generation so an in-flight write is discarded.
-		with suppress(RedisConnectionError):
+		with suppress(RedisConnectionError, RedisTimeoutError):
 			frappe.cache.delete_value([key], make_keys=False)
 		frappe.log_error(
 			title="Panel cache generation update failed",

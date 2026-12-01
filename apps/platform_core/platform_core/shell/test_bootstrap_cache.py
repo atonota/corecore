@@ -5,6 +5,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from platform_core.shell import bootstrap
 from platform_core.shell.bootstrap import SidebarContext, get_bootstrap
@@ -105,21 +106,43 @@ class TestBootstrapCache(IntegrationTestCase):
 
 	def test_logout_logs_failed_generation_write_and_clears_payloads(self):
 		user = frappe.session.user
-		self.bootstrap_during(lambda: None)
-		self.assertTrue(self.real_bootstrap_keys(user))
+		for error in (RedisConnectionError, RedisTimeoutError):
+			with self.subTest(error=error):
+				self.bootstrap_during(lambda: None)
+				self.assertTrue(self.real_bootstrap_keys(user))
 
-		with (
-			patch.object(frappe.cache, "set", side_effect=RedisConnectionError),
-			patch.object(frappe, "log_error") as log_error,
-		):
-			forget_user_bootstrap(user)
+				with (
+					patch.object(frappe.cache, "set", side_effect=error),
+					patch.object(frappe, "log_error") as log_error,
+				):
+					forget_user_bootstrap(user)
 
-		log_error.assert_called_once_with(
-			title="Panel cache generation update failed",
-			message="Redis could not store the new panel cache generation.",
-		)
+				log_error.assert_called_once_with(
+					title="Panel cache generation update failed",
+					message="Redis could not store the new panel cache generation.",
+				)
+				self.assertEqual(self.real_bootstrap_keys(user), [])
+				self.assertIsNone(bootstrap_generation(user))
+
+	def test_logout_timeout_during_build_removes_late_write(self):
+		user = frappe.session.user
+
+		def logout():
+			with (
+				patch.object(frappe.cache, "set", side_effect=RedisTimeoutError),
+				patch.object(frappe, "log_error"),
+			):
+				forget_user_bootstrap(user)
+
+		self.bootstrap_during(logout)
 		self.assertEqual(self.real_bootstrap_keys(user), [])
-		self.assertIsNone(bootstrap_generation(user))
+
+	def test_generation_read_and_initialization_tolerate_timeout(self):
+		user = frappe.session.user
+		with patch.object(frappe.cache, "get", side_effect=RedisTimeoutError):
+			self.assertIsNone(bootstrap_generation(user))
+		with patch.object(frappe.cache, "set", side_effect=RedisTimeoutError):
+			self.assertIsNone(initialize_bootstrap_generation(user))
 
 	def test_bootstrap_cache_hit_skips_build(self):
 		user = frappe.session.user
