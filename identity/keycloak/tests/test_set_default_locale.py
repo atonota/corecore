@@ -265,6 +265,22 @@ class SetDefaultLocaleTest(unittest.TestCase):
         self.assertIn("Keycloak accepted the write", output)
         self.assertIn("defaultLocale de", output)
 
+    def test_reordered_supported_locales_are_not_a_changed_setting(self):
+        # Keycloak keeps the locales as a set. The same locales can come back in another order.
+        server = FakeKeycloak()
+        server.side_effect = {"supportedLocales": ["tr", "en"]}
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 0, output)
+        self.assertIn("Ready: defaultLocale en", output)
+
+    def test_changed_supported_locales_are_reported_as_an_error(self):
+        server = FakeKeycloak()
+        server.side_effect = {"supportedLocales": ["en", "tr", "de"]}
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertIn("supportedLocales", output)
+        self.assertNotIn("Ready", output)
+
     def test_changed_other_setting_is_reported_as_an_error(self):
         server = FakeKeycloak()
         server.side_effect = {"loginTheme": "keycloak"}
