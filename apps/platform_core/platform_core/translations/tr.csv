@@ -879,6 +879,7 @@ Only the system writes the Added By field.,Ekleyen alanını yalnız sistem yaza
 "The user already has an active membership in this organisation: {0}.",Kullanıcının bu kuruluşta etkin bir üyeliği zaten var: {0}.,platform_core.identity
 Only a grant record waiting for approval can be approved.,Yalnız onay bekleyen izin kaydı onaylanabilir.,platform_core.identity
 This action needs a human session.,Bu işlem için insan oturumu gerekir.,platform_core.identity
+Connected App,Bağlı Uygulamalar,
 You cannot open this exception record.,Bu istisna kaydını açamazsınız.,platform_core.identity
 The sign-in service is not available. Try again later.,Giriş hizmeti şu anda çalışmıyor. Biraz sonra yeniden deneyin.,platform_core.identity
 This sign-in information cannot be read on this site.,Bu giriş bilgisi bu sitede okunamaz.,platform_core.identity
@@ -1020,6 +1021,10 @@ Support URL,Destek bağlantısı,PLT Help Topic
 Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,HTTPS adresini veya site içindeki yolu yazın. Bağlantı yoksa alanı boş bırakın.,PLT Help Topic
 Help links must use HTTPS or a same-site relative path.,Yardım bağlantılarında HTTPS adresi veya site içindeki yol kullanılmalıdır.,
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
+A site administrator must sign in with a passkey or a security key.,Site yöneticisi geçiş anahtarı ya da güvenlik anahtarıyla oturum açmalıdır.,platform_core.identity
+Sign in again to continue this operation.,Bu işleme devam etmek için yeniden oturum açın.,platform_core.identity
+The sign-in options are not valid.,Oturum açma seçenekleri geçerli değil.,platform_core.identity
+The support session is not authorized.,Destek oturumuna izin verilmiyor.,platform_core.identity
 Only a System Manager can add fields to {0}.,{0} türüne alanı yalnız System Manager ekleyebilir.,
 Only a System Manager can change the field {0}.,{0} alanını yalnız System Manager değiştirebilir.,
 A tenant cannot add a field of type {0}.,Kiracı {0} türünde alan ekleyemez.,

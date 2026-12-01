@@ -22,12 +22,14 @@ before_request = [
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
 # Keep the idle clock across site cache clears. Frappe matches prefixes.
-persistent_cache_keys = ["kimlik_activity:"]
+persistent_cache_keys = ["kimlik_activity:", "kimlik_kc_check:", "kimlik_kc_refresh:"]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [
 	"platform_core.identity.service_token.validate",
 	"platform_core.ai.agent_token.authenticate_request",
 	"platform_core.ai.oauth.authenticate_request",
+	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.
+	"platform_core.identity.support_session.check_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
 	"platform_core.config.desk_policy.after_auth",
