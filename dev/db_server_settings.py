@@ -41,8 +41,8 @@ def buffer_pool_bytes(ram_bytes, ratio=0.65):
 
 def max_connections(release_group, benches, margin):
     """Connections of all benches at their largest worker counts, plus `margin`."""
-    for value in (benches, margin):
-        if not isinstance(value, int) or isinstance(value, bool):
+    for count in (benches, margin):
+        if not isinstance(count, int) or isinstance(count, bool):
             raise ValueError("benches and margin must be whole numbers")
     if benches < 1 or margin < 0:
         raise ValueError("benches must be at least 1 and margin at least 0")
