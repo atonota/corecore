@@ -249,6 +249,34 @@ class DrillTest(unittest.TestCase):
         self.assertEqual(outcome["status"], "fail")
         self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", CONTAINER_ID])
 
+    def test_state_query_reads_every_row_in_id_order(self):
+        # An order-free sum such as BIT_XOR(CRC32(...)) stays equal when two rows swap bodies.
+        query = " ".join(drill.STATE_SQL.split()).upper()
+        self.assertIn("SELECT ID, BODY, CHANGED FROM DRILL.NOTE", query)
+        self.assertTrue(query.rstrip("; ").endswith("ORDER BY ID"))
+        for word in ("BIT_XOR", "CRC32", "COUNT(", "SUM("):
+            self.assertNotIn(word, query)
+
+    def test_swapped_bodies_fail(self):
+        docker = FakeDocker()
+        original = docker.__call__
+        seen = []
+        rows = "1\tstart-1\t2026-01-01 00:00:00\n2\tstart-2\t2026-01-01 00:00:00\n"
+        swapped = "1\tstart-2\t2026-01-01 00:00:00\n2\tstart-1\t2026-01-01 00:00:00\n"
+
+        def answer(args, stdin=None):
+            out = original(args, stdin)
+            if stdin and drill.STATE_SQL in stdin:
+                seen.append(1)
+                return rows if len(seen) == 1 else swapped
+            return out
+
+        outcome = drill.run_drill(answer, image="mariadb:test", name="fs-binlog-drill-t8")
+        self.assertEqual(outcome["status"], "fail")
+        self.assertEqual(outcome["expected_rows"], 2)
+        self.assertEqual(outcome["restored_rows"], 2)
+        self.assertNotEqual(outcome["expected_sha256"], outcome["restored_sha256"])
+
     def test_failure_still_removes_the_container(self):
         docker = FakeDocker(fail_on="DROP DATABASE")
         with self.assertRaises(drill.DrillError):
