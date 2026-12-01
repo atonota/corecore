@@ -14,6 +14,14 @@ __ID_HOST__ {
 	reverse_proxy __ENV__-keycloak:8080
 }
 
+# Identity gateway (AJA-4396). Keycloak's own endpoints stay on the login host. A path opens here
+# one by one, with its reason in the project record, once its service is ready. The list is empty
+# today, so every path gets 404.
+__ID_API_HOST__ {
+	import security_headers
+	respond 404
+}
+
 # Press (O-55, G-6, G-13, G-119). Desk, dashboard and every Press API answer only on Tailscale.
 # Customers reach only the account deletion flow (O-27): the page, its files, the Keycloak login
 # and return, Keycloak's logout notice and the deletion request. They also reach the account
