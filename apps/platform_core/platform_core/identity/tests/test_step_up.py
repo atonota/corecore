@@ -155,9 +155,9 @@ class StepUpCase(FrappeAPITestCase):
 		sid = self.client.get_cookie("sid").value
 		sessions = frappe.qb.DocType("Sessions")
 		raw = frappe.qb.from_(sessions).select(sessions.sessiondata).where(sessions.sid == sid).run()[0][0]
-		data = frappe.parse_json(raw or "{}")
-		data.update(values)
-		frappe.qb.update(sessions).set(sessions.sessiondata, frappe.as_json(data, indent=None)).where(
+		session_data = frappe.parse_json(raw or "{}")
+		session_data.update(values)
+		frappe.qb.update(sessions).set(sessions.sessiondata, frappe.as_json(session_data, indent=None)).where(
 			sessions.sid == sid
 		).run()
 		frappe.cache.hdel("session", sid)

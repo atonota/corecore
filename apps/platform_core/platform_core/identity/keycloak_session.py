@@ -108,12 +108,12 @@ def forget(sid: str) -> None:
 	frappe.cache.delete_value(_token_key(sid))
 
 
-def ensure_active(sid: str, data: dict, renew: bool = True) -> bool:
+def ensure_active(sid: str, session_data: dict, renew: bool = True) -> bool:
 	"""False when the Frappe session must close. Sessions not opened through Keycloak are not checked.
 
 	`renew=False` for background requests: polling must not keep the Keycloak session alive.
 	"""
-	if not data.get("keycloak_sub"):
+	if not session_data.get("keycloak_sub"):
 		return True
 	now = int(time.time())
 	state = load_state(sid)
@@ -123,40 +123,40 @@ def ensure_active(sid: str, data: dict, renew: bool = True) -> bool:
 		and now - state["ok_at"] <= UNREACHABLE_GRACE_SECONDS
 	):
 		return True
-	token = _current_token(sid, data)
+	token = _current_token(sid, session_data)
 	if not token:
 		return False
-	last_ok = state["ok_at"] if state else data.get(SESSION_CHECKED_FIELD)
+	last_ok = state["ok_at"] if state else session_data.get(SESSION_CHECKED_FIELD)
 	last_ok = last_ok if type(last_ok) is int else 0
 	try:
-		result = introspect(token)
-		if not _confirms(result, data):
+		introspection = introspect(token)
+		if not _confirms(introspection, session_data):
 			# Another request may have renewed the token while this one asked Keycloak about the old one.
-			newer = _current_token(sid, data)
+			newer = _current_token(sid, session_data)
 			if not newer or newer == token:
 				return False
-			token, result = newer, introspect(newer)
-			if not _confirms(result, data):
+			token, introspection = newer, introspect(newer)
+			if not _confirms(introspection, session_data):
 				return False
 	except KeycloakUnreachableError:
 		save_state(sid, checked_at=now, ok_at=last_ok)
 		return bool(last_ok) and now - last_ok <= UNREACHABLE_GRACE_SECONDS
 	save_state(sid, checked_at=now, ok_at=now)
 	if renew:
-		_renew_if_expiring(sid, token, result, now)
+		_renew_if_expiring(sid, token, introspection, now)
 	return True
 
 
-def _confirms(result: dict, data: dict) -> bool:
-	if result.get("active") is not True:
+def _confirms(introspection: dict, session_data: dict) -> bool:
+	if introspection.get("active") is not True:
 		return False
-	keycloak_sid = data.get("keycloak_sid")
-	return not (keycloak_sid and result.get("sid") and result.get("sid") != keycloak_sid)
+	keycloak_sid = session_data.get("keycloak_sid")
+	return not (keycloak_sid and introspection.get("sid") and introspection.get("sid") != keycloak_sid)
 
 
-def _current_token(sid: str, data: dict) -> str | None:
+def _current_token(sid: str, session_data: dict) -> str | None:
 	renewed = frappe.cache.get_value(_token_key(sid), expires=True, use_local_cache=False)
-	return decrypt_token(renewed) or decrypt_token(data.get(SESSION_TOKEN_FIELD))
+	return decrypt_token(renewed) or decrypt_token(session_data.get(SESSION_TOKEN_FIELD))
 
 
 def _endpoint(suffix: str) -> tuple[str, frappe._dict]:
@@ -199,8 +199,8 @@ def introspect(token: str) -> dict:
 	return body
 
 
-def _renew_if_expiring(sid: str, token: str, result: dict, now: int) -> None:
-	expires_at = result.get("exp")
+def _renew_if_expiring(sid: str, token: str, introspection: dict, now: int) -> None:
+	expires_at = introspection.get("exp")
 	if type(expires_at) is not int or expires_at - now > REFRESH_BEFORE_EXPIRY_SECONDS:
 		return
 	lock = frappe.cache.make_key(f"{LOCK_PREFIX}:{sid}")

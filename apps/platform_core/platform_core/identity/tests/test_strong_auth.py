@@ -103,9 +103,9 @@ class TestStrongAuthentication(FrappeAPITestCase):
 		self.assertEqual(response.status_code, 302, response.data[:300])
 		self.assertTrue(response.headers["Location"].endswith("/panel"))
 		self.assertEqual(h.logged_user(self.client), ADMIN)
-		data = self._session_data(ADMIN)
-		self.assertEqual(data.get("keycloak_acr"), "admin")
-		self.assertEqual(data.get("keycloak_auth_time"), auth_time)
+		session_data = self._session_data(ADMIN)
+		self.assertEqual(session_data.get("keycloak_acr"), "admin")
+		self.assertEqual(session_data.get("keycloak_auth_time"), auth_time)
 
 	def test_employee_with_employee_acr_signs_in_and_session_keeps_acr(self):
 		auth_time = int(time.time())
@@ -117,6 +117,6 @@ class TestStrongAuthentication(FrappeAPITestCase):
 		)
 		self.assertEqual(response.status_code, 302, response.data[:300])
 		self.assertEqual(h.logged_user(self.client), h.AYSE)
-		data = self._session_data(h.AYSE)
-		self.assertEqual(data.get("keycloak_acr"), "employee")
-		self.assertEqual(data.get("keycloak_auth_time"), auth_time)
+		session_data = self._session_data(h.AYSE)
+		self.assertEqual(session_data.get("keycloak_acr"), "employee")
+		self.assertEqual(session_data.get("keycloak_auth_time"), auth_time)

@@ -22,9 +22,9 @@ ADMIN_ACR = "admin"
 ACR_LEVELS = {EMPLOYEE_ACR: 1, ADMIN_ACR: 2}
 
 
-def acr_level(value: object) -> int:
+def acr_level(acr: object) -> int:
 	"""Level of an `acr` value. An unknown or missing value is level 0."""
-	return ACR_LEVELS.get(value, 0) if isinstance(value, str) else 0
+	return ACR_LEVELS.get(acr, 0) if isinstance(acr, str) else 0
 
 
 def realm_url(base_url: str, realm: str) -> str:
@@ -62,9 +62,9 @@ def is_safe_redirect(path: object) -> bool:
 	return bool(_SAFE_REDIRECT.fullmatch(path))
 
 
-def is_session_id(value: object) -> bool:
+def is_session_id(candidate: object) -> bool:
 	"""Keycloak 26.8.2 generates Base64url session IDs. Keep accepting UUIDs."""
-	return isinstance(value, str) and SESSION_ID_RE.fullmatch(value) is not None
+	return isinstance(candidate, str) and SESSION_ID_RE.fullmatch(candidate) is not None
 
 
 def session_claims(claims: dict, issuer: str) -> dict:
@@ -82,10 +82,10 @@ def session_claims(claims: dict, issuer: str) -> dict:
 
 
 def email_verified(claims: dict) -> bool:
-	value = claims.get("email_verified")
-	if isinstance(value, bool):
-		return value
-	return isinstance(value, str) and value.strip().lower() == "true"
+	verified = claims.get("email_verified")
+	if isinstance(verified, bool):
+		return verified
+	return isinstance(verified, str) and verified.strip().lower() == "true"
 
 
 CALLBACK_PATH = "/api/method/platform_core.api.auth.keycloak_callback"
@@ -105,10 +105,10 @@ def normalize_path(path: str) -> str:
 	return normalized or "/"
 
 
-def sha256_hex(value: str) -> str:
+def sha256_hex(text: str) -> str:
 	import hashlib
 
-	return hashlib.sha256(value.encode("utf-8")).hexdigest()
+	return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def code_challenge(code_verifier: str) -> str:

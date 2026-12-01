@@ -42,8 +42,9 @@ class FakeKeycloak:
 		self.error = error
 		self.calls: list[dict] = []
 
-	def __call__(self, url, data=None, **kwargs):
-		self.calls.append({"url": url, "data": dict(data or {}), "kwargs": kwargs})
+	def __call__(self, url, **kwargs):
+		form = kwargs.pop("data", None)
+		self.calls.append({"url": url, "data": dict(form or {}), "kwargs": kwargs})
 		if self.error is not None:
 			raise self.error
 		body = {"active": self.active}
@@ -111,8 +112,8 @@ class TestSessionIntrospection(IntrospectionCase):
 		raw = (
 			frappe.qb.from_(sessions).select(sessions.sessiondata).where(sessions.user == h.AYSE).run()[0][0]
 		)
-		data = frappe.parse_json(raw)
-		stored = data.get("keycloak_refresh_token")
+		session_data = frappe.parse_json(raw)
+		stored = session_data.get("keycloak_refresh_token")
 		self.assertTrue(stored)
 		self.assertNotEqual(stored, REFRESH_TOKEN)
 		self.assertEqual(keycloak_session.decrypt_token(stored), REFRESH_TOKEN)
@@ -181,7 +182,7 @@ class TestSessionIntrospection(IntrospectionCase):
 		sid = self._sign_in()
 		self._age_check(sid, checked_ago=61, ok_ago=301)
 
-		def server_error(url, data=None, **kwargs):
+		def server_error(url, **kwargs):
 			return FakeResponse(503, {})
 
 		with patch.object(requests, "post", side_effect=server_error):
@@ -195,9 +196,9 @@ class TestSessionIntrospection(IntrospectionCase):
 		sid = self.client.get_cookie("sid").value
 		sessions = frappe.qb.DocType("Sessions")
 		raw = frappe.qb.from_(sessions).select(sessions.sessiondata).where(sessions.sid == sid).run()[0][0]
-		data = frappe.parse_json(raw)
-		data.pop("keycloak_refresh_token", None)
-		frappe.qb.update(sessions).set(sessions.sessiondata, frappe.as_json(data, indent=None)).where(
+		session_data = frappe.parse_json(raw)
+		session_data.pop("keycloak_refresh_token", None)
+		frappe.qb.update(sessions).set(sessions.sessiondata, frappe.as_json(session_data, indent=None)).where(
 			sessions.sid == sid
 		).run()
 		frappe.cache.hdel("session", sid)
@@ -223,19 +224,19 @@ class RotatingKeycloak:
 		self.introspected: list[str] = []
 		self.renewed: list[str] = []
 
-	def __call__(self, url, data=None, **kwargs):
-		data = dict(data or {})
+	def __call__(self, url, **kwargs):
+		form = dict(kwargs.pop("data", None) or {})
 		if url.endswith("/token/introspect"):
-			self.introspected.append(data.get("token"))
+			self.introspected.append(form.get("token"))
 			if self.on_introspect:
-				self.on_introspect(data.get("token"))
-			if data.get("token") in self.active_tokens:
+				self.on_introspect(form.get("token"))
+			if form.get("token") in self.active_tokens:
 				exp = int(time.time()) + self.expires_in
 				return FakeResponse(200, {"active": True, "exp": exp, "sid": SID, "typ": "Refresh"})
 			return FakeResponse(200, {"active": False})
-		if url.endswith("/token") and data.get("grant_type") == "refresh_token":
-			self.renewed.append(data.get("refresh_token"))
-			self.active_tokens.discard(data.get("refresh_token"))
+		if url.endswith("/token") and form.get("grant_type") == "refresh_token":
+			self.renewed.append(form.get("refresh_token"))
+			self.active_tokens.discard(form.get("refresh_token"))
 			self.active_tokens.add(RENEWED_TOKEN)
 			return FakeResponse(
 				200, {"refresh_token": RENEWED_TOKEN, "access_token": "fake", "token_type": "Bearer"}

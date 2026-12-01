@@ -81,10 +81,10 @@ def _fresh_enough(request, rule: Rule) -> bool:
 		return False
 	if frappe.get_request_header("Authorization"):
 		return False
-	data = session.get("data") or {}
-	if helpers.acr_level(data.get("keycloak_acr")) < helpers.acr_level(rule.min_acr):
+	session_data = session.get("data") or {}
+	if helpers.acr_level(session_data.get("keycloak_acr")) < helpers.acr_level(rule.min_acr):
 		return False
-	auth_time = data.get("keycloak_auth_time")
+	auth_time = session_data.get("keycloak_auth_time")
 	if type(auth_time) is not int:
 		return False
 	age = int(time.time()) - auth_time
