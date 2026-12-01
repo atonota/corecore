@@ -4,9 +4,11 @@
     "apps/press_tr/press_tr/api/__init__.py",
     "apps/press_tr/press_tr/api/account.py",
     "apps/press_tr/press_tr/api/auth.py",
+    "apps/press_tr/press_tr/api/billing.py",
     "apps/press_tr/press_tr/api/identity.py",
     "apps/press_tr/press_tr/api/maintenance.py",
     "apps/press_tr/press_tr/hooks.py",
+    "apps/press_tr/press_tr/iyzico.py",
     "apps/press_tr/press_tr/press_identity/accounts.py",
     "apps/press_tr/press_tr/press_identity/anonymization.py",
     "apps/press_tr/press_tr/press_identity/custom/team.json",
@@ -32,8 +34,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "64079b8b548b9fd02d0acdd1be2dda5f00205fa1decbf81c6e0d152a5ef57907",
-  "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved. On 30 November 2026 (AJA-4020, from AJA-4009 and AJA-1587) the root layout came back. PR #153 had reverted PR #9 and put the old top-level folder prefix back in the scope and in every path. This PR reverts that revert: the scope is \".\" again and no path carries the prefix. The reviewed files did not change since AJA-3675, so the digest is the same value ee243185 and all findings stay approved. On 30 November 2026 (AJA-4334, from AJA-1139) the digest was refreshed again. Of the reviewed files only press_identity/recovery_keys.py changed. remove_recovered_keys now refuses an approved review with no approval time or with a missing identity link, issuer or subject, before the service token is requested. No finding line and no permission check changed, and all findings stay approved.",
+  "sha256": "2422061dded469ac3c93bad722faa049bb57b283ec7416c1e7049328825d0b2a",
+  "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved. On 30 November 2026 (AJA-4020, from AJA-4009 and AJA-1587) the root layout came back. PR #153 had reverted PR #9 and put the old top-level folder prefix back in the scope and in every path. This PR reverts that revert: the scope is \".\" again and no path carries the prefix. The reviewed files did not change since AJA-3675, so the digest is the same value ee243185 and all findings stay approved. On 30 November 2026 (AJA-1753, PR 169) main was merged into the iyzico branch. hooks.py now also closes PTR Iyzico Payment Record and PTR Iyzico Webhook Log to AI writes; no hook, endpoint or permission check changed there. press_identity/request_policy.py adds press_tr.api.billing.iyzico_webhook to GUEST_METHODS, so the signed notification reaches the endpoint; no other method was opened. The new files press_tr/iyzico.py and press_tr/api/billing.py joined this list with six reviewed findings: the signed guest notification endpoint iyzico_webhook and five ignore_permissions writes of the payment flow. All earlier findings are unchanged and stay approved. The digest is the value --snapshot prints for this tree. On 30 November 2026 (AJA-4334, from AJA-1139) the digest was refreshed again. Of the reviewed files only press_identity/recovery_keys.py changed. remove_recovered_keys now refuses an approved review with no approval time or with a missing identity link, issuer or subject, before the service token is requested. No finding line and no permission check changed, and all findings stay approved. On 1 December 2026 (AJA-4729) main was merged into the AJA-4334 branch. Both notes are kept, the main note first. The digest is the value --snapshot prints for the merged tree.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -172,6 +174,42 @@
       "path": "apps/press_tr/press_tr/press_identity/recovery.py",
       "line": 101,
       "reason": "Runs only from the after_install and after_migrate hooks, not from any request. It inserts the fixed Recovery Reviewer role only when the role is missing and never changes an existing role (AJA-421)."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 10,
+      "reason": "iyzico calls this notification endpoint without a session (G-125, SA-6). handle_notification first checks the X-IYZ-SIGNATURE-V3 HMAC over the raw body with the site's iyzico secret key and refuses a wrong or missing signature with 401 before any record is read or written. The payment record is then found by the signed token and must match the signed conversationId, otherwise 422. The charge happens only after iyzico's own server side query says SUCCESS with the expected amount. A per-IP rate_limit of 600 requests in 60 seconds sits below the decorator (AJA-1753)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 157,
+      "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 281,
+      "reason": "Writes the webhook log only after read_notification verified the iyzico HMAC signature over the raw body. The caller is iyzico without a session. The unique name iyziReferenceCode refuses duplicates (AJA-1753)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 341,
+      "reason": "settle_payment marks the locked payment record Failed only after iyzico's own server side query answered FAILURE for the signed token and conversationId (AJA-1753)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 349,
+      "reason": "settle_payment moves the locked payment record to Review when iyzico's server side answer has another amount or currency; no credit is written (AJA-1753)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 367,
+      "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
     }
   ],
   "additionalReviews": [
