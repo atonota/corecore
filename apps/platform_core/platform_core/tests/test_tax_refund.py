@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import unittest
+import uuid
 
 from platform_core.tax_quote import quote
 from platform_core.tax_refund import (
@@ -23,9 +24,16 @@ from platform_core.tax_refund import (
 )
 from platform_core.tests.test_tax_quote import LINE_A, LINE_B, RULES, SCHEMA, validate
 
-PURCHASE_KEY = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
-REFUND_KEY = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
-OTHER_KEY = "0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d"
+
+def fictional_key(number: int) -> str:
+	"""Build a fixed, valid UUID 4 for tests. It is test data, not a secret."""
+	return str(uuid.UUID(int=number, version=4))
+
+
+# The numbers hold hex letters, so the upper-case form of a key differs from the key.
+PURCHASE_KEY = fictional_key(0xA1)
+REFUND_KEY = fictional_key(0xB2)
+OTHER_KEY = fictional_key(0xC3)
 
 
 def purchase_invoice():
