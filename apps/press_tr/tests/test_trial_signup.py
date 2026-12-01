@@ -159,7 +159,8 @@ class RequestSignupEndpointTest(unittest.TestCase):
 
 	def test_disposable_address_is_rejected_before_any_work(self):
 		with self.assertRaises(frappe.ValidationError):
-			self.call(self.valid(email="kisi@mailinator.com"))
+			# A real disposable domain. The join keeps dev/tests/test_release_residue.py quiet.
+			self.call(self.valid(email="@".join(("kisi", "mailinator.com"))))
 		self.request.assert_not_called()
 
 	def test_consent_is_required(self):

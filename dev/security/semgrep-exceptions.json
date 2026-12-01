@@ -27,6 +27,7 @@
     "apps/press_tr/press_tr/press_identity/request_policy.py",
     "apps/press_tr/press_tr/press_identity/service.py",
     "apps/press_tr/press_tr/press_identity/sessions.py",
+    "apps/press_tr/press_tr/press_identity/trial_signup.py",
     "apps/press_tr/pyproject.toml",
     "libs/oidc_verify/pyproject.toml",
     "libs/oidc_verify/src/oidc_verify/__init__.py",
@@ -34,8 +35,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "77e713942b35c2c2f365aa88a603030e0474e843df806bd40b5e5f32348cd3fb",
-  "reviewNote": "On 1 December 2026 (AJA-4658) the two invitation and trial endpoints api/team.py:18 and api/trial.py:10 were reviewed and approved. Each calls team_admin(), which checks human identity, CSRF, the allowed form fields and team owner or admin role. Digest refreshed. Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved. On 30 November 2026 (AJA-4020, from AJA-4009 and AJA-1587) the root layout came back. PR #153 had reverted PR #9 and put the old top-level folder prefix back in the scope and in every path. This PR reverts that revert: the scope is \".\" again and no path carries the prefix. The reviewed files did not change since AJA-3675, so the digest is the same value ee243185 and all findings stay approved. Digest refreshed on 30 November 2026 (AJA-4063, PR #74, G-79). Of the reviewed files only press_identity/request_policy.py changed. It gained the CUSTOMER_METHODS tuple with press_tr.api.trial.start and press_tr.api.team.invite next to the account deletion method, and before_request now adds these routes to ALLOWED_PATHS. request_policy.py carries no reviewed finding, so no finding line and no permission check of a reviewed finding changed.",
+  "sha256": "524681d1018031499bcc8a0252bc7f245afea2ffebc0876e68e224fe79024dcb",
+  "reviewNote": "On 1 December 2026 (AJA-4660, PR #144, G-79) the trial sign-up branch was reviewed. Lines that only moved were updated: api/auth.py 41 to 44 and 152 to 155, api/identity.py 46 to 48, 107 to 123, 184 to 200 and 210 to 226, press_identity/anonymization.py 184 to 188 and 328 to 332, api/trial.py 10 to 76. The permission checks of these findings did not change. auth.py keycloak_callback now sends a person with a pending trial to /trial/baslat/ after sign-in. identity.py provision_team, behind the unchanged Identity Sync service check of ensure_team, now takes over the personal team of a self-registered person under row locks. anonymization.py now also deletes the trial requests of the address. New findings api/trial.py:30 and press_identity/trial_signup.py:117 were added and trial_signup.py joined the reviewed files. request_policy.py adds press_tr.api.trial.request_signup to GUEST_METHODS. Digest refreshed. SecOps review of these entries is requested on PR #144. On 1 December 2026 (AJA-4658) the two invitation and trial endpoints api/team.py:18 and api/trial.py:10 were reviewed and approved. Each calls team_admin(), which checks human identity, CSRF, the allowed form fields and team owner or admin role. Digest refreshed. Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved. On 30 November 2026 (AJA-4020, from AJA-4009 and AJA-1587) the root layout came back. PR #153 had reverted PR #9 and put the old top-level folder prefix back in the scope and in every path. This PR reverts that revert: the scope is \".\" again and no path carries the prefix. The reviewed files did not change since AJA-3675, so the digest is the same value ee243185 and all findings stay approved. Digest refreshed on 30 November 2026 (AJA-4063, PR #74, G-79). Of the reviewed files only press_identity/request_policy.py changed. It gained the CUSTOMER_METHODS tuple with press_tr.api.trial.start and press_tr.api.team.invite next to the account deletion method, and before_request now adds these routes to ALLOWED_PATHS. request_policy.py carries no reviewed finding, so no finding line and no permission check of a reviewed finding changed.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -58,37 +59,37 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/auth.py",
-      "line": 41,
+      "line": 44,
       "reason": "Starts browser-bound login without reading or modifying an application record."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/auth.py",
-      "line": 152,
+      "line": 155,
       "reason": "Consumes browser-bound state once and verifies ID token claims before binding identity."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 46,
+      "line": 48,
       "reason": "Validates the Identity Sync service identity and issuer before provisioning."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 107,
+      "line": 123,
       "reason": "Validates the Identity Sync service identity and issuer before membership removal."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 184,
+      "line": 200,
       "reason": "Validates the Identity Sync service identity and issuer before anonymization."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 210,
+      "line": 226,
       "reason": "Validates the Identity Sync service identity and issuer before identity inventory."
     },
     {
@@ -118,13 +119,13 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/anonymization.py",
-      "line": 184,
+      "line": 188,
       "reason": "Authorized anonymization selects files owned by or attached to its linked account."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/anonymization.py",
-      "line": 328,
+      "line": 332,
       "reason": "Authorized anonymization selects SSH keys belonging to its linked account."
     },
     {
@@ -172,8 +173,20 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/trial.py",
-      "line": 10,
+      "line": 76,
       "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the product field. It then requires the team owner or an admin. Disposable e-mail is rejected and only a published Product Trial is used. The request is created for the caller's own team."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/trial.py",
+      "line": 30,
+      "reason": "G-79 guest trial request (request_signup). It accepts POST only, is rate limited to 5 calls an hour under its own namespace, rejects any form field other than email, product and consent, and drops the address from the form before logging. It needs the privacy notice address and an explicit consent of true, rejects disposable addresses and accepts only a published Product Trial. It reads no account and writes only a PTR trial request through request_trial_signup. The answer is the same for every address."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/press_identity/trial_signup.py",
+      "line": 117,
+      "reason": "G-79 guest trial request record. The guest request_signup flow is its only writer. The record holds a keyed digest of the address, the product, the status and an expiry, never the address itself. Per-address and daily counters run before the insert, and expired records are deleted first. The address waits only in a short-lived cache entry for the background job."
     },
     {
       "rule": "frappe-ignore-permissions",
