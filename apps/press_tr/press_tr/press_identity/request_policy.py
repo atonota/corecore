@@ -26,6 +26,9 @@ GUEST_METHODS = (
 	# Tenant sites call these over the private network (O-55, O-65). A site-bound secret authorizes them.
 	"press_tr.api.support.redeem_tenant_session",
 	"press_tr.api.support.check_tenant_session",
+	# AJA-1753: iyzico sends payment notifications without a session. The HMAC signature over the
+	# raw body is checked before any record is read or written. The method is rate limited.
+	"press_tr.api.billing.iyzico_webhook",
 )
 LOCAL_IDENTITY_METHODS = (
 	"frappe.core.doctype.user.user.sign_up",

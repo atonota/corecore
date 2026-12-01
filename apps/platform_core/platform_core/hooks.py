@@ -119,6 +119,12 @@ ai_write_closed_doctypes = [
 	# G-169: only the Platform Operator changes reseller links, never a generic AI write.
 	"Reseller Customer Link",
 	"Reseller Customer Request",
+	# G-97: the customization types change only through the panel's guarded paths.
+	"Custom Field",
+	"Property Setter",
+	"Workspace",
+	# AJA-2633: the site's layer of a standard workspace changes only through the layout endpoints.
+	"Custom Workspace",
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -127,6 +133,10 @@ website_user_allowed_methods = [
 	# `atonota_login` reads (AJA-459). The server takes the person from the session, never from the request.
 	"platform_core.api.auth.list_login_providers",
 	"platform_core.api.auth.list_linked_accounts",
+	# AJA-473: the link flow returns to the callback while the panel session is open. Guests may call it anyway.
+	"platform_core.api.auth.start_link",
+	"platform_core.api.auth.keycloak_callback",
+	"platform_core.api.auth.unlink_account",
 	"platform_core.api.shell.get_bootstrap",
 	"platform_core.api.app_modules.get_manifest",
 	"platform_core.api.collection.group_summary",
@@ -184,6 +194,14 @@ website_user_allowed_methods = [
 	"platform_core.api.reseller.list_customers",
 	"platform_core.api.reseller.customer_status",
 	"platform_core.api.reseller.request_customer",
+	# G-97: field labels and hidden flags. The endpoints refuse everyone but the two manager roles.
+	"platform_core.api.customization.list_field_properties",
+	"platform_core.api.customization.set_field_property",
+	"platform_core.api.customization.remove_field_property",
+	# AJA-2633: the hidden flag and the order of a standard shared workspace. Same two roles.
+	"platform_core.api.customization.list_workspaces",
+	"platform_core.api.customization.set_workspace_layout",
+	"platform_core.api.customization.reset_workspace_layout",
 ]
 
 
@@ -263,12 +281,24 @@ doc_events = {
 		"after_rename": ["platform_core.access.rules.clear_cache"],
 	},
 	"Custom Field": {
+		# G-97: a tenant field stays on a business type, at level 0 and without code.
+		"before_insert": ["platform_core.access.tenant_admin.guard_custom_field"],
+		"validate": ["platform_core.access.tenant_admin.guard_custom_field"],
 		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
-		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_trash": [
+			"platform_core.access.tenant_admin.guard_custom_field",
+			"platform_core.shell.cache.invalidate_permissions",
+		],
 	},
 	"Property Setter": {
+		# G-97: only the customization endpoints write the type.
+		"before_insert": ["platform_core.access.customization.guard_property_setter"],
+		"validate": ["platform_core.access.customization.guard_property_setter"],
 		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
-		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_trash": [
+			"platform_core.access.customization.guard_property_setter",
+			"platform_core.shell.cache.invalidate_permissions",
+		],
 	},
 	# This DocType is installed with the access-rule module. Keep shell validators fresh after rule changes.
 	"PLT Access Rule": {
@@ -288,8 +318,15 @@ doc_events = {
 		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
 	},
 	"Workspace": {
+		# G-97: the holder changes only the hidden flag and the order of a shared workspace.
+		"validate": ["platform_core.access.tenant_admin.guard_workspace"],
+		# A rename does not run `validate`.
+		"before_rename": ["platform_core.access.tenant_admin.guard_workspace"],
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
-		"on_trash": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_trash": [
+			"platform_core.access.tenant_admin.guard_workspace",
+			"platform_core.shell.cache.invalidate_permissions",
+		],
 	},
 	"Custom Workspace": {
 		"on_change": ["platform_core.shell.cache.invalidate_permissions"],
@@ -366,6 +403,8 @@ extend_doctype_class = {
 	"File": ["platform_core.access.reports.GuardedFile"],
 	# G-62: a “Tenant Admin” profile change reaches its users.
 	"Role Profile": ["platform_core.access.tenant_admin.GuardedRoleProfile"],
+	# G-97: the delete guard of a field runs before Frappe deletes the settings of the field.
+	"Custom Field": ["platform_core.access.tenant_admin.GuardedCustomField"],
 }
 # A Prepared Report queued before a rule existed is refused when its job starts.
 before_job = [
