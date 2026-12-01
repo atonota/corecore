@@ -108,11 +108,13 @@ def run_drill(docker, image, name, sleep=time.sleep):
     if not NAME.fullmatch(name):
         raise DrillError("container name must start with fs-binlog-drill-")
 
+    # Every call after the start targets the container id, not the name. Another container
+    # could take the name during the drill.
     def sql(text):
-        return docker(["exec", "-i", name, "mariadb", "-N", "-B"], stdin=text)
+        return docker(["exec", "-i", container, "mariadb", "-N", "-B"], stdin=text)
 
     def shell(script, *params):
-        return docker(["exec", name, "sh", "-c", script, "sh", *params])
+        return docker(["exec", container, "sh", "-c", script, "sh", *params])
 
     container = None
     try:
@@ -136,7 +138,7 @@ def run_drill(docker, image, name, sleep=time.sleep):
         container = started
         for attempt in range(READY_TRIES):
             try:
-                docker(["exec", name, "healthcheck.sh", "--connect", "--innodb_initialized"])
+                docker(["exec", container, "healthcheck.sh", "--connect", "--innodb_initialized"])
                 break
             except DrillError:
                 if attempt == READY_TRIES - 1:
