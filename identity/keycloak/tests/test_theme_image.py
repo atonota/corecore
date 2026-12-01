@@ -45,6 +45,13 @@ class ThemeImageFileTest(unittest.TestCase):
                 continue
             self.assertTrue((repo_root / path).is_file(), f"{path} is not in this repository")
 
+    def test_readme_names_no_bulk_image_cleanup(self):
+        # Colima is shared: "image prune" deletes every dangling image of the context, also those
+        # of other projects. The README must show how to remove one image by its ID instead.
+        readme = (DIRECTORY / "README.md").read_text(encoding="utf-8")
+        self.assertNotRegex(readme, r"\b(image|system|builder) prune\b")
+        self.assertRegex(readme, r"docker --context colima-factory rmi <")
+
     def test_theme_build_stage_has_node_maven_and_jdk_21(self):
         header = re.search(r"FROM [^\n]+ AS theme-build", DOCKERFILE)
         self.assertIsNotNone(header)
