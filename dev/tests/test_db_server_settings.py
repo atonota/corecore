@@ -10,8 +10,8 @@ from pathlib import Path
 DEV = Path(__file__).resolve().parents[1]
 SETTINGS = DEV / "db_server_settings.json"
 SIZING = DEV / "worker_sizing.json"
-GIB = 1024 ** 3
-MIB = 1024 ** 2
+GIB = 1024**3
+MIB = 1024**2
 
 
 def load(name):
@@ -67,15 +67,13 @@ class ConnectionsTest(unittest.TestCase):
                 self.assertGreaterEqual(limit, workers)
 
     def test_margin_is_added(self):
-        group = {"max_gunicorn_workers": 4, "gunicorn_threads_per_worker": 2,
-                 "max_background_workers": 3}
+        group = {"max_gunicorn_workers": 4, "gunicorn_threads_per_worker": 2, "max_background_workers": 3}
         # 4 x 2 + 3 + 1 scheduler = 12 per bench.
         self.assertEqual(db.max_connections(group, benches=2, margin=0), 24)
         self.assertEqual(db.max_connections(group, benches=2, margin=30), 54)
 
     def test_bad_input_is_refused(self):
-        group = {"max_gunicorn_workers": 4, "gunicorn_threads_per_worker": 2,
-                 "max_background_workers": 3}
+        group = {"max_gunicorn_workers": 4, "gunicorn_threads_per_worker": 2, "max_background_workers": 3}
         for benches, margin in ((0, 10), (1, -1), (True, 10)):
             with self.subTest(benches=benches, margin=margin), self.assertRaises(ValueError):
                 db.max_connections(group, benches=benches, margin=margin)
@@ -114,25 +112,31 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(variables["innodb_buffer_pool_size"], str(10624 * MIB))
         sizing = json.loads(SIZING.read_text(encoding="utf-8"))["release_group"]
         margin = json.loads(SETTINGS.read_text(encoding="utf-8"))["connection_margin"]
-        self.assertEqual(variables["max_connections"],
-                         str(db.max_connections(sizing, benches=2, margin=margin)))
+        self.assertEqual(
+            variables["max_connections"], str(db.max_connections(sizing, benches=2, margin=margin))
+        )
         self.assertEqual(variables["tmp_table_size"], variables["max_heap_table_size"])
         self.assertEqual(out["database_server"]["audit_log_retention_days"], 365)
 
     def test_cli_prints_json(self):
-        result = subprocess.run(
-            [sys.executable, "-B", str(DEV / "db_server_settings.py"), "--ram-gib", "16",
-             "--benches", "1"],
-            capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        out = json.loads(result.stdout)
+        completed = subprocess.run(
+            [sys.executable, "-B", str(DEV / "db_server_settings.py"), "--ram-gib", "16", "--benches", "1"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        out = json.loads(completed.stdout)
         self.assertIn("innodb_buffer_pool_size", out["mariadb_system_variables"])
 
     def test_cli_refuses_too_small_ram(self):
-        result = subprocess.run(
+        completed = subprocess.run(
             [sys.executable, "-B", str(DEV / "db_server_settings.py"), "--ram-gib", "0.25"],
-            capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 2)
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 2)
 
 
 class FakeDocker:
@@ -153,7 +157,7 @@ class FakeDocker:
             return "mysql-bin.000002\t900\n"
         if "SHOW BINARY LOGS" in sql:
             return "mysql-bin.000001\t300\nmysql-bin.000002\t900\n"
-        if "CHECKSUM TABLE" in sql:
+        if drill.STATE_SQL in sql:
             rows = self.restored_rows if self.restored_rows is not None else 60
             return f"{rows}\t12345\n"
         if "head -c" in joined:
@@ -164,8 +168,8 @@ class FakeDocker:
 class DrillTest(unittest.TestCase):
     def test_container_is_isolated_and_always_removed(self):
         docker = FakeDocker()
-        result = drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t1")
-        self.assertEqual(result["status"], "pass")
+        outcome = drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t1")
+        self.assertEqual(outcome["status"], "pass")
         start = docker.calls[0]
         self.assertEqual(start[:2], ["run", "-d"])
         self.assertIn("--network=none", start)
@@ -190,14 +194,14 @@ class DrillTest(unittest.TestCase):
 
         def answer(args, stdin=None):
             out = original(args, stdin)
-            if stdin and "CHECKSUM TABLE" in stdin:
+            if stdin and drill.STATE_SQL in stdin:
                 seen.append(1)
                 if len(seen) > 1:
                     return "60\t99999\n"
             return out
 
-        result = drill.run_drill(answer, image="mariadb:test", name="fs-binlog-drill-t3")
-        self.assertEqual(result["status"], "fail")
+        outcome = drill.run_drill(answer, image="mariadb:test", name="fs-binlog-drill-t3")
+        self.assertEqual(outcome["status"], "fail")
         self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", "fs-binlog-drill-t3"])
 
     def test_failure_still_removes_the_container(self):
@@ -205,6 +209,13 @@ class DrillTest(unittest.TestCase):
         with self.assertRaises(drill.DrillError):
             drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t4")
         self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", "fs-binlog-drill-t4"])
+
+    def test_cleanup_error_does_not_hide_the_first_error(self):
+        def docker(args, stdin=None):
+            raise drill.DrillError(f"fake {args[0]} failure")
+
+        with self.assertRaisesRegex(drill.DrillError, "fake run failure"):
+            drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t5")
 
     def test_only_drill_container_names_are_accepted(self):
         with self.assertRaises(drill.DrillError):
