@@ -22,7 +22,7 @@ Aşağıdaki bölümler bugünkü durumu anlatır. Kalan test açığı her böl
 ## G-43: Oturum ve parola kuralları
 
 Yeni dosya `apps/platform_core/platform_core/identity/tests/test_session_boundary_contract.py` yolundadır.
-Üç test gerçek Frappe istek yolunu kullanır. Kimlik sağlayıcının yanıtı testte taklit edilir.
+Dört test gerçek Frappe istek yolunu kullanır. Kimlik sağlayıcının yanıtı testte taklit edilir.
 
 - Oturum, 3599 saniye boşta kalınca açık kalır.
 - Oturum, tam 3600 saniye boşta kalınca sona erer.

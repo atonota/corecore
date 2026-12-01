@@ -8,6 +8,25 @@ G-43, G-53 ve G-62 açık kalır.
 Görev panosunda üç gereksinimin durumu `in-progress` değerindedir.
 Bu değer, işin sürdüğünü belirtir.
 
+## Tespitlerin kaynak sürümü
+
+Bu belgenin ilk tespitleri eski kaynağa aittir. Eski kaynak `karacaismail/frappesetup` deposudur.
+Öteki devir belgesi tespitin dalını `pc/p1-identity-tests-roles` olarak yazar.
+Aynı belge commit kodunu `2c3ddc46` olarak yazar.
+İlk doğrulama 24 Kasım 2026 Salı günü yapıldı.
+
+O kaynakta dört şey yoktu:
+
+- Frappe parola ve başarısız giriş ayarlarını kuran kod,
+- `session_expiry` dışındaki ayarların yazımı,
+- `Tenant Admin` rolü,
+- sınırlı rol yönetimi uçları.
+
+Bu depoda dördü de vardır. Durum 1 Aralık 2026 Salı günü kaynaktan okundu.
+Okunan dal `pc/aja1618-identity-tests` dalıdır. Dal başı `02532edc` commit'idir.
+Aşağıdaki bölümler bugünkü durumu anlatır. Kalan test açığı her bölümde ayrı başlıktadır.
+Bu düzeltme AJA-5120 işinde yapıldı.
+
 ## Mevcut testler
 
 HTTP, tarayıcı ile sunucu arasındaki istek biçimidir.
@@ -30,23 +49,35 @@ Bu testler gerçek Keycloak sunucusuyla giriş yapıldığını kanıtlamaz.
 Oturum sınırı testleri yeni `test_session_boundary_contract.py` dosyasındadır.
 Dosya `apps/platform_core/platform_core/identity/tests/` klasöründedir.
 
+Dosyada dört test vardır:
+
 - Kullanıcı 3599 saniye boşta kalınca oturum açık kalır.
+- Etkinlik kaydı yokken de oturum 3599 saniyede açık kalır.
 - Kullanıcı tam 3600 saniye boşta kalınca oturum silinir.
 - Ek yetki başlığı, süresi dolan oturumu uzatamaz.
 
-Bu üç test AJA-167 doğrulamasında yeniden çalıştı ve geçti.
+Etkinlik kaydı, son gerçek isteğin Redis'teki zamanıdır.
+İlk teslimde dosyada üç test vardı. Üç test AJA-167 doğrulamasında çalıştı ve geçti.
+Dördüncü test AJA-5078 işinde eklendi.
+Dört test 1 Aralık 2026 Salı günü yerel test ortamında geçti.
 Önceki sonuçların ayrıntıları [önceki devir belgesindedir](identity-role-test-gaps.md).
 
 ## G-43: Parola ve başarısız giriş ayarları
 
-`session_policy.py`, yalnız `session_expiry` ayarını yazar.
-Dosya `apps/platform_core/platform_core/identity/` klasöründedir.
+`session_policy.py` dosyası `apps/platform_core/platform_core/identity/` klasöründedir.
+Dosyadaki `SYSTEM_SETTINGS` sözlüğü dokuz ayar yazar.
+Bu ayarlar `session_expiry` ayarı ve aşağıdaki tablodaki sekiz ayardır.
 O-25 kararı, boşta kalan oturum için bir saat sınırı belirler.
 Gereksinim metnindeki eski `12:00` değeri bu testin beklentisi değildir.
 
-Frappe parola ayarlarını uygulayan kurulum kodu yoktur.
-Başarısız giriş ayarlarını uygulayan kurulum kodu da yoktur.
-Parolayla girişin reddedilmesi, bu ayarların uygulandığını kanıtlamaz.
+Eski kaynakta Frappe parola ayarlarını uygulayan kurulum kodu yoktu.
+Eski kaynakta başarısız giriş ayarlarını uygulayan kurulum kodu da yoktu.
+Bu depoda ayarları aynı dosyadaki `apply` işlevi kurar.
+`hooks.py` bu işlevi kurulumdan ve her güncellemeden sonra çağırır.
+İşlev zayıf değeri değiştirir. İşlev daha sıkı değeri korur.
+Bu kural `docs/decisions/0021-g43-settings-floor.md` belgesindedir.
+Ayarların testi `identity/tests/test_password_session_settings.py` dosyasındadır.
+Parolayla girişin reddedilmesi tek başına bu ayarları kanıtlamaz. Kanıt bu test dosyasıdır.
 
 G-43 kaydı şu değerleri ister:
 
@@ -62,65 +93,82 @@ G-43 kaydı şu değerleri ister:
 | `document_share_key_expiry` | `7` |
 
 Tablo, gereksinimdeki ham ayar değerlerini korur.
-Bu görev ayarları değiştirmez.
+`SYSTEM_SETTINGS` sözlüğündeki değerler bu tabloyla aynıdır.
+Bu PR ayarları değiştirmez.
 Frappe parola kuralları yönetici ve acil erişim hesapları içindir.
 
-Sonraki işte A Takımı PO, ayarların uygulanmasını ayrı göreve vermelidir.
-Geliştirici, kurulu Frappe sürümünde alanları ve birimlerini doğrulamalıdır.
-Geliştirici kurulum davranışını ve tekrar çalıştırma sonucunu test etmelidir.
-QA, parola reddini ve başarısız giriş sınırını ayrı denemelidir.
-QA, parola sıfırlanınca oturumların kapanmasını da denemelidir.
-Keycloak oturumlarıyla gerçek uyum ayrıca doğrulanmalıdır.
+Ayarların kurulumu yeniden planlanmaz. Kurulum bu depoda vardır.
+
+### G-43 için kalan test açığı
+
+- Gerçek Keycloak giriş denemeleri bu teslimde çalıştırılmadı.
+- Acil yönetici hesabının parola kuralları bu teslimde sınanmadı.
+- Parola sıfırlanınca oturumların kapanması bu teslimde gerçek girişle denenmedi.
+- Bu belge G-43 için kapanış kararı vermez. Kararı PO verir.
 
 ## G-53: Kiracı yöneticisinin sınırları
 
 Kiracı, platformu kullanan ayrı müşteri kuruluşudur.
-`Tenant Admin`, planlanan kiracı yöneticisi rolünün adıdır.
-Bu rol kaynakta yoktur.
-`apps/platform_core/platform_core/fixtures/role.json` yalnız `PLT AI Manager` rolünü içerir.
+`Tenant Admin`, kiracı yöneticisi rolünün adıdır.
+Eski kaynakta bu rol yoktu. Bu depoda rol vardır.
+Rolün kaydı `apps/platform_core/platform_core/setup/role.json` dosyasındadır.
+Rolün kuralları `apps/platform_core/platform_core/access/tenant_admin.py` dosyasındadır.
+`fixtures/role.json` dosyası yalnız `PLT AI Manager` rolünü içerir. Bu durum değişmedi.
 
-Mevcut ret testleri `Website User` türündeki uygulama kullanıcısını sınar.
+Yönetim ekranının kuralı `config/desk_policy.py` dosyasındadır.
+Bu dosya yönetim ekranını yalnız platform işletmecisine açar.
+Dosya yönetim bildirimlerini kapatır ve `/panel` sayfasını başlangıç sayfası yapar.
+Dosyanın testi `platform_core/tests/test_desk_policy.py` dosyasındadır.
+Rolün testleri `access/tests/test_tenant_admin.py` dosyasındadır.
+Rol testleri `access/tests/test_role_tenant_admin.py` dosyasında da vardır.
+
+Bu PR'ın ret testleri `Website User` türündeki uygulama kullanıcısını sınar.
 Bu testler kiracı yöneticisinin bütün sınırlarını kanıtlamaz.
 Test, `/panel` yönlendirmesini sınar. Panelin içeriğini sınamaz.
 
-G-53 için şu parçalar eksiktir:
+Rolün kuralları yeniden planlanmaz. Kurallar bu depoda vardır.
 
-- Kiracı yöneticisinin izin verilen işleri tanımlanmalıdır.
-- `System Manager` rolünün yalnız platform işletmecisinde kaldığı doğrulanmalıdır.
-- `System Settings`, `Social Login Key` ve `Email Account` kayıtları korunmalıdır.
-- Yönetim ekranına erişim kuralları kiracı yöneticisi için uygulanmalıdır.
-- Başlangıç ekranı ve yönetim bildirimleri gereksinime göre ayarlanmalıdır.
+### G-53 için kalan test açığı
 
-Sonraki işte A Takımı PO, bu parçaları ayrı kabul ölçütleriyle vermelidir.
-Geliştirici izinli yönetim işlemlerini ve korunan kayıtların reddini birlikte test etmelidir.
-QA, kiracı yöneticisini ve platform işletmecisini ayrı hesaplarla denemelidir.
+- Korunan bütün ayarlar `Tenant Admin` kullanıcısıyla tek tek doğrulanmadı.
+- Bu PR'ın ret testleri `Tenant Admin` kullanıcısıyla yinelenmedi.
+- Kiracı yöneticisi ve platform işletmecisi bu teslimde ayrı hesaplarla denenmedi.
+- Arayüz gerektiren bölüm bu deponun dışındadır. O bölüm `atonota-web` deposundadır.
+- Bu belge G-53 için kapanış kararı vermez. Kararı PO verir.
 
 ## G-62: Rol ve yetki yönetimi
 
 API ucu, programın sunucuya işlem isteği gönderdiği adrestir.
-`platform_core`, rol yönetimi için gereken sınırlı uçları sunmaz.
-Rol, Role Profile ve DocPerm yönetimi bu nedenle açık kalır.
 Role Profile, birlikte verilen rol grubudur. DocPerm, kayıt türünün izin tanımıdır.
+Eski kaynakta `platform_core` sınırlı rol yönetimi uçlarını sunmuyordu.
+Bu depoda uçlar vardır. Uçlar `apps/platform_core/platform_core/api/access.py` dosyasındadır:
 
-G-62 için sonraki iş şu parçaları kapsamalıdır:
+- `list_role_permissions` bir kayıt türünün izin satırlarını listeler.
+- `set_role_permission` bir role izin satırı verir ya da satırı değiştirir.
+- `remove_role_permission` bir rolün izin satırını kaldırır.
+- `list_permission_logs` izin değişikliklerinin günlüğünü listeler.
 
-1. Geliştirici yalnız uygulamaya ait özel rollerin yönetimini açmalıdır.
-2. Geliştirici rol gruplarını ve kayıt izinlerini sınırlı uçlarla yönetmelidir.
-3. Geliştirici kullanıcı izinleri ve erişim kuralları için yönetim kapsamını tamamlamalıdır.
-4. Geliştirici standart rolleri ve işletmeci hesaplarını değişiklikten korumalıdır.
-5. Geliştirici her değişikliği `Permission Log` adlı izin günlüğüne yazmalıdır.
+Aynı dosyadaki `explain_permission` ucu izin sonucunu açıklar. Bu uç rol yönetimi sağlamaz.
+Uçları `System Manager` ve `Tenant Admin` rolleri kullanır.
+Kural `tenant_admin.py` dosyasındaki `require_manager` işlevidir.
+Aynı dosya standart rolleri ve işletmeci hesaplarını değişiklikten korur.
+İzin günlüğünün kodu `access/permission_log.py` dosyasındadır.
 
-`apps/platform_core/platform_core/api/access.py` içinde `explain_permission` ucu vardır.
-Bu uç, izin sonucunu açıklar. Rol yönetimi sağlamaz.
-İzin günlüğünü gösteren ekran ayrıca değerlendirilmelidir.
+İzinli rol yönetiminin testleri `access/tests/test_tenant_admin.py` dosyasındadır.
+Günlük testleri `access/tests/test_permission_log.py` dosyasındadır.
+Rol yönetimi yeniden planlanmaz. Rol yönetimi bu depoda kuruludur.
 
-A Takımı PO, izin verilen işlemleri uygulamadan önce açıkça tanımlamalıdır.
-QA hem izinli işlemi hem yetkisiz isteğin reddini sınamalıdır.
-QA, ret sonrasında kayıtların değişmediğini doğrulamalıdır.
-QA, işletmeci hesabına yetki yükseltme girişimini de sınamalıdır.
+### G-62 için kalan test açığı
 
-## Doğrulama ve sonraki adım
+- Bu PR'ın testleri yalnız reddi sınar. İzinli yolu yukarıdaki iki dosya sınar.
+- GitHub CI bu Frappe testlerini koşmaz. Testler yerel test ortamında koşar.
+- Rol yönetimi gerçek Keycloak girişiyle ve tarayıcıyla denenmedi.
+- İzin günlüğünü gösteren ekran bu deponun dışındadır.
+- Bu belge G-62 için kapanış kararı vermez. Kararı PO verir.
 
+## İlk doğrulama ve sonraki adım
+
+Bu bölüm eski kaynaktaki ilk teslimin sonucudur.
 Doğrulama 24 Kasım 2026 Salı günü yapıldı. Yeni testler yerel test sitesinde geçti.
 Ortam `fs-dev-ortam-7167` adlı ayrı Colima projesidir. Çalışan başka ortama dokunulmadı.
 Test verileri uydurmadır. Zamanlanmış iş kurulmadı.
@@ -128,7 +176,7 @@ Test verileri uydurmadır. Zamanlanmış iş kurulmadı.
 | Kontrol | Sonuç |
 | --- | --- |
 | `platform_core.identity.tests.test_login_policy` | `pass`. 12 test çalıştı. |
-| `platform_core.identity.tests.test_session_boundary_contract` | `pass`. Üç test çalıştı. |
+| `platform_core.identity.tests.test_session_boundary_contract` | `pass`. O gün üç test çalıştı. |
 | `platform_core.access.tests.test_identity_role_denials` | `pass`. Yedi test çalıştı. |
 | Dalın değiştirdiği üç Python dosyasında Ruff | `pass`. Kod ve biçim denetimi geçti. |
 | Dal kapıları ve Playwright | `not_run`. Görev bu kapıları kapsam dışında bıraktı. |
@@ -156,6 +204,9 @@ platform_core.identity.tests.test_login_policy
 platform_core.identity.tests.test_session_boundary_contract
 platform_core.access.tests.test_identity_role_denials
 ```
+
+Bugünkü dört oturum testinin sonucu [öteki devir belgesindedir](identity-role-test-gaps.md).
+Sonuç o belgede "1 Aralık 2026 Salı günü yerel kontrol sonuçları" bölümündedir.
 
 QA incelemesi AJA-75, dal incelemesi AJA-76 görevindedir.
 Bu görev canlı sunucuya ve canlı veriye dokunmaz.

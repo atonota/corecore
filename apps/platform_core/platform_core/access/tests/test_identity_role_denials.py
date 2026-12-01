@@ -1,7 +1,8 @@
 """G-53/G-62/G-121 denial coverage through Frappe's real request dispatcher.
 
-These tests cover existing Website User and operator boundaries. They do not claim
-that the unimplemented Tenant Admin role-management API is complete.
+These tests cover existing Website User and operator boundaries. They cover refusals only.
+The Tenant Admin role-management API exists (`platform_core/api/access.py`). Its allowed
+paths are tested in `test_tenant_admin.py` and `test_permission_log.py`, not here.
 """
 
 import json
