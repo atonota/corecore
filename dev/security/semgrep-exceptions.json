@@ -6,6 +6,8 @@
     "apps/press_tr/press_tr/api/auth.py",
     "apps/press_tr/press_tr/api/identity.py",
     "apps/press_tr/press_tr/api/maintenance.py",
+    "apps/press_tr/press_tr/api/team.py",
+    "apps/press_tr/press_tr/api/trial.py",
     "apps/press_tr/press_tr/hooks.py",
     "apps/press_tr/press_tr/press_identity/accounts.py",
     "apps/press_tr/press_tr/press_identity/anonymization.py",
@@ -32,8 +34,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "a6e08a3a47dba091d5465c3b12007ae88cab9a14393b41e42ed6165bcc4f558d",
-  "reviewNote": "Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved. On 30 November 2026 (AJA-4020, from AJA-4009 and AJA-1587) the root layout came back. PR #153 had reverted PR #9 and put the old top-level folder prefix back in the scope and in every path. This PR reverts that revert: the scope is \".\" again and no path carries the prefix. The reviewed files did not change since AJA-3675, so the digest is the same value ee243185 and all findings stay approved. Digest refreshed on 30 November 2026 (AJA-4063, PR #74, G-79). Of the reviewed files only press_identity/request_policy.py changed. It gained the CUSTOMER_METHODS tuple with press_tr.api.trial.start and press_tr.api.team.invite next to the account deletion method, and before_request now adds these routes to ALLOWED_PATHS. request_policy.py carries no reviewed finding, so no finding line and no permission check of a reviewed finding changed.",
+  "sha256": "77e713942b35c2c2f365aa88a603030e0474e843df806bd40b5e5f32348cd3fb",
+  "reviewNote": "On 1 December 2026 (AJA-4658) the two invitation and trial endpoints api/team.py:18 and api/trial.py:10 were reviewed and approved. Each calls team_admin(), which checks human identity, CSRF, the allowed form fields and team owner or admin role. Digest refreshed. Digest refreshed on 30 November 2026 (AJA-3675) after main was merged into the root layout. Of the reviewed files only hooks.py changed (AJA-3453, G-10). after_install and after_migrate now also run press_tr.invoice_schema.sync_invoice_fields, and Invoice validate runs press_tr.exchange_rates.set_invoice_rate. No finding line and no permission check changed, and all findings stay approved. On 30 November 2026 (AJA-4020, from AJA-4009 and AJA-1587) the root layout came back. PR #153 had reverted PR #9 and put the old top-level folder prefix back in the scope and in every path. This PR reverts that revert: the scope is \".\" again and no path carries the prefix. The reviewed files did not change since AJA-3675, so the digest is the same value ee243185 and all findings stay approved. Digest refreshed on 30 November 2026 (AJA-4063, PR #74, G-79). Of the reviewed files only press_identity/request_policy.py changed. It gained the CUSTOMER_METHODS tuple with press_tr.api.trial.start and press_tr.api.team.invite next to the account deletion method, and before_request now adds these routes to ALLOWED_PATHS. request_policy.py carries no reviewed finding, so no finding line and no permission check of a reviewed finding changed.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -160,6 +162,18 @@
       "path": "apps/press_tr/press_tr/api/account.py",
       "line": 63,
       "reason": "Desk-only reviewer step after an approved recovery (AJA-420). It requires a browser session without token or impersonation, checks CSRF and rejects extra fields. The caller must hold the Recovery Reviewer role itself, so Administrator and a System Manager without the role are refused before any record is read (AJA-1139). The caller also needs write permission on PTR Recovery Review and must not be the account owner. Only an Approved or Removal Failed record reaches identity-sync, under a row lock."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/team.py",
+      "line": 18,
+      "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the listed form fields. It then requires the team owner or an admin. The call only previews an invitation. No application record is read or written here."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/trial.py",
+      "line": 10,
+      "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the product field. It then requires the team owner or an admin. Disposable e-mail is rejected and only a published Product Trial is used. The request is created for the caller's own team."
     },
     {
       "rule": "frappe-ignore-permissions",
