@@ -277,6 +277,19 @@ class DrillTest(unittest.TestCase):
         removals = [c for c in docker.calls if c[0] == "rm"]
         self.assertEqual(removals, [["rm", "-f", "-v", CONTAINER_ID]])
 
+    def test_replay_does_not_hide_a_binlog_reader_failure(self):
+        # In "reader | mariadb" only the last exit code counts, so a reader error could pass.
+        script = drill.REPLAY_SCRIPT
+        self.assertNotIn("|", script)
+        reader = script.index("mariadb-binlog")
+        self.assertIn("&&", script[reader:])
+        self.assertIn("mariadb <", script[reader:])
+
+    def test_handoff_commands_run_from_the_repository_root(self):
+        handoff = (DEV.parent / "docs" / "handoff" / "g55-db-server.md").read_text(encoding="utf-8")
+        self.assertNotIn("backend/dev/", handoff)
+        self.assertIn("python3 -I dev/binlog_drill.py", handoff)
+
     def test_sequence_tables_name_the_drill_database(self):
         # The client starts without a default database, so bare seq_1_to_N does not resolve.
         for text in (drill.SETUP_SQL, drill.LAST_HOUR_SQL):
