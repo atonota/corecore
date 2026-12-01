@@ -58,6 +58,12 @@ msgstr "Adres kaydının 1. izin düzeyi başka bir role verilmiş."
 msgid "Address permission level one is already used by another field."
 msgstr "Adres kaydının 1. izin düzeyini başka bir alan kullanıyor."
 
+msgid "Address level 0 read and write permission is missing for: {0}. Installation does not widen level 0 permissions. These roles cannot edit the identity number until an administrator grants level 0 write permission on Address."
+msgstr "Şu rollerin adres kaydında 0. düzey okuma ve yazma izni eksik: {0}. Kurulum 0. düzey izinleri genişletmez. Yönetici adres kaydında 0. düzey yazma iznini verene kadar bu roller kimlik numarasını düzenleyemez."
+
+msgid "Turkish localization: identity field permission"
+msgstr "Türkiye yerelleştirmesi: kimlik alanı izni"
+
 msgid "Source URL"
 msgstr "Kaynak adresi"
 

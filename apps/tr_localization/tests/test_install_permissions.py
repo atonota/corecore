@@ -14,6 +14,7 @@ class AddressPermissionTest(FrappeFixture):
             Document(role="Sales User", permlevel=0, read=1, write=1, if_owner=0),
             Document(role="System Manager", permlevel=0, read=1, write=1, if_owner=0),
         ]
+        self.frappe.log_error = Mock()
         self.frappe.get_meta = Mock(return_value=SimpleNamespace(permissions=self.permissions, fields=[]))
         self.fields = Mock()
 
@@ -69,6 +70,26 @@ class AddressPermissionTest(FrappeFixture):
             self.permissions[0], Document(role="Sales User", permlevel=0, read=1, write=1, if_owner=0)
         )
         self.assertTrue(all(call.args[0] == "Custom DocPerm" for call in self.frappe.get_doc.call_args_list))
+
+    def test_read_only_level_zero_is_kept_and_reported(self):
+        restricted = self.permissions[1]
+        restricted.write = 0
+        restricted.save = Mock()
+        module = self.load("install")
+        module.install_address_fields()
+        module.install_address_fields()
+        self.assertEqual((restricted.read, restricted.write), (1, 0))
+        accounts = next(p for p in self.permissions if p.role == "Accounts Manager" and p.permlevel == 0)
+        self.assertEqual((accounts.read, accounts.write), (1, 0))
+        reported = " ".join(str(call) for call in self.frappe.log_error.call_args_list)
+        self.assertIn("System Manager", reported)
+        self.assertIn("Accounts Manager", reported)
+        self.assertIn("level 0", reported)
+
+    def test_writable_level_zero_is_not_reported(self):
+        self.permissions.append(Document(role="Accounts Manager", permlevel=0, read=1, write=1, if_owner=0))
+        self.load("install").install_address_fields()
+        self.frappe.log_error.assert_not_called()
 
     def test_owner_only_grant_is_preserved_while_unconditional_grant_is_added(self):
         owned = Document(role="Accounts Manager", permlevel=1, read=1, write=0, if_owner=1)

@@ -68,18 +68,32 @@ def install_identity_permissions() -> None:
     permissions = meta.permissions
     if any(p.permlevel == 1 and p.role not in roles and (p.read or p.write) for p in permissions):
         frappe.throw(_("Address permission level one is already granted to another role."))
+    missing = []
     for role in roles:
         # Frappe requires the same role at level zero before allowing level one.
-        for level in (0, 1):
-            if not any(p.role == role and p.permlevel == level and not p.if_owner for p in permissions):
-                add_permission("Address", role, permlevel=level)
-            permission = frappe.get_doc(
-                "Custom DocPerm", {"parent": "Address", "role": role, "permlevel": level, "if_owner": 0}
-            )
-            if not permission.read or not permission.write:
-                permission.read = 1
-                permission.write = 1
-                permission.save()
+        # An existing level zero rule is the administrator's decision and is never widened.
+        if not any(p.role == role and p.permlevel == 0 and not p.if_owner for p in permissions):
+            add_permission("Address", role, permlevel=0)
+        general = frappe.get_doc(
+            "Custom DocPerm", {"parent": "Address", "role": role, "permlevel": 0, "if_owner": 0}
+        )
+        if not general.read or not general.write:
+            missing.append(role)
+        if not any(p.role == role and p.permlevel == 1 and not p.if_owner for p in permissions):
+            add_permission("Address", role, permlevel=1)
+        identity = frappe.get_doc(
+            "Custom DocPerm", {"parent": "Address", "role": role, "permlevel": 1, "if_owner": 0}
+        )
+        if not identity.read or not identity.write:
+            identity.read = 1
+            identity.write = 1
+            identity.save()
+    if missing:
+        message = _(
+            "Address level 0 read and write permission is missing for: {0}. Installation does not widen level 0 permissions. These roles cannot edit the identity number until an administrator grants level 0 write permission on Address."  # noqa: E501
+        ).format(", ".join(missing))
+        frappe.log_error(title=_("Turkish localization: identity field permission"), message=message)
+        print(message)
 
 
 def after_migrate() -> None:

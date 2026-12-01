@@ -1,5 +1,7 @@
 """Run with bench run-tests only on a disposable site, after installing the app."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.model import get_permitted_fields
 from frappe.tests import IntegrationTestCase
@@ -59,6 +61,8 @@ class TestTurkeyInstallation(IntegrationTestCase):
         self.assertEqual(fmt_money(-1234.50, precision=2, currency="TRY"), "₺ -1.234,50")
 
     def test_address_data_is_used_by_native_document(self):
+        # The district check runs only after the operator marks the catalogue as reviewed.
+        self.enterContext(patch.dict(frappe.local.conf, {"trl_address_catalogue_ready": True}))
         frappe.get_doc(
             {
                 "doctype": "TRL District",
