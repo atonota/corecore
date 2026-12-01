@@ -1,0 +1,164 @@
+{
+ "doctype": "DocType",
+ "description": "One card payment through iyzico. The name is the iyzico conversationId.",
+ "name": "PTR Iyzico Payment Record",
+ "module": "Press Billing",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 1,
+ "field_order": [
+  "team",
+  "idempotency_key",
+  "amount",
+  "currency",
+  "status",
+  "token",
+  "payment_page_url",
+  "form_claim",
+  "form_claim_until",
+  "payment_id",
+  "transaction_amount",
+  "transaction_fee",
+  "transaction_net",
+  "exchange_rate",
+  "amount_paid"
+ ],
+ "fields": [
+  {
+   "fieldname": "team",
+   "label": "Team",
+   "fieldtype": "Link",
+   "description": "Team that pays.",
+   "read_only": 1,
+   "options": "Team",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "idempotency_key",
+   "label": "Idempotency Key",
+   "fieldtype": "Data",
+   "description": "Idempotency-Key of the checkout request. Unique together with the team.",
+   "read_only": 1,
+   "reqd": 1,
+   "length": 36
+  },
+  {
+   "fieldname": "amount",
+   "label": "Amount",
+   "fieldtype": "Currency",
+   "description": "Amount requested at checkout.",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "currency",
+   "label": "Currency",
+   "fieldtype": "Data",
+   "description": "Currency of the payment. Only TRY is used.",
+   "read_only": 1,
+   "reqd": 1,
+   "default": "TRY",
+   "length": 3
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "description": "Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match.",
+   "read_only": 1,
+   "options": "Pending\nSUCCESS\nFailed\nReview",
+   "reqd": 1,
+   "default": "Pending",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "token",
+   "label": "Token",
+   "fieldtype": "Data",
+   "description": "Checkout form token from iyzico. One payment record has one token.",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "payment_page_url",
+   "label": "Payment Page URL",
+   "fieldtype": "Data",
+   "description": "iyzico payment page of this checkout form.",
+   "read_only": 1,
+   "options": "URL"
+  },
+  {
+   "fieldname": "form_claim",
+   "label": "Form Claim",
+   "fieldtype": "Data",
+   "description": "Random value of the one request that may ask iyzico for the checkout form now.",
+   "read_only": 1,
+   "hidden": 1,
+   "length": 32
+  },
+  {
+   "fieldname": "form_claim_until",
+   "label": "Form Claim Until",
+   "fieldtype": "Datetime",
+   "description": "The form claim ends at this time. A request that died does not block the form longer.",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "payment_id",
+   "label": "Payment ID",
+   "fieldtype": "Data",
+   "description": "iyzico payment identifier after a successful payment.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "transaction_amount",
+   "label": "Transaction Amount",
+   "fieldtype": "Currency",
+   "description": "SA-11: amount of the charge, written once.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "transaction_fee",
+   "label": "Transaction Fee",
+   "fieldtype": "Currency",
+   "description": "SA-11: iyzico commission of the charge, written once.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "transaction_net",
+   "label": "Transaction Net",
+   "fieldtype": "Currency",
+   "description": "SA-11: amount after the iyzico commission, written once.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "exchange_rate",
+   "label": "Exchange Rate",
+   "fieldtype": "Float",
+   "description": "SA-11: rate to TRY, written once. It is 1 for TRY.",
+   "read_only": 1,
+   "precision": "4"
+  },
+  {
+   "fieldname": "amount_paid",
+   "label": "Amount Paid",
+   "fieldtype": "Currency",
+   "description": "SA-11: amount iyzico reports as paid, written once.",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ]
+}

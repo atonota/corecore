@@ -2834,7 +2834,7 @@
     "rule": "B105",
     "file": "apps/press_tr/tests/deletion_fixture.py",
     "code": "\"press_service_client_secret\": \"press-test-fixture\",",
-    "statementSha256": "6ed5d4d20fd86dfff717da06c0895dee6a29d5849b679e1c947740d0dff11af9",
+    "statementSha256": "87d9a75fe40efa9370a454c01105b367831f94d81711e56d0a876d5b47890ae4",
     "reason": "The deletion fixture contains only a synthetic service credential.",
     "owner": "press-tr",
     "ignoreUntil": "2027-02-22"
@@ -3603,6 +3603,24 @@
     "reason": "Runs the repository's dev/bin/compose with an argument list and no host shell, on local .localhost sites only. In the tenant-web container, sh -c runs constant scripts; the pattern-checked site name, the random token and the backup file names reach them as positional parameters. Passwords stay in the container environment.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_source_ledger.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import only; the single subprocess call in this test is reviewed separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-25"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_source_ledger.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "c62b47cc251ca0d7c33fe3d48bf441ddc7e493f2e6330001121c7da37653a636",
+    "reason": "Runs the repository's fixed check-source-ledger script with the current interpreter and a test-owned ledger path, without a shell.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-25"
   },
   {
     "rule": "B404",
@@ -4565,6 +4583,42 @@
     "statementSha256": "9639e81550677593215e9ef312463426799bad0c59e154e02dc240457c4c7f4d",
     "reason": "The gate test runs Git in a temporary repository with separate arguments and no shell.",
     "owner": "comment-language-gate",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_iyzico_webhook.py",
+    "code": "\"iyzico_secret_key\": \"sandbox-fake-secret-key\",",
+    "statementSha256": "684ddba7777f44481b22c6af55a5557f5f12e3e42c9331804d5fce5276a44097",
+    "reason": "Fake iyzico sandbox key of the in-memory test. It is not an iyzico key.",
+    "owner": "press-tr-odeme",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_iyzico_webhook.py",
+    "code": "wrong = sign(body, secret=\"not-the-secret\")",
+    "statementSha256": "ab2035b4bb16034b6abe80dce3bc155b92ff3d05a6faee958c365f4a4b5bb084",
+    "reason": "A wrong fake secret that the signature test must refuse. It is not an iyzico key.",
+    "owner": "press-tr-odeme",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_shared_design_tokens.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the two fixed design token check scripts.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_shared_design_tokens.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "2968bba17979c30bd17c8b5b39c023a83da17b60a2c78b4dd18c6897725a732f",
+    "reason": "Fixed argument lists: the node executable with a repository script, or git inside a temporary fixture repository. No shell, no user input.",
+    "owner": "kimlik-tema",
     "ignoreUntil": "2027-02-22"
   }
 ]
