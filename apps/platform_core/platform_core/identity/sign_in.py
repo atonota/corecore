@@ -71,12 +71,18 @@ def build_login_url(
 	force_login: bool = False,
 	acr_values: str | None = None,
 	max_age: int | None = None,
+	provider: str | None = None,
+	link_subject: str | None = None,
 ) -> dict:
 	"""Builds the Keycloak authorize address and binds the attempt to this browser.
 
 	`force_login` adds `prompt=login`: Keycloak asks for the credentials even with an open session (O-25).
 	`acr_values` asks for a level of authentication, `max_age=0` for a sign-in made during this attempt
 	(G-163). Both are stored with the attempt and checked in the callback.
+	`provider` is an alias the caller has checked against the open platforms (AJA-473).
+	Without `link_subject` it adds `kc_idp_hint`: the browser goes straight to the platform.
+	With `link_subject` it adds `kc_action=idp_link:<provider>`: Keycloak links the platform to the
+	signed-in person. The callback accepts only an ID token of that same subject.
 	"""
 	guard_guest_request()
 	if redirect_to and not helpers.is_safe_redirect(redirect_to):
@@ -106,9 +112,15 @@ def build_login_url(
 			"force_login": bool(force_login),
 			"acr_values": acr_values or "",
 			"max_age": max_age,
+			"link_subject": link_subject or "",
 			"started_at": int(time.time()),
 		},
 	)
+	extra = {}
+	if provider and link_subject:
+		extra["kc_action"] = f"idp_link:{provider}"
+	elif provider:
+		extra["kc_idp_hint"] = provider
 	frappe.local.cookie_manager.set_cookie(
 		_cookie_name(), browser_token, max_age=STATE_TTL, httponly=True, samesite="Lax"
 	)
@@ -124,6 +136,7 @@ def build_login_url(
 			prompt="login" if force_login else None,
 			acr_values=acr_values,
 			max_age=max_age,
+			extra=extra,
 		),
 		"brand_name": settings.brand_name,
 		"label": _("Sign in with {0}", context="platform_core.identity").format(settings.brand_name),
@@ -213,7 +226,20 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 			503, _("The identity provider keys are not available.", context="platform_core.identity")
 		) from error
 
+	if record.get("link_subject") and not hmac.compare_digest(
+		str(claims.get("sub", "")), record["link_subject"]
+	):
+		# AJA-473: a link attempt is finished by the person who started it, or by no one.
+		raise SignInRefusedError(
+			403,
+			_("This account link was finished by a different person.", context="platform_core.identity"),
+		)
 	user = resolve_user(settings.issuer, claims)
+	if record.get("link_subject") and frappe.session.user == user:
+		# AJA-473: the link is done and the panel session of the same person stays open. No new session.
+		frappe.db.commit()
+		frappe.local.cookie_manager.delete_cookie(_cookie_name())
+		return record.get("redirect_to") or settings.panel_url
 	needs_admin = is_admin(user)
 	decision = session_policy.check_fresh_authentication(user, claims, record)
 	if record.get("max_age") == 0 and not session_policy.fresh_for_attempt(claims, record):

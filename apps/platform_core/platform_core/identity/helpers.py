@@ -131,7 +131,9 @@ def authorize_url(
 	prompt: str | None = None,
 	acr_values: str | None = None,
 	max_age: int | None = None,
+	extra: dict[str, str] | None = None,
 ) -> str:
+	"""`extra` carries Keycloak's own parameters, such as `kc_idp_hint` and `kc_action` (AJA-473)."""
 	params = {
 		"client_id": client_id,
 		"redirect_uri": redirect_uri,
@@ -148,6 +150,7 @@ def authorize_url(
 		params["max_age"] = str(max_age)
 	if acr_values:
 		params["acr_values"] = acr_values
+	params.update(extra or {})
 	return realm_url(public_url, realm) + "/protocol/openid-connect/auth?" + urlencode(params)
 
 
