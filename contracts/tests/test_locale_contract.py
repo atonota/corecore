@@ -14,6 +14,7 @@ Run: python3 -I -m unittest discover -s contracts/tests -v
 
 from __future__ import annotations
 
+import ast
 import csv
 import json
 import re
@@ -34,6 +35,7 @@ KEYCLOAK_THEME = ROOT / "identity" / "keycloak" / "themes" / "atonota"
 SURFACES = {"backend", "keycloak", "ui"}
 KEYCLOAK_THEME_TYPES = {"login", "account", "email"}
 TAX_ID_RESULTS = {"valid", "invalid", "unavailable"}
+PROCESS_MODULES = {"subprocess", "os", "pty", "multiprocessing"}
 LANGUAGE = re.compile(r"^[a-z]{2}$")
 LOCALE = re.compile(r"^[a-z]{2}(-[A-Z]{2})?$")
 CRITICAL_KEY = re.compile(r"^[a-z]+(\.[a-z_]+)+$")
@@ -182,6 +184,19 @@ class CriticalMessagesTest(unittest.TestCase):
                     locked_text = texts.get(place["message_key"], "")
                     self.assertTrue(locked_text)
                     self.assertEqual(locked_text, texts.get(failed[place["theme"]], ""))
+
+    def test_contract_tests_start_no_process(self):
+        # The contract tests only read files. A process call would need a security exception.
+        for path in sorted(Path(__file__).resolve().parent.glob("test_*.py")):
+            with self.subTest(file=path.name):
+                tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+                imported = set()
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        imported.update(alias.name.split(".")[0] for alias in node.names)
+                    elif isinstance(node, ast.ImportFrom) and node.module:
+                        imported.add(node.module.split(".")[0])
+                self.assertFalse(imported & PROCESS_MODULES, "contract tests must not start a process")
 
     def test_backend_message_exists_in_every_open_language(self):
         for message in self.messages:
