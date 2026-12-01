@@ -69,9 +69,10 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
     os.chdir(BENCH / "sites")
     path = Path(site) / "site_config.json"
     # This marker outlives a failed run, so the next run finishes the locale step.
+    # It holds the first chosen time zone, because a resumed run may not pass one.
     pending = Path(f"{site}.locale-pending")
     if not path.exists():
-        pending.touch()
+        pending.write_text(time_zone + "\n")
         # Run the actual new-site command without placing secrets in process arguments.
         new_site.main(
             [
@@ -92,7 +93,7 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
         frappe.destroy()
     if pending.exists():
         # Only an unfinished new site gets these values; a finished site is never changed.
-        apply_locale(site, time_zone)
+        apply_locale(site, check_time_zone(pending.read_text().strip() or time_zone))
         pending.unlink()
     config = json.loads(path.read_text())
     config.update(
