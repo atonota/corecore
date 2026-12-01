@@ -35,6 +35,24 @@ Yerelde `dev/security/osv-setup` aynı dosyayı özetiyle indirir. Betik veritab
 Araç özetleri `tool-versions.env` dosyasındadır. `osv-setup` ve `scans.py` aynı özetleri kullanır.
 `scans.py` PATH'teki aracı da bu özetle karşılaştırır. Özet tutmazsa araç kullanılmaz.
 
+### Jenkins'te taban dalı
+
+Jenkins commit'i dalsız açar. Bu yüzden Jenkins kopyasında `refs/heads/backend` dalı yoktur.
+`backend.Jenkinsfile` dosyasında `Checkout` aşaması bu dalı kurar.
+
+1. Aşama önce `checkout scm` ile kodu indirir.
+2. Aşama sonra taban commit'i seçer.
+3. Son başarılı derleme varsa taban o derlemenin commit'i olur.
+4. Son başarılı derleme yoksa taban önceki derlemenin commit'i olur.
+5. Önceki derleme de yoksa taban `HEAD^` olur. `HEAD^`, son commit'ten bir önceki commit'tir.
+6. Aşama `git update-ref refs/heads/backend` komutuyla dalı taban commit'e kurar.
+7. Sonra `Gate: security audit` aşaması tabandan sonraki commit mesajlarını tarar.
+
+Jenkins işinde sığ kopya kullanmayın. Sığ kopya, geçmişin yalnız son kısmını indiren kopyadır.
+Sığ kopyada taban commit bulunmaz. O zaman `git update-ref` düşer ve derleme `Checkout` aşamasında durur.
+Sığ kopya ayarı Jenkins sunucusundadır. İşin Git ayarında “Shallow clone” kutusu kapalı olmalıdır.
+Bu adımı `deploy/tests/test_jenkins_side.py` sınar.
+
 ### Jenkins'te OSV hazırlığı
 
 `backend.Jenkinsfile` dosyasında `Security tools` aşaması vardır. Bu aşama ilk kapı aşamasından hemen önce çalışır.

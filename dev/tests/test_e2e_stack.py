@@ -18,6 +18,13 @@ ROOT = Path(__file__).resolve().parents[2]
 STACK = ROOT / "e2e/stack"
 PRODUCT_NAME = runpy.run_path(str(ROOT / "deploy/brand.py"))["load_brand"]()["PRODUCT_NAME"]
 CONTAINER_ID = "0123456789ab"
+# `up` reads the tenant organization from the stack Keycloak with this script (AJA-3609).
+ORGANIZATION_SCRIPT = (ROOT / "e2e/preview/stack-review-keycloak.py").read_text()
+
+
+def stack_stdout(command, default=CONTAINER_ID):
+    """The fake output of one `up` command: the organization JSON or the default text."""
+    return '{"organization_id": "org-tenant1"}\n' if ORGANIZATION_SCRIPT in command else default
 # setup() derives the URLs. The credential file supplies the two fake client values.
 PRESS_ENVIRONMENT = {
     "ATONOTA_PRESS_URL": "http://press.localhost:7153",
@@ -508,7 +515,7 @@ class StackTests(unittest.TestCase):
 
         def record(command, environment, **kwargs):
             calls.append(command)
-            return subprocess.CompletedProcess(command, 0, stdout=CONTAINER_ID)
+            return subprocess.CompletedProcess(command, 0, stdout=stack_stdout(command))
 
         with (
             patch.dict(
@@ -568,7 +575,7 @@ class StackTests(unittest.TestCase):
             calls.append(command)
             if "bench --site press.localhost migrate" in " ".join(command):
                 raise subprocess.CalledProcessError(1, command)
-            return subprocess.CompletedProcess(command, 0, stdout=CONTAINER_ID)
+            return subprocess.CompletedProcess(command, 0, stdout=stack_stdout(command))
 
         with (
             patch.dict(
@@ -748,7 +755,7 @@ class StackTests(unittest.TestCase):
 
         def record(command, environment, **kwargs):
             calls.append(command)
-            stdout = "--no-trunc\n" if command[-2:] == ["ps", "-q"] else CONTAINER_ID
+            stdout = "--no-trunc\n" if command[-2:] == ["ps", "-q"] else stack_stdout(command)
             return subprocess.CompletedProcess(command, 0, stdout=stdout)
 
         with patch.dict(
@@ -771,7 +778,7 @@ class StackTests(unittest.TestCase):
 
         def record(command, environment, check=True, **kwargs):
             calls.append((command, check))
-            return subprocess.CompletedProcess(command, 0, stdout=CONTAINER_ID)
+            return subprocess.CompletedProcess(command, 0, stdout=stack_stdout(command))
 
         with (
             patch.dict(

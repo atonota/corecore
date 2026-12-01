@@ -123,7 +123,7 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
 - **D-15. Yalnız Frappe 16.x kullanılır. Kural dosyaları son karardır.** Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “namin dosyasından frappe 15 ile ilgili talimat gelse bile, tamamen frappe 16.x ile geliştirme yap. frappe 16.x nimetlerinden faydalan.” Ayrıca kural dosyaları için “bunlar son kararım” dedi.
   - Kural dosyalarındaki Frappe 15 uyum notları uygulanmaz. Frappe 16 davranışı esas alınır.
   - Frappe 16'nın hazır özellikleri tercih edilir. Örneğin API v2, `UnitTestCase` ve `IntegrationTestCase`, `extend_doctype_class`, `autoname: UUID` ve `frappe.qb`. Her kullanım Frappe 16.56.0 kaynağında doğrulanır.
-  - Kural dosyaları `docs/standartlar/` klasöründedir. Asıl kopya proje sahibinin `rules ai` klasöründedir. İki kopya aynı tutulur.
+  - Kural dosyaları `docs/standards/` klasöründedir. Asıl kopya proje sahibinin `rules ai` klasöründedir. İki kopya aynı tutulur.
   - Sihirli bağlantı ve Apple ile giriş MVP'ye girer (karar dosyası, 786. satır). Eklenti lisansı Apache-2.0 ya da MIT olur.
 
 - **D-16. 26 Kasım 2026 kararları.** Proje sahibi 26 Kasım 2026 Perşembe günü beş karar verdi:
@@ -475,6 +475,93 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu üç eksik kapanana kadar G-126 durumu "in-progress" kalır.
   - Bu karar önce O-57 numarasını taşıyordu. O-57 başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
 
+- **O-77. Destek erişimi müşteri onayına bağlı dar bir yoldan açılır.**
+  Karar 23 Kasım 2026 Pazartesi günü AJA-101 kapsamında alındı.
+  Sistem mimarı mevcut Press yollarını AJA-162 görevinde inceledi.
+  Mimar, destek onayının açık kiracı oturumunu bitirmediğini bildirdi.
+  Bu nedenle yeni yol kiracı oturumu üretmez.
+  - Sahip modül `press_tr.support` olur. Ana kayıt mevcut `Support Access` türüdür.
+  - `press_tr.api.support`, destek modülünü çağırır. Kimlik kancası da aynı modülü çağırır.
+  - Müşteri takımının sahibi onay verir. Sistem sahibi `Team.user` alanından okur.
+  - Sistem destek çalışanını, takımı, siteyi ve gerekçeyi talebe bağlar.
+  - Talep yalnız `Pending` durumunda açılır. Müşteri talebi ayrıca onaylar.
+  - Sistem onaylayan kullanıcıyı, onay saatini ve kural sürümünü kaydeder.
+  - Eski onaylarda bu kanıt yoktur. Müşteri yeni talebi onaylamalıdır.
+  - Gerekçe ve kapsam değişmez. Yeni kapsam için yeni talep gerekir.
+  - Normal destek süresi 3, 6, 12 veya 24 saattir.
+  - Yönetici onayı ayrı talep ister. Talep yalnız bir siteyi kapsar.
+  - Yönetici onayı 3 saat sürer. Talep başka izin içermez.
+  - SSH ve ortak çalışma ortamına erişim kapalıdır. SSH, sunucuya komutla bağlanma yoludur.
+  - İlk destek işlemi yalnız sitenin adını ve durumunu okur.
+  - Her okumada sistem onayı, süreyi ve mevcut site sahibini yeniden denetler.
+  - Onay geri alma ve okuma aynı kayıt kilidini kullanır.
+  - Kayıt kilidi, bu işlemleri sıraya koyar. Bitmiş yanıt geri alınamaz.
+  - Süre bitince sonraki okuma reddedilir. Zamanlanmış iş kurulmaz.
+  - Sistem gerekçeyi ve erişim kapsamını aynı işlemde yorum kaydına yazar.
+  - Yorum kaydı yazılamazsa sistem veriyi döndürmez.
+  - Destek rolü taşıyan hesaplar eski Press erişim yollarını kullanamaz.
+  - `System User` türü bu kısıtı kaldırmaz.
+  - Normal platform yönetimi bu dar destek hizmetinden ayrı kalır.
+  - Destek çalışanının yönetici oturumu ve takım kimliğine geçiş yolları kapalı kalır.
+  - Müşteri sahibinin kendi sitesine giriş yolu korunur.
+  - Kiracı oturumunun süre ve iptal bağı henüz yazılmadı. Bu bağ O-65 ile yazıldı.
+  - Yönetici onayı kaydedilir. Bu onay henüz yönetici oturumu açmaz.
+  - Gerçek ağ isteğiyle doğrulama tamamlanmadan G-18 bütünü kapanmaz.
+  - [Devir notu](docs/handoff/support-access-consent.md) eksik işleri ve yerel kanıtı açıklar.
+  - Bu karar önce O-57 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-63 oldu. `main` dalı O-63 numarasını çağrı testi kararına verdi. Karar 30 Kasım 2026 Pazartesi günü AJA-3599 kapsamında O-75 oldu. `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü AJA-4963 kapsamında O-77 oldu.
+
+- **O-76. Destek kısıtı müşterinin kendi takım girişini kapatmaz.**
+  Karar 24 Kasım 2026 Salı günü AJA-176 kapsamında kaydedildi.
+  Ürün sorumlusu bu kararı görevde açıkça verdi.
+  - Müşteri takımının sahibi ve üyeleri kendi sitelerine girebilir.
+  - Sistem üyeliği sitenin takımındaki `Team Member` kayıtlarından doğrular.
+  - Dört Press giriş yolu korunur. Bunlar yönetici, takım, site kullanıcısı ve deneme girişidir.
+  - Destek rolü bu üyeliği kullanarak eski giriş yolunu açamaz.
+  - Destek hesabı mevcut hesap silme sayfasından CSRF değeri alabilir.
+  - CSRF, tarayıcıdan gelen sahte isteklere karşı koruma değeridir.
+  - Sistem yalnız `GET` ve `HEAD` sayfa isteklerine izin verir.
+  - Destek hesabı `/app` gibi diğer sayfalarda 403 alır.
+  - `Administrator` için sistem işi ve insan isteği ayrı denetlenir.
+  - Sistem işi, Frappe'nin bellekte oluşturduğu `frappe.local.job` kaydını gerektirir.
+  - HTTP isteği varsa bu kayıt yönetici girişini açmaz.
+  - İş kaydı yoksa yönetici girişi yine reddedilir.
+  - Bu değişiklik yeni zamanlanmış iş kurmaz.
+  - O-77 kapsamındaki kiracı destek oturumu eksikliği devam eder.
+  - Bu karar önce O-58 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-64 oldu. `main` dalı O-64 numarasını MCP kararına verdi. Karar 29 Kasım 2026 Pazar günü AJA-3114 kapsamında O-71 oldu. `main` dalı O-71 numarasını başka bir karara verdi. Karar 30 Kasım 2026 Pazartesi günü AJA-3599 kapsamında O-76 oldu.
+
+- **O-65. Kiracı destek oturumu her istekte Press'teki onaya bağlıdır.**
+  Karar 24 Kasım 2026 Salı günü AJA-177 kapsamında alındı.
+  Karar O-77'deki kiracı oturumu eksikliğini kapatır.
+  - Destek çalışanı Press'ten tek kullanımlık bir bilet alır. Bilet 60 saniye geçerlidir.
+  - Press bileti vermeden önce onayı denetler. Açılışı gerekçesiyle yorum kaydına yazar.
+  - Kiracı bileti bir kez Press'e sorar. Press bileti siler ve siteye bağlı bir anahtar verir.
+  - Press bilette ve anahtarda yalnız SHA-256 özetini saklar.
+  - Kiracı, destek kullanıcısının her isteğini Press'e sorar.
+  - Press her soruda onayı, süreyi, site sahibini ve çalışanın rolünü denetler.
+  - Bir koşul tutmazsa kiracı oturumu siler ve 403 döner.
+  - Press'e ulaşılamazsa da oturum kapanır.
+  - Kiracı bu denetimi diğer kimlik kancalarından sonra yapar.
+  - Destek kullanıcısı yalnız tarayıcı çereziyle çalışır. Başlıkla gelen istek 403 alır.
+  - Destek kullanıcısı anlık bildirim bağlantısı açamaz.
+  - Press her istekteki denetimde satır kilidi almaz. Bilet işlemleri kilitle yapılır.
+  - Destek kullanıcısı `support_session_user` ayarındaki sınırlı kullanıcıdır.
+  - Bu kullanıcı `Administrator` olamaz. `System Manager` rolünü de taşıyamaz.
+  - Yönetici onayı bu yoldan oturum açmaz. Yönetici oturumu ayrı bir iştir.
+  - Press'in iki yeni misafir ucunu yalnız kiracı sunucusu çağırır. Uçlar O-55 gereği özel ağda kalır.
+  - Gerçek ağ denemesi yapılmadı. [Devir notu](docs/handoff/support-tenant-session.md) kalan işi anlatır.
+  - Bu karar önce O-59 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-65 oldu.
+
+- **O-66. Destek kullanıcısının kiracıdaki rollerini müşteri seçer. Her istekteki Press sorusu G-18 için engel değildir.**
+  Karar 24 Kasım 2026 Salı günü AJA-245 kapsamında yazıldı. Kararı A Takımı PO verdi.
+  Karar O-65'daki iki açık ürün sorusunu kapatır.
+  - Destek kullanıcısına kiracıda varsayılan rol verilmez.
+  - Destek kullanıcısının rollerini müşteri seçer.
+  - `System Manager` ve `Administrator` rolleri her zaman yasaktır.
+  - Bu kural dalın bugünkü davranışıdır. Kod değişmedi.
+  - Kiracı, destek kullanıcısının her isteğini Press'e sorar. Bunun hız etkisi G-18 için engel değildir.
+  - Hız etkisinin ölçümü MVP sonrasına kalır.
+  - Bozuk gövdeli isteğe misafir uçların 500 dönmesi Frappe'nin varsayılanıdır. Bu davranış bu işte değişmedi.
+  - Bu karar önce O-60 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-66 oldu.
 
 - **O-64. Yerel dış MCP kanıtında resmî Python SDK kullanılır.**
   - Karar 23 Kasım 2026 Pazartesi günü alındı. Görev AJA-57 kapsamındadır.
@@ -574,6 +661,16 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Ayrıntılı devir `docs/handoff/ai-usage-credit.md` dosyasındadır.
   - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-73 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-74 oldu.
 
+- **O-75. Tema testlerindeki ek konsol ekranları ayrı bir deneme realm'inde sınanır.** Karar 23 Kasım 2026 Pazartesi günü alındı.
+  - Bağlı hesaplar, gruplar ve kuruluşlar konsolun menüsüne yeni satırlar ekler.
+  - Bu özellikler asıl deneme realm'inde açılsaydı var olan görsel referansların hepsi değişirdi.
+  - Bu yüzden testler `theme-test-features` adlı ikinci bir realm kurar. Kaynak asıl realm dosyasıdır. Ek ayarlar `theme-features.json` dosyasındadır.
+  - Yazarak aranan seçim alanı da bu realm'dedir. Alan 12 seçenekli bir kullanıcı profili alanıdır.
+  - Tema betiği bir durumda odağı taşır. Konsol, seçim alanında seçilen seçenekten sonra odağı sayfa gövdesine düşürür. Betik odağı alana geri verir.
+  - Ayrıntı [tema belgesindedir](identity/keycloak/themes/atonota/README.md).
+  - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 numarası burada başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
+  - O-63 ile O-74 arasındaki numaralar `main` dalında başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:
@@ -636,7 +733,6 @@ Kod dışı borç bu bölüme yazılır. Her satırda eksik, etki, sorumlu ve ka
 | `BORC(mvp)`: CI'da güvenlik kapısı yok (O-29) | Taramalar yalnız elle çalışır | DevOps sorumlusu | Devir notundaki işler CI'da koşar ve başarısız tarama birleştirmeyi durdurur |
 | Bandit istisnaları 22 Şubat 2027 Pazartesi günü sona erer | Süresi dolan istisna taramayı durdurur | dev-ortam ve security-tooling | Sahipler her istisnayı yeniden inceler |
 | Telefon paketi yok (O-26). Bu borç MVP'yi engellemez (O-49) | Mağaza koşulları sınanmadı | Proje sahibi ve sonraki tur | Paket işi açılır ve `mobile.md` MVP koşulları geçer |
-| `BORC(mvp)`: Giriş sayfası ve panel tasarım tokenlarını ayrı tutar | Bir dosyadaki renk ya da yazı değeri değişince öteki eski kalabilir. Outfit dosyaları iki klasörde durur. İşaret `apps/platform_core/platform_core/public/identity/login.css` dosyasındadır | platform-core-kimlik ve platform-core-kabuk | Giriş sayfası ve panel tek token dosyasını ve tek yazı tipi klasörünü kullanır |
 | `BORC(mvp)`: Sihirli bağlantı eklentisi Keycloak 26.1.4 için yazıldı | Eklenti Keycloak'ın iç arayüzlerini kullanır. Keycloak yükseltmesi eklentiyi bozabilir. İşaret `identity/keycloak/Dockerfile` dosyasındadır | kimlik-realm | Eklentinin çalışan Keycloak sürümü için yayımı çıkar. Yayım yoksa her Keycloak yükseltmesinde `identity/keycloak/tests/test_magic_link.py` yeniden koşar |
 | `BORC(mvp)`: `list_identities` satırı e-posta ve takım taşımaz | Mutabakat, var olan kaydın e-posta farkını göremez. Fazla takım üyeliğini de göremez. İşaret `identity/identity_sync/README.md` dosyasındadır | Orkestratör | İki farkın nasıl bulunacağı sözleşmeye yazılır. Ya da iki fark kapsam dışı sayılır |
 | `BORC(mvp)`: identity-sync'in bazı veritabanı okumaları son ana bağlı değildir | Son an, isteğin en geç bitmesi gereken zamandır. Başka bir süreç yazarken okuma en çok 5 saniye bekleyebilir. Örnekler `is_processed`, `dead_letter_state` ve `progress` okumalarıdır. İşaret `docs/gap-backlog.md` dosyasının identity-sync bölümündedir | identity-sync işi | İki bağlantılı bir test, okuma beklerken de olay yanıtının 5 saniyelik sınırı aşmadığını gösterir |
@@ -651,6 +747,8 @@ Kod dışı borç bu bölüme yazılır. Her satırda eksik, etki, sorumlu ve ka
 | `BORC(mvp)`: identity-sync gerçek TLS sunucusuyla süre denemesinden geçmedi | TLS kurulumu bağlantının kalan süresiyle bekler. Bu davranış gerçek sunucuyla sınanmadı. İşaret `docs/gap-backlog.md` dosyasının identity-sync bölümündedir | identity-sync işi | Yavaş el sıkışan bir test sunucusuyla istek son anda biter |
 
 ### Kapanan teknik borç
+
+- **Giriş sayfası ve panelin ayrı tasarım tokenları.** Bu işaret `apps/platform_core/platform_core/public/identity/login.css` dosyasındaydı. Giriş sayfası ve panel tek token dosyasını kullanır. Dosya `design/shared/tokens.json` dosyasıdır. Dosya panel deposundaki (`atonota/corecore-web`) dosyanın birebir kopyasıdır. `design/shared/build-css.mjs` betiği iki dosyanın token bölümünü bu kopyadan yazar. Giriş sayfası yazı tipini artık `public/panel/fonts/` klasöründen alır. `public/identity/fonts/` klasörü silindi. Kanıt `dev/tests/test_shared_design_tokens.py` testidir. Örnek test `test_every_token_section_is_generated_from_the_copy` testidir. İş AJA-4518 kaydıdır. Kayıt 30 Kasım 2026 Pazartesi günü yazıldı.
 
 - **Çalışan fotoğrafı ve kart geçmişi (O-41).** Hesap silme, fotoğraf alanına bağlı dosya kaydını siler. Paylaşılan dosya içeriği son kayıt silinene kadar diskte kalır. Sistem, seçili alanları ve kullanıcı bağını kartın geçmişinden temizler. Sistem, aynı karttaki alan bağı olmayan eki de eski dosya adresinden bulur. Başka bir dosya alanı adresi kullanıyorsa sistem eki korur.
 
