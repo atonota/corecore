@@ -60,9 +60,15 @@ def remove_recovered_keys(review: str) -> dict[str, str]:
 	if doc.status not in (APPROVED, REMOVAL_FAILED):
 		_refuse(_("Keys are removed only after a recovery review is approved.", context="press_tr"))
 
+	# AJA-4334: both checks run before the service call, so no service token is requested.
+	# In Frappe 16 get_datetime(None) is the current time, which would also remove newer keys.
+	if not doc.reviewed_at:
+		frappe.throw(_("The approval time is missing.", context="press_tr"))
 	link = frappe.db.get_value(
 		"PTR Identity Link", doc.identity_link, ["issuer", "subject"], as_dict=True
 	)
+	if not link or not link.issuer or not link.subject:
+		frappe.throw(_("The identity link is missing.", context="press_tr"))
 	now = frappe.utils.now_datetime()
 	try:
 		send_key_removal_request(link, doc.name, approved_at_seconds(doc.reviewed_at))
