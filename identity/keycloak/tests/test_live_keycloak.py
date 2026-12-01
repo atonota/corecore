@@ -139,8 +139,8 @@ class RealmSettingsTest(unittest.TestCase):
         # Decision 44: with no language chosen the screen opens in English (AJA-1777).
         self.assertEqual(r["defaultLocale"], "en")
         self.assertEqual(set(r["supportedLocales"]), {"tr", "en"})
-        self.assertEqual(r["loginTheme"], "atonota")
-        self.assertEqual(r["emailTheme"], "atonota")
+        self.assertEqual(r["loginTheme"], "identity")
+        self.assertEqual(r["emailTheme"], "identity")
 
     def test_account_console_receives_roles_without_full_scope(self):
         console = admin("/clients?clientId=account-console", self.admin_token).json()[0]

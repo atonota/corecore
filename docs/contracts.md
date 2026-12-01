@@ -53,7 +53,7 @@ Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden 
 - Tarayıcının gördüğü adres `keycloak_public_url` ayarıdır.
 - Belirteçteki `iss` değeri `<keycloak_public_url>/realms/platform` olur.
 - Sunucu Keycloak'a başka adresten ulaşacaksa `keycloak_internal_url` ayarını kullanın. Bu ayar boşsa genel adres kullanılır.
-- Realm'in görünen adı `PRODUCT_NAME` ayarından gelir. Realm adı, istemci kimlikleri ve tema adı değişmez. Giriş ve e-posta teması `atonota` adını taşır.
+- Realm'in görünen adı `PRODUCT_NAME` ayarından gelir. Realm adı ve istemci kimlikleri değişmez. Giriş, hesap ve e-posta teması yansız `identity` adını taşır (AJA-5435).
 - Tema Keycloak'ın kendi tema yapısıyla kurulur (Proje kaydı O-4).
 - Varsayılan dil `en-GB` olur (Karar 44). Açık diller `contracts/locales.json` dosyasındadır. Kurallar 13. bölümdedir.
 

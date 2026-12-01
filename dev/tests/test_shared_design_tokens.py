@@ -22,9 +22,9 @@ SHARED = ROOT / "design" / "shared"
 TOKENS = SHARED / "tokens.json"
 SOURCE = SHARED / "SOURCE.json"
 PUBLIC = ROOT / "apps" / "platform_core" / "platform_core" / "public"
-KEYCLOAK_LOGIN = ROOT / "identity" / "keycloak" / "themes" / "atonota" / "login" / "resources" / "css" / "atonota.css"
+KEYCLOAK_LOGIN = ROOT / "identity" / "keycloak" / "themes" / "identity" / "login" / "resources" / "css" / "identity.css"
 KEYCLOAK_ACCOUNT = (
-	ROOT / "identity" / "keycloak" / "themes" / "atonota" / "account" / "resources" / "css" / "atonota-account.css"
+	ROOT / "identity" / "keycloak" / "themes" / "identity" / "account" / "resources" / "css" / "identity-account.css"
 )
 FRAPPE_LOGIN = PUBLIC / "identity" / "login.css"
 FRAPPE_PANEL = PUBLIC / "panel" / "panel.bundle.css"

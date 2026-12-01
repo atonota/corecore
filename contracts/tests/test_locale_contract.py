@@ -29,7 +29,7 @@ TERMS = CONTRACTS / "terms_acceptance.schema.json"
 BILLING = CONTRACTS / "billing_identity.schema.json"
 DOC = CONTRACTS / "locale-and-notifications.md"
 CONTRACTS_DOC = ROOT / "docs" / "contracts.md"
-KEYCLOAK_THEME = ROOT / "identity" / "keycloak" / "themes" / "atonota"
+KEYCLOAK_THEME = ROOT / "identity" / "keycloak" / "themes" / "identity"
 
 SURFACES = {"backend", "keycloak", "ui"}
 KEYCLOAK_THEME_TYPES = {"login", "account", "email"}

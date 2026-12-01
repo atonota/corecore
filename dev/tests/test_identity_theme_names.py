@@ -26,7 +26,7 @@ SERVED_TYPES = ("login", "account", "email", "common")
 # the stock theme of the server.
 CUSTOMER_THEME_KEYS = ("loginTheme", "accountTheme", "emailTheme")
 # Theme properties whose values become part of an address.
-ADDRESS_PROPERTIES = ("import", "styles", "stylesCommon", "scripts", "logo", "favIcon")
+ADDRESS_PROPERTIES = ("common", "import", "styles", "stylesCommon", "scripts", "logo", "favIcon")
 
 
 def digest(text: str) -> str:
@@ -144,12 +144,13 @@ class ThemeNameTest(unittest.TestCase):
 	def test_shared_files_load_from_the_theme_itself(self):
 		"""The sign-in page loads the shared files from a folder that carries the theme name.
 
-		The server builds the address of the shared files from the "import" property. The default
-		address carries the name of the server product. The theme has its own "common" part instead.
-		That part inherits the shared files of the server, so no file is copied.
+		The server builds the address of the shared files from the "common" property. Without the
+		property the address carries the name of the server product. The theme has its own "common"
+		part instead. That part inherits the shared files of the server, so no file is copied.
 		"""
 		for theme in theme_dirs():
 			login = properties(theme / "login" / "theme.properties")
+			self.assertEqual(login.get("common"), f"common/{theme.name}")
 			self.assertEqual(login.get("import"), f"common/{theme.name}")
 			common = theme / "common" / "theme.properties"
 			self.assertTrue(common.is_file(), f"{common.relative_to(ROOT)} is missing")
