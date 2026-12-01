@@ -101,7 +101,12 @@ def refund(
 	invoice = purchase.get("invoice")
 	if purchase.get("operation") != "purchase" or invoice is None:
 		raise ValueError("only an invoiced purchase can be refunded")
-	wanted = [str(line_id) for line_id in line_ids]
+	# A string is a sequence of letters. "AB" must not read as lines A and B.
+	if isinstance(line_ids, (str, bytes, bytearray)) or not isinstance(line_ids, Sequence):
+		raise ValueError("line_ids must be a list of line ids")
+	if not all(isinstance(line_id, str) for line_id in line_ids):
+		raise ValueError("each line id must be a string")
+	wanted = list(line_ids)
 	if not wanted:
 		raise ValueError("a refund needs at least one line")
 	if len(set(wanted)) != len(wanted):
@@ -121,6 +126,9 @@ def refund(
 	if not DATE_PATTERN.fullmatch(issued_on or ""):
 		raise ValueError("issued_on must be a YYYY-MM-DD date")
 	date.fromisoformat(issued_on)
+	invoice_ids = [line["line_id"] for line in invoice["lines"]]
+	if len(set(invoice_ids)) != len(invoice_ids):
+		raise ValueError("the invoice repeats a line id, so a line id is not a single line")
 	by_id = {line["line_id"]: line for line in invoice["lines"]}
 	unknown = [line_id for line_id in wanted if line_id not in by_id]
 	if unknown:
