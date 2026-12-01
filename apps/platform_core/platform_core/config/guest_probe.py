@@ -50,11 +50,13 @@ def after_auth() -> None:
 
 
 def is_probe(name) -> bool:
-	"""True when the framework would run its probe function for this method name.
+	"""True when the framework would run its probe function for this method name or address.
 
 	The check follows the function, not the spelling: the same function answers under a short name,
 	under its full name and under every module that imports it.
 	"""
+	if name is frappe.ping:
+		return True
 	if not isinstance(name, str):
 		return False
 	try:
@@ -69,14 +71,20 @@ def is_probe(name) -> bool:
 
 
 def _asked_methods(request) -> list:
-	"""The method names of this request. The app server runs a "cmd" field before it reads the path."""
+	"""The method names of this request. The app server runs a "cmd" field before it reads the path.
+
+	An address that is bound to the probe function itself gives that function instead of a name.
+	"""
 	names = [frappe.form_dict.get("cmd")]
 	if not request.path.startswith("/api/"):
 		return names
 	try:
 		endpoint, arguments = API_URL_MAP.bind_to_environ(request.environ).match()
 		method = arguments.get("method")
-		if endpoint is v1.handle_rpc_call:
+		if endpoint is frappe.ping:
+			# The second API version maps the short name straight to the function, with no name lookup.
+			names.append(endpoint)
+		elif endpoint is v1.handle_rpc_call:
 			names.append(method.partition("/")[0])
 		elif endpoint is v2.handle_rpc_call:
 			if doctype := arguments.get("doctype"):

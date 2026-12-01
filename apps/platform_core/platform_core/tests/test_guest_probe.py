@@ -42,6 +42,9 @@ PROBE_PATHS = (
 	f"/api/method/{PROBE}/",
 	f"/api/method/{PROBE}/extra",
 	f"/api/v1/method/{PROBE}",
+	# The second API version has its own rule for the short name. It calls the function directly.
+	f"/api/v2/method/{PROBE}",
+	f"/api/v2/method/{PROBE}/",
 	f"/api/method/{ROOT}.{PROBE}",
 	f"/api/v1/method/{ROOT}.{PROBE}",
 	f"/api/v2/method/{ROOT}.{PROBE}",
@@ -109,6 +112,7 @@ class TestGuestProbe(IntegrationTestCase):
 	def test_guest_post_through_the_edge_gets_a_plain_404(self):
 		for path, body in (
 			(f"/api/method/{PROBE}", {}),
+			(f"/api/v2/method/{PROBE}", {}),
 			("/", {"cmd": PROBE}),
 			("/api/method/logout", {"cmd": f"{ROOT}.{PROBE}"}),
 		):
@@ -135,13 +139,18 @@ class TestGuestProbe(IntegrationTestCase):
 
 	def test_signed_in_user_keeps_the_answer_through_the_edge(self):
 		# The second API version names its answer field "data".
-		for path, key in ((f"/api/method/{PROBE}", "message"), (f"/api/v2/method/{ROOT}.{PROBE}", "data")):
+		for path, key in (
+			(f"/api/method/{PROBE}", "message"),
+			(f"/api/v2/method/{ROOT}.{PROBE}", "data"),
+			(f"/api/v2/method/{PROBE}", "data"),
+		):
 			with self.subTest(path=path):
 				self.assert_answered(self.call(path, headers=EDGE, sid=self.sid), path, key)
 
 	def test_api_key_caller_keeps_the_answer_through_the_edge(self):
-		response = self.call(f"/api/method/{PROBE}", headers={**EDGE, **self.api_key})
-		self.assert_answered(response, "API key")
+		for path, key in ((f"/api/method/{PROBE}", "message"), (f"/api/v2/method/{PROBE}", "data")):
+			with self.subTest(path=path):
+				self.assert_answered(self.call(path, headers={**EDGE, **self.api_key}), path, key)
 
 	# --- Other requests -------------------------------------------------------------------------
 
