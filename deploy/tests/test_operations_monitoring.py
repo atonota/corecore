@@ -17,9 +17,9 @@ class OperationsMonitoringTest(unittest.TestCase):
 		self.assertIs(settings["enable_incident_detection"], True)
 		thresholds = settings["confirmation_threshold_seconds"]
 		self.assertEqual(set(thresholds), {"day", "night"})
-		for value in thresholds.values():
-			self.assertIs(type(value), int)
-			self.assertGreater(value, 0)
+		for duration_seconds in thresholds.values():
+			self.assertIs(type(duration_seconds), int)
+			self.assertGreater(duration_seconds, 0)
 		self.assertNotEqual(thresholds["day"], thresholds["night"])
 
 	def test_both_channels_have_placeholder_recipients(self):
