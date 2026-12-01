@@ -399,8 +399,10 @@ def _link_titles(doctype: str, name: str, meta) -> set[str]:
 
 
 def _title_of_another(doctype: str, name: str, title_field: str, title: str) -> bool:
-	"""Tells whether another record of `doctype` holds `title` now or shows it in its own history."""
-	if frappe.db.exists(doctype, {title_field: title, "name": ("!=", name)}):
+	"""Tells whether another record of `doctype` has `title` as title or name, or shows it in its own history."""
+	if frappe.db.exists(doctype, {title_field: title, "name": ("!=", name)}) or (
+		title != name and frappe.db.exists(doctype, title)
+	):
 		return True
 	return any(
 		row.docname != name and _changes_link(history.get("changed"), title_field, title)
