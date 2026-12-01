@@ -3,7 +3,9 @@
 The design is in AJA-426:
 - the record goes from Approved to Completed, or to Removal Failed when the service fails;
 - only the removal step writes these states; a desk form or API write cannot set them;
-- a named Recovery Reviewer who is not the account owner starts the removal (AJA-2694);
+- a named Recovery Reviewer with write permission who is not the account owner starts the removal;
+- Administrator and a person without the Recovery Reviewer role are refused (AJA-1139);
+- the record check applies the same reviewer rule to every removal write (AJA-2694);
 - a Completed record does not call the service again;
 - the error field holds a short code, never personal data.
 """
@@ -11,7 +13,7 @@ The design is in AJA-426:
 import ast
 import json
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -37,8 +39,8 @@ def _framework(session_user="reviewer@example.test"):
 	framework.throw.side_effect = PermissionError
 	framework.PermissionError = PermissionError
 	framework.db.get_value.side_effect = lambda doctype, name, column, **kwargs: "customer@example.test"
-	framework.utils.get_datetime.side_effect = lambda value: (
-		value if isinstance(value, datetime) else datetime.fromisoformat(value)
+	framework.utils.get_datetime.side_effect = lambda moment: (
+		moment if isinstance(moment, datetime) else datetime.fromisoformat(moment)
 	)
 	return framework
 
@@ -57,8 +59,8 @@ class KeyRemovalStateTest(unittest.TestCase):
 		doc = SimpleNamespace(**stored, get_doc_before_save=lambda: previous)
 		doc.flags = SimpleNamespace(key_removal=True) if flag else SimpleNamespace()
 		doc.status = after
-		for field, value in (changes or {}).items():
-			setattr(doc, field, value)
+		for field, field_value in (changes or {}).items():
+			setattr(doc, field, field_value)
 		with (
 			patch.object(self.recovery, "frappe", framework or _framework()),
 			patch.object(self.recovery, "_", lambda text, context=None: text),
@@ -73,13 +75,19 @@ class KeyRemovalStateTest(unittest.TestCase):
 			("Administrator", ["Recovery Reviewer", "System Manager"]),
 			("Guest", ["Guest"]),
 			("manager@example.test", ["System Manager"]),
-			("customer@example.test", ["Recovery Reviewer"]),
 		):
 			framework = _framework(user)
 			framework.get_roles.return_value = roles
 			for before in ("Approved", "Removal Failed"):
 				with self.subTest(user=user, before=before), self.assertRaises(PermissionError):
 					self._save(before, "Completed", flag=True, changes=attempt, framework=framework)
+
+	def test_account_owner_cannot_save_their_own_removal_step(self):
+		# AJA-2694: the owner holds the role here, and still cannot move their own record on.
+		attempt = {"removal_attempted_at": "2026-11-22 08:00:00", "completed_at": "2026-11-22 08:00:00"}
+		for before in ("Approved", "Removal Failed"):
+			with self.subTest(before=before), self.assertRaises(PermissionError):
+				self._save(before, "Completed", flag=True, changes=attempt, framework=_framework("customer@example.test"))
 
 	def test_removal_step_moves_an_approved_record_on(self):
 		attempt = {"removal_attempted_at": "2026-11-22 08:00:00"}
@@ -107,14 +115,14 @@ class KeyRemovalStateTest(unittest.TestCase):
 				self._save(before, after)
 
 	def test_desk_or_api_write_cannot_change_the_removal_fields(self):
-		for field, value in (
+		for field, field_value in (
 			("removal_attempted_at", "2026-11-22 08:00:00"),
 			("removal_error", "upstream_failed"),
 			("completed_at", "2026-11-22 08:00:00"),
 		):
 			for status in ("Approved", "Removal Failed", "Open"):
 				with self.subTest(field=field, status=status), self.assertRaises(PermissionError):
-					self._save(status, status, changes={field: value})
+					self._save(status, status, changes={field: field_value})
 
 	def test_removal_step_cannot_change_the_review_fields(self):
 		changes = {
@@ -124,9 +132,9 @@ class KeyRemovalStateTest(unittest.TestCase):
 			"reviewed_at": "2026-11-22 08:00:00",
 			"requested_at": "2026-11-22 08:00:00",
 		}
-		for field, value in changes.items():
+		for field, field_value in changes.items():
 			with self.subTest(field=field), self.assertRaises(PermissionError):
-				self._save("Approved", "Completed", flag=True, changes={field: value})
+				self._save("Approved", "Completed", flag=True, changes={field: field_value})
 
 	def test_completed_and_rejected_are_final_even_for_the_removal_step(self):
 		for before, after in (
@@ -212,15 +220,10 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 		return doc
 
 	def _call(self, doc, review="a1b2c3d4e5"):
-		from press_tr.press_identity import recovery
-
 		self.framework.get_doc.return_value = doc
 		with (
 			patch.object(self.module, "frappe", self.framework),
 			patch.object(self.module, "_", lambda text, context=None: text),
-			# The reviewer rule lives in the recovery module and reads the same session.
-			patch.object(recovery, "frappe", self.framework),
-			patch.object(recovery, "_", lambda text, context=None: text),
 			patch.object(self.module, "browser_session", self.session),
 			patch.object(self.module, "send_key_removal_request", self.service),
 		):
@@ -229,10 +232,11 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 	def test_approved_record_removes_the_keys_and_completes(self):
 		doc = self._doc("Approved")
 
-		result = self._call(doc)
+		removal_outcome = self._call(doc)
 
-		self.assertEqual(result, {"status": "Completed"})
-		approved_at = int(datetime(2026, 11, 21, 9, 0, 0).timestamp() - datetime(1970, 1, 1).timestamp())
+		self.assertEqual(removal_outcome, {"status": "Completed"})
+		# The system time zone here is UTC. AJA-4375: the local time zone must not change the value.
+		approved_at = int(datetime(2026, 11, 21, 9, 0, 0, tzinfo=timezone.utc).timestamp())
 		self.service.assert_called_once_with(self.link, "a1b2c3d4e5", approved_at)
 		self.framework.get_doc.assert_called_once_with("PTR Recovery Review", "a1b2c3d4e5", for_update=True)
 		self.assertEqual(doc.status, "Completed")
@@ -257,9 +261,9 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 				self.service = Mock(side_effect=KeyRemovalFailed(code))
 				doc = self._doc("Approved")
 
-				result = self._call(doc)
+				removal_outcome = self._call(doc)
 
-				self.assertEqual(result, {"status": "Removal Failed", "error": code})
+				self.assertEqual(removal_outcome, {"status": "Removal Failed", "error": code})
 				self.assertEqual((doc.status, doc.removal_error), ("Removal Failed", code))
 				self.assertIsNone(doc.completed_at)
 				self.assertEqual(doc.removal_attempted_at, datetime(2026, 11, 22, 8, 0, 0))
@@ -294,75 +298,26 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 			doc.save.assert_not_called()
 		self.service.assert_not_called()
 
-	def test_administrator_cannot_remove_keys(self):
-		# Administrator passes every permission check and is a shared account (AJA-2694).
+	def test_administrator_is_refused_before_the_record_is_locked(self):
+		# AJA-1139: Administrator gets every role and is a shared account, so the person is not named.
 		self.framework.session = SimpleNamespace(user="Administrator")
-		self.framework.get_roles.return_value = ["Recovery Reviewer", "System Manager", "All"]
-		doc = self._doc("Approved")
+		self.framework.get_roles.return_value = ["Administrator", "System Manager", "Recovery Reviewer"]
 
 		with self.assertRaises(PermissionError):
-			self._call(doc)
-		self.service.assert_not_called()
-		self.assertEqual(doc.status, "Approved")
-		doc.save.assert_not_called()
-		# The refusal comes before the record is read, so no record name is confirmed.
+			self._call(self._doc("Approved"))
+		self.framework.has_permission.assert_not_called()
 		self.framework.get_doc.assert_not_called()
-
-	def test_writer_without_the_reviewer_role_cannot_remove_keys(self):
-		# A System Manager can widen the write permission. The role itself decides (AJA-2694).
-		self.framework.session = SimpleNamespace(user="manager@example.test")
-		self.framework.get_roles.return_value = ["System Manager", "All"]
-		for status in ("Approved", "Removal Failed"):
-			doc = self._doc(status)
-			with self.subTest(status=status):
-				with self.assertRaises(PermissionError):
-					self._call(doc)
-				self.assertEqual(doc.status, status)
-				doc.save.assert_not_called()
 		self.service.assert_not_called()
+
+	def test_caller_without_the_reviewer_role_is_refused_before_the_record_is_locked(self):
+		# AJA-1139: a System Manager can widen the DocType permission, so the role is checked itself.
+		self.framework.get_roles.return_value = ["System Manager", "Press Admin"]
+
+		with self.assertRaises(PermissionError):
+			self._call(self._doc("Approved"))
+		self.framework.get_roles.assert_called_once_with("reviewer@example.test")
+		self.framework.has_permission.assert_not_called()
 		self.framework.get_doc.assert_not_called()
-		self.framework.get_roles.assert_called_with("manager@example.test")
-
-	def test_reviewer_who_is_not_the_owner_removes_the_keys(self):
-		self.framework.session = SimpleNamespace(user="second-reviewer@example.test")
-		self.framework.get_roles.return_value = ["Recovery Reviewer"]
-		doc = self._doc("Approved")
-
-		self.assertEqual(self._call(doc), {"status": "Completed"})
-		self.service.assert_called_once()
-		self.framework.get_roles.assert_called_with("second-reviewer@example.test")
-		doc.save.assert_called_once_with()
-
-	def test_missing_identity_link_stops_before_the_service(self):
-		# AJA-1138: a deleted link, or one without issuer or subject, is refused with a clear error.
-		for link in (
-			None,
-			SimpleNamespace(issuer="", subject="sub-1"),
-			SimpleNamespace(issuer="https://login.example.test/realms/platform", subject=None),
-		):
-			self.link = link
-			self.framework.db.get_value.side_effect = lambda doctype, name, column, **kwargs: (
-				"customer@example.test" if column == "user" else link
-			)
-			doc = self._doc("Approved")
-			with self.subTest(link=link):
-				with self.assertRaises(PermissionError):
-					self._call(doc)
-				self.assertEqual(doc.status, "Approved")
-				doc.save.assert_not_called()
-		self.service.assert_not_called()
-
-	def test_empty_approval_time_stops_before_the_service(self):
-		# Frappe reads an empty time as "now". That would also remove keys set up after the approval.
-		self.framework.utils.get_datetime.side_effect = lambda value: value or datetime(2026, 11, 22, 8, 0, 0)
-		for reviewed_at in (None, ""):
-			doc = self._doc("Approved")
-			doc.reviewed_at = reviewed_at
-			with self.subTest(reviewed_at=reviewed_at):
-				with self.assertRaises(PermissionError):
-					self._call(doc)
-				self.assertEqual(doc.status, "Approved")
-				doc.save.assert_not_called()
 		self.service.assert_not_called()
 
 	def test_caller_without_write_permission_is_refused_before_the_record_is_locked(self):
@@ -386,6 +341,45 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 			self._call(self._doc("Approved"))
 		self.framework.has_permission.assert_not_called()
 		self.service.assert_not_called()
+
+	def _assert_refused_before_the_service(self, doc, message):
+		with self.assertRaises(PermissionError):
+			self._call(doc)
+		self.assertEqual(self.framework.throw.call_args.args[0], message)
+		# The service call fetches the service token, so no token is requested either.
+		self.service.assert_not_called()
+		self.assertNotEqual(doc.status, "Completed")
+		self.assertIsNone(doc.completed_at)
+		doc.save.assert_not_called()
+
+	def test_approved_record_without_an_approval_time_removes_no_key(self):
+		# AJA-4334: in Frappe 16 get_datetime(None) is the current time, so newer keys would be removed too.
+		self.framework.utils.get_datetime.side_effect = lambda moment: (
+			datetime(2026, 11, 22, 8, 0, 0) if not moment else moment
+		)
+		for status in ("Approved", "Removal Failed"):
+			for reviewed_at in (None, ""):
+				with self.subTest(status=status, reviewed_at=reviewed_at):
+					self.service.reset_mock()
+					doc = self._doc(status)
+					doc.reviewed_at = reviewed_at
+					self._assert_refused_before_the_service(doc, "The approval time is missing.")
+
+	def test_approved_record_without_an_identity_link_removes_no_key(self):
+		# AJA-4334: a missing link failed on link.issuer after the service token was fetched.
+		self.link = None
+		for status in ("Approved", "Removal Failed"):
+			with self.subTest(status=status):
+				self.service.reset_mock()
+				self._assert_refused_before_the_service(self._doc(status), "The identity link is missing.")
+
+	def test_identity_link_without_issuer_or_subject_removes_no_key(self):
+		for missing in ({"issuer": None}, {"subject": ""}):
+			with self.subTest(missing=missing):
+				self.service.reset_mock()
+				self.link = SimpleNamespace(**{**vars(self.link), **missing})
+				self._assert_refused_before_the_service(self._doc("Approved"), "The identity link is missing.")
+				self.link = SimpleNamespace(issuer="https://login.example.test/realms/platform", subject="sub-1")
 
 	def test_review_name_must_be_text(self):
 		for review in ("", None, 5, ["a1b2c3d4e5"]):
@@ -508,7 +502,7 @@ class KeyRemovalRouteTest(unittest.TestCase):
 
 	def test_route_is_a_post_for_signed_in_people_only(self):
 		route = self._route()
-		decorators = [ast.unparse(item) for item in route.decorator_list]
+		decorators = [ast.unparse(decorator) for decorator in route.decorator_list]
 		self.assertEqual(decorators, ["frappe.whitelist(methods=['POST'])"])
 		calls = {ast.unparse(node.func) for node in ast.walk(route) if isinstance(node, ast.Call)}
 		self.assertIn("remove_recovered_keys_for_review", calls)
