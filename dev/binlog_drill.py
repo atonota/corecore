@@ -159,7 +159,8 @@ def run_drill(docker, image, name, sleep=time.sleep):
         sql(LAST_HOUR_SQL)
 
         # An empty answer means the binary log is off; there is nothing to replay.
-        status = re.match(r"(\S+)\s+(\d+)", sql("SHOW MASTER STATUS;").strip())
+        # The position must be whole digits; "123bad" must not pass as 123.
+        status = re.match(r"(\S+)\s+(\d+)(?:\s|$)", sql("SHOW MASTER STATUS;").strip())
         if not status:
             raise DrillError("server reports no binary log position")
         stop_file, stop_pos = status.group(1), int(status.group(2))
@@ -198,13 +199,19 @@ def run_drill(docker, image, name, sleep=time.sleep):
         if container:
             try:
                 docker(["rm", "-f", "-v", container])
-            except DrillError as cleanup:
+            except Exception as cleanup:
                 left = f"cleanup also failed, container {container} and its volume may remain: {cleanup}"
                 if isinstance(error, Exception):
                     raise DrillError(f"{error}; {left}") from error
                 print(f"binlog drill: {left}", file=sys.stderr)
         raise
-    docker(["rm", "-f", "-v", container])
+    try:
+        docker(["rm", "-f", "-v", container])
+    except Exception as cleanup:
+        raise DrillError(
+            f"drill ended with {report['status']}, but cleanup failed, "
+            f"container {container} and its volume may remain: {cleanup}"
+        ) from cleanup
     return report
 
 
