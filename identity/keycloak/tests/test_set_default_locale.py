@@ -7,9 +7,11 @@ Keycloak is not needed.
 """
 
 import copy
+import io
 import json
 import runpy
 import unittest
+import urllib.error
 from urllib.parse import urlsplit
 from unittest.mock import MagicMock, patch
 
@@ -46,6 +48,10 @@ class FakeKeycloak:
         self.side_effect = {}
         # A GET gets an HTML page, as from a proxy login screen.
         self.html = False
+        # Keycloak stores the write, then the connection drops before the reply arrives.
+        self.drop_write_reply = False
+        # Keycloak or a proxy answers the write with this HTTP status and stores nothing.
+        self.write_status = None
 
     def writes(self):
         return [call for call in self.calls if call.get_method() != "GET"]
@@ -62,10 +68,14 @@ class FakeKeycloak:
             response.__enter__.return_value.status = 200
             response.__enter__.return_value.read.return_value = body
             return response
+        if self.write_status is not None:
+            raise urllib.error.HTTPError(request.full_url, self.write_status, "Error", {}, io.BytesIO(b""))
         if not self.ignore_writes:
             # Keycloak keeps every realm setting that the request leaves out.
             self.realm.update(json.loads(request.data))
             self.realm.update(self.side_effect)
+        if self.drop_write_reply:
+            raise ConnectionResetError("Connection reset by peer")
         response.__enter__.return_value.status = 204
         response.__enter__.return_value.read.return_value = b""
         return response
@@ -155,6 +165,68 @@ class SetDefaultLocaleTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(server.writes(), [])
         self.assertIn("Nothing was changed.", output)
+
+    def test_default_locale_en_without_en_in_supported_locales_is_not_ready(self):
+        server = FakeKeycloak()
+        server.realm["defaultLocale"] = "en"
+        server.realm["supportedLocales"] = ["tr"]
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertNotIn("Ready", output)
+        self.assertIn("does not offer the locale en", output)
+        self.assertEqual(server.writes(), [])
+
+    def test_default_locale_en_with_internationalization_off_is_not_ready(self):
+        server = FakeKeycloak()
+        server.realm["defaultLocale"] = "en"
+        server.realm["internationalizationEnabled"] = False
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertNotIn("Ready", output)
+        self.assertIn("does not offer the locale en", output)
+        self.assertEqual(server.writes(), [])
+
+    def test_default_locale_en_that_the_realm_offers_is_ready_without_writes(self):
+        server = FakeKeycloak()
+        server.realm["defaultLocale"] = "en"
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 0, output)
+        self.assertEqual(server.writes(), [])
+        self.assertIn("0 change(s)", output)
+        self.assertIn("Ready: defaultLocale en", output)
+
+    def test_lost_write_reply_is_reported_as_unverified(self):
+        # Keycloak stored the setting, but the command never saw the 204.
+        server = FakeKeycloak()
+        server.drop_write_reply = True
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertEqual(server.realm["defaultLocale"], "en")
+        self.assertNotIn("Nothing was changed.", output)
+        self.assertNotIn("Ready", output)
+        self.assertIn("could not be verified", output)
+        self.assertIn("defaultLocale tr -> en", output)
+
+    def test_gateway_error_on_the_write_is_reported_as_unverified(self):
+        # A proxy answers 502. Keycloak may still have stored the setting.
+        server = FakeKeycloak()
+        server.write_status = 502
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertNotIn("Nothing was changed.", output)
+        self.assertNotIn("Ready", output)
+        self.assertIn("could not be verified", output)
+
+    def test_write_that_keycloak_refused_changed_nothing(self):
+        # A 403 is Keycloak's own answer: it did not act on the request.
+        server = FakeKeycloak()
+        server.write_status = 403
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertEqual(server.realm["defaultLocale"], "tr")
+        self.assertIn("Nothing was changed.", output)
+        self.assertNotIn("could not be verified", output)
+        self.assertNotIn("Ready", output)
 
     def test_write_that_keycloak_did_not_store_is_an_error(self):
         server = FakeKeycloak()
