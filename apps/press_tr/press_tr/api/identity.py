@@ -94,13 +94,7 @@ def provision_team(
 			# G-79: identity-sync sets up the team of a self-registered person. The sign-in callback
 			# adds a personal team only as a fallback. Both lock the user row first, so one always
 			# sees the team of the other. This team takes over that personal team.
-			frappe.db.get_value("User", link.user, "name", for_update=True)
-			personal = frappe.db.get_value(
-				"Team",
-				{"user": link.user, "custom_ptr_keycloak_org_id": ("is", "not set")},
-				"name",
-				for_update=True,
-			)
+			personal = open_personal_team(link.user)
 			if personal:
 				frappe.db.set_value("Team", personal, "custom_ptr_keycloak_org_id", organization_id)
 				return {"team": personal, "created": False}
@@ -114,6 +108,23 @@ def provision_team(
 	if owner_disabled:
 		result["owner_disabled"] = True
 	return result
+
+
+def open_personal_team(user: str) -> str | None:
+	"""Return the team a personal organization may take over, or None."""
+	frappe.db.get_value("User", user, "name", for_update=True)
+	teams = frappe.db.get_values(
+		"Team",
+		{"user": user, "custom_ptr_keycloak_org_id": ("is", "not set")},
+		["name", "enabled"],
+		for_update=True,
+		as_dict=True,
+	)
+	# The lookup counts closed teams too. A closed team stays closed and unlinked.
+	# With more than one team the choice is not certain. Then the caller makes a new team.
+	if len(teams) == 1 and teams[0].enabled:
+		return teams[0].name
+	return None
 
 
 class InvalidTeamSelector(frappe.ValidationError):
