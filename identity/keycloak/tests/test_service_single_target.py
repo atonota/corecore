@@ -31,8 +31,15 @@ class ServiceSingleTargetTest(unittest.TestCase):
         cls.scopes = {scope["name"]: scope for scope in realm["clientScopes"]}
         cls.services = {c["clientId"]: c for c in realm["clients"] if c.get("serviceAccountsEnabled")}
 
-    def test_the_realm_has_the_three_service_identities(self):
-        self.assertEqual(set(self.services), {"site-tenant1-service", "identity-sync", "press-service"})
+    def test_the_realm_has_the_five_service_identities(self):
+        expected = {
+            "site-tenant1-service",
+            "identity-sync",
+            "press-service",
+            "press-invite-preview",
+            "agent-service",
+        }
+        self.assertEqual(set(self.services), expected)
 
     def test_no_service_gets_an_audience_without_asking(self):
         for client_id, client in self.services.items():
