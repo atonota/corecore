@@ -137,6 +137,14 @@ EXPECTED = {
     "platform_core.api.help.get_help_coverage": ADMIN,
     # G-103 application module manifest. A signed-in panel account reads its installed apps.
     "platform_core.api.app_modules.get_manifest": PANEL,
+    # G-97 customization. A signed-in panel manager changes field labels, hidden flags and
+    # workspace layouts. The endpoints refuse everyone but the two manager roles (AJA-2633).
+    "platform_core.api.customization.list_field_properties": PANEL,
+    "platform_core.api.customization.set_field_property": PANEL,
+    "platform_core.api.customization.remove_field_property": PANEL,
+    "platform_core.api.customization.list_workspaces": PANEL,
+    "platform_core.api.customization.set_workspace_layout": PANEL,
+    "platform_core.api.customization.reset_workspace_layout": PANEL,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

@@ -4554,7 +4554,7 @@
     "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
     "code": "\"token_type_hint\": \"refresh_token\",",
     "statementSha256": "dceb8dd52bc1fa42d368df74666518e396bde488b0b377761bb4960ef35b2218",
-    "reason": "The flagged string is a field name, cache key prefix or OAuth token type hint. It holds no credential; the refresh token itself is encrypted with the site key.",
+    "reason": "The flagged string \"refresh_token\" is the fixed token_type_hint value of the RFC 7662 introspection request. It names the kind of token and is not a token; the real refresh token travels in the separate token field.",
     "owner": "platform-core-kimlik",
     "ignoreUntil": "2027-02-24"
   },
@@ -4563,7 +4563,7 @@
     "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
     "code": "SESSION_TOKEN_FIELD = \"keycloak_refresh_token\"",
     "statementSha256": "82cbb5f045945277571fe4a1047abef7350e0ed36dc4243e808d783762edfc2d",
-    "reason": "The flagged string is a field name, cache key prefix or OAuth token type hint. It holds no credential; the refresh token itself is encrypted with the site key.",
+    "reason": "SESSION_TOKEN_FIELD is the name of the session data key under which the refresh token is kept. The constant is a key name, not a credential; the stored value is encrypted with the site key by encrypt_token.",
     "owner": "platform-core-kimlik",
     "ignoreUntil": "2027-02-24"
   },
@@ -4572,7 +4572,7 @@
     "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
     "code": "TOKEN_PREFIX = \"kimlik_kc_refresh\"",
     "statementSha256": "7275cc35db668984d0b5f6ce747149e402d58c1658ced388aa2109f799bdef38",
-    "reason": "The flagged string is a field name, cache key prefix or OAuth token type hint. It holds no credential; the refresh token itself is encrypted with the site key.",
+    "reason": "TOKEN_PREFIX is the prefix of the cache key that holds a renewed refresh token; the session id is appended to it. The prefix is a key name, not a credential; the cached value is encrypted with the site key.",
     "owner": "platform-core-kimlik",
     "ignoreUntil": "2027-02-24"
   },
