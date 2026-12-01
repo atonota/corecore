@@ -618,6 +618,15 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - O-62 numarası da `main` dalında başka bir karardadır. Açık PR'lar O-63 ile O-67 arasındaki numaraları kullanıyor.
   - Karar 27 Kasım 2026 Cuma günü O-68 oldu.
 
+- **O-69. Press e-postaları Türkçe şablonla ve denetimli gönderimle çıkar (G-17, G-47).** Karar 27 Kasım 2026 Cuma günü alındı.
+  - Altı Türkçe şablon Press şablonuyla aynı adı taşır. Frappe'nin Jinja yükleyicisi uygulamaları ters sırayla arar. Bu yüzden önce `press_tr` dosyası okunur. Press kodu değişmez (M-4).
+  - Press konu satırlarını `_()` olmadan yazar. `make_email_body_message` kancası Press v0.154.1 konularını tam eşleşmeyle Türkçe konuya çevirir. Bilinmeyen konu değişmez. Press sürümü değişince liste yeniden denetlenir.
+  - Gönderim `override_email_send` kancasından geçer. Frappe 16 bu kancayı alıcı döngüsünün içinde çağırır. Alıcı durumu, yeniden deneme ve hata kaydı Frappe'de kalır.
+  - Frappe'nin kendi STARTTLS çağrısı sertifikayı doğrulamaz (`frappe/email/smtp.py`). Bu yüzden kanca bağlantıyı sertifika doğrulamasıyla kendisi açar.
+  - Gönderim kuralı Frappe kullanmayan bir modüldedir: `press_tr/outbound_email/delivery.py`. Mimar ortak kitaplık önerdi. Kitaplığı Press imajına koymak, dev-ortam işinin kurulum zincirini değiştirmeyi gerektirir. Bu yüzden ilk adımda modül `press_tr` içinde kalır.
+  - Frappe 16'da hazır e-posta kotası yoktur. Kota Redis sayacıyla günlük tutulur. Sayaç site önekli anahtarda atomik artar. Kota sınırı şimdilik site ayarından okunur.
+  - Gönderim ayarı yoksa hiçbir e-posta çıkmaz. Ayrıntı ve sunucu adımları [devir notundadır](docs/handoff/outbound-email.md).
+
 - **O-70. G-132 adres testleri kimlik sınırını ayrı doğrular.**
   - Sistem Mimarı, AJA-81 görevinde bu sınırı değerlendirdi.
   - `is_safe_redirect` yalnız güvenli dönüş yolunu denetler. Bu işleve kişisel veri sezgisi eklenmez.
