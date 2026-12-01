@@ -4714,6 +4714,51 @@
   },
   {
     "rule": "B404",
+    "file": "dev/binlog_drill.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for the G-55 binlog drill. It starts the docker command found on PATH with an argument list and no host shell, only for a throwaway container without network.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/binlog_drill.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "81cf45ef069d17fc3ea778193923d8c124cbdbca60c5a422951aac22ee06a69a",
+    "reason": "Runs the docker command with an argument list and no host shell. --context pins a local Colima profile from a fixed list, and DOCKER_HOST and DOCKER_CONTEXT are removed from the environment. The container name is pattern-checked. In the container, sh -c runs only constant scripts; positions and pattern-checked binlog file names reach them as positional parameters.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_db_server_settings.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for the G-55 settings command-line test.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_db_server_settings.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "789a3a65aefad6661944984c1df348ceb868fb19f07bbb6a4ef062c9a1a27410",
+    "reason": "Test runs its own Python on the fixed G-55 settings script with constant arguments.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_db_server_settings.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "826d0ab84b6031ae1835ac448ca44e619d6407cd10304d8525df1c3c02101540",
+    "reason": "Test runs its own Python on the fixed G-55 settings script with constant arguments.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
     "file": "dev/name_guard/check_pr_text.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
