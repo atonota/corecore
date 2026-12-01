@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "press-ai": {
+      "command": "python3",
+      "args": [
+        "-I",
+        "/ABSOLUTE/PATH/TO/REPOSITORY/tools/press-ai/server.py",
+        "serve",
+        "--config",
+        "/ABSOLUTE/PATH/press-ai.json"
+      ]
+    }
+  }
+}

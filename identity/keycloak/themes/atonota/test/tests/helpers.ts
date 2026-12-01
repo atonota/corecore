@@ -484,3 +484,134 @@ export async function endSessions(email: string, realm = REALM): Promise<void> {
   const res = await admin(`/users/${user.id}/logout`, { method: 'POST' }, realm);
   if (!res.ok) throw new Error(`Could not end the sessions: ${res.status}`);
 }
+
+/**
+ * Realm for the account console screens that the test realm keeps off: linked accounts, groups,
+ * organizations and a multi-value select field. Those features add menu items to every console page,
+ * so they live in their own realm. The test realm and its reference images stay as they are.
+ */
+export const FEATURES_REALM = 'theme-test-features';
+
+type FeaturesFile = {
+  realm: Record<string, unknown>;
+  organizations: { alias: string }[];
+  userProfileAttributes: { name: string }[];
+};
+
+const readJson = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as T;
+
+/** Finds an organization of the features realm by its alias. The search parameter of the API matches names, not aliases. */
+async function findOrganization(alias: string, realm = FEATURES_REALM): Promise<{ id: string } | undefined> {
+  const all = (await (await admin('/organizations?first=0&max=100&briefRepresentation=true', {}, realm)).json()) as { id: string; alias: string }[];
+  return all.find((item) => item.alias === alias);
+}
+
+/**
+ * Runs one setup step that several workers may run at the same moment.
+ * Only one worker wins. Keycloak answers the others with 409 or, when two requests overlap, with 500.
+ * So the answer of a failed request is not trusted. The step counts as done when `done` finds the result on the server.
+ * A caller that lost waits a little and looks again, because the winner may still be writing.
+ */
+async function settle(what: string, done: () => Promise<boolean>, attempt: () => Promise<Response>): Promise<void> {
+  let last = 'no request was sent';
+  for (let round = 1; round <= 10; round += 1) {
+    if (await done()) return;
+    const res = await attempt();
+    if (res.ok) return;
+    last = `${res.status} ${await res.text()}`;
+    await new Promise((resolve) => setTimeout(resolve, 300 * round));
+  }
+  if (await done()) return;
+  throw new Error(`Could not ${what}: ${last}`);
+}
+
+/**
+ * Creates the features realm from the test realm file and realm/theme-features.json when it does not exist yet.
+ * Every worker calls this when it starts. On a fresh environment four workers call it at the same moment.
+ */
+export async function ensureFeaturesRealm(realm = FEATURES_REALM): Promise<void> {
+  const features = readJson<FeaturesFile>('../realm/theme-features.json');
+  await settle(
+    `create ${realm}`,
+    async () => (await admin('', {}, realm)).ok,
+    async () => {
+      const base = readJson<Record<string, unknown>>('../realm/theme-test-realm.json');
+      return fetch(`${KC}/admin/realms`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await adminToken()}`, 'content-type': 'application/json' },
+        // Keycloak replaces ${...} placeholders only when it imports a realm file at start. This realm is created
+        // through the API, so the brand name is filled in here.
+        body: JSON.stringify({ ...base, ...features.realm, realm, displayName: BRAND }),
+      });
+    },
+  );
+  for (const organization of features.organizations) {
+    await settle(
+      `create the organization ${organization.alias}`,
+      async () => (await findOrganization(organization.alias, realm)) !== undefined,
+      () => admin('/organizations', { method: 'POST', body: organization }, realm),
+    );
+  }
+  type Profile = { attributes: { name: string }[] };
+  let profile: Profile = { attributes: [] };
+  let missing: FeaturesFile['userProfileAttributes'] = [];
+  await settle(
+    'update the user profile',
+    async () => {
+      profile = (await (await admin('/users/profile', {}, realm)).json()) as Profile;
+      missing = features.userProfileAttributes.filter((attribute) => !profile.attributes.some((item) => item.name === attribute.name));
+      return missing.length === 0;
+    },
+    () => admin('/users/profile', { method: 'PUT', body: { ...profile, attributes: [...profile.attributes, ...missing] } }, realm),
+  );
+}
+
+/**
+ * Creates a sample user in the features realm. The user is a member of the sample group and the sample
+ * organization and may see the groups page. The user has no linked account.
+ */
+export async function createFeaturesUser(): Promise<string> {
+  const email = await createUser({ realm: FEATURES_REALM });
+  const [user] = (await (await admin(`/users?exact=true&email=${encodeURIComponent(email)}`, {}, FEATURES_REALM)).json()) as { id: string }[];
+  const [group] = (await (await admin('/groups?search=Örnek%20alt%20ekip&exact=true&briefRepresentation=true', {}, FEATURES_REALM)).json()) as {
+    id: string;
+    subGroups?: { id: string; name: string }[];
+  }[];
+  const sub = group?.subGroups?.find((item) => item.name === 'Örnek alt ekip');
+  if (!sub) throw new Error('The sample subgroup is missing');
+  const joined = await admin(`/users/${user.id}/groups/${sub.id}`, { method: 'PUT' }, FEATURES_REALM);
+  if (!joined.ok) throw new Error(`Could not join the group: ${joined.status}`);
+  // The groups page needs the "view-groups" role of the "account" client.
+  const [account] = (await (await admin('/clients?clientId=account', {}, FEATURES_REALM)).json()) as { id: string }[];
+  const role = await (await admin(`/clients/${account.id}/roles/view-groups`, {}, FEATURES_REALM)).json();
+  const granted = await admin(`/users/${user.id}/role-mappings/clients/${account.id}`, { method: 'POST', body: [role] }, FEATURES_REALM);
+  if (!granted.ok) throw new Error(`Could not grant view-groups: ${granted.status}`);
+  const organization = await findOrganization('sample-org');
+  if (!organization) throw new Error('The sample organization is missing');
+  const member = await admin(`/organizations/${organization.id}/members`, { method: 'POST', body: user.id }, FEATURES_REALM);
+  if (!member.ok) throw new Error(`Could not join the organization: ${member.status} ${await member.text()}`);
+  return email;
+}
+
+/**
+ * Signs in on the features realm. With organizations on, Keycloak asks for the email first and for the
+ * password on a second screen. The values are never printed.
+ */
+export async function submitFeaturesSignIn(page: Page, email: string, password = PASSWORD): Promise<void> {
+  const username = page.locator('#username');
+  await expect(username).toBeVisible({ timeout: 20_000 });
+  await page.waitForLoadState('load');
+  await expect(async () => {
+    await username.fill(email);
+    expect((await username.inputValue()) === email, 'the email field holds the email').toBe(true);
+  }).toPass({ timeout: 20_000 });
+  await page.locator('#kc-login').click();
+  const secret = page.locator('#password');
+  await expect(secret).toBeVisible({ timeout: 20_000 });
+  await page.waitForLoadState('load');
+  await expect(async () => {
+    await secret.fill(password);
+    expect((await secret.inputValue()) === password, 'the password field holds the password').toBe(true);
+  }).toPass({ timeout: 20_000 });
+  await page.locator('#kc-login').click();
+}

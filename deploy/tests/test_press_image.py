@@ -1,6 +1,6 @@
 """Tests for the Press production image and its place in the release (blocker E-2).
 
-Design: backend/docs/dagitim/ortamlar.md and backend/docs/dagitim/press-imaji.md.
+Design: docs/dagitim/ortamlar.md and docs/dagitim/press-imaji.md.
 These tests read files and run bin/build-release with a fake docker; they need only bash.
 """
 
@@ -386,6 +386,8 @@ class StackServesPress(unittest.TestCase):
         "/api/method/press_tr.api.account.request_deletion",
         # G-163 (O-55, item 7): a person who lost their key is not on Tailscale and cannot sign in.
         "/api/method/press_tr.api.account.request_recovery",
+        # AJA-1753: iyzico is not on Tailscale. Its notification is signed and rate limited.
+        "/api/method/press_tr.api.billing.iyzico_webhook",
     }
 
     def press_block(self):

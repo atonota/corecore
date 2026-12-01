@@ -15,7 +15,16 @@ The record is immutable (design AJA-238, section 4):
    that no other approved grant or revocation supersedes. A revocation means there is no exception.
 
 The requester is the session user. The approver is another user in a human session; an agent
-never approves. Keycloak is written only by the `atonota-login apply` command (enterprise_sync).
+never approves. `approve` checks the session itself. Keycloak is written only by the
+`atonota-login apply` command (enterprise_sync).
+
+The module also holds the organisation membership (design AJA-361):
+
+- `PLT Organization Membership` holds one user's membership of one organisation. A user has at most
+  one active record in one organisation. The system writes `added_by`.
+- `PLT Organization Sign-in Policy` holds one record per organisation. It may require corporate sign-in.
+- `required_realm_roles(user)` names the Keycloak realm roles the membership needs. The sync step
+  writes them to a file and `atonota-login apply` gives and takes them.
 """
 
 from __future__ import annotations
@@ -24,6 +33,7 @@ import secrets
 from zoneinfo import ZoneInfo
 
 import frappe
+from atonota_login import platforms
 from frappe import _
 from frappe.utils import get_datetime, get_system_timezone, now_datetime
 
@@ -45,6 +55,10 @@ DATA_FIELDS = (
 	"requested_by",
 )
 DOMAIN_FIELDS = ("domain", "verification_method", "verified_on", "verification_record")
+MEMBERSHIP_DOCTYPE = "PLT Organization Membership"
+POLICY_DOCTYPE = "PLT Organization Sign-in Policy"
+ACTIVE = "active"
+ENTERPRISE_SSO_ROLE = platforms.ENTERPRISE_SSO_ROLE
 
 
 def _aware(value) -> str | None:
@@ -221,8 +235,9 @@ def on_trash(doc) -> None:
 	)
 
 
-def approve(name: str, *, principal: str):
-	"""Approve a waiting grant. Writes only the approval fields. The caller checks the session."""
+def approve(name: str):
+	"""Approve a waiting grant. Writes only the approval fields. Needs a human session (G-160)."""
+	principal = _require_human()
 	frappe.only_for(APPROVER_ROLE)
 	doc = frappe.get_doc(DOCTYPE, name)
 	if doc.kind != "grant" or doc.approved_by:
@@ -265,12 +280,15 @@ HUMAN_SESSION = enterprise_rules.APPROVAL_PRINCIPAL
 
 
 def request_principal() -> str:
-	"""`human_session` only for a cookie session with a checked CSRF token.
+	"""`human_session` only for an HTTP cookie session with a checked CSRF token.
 
 	A request with an `Authorization` header is not a human session. Agent tokens and MCP OAuth
 	tokens come in that header. The CSRF comparison is always done here, also when Frappe would skip
 	it (no token in the session, `ignore_csrf`, an allowed referrer).
 	"""
+	# A call outside an HTTP request (bench execute, a job, a console) is never a human session.
+	if getattr(frappe.local, "request", None) is None:
+		return "other"
 	if frappe.session.user in ("", "Guest") or frappe.get_request_header("Authorization"):
 		return "other"
 	expected = frappe.session.data.get("csrf_token")
@@ -298,7 +316,7 @@ def approve_exception(name: str) -> str:
 			_("You cannot open this exception record.", context="platform_core.identity"),
 			frappe.PermissionError,
 		)
-	return approve(name, principal=_require_human()).name
+	return approve(name).name
 
 
 @frappe.whitelist(methods=["POST"])
@@ -312,3 +330,97 @@ def revoke_exception(name: str, reason: str) -> str:
 		)
 	_require_human()
 	return revoke(name, reason).name
+
+
+def active_organizations(user: str) -> list[str]:
+	"""The organisations in which `user` has an active membership record."""
+	if not user or user == "Guest":
+		return []
+	# Membership proof is system data. A member has no read right on the records (exception to G-3).
+	return frappe.get_all(
+		MEMBERSHIP_DOCTYPE,
+		filters={"user": user, "status": ACTIVE},
+		pluck="organization",
+		order_by="organization asc",
+	)
+
+
+def required_realm_roles(user: str) -> list[str]:
+	"""Keycloak realm roles that the memberships of `user` need (design AJA-361, decision 3).
+
+	An active membership of an organisation that requires corporate sign-in needs
+	`enterprise-sso-required`. Desk roles and ended memberships give no role.
+	"""
+	organizations = active_organizations(user)
+	if organizations and frappe.db.exists(
+		POLICY_DOCTYPE, {"organization": ("in", organizations), "enterprise_sso_required": 1}
+	):
+		return [ENTERPRISE_SSO_ROLE]
+	return []
+
+
+def realm_roles_by_user() -> dict[str, list[str]]:
+	"""`required_realm_roles` of every member at once. A user who needs no role is left out.
+
+	The number of queries does not grow with the number of members.
+	"""
+	# The export reads every membership as system data. The export command checks the caller's
+	# role (exception to G-3).
+	memberships = frappe.get_all(
+		MEMBERSHIP_DOCTYPE,
+		filters={"status": ACTIVE},
+		fields=["user", "organization"],
+	)
+	organizations = sorted({row.organization for row in memberships if row.organization})
+	if not organizations:
+		return {}
+	# The sign-in policies are system data, read for the same export (exception to G-3).
+	required = set(
+		frappe.get_all(
+			POLICY_DOCTYPE,
+			filters={"organization": ("in", organizations), "enterprise_sso_required": 1},
+			pluck="organization",
+		)
+	)
+	return {
+		row.user: [ENTERPRISE_SSO_ROLE]
+		for row in memberships
+		if row.user and row.user != "Guest" and row.organization in required
+	}
+
+
+def membership_before_insert(doc) -> None:
+	# The adder is never picked by hand.
+	doc.added_by = frappe.session.user
+
+
+def membership_validate(doc) -> None:
+	if not doc.is_new():
+		before = doc.get_doc_before_save()
+		if before is not None and (before.added_by or "") != (doc.added_by or ""):
+			frappe.throw(
+				_("Only the system writes the Added By field.", context="platform_core.identity"),
+				frappe.ValidationError,
+			)
+	if doc.status != ACTIVE:
+		return
+	# BORC(mvp): the one-active-membership rule is checked only here. Two records opened at the same
+	# time can both pass, and the database has no unique constraint. The debt is in the technical
+	# debt table of PROJECT-RECORD.md (AJA-368).
+	other = frappe.db.exists(
+		MEMBERSHIP_DOCTYPE,
+		{
+			"organization": doc.organization,
+			"user": doc.user,
+			"status": ACTIVE,
+			"name": ("!=", doc.name or ""),
+		},
+	)
+	if other:
+		frappe.throw(
+			_(
+				"The user already has an active membership in this organisation: {0}.",
+				context="platform_core.identity",
+			).format(other),
+			frappe.ValidationError,
+		)
