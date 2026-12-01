@@ -48,6 +48,13 @@ test("hesap sayfası Multi-Page seçeneği kapalıdır", () => {
     assert.doesNotMatch(config, /accountThemeImplementation:\s*"Multi-Page"/);
 });
 
+test("giriş noktası Keycloak bağlamını tema bileşenine verir", () => {
+    const entry = readFileSync(path.join(root, "src", "main.tsx"), "utf8");
+    assert.match(entry, /import\s*\{\s*KcPage\s*\}\s*from\s*"\.\/kc\.gen"/);
+    assert.match(entry, /<KcPage\s+kcContext=\{window\.kcContext\}\s*\/>/);
+    assert.doesNotMatch(entry, /<StrictMode\s*\/>/, "the entry point must not render an empty shell");
+});
+
 test("derleme çıktısı .jar arşivinde .class dosyası yok (G-152)", (t) => {
     const distDir = path.join(root, "dist_keycloak");
     const jars = existsSync(distDir) ? readdirSync(distDir).filter((f) => f.endsWith(".jar")) : [];
