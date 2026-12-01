@@ -1058,3 +1058,15 @@ Purchases are not open in this market.,Bu pazarda satın alma açık değil.,pla
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
 Contact us for pricing.,Fiyat için bize ulaşın,platform_core.identity
+A published terms version cannot be changed.,Yayımlanan koşul sürümü değiştirilemez.,platform_core.identity
+This terms version is already published.,Bu koşul sürümü zaten yayımlandı.,platform_core.identity
+A published terms version cannot be deleted.,Yayımlanan koşul sürümü silinemez.,platform_core.identity
+A terms acceptance cannot be changed.,Koşul kabul kaydı değiştirilemez.,platform_core.identity
+A terms acceptance cannot be deleted.,Koşul kabul kaydı silinemez.,platform_core.identity
+Enter the terms id and the terms version.,Koşulun kimliğini ve sürümünü yazın.,platform_core.identity
+The user who accepted the terms is missing.,Koşulu kabul eden kullanıcı eksik.,platform_core.identity
+The language of the shown terms is not valid.,Gösterilen koşul metninin dili geçerli değil.,platform_core.identity
+The terms are not offered in this language.,Koşul metni bu dilde sunulmuyor.,platform_core.identity
+This terms version is not published.,Bu koşul sürümü yayımlanmadı.,platform_core.identity
+PLT Terms Version,Koşul Sürümü,
+PLT Terms Acceptance,Koşul Kabul Kaydı,
