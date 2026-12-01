@@ -75,7 +75,8 @@ class KcDevScriptCase(unittest.TestCase):
 
     def write_brand(self, name: str, domain: str):
         self.brand_file.write_text(
-            f"# Made-up brand for a test.\nPRODUCT_NAME={name}\nBRAND_DOMAIN={domain}\n", encoding="utf-8"
+            f"# Made-up brand for a test.\nPRODUCT_NAME={name}\nBRAND_DOMAIN={domain}\nIDENTITY_DOMAIN=id-{domain}\n",
+            encoding="utf-8",
         )
 
     def run_script(self, content: bytes) -> subprocess.CompletedProcess:
@@ -200,6 +201,9 @@ class BrandFileTest(KcDevScriptCase):
         self.assert_stopped(b"TEST_OK=1\n", "PRODUCT_NAME")
         self.brand_file.write_text("PRODUCT_NAME=\nBRAND_DOMAIN=sample.test\n", encoding="utf-8")
         self.assert_stopped(b"TEST_OK=1\n", "PRODUCT_NAME")
+        # IDENTITY_DOMAIN is the third brand key and has no default (AJA-4396).
+        self.brand_file.write_text("PRODUCT_NAME=Sample Brand\nBRAND_DOMAIN=sample.test\n", encoding="utf-8")
+        self.assert_stopped(b"TEST_OK=1\n", "IDENTITY_DOMAIN")
 
 
 if __name__ == "__main__":

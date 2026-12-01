@@ -11,6 +11,8 @@ from werkzeug.utils import redirect
 from press_tr.press_identity.deletion import ACCOUNT_DELETION_PAGE
 from press_tr.press_identity.machine_routes import MACHINE_METHODS, MONITORING_ALERT, machine_targets
 from press_tr.press_identity.service import SERVICE_PARAMETERS
+from press_tr.support.service import API_METHODS as SUPPORT_METHODS
+from press_tr.support.service import enforce_support_routes
 
 LEGACY_PAGES = frozenset({"/login", "/signup", "/dashboard/login"})
 GUEST_METHODS = (
@@ -24,6 +26,9 @@ GUEST_METHODS = (
 	# G-79: a new person asks for a trial without a session. The method is rate limited and gives the
 	# same answer for every address.
 	"press_tr.api.trial.request_signup",
+	# Tenant sites call these over the private network (O-55, O-65). A site-bound secret authorizes them.
+	"press_tr.api.support.redeem_tenant_session",
+	"press_tr.api.support.check_tenant_session",
 	# AJA-1753: iyzico sends payment notifications without a session. The HMAC signature over the
 	# raw body is checked before any record is read or written. The method is rate limited.
 	"press_tr.api.billing.iyzico_webhook",
@@ -209,7 +214,13 @@ def before_request():
 	routes = {prefix + name for prefix in API_PREFIXES for name in GUEST_METHODS}
 	routes.update(
 		f"/api/method/{name}"
-		for name in (*SERVICE_PARAMETERS, *MACHINE_METHODS, *ADMIN_METHOD, *CUSTOMER_METHODS)
+		for name in (
+			*SERVICE_PARAMETERS,
+			*MACHINE_METHODS,
+			*SUPPORT_METHODS,
+			*ADMIN_METHOD,
+			*CUSTOMER_METHODS,
+		)
 	)
 	if path in routes and path not in ALLOWED_PATHS:
 		ALLOWED_PATHS.append(path)
@@ -220,7 +231,10 @@ def before_request():
 
 def enforce_guest_allowlist():
 	target = getattr(frappe.local, "press_request_target", None)
-	if target is None or frappe.session.user != "Guest":
+	if frappe.session.user != "Guest":
+		enforce_support_routes(target[0] if target is not None else None)
+		return
+	if target is None:
 		return
 	if target[0] not in allowed_guest_targets() and target[0] not in machine_targets():
 		frappe.throw(_("Guest access is denied.", context="press_tr"), frappe.PermissionError)

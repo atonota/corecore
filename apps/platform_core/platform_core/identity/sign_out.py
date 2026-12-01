@@ -8,7 +8,7 @@ from frappe import _
 from frappe.sessions import delete_session
 from frappe.utils import get_datetime, now_datetime
 
-from platform_core.identity import helpers, jwks, session_policy, sign_in, site_settings
+from platform_core.identity import helpers, jwks, keycloak_session, session_policy, sign_in, site_settings
 from platform_core.identity.api import mobile_azp
 from platform_core.identity.exceptions import InvalidLogoutToken, KeycloakKeysUnavailable
 
@@ -29,6 +29,8 @@ def logout_current_session() -> dict:
 	sid, user = frappe.session.sid, frappe.session.user
 	if helpers.is_session_id(keycloak_sid):
 		sign_in.forget_keycloak_session(keycloak_sid, sid)
+	# The renewed refresh token and the check state must not outlive the session (G-163).
+	keycloak_session.forget(sid)
 	frappe.local.login_manager.logout()
 	session_policy.forget_session(sid, user)
 	return {
@@ -106,6 +108,7 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 			if owner:
 				delete_session(frappe_sid, user=owner, reason=LOGOUT_REASON)
 				session_policy.forget_session(frappe_sid, owner)
+				keycloak_session.forget(frappe_sid)
 				closed += 1
 		sign_in.forget_keycloak_session(sid)
 
@@ -149,6 +152,7 @@ def _close(finder, *args) -> int:
 	for sid, user in finder(*args):
 		delete_session(sid, user=user, reason=LOGOUT_REASON)
 		session_policy.forget_session(sid, user)
+		keycloak_session.forget(sid)
 		closed += 1
 	return closed
 
