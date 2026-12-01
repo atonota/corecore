@@ -12,7 +12,7 @@ The design is in AJA-426:
 import ast
 import json
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -213,7 +213,8 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 		removal_outcome = self._call(doc)
 
 		self.assertEqual(removal_outcome, {"status": "Completed"})
-		approved_at = int(datetime(2026, 11, 21, 9, 0, 0).timestamp() - datetime(1970, 1, 1).timestamp())
+		# The system time zone here is UTC. AJA-4375: the local time zone must not change the value.
+		approved_at = int(datetime(2026, 11, 21, 9, 0, 0, tzinfo=timezone.utc).timestamp())
 		self.service.assert_called_once_with(self.link, "a1b2c3d4e5", approved_at)
 		self.framework.get_doc.assert_called_once_with("PTR Recovery Review", "a1b2c3d4e5", for_update=True)
 		self.assertEqual(doc.status, "Completed")
