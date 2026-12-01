@@ -50,5 +50,5 @@ Karar yoksa Committer değişikliği onaylamaz. Committer bu PR'ı birleştirmez
 
 ## İnceleme ve kapatma
 
-QA ve Committer karar kaydını [inceleme yorumunda](review-template.md) belirtir. PO işi kapatırken kabul ölçütünü denetler. Otomatik belge denetimi müşteri onayını doğrulamaz.
+QA ve Committer karar kaydını [inceleme yorumunda](review-template.md) belirtir. PO işi kapatırken [“Bitti” tanımını](definition-of-done.md) kullanır. Otomatik belge denetimi müşteri onayını doğrulamaz.
 
