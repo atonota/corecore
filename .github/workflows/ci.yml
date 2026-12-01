@@ -13,10 +13,11 @@
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
 #
-# Temporary Path 1 (AJA-2624): four gates whose prerequisite code is not on main yet skip only
-# while their prerequisite is absent, print a CI notice with their tracking issue (AJA-2619,
-# AJA-2620, AJA-2622, AJA-2623), and automatically become mandatory as soon as the prerequisite
-# PR merges. deploy-tests (AJA-2621) always runs since PR #31 merged.
+# Temporary Path 1 (AJA-2624): two gates whose prerequisite code is not on main yet skip only
+# while their prerequisite is absent, print a CI notice with their tracking issue (AJA-2622,
+# AJA-2623), and automatically become mandatory as soon as the prerequisite PR merges.
+# deploy-tests (AJA-2621) always runs since PR #31 merged. dev-tests (AJA-2620) always runs since
+# PR #9 and PR #31 merged. security always runs since PR #9 merged.
 #
 # ProPR waits for the check named "build-and-test". The name must not change. The job runs with
 # "if: always()", so a failed, cancelled or skipped gate cannot count as green.
@@ -61,22 +62,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check security gate prerequisites
-        id: prerequisites
-        run: |
-          if grep -Fq 'backend/dev/security/' dev/bin/security-audit || grep -Fq 'backend/dev/security' dev/security/scans.py; then
-            echo '::notice::Skipping security gate until PR #9 removes the legacy backend/ path prefix (tracking: AJA-2619).'
-            echo 'ready=false' >> "$GITHUB_OUTPUT"
-          else
-            echo 'ready=true' >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: |
             3.12
             3.14
       - name: Prepare offline security tools
-        if: steps.prerequisites.outputs.ready == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -92,12 +83,10 @@ jobs:
           docker pull "ghcr.io/gitleaks/gitleaks:v${GITLEAKS_VERSION}@${GITLEAKS_DIGEST}"
           dev/security/osv-setup --if-stale
       - name: Security audit
-        if: steps.prerequisites.outputs.ready == 'true'
         env:
           UV_OFFLINE: '1'
         run: dev/bin/security-audit
       - name: Security tool tests
-        if: steps.prerequisites.outputs.ready == 'true'
         run: python3.12 -B -m unittest discover -s dev/security
 
   ai-readiness:
@@ -140,45 +129,7 @@ jobs:
         # test_e2e_stack.py uses this context name on Linux too.
         run: docker context create colima-factory --docker host=unix:///var/run/docker.sock
       - name: Development tests
-        run: |
-          e2e_ready=true
-          if [ ! -f .gitignore ] \
-            || ! git check-ignore -q --no-index -- e2e/.env \
-            || ! git check-ignore -q --no-index -- e2e/.env.production \
-            || ! git check-ignore -q --no-index -- e2e/.fs-stack-env.0123456789abcdef.tmp \
-            || grep -Fq 'backend/e2e/stack' dev/tests/test_e2e_stack.py \
-            || grep -Fq 'REPOSITORY = Path(__file__).resolve().parents[2]' e2e/stack; then
-            e2e_ready=false
-          fi
-
-          residue_ready=true
-          if grep -Fq 'REPO = Path(__file__).resolve().parents[3]' dev/tests/test_release_residue.py; then
-            residue_ready=false
-          fi
-
-          if [ "$e2e_ready" = true ] && [ "$residue_ready" = true ]; then
-            python3.14 -B -m unittest discover -s dev/tests
-          else
-            skipped=()
-            if [ "$e2e_ready" = false ]; then
-              skipped+=(dev/tests/test_e2e_stack.py)
-            fi
-            if [ "$residue_ready" = false ]; then
-              skipped+=(dev/tests/test_release_residue.py)
-            fi
-            echo "::notice::Skipping prerequisite-blocked dev-tests (${skipped[*]}) until PR #9 and PR #14/PR #31 land; running all other dev/tests (tracking: AJA-2620)."
-            selected=()
-            for test_file in dev/tests/test_*.py; do
-              if [ "$e2e_ready" = false ] && [ "$test_file" = dev/tests/test_e2e_stack.py ]; then
-                continue
-              fi
-              if [ "$residue_ready" = false ] && [ "$test_file" = dev/tests/test_release_residue.py ]; then
-                continue
-              fi
-              selected+=("$test_file")
-            done
-            python3.14 -B -m unittest "${selected[@]}"
-          fi
+        run: python3.14 -B -m unittest discover -s dev/tests
 
   # check_names.py still reports 1585 old findings (AJA-1588). dev/naming/baseline.json lists the
   # reviewed old findings. The gate fails for a finding that is not in that list. It also fails if
