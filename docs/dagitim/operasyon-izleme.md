@@ -1,6 +1,6 @@
 # G-36 operasyon izleme ve güvenlik kararı
 
-[Ayar şablonu](../../deploy/settings/operations-monitoring.example.json) örnek değerleri taşır.
+[Ayar şablonu](../../deploy/operations-monitoring.example.json) örnek değerleri taşır.
 Dağıtım bu dosyayı kendiliğinden uygulamaz.
 
 ## Olay algılama ve uyarılar

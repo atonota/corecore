@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 
-SETTINGS = Path(__file__).resolve().parents[1] / "settings" / "operations-monitoring.example.json"
+SETTINGS = Path(__file__).resolve().parents[1] / "operations-monitoring.example.json"
 
 
 class OperationsMonitoringTest(unittest.TestCase):
