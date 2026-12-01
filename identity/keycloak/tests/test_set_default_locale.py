@@ -53,6 +53,8 @@ class FakeKeycloak:
         self.drop_write_reply = False
         # Keycloak stores the write, then the reply is not valid HTTP.
         self.garble_write_reply = False
+        # Keycloak stores the write and answers 204, then every later read times out.
+        self.fail_reads_after_write = False
         # Keycloak or a proxy answers the write with this HTTP status and stores nothing.
         self.write_status = None
 
@@ -66,6 +68,8 @@ class FakeKeycloak:
         if path != "/admin/realms/platform" or method not in ("GET", "PUT"):
             raise AssertionError(f"Unexpected request {method} {path}")
         response = MagicMock()
+        if method == "GET" and self.fail_reads_after_write and len(self.writes()) > 0:
+            raise TimeoutError("timed out")
         if method == "GET":
             body = b"<html><body>Sign in</body></html>" if self.html else json.dumps(self.realm).encode()
             response.__enter__.return_value.status = 200
@@ -222,6 +226,18 @@ class SetDefaultLocaleTest(unittest.TestCase):
         self.assertNotIn("Nothing was changed.", output)
         self.assertNotIn("Ready", output)
         self.assertIn("could not be verified", output)
+
+    def test_accepted_write_stays_unverified_when_the_last_read_fails(self):
+        # A 204 alone does not prove the stored value. Only the last read does.
+        server = FakeKeycloak()
+        server.fail_reads_after_write = True
+        code, _, output, _ = self.run_command(server=server)
+        self.assertEqual(code, 1, output)
+        self.assertNotIn("Already changed before the error", output)
+        self.assertNotIn("Nothing was changed.", output)
+        self.assertNotIn("Ready", output)
+        self.assertIn("could not be verified", output)
+        self.assertIn("defaultLocale tr -> en", output)
 
     def test_gateway_error_on_the_write_is_reported_as_unverified(self):
         # A proxy answers 502. Keycloak may still have stored the setting.
