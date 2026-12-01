@@ -91,6 +91,50 @@ paths:
           description: Rejected logout token limit reached. Valid logout notifications do not count.
         "503":
           description: Keycloak configuration or verification keys are unavailable.
+  /api/method/press_tr.api.billing.iyzico_webhook:
+    post:
+      operationId: receiveIyzicoNotification
+      summary: Receive one signed iyzico payment notification.
+      description: iyzico calls this endpoint without a session. A wrong or missing signature changes nothing. The same notification is processed once. A charge is made only after iyzico's own query says SUCCESS with the expected amount.
+      parameters:
+        - name: X-IYZ-SIGNATURE-V3
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{64}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [iyziEventType, iyziPaymentId, iyziReferenceCode, token, paymentConversationId, status]
+              properties:
+                iyziEventType:
+                  type: string
+                iyziPaymentId:
+                  type: string
+                iyziReferenceCode:
+                  type: string
+                token:
+                  type: string
+                paymentConversationId:
+                  type: string
+                status:
+                  type: string
+      security: []
+      responses:
+        "200":
+          description: Notification processed, including a repeated notification.
+        "401":
+          description: The signature or the body is not valid.
+        "422":
+          description: The notification does not match a payment.
+        "429":
+          description: Notification request limit reached.
+        "503":
+          description: Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam

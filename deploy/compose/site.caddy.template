@@ -35,10 +35,10 @@ __PRESS_HOST__ {
 		path /account-deletion /account-deletion/ /assets/* /website_script.js
 		path /api/method/press_tr.api.auth.get_login_url /api/method/press_tr.api.auth.keycloak_callback
 		path /api/method/press_tr.api.keycloak_backchannel_logout /api/method/press_tr.api.account.request_deletion
-		path /api/method/press_tr.api.account.request_recovery
 		path /api/method/press_tr.api.trial.start /api/method/press_tr.api.team.invite
 		path /trial /trial/ /trial/devam /trial/devam/ /trial/baslat /trial/baslat/
 		path /api/method/press_tr.api.trial.request_signup
+		path /api/method/press_tr.api.account.request_recovery /api/method/press_tr.api.billing.iyzico_webhook
 	}
 	@press_private remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
 	handle @press_private {

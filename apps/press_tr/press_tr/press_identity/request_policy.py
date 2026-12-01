@@ -24,6 +24,9 @@ GUEST_METHODS = (
 	# G-79: a new person asks for a trial without a session. The method is rate limited and gives the
 	# same answer for every address.
 	"press_tr.api.trial.request_signup",
+	# AJA-1753: iyzico sends payment notifications without a session. The HMAC signature over the
+	# raw body is checked before any record is read or written. The method is rate limited.
+	"press_tr.api.billing.iyzico_webhook",
 )
 LOCAL_IDENTITY_METHODS = (
 	"frappe.core.doctype.user.user.sign_up",

@@ -4665,5 +4665,23 @@
     "owner": "press-tr",
     "reason": "The isolated template test deliberately disables default escaping to verify the application template escapes its values explicitly.",
     "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_iyzico_webhook.py",
+    "code": "\"iyzico_secret_key\": \"sandbox-fake-secret-key\",",
+    "statementSha256": "684ddba7777f44481b22c6af55a5557f5f12e3e42c9331804d5fce5276a44097",
+    "reason": "Fake iyzico sandbox key of the in-memory test. It is not an iyzico key.",
+    "owner": "press-tr-odeme",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_iyzico_webhook.py",
+    "code": "wrong = sign(body, secret=\"not-the-secret\")",
+    "statementSha256": "ab2035b4bb16034b6abe80dce3bc155b92ff3d05a6faee958c365f4a4b5bb084",
+    "reason": "A wrong fake secret that the signature test must refuse. It is not an iyzico key.",
+    "owner": "press-tr-odeme",
+    "ignoreUntil": "2027-02-22"
   }
 ]
