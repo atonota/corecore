@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -30,6 +32,22 @@ NOTICES = ROOT / "identity" / "atonota_login" / "THIRD-PARTY-NOTICES.md"
 RECORD = ROOT / "PROJECT-RECORD.md"
 DEBT_ROW = "`BORC(mvp)`: Giriş sayfası ve panel tasarım tokenlarını ayrı tutar"
 NODE = shutil.which("node")
+GIT = shutil.which("git")
+PANEL_REMOTE = "https://github.com/atonota/corecore-web.git"
+# The fixture commits carry the only identity this project accepts for a commit.
+FIXTURE_IDENTITY = {
+	"GIT_AUTHOR_NAME": "karacaismail",
+	"GIT_AUTHOR_EMAIL": "35493655+karacaismail@users.noreply.github.com",
+	"GIT_COMMITTER_NAME": "karacaismail",
+	"GIT_COMMITTER_EMAIL": "35493655+karacaismail@users.noreply.github.com",
+}
+
+
+def run_fixed(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+	"""Runs a fixed argument list: an executable found on PATH and arguments written in this file."""
+	return subprocess.run(
+		command, cwd=cwd, capture_output=True, text=True, timeout=60, check=False, env={**os.environ, **FIXTURE_IDENTITY},
+	)
 
 
 def token_block(path: Path) -> str:
@@ -71,10 +89,7 @@ class SharedCopyTests(unittest.TestCase):
 @unittest.skipUnless(NODE, "node is not installed")
 class GeneratedSectionTests(unittest.TestCase):
 	def run_node(self, script: str, *extra: str) -> subprocess.CompletedProcess[str]:
-		return subprocess.run(
-			[NODE, str(SHARED / script), "--check", *extra],
-			cwd=ROOT, capture_output=True, text=True, timeout=60, check=False,
-		)
+		return run_fixed([NODE, str(SHARED / script), "--check", *extra], ROOT)
 
 	def test_sync_check_passes(self):
 		sync_run = self.run_node("sync.mjs")
@@ -86,9 +101,72 @@ class GeneratedSectionTests(unittest.TestCase):
 		self.assertNotEqual(sync_run.returncode, 0, sync_run.stdout)
 		self.assertIn("atonota/corecore-web", sync_run.stderr)
 
+	def test_sync_check_rejects_a_source_flag_without_a_value(self):
+		# A missing value must not skip the source check in silence (ProPR finding on PR 177).
+		for extra in (("--source",), ("--source", ""), ("--source", "--check")):
+			with self.subTest(extra=extra):
+				sync_run = self.run_node("sync.mjs", *extra)
+				self.assertNotEqual(sync_run.returncode, 0, sync_run.stdout)
+				self.assertIn("--source", sync_run.stderr)
+				self.assertNotIn("uyuyor", sync_run.stdout)
+
 	def test_every_token_section_is_generated_from_the_copy(self):
 		build_run = self.run_node("build-css.mjs")
 		self.assertEqual(build_run.returncode, 0, build_run.stderr + build_run.stdout)
+
+
+@unittest.skipUnless(NODE and GIT, "node and git are needed")
+class SourceCommitTests(unittest.TestCase):
+	"""The recorded commit must be on the main branch of the panel repository (ProPR finding on PR 177)."""
+
+	def setUp(self):
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		# The script writes next to itself. A copy of the script keeps the real copy and record untouched.
+		self.backend = Path(folder.name) / "backend"
+		self.backend.mkdir()
+		shutil.copy(SHARED / "sync.mjs", self.backend / "sync.mjs")
+		self.panel = Path(folder.name) / "panel"
+		(self.panel / "design" / "shared").mkdir(parents=True)
+		self.git("init", "--quiet", "--initial-branch", "main")
+		self.git("remote", "add", "origin", PANEL_REMOTE)
+		self.commit('{"schema": "shared-tokens/v1"}\n')
+		# The remote main branch as the last fetch saw it.
+		self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+	def git(self, *args: str) -> str:
+		done = run_fixed([GIT, "-C", str(self.panel), *args], self.panel)
+		self.assertEqual(done.returncode, 0, done.stderr)
+		return done.stdout.strip()
+
+	def commit(self, content: str) -> None:
+		(self.panel / "design" / "shared" / "tokens.json").write_text(content, encoding="utf-8")
+		self.git("add", "design/shared/tokens.json")
+		self.git("commit", "--quiet", "--message", "tokens")
+
+	def sync(self) -> subprocess.CompletedProcess[str]:
+		return run_fixed([NODE, str(self.backend / "sync.mjs"), "--source", str(self.panel)], self.backend)
+
+	def test_commit_on_the_panel_main_branch_is_recorded(self):
+		sync_run = self.sync()
+		self.assertEqual(sync_run.returncode, 0, sync_run.stderr + sync_run.stdout)
+		record = json.loads((self.backend / "SOURCE.json").read_text(encoding="utf-8"))
+		self.assertEqual(record["commit"], self.git("rev-parse", "HEAD"))
+
+	def test_local_only_commit_is_not_recorded(self):
+		self.commit('{"schema": "shared-tokens/v1", "local": true}\n')
+		sync_run = self.sync()
+		self.assertNotEqual(sync_run.returncode, 0, sync_run.stdout)
+		self.assertIn("ana dal", sync_run.stderr)
+		self.assertFalse((self.backend / "SOURCE.json").exists())
+		self.assertFalse((self.backend / "tokens.json").exists())
+
+	def test_commit_is_not_recorded_when_the_main_branch_was_never_fetched(self):
+		self.git("update-ref", "-d", "refs/remotes/origin/main")
+		sync_run = self.sync()
+		self.assertNotEqual(sync_run.returncode, 0, sync_run.stdout)
+		self.assertIn("ana dal", sync_run.stderr)
+		self.assertFalse((self.backend / "SOURCE.json").exists())
 
 
 class SameValueOnBothSidesTests(unittest.TestCase):
