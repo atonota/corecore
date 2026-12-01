@@ -6,8 +6,10 @@ AJA-1777 therefore keeps the default locale tr, while a new installation opens i
 This command sets the default locale from the realm file with a human operator's Keycloak token.
 
 - It writes one realm setting, defaultLocale. It sends no other setting to Keycloak.
-- It stops before any write when the realm does not offer the wanted locale.
+- It stops before any write when the realm does not offer the wanted locale. It also stops
+  when the default locale is already in place but the realm does not offer it.
 - It reads the realm again after the write and reports any other setting that changed.
+- It says so when a write was sent and no trustworthy reply came back. The realm may have changed.
 - It can run again. When the default locale is in place it writes nothing.
 - It prints names only, never a token.
 """
@@ -31,6 +33,10 @@ LOCAL_HOST = re.compile(r"localhost|127\.0\.0\.1|[a-z0-9](?:[a-z0-9-]*[a-z0-9])?
 
 class UpgradeError(Exception):
     """The upgrade cannot safely continue. The message never holds a secret."""
+
+
+class Refused(UpgradeError):
+    """Keycloak answered with a client error. It did not act on the request."""
 
 
 def keycloak_origin(origin):
@@ -88,24 +94,38 @@ def make_realm_request(keycloak_url, token):
             status = error.code
             error.close()
         if status != expected:
-            raise UpgradeError(f"{method} {ADMIN_PATH} failed. HTTP {status}.")
+            # A 4xx is Keycloak's own refusal. A 5xx may come from a proxy after Keycloak acted.
+            kind = Refused if 400 <= status < 500 else UpgradeError
+            raise kind(f"{method} {ADMIN_PATH} failed. HTTP {status}.")
         return None
 
     return request
 
 
-def upgrade(request, wanted, changes):
-    """Set the default locale. A finished write goes into changes at once."""
+def upgrade(request, wanted, changes, unverified):
+    """Set the default locale.
+
+    A finished write goes into changes at once. A write that was sent stays in unverified
+    until Keycloak confirms or refuses it.
+    """
     before = request("GET")
     current = before.get(SETTING)
-    if current == wanted:
-        return changes
+    # A default locale that the realm does not offer is not ready, even when it is the wanted one.
     if before.get("internationalizationEnabled") is not True or wanted not in (before.get("supportedLocales") or []):
         raise UpgradeError(f"The realm does not offer the locale {wanted}. This realm needs a full review, not this step.")
+    if current == wanted:
+        return changes
 
-    # Keycloak keeps every realm setting that the request leaves out.
-    request("PUT", payload={SETTING: wanted}, expected=204)
-    changes.append(f"{SETTING} {current or '(none)'} -> {wanted}")
+    change = f"{SETTING} {current or '(none)'} -> {wanted}"
+    unverified.append(change)
+    try:
+        # Keycloak keeps every realm setting that the request leaves out.
+        request("PUT", payload={SETTING: wanted}, expected=204)
+    except Refused:
+        unverified.clear()
+        raise
+    unverified.clear()
+    changes.append(change)
 
     after = request("GET")
     if after.get(SETTING) != wanted:
@@ -123,10 +143,16 @@ def ask_hidden(prompt):
         return getpass.getpass(prompt)
 
 
-def report_partial(changes, code):
+def report_partial(changes, unverified, code):
     """After a failure, say whether Keycloak was already changed."""
-    if not changes:
+    if not changes and not unverified:
         print("Nothing was changed.", file=sys.stderr)
+    for change in unverified:
+        print(
+            f"The write was sent, but its result could not be verified: {change}. "
+            "Keycloak may have stored it. Check the realm, then run this command again.",
+            file=sys.stderr,
+        )
     for change in changes:
         print(f"Already changed before the error: {change}", file=sys.stderr)
     return code
@@ -162,17 +188,18 @@ def main():
         return 2
 
     changes = []
+    unverified = []
     try:
-        upgrade(make_realm_request(args.keycloak_url, token), wanted, changes)
+        upgrade(make_realm_request(args.keycloak_url, token), wanted, changes, unverified)
     except UpgradeError as error:
         print(error, file=sys.stderr)
-        return report_partial(changes, 1)
+        return report_partial(changes, unverified, 1)
     except (EOFError, KeyboardInterrupt):
         print("Upgrade cancelled.", file=sys.stderr)
-        return report_partial(changes, 2)
+        return report_partial(changes, unverified, 2)
     except (OSError, ValueError, KeyError, TypeError):
         print("Keycloak request failed. Check the realm before retrying.", file=sys.stderr)
-        return report_partial(changes, 1)
+        return report_partial(changes, unverified, 1)
     for change in changes:
         print(f"Upgrade: {change}")
     print(f"Upgrade: {len(changes)} change(s).")

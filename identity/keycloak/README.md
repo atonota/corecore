@@ -219,6 +219,8 @@ Komut şu işleri yapar:
 
 Komut hiçbir şey silmez. Komut var olan istemcinin sırrını değiştirmez.
 Var olan istemci realm dosyasıyla çelişebilir. Örneğin tarayıcı girişi açık olabilir. Bu durumda komut hiçbir şey yazmadan durur.
+Komut yazma isteğini gönderir ama yanıt gelmeyebilir. Bu durumda komut “could not be verified” yazar ve hata verir.
+Keycloak ayarı kaydetmiş olabilir. Realm'i kontrol edin ve komutu yeniden çalıştırın.
 Komutu ikinci kez çalıştırmak güvenlidir. Her şey yerindeyse komut “0 change(s)” yazar ve Keycloak'a yazmaz.
 
 Adımları bu sırayla yapın:
@@ -260,7 +262,10 @@ O kurulumda giriş ekranı Türkçe açılır. Yeni kurulumda giriş ekranı İn
 Komut yalnız `defaultLocale` ayarını yazar. Komut Keycloak'a başka ayar göndermez.
 Açık diller listesi olduğu gibi kalır. Örneğin liste `en` ve `tr` ise yine `en` ve `tr` olur.
 Realm `en` dilini sunmuyorsa komut hiçbir şey yazmadan durur.
+Varsayılan dil zaten `en` olsa bile bu kural geçerlidir. Bu durumda komut “Ready” yazmaz ve hata verir.
 Komut yazdıktan sonra realm'i yeniden okur. Başka bir ayar değiştiyse komut ayarın adını yazar ve hata verir.
+Komut yazma isteğini gönderir ama yanıt gelmeyebilir. Bu durumda komut “could not be verified” yazar ve hata verir.
+Keycloak ayarı kaydetmiş olabilir. Realm'i kontrol edin ve komutu yeniden çalıştırın.
 Komutu ikinci kez çalıştırmak güvenlidir. Varsayılan dil zaten `en` ise komut “0 change(s)” yazar ve Keycloak'a yazmaz.
 
 Adımları bu sırayla yapın:
