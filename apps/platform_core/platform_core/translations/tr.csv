@@ -879,6 +879,7 @@ Only the system writes the Added By field.,Ekleyen alanını yalnız sistem yaza
 "The user already has an active membership in this organisation: {0}.",Kullanıcının bu kuruluşta etkin bir üyeliği zaten var: {0}.,platform_core.identity
 Only a grant record waiting for approval can be approved.,Yalnız onay bekleyen izin kaydı onaylanabilir.,platform_core.identity
 This action needs a human session.,Bu işlem için insan oturumu gerekir.,platform_core.identity
+Connected App,Bağlı Uygulamalar,
 You cannot open this exception record.,Bu istisna kaydını açamazsınız.,platform_core.identity
 The sign-in service is not available. Try again later.,Giriş hizmeti şu anda çalışmıyor. Biraz sonra yeniden deneyin.,platform_core.identity
 This sign-in information cannot be read on this site.,Bu giriş bilgisi bu sitede okunamaz.,platform_core.identity
