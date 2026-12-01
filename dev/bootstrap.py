@@ -72,7 +72,9 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
     # It holds the first chosen time zone, because a resumed run may not pass one.
     pending = Path(f"{site}.locale-pending")
     if not path.exists():
-        pending.write_text(time_zone + "\n")
+        # Keep an earlier choice when new-site stopped before writing site_config.json.
+        if not pending.exists():
+            pending.write_text(time_zone + "\n")
         # Run the actual new-site command without placing secrets in process arguments.
         new_site.main(
             [
