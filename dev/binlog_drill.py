@@ -22,6 +22,7 @@ import argparse
 import json
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -31,10 +32,33 @@ from pathlib import Path
 DEV = Path(__file__).resolve().parent
 TENANT_COMPOSE = DEV / "compose.tenant.yaml"
 NAME = re.compile(r"fs-binlog-drill-[a-z0-9-]+")
-DUMP = "/tmp/drill.sql"
+BINLOG_FILE = re.compile(r"mysql-bin\.[0-9]{6}")
+# The dump stays inside the throwaway container; it is removed with the container.
+DUMP = "/root/drill.sql"
+# All SQL is constant text. seq_1_to_N tables come from the built-in Sequence engine.
+SETUP_SQL = (
+    "CREATE DATABASE drill; "
+    "CREATE TABLE drill.note (id INT AUTO_INCREMENT PRIMARY KEY, "
+    "body VARCHAR(64) NOT NULL, changed DATETIME NOT NULL); "
+    "INSERT INTO drill.note (body, changed) "
+    "SELECT CONCAT('start-', seq), '2026-01-01 00:00:00' FROM seq_1_to_20;"
+)
+# Work after the backup. It stands for the last hour before the accident.
+LAST_HOUR_SQL = (
+    "INSERT INTO drill.note (body, changed) "
+    "SELECT CONCAT('last-hour-', seq), '2026-01-01 00:00:00' FROM seq_1_to_40; "
+    "UPDATE drill.note SET body = CONCAT(body, '-edited'), changed = NOW() WHERE id % 7 = 0; "
+    "DELETE FROM drill.note WHERE id % 11 = 0;"
+)
 STATE_SQL = "SELECT COUNT(*), COALESCE(BIT_XOR(CRC32(CONCAT_WS('|', id, body, changed))), 0) FROM drill.note;"
-START_ROWS = 20
-LAST_HOUR_ROWS = 40
+# Values reach the shell scripts as positional parameters; they are never joined into the text.
+DUMP_SCRIPT = 'mariadb-dump --single-transaction --master-data=2 --databases drill > "$1"'
+HEADER_SCRIPT = 'head -c 65536 "$1" | grep -m1 MASTER_LOG_FILE'
+RESTORE_SCRIPT = 'mariadb < "$1"'
+REPLAY_SCRIPT = (
+    'start="$1"; stop="$2"; shift 2; cd /var/lib/mysql && '
+    'mariadb-binlog --start-position="$start" --stop-position="$stop" "$@" | mariadb'
+)
 READY_TRIES = 90
 
 
@@ -51,14 +75,13 @@ def stack_image(compose=TENANT_COMPOSE):
 
 
 def docker_cli(args, stdin=None):
-    completed = subprocess.run(["docker", *args], input=stdin, capture_output=True, text=True, check=False)
+    docker = shutil.which("docker")
+    if not docker:
+        raise DrillError("docker command not found")
+    completed = subprocess.run([docker, *args], input=stdin, capture_output=True, text=True, check=False)
     if completed.returncode != 0:
         raise DrillError(f"docker {args[0]} failed: {completed.stderr.strip()[-400:]}")
     return completed.stdout
-
-
-def _rows(values):
-    return ", ".join(f"('{body}', '2026-01-01 00:00:00')" for body in values)
 
 
 def run_drill(docker, image, name, sleep=time.sleep):
@@ -68,8 +91,8 @@ def run_drill(docker, image, name, sleep=time.sleep):
     def sql(text):
         return docker(["exec", "-i", name, "mariadb", "-N", "-B"], stdin=text)
 
-    def shell(script):
-        return docker(["exec", name, "sh", "-c", script])
+    def shell(script, *params):
+        return docker(["exec", name, "sh", "-c", script, "sh", *params])
 
     try:
         docker(
@@ -96,27 +119,15 @@ def run_drill(docker, image, name, sleep=time.sleep):
                     raise
                 sleep(1)
 
-        sql(
-            "CREATE DATABASE drill; "
-            "CREATE TABLE drill.note (id INT AUTO_INCREMENT PRIMARY KEY, "
-            "body VARCHAR(64) NOT NULL, changed DATETIME NOT NULL); "
-            f"INSERT INTO drill.note (body, changed) VALUES "
-            f"{_rows(f'start-{n}' for n in range(START_ROWS))};"
-        )
-
-        shell(f"mariadb-dump --single-transaction --master-data=2 --databases drill > {DUMP}")
-        header = shell(f"head -c 65536 {DUMP} | grep -m1 MASTER_LOG_FILE")
+        sql(SETUP_SQL)
+        shell(DUMP_SCRIPT, DUMP)
+        header = shell(HEADER_SCRIPT, DUMP)
         found = re.search(r"MASTER_LOG_FILE='([^']+)',\s*MASTER_LOG_POS=(\d+)", header)
         if not found:
             raise DrillError("backup has no binary log position")
         start_file, start_pos = found.group(1), int(found.group(2))
 
-        sql(
-            f"INSERT INTO drill.note (body, changed) VALUES "
-            f"{_rows(f'last-hour-{n}' for n in range(LAST_HOUR_ROWS))}; "
-            "UPDATE drill.note SET body = CONCAT(body, '-edited'), changed = NOW() "
-            "WHERE id % 7 = 0; DELETE FROM drill.note WHERE id % 11 = 0;"
-        )
+        sql(LAST_HOUR_SQL)
 
         stop_file, stop_pos = sql("SHOW MASTER STATUS;").split()[:2]
         stop_pos = int(stop_pos)
@@ -128,13 +139,11 @@ def run_drill(docker, image, name, sleep=time.sleep):
         if start_file not in logs or stop_file not in logs:
             raise DrillError("binary log files of the drill are missing")
         files = logs[logs.index(start_file) : logs.index(stop_file) + 1]
+        if not all(BINLOG_FILE.fullmatch(file) for file in files):
+            raise DrillError("unexpected binary log file name")
 
-        shell(f"mariadb < {DUMP}")
-        shell(
-            "cd /var/lib/mysql && mariadb-binlog "
-            f"--start-position={start_pos} --stop-position={stop_pos} "
-            f"{' '.join(files)} | mariadb"
-        )
+        shell(RESTORE_SCRIPT, DUMP)
+        shell(REPLAY_SCRIPT, str(start_pos), str(stop_pos), *files)
         restored = sql(STATE_SQL).strip()
 
         report = {

@@ -182,10 +182,47 @@ class DrillTest(unittest.TestCase):
         drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t2")
         replay = [c for c in docker.calls if any("mariadb-binlog" in part for part in c)]
         self.assertEqual(len(replay), 1)
-        script = replay[0][-1]
-        self.assertIn("--start-position=300", script)
-        self.assertIn("--stop-position=900", script)
-        self.assertIn("mysql-bin.000001 mysql-bin.000002", script)
+        # Values travel as positional parameters after the constant script, never inside it.
+        call = replay[0]
+        script = call[call.index("-c") + 1]
+        self.assertEqual(
+            call[call.index("-c") + 2 :], ["sh", "300", "900", "mysql-bin.000001", "mysql-bin.000002"]
+        )
+        self.assertNotIn("300", script)
+        self.assertNotIn("mysql-bin.0", script)
+
+    def test_sql_and_shell_text_is_constant(self):
+        docker = FakeDocker()
+        drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-t6")
+        constants = {
+            drill.SETUP_SQL,
+            drill.LAST_HOUR_SQL,
+            drill.STATE_SQL,
+            drill.DUMP_SCRIPT,
+            drill.HEADER_SCRIPT,
+            drill.RESTORE_SCRIPT,
+            drill.REPLAY_SCRIPT,
+            "SHOW MASTER STATUS;",
+            "SHOW BINARY LOGS;",
+            "DROP DATABASE drill;",
+        }
+        for call in docker.calls:
+            if "-c" in call:
+                self.assertIn(call[call.index("-c") + 1], constants)
+
+    def test_unexpected_binlog_name_is_refused(self):
+        docker = FakeDocker()
+        original = docker.__call__
+
+        def answer(args, stdin=None):
+            if stdin and "SHOW BINARY LOGS" in stdin:
+                docker.calls.append(list(args))
+                return "mysql-bin.000001\t300\nmysql-bin.000001;rm\t1\nmysql-bin.000002\t900\n"
+            return original(args, stdin)
+
+        with self.assertRaises(drill.DrillError):
+            drill.run_drill(answer, image="mariadb:test", name="fs-binlog-drill-t7")
+        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", "fs-binlog-drill-t7"])
 
     def test_checksum_mismatch_fails(self):
         docker = FakeDocker()
