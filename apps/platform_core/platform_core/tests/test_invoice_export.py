@@ -162,6 +162,20 @@ class InvoiceExportTest(unittest.TestCase):
 			with self.assertRaises(ValueError):
 				export(document)
 
+	# An unknown tax status is refused even when the line carries a "0.00" tax amount.
+	def test_unknown_tax_status_is_refused_even_with_a_zero_amount(self):
+		for status, reason in (
+			("not_calculated", "TAX_MISSING_BILLING_COUNTRY"),
+			("service_unavailable", "TAX_SERVICE_UNAVAILABLE"),
+		):
+			document = invoice()
+			document["lines"][0].update(
+				tax_status=status, reason_code=reason, tax_rate=None, tax=money("0.00"), gross=money("90.00")
+			)
+			for export in (to_csv, to_xlsx):
+				with self.subTest(status=status, export=export.__name__), self.assertRaises(ValueError):
+					export(document)
+
 	def test_float_amount_and_mixed_currency_are_refused(self):
 		as_float = invoice()
 		as_float["lines"][0]["net"] = {"value": 90.0, "currency": "EUR"}
