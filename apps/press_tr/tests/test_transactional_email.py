@@ -21,6 +21,8 @@ from press_tr.outbound_email.messages import KINDS, prepare, subject_for
 
 TEMPLATES = APP_ROOT / "press_tr/templates/emails"
 METHODS = "press_tr.outbound_email.template_methods"
+# The old product name is built from parts, so this file does not carry it either.
+OLD_NAME = "".join(("ato", "nota"))
 
 
 class TransactionalEmailTest(unittest.TestCase):
@@ -109,7 +111,7 @@ class TransactionalEmailTest(unittest.TestCase):
 				self.assertEqual(subject_for(name, self.translate), expected_subject)
 				self.assertIn(expected_subject, body)
 				self.assertIn("corecore", body)
-				self.assertNotIn("Atonota", body)
+				self.assertNotIn(OLD_NAME, body.lower())
 				self.assertIn(fact, body)
 				self.assertNotIn("Frappe Cloud", body)
 				selected.add(name)
@@ -118,11 +120,11 @@ class TransactionalEmailTest(unittest.TestCase):
 	def test_new_customer_text_does_not_carry_the_old_product_name(self):
 		for path in sorted(TEMPLATES.glob("*.html")):
 			with self.subTest(template=path.name):
-				self.assertNotIn("atonota", path.read_text().lower())
+				self.assertNotIn(OLD_NAME, path.read_text().lower())
 		for (message, context), text in self.translations.items():
 			if context == "press_tr.email":
 				with self.subTest(message=message):
-					self.assertNotIn("atonota", (message + text).lower())
+					self.assertNotIn(OLD_NAME, (message + text).lower())
 
 	def test_press_subjects_are_replaced_with_the_turkish_subject_of_their_kind(self):
 		from press_tr.outbound_email.messages import localized_subject

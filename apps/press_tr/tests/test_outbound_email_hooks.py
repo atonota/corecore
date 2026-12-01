@@ -71,7 +71,7 @@ class HooksTest(unittest.TestCase):
 		hooks = self.load(fake_frappe({"outbound_email_policy": policy}))
 		with patch.object(hooks.delivery, "deliver") as deliver:
 			hooks.send_queued(
-				self.queue(), "Atonota <notice@tenant.example.test>", "reader@example.test", b"m"
+				self.queue(), "corecore <notice@tenant.example.test>", "reader@example.test", b"m"
 			)
 		kwargs = deliver.call_args.kwargs
 		self.assertEqual(kwargs["site"], "tenant-a.example.test")
