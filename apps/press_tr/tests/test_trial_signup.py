@@ -561,27 +561,53 @@ class OneTeamTest(unittest.TestCase):
 
 		self.identity = identity
 
-	def test_ensure_team_takes_over_the_personal_team_of_the_callback(self):
+	def provision(self, teams, title="t-sub"):
+		"""Run `provision_team` for a person whose teams without an organization are `teams`."""
 		facade = Mock()
-		facade.db.get_value.side_effect = lambda doctype, *args, **kwargs: {
-			"User": "kisi@example.test",
-			"Team": "team-personal",
-		}.get(doctype)
+		facade.db.get_value.return_value = "kisi@example.test"
+		facade.db.get_values.return_value = [frappe._dict(team) for team in teams]
 		with (
 			patch.object(self.identity, "frappe", facade),
 			patch.object(self.identity, "lock_team", return_value=None),
 			patch.object(self.identity, "bind_identity", return_value=frappe._dict(name="l", user="kisi@example.test")),
-			patch.object(self.identity, "create_team") as create,
+			patch.object(self.identity, "create_team", return_value="team-new") as create,
 		):
-			team_reply = self.identity.provision_team("iss", "sub", "kisi@example.test", True, "org-1", "t-sub")
+			team_reply = self.identity.provision_team("iss", "sub", "kisi@example.test", True, "org-1", title)
+		return team_reply, facade, create
+
+	def test_ensure_team_takes_over_the_one_open_personal_team(self):
+		team_reply, facade, create = self.provision([{"name": "team-personal", "enabled": 1}])
 
 		create.assert_not_called()
 		self.assertEqual(team_reply, {"team": "team-personal", "created": False})
 		facade.db.set_value.assert_called_once_with("Team", "team-personal", "custom_ptr_keycloak_org_id", "org-1")
 
+	def test_ensure_team_never_takes_over_a_closed_team(self):
+		# AJA-4701: a closed team stays closed and unlinked. The person gets a new team.
+		team_reply, facade, create = self.provision([{"name": "team-closed", "enabled": 0}])
+
+		self.assertEqual(team_reply, {"team": "team-new", "created": True})
+		create.assert_called_once_with("kisi@example.test", "t-sub", "org-1")
+		facade.db.set_value.assert_not_called()
+
+	def test_ensure_team_never_chooses_between_several_teams(self):
+		# AJA-4701: with more than one candidate the choice is not certain, so no team is taken over.
+		for teams in (
+			[{"name": "team-a", "enabled": 1}, {"name": "team-b", "enabled": 1}],
+			[{"name": "team-a", "enabled": 1}, {"name": "team-closed", "enabled": 0}],
+		):
+			with self.subTest(teams=teams):
+				team_reply, facade, create = self.provision(teams)
+
+				self.assertEqual(team_reply, {"team": "team-new", "created": True})
+				create.assert_called_once_with("kisi@example.test", "t-sub", "org-1")
+				facade.db.set_value.assert_not_called()
+
 	def test_ensure_team_locks_the_user_before_it_looks_for_a_team(self):
+		calls = []
 		facade = Mock()
-		facade.db.get_value.return_value = None
+		facade.db.get_value.side_effect = lambda *args, **kwargs: calls.append(("user", args, kwargs))
+		facade.db.get_values.side_effect = lambda *args, **kwargs: calls.append(("teams", args, kwargs)) or []
 		with (
 			patch.object(self.identity, "frappe", facade),
 			patch.object(self.identity, "lock_team", return_value=None),
@@ -592,28 +618,20 @@ class OneTeamTest(unittest.TestCase):
 
 		self.assertEqual(team_reply, {"team": "team-new", "created": True})
 		create.assert_called_once_with("kisi@example.test", "t-sub", "org-1")
-		first = facade.db.get_value.call_args_list[0]
-		self.assertEqual(first, call("User", "kisi@example.test", "name", for_update=True))
-		team_lookup = facade.db.get_value.call_args_list[1]
-		self.assertEqual(team_lookup.args[0], "Team")
-		self.assertEqual(
-			team_lookup.args[1],
-			{"user": "kisi@example.test", "custom_ptr_keycloak_org_id": ("is", "not set")},
-		)
-		self.assertTrue(team_lookup.kwargs.get("for_update"))
+		self.assertEqual([entry[0] for entry in calls], ["user", "teams"])
+		self.assertEqual(calls[0][1:], (("User", "kisi@example.test", "name"), {"for_update": True}))
+		_kind, args, kwargs = calls[1]
+		self.assertEqual(args[0], "Team")
+		# The lookup counts closed teams too. So a closed team never hides behind an open one.
+		self.assertEqual(args[1], {"user": "kisi@example.test", "custom_ptr_keycloak_org_id": ("is", "not set")})
+		self.assertEqual(args[2], ["name", "enabled"])
+		self.assertTrue(kwargs.get("for_update"))
+		self.assertTrue(kwargs.get("as_dict"))
 
 	def test_another_organization_never_takes_over_the_personal_team(self):
-		facade = Mock()
-		facade.db.get_value.return_value = "team-personal"
-		with (
-			patch.object(self.identity, "frappe", facade),
-			patch.object(self.identity, "lock_team", return_value=None),
-			patch.object(self.identity, "bind_identity", return_value=frappe._dict(name="l", user="kisi@example.test")),
-			patch.object(self.identity, "create_team", return_value="team-org") as create,
-		):
-			team_reply = self.identity.provision_team("iss", "sub", "kisi@example.test", True, "org-1", "Firma")
+		team_reply, facade, create = self.provision([{"name": "team-personal", "enabled": 1}], title="Firma")
 
-		self.assertEqual(team_reply, {"team": "team-org", "created": True})
+		self.assertEqual(team_reply, {"team": "team-new", "created": True})
 		create.assert_called_once_with("kisi@example.test", "Firma", "org-1")
 		facade.db.set_value.assert_not_called()
 
