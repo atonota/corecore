@@ -48,7 +48,7 @@ def import_rates() -> dict:
         if not frappe.db.exists("Currency", rate["from_currency"]):
             skipped_currencies.add(rate["from_currency"])
             continue
-        filters = {key: value for key, value in rate.items() if key != "exchange_rate"}
+        filters = {key: field for key, field in rate.items() if key != "exchange_rate"}
         matched = False
         # Native lookups also match a combined Selling-Buying record.
         combined = {**filters, "for_buying": 1, "for_selling": 1}

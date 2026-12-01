@@ -40,9 +40,9 @@ def parse_rates(payload: bytes, *, today: date) -> list[dict]:
             raise ValueError("Invalid bulletin structure")
         stack.append(name)
 
-    def characters(value):
+    def characters(text):
         if len(stack) == 3:
-            current[stack[-1]] += value
+            current[stack[-1]] += text
 
     def end(name):
         if name == "Currency":
@@ -81,10 +81,10 @@ def parse_rates(payload: bytes, *, today: date) -> list[dict]:
                     continue
                 if not re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,12})?", value_text):
                     raise ValueError("Invalid exchange rate")
-                value = Decimal(value_text)
-                if not value.is_finite() or value <= 0:
+                rate_value = Decimal(value_text)
+                if not rate_value.is_finite() or rate_value <= 0:
                     raise ValueError("Invalid exchange rate")
-                normalized = (value / unit).quantize(Decimal("0.000000001"), rounding=ROUND_HALF_UP)
+                normalized = (rate_value / unit).quantize(Decimal("0.000000001"), rounding=ROUND_HALF_UP)
                 if normalized <= 0:
                     raise ValueError("Exchange rate is below native storage precision")
                 rates.append(

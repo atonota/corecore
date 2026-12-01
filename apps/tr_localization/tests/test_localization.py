@@ -18,16 +18,13 @@ class Document(dict):
     def __getattr__(self, name):
         return self.get(name)
 
-    def __setattr__(self, name, value):
-        self[name] = value
-
-    def is_new(self):
-        return self.get("_new", True)
+    def __setattr__(self, name, attribute):
+        self[name] = attribute
 
 
 def fake_frappe():
     frappe = ModuleType("frappe")
-    frappe._ = lambda value: value
+    frappe._ = lambda message: message
     frappe.ValidationError = ValueError
     frappe.PermissionError = PermissionError
     frappe.session = SimpleNamespace(user="Administrator")
@@ -203,11 +200,11 @@ class LocalizationTest(FrappeFixture):
     def test_identity_number_requires_exactly_eleven_ascii_digits(self):
         self.frappe.conf = {}
         address = self.load("address")
-        for value in ("0000000000", "000000000000", "１２３４５６７８９０１"):
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                address.validate_address(Document(country="Türkiye", custom_trl_identity_number=value))
-        for value in ("00000000000", ""):
-            address.validate_address(Document(country="Türkiye", custom_trl_identity_number=value))
+        for number in ("0000000000", "000000000000", "１２３４５６７８９０１"):
+            with self.subTest(number=number), self.assertRaises(ValueError):
+                address.validate_address(Document(country="Türkiye", custom_trl_identity_number=number))
+        for number in ("00000000000", ""):
+            address.validate_address(Document(country="Türkiye", custom_trl_identity_number=number))
 
     def test_currency_configuration_keeps_turkish_symbol_and_precision(self):
         currency = Mock()
@@ -309,11 +306,11 @@ class ExchangeContractTest(FrappeFixture):
                 self.load("exchange").parse_rates(self.xml(**values), today=date(2026, 11, 23))
 
     def test_exchange_rounds_to_native_nine_digit_precision(self):
-        result = self.load("exchange").parse_rates(
+        parsed = self.load("exchange").parse_rates(
             self.xml(unit="3", buying="1", selling="2"), today=date(2026, 11, 23)
         )
-        self.assertEqual(result[0]["exchange_rate"], Decimal("0.333333333"))
-        self.assertEqual(result[1]["exchange_rate"], Decimal("0.666666667"))
+        self.assertEqual(parsed[0]["exchange_rate"], Decimal("0.333333333"))
+        self.assertEqual(parsed[1]["exchange_rate"], Decimal("0.666666667"))
 
     def test_exchange_keeps_available_quote_without_fabricating_the_other(self):
         for buying, selling, flag in [("35.50", "", "for_buying"), ("", "35.70", "for_selling")]:

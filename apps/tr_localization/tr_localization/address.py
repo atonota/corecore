@@ -20,6 +20,6 @@ def validate_address(doc, method=None) -> None:
     ):
         frappe.throw(_("Select a province and district from the installed district catalogue."))
     for field, length in (("custom_trl_tax_id", 10), ("custom_trl_identity_number", 11)):
-        value = doc.get(field)
-        if value and (not isinstance(value, str) or not re.fullmatch(rf"[0-9]{{{length}}}", value)):
+        number = doc.get(field)
+        if number and (not isinstance(number, str) or not re.fullmatch(rf"[0-9]{{{length}}}", number)):
             frappe.throw(_("Tax and identity numbers must contain the required number of ASCII digits."))

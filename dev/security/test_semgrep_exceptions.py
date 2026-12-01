@@ -321,8 +321,8 @@ class SemgrepExceptionsTests(unittest.TestCase):
         targets = [RULES]
         for review in reviews:
             targets.extend(map(Path, review.get("files") or [review["scope"]]))
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
             for name in tracked:
                 path = Path(name)
                 if not any(target == Path(".") or path.is_relative_to(target) for target in targets):

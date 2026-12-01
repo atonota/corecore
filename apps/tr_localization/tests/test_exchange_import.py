@@ -31,9 +31,9 @@ class ExchangeImportTest(FrappeFixture):
         rates = self.load("exchange").parse_rates(payload, today=date(2026, 11, 23))
         self.frappe.db.exists.side_effect = lambda kind, filters: kind == "Currency" and filters == "USD"
         with patch.object(api, "fetch_rates", return_value=rates):
-            result = api.import_rates()
+            imported = api.import_rates()
         self.assertEqual(
-            result,
+            imported,
             {
                 "date": "2026-11-20",
                 "inserted": 2,
@@ -55,9 +55,9 @@ class ExchangeImportTest(FrappeFixture):
         )
         self.frappe.db.exists.return_value = False
         with patch.object(api, "fetch_rates", return_value=rates):
-            result = api.import_rates()
+            imported = api.import_rates()
         self.assertEqual(
-            result,
+            imported,
             {
                 "date": "2026-11-20",
                 "inserted": 0,
@@ -98,9 +98,9 @@ class ExchangeImportTest(FrappeFixture):
         row = Mock()
         self.frappe.get_doc.return_value = row
         with patch.object(api, "fetch_rates", return_value=[rate]):
-            result = api.import_rates()
+            imported = api.import_rates()
         self.assertEqual(
-            result,
+            imported,
             {
                 "date": "2026-11-20",
                 "inserted": 1,
