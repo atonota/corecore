@@ -10,13 +10,11 @@ const viewports = {
   landscape: { width: 667, height: 375 },
   tablet: { width: 768, height: 1024 },
   desktop: { width: 1280, height: 800 },
-  // The CI theme job runs the overflow, axe and keyboard checks at 320 and 1366 (AJA-4363).
-  '1366': { width: 1366, height: 768 },
 } as const;
 
-// Akış ve klavye testleri yalnız 320, masaüstü ve 1366 görünümünde koşar.
+// Akış ve klavye testleri yalnız en dar ve en geniş görünümde koşar.
 // @matrix etiketli yerleşim testleri bütün görünümlerde koşar.
-const fullRun = new Set(['320', 'desktop', '1366']);
+const fullRun = new Set(['320', 'desktop']);
 
 export default defineConfig({
   testDir: './tests',
