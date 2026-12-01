@@ -162,7 +162,7 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.labels("zorbaq alone is a plain word"), [])
 
     def test_similar_words_pass(self):
-        self.assertEqual(self.labels("zorbaframes kilit pro zorbacloudy"), [])
+        self.assertEqual(self.labels("zorbaframes kilitprox zorbacloudy"), [])
 
     def test_variants_cover_joined_hyphen_and_underscore(self):
         forms = set(guard.variants("Zorba-Cloud"))
@@ -176,9 +176,9 @@ class GuardTest(unittest.TestCase):
         self.assertIn(sha("zorbaframe"), out.getvalue())
 
     def test_build_command_writes_only_hashes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            terms = Path(tmp) / "terms.json"
-            target = Path(tmp) / "out.json"
+        with tempfile.TemporaryDirectory() as workdir:
+            terms = Path(workdir) / "terms.json"
+            target = Path(workdir) / "out.json"
             terms.write_text(json.dumps({"F1": ["zorbaframe"], "_phrases": {"F3": ["over zorbaq"]}}), encoding="utf-8")
             with redirect_stdout(io.StringIO()):
                 code = guard.main(["build", "--terms", str(terms), "--out", str(target)])
@@ -194,8 +194,8 @@ class HashListTest(unittest.TestCase):
     """Acceptance 4: the committed list holds only labels and SHA-256 hashes."""
 
     def test_list_holds_only_hashes(self):
-        data = json.loads(HASHES.read_text(encoding="utf-8"))
-        families = data["families"]
+        hash_list = json.loads(HASHES.read_text(encoding="utf-8"))
+        families = hash_list["families"]
         self.assertEqual(
             sorted(families),
             ["F1 çatı adı", "F2 ERP ürünü", "F3 kiracı aracı", "F4 barındırma sağlayıcısı",
@@ -204,8 +204,8 @@ class HashListTest(unittest.TestCase):
         for label, family in families.items():
             self.assertEqual(set(family), {"hashes"}, label)
             self.assertGreater(len(family["hashes"]), 0, label)
-            for value in family["hashes"]:
-                self.assertRegex(value, r"^[0-9a-f]{64}$", label)
+            for digest in family["hashes"]:
+                self.assertRegex(digest, r"^[0-9a-f]{64}$", label)
             self.assertEqual(family["hashes"], sorted(set(family["hashes"])), label)
 
     def test_guard_files_hold_no_listed_name(self):
