@@ -44,6 +44,7 @@ PROBE_PATHS = (
 	f"/api/v1/method/{PROBE}",
 	f"/api/method/{ROOT}.{PROBE}",
 	f"/api/v1/method/{ROOT}.{PROBE}",
+	f"/api/v2/method/{PROBE}",
 	f"/api/v2/method/{ROOT}.{PROBE}",
 	f"/api/method/{HANDLER}.{PROBE}",
 	f"/api/v2/method/{HANDLER}.{PROBE}",
@@ -109,6 +110,7 @@ class TestGuestProbe(IntegrationTestCase):
 	def test_guest_post_through_the_edge_gets_a_plain_404(self):
 		for path, body in (
 			(f"/api/method/{PROBE}", {}),
+			(f"/api/v2/method/{PROBE}", {}),
 			("/", {"cmd": PROBE}),
 			("/api/method/logout", {"cmd": f"{ROOT}.{PROBE}"}),
 		):
