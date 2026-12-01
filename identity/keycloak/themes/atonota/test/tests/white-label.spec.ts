@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type Response } from '@playwright/test';
-import { screen } from './helpers';
+import { ensureFeaturesRealm, FEATURES_REALM, loginUrl, screen } from './helpers';
 
 // White label (AJA-5418, AJA-5436). The HTML of three pages must not name the identity server
 // product, its version or the stock theme it ships with. The check reads class names, ids, file
@@ -44,19 +44,28 @@ const SERVER_VERSION = (() => {
 type Rules = { banned: Set<string>; serverWords: Set<string>; version: string };
 const RULES: Rules = { banned: BANNED, serverWords: SERVER_WORDS, version: SERVER_VERSION };
 
+/** Address parameters whose values the server creates anew for every page load. */
+const SESSION_PARAMETERS = ['session_code', 'execution', 'tab_id', 'client_data'];
+
 /**
- * Random values (session codes, challenges, encoded client data) are removed first. A random value is
- * a run of 16 or more characters with upper case, lower case and digits. Class names and ids are lower
- * case or have no digit, so they stay.
+ * Values that change on every page load are removed first. Only these known places are removed:
+ * 1. the session parameters in addresses,
+ * 2. the value of hidden form fields,
+ * 3. the session hash and the passkey challenge in the page scripts.
+ * A class name, an id or a file name is never removed, even with upper case letters and digits.
  */
-function withoutRandomValues(html: string): string {
-  return html.replace(/[A-Za-z0-9+_-]{16,}/g, (run) => (/[a-z]/.test(run) && /[A-Z]/.test(run) && /\d/.test(run) ? ' ' : run));
+function withoutSessionValues(html: string): string {
+  return html
+    .replace(new RegExp(`([?&;](?:${SESSION_PARAMETERS.join('|')})=)[^&"'\\s<>]*`, 'g'), '$1')
+    .replace(/<input\b[^>]*\btype="hidden"[^>]*>/g, (tag) => tag.replace(/\bvalue="[^"]*"/g, 'value=""'))
+    .replace(/(checkAuthSession\(\s*)"[^"]*"/g, '$1""')
+    .replace(/(\bchallenge\s*:\s*)"[^"]*"/g, '$1""');
 }
 
 /** Returns the banned words found in the HTML, masked. An empty list means the page is clean. */
 function bannedWords(html: string, rules: Rules = RULES): string[] {
   const found = new Set<string>();
-  const text = withoutRandomValues(html).toLowerCase();
+  const text = withoutSessionValues(html).toLowerCase();
   // A word is a run of letters and digits. "-" and "_" join parts into one word, as in class names.
   for (const word of text.match(/[a-z0-9]+(?:[_-]+[a-z0-9]+)*/g) ?? []) {
     if (rules.serverWords.has(sha256(word))) continue;
@@ -71,42 +80,57 @@ function bannedWords(html: string, rules: Rules = RULES): string[] {
 }
 
 /** Opens a screen and keeps the HTML the server sent for the last page load. */
-async function openAndKeepHtml(page: Page, name: string): Promise<string> {
+async function openAndKeepHtml(page: Page, name: string, open: (page: Page) => Promise<void>): Promise<string> {
   let last: Response | undefined;
   page.on('response', (response) => {
     if (response.request().isNavigationRequest() && response.frame() === page.mainFrame() && response.status() === 200) {
       last = response;
     }
   });
-  await screen(name).open(page);
+  await open(page);
   if (!last) throw new Error(`No HTML page arrived for ${name}.`);
   return last.text();
 }
 
-test('white label: the check finds banned words and the version, and skips server words and random values', () => {
+test('white label: the check finds banned words and the version, and skips server words and session values', () => {
   // Made-up words stand in for the real ones, so this test names nothing.
   const rules: Rules = { banned: new Set([sha256('zq')]), serverWords: new Set([sha256('zq_lang')]), version: '9.4.1' };
   expect(bannedWords('<form id="zq-form-login" class="ZQ-card">', rules)).toEqual(['***-card', '***-form-login']);
   expect(bannedWords('<link href="/res/zq/style.css">', rules)).toEqual(['***']);
   expect(bannedWords('<a href="?zq_lang=en">English</a>', rules)).toEqual([]);
-  expect(bannedWords('<a href="?code=Ab3dEf6hIj9kLm2nOpzq">x</a>', rules)).toEqual([]);
+  // A class name with upper case letters and digits is still checked (ProPR review of PR 202).
+  expect(bannedWords('<a class="ZQ-v5-Button2">', rules)).toEqual(['***-v5-button2']);
+  expect(bannedWords('<input type="text" name="zq" value="zq-name">', rules)).toEqual(['***', '***-name']);
+  // Session values change on every load. They are skipped only in their known places.
+  expect(bannedWords('<form action="/a?session_code=zq-Ab3&amp;execution=zq&amp;tab_id=zq_1&amp;client_data=zq">', rules)).toEqual([]);
+  expect(bannedWords('<input type="hidden" name="session_code" value="zq-Ab1">', rules)).toEqual([]);
+  expect(bannedWords('checkAuthSession(\n  "zq+Ab1/zq"\n); const args = { challenge : "zq-Xy9" };', rules)).toEqual([]);
   expect(bannedWords('<p>zqx and xzq</p>', rules)).toEqual([]);
   expect(bannedWords('<p>Version 9.4.1</p>', rules)).toEqual(['server version']);
   expect(bannedWords('<p>Version 9.4</p>', rules)).toEqual(['server version']);
   expect(bannedWords('<p>19.4.1 and 9.41 and 29.4</p>', rules)).toEqual([]);
 });
 
-const pages = [
-  { name: 'sign-in', title: 'sign-in page' },
-  { name: 'password-reset', title: 'password reset page' },
-  { name: 'sign-out-confirm', title: 'sign-out confirmation page' },
+const pages: { title: string; open: (page: Page) => Promise<void> }[] = [
+  { title: 'sign-in page', open: (page) => screen('sign-in').open(page) },
+  {
+    // The sign-in page with a sign-in service. The stock macro of the service buttons writes its own markup.
+    title: 'sign-in page with a sign-in service',
+    open: async (page) => {
+      await ensureFeaturesRealm();
+      await page.goto(loginUrl(undefined, FEATURES_REALM));
+      await expect(page.locator('#social-sample-idp')).toBeVisible();
+    },
+  },
+  { title: 'password reset page', open: (page) => screen('password-reset').open(page) },
+  { title: 'sign-out confirmation page', open: (page) => screen('sign-out-confirm').open(page) },
 ];
 
-for (const { name, title } of pages) {
+for (const { title, open } of pages) {
   test(`white label: the ${title} names no server product, version or stock theme`, async ({ page }) => {
     // Dark mode adds a class with a script. The page is checked in dark mode for that reason.
     await page.emulateMedia({ colorScheme: 'dark' });
-    const sent = await openAndKeepHtml(page, name);
+    const sent = await openAndKeepHtml(page, title, open);
     expect(bannedWords(sent), 'banned words in the HTML the server sent').toEqual([]);
     await page.waitForLoadState('load');
     expect(bannedWords(await page.content()), 'banned words in the page after its scripts ran').toEqual([]);
