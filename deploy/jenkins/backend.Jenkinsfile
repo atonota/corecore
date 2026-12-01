@@ -1,4 +1,4 @@
-// Backend delivery line of metafrappe/backend. Design: docs/dagitim/ortamlar.md.
+// Backend delivery line of atonota/corecore. Design: docs/dagitim/ortamlar.md.
 //
 // A push to main builds one release (images pinned by digest), deploys it to alpha and checks
 // alpha. beta waits for a person to press the button and moves the same release. rc and prod are

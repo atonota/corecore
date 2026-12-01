@@ -76,6 +76,7 @@ ROWS = (
     # `atonota_login` reads (AJA-459). Each tenant reads its own platform list, so the other tenant gets 200.
     Row("login providers", "GET", "/v1/login-providers", None, SITE, 200, AGENT, 200),
     Row("linked accounts", "POST", "/v1/linked-accounts", {"subject": SUBJECT}, SITE, 200, AGENT, 403),
+    Row("unlink account", "POST", "/v1/linked-accounts/unlink", {"subject": SUBJECT, "provider": "google"}, SITE, 200, AGENT, 403),
     # AJA-420: Press removes the old keys after an approved recovery. The user stays.
     Row("recovery key removal", "POST", "/v1/recovery-key-removals", None, PRESS, 200, SITE, 403),
     # G-79: Press asks for a trial account. The fake directory finds no user, so the service opens one.
@@ -111,6 +112,8 @@ class MatrixCase(unittest.TestCase):
         keycloak.on("GET", f"{keycloak.admin}/users", (200, []))
         keycloak.on("POST", f"{keycloak.admin}/users", (201, None, {"Location": f"{keycloak.admin}/users/trial-user"}))
         keycloak.on("PUT", f"{keycloak.admin}/users/trial-user/execute-actions-email", (204, None))
+        # The unlink row names this platform. The sample user has no link to it, so nothing changes.
+        keycloak.add_identity_provider("google", display_name="Google")
         self.now = float(NOW)
 
     def serve(self, verifier) -> None:
