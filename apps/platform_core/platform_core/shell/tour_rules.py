@@ -71,10 +71,13 @@ def merge_progress(stored: dict | None, incoming: dict, *, restart: bool = False
 
 	Seen steps are never forgotten, so an older tab cannot erase progress.
 	A lower version keeps the stored version, status and step. Restart replaces everything.
+	A merge over the step limit is refused. Dropping a step would show it to the user again.
 	"""
 	if stored is None or restart:
 		return dict(incoming)
-	seen = _unique([*stored["seen_steps"], *incoming["seen_steps"]])[:MAX_SEEN_STEPS]
+	seen = _unique([*stored["seen_steps"], *incoming["seen_steps"]])
+	if len(seen) > MAX_SEEN_STEPS:
+		raise TourProgressError("seen_steps")
 	if incoming["version"] < stored["version"]:
 		return {**stored, "seen_steps": seen}
 	return {**incoming, "seen_steps": seen}

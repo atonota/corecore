@@ -72,19 +72,15 @@ paths:
         A higher or equal version replaces the version, status and current step.
         A lower version changes only the seen steps.
         restart=true replaces the stored progress with the body.
+        The stored and the sent seen steps together may hold at most 200 steps.
+        A save over this limit gets 417 and changes no record.
+        current_step is required. Send null when there is no step to resume from.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              allOf:
-                - $ref: '#/components/schemas/TourProgress'
-                - type: object
-                  properties:
-                    restart:
-                      type: boolean
-                      default: false
-                      description: Start the tour again. Clears the stored seen steps.
+              $ref: '#/components/schemas/TourProgressSave'
             example:
               tour_id: leave-application
               version: 2
@@ -181,6 +177,26 @@ components:
           items:
             $ref: '#/components/schemas/Identifier'
           description: Steps the user has seen, in first-seen order. A new tour version shows only the other steps.
+    TourProgressSave:
+      type: object
+      description: The fields of TourProgress and the optional restart flag. No other field is allowed.
+      required: [tour_id, version, status, current_step, seen_steps]
+      additionalProperties: false
+      properties:
+        tour_id:
+          $ref: '#/components/schemas/TourProgress/properties/tour_id'
+        version:
+          $ref: '#/components/schemas/TourProgress/properties/version'
+        status:
+          $ref: '#/components/schemas/TourProgress/properties/status'
+        current_step:
+          $ref: '#/components/schemas/TourProgress/properties/current_step'
+        seen_steps:
+          $ref: '#/components/schemas/TourProgress/properties/seen_steps'
+        restart:
+          type: boolean
+          default: false
+          description: Start the tour again. Clears the stored seen steps.
     Error:
       type: object
       description: Native Frappe error envelope. Developer mode may add diagnostics.

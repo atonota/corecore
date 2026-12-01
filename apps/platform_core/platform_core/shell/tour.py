@@ -69,7 +69,11 @@ def save_progress(user: str, payload: dict, *, restart: bool = False, _retry: bo
 		_invalid()
 	name = progress_name(user, incoming["tour_id"])
 	stored = _stored(user, incoming["tour_id"], for_update=True)
-	merged = merge_progress(stored, incoming, restart=restart)
+	try:
+		merged = merge_progress(stored, incoming, restart=restart)
+	except TourProgressError:
+		# The stored and the sent steps together pass the limit. The record stays as it is.
+		_invalid()
 	values = {
 		"tour_version": merged["version"],
 		"status": merged["status"],

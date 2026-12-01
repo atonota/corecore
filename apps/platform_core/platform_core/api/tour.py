@@ -22,7 +22,8 @@ class TourProgressBody(BootstrapQuery):
 	tour_id: Any
 	version: Any
 	status: Any
-	current_step: Any = None
+	# Required, as in the contract. An explicit null is allowed; a missing key is not.
+	current_step: Any
 	seen_steps: Any
 	restart: bool = False
 
