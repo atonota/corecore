@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -370,6 +371,97 @@ class DrillTest(unittest.TestCase):
         image = drill.stack_image()
         self.assertTrue(image.startswith("mariadb:"))
         self.assertIn("@sha256:", image)
+
+
+class DrillErrorPathTest(unittest.TestCase):
+    """Error paths of the drill: an empty binlog position and a failing cleanup."""
+
+    def empty_master_status(self):
+        docker = FakeDocker()
+        original = docker.__call__
+
+        def answer(args, stdin=None):
+            if stdin and "SHOW MASTER STATUS" in stdin:
+                docker.calls.append(list(args))
+                return ""  # binary log is off: the query returns no row
+            return original(args, stdin)
+
+        return docker, answer
+
+    def run_main(self, docker, result):
+        def fake_cli(call, stdin=None, profile="factory"):
+            return docker(call, stdin)
+
+        with (
+            mock.patch.object(drill, "docker_cli", side_effect=fake_cli),
+            mock.patch.object(drill, "stack_image", return_value="mariadb:test"),
+            mock.patch("sys.stdout"),
+        ):
+            return drill.main(["--result", str(result), "--profile", "factory"])
+
+    def test_empty_master_status_is_a_drill_error(self):
+        docker, answer = self.empty_master_status()
+        with self.assertRaisesRegex(drill.DrillError, "binary log position"):
+            drill.run_drill(answer, image="mariadb:test", name="fs-binlog-drill-e1")
+        self.assertEqual(docker.calls[-1], ["rm", "-f", "-v", CONTAINER_ID])
+
+    def test_empty_master_status_overwrites_an_old_pass(self):
+        docker, answer = self.empty_master_status()
+        with tempfile.TemporaryDirectory() as folder:
+            result = Path(folder) / "result.json"
+            result.write_text(json.dumps({"requirement": "G-55", "status": "pass"}), encoding="utf-8")
+            code = self.run_main(answer, result)
+            report = json.loads(result.read_text(encoding="utf-8"))
+        self.assertEqual(code, 1)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("binary log position", report["error"])
+
+    def test_unexpected_error_still_writes_a_fail_report(self):
+        def docker(args, stdin=None):
+            raise ValueError("unexpected answer")
+
+        with tempfile.TemporaryDirectory() as folder:
+            result = Path(folder) / "result.json"
+            result.write_text(json.dumps({"requirement": "G-55", "status": "pass"}), encoding="utf-8")
+            code = self.run_main(docker, result)
+            report = json.loads(result.read_text(encoding="utf-8"))
+        self.assertEqual(code, 1)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("unexpected answer", report["error"])
+
+    def cleanup_also_fails(self):
+        def docker(args, stdin=None):
+            if args[:2] == ["run", "-d"]:
+                return CONTAINER_ID + "\n"
+            if args[0] == "rm":
+                raise drill.DrillError("fake rm failure")
+            raise drill.DrillError("fake exec failure")
+
+        return docker
+
+    def test_failing_cleanup_is_reported_with_the_first_error(self):
+        with self.assertRaises(drill.DrillError) as caught:
+            drill.run_drill(
+                self.cleanup_also_fails(), image="mariadb:test", name="fs-binlog-drill-e2", sleep=lambda _: None
+            )
+        message = str(caught.exception)
+        self.assertIn("fake exec failure", message)
+        self.assertIn("fake rm failure", message)
+        # The person must know which container and volume may still be on disk.
+        self.assertIn(CONTAINER_ID, message)
+        self.assertLess(message.index("fake exec failure"), message.index("fake rm failure"))
+
+    def test_report_shows_both_errors_when_cleanup_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = Path(folder) / "result.json"
+            with mock.patch.object(drill, "READY_TRIES", 1):
+                code = self.run_main(self.cleanup_also_fails(), result)
+            report = json.loads(result.read_text(encoding="utf-8"))
+        self.assertEqual(code, 1)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("fake exec failure", report["error"])
+        self.assertIn("fake rm failure", report["error"])
+        self.assertIn(CONTAINER_ID, report["error"])
 
 
 if __name__ == "__main__":
