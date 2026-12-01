@@ -30,6 +30,7 @@ PARTS = {
     "identity/identity_sync": ("LICENSE", MIT, True, False),
     "identity/keycloak": ("LICENSE", MIT, True, True),
     "identity/keycloak/event-listener": ("LICENSE", APACHE, False, True),
+    "identity/keycloak/keycloakify": ("LICENSE", MIT, False, False),
     "identity/keycloak/magic-link-fork": ("LICENSE", APACHE, False, True),
     "libs/oidc_verify": ("LICENSE", MIT, False, False),
 }
