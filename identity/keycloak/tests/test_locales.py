@@ -1,7 +1,7 @@
-"""Dil ayarını ve tema çevirilerini sınar. Keycloak gerekmez (AJA-1777).
+"""Tests for the locale settings and the theme translations. Keycloak is not needed (AJA-1777).
 
-Karar 44: dil seçilmezse ekran İngilizce açılır. Açık diller en ve tr dilleridir.
-Her temada en ve tr dosyaları aynı anahtarları taşır. Böylece bir dilde eksik metin kalmaz.
+Decision 44: with no language chosen the screen opens in English. The realm offers en and tr.
+In every theme the en and tr files hold the same keys, so no text is missing in one language.
 """
 
 import re

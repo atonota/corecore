@@ -136,7 +136,7 @@ class RealmSettingsTest(unittest.TestCase):
         self.assertEqual(r["displayName"], get_environment_value("IDENTITY_BRAND_NAME"))
         # Review 1, minor finding 2: the passkey window shows the brand, not the "${...}" placeholder.
         self.assertEqual(r["webAuthnPolicyPasswordlessRpEntityName"], get_environment_value("IDENTITY_BRAND_NAME"))
-        # Karar 44: dil seçilmezse ekran İngilizce açılır (AJA-1777).
+        # Decision 44: with no language chosen the screen opens in English (AJA-1777).
         self.assertEqual(r["defaultLocale"], "en")
         self.assertEqual(set(r["supportedLocales"]), {"tr", "en"})
         self.assertEqual(r["loginTheme"], "atonota")
