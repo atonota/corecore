@@ -1115,7 +1115,9 @@ class IdentityHttpTest(
 		browser = cookies["press_tr_login"].value
 		return query, {"Cookie": f"press_tr_login={browser}"}
 
-	def sign_in(self, subject, email, keycloak_sid, expected_status=302, *, other_browser=None, **overrides):
+	def sign_in(
+		self, subject, email, keycloak_sid, expected_status=302, *, other_browser=None, location="/dashboard", **overrides
+	):
 		query, state_cookie = self.start_login()
 		state, nonce, challenge = (query[key][0] for key in ("state", "nonce", "code_challenge"))
 		code = uuid4().hex
@@ -1145,7 +1147,7 @@ class IdentityHttpTest(
 		self.assertEqual(status, expected_status)
 		if expected_status != 302:
 			return None
-		self.assertEqual(headers["Location"], "/dashboard")
+		self.assertEqual(headers["Location"], location)
 		cookies = SimpleCookie()
 		for value in headers.get_all("Set-Cookie"):
 			cookies.load(value)
@@ -1155,6 +1157,67 @@ class IdentityHttpTest(
 		self.assertEqual(status, 403)
 
 		return {"Cookie": f"sid={sid}"}
+
+	def owned_teams(self, email):
+		frappe.init("press.localhost")
+		frappe.connect()
+		try:
+			return frappe.get_all("Team", {"user": email}, pluck="name")
+		finally:
+			frappe.destroy()
+
+	def test_trial_owner_gets_one_team_in_either_order(self):
+		# G-79 (PO decision): identity-sync sets up the team. The sign-in callback adds a personal
+		# team only as a fallback. ensure_team takes over that team, so the owner has one team.
+		token = self.token()
+		for order in ("callback first", "identity-sync first"):
+			with self.subTest(order=order):
+				subject = uuid4().hex
+				email = f"{subject}@example.test"
+				body = {
+					"issuer": ISSUER,
+					"subject": subject,
+					"email": email,
+					"organization_id": uuid4().hex,
+					"organization_name": f"t-{subject}",
+					"email_verified": True,
+				}
+				if order == "callback first":
+					self.sign_in(subject, email, uuid4().hex)
+					self.assertEqual(len(self.owned_teams(email)), 1)
+				status, reply = self.call("ensure_team", body, token)
+				self.assertEqual(status, 200)
+				team = reply["message"]["team"]
+				if order != "callback first":
+					self.sign_in(subject, email, uuid4().hex)
+				self.assertEqual(self.owned_teams(email), [team])
+				self.assertEqual(self.call("ensure_team", body, token)[1]["message"]["team"], team)
+
+	def test_pending_trial_returns_to_the_trial_start_page(self):
+		# G-79: after the first sign-in an open trial request leads to /trial/baslat/.
+		subject = uuid4().hex
+		email = f"{subject}@example.test"
+		frappe.init("press.localhost")
+		frappe.connect()
+		try:
+			from press_tr.press_identity.trial_signup import email_digest
+
+			product = frappe.db.get_value("Product Trial", {}, "name")
+			if not product or not frappe.conf.press_trial_signup_hmac_key:
+				self.skipTest("The test site has no Product Trial or no trial key.")
+			frappe.get_doc(
+				{
+					"doctype": "PTR Trial Signup",
+					"email_digest": email_digest(email),
+					"product": product,
+					"status": "Pending",
+					"expires_at": frappe.utils.add_to_date(frappe.utils.now_datetime(), hours=1),
+				}
+			).insert(ignore_permissions=True)
+			frappe.db.commit()
+		finally:
+			frappe.destroy()
+		self.sign_in(subject, email, uuid4().hex, location="/trial/baslat/")
 
 	def customer_headers(self):
 		"""Sign a new customer in. Return the session cookie, the CSRF token and the JSON content type."""

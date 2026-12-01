@@ -947,7 +947,8 @@
       "rootUrl": "${ATONOTA_PRESS_URL}",
       "baseUrl": "${ATONOTA_PRESS_URL}/dashboard",
       "redirectUris": [
-        "${ATONOTA_PRESS_URL}/api/method/press_tr.api.auth.keycloak_callback"
+        "${ATONOTA_PRESS_URL}/api/method/press_tr.api.auth.keycloak_callback",
+        "${ATONOTA_PRESS_URL}/trial/devam/"
       ],
       "webOrigins": [],
       "attributes": {

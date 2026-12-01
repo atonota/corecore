@@ -197,7 +197,11 @@ class RealmSettingsTest(unittest.TestCase):
             f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/platform_core.api.keycloak_backchannel_logout",
         )
         press = admin("/clients?clientId=press", self.admin_token).json()[0]
-        self.assertEqual(press["redirectUris"], [f"{get_environment_value('ATONOTA_PRESS_URL')}/api/method/press_tr.api.auth.keycloak_callback"])
+        press_url = get_environment_value("ATONOTA_PRESS_URL")
+        # G-79: the trial email link returns to the Press `/trial/devam/` page.
+        self.assertEqual(
+            press["redirectUris"], [f"{press_url}/api/method/press_tr.api.auth.keycloak_callback", f"{press_url}/trial/devam/"]
+        )
 
     def test_google_disabled(self):
         google = admin("/identity-provider/instances/google", self.admin_token).json()

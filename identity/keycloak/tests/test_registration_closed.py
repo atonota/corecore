@@ -106,3 +106,52 @@ class DisposableEmailTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SocialSignupGateTest(unittest.TestCase):
+    """G-79 (design AJA-3547): `registrationAllowed` does not stop a social sign-in from creating users.
+
+    The `idp-create-user-if-unique` step of the first broker login flow creates a new user. The rule:
+    while a sign-in platform is enabled, that step is `DISABLED` in the flow the platform uses.
+    """
+
+    def test_no_enabled_platform_can_create_a_user(self):
+        from helpers import social_signup_violations
+
+        self.assertEqual(social_signup_violations(read_realm()), [])
+
+    def test_the_check_finds_an_enabled_platform_with_user_creation(self):
+        import copy
+
+        from helpers import social_signup_violations
+
+        realm = copy.deepcopy(read_realm())
+        google = next(provider for provider in realm["identityProviders"] if provider["alias"] == "google")
+        google["enabled"] = True
+        self.assertEqual(social_signup_violations(realm), ["google"])
+
+        for flow in realm["authenticationFlows"]:
+            for step in flow["authenticationExecutions"]:
+                if step.get("authenticator") == "idp-create-user-if-unique":
+                    step["requirement"] = "DISABLED"
+        self.assertEqual(social_signup_violations(realm), [])
+
+    def test_the_check_follows_the_flow_a_platform_names(self):
+        import copy
+
+        from helpers import social_signup_violations
+
+        realm = copy.deepcopy(read_realm())
+        provider = realm["identityProviders"][0]
+        provider["enabled"] = True
+        provider["firstBrokerLoginFlowAlias"] = "missing-flow"
+        # An unknown flow cannot be checked, so it counts as a violation.
+        self.assertEqual(social_signup_violations(realm), [provider["alias"]])
+
+
+class TrialReturnAddressTest(unittest.TestCase):
+    def test_press_client_accepts_the_trial_return_page(self):
+        # G-79: after the email link Keycloak sends the person to the Press `/trial/devam/` page.
+        press = next(client for client in read_realm()["clients"] if client["clientId"] == "press")
+        self.assertIn("${ATONOTA_PRESS_URL}/trial/devam/", press["redirectUris"])
+        self.assertIn("${ATONOTA_PRESS_URL}/api/method/press_tr.api.auth.keycloak_callback", press["redirectUris"])

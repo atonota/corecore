@@ -39,7 +39,7 @@ from identity_sync.events import (
     parse_event,
 )
 from identity_sync.httpjson import HttpError, TransportError, deadline
-from identity_sync.keycloak_admin import InviteResult, PlanChanged
+from identity_sync.keycloak_admin import TRIAL_ACTIONS, InviteResult, PlanChanged
 from identity_sync.mapping import Tenant, service_client_id
 from identity_sync import login_reads, pipeline
 from identity_sync.pipeline import PreviewChanged, replay_report
@@ -65,6 +65,8 @@ _LOG = logging.getLogger("identity_sync")
 RESOLUTIONS = ("completed", "abandoned")
 _RESOLVE_PATH = re.compile(r"^/v1/operations/([A-Za-z0-9_-]{1,128})/resolve$")
 RESOLVE_ROUTE = "/v1/operations/{operation_id}/resolve"
+# A finished trial request is remembered this long, so Press can repeat it safely (G-79).
+TRIAL_RESULT_KEEP_SECONDS = 86400
 # The platform list holds no personal data and may be kept for a short time (AJA-459).
 LOGIN_PROVIDER_CACHE_SECONDS = 30.0
 
@@ -485,6 +487,80 @@ class _Api:
             "execute operation=remove_recovery_keys azp=%s request_id=%s outcome=%s%s", azp, review_id, outcome, suffix
         )
 
+    # --- trial accounts (G-79, design in AJA-3547, decision in AJA-3554) ---
+
+    def post_trial_signup(self, body: bytes, azp: str) -> Reply:
+        """Open a trial account or send its link again. Only the Press background job calls this.
+
+        This endpoint does not pass the approval layer (docs/contracts.md, section 10). The
+        approval is the email owner opening the link. The account gets no password, role, group or
+        Organization. An existing account is never changed: an unverified one only gets the link
+        again, a verified or disabled one gets nothing. A repeated `request_id` does no work again.
+        """
+        payload = _json_object(body)
+        if set(payload) != {"email", "request_id"}:
+            raise _BadRequest
+        email = _text(payload, "email", required=True, max_length=254).strip().lower()
+        request_id = _text(payload, "request_id", required=True, max_length=128)
+        if not _EMAIL.fullmatch(email) or not RESOURCE_ID.fullmatch(request_id):
+            raise _BadRequest
+        # The log carries a keyed digest of the address. Nobody without the key can test a guess.
+        email_digest = self._app.digest({"trial_email": email})
+        store = self._app.store
+        if (status := store.trial_signup(request_id)) is not None:
+            self._audit_trial(azp, request_id, email_digest, f"{status} repeated=true")
+            return 200, {"status": status, "request_id": request_id}
+        keycloak = self._app.keycloak
+        try:
+            user = keycloak.find_user_by_email(email)
+            if user is None:
+                subject = keycloak.create_trial_user(email)
+                status = "created"
+            elif self._is_open_trial_account(user):
+                subject = str(user["id"])
+                status = "resent"
+            else:
+                subject, status = None, "skipped"
+            if subject is not None:
+                redirect = self._settings.trial_redirect_uri
+                keycloak.send_execute_actions_email(
+                    subject,
+                    TRIAL_ACTIONS,
+                    client_id=self._settings.trial_client_id if redirect else None,
+                    redirect_uri=redirect or None,
+                    lifespan=self._settings.trial_link_lifespan,
+                )
+        except (HttpError, TransportError):
+            self._audit_trial(azp, request_id, email_digest, "upstream_failed")
+            raise
+        store.record_trial_signup(request_id, status, keep_seconds=TRIAL_RESULT_KEEP_SECONDS)
+        self._audit_trial(azp, request_id, email_digest, status)
+        return 200, {"status": status, "request_id": request_id}
+
+    def _is_open_trial_account(self, user: Mapping[str, object]) -> bool:
+        """An account the trial flow may have opened: enabled, unverified, and not set up yet.
+
+        An invited account is unverified too. Its invitation link asks for a one-time code as
+        well, so a trial link would skip that step. A member of an Organization, or an account
+        with any credential, gets nothing.
+        """
+        if user.get("enabled") is not True or user.get("emailVerified") is not False:
+            return False
+        subject = str(user["id"])
+        keycloak = self._app.keycloak
+        return not keycloak.list_user_organizations(subject) and not keycloak.list_credentials(subject)
+
+    @staticmethod
+    def _audit_trial(azp: str, request_id: str, email_digest: str, outcome: str) -> None:
+        # The log names the request and a keyed digest, never the person.
+        _LOG.info(
+            "execute operation=trial_signup azp=%s request_id=%s email_digest=%s outcome=%s",
+            azp,
+            request_id,
+            email_digest,
+            outcome,
+        )
+
     # --- sessions: called by platform_core sites, not by the approval flow ---
 
     def post_revoke_session(self, body: bytes, azp: str) -> Reply:
@@ -684,12 +760,14 @@ def make_server(
         "/v1/linked-accounts": ("POST", api.post_linked_accounts),
         "/v1/account-deletions": ("POST", lambda body, azp: api.post_account_deletion(body, azp, clock())),
         "/v1/recovery-key-removals": ("POST", lambda body, azp: api.post_recovery_key_removal(body, azp, clock())),
+        "/v1/trial-signups": ("POST", api.post_trial_signup),
     }
     # Routes for platform_core site clients. Every other token route is for the preview and approval flow.
     # Read-only lists. They take paging values from the query.
     list_routes = {"/v1/dead-letters": api.get_dead_letters, "/v1/operations": api.get_operations}
     limiter = _RateLimiter(settings.rate_limit)
-    # Each of these routes has its own caller list. A client is in one list only.
+    # Each of these routes has its own caller list. The trial list may share the Press client with
+    # the deletion list. It never shares a client with the execute, preview, session or operator lists.
     # The `atonota_login` reads are open to the tenant site clients only (AJA-459).
     special_routes = {
         "/v1/sessions/revoke": settings.session_azp,
@@ -698,6 +776,8 @@ def make_server(
         "/v1/account-deletions": settings.deletion_azp,
         # Press removes the old keys after an approved recovery. This is narrower than a deletion.
         "/v1/recovery-key-removals": settings.deletion_azp,
+        # G-79: Press asks for a trial account. No approval layer: the email owner opens the link.
+        "/v1/trial-signups": settings.trial_azp,
     }
     operator_routes = {"/v1/reconcile", "/v1/dead-letters/replay", "/v1/dead-letters", "/v1/operations"}
     methods = {"/healthz": "GET", "/v1/events": "POST", **{path: route[0] for path, route in token_routes.items()}}
