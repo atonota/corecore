@@ -218,7 +218,7 @@ class CheckScriptBehaviourTest(unittest.TestCase):
                 self.assertNotIn("ok:", outcome.stdout)
 
     def test_checks_the_image_it_built_not_a_shared_tag(self):
-        # Two parallel runs share the default tag; the second build could move it under the first run.
+        # A tag can move under a run when a parallel build reuses it; the image ID cannot.
         with tempfile.TemporaryDirectory() as log_dir:
             log = Path(log_dir) / "docker.log"
             outcome = _run_check(FAKE_DOCKER_LOG=str(log), FAKE_UNZIP_LIST="META-INF/keycloak-themes.json")

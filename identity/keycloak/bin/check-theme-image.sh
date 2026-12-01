@@ -2,6 +2,8 @@
 # AJA-4522: builds the "prod" image and proves that the theme archive is inside it and that no
 # build tool is. It also runs "npm audit" for the theme on every run; that step needs the network.
 # Colima or Docker Engine must run. Usage: bin/check-theme-image.sh [image-tag]
+# Without a tag the "prod" image gets a tag of this run and the check removes it at exit. With a
+# tag the image stays under that tag and the caller removes it; the tag should name one run.
 # Docker context: DOCKER_CONTEXT if set; "default" under CI; else the Colima profile from
 # FS_COLIMA_PROFILE (factory -> colima-factory, default -> colima), like dev/bin/compose.
 set -euo pipefail
@@ -18,17 +20,26 @@ else
 fi
 docker() { command docker --context "$CONTEXT" "$@"; }
 cd "$(dirname "$0")/.."
-TAG="${1:-atonota-keycloak-theme-check}"
 JAR=keycloak-theme-atonota.jar
 
 WORK="$(mktemp -d)"
 CONTAINER=""
 THEME_TAG=""
+# A fixed default tag would be shared by every run, and whoever removed it would take the image of
+# a parallel check. So the default tag carries the name of this run and this run removes it.
+OWN_TAG=""
+if [ -n "${1:-}" ]; then
+  TAG="$1"
+else
+  TAG="atonota-keycloak-theme-check:$(basename "$WORK")"
+  OWN_TAG="$TAG"
+fi
 # The theme-build image holds Node, Maven and a JDK, so the check does not leave it on the disk.
-# It removes only the tag of this run and never by force: Docker deletes the image when the last
+# It removes only the tags of this run and never by force: Docker deletes an image when the last
 # tag goes, so a parallel check of the same sources keeps the image until its own exit.
 cleanup() {
   [ -z "$CONTAINER" ] || docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  [ -z "$OWN_TAG" ] || docker rmi "$OWN_TAG" >/dev/null 2>&1 || true
   [ -z "$THEME_TAG" ] || docker rmi "$THEME_TAG" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }

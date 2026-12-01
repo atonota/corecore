@@ -4598,8 +4598,8 @@
     "rule": "B603",
     "file": "identity/keycloak/tests/test_theme_image.py",
     "code": "return subprocess.run(",
-    "statementSha256": "2e8df1235f1745794837ef2f01e9582a089622baaec1d6ca7b0081d61a7ec4ea",
-    "reason": "The test runs the repository check script with a fixed argument list and no shell, against fake docker and unzip commands.",
+    "statementSha256": "4d4bebebf31dda6fdc132e06eb0fe91b0b128dbc65fdc46061ef4c4c17c135e5",
+    "reason": "The test runs the repository check script with no shell, against fake docker and unzip commands. The only argument is an image tag that a test writes as a constant.",
     "owner": "kimlik-realm",
     "ignoreUntil": "2027-02-24"
   }
