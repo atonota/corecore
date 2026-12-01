@@ -123,7 +123,7 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
 - **D-15. Yalnız Frappe 16.x kullanılır. Kural dosyaları son karardır.** Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “namin dosyasından frappe 15 ile ilgili talimat gelse bile, tamamen frappe 16.x ile geliştirme yap. frappe 16.x nimetlerinden faydalan.” Ayrıca kural dosyaları için “bunlar son kararım” dedi.
   - Kural dosyalarındaki Frappe 15 uyum notları uygulanmaz. Frappe 16 davranışı esas alınır.
   - Frappe 16'nın hazır özellikleri tercih edilir. Örneğin API v2, `UnitTestCase` ve `IntegrationTestCase`, `extend_doctype_class`, `autoname: UUID` ve `frappe.qb`. Her kullanım Frappe 16.56.0 kaynağında doğrulanır.
-  - Kural dosyaları `docs/standartlar/` klasöründedir. Asıl kopya proje sahibinin `rules ai` klasöründedir. İki kopya aynı tutulur.
+  - Kural dosyaları `docs/standards/` klasöründedir. Asıl kopya proje sahibinin `rules ai` klasöründedir. İki kopya aynı tutulur.
   - Sihirli bağlantı ve Apple ile giriş MVP'ye girer (karar dosyası, 786. satır). Eklenti lisansı Apache-2.0 ya da MIT olur.
 
 - **D-16. 26 Kasım 2026 kararları.** Proje sahibi 26 Kasım 2026 Perşembe günü beş karar verdi:
@@ -574,7 +574,17 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Ayrıntılı devir `docs/handoff/ai-usage-credit.md` dosyasındadır.
   - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-73 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-74 oldu.
 
-- **O-75. Liste ucu bir sayfada en çok 20 satır döndürür (G-150).** Karar 25 Kasım 2026 Çarşamba günü alındı.
+- **O-75. Tema testlerindeki ek konsol ekranları ayrı bir deneme realm'inde sınanır.** Karar 23 Kasım 2026 Pazartesi günü alındı.
+  - Bağlı hesaplar, gruplar ve kuruluşlar konsolun menüsüne yeni satırlar ekler.
+  - Bu özellikler asıl deneme realm'inde açılsaydı var olan görsel referansların hepsi değişirdi.
+  - Bu yüzden testler `theme-test-features` adlı ikinci bir realm kurar. Kaynak asıl realm dosyasıdır. Ek ayarlar `theme-features.json` dosyasındadır.
+  - Yazarak aranan seçim alanı da bu realm'dedir. Alan 12 seçenekli bir kullanıcı profili alanıdır.
+  - Tema betiği bir durumda odağı taşır. Konsol, seçim alanında seçilen seçenekten sonra odağı sayfa gövdesine düşürür. Betik odağı alana geri verir.
+  - Ayrıntı [tema belgesindedir](identity/keycloak/themes/atonota/README.md).
+  - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 numarası burada başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
+  - O-63 ile O-74 arasındaki numaralar `main` dalında başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
+
+- **O-77. Liste ucu bir sayfada en çok 20 satır döndürür (G-150).** Karar 25 Kasım 2026 Çarşamba günü alındı.
   - Uç `platform_core.api.collection.list_records` adını taşır.
   - İstek daha büyük sayfa isterse sunucu sayfayı 20 satırda keser. İstek hata almaz.
   - Frappe kendi başına üst sınır koymaz. Team B Architect bunu AJA-168 görevinde gösterdi.
@@ -587,6 +597,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Yerel sorgu planı henüz alınmadı. Adımlar [devir notundadır](docs/handoff/locale-pagination.md).
   - Bu karar eski depoda O-64 numarasını taşıyordu. O-63 ile O-72 arasındaki numaralar başka kararlara verildi. Karar 28 Kasım 2026 Cumartesi günü taşınırken O-73 oldu (AJA-2447).
   - O-73 numarası `main` dalında çıkış kararına verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu (AJA-3715).
+  - O-75 numarası `main` dalında tema kararına verildi. O-76 numarası açık bir PR'da kullanılıyor. Karar 1 Aralık 2026 Salı günü O-77 oldu (AJA-3715).
 
 ## Karar sitesine işlenecek farklar
 

@@ -371,6 +371,17 @@ paths:
           examples:
             panel:
               value: /panel
+        - name: provider
+          in: query
+          required: false
+          description: |
+            The alias of an open sign-in platform of this site (G-159, AJA-473). Example: `google`.
+            The server checks the alias against the `list_login_providers` list. It then adds `kc_idp_hint=<alias>`.
+            The browser goes straight to the platform page. Any other value returns 400 and makes no redirect.
+            If identity-sync does not answer, the endpoint returns 503. Without `provider` the Keycloak sign-in page opens.
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
         - name: switch_account
           in: query
           description: |
@@ -787,6 +798,124 @@ paths:
           description: |
             The request has no session, the session has no matching identity link, or the person is not a member of this tenant.
             The `exc_type` value is `PermissionError`, `IdentityLinkMissing` or `LoginReadForbidden`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+        "503":
+          description: identity-sync or Keycloak did not answer. The `exc_type` value is `IdentityServiceUnavailable`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+
+  /platform_core.api.auth.start_link:
+    get:
+      tags: [login]
+      operationId: startLink
+      summary: Starts the account link for one platform and redirects the browser to Keycloak.
+      description: |
+        The source is the panel contract (`atonota-web`, `src/auth/README.md`, G-160) and the security review AJA-458. The work item is AJA-473.
+        The link on the account page goes to this endpoint. This endpoint is a browser flow.
+        The response is a redirect or an HTML page.
+
+        The method needs a signed-in session. A guest gets 403.
+        The person comes only from the session and its `PLT Identity Link` record. Without the record the endpoint returns 403.
+        The platform must be in the `list_login_providers` list. Any other value returns 400.
+        A `subject`, a `user` or any other parameter returns 400. The `redirect_to` rule is the same as on `start_login`.
+
+        The server keeps the subject of the session in the `state` record.
+        Keycloak gets `kc_action=idp_link:<provider>`. Keycloak links the platform by its own user id, never by e-mail.
+        The `keycloak_callback` endpoint accepts only an ID token of the same subject. Another subject gets 403 and no session.
+        After the link the browser goes back to `redirect_to`. The panel then reads the list again.
+        The limit is 20 requests per minute per signed-in user.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: provider
+          in: query
+          required: true
+          description: The alias of an open sign-in platform of this site, for example `facebook`.
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+        - name: redirect_to
+          in: query
+          required: false
+          description: The relative path to return to after the link. The rule is the same as on `start_login`.
+          schema:
+            type: string
+            maxLength: 2048
+      responses:
+        "302":
+          description: The link flow has started. The browser goes to the Keycloak authorization address with `kc_action`.
+        "400":
+          description: The platform, a parameter or `redirect_to` is not valid. The response is an HTML page.
+        "403":
+          description: The request has no session, the session has no matching identity link, or identity-sync refused the site.
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+        "503":
+          description: identity-sync or Keycloak did not answer. The response is an HTML page.
+
+  /platform_core.api.auth.unlink_account:
+    post:
+      tags: [login]
+      operationId: unlinkAccount
+      summary: Removes one platform link of the signed-in user.
+      description: |
+        The source is the panel contract (`atonota-web`, `src/auth/README.md`, G-160) and the security review AJA-458. The work item is AJA-473.
+        The body is `{"provider": "<alias>"}`. The method needs a signed-in session and the CSRF token. A guest gets 403.
+        The person comes only from the session and its `PLT Identity Link` record. Without the record the method makes no call and returns 403 and `IdentityLinkMissing`.
+        A `subject`, a `user` or any other value returns 400 and `InvalidInput`. A badly formed alias returns 400 too.
+        The site calls identity-sync (`POST /v1/linked-accounts/unlink`) with its own service token.
+
+        identity-sync never removes the last way to sign in. The method then returns 409 and `LastSignInMethod`. The link stays.
+        A platform outside the list of this site returns 400 and `InvalidInput`. A person of another tenant gets 403 and `LoginReadForbidden`.
+        The reply is the new list. It has the `list_linked_accounts` shape and is built from an allow list.
+        The reply carries `Cache-Control: private, no-store`. The limit is 10 requests per minute per signed-in user.
+      x-yikici: true
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider:
+                  type: string
+                  pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"
+              additionalProperties: false
+      responses:
+        "200":
+          description: The link is gone, or it did not exist. The reply is the new list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/LinkedAccounts"}
+        "400":
+          description: The body or the platform is not valid. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: |
+            The request has no session, the session has no matching identity link, or the person is not a member of this tenant.
+            The `exc_type` value is `PermissionError`, `IdentityLinkMissing` or `LoginReadForbidden`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "409":
+          description: The link is the last way to sign in. The link stays. The `exc_type` value is `LastSignInMethod`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
@@ -1456,6 +1585,12 @@ paths:
         - `membership`: the user is enabled and is a `System User` of this tenant site.
 
         Evidence collected in one request holds for that request only.
+
+        The `open-paid-plan` action is judged per plan, so ask `open_paid_plan` for it.
+        This endpoint does not know the plan. It never gives the plan's `pricing-decision` proof.
+        So for `open-paid-plan` this endpoint never answers `ready`.
+        If the `paid-plan-pricing` rule has a value, the answer is `denied` and `pricing` is among the reasons.
+        If that rule is empty, the answer is `configuration_required` with the reason `configuration-required`.
         The final step of an action collects it again (see `open_paid_plan`).
 
         The result has one of three states:
@@ -1504,11 +1639,11 @@ paths:
                   value:
                     message:
                       status: configuration_required
-                      action: open-paid-plan
+                      action: guest-action
                       policy_version: 0f3c0b5e2d9a4c1b8e7f6a5d4c3b2a190817263544536271809a8b7c6d5e4f3a
                       reasons: [configuration-required]
                       owner_tasks:
-                        - {rule: paid-plan-pricing, owner: product-owner, action: open-paid-plan}
+                        - {rule: guest-actions, owner: product-owner, action: guest-action}
         "400":
           description: The `action` field is missing, is not text or is longer than 140 characters. The `exc_type` value is `InvalidInput`.
           content:
@@ -1526,27 +1661,58 @@ paths:
     post:
       tags: [atonota-login]
       operationId: atonotaLoginOpenPaidPlan
-      summary: Opens a paid identity product plan. The gate is closed until the price decision (G-166).
+      summary: Opens a paid identity product plan. Needs membership and a payment card (G-166, AJA-18).
       description: |
-        This endpoint is the example final step of an action (G-161).
-        It judges the `open-paid-plan` action, collects the evidence again and calls `Policy.confirm` right before the write.
-        The write runs only when the final check says `ready` again.
-        A policy change between the two checks refuses the action with the reason `policy-changed`.
+        This endpoint is the final step of the `open-paid-plan` action (G-161).
+        It judges the plan, collects the evidence again and checks again right before the write.
 
-        **The gate is closed today.** The `paid-plan-pricing` rule has no value. The price decision is open (G-166, K-61).
-        So every call returns 403 and `ActionRefused`, and the rule owner gets a task.
+        The plans come from the plan decision (AJA-18). They are kept in `atonota_login/policy/plans.json`.
+        That file is the only place with prices. Prices are kept in US dollars (`USD`).
+        This contract gives no amount. Read the monthly price of a plan from that file.
+
+        | Plan | Monthly price | Who opens it |
+        | --- | --- | --- |
+        | `starter` | In `plans.json` | The customer |
+        | `growth` | In `plans.json` | The customer |
+        | `enterprise` | No price. The screen text is "Contact us for pricing." (Turkish: "Fiyat için bize ulaşın"). | A person, not this endpoint |
+
+        The order of checks is:
+
+        1. The caller must be signed in. A guest gets 403 and `PermissionError`.
+        2. The `plan` field must be text of 1 to 140 characters. Otherwise the answer is 400 and `InvalidInput`.
+        3. An unknown plan is refused with the reason `unknown-plan`.
+        4. `enterprise` is refused with the reason `not-self-service`.
+        5. A plan without a price gives `configuration_required` and a task for the product owner (G-167).
+           An empty `paid-plan-pricing` rule gives the same result.
+        6. The server needs a membership proof and a payment card proof (Team Tier table).
+           A missing proof is refused with the reason `membership` or `payment-card`.
+        7. The final check runs the same checks again. A changed plan or policy file gives `policy-changed`.
+        8. A plan file that cannot be read or breaks a rule keeps the gate closed: 403 with the reason `plan-file-invalid`.
+
+        **No paid plan opens today.** The server has no payment card source yet, because there is no Team Tier code.
+        So the server never holds a `payment-card` proof, and every customer is refused with `payment-card`.
         A system manager or administrator cannot pass the gate. The caller cannot send evidence.
-        A refused call writes no plan record and no billing record.
-        The plan record and its price come with the price decision. This file holds no price, currency or amount.
 
-        The request has no body fields. Extra fields are dropped.
+        A passed gate still writes nothing today. Billing uses the P2 commercial flow, and that flow is not connected here.
+        The answer is then 409 and `BillingNotConnected`.
+        A refused call writes no plan record and no billing record. The lira amount is not computed here (AJA-581).
       security:
         - frappeSession: []
           csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AtonotaPaidPlanRequest"
+            examples:
+              starter:
+                summary: Ask for the Starter plan.
+                value: {plan: starter}
       responses:
         "200":
           description: |
-            Not reachable today. The gate is closed. When the price decision closes, this response returns the new plan.
+            Not reachable today. The card source and the P2 billing flow are not connected yet.
           content:
             application/json:
               schema:
@@ -1554,18 +1720,39 @@ paths:
                 required: [message]
                 properties:
                   message: {type: object}
+        "400":
+          description: The `plan` field is missing, is not text or is longer than 140 characters. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "403":
           description: |
             Guest request (`PermissionError`), or the action is refused (`ActionRefused`).
-            The message names the decision state, for example `configuration_required`.
+            The message names the decision state and the reasons, for example `denied: payment-card`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
               examples:
-                kapali:
+                no_card:
                   value:
                     exc_type: ActionRefused
-                    exception: "platform_core.identity.atonota.decision_api.ActionRefused: The action open-paid-plan is not allowed now (configuration_required)."
+                    exception: "platform_core.identity.atonota.decision_api.ActionRefused: The action open-paid-plan is not allowed now (denied: payment-card)."
+                enterprise:
+                  value:
+                    exc_type: ActionRefused
+                    exception: "platform_core.identity.atonota.decision_api.ActionRefused: The action open-paid-plan is not allowed now (denied: not-self-service)."
+        "409":
+          description: |
+            One of two cases. The `exc_type` value tells them apart.
+
+            - `BillingNotConnected`: the gate passed, but the P2 billing flow is not connected yet.
+            - `PendingWrites`: the request already holds unsaved writes. The final step does not start
+              and the plan is not checked.
+
+            Nothing is written in either case.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
         "401":
           $ref: "#/components/responses/OturumBitti"
 
@@ -3344,12 +3531,24 @@ components:
           minLength: 1
           maxLength: 140
           description: Id of the action in `actions.json`, for example `place-order` or `open-paid-plan`.
+    AtonotaPaidPlanRequest:
+      type: object
+      required: [plan]
+      description: Other fields are dropped. They cannot name another user or bring evidence.
+      properties:
+        plan:
+          type: string
+          minLength: 1
+          maxLength: 140
+          description: |
+            Id of the plan in `plans.json`: `starter`, `growth` or `enterprise`.
+            `enterprise` is always refused here. Another id is refused with `unknown-plan`.
     AtonotaOwnerTask:
       type: object
       additionalProperties: false
       required: [rule, owner, action]
       properties:
-        rule: {type: string, description: Id of the rule that has no value yet.}
+        rule: {type: string, description: "Id of the rule that has no value yet. A plan without a price gives `plan-price-<plan id>`."}
         owner: {type: string, description: Role name of the rule owner, for example `product-owner`.}
         action: {type: string, description: The action that waits for the rule.}
     AtonotaDecision:

@@ -237,6 +237,24 @@ class Jenkinsfiles(unittest.TestCase):
         self.assertIn("curl", header)
         self.assertIn("osv-vulnerabilities.storage.googleapis.com", header)
 
+    def test_backend_checkout_sets_the_audit_base_branch(self):
+        # security-audit reads commit messages after the merge base of HEAD and refs/heads/backend.
+        # Jenkins checks out a bare commit, so the Checkout stage creates that branch (AJA-2826).
+        text = jenkinsfile("backend.Jenkinsfile")
+        checkout = text.split("stage('Checkout')", 1)[1].split("stage('", 1)[0]
+        self.assertIn("git update-ref refs/heads/backend", checkout)
+        self.assertLess(text.index("git update-ref refs/heads/backend"), text.index("dev/bin/security-audit"))
+        self.assertLess(checkout.index("checkout scm"), checkout.index("git update-ref refs/heads/backend"))
+        # The base is the last successful build, then the previous build, then the parent commit.
+        order = [checkout.find(name) for name in ("GIT_PREVIOUS_SUCCESSFUL_COMMIT", "GIT_PREVIOUS_COMMIT ", "HEAD^")]
+        self.assertNotIn(-1, order)
+        self.assertEqual(order, sorted(order))
+        # --verify prints nothing for a missing parent, so update-ref fails in a shallow clone.
+        self.assertIn("git rev-parse --verify HEAD^", checkout)
+        # The gate stages keep the documented commands (test_jenkins_gates.py).
+        for gate in text.split("stage('Gate: ")[1:]:
+            self.assertNotIn("update-ref", gate.split("stage('", 1)[0])
+
     def test_approval_does_not_hold_an_agent(self):
         # An input step inside steps keeps the agent busy until someone answers (finding K4).
         for name in self.ALL:

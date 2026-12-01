@@ -16,7 +16,7 @@ def group_summary() -> dict:
 	return read_summary(read_query(), user)
 
 
-# read_list checks DocType, parent record and field permissions, then calls frappe.get_list (O-75).
+# read_list checks DocType, parent record and field permissions, then calls frappe.get_list (O-77).
 @frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
 def list_records() -> list[dict]:
