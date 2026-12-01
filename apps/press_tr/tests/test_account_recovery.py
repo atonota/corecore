@@ -64,6 +64,7 @@ def _role_opening_fixtures(hooks_source):
 
 	Every place that sets or changes `fixtures` is read: assignments (also inside if or try blocks),
 	annotated and augmented assignments, and append, extend and insert calls.
+	An assignment that also binds another name to the list is not read.
 	Any use that cannot be read as a literal is reported as "<unreadable>".
 	"""
 	entries = []
@@ -75,8 +76,11 @@ def _role_opening_fixtures(hooks_source):
 	tree = ast.parse(hooks_source)
 	for node in ast.walk(tree):
 		if isinstance(node, ast.Assign) and any(_is_fixtures(target) for target in node.targets):
-			read.update(id(target) for target in node.targets if _is_fixtures(target))
-			add_list(_literal(node.value))
+			# AJA-4647: `fixtures = shared = []` puts a second name on the list. That name can
+			# add a role later, so the assignment is left unread and reported below.
+			if len(node.targets) == 1:
+				read.add(id(node.targets[0]))
+				add_list(_literal(node.value))
 		elif isinstance(node, (ast.AnnAssign, ast.AugAssign)) and _is_fixtures(node.target):
 			if isinstance(node, ast.AugAssign) and not isinstance(node.op, ast.Add):
 				continue
@@ -93,7 +97,7 @@ def _role_opening_fixtures(hooks_source):
 				continue
 			fixture_entry = _literal(node.args[-1])
 			read.add(id(node.func.value))
-			if node.func.attr == "append":
+			if node.func.attr in {"append", "insert"}:
 				entries.append(fixture_entry)
 			else:
 				add_list(fixture_entry)
@@ -651,6 +655,27 @@ class ReviewerRoleSetupTest(unittest.TestCase):
 	def test_fixture_check_keeps_harmless_additions(self):
 		source = "fixtures = []\nfixtures.append('Country')\nfixtures += [{'doctype': 'Country'}]\n"
 		self.assertEqual([], _role_opening_fixtures(source))
+
+	def test_fixture_check_refuses_a_list_shared_with_another_name(self):
+		# AJA-4647: a second name on the same list can add a role that the check never sees.
+		for source in (
+			"fixtures = shared = []\nshared.append('Role')\n",
+			"shared = fixtures = []\nshared.append('Role')\n",
+			"fixtures = shared = [{'dt': 'Site Config Key'}]\n",
+		):
+			with self.subTest(source=source):
+				self.assertIn("<unreadable>", _role_opening_fixtures(source))
+
+	def test_fixture_check_reads_one_entry_from_insert(self):
+		# AJA-4647: insert adds one entry, as append does. A harmless entry must not fail the check.
+		self.assertEqual([], _role_opening_fixtures("fixtures = []\nfixtures.insert(0, 'Country')\n"))
+		self.assertEqual(
+			[], _role_opening_fixtures("fixtures = []\nfixtures.insert(0, {'doctype': 'Country'})\n")
+		)
+		self.assertEqual(["Role"], _role_opening_fixtures("fixtures = []\nfixtures.insert(0, 'Role')\n"))
+		self.assertEqual(
+			["<unreadable>"], _role_opening_fixtures("fixtures = []\nfixtures.insert(0, make())\n")
+		)
 
 	def test_fixture_check_refuses_fixtures_it_cannot_read(self):
 		# A computed list cannot be checked, so the check treats it as a role fixture.
