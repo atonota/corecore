@@ -58,10 +58,32 @@ class SetFieldPropertySchemaTests(unittest.TestCase):
                 self.assertTrue(self.validator.is_valid(self.request(prop, property_value)))
 
     def test_schema_refuses_the_values_the_server_refuses(self):
-        cases = [("label", True), ("label", 1), ("label", ""), ("hidden", "yes"), ("hidden", 2)]
+        cases = [("label", True), ("label", 1), ("label", ""), ("label", "   "), ("label", "\t\n")]
+        cases += [("hidden", "yes"), ("hidden", 2)]
         for prop, property_value in cases:
             with self.subTest(property=prop, property_value=property_value):
                 self.assertFalse(self.validator.is_valid(self.request(prop, property_value)))
+
+
+@unittest.skipUnless(jsonschema and yaml, "jsonschema and PyYAML are not installed")
+class SetWorkspaceLayoutSchemaTests(unittest.TestCase):
+    """The request schema refuses what the server refuses (`workspace_layout._hidden`)."""
+
+    def setUp(self):
+        contract = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
+        operation = contract["paths"]["/platform_core.api.customization.set_workspace_layout"]["post"]
+        schema = operation["requestBody"]["content"]["application/json"]["schema"]
+        self.validator = jsonschema.Draft202012Validator({**schema, "components": contract["components"]})
+
+    def test_schema_accepts_the_hidden_values_the_server_accepts(self):
+        for hidden in (0, 1, "0", "1", True, False):
+            with self.subTest(hidden=hidden):
+                self.assertTrue(self.validator.is_valid({"workspace": "Selling", "hidden": hidden}))
+
+    def test_schema_refuses_the_hidden_values_the_server_refuses(self):
+        for hidden in ("yes", "", 2, "2", None):
+            with self.subTest(hidden=hidden):
+                self.assertFalse(self.validator.is_valid({"workspace": "Selling", "hidden": hidden}))
 
 
 if __name__ == "__main__":
