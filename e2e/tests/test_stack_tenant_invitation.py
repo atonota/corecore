@@ -5,8 +5,8 @@ answers 503 `IdentityServiceUnavailable`. The values are local stack values only
 HTTPS relay in the identity-sync container and the ID of the stack Keycloak's `tenant1` organization.
 
 The invitation first takes a service token from Keycloak with a secret. The token address must be
-HTTPS in every environment (docs/decisions/0003-keycloak-extensions.md, "Yerel yığında servis
-belirteci"). So the stack starts the merge preview's HTTPS relay (e2e/preview/session-tls.sh)
+HTTPS in every environment (docs/decisions/0003-keycloak-extensions.md, the local stack service
+token section). So the stack starts the merge preview's HTTPS relay (e2e/preview/session-tls.sh)
 instead of opening plain HTTP in product code.
 """
 

@@ -600,7 +600,7 @@ def require_tenant_settings(environment):
 # G-98, AJA-3609: the tenant reaches identity-sync and the Keycloak token endpoint through the
 # merge preview's HTTPS relay in the identity-sync container (e2e/preview/session_tls.py). The
 # service token request carries a secret, so product code refuses plain HTTP for it in every
-# environment (docs/decisions/0003-keycloak-extensions.md, "Yerel yığında servis belirteci").
+# environment (docs/decisions/0003-keycloak-extensions.md, the local stack service token section).
 STACK_IDENTITY_SYNC_URL = "https://identity-sync:9443"
 STACK_KEYCLOAK_INTERNAL_URL = "https://identity-sync:9444"
 SESSION_TLS = BACKEND / "e2e/preview/session-tls.sh"
