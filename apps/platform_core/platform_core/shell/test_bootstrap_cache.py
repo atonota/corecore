@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from platform_core.shell import bootstrap
 from platform_core.shell.bootstrap import SidebarContext, get_bootstrap
@@ -101,6 +102,24 @@ class TestBootstrapCache(IntegrationTestCase):
 		key = frappe.cache.make_key(BOOTSTRAP_GENERATION_KEY, user=user)
 		self.assertEqual(frappe.cache.get(key), generation.encode("ascii"))
 		self.assertEqual(bootstrap_generation(user), generation)
+
+	def test_logout_logs_failed_generation_write_and_clears_payloads(self):
+		user = frappe.session.user
+		self.bootstrap_during(lambda: None)
+		self.assertTrue(self.real_bootstrap_keys(user))
+
+		with (
+			patch.object(frappe.cache, "set", side_effect=RedisConnectionError),
+			patch.object(frappe, "log_error") as log_error,
+		):
+			forget_user_bootstrap(user)
+
+		log_error.assert_called_once_with(
+			title="Panel cache generation update failed",
+			message="Redis could not store the new panel cache generation.",
+		)
+		self.assertEqual(self.real_bootstrap_keys(user), [])
+		self.assertIsNone(bootstrap_generation(user))
 
 	def test_bootstrap_cache_hit_skips_build(self):
 		user = frappe.session.user
