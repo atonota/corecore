@@ -1,4 +1,4 @@
-"""The DNS draft for corecore.dev and idpass.dev (AJA-4475, parent AJA-4455).
+"""The DNS draft for the product and identity domains (AJA-4475, parent AJA-4455).
 
 These tests run with the standard library only:
 
@@ -10,9 +10,19 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+BRAND_ENV = ROOT / "brand.env"
 DRAFT = ROOT / "docs" / "dagitim" / "dns-taslagi.md"
 UNKNOWN = "DevOps sorumlusu belirler"
 HEADER = ["Tür", "Ad", "Değer", "Ortam", "Not"]
+
+
+def identity_domain():
+    """Read IDENTITY_DOMAIN from brand.env, so the draft follows the one setting."""
+    for line in BRAND_ENV.read_text(encoding="utf-8").splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip() == "IDENTITY_DOMAIN":
+            return value.strip()
+    raise AssertionError(f"{BRAND_ENV} has no IDENTITY_DOMAIN")
 
 
 def cells(line):
@@ -53,8 +63,9 @@ class DnsDraftTests(unittest.TestCase):
 
     def test_identity_hosts_are_listed(self):
         names = {row[1].strip("`") for row in self.rows}
-        self.assertIn("login.idpass.dev", names)
-        self.assertIn("api.idpass.dev", names)
+        domain = identity_domain()
+        self.assertIn(f"login.{domain}", names)
+        self.assertIn(f"api.{domain}", names)
 
     def test_unknown_values_are_left_to_the_devops_owner(self):
         # No target is decided yet, so every row must carry the placeholder.
