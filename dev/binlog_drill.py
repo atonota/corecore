@@ -57,9 +57,13 @@ STATE_SQL = "SELECT COUNT(*), COALESCE(BIT_XOR(CRC32(CONCAT_WS('|', id, body, ch
 DUMP_SCRIPT = 'mariadb-dump --single-transaction --master-data=2 --databases drill > "$1"'
 HEADER_SCRIPT = 'head -c 65536 "$1" | grep -m1 MASTER_LOG_FILE'
 RESTORE_SCRIPT = 'mariadb < "$1"'
+REPLAY = "/root/replay.sql"
+# No pipe: in "reader | mariadb" only the last exit code counts. The reader writes a file first,
+# so its own failure stops the script before anything is replayed.
 REPLAY_SCRIPT = (
-    'start="$1"; stop="$2"; shift 2; cd /var/lib/mysql && '
-    'mariadb-binlog --start-position="$start" --stop-position="$stop" "$@" | mariadb'
+    'out="$1"; start="$2"; stop="$3"; shift 3; cd /var/lib/mysql && '
+    'mariadb-binlog --start-position="$start" --stop-position="$stop" "$@" > "$out" && '
+    'mariadb < "$out"'
 )
 READY_TRIES = 90
 # Local Colima profiles only; the active Docker context may point at another server.
@@ -163,7 +167,7 @@ def run_drill(docker, image, name, sleep=time.sleep):
             raise DrillError("unexpected binary log file name")
 
         shell(RESTORE_SCRIPT, DUMP)
-        shell(REPLAY_SCRIPT, str(start_pos), str(stop_pos), *files)
+        shell(REPLAY_SCRIPT, REPLAY, str(start_pos), str(stop_pos), *files)
         restored = sql(STATE_SQL).strip()
 
         report = {

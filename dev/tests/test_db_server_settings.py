@@ -193,7 +193,8 @@ class DrillTest(unittest.TestCase):
         call = replay[0]
         script = call[call.index("-c") + 1]
         self.assertEqual(
-            call[call.index("-c") + 2 :], ["sh", "300", "900", "mysql-bin.000001", "mysql-bin.000002"]
+            call[call.index("-c") + 2 :],
+            ["sh", drill.REPLAY, "300", "900", "mysql-bin.000001", "mysql-bin.000002"],
         )
         self.assertNotIn("300", script)
         self.assertNotIn("mysql-bin.0", script)

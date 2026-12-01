@@ -6,11 +6,11 @@ Bu ayarlar henüz gerçek sunucuda denenmedi.
 
 ## Kaynaklar
 
-- Sabit ayarlar `backend/dev/db_server_settings.json` dosyasında durur.
-- Hesap betiği `backend/dev/db_server_settings.py` dosyasıdır.
-- Betik işçi sayılarını `backend/dev/worker_sizing.json` dosyasından okur. Bu dosya G-50 dosyasıdır.
-- Testler `backend/dev/tests/test_db_server_settings.py` dosyasındadır.
-- Geri dönüş tatbikatı `backend/dev/binlog_drill.py` dosyasıdır.
+- Sabit ayarlar `dev/db_server_settings.json` dosyasında durur.
+- Hesap betiği `dev/db_server_settings.py` dosyasıdır.
+- Betik işçi sayılarını `dev/worker_sizing.json` dosyasından okur. Bu dosya G-50 dosyasıdır.
+- Testler `dev/tests/test_db_server_settings.py` dosyasındadır.
+- Geri dönüş tatbikatı `dev/binlog_drill.py` dosyasıdır.
 
 Betikler yalnız Python'un kendi parçalarını kullanır. Hesap betiği ağa çıkmaz.
 
@@ -49,7 +49,7 @@ Bağlantı üst sınırı işçi sayısından hesaplanır.
 Değerleri şu komut gösterir. Örnekte sunucunun belleği 16 GiB'tır. Sunucuda 2 bench vardır.
 
 ```sh
-python3 -I backend/dev/db_server_settings.py --ram-gib 16 --benches 2
+python3 -I dev/db_server_settings.py --ram-gib 16 --benches 2
 ```
 
 Çıktının iki bölümü vardır. `database_server` bölümü sunucu kaydının alanlarıdır. `mariadb_system_variables` bölümü sistem değişkenleridir.
@@ -93,7 +93,7 @@ Betik Docker'a her çağrıda yerel Colima profilini açıkça verir. Varsayıla
 Tatbikatı şu komutla koşun:
 
 ```sh
-python3 -I backend/dev/binlog_drill.py --result sonuc.json
+python3 -I dev/binlog_drill.py --result sonuc.json
 ```
 
 Komut "pass" sonucunda 0 koduyla çıkar. Öteki sonuçlarda 1 koduyla çıkar.
