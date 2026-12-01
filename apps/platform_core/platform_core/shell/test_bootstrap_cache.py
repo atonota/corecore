@@ -7,7 +7,12 @@ from frappe.tests import IntegrationTestCase
 
 from platform_core.shell import bootstrap
 from platform_core.shell.bootstrap import SidebarContext, get_bootstrap
-from platform_core.shell.cache import bump_permission_version, forget_user_bootstrap
+from platform_core.shell.cache import (
+	bootstrap_generation,
+	bump_permission_version,
+	forget_user_bootstrap,
+	initialize_bootstrap_generation,
+)
 
 BOOTSTRAP_GENERATION_KEY = "platform_core:shell:bootstrap_generation"
 
@@ -77,6 +82,16 @@ class TestBootstrapCache(IntegrationTestCase):
 		user = frappe.session.user
 		self.bootstrap_during(lambda: frappe.cache.delete_value(BOOTSTRAP_GENERATION_KEY, user=user))
 		self.assertEqual(self.real_bootstrap_keys(user), [])
+
+	def test_generation_initialization_preserves_existing_value(self):
+		user = frappe.session.user
+		frappe.cache.delete_value(BOOTSTRAP_GENERATION_KEY, user=user)
+		self.addCleanup(frappe.cache.delete_value, BOOTSTRAP_GENERATION_KEY, user=user)
+		generation = initialize_bootstrap_generation(user)
+		self.assertIsNotNone(generation)
+		self.assertEqual(bootstrap_generation(user), generation)
+		self.assertIsNone(initialize_bootstrap_generation(user))
+		self.assertEqual(bootstrap_generation(user), generation)
 
 	def test_bootstrap_cache_hit_skips_build(self):
 		user = frappe.session.user

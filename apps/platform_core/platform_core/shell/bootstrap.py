@@ -13,7 +13,7 @@ from frappe.utils import cint, get_system_timezone
 from platform_core.shell.cache import (
 	BOOTSTRAP_KEY_PREFIX,
 	bootstrap_generation,
-	bump_bootstrap_generation,
+	initialize_bootstrap_generation,
 	permission_version,
 )
 from platform_core.shell.serialization import digest
@@ -100,12 +100,15 @@ def get_bootstrap(user: str) -> dict:
 		frappe.throw(
 			frappe._("Log in to access this resource.", context="shell.session"), frappe.PermissionError
 		)
-	generation = bootstrap_generation(user) or bump_bootstrap_generation(user)
+	generation = bootstrap_generation(user) or initialize_bootstrap_generation(user)
 	version = permission_version()
 	language = frappe.local.lang or frappe.get_cached_value("User", user, "language") or "en"
 	roles = sorted(frappe.get_roles(user))
 	# Language, market and currency are part of the key: two markets never share one response.
 	locale = get_locale(user)
+	# Another worker owns the generation. This request must not publish under it.
+	if generation is None:
+		return _build_bootstrap(user, version, language, roles, locale)
 	key = f"{_bootstrap_cache_key(version, language, roles, locale)}:{generation}"
 	cached = frappe.cache.get_value(key, user=user, expires=True)
 	if cached is not None:

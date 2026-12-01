@@ -1,9 +1,12 @@
 """Site-local permission generations and the per-user shell bootstrap cache."""
 
+import pickle
 import re
+from contextlib import suppress
 from uuid import uuid4
 
 import frappe
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 VERSION_KEY = "platform_core:shell:permission_version"
 _BOOTSTRAP_GENERATION_KEY = "platform_core:shell:bootstrap_generation"
@@ -40,6 +43,16 @@ def clear_cache() -> None:
 
 def bootstrap_generation(user: str) -> str | None:
 	return frappe.cache.get_value(_BOOTSTRAP_GENERATION_KEY, user=user, expires=True, use_local_cache=False)
+
+
+def initialize_bootstrap_generation(user: str) -> str | None:
+	"""Claim a missing generation without replacing one created by another request."""
+	generation = uuid4().hex
+	key = frappe.cache.make_key(_BOOTSTRAP_GENERATION_KEY, user=user)
+	with suppress(RedisConnectionError):
+		if frappe.cache.set(key, pickle.dumps(generation), ex=_BOOTSTRAP_GENERATION_SECONDS, nx=True):
+			return generation
+	return None
 
 
 def bump_bootstrap_generation(user: str) -> str:
