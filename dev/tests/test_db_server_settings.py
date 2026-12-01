@@ -497,5 +497,30 @@ class DrillErrorPathTest(unittest.TestCase):
             drill.run_drill(docker, image="mariadb:test", name="fs-binlog-drill-e5")
         self.assertIn(CONTAINER_ID, str(caught.exception))
 
+    def test_row_mismatch_and_cleanup_failure_keep_both_in_the_report(self):
+        docker = FakeDocker(fail_on="rm -f")
+        original = docker.__call__
+        answers = iter(["1\tstart-1\n2\tstart-2\n", "1\tstart-1\n"])
+
+        def answer(args, stdin=None):
+            if stdin and drill.STATE_SQL in stdin:
+                docker.calls.append(list(args))
+                return next(answers)  # the restored rows differ from the expected rows
+            return original(args, stdin)
+
+        with tempfile.TemporaryDirectory() as folder:
+            result_file = Path(folder) / "result_file.json"
+            code = self.run_main(answer, result_file)
+            report = json.loads(result_file.read_text(encoding="utf-8"))
+        self.assertEqual(code, 1)
+        self.assertEqual(report["status"], "fail")
+        # The comparison of the first failure stays in the report.
+        self.assertEqual(report["expected_rows"], 2)
+        self.assertEqual(report["restored_rows"], 1)
+        self.assertNotEqual(report["expected_sha256"], report["restored_sha256"])
+        # The cleanup failure is added to it, with the container that may remain.
+        self.assertIn("fake failure at rm -f", report["error"])
+        self.assertIn(CONTAINER_ID, report["error"])
+
 if __name__ == "__main__":
     unittest.main()
