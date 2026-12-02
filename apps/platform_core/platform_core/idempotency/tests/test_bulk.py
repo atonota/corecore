@@ -200,7 +200,12 @@ class BulkJobCase(IntegrationTestCase):
 			note = self.make_note(row)
 			if row["row_key"] == "row-000":
 				other = frappe.get_doc({"doctype": "ToDo", "description": f"{self.marker} other"}).insert()
-				outcome = {"status": "done", "result_doctype": "ToDo", "result_name": other.name, "error_type": None}
+				outcome = {
+					"status": "done",
+					"result_doctype": "ToDo",
+					"result_name": other.name,
+					"error_type": None,
+				}
 				bulk.write_row(job, "row-001", outcome)
 			return note
 

@@ -1,6 +1,6 @@
 """Bulk jobs: one result per row, retries of failed rows only, one attachment per file (G-125).
 
-Contract `contracts/idempotency.md`, action type "toplu işlem" (AJA-1752). The job key is the
+Contract `contracts/idempotency.md`, bulk action type (AJA-1752). The job key is the
 `Idempotency-Key` of the shared layer (`platform_core.idempotency.core`). The job row's name is the
 layer's `key_name`, so a job is valid together with the organization, the account and the endpoint.
 Another organization never sees the job.
@@ -11,10 +11,15 @@ Order of work:
 
 1. The layer opens the job row, or reopens it for a retry, as `running` and commits it.
 2. Rows that already have a result are skipped. Their row records are not written again.
-3. Each other row runs inside a savepoint. A failed row undoes its own writes only.
-4. The layer writes the row's result and commits after each row, so a job that stops half way
+3. Before a row runs, the layer locks the job row and reads the row's result again. A row that
+   another request finished meanwhile is skipped. The lock stays until the row's commit, so two
+   requests never run the same row at the same time.
+4. Each other row runs inside a savepoint. A failed row undoes its own writes only.
+5. The layer writes the row's result and commits after each row, so a job that stops half way
    keeps every finished row.
-5. The layer marks the job `done` or `partial`.
+6. The layer marks the job `done` or `partial`.
+
+The row counts come from the row records, so a job that stopped half way reports true counts.
 
 The layer commits in the middle of the request. Use it only on top-level whitelisted endpoints or
 in background jobs, never inside another transaction.
@@ -84,9 +89,7 @@ def job_status(*, endpoint: str, key: str | None, organization: str, account: st
 	"""The last state of a job. A job of another organization or account does not exist."""
 	scope = checked_scope(endpoint=endpoint, key=key, organization=organization, account=account)
 	name = key_name(**scope)
-	job = frappe.db.get_value(
-		JOB_DOCTYPE, name, ["status", "total_rows", "succeeded_rows", "failed_rows"], as_dict=True
-	)
+	job = frappe.db.get_value(JOB_DOCTYPE, name, ["status", "total_rows"], as_dict=True)
 	if job is None:
 		frappe.throw(_("Not found"), frappe.DoesNotExistError)
 	failed_row_keys = frappe.get_all(
@@ -95,8 +98,8 @@ def job_status(*, endpoint: str, key: str | None, organization: str, account: st
 	return {
 		"status": job.status,
 		"total_rows": job.total_rows,
-		"succeeded_rows": job.succeeded_rows,
-		"failed_rows": job.failed_rows,
+		"succeeded_rows": frappe.db.count(ROW_DOCTYPE, {"job": name, "status": DONE}),
+		"failed_rows": len(failed_row_keys),
 		"failed_row_keys": failed_row_keys,
 		"attachments": frappe.db.count("File", attachment_filters(name)),
 	}
@@ -125,7 +128,7 @@ def attach_file(
 			"attached_to_name": name,
 		}
 	)
-	attachment.insert(ignore_permissions=True)
+	attachment.insert()
 	frappe.db.commit()
 	return attachment
 
@@ -201,14 +204,17 @@ def open_job(scope: dict, request_digest: str, total_rows: int) -> str:
 	return name
 
 
-def reopen_job(name: str, request_digest: str) -> None:
+def locked_job(name: str, fields: list[str]) -> dict:
+	"""Read the job row under a row lock. A lock that does not come in time answers "in progress"."""
 	try:
-		job = frappe.db.get_value(
-			JOB_DOCTYPE, name, ["request_digest", "status", "lock_expires_at"], as_dict=True, for_update=True
-		)
+		return frappe.db.get_value(JOB_DOCTYPE, name, fields, as_dict=True, for_update=True)
 	except (frappe.QueryTimeoutError, frappe.QueryDeadlockError):
 		frappe.db.rollback()
 		in_progress()
+
+
+def reopen_job(name: str, request_digest: str) -> None:
+	job = locked_job(name, ["request_digest", "status", "lock_expires_at"])
 	if job.request_digest != request_digest:
 		frappe.throw(
 			_("This action was sent with different details. Reload the page and try again.", context=CONTEXT),
@@ -222,13 +228,20 @@ def reopen_job(name: str, request_digest: str) -> None:
 
 
 def run_row(job: str, row_key: str, row: dict, process_row: Callable[[dict], Document]) -> None:
-	"""Run one row in a savepoint, write its result and commit."""
+	"""Run one row in a savepoint, write its result and commit.
+
+	The job row lock is held from the result check to the commit, so no other request runs the row.
+	"""
+	locked_job(job, ["name"])
+	if frappe.db.get_value(ROW_DOCTYPE, row_name(job, row_key), "status") == DONE:
+		frappe.db.commit()
+		return
 	frappe.db.savepoint(SAVEPOINT)
 	try:
 		record = process_row(row)
 		if not isinstance(record, Document):
 			raise TypeError("process_row must return the Document it created.")
-		result = {
+		outcome = {
 			"status": DONE,
 			"result_doctype": record.doctype,
 			"result_name": record.name,
@@ -236,22 +249,22 @@ def run_row(job: str, row_key: str, row: dict, process_row: Callable[[dict], Doc
 		}
 	except Exception as error:
 		frappe.db.rollback(save_point=SAVEPOINT)
-		result = {
+		outcome = {
 			"status": FAILED,
 			"result_doctype": None,
 			"result_name": None,
 			"error_type": type(error).__name__,
 		}
-	write_row(job, row_key, result)
+	write_row(job, row_key, outcome)
 	frappe.db.set_value(JOB_DOCTYPE, job, "lock_expires_at", lock_end(), update_modified=False)
 	frappe.db.commit()
 
 
-def write_row(job: str, row_key: str, result: dict) -> None:
+def write_row(job: str, row_key: str, outcome: dict) -> None:
 	name = row_name(job, row_key)
 	moment = now_datetime()
 	if frappe.db.exists(ROW_DOCTYPE, name):
-		frappe.db.set_value(ROW_DOCTYPE, name, {**result, "modified": moment}, update_modified=False)
+		frappe.db.set_value(ROW_DOCTYPE, name, {**outcome, "modified": moment}, update_modified=False)
 		return
 	table = frappe.qb.DocType(ROW_DOCTYPE)
 	(
@@ -279,10 +292,10 @@ def write_row(job: str, row_key: str, result: dict) -> None:
 			0,
 			job,
 			row_key,
-			result["status"],
-			result["result_doctype"],
-			result["result_name"],
-			result["error_type"],
+			outcome["status"],
+			outcome["result_doctype"],
+			outcome["result_name"],
+			outcome["error_type"],
 		)
 		.run()
 	)
