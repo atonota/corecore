@@ -71,6 +71,8 @@ ADMIN_METHOD = (
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",
+	# G-27: the press_tr MCP server. press_tr.mcp.access also checks the account and the network.
+	"press_tr.mcp.serve_request",
 )
 ACCOUNT_METHOD = "press_tr.api.account.request_deletion"
 
