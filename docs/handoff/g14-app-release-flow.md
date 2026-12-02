@@ -6,7 +6,7 @@ Kurallar kod olarak `apps/press_tr/press_tr/app_release.py` dosyasındadır. Tes
 
 ## Görev sahibi
 
-Adımları Hüseyin Cengiz uygular. Hüseyin Cengiz sonucu da doğrular. Bu adımlarda alan adı ve DNS işi yoktur. Bu yüzden Asistan Hüseyin bu işte görev almaz.
+Adımları DevOps sorumlusu uygular. DevOps sorumlusu sonucu da doğrular. Bu adımlarda alan adı ve DNS işi yoktur. Bu yüzden alan adı sorumlusu bu işte görev almaz.
 
 ## Durum
 
@@ -43,16 +43,16 @@ Alt sınır 16 sürümünün içinde yükselebilir. Örneğin `>=16.56.0,<17.0.0
 
 ## Canlı adımlar
 
-1. Hüseyin Cengiz Press panelinde her uygulama için App kaydını açar.
-2. Hüseyin Cengiz her uygulamaya App Source kaydı ekler. Kaynak adresi ve dal yukarıdaki listeyle aynı olur. GitHub App bağlantısını Press panelinden kurar.
-3. Hüseyin Cengiz `erpnext-v16-tr-staging` grubunu kurar. Gruba üç uygulamayı ekler. “Enable Auto Deploy” kutusunu işaretler.
-4. Hüseyin Cengiz `erpnext-v16-tr-prod` grubunu kurar. Gruba aynı üç uygulamayı ekler. “Enable Auto Deploy” kutusunu boş bırakır.
-5. Hüseyin Cengiz “Scheduled Deploy Settings” kaydını açar. “Groups” tablosuna yalnız `erpnext-v16-tr-prod` grubunu ekler.
-6. Canlı sitelerde müşteri isterse güncelleme saati seçilir. Hüseyin Cengiz bunun için site ayarındaki `only_update_at_specified_time` ve `update_trigger_time` alanlarını kullanır. Seçilen saat bakım saatlerinin içinde olur.
+1. DevOps sorumlusu Press panelinde her uygulama için App kaydını açar.
+2. DevOps sorumlusu her uygulamaya App Source kaydı ekler. Kaynak adresi ve dal yukarıdaki listeyle aynı olur. GitHub App bağlantısını Press panelinden kurar.
+3. DevOps sorumlusu `erpnext-v16-tr-staging` grubunu kurar. Gruba üç uygulamayı ekler. “Enable Auto Deploy” kutusunu işaretler.
+4. DevOps sorumlusu `erpnext-v16-tr-prod` grubunu kurar. Gruba aynı üç uygulamayı ekler. “Enable Auto Deploy” kutusunu boş bırakır.
+5. DevOps sorumlusu “Scheduled Deploy Settings” kaydını açar. “Groups” tablosuna yalnız `erpnext-v16-tr-prod` grubunu ekler.
+6. Canlı sitelerde müşteri isterse güncelleme saati seçilir. DevOps sorumlusu bunun için site ayarındaki `only_update_at_specified_time` ve `update_trigger_time` alanlarını kullanır. Seçilen saat bakım saatlerinin içinde olur.
 
 ## Doğrulama
 
-Hüseyin Cengiz şu sonuçları görür ve kayda yazar:
+DevOps sorumlusu şu sonuçları görür ve kayda yazar:
 
 1. Deneme grubunda yeni commit gelince dağıtım kendiliğinden başlar.
 2. Canlı grupta dağıtım bakım saati dışında başlamaz.
