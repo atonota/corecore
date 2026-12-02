@@ -250,9 +250,14 @@ def _excluded_after(try_node: ast.stmt, enable: ast.stmt) -> set[int]:
                     ]
                     exclude([*others, node.orelse])
         elif hasattr(ast, "Match") and isinstance(node, ast.Match):
-            for case in node.cases:
+            for index, case in enumerate(node.cases):
                 if _contains(case.body, enable):
                     exclude([other.body for other in node.cases if other is not case])
+                    # Python stops at the first matching case, so later patterns and guards do not run.
+                    exclude([
+                        [later.pattern, *([later.guard] if later.guard is not None else [])]
+                        for later in node.cases[index + 1 :]
+                    ])
     return excluded
 
 
