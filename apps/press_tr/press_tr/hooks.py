@@ -91,10 +91,13 @@ after_install = [
 	"press_tr.invoice_schema.sync_invoice_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
+# G-8: Frappe imports Press fixtures before after_migrate, so the cleanup runs on every migrate.
+# Keep one list: a second after_migrate assignment would drop the steps above it.
 after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.localization.register_localization",
+	"press_tr.fixture_cleanup.disable_cloud_defaults",
 ]
 
 # Uninstallation
@@ -300,7 +303,11 @@ doc_events = {
 		"on_update": "press_tr.support.service.audit_support_access",
 	},
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
-	"Site": {"validate": "press_tr.backup_keys.validate_site_keys"},
+	# G-7: Press never calls Agent.complete_setup_wizard, so press_tr starts it once per new site.
+	"Site": {
+		"validate": "press_tr.backup_keys.validate_site_keys",
+		"on_update": "press_tr.setup_wizard.start_setup_wizard",
+	},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
 	"Invoice": {
