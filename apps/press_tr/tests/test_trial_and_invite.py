@@ -77,6 +77,10 @@ class _Counters:
 		return self.values[key]
 
 
+PREVIEW_SETTING = "press_invite_preview_client_secret"
+PREVIEW_CLIENT_VALUE = "preview-fixture-value"
+
+
 def _facade(form, *, user="owner@example.test", csrf="token-1"):
 	facade = Mock()
 	facade.cache = _Counters()
@@ -94,6 +98,8 @@ def _facade(form, *, user="owner@example.test", csrf="token-1"):
 	facade.conf = SimpleNamespace(
 		identity_sync_url="https://identity-sync.example.test", press_service_client_secret="client-secret"
 	)
+	# AJA-4834: the invitation preview has its own client and its own site config key.
+	setattr(facade.conf, PREVIEW_SETTING, PREVIEW_CLIENT_VALUE)
 	return facade
 
 
@@ -279,8 +285,13 @@ class TeamInviteTest(unittest.TestCase):
 		user="owner@example.test",
 		counters=None,
 		request_ip="203.0.113.7",
+		service_token=None,
+		conf=None,
 	):
 		facade = _facade(form, user=user)
+		for name, value in (conf or {}).items():
+			setattr(facade.conf, name, value)
+		service_token = service_token or Mock(return_value="service-token")
 		facade.cache = counters or facade.cache
 		facade.local.request_ip = request_ip
 		facade.local.team.return_value = SimpleNamespace(name="team-a", custom_ptr_keycloak_org_id=org_id)
@@ -295,7 +306,7 @@ class TeamInviteTest(unittest.TestCase):
 			patch.object(self.customer, "_", side_effect=translate),
 			patch.object(self.invitations, "_", side_effect=translate),
 			patch.object(self.customer, "human_identity", return_value=SimpleNamespace(name="link-1")),
-			patch.object(self.invitations, "service_token", return_value="service-token"),
+			patch.object(self.invitations, "service_token", service_token),
 			patch.object(self.invitations.requests, "post", post),
 			patch("press_tr.press_identity.disposable_email.frappe", facade),
 			patch("press_tr.press_identity.disposable_email._", side_effect=translate),
@@ -323,10 +334,37 @@ class TeamInviteTest(unittest.TestCase):
 		)
 		self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer service-token"})
 		self.assertFalse(post.call_args.kwargs["allow_redirects"])
-		self.assertEqual(
-			response_body,
-			{"previews": [{"operation": "keycloak.create_user"}], "preview_digest": "d" * 64},
-		)
+		self.assertEqual(response_body, {"preview_digest": "d" * 64})
+
+	def test_preview_token_comes_from_the_press_invite_preview_client(self):
+		# AJA-4834: identity-sync answers press-service with 403 on /v1/invitations (AJA-3546).
+		service_token = Mock(return_value="preview-token")
+		_result, post = self.call({"email": "member@example.test"}, service_token=service_token)
+		service_token.assert_called_once_with(PREVIEW_CLIENT_VALUE, client_id="press-invite-preview")
+		self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer preview-token"})
+
+	def test_missing_preview_client_secret_is_unavailable_without_any_service_call(self):
+		for value in (None, ""):
+			service_token, post = Mock(), Mock()
+			with self.subTest(value=value), self.assertRaises(ServiceUnavailable) as denied:
+				self.call(
+					{"email": "member@example.test"},
+					conf={PREVIEW_SETTING: value},
+					service_token=service_token,
+					post=post,
+				)
+			self.assertIn(PREVIEW_SETTING, denied.exception.description)
+			self.assertNotIn("client-secret", denied.exception.description)
+			service_token.assert_not_called()
+			post.assert_not_called()
+
+	def test_press_service_secret_alone_does_not_open_the_preview(self):
+		with self.assertRaises(ServiceUnavailable):
+			self.call(
+				{"email": "member@example.test"},
+				conf={PREVIEW_SETTING: None, "press_service_client_secret": "x" * 32},
+				post=Mock(),
+			)
 
 	def test_invitation_never_asks_for_execution(self):
 		_result, post = self.call({"email": "member@example.test"})
@@ -415,15 +453,36 @@ class TeamInviteTest(unittest.TestCase):
 		response_body, _post = self.call(
 			{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
 		)
-		self.assertEqual(response_body, {"previews": [], "preview_digest": "d" * 64})
+		self.assertEqual(response_body, {"preview_digest": "d" * 64})
 
-	def test_preview_list_of_objects_is_returned_unchanged(self):
-		previews = [{"operation": "keycloak.create_user"}, {"operation": "keycloak.add_member"}, {}]
-		body = {"subject": "kc-sub-1", "previews": previews, "preview_digest": "d" * 64}
-		response_body, _post = self.call(
-			{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
-		)
-		self.assertEqual(response_body, {"previews": previews, "preview_digest": "d" * 64})
+	def test_response_is_the_same_for_a_new_and_an_existing_account(self):
+		# AJA-4834: the preview list of a new person has a create step. An existing person has none,
+		# and its member step carries the Keycloak id. The customer gets neither list.
+		new_account = {
+			"subject": None,
+			"previews": [
+				{"operation": "keycloak.create_user", "email": "member@example.test"},
+				{"operation": "keycloak.add_member", "organization_id": "org-1"},
+			],
+			"preview_digest": "a" * 64,
+		}
+		existing_account = {
+			"subject": "kc-sub-1",
+			"previews": [{"operation": "keycloak.add_member", "user_id": "kc-sub-1", "organization_id": "org-1"}],
+			"preview_digest": "b" * 64,
+		}
+		replies = []
+		for body in (new_account, existing_account):
+			response_body, _post = self.call(
+				{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
+			)
+			replies.append(response_body)
+		self.assertEqual(replies[0], {"preview_digest": "a" * 64})
+		self.assertEqual(replies[1], {"preview_digest": "b" * 64})
+		self.assertEqual(sorted(replies[0]), sorted(replies[1]))
+		for reply in replies:
+			self.assertNotIn("kc-sub-1", repr(reply))
+			self.assertNotIn("create_user", repr(reply))
 
 	def test_valid_preview_digest_is_returned_unchanged(self):
 		digest = "0123456789abcdef" * 4
@@ -441,7 +500,7 @@ class TeamInviteTest(unittest.TestCase):
 				response_body, _post = self.call(
 					{"email": "member@example.test"}, post=Mock(return_value=self.response(200, body))
 				)
-				self.assertEqual(response_body, {"previews": [], "preview_digest": "d" * 64})
+				self.assertEqual(response_body, {"preview_digest": "d" * 64})
 
 	def fill_limit(self, counters, post, **options):
 		for _attempt in range(self.team.INVITE_LIMIT):
@@ -481,6 +540,37 @@ class TeamInviteTest(unittest.TestCase):
 		self.assertEqual(counters.values, {})
 
 
+class ServiceTokenClientTest(unittest.TestCase):
+	"""AJA-4834: the token request names the client that the caller asks for."""
+
+	def token(self, **options):
+		from press_tr.press_identity import deletion
+
+		reply = Mock(status_code=200)
+		reply.json.return_value = {"access_token": "token-1"}
+		post = Mock(return_value=reply)
+		with (
+			patch.object(deletion.requests, "post", post),
+			patch.object(deletion, "server_endpoint", return_value="https://kc.example.test/token"),
+			patch.object(deletion, "verify") as verify,
+			patch.dict(sys.modules, {"oidc_verify": SimpleNamespace(verify_access_token=Mock())}),
+		):
+			token = deletion.service_token("fixture-value", **options)
+		return token, post, verify
+
+	def test_press_service_stays_the_default_client(self):
+		token, post, verify = self.token()
+		self.assertEqual(token, "token-1")
+		self.assertEqual(post.call_args.kwargs["auth"], ("press-service", "fixture-value"))
+		self.assertEqual(verify.call_args.kwargs["allowed_azp"], {"press-service"})
+
+	def test_invite_preview_client_is_used_and_checked(self):
+		_token, post, verify = self.token(client_id="press-invite-preview")
+		self.assertEqual(post.call_args.kwargs["auth"], ("press-invite-preview", "fixture-value"))
+		self.assertEqual(verify.call_args.kwargs["allowed_azp"], {"press-invite-preview"})
+		self.assertEqual(verify.call_args.kwargs["audience"], "identity-sync")
+
+
 class ContractAndRouteTest(unittest.TestCase):
 	def test_customer_routes_are_documented_for_press_allowlist(self):
 		from press_tr.press_identity import request_policy
@@ -494,8 +584,10 @@ class ContractAndRouteTest(unittest.TestCase):
 		text = CONTRACT.read_text(encoding="utf-8")
 		invite = text.split(f"  {INVITE_ROUTE}:\n", 1)[1].split("\n  /api/method/", 1)[0]
 		self.assertIn('        "429":\n', invite)
-		self.assertIn("required: [previews, preview_digest]", invite)
+		self.assertIn("required: [preview_digest]", invite)
 		self.assertNotIn("subject", invite)
+		# AJA-4834: the preview list would tell whether the address has an account.
+		self.assertNotIn("previews:", invite)
 
 	def test_contract_lists_both_endpoints(self):
 		text = CONTRACT.read_text(encoding="utf-8")
