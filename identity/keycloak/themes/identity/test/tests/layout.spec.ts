@@ -106,9 +106,8 @@ test('@matrix recovery codes stay on one line and within their column', async ({
 
 async function measureLayout(page: Page, percent: number) {
   // The sign-in button can appear before WebKit finishes loading the new document.
+  await page.waitForLoadState('load');
   const measurement = await page.waitForFunction((fontSize) => {
-    if (document.readyState !== 'complete') return false;
-
     const root = document.documentElement;
     root.style.setProperty('font-size', `${fontSize}%`, 'important');
     // Flush layout after changing the root size so any newly needed fonts start loading.
@@ -127,7 +126,6 @@ async function measureLayout(page: Page, percent: number) {
 test('kök yazı ölçümü sayfa yüklenince oluşan taşmayı görür', async ({ page }) => {
   let releaseImage!: () => void;
   const imageMayLoad = new Promise<void>((resolve) => { releaseImage = resolve; });
-  await page.exposeFunction('onLayoutReadinessCheck', releaseImage);
   await page.route('https://layout.test/', (route) => route.fulfill({
     contentType: 'text/html',
     body: `<!doctype html><img src="/pending">
@@ -140,27 +138,29 @@ test('kök yazı ölçümü sayfa yüklenince oluşan taşmayı görür', async 
     await route.fulfill({ status: 204 });
   });
 
-  try {
-    await page.goto('https://layout.test/', { waitUntil: 'domcontentloaded' });
-    await page.evaluate(() => {
-      const readReadyState = Object.getOwnPropertyDescriptor(Document.prototype, 'readyState')!.get!;
-      // Hold the image until the measurement checks whether this document has loaded.
-      Object.defineProperty(document, 'readyState', {
-        configurable: true,
-        get() {
-          const state = readReadyState.call(document);
-          Reflect.deleteProperty(document, 'readyState');
-          void Reflect.get(window, 'onLayoutReadinessCheck')();
-          return state;
-        },
+  async function checkBeforeLoadAndReleaseImage() {
+    try {
+      // Keep the image pending through a paint so an eager measurement sees the unloaded layout.
+      const beforeLoad = await page.evaluate(async () => {
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        });
+        const root = document.documentElement;
+        return { scroll: root.scrollWidth, client: root.clientWidth };
       });
-    });
-    const size = await measureLayout(page, 125);
-    expect(size.root).toBe(20);
-    expect(size.scroll).toBeGreaterThan(size.client);
-  } finally {
-    releaseImage();
+      expect(beforeLoad.scroll).toBeLessThanOrEqual(beforeLoad.client);
+    } finally {
+      releaseImage();
+    }
   }
+
+  await page.goto('https://layout.test/', { waitUntil: 'domcontentloaded' });
+  const [size] = await Promise.all([
+    measureLayout(page, 125),
+    checkBeforeLoadAndReleaseImage(),
+  ]);
+  expect(size.root).toBe(20);
+  expect(size.scroll).toBeGreaterThan(size.client);
 });
 
 // Kullanıcı kök yazı boyutunu büyütebilir. Yerleşim taşmamalı ve kontroller görünür kalmalıdır.
