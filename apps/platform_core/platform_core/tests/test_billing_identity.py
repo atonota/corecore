@@ -123,6 +123,13 @@ class BillingIdentityTest(IntegrationTestCase):
 			self.assertIn("billing_address.billing_country", self.refused_fields(billing))
 		self.assertEqual(self.count(), 0)
 
+	def test_country_with_a_line_end_is_refused(self):
+		# "TR" followed by a line end is not a country code. It must not fall to the default format.
+		for country in ("TR\n", "TR\r\n", "\nTR"):
+			billing = tr_billing(billing_country=country, province=None, district=None)
+			self.assertEqual(self.refused_fields(billing), {"billing_address.billing_country"})
+		self.assertEqual(self.count(), 0)
+
 	# 2. A one-part name is accepted. A long company title is kept whole.
 
 	def test_one_part_name_is_accepted(self):
