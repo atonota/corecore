@@ -66,6 +66,27 @@ def _strings(node, scope):
     return None
 
 
+def _key_family(node):
+    """A key family such as sk_<app>: a literal prefix and one trailing variable, else None."""
+    if len(node.values) != 2:
+        return None
+    prefix, variable = node.values
+    if not (isinstance(prefix, ast.Constant) and isinstance(prefix.value, str) and prefix.value
+            and isinstance(variable, ast.FormattedValue) and isinstance(variable.value, ast.Name)
+            and variable.conversion == -1 and variable.format_spec is None):
+        return None
+    return {f"{prefix.value}<{variable.value.id}>"}
+
+
+def documented_families(path):
+    """Key families (sk_<app>) named in the comment lines of a settings list."""
+    families = set()
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            families.update(re.findall(r"\b[a-z][a-z0-9_]*<[a-z_]+>", line))
+    return families
+
+
 def _loop_values(target, source, name, scope):
     """Values that loop variable `name` takes in `for target in source` (tuples unpack by position)."""
     if isinstance(source, ast.Name) and source.id in scope:
@@ -162,6 +183,8 @@ def site_reads(app_folder):
         def add(argument, parents):
             if isinstance(argument, ast.Name):
                 found = _resolve(argument, parents, tree, scope)
+            elif isinstance(argument, ast.JoinedStr):
+                found = _key_family(argument)
             else:
                 found = _strings(argument, scope)
             if found:
@@ -299,9 +322,14 @@ class CodeScan(unittest.TestCase):
             unresolved += missing
         self.assertEqual(unresolved, [], "the scan cannot tell which key these reads use; name the key")
         self.assertTrue(keys)
+        families = documented_families(SETTINGS / settings.LISTS[list_name].list_file)
         for key in sorted(keys):
             with self.subTest(key=key):
-                self.assertIn(key, listed(list_name))
+                if "<" in key:
+                    # Another service writes one key per app; the list documents the family in a comment.
+                    self.assertIn(key, families)
+                else:
+                    self.assertIn(key, listed(list_name))
 
     def test_scan_finds_every_read_form(self):
         # A read the scan misses would leave a setting out of the lists (review 1, finding 4).
