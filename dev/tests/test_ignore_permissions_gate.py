@@ -678,6 +678,27 @@ class DetectorTest(unittest.TestCase):
                 )
                 self.assertEqual(scan_source(source), expected)
 
+    def test_except_name_that_rebinds_the_saved_value_is_caught(self):
+        # Python binds the exception to the name and deletes the name when the handler ends.
+        source = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n"
+            "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "    prepare()\n"
+            "except ValueError as previous:\n    pass\n"
+            "finally:\n    doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(source), [(3, "missing-finally")])
+
+    @unittest.skipUnless(hasattr(ast, "Match"), "match needs Python 3.10")
+    def test_call_in_a_case_guard_needs_a_reason(self):
+        source = (
+            "match command:\n"
+            "    case _ if doc.save(ignore_permissions=True):\n"
+            "        pass\n"
+        )
+        self.assertEqual(scan_source(source), [(2, "missing-reason")])
+
     def test_exit_in_a_nested_function_of_finally_passes(self):
         source = (
             "def write(doc):\n"
