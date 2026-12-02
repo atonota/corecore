@@ -274,3 +274,4 @@ Apply the managed panel settings.,Yönetilen panel ayarlarını uygulayın.,pres
 A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,Sistem Yöneticisi hazır ayarları ve varsa özel ayarları uygular. Sunucu özel dosyayı yalnız site ayarındaki panel_settings_path yolundan okur. İşlem istek değeri almaz.,press_tr.openapi
 Whether any managed settings changed.,Yönetilen ayarlardan birinin değişip değişmediğini gösterir.,press_tr.openapi
 The caller does not have permission to apply panel settings.,Bu kişinin panel ayarlarını uygulama izni yok.,press_tr.openapi
+You do not have permission to write panel settings.,Panel ayarlarını yazma izniniz yok.,press_tr
