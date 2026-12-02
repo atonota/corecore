@@ -7,9 +7,36 @@ import re
 import subprocess
 from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, available_timezones
 
 BENCH = Path("/home/frappe/frappe-bench")
+# Decision 44: a new tenant site starts in British English.
+SITE_LANGUAGE = "en-GB"
+# The tenant's country is not known at creation. Turkey is the only open market for now.
+DEFAULT_TIME_ZONE = "Europe/Istanbul"
+
+
+def check_time_zone(time_zone: str) -> str:
+    """Return the IANA time zone name or stop with a clear message."""
+    if time_zone not in available_timezones():
+        raise SystemExit(f"Invalid time zone {time_zone!r}: use an IANA name such as Europe/Istanbul.")
+    return time_zone
+
+
+def apply_locale(site: str, time_zone: str) -> None:
+    """Write the language and time zone of a new site whose setup is not finished."""
+    import frappe
+    from frappe.translate import set_default_language
+
+    frappe.init(site)
+    frappe.connect()
+    try:
+        frappe.db.set_single_value("System Settings", {"language": SITE_LANGUAGE, "time_zone": time_zone})
+        frappe.db.set_default("time_zone", time_zone)
+        set_default_language(SITE_LANGUAGE)
+        frappe.db.commit()
+    finally:
+        frappe.destroy()
 
 
 def configure() -> None:
@@ -63,14 +90,21 @@ def complete_local_setup(frappe) -> None:
     frappe.db.commit()
 
 
-def prepare(site: str, apps: list[str]) -> None:
+def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> None:
+    check_time_zone(time_zone)
     import frappe
     from frappe.commands.site import new_site
 
     configure()
     os.chdir(BENCH / "sites")
     path = Path(site) / "site_config.json"
+    # This marker outlives a failed run, so the next run finishes the locale step.
+    # It holds the first chosen time zone, because a resumed run may not pass one.
+    pending = Path(f"{site}.locale-pending")
     if not path.exists():
+        # Keep an earlier choice when new-site stopped before writing site_config.json.
+        if not pending.exists():
+            pending.write_text(time_zone + "\n")
         # Run the actual new-site command without placing secrets in process arguments.
         new_site.main(
             [
@@ -89,6 +123,10 @@ def prepare(site: str, apps: list[str]) -> None:
             standalone_mode=False,
         )
         frappe.destroy()
+    if pending.exists():
+        # Only an unfinished new site gets these values; a finished site is never changed.
+        apply_locale(site, check_time_zone(pending.read_text().strip() or time_zone))
+        pending.unlink()
     config = json.loads(path.read_text())
     config.update(
         allow_tests=site.startswith("test-"),
@@ -118,12 +156,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("site")
     parser.add_argument("--app", action="append", default=[])
+    parser.add_argument("--time-zone", default=DEFAULT_TIME_ZONE, help="IANA name, e.g. Europe/Istanbul")
     args = parser.parse_args()
     if args.site != "tenant1.localhost" and not re.fullmatch(r"test-[a-z0-9-]+\.localhost", args.site):
         parser.error("Only tenant1.localhost and test-*.localhost are allowed")
     if any(not re.fullmatch(r"[a-z][a-z0-9_]*", app) for app in args.app):
         parser.error("Invalid app name")
-    prepare(args.site, args.app)
+    try:
+        check_time_zone(args.time_zone)
+    except SystemExit as error:
+        parser.error(str(error))
+    prepare(args.site, args.app, args.time_zone)
 
 
 if __name__ == "__main__":

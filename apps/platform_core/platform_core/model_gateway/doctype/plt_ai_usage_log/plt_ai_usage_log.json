@@ -7,6 +7,7 @@
  "field_order": [
   "attempted_at",
   "user",
+  "session_id",
   "route",
   "provider",
   "account",
@@ -50,6 +51,14 @@
    "options": "User",
    "read_only": 1,
    "reqd": 1
+  },
+  {
+   "description": "SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.",
+   "fieldname": "session_id",
+   "fieldtype": "Data",
+   "label": "Session ID",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "description": "Route used for completion, if applicable.",
