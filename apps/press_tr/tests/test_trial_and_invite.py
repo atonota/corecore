@@ -56,25 +56,81 @@ def raise_exception(message, exception=frappe.ValidationError, *args, **kwargs):
 
 
 class _Counters:
-	"""An in-memory stand-in for the Redis counters of `frappe.cache`."""
+	"""An in-memory stand-in for the Redis counters of `frappe.cache`.
 
-	def __init__(self):
+	Each public call is one Redis step. A pipeline runs as one step, as MULTI and EXEC do.
+	INCRBY on a missing key makes a key without a lifetime, as Redis does.
+	`between` runs once after the first step. A test puts a second request or an expiry there.
+	"""
+
+	def __init__(self, between=None):
 		self.values = {}
 		self.lifetimes = {}
+		self.between = between
+
+	def _step(self, answer):
+		between, self.between = self.between, None
+		if between:
+			between()
+		return answer
+
+	def _incrby(self, key, amount):
+		self.values[key] = self.values.get(key, 0) + amount
+		return self.values[key]
+
+	def _expire(self, key, seconds, nx=False):
+		if key not in self.values or (nx and key in self.lifetimes):
+			return False
+		self.lifetimes[key] = seconds
+		return True
 
 	def make_key(self, key):
 		return key
 
 	def get(self, key):
-		return self.values.get(key)
+		return self._step(self.values.get(key))
 
 	def setex(self, key, seconds, stored):
 		self.values[key] = stored
 		self.lifetimes[key] = seconds
+		return self._step(True)
 
 	def incrby(self, key, amount):
-		self.values[key] = self.values.get(key, 0) + amount
-		return self.values[key]
+		return self._step(self._incrby(key, amount))
+
+	def expire(self, key, seconds, nx=False):
+		return self._step(self._expire(key, seconds, nx))
+
+	def pipeline(self, transaction=True):
+		return _Pipeline(self)
+
+	def run_out(self, key):
+		"""The lifetime of `key` ends now."""
+		self.values.pop(key, None)
+		self.lifetimes.pop(key, None)
+
+
+class _Pipeline:
+	def __init__(self, counters):
+		self.counters = counters
+		self.commands = []
+
+	def __enter__(self):
+		return self
+
+	def __exit__(self, *exc):
+		return False
+
+	def incrby(self, key, amount):
+		self.commands.append((self.counters._incrby, (key, amount), {}))
+		return self
+
+	def expire(self, key, seconds, nx=False):
+		self.commands.append((self.counters._expire, (key, seconds), {"nx": nx}))
+		return self
+
+	def execute(self):
+		return self.counters._step([command(*args, **options) for command, args, options in self.commands])
 
 
 PREVIEW_SETTING = "press_invite_preview_client_secret"
@@ -540,6 +596,64 @@ class TeamInviteTest(unittest.TestCase):
 		with self.assertRaises(frappe.PermissionError):
 			self.call({"email": "member@example.test"}, owner=False, counters=counters)
 		self.assertEqual(counters.values, {})
+
+
+class LimitUserRequestsTest(unittest.TestCase):
+	"""AJA-6192: the request count of a user is one Redis step and always has a lifetime."""
+
+	COMMAND = "press_tr.api.team.invite"
+	SECONDS = 3600
+	KEY = f"rl:{COMMAND}:owner@example.test:{SECONDS}"
+
+	def setUp(self):
+		from press_tr.press_identity import customer
+
+		self.customer = customer
+
+	def attempt(self, counters, limit):
+		facade = _facade({})
+		facade.cache = counters
+		with (
+			patch.object(self.customer, "frappe", facade),
+			patch.object(self.customer, "_", side_effect=translate),
+		):
+			try:
+				self.customer.limit_user_requests(self.COMMAND, limit, self.SECONDS)
+			except frappe.RateLimitExceededError:
+				return "429"
+		return "allowed"
+
+	def test_one_of_two_requests_at_the_same_moment_gets_429(self):
+		outcomes = []
+		counters = _Counters(between=lambda: outcomes.append(self.attempt(counters, 1)))
+		outcomes.append(self.attempt(counters, 1))
+		self.assertEqual(sorted(outcomes), ["429", "allowed"])
+		self.assertEqual(counters.values[self.KEY], 2)
+		self.assertEqual(counters.lifetimes[self.KEY], self.SECONDS)
+
+	def test_key_that_runs_out_between_two_steps_leaves_no_key_without_a_lifetime(self):
+		counters = _Counters(between=lambda: counters.run_out(self.KEY))
+		counters.values[self.KEY] = 1
+		counters.lifetimes[self.KEY] = 5
+		self.assertEqual(self.attempt(counters, 5), "allowed")
+		self.assertEqual(self.attempt(counters, 5), "allowed")
+		self.assertEqual(set(counters.values), set(counters.lifetimes))
+		self.assertEqual(counters.lifetimes[self.KEY], self.SECONDS)
+
+	def test_key_without_a_lifetime_gets_one(self):
+		# A key that an older count left without a lifetime would answer 429 forever.
+		counters = _Counters()
+		counters.values[self.KEY] = 3
+		self.assertEqual(self.attempt(counters, 5), "allowed")
+		self.assertEqual(counters.lifetimes[self.KEY], self.SECONDS)
+
+	def test_a_new_request_does_not_extend_the_window(self):
+		counters = _Counters()
+		self.assertEqual(self.attempt(counters, 5), "allowed")
+		counters.lifetimes[self.KEY] = 10
+		self.assertEqual(self.attempt(counters, 5), "allowed")
+		self.assertEqual(counters.lifetimes[self.KEY], 10)
+		self.assertEqual(counters.values[self.KEY], 2)
 
 
 # A sample answer of the Keycloak stand-in. No service is called.
