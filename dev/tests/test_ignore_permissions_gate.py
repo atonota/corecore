@@ -174,13 +174,19 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
     return False
 
 
-def _executed_nodes(stmts: list[ast.AST]):
-    """Nodes that run in the scope of `stmts`. A function body runs only when the function is called."""
+_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+
+
+def _executed_nodes(stmts: list[ast.AST], escapes: bool = True):
+    """Nodes that run in the scope of `stmts`. A function body runs only when the function is called.
+
+    With `escapes`, a nested scope also yields a stored name for each outer name it may change.
+    """
     pending: list[ast.AST] = list(reversed(stmts))
     while pending:
         node = pending.pop()
         yield node
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+        if isinstance(node, _SCOPES):
             # The decorators, default values and bases run when the definition runs.
             # Names bound in the body belong to the new scope.
             parts: list[ast.AST] = list(getattr(node, "decorator_list", []))
@@ -188,21 +194,43 @@ def _executed_nodes(stmts: list[ast.AST]):
                 parts += [*node.bases, *node.keywords]
             else:
                 parts += [*node.args.defaults, *(d for d in node.args.kw_defaults if d is not None)]
-            # A nonlocal or global name changes in the enclosing scope. A class body runs at once,
-            # and a function body may run once the function is called.
-            # Only a declared name that the body also binds or deletes can change.
-            written = {_bound_name(inner) for inner in ast.walk(node) if inner is not node}
-            for inner in ast.walk(node):
-                if isinstance(inner, (ast.Nonlocal, ast.Global)):
-                    for name in inner.names:
-                        if name in written:
-                            yield ast.copy_location(ast.Name(id=name, ctx=ast.Store()), inner)
+            if escapes:
+                for name in sorted(name for name, _is_global in _escaping_names(node)):
+                    yield ast.copy_location(ast.Name(id=name, ctx=ast.Store()), node)
         elif isinstance(node, ast.comprehension):
             # The target of a comprehension is local to it. A walrus elsewhere in it still binds outside.
             parts = [node.iter, *node.ifs]
         else:
             parts = list(ast.iter_child_nodes(node))
         pending.extend(reversed(parts))
+
+
+def _escaping_names(scope: ast.AST) -> set[tuple[str, bool]]:
+    """(name, is_global) pairs that `scope` may bind in an enclosing scope.
+
+    A class body runs at once. A function body may run once the function is called.
+    """
+    body = [scope.body] if isinstance(scope, ast.Lambda) else scope.body
+    own = list(_executed_nodes(body, escapes=False))
+    declared: dict[str, bool] = {}
+    for node in own:
+        if isinstance(node, (ast.Nonlocal, ast.Global)):
+            for name in node.names:
+                declared[name] = isinstance(node, ast.Global)
+    bound = {_bound_name(node) for node in own if not isinstance(node, (ast.Nonlocal, ast.Global))}
+    escaping = {(name, is_global) for name, is_global in declared.items() if name in bound}
+    for child in own:
+        if child is scope or not isinstance(child, _SCOPES):
+            continue
+        for name, is_global in _escaping_names(child):
+            if is_global:
+                escaping.add((name, True))
+            elif name in declared:
+                escaping.add((name, declared[name]))
+            # A nonlocal name stops at the nearest function that binds it. Class scopes do not count.
+            elif name not in bound or isinstance(scope, ast.ClassDef):
+                escaping.add((name, False))
+    return escaping
 
 
 def _writes_flag_after(stmts: list[ast.stmt], owner_expr: str, saved_name: str) -> bool:
