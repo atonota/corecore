@@ -12,7 +12,8 @@ the contract. Only rows bound to the user change:
   `fields`. Only those fields change. Dates, amounts and states stay. Absent DocTypes and fields are skipped.
   A child table can be listed too: its rows are found by the link, and only the history of those rows
   changes in the parent record. The history also covers records and rows that linked to the bound record
-  earlier, and removed rows (AJA-3150),
+  earlier, and removed rows (AJA-3150). Such a record keeps its new link, but a copied field that still
+  holds the person's own name is cleaned (AJA-6071),
 - an entry without `redact_fields` replaces the user's e-mail and full name in the text fields of rows
   where `filter_by` is the user. Frappe's “strict” mode would scan every row of the table for the full
   name (personal_data_deletion_request.py:317), which can change another person with the same name.
@@ -476,6 +477,7 @@ def _redact_name_copies(
 		_redact_link_history(
 			doctype, sorted({*records, *earlier}), link_field, set(records), person, titles, history_fields
 		)
+		_redact_stale_copies(doctype, earlier - set(records), values, person)
 
 
 def _redact_child_name_copies(
@@ -504,15 +506,35 @@ def _redact_child_name_copies(
 				if row["parentfield"] not in parent_tables:
 					parent_tables.append(row["parentfield"])
 	# A row in `added` or `removed` shows the record name itself, so the name counts here in any case.
+	earlier_rows = set()
 	for alias in sorted({name, *person}):
 		for row, history in _histories_mentioning(tuple(tables), alias, strict=alias == name):
-			if _rows_linked_in_history(history, set(tables[row.ref_doctype]), link_field, alias):
+			if found := _rows_linked_in_history(history, set(tables[row.ref_doctype]), link_field, alias):
 				rows.setdefault((row.ref_doctype, row.docname), set())
+				earlier_rows.update(found)
+	_redact_stale_copies(doctype, earlier_rows - set(chain.from_iterable(rows.values())), values, person)
 	for parenttype in sorted({parenttype for parenttype, _parent in rows}):
 		linked = {parent: row_names for (owner, parent), row_names in rows.items() if owner == parenttype}
 		_redact_child_link_history(
 			parenttype, linked, set(tables[parenttype]), link_field, name, person, history_fields
 		)
+
+
+def _redact_stale_copies(doctype: str, names: set[str], values: dict, person: set[str]) -> None:
+	"""Records or child rows that linked to the person earlier and link elsewhere now.
+
+	The copied fields of such a record can still hold the person's name (AJA-6071). A field changes only
+	when it holds one of the `person` values. No other record has these values (`_history_names`), so the
+	new link and the next person's name stay. Rows that no longer exist are skipped.
+	"""
+	fields = list(values)
+	for page in batched(sorted(names), PAGE_SIZE, strict=False):
+		for row in _rows(doctype, filters={"name": ("in", page)}, fields=fields, for_update=True):
+			stale = {field: values[field] for field in fields if _is_title(row[field], person)}
+			if stale:
+				frappe.db.set_value(
+					doctype, row["name"], _row_values(stale, row["name"]), update_modified=False
+				)
 
 
 def _table_fields(child_doctype: str) -> dict[str, list[str]]:
