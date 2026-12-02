@@ -119,6 +119,39 @@ class ValidationTest(unittest.TestCase):
         problems = self.problems(lambda plan: plan["components"][1].update(source=" "))
         self.assertTrue(any("soon-os" in problem and "source" in problem for problem in problems))
 
+    def test_source_that_is_not_a_web_address_is_refused(self):
+        bad_sources = (
+            "TODO",
+            "",
+            "endoflife.date/python",
+            "https://",
+            "https:///python",
+            "https://:443/python",
+            "https:endoflife.date/python",
+            "ftp://example.invalid/python",
+            "javascript:alert(1)",
+            "https://example .invalid/python",
+            " https://example.invalid/python",
+            "https://[example.invalid/python",
+            None,
+            42,
+            ["https://example.invalid/python"],
+        )
+        for bad in bad_sources:
+            with self.subTest(bad=bad):
+                problems = self.problems(lambda plan, bad=bad: plan["components"][1].update(source=bad))
+                self.assertTrue(any("soon-os" in problem and "source" in problem for problem in problems))
+
+    def test_http_and_https_sources_are_accepted(self):
+        for good in ("http://example.invalid", "HTTPS://Example.invalid/python?page=2#table"):
+            with self.subTest(good=good):
+                self.assertEqual(self.problems(lambda plan, good=good: plan["components"][1].update(source=good)), [])
+
+    def test_source_check_opens_no_connection(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        for word in ("urlopen", "socket", "http.client", "requests"):
+            self.assertNotIn(word, source)
+
     def test_unknown_support_model_is_refused(self):
         problems = self.problems(lambda plan: plan["components"][3].update(support_model="none"))
         self.assertTrue(any("support_model" in problem for problem in problems))
@@ -259,6 +292,13 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(printed, "")
         self.assertIn("support_ends", errors)
 
+    def test_record_with_placeholder_source_stops_the_report(self):
+        plan = sample()
+        plan["components"][0]["source"] = "TODO"
+        code, printed, errors = self.run_script("--as-of", "2026-12-02", plan=plan)
+        self.assertEqual((code, printed), (1, ""))
+        self.assertIn("old-db: source", errors)
+
     def test_record_without_requirement_stops_the_report(self):
         plan = sample()
         del plan["requirement"]
@@ -344,6 +384,11 @@ class RepositoryDataTest(unittest.TestCase):
         self.assertEqual(self.lifecycle.validate(self.plan), [])
         self.assertEqual(self.plan["requirement"], "G-151")
         self.assertEqual(self.plan["warning_months"], 6)
+
+    def test_every_repository_source_is_a_web_address(self):
+        for record in self.plan["components"]:
+            with self.subTest(component=record["id"]):
+                self.assertRegex(record["source"], r"\Ahttps://[a-z0-9.-]+\.[a-z]+(/\S*)?\Z")
 
     def test_emergency_patch_does_not_wait(self):
         rule = self.plan["rules"]["emergency_security_patch"]
