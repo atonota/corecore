@@ -4,7 +4,7 @@ Bu testler kiracının `/login` sayfasını Chromium ve WebKit ile sınar. Firef
 
 Ön koşullar:
 
-1. Site `kimlik_yalniz_keycloak=1` ayarıyla çalışır.
+1. Site `identity_keycloak_only=1` ayarıyla çalışır.
 2. Site ana bilgisayardan `http://tenant1.localhost:8661` adresinden açılır. Colima'da port tüneli gerekir: `PANE_PORT=8660 dev/bin/tunnel open 8661`.
 3. Test paketleri ve tarayıcılar kuruludur. Kurulum adımları aşağıdadır.
 4. Bench `--noreload` ile çalışır. Kod veya ayar değişince bu işin Bench sürecini yeniden başlatın.
@@ -35,7 +35,7 @@ NODE_PATH="$PWD/e2e/node_modules" e2e/node_modules/.bin/playwright test -c apps/
 
 Başka adres için `IDENTITY_E2E_BASE_URL` değişkenini verin.
 
-Parola formu testi `login-password.spec.ts` yalnız kapı kapalıyken çalışır. Kapı açıksa test atlanır. Bu testi `kimlik_yalniz_keycloak=0` ayarıyla ayrıca çalıştırın.
+Parola formu testi `login-password.spec.ts` yalnız kapı kapalıyken çalışır. Kapı açıksa test atlanır. Bu testi `identity_keycloak_only=0` ayarıyla ayrıca çalıştırın.
 
 ## Tür denetimi
 

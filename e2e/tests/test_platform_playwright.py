@@ -33,6 +33,14 @@ class PlatformPlaywrightTest(unittest.TestCase):
             with self.subTest(readme=readme.relative_to(ROOT).as_posix()):
                 self.assertIn("e2e/node_modules", readme.read_text(encoding="utf-8"))
 
+    def test_the_identity_readme_names_the_setting_the_code_reads(self):
+        source = (APP / "identity" / "site_settings.py").read_text(encoding="utf-8")
+        key = re.search(r'frappe\.conf\.get\("(identity_[a-z_]+_only)"\)', source).group(1)
+        text = READMES[0].read_text(encoding="utf-8")
+        self.assertIn(f"{key}=1", text)
+        self.assertIn(f"{key}=0", text)
+        self.assertNotIn("kimlik_yalniz_keycloak", text)
+
 
 if __name__ == "__main__":
     unittest.main()
