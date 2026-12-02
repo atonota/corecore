@@ -11,7 +11,7 @@ Kod yazan yapay zekâ araçları bu kurallara uyar. Bu araçlara ajan denir. Kur
 3. [headless-frontend-standartlari.md](headless-frontend-standartlari.md) Frappe'nin dışında çalışan ekran uygulaması içindir.
 4. [mobile.md](mobile.md) telefon uygulaması içindir. Uygulama PWA ya da Capacitor paketidir.
 5. [radius.md](radius.md) köşe yuvarlaklığı içindir. Dosya müşterinin yönergesidir. Dosyanın başında bir odak istisnası notu var.
-6. [frappe-guvenlik-onlemleri.md](frappe-guvenlik-onlemleri.md) müşterinin güvenlik önerilerini içerir.
+6. [frappe-guvenlik-onlemleri.md](frappe-guvenlik-onlemleri.md) müşterinin güvenlik önerilerini içerir. Belge her gece güvenlik testi önerir. Bu depoda zamanlanmış iş kurulmaz. Taramayı bir kişi elle başlatır. Kural kök klasördeki `AGENTS.md` dosyasının "Zamanlanmış iş yasağı" bölümündedir.
 
 ## Karar dosyaları
 
