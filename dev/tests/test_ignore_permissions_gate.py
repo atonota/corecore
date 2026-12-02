@@ -175,6 +175,8 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
 
 
 _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+# The names declared global in the scope that scan_source inspects now. None is the module scope.
+_SCOPE_GLOBALS: list[frozenset[str] | None] = [None]
 
 
 def _executed_nodes(stmts: list[ast.AST], escapes: bool = True):
@@ -195,7 +197,11 @@ def _executed_nodes(stmts: list[ast.AST], escapes: bool = True):
             else:
                 parts += [*node.args.defaults, *(d for d in node.args.kw_defaults if d is not None)]
             if escapes:
-                for name in sorted(name for name, _is_global in _escaping_names(node)):
+                module_names = _SCOPE_GLOBALS[-1]
+                for name, is_global in sorted(_escaping_names(node)):
+                    # A global write changes a local name only where that name is the module name.
+                    if is_global and module_names is not None and name not in module_names:
+                        continue
                     yield ast.copy_location(ast.Name(id=name, ctx=ast.Store()), node)
         elif isinstance(node, ast.comprehension):
             # The target of a comprehension is local to it. A walrus elsewhere in it still binds outside.
@@ -218,6 +224,12 @@ def _escaping_names(scope: ast.AST) -> set[tuple[str, bool]]:
             for name in node.names:
                 declared[name] = isinstance(node, ast.Global)
     bound = {_bound_name(node) for node in own if not isinstance(node, (ast.Nonlocal, ast.Global))}
+    if not isinstance(scope, ast.ClassDef):
+        # Parameters are local names of the function.
+        arguments = scope.args
+        parameters = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
+        parameters += [arg for arg in (arguments.vararg, arguments.kwarg) if arg is not None]
+        bound.update(parameter.arg for parameter in parameters)
     escaping = {(name, is_global) for name, is_global in declared.items() if name in bound}
     for child in own:
         if child is scope or not isinstance(child, _SCOPES):
@@ -424,7 +436,17 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                                 findings.add((keyword.lineno, "missing-reason"))
 
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                inspect_block(stmt.body, (), {})
+                declared_global = frozenset(
+                    name
+                    for node in _executed_nodes(stmt.body, escapes=False)
+                    if isinstance(node, ast.Global)
+                    for name in node.names
+                )
+                _SCOPE_GLOBALS.append(declared_global)
+                try:
+                    inspect_block(stmt.body, (), {})
+                finally:
+                    _SCOPE_GLOBALS.pop()
             elif _is_try_stmt(stmt):
                 protected = (*active_tries, stmt)
                 after_body = inspect_block(stmt.body, protected, saved)
