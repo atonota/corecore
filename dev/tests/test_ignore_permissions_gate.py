@@ -646,6 +646,26 @@ class DetectorTest(unittest.TestCase):
                 )
                 self.assertEqual(scan_source(source), [(4, "missing-finally")])
 
+    def test_pass_may_come_before_the_restore_in_finally(self):
+        source = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n"
+            "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "finally:\n    pass\n    doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(source), [])
+
+    def test_rebinding_the_flag_owner_before_the_restore_is_caught(self):
+        # The restore would write the old value to another document.
+        source = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n"
+            "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "    doc = other_doc\n"
+            "finally:\n    doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(source), [(3, "missing-finally")])
+
     def test_other_flag_restores_may_come_before_the_restore_in_finally(self):
         source = (
             "def write(doc, other):\n"
