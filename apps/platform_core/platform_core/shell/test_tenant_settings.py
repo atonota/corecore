@@ -1,4 +1,4 @@
-"""G-97 part 1 (AJA-2551): Tenant Settings and Tenant Branding single DocTypes.
+"""G-97 part 1 (AJA-2551): PLT Tenant Settings and PLT Tenant Branding single DocTypes.
 
 Written before the implementation (D-2). Every permission check runs through
 Frappe's real WSGI application (D-6) so cookie sessions, role checks and REST
@@ -14,8 +14,8 @@ from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
 from frappe.utils.password import update_password
 
-TENANT_SETTINGS = "Tenant Settings"
-TENANT_BRANDING = "Tenant Branding"
+TENANT_SETTINGS = "PLT Tenant Settings"
+TENANT_BRANDING = "PLT Tenant Branding"
 META_API = "/api/method/platform_core.api.meta.get_doctype"
 ACCESS_SET_PERM_API = "/api/method/platform_core.api.access.set_role_permission"
 
@@ -130,11 +130,11 @@ class TestTenantSettingsAndBranding(IntegrationTestCase):
 				TENANT_SETTINGS,
 				{field: cls.saved_system_settings[field] for field in WRITABLE_SETTINGS_FIELDS},
 			)
-		for key, value in cls.saved_defaults.items():
-			if value is None:
+		for key, saved_default in cls.saved_defaults.items():
+			if saved_default is None:
 				frappe.db.delete("DefaultValue", {"defkey": key, "parent": "__default"})
 			else:
-				frappe.db.set_default(key, value)
+				frappe.db.set_default(key, saved_default)
 		from frappe.core.doctype.system_settings.system_settings import clear_system_settings_cache
 
 		clear_system_settings_cache()
@@ -240,7 +240,7 @@ class TestTenantSettingsAndBranding(IntegrationTestCase):
 		doc.db_insert()
 		frappe.db.commit()  # nosemgrep: frappe-test-commit
 
-	# --- AC 1: Tenant Settings schema ---
+	# --- AC 1: PLT Tenant Settings schema ---
 
 	def test_tenant_settings_is_single_with_exact_writable_and_readonly_fields(self):
 		self.assertTrue(frappe.db.exists("DocType", TENANT_SETTINGS))
@@ -268,7 +268,7 @@ class TestTenantSettingsAndBranding(IntegrationTestCase):
 		self.assertEqual(read_resp.status_code, 200)
 		self.assertTrue(read_resp.json["data"].get("modified"))
 
-	# --- AC 2: Tenant Settings writes through to System Settings ---
+	# --- AC 2: PLT Tenant Settings writes through to System Settings ---
 
 	def test_tenant_settings_update_syncs_allowed_fields_to_system_settings(self):
 		client = self.login(ADMIN_USER)
@@ -471,14 +471,14 @@ class TestTenantSettingsAndBranding(IntegrationTestCase):
 
 		read_resp = self.resource(client, "GET", TENANT_SETTINGS, TENANT_SETTINGS)
 		self.assertEqual(read_resp.status_code, 200)
-		data = read_resp.json["data"]
-		self.assertEqual(data.get("email_domain"), TEST_EMAIL_DOMAIN)
-		self.assertEqual(data.get("email_account"), TEST_EMAIL_ID)
+		saved_record = read_resp.json["data"]
+		self.assertEqual(saved_record.get("email_domain"), TEST_EMAIL_DOMAIN)
+		self.assertEqual(saved_record.get("email_account"), TEST_EMAIL_ID)
 
 		for payload in (
-			{"email_domain": "saldirgan.example.test", "modified": data["modified"]},
-			{"email_account": "saldirgan@example.test", "modified": data["modified"]},
-			{"email_domain": "", "modified": data["modified"]},
+			{"email_domain": "saldirgan.example.test", "modified": saved_record["modified"]},
+			{"email_account": "saldirgan@example.test", "modified": saved_record["modified"]},
+			{"email_domain": "", "modified": saved_record["modified"]},
 		):
 			with self.subTest(payload=payload):
 				resp = self.resource(client, "PUT", TENANT_SETTINGS, TENANT_SETTINGS, body=payload)
@@ -501,7 +501,7 @@ class TestTenantSettingsAndBranding(IntegrationTestCase):
 		self.assertEqual(ok.json["data"].get("email_domain"), TEST_EMAIL_DOMAIN)
 		self.assertEqual(ok.json["data"].get("email_account"), TEST_EMAIL_ID)
 
-	# --- AC 5, AC 6 & Finding 3: Tenant Branding schema, color and strict logo validation ---
+	# --- AC 5, AC 6 & Finding 3: PLT Tenant Branding schema, color and strict logo validation ---
 
 	def test_tenant_branding_is_single_with_logo_and_color_fields(self):
 		self.assertTrue(frappe.db.exists("DocType", TENANT_BRANDING))
