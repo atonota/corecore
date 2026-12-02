@@ -1,0 +1,35 @@
+{
+  "note": "SHA-256 digests of lowercase names that must not show in an address a visitor can see. The plain names are not in this repository. 'part' digests are searched inside longer words, so each one carries the length of its name. 'word' digests match whole words only, because these names are also parts of common words.",
+  "part": [
+    { "length": 6, "sha256": "88ccab686a7b6a5c5615cf91f96036853635b6a7c3bc29521dd1622f882af9e0" },
+    { "length": 7, "sha256": "9ad0884adda0b06bda82ab0f9519489d989ea43c02ae442f955fe0df8ff1924e" },
+    { "length": 7, "sha256": "294aa8d75483b8331e3ba6a7f24aea15202747f36de65197e7bc6194880b2558" },
+    { "length": 8, "sha256": "d63f4a0cdaab52726d1ce895e4ac8c3507049e617b0a97d0a0af508bdad34a8d" },
+    { "length": 7, "sha256": "e08f4c9c36148019458d78d4baa84cbfa4beeb6e36be36c96f74c8655723b1ba" },
+    { "length": 8, "sha256": "a942b37ccfaf5a813b1432caa209a43b9d144e47ad0de1549c289c253e556cd5" },
+    { "length": 7, "sha256": "424e9661130eeeb05edccfd89125d903eafd4e9f9cdf6d0b88fff6b51df92a69" },
+    { "length": 6, "sha256": "f24fd3749c1368328e2b149bec149cb6795619f244c5b584e844961215dadd16" },
+    { "length": 9, "sha256": "670d47ccb9a6cdef180e87d03ef6a3b783c771ecac19fb76c3ba5551ab369da8" },
+    { "length": 13, "sha256": "7294effdece7f155114e6cb0ea2acd5243138c46e5f90b67618ae43db4daf0a0" },
+    { "length": 8, "sha256": "716ca887917f17db1cc408b6bb12a25e8ba36bc3dfedd17af1dd92489542aa52" },
+    { "length": 7, "sha256": "ede73d34ca85b96b5bfeac6a8a9b5f8692fa3501f0afb1cbb4d5d954276f676d" },
+    { "length": 13, "sha256": "eba5e5d27f5165d408b8e25db5d1e798fa0843273ef84f99f9eb5706c52d492d" },
+    { "length": 9, "sha256": "c70eca6b0f88f44d81a41311647e50fda1ac454ec04ffd442b0eb4743a993131" },
+    { "length": 6, "sha256": "7d3194f79e645c42e4396dda38be04766810ec6a00d00aced3ffc2a0a1f1a9ef" },
+    { "length": 7, "sha256": "60965168ce762e949600281ba6d01fee136e5b6e8257b1f216f9025ed324474c" },
+    { "length": 6, "sha256": "5d72436256ada53828b51895a94bb8489e9f1ac4fe937a8024ef1594e7045ff6" },
+    { "length": 7, "sha256": "920510199770f4d65cb8aaa2cd12bdb2b8c37f5b3907c50a734a0e3409da2823" },
+    { "length": 6, "sha256": "76e3c7bfe641ea125c0c2e1c5f89349e17b352ed128d528de2443794e7acf870" }
+  ],
+  "word": [
+    "842fcb5e60989a03d08ee07f9bea0a0a4a824d991fe8cc055f3a89e05c5c392e",
+    "34fb46c847bb9df96e5205a39d382f648a6e8dce1e014cd85b4ca6a88d88ed03",
+    "4abdd086cac36e8f0519f5fc5ff8d7e9bbe861bbc747ead311a6331bf2271b3f",
+    "c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662cb97d",
+    "57de4cf40144bdf7d00010f2f5557a7d642c2b9705309bfade167dd313e2ca93",
+    "72e8088a05b38ae3cffbc126c1c2095046c7700edab31ce35867ce8ee3ac8932",
+    "053ea4804ef1bb33d4a3d6fb024a614b6d257cebc2bc7cd915da9c9522f37ffc",
+    "fc5a1047f5919892fcdf8aa79ea5d6bb6531b5c176939ef0110906cb225941c1",
+    "6c0d5593ca5967f351991a572e306aeb4de55f8b03b752c0bc58ecdb079a408b"
+  ]
+}

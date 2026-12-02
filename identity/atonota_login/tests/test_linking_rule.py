@@ -97,7 +97,7 @@ class LinkingRuleTest(unittest.TestCase):
         tree = flow_tree(self.realm, platforms.POST_BROKER_FLOW)
         deny = next(e for e in tree if e.get("authenticator") == "deny-access-authenticator")
         key = self.configs[deny["authenticatorConfig"]]["denyErrorMessage"]
-        messages = BACKEND / "identity" / "keycloak" / "themes" / "atonota" / "login" / "messages"
+        messages = BACKEND / "identity" / "keycloak" / "themes" / "identity" / "login" / "messages"
         for language in ("tr", "en"):
             text = (messages / f"messages_{language}.properties").read_text(encoding="utf-8")
             self.assertRegex(text, rf"(?m)^{key}=.+", language)

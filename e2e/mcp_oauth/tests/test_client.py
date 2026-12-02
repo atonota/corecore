@@ -79,7 +79,7 @@ class FixtureBrowserTests(unittest.IsolatedAsyncioTestCase):
             if len(requests) == 1:
                 return httpx.Response(
                     200,
-                    text='<form id="kc-form-login" action="'
+                    text='<form id="at-form-login" action="'
                     + self.issuer
                     + '/login-actions/authenticate"></form>',
                 )
@@ -107,7 +107,7 @@ class FixtureBrowserTests(unittest.IsolatedAsyncioTestCase):
         def respond(request):
             requests.append(request)
             return httpx.Response(
-                200, text='<form id="kc-form-login" action="https://outside.example.test/steal"></form>'
+                200, text='<form id="at-form-login" action="https://outside.example.test/steal"></form>'
             )
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
@@ -122,7 +122,7 @@ class FixtureBrowserTests(unittest.IsolatedAsyncioTestCase):
             requests.append(request)
             return httpx.Response(
                 200,
-                text='<form id="kc-form-login" action="'
+                text='<form id="at-form-login" action="'
                 + self.issuer
                 + '/login-actions/authenticate"></form>',
             )

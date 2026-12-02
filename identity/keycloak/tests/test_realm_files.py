@@ -30,13 +30,13 @@ class RealmFileTest(unittest.TestCase):
         # D-4, O-51: the brand name comes from a variable. The value is PRODUCT_NAME in brand.env (test_realm_backlog).
         self.assertEqual(self.realm["displayName"], "${IDENTITY_BRAND_NAME}")
         self.assertTrue(self.realm["internationalizationEnabled"])
-        self.assertEqual(self.realm["defaultLocale"], "tr")
+        self.assertEqual(self.realm["defaultLocale"], "en")
         self.assertEqual(set(self.realm["supportedLocales"]), {"tr", "en"})
 
     def test_login_and_email_use_project_theme(self):
-        # Sözleşme 2. bölüm: giriş ve e-posta teması atonota adını taşır. Tema kimlik-tema işinden gelir.
-        self.assertEqual(self.realm["loginTheme"], "atonota")
-        self.assertEqual(self.realm["emailTheme"], "atonota")
+        # Sözleşme 2. bölüm: giriş ve e-posta teması identity adını taşır. Tema kimlik-tema işinden gelir.
+        self.assertEqual(self.realm["loginTheme"], "identity")
+        self.assertEqual(self.realm["emailTheme"], "identity")
 
     def test_clients_exist(self):
         self.assertTrue(CLIENTS <= set(self.clients), set(self.clients))

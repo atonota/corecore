@@ -29,7 +29,9 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/billing_identity.schema.json` | press-tr | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
+| `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
+| `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
 
 “Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
 
@@ -52,7 +54,7 @@ Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden 
 - Tarayıcının gördüğü adres `keycloak_public_url` ayarıdır.
 - Belirteçteki `iss` değeri `<keycloak_public_url>/realms/platform` olur.
 - Sunucu Keycloak'a başka adresten ulaşacaksa `keycloak_internal_url` ayarını kullanın. Bu ayar boşsa genel adres kullanılır.
-- Realm'in görünen adı `PRODUCT_NAME` ayarından gelir. Realm adı, istemci kimlikleri ve tema adı değişmez. Giriş ve e-posta teması `atonota` adını taşır.
+- Realm'in görünen adı `PRODUCT_NAME` ayarından gelir. Realm adı ve istemci kimlikleri değişmez. Giriş, hesap ve e-posta teması yansız `identity` adını taşır (AJA-5435).
 - Tema Keycloak'ın kendi tema yapısıyla kurulur (Proje kaydı O-4).
 - Varsayılan dil `en-GB` olur (Karar 44). Açık diller `contracts/locales.json` dosyasındadır. Kurallar 13. bölümdedir.
 
@@ -844,6 +846,9 @@ Karar sitesinin AI bölümü de geçerlidir. Sayfalar `src/content/docs/ai-*.md`
 - Uygulama araçlarının adı `<uygulama>_<araç>` biçimindedir. Uygulama araçlarını `ai_tools` kancasıyla bildirir.
 - Yönetim araçları şunlardır: `add_custom_field`, `set_field_property`, `set_role_permission`, `assign_role`, `remove_role` ve `purge_action_log`. Yalnız “System Manager” rolü kullanır. “System Manager” rolü yapay zekâ yoluyla verilmez.
 - MCP istemcisi konuşma kimliğini `Mcp-Conversation-Id` başlığıyla gönderir. Günlükler bu kimlikle eşleşir.
+- İstemci aynı başlığı `platform_core.api.model.complete` ucuna da gönderir. Başlık isteğe bağlıdır.
+- Sunucu başlığın SHA-256 özetini iki kaydın `session_id` alanına yazar. Bu kayıtlar “AI Action Log” ve “AI Usage Log” kayıtlarıdır. Sunucu ham değeri saklamaz.
+- Eşleşme konuşma düzeyindedir. Başlık yoksa “AI Usage Log” kaydında alan boş kalır.
 - Panel, yazan her istekte `X-Frappe-CSRF-Token` başlığını gönderir. Oturumda CSRF belirteci yoksa onay reddedilir.
 
 ### Öteki modüllerin araç bildirimi
@@ -865,7 +870,7 @@ Bütün DocType'lar `model_gateway` modülündedir. Her alan açıklama taşır 
 | `AI API` | Hesaba bağlı adres ve kimlik bilgisi | hesap, adres, kimlik türü, gizli anahtar, izinli modeller, dakika sınırları, öncelik, ağırlık, sağlık durumu, açık mı |
 | `AI Model` | Model ve yetenekleri | sağlayıcı, model kimliği, yetenekler, bağlam boyu, birim fiyatlar |
 | `AI Route` | İş türüne göre model sırası | ad, gereken yetenekler, seçme yolu, sıralı model ve API listesi, veri kısıtı |
-| `AI Usage Log` | Her çağrının kaydı | zaman, kullanıcı, yol, sağlayıcı, hesap, API, model, token sayıları, maliyet, süre, sonuç, dosya işi, parça sırası |
+| `AI Usage Log` | Her çağrının kaydı | zaman, kullanıcı, konuşma özeti (`session_id`), yol, sağlayıcı, hesap, API, model, token sayıları, maliyet, süre, sonuç, dosya işi, parça sırası |
 | `AI File Job` | Büyük dosya işi (G-156) | yol, kaynak dosya, talimat, çıktı sınırı, durum, parça sayısı, tahmini maliyet, parçalar |
 | `AI File Chunk` | Dosya işinin bir parçası | sıra, ilk ve son sayfa, metin, durum, hata kodu, sonuç |
 
@@ -984,7 +989,9 @@ Araç ve onay günlüğü aynı izi kullanır. İz, kimlik veya yetki kanıtı d
 Birleştiren tüketici site ve kullanıcı sınırını da korumalıdır.
 Eski kullanım kayıtlarının boş alanları geriye dönük doldurulmaz.
 
-Konuşma içeriği için kayıt deposu yoktur. Bu yüzden 90 günlük saklama kanıtı açık kalır.
+Konuşma içeriği saklanmaz. Konuşma içeriği için kayıt deposu yoktur.
+Konuşma üst verisi 90 gün saklanır. Bu karar AJA-5650 işindedir.
+
 Araç günlüğünün varsayılan saklaması 365 gündür. Kullanım günlüğünün süresi sabit 365 gündür.
 Onay önerisinin mevcut 30 günlük süresi değişmez.
 
@@ -992,6 +999,41 @@ Gönderilmediği kanıtlı süre aşımı ayrılan krediyi serbest bırakır.
 Gönderilmiş olabilecek çağrı `unknown` kalır. Yönetici gerçek ücreti doğrulayana kadar tutar korunur.
 Aynı kullanım kaydının tekrar kapanması ikinci ücret oluşturmaz.
 Yeni bir HTTP isteği ayrı çağrıdır. Bu uç istek tekrarını tek çağrıya indirmez.
+
+#### Konuşma izinin 90 günlük saklaması (G-87, AJA-5650)
+
+Konuşma üst verisi kayıtlardaki `session_id` izidir. Bu iz 90 gün kalır.
+Kaydın kendisi kendi süresi kadar kalır. Araç ve kullanım günlüğü 365 gün kalır.
+
+- Süre sabittir. Kodda `SESSION_DAYS = 90` olarak yazılır. Çağıran bu süreyi değiştiremez.
+- İzi elle çalışan `platform_core.ai.retention.purge` komutu boşaltır. Zamanlanmış iş yoktur (D-6).
+- Web ucu ve AI aracı aynı komutu kullanır. Önizleme ve onay kuralları aynen geçerlidir.
+- Önizleme boşaltılacak kayıtların sayısını `sessions` alanında ayrı gösterir.
+- Seçim özeti (`digest`) boşaltılacak kayıtların adlarını da kapsar.
+- Bu çalıştırmada silinecek kayıtlar boşaltma listesine girmez.
+- “AI Usage Log” izini model geçidi boşaltır. İşlev `platform_core.model_gateway.api.clear_usage_sessions(*, dry_run=False, names=None)` olur.
+- Geçidin işlevi yetkiyi kendisi denetler. Yalnız “System Manager” çağırabilir.
+- `dry_run=True` iken işlev hiçbir kaydı değiştirmez. `{"eligible": <sayı>, "cleared": 0, "names": [...]}` döner.
+- `dry_run=False` iken işlev yalnız verilen adların izini boşaltır. Bir ad artık uygun değilse hiçbir izi boşaltmaz ve `frappe.ValidationError` verir.
+- İz boşalınca denetim izi o konuşmayı bulamaz. Kayıt yine okunabilir, ama hiçbir konuşmaya bağlanmaz.
+
+#### Konuşmanın denetim izi (G-87, AJA-2500)
+
+`platform_core.ai.audit_trail.conversation_trail(session_id)` bir konuşmanın izini tek okumada döndürür.
+Bu işlev bir Python işlevidir. Yeni HTTP ucu açılmadı.
+
+- Okuma üç kaynağı aynı `session_id` değeriyle birleştirir.
+- Kaynaklar araç günlüğü, onay önerisi ve kullanım günlüğüdür.
+- Her satır `kind` alanı taşır. Değer `tool`, `approval` veya `cost` olur.
+- Satırlar zamana göre eskiden yeniye sıralanır.
+- İşlev önce "System Manager" rolünü denetler. Rol yoksa hiçbir kayıt okunmaz.
+- Okuma kullanıcının kayıt izinlerini korur.
+- `session_id` 64 karakterlik küçük harfli SHA-256 metni olmalıdır.
+- İz mesaj içeriğini, araç girdisini, önizlemeyi ve IP adresini taşımaz.
+- Ücret ondalık metin olarak döner. Bilinmeyen ücret ve token sayısı `null` kalır.
+- Tam sayı ücret noktasız döner. Örneğin `9.0` değil, `9` döner.
+- Her kaynaktan en çok 500 satır okunur. Dolan kaynak `truncated` listesinde yazılır.
+
 ## 12. Uygulama modülü listesi (G-103)
 
 Arayüz, siteye kurulu uygulamaları girişten sonra bu adresten okur.

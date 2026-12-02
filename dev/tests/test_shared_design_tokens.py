@@ -22,9 +22,9 @@ SHARED = ROOT / "design" / "shared"
 TOKENS = SHARED / "tokens.json"
 SOURCE = SHARED / "SOURCE.json"
 PUBLIC = ROOT / "apps" / "platform_core" / "platform_core" / "public"
-KEYCLOAK_LOGIN = ROOT / "identity" / "keycloak" / "themes" / "atonota" / "login" / "resources" / "css" / "atonota.css"
+KEYCLOAK_LOGIN = ROOT / "identity" / "keycloak" / "themes" / "identity" / "login" / "resources" / "css" / "identity.css"
 KEYCLOAK_ACCOUNT = (
-	ROOT / "identity" / "keycloak" / "themes" / "atonota" / "account" / "resources" / "css" / "atonota-account.css"
+	ROOT / "identity" / "keycloak" / "themes" / "identity" / "account" / "resources" / "css" / "identity-account.css"
 )
 FRAPPE_LOGIN = PUBLIC / "identity" / "login.css"
 FRAPPE_PANEL = PUBLIC / "panel" / "panel.bundle.css"
@@ -181,6 +181,8 @@ class SameValueOnBothSidesTests(unittest.TestCase):
 		self.assertEqual(light["color-primary"], "#00aacc")
 		self.assertEqual(light["focus-indicator-size"], "2px")
 		self.assertTrue(light["font-ui"].startswith("'Outfit Variable', Outfit,"))
+		# The login theme renamed the stock dark mode class (AJA-5436, white label). The account console keeps it.
+		dark_selectors = {KEYCLOAK_LOGIN: ":root.at-theme-dark", KEYCLOAK_ACCOUNT: ":root.pf-v5-theme-dark"}
 		for path in (KEYCLOAK_LOGIN, KEYCLOAK_ACCOUNT):
 			root = first_rule(token_block(path), ":root")
 			with self.subTest(path=path.name):
@@ -188,7 +190,7 @@ class SameValueOnBothSidesTests(unittest.TestCase):
 				self.assertEqual(declared(root, "--at-focus-indicator-size"), [light["focus-indicator-size"]])
 				self.assertEqual(declared(root, "--at-font-ui"), [light["font-ui"]])
 				self.assertEqual(declared(root, "--at-color-link"), [light["color-link"]])
-				dark = first_rule(token_block(path), ":root.pf-v5-theme-dark")
+				dark = first_rule(token_block(path), dark_selectors[path])
 				self.assertEqual(declared(dark, "--at-color-link"), [self.tokens["dark"]["color-link"]])
 
 	def test_frappe_login_page_reads_the_shared_values(self):

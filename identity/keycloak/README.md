@@ -145,7 +145,7 @@ Colima'nın factory profili depo klasörünü sanal makineye bağlamaz. Bu yüzd
 Üç eklenti imaja eklenir. Seçim gerekçesi `backend/docs/decisions/0003-keycloak-extensions.md` notundadır.
 
 - Olay dinleyiciyi `keycloak-webhook-listener` çatalı sağlar. Kaynak `event-listener/` klasöründedir. İmaj derlemesinde JUnit testleriyle derlenir. Olayları identity-sync servisine imzalı gönderir. Adres HTTPS olmalıdır. Düz HTTP yalnız `conf/webhook-plain-http-hosts.txt` listesindeki adrese izinlidir. Bu liste yalnız geliştirme imajına girer.
-- Hesap ekranı `account-deletion-link-provider` eklentisini kullanır. Keycloak imajı eklentiyi `themes/atonota/account-provider/build.sh` ile derler. Geliştirme örnekleri, yeni kullanıcılarla aynı varsayılan rolü alır.
+- Hesap ekranı `account-deletion-link-provider` eklentisini kullanır. Keycloak imajı eklentiyi `themes/identity/account-provider/build.sh` ile derler. Geliştirme örnekleri, yeni kullanıcılarla aynı varsayılan rolü alır.
 - İlk kurulumda Keycloak, yerleşik `account-console` istemcisine `roles` kapsamını ekler. Kapsam, hesap rollerini belirtece yazar.
 - Önceden kurulmuş `platform` alanında `account-console` istemcisini açın. “Client scopes” sekmesinde `roles` kapsamını “Default” olarak ekleyin. “Full scope allowed” ayarı kapalı kalsın.
 
@@ -286,6 +286,43 @@ Adımları bu sırayla yapın:
 Komut yalnız HTTPS adresi kabul eder. Yerel Keycloak için `http://localhost` gibi bir adres de kabul eder.
 Komut yalnız `platform` realm'ine istek atar. Komut çıktıya belirteç ya da sır yazmaz.
 Yerel geliştirme yığını bu adımı gerektirmez. Orada `bin/kc-dev.sh realm-sync` istemciyi zaten ekler.
+
+### Mevcut realm'de varsayılan dili `en` yapma
+
+Realm dosyasında varsayılan dil `en` değeridir. Bu değer AJA-1777 işiyle realm dosyasına girdi.
+Keycloak var olan realm'i yeniden içe almaz. Bu yüzden daha önce kurulan realm'de varsayılan dil `tr` kalır.
+O kurulumda giriş ekranı Türkçe açılır. Yeni kurulumda giriş ekranı İngilizce açılır.
+
+`bin/set-default-locale.py` komutu bu farkı kapatır. Komutu bir Keycloak yöneticisi çalıştırır. Üretimde komut onaylı değişiklik kaydıyla çalışır. Komut önce hazırlık ortamında denenir.
+
+Bu komutun HTTP ucu yoktur. Bu, D-9 kuralının bir istisnasıdır. Gerekçe [0025 numaralı karar notundadır](../../docs/decisions/0025-default-locale-tool-without-http-endpoint.md).
+
+Komut yalnız `defaultLocale` ayarını yazar. Komut Keycloak'a başka ayar göndermez.
+Açık diller listesi olduğu gibi kalır. Örneğin liste `en` ve `tr` ise yine `en` ve `tr` olur.
+Realm `en` dilini sunmuyorsa komut hiçbir şey yazmadan durur.
+Varsayılan dil zaten `en` olsa bile bu kural geçerlidir. Bu durumda komut “Ready” yazmaz ve hata verir.
+Komut yazdıktan sonra realm'i yeniden okur. Başka bir ayar değiştiyse komut ayarın adını yazar ve hata verir.
+Komut yazma isteğini gönderir ama yanıt gelmeyebilir. Bu durumda komut “could not be verified” yazar ve hata verir.
+Keycloak ayarı kaydetmiş olabilir. Realm'i kontrol edin ve komutu yeniden çalıştırın.
+Komutu ikinci kez çalıştırmak güvenlidir. Varsayılan dil zaten `en` ise komut “0 change(s)” yazar ve Keycloak'a yazmaz.
+
+Adımları bu sırayla yapın:
+
+1. Komutu önce `--preview` ile çalıştırın. Komut Keycloak'a istek göndermez.
+
+   ```bash
+   bin/set-default-locale.py https://identity.example.test --preview
+   ```
+
+2. Önizlemede Keycloak adresini ve dil değerini kontrol edin.
+3. Değerler doğruysa aynı komutu `--preview` olmadan çalıştırın.
+4. Komut sorunca `SET defaultLocale en` yazın.
+5. Keycloak yönetim yetkisi olan kısa ömürlü erişim belirtecini girin. Komut girişi gizler.
+6. Komut “Ready” yazınca varsayılan dil `en` olur.
+
+Komut yalnız HTTPS adresi kabul eder. Yerel Keycloak için `http://localhost` gibi bir adres de kabul eder.
+Komut yalnız `platform` realm'ine istek atar. Komut çıktıya belirteç yazmaz.
+Kullanıcının kendi seçtiği dil değişmez. Komut yalnız dil seçmemiş kullanıcının gördüğü dili değiştirir.
 
 ## Yeni kiracı için istemci açma
 

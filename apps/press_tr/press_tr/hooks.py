@@ -90,9 +90,11 @@ after_install = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
 ]
+# G-65: registration runs again after the operator creates both Marketplace App records.
 after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
+	"press_tr.localization.register_localization",
 ]
 
 # Uninstallation

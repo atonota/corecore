@@ -40,6 +40,7 @@ __PRESS_HOST__ {
 	@press_refused query cmd=*
 	@press_refused_path vars_regexp {http.request.orig_uri.path} (?i)(\.\.|%2e|%2f|%5c|\\|//)
 	@press_customer {
+		not path /socket.io /socket.io/*
 		path /account-deletion /account-deletion/ /assets/* /website_script.js
 		path /api/method/press_tr.api.auth.get_login_url /api/method/press_tr.api.auth.keycloak_callback
 		path /api/method/press_tr.api.keycloak_backchannel_logout /api/method/press_tr.api.account.request_deletion
