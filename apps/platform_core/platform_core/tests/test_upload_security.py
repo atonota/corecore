@@ -10,8 +10,7 @@ import frappe
 from frappe.core.doctype.file.file import FileTypeNotAllowed
 from frappe.tests import IntegrationTestCase
 from frappe.tests.test_api import make_request
-from frappe.tests.utils import set_request
-from frappe.utils import get_test_client
+from frappe.utils import get_test_client, set_request
 
 from platform_core.config import turkey_setup
 
