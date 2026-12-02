@@ -141,6 +141,27 @@ class StackTests(unittest.TestCase):
                 self.assertFalse(any("/workspace/dev/bootstrap.py" in command for command in commands))
                 self.assertNotIn("IDENTITY_SYNC_REALM_ID", environment)
 
+    def test_build_paths_stay_inside_this_checkout(self):
+        """AJA-3610: in a fresh clone `up` stopped at `lstat <clone>/backend` while building web.
+
+        The backend is its own repository now. Every build context and Dockerfile must resolve
+        inside this checkout, and the Dockerfile must exist, so `up` builds without an extra folder.
+        """
+        namespace = runpy.run_path(str(STACK))
+        with patch.dict(os.environ, self.env):
+            environment, _, compose = namespace["setup"]()
+        model = namespace["config"](compose, environment)
+        built = {name: service["build"] for name, service in model["services"].items() if "build" in service}
+        self.assertIn("web", built)
+        for name, build in built.items():
+            with self.subTest(service=name):
+                context = Path(build["context"]).resolve()
+                self.assertTrue(context.is_relative_to(ROOT), context)
+                self.assertTrue(context.is_dir(), context)
+                dockerfile = (context / build.get("dockerfile", "Dockerfile")).resolve()
+                self.assertTrue(dockerfile.is_relative_to(ROOT), dockerfile)
+                self.assertTrue(dockerfile.is_file(), dockerfile)
+
     def test_standalone_compose_keeps_its_image_names(self):
         namespace = runpy.run_path(str(STACK))
         with patch.dict(os.environ, self.env):
