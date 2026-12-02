@@ -147,7 +147,7 @@ def stored_missing_limits(plan):
 	"""
 	if not frappe.db.exists("Site Plan", plan["name"]):
 		return missing_limits(plan)
-	stored = frappe.db.get_value("Site Plan", plan["name"], list(LIMIT_FIELDS))
+	stored = frappe.db.get_value("Site Plan", plan["name"], list(LIMIT_FIELDS), as_dict=True)
 	return [field for field in LIMIT_FIELDS if not getattr(stored, field, None)]
 
 
