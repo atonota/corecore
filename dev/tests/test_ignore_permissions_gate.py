@@ -727,6 +727,21 @@ class DetectorTest(unittest.TestCase):
             with self.subTest(layout=layout):
                 self.assertEqual(scan_source(source), expected)
 
+    def test_snapshot_changed_later_in_the_loop_body_is_caught(self):
+        # A later loop turn restores the value that the end of the previous turn wrote.
+        try_block = (
+            "    try:\n"
+            "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "    finally:\n        doc.flags.ignore_permissions = previous\n"
+        )
+        stale = (
+            "previous = doc.flags.ignore_permissions\n"
+            f"for record in records:\n{try_block}    previous = True\n"
+        )
+        fresh = f"for record in records:\n    previous = doc.flags.ignore_permissions\n{try_block}"
+        self.assertEqual(scan_source(stale), [(4, "missing-finally")])
+        self.assertEqual(scan_source(fresh), [])
+
     def test_other_flag_restores_may_come_before_the_restore_in_finally(self):
         source = (
             "def write(doc, other):\n"
