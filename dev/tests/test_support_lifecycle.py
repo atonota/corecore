@@ -151,7 +151,10 @@ class ValidationTest(unittest.TestCase):
             "https://example.invalid:8443/python",
         ):
             with self.subTest(good=good):
-                self.assertEqual(self.problems(lambda plan, good=good: plan["components"][1].update(source=good)), [])
+                self.assertEqual(
+                    self.problems(lambda plan, good=good: plan["components"][1].update(source=good)),
+                    [],
+                )
 
     def test_source_check_opens_no_connection(self):
         source = SCRIPT.read_text(encoding="utf-8")
