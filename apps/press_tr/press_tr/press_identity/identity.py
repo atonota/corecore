@@ -10,7 +10,11 @@ from press.press.doctype.team.team import Team
 from werkzeug.exceptions import ServiceUnavailable
 
 from press_tr.press_identity.oidc import claim, reject
-from press_tr.press_identity.sessions import SESSION_MAPPING_DOCTYPE, read_press_session_id, session_mapping_pages
+from press_tr.press_identity.sessions import (
+	SESSION_MAPPING_DOCTYPE,
+	read_press_session_id,
+	session_mapping_pages,
+)
 
 IDENTITY_LINK = "PTR Identity Link"
 

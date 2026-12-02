@@ -3,7 +3,7 @@
 import json
 import os
 import unittest
-from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from concurrent.futures import ThreadPoolExecutor, TimeoutError  # noqa: A004 - the executor raises this class
 from time import monotonic, sleep, time
 from unittest.mock import patch
 from urllib.error import HTTPError

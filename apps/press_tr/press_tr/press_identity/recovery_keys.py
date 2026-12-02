@@ -64,9 +64,7 @@ def remove_recovered_keys(review: str) -> dict[str, str]:
 	# In Frappe 16 get_datetime(None) is the current time, which would also remove newer keys.
 	if not doc.reviewed_at:
 		frappe.throw(_("The approval time is missing.", context="press_tr"))
-	link = frappe.db.get_value(
-		"PTR Identity Link", doc.identity_link, ["issuer", "subject"], as_dict=True
-	)
+	link = frappe.db.get_value("PTR Identity Link", doc.identity_link, ["issuer", "subject"], as_dict=True)
 	if not link or not link.issuer or not link.subject:
 		frappe.throw(_("The identity link is missing.", context="press_tr"))
 	now = frappe.utils.now_datetime()

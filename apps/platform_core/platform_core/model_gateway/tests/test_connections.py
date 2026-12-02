@@ -463,7 +463,10 @@ class ConnectionRecordTests(IntegrationTestCase):
 			apis = frappe.db.count("PLT AI API")
 			with self.assertRaises(Denied) as failure:
 				connections.save_connection(
-					"ollama", api_name="Limited", account_name="Limited", fields={"base_url": self.provider.url}
+					"ollama",
+					api_name="Limited",
+					account_name="Limited",
+					fields={"base_url": self.provider.url},
 				)
 		self.assertEqual((failure.exception.status, failure.exception.code), (429, "gateway_busy"))
 		self.assertEqual(frappe.db.count("PLT AI API"), apis)

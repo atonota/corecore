@@ -10,7 +10,13 @@ from werkzeug.exceptions import Conflict
 
 from press_tr.press_identity.accounts import disable_user as disable_linked_user
 from press_tr.press_identity.anonymization import RECORD_PAGE_SIZE, anonymize_linked_user, iter_named_rows
-from press_tr.press_identity.identity import IDENTITY_LINK, as_press_user, bind_identity, create_team, find_identity
+from press_tr.press_identity.identity import (
+	IDENTITY_LINK,
+	as_press_user,
+	bind_identity,
+	create_team,
+	find_identity,
+)
 from press_tr.press_identity.oidc import claim, reject
 from press_tr.press_identity.oidc import issuer as configured_issuer
 from press_tr.press_identity.service import require_service

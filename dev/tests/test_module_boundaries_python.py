@@ -21,7 +21,7 @@ printf '%s\\n' "$*" >> "$FAKE_PYTHON_LOG"
 
 
 def environment(**extra):
-    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env = {key: env_entry for key, env_entry in os.environ.items() if not key.startswith("GIT_")}
     env.pop("MODULE_BOUNDARIES_PYTHON", None)
     env.update(extra)
     return env
@@ -53,20 +53,21 @@ class PythonVersionTests(unittest.TestCase):
         self.assertNotIn(raised.exception.code, (0, None))
 
     def test_wrapper_runs_python_314_by_default(self):
-        with tempfile.TemporaryDirectory() as temp:
-            fake_bin = Path(temp) / "bin"
+        with tempfile.TemporaryDirectory() as scratch_dir:
+            fake_bin = Path(scratch_dir) / "bin"
             fake_bin.mkdir()
             fake = fake_bin / "python3.14"
             fake.write_text(FAKE_PYTHON, encoding="utf-8")
             fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
-            log = Path(temp) / "calls.log"
+            log = Path(scratch_dir) / "calls.log"
             run = subprocess.run(
                 [str(SCRIPT)],
                 env=environment(PATH=f"{fake_bin}{os.pathsep}{os.environ['PATH']}", FAKE_PYTHON_LOG=str(log)),
                 capture_output=True, text=True, check=False,
             )
             self.assertEqual(run.returncode, 0, run.stderr)
-            self.assertEqual(log.read_text(encoding="utf-8").split(), ["-B", str(DEV / "check_boundaries.py")])
+            expected = ["-B", str(DEV / "check_boundaries.py")]
+            self.assertEqual(log.read_text(encoding="utf-8").split(), expected)
 
     def test_wrapper_without_the_interpreter_names_python_314(self):
         run = subprocess.run(

@@ -161,7 +161,11 @@ class TestIdentity(AiTestCase):
 			"io.modelcontextprotocol/clientCapabilities": {},
 			"io.modelcontextprotocol/clientInfo": {"name": "sahte-istemci", "version": "1.0"},
 		}
-		headers = {"MCP-Protocol-Version": LATEST, "Mcp-Method": "tools/call", "Mcp-Name": "plt_search_doctypes"}
+		headers = {
+			"MCP-Protocol-Version": LATEST,
+			"Mcp-Method": "tools/call",
+			"Mcp-Name": "plt_search_doctypes",
+		}
 
 		ok = self.rpc(
 			client,

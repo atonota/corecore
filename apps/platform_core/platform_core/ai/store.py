@@ -177,7 +177,7 @@ def lock_row(doctype: str, name: str) -> bool:
 	return bool(frappe.db.get_value(doctype, name, "name", for_update=True))
 
 
-def field_property_rows(doctype: str, fieldname: str, property: str, *, for_update: bool) -> list:
+def field_property_rows(doctype: str, fieldname: str, property: str, *, for_update: bool) -> list:  # noqa: A002 - API parameter name
 	"""The stored rows behind one field property: "Property Setter" rows, then the field's own rows.
 
 	Each row gives its name, the property's value and `modified`. A standard field is a "DocField"

@@ -33,7 +33,9 @@ class TestGatewayRegistry(IntegrationTestCase):
 		)
 
 	def _assert_credential(self, api, value):
-		self.assertEqual(get_decrypted_password("PLT AI API", api.name, "api_key", raise_exception=False), value)
+		self.assertEqual(
+			get_decrypted_password("PLT AI API", api.name, "api_key", raise_exception=False), value
+		)
 
 	def test_native_password_endpoint_denies_even_system_manager(self):
 		api = self._api()
@@ -84,7 +86,9 @@ class TestGatewayRegistry(IntegrationTestCase):
 				api.set(field, url)
 				api.save()
 		with self.assertRaises(frappe.ValidationError):
-			_insert("PLT AI Provider", provider_name="Invalid URL", adapter="openai", default_url="ftp://host")
+			_insert(
+				"PLT AI Provider", provider_name="Invalid URL", adapter="openai", default_url="ftp://host"
+			)
 
 	def test_rejects_zero_model_context(self):
 		with self.assertRaises(frappe.ValidationError):
@@ -233,7 +237,9 @@ class TestGatewayRegistry(IntegrationTestCase):
 			route.save()
 		frappe.set_user(ai_manager)
 		new_route = _insert(
-			"PLT AI Route", data_policy="masked", **{**fields, "route_name": fields["route_name"] + " approved"}
+			"PLT AI Route",
+			data_policy="masked",
+			**{**fields, "route_name": fields["route_name"] + " approved"},
 		)
 		self.assertEqual(new_route.data_policy, "masked")
 		route = frappe.get_doc("PLT AI Route", route.name)

@@ -36,7 +36,7 @@ class RuffGateTests(unittest.TestCase):
         self.log = base / "calls.log"
 
     def run_script(self, version, **extra):
-        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        env = {key: env_entry for key, env_entry in os.environ.items() if not key.startswith("GIT_")}
         env.update(RUFF=str(self.ruff), FAKE_RUFF_LOG=str(self.log), FAKE_RUFF_VERSION=version, **extra)
         return subprocess.run([str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)
 
@@ -63,7 +63,7 @@ class RuffGateTests(unittest.TestCase):
         self.assertEqual(self.calls(), [])
 
     def test_missing_ruff_names_the_install_command(self):
-        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        env = {key: env_entry for key, env_entry in os.environ.items() if not key.startswith("GIT_")}
         env["RUFF"] = str(Path(self.temp.name) / "missing-ruff")
         run = subprocess.run([str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)
         self.assertNotEqual(run.returncode, 0)

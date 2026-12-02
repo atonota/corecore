@@ -142,7 +142,8 @@ class TaxQuoteTest(unittest.TestCase):
 		self.assertEqual(SCHEMA["x-rounding"]["mode"], "ROUND_HALF_EVEN")
 		rules = {"ZZ": {"standard": {"status": "calculated", "reason": "TAX_STANDARD_RATE", "rate": "10.00"}}}
 		lines = [
-			{"line_id": f"L{n}", "description": "x", "net": "10.25", "tax_class": "standard"} for n in (1, 2, 3)
+			{"line_id": f"L{n}", "description": "x", "net": "10.25", "tax_class": "standard"}
+			for n in (1, 2, 3)
 		]
 		quote_result = quote(lines, billing_country="ZZ", currency="EUR", discount="0", rules=rules)
 		validate(quote_result, SCHEMA)

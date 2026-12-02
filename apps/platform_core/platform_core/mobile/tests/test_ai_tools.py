@@ -95,7 +95,9 @@ class MobileAiToolsTest(IntegrationTestCase):
 		expected = {}
 		for sid, pending in ((pending_sid, True), (closed_sid, False)):
 			frappe.get_doc(
-				doctype="PLT Mobile Revoked Session", session_key=_session_key(sid), delivery_pending=int(pending)
+				doctype="PLT Mobile Revoked Session",
+				session_key=_session_key(sid),
+				delivery_pending=int(pending),
 			).insert()
 			installation = self.install(self.account)
 			frappe.db.set_value("PLT Mobile Installation", installation, "session_id", sid)

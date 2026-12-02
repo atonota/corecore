@@ -58,7 +58,9 @@ class TestToolErrorText(AiTestCase):
 				result = response.json["result"]
 				self.assertNotIn(MARKER, raw, tool)
 				self.assert_denied(result, code)
-				self.assertEqual(result["structuredContent"]["error"]["message"], answer_text(text, USER_A), tool)
+				self.assertEqual(
+					result["structuredContent"]["error"]["message"], answer_text(text, USER_A), tool
+				)
 
 		self.assertNotIn(MARKER, stored_text())
 
@@ -74,7 +76,9 @@ class TestToolErrorText(AiTestCase):
 			self.set_language(USER_A, lang)
 			client = self.login(USER_A)
 			with with_tools():
-				response = self.rpc(client, "tools/call", {"name": "plt_leaky_validation", "arguments": {"name": name}})
+				response = self.rpc(
+					client, "tools/call", {"name": "plt_leaky_validation", "arguments": {"name": name}}
+				)
 			answers[lang] = response.json["result"]["structuredContent"]["error"]["message"]
 
 		self.assertEqual(answers["en"], source)
@@ -113,9 +117,7 @@ class TestToolErrorText(AiTestCase):
 		client = self.login(USER_A)
 
 		with with_tools(), self.assertLogs(f"{SERVER_LOG}-all", level="WARNING") as captured:
-			self.rpc(
-				client, "tools/call", {"name": "plt_leaky_validation", "arguments": {"name": name}}
-			)
+			self.rpc(client, "tools/call", {"name": "plt_leaky_validation", "arguments": {"name": name}})
 
 		text = "\n".join(captured.output)
 		self.assertIn("plt_leaky_validation", text)

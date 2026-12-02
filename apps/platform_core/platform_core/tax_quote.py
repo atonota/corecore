@@ -136,8 +136,11 @@ def quote(
 		# The contract needs two capital ASCII letters on every result.
 		raise ValueError("billing country must be two capital ASCII letters")
 	if not (
-		isinstance(currency, str) and currency.isascii() and currency.isalpha()
-		and currency.isupper() and len(currency) == 3
+		isinstance(currency, str)
+		and currency.isascii()
+		and currency.isalpha()
+		and currency.isupper()
+		and len(currency) == 3
 	):
 		raise ValueError("currency must be three capital ASCII letters")
 	if not lines:

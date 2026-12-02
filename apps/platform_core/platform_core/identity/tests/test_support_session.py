@@ -6,9 +6,9 @@ Run: python3 -B -m unittest discover -s apps/platform_core/platform_core/identit
 
 import csv
 import importlib.util
-import re
 import io
 import json
+import re
 import sys
 import unittest
 from pathlib import Path

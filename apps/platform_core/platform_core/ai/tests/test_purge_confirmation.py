@@ -23,7 +23,9 @@ class TestPurgeConfirmation(AiTestCase):
 	def old_proposal(self, client) -> str:
 		name = self.make_record(MANAGER)
 		arguments = {"doctype": DOCTYPE, "name": name, "data": {"title": "New"}}
-		proposal_id = self.call_tool(client, "plt_update_document", arguments)["structuredContent"]["proposal_id"]
+		proposal_id = self.call_tool(client, "plt_update_document", arguments)["structuredContent"][
+			"proposal_id"
+		]
 		values = {"status": "rejected", "decided_at": ago(31)}
 		frappe.db.set_value("PLT AI Action Proposal", proposal_id, values, update_modified=False)
 		frappe.db.commit()  # nosemgrep: frappe-request-commit -- test setup, the request reads on another connection

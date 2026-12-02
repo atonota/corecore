@@ -327,7 +327,9 @@ def load(test, fake, iyzico, *modules):
 	requests.RequestException = FakeTimeout
 	for patcher in (
 		patch.object(sys, "path", [str(APP_ROOT), *sys.path]),
-		patch.dict(sys.modules, {"frappe": frappe, "frappe.rate_limiter": frappe.rate_limiter, "requests": requests}),
+		patch.dict(
+			sys.modules, {"frappe": frappe, "frappe.rate_limiter": frappe.rate_limiter, "requests": requests}
+		),
 	):
 		patcher.start()
 		test.addCleanup(patcher.stop)

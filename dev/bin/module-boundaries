@@ -1,4 +1,11 @@
 #!/bin/bash
+# check_boundaries.py reads Python 3.14 syntax. An older Python reports wrong violations,
+# so the checker stops on an older Python. MODULE_BOUNDARIES_PYTHON names another interpreter.
 set -euo pipefail
 DEV_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-exec python3 -B "$DEV_DIR/check_boundaries.py" "$@"
+PYTHON="${MODULE_BOUNDARIES_PYTHON:-python3.14}"
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+	echo "module-boundaries needs Python 3.14. '$PYTHON' was not found." >&2
+	exit 2
+fi
+exec "$PYTHON" -B "$DEV_DIR/check_boundaries.py" "$@"
