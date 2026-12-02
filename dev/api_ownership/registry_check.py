@@ -36,14 +36,16 @@ HOOK = "override_whitelisted_methods"
 def decorator_methods(decorator: ast.expr) -> list[str]:
     if not isinstance(decorator, ast.Call):
         return ["unknown"]
-    value = next(
+    methods_node = next(
         (keyword.value for keyword in decorator.keywords if keyword.arg == "methods"),
         decorator.args[2] if len(decorator.args) > 2 else None,
     )
-    if value is None:
+    if methods_node is None:
         return ["unspecified"]
-    if isinstance(value, (ast.List, ast.Tuple)) and all(is_text(item) for item in value.elts):
-        return [item.value for item in value.elts] or ["empty"]
+    if isinstance(methods_node, (ast.List, ast.Tuple)) and all(
+        is_text(method) for method in methods_node.elts
+    ):
+        return [method.value for method in methods_node.elts] or ["empty"]
     return ["unknown"]
 
 
