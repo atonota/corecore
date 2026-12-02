@@ -85,13 +85,18 @@ required_apps = ["press"]
 # before_install = "press_tr.install.before_install"
 # AJA-421: the setup step opens the "Recovery Reviewer" role only when it is missing.
 # The role is not a fixture: Frappe rewrites every fixture on each migrate (AJA-857).
+# G-10: the read-only Invoice fields keep the Turkish lira rate of the invoice day.
 after_install = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
+	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 ]
+# G-65: registration runs again after the operator creates both Marketplace App records.
 after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
+	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
+	"press_tr.localization.register_localization",
 ]
 
 # Uninstallation
@@ -292,8 +297,18 @@ doc_events = {
 		# AJA-421: only Administrator gives or takes the Recovery Reviewer role.
 		"validate": "press_tr.press_identity.accounts.guard_reviewer_role",
 	},
+	"Support Access": {
+		"validate": "press_tr.support.service.validate_support_access",
+		"on_update": "press_tr.support.service.audit_support_access",
+	},
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
 	"Site": {"validate": "press_tr.backup_keys.validate_site_keys"},
+	# G-10: an issued invoice keeps the Turkish lira rate of its day.
+	# G-17: an issued invoice sends the ptr_invoice e-mail once.
+	"Invoice": {
+		"validate": "press_tr.exchange_rates.set_invoice_rate",
+		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
+	},
 	"Site Plan": {
 		"validate": "press_tr.pricing.reject_price_edit",
 		"on_update": "press_tr.pricing.move_subscriptions_on_activation",
@@ -302,6 +317,7 @@ doc_events = {
 }
 extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
+	"Site": ["press_tr.support.service.SiteSupportPolicy"],
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
 }
 
@@ -309,4 +325,40 @@ override_whitelisted_methods = {
 	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
 }
 
-ai_write_closed_doctypes = ["PTR Identity Link", "PTR Keycloak Session"]
+# G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
+scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
+
+ai_write_closed_doctypes = [
+	"PTR Identity Link",
+	"PTR Keycloak Session",
+	"PTR Exchange Rate",
+	"PTR Iyzico Payment Record",
+	"PTR Iyzico Webhook Log",
+]
+
+fixtures = [
+	{
+		"dt": "Site Config Key",
+		"filters": [
+			[
+				"key",
+				"in",
+				[
+					"backup_encryption_key",
+					"encryption_key",
+					"host_name",
+					"keycloak_client_secret",
+					"mail_password",
+					"plan_limit",
+					"server_script_enabled",
+				],
+			],
+		],
+	},
+]
+
+# G-17 and G-47 (AJA-103, O-69): checked delivery and Turkish subjects for outgoing e-mail.
+override_email_send = "press_tr.outbound_email.hooks.send_queued"
+make_email_body_message = "press_tr.outbound_email.hooks.localize_subject"
+# G-17: the e-mail templates check their own data and links, because Press renders them directly.
+jinja = {"methods": ["press_tr.outbound_email.template_methods"]}

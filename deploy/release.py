@@ -3,7 +3,7 @@
 
 A release is built once. The manifest pins every image by digest and the web bundle by
 SHA-256. Every environment runs the same manifest; nothing is rebuilt between environments.
-Design: backend/docs/dagitim/ortamlar.md. Python 3.9+, standard library only.
+Design: docs/dagitim/ortamlar.md. Python 3.9+, standard library only.
 """
 
 import argparse
@@ -78,11 +78,15 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
         label = settings["ATONOTA_HOST_LABEL"]
         if label != ("" if name == "prod" else name) or (label and not LABEL.fullmatch(label)):
             raise ReleaseError(f"{name}.env: ATONOTA_HOST_LABEL must match the environment")
-        base = f"{label}." if label else ""
-        base += brand["BRAND_DOMAIN"]
+        prefix = f"{label}." if label else ""
+        base = prefix + brand["BRAND_DOMAIN"]
+        # The identity product has its own domain; platform hosts keep BRAND_DOMAIN (AJA-4396).
+        id_base = prefix + brand["IDENTITY_DOMAIN"]
         settings.update({
             "ATONOTA_BASE_HOST": base,
-            "ATONOTA_ID_HOST": f"api.login.{base}",
+            "ATONOTA_ID_BASE_HOST": id_base,
+            "ATONOTA_ID_HOST": f"login.{id_base}",
+            "ATONOTA_ID_API_HOST": f"api.{id_base}",
             "ATONOTA_PRESS_HOST": f"press.{base}",
             "ATONOTA_TENANT_ZONE": f"app.{base}",
             "ATONOTA_TENANT_SITES": f"demo.app.{base}",
@@ -200,7 +204,7 @@ def check_same_release(archived, server):
 
 # Files a release carries beside its manifest (review 2, finding Ö8). Promotion sends exactly
 # these copies, so rc and prod run the compose files and scripts of the release commit, not the
-# newest main. Paths are relative to backend/deploy.
+# newest main. Paths are relative to deploy.
 DEPLOY_PATTERNS = (
     "compose/stack.yaml",
     "compose/edge.yaml",

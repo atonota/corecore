@@ -231,7 +231,7 @@ class PriceRevisionTest(unittest.TestCase):
         with patch.object(sys, "path", [str(APP), *sys.path]):
             hooks = importlib.import_module("press_tr.hooks")
         self.assertIn("press_tr.pricing_schema.sync_pricing_fields", hooks.after_install)
-        self.assertEqual(hooks.after_migrate, hooks.after_install)
+        self.assertIn("press_tr.pricing_schema.sync_pricing_fields", hooks.after_migrate)
         self.assertEqual(
             hooks.doc_events["Site Plan"]["on_update"], "press_tr.pricing.move_subscriptions_on_activation"
         )
