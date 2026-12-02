@@ -133,6 +133,8 @@ class ValidationTest(unittest.TestCase):
             "https://example .invalid/python",
             " https://example.invalid/python",
             "https://[example.invalid/python",
+            "https://example.invalid:port/python",
+            "https://example.invalid:99999/python",
             None,
             42,
             ["https://example.invalid/python"],
@@ -143,7 +145,11 @@ class ValidationTest(unittest.TestCase):
                 self.assertTrue(any("soon-os" in problem and "source" in problem for problem in problems))
 
     def test_http_and_https_sources_are_accepted(self):
-        for good in ("http://example.invalid", "HTTPS://Example.invalid/python?page=2#table"):
+        for good in (
+            "http://example.invalid",
+            "HTTPS://Example.invalid/python?page=2#table",
+            "https://example.invalid:8443/python",
+        ):
             with self.subTest(good=good):
                 self.assertEqual(self.problems(lambda plan, good=good: plan["components"][1].update(source=good)), [])
 
