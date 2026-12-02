@@ -99,7 +99,7 @@ def validate(billing: dict[str, Any]) -> dict[str, Any]:
 	party["tax_id"] = _text(party.get("tax_id")) or None
 
 	country = address.get("billing_country")
-	if not isinstance(country, str) or not COUNTRY_CODE.match(country):
+	if not isinstance(country, str) or not COUNTRY_CODE.fullmatch(country):
 		errors.append(_error("billing_address.billing_country", "invalid"))
 	else:
 		for field in address_format(country)["required"]:
