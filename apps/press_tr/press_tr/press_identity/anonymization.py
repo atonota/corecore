@@ -206,13 +206,13 @@ def redact_recovery_reviews(identity_link: str) -> None:
 		for version in iter_named_rows(
 			"Version", {"ref_doctype": REVIEW_DOCTYPE, "docname": review.name}, ("data",)
 		):
-			data = frappe.parse_json(version.data)
-			changes = data.get("changed", [])
+			version_data = frappe.parse_json(version.data)
+			changes = version_data.get("changed", [])
 			cleaned = [[change[0], None, None] if change[0] in fields else change for change in changes]
 			if cleaned != changes:
-				data["changed"] = cleaned
+				version_data["changed"] = cleaned
 				frappe.db.set_value(
-					"Version", version.name, "data", frappe.as_json(data), update_modified=False
+					"Version", version.name, "data", frappe.as_json(version_data), update_modified=False
 				)
 
 

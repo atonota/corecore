@@ -29,9 +29,9 @@ LEFT_OUT = {"PTR Keycloak Session": "live session ids, deleted by close_account"
 def doctype_definitions() -> dict[str, dict]:
 	definitions = {}
 	for path in APP.rglob("doctype/*/*.json"):
-		data = json.loads(path.read_text(encoding="utf-8"))
-		if data.get("doctype") == "DocType":
-			definitions[data["name"]] = data
+		definition = json.loads(path.read_text(encoding="utf-8"))
+		if definition.get("doctype") == "DocType":
+			definitions[definition["name"]] = definition
 	return definitions
 
 
@@ -107,8 +107,8 @@ class PersonalDataDownloadTest(unittest.TestCase):
 
 		def get_all(doctype, filters, fields):
 			self.assertEqual(fields, ["*"])
-			((field, value),) = filters.items()
-			self.assertEqual(value, user)
+			((field, filter_user),) = filters.items()
+			self.assertEqual(filter_user, user)
 			return list(rows.get((doctype, field), []))
 
 		module = personal_data_download_request.frappe
@@ -116,10 +116,10 @@ class PersonalDataDownloadTest(unittest.TestCase):
 			patch.object(module, "get_hooks", return_value=hooks.user_data_fields),
 			patch.object(module, "get_all", side_effect=get_all),
 		):
-			data = json.loads(personal_data_download_request.get_user_data(user))
+			download = json.loads(personal_data_download_request.get_user_data(user))
 
-		self.assertEqual(data[IDENTITY_LINK][0]["subject"], "sub-1")
-		self.assertEqual(data[RECOVERY_REVIEW][0]["name"], "review-1")
+		self.assertEqual(download[IDENTITY_LINK][0]["subject"], "sub-1")
+		self.assertEqual(download[RECOVERY_REVIEW][0]["name"], "review-1")
 
 
 class RecoveryReviewAnonymizationTest(unittest.TestCase):
@@ -136,7 +136,10 @@ class RecoveryReviewAnonymizationTest(unittest.TestCase):
 				return reviews
 			self.assertEqual(doctype, "Version")
 			self.assertEqual(filters, {"ref_doctype": RECOVERY_REVIEW, "docname": "review-1"})
-			return [SimpleNamespace(name=name, data=json.dumps(data)) for name, data in versions.items()]
+			return [
+				SimpleNamespace(name=name, data=json.dumps(version_data))
+				for name, version_data in versions.items()
+			]
 
 		frappe.get_all.side_effect = get_all
 		with patch.object(anonymization, "frappe", frappe):
@@ -162,10 +165,10 @@ class RecoveryReviewAnonymizationTest(unittest.TestCase):
 
 		version_writes = [call for call in frappe.db.set_value.call_args_list if call.args[0] == "Version"]
 		self.assertEqual(len(version_writes), 1)
-		doctype, name, field, value = version_writes[0].args
+		doctype, name, field, written_json = version_writes[0].args
 		self.assertEqual((doctype, name, field), ("Version", "version-1", "data"))
 		self.assertEqual(
-			json.loads(value)["changed"],
+			json.loads(written_json)["changed"],
 			[
 				["status", "Open", "Approved"],
 				["review_note", None, None],
