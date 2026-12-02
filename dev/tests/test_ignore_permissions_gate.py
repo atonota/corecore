@@ -863,6 +863,35 @@ class DetectorTest(unittest.TestCase):
         self.assertEqual(scan_source(earlier), [])
         self.assertEqual(scan_source(later), [(7, "missing-finally")])
 
+    @unittest.skipUnless(hasattr(ast, "Match"), "match needs Python 3.10")
+    def test_later_case_inside_the_protected_block_does_not_spoil_the_restore(self):
+        # The try block holds the whole match. Once the first case ran, no later case is tried.
+        enable = "            doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        valid = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n"
+            "    match command:\n"
+            f"        case _ if allow:\n{enable}"
+            "        case _ if (previous := True):\n"
+            "            pass\n"
+            "        case previous:\n"
+            "            pass\n"
+            "finally:\n"
+            "    doc.flags.ignore_permissions = previous\n"
+        )
+        stale = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n"
+            "    match command:\n"
+            "        case _ if (previous := True) and allow:\n"
+            "            pass\n"
+            f"        case _:\n{enable}"
+            "finally:\n"
+            "    doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(valid), [])
+        self.assertEqual(scan_source(stale), [(7, "missing-finally")])
+
     def test_overwrite_in_a_branch_that_can_follow_the_enable_is_caught(self):
         source = (
             "previous = doc.flags.ignore_permissions\n"
