@@ -125,20 +125,42 @@ async function measureLayout(page: Page, percent: number) {
 }
 
 test('kök yazı ölçümü sayfa yüklenince oluşan taşmayı görür', async ({ page }) => {
+  let releaseImage!: () => void;
+  const imageMayLoad = new Promise<void>((resolve) => { releaseImage = resolve; });
+  await page.exposeFunction('onLayoutReadinessCheck', releaseImage);
   await page.route('https://layout.test/', (route) => route.fulfill({
     contentType: 'text/html',
     body: `<!doctype html><img src="/pending">
-      <script>addEventListener('load', () => { document.body.style.minWidth = '200vw'; });</script>`,
+      <script>
+        addEventListener('load', () => { document.body.style.minWidth = '200vw'; });
+      </script>`,
   }));
   await page.route('https://layout.test/pending', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await imageMayLoad;
     await route.fulfill({ status: 204 });
   });
 
-  await page.goto('https://layout.test/', { waitUntil: 'domcontentloaded' });
-  const size = await measureLayout(page, 125);
-  expect(size.root).toBe(20);
-  expect(size.scroll).toBeGreaterThan(size.client);
+  try {
+    await page.goto('https://layout.test/', { waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => {
+      const readReadyState = Object.getOwnPropertyDescriptor(Document.prototype, 'readyState')!.get!;
+      // Hold the image until the measurement checks whether this document has loaded.
+      Object.defineProperty(document, 'readyState', {
+        configurable: true,
+        get() {
+          const state = readReadyState.call(document);
+          Reflect.deleteProperty(document, 'readyState');
+          void Reflect.get(window, 'onLayoutReadinessCheck')();
+          return state;
+        },
+      });
+    });
+    const size = await measureLayout(page, 125);
+    expect(size.root).toBe(20);
+    expect(size.scroll).toBeGreaterThan(size.client);
+  } finally {
+    releaseImage();
+  }
 });
 
 // Kullanıcı kök yazı boyutunu büyütebilir. Yerleşim taşmamalı ve kontroller görünür kalmalıdır.
