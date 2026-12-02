@@ -149,10 +149,15 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
         # The snapshot must still hold its value when cleanup runs.
         # A branch that excludes the branch of the enable cannot run after it.
         excluded = _excluded_after(try_node, enable)
+        # A loop around the enable runs its whole body again, so its order in the source does not count.
+        repeated = _in_loops_around(try_node, enable)
         if not any(
             isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, (ast.Store, ast.Del))
             and id(node) not in excluded
-            and (enable.lineno, enable.col_offset) <= (node.lineno, node.col_offset) < (stmt.lineno, stmt.col_offset)
+            and (
+                id(node) in repeated
+                or (enable.lineno, enable.col_offset) <= (node.lineno, node.col_offset) < (stmt.lineno, stmt.col_offset)
+            )
             for node in ast.walk(try_node)
         ):
             return True
@@ -163,25 +168,42 @@ def _contains(roots: list[ast.AST], target: ast.AST) -> bool:
     return any(node is target for root in roots for node in ast.walk(root))
 
 
+def _in_loops_around(try_node: ast.stmt, enable: ast.stmt) -> set[int]:
+    """Ids of nodes inside the loops of `try_node` that hold `enable`."""
+    repeated: set[int] = set()
+    for node in ast.walk(try_node):
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While)) and _contains([node], enable):
+            repeated.update(id(inner) for inner in ast.walk(node) if inner is not node)
+    return repeated
+
+
 def _excluded_after(try_node: ast.stmt, enable: ast.stmt) -> set[int]:
     """Ids of nodes in branches that cannot run once the branch holding `enable` ran."""
     excluded: set[int] = set()
+    repeated = _in_loops_around(try_node, enable)
 
     def exclude(branches: list[list[ast.AST]]) -> None:
         for branch in branches:
             excluded.update(id(node) for root in branch for node in ast.walk(root))
 
     for node in ast.walk(try_node):
+        # A later loop turn may take the other branch.
+        if id(node) in repeated:
+            continue
         if isinstance(node, ast.If):
             if _contains(node.body, enable):
                 exclude([node.orelse])
             elif _contains(node.orelse, enable):
                 exclude([node.body])
         elif _is_try_stmt(node):
-            # Only one handler runs, and the else block runs only when no handler ran.
+            # The else block runs only when no handler ran. Only one plain except handler runs,
+            # but several except* handlers can run for one exception group.
             for except_clause in node.handlers:
                 if _contains([except_clause], enable):
-                    exclude([[other] for other in node.handlers if other is not except_clause] + [node.orelse])
+                    others = [] if not isinstance(node, ast.Try) else [
+                        [other] for other in node.handlers if other is not except_clause
+                    ]
+                    exclude([*others, node.orelse])
         elif hasattr(ast, "Match") and isinstance(node, ast.Match):
             for case in node.cases:
                 if _contains(case.body, enable):
