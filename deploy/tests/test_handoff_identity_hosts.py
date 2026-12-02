@@ -1,6 +1,6 @@
 """Identity hosts in the handoff documents follow IDENTITY_DOMAIN (AJA-5195).
 
-The brand scan skips docs/handoff/, so these two lines are checked here.
+The brand scan skips docs/handoff/, so the identity settings are checked here.
 
     python3 -I -m unittest discover -s deploy/tests
 """
@@ -32,6 +32,11 @@ class HandoffIdentityHostTests(unittest.TestCase):
         self.assertIn(f"`{domain}`", line)
         self.assertIn(f"`alpha.{domain}`", line)
         self.assertIn("IDENTITY_DOMAIN", line)
+
+    def test_login_dns_record_uses_the_identity_zone(self):
+        line = line_with(PLATFORMS, "Alan adı sorumlusu kaydı")
+        self.assertIn("kaydı `IDENTITY_DOMAIN` ayarının belirlediği DNS bölgesine", line)
+        self.assertIn(f"`{identity_domain()}` bölgesine", line)
 
     def test_rc_login_host_follows_the_identity_domain(self):
         line = line_with(HARDENING, "RC adresi")
