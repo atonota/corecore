@@ -1,6 +1,11 @@
 """The customization contract names every endpoint of `platform_core.api.customization` (G-97)."""
 
 import ast
+import json
+import re
+import shutil
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -58,11 +63,53 @@ class SetFieldPropertySchemaTests(unittest.TestCase):
                 self.assertTrue(self.validator.is_valid(self.request(prop, property_value)))
 
     def test_schema_refuses_the_values_the_server_refuses(self):
-        cases = [("label", True), ("label", 1), ("label", ""), ("label", "   "), ("label", "\t\n")]
+        cases = [("label", True), ("label", 1), ("label", ""), ("label", "   "), ("label", "\t\n"), ("label", "\x85")]
         cases += [("hidden", "yes"), ("hidden", 2)]
         for prop, property_value in cases:
             with self.subTest(property=prop, property_value=property_value):
                 self.assertFalse(self.validator.is_valid(self.request(prop, property_value)))
+
+
+# Python `str.strip()` removes these characters. U+0085 is one of them.
+STRIP_REMOVES = [chr(code) for code in range(sys.maxunicode + 1) if chr(code).isspace()]
+# These classes mean other characters in JavaScript than in Python.
+SHORTHAND_CLASS = re.compile(r"\\[sSdDwWbB]")
+
+
+@unittest.skipUnless(yaml, "PyYAML is not installed")
+class LabelPatternTests(unittest.TestCase):
+    """A label of the characters that `strip()` removes is empty in JavaScript too (AJA-5669)."""
+
+    def setUp(self):
+        contract = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
+        operation = contract["paths"]["/platform_core.api.customization.set_field_property"]["post"]
+        schema = operation["requestBody"]["content"]["application/json"]["schema"]
+        label = schema["oneOf"][0]["properties"]["property_value"]
+        self.pattern = label["pattern"]
+
+    def test_pattern_has_no_shorthand_class(self):
+        # JavaScript `\S` lets U+0085 through. Python `strip()` removes U+0085.
+        self.assertIsNone(SHORTHAND_CLASS.search(self.pattern), self.pattern)
+
+    def test_python_refuses_every_character_strip_removes(self):
+        for char in STRIP_REMOVES:
+            with self.subTest(code=f"U+{ord(char):04X}"):
+                self.assertIsNone(re.search(self.pattern, char * 3))
+        for label in ("a", " İkinci ad ", "\ufeff"):
+            with self.subTest(label=label):
+                self.assertIsNotNone(re.search(self.pattern, label))
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_javascript_refuses_every_character_strip_removes(self):
+        script = (
+            "const [pattern, chars] = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+            "const re = new RegExp(pattern, 'u');"
+            "process.stdout.write(JSON.stringify(chars.filter((c) => re.test(c))));"
+        )
+        payload = json.dumps([self.pattern, STRIP_REMOVES])
+        result = subprocess.run(["node", "-e", script], input=payload, capture_output=True, text=True, check=True)
+        passed = [f"U+{ord(char):04X}" for char in json.loads(result.stdout)]
+        self.assertEqual(passed, [])
 
 
 @unittest.skipUnless(jsonschema and yaml, "jsonschema and PyYAML are not installed")
