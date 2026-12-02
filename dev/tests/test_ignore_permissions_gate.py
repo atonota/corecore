@@ -660,42 +660,41 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(source), [(5, "missing-finally")])
 
-    def test_exit_in_finally_before_the_restore_is_caught(self):
-        for exit_statement in ("return", "raise RuntimeError()"):
-            with self.subTest(exit_statement=exit_statement):
+    def test_only_flag_restores_may_come_before_the_restore_in_finally(self):
+        # Any other statement may raise or leave, so the restore must not wait for it.
+        before_restore = (
+            "audit()\n",
+            "if done:\n            return\n",
+            "raise RuntimeError()\n",
+            "try:\n            raise ValueError()\n        except ValueError:\n            pass\n",
+            "def report():\n            return None\n",
+        )
+        for statement in before_restore:
+            with self.subTest(statement=statement):
                 source = (
                     "def write(doc, done):\n"
                     "    previous = doc.flags.ignore_permissions\n"
                     "    try:\n"
                     "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
                     "    finally:\n"
-                    f"        if done:\n            {exit_statement}\n"
+                    f"        {statement}"
                     "        doc.flags.ignore_permissions = previous\n"
                 )
                 self.assertEqual(scan_source(source), [(4, "missing-finally")])
 
-    def test_raise_in_finally_counts_as_exit_unless_a_local_handler_surely_catches_it(self):
-        # A handler of the same type, a bare except or BaseException surely catches the raise.
-        # For any other type the gate cannot tell, so it counts the raise as an exit.
-        cases = (
-            ("ValueError()", "except ValueError:", []),
-            ("ValueError", "except (TypeError, ValueError):", []),
-            ("RuntimeError()", "except:", []),
-            ("KeyError()", "except BaseException:", []),
-            ("RuntimeError()", "except ValueError:", [(4, "missing-finally")]),
+    def test_other_flag_restores_may_come_before_the_restore_in_finally(self):
+        source = (
+            "def write(doc, other):\n"
+            "    previous = doc.flags.ignore_permissions\n"
+            "    other_previous = other.flags.ignore_permissions\n"
+            "    try:\n"
+            "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "        other.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "    finally:\n"
+            "        other.flags.ignore_permissions = other_previous\n"
+            "        doc.flags.ignore_permissions = previous\n"
         )
-        for raised, except_line, expected in cases:
-            with self.subTest(raised=raised, except_line=except_line):
-                source = (
-                    "def write(doc):\n"
-                    "    previous = doc.flags.ignore_permissions\n"
-                    "    try:\n"
-                    "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
-                    "    finally:\n"
-                    f"        try:\n            raise {raised}\n        {except_line}\n            pass\n"
-                    "        doc.flags.ignore_permissions = previous\n"
-                )
-                self.assertEqual(scan_source(source), expected)
+        self.assertEqual(scan_source(source), [])
 
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
@@ -735,18 +734,6 @@ class DetectorTest(unittest.TestCase):
             "        pass\n"
         )
         self.assertEqual(scan_source(source), [(2, "missing-reason")])
-
-    def test_exit_in_a_nested_function_of_finally_passes(self):
-        source = (
-            "def write(doc):\n"
-            "    previous = doc.flags.ignore_permissions\n"
-            "    try:\n"
-            "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
-            "    finally:\n"
-            "        def report():\n            return None\n"
-            "        doc.flags.ignore_permissions = previous\n"
-        )
-        self.assertEqual(scan_source(source), [])
 
     def test_overwrite_in_a_branch_that_can_follow_the_enable_is_caught(self):
         source = (
