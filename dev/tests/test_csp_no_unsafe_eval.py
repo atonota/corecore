@@ -19,12 +19,12 @@ UNSAFE = ("unsafe-eval", "wasm-unsafe-eval", "unsafe-inline")
 
 
 def directives(policy: str) -> dict[str, list[str]]:
-	result = {}
+	parsed = {}
 	for part in policy.split(";"):
 		tokens = part.split()
 		if tokens:
-			result[tokens[0]] = tokens[1:]
-	return result
+			parsed[tokens[0]] = tokens[1:]
+	return parsed
 
 
 class FakeResponse:
