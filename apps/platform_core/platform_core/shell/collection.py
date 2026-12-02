@@ -171,7 +171,7 @@ def check_readable(meta, user: str, fieldnames: list, invalid, parenttype: str |
 
 
 def check_fields(meta, user: str, query: SummaryQuery, conditions: list[tuple]) -> None:
-	requested_fields = [query.group_by, *(item[0] for item in conditions)]
+	requested_fields = [query.group_by, *(condition[0] for condition in conditions)]
 	if query.aggregate_field:
 		requested_fields.append(query.aggregate_field)
 	check_readable(meta, user, requested_fields, invalid_query)
@@ -306,7 +306,7 @@ def read_list(query: ListQuery, user: str) -> list[dict]:
 	fields = list_fields(query.fields)
 	order_by, order_fields = list_order(query.order_by, default_order)
 	check_readable(
-		meta, user, [*fields, *(item[0] for item in conditions), *order_fields], invalid_list, parent
+		meta, user, [*fields, *(condition[0] for condition in conditions), *order_fields], invalid_list, parent
 	)
 
 	return frappe.get_list(
