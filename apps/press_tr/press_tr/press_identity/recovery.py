@@ -105,11 +105,11 @@ def ensure_reviewer_role() -> None:
 	)
 
 
-def require_reviewer(doc) -> str:
-	"""Return the session user if they may decide this recovery review, else raise PermissionError.
+def require_named_reviewer() -> str:
+	"""Return the session user if they are a named Recovery Reviewer, else raise PermissionError.
 
 	DocType permissions can be widened by a System Manager in Role Permissions Manager,
-	so the decision step checks the role itself.
+	so the decision step and the key removal step check the role itself.
 	"""
 	reviewer = frappe.session.user
 	if reviewer in ("Guest", "Administrator"):
@@ -123,6 +123,15 @@ def require_reviewer(doc) -> str:
 			_("Only a Recovery Reviewer can decide a recovery request.", context="press_tr"),
 			frappe.PermissionError,
 		)
+	return reviewer
+
+
+def require_reviewer(doc) -> str:
+	"""Return the session user if they may act on this recovery review, else raise PermissionError.
+
+	The person is a named Recovery Reviewer and is not the owner of the account.
+	"""
+	reviewer = require_named_reviewer()
 	owner = frappe.db.get_value("PTR Identity Link", doc.identity_link, "user")
 	if reviewer == owner:
 		frappe.throw(
@@ -136,6 +145,8 @@ def _check_key_removal(doc, previous) -> None:
 	# The removal step may only change the state and its own fields. The decision stays as it was.
 	if doc.status not in REMOVAL_STEPS.get(previous.status, ()) or _changed(doc, previous, REVIEW_FIELDS):
 		frappe.throw(_("A recovery review decision is final.", context="press_tr"), frappe.PermissionError)
+	# The same reviewer rule as the decision, whoever saves the record (AJA-2694).
+	require_reviewer(doc)
 
 
 def check_decision(doc) -> None:

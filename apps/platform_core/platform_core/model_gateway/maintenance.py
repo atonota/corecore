@@ -14,6 +14,9 @@ from platform_core.model_gateway import gateway, ledger, policy
 from platform_core.model_gateway.doctype.plt_ai_api.plt_ai_api import clear_api_credential as clear_credential
 
 RETENTION_DAYS = 365
+# Decision AJA-5650: the conversation digest of a usage record goes after this many days.
+# The record itself stays its 365 days. The period is fixed. No caller can pass another one.
+SESSION_DAYS = 90
 DELETE_BATCH_SIZE = 500
 PREVIEW_TTL_SECONDS = 300
 USAGE_LOG = "PLT AI Usage Log"
@@ -166,13 +169,7 @@ def purge_usage_logs(*, dry_run: bool = False, names: list[str] | None = None) -
 			"deleted": 0,
 			"names": [row.name for row in _purge_batch(filters)],
 		}
-	if (
-		not isinstance(names, list)
-		or len(names) > DELETE_BATCH_SIZE
-		or any(not isinstance(name, str) or not name for name in names)
-		or len(set(names)) != len(names)
-	):
-		raise frappe.ValidationError(_("Provide the unique record names from the purge preview."))
+	_check_preview_names(names)
 	if not names:
 		return {"eligible": frappe.db.count(USAGE_LOG, filters), "deleted": 0, "names": []}
 
@@ -197,6 +194,68 @@ def purge_usage_logs(*, dry_run: bool = False, names: list[str] | None = None) -
 		raise
 	frappe.db.release_savepoint(point)
 	return {"eligible": eligible, "deleted": deleted, "names": names}
+
+
+def _session_filters(cutoff):
+	return {"attempted_at": ["<", cutoff], "session_id": ["is", "set"]}
+
+
+def _check_preview_names(names):
+	if (
+		not isinstance(names, list)
+		or len(names) > DELETE_BATCH_SIZE
+		or any(not isinstance(name, str) or not name for name in names)
+		or len(set(names)) != len(names)
+	):
+		raise frappe.ValidationError(_("Provide the unique record names from the purge preview."))
+
+
+def clear_usage_sessions(
+	*, dry_run: bool = False, names: list[str] | None = None
+) -> dict[str, int | list[str]]:
+	"""Preview usage records whose conversation digest is past 90 days, or clear the approved names.
+
+	Only `session_id` is emptied. The record stays until its own 365 days are over (AJA-5650).
+	The preview skips the records the purge preview would delete: the delete removes them anyway.
+	The clear takes back exactly the previewed names. If one of them changed, nothing is cleared.
+	"""
+	_require_retention_manager()
+	if type(dry_run) is not bool:
+		raise frappe.ValidationError(_("Expected a boolean dry_run value."))
+	now = now_datetime()
+	filters = _session_filters(now - timedelta(days=SESSION_DAYS))
+	if dry_run:
+		doomed = [row.name for row in _purge_batch(_retention_filters(now - timedelta(days=RETENTION_DAYS)))]
+		if doomed:
+			filters["name"] = ["not in", doomed]
+		return {
+			"eligible": frappe.db.count(USAGE_LOG, filters),
+			"cleared": 0,
+			"names": [row.name for row in _purge_batch(filters)],
+		}
+	_check_preview_names(names)
+	if not names:
+		return {"eligible": frappe.db.count(USAGE_LOG, filters), "cleared": 0, "names": []}
+	rows = _purge_batch({**filters, "name": ["in", names]}, for_update=True)
+	if {row.name for row in rows} != set(names):
+		raise frappe.ValidationError(_("Purge eligibility changed. Preview the records again."))
+	# One statement for all names, so the clear is all or nothing. The record is not changed
+	# otherwise, so its `modified` time stays.
+	frappe.db.set_value(USAGE_LOG, {"name": ["in", names]}, "session_id", None, update_modified=False)
+	cleared = len(names)
+	frappe.get_doc(
+		{
+			"doctype": "Activity Log",
+			"name": uuid4().hex,
+			"reference_doctype": USAGE_LOG,
+			"subject": "Model gateway usage conversation digests cleared",
+			"content": f"Cleared usage records: {cleared}",
+			"status": "Success",
+			"user": frappe.session.user,
+			"communication_date": now,
+		}
+	).db_insert()
+	return {"eligible": cleared + frappe.db.count(USAGE_LOG, filters), "cleared": cleared, "names": names}
 
 
 def _delete_usage_batch(batch, now):

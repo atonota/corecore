@@ -37,7 +37,7 @@ def _stage(name: str) -> str:
 
 class ProductionImageFileTest(unittest.TestCase):
     def test_production_image_installs_the_provider_selected_by_the_account_theme(self):
-        theme = DIRECTORY / "themes" / "atonota" / "account" / "theme.properties"
+        theme = DIRECTORY / "themes" / "identity" / "account" / "theme.properties"
         self.assertIn("accountResourceProvider=account-deletion-link", theme.read_text().splitlines())
         self.assertIn("/provider/build.sh", _stage("account-provider-build"))
         self.assertRegex(

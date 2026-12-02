@@ -39,8 +39,14 @@ FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION} AS keycloak-base
 # The account theme selects this provider. Compile it with the same Keycloak jars the server uses.
 FROM ${MAVEN_IMAGE} AS account-provider-build
 COPY --from=keycloak-base /opt/keycloak/lib/lib /keycloak-lib
-COPY themes/atonota/account-provider /provider
+COPY themes/identity/account-provider /provider
 RUN /provider/build.sh /keycloak-lib /provider/src /out
+
+# Base style of the login theme (AJA-5436, white label). Built from the jars of the same server image.
+FROM ${MAVEN_IMAGE} AS login-style-build
+COPY --from=keycloak-base /opt/keycloak/lib/lib/main/org.keycloak.keycloak-themes-*.jar /theme-jars/
+COPY themes/identity/login-style /login-style
+RUN /login-style/build.sh /theme-jars /out
 
 FROM keycloak-base AS prod
 COPY --from=account-provider-build --chown=1000:0 /out/account-deletion-link-provider.jar /opt/keycloak/providers/account-deletion-link-provider.jar
@@ -54,8 +60,9 @@ ADD --checksum=sha256:4091dee2a1ec9e0771bef4bd46005197d86b0a2b1f25198c41738476b1
 COPY --chown=1000:0 conf/keycloak.conf /opt/keycloak/conf/keycloak.conf
 COPY --chown=1000:0 realm/platform-realm.json /opt/keycloak/data/import/platform-realm.json
 COPY --chown=1000:0 realm/password-blacklists/common-passwords.txt /opt/keycloak/data/password-blacklists/common-passwords.txt
-# Temalar (themes/README.md). atonota teması kimlik-tema işinindir. test klasörü .dockerignore ile dışarıda kalır.
+# Temalar (themes/README.md). identity teması kimlik-tema işinindir. test klasörü .dockerignore ile dışarıda kalır.
 COPY --chown=1000:0 themes/ /opt/keycloak/themes/
+COPY --from=login-style-build --chown=1000:0 /out/ /opt/keycloak/themes/identity/login/resources/
 
 # Geliştirme hedefi örnek kullanıcıları da taşır. Üretim imajı prod hedefinden alınır.
 FROM prod AS dev

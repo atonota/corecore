@@ -295,6 +295,46 @@ def delete_selected(logs: list[str], proposals: list[str]) -> None:
 			_delete_for_good(doctype, name)
 
 
+def select_old_sessions(days: int, batch: int, skip: list[str]) -> dict:
+	"""Choose the log rows whose conversation digest one run clears (AJA-5650). Nothing is written.
+
+	A row's `session_id` is past its period `days` after the row was written. The row itself
+	stays until its own period is over. `skip` names the rows this run deletes anyway.
+	`names` are the rows chosen, at most `batch`, oldest first. `waiting` counts all of them now.
+	"""
+	filters = [["creation", "<", add_days(now_datetime(), -days)], ["session_id", "is", "set"]]
+	if skip:
+		filters.append(["name", "not in", skip])
+	return {
+		"names": frappe.get_all(
+			LOG, filters=filters, pluck="name", order_by="creation asc, name asc", limit=batch
+		),
+		"waiting": frappe.db.count(LOG, filters),
+	}
+
+
+def clear_sessions(names: list[str]) -> int:
+	"""Empty the conversation digest of exactly the chosen log rows. Return how many were cleared.
+
+	The rows are locked first. If one is gone or has no digest any more, the set the human saw has
+	changed and nothing is cleared: the caller rolls back and asks for a new preview.
+	The log is append-only for documents. This one statement is its only change, and only
+	`retention.purge` calls it. That function checks the admin role.
+	"""
+	if not names:
+		return 0
+	locked = frappe.qb.get_query(
+		LOG,
+		filters=[["name", "in", names], ["session_id", "is", "set"]],
+		fields=["name"],
+		for_update=True,
+	).run(pluck=True)
+	if set(locked) != set(names):
+		raise SelectionChanged
+	frappe.db.set_value(LOG, {"name": ["in", names]}, "session_id", None, update_modified=False)
+	return len(names)
+
+
 def charge_mcp_call(name: str, expires_at: int, max_calls: int) -> str | None:
 	"""Lock a site counter and keep a separate admission marker in Redis until token expiry."""
 	if expires_at <= time():
