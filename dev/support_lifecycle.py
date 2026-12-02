@@ -248,6 +248,14 @@ def iso_date(text):
     return day
 
 
+def _same_file(first, second):
+    """Tell if two paths reach one file. Relative paths and links count too."""
+    try:
+        return first.samefile(second)
+    except OSError:
+        return False
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -257,6 +265,9 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, help="write the report here instead of standard output")
     args = parser.parse_args(argv)
 
+    if args.out and _same_file(args.out, args.data):
+        print(f"{args.out}: --out must not be the --data file", file=sys.stderr)
+        return 1
     try:
         plan = json.loads(args.data.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, ValueError):

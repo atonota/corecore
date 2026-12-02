@@ -19,6 +19,7 @@ Betik zamanlanmış iş kurmaz. Betiği ayda bir kez bir kişi çalıştırır.
 1. Depo kökünde şu komutu çalıştırın: `python3 -I dev/support_lifecycle.py`
 2. Betik raporu ekrana yazar.
 3. Raporu dosyaya yazdırmak için `--out rapor.md` ekleyin.
+   Rapor dosyası veri dosyasıyla aynı olamaz. Aynıysa betik durur ve veriyi değiştirmez.
 4. Eski bir günün raporu için `--as-of 2026-12-02` ekleyin.
 
 Aynı veri ve aynı tarih her zaman aynı raporu verir.
