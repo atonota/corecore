@@ -126,6 +126,8 @@ EXPECTED = {
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
+    # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
+    "press_tr.mcp.serve_request": ADMIN,
     # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
     "press_tr.api.support.request_access": SUPPORT,
     "press_tr.api.support.approve_access": SUPPORT,
