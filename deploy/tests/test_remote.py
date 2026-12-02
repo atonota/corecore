@@ -24,6 +24,7 @@ sys.path.insert(0, str(DEPLOY))
 import release  # noqa: E402
 
 DOMAIN = release.load_brand()["BRAND_DOMAIN"]
+IDENTITY_DOMAIN = release.load_brand()["IDENTITY_DOMAIN"]
 SITE = f"demo.app.alpha.{DOMAIN}"
 import test_settings  # noqa: E402
 
@@ -208,10 +209,14 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(self.link("alpha", "backend-current"), f"releases/backend-{commit(1)[:12]}-b1")
         self.assertFalse((self.root / "alpha" / "backend-pending").is_symlink())
         site = (self.root / "edge" / "sites" / "alpha.caddy").read_text()
-        self.assertIn(f"api.login.alpha.{DOMAIN} {{", site)
+        self.assertIn(f"\nlogin.alpha.{IDENTITY_DOMAIN} {{", site)
         self.assertIn(f"{SITE} {{", site)
         self.assertIn("reverse_proxy alpha-keycloak:8080", site)
         self.assertNotIn("__", site)
+        # The identity gateway starts empty: every path answers 404 (AJA-4396, section 5).
+        gateway = site.split(f"\napi.alpha.{IDENTITY_DOMAIN} {{\n", 1)[1].split("\n}\n", 1)[0]
+        self.assertNotIn("reverse_proxy", gateway)
+        self.assertIn("respond 404", gateway)
 
     def release_link(self, number):
         return f"releases/backend-{commit(number)[:12]}-b{number}"

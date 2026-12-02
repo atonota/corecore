@@ -18,7 +18,7 @@ import unittest
 
 from helpers import DIRECTORY
 
-EMAIL = DIRECTORY / "themes" / "atonota" / "email"
+EMAIL = DIRECTORY / "themes" / "identity" / "email"
 OPEN_LANGUAGES = {"en", "tr"}
 # Keycloak builds the subject key from the template name. These four templates are in the theme.
 SUBJECT_KEYS = {

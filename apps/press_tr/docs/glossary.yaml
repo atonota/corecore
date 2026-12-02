@@ -30,3 +30,15 @@
   code: ansible_bridge
   scope: press_tr package
   definition_tr: Bu paket Press'in Ansible geri çağrısını yeni Ansible sürümüne bağlar.
+- term_tr: iyzico ödeme kaydı
+  code: ptr_iyzico_payment_record
+  doctype: PTR Iyzico Payment Record
+  definition_tr: Bu kayıt iyzico ile yapılan bir kart ödemesini tutar. Kaydın adı iyzico conversationId değeridir.
+- term_tr: iyzico bildirim kaydı
+  code: ptr_iyzico_webhook_log
+  doctype: PTR Iyzico Webhook Log
+  definition_tr: Bu kayıt imzalı bir iyzico bildirimini tutar. Aynı bildirim ikinci kez işlenmez.
+- term_tr: iyzico ödemesi
+  code: iyzico
+  scope: press_tr module
+  definition_tr: Bu modül iyzico ödeme formunu açar ve iyzico bildirimini bir kez işler.
