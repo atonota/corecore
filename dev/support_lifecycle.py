@@ -66,11 +66,18 @@ def _text(raw):
     return isinstance(raw, str) and bool(raw.strip())
 
 
+def _cadence(raw):
+    # A list or an object cannot be looked up in CADENCES, so the type is checked first.
+    return isinstance(raw, str) and raw in CADENCES
+
+
 def validate(plan):
     """Return a message for every record the report cannot trust."""
     if not isinstance(plan, dict):
         return ["data: expected a JSON object"]
     problems = []
+    if not _text(plan.get("requirement")):
+        problems.append("requirement: expected a non-empty text")
     months = plan.get("warning_months")
     if isinstance(months, bool) or not isinstance(months, int) or months < 1:
         problems.append("warning_months: expected a positive whole number")
@@ -113,7 +120,7 @@ def validate(plan):
         for field in ("target", "method"):
             if not _text(entry.get(field)):
                 problems.append(f"{label}: {field} is missing")
-        if entry.get("cadence") not in CADENCES:
+        if not _cadence(entry.get("cadence")):
             problems.append(f"{label}: cadence must be one of {', '.join(CADENCES)}")
         if entry.get("evidence") != EVIDENCE:
             problems.append(f"{label}: evidence must be {EVIDENCE}")
@@ -128,7 +135,7 @@ def validate(plan):
     if canary is not None and (
         not isinstance(canary, dict)
         or not _text(canary.get("environment"))
-        or canary.get("cadence") not in CADENCES
+        or not _cadence(canary.get("cadence"))
     ):
         problems.append("rules: next_version_canary needs an environment and a known cadence")
     return problems

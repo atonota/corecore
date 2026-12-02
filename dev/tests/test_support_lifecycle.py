@@ -156,7 +156,9 @@ class ValidationTest(unittest.TestCase):
     def test_schedule_cadence_must_be_a_known_text(self):
         for bad in ([], ["monthly"], {}, {"monthly": 1}, None, 1, "weekly"):
             with self.subTest(bad=bad):
-                problems = self.problems(lambda plan, bad=bad: plan["upgrade_schedule"][0].update(cadence=bad))
+                problems = self.problems(
+                    lambda plan, bad=bad: plan["upgrade_schedule"][0].update(cadence=bad)
+                )
                 self.assertTrue(
                     any("upgrade_schedule[0]" in problem and "cadence" in problem for problem in problems)
                 )
