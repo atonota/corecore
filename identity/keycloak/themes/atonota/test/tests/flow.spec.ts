@@ -62,7 +62,7 @@ test('parola sıfırlama: istek gönderilir ve bilgi iletisi görünür', async 
   await screen('password-reset').open(page);
   await page.getByLabel('E-posta').fill(email);
   await page.getByRole('button', { name: 'Gönderin', exact: true }).click();
-  await expect(page.locator('.pf-v5-c-alert')).toContainText('Bu adres kayıtlıysa size bir e-posta gönderdik.');
+  await expect(page.locator('.at-c-alert')).toContainText('Bu adres kayıtlıysa size bir e-posta gönderdik.');
 });
 
 test('TOTP: kurulum tamamlanır ve sonraki girişte kod sorulur', async ({ page, context }) => {
@@ -135,7 +135,7 @@ test('passkey: anahtar kaydedilir ve anahtarla oturum açılır', async ({ page,
 test('passkey hatası: yalın bir ileti ve yeniden deneme düğmesi görünür', async ({ page }) => {
   await screen('passkey-error').open(page);
   await expect(page.getByRole('button', { name: 'Yeniden deneyin', exact: true })).toBeVisible();
-  await expect(page.locator('.pf-v5-c-alert')).toContainText('Geçiş anahtarı');
+  await expect(page.locator('.at-c-alert')).toContainText('Geçiş anahtarı');
 });
 
 test('TOTP setup: a wrong code is announced with the field it belongs to', async ({ page }) => {
@@ -212,9 +212,9 @@ test('sign-out: the confirmation signs the user out', async ({ page }) => {
   await expect(page.locator('#save-btn')).toBeVisible({ timeout: 20_000 });
   await screen('sign-out-confirm').open(page);
   await page.getByRole('button', { name: 'Bu oturumu kapatın', exact: true }).click();
-  await expect(page.locator('#kc-page-title')).toHaveText('Oturumu kapattınız');
+  await expect(page.locator('#at-page-title')).toHaveText('Oturumu kapattınız');
   await page.goto(`${KC}/realms/${REALM}/account/`);
-  await expect(page.locator('#kc-form-login')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#at-form-login')).toBeVisible({ timeout: 20_000 });
 });
 
 test('sign-out: the screen offers three scopes, and every device ends the sessions of all devices', async ({ page, browser }) => {
@@ -231,7 +231,7 @@ test('sign-out: the screen offers three scopes, and every device ends the sessio
   await expect(page.locator('#save-btn')).toBeVisible({ timeout: 20_000 });
 
   await screen('sign-out-confirm').open(page);
-  const scopes = page.locator('#kc-logout-scopes > li');
+  const scopes = page.locator('#at-logout-scopes > li');
   await expect(scopes).toHaveCount(3);
   await expect(scopes.getByRole('heading', { level: 2 })).toHaveText(['Bu oturum', 'Başka bir oturum', 'Bütün cihazlar']);
   await expect(page.getByRole('button', { name: 'Bu oturumu kapatın', exact: true })).toBeVisible();
@@ -249,9 +249,9 @@ test('sign-out: the screen offers three scopes, and every device ends the sessio
   expect((await signedOutAll).ok()).toBe(true);
 
   // Both devices must sign in again. The account console reloads this device by itself.
-  await expect(page.locator('#kc-form-login')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#at-form-login')).toBeVisible({ timeout: 20_000 });
   await otherPage.goto(`${KC}/realms/${REALM}/account/`);
-  await expect(otherPage.locator('#kc-form-login')).toBeVisible({ timeout: 20_000 });
+  await expect(otherPage.locator('#at-form-login')).toBeVisible({ timeout: 20_000 });
   await other.close();
 });
 
@@ -266,8 +266,8 @@ for (const choice of ['decline', 'confirm'] as const) {
     await submitPassword(page, email);
     await expect(page.locator('#otp')).toBeVisible({ timeout: 20_000 });
     await page.locator('#otp').fill(totp());
-    await page.locator('#kc-login').click();
-    await expect(page.locator('#kc-page-title')).toHaveText('Telefon silinsin mi?', { timeout: 20_000 });
+    await page.locator('#at-login').click();
+    await expect(page.locator('#at-page-title')).toHaveText('Telefon silinsin mi?', { timeout: 20_000 });
     if (choice === 'decline') {
       await page.getByRole('button', { name: 'Vazgeçin', exact: true }).click();
       await expect(page).toHaveURL(accountUrl, { timeout: 20_000 });

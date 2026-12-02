@@ -13,10 +13,17 @@ COPY account-provider /provider
 # The build step lives in one script. Other images call the same script.
 RUN /provider/build.sh /keycloak-lib /provider/src /out
 
+# Stage 2b: the base style of the login theme (AJA-5436, white label). The step itself is login-style/build.sh.
+FROM eclipse-temurin:21-jdk@sha256:8ad118b146aa92da815b576441acd6b42b38236797ad0b6edc8c200b85bb0734 AS login-style
+COPY --from=keycloak /opt/keycloak/lib/lib/main/org.keycloak.keycloak-themes-*.jar /theme-jars/
+COPY login-style /login-style
+RUN /login-style/build.sh /theme-jars /out
+
 # Stage 3: Keycloak with the themes, the provider and the test realm.
 FROM keycloak
 COPY --from=provider --chown=1000:0 /out/account-deletion-link-provider.jar /opt/keycloak/providers/account-deletion-link-provider.jar
 COPY --chown=1000:0 login /opt/keycloak/themes/atonota/login
+COPY --from=login-style --chown=1000:0 /out/ /opt/keycloak/themes/atonota/login/resources/
 COPY --chown=1000:0 email /opt/keycloak/themes/atonota/email
 COPY --chown=1000:0 account /opt/keycloak/themes/atonota/account
 COPY --chown=1000:0 test/realm/theme-test-realm.json /opt/keycloak/data/import/theme-test-realm.json

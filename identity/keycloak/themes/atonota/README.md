@@ -12,6 +12,7 @@ Hedef sürüm Keycloak 26.8.2 sürümüdür. Giriş teması `keycloak.v2` temas�
 | `email/` | E-posta teması. |
 | `account/` | Hesap konsolu teması. Kullanıcı parolasını, ikinci doğrulamasını ve oturumlarını bu ekranda yönetir. |
 | `account-provider/` | Hesap konsolunun küçük sunucu eklentisi. Hesap silme bağlantısını yalnız müşteriye ekler. |
+| `login-style/` | Giriş temasının temel stilini üreten betik. Ayrıntı “Hazır temanın izi” bölümündedir. |
 | `test/` | Deneme ortamı ve Playwright testleri. Bu klasör Keycloak imajına girmez. |
 
 TOTP, telefondaki doğrulama uygulamasının ürettiği tek kullanımlık koddur. Passkey, parola yerine kullanılan geçiş anahtarıdır.
@@ -19,6 +20,7 @@ TOTP, telefondaki doğrulama uygulamasının ürettiği tek kullanımlık koddur
 ## Temayı Keycloak'a koyma
 
 1. `login/`, `email/` ve `account/` klasörlerini imaja kopyalayın. Hedef yol `/opt/keycloak/themes/atonota/` olur.
+   Sonra `login-style/build.sh` betiğinin çıktısını `login/resources/` klasörünün üstüne kopyalayın.
 2. Realm'de giriş temasını `atonota` yapın.
 3. Realm'de e-posta temasını `atonota` yapın.
 4. Realm'de hesap konsolu temasını `atonota` yapın.
@@ -202,6 +204,26 @@ Hesap konsolunun bilinen sınırları şunlardır:
 - Seyrek koşularda tarayıcı Keycloak'ın bir yazı tipi dosyasını aynı sunucudan istedi. Nedeni doğrulanmadı. Test bu dosyaya adıyla izin verir, başka yazı tipi isteğini reddeder. Ekrandaki metin Outfit ile çizilir.
 - Bağlı hesaplar, gruplar ve kuruluşlar sayfaları testle sınandı. Bu sayfalar ikinci bir deneme realm'inde açılır. Realm'in adı `theme-test-features` olur.
 
+## Hazır temanın izi
+
+Bu bölüm AJA-5436 işinde yazıldı. Kaynak iş AJA-5418 kaydıdır.
+
+Giriş, parola sıfırlama ve oturum kapatma onayı sayfalarının HTML'i sunucu ürününün adını taşımaz. Hazır temanın adını ve sürüm numarasını da taşımaz.
+
+Bunu üç parça sağlar:
+
+1. `login-style/build.sh` betiği imaj derlenirken çalışır. Betik hazır temanın stilini sunucu imajından alır. Her sınıf adının önüne `at-` öneki gelir. Sonuç `login/resources/css/base.css` dosyası olur.
+2. `login/theme.properties` dosyası sınıf ayarlarını aynı yeni adlarla verir. Sayfalar hazır temanın klasöründen dosya yüklemez.
+3. Şablonlardaki kimlik adları `at-` ile başlar. Örneğin giriş düğmesinin kimliği `at-login` olur.
+
+İki imaj bu betiği çağırır: `identity/keycloak/Dockerfile` ve `test/Dockerfile`.
+
+Bir ad değişemez. Dil bağlantılarındaki dil parametresini sunucu kendisi yazar. Test bu adı istisna sayar.
+
+`tests/white-label.spec.ts` testi üç sayfanın HTML'ini tarar. Giriş sayfası bir kez de sosyal giriş hizmetiyle taranır. Yasak adlar testte açık yazılmaz. Test yalnız küçük harfli adların SHA-256 özetini saklar. Depo herkese açık olduğu için bu yol seçildi.
+
+Hesap konsolu bu işin dışındadır. Konsolun işi AJA-4513 kaydındadır. Öteki giriş sayfalarında bazı eski kimlik adları kalır.
+
 ## Temel temadan kopyalanan şablonlar
 
 Tema, Keycloak 26.8.2 kaynağındaki on bir şablonun değiştirilmiş kopyasını kullanır. Keycloak sürümü değişince bu dosyaları yeni temel şablonla karşılaştırın.
@@ -219,6 +241,7 @@ Tema, Keycloak 26.8.2 kaynağındaki on bir şablonun değiştirilmiş kopyasın
 | `login/login.ftl` | E-posta yalnız yazı olarak görünüyorsa form gizli bir kullanıcı adı alanı taşır. Başlığın altında kısa bir açıklama vardır. “Parolamı unuttum” bağlantısı giriş düğmesinden sonra gelir. Boş alan kendi adıyla bildirilir. |
 | `login/login-password.ftl` | Form gizli bir kullanıcı adı alanı taşır. |
 | `login/login-update-password.ftl` | Form gizli bir kullanıcı adı alanı taşır. Tarayıcı yeni parolayı doğru hesaba kaydeder. |
+| `login/buttons.ftl`, `login/login-reset-password.ftl`, `login/login-username.ftl`, `login/social-providers.ftl`, `login/register.ftl`, `login/delete-account-confirm.ftl`, `login/oid4vc-credential-offer.ftl` | Hazır temanın sınıf adları `at-` önekini taşır (AJA-5436). Giriş formu, düğme, sosyal giriş bölümü ve parola sıfırlama formunun kimlikleri `at-` ile başlar. |
 
 ### Giriş ekranında boş alan
 

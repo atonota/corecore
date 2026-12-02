@@ -40,7 +40,7 @@ for (const name of ['sign-in', 'totp-setup', 'passkey-sign-in', 'sign-in-method'
     expect(motion.filter((item) => Math.abs(item.seconds - tokenSeconds()) > 0.001), 'token dışı süre').toEqual([]);
     expect(motion.filter((item) => item.property.split(',').some((part) => part.trim() === 'all')), 'transition: all').toEqual([]);
     // Ana düğmenin rengi iki yönde de yumuşak değişir. Geçiş temel kuraldadır, yalnız hover dalında değildir.
-    const button = motion.filter((item) => item.where.includes('pf-m-primary') || item.where.includes('at-choice'));
+    const button = motion.filter((item) => item.where.includes('at-m-primary') || item.where.includes('at-choice'));
     expect(button.length, 'ana düğmede geçiş var').toBeGreaterThan(0);
   });
 }

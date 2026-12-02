@@ -168,8 +168,8 @@ async function sendReset(page: Page, lang: Lang): Promise<string> {
   const email = await createUser({ locale: lang });
   await screen('password-reset').open(page);
   await page.locator('#username').fill(email);
-  await page.locator('#kc-reset-password-form [type=submit]').click();
-  await expect(page.locator('#kc-reset-password-form')).toHaveCount(0);
+  await page.locator('#at-reset-password-form [type=submit]').click();
+  await expect(page.locator('#at-reset-password-form')).toHaveCount(0);
   return email;
 }
 
@@ -510,7 +510,7 @@ test('email colours are the light design tokens of the login theme', () => {
   const root = fileURLToPath(new URL('../../', import.meta.url));
   const css = readFileSync(`${root}login/resources/css/atonota.css`, 'utf8');
   const lightStart = css.indexOf('/* tokens:start */');
-  const darkStart = css.indexOf(':root.pf-v5-theme-dark');
+  const darkStart = css.indexOf(':root.at-theme-dark');
   expect(lightStart).toBeGreaterThanOrEqual(0);
   expect(darkStart).toBeGreaterThan(lightStart);
   const lightBlock = css.slice(lightStart, darkStart);
