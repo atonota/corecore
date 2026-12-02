@@ -532,6 +532,37 @@ class DetectorTest(unittest.TestCase):
                 )
                 self.assertEqual(scan_source(source), [])
 
+    def test_overwrite_in_another_branch_on_a_later_loop_turn_is_caught(self):
+        enable = "doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        overwrite = "previous = None\n"
+        # The overwrite may come after or before the enable in the source.
+        for first, second, enable_line in ((enable, overwrite, 5), (overwrite, enable, 7)):
+            with self.subTest(enable_line=enable_line):
+                source = (
+                    "previous = doc.flags.ignore_permissions\n"
+                    "try:\n"
+                    "    for record in records:\n"
+                    "        if record.ready:\n"
+                    f"            {first}"
+                    "        else:\n"
+                    f"            {second}"
+                    "finally:\n    doc.flags.ignore_permissions = previous\n"
+                )
+                self.assertEqual(scan_source(source), [(enable_line, "missing-finally")])
+
+    @unittest.skipUnless(hasattr(ast, "TryStar"), "except* needs Python 3.11")
+    def test_overwrite_in_another_except_star_block_is_caught(self):
+        # Several except* blocks can run for one exception group.
+        source = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n    prepare()\n"
+            "except* ValueError:\n"
+            "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "except* TypeError:\n    previous = None\n"
+            "finally:\n    doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(source), [(5, "missing-finally")])
+
     def test_overwrite_in_a_branch_that_can_follow_the_enable_is_caught(self):
         source = (
             "previous = doc.flags.ignore_permissions\n"
