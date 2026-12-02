@@ -5,7 +5,7 @@ record in `contracts/api-ownership.json`. A record names the endpoint, owner app
 team, status and version. Methods and access must match the decorator in the code. An endpoint
 without a record, or a record without an endpoint, makes the check fail.
 
-Run: python3 -I backend/dev/api_ownership/registry_check.py backend
+Run: python3 -I dev/api_ownership/registry_check.py .
 """
 
 import argparse
@@ -83,36 +83,36 @@ def hook_overrides(tree: ast.Module) -> list[tuple[str, str]]:
             for target in statement.targets
         ):
             continue
-        for key, value in zip(statement.value.keys, statement.value.values):
-            if isinstance(key, ast.Constant) and isinstance(value, ast.Constant):
-                found.append((str(key.value), str(value.value)))
+        for upstream, replacement in zip(statement.value.keys, statement.value.values):
+            if isinstance(upstream, ast.Constant) and isinstance(replacement, ast.Constant):
+                found.append((str(upstream.value), str(replacement.value)))
     return found
 
 
 def records(registry: dict, section: str, fields: tuple, errors: list[str]) -> dict:
-    result = {}
+    records_by_endpoint = {}
     entries = registry.get(section)
     if not isinstance(entries, list):
         errors.append(f"{REGISTRY}: '{section}' must be a list.")
-        return result
+        return records_by_endpoint
     for entry in entries:
         name = entry.get("endpoint") if isinstance(entry, dict) else None
         if not isinstance(name, str) or not name.strip():
             errors.append(f"{REGISTRY}: a '{section}' record has no endpoint name.")
             continue
-        if name in result:
+        if name in records_by_endpoint:
             errors.append(f"{name} is registered twice.")
             continue
-        result[name] = entry
+        records_by_endpoint[name] = entry
         for field in fields:
-            value = entry.get(field)
-            if not isinstance(value, str) or not value.strip():
+            field_text = entry.get(field)
+            if not isinstance(field_text, str) or not field_text.strip():
                 errors.append(f"{name}: {field} is missing or empty.")
         if entry.get("status") not in STATUSES:
             errors.append(f"{name}: status must be one of {', '.join(STATUSES)}.")
         if isinstance(entry.get("version"), str) and not VERSION.match(entry["version"]):
             errors.append(f"{name}: version must look like 1.2.3.")
-    return result
+    return records_by_endpoint
 
 
 def compare(found: dict, registered: dict, keys: tuple, errors: list[str]) -> None:

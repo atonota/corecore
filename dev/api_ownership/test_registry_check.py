@@ -1,6 +1,6 @@
 """Regression tests for the API ownership check (G-126).
 
-Run: python3 -I -m unittest discover -s backend/dev/api_ownership
+Run: python3 -I -m unittest discover -s dev/api_ownership
 """
 
 import json

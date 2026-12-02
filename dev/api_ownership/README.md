@@ -32,14 +32,14 @@ Yeni uç ekleyen kişi kayda da bir satır ekler.
 Denetimi depo kökünden şu komutla koşun:
 
 ```bash
-python3.14 -I backend/dev/api_ownership/registry_check.py backend
+python3.14 -I dev/api_ownership/registry_check.py .
 ```
 
 Denetimin testleri şu komutla koşar:
 
 ```bash
-python3.14 -I -m unittest discover -s backend/dev/api_ownership
+python3.14 -I -m unittest discover -s dev/api_ownership
 ```
 
 Kodda Python 3.12 sözdizimi var. Bu yüzden Python 3.9 ile tarama hata verir.
-`backend/dev/tests/test_api_ownership_registry.py` aynı denetimi gerçek kodda koşar.
+`dev/tests/test_api_ownership_registry.py` aynı denetimi gerçek kodda koşar.

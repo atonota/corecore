@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "about": "G-126 API ownership registry. One record per whitelisted method and per override_whitelisted_methods entry in apps/. owner_team is the owner job from the folder table in AGENTS.md. Check: python3 -I backend/dev/api_ownership/registry_check.py backend",
+  "about": "G-126 API ownership registry. One record per whitelisted method and per override_whitelisted_methods entry in apps/. owner_team is the owner job from the folder table in AGENTS.md. Check: python3 -I dev/api_ownership/registry_check.py .",
   "statuses": {
     "upstream-ready": "upstream endpoint used as is",
     "new-custom": "new endpoint in our app",
