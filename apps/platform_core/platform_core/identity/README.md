@@ -28,7 +28,7 @@ Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis be
 | `doctype/plt_verification_notice/` | Dış doğrulama bildirimi. Sağlayıcının olay numarası tekildir. Ham belge ve yüz verisi tutulmaz. |
 | `doctype/plt_verification_case/` | Doğrulama vakası. En yeni denemeyi ve o denemenin sonucunu tutar. |
 | `doctype/platform_identity_link/` | Kimlik bağı kaydı. `issuer` ve `subject` çifti tekildir. |
-| `doctype/platform_identity_deletion/` | Silme kaydı. Ham kimliği değil, `(iss, sub)` çiftinin özetini tutar. |
+| `doctype/plt_identity_deletion/` | Silme kaydı. Ham kimliği değil, `(iss, sub)` çiftinin özetini tutar. |
 | `../www/login.py`, `../www/login.html` | Kiracının `/login` sayfası. |
 | `../public/kimlik/` | Giriş sayfasının CSS, betik ve yazı tipi dosyaları. |
 | `tests/e2e/` | Giriş sayfasının Chromium ve WebKit tarayıcı testleri. |

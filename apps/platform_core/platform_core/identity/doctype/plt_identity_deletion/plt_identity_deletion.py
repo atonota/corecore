@@ -7,5 +7,5 @@ from the `kimlik_deletion_hmac_key` site setting.
 from frappe.model.document import Document
 
 
-class PlatformIdentityDeletion(Document):
+class PLTIdentityDeletion(Document):
 	pass

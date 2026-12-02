@@ -56,7 +56,7 @@
  "modified": "2026-11-22 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "Identity",
- "name": "Platform Identity Deletion",
+ "name": "PLT Identity Deletion",
  "naming_rule": "By fieldname",
  "owner": "Administrator",
  "permissions": [

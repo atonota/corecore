@@ -7,7 +7,7 @@ import { bearer, closeSession, fixtureEmail, keycloakReaderToken, requestPressDe
 // the negative test only reads, the positive test consumes the account.
 const REDACTED = '[REDACTED]';
 const ANONYMIZE_METHOD = '/api/method/platform_core.api.identity.anonymize_user';
-const DELETION_RECORD = 'Platform Identity Deletion';
+const DELETION_RECORD = 'PLT Identity Deletion';
 // Employee fields from the hrms_tr `user_data_fields` hook, grouped by the value the contract gives them.
 const REDACTED_FIELDS = ['first_name', 'middle_name', 'last_name', 'employee_name', 'cell_number', 'emergency_phone_number',
   'person_to_be_contacted', 'relation', 'iban', 'bank_name', 'bank_ac_no', 'current_address', 'permanent_address', 'bio'];

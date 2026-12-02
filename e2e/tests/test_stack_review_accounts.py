@@ -551,7 +551,7 @@ class FakeTenant:
         self.users = {}
         self.saves = []
         self.links = []
-        # Reseller Customer Link rows by customer tenant, and the inserts and updates made.
+        # PLT Reseller Customer Link rows by customer tenant, and the inserts and updates made.
         self.reseller_links = {}
         self.link_writes = []
 
@@ -571,11 +571,11 @@ class FakeTenant:
         if doctype == "User":
             return name in self.users
         if doctype == "DocType":
-            return self.link_type and name == "Reseller Customer Link"
+            return self.link_type and name == "PLT Reseller Customer Link"
         raise AssertionError(f"Unexpected exists({doctype!r}, {name!r})")
 
     def get_value(self, doctype, filters, fields=None, **kwargs):
-        if doctype == "Reseller Customer Link":
+        if doctype == "PLT Reseller Customer Link":
             row = self.reseller_links.get(filters["customer_tenant"])
             if row is None:
                 return None
@@ -583,7 +583,7 @@ class FakeTenant:
         return None
 
     def set_value(self, doctype, name, values):
-        if doctype != "Reseller Customer Link":
+        if doctype != "PLT Reseller Customer Link":
             raise AssertionError(doctype)
         customer = name.removeprefix("link-")
         self.reseller_links[customer].update(values)
@@ -730,7 +730,7 @@ class PanelRoleAccountsTest(unittest.TestCase):
         tenant = FakeTenant(ALL_ROLES, ALL_PROFILES, link_type=False)
         with self.assertRaises(SystemExit) as stopped:
             self.run_script(tenant, self.accounts(), sample_links())
-        self.assertIn("Reseller Customer Link", str(stopped.exception.code))
+        self.assertIn("PLT Reseller Customer Link", str(stopped.exception.code))
         self.assertEqual(tenant.saves, [])
 
     def test_each_reseller_gets_only_its_own_sample_customer(self):

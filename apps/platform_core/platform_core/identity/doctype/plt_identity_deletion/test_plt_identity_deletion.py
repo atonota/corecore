@@ -1,9 +1,9 @@
-"""`Platform Identity Deletion` record tests (M-5, docs/sozlesmeler.md section 7, rule 2)."""
+"""`PLT Identity Deletion` record tests (M-5, docs/sozlesmeler.md section 7, rule 2)."""
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
-DELETION = "Platform Identity Deletion"
+DELETION = "PLT Identity Deletion"
 DIGEST = "a" * 64
 
 

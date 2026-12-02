@@ -1599,7 +1599,7 @@ paths:
            It deletes the identity link, so the raw `sub` value is gone.
            It sets the record state to “Anonymized”.
 
-        The deletion record is the “Platform Identity Deletion” DocType. It does not keep the raw identity.
+        The deletion record is the “PLT Identity Deletion” DocType. It does not keep the raw identity.
         It keeps the HMAC-SHA256 digest of the `(issuer, subject)` pair. The key is the `kimlik_deletion_hmac_key` site setting.
         `provision`, `set_enabled` and `change_email` check this record before changing data and take the same row locks.
         A deleted identity gets 410 `IdentityDeleted` there. It cannot be provisioned, enabled or renamed again.
@@ -3632,7 +3632,7 @@ components:
         status:
           type: string
           const: Anonymized
-          description: The state of the “Platform Identity Deletion” record. The response comes only after step 2.
+          description: The state of the “PLT Identity Deletion” record. The response comes only after step 2.
         anonymized:
           type: boolean
           const: true
