@@ -456,7 +456,9 @@ class KeycloakAdmin:
         """
         existing = self.find_user_by_email(email)
         subject = str(existing["id"]) if existing else None
-        shown = subject or "(new user)"
+        # AJA-6408: the preview goes back to the caller. It never names the Keycloak id. The plan
+        # still tells a new user (create step) from an existing one, so the digest checks it.
+        shown = "(existing user)" if subject else "(new user)"
         plan: list[Preview] = []
         if subject is None:
             plan.append(self.create_user(email, first_name, last_name, dry_run=True).preview)
