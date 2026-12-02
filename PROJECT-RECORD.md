@@ -71,7 +71,7 @@ Ortam komutları Pane'in verdiği `PANE_PORT` değerini kullanır.
 | Python kod ve biçim denetimi | `backend/dev/bin/ruff` | Depo kökü |
 | Modül sınırları | `backend/dev/bin/module-boundaries` | Depo kökü |
 | Ortam betiklerinin Python testleri | `python3 -m unittest discover -s backend/dev/tests` | Depo kökü |
-| Atonota giriş teması | Komut ve dosya listesi `backend/identity/keycloak/themes/atonota/README.md` dosyasındadır. Her sayfaya yüklenen stil ve betik ile ileti dosyalarının yolu da oradadır. | Depo kökü |
+| Atonota giriş teması | Komut ve dosya listesi `backend/identity/keycloak/themes/identity/README.md` dosyasındadır. Her sayfaya yüklenen stil ve betik ile ileti dosyalarının yolu da oradadır. | Depo kökü |
 
 ## Proje sahibinin kararları
 
@@ -696,7 +696,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu yüzden testler `theme-test-features` adlı ikinci bir realm kurar. Kaynak asıl realm dosyasıdır. Ek ayarlar `theme-features.json` dosyasındadır.
   - Yazarak aranan seçim alanı da bu realm'dedir. Alan 12 seçenekli bir kullanıcı profili alanıdır.
   - Tema betiği bir durumda odağı taşır. Konsol, seçim alanında seçilen seçenekten sonra odağı sayfa gövdesine düşürür. Betik odağı alana geri verir.
-  - Ayrıntı [tema belgesindedir](identity/keycloak/themes/atonota/README.md).
+  - Ayrıntı [tema belgesindedir](identity/keycloak/themes/identity/README.md).
   - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 numarası burada başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
   - O-63 ile O-74 arasındaki numaralar `main` dalında başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
 

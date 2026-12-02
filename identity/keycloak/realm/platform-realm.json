@@ -15,10 +15,10 @@
     "en"
   ],
   "defaultLocale": "en",
-  "loginTheme": "atonota",
-  "accountTheme": "atonota",
+  "loginTheme": "identity",
+  "accountTheme": "identity",
   "adminTheme": "keycloak.v2",
-  "emailTheme": "atonota",
+  "emailTheme": "identity",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
