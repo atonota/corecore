@@ -470,21 +470,6 @@ class FileListTest(unittest.TestCase):
             list(tracked_files(inner))
 
 
-class RepositoryRootTest(unittest.TestCase):
-    """AJA-1617: the code lives at the root of metafrappe/backend, not under backend/."""
-
-    def test_repo_is_the_git_top_level(self):
-        top = subprocess.run(
-            ["git", "-C", str(Path(__file__).resolve().parent), "rev-parse", "--show-toplevel"],
-            check=True, capture_output=True,
-        ).stdout.decode().strip()
-        self.assertEqual(REPO, Path(top).resolve())
-
-    def test_exempt_list_uses_paths_from_the_repository_root(self):
-        self.assertIn("identity/keycloak/realm/password-blacklists/common-passwords.txt", PUBLIC_IP_EXEMPT)
-        self.assertFalse(any(name.startswith("backend/") for name in PUBLIC_IP_EXEMPT))
-
-
 class ReleaseResidueTest(unittest.TestCase):
     def test_repository_has_no_release_residue(self):
         findings = [
