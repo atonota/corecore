@@ -876,9 +876,10 @@ paths:
         record with its name and its editor. On a governed document type the list room is open
         only to a user whose read rules cover every record (scope `all`, no filter). Other users
         get 403. Their list does not refresh by itself. The endpoint does not change any record.
-      security:
-        - {}
-        - frappeSession: []
+
+        Frappe's own endpoint lets a guest in, so this one does too. The check inside refuses a
+        guest: Frappe's room check returns 403 without a session.
+      security: []
       parameters:
         - name: doctype
           in: query
