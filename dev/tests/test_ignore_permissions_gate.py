@@ -830,6 +830,33 @@ class DetectorTest(unittest.TestCase):
         self.assertEqual(scan_source(stale), [(7, "missing-finally")])
         self.assertEqual(scan_source(fresh), [])
 
+    @unittest.skipUnless(hasattr(ast, "Match"), "match needs Python 3.10")
+    def test_guard_of_a_later_case_does_not_reach_an_earlier_case(self):
+        # Python stops at the first case that matches, so a later guard never runs before it.
+        body = (
+            "        try:\n"
+            "            doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "            doc.save()\n"
+            "        finally:\n"
+            "            doc.flags.ignore_permissions = previous\n"
+        )
+        earlier = (
+            "previous = doc.flags.ignore_permissions\n"
+            "match command:\n"
+            f"    case _ if allow:\n{body}"
+            "    case _ if (previous := True):\n"
+            "        pass\n"
+        )
+        later = (
+            "previous = doc.flags.ignore_permissions\n"
+            "match command:\n"
+            "    case _ if (previous := True) and allow:\n"
+            "        pass\n"
+            f"    case _:\n{body}"
+        )
+        self.assertEqual(scan_source(earlier), [])
+        self.assertEqual(scan_source(later), [(7, "missing-finally")])
+
     def test_overwrite_in_a_branch_that_can_follow_the_enable_is_caught(self):
         source = (
             "previous = doc.flags.ignore_permissions\n"
