@@ -22,6 +22,8 @@ Kopyalar bu klasörden eşitlenir. Kopyada yapılan değişiklik asıl kural say
 3. [headless-frontend-standartlari.md](headless-frontend-standartlari.md) Frappe'nin dışında çalışan ekran uygulaması içindir.
 4. [mobile.md](mobile.md) telefon uygulaması içindir. Uygulama PWA ya da Capacitor paketidir.
 5. [naming_rules_report.md](naming_rules_report.md) koddaki adların nasıl seçileceğini anlatır. Bütün kod adları İngilizce olur.
+6. [radius.md](radius.md) köşe yuvarlaklığı içindir. Dosya müşterinin yönergesidir. Dosyanın başında bir odak istisnası notu var.
+7. [frappe-guvenlik-onlemleri.md](frappe-guvenlik-onlemleri.md) müşterinin güvenlik önerilerini içerir. Belge her gece güvenlik testi önerir. Bu depoda zamanlanmış iş kurulmaz. Taramayı bir kişi elle başlatır. Kural kök klasördeki `AGENTS.md` dosyasının "Zamanlanmış iş yasağı" bölümündedir.
 
 ## Karar dosyaları
 
@@ -38,6 +40,13 @@ Bu belgeler işin her adımında kurallara nasıl uyulacağını anlatır. Belge
 3. [review-template.md](review-template.md) QA ile Committer'ın kural uyumunu nasıl inceleyeceğini anlatır.
 4. [definition-of-done.md](definition-of-done.md) bir işin ne zaman “Bitti” olacağını anlatır.
 5. [rule-change-process.md](rule-change-process.md) bir kuralın değişmesinin nasıl isteneceğini anlatır.
+
+## Araştırma belgeleri
+
+Bu belgeler kural değildir. Belgeler karar için öneri sunar.
+
+1. [gilt-kapsami.md](gilt-kapsami.md) GILT kapsamını, MVP altyapısını ve üst yapıyı anlatır.
+2. [gilt-ant-design-x-yonergesi.md](gilt-ant-design-x-yonergesi.md) çok dilli arayüz için müşterinin yönergesidir. Metin müşteriden geldiği gibi eklendi.
 
 ## Bilmeniz gerekenler
 

@@ -61,7 +61,7 @@ Bu dosyanın iki kopyası var. Biri `rules ai` klasöründe, öteki frappesetup 
 14. Düzenli silme için şimdilik cron kurulmaz.
 15. KVKK ve GDPR uyum çalışması şimdilik durdu.
 16. Backend geliştirmesi MVP seviyesinde başladı. Kod frappesetup deposundadır.
-17. Giriş Keycloak ile olur. Giriş ürününün adı AtonotA Login'dir. Giriş adresi `api.login.atonota.net` olur (Karar 42).
+17. Giriş Keycloak ile olur. Giriş ürününün adı AtonotA Login'dir. Giriş adresi `login.idpass.dev` olur (Karar 42, proje kaydı O-78).
 18. İlk turda Press de geliştirilir.
 19. Bütün uygulamalar Frappe 16 ile yazılır. Press de Frappe 16 üzerinde çalışır.
 20. Her şey yapay zekâyla yönetilebilir olur. Katman model sağlayıcısından bağımsızdır.
@@ -70,7 +70,9 @@ Bu dosyanın iki kopyası var. Biri `rules ai` klasöründe, öteki frappesetup 
 23. Bütün kod adları İngilizce ve ASCII olur. Eski adlar da kurallara göre güncellenir (Karar 40).
 24. Kural dosyasının sınırı varsayılan olarak 36.000 bayttır. Özel durumda en çok 39.000 bayttır (Karar 41).
 25. AtonotA Login bağımsız ve ücretli bir üründür. Ürünün geliştirilmesi MVP sonrasıdır (Karar 42).
-26. Varsayılan dil İngiliz İngilizcesidir (`en-GB`). Ölçü birimi kullanıcının ülkesine göre seçilir (Karar 44).
+26. Ürün kodu marka adını ve alan adını bilmez. Görünen marka değerleri marka klasöründen gelir (Karar 43).
+27. Varsayılan dil İngiliz İngilizcesidir (`en-GB`). Ölçü birimi kullanıcının ülkesine göre seçilir (Karar 44).
+28. GILT altyapısı onaylandı. Arayüz birden çok dili destekleyecek (Karar 45).
 
 ## 20 Kasım 2026 Cuma günü
 
@@ -702,7 +704,7 @@ Sonuç şudur:
 - Kimlik markası Atonota'dır. Düğme metni “Atonota ile oturum aç” olur. Karar 42 bu adı “AtonotA Login” yaptı.
 - Claude adı alan adından türetti. Proje sahibi adın yazımını ayrıca onaylamadı.
 - Keycloak atonota.net alan adında, platformdan ayrı durur.
-- Tam sunucu adı Karar 42 ile kapandı. Ad `api.login.atonota.net` oldu.
+- Tam sunucu adı Karar 42 ile kapandı. Proje kaydındaki O-78 kararı adı `login.idpass.dev` yaptı.
 - Marka adı ve alan adı koda sabit yazılmaz. İkisi de ayardan gelir.
 
 ### Karar 34. Backend'in seviyesi, yeri ve kapsamı belirlendi
@@ -783,7 +785,7 @@ Sonuç şudur. Claude açık kararları kapattı. Kararların tam listesi `backe
 
 | Konu | Karar |
 |---|---|
-| Keycloak'ın sunucu adı | `api.login.atonota.net`. Bu ad Karar 42'den gelir. |
+| Keycloak'ın sunucu adı | `login.idpass.dev`. Bu ad proje kaydındaki O-78 kararından gelir. |
 | Giriş teması | Keycloak'ın kendi tema yapısı. Keycloakify sonra yeniden değerlendirilir. |
 | Sihirli bağlantı ve Apple ile giriş | MVP'ye girer. Eklentinin lisansı Apache-2.0 ya da MIT olur. |
 | `press_tr` lisansı | AGPL-3.0. Press AGPL-3.0'dır. Hukuk görüşü alınmadı. |
@@ -888,12 +890,12 @@ Proje sahibi giriş ürününün kararlarını verdi. Kararlar kesindir. Sonuç 
 - Ürünün bir tanıtım sayfası olur. Sayfa ürünün değer önerilerini anlatır.
 - Ürünün kodu MIT lisanslıdır. Keycloak Apache-2.0 lisanslıdır. İki lisans karıştırılmaz.
 - Kullanıcı birçok platformla oturum açabilir. Örnekler Google, Facebook, LinkedIn ve X'tir. Platform listesi veriyle gelir.
-- Giriş adresi `api.login.atonota.net` olur.
-- Kullanıcı “Google ile oturum aç” düğmesine basarsa tarayıcı `accounts.google.com` adresine gider. Sonra tarayıcı `api.login.atonota.net` adresine döner.
+- Giriş adresi `login.idpass.dev` olur. Bu adres proje kaydındaki O-78 kararından gelir.
+- Kullanıcı “Google ile oturum aç” düğmesine basarsa tarayıcı `accounts.google.com` adresine gider. Sonra tarayıcı `login.idpass.dev` adresine döner.
 
 Proje sahibi backend kararlarını orkestratöre bıraktı. Orkestratör şunlara karar verdi:
 
-- alpha, beta ve rc ortamlarında adres `api.login.<ortam>.atonota.net` olur.
+- alpha, beta ve rc ortamlarında adres `login.<ortam>.idpass.dev` olur (O-78).
 - Eski `id.atonota.net` adı kalkar. Ürün canlıda olmadığı için yönlendirme gerekmez.
 - MVP'de realm adı, istemci kimlikleri ve tema klasörü değişmez. Yalnız görünen ad “AtonotA Login” olur.
 - Ürünün geliştirilmesi MVP sonrasıdır. MVP'de yalnız bu kararla çelişen yerler düzeltilir.
@@ -904,7 +906,26 @@ Sitedeki karşılığı şudur:
 - Sitedeki karar kaydı K-61'dir.
 - Ürünün fazı P7'dir. Gereksinimler G-157 ile başlar.
 
-### Karar 43. GILT kuralları onaylandı
+## 27 Kasım 2026 Cuma günü
+
+### Karar 44. Varsayılan dil İngiliz İngilizcesi olacak
+
+Proje sahibi dil kararını 27 Kasım 2026 Cuma günü verdi.
+Kararın kaydı AJA-1407 işindedir.
+
+Karar şu beş kuralı içerir:
+
+1. Varsayılan dil İngiliz İngilizcesidir (`en-GB`).
+2. Bütün içerik önce İngiliz İngilizcesiyle yazılır. Türkçe ve diğer diller kullanıcının tercihiyle sunulur.
+3. Bütün kod İngilizce yazılır. Karar 40 bu kuralı zaten belirler.
+4. Ölçü birimi kullanıcının ülkesine göre seçilir. Uzunluk için metre ya da inç kullanılır. Ağırlık için kilogram ya da libre kullanılır.
+5. GILT altyapısı MVP'de tamamlanır. MVP, ürünün ilk kullanılabilir sürümüdür. Mimar, üst yapının kapsamını AJA-1408 işinde araştırır.
+
+Bu karar, Karar 45'teki varsayılan dili İngilizce yapmayı erteleme hükmünü kaldırır.
+Karar 45'in GILT altyapısına ilişkin onayı geçerlidir.
+Bu karar üst yapının kapsamını belirlemez.
+
+### Karar 45. GILT kuralları onaylandı
 
 Proje sahibi GILT kuralını 27 Kasım 2026 Cuma günü onayladı.
 GILT, arayüzün birden çok dili desteklemesi için gereken hazırlıkları kapsar.
@@ -925,22 +946,19 @@ Metin çevirisi ve varsayılan dili İngilizce yapma işi sonraya kalır.
 Karar 44, varsayılan dili İngilizce yapma işinin ertelenmesi hükmünü kaldırdı.
 Kaynak dil ve kullanıcı tercihi için Karar 44 geçerlidir.
 
-### Karar 44. Varsayılan dil İngiliz İngilizcesi olacak
+## 30 Kasım 2026 Pazartesi günü
 
-Proje sahibi dil kararını 27 Kasım 2026 Cuma günü verdi.
-Kararın kaydı AJA-1407 işindedir.
+### Karar 43. Ürün kodu marka adına ve alan adına bağlı olmayacak
 
-Karar şu beş kuralı içerir:
+Proje sahibi ilkeyi verdi. Karar AJA-4586 işinde yazıldı. Sonuç şudur:
 
-1. Varsayılan dil İngiliz İngilizcesidir (`en-GB`).
-2. Bütün içerik önce İngiliz İngilizcesiyle yazılır. Türkçe ve diğer diller kullanıcının tercihiyle sunulur.
-3. Bütün kod İngilizce yazılır. Karar 40 bu kuralı zaten belirler.
-4. Ölçü birimi kullanıcının ülkesine göre seçilir. Uzunluk için metre ya da inç kullanılır. Ağırlık için kilogram ya da libre kullanılır.
-5. GILT altyapısı MVP'de tamamlanır. MVP, ürünün ilk kullanılabilir sürümüdür. Mimar, üst yapının kapsamını AJA-1408 işinde araştırır.
+- Ürün kodu hiçbir marka adını ve alan adını bilmez.
+- Görünen her marka değeri marka klasöründen gelir.
+- Teknik adlar işi anlatır ve marka taşımaz.
+- Başka marka kurmak için yalnız marka klasörü ve ortam ayarları değişir.
+- İlke yeni kod için bugün geçerlidir.
 
-Bu karar, Karar 43'teki varsayılan dili İngilizce yapmayı erteleme hükmünü kaldırır.
-Karar 43'ün GILT altyapısına ilişkin onayı geçerlidir.
-Bu karar üst yapının kapsamını belirlemez.
+Tam karar `docs/decisions/0024-brand-independence.md` dosyasındadır.
 
 ## Modellerin kararları
 

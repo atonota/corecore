@@ -6,7 +6,8 @@ from typing import Literal, NotRequired, TypedDict
 
 import frappe
 
-from platform_core.model_gateway import api, connections, gateway, maintenance, policy
+from platform_core.identity import step_up
+from platform_core.model_gateway import api, connections, gateway, maintenance, policy, usage
 
 
 class CompletionMessage(TypedDict):
@@ -161,6 +162,15 @@ def _respond(call, *args, allow_api_key=False):
 		return {"error": failure.code, "fields": fields} if fields else {"error": failure.code}
 
 
+@frappe.whitelist(methods=["POST"])
+def usage_summary() -> usage.UsageSummary | ErrorResponse:
+	"""Read this tenant's monthly usage by user, account and currency."""
+	frappe.only_for(sorted(policy.MANAGERS))
+	if not frappe.has_permission("PLT AI Usage Log", "read"):
+		frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+	return _respond(usage.summary)
+
+
 # Defer annotations so Frappe leaves JSON values to the gateway's strict validators.
 # Eager validation could coerce malformed input or change the HTTP error response.
 # Access to a route is checked by gateway.complete and policy.require_route.
@@ -200,12 +210,14 @@ def reconcile_stale_pending() -> ReconciledPending | ErrorResponse:
 @frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def purge_usage(dry_run: bool = True, preview_token: str | None = None) -> PurgedUsage | ErrorResponse:
 	"""Preview or delete closed usage records beyond the fixed 365-day retention window."""
+	step_up.require("platform_core.api.model.purge_usage")
 	return _respond(maintenance.purge_usage, dry_run, preview_token)
 
 
 @frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def clear_api_credential(api: str) -> ClearedCredential | ErrorResponse:
 	"""Remove the credential of a disabled API connection."""
+	step_up.require("platform_core.api.model.clear_api_credential")
 	return _respond(maintenance.clear_api_credential, api)
 
 
@@ -224,6 +236,7 @@ def save_connection(
 	account_name: str | None = None,
 ) -> SavedConnection | ErrorResponse:
 	"""Save a new API connection from a provider definition. Secrets are stored encrypted."""
+	step_up.require("platform_core.api.model.save_connection")
 	return _respond(connections.save_connection, provider, api_name, fields, account, account_name)
 
 

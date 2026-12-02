@@ -21,6 +21,6 @@ Giriş teması Keycloak'ın `keycloak.v2` temasından türer. Tema şablonların
 
 | Parça | Lisans | Nerede durur |
 | --- | --- | --- |
-| Outfit yazı tipi | SIL OFL 1.1 | `apps/platform_core/platform_core/public/identity/fonts/` |
+| Outfit yazı tipi | SIL OFL 1.1 | `apps/platform_core/platform_core/public/panel/fonts/` |
 
 Lisans seçimi ve gerekçe `docs/decisions/0003-keycloak-extensions.md` notundadır.

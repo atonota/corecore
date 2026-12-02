@@ -85,6 +85,9 @@ ENV_SECRET = re.compile(
     re.IGNORECASE,
 )
 PLACEHOLDER = re.compile(r"(?i)^(?:|<[^>]*>?.*|\$\{?\w+\}?|/[\w./<>-]*)$|example|sahte|degistir|change|fake|dummy")
+# G-112: a complete sops value holds only ciphertext. A broken or partial value still counts.
+SOPS_B64 = r"[A-Za-z0-9+/]+={0,2}"
+SOPS_VALUE = re.compile(rf"^ENC\[AES256_GCM,data:{SOPS_B64},iv:{SOPS_B64},tag:{SOPS_B64},type:str\]$")
 # AJA-1074: JSON and YAML files, also their .example copies.
 STRUCTURED_FILE = re.compile(r"(?:^|/)[^/]+\.(?:json|ya?ml)(?:\.example)?$")
 # A quoted "name": "value" pair anywhere on a line, also inside a one-line object.
@@ -128,7 +131,7 @@ def env_secret(name, line):
     if not match:
         return False
     value = match.group(2).strip().strip("\"'")
-    return not PLACEHOLDER.search(value)
+    return not (PLACEHOLDER.search(value) or SOPS_VALUE.fullmatch(value))
 
 
 def field_words(name):
@@ -306,6 +309,15 @@ class ScannerSelfTest(unittest.TestCase):
             {kind for kind, _ in scan_text("dev/.env.example", "API_TOKEN=" + "Gercek" + "Deger42")},
             {"env-secret"},
         )
+
+    def test_sops_encrypted_env_value_is_not_a_secret(self):
+        """A sops value holds only ciphertext (G-112). A plain value in the same file still fails."""
+        sealed = "ENC[AES256_GCM,data:" + "QWJj" * 4 + ",iv:" + "SXZ2" * 3 + ",tag:" + "VGFn" * 3 + ",type:str]"
+        name = "deploy/secrets/sample.sops.env"
+        self.assertEqual(scan_text(name, "SMTP_PASSWORD=" + sealed), [])
+        self.assertEqual({kind for kind, _ in scan_text(name, "SMTP_PASSWORD=" + "Gercek" + "Deger42")}, {"env-secret"})
+        broken = "ENC[AES256_GCM,data:" + "Gercek" + "Deger42"
+        self.assertEqual({kind for kind, _ in scan_text(name, "SMTP_PASSWORD=" + broken)}, {"env-secret"})
 
     def test_new_rules_pass_on_reserved_and_placeholder_values(self):
         clean = (
