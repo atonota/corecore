@@ -59,11 +59,22 @@ class Decisions20261202Tests(unittest.TestCase):
         self.assertIn("Press yalnız `ATONOTA_PRESS_ENABLED=1` olan ortamda açılır.", section)
         self.assertIn("Bir ortamda Press açılırsa Press sürüm paketindeki imajdan açılır.", section)
 
-    def test_single_server_is_only_for_mvp_tests(self):
+    def test_current_servers_follow_the_inventory(self):
+        # AJA-6435: the inventory shows four Press servers, not one MVP server.
         section = today_section()
         self.assertIn("### Fark 2", section)
-        self.assertIn("Bu sunucu yalnız MVP testleri içindir.", section)
+        for server in ("`press-app`", "`press-db`", "`press-panel`", "`press-proxy`"):
+            self.assertIn(server, section)
+        self.assertNotIn("Bu sunucu yalnız MVP testleri içindir.", section)
+        self.assertNotIn("Press ve Jenkins bugün aynı sunucudadır. Bu durum", section)
+        self.assertIn("Hiçbir ortam bugünkü dört sunucuya kurulmaz.", section)
         self.assertIn("Dört sunuculu yerleşim MVP bitince geçerli olur.", section)
+
+    def test_open_server_questions_are_unknown(self):
+        # AJA-6435: the MVP server and the Jenkins machine are not confirmed.
+        section = today_section()
+        self.assertRegex(section, r"Yalnız MVP testleri için alınan sunucu.*\| bilinmiyor")
+        self.assertRegex(section, r"Jenkins hangi makinede çalışıyor \| bilinmiyor")
 
     def test_jenkins_jobs_read_from_this_repository(self):
         section = today_section()
