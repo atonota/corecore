@@ -4792,5 +4792,32 @@
     "reason": "The guard test runs Git in a temporary repository with separate arguments and no shell.",
     "owner": "name-guard",
     "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_monitoring_rules.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run promtool when it is installed.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_monitoring_rules.py",
+    "code": "promtool = subprocess.run(",
+    "statementSha256": "8c0355459433933bc019767ad77ad77ab1affc0b328742a2990b0aacee576247",
+    "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/tests/test_monitoring_rules.py",
+    "code": "promtool = subprocess.run(",
+    "statementSha256": "8c0355459433933bc019767ad77ad77ab1affc0b328742a2990b0aacee576247",
+    "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
   }
 ]
