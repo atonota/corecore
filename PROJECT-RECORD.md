@@ -659,11 +659,11 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Her kiracı ayrı bir Frappe sitesidir. Redis anahtarlarının başında site adı vardır. Bu yüzden bir sitenin kaydı öteki siteye açılmaz.
   - Çıkışta iki kayıt daha silinir. Birincisi oturumun etkinlik anahtarıdır: `kimlik_activity:sid:<sid>`.
   - İkincisi kullanıcının başlangıç verisi önbelleğidir. Sunucu `v2` ön ekli kayıt yazar. Çıkışta sunucu kullanıcının `v1` ve `v2` kayıtlarını siler.
-  - Sunucu çıkışta önce kullanıcının panel sürümünü değiştirir. Sonra panel kayıtlarını siler.
-  - Sunucu panel sürümünü kayıtların dışında 600 saniye saklar.
-  - Başlangıç isteği hazırlığa girmeden sürümü okur. İstek, okuduğu sürümü kayıt anahtarına ekler.
-  - İstek, kaydı yazdıktan sonra sürümü Redis'ten yeniden okur. İstek yerel kopyayı kullanmaz.
-  - Sürüm değişmişse veya silinmişse istek yazdığı kaydı siler. Bu çözüm AJA-3697 kararını uygular.
+  - Sunucu her kullanıcı için ayrı bir panel sürümü tutar. Sürüm anahtarı 600 saniye sonra silinir.
+  - Çıkış işlevi önce panel sürümünü değiştirir. Sonra kullanıcının panel kayıtlarını siler.
+  - Panel isteği, hazırlıktan önce sürümü okur. Sunucu yanıtı bu sürümü içeren anahtara yazar.
+  - Sunucu yazımdan sonra sürümü Redis'ten tekrar okur. Yerel kopyayı kullanmaz.
+  - Sürüm değişmişse veya silinmişse sunucu yazdığı kaydı siler. Bu davranış AJA-3697 kararını uygular.
   - Kullanıcının etkinlik anahtarı silinmez: `kimlik_activity:user:<kullanıcı>`. Kullanıcının başka cihazdaki oturumu bu anahtarı okur.
   - Silme işini tek bir işlev yapar: `session_policy.forget_session`. İşlevi beş yol çağırır.
   - Birinci yol kullanıcının kendi çıkışıdır: `sign_out.logout_current_session`.
@@ -676,6 +676,8 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Kiracı değişiminde arayüz eski sitenin `logout` ucunu çağırır. Sunucu aynı temizliği yapar. Arayüz adımları kapsam dışıdır: atonota-web.
   - Çağrı gitmezse kayıtlar kendi sürelerinde düşer. Oturum 1 saat boşta kalınca kapanır (O-25). Başlangıç verisi 60 saniye sonra düşer.
   - Önce oturum silinir, sonra önbellek temizlenir. Önbellek temizliği hata verirse sunucu hatayı günlüğe yazar. Oturum yine kapanır. Kayıtlar kendi sürelerinde düşer.
+  - Çıkış, panel sürümünü değiştirir ve panel kayıtlarını siler. Sürüm yoksa panel isteği yalnız boş anahtara yeni sürüm yazar.
+  - Başka bir işlem önce sürüm yazarsa panel isteği yanıtı önbelleğe yazmaz. Panel, önbelleğe yazdıktan sonra sürümü yeniden okur. Sürüm değişmişse veya silinmişse panel yazdığı kaydı siler.
   - Testler `identity/tests/test_session_cleanup.py` dosyasındadır. Gerçek iki siteli deneme [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
 
 - **O-74. AJA-84 kullanım ve kredi kapsamı.** Karar 23 Kasım 2026 Pazartesi günü yazıldı.

@@ -166,13 +166,13 @@ class TestSessionLocale(IntegrationTestCase):
 		self.assertEqual(germany["locale"]["transaction_currency"], "EUR")
 		self.assertNotEqual(turkey["meta_hash"], germany["meta_hash"])
 
-		version, generation, roles = "1", "initial", ["System Manager"]
+		version, roles = "1", ["System Manager"]
 		base = {**turkey["locale"]}
 		keys = {
-			_bootstrap_cache_key(version, generation, "en", roles, base),
-			_bootstrap_cache_key(version, generation, "en", roles, {**base, "language_tag": "de-DE"}),
-			_bootstrap_cache_key(version, generation, "en", roles, {**base, "selected_market": "DE"}),
-			_bootstrap_cache_key(version, generation, "en", roles, {**base, "transaction_currency": "EUR"}),
+			_bootstrap_cache_key(version, "en", roles, base),
+			_bootstrap_cache_key(version, "en", roles, {**base, "language_tag": "de-DE"}),
+			_bootstrap_cache_key(version, "en", roles, {**base, "selected_market": "DE"}),
+			_bootstrap_cache_key(version, "en", roles, {**base, "transaction_currency": "EUR"}),
 		}
 		self.assertEqual(len(keys), 4)
 

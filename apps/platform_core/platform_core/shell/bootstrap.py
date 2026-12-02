@@ -12,9 +12,9 @@ from frappe.utils import cint, get_system_timezone
 
 from platform_core.shell.cache import (
 	BOOTSTRAP_KEY_PREFIX,
-	bump_bootstrap_generation,
+	bootstrap_generation,
+	initialize_bootstrap_generation,
 	permission_version,
-	read_bootstrap_generation,
 )
 from platform_core.shell.serialization import digest
 from platform_core.shell.session_locale import get_locale
@@ -100,13 +100,16 @@ def get_bootstrap(user: str) -> dict:
 		frappe.throw(
 			frappe._("Log in to access this resource.", context="shell.session"), frappe.PermissionError
 		)
-	generation = read_bootstrap_generation(user) or bump_bootstrap_generation(user)
+	generation = bootstrap_generation(user) or initialize_bootstrap_generation(user)
 	version = permission_version()
 	language = frappe.local.lang or frappe.get_cached_value("User", user, "language") or "en"
 	roles = sorted(frappe.get_roles(user))
 	# Language, market and currency are part of the key: two markets never share one response.
 	locale = get_locale(user)
-	key = _bootstrap_cache_key(version, generation, language, roles, locale)
+	# Another worker owns the generation. This request must not publish under it.
+	if generation is None:
+		return _build_bootstrap(user, version, language, roles, locale)
+	key = f"{_bootstrap_cache_key(version, language, roles, locale)}:{generation}"
 	cached = frappe.cache.get_value(key, user=user, expires=True)
 	if cached is not None:
 		return cached
@@ -115,13 +118,13 @@ def get_bootstrap(user: str) -> dict:
 	# A concurrent permission commit can retire this generation while the build runs.
 	# Store only under the generation read before the build, never under the new one.
 	frappe.cache.set_value(key, payload, user=user, expires_in_sec=BOOTSTRAP_CACHE_SECONDS)
-	# Logout may have swept the old keys before this request finished writing.
-	if read_bootstrap_generation(user) != generation:
+	# Logout advances the generation before deleting keys. Remove our write if it missed that sweep.
+	if bootstrap_generation(user) != generation:
 		frappe.cache.delete_value(key, user=user)
 	return payload
 
 
-def _bootstrap_cache_key(version: str, generation: str, language: str, roles: list[str], locale: dict) -> str:
+def _bootstrap_cache_key(version: str, language: str, roles: list[str], locale: dict) -> str:
 	scope = digest(
 		[
 			language,
@@ -131,7 +134,7 @@ def _bootstrap_cache_key(version: str, generation: str, language: str, roles: li
 			frappe.conf.get("shell_navigation_hosts"),
 		]
 	)
-	return f"{BOOTSTRAP_KEY_PREFIX}{version}:{generation}:{scope}"
+	return f"{BOOTSTRAP_KEY_PREFIX}{version}:{scope}"
 
 
 def _build_bootstrap(user: str, version: str, language: str, roles: list[str], locale: dict) -> dict:
