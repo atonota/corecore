@@ -1,4 +1,4 @@
-# Backend CI: runs the eight backend gates on every pull request and on every push to main.
+# Backend CI: runs the nine backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
@@ -8,15 +8,18 @@
 #   5. naming             dev/naming/tests and check_names.py against the reviewed baseline
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
-#   8. contract           press-ai check-contract and the OpenAPI tests that need no Frappe bench
+#   8. contract           press-ai check-contract, the OpenAPI tests and the customization schema tests
+#                         that need no Frappe bench
+#   9. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
 #
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
 #
-# Temporary Path 1 (AJA-2624): four gates whose prerequisite code is not on main yet skip only
-# while their prerequisite is absent, print a CI notice with their tracking issue (AJA-2619,
-# AJA-2620, AJA-2622, AJA-2623), and automatically become mandatory as soon as the prerequisite
-# PR merges. deploy-tests (AJA-2621) always runs since PR #31 merged.
+# Temporary Path 1 (AJA-2624): two gates whose prerequisite code is not on main yet skip only
+# while their prerequisite is absent, print a CI notice with their tracking issue (AJA-2622,
+# AJA-2623), and automatically become mandatory as soon as the prerequisite PR merges.
+# deploy-tests (AJA-2621) always runs since PR #31 merged. dev-tests (AJA-2620) always runs since
+# PR #9 and PR #31 merged. security always runs since PR #9 merged.
 #
 # ProPR waits for the check named "build-and-test". The name must not change. The job runs with
 # "if: always()", so a failed, cancelled or skipped gate cannot count as green.
@@ -61,22 +64,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check security gate prerequisites
-        id: prerequisites
-        run: |
-          if grep -Fq 'backend/dev/security/' dev/bin/security-audit || grep -Fq 'backend/dev/security' dev/security/scans.py; then
-            echo '::notice::Skipping security gate until PR #9 removes the legacy backend/ path prefix (tracking: AJA-2619).'
-            echo 'ready=false' >> "$GITHUB_OUTPUT"
-          else
-            echo 'ready=true' >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: |
             3.12
             3.14
       - name: Prepare offline security tools
-        if: steps.prerequisites.outputs.ready == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -92,12 +85,10 @@ jobs:
           docker pull "ghcr.io/gitleaks/gitleaks:v${GITLEAKS_VERSION}@${GITLEAKS_DIGEST}"
           dev/security/osv-setup --if-stale
       - name: Security audit
-        if: steps.prerequisites.outputs.ready == 'true'
         env:
           UV_OFFLINE: '1'
         run: dev/bin/security-audit
       - name: Security tool tests
-        if: steps.prerequisites.outputs.ready == 'true'
         run: python3.12 -B -m unittest discover -s dev/security
 
   ai-readiness:
@@ -140,45 +131,7 @@ jobs:
         # test_e2e_stack.py uses this context name on Linux too.
         run: docker context create colima-factory --docker host=unix:///var/run/docker.sock
       - name: Development tests
-        run: |
-          e2e_ready=true
-          if [ ! -f .gitignore ] \
-            || ! git check-ignore -q --no-index -- e2e/.env \
-            || ! git check-ignore -q --no-index -- e2e/.env.production \
-            || ! git check-ignore -q --no-index -- e2e/.fs-stack-env.0123456789abcdef.tmp \
-            || grep -Fq 'backend/e2e/stack' dev/tests/test_e2e_stack.py \
-            || grep -Fq 'REPOSITORY = Path(__file__).resolve().parents[2]' e2e/stack; then
-            e2e_ready=false
-          fi
-
-          residue_ready=true
-          if grep -Fq 'REPO = Path(__file__).resolve().parents[3]' dev/tests/test_release_residue.py; then
-            residue_ready=false
-          fi
-
-          if [ "$e2e_ready" = true ] && [ "$residue_ready" = true ]; then
-            python3.14 -B -m unittest discover -s dev/tests
-          else
-            skipped=()
-            if [ "$e2e_ready" = false ]; then
-              skipped+=(dev/tests/test_e2e_stack.py)
-            fi
-            if [ "$residue_ready" = false ]; then
-              skipped+=(dev/tests/test_release_residue.py)
-            fi
-            echo "::notice::Skipping prerequisite-blocked dev-tests (${skipped[*]}) until PR #9 and PR #14/PR #31 land; running all other dev/tests (tracking: AJA-2620)."
-            selected=()
-            for test_file in dev/tests/test_*.py; do
-              if [ "$e2e_ready" = false ] && [ "$test_file" = dev/tests/test_e2e_stack.py ]; then
-                continue
-              fi
-              if [ "$residue_ready" = false ] && [ "$test_file" = dev/tests/test_release_residue.py ]; then
-                continue
-              fi
-              selected+=("$test_file")
-            done
-            python3.14 -B -m unittest "${selected[@]}"
-          fi
+        run: python3.14 -B -m unittest discover -s dev/tests
 
   # check_names.py still reports 1585 old findings (AJA-1588). dev/naming/baseline.json lists the
   # reviewed old findings. The gate fails for a finding that is not in that list. It also fails if
@@ -255,6 +208,10 @@ jobs:
           python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py
           python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py
           python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py
+      # dev-tests runs this file too, but its log does not name skipped tests. Verbose output here
+      # shows each schema test as "ok" after the validators above are installed (AJA-5299).
+      - name: Customization contract schema tests
+        run: python3.14 -B -m unittest discover -s dev/tests -p test_customization_contract.py -v
       - name: press-ai contract check
         run: |
           if [ ! -f tools/press-ai/server.py ]; then
@@ -262,6 +219,56 @@ jobs:
           else
             python3.14 -I tools/press-ai/server.py check-contract
           fi
+
+  # The login theme runs in its own Keycloak test image (identity/keycloak/themes/identity/test).
+  # Chromium and WebKit only. Firefox is not tested (permanent project rule).
+  theme-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # theme-dev.sh picks a Colima context by default. The runner has only the default Docker context.
+      DOCKER_CONTEXT: default
+    defaults:
+      run:
+        working-directory: identity/keycloak/themes/identity/test
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install theme test packages
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium webkit
+      - name: Start theme test environment
+        run: |
+          bin/theme-dev.sh build
+          bin/theme-dev.sh up
+      - name: Theme tests
+        env:
+          PLAYWRIGHT_HTML_REPORT: playwright-report-tests
+        run: npx --no-install playwright test layout accessibility focus --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366
+      - name: Theme screenshots
+        env:
+          VISUAL: '1'
+          PLAYWRIGHT_HTML_REPORT: playwright-report-screenshots
+        run: npx --no-install playwright test visual --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366 --output=test-results-visual
+      - name: Upload theme report and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: theme-tests
+          path: |
+            identity/keycloak/themes/identity/test/playwright-report-tests/
+            identity/keycloak/themes/identity/test/playwright-report-screenshots/
+            identity/keycloak/themes/identity/test/reference/*-320/
+            identity/keycloak/themes/identity/test/reference/*-1366/
+          retention-days: 14
+      - name: Stop theme test environment
+        if: always()
+        run: bin/theme-dev.sh down
 
   build-and-test:
     name: build-and-test
@@ -275,6 +282,7 @@ jobs:
       - deploy-tests
       - press-ai
       - contract
+      - theme-tests
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

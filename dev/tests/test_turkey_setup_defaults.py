@@ -10,7 +10,6 @@ from unittest.mock import Mock, patch
 APP = Path(__file__).resolve().parents[2] / "apps" / "platform_core"
 SYSTEM_SETTINGS = {
     "country": "Türkiye",
-    "language": "tr",
     "time_zone": "Europe/Istanbul",
     "currency": "TRY",
     "number_format": "#.###,##",
@@ -34,14 +33,21 @@ ALLOWED_EXTENSIONS = (
 )  # fmt: skip
 WHITELIST = {"allowed_file_extensions": "\n".join(ext.upper() for ext in ALLOWED_EXTENSIONS)}
 BRAND = "Atonota"
+# Decision 44 (AJA-3656): the site language stays as the site was created; the hook never writes it.
+SITE_LANGUAGE = "en-GB"
 UNTOUCHED = ("Accounts Settings", "Selling Settings", "Buying Settings")
 
 
 class TurkeySetupDefaultsTests(unittest.TestCase):
     def setUp(self):
-        self.system = {"float_precision": "3", "rounding_method": "Banker's Rounding"}
+        self.system = {
+            "float_precision": "3",
+            "rounding_method": "Banker's Rounding",
+            "language": SITE_LANGUAGE,
+        }
         self.global_defaults = {"default_currency": "USD", "default_company": "Example"}
-        self.defaults = {"currency": "USD", "lang": "en"}
+        self.defaults = {"currency": "USD", "lang": SITE_LANGUAGE}
+        self.users = {"ayse@example.com": {"language": "tr"}}
         self.currency = {"enabled": 0}
         self.documents = {
             name: Mock(get=values.get, update=values.update)
@@ -99,16 +105,19 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
             getattr(loaded, name)(*args)
 
     def assert_defaults(self):
-        self.assertEqual(self.system, SYSTEM_SETTINGS | UPLOAD_SECURITY | WHITELIST | {"app_name": BRAND})
+        self.assertEqual(self.system, self.expected_system())
         self.assertEqual(
             self.global_defaults,
             {"country": "Türkiye", "default_currency": "TRY", "default_company": "Example"},
         )
-        self.assertEqual(self.defaults, SYSTEM_SETTINGS | {"lang": "tr"})
+        self.assertEqual(self.defaults, SYSTEM_SETTINGS | {"lang": SITE_LANGUAGE})
         self.assert_erpnext_settings_untouched()
         self.assertEqual(self.currency, {"enabled": 1})
         for doc in self.documents.values():
             doc.save.assert_not_called()
+
+    def expected_system(self):
+        return SYSTEM_SETTINGS | UPLOAD_SECURITY | WHITELIST | {"app_name": BRAND, "language": SITE_LANGUAGE}
 
     def assert_erpnext_settings_untouched(self):
         # Accounts, Selling and Buying keep the ERPNext defaults.
@@ -140,7 +149,7 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
         self.system.update(SYSTEM_SETTINGS | UPLOAD_SECURITY | WHITELIST | {"app_name": BRAND})
         self.global_defaults.update(country="Türkiye", default_currency="TRY")
         self.currency["enabled"] = 1
-        self.defaults.update(SYSTEM_SETTINGS | {"currency": "USD", "lang": "tr"})
+        self.defaults.update(SYSTEM_SETTINGS | {"currency": "USD"})
         self.run_hook("after_migrate")
         self.assert_defaults()
         self.frappe.db.set_default.assert_called_once_with("currency", "TRY")
@@ -150,7 +159,7 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
     def test_migrate_on_frappe_without_erpnext(self):
         self.frappe.get_installed_apps.return_value = ["frappe", "platform_core"]
         self.run_hook("after_migrate")
-        self.assertEqual(self.system, SYSTEM_SETTINGS | UPLOAD_SECURITY | WHITELIST | {"app_name": BRAND})
+        self.assertEqual(self.system, self.expected_system())
         self.frappe.db.set_single_value.assert_called_once_with(
             "System Settings", SYSTEM_SETTINGS | UPLOAD_SECURITY | WHITELIST | {"app_name": BRAND}
         )
@@ -243,3 +252,33 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
         for ext in ("SVG", "HTML", "HTM", "JS", "EXE", "SH", "BAT", "PHP"):
             with self.subTest(ext=ext):
                 self.assertNotIn(ext, lines)
+
+    def test_new_site_keeps_en_gb_after_the_wizard(self):
+        self.run_hook("setup_wizard_complete", {"country": "Türkiye", "language": "English (United Kingdom)"})
+        self.assertEqual(self.system["language"], SITE_LANGUAGE)
+        self.assertEqual(self.defaults["lang"], SITE_LANGUAGE)
+        self.set_language.assert_not_called()
+
+    def test_migrate_keeps_site_language_and_sets_turkish_locale(self):
+        for _ in range(2):
+            self.run_hook("after_migrate")
+            self.assertEqual(self.system["language"], SITE_LANGUAGE)
+            self.assertEqual(self.defaults["lang"], SITE_LANGUAGE)
+            self.assertEqual(self.system["currency"], "TRY")
+            self.assertEqual(self.system["time_zone"], "Europe/Istanbul")
+            self.assertEqual(self.defaults["currency"], "TRY")
+            self.assertEqual(self.defaults["time_zone"], "Europe/Istanbul")
+        self.set_language.assert_not_called()
+
+    def test_hook_never_writes_a_language_field(self):
+        self.run_hook("after_migrate")
+        for call in self.frappe.db.set_single_value.call_args_list:
+            self.assertNotIn("language", call.args[1])
+        for call in self.frappe.db.set_default.call_args_list:
+            self.assertNotIn(call.args[0], {"language", "lang"})
+
+    def test_user_profile_language_is_untouched(self):
+        self.run_hook("after_migrate")
+        self.assertEqual(self.users, {"ayse@example.com": {"language": "tr"}})
+        doctypes = {call.args[0] for call in self.frappe.db.set_value.call_args_list}
+        self.assertNotIn("User", doctypes)
