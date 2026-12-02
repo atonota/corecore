@@ -102,7 +102,7 @@ class TestPersonalDataRequest(IntegrationTestCase):
 	def test_request_personal_data_creates_a_request_for_the_session_user(self):
 		response = self.send(self.login(OWNER), "POST", API, body={})
 
-		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+		self.assertEqual(response.status_code, 200)
 		message = response.json["message"]
 		self.assertEqual(set(message), {"name"})
 		self.assertEqual(self.requests_of(OWNER), [message["name"]])

@@ -50,6 +50,7 @@
       "platform_core.identity.step_up",
       "platform_core.api.auth",
       "platform_core.api.identity",
+      "platform_core.api.privacy",
       "platform_core.identity.atonota.decision_api",
       "platform_core.identity.atonota.verification_api"
     ],
@@ -100,6 +101,7 @@
     "press_tr.api.support": "press_tr.support",
     "platform_core.api.auth": "platform_core.identity",
     "platform_core.api.identity": "platform_core.identity",
+    "platform_core.api.privacy": "platform_core.identity",
     "platform_core.api.shell": "platform_core.shell",
     "platform_core.api.meta": "platform_core.shell",
     "platform_core.api.collection": "platform_core.shell",

@@ -151,6 +151,8 @@ website_user_allowed_methods = [
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",
+	# G-97 KVKK (AJA-2493): each user asks only for a copy of their own personal data.
+	"platform_core.api.privacy.request_personal_data",
 	"frappe.auth.get_logged_user",
 	"logout",
 	"frappe.desk.search.search_link",
