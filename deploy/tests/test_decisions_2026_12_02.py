@@ -33,7 +33,12 @@ class Decisions20261202Tests(unittest.TestCase):
         section = today_section()
         self.assertIn("alpha, beta, rc ve prod ortamları kurulmadı.", section)
         self.assertIn("Press, Jenkins ve GitHub birbirine bağlanmadı.", section)
-        self.assertIn("CI/CD iş akışları kurulmadı.", section)
+        self.assertIn("Jenkins'te ürünün derleme ve dağıtım işleri kurulmadı.", section)
+
+    def test_missing_pipeline_claim_does_not_cover_pull_request_checks(self):
+        section = today_section()
+        self.assertNotIn("CI/CD iş akışları kurulmadı.", section)
+        self.assertIn("Bu depoda pull request denetimleri GitHub'da koşar.", section)
 
     def test_stale_claims_are_gone(self):
         text = ENVIRONMENTS.read_text(encoding="utf-8")
@@ -46,6 +51,13 @@ class Decisions20261202Tests(unittest.TestCase):
         self.assertIn("Elle kurulan Press hiçbir ortam sayılmaz.", section)
         self.assertIn("Elle kurulan Press, Compose projesine taşınmaz.", section)
         self.assertIn("Hedef tasarım değişmez.", section)
+
+    def test_press_opens_only_where_it_is_enabled(self):
+        section = today_section()
+        self.assertNotIn("Bir ortam kurulunca o ortamın Press'i sürüm paketinden açılır.", section)
+        self.assertNotIn("Tasarımda Press her ortamın Compose projesinin içindedir.", section)
+        self.assertIn("Press yalnız `ATONOTA_PRESS_ENABLED=1` olan ortamda açılır.", section)
+        self.assertIn("Bir ortamda Press açılırsa Press sürüm paketindeki imajdan açılır.", section)
 
     def test_single_server_is_only_for_mvp_tests(self):
         section = today_section()
