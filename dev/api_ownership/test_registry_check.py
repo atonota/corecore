@@ -86,6 +86,46 @@ class ApiOwnershipCheckTest(unittest.TestCase):
         )
         self.assert_fails("demo.api.extra.added is not in the API ownership registry")
 
+    def test_endpoint_with_frappe_imported_inside_a_block_fails(self):
+        sources = {
+            "try": """
+            try:
+                import frappe
+            except ImportError:
+                frappe = None
+
+            @frappe.whitelist()
+            def added():
+                return "ok"
+            """,
+            "if": """
+            import sys
+
+            if sys:
+                import frappe as fr
+
+            @fr.whitelist()
+            def added():
+                return "ok"
+            """,
+            "try_from": """
+            try:
+                from frappe import whitelist
+            except ImportError:
+                whitelist = None
+
+            @whitelist()
+            def added():
+                return "ok"
+            """,
+        }
+        for name, source in sources.items():
+            with self.subTest(block=name):
+                self.registry([ENDPOINT])
+                self.write(f"apps/demo/demo/api/block_{name}.py", source)
+                self.assert_fails(f"demo.api.block_{name}.added is not in the API ownership registry")
+                (self.backend / f"apps/demo/demo/api/block_{name}.py").unlink()
+
     def test_record_without_endpoint_in_code_fails(self):
         self.registry([ENDPOINT, {**ENDPOINT, "endpoint": "demo.api.removed"}])
         self.assert_fails("demo.api.removed is registered but not whitelisted")
