@@ -1,6 +1,6 @@
 """Bulk jobs keep one result per row, retry only failed rows and keep one attachment per file.
 
-AJA-1752, G-125, contract `contracts/idempotency.md` ("toplu işlem"). The job key comes from the
+AJA-1752, G-125, contract `contracts/idempotency.md` (bulk action). The job key comes from the
 shared idempotency layer (AJA-1750). The layer commits after each row, so these tests commit too.
 Each test uses its own marker text and removes its rows afterwards.
 """
@@ -23,6 +23,10 @@ ROW_DOCTYPE = "PLT Bulk Job Row"
 ENDPOINT = f"{__name__}.import_notes"
 ORGANIZATION = "org-a.example.test"
 FAILING_ROWS = {"row-007", "row-042", "row-099"}
+
+
+class Interrupted(BaseException):
+	"""Stops a job half way, as a killed worker would."""
 
 
 class BulkJobCase(IntegrationTestCase):
@@ -52,7 +56,7 @@ class BulkJobCase(IntegrationTestCase):
 	def rows(self, count: int = 100) -> list[dict]:
 		return [{"row_key": f"row-{number:03d}", "text": f"line {number}"} for number in range(count)]
 
-	def process(self, row: dict):
+	def make_note(self, row: dict):
 		"""Opens one ToDo per row. A failing row fails after its insert, so the insert must be undone."""
 		self.calls.append(row["row_key"])
 		note = frappe.get_doc({"doctype": "ToDo", "description": f"{self.marker} {row['row_key']}"}).insert()
@@ -60,12 +64,18 @@ class BulkJobCase(IntegrationTestCase):
 			raise frappe.ValidationError("Test failure after the insert.")
 		return note
 
-	def start(self, rows: list[dict] | None = None, organization: str = ORGANIZATION, key: str | None = None):
+	def start(
+		self,
+		rows: list[dict] | None = None,
+		organization: str = ORGANIZATION,
+		key: str | None = None,
+		process_row=None,
+	):
 		return bulk.run_bulk_job(
 			endpoint=ENDPOINT,
 			key=key or self.key,
 			rows=self.rows() if rows is None else rows,
-			process_row=self.process,
+			process_row=process_row or self.make_note,
 			organization=organization,
 			account="Administrator",
 		)
@@ -181,3 +191,35 @@ class BulkJobCase(IntegrationTestCase):
 		frappe.db.commit()
 		with self.assertRaises(IdempotencyInProgressError):
 			self.start(rows=self.rows(2))
+
+	# ProPR finding P1 on PR #170: a row that another request finished meanwhile is not processed again.
+	def test_row_finished_by_another_request_is_skipped(self):
+		job = self.job_name()
+
+		def make_note_and_finish_next(row: dict):
+			note = self.make_note(row)
+			if row["row_key"] == "row-000":
+				other = frappe.get_doc({"doctype": "ToDo", "description": f"{self.marker} other"}).insert()
+				outcome = {"status": "done", "result_doctype": "ToDo", "result_name": other.name, "error_type": None}
+				bulk.write_row(job, "row-001", outcome)
+			return note
+
+		state = self.start(rows=self.rows(3), process_row=make_note_and_finish_next)
+		self.assertEqual(self.calls, ["row-000", "row-002"])
+		self.assertEqual((state["succeeded_rows"], state["failed_rows"]), (3, 0))
+
+	# ProPR finding P2 on PR #170: the counts of a job that stopped half way match its rows.
+	def test_status_counts_rows_of_an_interrupted_job(self):
+		self.failing = {"row-000"}
+
+		def stop_at_second_row(row: dict):
+			if row["row_key"] == "row-001":
+				raise Interrupted
+			return self.make_note(row)
+
+		with self.assertRaises(Interrupted):
+			self.start(rows=self.rows(3), process_row=stop_at_second_row)
+		state = self.status()
+		self.assertEqual(state["status"], "running")
+		self.assertEqual((state["succeeded_rows"], state["failed_rows"]), (0, 1))
+		self.assertEqual(state["failed_row_keys"], ["row-000"])
