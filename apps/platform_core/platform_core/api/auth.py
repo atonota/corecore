@@ -7,7 +7,15 @@ import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 
-from platform_core.identity import csrf_token, login_accounts, provider_setup, sign_in, sign_out
+from platform_core.identity import (
+	csrf_token,
+	helpers,
+	login_accounts,
+	provider_setup,
+	sign_in,
+	sign_out,
+	support_session,
+)
 from platform_core.identity.exceptions import (
 	IdentityLinkMissing,
 	IdentityServiceUnavailable,
@@ -59,15 +67,43 @@ def get_login_url(redirect_to: str | None = None) -> dict:
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: frappe-missing-permission
 @_render_browser_rate_limit
 @rate_limit(limit=20, seconds=60)
-def start_login(redirect_to: str | None = None, switch_account: int = 0, provider: str | None = None) -> None:
+def start_login(
+	redirect_to: str | None = None,
+	switch_account: int = 0,
+	provider: str | None = None,
+	prompt: str | None = None,
+	max_age: int | None = None,
+	acr_values: str | None = None,
+) -> None:
 	"""Browser entry point of the sign-in: same work as `get_login_url`, then a 302 to Keycloak.
 	The brand button on the tenant `/login` page links here.
 
 	`provider` names an open sign-in platform of this site (G-159, AJA-473). Keycloak then gets
-	`kc_idp_hint` and the browser goes straight to that platform. Any other value is refused."""
+	`kc_idp_hint` and the browser goes straight to that platform. Any other value is refused.
+	The re-authentication address of a sensitive operation (G-163) adds `prompt=login`, `max_age=0`
+	and `acr_values`; only those values are accepted."""
 	try:
+		if (
+			prompt not in (None, "", "login")
+			or max_age not in (None, 0)
+			or acr_values
+			not in (
+				None,
+				"",
+				*helpers.ACR_LEVELS,
+			)
+		):
+			frappe.throw(
+				_("The sign-in options are not valid.", context="platform_core.identity"), InvalidInput
+			)
 		alias = login_accounts.require_open_provider(provider) if provider is not None else None
-		result = sign_in.build_login_url(redirect_to, force_login=switch_account == 1, provider=alias)
+		result = sign_in.build_login_url(
+			redirect_to,
+			force_login=switch_account == 1 or prompt == "login",
+			acr_values=acr_values or None,
+			max_age=max_age,
+			provider=alias,
+		)
 	except _BROWSER_REFUSALS as error:
 		_refuse_in_browser(error)
 		return
@@ -217,6 +253,14 @@ def list_linked_accounts() -> dict:
 	require_session()
 	login_accounts.reject_parameters()
 	return login_accounts.list_linked_accounts()
+
+
+# The ticket is single-use, bound to this site and checked by Press (O-65). Press stays authoritative.
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=20, seconds=60)
+def start_support_session(ticket: str) -> dict:
+	"""Opens a customer-approved support session. Every later request is rechecked with Press."""
+	return support_session.start(ticket)
 
 
 # The link route takes no record selector. The person comes only from the session and its identity link.

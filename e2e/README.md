@@ -182,6 +182,24 @@ Pane, `PANE_PORT` değişkeniyle bu çalışma alanına port ayırır.
 
 `e2e/stack up` Keycloak hazır olunca realm eşitleme adımını çalıştırır. Bu adım realm dosyasındaki istemci ve kapsamları korunan veritabanına uygular. Adım kullanıcı ve oturum silmez. Ayrıntı `identity/keycloak/README.md` dosyasının "Korunan veritabanında realm eşitleme" bölümündedir.
 
+`e2e/stack up` kiracıya iki davet ayarını da yazar. Bu ayarlar olmazsa davet ucu 503 döner.
+
+- `keycloak_organization_id` yerel Keycloak'taki `tenant1` kuruluşunun kimliğidir. Kuruluş yoksa komut kuruluşu açar.
+- `mobile_identity_sync_url` değeri `https://identity-sync:9443` olur.
+- `keycloak_internal_url` değeri `https://identity-sync:9444` olur.
+
+İki adres yalnız yığının iç ağında çalışır.
+
+Davet önce Keycloak'tan bir servis belirteci alır. Belirteç bir sırla alınır. Bu yüzden kod belirteç adresinde düz HTTP'yi her ortamda reddeder. Kural `docs/decisions/0003-keycloak-extensions.md` dosyasındadır.
+
+Bu nedenle komut HTTPS aktarıcısını açar. Aktarıcı `e2e/preview/session-tls.sh` betiğidir.
+
+1. Aktarıcı `identity-sync` kapsayıcısında çalışır.
+2. Betik kiracıya aktarıcının sertifikasını güvenilir yapar.
+3. Komut sonra `tenant-web` kapsayıcısını yeniden başlatır.
+
+Sertifika 1 gün geçerlidir. Süre dolunca `e2e/stack down` ve `e2e/stack up` komutlarını çalıştırın. Aktarıcı zaten çalışıyorsa `e2e/stack up` onu değiştirmez.
+
 Ayrı Vite arayüzü için yerel yığını şu komutla açın.
 
 ```sh

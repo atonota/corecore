@@ -149,7 +149,6 @@
 {"path": "apps/platform_core/platform_core/identity/enterprise_rules.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 2},
 {"path": "apps/platform_core/platform_core/identity/enterprise_rules.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 5},
 {"path": "apps/platform_core/platform_core/identity/helpers.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 1},
-{"path": "apps/platform_core/platform_core/identity/helpers.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 3},
 {"path": "apps/platform_core/platform_core/identity/login_accounts.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 2},
 {"path": "apps/platform_core/platform_core/identity/login_accounts.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 1},
 {"path": "apps/platform_core/platform_core/identity/login_accounts.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 2},
