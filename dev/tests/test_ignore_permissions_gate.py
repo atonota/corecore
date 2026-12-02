@@ -175,7 +175,7 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
 
 
 def _executed_nodes(stmts: list[ast.AST]):
-    """Nodes that run when `stmts` run. A function body runs only when the function is called."""
+    """Nodes that run in the scope of `stmts`. A function body runs only when the function is called."""
     pending: list[ast.AST] = list(reversed(stmts))
     while pending:
         node = pending.pop()
@@ -184,6 +184,9 @@ def _executed_nodes(stmts: list[ast.AST]):
             # The decorators and the default values run when the function is defined.
             parts: list[ast.AST] = [*getattr(node, "decorator_list", []), *node.args.defaults]
             parts += [default for default in node.args.kw_defaults if default is not None]
+        elif isinstance(node, ast.comprehension):
+            # The target of a comprehension is local to it. A walrus elsewhere in it still binds outside.
+            parts = [node.iter, *node.ifs]
         else:
             parts = list(ast.iter_child_nodes(node))
         pending.extend(reversed(parts))
@@ -924,6 +927,29 @@ class DetectorTest(unittest.TestCase):
             f"try:\n    {enable}    [(previous := item) for item in values]\nfinally:\n    {restore}"
         )
         self.assertEqual(scan_source(walrus), [(3, "missing-finally")])
+
+    def test_scope_of_class_bodies_and_nonlocal_names_is_respected(self):
+        enable = "doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        restore = "doc.flags.ignore_permissions = previous\n"
+
+        def wrap(block: str) -> str:
+            return (
+                "previous = doc.flags.ignore_permissions\n"
+                f"try:\n    {enable}{block}finally:\n    {restore}"
+            )
+
+        # A name assigned in a class body belongs to the class.
+        self.assertEqual(scan_source(wrap("    class Holder:\n        previous = None\n")), [])
+        # A nested function that declares the name nonlocal or global may change it when called.
+        for declaration in ("nonlocal", "global"):
+            with self.subTest(declaration=declaration):
+                block = (
+                    "    def reset():\n"
+                    f"        {declaration} previous\n"
+                    "        previous = None\n"
+                    "    reset()\n"
+                )
+                self.assertEqual(scan_source(wrap(block)), [(3, "missing-finally")])
 
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
