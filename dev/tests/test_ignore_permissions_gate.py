@@ -152,6 +152,9 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
             for target in targets
         ):
             continue
+        # The last write in cleanup decides the value, so a later write to the same flag undoes the restore.
+        if _writes_flag_after(try_node.finalbody[index + 1 :], owner_expr, name):
+            continue
         # The snapshot must still hold its value when cleanup runs.
         # A branch that excludes the branch of the enable cannot run after it.
         excluded = _excluded_after(try_node, enable)
@@ -166,6 +169,25 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
                 or (enable.lineno, enable.col_offset) <= (node.lineno, node.col_offset) < (stmt.lineno, stmt.col_offset)
             )
             for node in ast.walk(try_node)
+        ):
+            return True
+    return False
+
+
+def _writes_flag_after(stmts: list[ast.stmt], owner_expr: str, saved_name: str) -> bool:
+    """True when `stmts` write the flag of `owner_expr` with anything but `saved_name`."""
+    for node in (inner for stmt in stmts for inner in ast.walk(stmt)):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            same_restore = isinstance(node.value, ast.Name) and node.value.id == saved_name
+        elif isinstance(node, (ast.AugAssign, ast.Delete)):
+            targets = node.targets if isinstance(node, ast.Delete) else [node.target]
+            same_restore = False
+        else:
+            continue
+        if not same_restore and any(
+            _is_flags_ignore_permissions(target) and _flag_owner_expr(target) == owner_expr
+            for target in targets
         ):
             return True
     return False
