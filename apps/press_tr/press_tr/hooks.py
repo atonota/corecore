@@ -89,11 +89,13 @@ required_apps = ["press"]
 after_install = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
+	"press_tr.pricing_schema.sync_pricing_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
 after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
+	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.localization.register_localization",
 ]
 
@@ -324,10 +326,20 @@ doc_events = {
 		"validate": "press_tr.exchange_rates.set_invoice_rate",
 		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
 	},
+	"Site Plan": {
+		"validate": "press_tr.pricing.reject_price_edit",
+		"on_update": "press_tr.pricing.move_subscriptions_on_activation",
+	},
+	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
 }
 extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
 	"Site": ["press_tr.support.service.SiteSupportPolicy"],
+	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
+}
+
+override_whitelisted_methods = {
+	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
 }
 after_job = ["press_tr.job_status.runtime.after_press_job"]
 
