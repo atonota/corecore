@@ -903,6 +903,28 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(imports), [(3, "missing-finally")])
 
+    def test_comprehension_target_does_not_spoil_the_snapshot(self):
+        # A comprehension target is local to it, but a walrus inside binds in the enclosing block.
+        enable = "doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        restore = "doc.flags.ignore_permissions = previous\n"
+        for expression in (
+            "[previous for previous in values]",
+            "{previous for previous in values}",
+            "{previous: 1 for previous in values}",
+            "list(previous for previous in values)",
+        ):
+            with self.subTest(expression=expression):
+                source = (
+                    "previous = doc.flags.ignore_permissions\n"
+                    f"try:\n    {enable}    {expression}\nfinally:\n    {restore}"
+                )
+                self.assertEqual(scan_source(source), [])
+        walrus = (
+            "previous = doc.flags.ignore_permissions\n"
+            f"try:\n    {enable}    [(previous := item) for item in values]\nfinally:\n    {restore}"
+        )
+        self.assertEqual(scan_source(walrus), [(3, "missing-finally")])
+
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
         source = (
