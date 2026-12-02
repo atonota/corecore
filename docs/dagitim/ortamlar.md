@@ -38,8 +38,10 @@ Bildirilen durum şudur:
 - Sunucuya Jenkins kuruldu. Jenkins'te bir deneme işi başarıyla koştu.
 - Jenkins ajanında Java 21, git ve ssh vardır.
 - Press, Jenkins ve GitHub birbirine bağlanmadı.
-- CI/CD iş akışları kurulmadı. Jenkins'te ürün işi yoktur.
+- Jenkins'te ürünün derleme ve dağıtım işleri kurulmadı. Jenkins'te ürün işi yoktur.
 - Gerçek prod sunucuları Press'e sonra eklenecek.
+
+Bu depoda pull request denetimleri GitHub'da koşar. Bu denetimler bildirimin konusu değildir.
 
 Bu belgenin öteki bölümleri hedef tasarımı anlatır. O bölümlerdeki sunucular ve ortamlar henüz yoktur.
 
@@ -47,7 +49,11 @@ Bugünkü durum tasarımdan iki yerde ayrılır. İki farkın kararı aşağıda
 
 ### Fark 1: Press elle kuruldu
 
-Tasarımda Press her ortamın Compose projesinin içindedir. Press, sürüm paketindeki `atonota-press` imajından açılır.
+Tasarımda Press'in yeri ortamın Compose projesidir. Press yalnız `ATONOTA_PRESS_ENABLED=1` olan ortamda açılır.
+
+Bu anahtar bugün dört ortamda da 0 değerindedir (E-2). Bu yüzden bir ortam kurulsa bile Press kendiliğinden açılmaz.
+
+Press açılınca sürüm paketindeki `atonota-press` imajından açılır.
 
 Sunucudaki Press ise elle kuruldu. Bu kurulum sürüm paketinden gelmedi.
 
@@ -56,10 +62,10 @@ Kararım şudur:
 1. Elle kurulan Press olduğu gibi kalır. Takım onu yalnız MVP testlerinde kullanır.
 2. Elle kurulan Press hiçbir ortam sayılmaz. Bu kurulum alpha, beta, rc ya da prod değildir.
 3. Elle kurulan Press, Compose projesine taşınmaz.
-4. Hedef tasarım değişmez. Bir ortam kurulunca o ortamın Press'i sürüm paketinden açılır.
+4. Hedef tasarım değişmez. Bir ortamda Press açılırsa Press sürüm paketindeki imajdan açılır.
 5. Elle kurulan Press'teki veri deneme verisidir. Bu veri yeni ortama taşınmaz.
 6. Elle kurulan Press'e gerçek müşteri verisi girmez.
-7. Elle kurulan Press'e gerçek prod sunucusu eklenmez. Önce Press sürüm paketinden kurulur.
+7. Elle kurulan Press'e gerçek prod sunucusu eklenmez. Önce Press bir ortamda sürüm paketindeki imajdan açılır.
 8. Elle kurulan Press'teki bir deneme, hattın sağlık kaydı yerine geçmez. Taşıma denetimi yalnız hattın yazdığı sağlık kaydını kabul eder.
 
 Gerekçe şudur:
