@@ -543,7 +543,7 @@
       "endpoint": "platform_core.api.collection.group_summary",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/collection.py",
-      "owner_team": "platform-core",
+      "owner_team": "platform-core-kabuk",
       "status": "new-custom",
       "version": "0.1.0",
       "methods": [
@@ -627,7 +627,7 @@
       "endpoint": "platform_core.api.help.get_component_help",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/help.py",
-      "owner_team": "platform-core",
+      "owner_team": "platform-core-kabuk",
       "status": "new-custom",
       "version": "0.1.0",
       "methods": [
@@ -639,7 +639,7 @@
       "endpoint": "platform_core.api.help.get_field_help",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/help.py",
-      "owner_team": "platform-core",
+      "owner_team": "platform-core-kabuk",
       "status": "new-custom",
       "version": "0.1.0",
       "methods": [
@@ -651,7 +651,7 @@
       "endpoint": "platform_core.api.help.get_help_coverage",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/help.py",
-      "owner_team": "platform-core",
+      "owner_team": "platform-core-kabuk",
       "status": "new-custom",
       "version": "0.1.0",
       "methods": [
@@ -1227,7 +1227,7 @@
       "endpoint": "platform_core.api.tour.get_tour_progress",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/tour.py",
-      "owner_team": "platform-core",
+      "owner_team": "platform-core-kabuk",
       "status": "new-custom",
       "version": "0.1.0",
       "methods": [
@@ -1239,7 +1239,7 @@
       "endpoint": "platform_core.api.tour.save_tour_progress",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/tour.py",
-      "owner_team": "platform-core",
+      "owner_team": "platform-core-kabuk",
       "status": "new-custom",
       "version": "0.1.0",
       "methods": [

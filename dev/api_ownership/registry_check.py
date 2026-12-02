@@ -116,6 +116,14 @@ def scope_frappe_names(scope: ast.AST) -> tuple[set[str], set[str]]:
         elif not isinstance(node, (*FUNCTION_SCOPES, ast.ClassDef)):
             pending.extend(ast.iter_child_nodes(node))
     modules, decorators, _ = frappe_names(ast.Module(body=imports, type_ignores=[]))
+    if any(
+        alias.asname is None and alias.name.startswith("frappe.")
+        for node in imports
+        if isinstance(node, ast.Import)
+        for alias in node.names
+    ):
+        # `import frappe.sessions` binds the name `frappe` too.
+        modules.add("frappe")
     return modules, decorators
 
 
