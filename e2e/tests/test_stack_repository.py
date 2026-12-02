@@ -25,7 +25,6 @@ class StackRepositoryTest(unittest.TestCase):
         return Path(runpy.run_path(str(stack))["REPOSITORY"])
 
     def test_standalone_backend_repository_is_its_own_root(self):
-        self.fail("AJA-5641: deliberately broken test, reverted in the next commit")
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve() / "backend"
             stack = copy_backend(root)
