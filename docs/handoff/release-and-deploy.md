@@ -47,17 +47,27 @@ Sağlık denetimi başarısız olursa Jenkins yalnız başarısız paketi geri a
 Bir kişi geri almak isterse şu adımları izler:
 
 1. DevOps sorumlusu paketin `phase` dosyasındaki aşamayı okur.
-2. Aşama `preparing` ya da `pulling` ise hiçbir şey yapmaz. Eski paket zaten çalışır.
-3. Öteki aşamalarda DevOps sorumlusu Jenkins'te yükseltme işini açar.
-4. DevOps sorumlusu `ACTION` değerini `rollback`, `ENVIRONMENT` değerini `prod` seçer.
-5. DevOps sorumlusu `KIND` değerini geri alınacak pakete göre seçer: `backend` ya da `web`.
-6. Jenkins önceki paketi yeniden başlatır.
-7. Veritabanı yeni pakete uymuyorsa DevOps sorumlusu yedeği geri yükleme kararını verir.
-8. Yedek geri yüklenirse yedekten sonra yazılan veri silinir. DevOps sorumlusu bu kaybı önce proje sahibine onaylatır.
-9. Onaydan sonra DevOps sorumlusu `ACTION` değerini `rollback-restore` seçer.
-10. DevOps sorumlusu sağlık denetimini yeniden çalıştırır.
+2. DevOps sorumlusu yedeğin gerekip gerekmediğine önce karar verir. Karar `rollback` ya da `rollback-restore` olur.
+3. Bu karar ilk geri almadan önce verilir. İlk `rollback` bekleyen paket kaydını siler. Sonra `rollback-restore` başarısız paketin yedeğini bulamaz.
+4. Veritabanı yeni pakete uymuyorsa yedek gerekir. Yedek geri yüklenirse yedekten sonra yazılan veri silinir.
+5. Yedek gerekiyorsa DevOps sorumlusu bu kaybı önce proje sahibine onaylatır.
+6. DevOps sorumlusu Jenkins'te yükseltme işini açar.
+7. DevOps sorumlusu `ACTION` değerini seçer. Yedek gerekmiyorsa `rollback` seçer. Onaylı yedek kararında `rollback-restore` seçer.
+8. DevOps sorumlusu `ENVIRONMENT` değerini `prod` seçer.
+9. DevOps sorumlusu `KIND` değerini geri alınacak pakete göre seçer: `backend` ya da `web`.
+10. Jenkins seçilen işlemi bir kez çalıştırır.
+11. DevOps sorumlusu sağlık denetimini yeniden çalıştırır.
 
-Taşıma yarım kaldıysa aynı paket yeniden taşınmaz. Aşama `migrating`, `migrated` ya da `starting` ise DevOps sorumlusu `resume` seçebilir. Bunun yerine `rollback-restore` da seçebilir. Bu iki seçenek yalnız `backend` paketinde çalışır.
+Aşama `preparing` ya da `pulling` ise eski paket hâlâ çalışır. Ama `backend-pending` kaydı yerinde kalır. Bu kayıt durdukça dağıtım betiği başka bir paketi reddeder. DevOps sorumlusu kaydı `--failed <paket kimliği>` ile geri alma komutuyla temizler. Bu komut veritabanına ve çalışan pakete dokunmaz.
+
+Aşama `stopping` ya da `backing-up` ise veritabanı değişmemiştir. Bu aşamada yedek gerekmez. DevOps sorumlusu `rollback` seçer.
+
+Aşama `migrating` ise yalın `rollback` çalışmaz. Ortam bakım kipinde kalır. DevOps sorumlusu iki seçenekten birini seçer:
+
+- `rollback-restore` seçer. Yedek geri yüklenir.
+- Taşımayı elle bitirir ve `resume` seçer.
+
+`resume` aşama `migrating`, `migrated` ya da `starting` iken çalışır. Aşama `migrating` ise `resume` her site için `bench migrate` komutunu yeniden çalıştırır. Aşama `migrated` ya da `starting` ise taşıma yeniden çalışmaz. `resume` ve `rollback-restore` yalnız `backend` paketinde çalışır.
 
 Jenkins'in dışındaki komut biçimi şudur:
 
