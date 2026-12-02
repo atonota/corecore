@@ -110,5 +110,11 @@ def _usage(row: dict) -> dict:
 		**row,
 		"input_tokens": row.input_tokens if known_usage else None,
 		"output_tokens": row.output_tokens if known_usage else None,
-		"cost": format(Decimal(str(row.cost)), "f") if known_cost else None,
+		"cost": _decimal_text(row.cost) if known_cost else None,
 	}
+
+
+def _decimal_text(amount: object) -> str:
+	"""Exact decimal text without trailing zeros. A whole cost has no point: 9.0 becomes "9"."""
+	text = format(Decimal(str(amount)), "f")
+	return text.rstrip("0").rstrip(".") if "." in text else text

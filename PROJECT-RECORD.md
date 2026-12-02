@@ -681,7 +681,9 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Ortak iz üreticisi iki modül arasında döngü kurmaz.
   - Yönetici özeti aynı sitenin tüketimini gösterir. Kullanıcı ve hesap toplamları ayrı döner.
   - Para birimleri toplanmaz. Bilinmeyen ücret doğrulanmış ücret sayılmaz.
-  - Konuşma içeriği için kayıt deposu yoktur. 90 günlük saklama kanıtı açık kalır.
+  - Konuşma içeriği saklanmaz. Konuşma içeriği için kayıt deposu yoktur.
+  - Konuşma üst verisi 90 gün saklanır. Üst veri, kayıtlardaki `session_id` izidir. Bu karar 2 Aralık 2026 Çarşamba günü AJA-5650 işinde verildi.
+  - Elle çalışan saklama komutu 90 günden eski izi boşaltır. Kayıtların kendisi 365 gün kalır.
   - Çoklu site takım toplamı Press gerektirir. G-87 bütünüyle kapanmaz.
   - G-90 hukuki aktarım onayı kod işi değildir. Hukuk sorumlusu bu parçayı tamamlar.
   - SA-15 ödeme bağı P2'ye bağlıdır. P2, MVP kapsamının dışındadır.
@@ -750,8 +752,8 @@ Bu turda gerçek kişisel veri yoktur. Saklama süresi ve silme yolu MVP yayın�
 | Kayıt | Kişisel veri | Saklama | Silme yolu |
 | --- | --- | --- | --- |
 | “User” ve kimlik bağı | E-posta, ad, Keycloak kimliği | Hesap açık kaldıkça | Hesap silme isteği |
-| “AI Action Log” | Kullanıcı adı, IP adresi, hedef kaydın adı (`target_name`). Hedef adı e-posta olabilir | 365 gün (Rail 5) | `platform_core.api.ai.purge_logs` komutu elle çalışır |
-| “AI Usage Log” | Kullanıcı adı | 365 gün. Bütçe ve fatura denetimi bu süreyi ister | Aynı silme komutu elle çalışır |
+| “AI Action Log” | Kullanıcı adı, IP adresi, hedef kaydın adı (`target_name`). Hedef adı e-posta olabilir. Konuşma izi (`session_id`) | 365 gün (Rail 5). Konuşma izi 90 gün kalır | `platform_core.api.ai.purge_logs` komutu elle çalışır. Aynı komut 90 günden eski konuşma izini boşaltır |
+| “AI Usage Log” | Kullanıcı adı. Konuşma izi (`session_id`) | 365 gün. Bütçe ve fatura denetimi bu süreyi ister. Konuşma izi 90 gün kalır | Aynı silme komutu elle çalışır. Model geçidi 90 günden eski konuşma izini boşaltır |
 | “AI Action Proposal” | Kullanıcı adı ve önizlemedeki kişi bilgisi. Örneğin çalışan adı ve izin tarihleri | Karar ya da süre dolumundan sonra 30 gün | Aynı silme komutu elle çalışır. Önizleme yalnız gerekli bilgiyi tutar |
 | Hesap silme isteği (O-27) | E-posta ve Keycloak kimliği | İş bitene kadar | İş bitince kayıt anonim yapılır |
 | identity-sync kayıt dosyası | Keycloak kullanıcı kimliği. E-posta ve ad tutulmaz | İş bitene kadar | İş bitince kimlik HMAC izine çevrilir (O-27) |

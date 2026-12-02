@@ -20,7 +20,7 @@ NOW = datetime(2026, 12, 1)
 
 class SessionClearTests(unittest.TestCase):
 	def run_clear(self, *, batch=(), purge_batch=(), count=0, **kwargs):
-		"""Call the gateway function with a stand-in database. Return the result and the stand-in."""
+		"""Call the gateway function with a stand-in database. Return the outcome and the stand-in."""
 
 		def chosen(filters, *, for_update=False):
 			# The purge batch is chosen with the 365 day filter, which has a `result` key.
@@ -35,8 +35,8 @@ class SessionClearTests(unittest.TestCase):
 		):
 			framework.ValidationError = frappe.ValidationError
 			framework.db.count.return_value = count
-			result = maintenance.clear_usage_sessions(**kwargs)
-		return result, framework, batches
+			outcome = maintenance.clear_usage_sessions(**kwargs)
+		return outcome, framework, batches
 
 	def test_period_is_a_fixed_90_days(self):
 		self.assertEqual(maintenance.SESSION_DAYS, 90)
@@ -51,9 +51,9 @@ class SessionClearTests(unittest.TestCase):
 		self.assertEqual(filters["session_id"], ["is", "set"])
 
 	def test_preview_returns_names_and_writes_nothing(self):
-		result, framework, _batches = self.run_clear(dry_run=True, batch=["u-1", "u-2"], count=3)
+		outcome, framework, _batches = self.run_clear(dry_run=True, batch=["u-1", "u-2"], count=3)
 
-		self.assertEqual(result, {"eligible": 3, "cleared": 0, "names": ["u-1", "u-2"]})
+		self.assertEqual(outcome, {"eligible": 3, "cleared": 0, "names": ["u-1", "u-2"]})
 		framework.db.set_value.assert_not_called()
 		framework.get_doc.assert_not_called()
 
@@ -65,14 +65,16 @@ class SessionClearTests(unittest.TestCase):
 		self.assertEqual(framework.db.count.call_args.args[1]["name"], ["not in", ["old-1"]])
 
 	def test_clear_empties_only_the_digest_of_the_previewed_names(self):
-		result, framework, batches = self.run_clear(dry_run=False, names=["u-1", "u-2"], batch=["u-1", "u-2"])
+		outcome, framework, batches = self.run_clear(
+			dry_run=False, names=["u-1", "u-2"], batch=["u-1", "u-2"]
+		)
 
 		self.assertTrue(batches.call_args.kwargs["for_update"])
 		framework.db.set_value.assert_called_once_with(
 			maintenance.USAGE_LOG, {"name": ["in", ["u-1", "u-2"]]}, "session_id", None, update_modified=False
 		)
 		framework.delete_doc.assert_not_called()
-		self.assertEqual(result["cleared"], 2)
+		self.assertEqual(outcome["cleared"], 2)
 
 	def test_clear_refuses_a_changed_selection_and_writes_nothing(self):
 		with self.assertRaises(frappe.ValidationError):

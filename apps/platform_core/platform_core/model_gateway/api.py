@@ -2,6 +2,7 @@
 
 from platform_core import conversation
 from platform_core.model_gateway import gateway, large_file, policy
+from platform_core.model_gateway.maintenance import clear_usage_sessions as clear_usage_sessions
 from platform_core.model_gateway.maintenance import purge_usage_logs as purge_usage_logs
 
 # The AI layer writes the same digest to its action log. The helper lives only in

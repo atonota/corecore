@@ -56,8 +56,8 @@ class SessionRetentionTests(unittest.TestCase):
 			patch("platform_core.model_gateway.api", module),
 			patch.dict("sys.modules", {"platform_core.model_gateway.api": module}),
 		):
-			result = (call or retention.purge)(**kwargs)
-		return result, SimpleCalls(select=select, delete=delete, clear=clear, gateway=gateway)
+			outcome = (call or retention.purge)(**kwargs)
+		return outcome, SimpleCalls(select=select, delete=delete, clear=clear, gateway=gateway)
 
 	def test_the_period_is_a_fixed_90_days(self):
 		self.assertEqual(retention.SESSION_DAYS, 90)
@@ -71,10 +71,10 @@ class SessionRetentionTests(unittest.TestCase):
 		calls.select.assert_called_once_with(90, retention.BATCH_SIZE, ["old-log"])
 
 	def test_preview_counts_the_digests_to_clear_apart_from_the_deletes(self):
-		result, calls = self.run_purge()
+		outcome, calls = self.run_purge()
 
 		self.assertEqual(
-			result["sessions"],
+			outcome["sessions"],
 			{
 				"session_days": 90,
 				"logs": 2,
@@ -83,18 +83,18 @@ class SessionRetentionTests(unittest.TestCase):
 				"usage_logs": {"status": "ok", "eligible": 3, "to_clear": 2, "cleared": 0},
 			},
 		)
-		self.assertEqual(result["logs"], 1)
+		self.assertEqual(outcome["logs"], 1)
 		calls.clear.assert_not_called()
 		self.assertEqual(calls.gateway.clears, [])
 
 	def test_delete_run_clears_exactly_the_previewed_digests(self):
-		result, calls = self.run_purge(dry_run=False)
+		outcome, calls = self.run_purge(dry_run=False)
 
 		calls.clear.assert_called_once_with(["log-1", "log-2"])
 		self.assertEqual(calls.gateway.clears, [["u-1", "u-2"]])
 		self.assertEqual(calls.gateway.deletes, [["u-old"]])
-		self.assertEqual(result["sessions"]["logs_cleared"], 2)
-		self.assertEqual(result["sessions"]["usage_logs"]["cleared"], 2)
+		self.assertEqual(outcome["sessions"]["logs_cleared"], 2)
+		self.assertEqual(outcome["sessions"]["usage_logs"]["cleared"], 2)
 
 	def test_a_refused_gateway_clear_stops_the_run_before_this_layer_writes(self):
 		gateway = Gateway(fail_clear=frappe.ValidationError("changed"))
@@ -121,10 +121,10 @@ class SessionRetentionTests(unittest.TestCase):
 			patch.dict("sys.modules", {"platform_core.model_gateway.api": module}),
 			patch("platform_core.model_gateway.api", module),
 		):
-			result = retention.purge()
+			outcome = retention.purge()
 
 		self.assertEqual(
-			result["sessions"]["usage_logs"], {"status": "not_run", "reason": "gateway_clear_unavailable"}
+			outcome["sessions"]["usage_logs"], {"status": "not_run", "reason": "gateway_clear_unavailable"}
 		)
 
 
