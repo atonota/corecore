@@ -88,7 +88,8 @@
       "platform_core.api.reseller"
     ],
     "platform_core.idempotency": [
-      "platform_core.idempotency.core"
+      "platform_core.idempotency.core",
+      "platform_core.idempotency.bulk"
     ],
     "platform_core.conversation": [
       "platform_core.conversation"
