@@ -74,9 +74,29 @@ class EnvironmentApprover(unittest.TestCase):
 
 class JenkinsJobSources(unittest.TestCase):
     def test_each_jenkinsfile_has_a_source_row(self):
+        self.assert_jenkins_job_sources(NOTE.read_text(encoding="utf-8"))
+
+    def test_conflicting_source_row_is_rejected_with_or_without_leading_pipe(self):
+        text = NOTE.read_text(encoding="utf-8")
+        last_row = (
+            "| `atonota-delivery/atonota-web` | `atonota/corecore` | "
+            "`deploy/jenkins/web.Jenkinsfile` |"
+        )
+        conflict = (
+            "`atonota-delivery/atonota-backend` | `atonota/corecore-web` | "
+            "`deploy/jenkins/backend.Jenkinsfile` |"
+        )
+        self.assertIn(last_row, text)
+        for prefix in ("| ", ""):
+            with self.subTest(leading_pipe=bool(prefix)):
+                modified = text.replace(last_row, f"{last_row}\n{prefix}{conflict}", 1)
+                with self.assertRaisesRegex(AssertionError, "atonota/corecore-web"):
+                    self.assert_jenkins_job_sources(modified)
+
+    def assert_jenkins_job_sources(self, text):
         jenkinsfiles = sorted(DEPLOY.glob("jenkins/*Jenkinsfile"))
         self.assertTrue(jenkinsfiles, "no Jenkinsfiles found under deploy/jenkins")
-        lines = iter(NOTE.read_text(encoding="utf-8").splitlines())
+        lines = iter(text.splitlines())
         header = "| Jenkins işi | Kaynak depo | Jenkinsfile yolu |"
         self.assertIn(header, lines)
         self.assertEqual(next(lines, None), "| --- | --- | --- |")
@@ -84,7 +104,7 @@ class JenkinsJobSources(unittest.TestCase):
         rows = []
         for line in lines:
             line = line.strip()
-            if not line.startswith("|"):
+            if not line:
                 break
             cells = tuple(cell.strip().strip("`") for cell in line.strip("|").split("|"))
             self.assertEqual(len(cells), 3, line)
