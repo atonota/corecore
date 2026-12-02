@@ -107,5 +107,36 @@ class HandoffNotes(unittest.TestCase):
         self.assertEqual(problems, [])
 
 
+def rollback_section():
+    text = (HANDOFF / "release-and-deploy.md").read_text()
+    start = text.index("## Geri alma adımları")
+    end = text.index("\n## ", start + 1)
+    return text[start:end]
+
+
+class RollbackSteps(unittest.TestCase):
+    """The rollback steps must match deploy/remote/rollback and deploy/remote/apply (PR #95 review)."""
+
+    def test_restore_is_decided_before_the_first_rollback(self):
+        # A plain rollback clears backend-pending and moves backend-current. A later
+        # rollback-restore then aims at the wrong release, so the choice comes first.
+        section = rollback_section()
+        decision = section.index("`rollback-restore`")
+        first_action = section.index("`ACTION`")
+        self.assertLess(decision, first_action)
+
+    def test_an_early_phase_still_clears_the_pending_release(self):
+        # apply refuses another release while backend-pending exists.
+        section = rollback_section()
+        self.assertIn("`backend-pending`", section)
+        self.assertIn("--failed", section)
+
+    def test_resume_from_migrating_runs_the_migration_again(self):
+        # apply runs bench migrate for every site when resume starts in phase migrating.
+        section = rollback_section()
+        self.assertNotIn("yeniden taşınmaz", section)
+        self.assertIn("`bench migrate`", section)
+
+
 if __name__ == "__main__":
     unittest.main()
