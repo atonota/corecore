@@ -188,11 +188,12 @@ def _executed_nodes(stmts: list[ast.AST]):
                 parts += [*node.bases, *node.keywords]
             else:
                 parts += [*node.args.defaults, *(d for d in node.args.kw_defaults if d is not None)]
-                # A nonlocal or global name may change in the enclosing scope once the function is called.
-                for inner in ast.walk(node):
-                    if isinstance(inner, (ast.Nonlocal, ast.Global)):
-                        for name in inner.names:
-                            yield ast.copy_location(ast.Name(id=name, ctx=ast.Store()), inner)
+            # A nonlocal or global name changes in the enclosing scope. A class body runs at once,
+            # and a function body may run once the function is called.
+            for inner in ast.walk(node):
+                if isinstance(inner, (ast.Nonlocal, ast.Global)):
+                    for name in inner.names:
+                        yield ast.copy_location(ast.Name(id=name, ctx=ast.Store()), inner)
         elif isinstance(node, ast.comprehension):
             # The target of a comprehension is local to it. A walrus elsewhere in it still binds outside.
             parts = [node.iter, *node.ifs]
