@@ -235,3 +235,18 @@ class ContactChannel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PromotionApprovers(unittest.TestCase):
+    # rc and prod share one server (HZ-42). The approver group comes from release.py,
+    # so the Jenkinsfile cannot drift from the environment files.
+    def test_promote_asks_release_py_for_the_approvers(self):
+        text = (JENKINS / "promote.Jenkinsfile").read_text()
+        self.assertIn("deploy/release.py approvers ${params.ENVIRONMENT}", text)
+        self.assertNotIn("params.ENVIRONMENT == 'prod' ? 'atonota-release-managers'", text)
+
+    def test_each_environment_uses_its_own_key(self):
+        text = (JENKINS / "promote.Jenkinsfile").read_text()
+        keys = set(re.findall(r'atonota-deploy-ssh-\$\{([^}]+)\}', text))
+        self.assertTrue(keys)
+        self.assertLessEqual(keys, {"params.ENVIRONMENT", "source"})

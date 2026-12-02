@@ -184,6 +184,7 @@ Kararım şudur: her ortamın bir temel adı vardır. Öteki adlar bu temel adı
 
 | Ad | alpha | beta | rc | prod |
 | --- | --- | --- | --- | --- |
+| Makine | `b3d` | `b3d` | Mevcut Press sunucusu | Mevcut Press sunucusu |
 | Temel ad | `alpha.<BRAND_DOMAIN>` | `beta.<BRAND_DOMAIN>` | `rc.<BRAND_DOMAIN>` | `<BRAND_DOMAIN>` |
 | Kimlik temel adı | `alpha.<IDENTITY_DOMAIN>` | `beta.<IDENTITY_DOMAIN>` | `rc.<IDENTITY_DOMAIN>` | `<IDENTITY_DOMAIN>` |
 | Giriş ürünü (Keycloak) | `login.alpha.<IDENTITY_DOMAIN>` | `login.beta.<IDENTITY_DOMAIN>` | `login.rc.<IDENTITY_DOMAIN>` | `login.<IDENTITY_DOMAIN>` |
@@ -194,6 +195,8 @@ Kararım şudur: her ortamın bir temel adı vardır. Öteki adlar bu temel adı
 | Panel | `https://<kiracı>/panel` | aynı | aynı | aynı |
 
 Jenkins için ayrıca `ci.<BRAND_DOMAIN>` adı açılır. Bu ad yalnız GitHub bildirimini alır.
+
+rc ve prod aynı sunucudadır (HZ-42). İki ortam yalnız bu tablodaki alt alan adlarıyla ayrılır. Bu, HZ-15 maddesidir. Tablo yeni alan adı eklemez.
 
 ### Gerekçe
 
@@ -212,16 +215,17 @@ Bir kural daha geçerlidir. Hiçbir servis `Domain=<BRAND_DOMAIN>` ya da `Domain
 
 Proje sahibi yerleşimi 2 Aralık 2026 Çarşamba günü onayladı. Bu, HZ-42 kararıdır. Ayrıntı ["Makine yerleşimi" bölümündedir](#makine-yerleşimi).
 
-Tasarım önce dört boş sunucu sayıyordu. Bu varsayım kalktı. Yerleşim şudur:
+Tasarım önce dört boş sunucu sayıyordu. Bu varsayım kalktı. rc ve prod için ayrı sunucu da yoktur. Yerleşim şudur:
 
 | Sunucu adı | İçinde ne var | Neden |
 | --- | --- | --- |
 | `b3d` | Jenkins ve derleme ajanı | Jenkins zaten bu makinededir |
 | `b3d` | alpha ve beta | İki deneme ortamı Jenkins'in makinesini paylaşır. Makinede çok boş yer vardır |
-| `atonota-rc` | rc | Sunucu henüz yok (HZ-36). rc, prod'un aynı tip sunucusunda sınanır |
-| `atonota-prod` | prod | Sunucu henüz yok (HZ-36). Prod hiçbir ortamla sunucu paylaşmaz |
+| Mevcut Press sunucusu | rc ve prod | Proje sahibinin kararıdır. İki ortam yalnız alt alan adıyla ayrılır |
 
-Sunucu tipini DevOps sorumlusu seçer. rc ve prod aynı tip olur. Sunucu tipini ölçümle seçin. Proje kaydında üretim işçi sayısı henüz ölçülmedi.
+Press sunucusunun Tailscale adı belirlenmedi. Ortam dosyalarında bugün `atonota-press` yer tutucusu vardır.
+
+Sunucu tipini DevOps sorumlusu ölçümle seçer. Proje kaydında üretim işçi sayısı henüz ölçülmedi.
 
 ### İşçi ve kuyruk önerisi
 
@@ -390,7 +394,9 @@ Dosyalar şunlardır:
 
 ## Makine yerleşimi
 
-Bu bölüm HZ-42 kararını yazar. Proje sahibi kararı 2 Aralık 2026 Çarşamba günü onayladı. Kaynak işler AJA-5842 ve AJA-6446 kayıtlarıdır.
+Bu bölüm HZ-42 kararını yazar. Kaynak işler AJA-5842 ve AJA-6446 kayıtlarıdır.
+
+Proje sahibi kararı 2 Aralık 2026 Çarşamba günü verdi. Aynı gece rc ve prod yerini düzeltti. Proje sahibinin sözü şudur: "Rc prod aynı press aynı sunucu. Ayrı değil. Aynı zamanda bunlar subdomain."
 
 Proje sahibinin kararı değişmez. MVP bitmeden backend hiçbir makineye dağıtılmaz.
 
@@ -404,14 +410,54 @@ Bu bölüm IP adresi, parola ya da anahtar yazmaz. Depoda makinenin yalnız Tail
 | ci: derleme ajanı | `b3d` | Ortam dosyası yok |
 | alpha | `b3d` | `b3d.tail943ef4.ts.net` |
 | beta | `b3d` | `b3d.tail943ef4.ts.net` |
-| rc | Sunucu henüz yok (HZ-36) | `atonota-rc`. Bu ad yalnız yer tutucudur |
-| prod | Sunucu henüz yok (HZ-36) | `atonota-prod`. Bu ad yalnız yer tutucudur |
+| rc | Mevcut Press sunucusu | `atonota-press`. Bu ad yer tutucudur |
+| prod | Mevcut Press sunucusu | `atonota-press`. Bu ad yer tutucudur |
 
-Dört Press sunucusuna ortam kurulmaz. Karar ["Fark 2" bölümündedir](#bugünkü-durum).
+rc ve prod aynı sunucudadır. İki ortam yalnız alt alan adıyla ayrılır. Adlar ["Alan adı haritası" bölümündedir](#alan-adı-haritası).
 
-rc ve prod ileride alınacak gerçek prod sunucularına kurulur. Sunucuyu proje sahibi alır. Ajanlar sunucu satın almaz.
+Press sunucusunun Tailscale adı belirlenmedi. Dört Press sunucusundan hangisinin kullanılacağı da belirlenmedi. DevOps sorumlusu adı `rc.env` ve `prod.env` dosyalarına yazar.
 
-Ortam dosyaları `deploy/environments/` klasöründedir. `alpha.env` ve `beta.env` dosyaları b3d'nin Tailscale adını gösterir. `test_release.py` dosyasındaki bir test bu adı denetler. Test rc ve prod'un b3d'ye yazılmasını da reddeder.
+Ortam dosyaları `deploy/environments/` klasöründedir. `test_release.py` dosyasındaki testler yerleşimi denetler:
+
+- alpha ve beta b3d'nin Tailscale adını gösterir.
+- rc ve prod aynı sunucuyu gösterir.
+- prod ve rc, alpha ya da beta ile sunucu paylaşmaz.
+- Ortam dosyasında IP adresi bulunmaz.
+
+### rc ve prod'a dağıtım yöntemi
+
+İki yöntem vardı:
+
+1. Dağıtım Press üzerinden yapılır. Press, rc ve prod sitelerini kendi kurar.
+2. Dağıtım aynı sunucuda ayrı kullanıcılarla yapılır. Her ortam ayrı bir Compose projesidir.
+
+Seçtiğim yöntem 2. yöntemdir. Gerekçe şudur:
+
+- Press yalnız Frappe sitelerini yönetir. Bizim pakette Keycloak, kimlik geçidi ve kiracı ön yüzü de vardır. Press bu servisleri kuramaz.
+- Kural şudur: kod bir kez derlenir, her ortam aynı paketi çalıştırır. Press yolu rc ve prod için ikinci bir dağıtım yolu açardı. O zaman rc, prod'un aynısını sınamazdı.
+- alpha ve beta da tek makinede ayrı kullanıcılarla çalışır. rc ve prod aynı düzeni kullanır. Hat değişmez.
+- Elle kurulan Press olduğu gibi kalır. rc ve prod, Press'in benchlerine dokunmaz.
+
+Yöntem şöyle çalışır:
+
+1. rc'nin kullanıcısı `deploy-rc` olur. prod'un kullanıcısı `deploy-prod` olur.
+2. Her kullanıcının kendi anahtarı vardır. Jenkins'te anahtarlar ayrı kimlik kayıtlarıdır: `atonota-deploy-ssh-rc` ve `atonota-deploy-ssh-prod`.
+3. Her ortamın kendi Compose projesi, veritabanı, birimleri ve ağı vardır. Ayrıntı ["Bir sunucunun içi" bölümündedir](#bir-sunucunun-içi).
+4. Sunucuda tek ön vekil vardır. Ön vekil iki ortamın alt alan adlarını ayırır.
+5. rc ve prod geçişini aynı Jenkins işi yapar: `atonota-release/atonota-promote`. İş aynı anda tek derleme çalıştırır. Bu yüzden rc ve prod aynı anda dağıtılmaz.
+
+### Anahtar kuralı
+
+Bir ortamın anahtarı yalnız kendi kullanıcısıyla giriş yapar. rc anahtarı `deploy-prod` kullanıcısıyla giriş yapamaz.
+
+Bir sınır vardır. Dağıtım kullanıcıları docker grubundadır. Bu, sunucuda root'a yakın yetki demektir. Bu yüzden aynı sunucudaki rc kullanıcısı prod'a da ulaşabilir.
+
+Önlem şudur: prod sunucusunu paylaşan ortamın onayı prod onayıdır.
+
+- rc ve prod düğmesine yalnız `atonota-release-managers` grubu basar.
+- alpha ve beta düğmesine `atonota-deployers` grubu basar.
+- Onay grubunu `release.py approvers <ortam>` komutu verir. Komut grubu ortam dosyalarından hesaplar. `promote.Jenkinsfile` grubu bu komuttan alır.
+- Bir gün rc ayrı sunucuya taşınırsa rc onayı kendiliğinden `atonota-deployers` grubuna döner.
 
 ### b3d makinesi
 
@@ -429,16 +475,21 @@ Orkestratör hazırlığı 2 Aralık 2026 Çarşamba gecesi yaptı. Kayıt AJA-5
 3. Ortam kullanıcıları açıldı (HZ-04). Kullanıcılar `deploy-alpha` ve `deploy-beta` adını taşır.
 4. Güvenlik duvarına tek kural eklendi. Kural Jenkins kapsayıcısının b3d'ye SSH ile bağlanmasına izin verir.
 
+Press sunucusunda hazırlık yapılmadı. `deploy-rc` ve `deploy-prod` kullanıcıları yoktur.
+
 Dağıtım anahtarları Jenkins'e eklenmedi. Bu yüzden Jenkins bugün hiçbir ortama dağıtım yapamaz. MVP bitmeden dağıtım yapılmaz.
 
 ### Açık konular
 
 DevOps sorumlusu bu konuları değerlendirir. Sonuç AJA-5842 kaydına yazılır.
 
-1. Üç kullanıcı docker grubundadır: derleme ajanı, `deploy-alpha` ve `deploy-beta`. Bu, b3d'de root'a yakın yetki demektir. b3d başka servisleri de taşır.
+1. Üç kullanıcı b3d'de docker grubundadır: derleme ajanı, `deploy-alpha` ve `deploy-beta`. Bu, b3d'de root'a yakın yetki demektir. b3d başka servisleri de taşır.
 2. b3d'de eski bir güvenlik duvarı kuralı vardır. Kural bir adrese bütün portları açar. Adresin sahibi doğrulanmadı. Bu belge adresi yazmaz.
 3. b3d'de SSH varsayılan portta dinlemeyebilir. Dağıtım betikleri bugün port ayarı taşımaz. Port, Jenkins'e anahtar eklenmeden önce doğrulanır.
-4. alpha ve beta, Jenkins ile aynı root sınırını paylaşır. Jenkins prod'a dağıtım yapan anahtarları da tutacak. Bu yüzden prod anahtarı yalnız "Move to prod" işine verilir.
+4. rc ve prod hangi Press sunucusunda çalışacak? Sunucunun Tailscale adı nedir?
+5. Press sunucularında 80 ve 443 portlarını bugün Press'in nginx'i kullanır. Tasarımdaki ön vekil de bu portları ister. İki vekilin nasıl birlikte çalışacağı belirlenmedi.
+6. `deploy-rc` ve `deploy-prod` docker grubuna girerse Press benchlerine de ulaşır. Press canlı benchler taşır. Bu yetkinin sınırı belirlenmedi.
+7. Press sunucularında belleğin ve diskin rc ile prod'a yetip yetmediği ölçülmedi.
 
 ## Bir kez derle, aynı paketi taşı
 
@@ -616,7 +667,7 @@ Taşıma denetimi `backend/deploy/release.py` dosyasındadır. Denetim şu durum
 - Bir ortam atlanıyorsa. Örneğin beta'dan doğrudan prod'a geçilemez.
 - Paket hedef ortamın kuralına uymuyorsa. Örneğin rc eksik parça kabul etmez.
 
-Düğmeye herkes basamaz. beta ve rc düğmesine `atonota-deployers` grubu basar. prod düğmesine `atonota-release-managers` grubu basar.
+Düğmeye herkes basamaz. beta düğmesine `atonota-deployers` grubu basar. rc ve prod düğmesine `atonota-release-managers` grubu basar. rc, prod ile aynı sunucudadır. Ayrıntı ["Anahtar kuralı" bölümündedir](#anahtar-kuralı).
 
 ### Yeni derleme eskisini geçer
 

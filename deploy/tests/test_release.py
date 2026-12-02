@@ -174,11 +174,39 @@ class EnvironmentFiles(unittest.TestCase):
             with self.assertRaisesRegex(release.ReleaseError, "ATONOTA_PRESS_ENABLED"):
                 release.load_environments(folder)
 
-    def test_prod_has_its_own_server(self):
+    def test_prod_never_shares_a_server_with_alpha_or_beta(self):
         environments = release.load_environments()
-        others = {environments[name]["ATONOTA_SSH_HOST"] for name in ("alpha", "beta", "rc")}
+        others = {environments[name]["ATONOTA_SSH_HOST"] for name in ("alpha", "beta")}
         self.assertNotIn(environments["prod"]["ATONOTA_SSH_HOST"], others)
-        self.assertNotEqual(environments["rc"]["ATONOTA_SSH_HOST"], environments["beta"]["ATONOTA_SSH_HOST"])
+        self.assertNotIn(environments["rc"]["ATONOTA_SSH_HOST"], others)
+
+    def test_rc_and_prod_share_the_press_server(self):
+        # HZ-42 correction of 2 December 2026 (AJA-5842, AJA-6446): rc and prod run on the
+        # existing Press server. Only their subdomains differ. Users and keys stay apart.
+        environments = release.load_environments()
+        self.assertEqual(environments["rc"]["ATONOTA_SSH_HOST"], environments["prod"]["ATONOTA_SSH_HOST"])
+        self.assertNotEqual(environments["rc"]["ATONOTA_SSH_USER"], environments["prod"]["ATONOTA_SSH_USER"])
+        self.assertNotEqual(environments["rc"]["ATONOTA_BASE_HOST"], environments["prod"]["ATONOTA_BASE_HOST"])
+        for name in ("rc", "prod"):
+            self.assertNotRegex(environments[name]["ATONOTA_SSH_HOST"], r"^[0-9.]+$", name)
+
+    def test_a_server_shared_with_prod_needs_the_prod_approvers(self):
+        # A deploy user can reach every environment on its server (docker group). So the
+        # approval of an environment that shares the prod server is the prod approval.
+        environments = release.load_environments()
+        self.assertEqual(release.approver_group(environments, "prod"), "atonota-release-managers")
+        self.assertEqual(release.approver_group(environments, "rc"), "atonota-release-managers")
+        self.assertEqual(release.approver_group(environments, "beta"), "atonota-deployers")
+        self.assertEqual(release.approver_group(environments, "alpha"), "atonota-deployers")
+        environments["rc"] = dict(environments["rc"], ATONOTA_SSH_HOST="rc-only-server")
+        self.assertEqual(release.approver_group(environments, "rc"), "atonota-deployers")
+
+    def test_the_approvers_command_prints_the_group(self):
+        output = subprocess.run(
+            [sys.executable, "-I", str(DEPLOY / "release.py"), "approvers", "rc"],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        self.assertEqual(output, "atonota-release-managers\n")
 
     def test_alpha_and_beta_run_on_b3d(self):
         # HZ-42 decision of 2 December 2026 (AJA-6446): alpha and beta run on b3d.
