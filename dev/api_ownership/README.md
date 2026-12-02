@@ -26,12 +26,17 @@ Denetim kodu tarar ve kayıtla karşılaştırır.
 2. Kayıtta bir uç var ama kodda yok.
 3. Kayıtta sahip takım ya da sürüm boş.
 4. Kayıttaki dosya, yöntem ya da erişim kodla uyuşmuyor.
+   Kayıttaki `methods` listesinde metin olmayan öğe varsa da denetim düşer.
 5. İki uygulama aynı hazır ucu değiştiriyor.
 6. Denetim bir `override_whitelisted_methods` satırını okuyamıyor.
 
-Denetim `frappe` içe aktarmasını dosyanın her yerinde arar.
+Denetim `frappe` içe aktarmasını dekoratörün çalıştığı kapsamda arar.
 Örneğin `try` ya da `if` içindeki `import frappe` satırı da sayılır.
 Böylece bu bloklarla yazılan uç kayıttan kaçamaz.
+
+Bir işlevin içindeki içe aktarma yalnız o işlevde geçerlidir.
+Bu içe aktarma başka bir işlevi uç yapmaz.
+Sınıf gövdesindeki içe aktarma yalnız o sınıfın işlevlerinde geçerlidir.
 
 Denetim `hooks.py` dosyasının en üst düzeyindeki üç yazımı okur:
 

@@ -19,7 +19,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "security"))
 
 from endpoints import (  # noqa: E402
-    definitions,
     frappe_names,
     guest_access,
     is_whitelist,
@@ -59,8 +58,8 @@ def scan(apps: Path) -> tuple[dict, dict, list[str]]:
         file = (Path("apps") / relative).as_posix()
         imports = relative.with_suffix("").parts[1:]
         module = ".".join(imports[:-1] if path.name == "__init__.py" else imports)
-        modules, decorators, _ = frappe_names_anywhere(tree)
-        for name, statement in definitions(tree):
+        module_names = scope_frappe_names(tree)
+        for name, statement, (modules, decorators) in scoped_definitions(tree, module_names, module_names):
             for decorator in statement.decorator_list:
                 if is_whitelist(decorator, modules, decorators):
                     access = {True: "guest", False: "authenticated", None: "unknown"}
@@ -83,14 +82,43 @@ def scan(apps: Path) -> tuple[dict, dict, list[str]]:
     return endpoints, overrides, errors
 
 
-def frappe_names_anywhere(tree: ast.Module) -> tuple[set[str], set[str], set[str]]:
-    """Return the frappe names imported anywhere in the module, not only at the top level.
+FUNCTION_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 
-    `definitions` finds functions inside every block. An import inside `try` or `if` must count
-    too, so that `try: import frappe` cannot hide a whitelisted method from the registry.
+
+def scope_frappe_names(scope: ast.AST) -> tuple[set[str], set[str]]:
+    """Return the frappe module and decorator names imported in one module or class body.
+
+    The search goes into `try`, `if` and other blocks, so `try: import frappe` cannot hide a
+    whitelisted method. It does not go into functions or nested classes. A name imported there
+    lives in that scope only and cannot decorate a function of this scope.
     """
-    imports = [node for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
-    return frappe_names(ast.Module(body=imports, type_ignores=[]))
+    imports = []
+    pending = list(ast.iter_child_nodes(scope))
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            imports.append(node)
+        elif not isinstance(node, (*FUNCTION_SCOPES, ast.ClassDef)):
+            pending.extend(ast.iter_child_nodes(node))
+    modules, decorators, _ = frappe_names(ast.Module(body=imports, type_ignores=[]))
+    return modules, decorators
+
+
+def scoped_definitions(node: ast.AST, module_names: tuple, names: tuple, prefix: str = ""):
+    """Yield each function like `definitions`, with the frappe names its decorators can see.
+
+    A decorator runs in the scope around the function. At module level it sees the module
+    imports. In a class body it sees the module imports and the imports of that class body.
+    """
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            yield prefix + child.name, child, names
+        elif isinstance(child, ast.ClassDef):
+            class_names = scope_frappe_names(child)
+            visible = tuple(outer | inner for outer, inner in zip(module_names, class_names))
+            yield from scoped_definitions(child, module_names, visible, f"{prefix}{child.name}.")
+        else:
+            yield from scoped_definitions(child, module_names, names, prefix)
 
 
 def hook_overrides(tree: ast.Module) -> tuple[dict[str, str], list[int]]:
@@ -209,6 +237,9 @@ def compare(found: dict, registered: dict, keys: tuple, errors: list[str]) -> No
             expected = found[name][key]
             actual = registered[name].get(key)
             if key == "methods" and isinstance(actual, list):
+                if not all(isinstance(method, str) for method in actual):
+                    errors.append(f"{name}: methods in the registry must be a list of text, not {actual!r}.")
+                    continue
                 actual = ", ".join(actual)
             if actual != expected:
                 errors.append(f"{name}: {key} is {actual!r} in the registry but {expected!r} in the code.")
