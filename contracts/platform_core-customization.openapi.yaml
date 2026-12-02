@@ -1,0 +1,477 @@
+openapi: 3.1.0
+info:
+  title: platform_core customization
+  version: 0.1.0
+  summary: Endpoints that change field labels, hidden flags and the layout of shared workspaces (G-97).
+  description: |
+    This contract describes the endpoints of the `platform_core.access.customization` and
+    `platform_core.access.workspace_layout` modules (G-97).
+    The decisions are AJA-2516 and AJA-2633, document “karar”.
+
+    A “Property Setter” record changes one property of a field. The same type also sets the
+    permission level of a field. For example hrms_tr keeps `Employee.date_of_birth` at level 1.
+    So no panel role gets a general permission on the type. The REST API, data import and AI
+    writes of the type are refused. Only these three endpoints write it, and only two properties:
+    `label` and `hidden`. The endpoint writes every other value of the record itself.
+
+    A tenant is its own Frappe site. The endpoints change only the site that serves them.
+
+    Hiding a field is not a security setting. The server still reads a hidden field.
+
+    Roles: only “System Manager” and “Tenant Admin” call the endpoints. “Tenant Admin Assistant”
+    and every other role get 403. The endpoints are on the shell's Website User allow-list
+    (`website_user_allowed_methods`).
+
+    A “Tenant Admin” changes only business types. A type of the `frappe` or `platform_core`
+    application, a single-record type, a child table and a type with a password field get 403.
+
+    A system field gets 403. These fields are system fields:
+
+    - Frappe's own columns: `name`, `owner`, `creation`, `modified`, `modified_by`, `docstatus`,
+      `idx`, `parent`, `parentfield`, `parenttype`, `amended_from`, `naming_series`.
+    - A required field of the type. Hidden, the record could not be saved.
+    - A field an application added (`Custom Field.is_system_generated` is 1).
+    - The hidden flag of a field above permission level 0. Its label may change.
+    - A record an application fixture file names. The record stays as the application wrote it.
+
+    Three related rules use Frappe's built-in endpoints (`/api/resource/...`):
+
+    - “Custom Field”: “Tenant Admin” reads, adds, changes and deletes. The server refuses with 403
+      a field on a closed type, a name without the `custom_` prefix, a type outside `Data`,
+      `Small Text`, `Text`, `Long Text`, `Int`, `Float`, `Currency`, `Percent`, `Check`, `Date`,
+      `Datetime`, `Time`, `Select` and `Link`, a `Link` to a closed type, a filled `fetch_from`,
+      `depends_on`, `mandatory_depends_on` or `read_only_depends_on`, a permission level above 0,
+      and the flags `is_system_generated`, `is_virtual` and `ignore_xss_filter`.
+      A field an application added is neither changed nor deleted.
+      A field whose stored permission level is above 0 is neither changed nor deleted.
+      A field with a `permlevel` “Property Setter” record is not deleted.
+    - “Property Setter”: no role but “System Manager” writes or deletes a record here. The label
+      and hidden records of a tenant field are deleted only together with that field.
+    - “Workspace”: “Tenant Admin” only reads. A write, a rename, a new workspace and a deletion
+      get 403 (AJA-2633).
+    - “Custom Workspace”: no panel role has a permission on the type. A read, a write and a
+      deletion get 403. Only the three workspace endpoints below write it.
+
+    Shared workspaces (AJA-2633): Frappe 16 lets only a “Workspace Manager” write a shared
+    `Workspace` record, and no panel role gets that role. A standard workspace is one an
+    application installed. Frappe keeps the site's own settings of such a page in a second
+    record, `Custom Workspace`. The three workspace endpoints write only three values of that
+    record: `visibility`, `override_sequence` and `sequence_id`. The `Workspace` record of the
+    application never changes. The icon, the colour, the content and the roles stay as they are.
+
+    A shared workspace that is not standard is locked: the operator made it on the site and only
+    the operator changes it. A workspace that is not shared gets 403 too. While developer mode
+    is on, the two writing workspace endpoints refuse every caller with 403.
+
+    Hiding a workspace is not a security setting. The permissions of its targets still decide.
+
+    Identity: the Frappe session cookie. A POST request needs the `X-Frappe-CSRF-Token` header.
+    A guest without a session receives 403. A missing or expired session referenced by a cookie
+    receives 401 with `exc_type: SessionExpired` (shared contract SZ-8).
+
+    The error response has Frappe's usual format. A permission error returns 403.
+    Invalid input returns 417. A type or a field that is not found returns 404.
+servers:
+  - url: /api/method
+    description: Frappe endpoint root of the tenant site
+tags:
+  - name: field-properties
+    description: The label and the hidden flag of a field.
+  - name: workspaces
+    description: The hidden flag and the order of a standard shared workspace.
+paths:
+  /platform_core.api.customization.list_field_properties:
+    get:
+      tags: [field-properties]
+      operationId: listFieldProperties
+      summary: Returns the label and hidden records of a type and which fields stay as they are.
+      description: |
+        The endpoint does not change records. It returns only `label` and `hidden` records.
+        A record of another property, such as `permlevel`, is never returned.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: doctype
+          in: query
+          required: true
+          description: The document type. For example `Employee`.
+          schema: {type: string, maxLength: 140}
+      responses:
+        "200":
+          description: The records and the fields of the type.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [doctype, properties, fields]
+                    properties:
+                      doctype: {type: string}
+                      properties:
+                        type: array
+                        items: {$ref: "#/components/schemas/FieldPropertyRecord"}
+                      fields:
+                        type: array
+                        items: {$ref: "#/components/schemas/FieldState"}
+              examples:
+                employee:
+                  value:
+                    message:
+                      doctype: Employee
+                      properties:
+                        - {fieldname: middle_name, property: label, value: İkinci ad, locked: false}
+                      fields:
+                        - {fieldname: first_name, label: First Name, fieldtype: Data, system: true, hidden_locked: true}
+                        - {fieldname: middle_name, label: Middle Name, fieldtype: Data, system: false, hidden_locked: false}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, a caller without a manager role, or a closed type.
+        "404":
+          description: The type is not found.
+
+  /platform_core.api.customization.set_field_property:
+    post:
+      tags: [field-properties]
+      operationId: setFieldProperty
+      summary: Adds or changes the label or the hidden flag of a field.
+      description: |
+        **This endpoint changes the site settings.** The effect starts at once.
+        The endpoint replaces the earlier record of the same field and property.
+        The record gets `doctype_or_field: DocField` and `is_system_generated: 0`.
+
+        The operation can be undone with `remove_field_property`.
+        The endpoint does not start a paid job.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doctype, fieldname, property, property_value]
+              additionalProperties: false
+              properties:
+                doctype: {type: string, maxLength: 140}
+                fieldname: {type: string, maxLength: 140}
+                property: {$ref: "#/components/schemas/Property"}
+                property_value:
+                  description: |
+                    For `label` a text of 1 to 140 characters with at least one character that is not a space.
+                    Spaces at the ends are removed.
+                    For `hidden` one of `0`, `1`, `"0"`, `"1"`, `true` and `false`.
+                    A number equal to 0 or 1, such as `1.0`, is stored as `"0"` or `"1"`.
+              # The value depends on the property: the server refuses a flag as a label.
+              oneOf:
+                - properties:
+                    property: {const: label}
+                    # The server removes the spaces at the ends with Python `str.strip()`. A label of spaces alone is empty.
+                    # The class lists every character that `strip()` removes, such as U+0085.
+                    # `\S` is not used: JavaScript lets U+0085 and U+001C to U+001F through.
+                    property_value:
+                      type: string
+                      minLength: 1
+                      maxLength: 140
+                      pattern: '[^\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]'
+                - properties:
+                    property: {const: hidden}
+                    property_value:
+                      oneOf:
+                        - {type: string, enum: ["0", "1"]}
+                        - {type: integer, enum: [0, 1]}
+                        - {type: boolean}
+            examples:
+              label:
+                value: {doctype: Employee, fieldname: middle_name, property: label, property_value: İkinci ad}
+              hidden:
+                value: {doctype: Employee, fieldname: custom_shoe_size, property: hidden, property_value: 1}
+      responses:
+        "200":
+          description: The stored value. `hidden` is returned as the text `"0"` or `"1"`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [doctype, fieldname, property, value]
+                    properties:
+                      doctype: {type: string}
+                      fieldname: {type: string}
+                      property: {$ref: "#/components/schemas/Property"}
+                      value: {type: string}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: |
+            A guest request, a caller without a manager role, a closed type, a property other
+            than `label` and `hidden`, or a system field.
+        "404":
+          description: The type or the field is not found.
+        "417":
+          description: The value is not valid for the property.
+
+  /platform_core.api.customization.remove_field_property:
+    post:
+      tags: [field-properties]
+      operationId: removeFieldProperty
+      summary: Deletes the label or hidden record of a field.
+      description: |
+        **This endpoint changes the site settings.** The field shows its standard value again.
+        The callers are the same as in `set_field_property`. The endpoint checks only the type,
+        the property and the fixture record: a setting stays removable after its field changed.
+        For example a hidden field that became required later can be shown again.
+        The operation can be undone with `set_field_property`.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doctype, fieldname, property]
+              additionalProperties: false
+              properties:
+                doctype: {type: string, maxLength: 140}
+                fieldname: {type: string, maxLength: 140}
+                property: {$ref: "#/components/schemas/Property"}
+      responses:
+        "200":
+          description: The record was deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [doctype, fieldname, property]
+                    properties:
+                      doctype: {type: string}
+                      fieldname: {type: string}
+                      property: {$ref: "#/components/schemas/Property"}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: |
+            The caller is not a manager, the type is closed, the property is not `label` or
+            `hidden`, or an application fixture file names the record.
+        "404":
+          description: The type, the field or the record is not found.
+
+  /platform_core.api.customization.list_workspaces:
+    get:
+      tags: [workspaces]
+      operationId: listWorkspaces
+      summary: Lists the shared workspaces with their hidden flag and order.
+      description: |
+        Only “System Manager” and “Tenant Admin” call the endpoint.
+        The answer has every shared workspace of the site and no private one.
+        `hidden` and `sequence_id` are the values after the site's setting is applied.
+        The rows are sorted by `sequence_id`, then by `name`: the order the shell shows.
+        A row with `locked: 1` is not standard. The two endpoints below refuse it.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: The shared workspaces.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [workspaces]
+                    properties:
+                      workspaces:
+                        type: array
+                        items: {$ref: "#/components/schemas/WorkspaceRow"}
+              example:
+                message:
+                  workspaces:
+                    - {name: Selling, title: Selling, module: Selling, hidden: 0, sequence_id: 4.0, locked: 0}
+                    - {name: Depo Raporlari, title: Depo Raporlari, module: Stock, hidden: 0, sequence_id: 30.0, locked: 1}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request or a caller without a manager role.
+
+  /platform_core.api.customization.set_workspace_layout:
+    post:
+      tags: [workspaces]
+      operationId: setWorkspaceLayout
+      summary: Hides or shows a standard shared workspace and sets its order.
+      description: |
+        **This endpoint changes the site settings.** The callers are the same as in `list_workspaces`.
+        Send `hidden`, `sequence_id` or both. A value that is not sent stays as it is.
+        `hidden: 1` hides the page and `hidden: 0` shows it, whatever the application says.
+        `sequence_id` replaces the order of the application on this site.
+        The operation can be undone with `reset_workspace_layout`.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workspace]
+              additionalProperties: false
+              minProperties: 2
+              properties:
+                workspace: {type: string, maxLength: 140}
+                hidden:
+                  description: One of `0`, `1`, `"0"`, `"1"`, `true` and `false`.
+                  oneOf:
+                    - {type: string, enum: ["0", "1"]}
+                    - {type: integer, enum: [0, 1]}
+                    - {type: boolean}
+                sequence_id: {type: number, minimum: 0}
+            examples:
+              hide:
+                value: {workspace: Selling, hidden: 1}
+              order:
+                value: {workspace: Selling, sequence_id: 12}
+      responses:
+        "200":
+          description: The row of the workspace after the change.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/WorkspaceRow"}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: |
+            A guest request, a caller without a manager role, developer mode, a workspace that
+            is not shared, or a shared workspace that is not standard.
+        "404":
+          description: The workspace is not found.
+        "417":
+          description: |
+            Neither `hidden` nor `sequence_id` was sent, `hidden` is not 0 or 1, or
+            `sequence_id` is not a number from 0 up.
+
+  /platform_core.api.customization.reset_workspace_layout:
+    post:
+      tags: [workspaces]
+      operationId: resetWorkspaceLayout
+      summary: Shows the hidden flag and the order of the application again.
+      description: |
+        **This endpoint changes the site settings.** The callers are the same as in `list_workspaces`.
+        The endpoint sets `visibility` to `Inherit` and `override_sequence` to 0.
+        The `Custom Workspace` record is not deleted: the operator may keep content or roles in it.
+        A workspace without such a record gets 200 and nothing is written.
+        The operation can be undone with `set_workspace_layout`.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workspace]
+              additionalProperties: false
+              properties:
+                workspace: {type: string, maxLength: 140}
+      responses:
+        "200":
+          description: The row of the workspace with the values of the application.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/WorkspaceRow"}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: |
+            A guest request, a caller without a manager role, developer mode, a workspace that
+            is not shared, or a shared workspace that is not standard.
+        "404":
+          description: The workspace is not found.
+
+components:
+  responses:
+    SessionExpired:
+      description: The session cookie refers to a missing or expired session. Sign in again.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [exc_type]
+            properties:
+              session_expired:
+                type: integer
+                const: 1
+                description: Present when Frappe cannot restore the session. Absent for the identity idle timeout.
+              exc_type:
+                type: string
+                const: SessionExpired
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: The Frappe session cookie. A POST request also needs the `X-Frappe-CSRF-Token` header.
+  schemas:
+    Property:
+      type: string
+      enum: [label, hidden]
+    FieldPropertyRecord:
+      type: object
+      required: [fieldname, property, value, locked]
+      properties:
+        fieldname: {type: string}
+        property: {$ref: "#/components/schemas/Property"}
+        value: {type: string}
+        locked:
+          type: boolean
+          description: An application fixture file names this record. It does not change.
+    FieldState:
+      type: object
+      required: [fieldname, label, fieldtype, system, hidden_locked]
+      properties:
+        fieldname: {type: string}
+        label: {type: [string, "null"]}
+        fieldtype: {type: string}
+        system:
+          type: boolean
+          description: A required field or a field an application added. No property changes.
+        hidden_locked:
+          type: boolean
+          description: The hidden flag does not change. True for a system field and above level 0.
+    WorkspaceRow:
+      type: object
+      required: [name, title, module, hidden, sequence_id, locked]
+      properties:
+        name: {type: string}
+        title: {type: [string, "null"]}
+        module: {type: [string, "null"]}
+        hidden:
+          type: integer
+          enum: [0, 1]
+          description: The value after the site's setting is applied.
+        sequence_id:
+          type: number
+          description: The order after the site's setting is applied.
+        locked:
+          type: integer
+          enum: [0, 1]
+          description: 1 for a shared workspace that is not standard. Only the operator changes it.

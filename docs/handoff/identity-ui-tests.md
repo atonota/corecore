@@ -10,7 +10,7 @@ Dosyalar 27 Kasım 2026 Cuma günü bu depoya taşındı.
 
 | Kayıt | Eklenen test | Açık parça |
 | --- | --- | --- |
-| G-80 | `identity/keycloak/themes/atonota/test/tests/identity-safety.spec.ts` giriş ve kurtarma ekranlarını sınar. Test Türkçe metni, klavye geçişini ve en az 14 CSS px yazıyı denetler. | Keycloak sürüm yükseltmesi denenmedi. İki sürüm arasında geçiş kanıtı gerekir. |
+| G-80 | `identity/keycloak/themes/identity/test/tests/identity-safety.spec.ts` giriş ve kurtarma ekranlarını sınar. Test Türkçe metni, klavye geçişini ve en az 14 CSS px yazıyı denetler. | Keycloak sürüm yükseltmesi denenmedi. İki sürüm arasında geçiş kanıtı gerekir. |
 | G-132 | `apps/platform_core/platform_core/identity/tests/test_url_privacy.py` backend adreslerini sınar. Tarayıcı testi de uydurma e-posta, telefon ve kimlik numarası kullanır. | Ekran, filtre ve kayıt yönlendirmesinin okuma yetkisi için kapsam dışı: atonota-web. Kalıcı vekil kayıt kimliği ayrı bir backend işidir. |
 | G-145 | Tarayıcı testi üç zararlı içerik örneğini sınar. Örnekler `script`, SVG olay kodu ve görsel olay kodudur. Test, yanıtın içeriği güvenli metne çevirdiğini doğrular. | Yazdırma önizlemesi için kapsam dışı: atonota-web. Güvenlik başlıkları DevOps sorumlusunun kapsamındadır. |
 
@@ -54,7 +54,7 @@ Komutu ortak test kilidiyle çalıştırın:
 ## Tema testini çalıştırma
 
 Tema testi Keycloak ve Mailpit kaplarını ister.
-Adımlar tema belgesinin "Testler" bölümündedir: `identity/keycloak/themes/atonota/README.md`.
+Adımlar tema belgesinin "Testler" bölümündedir: `identity/keycloak/themes/identity/README.md`.
 Testi yalnız şu iki projede koşun: `chromium-320` ve `webkit-desktop`.
 Firefox testi koşulmaz.
 Koşudan sonra `theme-dev.sh down` ile ortamı kapatın.

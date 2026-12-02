@@ -509,10 +509,13 @@ def preview_purge(older_than_days: int = retention.MIN_DAYS) -> dict:
 			f"Delete AI Action Log records older than {older_than_days} days, AI Usage Log records "
 			f"older than {retention.MIN_DAYS} days, and proposals {retention.PROPOSAL_DAYS} days after "
 			f"their decision or expiry. One run deletes at most {retention.BATCH_SIZE} records of each "
-			"kind, oldest first. Cannot be undone."
+			"kind, oldest first. The same run empties the conversation digest of AI Action Log and "
+			f"AI Usage Log records older than {retention.SESSION_DAYS} days. Those records stay. "
+			"Cannot be undone."
 		),
 		# `logs` and `proposals` are what one run deletes. The `_waiting` numbers are all records
 		# past their period. For the usage log `to_delete` is what the gateway takes in one run.
+		# `sessions` counts apart the conversation digests this run clears.
 		"details": counted,
 		"target_doctype": "PLT AI Action Log",
 		# The version is the digest of the chosen records and of every number above. The approval

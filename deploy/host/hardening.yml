@@ -1,0 +1,233 @@
+[
+  {
+    "name": "Apply corecore host security policy",
+    "hosts": "corecore_hosts",
+    "become": true,
+    "gather_facts": false,
+    "serial": 1,
+    "any_errors_fatal": true,
+    "pre_tasks": [
+      {
+        "name": "Validate the public CA and private SSH allowlist",
+        "ansible.builtin.assert": {
+          "that": [
+            "host_ssh_ca_public_key | default('') | trim | length > 0",
+            "host_ssh_ca_public_key is regex('(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)) [A-Za-z0-9+/]+={0,2}', match_type='fullmatch')",
+            "host_ssh_sources is sequence and host_ssh_sources is not string and host_ssh_sources is not mapping",
+            "host_ssh_sources | length > 0",
+            "host_ssh_sources | reject('regex', '100[.](?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.](?:[0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])[.](?:[0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])', match_type='fullmatch') | list | length == 0"
+          ]
+        },
+        "no_log": true
+      },
+      {
+        "name": "Read the current SSH connection",
+        "ansible.builtin.command": {
+          "argv": [
+            "/usr/bin/printenv",
+            "SSH_CONNECTION"
+          ]
+        },
+        "become": false,
+        "register": "host_ssh_connection",
+        "changed_when": false,
+        "check_mode": false
+      },
+      {
+        "name": "Require the current SSH client in the allowlist",
+        "ansible.builtin.assert": {
+          "that": [
+            "host_ssh_connection.stdout.split() | length == 4",
+            "host_ssh_connection.stdout.split()[0] in host_ssh_sources",
+            "host_ssh_connection.stdout.split()[3] == '22'"
+          ]
+        }
+      },
+      {
+        "name": "Read the server addresses on the private interface",
+        "ansible.builtin.command": {
+          "argv": [
+            "/usr/sbin/ip",
+            "-j",
+            "-4",
+            "address",
+            "show",
+            "dev",
+            "tailscale0"
+          ]
+        },
+        "register": "host_private_interface",
+        "changed_when": false,
+        "check_mode": false
+      },
+      {
+        "name": "Require that the SSH connection uses the private server address",
+        "ansible.builtin.assert": {
+          "that": [
+            "host_ssh_connection.stdout.split()[2] in (host_private_interface.stdout | from_json | map(attribute='addr_info') | flatten | map(attribute='local') | list)"
+          ]
+        }
+      },
+      {
+        "name": "Read host facts",
+        "ansible.builtin.setup": {}
+      }
+    ],
+    "tasks": [
+      {
+        "name": "Require Debian",
+        "ansible.builtin.assert": {
+          "that": [
+            "ansible_facts['distribution'] == 'Debian'"
+          ]
+        }
+      },
+      {
+        "name": "Install host security packages",
+        "ansible.builtin.apt": {
+          "name": [
+            "auditd",
+            "fail2ban",
+            "nftables",
+            "python3-systemd"
+          ],
+          "state": "present",
+          "update_cache": true,
+          "cache_valid_time": 3600,
+          "policy_rc_d": 101
+        }
+      },
+      {
+        "name": "Read the existing public CA fingerprint",
+        "ansible.builtin.stat": {
+          "path": "/etc/ssh/corecore-user-ca.pub",
+          "checksum_algorithm": "sha256"
+        },
+        "register": "host_existing_ca"
+      },
+      {
+        "name": "Require a separate procedure for CA rotation",
+        "ansible.builtin.assert": {
+          "that": [
+            "not host_existing_ca.stat.exists or ((host_existing_ca.stat.checksum | default('')) == ((host_ssh_ca_public_key ~ '\\n') | hash('sha256')))"
+          ]
+        },
+        "no_log": true
+      },
+      {
+        "name": "Install the public user CA",
+        "ansible.builtin.copy": {
+          "dest": "/etc/ssh/corecore-user-ca.pub",
+          "content": "{{ host_ssh_ca_public_key }}\n",
+          "owner": "root",
+          "group": "root",
+          "mode": "0644",
+          "validate": "/usr/bin/ssh-keygen -l -f %s"
+        },
+        "no_log": true
+      },
+      {
+        "name": "Write the dedicated firewall table",
+        "ansible.builtin.copy": {
+          "dest": "/etc/corecore-firewall.nft",
+          "content": "add table inet corecore_host\ndelete table inet corecore_host\ntable inet corecore_host {\n    set ssh_sources {\n        type ipv4_addr\n        elements = { {{ host_ssh_sources | unique | join(', ') }} }\n    }\n    chain input {\n        type filter hook input priority 10; policy drop;\n        ct state invalid drop\n        iifname \"tailscale0\" ip saddr @ssh_sources tcp dport 22 accept\n        tcp dport 22 drop\n        iifname \"lo\" accept\n        ct state established,related accept\n        ip protocol icmp accept\n        meta l4proto ipv6-icmp accept\n        iifname != \"tailscale0\" udp sport 67 udp dport 68 accept\n        iifname != \"tailscale0\" udp sport 547 udp dport 546 accept\n        tcp dport { 80, 443 } accept\n    }\n}\n",
+          "owner": "root",
+          "group": "root",
+          "mode": "0644",
+          "validate": "/usr/sbin/nft -c -f %s"
+        }
+      },
+      {
+        "name": "Keep the firewall table across reboots",
+        "ansible.builtin.copy": {
+          "dest": "/etc/systemd/system/corecore-firewall.service",
+          "content": "[Unit]\nDescription=corecore host firewall\nDefaultDependencies=no\nWants=network-pre.target\nAfter=local-fs.target nftables.service\nBefore=network-pre.target shutdown.target\nConflicts=shutdown.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/usr/sbin/nft -f /etc/corecore-firewall.nft\n\n[Install]\nWantedBy=multi-user.target\n",
+          "owner": "root",
+          "group": "root",
+          "mode": "0644"
+        }
+      },
+      {
+        "name": "Load and enable the host firewall",
+        "ansible.builtin.systemd_service": {
+          "name": "corecore-firewall.service",
+          "state": "restarted",
+          "enabled": true,
+          "daemon_reload": true
+        }
+      },
+      {
+        "name": "Install certificate-only SSH policy",
+        "ansible.builtin.copy": {
+          "dest": "/etc/ssh/sshd_config",
+          "content": "Port 22\nPermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitEmptyPasswords no\nUsePAM yes\nPubkeyAuthentication yes\nAuthenticationMethods publickey\nAuthorizedKeysFile none\nAuthorizedKeysCommand none\nTrustedUserCAKeys /etc/ssh/corecore-user-ca.pub\nLogLevel VERBOSE\nSubsystem sftp internal-sftp\n",
+          "owner": "root",
+          "group": "root",
+          "mode": "0644",
+          "backup": true,
+          "validate": "/usr/sbin/sshd -t -f %s"
+        }
+      },
+      {
+        "name": "Record changes to SSH policy and public CA",
+        "ansible.builtin.copy": {
+          "dest": "/etc/audit/rules.d/50-corecore-ssh.rules",
+          "content": "-w /etc/ssh/sshd_config -p wa -k corecore_ssh\n-w /etc/ssh/corecore-user-ca.pub -p wa -k corecore_ssh\n",
+          "owner": "root",
+          "group": "root",
+          "mode": "0644"
+        }
+      },
+      {
+        "name": "Enable audit logging",
+        "ansible.builtin.systemd_service": {
+          "name": "auditd.service",
+          "state": "started",
+          "enabled": true
+        }
+      },
+      {
+        "name": "Load audit rules",
+        "ansible.builtin.command": {
+          "argv": [
+            "/usr/sbin/augenrules",
+            "--load"
+          ]
+        },
+        "changed_when": false
+      },
+      {
+        "name": "Limit repeated SSH login failures",
+        "ansible.builtin.copy": {
+          "dest": "/etc/fail2ban/jail.d/corecore-sshd.local",
+          "content": "[sshd]\nenabled = true\nbackend = systemd\nport = 22\nbanaction = nftables-multiport\nmaxretry = 5\nfindtime = 600\nbantime = 900\n",
+          "owner": "root",
+          "group": "root",
+          "mode": "0644"
+        }
+      },
+      {
+        "name": "Enable the login ban service",
+        "ansible.builtin.systemd_service": {
+          "name": "fail2ban.service",
+          "state": "started",
+          "enabled": true
+        }
+      },
+      {
+        "name": "Load the login ban policy",
+        "ansible.builtin.systemd_service": {
+          "name": "fail2ban.service",
+          "state": "reloaded"
+        }
+      },
+      {
+        "name": "Load the SSH policy",
+        "ansible.builtin.systemd_service": {
+          "name": "ssh.service",
+          "state": "reloaded"
+        }
+      }
+    ]
+  }
+]

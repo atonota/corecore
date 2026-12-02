@@ -7,7 +7,12 @@ Bu klasör platformun sunucu kodunu tutar. Karar sitesi deponun kökündedir. Ba
 - Bileşenlerin ortak adları [sözleşmeler](docs/sozlesmeler.md) dosyasındadır.
 - Bu depo [MIT lisansı](LICENSE) ile paylaşılır.
 
-Kimlik markası Atonota'dır. Kullanıcılar uygulamalara “Atonota ile oturum aç” düğmesiyle girer. Atonota, Keycloak üzerinde çalışır.
+Uygulamanın adı corecore. Tanıtım sitesi `corecore.dev` adresinde.
+
+Kimlik ürününün adı idp pass. Ürün Keycloak üzerinde çalışır.
+Kimlik ürününün alan adı `idpass.dev`.
+Giriş ekranı `login.idpass.dev` adresinde.
+Program geçidi `api.idpass.dev` adresinde.
 
 ## Yerel geliştirme ortamı
 

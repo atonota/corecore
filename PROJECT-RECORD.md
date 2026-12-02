@@ -71,7 +71,7 @@ Ortam komutları Pane'in verdiği `PANE_PORT` değerini kullanır.
 | Python kod ve biçim denetimi | `backend/dev/bin/ruff` | Depo kökü |
 | Modül sınırları | `backend/dev/bin/module-boundaries` | Depo kökü |
 | Ortam betiklerinin Python testleri | `python3 -m unittest discover -s backend/dev/tests` | Depo kökü |
-| Atonota giriş teması | Komut ve dosya listesi `backend/identity/keycloak/themes/atonota/README.md` dosyasındadır. Her sayfaya yüklenen stil ve betik ile ileti dosyalarının yolu da oradadır. | Depo kökü |
+| Atonota giriş teması | Komut ve dosya listesi `backend/identity/keycloak/themes/identity/README.md` dosyasındadır. Her sayfaya yüklenen stil ve betik ile ileti dosyalarının yolu da oradadır. | Depo kökü |
 
 ## Proje sahibinin kararları
 
@@ -123,7 +123,7 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
 - **D-15. Yalnız Frappe 16.x kullanılır. Kural dosyaları son karardır.** Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “namin dosyasından frappe 15 ile ilgili talimat gelse bile, tamamen frappe 16.x ile geliştirme yap. frappe 16.x nimetlerinden faydalan.” Ayrıca kural dosyaları için “bunlar son kararım” dedi.
   - Kural dosyalarındaki Frappe 15 uyum notları uygulanmaz. Frappe 16 davranışı esas alınır.
   - Frappe 16'nın hazır özellikleri tercih edilir. Örneğin API v2, `UnitTestCase` ve `IntegrationTestCase`, `extend_doctype_class`, `autoname: UUID` ve `frappe.qb`. Her kullanım Frappe 16.56.0 kaynağında doğrulanır.
-  - Kural dosyaları `docs/standartlar/` klasöründedir. Asıl kopya proje sahibinin `rules ai` klasöründedir. İki kopya aynı tutulur.
+  - Kural dosyaları `docs/standards/` klasöründedir. Asıl kopya proje sahibinin `rules ai` klasöründedir. İki kopya aynı tutulur.
   - Sihirli bağlantı ve Apple ile giriş MVP'ye girer (karar dosyası, 786. satır). Eklenti lisansı Apache-2.0 ya da MIT olur.
 
 - **D-16. 26 Kasım 2026 kararları.** Proje sahibi 26 Kasım 2026 Perşembe günü beş karar verdi:
@@ -133,6 +133,19 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
   4. IPv6 ağ ayarı önce deneme sunucusunda yapılır. Sonuç doğrulanınca prod ortamına uygulanır (AJA-507).
   5. Ortak işlerde yazışma kanalı proje Telegram grubudur. Grubun adresi ve kişi adları depoya yazılmaz.
   - `backend/dev/tests/test_release_residue.py` depoyu tarar. Test Telegram grup bağlantısını, genel IP adresini ve `.env` dosyasındaki gerçek parolayı yakalar.
+
+- **D-17. Committer karar betiğinin yazdığı komutla birleştirir. ProPR'ın commit kimliği `karacaismail` olur.** Proje sahibi bu kuralı 27 Kasım 2026 Cuma günü koydu. Kural değişmez. Karar dosyasındaki kodu K-62'dir.
+  1. Committer karar betiğinin yazdığı komutla birleştirir. Bu depo ProPR'a bağlı değildir.
+  2. ProPR'ın her commit'inde yazar ve committer `karacaismail <35493655+karacaismail@users.noreply.github.com>` olur. Kural üç commit türünü kapsar:
+     - ana dalı PR dalına birleştiren commit,
+     - çakışma çözen commit,
+     - ProPR'ın yazdığı düzeltme commit'i.
+  3. Kimliği iki değişken verir. Değişkenler boş bırakılmaz ve silinmez:
+     - `PROPR_AGENT_COMMIT_AUTHOR_NAME=karacaismail`
+     - `PROPR_AGENT_COMMIT_AUTHOR_EMAIL=35493655+karacaismail@users.noreply.github.com`
+  4. GitHub'ın birleştirme servisi son birleşme commit'inin committer alanına GitHub yazar. Proje sahibi bu tek istisnayı kabul etti.
+  5. ProPR Git'i hook'lar kapalı çalıştırır. Yazar koruması bu commit'leri denetlemez. Kimliği yukarıdaki iki değişken korur.
+  - Committer her PR'da commit kimliğini denetler. Adım `docs/standards/review-template.md` dosyasındadır.
 
 ## Orkestratörün seçtiği varsayılanlar
 
@@ -148,7 +161,7 @@ Proje sahibi bu konularda karar vermedi. Orkestratör şu varsayılanları seçt
 
 Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyorum ve izin veriyorum, karar ver soru sorma”. Bu söz D-10 kararıdır. Orkestratör açık kararları bu yetkiyle kapattı. Proje sahibi her kararı değiştirebilir.
 
-- **O-1. Keycloak'ın sunucu adı `id.atonota.net` olur.** Bu adres O-51 ile değişti. Yeni adres `api.login.atonota.net` olur. Kök alan adı markanın tanıtım sayfasına kalır. DNS değerini DevOps sorumlusu hazırlar. Kaydı alan adı sorumlusu uygular. Ajan DNS'e dokunmaz. Alan adının kayıt yeri doğrulanmadı.
+- **O-1. Keycloak'ın sunucu adı `id.atonota.net` olur.** Bu adres O-51 ile değişti. O-51'in adresi de O-78 ile değişti. Yeni adres `login.idpass.dev` olur. Kök alan adı markanın tanıtım sayfasına kalır. DNS değerini DevOps sorumlusu hazırlar. Kaydı alan adı sorumlusu uygular. Ajan DNS'e dokunmaz. Alan adının kayıt yeri doğrulanmadı.
 - **O-2. Platformun alan adı ayardan gelir.** Karar sitesi `<marka>.com.tr` yazar. Marka belli olunca yalnız ayar değişir.
 - **O-3. Kiracıda son kullanıcı “Website User” olur.** Bu, Karar 10'dur. Frappe 16 bu yolu engellerse işçi engeli kaynakla raporlar.
 - **O-4. Giriş teması Keycloak'ın kendi tema yapısıyla kurulur.** Tema `keycloak.v2` temasından türer. Renkler ve yazılar CSS değişkeniyle verilir. Bu yol yeni teknoloji eklemez (T-1). Keycloakify (G-80), panelin tasarım tokenları hazır olunca yeniden değerlendirilir.
@@ -170,7 +183,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
 - **O-18. Press'in geliştirme yaması geçici bir istisnadır.** `dev/press/patch-py314.sh` betiği Press'in kurulu kodunu değiştirir. Bu, M-4 kuralına aykırıdır. Yama yalnız geliştirme imajında çalışır. Üretim imajına girmez. 22 Kasım 2026 Pazar günü temiz Press v0.154.1 kaynağı denendi. Python 3.14.10 ve Frappe 16.56.0 kullanıldı. Ansible, Telegram ve Stripe paket adayları içe aktarıldı. Press kaynak farkı boştu. Eski `TypedDict` tanımı ve kaldırılan `init_telemetry` işlevi modül açılışını engelledi. İnceleme, `press/api/cookies.py:7` satırında üçüncü kaynak engelini doğruladı. Frappe 16, `get_cookie_dict_from_headers` işlevini sunmuyor. `pyproject.toml` bağımlılık şartları da aday paketlerle karşılanmadı. `--no-deps` tanı kurulumu tam çözüm veya bağımlılık kilidi değildir. İnceleme sonrası başlangıç kaynağında 13 test çalıştı. Yedi test geçti ve altı test başarısız oldu. Kaynak bütünlüğü ve yama izi denetimleri geçti. `uv pip check`, 177 pakette 32 uyumsuzluk buldu. Site ve masa denemeleri çalıştırılmadı. Yama kaldırılmadı ve borç açık kaldı. [Press değişiklik önerisi](docs/press-python314-upstream.md) hazırlandı. Öneri henüz gönderilmedi. Ardından 162 yeni etikette iki kaynak dosyası tarandı. İki dalın aynı dosyalara ait geçmişi de tarandı. `TypedDict` ve telemetri engelleri hepsinde korundu. Bu tarama çerez dosyasını veya bağımlılık çözümünü kapsamadı. Son develop commit koduyla ilk dar kapsamlı kabul testleri de başarısız oldu. [Sürüm taramasının kanıtı](docs/press-python314-version-audit.md) kaydedildi. Bu araştırma kolu kapatıldı. Kapanma koşulu borç tablosundadır. 23 Kasım 2026 Pazartesi günü O-52 kararı üretim imajı için açık bir yama dizisi kabul etti.
 - **O-19. Dallar sırayla birleşir.** Sıra şudur: kimlik-realm, platform-core-kimlik, identity-sync, press-tr, platform-core-kabuk, platform-core-yz, platform-core-gecit, erisim-kurali, platform-core-mobil, ilk-dikey-dilim, kimlik-tema, integration-e2e.
   - Her birleştirmeden önce bağımsız inceleme `pass` olur.
-  - `hooks.py` dosyasını orkestratör birleştirir. Liste değerleri birleşir, hiçbiri silinmez. Örneğin iki dalın `override_whitelisted_methods` satırları yan yana kalır.
+  - `hooks.py` dosyasında çakışma çıkarsa dalın geliştiricisi çözer. Geliştirici dalı yerelde `git merge origin/main` ile günceller. Liste değerleri birleşir, hiçbiri silinmez. Örneğin iki dalın `override_whitelisted_methods` satırları yan yana kalır.
   - Birleştirmede kurulum testinin modül listesi güncellenir. `oidc_verify` kiracı imajına eklenir.
 - **O-20. Ad düzeltmesi geliştirme sitelerini yeniden kurar.** Sitelerde gerçek veri yok. Bu yüzden veri taşıma yaması yazılmaz. `frappe.rename_doc` da kullanılmaz.
   - Kiracı sitesi, Press sitesi ve Keycloak realm'i silinir ve yeniden kurulur.
@@ -182,7 +195,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Eski Türkçe metin çeviri dosyasına girer. Böylece ekran Türkçe kalır.
   - Çeviri betik çalıştıktan sonra yapılır. Bir ad kapısı kalan Türkçe adı ve etiketi bulur.
 - **O-22. İki belge eski adıyla bir yönlendirme dosyası bırakır.** `PROJE-KAYDI.md` ve `docs/sozlesmeler.md` dosyalarının adı değişir. Proje sahibinin karar dosyası bu iki yolu anar. Bu yüzden eski yolda tek satırlık bir dosya kalır. Dosya yeni adı gösterir.
-- **O-23. Çeviri dosyası bağlam sütunu taşır.** Biçim Frappe 16'nın CSV biçimidir: kaynak, çeviri, bağlam. Aynı İngilizce sözcük iki anlam taşıyorsa bağlam sütunu doldurulur. `tr.csv` ortak dosyadır ve orkestratör birleştirir.
+- **O-23. Çeviri dosyası bağlam sütunu taşır.** Biçim Frappe 16'nın CSV biçimidir: kaynak, çeviri, bağlam. Aynı İngilizce sözcük iki anlam taşıyorsa bağlam sütunu doldurulur. `tr.csv` ortak dosyadır. Bu dosyada çakışma çıkarsa dalın geliştiricisi çözer. Geliştirici dalı yerelde `git merge origin/main` ile günceller.
 - **O-24. DocType JSON dosyaları Frappe'nin dışa aktarma biçimindedir.** Dosyayı Frappe'nin kendi yazdığı biçimde tutun. Anahtarlar sıralı, girinti bir boşluktur. Elle yazılan dosya bu biçime çevrilir.
 - **O-25. Karar 19 süreleri bu turda uygulanır.** Bu karar O-5'in ikinci cümlesinin yerine geçer. Mobil iş başladı. Süreler şunlardır:
 
@@ -237,14 +250,15 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Yazma önce öneri olur. İnsan ayrı uçtan onay verir.
   - Hassas DocType'lar genel yazma araçlarına kapalıdır. Bunlar kimlik bağı, erişim kuralı, AI API, AI Account ve telefon kurulumudur. Her sahip kendi DocType'ını `ai_write_closed_doctypes` kancasına ekler. Bu kayıtlar yalnız kendi özel araçlarıyla değişir.
 - **O-29. Güvenlik taramaları elle başlatılan komutlardır.** Zamanlanmış tarama kurulmaz (D-6). Komutları security-tooling işi yazar. Bandit, gizli bilgi taraması, sözleşme tabanlı API testi ve yerel DAST taraması bu kapsamdadır. CI kurulumunun teknik sahibi DevOps sorumlusudur. Ajanlar CI dosyasını değiştirmez, devir notu yazar.
-- **O-30. Ad denetimi geçiş süresinde uyarı verir.** Ad denetim betiği birleşince kapı bütün dallarda 389 ad bulgusu verdi. Eski adlar ancak ad değiştirme betiği bütün dallarda çalışınca kalkar. Bu yüzden kapı ad bulgularını şimdilik yalnız yazar ve başarısız olmaz. Kip `backend/dev/naming/enforcement.json` dosyasındaki `mode` alanında durur. Değer `advisory` ya da `enforce` olur. Başlangıç değeri `advisory` olur. Ad değiştirme bütün dallarda bitince orkestratör değeri `enforce` yapar. `enforce` kipinde `legacy-name`, `turkish-name`, `module-name` ve `translation-binding` bulguları kapıyı durdurur. Öteki ad bulguları yine yalnız uyarıdır. Kip dosyası yoksa kapı `advisory` kabul eder ve bunu çıktısına yazar.
+- **O-30. Ad denetimi geçiş süresinde uyarı verir.** Ad denetim betiği birleşince kapı bütün dallarda 389 ad bulgusu verdi. Eski adlar ancak ad değiştirme betiği bütün dallarda çalışınca kalkar. Bu yüzden kapı ad bulgularını şimdilik yalnız yazar ve başarısız olmaz. Kip `dev/naming/enforcement.json` dosyasındaki `mode` alanında durur. Değer `advisory` ya da `enforce` olur. Başlangıç değeri `advisory` olur. Ad değiştirme bütün dallarda bitince PO bir görev açar. Geliştirici bu görevde değeri `enforce` yapar ve PR açar. `enforce` kipinde `legacy-name`, `turkish-name`, `module-name` ve `translation-binding` bulguları kapıyı durdurur. Öteki ad bulguları yine yalnız uyarıdır. Kip dosyası yoksa kapı `advisory` kabul eder ve bunu çıktısına yazar.
 - **O-31. MVP performans sınırı.** Sunucu süresi okuma uçlarında p95 500 milisaniyeyi, yazma uçlarında p95 1 saniyeyi geçmez. Ölçüm geliştirme sitesinde örnek veriyle yapılır. Örnek veri 200 çalışan ve 2.000 izin kaydıdır. Her uç en az 50 kez çağrılır. Ölçümü elle başlatılan bir komut yapar ve sonucu durum dosyasına yazar. Frappe dışındaki servisler, örneğin identity-sync, kendi geliştirme kurulumunda sahte hedeflerle ölçülür. Bu ölçüm O-31 için geçerlidir, çünkü servis süresi hedef servisten ayrı ölçülür. identity-sync'te bir olay kuyruktaki silme işlerini de sürdürebilir (O-27). Bu ek iş olay başına en çok 3 iştir. Kuyruk okuması, ağ okumaları ve yeniden deneme araları birlikte en çok 5 saniye sürer. Sonucu kayda yazmak bu sürenin dışındadır. Kuyruk boşken olay yanıtı bu işten etkilenmez. 5 saniye p95 sınırı değildir. Bu süre en kötü durumun sınırıdır. Grafana ve gerçek kullanıcı ölçümü P1 işidir (G-149). Bu yüzden teknik borç tablosuna yazıldı.
 - **O-32. Saklama temizliği kopya bırakmaz.** Saklama süresi dolan kayıt kalıcı silinir. Kod `frappe.delete_doc` çağrısına `delete_permanently=True` verir. Böylece “Deleted Document” tablosunda kopya kalmaz. Geri dönüş yolu veritabanı yedeğidir. V-10 kuralının geri yükleme kopyası yalnız yöneticinin iş kaydını elle silmesi için geçerlidir. Bu kural bütün modüllerin saklama temizliğine uygulanır. Örneğin model geçidi ve yapay zekâ katmanının günlük temizliği böyledir.
-- **O-33. Bağımsız dal sırayı beklemez.** O-19 sırası bağımlılık içindir. Bağımsız inceleme `pass` veren ve başka dala bağlı olmayan dal hemen birleşir. Bağımlı dal bağlı olduğu daldan sonra birleşir. Örneğin press-tr ve identity-sync dalları kimlik-realm dalından sonra birleşir, çünkü ikisi de `oidc_verify` kitaplığını kullanır. ilk-dikey-dilim dalı platform-core-yz ve erisim-kurali dallarından sonra birleşir. Her birleşmeden sonra orkestratör kapıları, modül sınırını ve ortak dosya denetimlerini çalıştırır.
-- **O-34. Yasaklı adı taşıyan commit mesajı yayımlanmaz.** Yasaklı ürün adı (D-13) yerel geçmişte sekiz commit mesajında kaldı. Biri `backend` dalındaki `58e8dbc` kaydıdır. Yedisi `ilk-dikey-dilim` dalının ilk kayıtlarıdır. Bu kayıtlar hiçbir uzak depoya gönderilmedi. Geçmişi yeniden yazmak öteki dalların ortak atasını bozar. Bu yüzden şu kurallar uygulanır:
-  - `ilk-dikey-dilim` dalı `backend` dalına `git merge --squash` ile girer. Birleşme commit'i yeni ve temiz bir mesaj taşır.
-  - `backend` dalı `main` dalına tek commit olarak girer. Yasaklı adı taşıyan hiçbir commit uzak depoya gönderilmez. Gönderim için proje sahibinin onayı gerekir.
+- **O-33. Bağımsız dal sırayı beklemez.** O-19 sırası bağımlılık içindir. Bağımsız inceleme `pass` veren ve başka dala bağlı olmayan dal hemen birleşir. Bağımlı dal bağlı olduğu daldan sonra birleşir. Örneğin press-tr ve identity-sync dalları kimlik-realm dalından sonra birleşir, çünkü ikisi de `oidc_verify` kitaplığını kullanır. ilk-dikey-dilim dalı platform-core-yz ve erisim-kurali dallarından sonra birleşir. Kapıları, modül sınırını ve ortak dosya denetimlerini GitHub CI çalıştırır. CI bu denetimleri her PR'da birleşmeden önce koşar.
+- **O-34. Yasaklı adı taşıyan commit mesajı yayımlanmaz.** Yasaklı ürün adı (D-13) eski `karacaismail/frappesetup` deposunda sekiz commit mesajında kaldı. Biri `58e8dbc` kaydıdır. Müşteri 27 Kasım 2026 Cuma günü bu kaydın GitHub'a gitmesine karar verdi. Eski depoda geçmiş yeniden yazılmadı. Kod sonra `metafrappe/backend` deposuna taşındı (AJA-1518). Bu depo yeni bir geçmişle başladı. `58e8dbc` kaydı bu depoda yoktur. Bu depoda şu kurallar uygulanır:
+  - Her iş `main` dalına PR ile girer. Yasaklı adı taşıyan commit hiçbir dala gönderilmez.
+  - Geliştirici commit mesajını göndermeden önce denetler. Örneğin `git log origin/main..HEAD` çıktısını okur.
   - Uygunluk kapısı commit mesajlarındaki yasaklı adı yakalamaya devam eder.
+  - Geçmiş yeniden yazılmaz. Zorla gönderim yapılmaz.
   - integration-e2e işinin geçici önizleme dalları uzak depoya gönderilmez. İş bitince silinir.
 - **O-35. Ölçüm komutları yalnız ayrı deneme sitesinde çalışır.** Performans ölçüm komutu var olan veriye ve kuyruğa dokunmaz. Kurallar şunlardır:
   - Komut yalnız adı `perf-` ile başlayan ve `.localhost` ile biten sitede çalışır. Site ayarında `allow_performance_fixture` değeri 1 olmalıdır. Öteki sitede komut veri oluşturmadan durur.
@@ -347,6 +361,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Ürün kodu MIT lisanslıdır (D-2). Keycloak'ın kendisi Apache-2.0 lisanslıdır. `identity/keycloak/event-listener/` klasörü Apache-2.0 lisanslı bir çataldır. Bu klasör kendi lisansını korur. Temadaki şablonlar da Keycloak şablonlarından türer. Bu yüzden şablonların başında kaynak notu kalır.
   - Yeni platform eklemek ve ürünü paketlemek MVP sonrasıdır. MVP'de yalnız bu kararla çelişen yerler düzeltildi.
   - DNS kayıtlarının yeni listesini DevOps sorumlusu hazırlar. Alan adı sorumlusu kayıtları girer. Ajan DNS'e dokunmaz.
+  - Bu karardaki adres hükmü O-78 ile değişti. Yukarıdaki eski adres tarihçe olarak kalır.
 - **O-52. Press üretim imajı açık bir yama dizisiyle derlenir.** Karar 23 Kasım 2026 Pazartesi günü alındı.
   - Bu karar O-18'in "üretim imajına girmez" hükmünü değiştirir. O-18 geçerli kalır. `dev/press/patch-py314.sh` betiği yine yalnız geliştirme imajındadır.
   - Üretim imajı `deploy/images/press.Dockerfile` dosyasıdır. Press v0.154.1 commit koduyla doğrulanır.
@@ -404,7 +419,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Giriş platformları veridir. Her platform `identity/atonota_login/platforms/` klasöründe bir dosyadır. Google, Facebook, LinkedIn, X ve Apple kayıtları hazırdır.
   - Realm dosyasının platform bölümü bu kayıtlardan üretilir. Komut `bin/atonota-login render --write` komutudur. Bir test iki kaynağın aynı kaldığını denetler.
   - Platformun sırları depoya girmez. Kayıt yalnız ortam değişkeninin adını yazar. Bütün değişkenleri dolu olan platform açılır. Bir değişken boşsa platform kapalı kalır ve giriş sayfasında görünmez. Açma işini `bin/atonota-login apply` komutu yapar.
-  - Platformdan dönüş adresi `https://api.login.<ortam tabanı>/realms/platform/broker/<platform>/endpoint` olur. Ortam tabanı `docs/dagitim/ortamlar.md` kuralından gelir.
+  - Platformdan dönüş adresi `https://login.<kimlik tabanı>/realms/platform/broker/<platform>/endpoint` olur. Kimlik tabanı `docs/dagitim/ortamlar.md` kuralından gelir. Bu adres O-78 kararıdır.
   - Hesap bağlama kuralı `atonota-first-broker-login` akışındadır (G-160). E-posta eşleşmesi tek başına bağ kurmaz. E-posta bağlantısı da bağ kurmaz. Kullanıcı bağlamayı onaylar ve var olan hesabın parolasıyla yeniden oturum açar.
   - Parolası olmayan kullanıcı bu yolla bağ kuramaz. Bu kısıtlama bilinçlidir. Güvenli olmayan yol açılmaz.
   - Açık platform e-postanın doğrulandığını bildirmelidir. Kayıt `email_verified` iddiasını zorunlu kılar. Kullanıcı ilk girişte e-postasını kendisi yazamaz. Bu iki kural önceden ele geçirmeyi önler. Önceden ele geçirme, başkasının e-postasıyla kişiden önce hesap açmaktır. Bağımsız inceleme bu açığı buldu.
@@ -438,6 +453,154 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Eklerin listesi ve test adımları [devir notundadır](docs/handoff/press-tr-extension-test.md).
   - Bu karar önce O-54 numarasını taşıyordu. O-54 ile O-61 arasındaki numaralar başka kararlara verildi. Karar 25 Kasım 2026 Çarşamba günü O-62 oldu.
 
+- **O-63. Özel çağrı testleri mevcut sözleşme kaydını kullanır.**
+  - G-126 için ikinci bir çağrı kataloğu oluşturulmaz.
+  - Çağrı yolları, yetkileri ve hata yanıtları OpenAPI dosyalarında kalır.
+  - Sahip ve durum tablosu `docs/contracts.md` dosyasında tutulur.
+  - AJA-73 testleri mevcut `ai-readiness` kapısının çıkış kodunu denetler.
+  - Kayıtsız Frappe çağrısı bu kapıdan geçmemelidir.
+  - Servislerin özel HTTP uçları için aynı kapsama henüz kanıt yoktur.
+  - Bu eksik kapanmadan G-126 tamamen kapanmış sayılmaz.
+  - Yerel oturum testi gerçek Frappe istek yolunu kullanır.
+  - Test oturum saklamayı ve dış bağımlılıkları taklit eder.
+  - Bu test tam oturum açma akışının kanıtı değildir.
+  - Gerçek alan adı ve tarayıcı kanıtı sunucu devrinde tamamlanır.
+  - Devir kaydı `docs/handoff/session-call-boundaries.md` dosyasındadır.
+  - Mimar AJA-117 görevinde yedi koşul koydu.
+  - Beş koşulu `dev/ai_readiness/test_call_registry.py` denetler.
+  - Bu koşullar misafir çağrısı, hata yanıtı, sahip tablosu, ad alanı ve sürümdür.
+  - MCP çağrısı misafir kuralının tek istisnasıdır. Çağrı OAuth jetonunu kendi denetler.
+  - Çağrı düzeyinde durum işareti henüz yoktur.
+  - Yama ile bağlanan iki Press çağrısının eşlemesi kayıtta henüz yoktur.
+  - Kapı henüz zorunlu CI denetiminde koşmaz.
+  - Bu üç eksik kapanana kadar G-126 durumu "in-progress" kalır.
+  - Bu karar önce O-57 numarasını taşıyordu. O-57 başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
+
+- **O-77. Destek erişimi müşteri onayına bağlı dar bir yoldan açılır.**
+  Karar 23 Kasım 2026 Pazartesi günü AJA-101 kapsamında alındı.
+  Sistem mimarı mevcut Press yollarını AJA-162 görevinde inceledi.
+  Mimar, destek onayının açık kiracı oturumunu bitirmediğini bildirdi.
+  Bu nedenle yeni yol kiracı oturumu üretmez.
+  - Sahip modül `press_tr.support` olur. Ana kayıt mevcut `Support Access` türüdür.
+  - `press_tr.api.support`, destek modülünü çağırır. Kimlik kancası da aynı modülü çağırır.
+  - Müşteri takımının sahibi onay verir. Sistem sahibi `Team.user` alanından okur.
+  - Sistem destek çalışanını, takımı, siteyi ve gerekçeyi talebe bağlar.
+  - Talep yalnız `Pending` durumunda açılır. Müşteri talebi ayrıca onaylar.
+  - Sistem onaylayan kullanıcıyı, onay saatini ve kural sürümünü kaydeder.
+  - Eski onaylarda bu kanıt yoktur. Müşteri yeni talebi onaylamalıdır.
+  - Gerekçe ve kapsam değişmez. Yeni kapsam için yeni talep gerekir.
+  - Normal destek süresi 3, 6, 12 veya 24 saattir.
+  - Yönetici onayı ayrı talep ister. Talep yalnız bir siteyi kapsar.
+  - Yönetici onayı 3 saat sürer. Talep başka izin içermez.
+  - SSH ve ortak çalışma ortamına erişim kapalıdır. SSH, sunucuya komutla bağlanma yoludur.
+  - İlk destek işlemi yalnız sitenin adını ve durumunu okur.
+  - Her okumada sistem onayı, süreyi ve mevcut site sahibini yeniden denetler.
+  - Onay geri alma ve okuma aynı kayıt kilidini kullanır.
+  - Kayıt kilidi, bu işlemleri sıraya koyar. Bitmiş yanıt geri alınamaz.
+  - Süre bitince sonraki okuma reddedilir. Zamanlanmış iş kurulmaz.
+  - Sistem gerekçeyi ve erişim kapsamını aynı işlemde yorum kaydına yazar.
+  - Yorum kaydı yazılamazsa sistem veriyi döndürmez.
+  - Destek rolü taşıyan hesaplar eski Press erişim yollarını kullanamaz.
+  - `System User` türü bu kısıtı kaldırmaz.
+  - Normal platform yönetimi bu dar destek hizmetinden ayrı kalır.
+  - Destek çalışanının yönetici oturumu ve takım kimliğine geçiş yolları kapalı kalır.
+  - Müşteri sahibinin kendi sitesine giriş yolu korunur.
+  - Kiracı oturumunun süre ve iptal bağı henüz yazılmadı. Bu bağ O-65 ile yazıldı.
+  - Yönetici onayı kaydedilir. Bu onay henüz yönetici oturumu açmaz.
+  - Gerçek ağ isteğiyle doğrulama tamamlanmadan G-18 bütünü kapanmaz.
+  - [Devir notu](docs/handoff/support-access-consent.md) eksik işleri ve yerel kanıtı açıklar.
+  - Bu karar önce O-57 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-63 oldu. `main` dalı O-63 numarasını çağrı testi kararına verdi. Karar 30 Kasım 2026 Pazartesi günü AJA-3599 kapsamında O-75 oldu. `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü AJA-4963 kapsamında O-77 oldu.
+
+- **O-76. Destek kısıtı müşterinin kendi takım girişini kapatmaz.**
+  Karar 24 Kasım 2026 Salı günü AJA-176 kapsamında kaydedildi.
+  Ürün sorumlusu bu kararı görevde açıkça verdi.
+  - Müşteri takımının sahibi ve üyeleri kendi sitelerine girebilir.
+  - Sistem üyeliği sitenin takımındaki `Team Member` kayıtlarından doğrular.
+  - Dört Press giriş yolu korunur. Bunlar yönetici, takım, site kullanıcısı ve deneme girişidir.
+  - Destek rolü bu üyeliği kullanarak eski giriş yolunu açamaz.
+  - Destek hesabı mevcut hesap silme sayfasından CSRF değeri alabilir.
+  - CSRF, tarayıcıdan gelen sahte isteklere karşı koruma değeridir.
+  - Sistem yalnız `GET` ve `HEAD` sayfa isteklerine izin verir.
+  - Destek hesabı `/app` gibi diğer sayfalarda 403 alır.
+  - `Administrator` için sistem işi ve insan isteği ayrı denetlenir.
+  - Sistem işi, Frappe'nin bellekte oluşturduğu `frappe.local.job` kaydını gerektirir.
+  - HTTP isteği varsa bu kayıt yönetici girişini açmaz.
+  - İş kaydı yoksa yönetici girişi yine reddedilir.
+  - Bu değişiklik yeni zamanlanmış iş kurmaz.
+  - O-77 kapsamındaki kiracı destek oturumu eksikliği devam eder.
+  - Bu karar önce O-58 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-64 oldu. `main` dalı O-64 numarasını MCP kararına verdi. Karar 29 Kasım 2026 Pazar günü AJA-3114 kapsamında O-71 oldu. `main` dalı O-71 numarasını başka bir karara verdi. Karar 30 Kasım 2026 Pazartesi günü AJA-3599 kapsamında O-76 oldu.
+
+- **O-65. Kiracı destek oturumu her istekte Press'teki onaya bağlıdır.**
+  Karar 24 Kasım 2026 Salı günü AJA-177 kapsamında alındı.
+  Karar O-77'deki kiracı oturumu eksikliğini kapatır.
+  - Destek çalışanı Press'ten tek kullanımlık bir bilet alır. Bilet 60 saniye geçerlidir.
+  - Press bileti vermeden önce onayı denetler. Açılışı gerekçesiyle yorum kaydına yazar.
+  - Kiracı bileti bir kez Press'e sorar. Press bileti siler ve siteye bağlı bir anahtar verir.
+  - Press bilette ve anahtarda yalnız SHA-256 özetini saklar.
+  - Kiracı, destek kullanıcısının her isteğini Press'e sorar.
+  - Press her soruda onayı, süreyi, site sahibini ve çalışanın rolünü denetler.
+  - Bir koşul tutmazsa kiracı oturumu siler ve 403 döner.
+  - Press'e ulaşılamazsa da oturum kapanır.
+  - Kiracı bu denetimi diğer kimlik kancalarından sonra yapar.
+  - Destek kullanıcısı yalnız tarayıcı çereziyle çalışır. Başlıkla gelen istek 403 alır.
+  - Destek kullanıcısı anlık bildirim bağlantısı açamaz.
+  - Press her istekteki denetimde satır kilidi almaz. Bilet işlemleri kilitle yapılır.
+  - Destek kullanıcısı `support_session_user` ayarındaki sınırlı kullanıcıdır.
+  - Bu kullanıcı `Administrator` olamaz. `System Manager` rolünü de taşıyamaz.
+  - Yönetici onayı bu yoldan oturum açmaz. Yönetici oturumu ayrı bir iştir.
+  - Press'in iki yeni misafir ucunu yalnız kiracı sunucusu çağırır. Uçlar O-55 gereği özel ağda kalır.
+  - Gerçek ağ denemesi yapılmadı. [Devir notu](docs/handoff/support-tenant-session.md) kalan işi anlatır.
+  - Bu karar önce O-59 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-65 oldu.
+
+- **O-66. Destek kullanıcısının kiracıdaki rollerini müşteri seçer. Her istekteki Press sorusu G-18 için engel değildir.**
+  Karar 24 Kasım 2026 Salı günü AJA-245 kapsamında yazıldı. Kararı A Takımı PO verdi.
+  Karar O-65'daki iki açık ürün sorusunu kapatır.
+  - Destek kullanıcısına kiracıda varsayılan rol verilmez.
+  - Destek kullanıcısının rollerini müşteri seçer.
+  - `System Manager` ve `Administrator` rolleri her zaman yasaktır.
+  - Bu kural dalın bugünkü davranışıdır. Kod değişmedi.
+  - Kiracı, destek kullanıcısının her isteğini Press'e sorar. Bunun hız etkisi G-18 için engel değildir.
+  - Hız etkisinin ölçümü MVP sonrasına kalır.
+  - Bozuk gövdeli isteğe misafir uçların 500 dönmesi Frappe'nin varsayılanıdır. Bu davranış bu işte değişmedi.
+  - Bu karar önce O-60 numarasını taşıyordu. Bu depoda O-57 ile O-62 arasındaki numaralar doluydu. Karar 27 Kasım 2026 Cuma günü AJA-1620 kapsamında O-66 oldu.
+
+- **O-64. Yerel dış MCP kanıtında resmî Python SDK kullanılır.**
+  - Karar 23 Kasım 2026 Pazartesi günü alındı. Görev AJA-57 kapsamındadır.
+  - İstemci `mcp==1.29.0` sürümüdür. Lisansı MIT olarak yayımlanmıştır.
+  - Bu sürüm mevcut sunucunun `2025-11-25` MCP protokolünü destekler.
+  - SDK keşfi, giriş kodunu ve PKCE denetimini yürütür. Araç çağrısını da SDK yapar.
+  - SDK, istemci geliştirmek için hazır bir kitaplıktır. PKCE, giriş kodunun başka istemcide kullanılmasını önler.
+  - MCP Inspector da düşünüldü. Tekrar koşan Python betiği bu görevde daha az araç gerektirir.
+  - Yeni paket yalnız test ortamına kurulur. Frappe uygulamasının bağımlılıkları değişmez.
+  - Doğrudan sürüm `requirements.txt` dosyasındadır. Çözülen sürümler `requirements.lock.txt` dosyasındadır.
+  - Kitaplığın bakımı resmî MCP Python SDK ekibindedir. Sürüm değişince yerel akış tekrar denenir.
+  - Geri dönüş, bu test istemcisini kaldırmaktır. Üretimde OAuth ayarı açılmaz.
+  - Test tam realm kopyasını kullanır. Üç MCP istemcisi yalnız ayrı test ortamında açılır.
+  - Test hesabı uydurma veridir. Giriş formunu HTTP ile doldurmak tarayıcı kanıtı sayılmaz.
+  - Parola, giriş kodu ve belirteç sonuç kaydına yazılmaz. Belirteçler bellekte tutulur.
+  - Çalıştırma yolu [yerel istemci belgesindedir](e2e/mcp_oauth/README.md).
+  - Bandit dört sabit değeri sır sandı. Değerler protokol ayarı ve test etiketidir.
+  - İstisnalar yalnız ilgili satır ve işlem özetiyle eşleşir. Tarama ve kurallar açık kalır.
+  - İstisnaların sahibi `mcp-oauth-client` işidir. Bitiş 22 Şubat 2027 Pazartesi günüdür.
+  - Bu karar önce O-57 numarasını taşıyordu. O-57 ile O-63 arasındaki numaralar başka kararlara verildi. Karar 27 Kasım 2026 Cuma günü O-64 oldu.
+
+- **O-67. AJA-72 mevcut yetki ve oturum davranışlarını sınar.** Kararı sistem mimarı AJA-163 görevinde doğruladı.
+  - A Takımı bu test işinde yeni rol yönetimi kurmaz.
+  - Aşağıdaki iki tespit eski kaynağa aittir. Eski kaynak `karacaismail/frappesetup` deposudur.
+  - Tespitin dalı `pc/p1-identity-tests-roles` dalıdır. Commit `2c3ddc46` kodludur. Tarih 23 Kasım 2026 Pazartesi günüdür.
+  - O kaynakta `Tenant Admin` rolü ve sınırlı rol yönetimi uçları yoktu.
+  - O kaynakta Frappe parola ve başarısız giriş ayarlarını kuran kod da yoktu.
+  - Bu depoda iki tespit geçerli değildir. Durum 1 Aralık 2026 Salı günü kaynaktan okundu.
+  - `Tenant Admin` rolü bu depoda vardır. Rolü `aa03d82d` kodlu commit 25 Kasım 2026 Çarşamba günü ekledi.
+  - Rolün kuralları `apps/platform_core/platform_core/access/tenant_admin.py` dosyasındadır.
+  - Rol yönetimi uçları `apps/platform_core/platform_core/api/access.py` dosyasındadır.
+  - Uçlar `list_role_permissions`, `set_role_permission`, `remove_role_permission` ve `list_permission_logs` adlarını taşır.
+  - Parola ve başarısız giriş ayarlarını `identity/session_policy.py` dosyasındaki `apply` işlevi kurar.
+  - O-25 oturum süresi geçerlidir. Bu karar G-43, G-53 ve G-62 için kapanış kararı vermez.
+  - Kalan test açığı ayrı bir konudur. A Takımı açığı `docs/handoff/identity-role-test-gaps.md` dosyasında izler.
+  - A Takımı PO sonraki işleri AJA-165 görevinde ayırır.
+  - Bu karar önce O-57 numarasını taşıyordu. O-57 ile O-66 arasındaki numaralar başka kararlara verildi. Karar 27 Kasım 2026 Cuma günü O-67 oldu.
+
 - **O-68. G-52 için yasal saklama süresi açık kalır.**
   - Hukuk sorumlusu kişisel veri ve denetim kayıtları için süreleri belirler.
   - Ekip süreler belli olunca silme kurallarını ve testleri günceller.
@@ -446,6 +609,15 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu karar önce O-57 numarasını taşıyordu. O-57 numarası başka bir karara verildi.
   - O-62 numarası da `main` dalında başka bir karardadır. Açık PR'lar O-63 ile O-67 arasındaki numaraları kullanıyor.
   - Karar 27 Kasım 2026 Cuma günü O-68 oldu.
+
+- **O-69. Press e-postaları Türkçe şablonla ve denetimli gönderimle çıkar (G-17, G-47).** Karar 27 Kasım 2026 Cuma günü alındı.
+  - Altı Türkçe şablon Press şablonuyla aynı adı taşır. Frappe'nin Jinja yükleyicisi uygulamaları ters sırayla arar. Bu yüzden önce `press_tr` dosyası okunur. Press kodu değişmez (M-4).
+  - Press konu satırlarını `_()` olmadan yazar. `make_email_body_message` kancası Press v0.154.1 konularını tam eşleşmeyle Türkçe konuya çevirir. Bilinmeyen konu değişmez. Press sürümü değişince liste yeniden denetlenir.
+  - Gönderim `override_email_send` kancasından geçer. Frappe 16 bu kancayı alıcı döngüsünün içinde çağırır. Alıcı durumu, yeniden deneme ve hata kaydı Frappe'de kalır.
+  - Frappe'nin kendi STARTTLS çağrısı sertifikayı doğrulamaz (`frappe/email/smtp.py`). Bu yüzden kanca bağlantıyı sertifika doğrulamasıyla kendisi açar.
+  - Gönderim kuralı Frappe kullanmayan bir modüldedir: `press_tr/outbound_email/delivery.py`. Mimar ortak kitaplık önerdi. Kitaplığı Press imajına koymak, dev-ortam işinin kurulum zincirini değiştirmeyi gerektirir. Bu yüzden ilk adımda modül `press_tr` içinde kalır.
+  - Frappe 16'da hazır e-posta kotası yoktur. Kota Redis sayacıyla günlük tutulur. Sayaç site önekli anahtarda atomik artar. Kota sınırı şimdilik site ayarından okunur.
+  - Gönderim ayarı yoksa hiçbir e-posta çıkmaz. Ayrıntı ve sunucu adımları [devir notundadır](docs/handoff/outbound-email.md).
 
 - **O-70. G-132 adres testleri kimlik sınırını ayrı doğrular.**
   - Sistem Mimarı, AJA-81 görevinde bu sınırı değerlendirdi.
@@ -457,6 +629,102 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Ekranı ve filtreleri yeniden açma işi `atonota-web` kapsamındadır.
   - G-132 gereksinimi bu testlerle bütünüyle kapanmaz.
   - Bu karar önce eski depoda O-57 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü bu depoda O-70 oldu. O-63 ile O-69 arasındaki numaraları açık PR'lar kullanıyor.
+
+- **O-71. G-83 yerel geçit tanımı canlı kurulum kanıtı değildir.**
+  - Karar 23 Kasım 2026 Pazartesi günü AJA-85 için yazıldı.
+  - Mimari görüş AJA-111 görevinde alındı.
+  - MVP'de ayrı sunucu ajan döngüsü kurulmaz. Model çağrısını mevcut geçit yapar.
+  - Ayrı ajan servisi MVP sonrasında kurulur. PostgreSQL ve Redis kurulumu açık kalır.
+  - Ortak konuşma verisi kiracı veritabanına taşınmaz.
+  - Hetzner veri konumunu DevOps mühendisi sunucuda doğrular.
+  - G-88 bağlamı mevcut MCP çağrısında taşınır. Bağlam ek yetki vermez.
+  - Sunucu bütün bağlam kayıtlarının okuma iznini denetler.
+  - Her yazma ayrı önizleme ve insan onayı ister.
+  - Panel, dar ekran ve klavye parçası kapsam dışı: atonota-web.
+  - Devir notu `docs/handoff/ai-service-setup.md` dosyasındadır.
+  - Bu karar hedef sözleşmedir. G-88 uygulaması ortak test kilidini bekler.
+  - Ara teslim kanıtı `docs/handoff/ai-service-setup-status.md` dosyasındadır.
+  - Bu karar önce O-56 numarasını taşıyordu. O-56 ile O-70 arasındaki numaralar başka kararlara verildi. Karar 28 Kasım 2026 Cumartesi günü AJA-2436 taşımasında O-71 oldu.
+
+- **O-72. Panel oturumu ve başlangıç verisi yerel testlerle sınanır.**
+  - İki kullanıcı yalnız kendi yetkisine açık çalışma alanlarını görür.
+  - Çalışma alanı yetkisi değişince sunucu eski yanıtı kullanmaz.
+  - Operatör adresi ve anlık olay akışı üretim benzeri ortamda ayrıca sınanır.
+  - Kalan adımlar [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
+  - Bu karar önce O-57 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-63 oldu.
+  - O-63 numarası başka bir karara verildi. Bu karar O-72 oldu.
+
+- **O-73. Çıkışta oturumun sunucu kayıtları hemen silinir.** B Takımı Architect bu kararı 23 Kasım 2026 Pazartesi günü verdi.
+  - Bu karar önce O-58 numarasını taşıyordu. Karar 27 Kasım 2026 Cuma günü yeni depoda O-64 oldu. O-64 numarası `main` dalında başka bir karara verildi. O-63 ile O-69 arasındaki numaraları açık PR'lar kullanıyor. Karar 29 Kasım 2026 Pazar günü O-71 oldu. Ana dal da bu numarayı kullandığı için çıkış kararı O-73 oldu.
+  - Her kiracı ayrı bir Frappe sitesidir. Redis anahtarlarının başında site adı vardır. Bu yüzden bir sitenin kaydı öteki siteye açılmaz.
+  - Çıkışta iki kayıt daha silinir. Birincisi oturumun etkinlik anahtarıdır: `kimlik_activity:sid:<sid>`.
+  - İkincisi kullanıcının başlangıç verisi önbelleğidir. Sunucu `v2` ön ekli kayıt yazar. Çıkışta sunucu kullanıcının `v1` ve `v2` kayıtlarını siler.
+  - Sunucu her kullanıcı için ayrı bir panel sürümü tutar. Sürüm anahtarı 600 saniye sonra silinir.
+  - Çıkış işlevi önce panel sürümünü değiştirir. Sonra kullanıcının panel kayıtlarını siler.
+  - Panel isteği, hazırlıktan önce sürümü okur. Sunucu yanıtı bu sürümü içeren anahtara yazar.
+  - Sunucu yazımdan sonra sürümü Redis'ten tekrar okur. Sürüm değişmişse veya silinmişse sunucu yazdığı kaydı siler.
+  - Kullanıcının etkinlik anahtarı silinmez: `kimlik_activity:user:<kullanıcı>`. Kullanıcının başka cihazdaki oturumu bu anahtarı okur.
+  - Silme işini tek bir işlev yapar: `session_policy.forget_session`. İşlevi beş yol çağırır.
+  - Birinci yol kullanıcının kendi çıkışıdır: `sign_out.logout_current_session`.
+  - İkinci yol Keycloak'ın arka kanal çıkışıdır: `sign_out.handle_logout_token`. Bu yol Frappe'nin `on_logout` tetiğini çalıştırmaz. Bu yüzden işlev burada açıkça çağrılır.
+  - Üçüncü yol yeni oturumun kimlik denetimi düşünce çalışır: `sign_in._close_new_session`.
+  - Dördüncü yol Frappe'nin yerleşik çıkış adresidir. Bu yol `on_logout` kancasını çağırır.
+  - Beşinci yol oturumun boşta kalma süresinin dolmasıdır. Sunucu oturumu kapatınca kayıtları siler.
+  - Önbellek araması site önekini ve kullanıcı adını taşır. Kullanıcı adındaki `*`, `?`, `[`, `]` ve `\` işaretleri kaçışlıdır. Böylece arama başka kullanıcının anahtarını bulmaz.
+  - Yeni sunucu ucu açılmadı. Siteler arası çağrı kanalı da açılmadı. Böyle bir kanal G-13 sözleşmesini bozar.
+  - Kiracı değişiminde arayüz eski sitenin `logout` ucunu çağırır. Sunucu aynı temizliği yapar. Arayüz adımları kapsam dışıdır: atonota-web.
+  - Çağrı gitmezse kayıtlar kendi sürelerinde düşer. Oturum 1 saat boşta kalınca kapanır (O-25). Başlangıç verisi 60 saniye sonra düşer.
+  - Önce oturum silinir, sonra önbellek temizlenir. Önbellek temizliği hata verirse sunucu hatayı günlüğe yazar. Oturum yine kapanır. Kayıtlar kendi sürelerinde düşer.
+  - Çıkış, panel sürümünü değiştirir ve panel kayıtlarını siler. Sürüm yoksa panel isteği yalnız boş anahtara yeni sürüm yazar.
+  - Başka bir işlem önce sürüm yazarsa panel isteği yanıtı önbelleğe yazmaz. Panel, önbelleğe yazdıktan sonra sürümü yeniden okur. Sürüm değişmişse veya silinmişse panel yazdığı kaydı siler.
+  - Testler `identity/tests/test_session_cleanup.py` dosyasındadır. Gerçek iki siteli deneme [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
+
+- **O-74. AJA-84 kullanım ve kredi kapsamı.** Karar 23 Kasım 2026 Pazartesi günü yazıldı.
+  - AJA-133 mimari incelemesi mevcut süre aşımı sözleşmesini korur.
+  - Gönderilmediği kanıtlı çağrı ayrılan krediyi serbest bırakır.
+  - Gönderilmiş olabilecek çağrının tutarı korunur. Yönetici gerçek ücreti doğrular.
+  - Kullanım ve araç günlükleri aynı konuşma izini kullanır. Ham başlık saklanmaz.
+  - Ortak iz üreticisi iki modül arasında döngü kurmaz.
+  - Yönetici özeti aynı sitenin tüketimini gösterir. Kullanıcı ve hesap toplamları ayrı döner.
+  - Para birimleri toplanmaz. Bilinmeyen ücret doğrulanmış ücret sayılmaz.
+  - Konuşma içeriği saklanmaz. Konuşma içeriği için kayıt deposu yoktur.
+  - Konuşma üst verisi 90 gün saklanır. Üst veri, kayıtlardaki `session_id` izidir. Bu karar 2 Aralık 2026 Çarşamba günü AJA-5650 işinde verildi.
+  - Elle çalışan saklama komutu 90 günden eski izi boşaltır. Kayıtların kendisi 365 gün kalır.
+  - Çoklu site takım toplamı Press gerektirir. G-87 bütünüyle kapanmaz.
+  - G-90 hukuki aktarım onayı kod işi değildir. Hukuk sorumlusu bu parçayı tamamlar.
+  - SA-15 ödeme bağı P2'ye bağlıdır. P2, MVP kapsamının dışındadır.
+  - Ayrıntılı devir `docs/handoff/ai-usage-credit.md` dosyasındadır.
+  - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-73 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-74 oldu.
+
+- **O-75. Tema testlerindeki ek konsol ekranları ayrı bir deneme realm'inde sınanır.** Karar 23 Kasım 2026 Pazartesi günü alındı.
+  - Bağlı hesaplar, gruplar ve kuruluşlar konsolun menüsüne yeni satırlar ekler.
+  - Bu özellikler asıl deneme realm'inde açılsaydı var olan görsel referansların hepsi değişirdi.
+  - Bu yüzden testler `theme-test-features` adlı ikinci bir realm kurar. Kaynak asıl realm dosyasıdır. Ek ayarlar `theme-features.json` dosyasındadır.
+  - Yazarak aranan seçim alanı da bu realm'dedir. Alan 12 seçenekli bir kullanıcı profili alanıdır.
+  - Tema betiği bir durumda odağı taşır. Konsol, seçim alanında seçilen seçenekten sonra odağı sayfa gövdesine düşürür. Betik odağı alana geri verir.
+  - Ayrıntı [tema belgesindedir](identity/keycloak/themes/identity/README.md).
+  - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 numarası burada başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
+  - O-63 ile O-74 arasındaki numaralar `main` dalında başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
+
+- **O-78. Kimlik ürününün alan adı ayrı ayardır: `IDENTITY_DOMAIN`.** Proje sahibi `idp pass` adını ve `idpass.dev` alan adını onayladı (AJA-4305). System Architect kuralı 30 Kasım 2026 Pazartesi günü yazdı (AJA-4396). Kod AJA-4427 işiyle geldi. Bu karar O-51'deki adres hükmünün yerine geçer.
+  - Ayarın adı `IDENTITY_DOMAIN` olur. Değer kök alan adıdır, örneğin `idpass.dev`. Değerde `https://`, yol ve port olmaz.
+  - Ayar `brand.env` dosyasında durur. Dosyada `PRODUCT_NAME`, `BRAND_DOMAIN` ve `IDENTITY_DOMAIN` bulunur. Varsayılan değer yoktur. Ayar yazılmazsa derleme durur.
+  - Alan adı ortamın değil markanın bilgisidir. Bu yüzden ayar ortam dosyalarına yazılmaz. Ortam farkını `ATONOTA_HOST_LABEL` taşır.
+  - `IDENTITY_DOMAIN`, `BRAND_DOMAIN` ile aynı denetimden geçer. İki değer aynı olabilir. `BRAND_DOMAIN` altındaki bir ad reddedilir. Örneğin `alpha.atonota.net` reddedilir, çünkü ortam adlarıyla çakışır.
+  - Adresleri `deploy/release.py` üretir. `ATONOTA_ID_BASE_HOST` prod'da `<IDENTITY_DOMAIN>` olur. Öteki ortamlarda `<etiket>.<IDENTITY_DOMAIN>` olur.
+  - Giriş adresi `ATONOTA_ID_HOST` değeridir: `login.<ATONOTA_ID_BASE_HOST>`. prod'da `login.idpass.dev` olur. beta'da `login.beta.idpass.dev` olur. Ayarın adı O-51'deki gibi kalır.
+  - Geçit adresi `ATONOTA_ID_API_HOST` değeridir: `api.<ATONOTA_ID_BASE_HOST>`. prod'da `api.idpass.dev` olur.
+  - Keycloak `KC_HOSTNAME` değeri `https://${ATONOTA_ID_HOST}` olarak kalır. Bu yüzden `issuer` değeri `https://login.<ortam>.idpass.dev/realms/platform` olur. prod'da ortam parçası yoktur.
+  - O-51'deki eski giriş adı biçimi hiçbir yerde üretilmez. Yönlendirme ve takma ad da olmaz. Ürün canlıda değildir.
+  - Hiçbir servis `Domain=<IDENTITY_DOMAIN>` çerezi yazmaz. Yazarsa prod çerezi alpha'ya da gider.
+  - Platform adresleri değişmez. Press, kiracı ve Jenkins adresleri `BRAND_DOMAIN` ayarından gelir.
+  - Geçit varsayılan olarak her yola 404 verir. Bir yol hizmeti hazır olunca tek tek açılır. Nedeni proje kaydına yazılır. Bugün liste boştur.
+  - Geçidin arkasına şu hizmetler gelecek: KYC sağlayıcı bildirimi ve KYC sonucu (G-164), giriş platformu listesi (G-159), hesap bağlama ve oturum kapatma (G-160, G-163), hesap silme isteği (O-27).
+  - Şunlar geçitte hiç durmaz: Keycloak OIDC uçları, Keycloak yönetim konsolu ve yönetim API'si, `identity_sync` işletim yolları, `/v1/events` ve `/healthz`. OIDC uçları `login.` adresinde kalır. Yönetim konsolu hiçbir açık adreste yoktur (G-144).
+  - DNS kayıtlarını ve platform panellerindeki dönüş adreslerini insanlar günceller. Ajan DNS'e ve canlı sunucuya dokunmaz.
+  - O-58 ile O-74 arasındaki numaralar başka kararlara ya da açık PR'lara verildi. Bu yüzden karar önce O-75 oldu.
+  - `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü önce O-76 oldu.
+  - `main` dalı aynı gün O-76 ve O-77 numaralarını destek erişimi kararlarına verdi. Karar aynı gün O-78 oldu.
 
 ## Karar sitesine işlenecek farklar
 
@@ -472,13 +740,16 @@ Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bi
 | G-57: Kiracıda kullanıcı “System User” olur. | Son kullanıcı “Website User” olur. | D-5, O-3 |
 | G-80: Tema Keycloakify ile yapılır. | Tema Keycloak'ın kendi tema yapısıyla yapılır. | O-4 |
 | Rail 4: Saatlik yoklama ve gece mutabakatı | Zamanlanmış iş yok. Mutabakat elle başlar. | D-6, O-11 |
-| Keycloak'ın sunucu adı `id.atonota.net` | Giriş ürününün adı “AtonotA Login”, adresi `api.login.atonota.net` | O-51 |
+| Keycloak'ın sunucu adı `id.atonota.net` | Giriş ürününün adı “AtonotA Login” (O-51). Giriş adresi `login.idpass.dev`, geçit adresi `api.idpass.dev` (O-78) | O-51, O-78 |
 
 ## Değişmeyen sınırlar
 
 - Türkiye'deki kişilerin verisi güvence kurulmadan Hetzner'e konmaz (Karar 27). Bu tur yalnız yerel ortamda ve örnek veriyle yürür.
 - Sunucu, DNS, yasal kutu ve ödeme hesabı işleri insanda kalır.
-- Push, pull request ve canlıya yükleme bu turda yapılmaz.
+- Kod `metafrappe/backend` deposundadır (AJA-1518).
+- İş `main` dalına PR ile girer. PR'ı ProPR birleştirir.
+- Hiçbir ajan `main` dalına yerelde birleştirme yapmaz. Hiçbir ajan `main` dalına doğrudan push etmez.
+- Canlıya yükleme bu turda yapılmaz.
 
 ## Kişisel veri
 
@@ -487,8 +758,8 @@ Bu turda gerçek kişisel veri yoktur. Saklama süresi ve silme yolu MVP yayın�
 | Kayıt | Kişisel veri | Saklama | Silme yolu |
 | --- | --- | --- | --- |
 | “User” ve kimlik bağı | E-posta, ad, Keycloak kimliği | Hesap açık kaldıkça | Hesap silme isteği |
-| “AI Action Log” | Kullanıcı adı, IP adresi, hedef kaydın adı (`target_name`). Hedef adı e-posta olabilir | 365 gün (Rail 5) | `platform_core.api.ai.purge_logs` komutu elle çalışır |
-| “AI Usage Log” | Kullanıcı adı | 365 gün. Bütçe ve fatura denetimi bu süreyi ister | Aynı silme komutu elle çalışır |
+| “AI Action Log” | Kullanıcı adı, IP adresi, hedef kaydın adı (`target_name`). Hedef adı e-posta olabilir. Konuşma izi (`session_id`) | 365 gün (Rail 5). Konuşma izi 90 gün kalır | `platform_core.api.ai.purge_logs` komutu elle çalışır. Aynı komut 90 günden eski konuşma izini boşaltır |
+| “AI Usage Log” | Kullanıcı adı. Konuşma izi (`session_id`) | 365 gün. Bütçe ve fatura denetimi bu süreyi ister. Konuşma izi 90 gün kalır | Aynı silme komutu elle çalışır. Model geçidi 90 günden eski konuşma izini boşaltır |
 | “AI Action Proposal” | Kullanıcı adı ve önizlemedeki kişi bilgisi. Örneğin çalışan adı ve izin tarihleri | Karar ya da süre dolumundan sonra 30 gün | Aynı silme komutu elle çalışır. Önizleme yalnız gerekli bilgiyi tutar |
 | Hesap silme isteği (O-27) | E-posta ve Keycloak kimliği | İş bitene kadar | İş bitince kayıt anonim yapılır |
 | identity-sync kayıt dosyası | Keycloak kullanıcı kimliği. E-posta ve ad tutulmaz | İş bitene kadar | İş bitince kimlik HMAC izine çevrilir (O-27) |
@@ -517,13 +788,12 @@ Kod dışı borç bu bölüme yazılır. Her satırda eksik, etki, sorumlu ve ka
 | `BORC(mvp)`: CI'da güvenlik kapısı yok (O-29) | Taramalar yalnız elle çalışır | DevOps sorumlusu | Devir notundaki işler CI'da koşar ve başarısız tarama birleştirmeyi durdurur |
 | Bandit istisnaları 22 Şubat 2027 Pazartesi günü sona erer | Süresi dolan istisna taramayı durdurur | dev-ortam ve security-tooling | Sahipler her istisnayı yeniden inceler |
 | Telefon paketi yok (O-26). Bu borç MVP'yi engellemez (O-49) | Mağaza koşulları sınanmadı | Proje sahibi ve sonraki tur | Paket işi açılır ve `mobile.md` MVP koşulları geçer |
-| `BORC(mvp)`: Giriş sayfası ve panel tasarım tokenlarını ayrı tutar | Bir dosyadaki renk ya da yazı değeri değişince öteki eski kalabilir. Outfit dosyaları iki klasörde durur. İşaret `apps/platform_core/platform_core/public/identity/login.css` dosyasındadır | platform-core-kimlik ve platform-core-kabuk | Giriş sayfası ve panel tek token dosyasını ve tek yazı tipi klasörünü kullanır |
 | `BORC(mvp)`: Sihirli bağlantı eklentisi Keycloak 26.1.4 için yazıldı | Eklenti Keycloak'ın iç arayüzlerini kullanır. Keycloak yükseltmesi eklentiyi bozabilir. İşaret `identity/keycloak/Dockerfile` dosyasındadır | kimlik-realm | Eklentinin çalışan Keycloak sürümü için yayımı çıkar. Yayım yoksa her Keycloak yükseltmesinde `identity/keycloak/tests/test_magic_link.py` yeniden koşar |
 | `BORC(mvp)`: `list_identities` satırı e-posta ve takım taşımaz | Mutabakat, var olan kaydın e-posta farkını göremez. Fazla takım üyeliğini de göremez. İşaret `identity/identity_sync/README.md` dosyasındadır | Orkestratör | İki farkın nasıl bulunacağı sözleşmeye yazılır. Ya da iki fark kapsam dışı sayılır |
 | `BORC(mvp)`: identity-sync'in bazı veritabanı okumaları son ana bağlı değildir | Son an, isteğin en geç bitmesi gereken zamandır. Başka bir süreç yazarken okuma en çok 5 saniye bekleyebilir. Örnekler `is_processed`, `dead_letter_state` ve `progress` okumalarıdır. İşaret `docs/gap-backlog.md` dosyasının identity-sync bölümündedir | identity-sync işi | İki bağlantılı bir test, okuma beklerken de olay yanıtının 5 saniyelik sınırı aşmadığını gösterir |
 | `BORC(mvp)`: AtonotA Login Frappe bağlantısı yarım (O-56) | İşlem kararı ucu (AJA-230) ve doğrulama bildirimi ucu (AJA-231) var. Bildirim ucu `platform_core.api.atonota_login.verification_notice` adını taşır. Doğrulama sağlayıcısı seçilmedi. Bu yüzden `atonota_verification_secret` ayarı yoktur ve uç 503 döner. Doğrulamayı başlatan kod da yoktur. Bu kod `verification_api.open_attempt` işlevini çağıracak. Canlı deneme `not_run` | platform-core-kimlik ve erisim-kurali | Sağlayıcı seçilir ve kendi imza bağdaştırıcısı yazılır. Doğrulamayı başlatan akış `open_attempt` çağırır. Deneme ortamında bir bildirim baştan sona işlenir |
 | `BORC(mvp)`: Kuruluş üyeliği ve kurumsal giriş rolü elle taşınır (G-160, AJA-363) | Üyelik `PLT Organization Membership` kaydındadır. Kuruluşun giriş kuralı `PLT Organization Sign-in Policy` kaydındadır. Üyelik kanıtı etkin üyelik kaydından gelir. Masaüstü rolü üyelik kanıtı vermez. `required_realm_roles` işlevi zorunlu kurumsal girişin rolünü bulur. Rolü `atonota-login apply --realm-roles` komutu Keycloak'a yazar ve geri alır. DevOps sorumlusu rol dosyasını elle taşır. Bu yüzden rol bir sonraki `apply` çalışmasına kadar eski kalır. Keycloak hesabı olmayan üye dosyaya girmez. Bu üye ilk girişini sosyal platformla yapabilir. Rol bir sonraki `apply` çalışmasında gelir. Kuruluş kaydı yine yoktur. Üyeliği açan ve bitiren arayüz yoktur. Kayıtları `System Manager` rolü açar. Canlı Keycloak denemesi `not_run` | platform-core-kimlik ve kimlik-realm | Rol, üyelik değişince beklemeden uygulanır. İlk giriş adımı üyeliği Keycloak'ta da denetler. Deneme ortamında zorunlu kurumsal girişli üye Google ile giremez |
-| `BORC(mvp)`: Kuruluş üyeliğinin iki kaynağı var (AJA-368, AJA-391) | Keycloak kuruluş üyeliği `identity-sync` ve `apply` için kaynaktır. `PLT Organization Membership` kaydı ise üyelik kanıtı ve kurumsal giriş rolü için kaynaktır. İki kaynak birbirinden ayrılabilir. Örneğin kullanıcı Keycloak kuruluşundan çıkar, Frappe kaydı ise `active` kalır. O zaman `apply` rolü bu kullanıcıdan geri almaz. Rol fazla kalır ve kullanıcı sosyal platformla giremez. Ters durumda Frappe üyesi Keycloak kuruluşunda yoktur. O zaman `apply` `subject_not_member` hatasıyla durur ve hiçbir rolü yazmaz. Kuruluşun bütün kayıtları silinirse kuruluş listeden çıkar. O kuruluşun eski üyeleri rolü korur. Esas kaynağın kararı AJA-392 görevindedir | A Takımı Architect | Karar kaydı esas kaynağı yazar. İki kaynağı karşılaştıran bir denetim yazılır. Denetim farkı raporlar |
+| `BORC(mvp)`: Kuruluş üyeliğinin iki kaynağı var (AJA-368, AJA-391) | Keycloak kuruluş üyeliği `identity-sync` ve `apply` için kaynaktır. `PLT Organization Membership` kaydı ise üyelik kanıtı ve kurumsal giriş rolü için kaynaktır. İki kaynak birbirinden ayrılabilir. Örneğin kullanıcı Keycloak kuruluşundan çıkar, Frappe kaydı ise `active` kalır. O zaman `apply` rolü bu kullanıcıdan geri almaz. Rol fazla kalır ve kullanıcı sosyal platformla giremez. Ters durumda Frappe üyesi Keycloak kuruluşunda yoktur. O zaman `apply` `subject_not_member` hatasıyla durur ve hiçbir rolü yazmaz. Kuruluşun bütün kayıtları silinirse kuruluş listeden çıkar. O kuruluşun eski üyeleri rolü korur. Esas kaynağın kararı AJA-392 görevindedir | Team A Architect | Karar kaydı esas kaynağı yazar. İki kaynağı karşılaştıran bir denetim yazılır. Denetim farkı raporlar |
 | `BORC(mvp)`: Tek etkin üyelik kuralı yalnız `validate` içinde denetlenir (AJA-368) | Aynı kullanıcı ve kuruluş için iki kayıt aynı anda açılırsa ikisi de geçebilir. Veritabanında tekil kısıt yoktur. Kayıtları bugün yalnız `System Manager` rolü açar. Bu yüzden risk düşüktür | platform-core-kimlik | Veritabanı aynı kullanıcı ve kuruluş için ikinci etkin kaydı reddeder. Ya da kayıt açılırken satır kilidi alınır. İki eşzamanlı kayıt açan bir test bunu gösterir |
 | `BORC(mvp)`: Facebook ve X girişi kapalı (O-56) | İki platform e-postanın doğrulandığını Keycloak'a bildirmez. Açılırsa önceden ele geçirme mümkün olur | kimlik-realm | Bağlanmadan önce e-postayı doğrulayan bir Keycloak adımı yazılır. Canlı test bu saldırıyı iki platform için de reddeder |
 | `BORC(mvp)`: Kurumsal sağlayıcının istisna yolu canlı denenmedi (O-56, G-160) | `apply` komutu kuralsız ve kayıtsız sağlayıcıda hata verir. Kuralsız sağlayıcı yalnız onaylı bir istisna kaydıyla geçer. Kayıt `PLT Enterprise IdP Exception` DocType'ındadır. Kurallar `platform_core/identity/enterprise_rules.py` dosyasındadır. Alan adının DNS kaydını sorgulayan kod yoktur. Kayıt yalnız kanıt alanını zorunlu kılar. Giriş anında e-postanın alan adını denetleyen Keycloak adımı da yoktur. Bu kural şimdilik yalnız `check_login` işlevindedir. İstisna dosyası imzasızdır. Bitiş tarihi geçince sağlayıcı bir sonraki `apply` çalışmasına kadar açık kalır. Onaylayan rol `System Manager` rolüdür. Ayrı bir güvenlik sorumlusu rolü yoktur. Kuruluş kaydı henüz yoktur. Bu yüzden `organization` alanı yalnız kuruluşun kimliğini tutar. Aynı kimlik `PLT Organization Membership` kaydında da kullanılır. `approve` işlevi insan oturumunu kendisi denetler. İstek dışı çağrı da reddedilir. Örnekler `bench execute` ve arka plan işidir | platform-core-kimlik ve kimlik-realm | DNS sorgusu yazılır. Giriş anındaki alan adı adımı Keycloak akışına eklenir. Güvenlik görüşündeki dört canlı test deneme ortamında geçer. Bu testler bugün `not_run` durumundadır |
@@ -532,6 +802,8 @@ Kod dışı borç bu bölüme yazılır. Her satırda eksik, etki, sorumlu ve ka
 | `BORC(mvp)`: identity-sync gerçek TLS sunucusuyla süre denemesinden geçmedi | TLS kurulumu bağlantının kalan süresiyle bekler. Bu davranış gerçek sunucuyla sınanmadı. İşaret `docs/gap-backlog.md` dosyasının identity-sync bölümündedir | identity-sync işi | Yavaş el sıkışan bir test sunucusuyla istek son anda biter |
 
 ### Kapanan teknik borç
+
+- **Giriş sayfası ve panelin ayrı tasarım tokenları.** Bu işaret `apps/platform_core/platform_core/public/identity/login.css` dosyasındaydı. Giriş sayfası ve panel tek token dosyasını kullanır. Dosya `design/shared/tokens.json` dosyasıdır. Dosya panel deposundaki (`atonota/corecore-web`) dosyanın birebir kopyasıdır. `design/shared/build-css.mjs` betiği iki dosyanın token bölümünü bu kopyadan yazar. Giriş sayfası yazı tipini artık `public/panel/fonts/` klasöründen alır. `public/identity/fonts/` klasörü silindi. Kanıt `dev/tests/test_shared_design_tokens.py` testidir. Örnek test `test_every_token_section_is_generated_from_the_copy` testidir. İş AJA-4518 kaydıdır. Kayıt 30 Kasım 2026 Pazartesi günü yazıldı.
 
 - **Çalışan fotoğrafı ve kart geçmişi (O-41).** Hesap silme, fotoğraf alanına bağlı dosya kaydını siler. Paylaşılan dosya içeriği son kayıt silinene kadar diskte kalır. Sistem, seçili alanları ve kullanıcı bağını kartın geçmişinden temizler. Sistem, aynı karttaki alan bağı olmayan eki de eski dosya adresinden bulur. Başka bir dosya alanı adresi kullanıyorsa sistem eki korur.
 
