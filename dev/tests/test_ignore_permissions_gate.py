@@ -118,24 +118,41 @@ def _flag_assign_targets(stmt: ast.stmt) -> list[ast.Attribute | ast.Subscript]:
     return []
 
 
-def _restores_flag(try_node: ast.stmt, owner_expr: str) -> bool:
-    finalbody = getattr(try_node, "finalbody", None)
-    if not finalbody:
-        return False
-    for stmt in finalbody:
-        if isinstance(stmt, ast.Assign):
-            if _is_truthy_constant(stmt.value):
-                continue
-            if any(
-                _is_flags_ignore_permissions(target) and _flag_owner_expr(target) == owner_expr
-                for target in stmt.targets
-            ):
-                return True
-        elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
-            if _is_truthy_constant(stmt.value):
-                continue
-            if _is_flags_ignore_permissions(stmt.target) and _flag_owner_expr(stmt.target) == owner_expr:
-                return True
+def _saved_flag_owner(value: ast.expr | None) -> str | None:
+    if isinstance(value, (ast.Attribute, ast.Subscript)) and _is_flags_ignore_permissions(value):
+        return _flag_owner_expr(value)
+    if (
+        isinstance(value, ast.Call)
+        and isinstance(value.func, ast.Attribute)
+        and value.func.attr == "get"
+        and _is_flags_attr(value.func.value)
+        and len(value.args) == 1
+        and not value.keywords
+        and isinstance(value.args[0], ast.Constant)
+        and value.args[0].value == "ignore_permissions"
+    ):
+        return ast.unparse(value.func.value)
+    return None
+
+
+def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], enable: ast.stmt) -> bool:
+    for stmt in try_node.finalbody:
+        if not isinstance(stmt, (ast.Assign, ast.AnnAssign)) or not isinstance(stmt.value, ast.Name):
+            continue
+        name = stmt.value.id
+        targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+        if saved.get(name) != owner_expr or not any(
+            _is_flags_ignore_permissions(target) and _flag_owner_expr(target) == owner_expr
+            for target in targets
+        ):
+            continue
+        # The snapshot must still hold its value when cleanup runs.
+        if not any(
+            isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, (ast.Store, ast.Del))
+            and (enable.lineno, enable.col_offset) <= (node.lineno, node.col_offset) < (stmt.lineno, stmt.col_offset)
+            for node in ast.walk(try_node)
+        ):
+            return True
     return False
 
 
@@ -161,7 +178,8 @@ def scan_source(source: str) -> list[tuple[int, str]]:
     comments = _comments_by_line(source)
     findings: set[tuple[int, str]] = set()
 
-    def inspect_block(stmts: list[ast.stmt], active_tries: tuple[ast.stmt, ...]) -> None:
+    def inspect_block(stmts: list[ast.stmt], active_tries: tuple[ast.stmt, ...], snapshots: dict[str, str]) -> None:
+        saved = snapshots.copy()
         for index, stmt in enumerate(stmts):
             for target in _flag_assign_targets(stmt):
                 owner_expr = _flag_owner_expr(target)
@@ -169,9 +187,9 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                 if not _has_reason(lines, comments, target_lines, stmt.lineno):
                     findings.add((stmt.lineno, "missing-reason"))
 
-                restored = any(_restores_flag(enclosing, owner_expr) for enclosing in active_tries)
+                restored = any(_restores_flag(enclosing, owner_expr, saved, stmt) for enclosing in active_tries)
                 if not restored and index + 1 < len(stmts) and _is_try_stmt(stmts[index + 1]):
-                    restored = _restores_flag(stmts[index + 1], owner_expr)
+                    restored = _restores_flag(stmts[index + 1], owner_expr, saved, stmt)
                 if not restored:
                     findings.add((stmt.lineno, "missing-finally"))
 
@@ -186,23 +204,36 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                                 findings.add((keyword.lineno, "missing-reason"))
 
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                inspect_block(stmt.body, ())
+                inspect_block(stmt.body, (), {})
             elif _is_try_stmt(stmt):
-                inspect_block(stmt.body, (*active_tries, stmt))
+                protected = (*active_tries, stmt)
+                inspect_block(stmt.body, protected, saved)
                 for except_clause in stmt.handlers:
-                    inspect_block(except_clause.body, active_tries)
-                inspect_block(stmt.orelse, active_tries)
-                inspect_block(stmt.finalbody, active_tries)
+                    inspect_block(except_clause.body, protected, saved)
+                inspect_block(stmt.orelse, protected, saved)
+                inspect_block(stmt.finalbody, active_tries, saved)
             else:
                 for field_name in ("body", "orelse", "finalbody"):
                     nested = getattr(stmt, field_name, None)
                     if isinstance(nested, list):
-                        inspect_block(nested, active_tries)
+                        inspect_block(nested, active_tries, saved)
                 if hasattr(ast, "Match") and isinstance(stmt, ast.Match):
                     for case in stmt.cases:
-                        inspect_block(case.body, active_tries)
+                        inspect_block(case.body, active_tries, saved)
 
-    inspect_block(tree.body, ())
+            if saved:
+                for node in ast.walk(stmt):
+                    if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+                        saved.pop(node.id, None)
+            if isinstance(stmt, (ast.Assign, ast.AnnAssign)):
+                owner = _saved_flag_owner(stmt.value)
+                if owner is not None:
+                    targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+                    for target in targets:
+                        if isinstance(target, ast.Name):
+                            saved[target.id] = owner
+
+    inspect_block(tree.body, (), {})
     return sorted(findings)
 
 
@@ -379,6 +410,32 @@ class DetectorTest(unittest.TestCase):
             "\tdoc.flags.ignore_permissions = previous\n"
         )
         self.assertEqual(scan_source(source), [(5, "missing-finally")])
+
+    def test_restore_requires_a_saved_value_from_the_same_flag(self):
+        for value in ("doc.flags.ignore_permissions", "unrelated", "other_previous", "False"):
+            with self.subTest(value=value):
+                source = (
+                    "previous = doc.flags.ignore_permissions\n"
+                    "other_previous = other.flags.ignore_permissions\n"
+                    "try:\n"
+                    "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+                    "finally:\n"
+                    f"    doc.flags.ignore_permissions = {value}\n"
+                )
+                self.assertEqual(scan_source(source), [(4, "missing-finally")])
+
+    def test_finally_restores_flag_enabled_in_handler_or_else(self):
+        enable = "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        for handler, otherwise in ((enable, "    pass\n"), ("    pass\n", enable)):
+            with self.subTest(handler=handler):
+                source = (
+                    "previous = doc.flags.ignore_permissions\n"
+                    "try:\n    prepare()\n"
+                    f"except ValueError:\n{handler}"
+                    f"else:\n{otherwise}"
+                    "finally:\n    doc.flags.ignore_permissions = previous\n"
+                )
+                self.assertEqual(scan_source(source), [])
 
     def test_valid_flag_assignments_pass(self):
         before_try = (
