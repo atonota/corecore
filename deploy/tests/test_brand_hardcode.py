@@ -71,17 +71,17 @@ def patterns(values):
     return [re.compile(re.escape(values[key]), re.IGNORECASE) for key in KEYS]
 
 
-def json_strings(value, pointer=""):
+def json_strings(node, pointer=""):
     """Yield exact JSON pointers and string values, including object keys."""
-    if isinstance(value, str):
-        yield pointer, value
-    elif isinstance(value, dict):
-        for key, child in value.items():
+    if isinstance(node, str):
+        yield pointer, node
+    elif isinstance(node, dict):
+        for key, child in node.items():
             child_pointer = pointer + "/" + key.replace("~", "~0").replace("/", "~1")
             yield child_pointer + " (key)", key
             yield from json_strings(child, child_pointer)
-    elif isinstance(value, list):
-        for index, child in enumerate(value):
+    elif isinstance(node, list):
+        for index, child in enumerate(node):
             yield from json_strings(child, pointer + "/" + str(index))
 
 
@@ -103,9 +103,9 @@ def find_hits(root, files, values, entries):
         fields = {entry.split("::", 1)[1] for entry, _ in entries if entry.startswith(rel + "::")}
         if fields:
             # Parse fields so a note never hides adjacent labels, even on one line.
-            for pointer, value in json_strings(json.loads(text)):
-                if pointer not in fields and any(r.search(value) for r in regexes):
-                    hits.append(f"{rel}::{pointer}: {value[:160]}")
+            for pointer, field_text in json_strings(json.loads(text)):
+                if pointer not in fields and any(r.search(field_text) for r in regexes):
+                    hits.append(f"{rel}::{pointer}: {field_text[:160]}")
             continue
         for number, line in enumerate(text.splitlines(), 1):
             if any(r.search(line) for r in regexes):
@@ -209,10 +209,10 @@ class BrandScannerTests(unittest.TestCase):
                 read_exclusions(path)
 
     def test_json_field_exclusion_preserves_adjacent_live_labels(self):
-        data = {"update": {"note": "Ornek Giris"}, "epics": [{"title": "Ornek Giris"}],
+        board = {"update": {"note": "Ornek Giris"}, "epics": [{"title": "Ornek Giris"}],
                 "levels": [{"rule": "ornek.test"}]}
         entries = [("board.json::/update/note", "Historical note")]
-        hits = self.scan({"board.json": json.dumps(data)}, entries)
+        hits = self.scan({"board.json": json.dumps(board)}, entries)
         self.assertEqual(len(hits), 2)
         self.assertIn("/epics/0/title", hits[0])
         self.assertIn("/levels/0/rule", hits[1])
@@ -226,8 +226,8 @@ class BrandScannerTests(unittest.TestCase):
             self.scan({"board.json": '{"update":'}, [("board.json::/update/note", "History")])
 
     def test_stale_json_field_exclusion_is_reported(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
             (root / "board.json").write_text('{"update":{"note":"History"}}', encoding="utf-8")
             entries = [("board.json::/update/note", "History"), ("board.json::/audit/note", "Missing")]
             self.assertEqual(missing_exclusions(root, ["board.json"], entries), ["board.json::/audit/note"])
