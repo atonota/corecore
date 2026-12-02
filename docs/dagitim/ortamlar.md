@@ -10,7 +10,7 @@ Kod `backend/deploy/` klasöründedir. Bu belge o kodun tasarımıdır.
 
 Belge yalnız tasarımdır. Tasarımdaki dört ortamın hiçbiri kurulmadı. Hiçbir dağıtım yapılmadı.
 
-Bugün dört Press sunucusu vardır. Hiçbiri tasarımdaki ortam sunucusu değildir. Ayrıntı ["Bugünkü durum" bölümündedir](#bugünkü-durum).
+Bugün dört Press sunucusu ve ayrı bir Jenkins makinesi vardır. Hiçbiri tasarımdaki ortam sunucusu değildir. Ayrıntı ["Bugünkü durum" bölümündedir](#bugünkü-durum).
 
 ## Proje sahibinin kararları
 
@@ -44,7 +44,9 @@ Proje sahibi şunu bildirdi:
 - Jenkins'te ürünün derleme ve dağıtım işleri kurulmadı. Jenkins'te ürün işi yoktur.
 - Gerçek prod sunucuları Press'e sonra eklenecek.
 
-Envanter dört sunucu gösterdi. Dört sunucu da Ubuntu 22.04.5 kullanır. Dört sunucu da 20 haftadır açıktır.
+Envanter iki grup makine gösterdi.
+
+Birinci grup dört Press sunucusudur. Dört sunucu da Ubuntu 22.04.5 kullanır. Dört sunucu da 20 haftadır açıktır. Sunucular canlı Press benchlerini taşır.
 
 | Sunucu | Rolü | Üzerinde ne çalışır |
 | --- | --- | --- |
@@ -53,10 +55,18 @@ Envanter dört sunucu gösterdi. Dört sunucu da Ubuntu 22.04.5 kullanır. Dört
 | `press-panel` | Press paneli | Press paneli, MariaDB, Redis ve Supervisor |
 | `press-proxy` | Press ön vekili | nginx, Redis ve `metaframer-headless-api` kapsayıcısı |
 
+İkinci grup tek makinedir. Makinenin adı `b3d` olur.
+
+| Makine | Rolü | Üzerinde ne çalışır |
+| --- | --- | --- |
+| `b3d` | Jenkins ve MVP testleri (doğrulama bekliyor) | Jenkins 2.580.3 LTS, Java 21 ile, Docker kapsayıcısında |
+
+`b3d` makinesi Debian 13 kullanır. Jenkins yalnız makinenin kendi içinden erişilen adreste dinler. Jenkins internete açık değildir.
+
 Envanter şunu da gösterdi:
 
-- Elle kurulan Press tek sunucuda değildir. Press bu dört sunucuya dağılmıştır.
-- Jenkins bu dört sunucunun hiçbirinde yoktur.
+- Elle kurulan Press tek sunucuda değildir. Press dört Press sunucusuna dağılmıştır.
+- Jenkins dört Press sunucusunun hiçbirinde yoktur. Jenkins `b3d` makinesindedir.
 
 Bu belge sunucu adresini, parolayı ve anahtarı yazmaz. Envanterin tamamı AJA-5842 kaydındadır.
 
@@ -83,8 +93,8 @@ Kararı envantere göre yeniden denetledim. Kararım şudur:
 3. Elle kurulan Press, Compose projesine taşınmaz.
 4. Hedef tasarım değişmez. Bir ortamda Press açılırsa Press sürüm paketindeki imajdan açılır.
 5. Benchlerdeki verinin türü bilinmiyor. Takım bu veriyi deneme verisi saymaz. Veri yeni ortama taşınmaz.
-6. Takım bu kurulumu MVP testinde ancak bir koşulla kullanır. Proje sahibi bu dört sunucunun MVP testi için olduğunu doğrulamalıdır.
-7. Doğrulama gelene kadar takım bu kurulumda veri yazan deneme yapmaz.
+6. Dört Press sunucusu büyük olasılıkla MVP test sunucusu değildir. Takım bu kurulumu MVP testinde ancak proje sahibi onaylarsa kullanır.
+7. Onay gelene kadar takım bu kurulumda veri yazan deneme yapmaz.
 8. Elle kurulan Press'e gerçek prod sunucusu eklenmez. Önce Press bir ortamda sürüm paketindeki imajdan açılır.
 9. Elle kurulan Press'teki bir deneme, hattın sağlık kaydı yerine geçmez. Taşıma denetimi yalnız hattın yazdığı sağlık kaydını kabul eder.
 
@@ -117,7 +127,7 @@ Kararım şudur:
 2. Hiçbir ortam bugünkü dört sunucuya kurulmaz.
 3. Dört sunuculu yerleşim MVP bitince geçerli olur. Proje sahibinin 1. kararı budur: önce MVP biter, sonra ürün canlıya çıkar.
 4. İlk ortam kurulmadan önce DevOps sorumlusu ortamın sunucusunu tasarıma göre hazırlar. İlk ortam alpha ortamıdır.
-5. Tasarımda Jenkins ürün sunucusundan ayrı durur. Hat prod'a dağıtım yapmadan önce bu ayrım sağlanır.
+5. Tasarımda Jenkins ürün sunucusundan ayrı durur. Bugün Jenkins ve MVP testleri büyük olasılıkla aynı makinededir. Bu durum yalnız MVP testleri için kabul edilir. Hat prod'a dağıtım yapmadan önce bu ayrım sağlanır.
 6. Sunucu sayısı değişirse karar bu belgeye yazılır. Örneğin proje sahibi alpha ile beta'yı ayrı sunucuya koyabilir.
 
 Gerekçe şudur:
@@ -126,7 +136,7 @@ Gerekçe şudur:
 - Bugünkü sunucular çalışan benchleri taşır. Bir ortam bu sunuculara kurulursa iki iş aynı root sınırını paylaşır.
 - Tasarımda derleme ürün sunucusunun kaynağını tüketmez. Bugünkü sunucuların belleği ve diski bu yük için ayrılmadı.
 
-Önceki karar "Press ve Jenkins bugün aynı sunucudadır" diyordu. Envanter bunu doğrulamadı. Jenkins dört Press sunucusunun hiçbirinde yoktur.
+Önceki karar "Press ve Jenkins bugün aynı sunucudadır" diyordu. Envanter bunu doğrulamadı. Jenkins dört Press sunucusunun hiçbirinde yoktur. Jenkins `b3d` makinesindedir.
 
 ### Jenkins işleri betiği nereden okur
 
@@ -148,9 +158,8 @@ Bildirim ve envanter şu ayrıntıları vermedi. Bu belge bu ayrıntıları uydu
 
 | Konu | Durum |
 | --- | --- |
-| "Yalnız MVP testleri için alınan sunucu" bu dört sunucudan biri mi, ayrı bir sunucu mu | bilinmiyor. Proje sahibine soruldu (AJA-5842) |
-| Jenkins hangi makinede çalışıyor | bilinmiyor. Orkestratör Jenkins'i dört Press sunucusundan ayrı, beşinci bir makinede gördü. Proje sahibi ve DevOps sorumlusu bunu doğrulamadı |
-| Beşinci makine MVP test sunucusu mu | bilinmiyor. Bu makinede 48 çekirdek ve 125 GiB bellek görüldü. "İşçi ve kuyruk önerisi" bölümündeki 128 GB sunucunun bu makine olduğu doğrulanmadı |
+| "Yalnız MVP testleri için alınan sunucu" hangisi | büyük olasılıkla `b3d`, doğrulanmadı. DevOps sorumlusu doğrulayacak (AJA-5842) |
+| `b3d` makinesinin belleği ve çekirdeği "İşçi ve kuyruk önerisi" bölümündeki sunucuya uyar mı | doğrulanmadı. Makinede 48 çekirdek ve 125 GiB bellek görüldü. 128 GB sunucunun bu makine olduğu doğrulanmadı |
 | Benchlerdeki verinin türü | bilinmiyor. Gerçek kullanıcı verisi olup olmadığı yazılmadı |
 | Elle kurulan Press'in sürümü | bilinmiyor |
 | Elle kurulan Press'te `press_tr` ve `oidc_verify` uygulamaları | bilinmiyor |

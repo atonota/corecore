@@ -70,11 +70,12 @@ class Decisions20261202Tests(unittest.TestCase):
         self.assertIn("Hiçbir ortam bugünkü dört sunucuya kurulmaz.", section)
         self.assertIn("Dört sunuculu yerleşim MVP bitince geçerli olur.", section)
 
-    def test_open_server_questions_are_unknown(self):
-        # AJA-6435: the MVP server and the Jenkins machine are not confirmed.
+    def test_jenkins_machine_is_listed_and_mvp_server_is_unconfirmed(self):
+        # AJA-6435: Jenkins runs on b3d; b3d as the MVP server is not confirmed.
         section = today_section()
-        self.assertRegex(section, r"Yalnız MVP testleri için alınan sunucu.*\| bilinmiyor")
-        self.assertRegex(section, r"Jenkins hangi makinede çalışıyor \| bilinmiyor")
+        self.assertIn("| `b3d` | Jenkins ve MVP testleri (doğrulama bekliyor) |", section)
+        self.assertNotIn("Jenkins hangi makinede çalışıyor | bilinmiyor", section)
+        self.assertRegex(section, r"Yalnız MVP testleri için alınan sunucu.*\| büyük olasılıkla `b3d`, doğrulanmadı")
 
     def test_jenkins_jobs_read_from_this_repository(self):
         section = today_section()
