@@ -968,6 +968,56 @@ class DetectorTest(unittest.TestCase):
             with self.subTest(read_only=declaration):
                 block = f"    def read():\n        {declaration} previous\n        return previous\n    read()\n"
                 self.assertEqual(scan_source(wrap(block)), [])
+        # Each name belongs to the scope that binds it. A nested function may have its own local name,
+        # or it may pass a nonlocal name further out.
+        own_local = (
+            "    def read():\n"
+            "        nonlocal previous\n"
+            "        def inner():\n"
+            "            previous = None\n"
+            "        return previous\n"
+        )
+        passed_on = (
+            "    def outer():\n"
+            "        nonlocal previous\n"
+            "        def inner():\n"
+            "            nonlocal previous\n"
+            "            previous = None\n"
+            "        inner()\n"
+        )
+        passes_through = (
+            "    def outer():\n"
+            "        def inner():\n"
+            "            nonlocal previous\n"
+            "            previous = None\n"
+            "        inner()\n"
+        )
+        stops_at_local = (
+            "    def outer():\n"
+            "        previous = None\n"
+            "        def inner():\n"
+            "            nonlocal previous\n"
+            "            previous = None\n"
+            "        inner()\n"
+        )
+        global_skips_local = (
+            "    def outer():\n"
+            "        previous = None\n"
+            "        def inner():\n"
+            "            global previous\n"
+            "            previous = None\n"
+            "        inner()\n"
+        )
+        layouts = {
+            "own local": (own_local, []),
+            "passed on": (passed_on, [(3, "missing-finally")]),
+            "passes through": (passes_through, [(3, "missing-finally")]),
+            "stops at local": (stops_at_local, []),
+            "global skips local": (global_skips_local, [(3, "missing-finally")]),
+        }
+        for layout, (block, expected) in layouts.items():
+            with self.subTest(scope=layout):
+                self.assertEqual(scan_source(wrap(block)), expected)
         # A class body runs when the class is defined, so its nonlocal or global name changes outside.
         for declaration in ("nonlocal", "global"):
             with self.subTest(class_declaration=declaration):
