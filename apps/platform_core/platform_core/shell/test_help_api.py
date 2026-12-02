@@ -4,7 +4,7 @@ import frappe
 from frappe.defaults import get_defaults_for, set_user_default
 from frappe.tests import IntegrationTestCase
 
-from platform_core.shell.help import get_field_help, get_help_coverage
+from platform_core.shell.help import SUPPORT_URL_KEY, get_field_help, get_help_coverage, get_route_help
 
 DOCTYPE = "ToDo"
 USER = "help-reader@example.com"
@@ -46,6 +46,10 @@ class TestFieldHelp(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		frappe.db.delete("PLT Help Topic", {"document_type": DOCTYPE})
+		frappe.db.delete("PLT Help Topic", {"route_pattern": ["like", "/app/todo%"]})
+		previous = frappe.local.conf.get(SUPPORT_URL_KEY)
+		self.addCleanup(frappe.local.conf.__setitem__, SUPPORT_URL_KEY, previous)
+		frappe.local.conf[SUPPORT_URL_KEY] = None
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -150,6 +154,52 @@ class TestFieldHelp(IntegrationTestCase):
 		answer = get_field_help(DOCTYPE, "no_such_field", USER, "en")
 		self.assertEqual(answer["source"], "unavailable")
 
+	def test_field_without_topic_takes_the_tenant_support_link(self):
+		frappe.local.conf[SUPPORT_URL_KEY] = "/support/new"
+		frappe.set_user(USER)
+		self.assertEqual(get_field_help(DOCTYPE, OPEN_FIELD, USER, "en")["support_url"], "/support/new")
+
+	def test_blank_tenant_setting_returns_no_support_link(self):
+		for value in (None, "", "javascript:alert(1)"):
+			with self.subTest(value=value):
+				frappe.local.conf[SUPPORT_URL_KEY] = value
+				frappe.set_user(USER)
+				self.assertIsNone(get_route_help("/app/todo", USER, "en")["support_url"])
+				self.assertIsNone(get_field_help(DOCTYPE, OPEN_FIELD, USER, "en")["support_url"])
+				frappe.set_user("Administrator")
+
+	def test_route_topic_returns_text_and_three_links(self):
+		record = frappe.get_doc(
+			{
+				"doctype": "PLT Help Topic",
+				"title": "To do list",
+				"layer": "Tenant",
+				"target_type": "Route",
+				"route_pattern": "/app/todo/:name",
+				"status": "Published",
+				"content": "Open a task to edit it.",
+				"tour_url": "/tours/todo",
+				"doc_url": "https://docs.example.test/todo",
+				"support_url": "/support/todo",
+			}
+		).insert()
+		frappe.local.conf[SUPPORT_URL_KEY] = "/support/new"
+		frappe.set_user(USER)
+		answer = get_route_help("/app/todo/TD-0001", USER, "en")
+		self.assertEqual(answer["topic"], record.name)
+		self.assertEqual(answer["content"], "Open a task to edit it.")
+		self.assertEqual(answer["tour_url"], "/tours/todo")
+		self.assertEqual(answer["doc_url"], "https://docs.example.test/todo")
+		self.assertEqual(answer["support_url"], "/support/todo")
+		missing = get_route_help("/app/todo", USER, "en")
+		self.assertEqual(missing["source"], "none")
+		self.assertEqual(missing["support_url"], "/support/new")
+
+	def test_invalid_route_is_rejected(self):
+		for value in ("", "app/todo", "/app/to do", "/" + "a" * 600, None):
+			with self.subTest(value=value), self.assertRaises(frappe.ValidationError):
+				get_route_help(value, USER, "en")
+
 	def test_coverage_report_is_for_the_system_manager(self):
 		frappe.set_user(USER)
 		with self.assertRaises(frappe.PermissionError):
@@ -167,6 +217,7 @@ class TestHelpHooks(IntegrationTestCase):
 		allowed = frappe.get_hooks("website_user_allowed_methods")
 		self.assertIn("platform_core.api.help.get_field_help", allowed)
 		self.assertIn("platform_core.api.help.get_component_help", allowed)
+		self.assertIn("platform_core.api.help.get_route_help", allowed)
 		self.assertNotIn("platform_core.api.help.get_help_coverage", allowed)
-		for name in ("get_field_help", "get_component_help", "get_help_coverage"):
+		for name in ("get_field_help", "get_component_help", "get_route_help", "get_help_coverage"):
 			self.assertIn(frappe.get_attr(f"platform_core.api.help.{name}"), frappe.whitelisted, name)

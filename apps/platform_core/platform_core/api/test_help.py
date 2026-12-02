@@ -12,6 +12,7 @@ from platform_core.tests.shell_http_fixture import DOCTYPE, ShellHTTPFixture
 FIELD_HELP = "/api/method/platform_core.api.help.get_field_help"
 COVERAGE = "/api/method/platform_core.api.help.get_help_coverage"
 COMPONENT_HELP = "/api/method/platform_core.api.help.get_component_help"
+ROUTE_HELP = "/api/method/platform_core.api.help.get_route_help"
 COMPONENT_ID = "test-private-component"
 PRIVATE_HELP = "Tenant help for the private note."
 
@@ -143,6 +144,19 @@ class TestHelpHTTP(ShellHTTPFixture):
 			status, _headers, body = self.request(path + "&" + parameter + "=other", self.reader_sid)
 			self.assertEqual(status, 417)
 			self.assertNotIn(PRIVATE_HELP, body.decode())
+
+	def test_get_route_help_guest_denied(self):
+		status, _headers, _body = self.request(ROUTE_HELP + "?" + urlencode({"route": "/app/todo"}))
+		self.assertEqual(status, 403)
+
+	def test_get_route_help_rejects_tenant_and_user_override(self):
+		path = ROUTE_HELP + "?" + urlencode({"route": "/app/todo"})
+		status, _headers, body = self.request(path, self.reader_sid)
+		self.assertEqual(status, 200)
+		self.assertEqual(json.loads(body)["message"]["source"], "none")
+		for parameter in ("tenant", "site", "user", "support_url"):
+			status, _headers, _body = self.request(path + "&" + parameter + "=other", self.reader_sid)
+			self.assertEqual(status, 417)
 
 	def test_missing_component_returns_empty_help(self):
 		status, _headers, body = self.request(
