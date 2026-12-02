@@ -1068,6 +1068,15 @@ Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_
 Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
+Choose whether the billing party is a person or a company.,Faturanın kişiye mi şirkete mi kesileceğini seçin.,platform_core.billing_identity
+Enter the name or the company title.,Adı ya da şirket unvanını yazın.,platform_core.billing_identity
+Choose the billing country.,Fatura ülkesini seçin.,platform_core.billing_identity
+Enter the street address.,Sokak ve kapı numarasını yazın.,platform_core.billing_identity
+Enter the district.,İlçeyi yazın.,platform_core.billing_identity
+Enter the province.,İli yazın.,platform_core.billing_identity
+Enter the city.,Şehri yazın.,platform_core.billing_identity
+Enter the region.,Bölgeyi yazın.,platform_core.billing_identity
+Enter the postal code.,Posta kodunu yazın.,platform_core.billing_identity
 Contact us for pricing.,Fiyat için bize ulaşın,platform_core.identity
 A published terms version cannot be changed.,Yayımlanan koşul sürümü değiştirilemez.,platform_core.identity
 This terms version is already published.,Bu koşul sürümü zaten yayımlandı.,platform_core.identity
