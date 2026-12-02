@@ -10,7 +10,12 @@ from frappe.locale import get_date_format, get_first_day_of_the_week, get_time_f
 from frappe.translate import get_all_languages
 from frappe.utils import cint, get_system_timezone
 
-from platform_core.shell.cache import BOOTSTRAP_KEY_PREFIX, permission_version
+from platform_core.shell.cache import (
+	BOOTSTRAP_KEY_PREFIX,
+	bootstrap_generation,
+	initialize_bootstrap_generation,
+	permission_version,
+)
 from platform_core.shell.serialization import digest
 from platform_core.shell.session_locale import get_locale
 
@@ -95,12 +100,16 @@ def get_bootstrap(user: str) -> dict:
 		frappe.throw(
 			frappe._("Log in to access this resource.", context="shell.session"), frappe.PermissionError
 		)
+	generation = bootstrap_generation(user) or initialize_bootstrap_generation(user)
 	version = permission_version()
 	language = frappe.local.lang or frappe.get_cached_value("User", user, "language") or "en"
 	roles = sorted(frappe.get_roles(user))
 	# Language, market and currency are part of the key: two markets never share one response.
 	locale = get_locale(user)
-	key = _bootstrap_cache_key(version, language, roles, locale)
+	# Another worker owns the generation. This request must not publish under it.
+	if generation is None:
+		return _build_bootstrap(user, version, language, roles, locale)
+	key = f"{_bootstrap_cache_key(version, language, roles, locale)}:{generation}"
 	cached = frappe.cache.get_value(key, user=user, expires=True)
 	if cached is not None:
 		return cached
@@ -109,6 +118,9 @@ def get_bootstrap(user: str) -> dict:
 	# A concurrent permission commit can retire this generation while the build runs.
 	# Store only under the generation read before the build, never under the new one.
 	frappe.cache.set_value(key, payload, user=user, expires_in_sec=BOOTSTRAP_CACHE_SECONDS)
+	# Logout advances the generation before deleting keys. Remove our write if it missed that sweep.
+	if bootstrap_generation(user) != generation:
+		frappe.cache.delete_value(key, user=user)
 	return payload
 
 
