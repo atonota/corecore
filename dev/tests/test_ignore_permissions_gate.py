@@ -180,10 +180,19 @@ def _executed_nodes(stmts: list[ast.AST]):
     while pending:
         node = pending.pop()
         yield node
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-            # The decorators and the default values run when the function is defined.
-            parts: list[ast.AST] = [*getattr(node, "decorator_list", []), *node.args.defaults]
-            parts += [default for default in node.args.kw_defaults if default is not None]
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            # The decorators, default values and bases run when the definition runs.
+            # Names bound in the body belong to the new scope.
+            parts: list[ast.AST] = list(getattr(node, "decorator_list", []))
+            if isinstance(node, ast.ClassDef):
+                parts += [*node.bases, *node.keywords]
+            else:
+                parts += [*node.args.defaults, *(d for d in node.args.kw_defaults if d is not None)]
+                # A nonlocal or global name may change in the enclosing scope once the function is called.
+                for inner in ast.walk(node):
+                    if isinstance(inner, (ast.Nonlocal, ast.Global)):
+                        for name in inner.names:
+                            yield ast.copy_location(ast.Name(id=name, ctx=ast.Store()), inner)
         elif isinstance(node, ast.comprehension):
             # The target of a comprehension is local to it. A walrus elsewhere in it still binds outside.
             parts = [node.iter, *node.ifs]
