@@ -225,7 +225,8 @@ edge_root="$ATONOTA_ROOT/edge"
 install -d -m 0755 "$edge_root/sites"
 cp "$folder"/{edge.yaml,Caddyfile} "$edge_root/"
 sed -e "s/__ENV__/$env/g" -e "s/__BASE_HOST__/$ATONOTA_BASE_HOST/g" \
-    -e "s/__ID_HOST__/$ATONOTA_ID_HOST/g" -e "s/__PRESS_HOST__/$ATONOTA_PRESS_HOST/g" \
+    -e "s/__ID_HOST__/$ATONOTA_ID_HOST/g" -e "s/__ID_API_HOST__/$ATONOTA_ID_API_HOST/g" \
+    -e "s/__PRESS_HOST__/$ATONOTA_PRESS_HOST/g" \
     -e "s/__FIRST_SITE__/$first_site/g" -e "s/__TENANT_SITES__/${ATONOTA_TENANT_SITES// /, }/g" \
     "$folder/site.caddy.template" >"$edge_root/sites/$env.caddy.next"
 mv -T "$edge_root/sites/$env.caddy.next" "$edge_root/sites/$env.caddy"

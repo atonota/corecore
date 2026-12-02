@@ -39,10 +39,10 @@
         <#if !usernameHidden??>
         <p class="at-intro">${atIntro}</p>
         </#if>
-        <div id="kc-form">
-          <div id="kc-form-wrapper">
+        <div id="at-form">
+          <div id="at-form-wrapper">
             <#if realm.password>
-                <form id="kc-form-login" class="${properties.kcFormClass!}" onsubmit="login.disabled = true; return true;" action="${url.loginAction}" method="post" novalidate="novalidate"
+                <form id="at-form-login" class="${properties.kcFormClass!}" onsubmit="login.disabled = true; return true;" action="${url.loginAction}" method="post" novalidate="novalidate"
                       data-at-required="username password" data-at-empty-username="${atEmptyUsername}" data-at-empty-password="${msg("atEmptyPassword")}">
                     <#if !usernameHidden??>
                         <#assign label>
@@ -83,8 +83,8 @@
         </#if>
     <#elseif section = "info" >
         <#if realm.password && realm.registrationAllowed && !registrationDisabled??>
-            <div id="kc-registration-container">
-                <div id="kc-registration">
+            <div id="at-registration-container">
+                <div id="at-registration">
                     <span>${msg("noAccount")} <a href="${url.registrationUrl}">${msg("doRegister")}</a></span>
                 </div>
             </div>

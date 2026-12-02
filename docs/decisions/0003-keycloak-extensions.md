@@ -2,6 +2,8 @@
 
 Bu not T-2 kuralına göre yazıldı. Karar 22 Kasım 2026 Pazar günü kimlik-realm işinde alındı. Proje sahibi kararı ajana bıraktı (Proje kaydı D-10 ve O-6).
 
+G-152 kuralına göre bütün Keycloak eklentilerinin listesi ve önerisi [0023 karar taslağındadır](0023-keycloak-spi-exceptions.md).
+
 ## İhtiyaç
 
 Proje sahibi iki giriş yolunu MVP'ye aldı (O-6). Birincisi sihirli bağlantıdır. Kullanıcı e-postasına gelen bağlantıya tıklar ve parola yazmadan girer. İkincisi Apple ile giriştir. Keycloak 26.8.2 bu iki yolu hazır sunmaz. Eklenti gerekir. Eklentinin lisansı Apache-2.0 ya da MIT olmalıdır.
@@ -117,6 +119,7 @@ Bu karar 24 Kasım 2026 Salı günü yazıldı.
 3. Yerel yığında Keycloak HTTP kullanır. Bu yüzden iki okuma ucu yerel yığında 503 verir. Telefon oturumu kapatma ucu da aynı nedenle yerelde çalışmaz.
 4. Yerel çözüm, birleştirme önizlemesindeki HTTPS aktarıcısıdır: `e2e/preview/session-tls.sh`. Aktarıcı `identity-sync` kapsayıcısında çalışır. Keycloak belirteç ucunu 9444 portunda, `identity-sync` uçlarını 9443 portunda HTTPS ile sunar.
 5. Aktarıcı yalnız adı yazılı yolları geçirir. İki okuma ucu bu listeye eklendi.
+   `e2e/stack up` komutu da bu aktarıcıyı açar. Kiracının iki iç adresi aktarıcıya gider. Bu ekleme 30 Kasım 2026 Pazartesi günü AJA-3609 işiyle yapıldı.
 6. Gerekçe şudur: belirteç bir sırla alınır. Sırrın düz HTTP ile gitmesine kod izin vermemelidir. Yerel kolaylık için üretim kodunda istisna açılmaz.
 
 ### Olay dinleyici eklentisi (sözleşme 26a274c, Proje kaydı A-10)

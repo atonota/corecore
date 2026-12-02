@@ -12,6 +12,7 @@ Hedef sürüm Keycloak 26.8.2 sürümüdür. Giriş teması `keycloak.v2` temas�
 | `email/` | E-posta teması. |
 | `account/` | Hesap konsolu teması. Kullanıcı parolasını, ikinci doğrulamasını ve oturumlarını bu ekranda yönetir. |
 | `account-provider/` | Hesap konsolunun küçük sunucu eklentisi. Hesap silme bağlantısını yalnız müşteriye ekler. |
+| `login-style/` | Giriş temasının temel stilini üreten betik. Ayrıntı “Hazır temanın izi” bölümündedir. |
 | `test/` | Deneme ortamı ve Playwright testleri. Bu klasör Keycloak imajına girmez. |
 
 TOTP, telefondaki doğrulama uygulamasının ürettiği tek kullanımlık koddur. Passkey, parola yerine kullanılan geçiş anahtarıdır.
@@ -19,6 +20,7 @@ TOTP, telefondaki doğrulama uygulamasının ürettiği tek kullanımlık koddur
 ## Temayı Keycloak'a koyma
 
 1. `login/`, `email/` ve `account/` klasörlerini imaja kopyalayın. Hedef yol `/opt/keycloak/themes/atonota/` olur.
+   Sonra `login-style/build.sh` betiğinin çıktısını `login/resources/` klasörünün üstüne kopyalayın.
 2. Realm'de giriş temasını `atonota` yapın.
 3. Realm'de e-posta temasını `atonota` yapın.
 4. Realm'de hesap konsolu temasını `atonota` yapın.
@@ -193,11 +195,34 @@ Hesap konsolunun bilinen sınırları şunlardır:
 - Keycloak bazı “daha fazla” düğmelerine erişilebilir ad vermez. Tema betiği bu düğmelere ileti dosyasından ad verir. Betik çalışmazsa düğmeler adsız kalır.
 - Yükleme yazısı İngilizcedir. Bu metin Keycloak'ın şablonunda sabit durur.
 - Sayfa başlığı marka adıdır. Başlık bütün dillerde aynıdır.
-- Yazarak aranan seçim alanının odak çizgisi için kural yazıldı ama sınanmadı. Deneme realm'inde böyle bir alan yok.
-- Etiketsiz onay kutusunun odak göstergesi yok. Konsolun böyle bir kutu kullandığı doğrulanmadı.
+- Yazarak aranan seçim alanı, 10 ya da daha çok seçeneği olan seçim alanıdır. Konsol bu alanı kişisel bilgiler sayfasında çizer. Alanın odak çizgisi sınandı. Çizgi alanın ve ok düğmesinin altında durur.
+- Konsol bu alanda bir seçeneği klavyeyle seçince odağı sayfa gövdesine düşürür. Tema betiği odağı alana geri verir. Betik çalışmazsa odak gövdede kalır.
+- Gruplar sayfasındaki satır onay kutularının etiketi yoktur. Konsol bu kutuları kapalı çizer. Kapalı kutu odak almaz, bu yüzden odak çizgisi gerekmez. Tema betiği her kutuya satırın ve sütunun adını verir. Örnek: “Örnek ekip: Doğrudan üyelik”.
+- Sayfalama alanlarının adı Keycloak'ta İngilizcedir ve iki alan aynı adı taşır. Tema betiği her alana listenin başlığını ve yerini verir. Örnek: “Bağlı hesaplar: Sayfalar”.
+- Seçim alanının, ok düğmesinin ve sayfa düğmelerinin ekran okuyucu adları İngilizcedir. Bu adlar Keycloak'ın bileşenlerinde sabittir.
 - Betik çalışmazsa başlıkta marka adı görünmez, yalnız marka işareti durur.
 - Seyrek koşularda tarayıcı Keycloak'ın bir yazı tipi dosyasını aynı sunucudan istedi. Nedeni doğrulanmadı. Test bu dosyaya adıyla izin verir, başka yazı tipi isteğini reddeder. Ekrandaki metin Outfit ile çizilir.
-- Bağlı hesaplar, gruplar ve kuruluşlar sayfaları testle sınanmadı. Deneme realm'inde bu özellikler kapalıdır.
+- Bağlı hesaplar, gruplar ve kuruluşlar sayfaları testle sınandı. Bu sayfalar ikinci bir deneme realm'inde açılır. Realm'in adı `theme-test-features` olur.
+
+## Hazır temanın izi
+
+Bu bölüm AJA-5436 işinde yazıldı. Kaynak iş AJA-5418 kaydıdır.
+
+Giriş, parola sıfırlama ve oturum kapatma onayı sayfalarının HTML'i sunucu ürününün adını taşımaz. Hazır temanın adını ve sürüm numarasını da taşımaz.
+
+Bunu üç parça sağlar:
+
+1. `login-style/build.sh` betiği imaj derlenirken çalışır. Betik hazır temanın stilini sunucu imajından alır. Her sınıf adının önüne `at-` öneki gelir. Sonuç `login/resources/css/base.css` dosyası olur.
+2. `login/theme.properties` dosyası sınıf ayarlarını aynı yeni adlarla verir. Sayfalar hazır temanın klasöründen dosya yüklemez.
+3. Şablonlardaki kimlik adları `at-` ile başlar. Örneğin giriş düğmesinin kimliği `at-login` olur.
+
+İki imaj bu betiği çağırır: `identity/keycloak/Dockerfile` ve `test/Dockerfile`.
+
+Bir ad değişemez. Dil bağlantılarındaki dil parametresini sunucu kendisi yazar. Test bu adı istisna sayar.
+
+`tests/white-label.spec.ts` testi üç sayfanın HTML'ini tarar. Giriş sayfası bir kez de sosyal giriş hizmetiyle taranır. Yasak adlar testte açık yazılmaz. Test yalnız küçük harfli adların SHA-256 özetini saklar. Depo herkese açık olduğu için bu yol seçildi.
+
+Hesap konsolu bu işin dışındadır. Konsolun işi AJA-4513 kaydındadır. Öteki giriş sayfalarında bazı eski kimlik adları kalır.
 
 ## Temel temadan kopyalanan şablonlar
 
@@ -216,6 +241,7 @@ Tema, Keycloak 26.8.2 kaynağındaki on bir şablonun değiştirilmiş kopyasın
 | `login/login.ftl` | E-posta yalnız yazı olarak görünüyorsa form gizli bir kullanıcı adı alanı taşır. Başlığın altında kısa bir açıklama vardır. “Parolamı unuttum” bağlantısı giriş düğmesinden sonra gelir. Boş alan kendi adıyla bildirilir. |
 | `login/login-password.ftl` | Form gizli bir kullanıcı adı alanı taşır. |
 | `login/login-update-password.ftl` | Form gizli bir kullanıcı adı alanı taşır. Tarayıcı yeni parolayı doğru hesaba kaydeder. |
+| `login/buttons.ftl`, `login/login-reset-password.ftl`, `login/login-username.ftl`, `login/social-providers.ftl`, `login/register.ftl`, `login/delete-account-confirm.ftl`, `login/oid4vc-credential-offer.ftl` | Hazır temanın sınıf adları `at-` önekini taşır (AJA-5436). Giriş formu, düğme, sosyal giriş bölümü ve parola sıfırlama formunun kimlikleri `at-` ile başlar. |
 
 ### Giriş ekranında boş alan
 
@@ -275,6 +301,19 @@ Depoda sabit deneme parolası ve TOTP gizli değeri yoktur. Betik `up` komutunda
 
 Deneme realm'inin adı `theme-test` olur. Tema yalnız bu realm'de seçilidir.
 
+Testler ikinci bir deneme realm'i de kurar. Adı `theme-test-features` olur. Bu realm şu ekranları açar:
+
+1. Bağlı hesaplar sayfası. Realm'de sahte bir kimlik sağlayıcı vardır. Sağlayıcının adresleri çalışmaz.
+2. Gruplar sayfası. Deneme kullanıcısı bir alt gruba üyedir.
+3. Kuruluşlar sayfası. Deneme kullanıcısı bir kuruluşa üyedir.
+4. Yazarak aranan seçim alanı. Kişisel bilgilerde 12 seçenekli “Şehir” alanı vardır.
+
+Bu özellikler konsolun menüsüne yeni satırlar ekler. Bu yüzden ayrı realm'de durur. Asıl deneme realm'i ve görsel referansları değişmez.
+
+Realm'i test başlarken `tests/helpers.ts` kurar. Kaynak `realm/theme-test-realm.json` dosyasıdır. Ek ayarlar `realm/theme-features.json` dosyasındadır. Kuruluşlar açık olunca Keycloak önce e-postayı, sonra parolayı ayrı ekranda ister.
+
+Playwright 4 işçiyle koşar. Temiz ortamda dört işçi realm'i aynı anda kurmak ister. Kurulumu yalnız bir işçi tamamlar. Keycloak öteki işçilere 409 ya da 500 yanıtı verir. Bu yüzden kurulum hata yanıtına bakmaz. Kurulum sonucu sunucuda arar. Sonuç henüz yoksa kurulum kısa süre bekler ve yeniden bakar.
+
 ## Testler
 
 Testler Playwright ile yazıldı. Tarayıcılar Chromium ve WebKit'tir. Firefox testi yoktur.
@@ -297,11 +336,12 @@ npx playwright test
 | `tests/opening-motion.spec.ts` | Açılışta renk geçişi olmaması, beklemeden axe denetimi ve açılıştan sonra hover geçişi |
 | `tests/accessibility.spec.ts` | axe denetimi, açık ve koyu tema |
 | `tests/email.spec.ts` | E-posta şablonları ve Mailpit |
-| `tests/account.spec.ts` | Hesap konsolu: yerleşim, odak, hareket, axe, Türkçe iletiler ve token eşliği |
+| `tests/account.spec.ts` | Hesap konsolu: yerleşim, odak, hareket, axe, Türkçe iletiler ve token eşliği. Bağlı hesaplar, gruplar, kuruluşlar ve yazarak aranan seçim alanı da sınanır. Odak ölçümü, alanı çevreleyen bir halkayı yakalar. Bir test bunu kasıtlı bir halkayla kanıtlar. |
 | `tests/focus-diff.ts` | Odak çizgisini ölçen ortak yardımcı |
 | `tests/delete-account.spec.ts` | Hesap silme bağlantısı: müşteri görür, çalışan görmez, adres ayardan gelir |
 | `tests/session-states.spec.ts` | Misafir, oturumlu kullanıcı ve sunucuda biten oturum: giriş, hesap konsolu ve silme bağlantısı doğru davranır |
 | `tests/dev-script.spec.ts` | Deneme betiği rastgele değerleri güvenle yazar. Üretim başarısızsa dolu ayar dosyası değişmez. |
+| `tests/features-realm.spec.ts` | İkinci deneme realm'inin kurulumu, aynı anda başlayan dört çağrıda hata vermez. Test kendi geçici realm'ini kurar ve sonunda siler. |
 | `tests/realm-settings.spec.ts` | Keycloak'ın silme eylemi yanlışlıkla açılsa da konsol onu sunmaz. Test bu yanlış ayarı ayrı bir realm'de kurar. Adı `theme-test-delete-action-on` olur. Asıl deneme realm'inin ayarını hiçbir test değiştirmez. |
 | `tests/security.spec.ts` | Güvenlik başlıkları, XSS denemeleri, tarayıcı deposu ve kaynak denetimi |
 | `tests/brand.spec.ts` | Marka adı değişkenden gelir: giriş, e-posta, hesap konsolu ve kaynak denetimi |

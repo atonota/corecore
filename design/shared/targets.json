@@ -1,0 +1,71 @@
+{
+  "targets": [
+    {
+      "file": "identity/keycloak/themes/atonota/login/resources/css/atonota.css",
+      "indent": "  ",
+      "prefix": "at-",
+      "root": ":root",
+      "dark": { "selector": ":root.at-theme-dark" },
+      "rem": ["font-min", "font-body", "font-h1", "font-h2", "font-h3"]
+    },
+    {
+      "file": "identity/keycloak/themes/atonota/account/resources/css/atonota-account.css",
+      "indent": "  ",
+      "prefix": "at-",
+      "root": ":root",
+      "dark": { "selector": ":root.pf-v5-theme-dark" },
+      "rem": ["font-min", "font-body", "font-h1", "font-h2", "font-h3"]
+    },
+    {
+      "file": "apps/platform_core/platform_core/public/identity/login.css",
+      "indent": "\t",
+      "root": ":root",
+      "dark": { "media": "(prefers-color-scheme: dark)" },
+      "rem": ["font-min", "font-body", "font-h1", "font-h3", "space-xs", "space-md", "space-lg", "space-xl", "radius"],
+      "map": {
+        "fs-font": "font-ui",
+        "fs-size-body": "font-body",
+        "fs-size-small": "font-min",
+        "fs-size-title": "font-h1",
+        "fs-size-subtitle": "font-h3",
+        "fs-space-1": "space-xs",
+        "fs-space-2": "space-md",
+        "fs-space-3": "space-lg",
+        "fs-space-4": "space-xl",
+        "fs-radius": "radius",
+        "fs-hit": "hit-target",
+        "fs-surface": "color-bg-panel",
+        "fs-surface-2": "color-bg-layout",
+        "fs-ink": "color-text",
+        "fs-quiet": "color-text-quiet",
+        "fs-line": "color-line",
+        "fs-accent": "primary-bg",
+        "fs-accent-ink": "primary-text",
+        "fs-accent-hover": "primary-bg-hover",
+        "fs-danger": "color-error",
+        "fs-focus": "focus-indicator-color",
+        "fs-focus-width": "focus-indicator-size",
+        "fs-motion-duration": "motion-duration-mid",
+        "fs-motion-easing": "motion-easing-standard"
+      }
+    },
+    {
+      "file": "apps/platform_core/platform_core/public/panel/panel.bundle.css",
+      "indent": "  ",
+      "root": "html:where(.platform-shell-panel):root",
+      "dark": null,
+      "rem": ["font-body"],
+      "map": {
+        "panel-font": "font-ui",
+        "panel-body-size": "font-body",
+        "panel-leading": "line-height",
+        "panel-ink": "color-text",
+        "panel-surface": "color-bg-panel",
+        "panel-link": "color-link",
+        "panel-focus": "focus-indicator-color",
+        "panel-focus-width": "focus-indicator-size",
+        "panel-target-height": "hit-target"
+      }
+    }
+  ]
+}

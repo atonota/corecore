@@ -31,7 +31,7 @@ for entry in "${components[@]}"; do
     repository="$registry/atonota-$name"
     build_arguments=(--pull --platform "$platform" --file "$dockerfile" --tag "$repository:$tag"
         --label "org.opencontainers.image.revision=$commit"
-        --label "org.opencontainers.image.source=https://github.com/metafrappe/backend")
+        --label "org.opencontainers.image.source=https://github.com/atonota/corecore")
     if [[ -n "$target" ]]; then
         build_arguments+=(--target "$target")
     fi

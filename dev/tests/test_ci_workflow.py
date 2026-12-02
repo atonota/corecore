@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the eight backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the nine backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -17,6 +17,9 @@ except ModuleNotFoundError as error:  # The dev tests job installs PyYAML. A ski
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
+
+THEME_PROJECTS = "--project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366"
+THEME_TEST_COMMAND = f"npx --no-install playwright test layout accessibility focus {THEME_PROJECTS}"
 
 # Each gate: job id -> commands that must appear as whole lines of `run` steps.
 GATES = {
@@ -42,8 +45,15 @@ GATES = {
         "python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py",
         "python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py",
     ),
+    "theme-tests": (
+        "npm ci --ignore-scripts",
+        "npx --no-install playwright install --with-deps chromium webkit",
+        "bin/theme-dev.sh build",
+        "bin/theme-dev.sh up",
+        THEME_TEST_COMMAND,
+    ),
 }
-MANDATORY_JOBS = ("module-boundaries", "ai-readiness", "dev-tests", "naming", "deploy-tests")
+MANDATORY_JOBS = ("module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests")
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
     "python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py",
@@ -225,6 +235,38 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(lock_problems("a==1.0\n"), ["a==1.0"])
         self.assertEqual(lock_problems("a>=1.0 --hash=sha256:" + "0" * 64 + "\n"), ["a>=1.0 --hash=sha256:" + "0" * 64])
 
+    def test_theme_gate_runs_chromium_and_webkit_at_320_and_1366(self):
+        # AJA-4363: overflow, axe and keyboard checks of the login theme. Firefox never runs.
+        job = self.jobs["theme-tests"]
+        text = yaml.safe_dump(job)
+        self.assertNotIn("firefox", text.lower())
+        config = (ROOT / "identity/keycloak/themes/atonota/test/playwright.config.ts").read_text(encoding="utf-8")
+        self.assertIn("'1366': { width: 1366, height: 768 }", config)
+        self.assertIn("'320': { width: 320, height: 568 }", config)
+        self.assertRegex(config, r"fullRun = new Set\(\[[^]]*'320'[^]]*'1366'[^]]*\]\)")
+        self.assertIn("(['chromium', 'webkit'] as const)", config)
+        for spec in ("layout", "accessibility", "focus"):
+            self.assertTrue((ROOT / f"identity/keycloak/themes/atonota/test/tests/{spec}.spec.ts").is_file())
+        test_step = find_step(job, "Theme tests")
+        self.assertNotIn("if", test_step)
+        self.assertFalse(test_step.get("continue-on-error"))
+        lock = ROOT / "identity/keycloak/themes/atonota/test/package-lock.json"
+        self.assertTrue(lock.is_file(), "npm ci needs the lock file")
+
+    def test_theme_gate_keeps_both_html_reports_in_separate_folders(self):
+        # AJA-4648: the screenshot run must not overwrite the report of the first run.
+        job = self.jobs["theme-tests"]
+        tests = find_step(job, "Theme tests")
+        shots = find_step(job, "Theme screenshots")
+        folder_a = tests.get("env", {}).get("PLAYWRIGHT_HTML_REPORT")
+        folder_b = shots.get("env", {}).get("PLAYWRIGHT_HTML_REPORT")
+        self.assertTrue(folder_a and folder_b)
+        self.assertNotEqual(folder_a, folder_b)
+        upload = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/upload-artifact@"))
+        paths = upload["with"]["path"]
+        for folder in (folder_a, folder_b):
+            self.assertIn(f"identity/keycloak/themes/atonota/test/{folder}/", paths)
+
     def test_naming_gate_reads_the_target_baseline_from_the_target_commit(self):
         # A pull request must not grow the reviewed baseline (AJA-1721, B1). The target commit comes
         # from the event, never from pull request text, and git needs its history to read it.
@@ -281,47 +323,22 @@ class WorkflowTests(unittest.TestCase):
                 self.assertRegex(action, r"^[^@]+@[0-9a-f]{40}$")
                 self.assertRegex(rest, r"#\s*v\d")
 
-    @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
-    def test_security_gate_skips_with_tracking_id_until_pr9_removes_backend_prefix(self):
+    def test_security_gate_has_no_skip_path(self):
+        # PR #9 moved the code to the repository root, so the gate no longer checks a prerequisite.
         job = self.jobs["security"]
-        check_step = find_step(job, "Check security gate prerequisites")
-        self.assertEqual(check_step.get("id"), "prerequisites")
-        for gated_name in ("Prepare offline security tools", "Security audit", "Security tool tests"):
-            gated_step = find_step(job, gated_name)
-            self.assertEqual(gated_step.get("if"), "steps.prerequisites.outputs.ready == 'true'")
-
-        with tempfile.TemporaryDirectory() as temp_root:
-            repo_dir = Path(temp_root)
-            (repo_dir / "dev/bin").mkdir(parents=True)
-            (repo_dir / "dev/security").mkdir(parents=True)
-            output_file = repo_dir / "github_output.txt"
-
-            # Prerequisite missing: legacy backend/ prefix still present.
-            (repo_dir / "dev/bin/security-audit").write_text("rules=backend/dev/security/fixtures\n", encoding="utf-8")
-            (repo_dir / "dev/security/scans.py").write_text('SECURITY = Path("backend/dev/security")\n', encoding="utf-8")
-            output_file.write_text("", encoding="utf-8")
-            missing_run = run_workflow_script(
-                check_step["run"],
-                repo_dir,
-                extra_env={"GITHUB_OUTPUT": str(output_file)},
-            )
-            self.assertEqual(missing_run.returncode, 0, missing_run.stderr)
-            self.assertIn("::notice::", missing_run.stdout)
-            self.assertIn("AJA-2619", missing_run.stdout)
-            self.assertEqual(output_file.read_text(encoding="utf-8").strip(), "ready=false")
-
-            # Prerequisite present: PR #9 removed legacy backend/ prefix.
-            (repo_dir / "dev/bin/security-audit").write_text("rules=dev/security/fixtures\n", encoding="utf-8")
-            (repo_dir / "dev/security/scans.py").write_text('SECURITY = Path("dev/security")\n', encoding="utf-8")
-            output_file.write_text("", encoding="utf-8")
-            ready_run = run_workflow_script(
-                check_step["run"],
-                repo_dir,
-                extra_env={"GITHUB_OUTPUT": str(output_file)},
-            )
-            self.assertEqual(ready_run.returncode, 0, ready_run.stderr)
-            self.assertNotIn("::notice::", ready_run.stdout)
-            self.assertEqual(output_file.read_text(encoding="utf-8").strip(), "ready=true")
+        self.assertNotIn("Check security gate prerequisites", [step.get("name") for step in job["steps"]])
+        for step in job["steps"]:
+            self.assertNotIn("id", step)
+            self.assertNotIn("if", step)
+            self.assertNotIn("::notice::", step.get("run", ""))
+            self.assertNotIn("ready=false", step.get("run", ""))
+        self.assertEqual(run_lines(find_step(job, "Security audit")), ["dev/bin/security-audit"])
+        self.assertEqual(
+            run_lines(find_step(job, "Security tool tests")),
+            ["python3.12 -B -m unittest discover -s dev/security"],
+        )
+        self.assertNotIn("steps.prerequisites", self.text)
+        self.assertNotIn("AJA-2619", self.text)
 
     def test_dev_tests_gate_has_no_skip_path(self):
         step = find_step(self.jobs["dev-tests"], "Development tests")
