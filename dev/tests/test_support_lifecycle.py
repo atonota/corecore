@@ -291,6 +291,48 @@ class CommandTest(unittest.TestCase):
             self.assertEqual(printed, "")
             self.assertIn("Old database", out.read_text(encoding="utf-8"))
 
+    def refuse_same_file(self, directory, out, cwd=None):
+        """Run the command with --out naming the data file in some way."""
+        data = Path(directory) / "lifecycle.json"
+        before = data.read_bytes()
+        printed, errors = io.StringIO(), io.StringIO()
+        with contextlib.ExitStack() as stack:
+            if cwd is not None:
+                stack.enter_context(contextlib.chdir(cwd))
+            stack.enter_context(contextlib.redirect_stdout(printed))
+            stack.enter_context(contextlib.redirect_stderr(errors))
+            code = self.lifecycle.main(["--as-of", "2026-12-02", "--data", str(data), "--out", str(out)])
+        self.assertEqual((code, printed.getvalue()), (1, ""))
+        self.assertIn("--out", errors.getvalue())
+        self.assertEqual(data.read_bytes(), before)
+
+    def data_directory(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        (Path(directory.name) / "lifecycle.json").write_text(json.dumps(sample()), encoding="utf-8")
+        return Path(directory.name).resolve()
+
+    def test_output_on_the_data_file_is_refused(self):
+        directory = self.data_directory()
+        self.refuse_same_file(directory, directory / "lifecycle.json")
+
+    def test_relative_output_on_the_data_file_is_refused(self):
+        directory = self.data_directory()
+        (directory / "reports").mkdir()
+        self.refuse_same_file(directory, Path("reports") / ".." / "lifecycle.json", cwd=directory)
+
+    def test_symbolic_link_to_the_data_file_is_refused(self):
+        directory = self.data_directory()
+        link = directory / "report.md"
+        link.symlink_to(directory / "lifecycle.json")
+        self.refuse_same_file(directory, link)
+
+    def test_hard_link_to_the_data_file_is_refused(self):
+        directory = self.data_directory()
+        link = directory / "report.md"
+        link.hardlink_to(directory / "lifecycle.json")
+        self.refuse_same_file(directory, link)
+
 
 class RepositoryDataTest(unittest.TestCase):
     def setUp(self):
