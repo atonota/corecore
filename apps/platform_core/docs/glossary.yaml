@@ -95,6 +95,14 @@
   code: plt_idempotency_key
   doctype: PLT Idempotency Key
   definition_tr: Bu kayıt bir isteğin iş anahtarını ve sonucunu saklar.
+- term_tr: Toplu iş
+  code: plt_bulk_job
+  doctype: PLT Bulk Job
+  definition_tr: Bu kayıt çok satırlı bir işin son durumunu saklar.
+- term_tr: Toplu iş satırı
+  code: plt_bulk_job_row
+  doctype: PLT Bulk Job Row
+  definition_tr: Bu kayıt toplu işteki bir satırın sonucunu saklar.
 - term_tr: Yapay zekâ yöneticisi
   code: PLT AI Manager
   scope: platform_core role

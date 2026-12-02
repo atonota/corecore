@@ -269,4 +269,8 @@ Start the site again before this date to keep it.,Siteyi korumak için siteyi bu
 We could not charge your card.,Kartınızdan ödeme alamadık.,press_tr.email
 Invited by,Davet eden,press_tr.email
 Accept the invitation,Daveti kabul et,press_tr.email
-Turkey already has a different localization app.,Türkiye için başka bir yerelleştirme uygulaması var.,
+Turkey already has a different localization app.,Türkiye için başka bir yerelleştirme uygulaması var.,press_tr
+Apply the managed panel settings.,Yönetilen panel ayarlarını uygulayın.,press_tr.openapi
+A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,Sistem Yöneticisi hazır ayarları ve varsa özel ayarları uygular. Sunucu özel dosyayı yalnız site ayarındaki panel_settings_path yolundan okur. İşlem istek değeri almaz.,press_tr.openapi
+Whether any managed settings changed.,Yönetilen ayarlardan birinin değişip değişmediğini gösterir.,press_tr.openapi
+The caller does not have permission to apply panel settings.,Bu kişinin panel ayarlarını uygulama izni yok.,press_tr.openapi
