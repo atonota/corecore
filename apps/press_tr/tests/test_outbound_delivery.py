@@ -12,8 +12,9 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "libs/outbound_mail/src"))
 
-from press_tr.outbound_email.delivery import DeliveryDenied, deliver
+from outbound_mail.delivery import DeliveryDenied, deliver
 
 
 class DeliveryTest(unittest.TestCase):
@@ -46,7 +47,7 @@ class DeliveryTest(unittest.TestCase):
 			b"From: notice@tenant.example.test\r\nTo: reader@example.test\r\nSubject: Example\r\n\r\nHello"
 		)
 		self.reserve = Mock(return_value=True)
-		self.smtp = self.enterContext(patch("press_tr.outbound_email.delivery.smtplib.SMTP"))
+		self.smtp = self.enterContext(patch("outbound_mail.delivery.smtplib.SMTP"))
 		self.connection = self.smtp.return_value.__enter__.return_value
 		self.connection.sendmail.return_value = {}
 

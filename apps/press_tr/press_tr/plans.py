@@ -26,6 +26,7 @@ import frappe
 
 from press_tr import exchange_rates
 
+QUOTA_FIELD = "ptr_outbound_email_daily"
 CURRENCY = "USD"
 TRIAL_DAYS = 14
 OPERATOR_ROLE = "System Manager"
@@ -53,13 +54,14 @@ BACKUP_SCHEDULE = (
 TENANT_ROLES = ("Tenant Admin", "Tenant Admin Assistant", "Reseller Admin", "Reseller Admin Assistant")
 
 
-def _plan(name, title, price_usd, gigabytes, *, self_service=True, trial=False):
+def _plan(name, title, price_usd, gigabytes, *, self_service=True, trial=False, outbound_email_daily=0):
 	return {
 		"name": name,
 		"title": title,
 		"price_usd": price_usd,
 		"self_service": self_service,
 		"trial": trial,
+		QUOTA_FIELD: outbound_email_daily,
 		"limits": {
 			"max_database_usage": gigabytes * MIB_PER_GB,
 			"max_storage_usage": gigabytes * MIB_PER_GB,
@@ -146,6 +148,7 @@ def _site_plan(plan):
 		"is_trial_plan": int(plan["trial"]),
 		"private_benches": int(plan["custom_apps"]),
 		"enabled": 0,
+		QUOTA_FIELD: plan[QUOTA_FIELD],
 		# Press lists a plan only to the roles on it, so customers never see the Enterprise plan.
 		"roles": [{"role": role}],
 	}
@@ -153,6 +156,28 @@ def _site_plan(plan):
 		if plan["limits"][field] is not None:
 			values[field] = plan["limits"][field]
 	return values
+
+
+def sync_email_quota_fields():
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	create_custom_fields(
+		{
+			"Site Plan": [
+				{
+					"fieldname": QUOTA_FIELD,
+					"fieldtype": "Int",
+					"label": "Daily Outbound Email Quota",
+					"default": "0",
+					"read_only": 1,
+					"insert_after": "cpu_time_per_day",
+				}
+			],
+		}
+	)
+	for plan in PLANS:
+		if frappe.db.exists("Site Plan", plan["name"]):
+			frappe.db.set_value("Site Plan", plan["name"], QUOTA_FIELD, plan[QUOTA_FIELD])
 
 
 def sync_plans():

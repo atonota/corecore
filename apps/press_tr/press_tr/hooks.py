@@ -87,11 +87,13 @@ required_apps = ["press"]
 # The role is not a fixture: Frappe rewrites every fixture on each migrate (AJA-857).
 # G-10: the read-only Invoice fields keep the Turkish lira rate of the invoice day.
 after_install = [
+	"press_tr.plans.sync_email_quota_fields",
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
 after_migrate = [
+	"press_tr.plans.sync_email_quota_fields",
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.localization.register_localization",
@@ -310,7 +312,10 @@ doc_events = {
 }
 extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
-	"Site": ["press_tr.support.service.SiteSupportPolicy"],
+	"Site": [
+		"press_tr.support.service.SiteSupportPolicy",
+		"press_tr.outbound_email.site_policy.SiteEmailPolicy",
+	],
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
@@ -337,6 +342,7 @@ fixtures = [
 					"host_name",
 					"keycloak_client_secret",
 					"mail_password",
+					"outbound_email_policy",
 					"plan_limit",
 					"server_script_enabled",
 				],

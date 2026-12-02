@@ -14,7 +14,7 @@ from unittest.mock import patch
 APP = Path(__file__).resolve().parents[1] / "press_tr"
 FIXTURE = APP / "fixtures" / "site_config_key.json"
 PASSWORD_KEYS = {"mail_password", "encryption_key", "backup_encryption_key", "keycloak_client_secret"}
-INTERNAL_KEYS = {"host_name", "server_script_enabled", "plan_limit"}
+INTERNAL_KEYS = {"host_name", "server_script_enabled", "plan_limit", "outbound_email_policy"}
 
 
 class SiteConfigKeysTest(unittest.TestCase):
@@ -31,7 +31,7 @@ class SiteConfigKeysTest(unittest.TestCase):
 		self.assertEqual({row["key"] for row in rows if row["type"] == "Password"}, PASSWORD_KEYS)
 		self.assertEqual({row["key"] for row in rows if row["internal"]}, INTERNAL_KEYS)
 
-	def test_fixture_export_is_limited_to_the_seven_keys(self):
+	def test_fixture_export_is_limited_to_the_declared_keys(self):
 		fixtures = runpy.run_path(str(APP / "hooks.py"))["fixtures"]
 		rule = next(rule for rule in fixtures if rule["dt"] == "Site Config Key")
 		[(field, operator, keys)] = rule["filters"]
@@ -51,7 +51,9 @@ class SiteConfigKeysTest(unittest.TestCase):
 			matches = []
 			for row in rows:
 				if all(
-					row.get(field) in expected[1] if isinstance(expected, list) else row.get(field) == expected
+					row.get(field) in expected[1]
+					if isinstance(expected, list)
+					else row.get(field) == expected
 					for field, expected in (filters or {}).items()
 				):
 					matches.append(row)

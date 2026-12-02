@@ -7,4 +7,7 @@
 !libs/oidc_verify/README.md
 !libs/oidc_verify/pyproject.toml
 !libs/oidc_verify/src/**
+!libs/outbound_mail/LICENSE
+!libs/outbound_mail/pyproject.toml
+!libs/outbound_mail/src/**
 **/__pycache__/
