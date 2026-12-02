@@ -637,7 +637,7 @@ paths:
                   maxLength: 150
       responses:
         "200":
-          description: The invitation preview from Identity Sync.
+          description: The digest of the invitation preview from Identity Sync. The answer has the same shape whether or not the address has an account.
           content:
             application/json:
               schema:
@@ -646,12 +646,9 @@ paths:
                 properties:
                   message:
                     type: object
-                    required: [previews, preview_digest]
+                    additionalProperties: false
+                    required: [preview_digest]
                     properties:
-                      previews:
-                        type: array
-                        items:
-                          type: object
                       preview_digest:
                         type: string
                         pattern: "^[0-9a-f]{64}$"

@@ -147,6 +147,7 @@ This trial product is not available.,Bu deneme ürünü kullanılamıyor.,press_
 The name is too long.,Ad çok uzun.,press_tr
 Enter a valid email address.,Geçerli bir e-posta adresi yazın.,press_tr
 Configure the invitation service.,Davet servisini yapılandırın.,press_tr
+"Configure the invitation service: set {0}.","Davet servisini yapılandırın: {0} ayarını girin.",press_tr
 Start a trial site request for your own team.,Kendi takımınız için deneme sitesi isteği başlatın.,press_tr.openapi
 Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request. A successful call closes the open trial request of the session address for this product.,"Kendi kendine kayıt yalnız bu deneme akışıyla açılır. Keycloak kayıt sayfası kapalıdır (G-79). Takımın sahibi ya da bir takım yöneticisi bu ucu açık Press oturumundan çağırır. Geçici e-posta adresi reddedilir. İkinci çağrı aynı açık isteği döndürür. Başarılı çağrı, oturum adresinin bu ürün için açık deneme isteğini kapatır.",press_tr.openapi
 The name of a published Product Trial.,Yayımlanmış bir Product Trial kaydının adı.,press_tr.openapi
@@ -156,7 +157,7 @@ The trial product does not exist or is not published.,Deneme ürünü yok ya da 
 The email address of the session is a disposable address.,Oturumdaki e-posta adresi geçici bir adres.,press_tr.openapi
 Preview an invitation to your own team.,Kendi takımınıza yapılacak davetin önizlemesini alın.,press_tr.openapi
 "Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds.","Press, takımın kuruluşu için Identity Sync servisinden davet önizlemesi ister (G-16, G-79). Press daveti hiçbir zaman yürütmez. Daveti yalnız onay katmanı önizleme özetiyle yürütür. Geçici e-posta adresi Identity Sync çağrılmadan önce reddedilir. Bir kullanıcı 3600 saniyede 20 önizleme isteyebilir.",press_tr.openapi
-The invitation preview from Identity Sync.,Identity Sync servisinden gelen davet önizlemesi.,press_tr.openapi
+The digest of the invitation preview from Identity Sync. The answer has the same shape whether or not the address has an account.,Identity Sync servisinden gelen davet önizlemesinin özeti. Adresin hesabı olsa da olmasa da yanıt aynı biçimdedir.,press_tr.openapi
 The email address is invalid or disposable.,E-posta adresi geçersiz ya da geçici.,press_tr.openapi
 The invitation service or the Keycloak organization of the team is not configured.,Davet servisi ya da takımın Keycloak kuruluşu yapılandırılmamış.,press_tr.openapi
 "Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.",İnceleyici karar verene kadar istek açık kalır. Reddedildi kesin karardır. Onaydan sonra anahtar silme adımı durumu Silme Başarısız ya da Tamamlandı yapar. Tamamlandı kesin durumdur.,PTR Recovery Review

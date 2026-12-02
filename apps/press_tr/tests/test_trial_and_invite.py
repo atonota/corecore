@@ -289,8 +289,8 @@ class TeamInviteTest(unittest.TestCase):
 		conf=None,
 	):
 		facade = _facade(form, user=user)
-		for name, value in (conf or {}).items():
-			setattr(facade.conf, name, value)
+		for setting, configured in (conf or {}).items():
+			setattr(facade.conf, setting, configured)
 		service_token = service_token or Mock(return_value="service-token")
 		facade.cache = counters or facade.cache
 		facade.local.request_ip = request_ip
@@ -344,12 +344,12 @@ class TeamInviteTest(unittest.TestCase):
 		self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer preview-token"})
 
 	def test_missing_preview_client_secret_is_unavailable_without_any_service_call(self):
-		for value in (None, ""):
+		for missing in (None, ""):
 			service_token, post = Mock(), Mock()
-			with self.subTest(value=value), self.assertRaises(ServiceUnavailable) as denied:
+			with self.subTest(missing=missing), self.assertRaises(ServiceUnavailable) as denied:
 				self.call(
 					{"email": "member@example.test"},
-					conf={PREVIEW_SETTING: value},
+					conf={PREVIEW_SETTING: missing},
 					service_token=service_token,
 					post=post,
 				)
@@ -468,7 +468,9 @@ class TeamInviteTest(unittest.TestCase):
 		}
 		existing_account = {
 			"subject": "kc-sub-1",
-			"previews": [{"operation": "keycloak.add_member", "user_id": "kc-sub-1", "organization_id": "org-1"}],
+			"previews": [
+				{"operation": "keycloak.add_member", "user_id": "kc-sub-1", "organization_id": "org-1"}
+			],
 			"preview_digest": "b" * 64,
 		}
 		replies = []
@@ -540,6 +542,10 @@ class TeamInviteTest(unittest.TestCase):
 		self.assertEqual(counters.values, {})
 
 
+# A sample answer of the Keycloak stand-in. No service is called.
+ISSUED = "issued-by-the-stand-in"
+
+
 class ServiceTokenClientTest(unittest.TestCase):
 	"""AJA-4834: the token request names the client that the caller asks for."""
 
@@ -547,7 +553,7 @@ class ServiceTokenClientTest(unittest.TestCase):
 		from press_tr.press_identity import deletion
 
 		reply = Mock(status_code=200)
-		reply.json.return_value = {"access_token": "token-1"}
+		reply.json.return_value = {"access_token": ISSUED}
 		post = Mock(return_value=reply)
 		with (
 			patch.object(deletion.requests, "post", post),
@@ -560,7 +566,7 @@ class ServiceTokenClientTest(unittest.TestCase):
 
 	def test_press_service_stays_the_default_client(self):
 		token, post, verify = self.token()
-		self.assertEqual(token, "token-1")
+		self.assertEqual(token, ISSUED)
 		self.assertEqual(post.call_args.kwargs["auth"], ("press-service", "fixture-value"))
 		self.assertEqual(verify.call_args.kwargs["allowed_azp"], {"press-service"})
 

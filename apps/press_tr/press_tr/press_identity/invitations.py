@@ -13,6 +13,10 @@ from werkzeug.exceptions import BadGateway, ServiceUnavailable
 
 from press_tr.press_identity.deletion import service_token
 
+# AJA-3546: identity-sync answers press-service with 403 on /v1/invitations. The preview has its
+# own client, and that client may only preview.
+PREVIEW_CLIENT = "press-invite-preview"
+PREVIEW_SETTING = "press_invite_preview_client_secret"
 CONNECT_TIMEOUT = 10
 READ_TIMEOUT = 30
 # contracts/identity_sync.openapi.yaml, `PreviewDigest`. The approval layer rejects any other value.
@@ -21,11 +25,16 @@ _PREVIEW_DIGEST = re.compile(r"[0-9a-f]{64}")
 
 def preview_invitation(email: str, first_name: str, last_name: str, organization_id: str | None) -> dict:
 	service_url = frappe.conf.identity_sync_url
-	service_secret = frappe.conf.press_service_client_secret
-	if not service_url or not service_secret or not organization_id:
+	service_secret = getattr(frappe.conf, PREVIEW_SETTING, None)
+	if not service_url or not organization_id:
 		raise ServiceUnavailable(_("Configure the invitation service.", context="press_tr"))
+	if not service_secret:
+		# The message names the site config key. It never shows a value.
+		raise ServiceUnavailable(
+			_("Configure the invitation service: set {0}.", context="press_tr").format(PREVIEW_SETTING)
+		)
 
-	token = service_token(service_secret)
+	token = service_token(service_secret, client_id=PREVIEW_CLIENT)
 	try:
 		response = requests.post(
 			f"{service_url.rstrip('/')}/v1/invitations",
@@ -52,8 +61,10 @@ def preview_invitation(email: str, first_name: str, last_name: str, organization
 		or not _is_preview_subject(preview_body)
 	):
 		raise BadGateway()
-	# `subject` tells whether the address has an account. The customer does not get it (AJA-4097).
-	return {"previews": preview_body["previews"], "preview_digest": preview_body["preview_digest"]}
+	# `subject` tells whether the address has an account (AJA-4097). The preview list tells it too:
+	# a new person has a create step, and the member step of an existing person carries the
+	# Keycloak id (AJA-4834). The customer gets only the digest, the same shape in both cases.
+	return {"preview_digest": preview_body["preview_digest"]}
 
 
 def _is_preview_list(previews: object) -> bool:
