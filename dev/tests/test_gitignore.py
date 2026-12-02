@@ -40,6 +40,7 @@ class GitignoreTest(unittest.TestCase):
             "local.env",
             "e2e/.env",
             "e2e/.env.production",
+            "deploy/environments/.env",
             "deploy/settings/press.production.env",
             "identity/keycloak/secrets.env",
             "deploy/secrets/prod.env",
