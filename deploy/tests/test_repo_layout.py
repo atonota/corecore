@@ -322,5 +322,51 @@ class StandardsFolderTests(unittest.TestCase):
         self.assertEqual(grep_run.stdout, "")
 
 
+class StandardsGuideTests(unittest.TestCase):
+    """The radius, security and GILT scope guides sit in docs/standards/ (AJA-5940)."""
+
+    GUIDES = (
+        ("radius.md", "# Radius Uyum Yönergesi", "Karar 46"),
+        ("frappe-guvenlik-onlemleri.md", "## **Öneri listesi 1**", None),
+        ("gilt-kapsami.md", "# GILT kapsamı: gerçek kapsam, MVP altyapısı ve üst yapı", None),
+    )
+
+    @staticmethod
+    def read(name):
+        return (ROOT / "docs" / "standards" / name).read_text(encoding="utf-8")
+
+    def test_every_guide_is_in_docs_standards_with_its_heading(self):
+        for name, heading, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertTrue((ROOT / "docs" / "standards" / name).is_file())
+                self.assertIn(heading, self.read(name).splitlines())
+
+    def test_the_readme_links_every_guide(self):
+        readme = self.read("README.md")
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertIn(f"]({name})", readme)
+
+    def test_no_guide_uses_the_old_brand(self):
+        old = "ato" + "nota"
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertNotIn(old, self.read(name).lower())
+
+    def test_no_guide_names_the_old_folder(self):
+        old = "docs/" + "standartlar"
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertNotIn(old, self.read(name))
+
+    def test_a_guide_names_its_new_decision_number(self):
+        for name, _, decision in self.GUIDES:
+            if decision is None:
+                continue
+            with self.subTest(name=name):
+                numbers = re.findall(r"Karar \d+", self.read(name))
+                self.assertEqual(numbers, [decision])
+
+
 if __name__ == "__main__":
     unittest.main()
