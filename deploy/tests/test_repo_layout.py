@@ -1,4 +1,4 @@
-"""The code sits at the root of the metafrappe/backend repository (AJA-1524, AJA-1587).
+"""The code sits at the root of the atonota/corecore repository (AJA-1524, AJA-1587, AJA-4605).
 
 The old frappesetup repository kept this code under a backend/ folder. Paths that still start with
 backend/ point to a folder that no longer exists. These tests run with the standard library only:
@@ -6,6 +6,7 @@ backend/ point to a folder that no longer exists. These tests run with the stand
     python3 -I -m unittest discover -s deploy/tests
 """
 
+import json
 import re
 import shutil
 import subprocess
@@ -15,6 +16,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 JENKINS = ROOT / "deploy" / "jenkins"
 JENKINSFILES = ("backend.Jenkinsfile", "promote.Jenkinsfile", "web.Jenkinsfile")
+# The repositories moved to a new organisation and got new names (AJA-4582).
+BACKEND_REPOSITORY = "atonota/corecore"
+FRONTEND_REPOSITORY = "atonota/corecore-web"
+# The names before the move. Jenkins matches the repository address, so they must be gone.
+MOVED_NAMES = ("metafrappe/backend", "metafrappe/frontend")
 # A path that starts with backend/. Words such as atonota-backend/ or deploy/backend/ do not count.
 OLD_PREFIX = re.compile(r"(^|[^a-z_/.-])backend/")
 # The acceptance command of AJA-1587, without the paths it excludes itself.
@@ -27,6 +33,9 @@ KEPT = (
     ("dev/security/.gitleaksignore", None, "old commit fingerprints"),
     # This test names the prefix it looks for.
     ("deploy/tests/test_repo_layout.py", None, "the test itself"),
+    # The G-128 Press evidence link is pinned to an old frappesetup commit, where the file sat
+    # under the old folder (AJA-1673).
+    ("dev/bin/check-source-ledger", 'PRESS_EVIDENCE_PATH = "backend/', "pinned old-repository evidence"),
     # This test checks that the Semgrep review lists no file under the old prefix (AJA-1673).
     (
         "deploy/tests/test_moved_config_secrets.py",
@@ -47,21 +56,15 @@ KEPT = (
         "backend/dev/",
         "quotes the commands of decision 0009",
     ),
-    # The CI workflow skips a gate only while the code on main still has the old prefix (AJA-2624).
-    # Each check has to name the old path it looks for. The checks leave with AJA-2619 and AJA-2620.
-    (".github/workflows/ci.yml", "backend/dev/security", "prerequisite check of the security gate"),
-    (".github/workflows/ci.yml", "legacy backend/ path prefix", "notice of the security gate"),
-    (".github/workflows/ci.yml", "backend/e2e/stack", "prerequisite check of the dev-tests gate"),
-    # These tests build a repository with the old paths and check that the workflow skips the gate.
-    ("dev/tests/test_ci_workflow.py", "backend/ prefix", "comments on the two prerequisite cases"),
-    ("dev/tests/test_ci_workflow.py", "backend/dev/security", "fixture with the old security path"),
-    ("dev/tests/test_ci_workflow.py", "backend/e2e/stack", "fixture with the old stack path"),
 )
 # The old folder in the middle of a path, as in $worktree/backend/dev or /suite/backend/e2e.
 # The first search skips these, because a slash stands before the folder name (AJA-2827).
 OLD_FOLDER_INSIDE = re.compile(r"/backend/")
 # The repository address and the Jenkins credential folder are not paths in this checkout.
 OTHER_BACKEND_NAMES = ("metafrappe/backend/", "deploy/backend/")
+# Links into the old frappesetup repository point to its own history, not to this checkout.
+# The G-128 ledger pins such links, and the old repository kept the code under backend/ (AJA-1673).
+OLD_REPOSITORY_LINK = re.compile(r"https://github\.com/karacaismail/frappesetup/[^\s\"')]*")
 # The old folder as one part of a joined path: worktree / "backend" / "e2e" or join(x, 'backend').
 OLD_FOLDER_PART = r"""/ *["']backend["'] */|join\([^)]*["']backend["']"""
 # Jenkins writes these folders into the root of its workspace, which is the checkout (AJA-2827).
@@ -102,7 +105,7 @@ class JenkinsfilePathTests(unittest.TestCase):
 
     def test_web_job_fetches_the_frontend_repository(self):
         text = (JENKINS / "web.Jenkinsfile").read_text(encoding="utf-8")
-        self.assertIn("git url: 'https://github.com/metafrappe/frontend.git'", text)
+        self.assertIn(f"git url: 'https://github.com/{FRONTEND_REPOSITORY}.git'", text)
         self.assertNotIn("atonota-web.git", text)
 
     def test_jenkins_setup_notes_name_the_new_repositories(self):
@@ -111,13 +114,34 @@ class JenkinsfilePathTests(unittest.TestCase):
                 text = (JENKINS / name).read_text(encoding="utf-8")
                 self.assertNotIn("karacaismail/frappesetup", text)
                 self.assertNotIn("karacaismail/atonota-web", text)
+                for old_name in MOVED_NAMES:
+                    self.assertNotIn(old_name, text)
+                # The name ends here: atonota/corecore-web does not count as atonota/corecore.
+                self.assertRegex(text, re.escape(BACKEND_REPOSITORY) + r"(?![\w-])")
+
+    def test_web_job_notes_name_the_frontend_repository(self):
+        text = (JENKINS / "web.Jenkinsfile").read_text(encoding="utf-8")
+        self.assertIn(f"Web delivery line of {FRONTEND_REPOSITORY}.", text)
+        self.assertIn(f"a push to {FRONTEND_REPOSITORY} main", text)
+        self.assertIn(f"checks out {FRONTEND_REPOSITORY} itself", text)
 
 
 class ReleaseLabelTests(unittest.TestCase):
     def test_image_source_label_names_the_backend_repository(self):
         text = (ROOT / "deploy" / "bin" / "build-release").read_text(encoding="utf-8")
-        self.assertIn("org.opencontainers.image.source=https://github.com/metafrappe/backend", text)
+        # The closing quote ends the name, so a longer repository name does not pass.
+        self.assertIn(f'org.opencontainers.image.source=https://github.com/{BACKEND_REPOSITORY}")', text)
         self.assertNotIn("frappesetup", text)
+
+
+class AdvisorySourceTests(unittest.TestCase):
+    def test_frontend_dependency_source_names_the_frontend_repository(self):
+        path = ROOT / "dev" / "security" / "advisories" / "sources.json"
+        sources = json.loads(path.read_text(encoding="utf-8"))["sources"]
+        repositories = {source["component"]: source["repository"] for source in sources}
+        self.assertEqual(
+            repositories["frontend-dependencies"], f"https://github.com/{FRONTEND_REPOSITORY}"
+        )
 
 
 class SecurityAuditRootTests(unittest.TestCase):
@@ -128,6 +152,14 @@ class SecurityAuditRootTests(unittest.TestCase):
                 self.assertIn('cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"', text)
                 self.assertNotIn("../../..", text)
                 self.assertEqual(old_prefix_lines(text), [])
+
+
+class OldRepositoryLinkTests(unittest.TestCase):
+    def test_only_the_old_repository_link_is_removed(self):
+        line = 'see "https://github.com/karacaismail/frappesetup/blob/abc/backend/x.py" and x/backend/y.py'
+        stripped = OLD_REPOSITORY_LINK.sub("", line)
+        self.assertNotIn("frappesetup", stripped)
+        self.assertTrue(OLD_FOLDER_INSIDE.search(stripped))
 
 
 def tracked_files_query(*arguments):
@@ -159,6 +191,7 @@ class RepositoryPathTests(unittest.TestCase):
                 continue
             for name in OTHER_BACKEND_NAMES:
                 text = text.replace(name, "")
+            text = OLD_REPOSITORY_LINK.sub("", text)
             if OLD_FOLDER_INSIDE.search(text):
                 left.append(line[:160])
         self.assertEqual(left, [], f"{len(left)} lines still have the backend/ folder inside a path")
@@ -205,12 +238,15 @@ class RepositoryPathTests(unittest.TestCase):
         self.assertEqual(tracked.stdout.splitlines(), [])
 
     def test_the_preview_packages_folder_is_ignored(self):
-        # merge-preview reads Playwright from node_modules at the root of the checkout. The secret
-        # scan lists untracked files, so it must not walk the installed packages (AJA-2827).
+        # merge-preview reads Playwright from e2e/node_modules, never from a folder outside the
+        # checkout (AJA-2825). The secret scan lists untracked files, so it must not walk the
+        # installed packages (AJA-2827).
         preview = (ROOT / "e2e" / "bin" / "merge-preview").read_text(encoding="utf-8")
-        self.assertIn('dependencies = SUITE.parent / "node_modules"', preview)
-        ignored = tracked_files_query("check-ignore", "-q", "--no-index", "--", "node_modules/playwright/package.json")
-        self.assertEqual(ignored.returncode, 0, "node_modules/ is not in .gitignore")
+        self.assertIn('dependencies = SUITE / "node_modules"', preview)
+        self.assertNotIn("SUITE.parent /", preview)
+        package = "e2e/node_modules/playwright/package.json"
+        ignored = tracked_files_query("check-ignore", "-q", "--no-index", "--", package)
+        self.assertEqual(ignored.returncode, 0, "e2e/node_modules/ is not in .gitignore")
 
     def test_no_suppression_comment_names_a_rule_under_the_old_folder(self):
         # Semgrep builds a rule ID from the path of the rule file. The rules moved from the old
@@ -284,6 +320,74 @@ class StandardsFolderTests(unittest.TestCase):
         )
         self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
         self.assertEqual(grep_run.stdout, "")
+
+
+class StandardsGuideTests(unittest.TestCase):
+    """The radius, security and GILT scope guides sit in docs/standards/ (AJA-5940)."""
+
+    GUIDES = (
+        ("radius.md", "# Radius Uyum Yönergesi", "Karar 46"),
+        ("frappe-guvenlik-onlemleri.md", "## **Öneri listesi 1**", None),
+        ("gilt-kapsami.md", "# GILT kapsamı: gerçek kapsam, MVP altyapısı ve üst yapı", None),
+    )
+
+    @staticmethod
+    def read(name):
+        return (ROOT / "docs" / "standards" / name).read_text(encoding="utf-8")
+
+    def test_every_guide_is_in_docs_standards_with_its_heading(self):
+        for name, heading, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertTrue((ROOT / "docs" / "standards" / name).is_file())
+                self.assertIn(heading, self.read(name).splitlines())
+
+    def test_the_readme_links_every_guide(self):
+        readme = self.read("README.md")
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertIn(f"]({name})", readme)
+
+    def test_no_guide_uses_the_old_brand(self):
+        old = "ato" + "nota"
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertNotIn(old, self.read(name).lower())
+
+    def test_no_guide_names_the_old_folder(self):
+        old = "docs/" + "standartlar"
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertNotIn(old, self.read(name))
+
+    def test_a_guide_names_its_new_decision_number(self):
+        for name, _, decision in self.GUIDES:
+            if decision is None:
+                continue
+            with self.subTest(name=name):
+                numbers = re.findall(r"Karar \d+", self.read(name))
+                self.assertEqual(numbers, [decision])
+
+    def test_the_readme_states_the_manual_scan_limit_beside_the_security_guide(self):
+        # The guide suggests nightly security tests; AGENTS.md bans scheduled jobs (AJA-5985).
+        lines = [
+            line
+            for line in self.read("README.md").splitlines()
+            if "](frappe-guvenlik-onlemleri.md)" in line
+        ]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("elle başlatır", lines[0])
+        self.assertIn("AGENTS.md", lines[0])
+
+    def test_a_guide_does_not_claim_a_decision_record_that_is_missing(self):
+        # A guide may say its record is in KARARLAR.md only when the record exists (AJA-5985).
+        records = self.read("KARARLAR.md")
+        for name, _, decision in self.GUIDES:
+            if decision is None or f"### {decision}." in records:
+                continue
+            with self.subTest(name=name):
+                text = self.read(name)
+                self.assertNotIn(f"dosyasındaki {decision}", text)
+                self.assertIn("henüz yazılmadı", text)
 
 
 if __name__ == "__main__":

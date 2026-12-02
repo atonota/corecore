@@ -74,6 +74,8 @@ class TestIdentityUrlPrivacy(TestCase):
 			),
 			throw=refuse,
 			conf={},
+			# G-163: the callback asks for the roles of the user. This user is not an administrator.
+			get_roles=lambda _user: [],
 		)
 		for target, name, replacement in (
 			(sign_in, "frappe", self.frappe),

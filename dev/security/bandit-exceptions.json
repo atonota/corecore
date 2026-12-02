@@ -1225,24 +1225,6 @@
   },
   {
     "rule": "B105",
-    "file": "apps/platform_core/platform_core/identity/tests/helpers.py",
-    "code": "\"access_token\": \"fake-access-token\",",
-    "statementSha256": "bca83bdab72b5b668d049ddd3cb5af8890b5b95fa4fefa9c942abe3214f19a01",
-    "reason": "This fixture uses a synthetic credential with a mocked or rejected request.",
-    "owner": "platform-core-kimlik",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B105",
-    "file": "apps/platform_core/platform_core/identity/tests/helpers.py",
-    "code": "\"token_type\": \"Bearer\",",
-    "statementSha256": "bca83bdab72b5b668d049ddd3cb5af8890b5b95fa4fefa9c942abe3214f19a01",
-    "reason": "This OAuth response type names the Bearer scheme in a mocked token response.",
-    "owner": "platform-core-kimlik",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B105",
     "file": "apps/platform_core/platform_core/identity/tests/test_login_page.py",
     "code": "with h.SiteSettings({\"keycloak_client_secret\": \"\"}):",
     "statementSha256": "f72fed1c2a146f789b8538a7ebb69738e251bd9cb1d8f5028a93ae03f0b53f0c",
@@ -2834,7 +2816,7 @@
     "rule": "B105",
     "file": "apps/press_tr/tests/deletion_fixture.py",
     "code": "\"press_service_client_secret\": \"press-test-fixture\",",
-    "statementSha256": "6ed5d4d20fd86dfff717da06c0895dee6a29d5849b679e1c947740d0dff11af9",
+    "statementSha256": "87d9a75fe40efa9370a454c01105b367831f94d81711e56d0a876d5b47890ae4",
     "reason": "The deletion fixture contains only a synthetic service credential.",
     "owner": "press-tr",
     "ignoreUntil": "2027-02-22"
@@ -3389,6 +3371,15 @@
     "ignoreUntil": "2027-02-22"
   },
   {
+    "rule": "B603",
+    "file": "deploy/tests/test_brand.py",
+    "code": "wrong = subprocess.run(",
+    "statementSha256": "c1f54fa293ff471049d77a52173a22b799dfecb2f59e8a48f574b93a43dd75bc",
+    "reason": "Runs the copied bin/health script with a fixed argument list and fake ssh, scp and curl tools. The fake curl returns a wrong issuer, and the test checks that health fails.",
+    "owner": "brand-settings",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
     "rule": "B404",
     "file": "deploy/tests/test_brand_hardcode.py",
     "code": "import subprocess",
@@ -3606,6 +3597,24 @@
   },
   {
     "rule": "B404",
+    "file": "dev/tests/test_source_ledger.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import only; the single subprocess call in this test is reviewed separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-25"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_source_ledger.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "c62b47cc251ca0d7c33fe3d48bf441ddc7e493f2e6330001121c7da37653a636",
+    "reason": "Runs the repository's fixed check-source-ledger script with the current interpreter and a test-owned ledger path, without a shell.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-25"
+  },
+  {
+    "rule": "B404",
     "file": "dev/naming/check_new_names.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
@@ -3814,15 +3823,6 @@
   {
     "rule": "B603",
     "file": "dev/tests/test_ci_workflow.py",
-    "code": "subprocess.run(",
-    "statementSha256": "65b98b5bfa027511b2349befb6c30bc2f274dedd141ebb44a874a0f97c306fde",
-    "reason": "The test passes a fixed Git command for its own temporary repository as a list without invoking a shell.",
-    "owner": "ci-gates",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
-    "rule": "B603",
-    "file": "dev/tests/test_ci_workflow.py",
     "code": "run = subprocess.run(",
     "statementSha256": "026b0beacf42a94bb5e07a1870c45bdb3b79726fe011eb266d976af3e5982117",
     "reason": "The test runs a step script read from the repository's own CI workflow in Bash without profile files, as a list. It passes the runner's full environment and adds a RESULTS value that the test itself builds from fixed job results.",
@@ -3952,15 +3952,6 @@
     "code": "return subprocess.run(",
     "statementSha256": "e15bfcd147cb729224e1dd7bee6044d71390a567e4d6fed620fa0a322404eebe",
     "reason": "The test starts Bash by name through the PATH it passes in env. That PATH is the runner PATH, and most tests put a temporary fake-bin folder first in it. Bash then runs a CI step script from the repository.",
-    "owner": "ci-gates",
-    "ignoreUntil": "2027-02-27"
-  },
-  {
-    "rule": "B607",
-    "file": "dev/tests/test_ci_workflow.py",
-    "code": "subprocess.run(",
-    "statementSha256": "65b98b5bfa027511b2349befb6c30bc2f274dedd141ebb44a874a0f97c306fde",
-    "reason": "The test starts Git through the runner PATH to prepare its own temporary fixture repository.",
     "owner": "ci-gates",
     "ignoreUntil": "2027-02-27"
   },
@@ -4584,5 +4575,222 @@
     "reason": "The gate test runs Git in a temporary repository with separate arguments and no shell.",
     "owner": "comment-language-gate",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
+    "code": "\"token_type_hint\": \"refresh_token\",",
+    "statementSha256": "dceb8dd52bc1fa42d368df74666518e396bde488b0b377761bb4960ef35b2218",
+    "reason": "The flagged string \"refresh_token\" is the fixed token_type_hint value of the RFC 7662 introspection request. It names the kind of token and is not a token; the real refresh token travels in the separate token field.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
+    "code": "SESSION_TOKEN_FIELD = \"keycloak_refresh_token\"",
+    "statementSha256": "82cbb5f045945277571fe4a1047abef7350e0ed36dc4243e808d783762edfc2d",
+    "reason": "SESSION_TOKEN_FIELD is the name of the session data key under which the refresh token is kept. The constant is a key name, not a credential; the stored value is encrypted with the site key by encrypt_token.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/keycloak_session.py",
+    "code": "TOKEN_PREFIX = \"kimlik_kc_refresh\"",
+    "statementSha256": "7275cc35db668984d0b5f6ce747149e402d58c1658ced388aa2109f799bdef38",
+    "reason": "TOKEN_PREFIX is the prefix of the cache key that holds a renewed refresh token; the session id is appended to it. The prefix is a key name, not a credential; the cached value is encrypted with the site key.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/helpers.py",
+    "code": "\"access_token\": \"fake-access-token\",",
+    "statementSha256": "feced0ace1761f7ec4edcf32a51b1a9e4142bdd39dac86d44b7df16094e35387",
+    "reason": "This fixture uses a synthetic credential with a mocked or rejected request.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/helpers.py",
+    "code": "\"refresh_token\": \"fake-refresh-token\",",
+    "statementSha256": "feced0ace1761f7ec4edcf32a51b1a9e4142bdd39dac86d44b7df16094e35387",
+    "reason": "This fixture uses a synthetic credential with a mocked or rejected request.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/helpers.py",
+    "code": "\"token_type\": \"Bearer\",",
+    "statementSha256": "feced0ace1761f7ec4edcf32a51b1a9e4142bdd39dac86d44b7df16094e35387",
+    "reason": "This OAuth response type names the Bearer scheme in a mocked token response.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_session_introspection.py",
+    "code": "200, {\"refresh_token\": RENEWED_TOKEN, \"access_token\": \"fake\", \"token_type\": \"Bearer\"}",
+    "statementSha256": "862b552c590b6cda52785b73fb40830d64f0e27359429294967a0921970019ef",
+    "reason": "The test uses a synthetic refresh token in a mocked Keycloak response.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24",
+    "occurrences": 2
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_session_introspection.py",
+    "code": "REFRESH_TOKEN = \"plain-refresh-token-0123456789abcdef\"",
+    "statementSha256": "5590a4d8f6f9c8a4349d971b73d38d10846cdbaa9f6c7d7f9f22a05c78eda013",
+    "reason": "The test uses a synthetic refresh token in a mocked Keycloak response.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/identity/tests/test_session_introspection.py",
+    "code": "RENEWED_TOKEN = \"renewed-refresh-token-fedcba9876543210\"",
+    "statementSha256": "89440f745de0d9b67da819100fd24509b46ebc7c81688250cdc104f2da4cb886",
+    "reason": "The test uses a synthetic refresh token in a mocked Keycloak response.",
+    "owner": "platform-core-kimlik",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_iyzico_webhook.py",
+    "code": "\"iyzico_secret_key\": \"sandbox-fake-secret-key\",",
+    "statementSha256": "684ddba7777f44481b22c6af55a5557f5f12e3e42c9331804d5fce5276a44097",
+    "reason": "Fake iyzico sandbox key of the in-memory test. It is not an iyzico key.",
+    "owner": "press-tr-odeme",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_iyzico_webhook.py",
+    "code": "wrong = sign(body, secret=\"not-the-secret\")",
+    "statementSha256": "ab2035b4bb16034b6abe80dce3bc155b92ff3d05a6faee958c365f4a4b5bb084",
+    "reason": "A wrong fake secret that the signature test must refuse. It is not an iyzico key.",
+    "owner": "press-tr-odeme",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_shared_design_tokens.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the two fixed design token check scripts.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_shared_design_tokens.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "2968bba17979c30bd17c8b5b39c023a83da17b60a2c78b4dd18c6897725a732f",
+    "reason": "Fixed argument lists: the node executable with a repository script, or git inside a temporary fixture repository. No shell, no user input.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B405",
+    "file": "apps/platform_core/platform_core/tests/test_invoice_export.py",
+    "code": "from xml.etree import ElementTree",
+    "statementSha256": "148e3a00c82b623b1ffdffae199d4bb46ce9aa3fb8ce8159a465bddec027e5f3",
+    "reason": "The test imports the parser only to read back the workbook XML that the code under test has just written; no outside XML reaches it.",
+    "owner": "platform-core-fatura",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B314",
+    "file": "apps/platform_core/platform_core/tests/test_invoice_export.py",
+    "code": "return ElementTree.fromstring(archive.read(name))",
+    "statementSha256": "7b70edce9d5bea1fa69348a5df62f852e4afeb4035930df76f236e9339c58cf7",
+    "reason": "The parsed bytes come straight from to_xlsx inside the same test process, so the document is trusted and holds no entity or DTD.",
+    "owner": "platform-core-fatura",
+    "ignoreUntil": "2027-02-28"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/binlog_drill.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for the G-55 binlog drill. It starts the docker command found on PATH with an argument list and no host shell, only for a throwaway container without network.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/binlog_drill.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "81cf45ef069d17fc3ea778193923d8c124cbdbca60c5a422951aac22ee06a69a",
+    "reason": "Runs the docker command with an argument list and no host shell. --context pins a local Colima profile from a fixed list, and DOCKER_HOST and DOCKER_CONTEXT are removed from the environment. The container name is pattern-checked. In the container, sh -c runs only constant scripts; positions and pattern-checked binlog file names reach them as positional parameters.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_db_server_settings.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for the G-55 settings command-line test.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_db_server_settings.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "789a3a65aefad6661944984c1df348ceb868fb19f07bbb6a4ef062c9a1a27410",
+    "reason": "Test runs its own Python on the fixed G-55 settings script with constant arguments.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_db_server_settings.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "826d0ab84b6031ae1835ac448ca44e619d6407cd10304d8525df1c3c02101540",
+    "reason": "Test runs its own Python on the fixed G-55 settings script with constant arguments.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/name_guard/check_pr_text.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "name-guard",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/name_guard/check_pr_text.py",
+    "code": "return subprocess.run(command, check=True, capture_output=True, text=True).stdout",
+    "statementSha256": "13d2f823a725b8cb5d20f3713e045ee126ad9441e82658be1f450de04c53e93c",
+    "reason": "The name guard runs Git with separate arguments and no shell. The base and head values are commit SHAs from the pull request event.",
+    "owner": "name-guard",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/name_guard/tests/test_check_pr_text.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "name-guard",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/name_guard/tests/test_check_pr_text.py",
+    "code": "return subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()",
+    "statementSha256": "3cf2f103f83e9980ac731aca8afb1be4b8e9da48337e8618c93d9feee5cf23da",
+    "reason": "The guard test runs Git in a temporary repository with separate arguments and no shell.",
+    "owner": "name-guard",
+    "ignoreUntil": "2027-03-02"
   }
 ]

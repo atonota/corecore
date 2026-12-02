@@ -24,6 +24,9 @@ from platform_core.ai.errors import CONTEXT, log_tool_error
 MIN_DAYS = 365
 # "AI Action Proposal": this many days after the decision or the expiry, whichever comes first.
 PROPOSAL_DAYS = 30
+# Decision AJA-5650: the conversation digest `session_id` of both logs goes after this many days.
+# The rows stay their own period. Conversation content is never stored. The period is fixed.
+SESSION_DAYS = 90
 # Upper bound of the period a caller may ask for. A larger number has no use and overflows dates.
 MAX_DAYS = 36_500
 # Records of each kind one run deletes at most. Each delete loads its document, so a run is bounded.
@@ -55,6 +58,9 @@ def _days(older_than_days: object) -> int:
 def purge(older_than_days: int = MIN_DAYS, dry_run: bool = True, selection: dict | None = None) -> dict:
 	"""Delete records past their retention period. If `dry_run` is true, only count (V-10).
 
+	The same run empties the conversation digest of log rows older than `SESSION_DAYS`. The rows
+	stay. The gateway clears its usage rows itself. The result shows these counts in `sessions`.
+
 	`older_than_days` is the period of the action log. The period of proposals is fixed.
 	The usage log belongs to the model gateway, which applies its own 365 day rule.
 	With `selection` exactly those records are deleted. Without it the records are chosen once,
@@ -67,11 +73,16 @@ def purge(older_than_days: int = MIN_DAYS, dry_run: bool = True, selection: dict
 	days = _days(older_than_days)
 	chosen = selection or _choose(days)
 	usage = dict(chosen["usage"])
+	usage_sessions = dict(chosen["usage_sessions"])
+	logs_cleared = 0
 	if not dry_run:
 		if chosen["usage_names"] is not None:
 			usage["deleted"] = _delete_usage_logs(chosen["usage_names"])
+		if chosen["usage_session_names"] is not None:
+			usage_sessions["cleared"] = _clear_usage_sessions(chosen["usage_session_names"])
 		# Exactly the chosen records go. Nothing is chosen a second time.
 		store.delete_selected(chosen["logs"], chosen["proposals"])
+		logs_cleared = store.clear_sessions(chosen["session_logs"])
 	return {
 		"dry_run": bool(dry_run),
 		"older_than_days": days,
@@ -82,16 +93,30 @@ def purge(older_than_days: int = MIN_DAYS, dry_run: bool = True, selection: dict
 		"proposals": len(chosen["proposals"]),
 		"proposals_waiting": chosen["proposals_waiting"],
 		"usage_logs": usage,
+		"sessions": {
+			"session_days": SESSION_DAYS,
+			"logs": len(chosen["session_logs"]),
+			"logs_waiting": chosen["session_logs_waiting"],
+			"logs_cleared": logs_cleared,
+			"usage_logs": usage_sessions,
+		},
 	}
 
 
 def _choose(days: int) -> dict:
-	"""Choose the records of one delete run: this layer's own and the gateway's usage records."""
+	"""Choose the records of one run: the deletes and the digests to clear, of both modules."""
 	usage, usage_names = _preview_usage_logs()
+	own = store.select_expired(days, PROPOSAL_DAYS, BATCH_SIZE)
+	sessions = store.select_old_sessions(SESSION_DAYS, BATCH_SIZE, own["logs"])
+	usage_sessions, usage_session_names = _preview_usage_sessions()
 	return {
-		**store.select_expired(days, PROPOSAL_DAYS, BATCH_SIZE),
+		**own,
 		"usage": usage,
 		"usage_names": usage_names,
+		"session_logs": sessions["names"],
+		"session_logs_waiting": sessions["waiting"],
+		"usage_sessions": usage_sessions,
+		"usage_session_names": usage_session_names,
 	}
 
 
@@ -113,6 +138,10 @@ def select(older_than_days: int = MIN_DAYS) -> tuple[dict, dict, str]:
 		chosen["proposals_waiting"],
 		chosen["usage"],
 		chosen["usage_names"],
+		chosen["session_logs"],
+		chosen["session_logs_waiting"],
+		chosen["usage_sessions"],
+		chosen["usage_session_names"],
 	]
 	return counted, chosen, hashlib.sha256(json.dumps(bound, sort_keys=True).encode()).hexdigest()
 
@@ -229,6 +258,36 @@ def _preview_usage_logs() -> tuple[dict, list[str] | None]:
 		log_tool_error("purge_usage_logs", error)
 		frappe.clear_messages()
 		return {"status": "error", "reason": type(error).__name__}, None
+
+
+def _preview_usage_sessions() -> tuple[dict, list[str] | None]:
+	"""Ask the gateway which usage digests one run would clear. Nothing is written.
+
+	The gateway's function `clear_usage_sessions(*, dry_run, names)` applies the fixed 90 days and
+	checks the caller's permission itself. The result has the shape of `_preview_usage_logs`.
+	"""
+	import platform_core.model_gateway.api as gateway
+
+	clear = getattr(gateway, "clear_usage_sessions", None)
+	if clear is None:
+		return {"status": "not_run", "reason": "gateway_clear_unavailable"}, None
+	try:
+		answer = clear(dry_run=True)
+		names = [str(name) for name in answer["names"]]
+		usage = {"status": "ok", "eligible": int(answer["eligible"]), "to_clear": len(names), "cleared": 0}
+		return usage, names
+	except Exception as error:
+		# The text of the gateway's error may carry a value. Only its type is returned.
+		log_tool_error("clear_usage_sessions", error)
+		frappe.clear_messages()
+		return {"status": "error", "reason": type(error).__name__}, None
+
+
+def _clear_usage_sessions(names: list[str]) -> int:
+	"""Have the gateway clear exactly the chosen usage digests. Its error goes to the caller."""
+	import platform_core.model_gateway.api as gateway
+
+	return int(gateway.clear_usage_sessions(dry_run=False, names=list(names))["cleared"])
 
 
 def _delete_usage_logs(names: list[str]) -> int:
