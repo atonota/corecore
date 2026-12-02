@@ -1324,6 +1324,54 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		version.reload()
 		self.assertEqual(version.data, broken)
 
+	def test_account_deletion_cleans_a_stale_name_copy_on_a_record_moved_to_another_employee(self):
+		# AJA-6071 review: a record moved from the person to another employee, but its copied name still
+		# holds the person's name. The copy is cleaned. The new link and the next employee's name stay.
+		for show_title in (0, 1):
+			with self.subTest(show_title=show_title):
+				issuer, subject, user = self.make_account()
+				title = f"Synthetic Stale {subject}"
+				current = frappe.get_doc(
+					doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+					employee_name=title,
+				)
+				current.db_insert()
+				other = frappe.get_doc(
+					doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name="Other Person"
+				)
+				other.db_insert()
+				move = ["employee", title, "Other Person"] if show_title else ["employee", current.name, other.name]
+				stale, kept = (
+					frappe.get_doc(
+						doctype="Leave Application", name=f"{subject}-{suffix}", employee=other.name,
+						employee_name=copied,
+					)
+					for suffix, copied in (("stale", title), ("kept", "Other Person"))
+				)
+				for record in (stale, kept):
+					record.db_insert()
+					self.insert_history(record, [move], 1)
+				parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
+				parent.db_insert()
+				stale_row = parent.append("employees", {"employee": other.name, "employee_name": title})
+				kept_row = parent.append("employees", {"employee": other.name, "employee_name": "Other Person"})
+				for row in (stale_row, kept_row):
+					row.db_insert()
+				self.insert_history(
+					parent, {"row_changed": [["employees", row.idx, row.name, [move]] for row in (stale_row, kept_row)]}, 1
+				)
+				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
+					self.delete_account(issuer, subject)
+				for doctype, record, expected in (
+					("Leave Application", stale.name, "[REDACTED]"),
+					("Leave Application", kept.name, "Other Person"),
+					("Payroll Employee Detail", stale_row.name, "[REDACTED]"),
+					("Payroll Employee Detail", kept_row.name, "Other Person"),
+				):
+					self.assertEqual(
+						frappe.db.get_value(doctype, record, ["employee", "employee_name"]), (other.name, expected)
+					)
+
 	def test_account_deletion_keeps_the_child_row_history_of_the_next_employee(self):
 		# AJA-4982 review: a child row moved to another employee. Only the person's time on the row is cleaned.
 		for show_title in (0, 1):
