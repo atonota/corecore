@@ -245,7 +245,6 @@
 {"path": "apps/platform_core/platform_core/shell/bootstrap.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 2},
 {"path": "apps/platform_core/platform_core/shell/bootstrap.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 2},
 {"path": "apps/platform_core/platform_core/shell/bootstrap.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
-{"path": "apps/platform_core/platform_core/shell/collection.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 1},
 {"path": "apps/platform_core/platform_core/shell/conditions.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
 {"path": "apps/platform_core/platform_core/shell/contract_tests/contract_json.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 1},
 {"path": "apps/platform_core/platform_core/shell/contract_tests/contract_json.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 2},
