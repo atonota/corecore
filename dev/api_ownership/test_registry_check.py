@@ -129,6 +129,59 @@ class ApiOwnershipCheckTest(unittest.TestCase):
         self.registry([ENDPOINT], [{**override, "target": "demo.api.other"}])
         self.assert_fails("frappe.core.sign_up: target")
 
+    def test_two_apps_overriding_one_endpoint_fails(self):
+        self.write(
+            "apps/app_a/app_a/hooks.py",
+            'override_whitelisted_methods = {"frappe.client.get": "app_a.api.hidden"}\n',
+        )
+        self.write(
+            "apps/app_b/app_b/hooks.py",
+            'override_whitelisted_methods = {"frappe.client.get": "app_b.api.registered"}\n',
+        )
+        override = {
+            "endpoint": "frappe.client.get",
+            "target": "app_b.api.registered",
+            "app": "app_b",
+            "owner_team": "demo-team",
+            "status": "upstream-patch",
+            "version": "0.1.0",
+        }
+        self.registry([ENDPOINT], [override])
+        self.assert_fails("frappe.client.get is overridden by more than one app: app_a, app_b")
+
+    def test_annotated_override_is_found(self):
+        self.write(
+            "apps/demo/demo/hooks.py",
+            'override_whitelisted_methods: dict[str, str] = {"frappe.core.sign_up": "demo.api.begin"}\n',
+        )
+        self.registry([ENDPOINT])
+        self.assert_fails("frappe.core.sign_up is not in the API ownership registry")
+
+    def test_override_added_by_key_is_found(self):
+        self.write(
+            "apps/demo/demo/hooks.py",
+            """
+            override_whitelisted_methods = {}
+            override_whitelisted_methods["frappe.core.sign_up"] = "demo.api.begin"
+            """,
+        )
+        self.registry([ENDPOINT])
+        self.assert_fails("frappe.core.sign_up is not in the API ownership registry")
+
+    def test_unreadable_override_forms_fail(self):
+        unreadable_sources = (
+            'override_whitelisted_methods = dict([("frappe.core.sign_up", "demo.api.begin")])\n',
+            'override_whitelisted_methods = {}\noverride_whitelisted_methods.update(extra)\n',
+            'override_whitelisted_methods = {"frappe.core.sign_up": target_name}\n',
+            'override_whitelisted_methods = {**extra}\n',
+            'if True:\n    override_whitelisted_methods = {"frappe.core.sign_up": "demo.api.begin"}\n',
+        )
+        self.registry([ENDPOINT])
+        for source in unreadable_sources:
+            with self.subTest(source=source):
+                self.write("apps/demo/demo/hooks.py", source)
+                self.assert_fails("apps/demo/demo/hooks.py: override_whitelisted_methods cannot be read")
+
     def test_test_files_are_not_endpoints(self):
         self.write("apps/demo/demo/api/test_extra.py", SOURCE)
         self.registry([ENDPOINT])
