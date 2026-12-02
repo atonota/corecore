@@ -1,6 +1,6 @@
 # G-113 ve G-114 izleme ve yedek kurulumu
 
-Bu not canlı adımları anlatır. Adımları Hüseyin Cengiz uygular. Hüseyin Cengiz kıdemli DevOps mühendisidir. Adımlar önce deneme ortamında denenir.
+Bu not canlı adımları anlatır. Adımları DevOps sorumlusu uygular. DevOps sorumlusu kıdemli bir DevOps mühendisidir. Adımlar önce deneme ortamında denenir.
 
 Depoda yalnız kural dosyaları ve runbook'lar vardır. Bu dosyalar henüz hiçbir sunucuda çalışmadı.
 
@@ -17,7 +17,7 @@ Kural dosyaları JSON biçimindedir. Prometheus kural dosyasını YAML olarak ok
 
 ## Canlı adımlar
 
-Görev sahibi her adımda Hüseyin Cengiz'dir. DNS adımında Asistan Hüseyin de görev alır.
+Görev sahibi her adımda DevOps sorumlusudur. DNS adımında alan adı sorumlusu da görev alır.
 
 1. İzleme sunucusunu kurun. Sunucuda Prometheus, Alertmanager ve Grafana çalışır. Press Monitor Server bu iş için kullanılabilir.
 2. Her ortam sunucusuna node_exporter ve cAdvisor kurun. Portları yalnız izleme sunucusuna açın.
@@ -29,7 +29,7 @@ Görev sahibi her adımda Hüseyin Cengiz'dir. DNS adımında Asistan Hüseyin d
 8. GlitchTip'i kendi sunucunuzda kurun. `FRAPPE_SENTRY_DSN` ve `SENTRY_ENVIRONMENT` değerlerini sunucudaki `tenant.env` dosyasına yazın. Press açıksa değeri Release Group `environment_variables` alanına yazın.
 9. GlitchTip'te kişisel veri temizliğini açın. Temizlenecek alanlar `error-tracking.json` dosyasının `scrub` listesindedir.
 10. Log sunucusunu kurun. Press Log Server, Elasticsearch ve Kibana kullanır. `X-Request-Id` değeri log ve izlerde ortak olmalıdır.
-11. Sertifika uyarısı DNS sorununu gösterirse kaydı Hüseyin Cengiz yazar. Asistan Hüseyin kaydı GoDaddy'de girer.
+11. Sertifika uyarısı DNS sorununu gösterirse kaydı DevOps sorumlusu yazar. Alan adı sorumlusu kaydı GoDaddy'de girer.
 
 ## Yedek için açık işler
 
@@ -41,7 +41,7 @@ G-114'ün şu parçaları depoda yoktur:
 - yedeğin şifrelenmesi,
 - Press ve Keycloak için binlog ve WAL kopyası. Bu kopya 1 saatlik RPO için gerekir.
 
-Hüseyin Cengiz bu parçaların tasarımını yazar. Kod gereken parça için PO'ya yeni iş açılır.
+DevOps sorumlusu bu parçaların tasarımını yazar. Kod gereken parça için PO'ya yeni iş açılır.
 
 ## Kabul
 

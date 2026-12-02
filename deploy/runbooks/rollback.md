@@ -10,7 +10,7 @@ Ayrıntılı tasarım `docs/dagitim/ortamlar.md` belgesindedir.
 
 ## Görev sahibi
 
-Hüseyin Cengiz bu runbook'un sahibidir. Geri dönüşe Hüseyin Cengiz karar verir.
+DevOps sorumlusu bu runbook'un sahibidir. Geri dönüşe DevOps sorumlusu karar verir.
 
 ## Ön koşullar
 
@@ -35,7 +35,7 @@ deploy/bin/rollback <ortam> <backend|web> [--failed <paket kimliği>] [--restore
 
 `--restore-backup` yalnız arka uçta çalışır. Bu seçenek geri alınan paketten önceki yedeği yükler.
 
-Paket `migrating` aşamasında kaldıysa veritabanı yarım taşınmış olabilir. Bu durumda `--restore-backup` olmadan ortam bakım kipinde kalır. Kararı Hüseyin Cengiz verir.
+Paket `migrating` aşamasında kaldıysa veritabanı yarım taşınmış olabilir. Bu durumda `--restore-backup` olmadan ortam bakım kipinde kalır. Kararı DevOps sorumlusu verir.
 
 ### Press tarafı
 

@@ -15,12 +15,12 @@ Dış erişim denetimleri `deploy/monitoring/uptime-checks.json` dosyasındadır
 
 ## Görev sahibi
 
-Hüseyin Cengiz bu runbook'un sahibidir. Uyarıları Hüseyin Cengiz alır ve çözer.
+DevOps sorumlusu bu runbook'un sahibidir. Uyarıları DevOps sorumlusu alır ve çözer.
 
 ## Ön koşullar
 
 1. Prometheus, Alertmanager, node_exporter, cAdvisor ve blackbox_exporter kuruludur. Kurulum devir notundadır: `docs/handoff/g113-g114-monitoring-backup.md`.
-2. Hüseyin Cengiz sunucuya bağlanabilir.
+2. DevOps sorumlusu sunucuya bağlanabilir.
 3. Uyarının ortamı ve sunucusu bilinir. Uyarı bu bilgiyi etiketlerinde taşır.
 
 ## Adımlar
@@ -43,7 +43,7 @@ Hüseyin Cengiz bu runbook'un sahibidir. Uyarıları Hüseyin Cengiz alır ve ç
 ### `CertificateExpiresSoon`
 
 1. Caddy container'ının logunu okuyun. Sertifika yenileme hatasını bulun.
-2. Hata DNS kaydındaysa doğru kaydı yazın. Kaydı Asistan Hüseyin GoDaddy'de girer.
+2. Hata DNS kaydındaysa doğru kaydı yazın. Kaydı alan adı sorumlusu GoDaddy'de girer.
 
 ### `ContainerRestarting`
 

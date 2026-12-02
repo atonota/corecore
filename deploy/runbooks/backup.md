@@ -22,11 +22,11 @@ Hedefler G-114 gereksinimindendir. Bu hedefler henüz ölçülmedi.
 
 ## Görev sahibi
 
-Hüseyin Cengiz bu runbook'un sahibidir. Hüseyin Cengiz kıdemli DevOps mühendisidir. Sunucudaki her adımı o yapar.
+DevOps sorumlusu bu runbook'un sahibidir. DevOps sorumlusu kıdemli bir DevOps mühendisidir. Sunucudaki her adımı o yapar.
 
 ## Ön koşullar
 
-1. Hüseyin Cengiz sunucuya `deploy` kullanıcısıyla bağlanabilir.
+1. DevOps sorumlusu sunucuya `deploy` kullanıcısıyla bağlanabilir.
 2. Ortamın `tenant-web` ve `keycloak-db` container'ları çalışır.
 3. rc ve prod için `/etc/atonota/<ortam>/offsite.env` dosyası vardır. Dosyanın anahtarları `deploy/settings/offsite.production.env.example` dosyasındadır.
 4. Diskte yedek için yer vardır. `DiskSpaceLow` uyarısı açıksa önce yer açın.
@@ -43,7 +43,7 @@ Hüseyin Cengiz bu runbook'un sahibidir. Hüseyin Cengiz kıdemli DevOps mühend
 3. Betik son satırda yedek klasörünü yazar. Bu yolu not edin.
 4. Betik hata verirse çıktıyı okuyun. Sorunu giderip komutu yeniden çalıştırın.
 
-Düzenli yedek sunucuda açıktır. Proje sahibi bunu 26 Kasım 2026 Perşembe günü onayladı (D-16). Düzenli yedeği Hüseyin Cengiz sunucuda kurar. Depoda düzenli yedek kurulumu yoktur.
+Düzenli yedek sunucuda açıktır. Proje sahibi bunu 26 Kasım 2026 Perşembe günü onayladı (D-16). Düzenli yedeği DevOps sorumlusu sunucuda kurar. Depoda düzenli yedek kurulumu yoktur.
 
 ## Doğrulama
 
