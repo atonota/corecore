@@ -1052,6 +1052,40 @@ class DetectorTest(unittest.TestCase):
                 block = f"    class Holder:\n        {declaration} previous\n        previous = None\n"
                 self.assertEqual(scan_source(wrap(block)), [(3, "missing-finally")])
 
+    def test_parameters_and_global_writes_follow_python_scopes(self):
+        enable = "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        restore = "        doc.flags.ignore_permissions = previous\n"
+
+        def in_function(block: str, declaration: str = "") -> str:
+            return (
+                "def write(doc):\n"
+                + (f"    {declaration}\n" if declaration else "")
+                + "    previous = doc.flags.ignore_permissions\n"
+                + f"    try:\n{enable}{block}    finally:\n{restore}"
+            )
+
+        # A parameter is a local name, so a nonlocal write inside stops there.
+        parameter = (
+            "        def helper(previous):\n"
+            "            def inner():\n"
+            "                nonlocal previous\n"
+            "                previous = None\n"
+            "            inner()\n"
+        )
+        # A global write changes the module name, not the local snapshot of a function.
+        global_write = (
+            "        def reset():\n"
+            "            global previous\n"
+            "            previous = None\n"
+            "        reset()\n"
+        )
+        self.assertEqual(scan_source(in_function(parameter)), [])
+        self.assertEqual(scan_source(in_function(global_write)), [])
+        # When the function itself declares the name global, the snapshot is the module name.
+        self.assertEqual(
+            scan_source(in_function(global_write, "global previous")), [(5, "missing-finally")]
+        )
+
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
         source = (
