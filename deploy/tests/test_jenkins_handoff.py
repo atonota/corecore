@@ -76,29 +76,35 @@ class JenkinsJobSources(unittest.TestCase):
     def test_each_jenkinsfile_has_a_source_row(self):
         jenkinsfiles = sorted(DEPLOY.glob("jenkins/*Jenkinsfile"))
         self.assertTrue(jenkinsfiles, "no Jenkinsfiles found under deploy/jenkins")
-        rows = re.findall(
-            r"^\| +`([^`]+)` +\| +`atonota/corecore` +\| +`([^`]+)` +\| *$",
-            NOTE.read_text(encoding="utf-8"),
-            re.MULTILINE,
-        )
+        lines = iter(NOTE.read_text(encoding="utf-8").splitlines())
+        header = "| Jenkins işi | Kaynak depo | Jenkinsfile yolu |"
+        self.assertIn(header, lines)
+        self.assertEqual(next(lines, None), "| --- | --- | --- |")
+
+        rows = []
+        for line in lines:
+            line = line.strip()
+            if not line.startswith("|"):
+                break
+            cells = tuple(cell.strip().strip("`") for cell in line.strip("|").split("|"))
+            self.assertEqual(len(cells), 3, line)
+            rows.append(cells)
+
         self.assertSetEqual(
-            {path for _, path in rows},
+            {path for _, _, path in rows},
             {path.relative_to(BACKEND).as_posix() for path in jenkinsfiles},
         )
-        for folder in ("atonota-delivery", "atonota-release"):
-            with self.subTest(folder=folder):
-                self.assertIn(
-                    (f"{folder}/atonota-promote", "deploy/jenkins/promote.Jenkinsfile"),
-                    rows,
-                )
-        self.assertEqual(len({job for job, _ in rows}), len(rows), "duplicate Jenkins job")
         self.assertCountEqual(
             rows,
             [
-                ("atonota-delivery/atonota-backend", "deploy/jenkins/backend.Jenkinsfile"),
-                ("atonota-delivery/atonota-promote", "deploy/jenkins/promote.Jenkinsfile"),
-                ("atonota-release/atonota-promote", "deploy/jenkins/promote.Jenkinsfile"),
-                ("atonota-delivery/atonota-web", "deploy/jenkins/web.Jenkinsfile"),
+                ("atonota-delivery/atonota-backend", "atonota/corecore",
+                 "deploy/jenkins/backend.Jenkinsfile"),
+                ("atonota-delivery/atonota-promote", "atonota/corecore",
+                 "deploy/jenkins/promote.Jenkinsfile"),
+                ("atonota-release/atonota-promote", "atonota/corecore",
+                 "deploy/jenkins/promote.Jenkinsfile"),
+                ("atonota-delivery/atonota-web", "atonota/corecore",
+                 "deploy/jenkins/web.Jenkinsfile"),
             ],
         )
 
