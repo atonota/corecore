@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the eight backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the nine backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -17,6 +17,12 @@ except ModuleNotFoundError as error:  # The dev tests job installs PyYAML. A ski
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
+
+THEME_PROJECTS = "--project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366"
+THEME_TEST_COMMAND = f"npx --no-install playwright test layout accessibility focus {THEME_PROJECTS}"
+
+# The Press bench suite does not run in GitHub CI. This file needs only the standard library.
+TRANSLATION_CONTRACT_COMMAND = "python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py"
 
 # Each gate: job id -> commands that must appear as whole lines of `run` steps.
 GATES = {
@@ -41,9 +47,19 @@ GATES = {
         "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
         "python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py",
         "python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py",
+        TRANSLATION_CONTRACT_COMMAND,
+    ),
+    "theme-tests": (
+        "npm ci --ignore-scripts",
+        "npx --no-install playwright install --with-deps chromium webkit",
+        "bin/theme-dev.sh build",
+        "bin/theme-dev.sh up",
+        THEME_TEST_COMMAND,
     ),
 }
-MANDATORY_JOBS = ("module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests")
+MANDATORY_JOBS = (
+    "module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
+)
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
     "python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py",
@@ -175,8 +191,15 @@ class WorkflowTests(unittest.TestCase):
         for command in MANDATORY_CONTRACT_COMMANDS:
             self.assertIn(command, openapi_lines)
         for step in contract_steps:
-            if step.get("name") != "press-ai contract check":
-                self.assertNotIn("if", step)
+            self.assertNotIn("if", step)
+            self.assertFalse(step.get("continue-on-error"))
+
+    def test_contract_job_always_runs_the_press_translation_contract(self):
+        step = find_step(self.jobs["contract"], "Press translation contract")
+        self.assertEqual(run_lines(step), [TRANSLATION_CONTRACT_COMMAND])
+        self.assertNotIn("if", step)
+        self.assertFalse(step.get("continue-on-error"))
+        self.assertTrue((ROOT / "apps/press_tr/tests/test_translation_contract.py").is_file())
 
     def test_only_gates_and_the_aggregate_are_jobs(self):
         self.assertEqual(set(self.jobs), {*GATES, AGGREGATE})
@@ -224,6 +247,38 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(lock_problems(hashed), [])
         self.assertEqual(lock_problems("a==1.0\n"), ["a==1.0"])
         self.assertEqual(lock_problems("a>=1.0 --hash=sha256:" + "0" * 64 + "\n"), ["a>=1.0 --hash=sha256:" + "0" * 64])
+
+    def test_theme_gate_runs_chromium_and_webkit_at_320_and_1366(self):
+        # AJA-4363: overflow, axe and keyboard checks of the login theme. Firefox never runs.
+        job = self.jobs["theme-tests"]
+        text = yaml.safe_dump(job)
+        self.assertNotIn("firefox", text.lower())
+        config = (ROOT / "identity/keycloak/themes/identity/test/playwright.config.ts").read_text(encoding="utf-8")
+        self.assertIn("'1366': { width: 1366, height: 768 }", config)
+        self.assertIn("'320': { width: 320, height: 568 }", config)
+        self.assertRegex(config, r"fullRun = new Set\(\[[^]]*'320'[^]]*'1366'[^]]*\]\)")
+        self.assertIn("(['chromium', 'webkit'] as const)", config)
+        for spec in ("layout", "accessibility", "focus"):
+            self.assertTrue((ROOT / f"identity/keycloak/themes/identity/test/tests/{spec}.spec.ts").is_file())
+        test_step = find_step(job, "Theme tests")
+        self.assertNotIn("if", test_step)
+        self.assertFalse(test_step.get("continue-on-error"))
+        lock = ROOT / "identity/keycloak/themes/identity/test/package-lock.json"
+        self.assertTrue(lock.is_file(), "npm ci needs the lock file")
+
+    def test_theme_gate_keeps_both_html_reports_in_separate_folders(self):
+        # AJA-4648: the screenshot run must not overwrite the report of the first run.
+        job = self.jobs["theme-tests"]
+        tests = find_step(job, "Theme tests")
+        shots = find_step(job, "Theme screenshots")
+        folder_a = tests.get("env", {}).get("PLAYWRIGHT_HTML_REPORT")
+        folder_b = shots.get("env", {}).get("PLAYWRIGHT_HTML_REPORT")
+        self.assertTrue(folder_a and folder_b)
+        self.assertNotEqual(folder_a, folder_b)
+        upload = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/upload-artifact@"))
+        paths = upload["with"]["path"]
+        for folder in (folder_a, folder_b):
+            self.assertIn(f"identity/keycloak/themes/identity/test/{folder}/", paths)
 
     def test_naming_gate_reads_the_target_baseline_from_the_target_commit(self):
         # A pull request must not grow the reviewed baseline (AJA-1721, B1). The target commit comes
@@ -389,76 +444,60 @@ class WorkflowTests(unittest.TestCase):
             )
             self.assertEqual(failing_run.returncode, 1)
 
-    @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
-    def test_press_ai_gate_skips_with_tracking_id_until_pr28_adds_tests_dir(self):
+    def test_press_ai_gate_has_no_skip_path(self):
+        # PR #28 added tools/press-ai, so the gate no longer checks a prerequisite.
         step = find_step(self.jobs["press-ai"], "press-ai tests")
-        with tempfile.TemporaryDirectory() as temp_root:
-            base = Path(temp_root)
-            fake_bin = make_fake_python_bin(base)
-            repo_dir = base / "repo"
-            repo_dir.mkdir()
-            log_file = base / "calls.log"
-            env = {
-                "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}",
-                "FAKE_PYTHON_LOG": str(log_file),
-            }
+        self.assertNotIn("if", step)
+        self.assertFalse(step.get("continue-on-error"))
+        self.assertEqual(
+            run_lines(step), ["python3.14 -I -m unittest discover -s tools/press-ai/tests"]
+        )
+        self.assertNotIn("AJA-2622", step["run"])
 
-            # Prerequisite missing.
-            missing_run = run_workflow_script(step["run"], repo_dir, extra_env=env)
-            self.assertEqual(missing_run.returncode, 0, missing_run.stderr)
-            self.assertIn("::notice::", missing_run.stdout)
-            self.assertIn("AJA-2622", missing_run.stdout)
-            self.assertFalse(log_file.exists())
+    def test_contract_press_ai_step_has_no_skip_path(self):
+        step = find_step(self.jobs["contract"], "press-ai contract check")
+        self.assertNotIn("if", step)
+        self.assertFalse(step.get("continue-on-error"))
+        self.assertEqual(
+            run_lines(step), ["python3.14 -I tools/press-ai/server.py check-contract"]
+        )
+        self.assertNotIn("AJA-2623", step["run"])
 
-            # Prerequisite present.
-            (repo_dir / "tools/press-ai/tests").mkdir(parents=True)
-            ready_run = run_workflow_script(step["run"], repo_dir, extra_env=env)
-            self.assertEqual(ready_run.returncode, 0, ready_run.stderr)
-            self.assertNotIn("::notice::", ready_run.stdout)
-            self.assertEqual(
-                log_file.read_text(encoding="utf-8").strip().splitlines(),
-                ["-I -m unittest discover -s tools/press-ai/tests"],
-            )
-            failing_run = run_workflow_script(
-                step["run"], repo_dir, extra_env={**env, "FAKE_PYTHON_EXIT": "1"}
-            )
-            self.assertEqual(failing_run.returncode, 1)
+    def test_no_gate_announces_a_skip(self):
+        # Every prerequisite is on main. No step may print a notice and pass without running.
+        self.assertNotIn("::notice::", self.text)
+        self.assertNotIn("Skipping", self.text)
+        for path in ("tools/press-ai/tests", "tools/press-ai/server.py"):
+            self.assertTrue((ROOT / path).exists(), path)
 
     @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
-    def test_contract_press_ai_step_skips_with_tracking_id_until_pr28_adds_server(self):
-        step = find_step(self.jobs["contract"], "press-ai contract check")
-        with tempfile.TemporaryDirectory() as temp_root:
-            base = Path(temp_root)
-            fake_bin = make_fake_python_bin(base)
-            repo_dir = base / "repo"
-            repo_dir.mkdir()
-            log_file = base / "calls.log"
-            env = {
-                "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}",
-                "FAKE_PYTHON_LOG": str(log_file),
-            }
-
-            # Prerequisite missing.
-            missing_run = run_workflow_script(step["run"], repo_dir, extra_env=env)
-            self.assertEqual(missing_run.returncode, 0, missing_run.stderr)
-            self.assertIn("::notice::", missing_run.stdout)
-            self.assertIn("AJA-2623", missing_run.stdout)
-            self.assertFalse(log_file.exists())
-
-            # Prerequisite present.
-            (repo_dir / "tools/press-ai").mkdir(parents=True)
-            (repo_dir / "tools/press-ai/server.py").write_text("# server\n", encoding="utf-8")
-            ready_run = run_workflow_script(step["run"], repo_dir, extra_env=env)
-            self.assertEqual(ready_run.returncode, 0, ready_run.stderr)
-            self.assertNotIn("::notice::", ready_run.stdout)
-            self.assertEqual(
-                log_file.read_text(encoding="utf-8").strip().splitlines(),
-                ["-I tools/press-ai/server.py check-contract"],
-            )
-            failing_run = run_workflow_script(
-                step["run"], repo_dir, extra_env={**env, "FAKE_PYTHON_EXIT": "1"}
-            )
-            self.assertEqual(failing_run.returncode, 1)
+    def test_press_ai_steps_always_run_and_propagate_failure(self):
+        cases = (
+            ("press-ai", "press-ai tests", "-I -m unittest discover -s tools/press-ai/tests"),
+            ("contract", "press-ai contract check", "-I tools/press-ai/server.py check-contract"),
+        )
+        for job_id, step_name, call in cases:
+            with self.subTest(step=step_name), tempfile.TemporaryDirectory() as temp_root:
+                step = find_step(self.jobs[job_id], step_name)
+                base = Path(temp_root)
+                fake_bin = make_fake_python_bin(base)
+                # The folder is empty on purpose. The old skip must not turn the step off.
+                repo_dir = base / "repo"
+                repo_dir.mkdir()
+                log_file = base / "calls.log"
+                env = {
+                    "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}",
+                    "FAKE_PYTHON_LOG": str(log_file),
+                }
+                ready_run = run_workflow_script(step["run"], repo_dir, extra_env=env)
+                self.assertEqual(ready_run.returncode, 0, ready_run.stderr)
+                self.assertEqual(
+                    log_file.read_text(encoding="utf-8").strip().splitlines(), [call]
+                )
+                failing_run = run_workflow_script(
+                    step["run"], repo_dir, extra_env={**env, "FAKE_PYTHON_EXIT": "1"}
+                )
+                self.assertEqual(failing_run.returncode, 1)
 
 
 if __name__ == "__main__":

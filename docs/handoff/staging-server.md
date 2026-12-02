@@ -15,7 +15,7 @@ Görev sahibi DevOps sorumlusudur.
 ## Adımlar
 
 1. Hetzner'de canlı sunucuyla aynı tipte bir hazırlık sunucusu ayırın.
-2. Sunucuya Docker Engine kurun.
+2. Sunucuyu “İlk kurulum” bölümüne göre hazırlayın.
 3. Her ortam için ayrı Compose projesi tanımlayın. Compose, servisleri birlikte çalıştırır.
 4. Ortam ayarlarını Press kayıtlarında ve ortam değişkenlerinde tutun.
 5. Yerel servisleri Mac'te Colima ile doğrulayın.
@@ -31,6 +31,33 @@ Geçiş sırası alpha, beta, rc ve prod olur.
 ## İlk kurulum
 
 Bu bölümün görev sahibi DevOps sorumlusudur. Adımlar sunucuda henüz denenmedi.
+
+### Sunucu güvenliği
+
+1. Debian sunucusunda Tailscale ağını hazırlayın. Tailscale SSH özelliğini kapalı tutun.
+2. Sağlayıcının kurtarma ekranına erişimi doğrulayın. İlk SSH oturumunu açık tutun.
+3. Örnek envanteri depo dışında kopyalayın. Envanter, sunucu ve erişim ayarlarını tutar.
+4. Sunucu adresini ve kök yetkisi alabilen kullanıcıyı yazın.
+5. `host_ssh_sources` listesine izinli istemcilerin Tailscale IPv4 adreslerini yazın.
+6. `host_ssh_ca_public_key` alanına sertifika imzalayan anahtarın açık kısmını yazın.
+7. Kullanıcı adını içeren geçerli bir SSH sertifikasını hazır tutun.
+8. Docker Engine kurmadan önce güvenlik görevlerini Tailscale ağı üzerinden çalıştırın.
+
+```sh
+ansible-playbook -i <envanter-dosyası> deploy/host/hardening.yml
+```
+
+Bu adımları ilk kurulumda uygulayın. İmza anahtarını değiştirmek için ayrı bir işlem gerekir.
+İkinci bir oturum açın. Sertifikalı girişin ve yönetici yetkisinin çalıştığını doğrulayın.
+Bu kontrol geçince ilk oturumu kapatın. Ardından Docker Engine kurun.
+Docker Engine ile internete yalnız 80 ve 443 portlarını açın.
+Sunucu güvenlik duvarı, sunucuya gelen bağlantıları denetler. Docker ağından geçen bağlantıları Hetzner kuralı sınırlar.
+
+Sertifikalı giriş başarısız olursa kurtarma ekranını açın.
+Kurulumun yedeklediği SSH ayar dosyasını `/etc/ssh/sshd_config` yoluna geri alın.
+Ayarı `sudo sshd -t` ile denetleyin. Sonra `sudo systemctl reload ssh` komutunu çalıştırın.
+
+### Uygulama kurulumu
 
 Bir ortamda ilk kez çalışan sürüm yoktur. Bu durumda `apply` betiği yalnız `ATONOTA_FIRST_INSTALL=1` ile çalışır. Jenkins bu değişkeni sunucuya geçirmez. Bu yüzden DevOps sorumlusu ilk kurulumu sunucuda elle yapar. Betik `deploy/remote/apply` dosyasıdır.
 

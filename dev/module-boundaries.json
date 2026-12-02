@@ -39,7 +39,8 @@
     "platform_core.idempotency": [],
     "platform_core.conversation": [],
     "tr_localization": [],
-    "press_tr.localization": []
+    "press_tr.localization": [],
+    "platform_core.observability": []
   },
   "public_paths": {
     "press_tr.support": ["press_tr.support.service"],
@@ -88,7 +89,8 @@
       "platform_core.api.reseller"
     ],
     "platform_core.idempotency": [
-      "platform_core.idempotency.core"
+      "platform_core.idempotency.core",
+      "platform_core.idempotency.bulk"
     ],
     "platform_core.conversation": [
       "platform_core.conversation"
@@ -109,7 +111,8 @@
     "platform_core.api.ai": "platform_core.ai",
     "platform_core.api.mcp": "platform_core.ai",
     "platform_core.api.atonota_login": "platform_core.identity",
-    "platform_core.api.reseller": "platform_core.reseller"
+    "platform_core.api.reseller": "platform_core.reseller",
+    "platform_core.api.observability": "platform_core.observability"
   },
   "forbidden_imports": [
     "openai",

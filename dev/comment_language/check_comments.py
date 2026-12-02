@@ -699,12 +699,34 @@ def base_baseline(root: Path, ref: str) -> dict[str, int] | None:
     return parse_baseline(text)
 
 
-def base_counts(root: Path, ref: str, paths: Iterable[str]) -> dict[str, int]:
-    """Turkish comments per file on the target branch. A file that is missing there counts 0."""
+def renamed_paths(root: Path, ref: str) -> dict[str, str]:
+    """Files that this change moved: new path -> path on the target branch.
+
+    A moved file is not a new file. Its comments and its baseline entry move with it.
+    Git finds the moves by content, so a moved file that changed a lot counts as new.
+    """
+    out = git(root, "diff", "--find-renames", "--name-status", "--diff-filter=R", "-z", ref, "--")
+    fields = out.split("\0")
+    moves: dict[str, str] = {}
+    index = 0
+    while index + 2 < len(fields):
+        status, before, after = fields[index], fields[index + 1], fields[index + 2]
+        if status.startswith("R"):
+            moves[after] = before
+        index += 3
+    return moves
+
+
+def base_counts(root: Path, ref: str, paths: Iterable[str], moves: dict[str, str] | None = None) -> dict[str, int]:
+    """Turkish comments per file on the target branch. A file that is missing there counts 0.
+
+    A moved file is read from its old path on the target branch.
+    """
+    moves = moves or {}
     counts: dict[str, int] = {}
     for path in paths:
         try:
-            comments = comments_in(path, git(root, "show", f"{ref}:{path}"))
+            comments = comments_in(path, git(root, "show", f"{ref}:{moves.get(path, path)}"))
         except (subprocess.CalledProcessError, UnicodeDecodeError, ScanError):
             counts[path] = 0
             continue
@@ -788,7 +810,8 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     by_path: dict[str, list[Finding]] = {}
     for f in scan_result.findings:
         by_path.setdefault(f.path, []).append(f)
-    on_base = base_counts(root, args.base_ref, above) if args.base_ref else {}
+    moves = renamed_paths(root, args.base_ref) if args.base_ref else {}
+    on_base = base_counts(root, args.base_ref, above, moves) if args.base_ref else {}
     for path in above:
         if args.base_ref and counts[path] <= on_base[path]:
             print(
@@ -811,6 +834,8 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
         if before is None:
             print(f"{args.base_ref} has no {BASELINE_PATH} yet. This change adds the first baseline.")
             before = dict(baseline)
+        # A moved file keeps the baseline entry of its old path.
+        before = {**before, **{new: before[old] for new, old in moves.items() if old in before and new not in before}}
         grew = sorted(p for p, n in baseline.items() if n > before.get(p, 0))
         for path in grew:
             failed = True

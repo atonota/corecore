@@ -123,9 +123,9 @@ class RealmBacklogFileTest(unittest.TestCase):
         # The account console theme reads the same variable from the Keycloak container (kimlik-tema request).
         self.assertIn("IDENTITY_BRAND_NAME: ${IDENTITY_BRAND_NAME:?}", self.compose)
 
-    # kimlik-tema request 4: the account console uses the atonota theme; the image copies the whole theme.
-    def test_account_theme_is_atonota_and_copied(self):
-        self.assertEqual(self.realm["accountTheme"], "atonota")
+    # kimlik-tema request 4: the account console uses the identity theme; the image copies the whole theme.
+    def test_account_theme_is_identity_and_copied(self):
+        self.assertEqual(self.realm["accountTheme"], "identity")
         dockerfile = (DIRECTORY / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn("COPY --chown=1000:0 themes/ /opt/keycloak/themes/", dockerfile)
         ignore = (DIRECTORY / ".dockerignore").read_text(encoding="utf-8").splitlines()

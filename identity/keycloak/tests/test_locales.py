@@ -9,7 +9,7 @@ import unittest
 
 from helpers import DIRECTORY, read_realm
 
-THEME = DIRECTORY / "themes" / "atonota"
+THEME = DIRECTORY / "themes" / "identity"
 THEME_TYPES = ("account", "login", "email")
 PLACEHOLDER = re.compile(r"\{\{\w+\}\}|\{\d+\}")
 
