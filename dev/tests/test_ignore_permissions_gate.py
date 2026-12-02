@@ -168,13 +168,13 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
                 id(node) in repeated
                 or (enable.lineno, enable.col_offset) <= (node.lineno, node.col_offset) < (stmt.lineno, stmt.col_offset)
             )
-            for node in ast.walk(try_node)
+            for node in _executed_nodes([try_node])
         ):
             return True
     return False
 
 
-def _executed_nodes(stmts: list[ast.stmt]):
+def _executed_nodes(stmts: list[ast.AST]):
     """Nodes that run when `stmts` run. A function body runs only when the function is called."""
     pending: list[ast.AST] = list(reversed(stmts))
     while pending:
@@ -184,9 +184,6 @@ def _executed_nodes(stmts: list[ast.stmt]):
             # The decorators and the default values run when the function is defined.
             parts: list[ast.AST] = [*getattr(node, "decorator_list", []), *node.args.defaults]
             parts += [default for default in node.args.kw_defaults if default is not None]
-            if not isinstance(node, ast.Lambda):
-                # The name of the function is bound in the enclosing block.
-                yield ast.Name(id=node.name, ctx=ast.Store())
         else:
             parts = list(ast.iter_child_nodes(node))
         pending.extend(reversed(parts))
@@ -233,7 +230,7 @@ def _rebinds_owner(node: ast.AST, owner_expr: str) -> bool:
 
 def _without_stale(saved: dict[str, str], roots: list[ast.AST]) -> dict[str, str]:
     """The snapshots that `roots` leave valid: neither the snapshot nor its owner is rebound."""
-    changes = [node for root in roots for node in ast.walk(root)]
+    changes = list(_executed_nodes(roots))
     return {
         name: owner
         for name, owner in saved.items()
@@ -308,6 +305,11 @@ def _bound_name(node: ast.AST) -> str | None:
     """The name that `node` binds or deletes, or None."""
     if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
         return node.id
+    # A def or class statement binds its name in the enclosing block. So does an import.
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return node.name
+    if isinstance(node, ast.alias):
+        return node.asname or node.name.split(".")[0]
     # An except handler binds its name and deletes it at the end of the handler.
     if isinstance(node, ast.ExceptHandler):
         return node.name
@@ -895,6 +897,11 @@ class DetectorTest(unittest.TestCase):
             f"try:\n    {enable}    def previous():\n        pass\nfinally:\n    {restore}"
         )
         self.assertEqual(scan_source(rebinds), [(3, "missing-finally")])
+        imports = (
+            "previous = doc.flags.ignore_permissions\n"
+            f"try:\n    {enable}    import json as previous\nfinally:\n    {restore}"
+        )
+        self.assertEqual(scan_source(imports), [(3, "missing-finally")])
 
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
