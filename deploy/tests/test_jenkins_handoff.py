@@ -92,6 +92,15 @@ class JenkinsJobSources(unittest.TestCase):
                     rows,
                 )
         self.assertEqual(len({job for job, _ in rows}), len(rows), "duplicate Jenkins job")
+        self.assertCountEqual(
+            rows,
+            [
+                ("atonota-delivery/atonota-backend", "deploy/jenkins/backend.Jenkinsfile"),
+                ("atonota-delivery/atonota-promote", "deploy/jenkins/promote.Jenkinsfile"),
+                ("atonota-release/atonota-promote", "deploy/jenkins/promote.Jenkinsfile"),
+                ("atonota-delivery/atonota-web", "deploy/jenkins/web.Jenkinsfile"),
+            ],
+        )
 
     def test_note_does_not_point_to_frappesetup(self):
         self.assertNotRegex(NOTE.read_text(encoding="utf-8"), r"(?i)\bfrappesetup\b")
