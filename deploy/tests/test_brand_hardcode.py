@@ -192,8 +192,9 @@ class BrandScannerTests(unittest.TestCase):
 class DocumentationBrandTests(unittest.TestCase):
     @staticmethod
     def legacy_brand_match(document):
+        # Unicode word characters except underscores are letters and numbers.
         legacy_brand = re.compile(
-            r"atonota[.]net|(?<!\w)atonota(?!\w)", re.IGNORECASE
+            r"atonota[.]net|(?<![^\W_])atonota(?![^\W_])", re.IGNORECASE
         )
         document = document.replace("`identity/keycloak/themes/atonota/`", "")
         return legacy_brand.search(document)
@@ -202,6 +203,16 @@ class DocumentationBrandTests(unittest.TestCase):
         for text in ("Atonota-login", "Atonota-tabanlı"):
             with self.subTest(text=text):
                 self.assertIsNotNone(self.legacy_brand_match(text))
+
+    def test_underscored_legacy_brand_is_detected(self):
+        for text in ("__Atonota__", "_Atonota_", "Atonota_login"):
+            with self.subTest(text=text):
+                self.assertIsNotNone(self.legacy_brand_match(text))
+
+    def test_legacy_brand_inside_alphanumeric_word_is_allowed(self):
+        for text in ("önAtonota", "Atonota2"):
+            with self.subTest(text=text):
+                self.assertIsNone(self.legacy_brand_match(text))
 
     def test_documented_theme_path_is_allowed(self):
         self.assertIsNone(self.legacy_brand_match("`identity/keycloak/themes/atonota/`"))
