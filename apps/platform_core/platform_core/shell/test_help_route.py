@@ -59,8 +59,8 @@ class RouteHelpTest(unittest.TestCase):
 		self.assertEqual(answer["topic"], "page")
 		self.assertEqual(answer["content"], "Content page")
 		self.assertEqual(answer["route_pattern"], "/app/sales-invoice/:name")
-		for key, value in LINKS.items():
-			self.assertEqual(answer[key], value)
+		for key, link in LINKS.items():
+			self.assertEqual(answer[key], link)
 
 	def test_tenant_before_application_then_more_literal_pattern(self):
 		app = route("app", "/app/sales-invoice/:name", "App")
@@ -94,9 +94,9 @@ class RouteHelpTest(unittest.TestCase):
 		self.assertIsNone(answer["doc_url"])
 
 	def test_blank_or_unsafe_tenant_setting_returns_no_link(self):
-		for value in (None, "", "  ", "javascript:alert(1)", "http://support.test"):
-			with self.subTest(value=value):
-				self.assertIsNone(self.resolve([], support_url=value)["support_url"])
+		for setting in (None, "", "  ", "javascript:alert(1)", "http://support.test"):
+			with self.subTest(setting=setting):
+				self.assertIsNone(self.resolve([], support_url=setting)["support_url"])
 
 	def test_selected_topic_links_never_mix_with_the_tenant_setting(self):
 		answer = self.resolve([route("page", "/app/sales-invoice/:name")])
@@ -115,9 +115,9 @@ class FieldSupportLinkTest(unittest.TestCase):
 				self.assertIsNone(answer["doc_url"])
 
 	def test_blank_tenant_setting_returns_no_link(self):
-		for value in (None, "", "  ", "javascript:alert(1)"):
-			with self.subTest(value=value):
-				self.assertIsNone(resolve([], description="", support_url=value)["support_url"])
+		for setting in (None, "", "  ", "javascript:alert(1)"):
+			with self.subTest(setting=setting):
+				self.assertIsNone(resolve([], description="", support_url=setting)["support_url"])
 
 	def test_topic_and_unreadable_field_ignore_the_tenant_setting(self):
 		self.assertIsNone(resolve([topic("tenant", "Tenant")], support_url=SUPPORT)["support_url"])

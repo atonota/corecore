@@ -87,9 +87,9 @@ def _rank(topic: Mapping, language: str, version: str | None, roles: set[str]) -
 	return (language_rank, 1 if topic_version else 0, str(topic.get("modified") or ""))
 
 
-def safe_support_url(value) -> str | None:
+def safe_support_url(link) -> str | None:
 	"""The tenant's general support link (F8). Blank or unsafe values give no link."""
-	return value.strip() if isinstance(value, str) and value.strip() and is_safe_help_url(value) else None
+	return link.strip() if isinstance(link, str) and link.strip() and is_safe_help_url(link) else None
 
 
 def _no_help(message: str, support_url) -> dict:
@@ -182,8 +182,8 @@ def resolve_component_help(
 	return None
 
 
-def _route_segments(value: str) -> list[str]:
-	path = value.split("?", 1)[0].split("#", 1)[0].strip()
+def _route_segments(route: str) -> list[str]:
+	path = route.split("?", 1)[0].split("#", 1)[0].strip()
 	return [part for part in path.split("/") if part]
 
 
@@ -235,7 +235,7 @@ def resolve_route_help(
 			ranked[topic["layer"]].append(((literal, *rank), topic))
 	for layer, source in LAYERS:
 		if ranked[layer]:
-			best = max(ranked[layer], key=lambda item: item[0])[1]
+			best = max(ranked[layer], key=lambda candidate: candidate[0])[1]
 			answer = _answer(source, topic=best, content=best.get("content"))
 			return {"route": route, "route_pattern": best.get("route_pattern"), **answer}
 	return {"route": route, "route_pattern": None, **_no_help(NO_PAGE_HELP_MESSAGE, support_url)}

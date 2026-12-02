@@ -160,9 +160,9 @@ class TestFieldHelp(IntegrationTestCase):
 		self.assertEqual(get_field_help(DOCTYPE, OPEN_FIELD, USER, "en")["support_url"], "/support/new")
 
 	def test_blank_tenant_setting_returns_no_support_link(self):
-		for value in (None, "", "javascript:alert(1)"):
-			with self.subTest(value=value):
-				frappe.local.conf[SUPPORT_URL_KEY] = value
+		for setting in (None, "", "javascript:alert(1)"):
+			with self.subTest(setting=setting):
+				frappe.local.conf[SUPPORT_URL_KEY] = setting
 				frappe.set_user(USER)
 				self.assertIsNone(get_route_help("/app/todo", USER, "en")["support_url"])
 				self.assertIsNone(get_field_help(DOCTYPE, OPEN_FIELD, USER, "en")["support_url"])
@@ -196,9 +196,9 @@ class TestFieldHelp(IntegrationTestCase):
 		self.assertEqual(missing["support_url"], "/support/new")
 
 	def test_invalid_route_is_rejected(self):
-		for value in ("", "app/todo", "/app/to do", "/" + "a" * 600, None):
-			with self.subTest(value=value), self.assertRaises(frappe.ValidationError):
-				get_route_help(value, USER, "en")
+		for route in ("", "app/todo", "/app/to do", "/" + "a" * 600, None):
+			with self.subTest(route=route), self.assertRaises(frappe.ValidationError):
+				get_route_help(route, USER, "en")
 
 	def test_coverage_report_is_for_the_system_manager(self):
 		frappe.set_user(USER)
