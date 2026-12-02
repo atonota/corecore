@@ -21,6 +21,9 @@ WORKFLOW = ROOT / ".github/workflows/ci.yml"
 THEME_PROJECTS = "--project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366"
 THEME_TEST_COMMAND = f"npx --no-install playwright test layout accessibility focus {THEME_PROJECTS}"
 
+# The Press bench suite does not run in GitHub CI. This file needs only the standard library.
+TRANSLATION_CONTRACT_COMMAND = "python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py"
+
 # Each gate: job id -> commands that must appear as whole lines of `run` steps.
 GATES = {
     "module-boundaries": ("dev/bin/module-boundaries",),
@@ -44,6 +47,7 @@ GATES = {
         "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
         "python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py",
         "python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py",
+        TRANSLATION_CONTRACT_COMMAND,
     ),
     "theme-tests": (
         "npm ci --ignore-scripts",
@@ -187,6 +191,13 @@ class WorkflowTests(unittest.TestCase):
         for step in contract_steps:
             if step.get("name") != "press-ai contract check":
                 self.assertNotIn("if", step)
+
+    def test_contract_job_always_runs_the_press_translation_contract(self):
+        step = find_step(self.jobs["contract"], "Press translation contract")
+        self.assertEqual(run_lines(step), [TRANSLATION_CONTRACT_COMMAND])
+        self.assertNotIn("if", step)
+        self.assertFalse(step.get("continue-on-error"))
+        self.assertTrue((ROOT / "apps/press_tr/tests/test_translation_contract.py").is_file())
 
     def test_only_gates_and_the_aggregate_are_jobs(self):
         self.assertEqual(set(self.jobs), {*GATES, AGGREGATE})
