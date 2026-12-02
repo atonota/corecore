@@ -20,6 +20,7 @@ WORKFLOW = ROOT / ".github/workflows/ci.yml"
 
 THEME_PROJECTS = "--project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366"
 THEME_TEST_COMMAND = f"npx --no-install playwright test layout accessibility focus {THEME_PROJECTS}"
+LOGIN_SCREENS_COMMAND = "npx --no-install playwright test --project=chromium --project=webkit"
 
 # The Press bench suite does not run in GitHub CI. This file needs only the standard library.
 TRANSLATION_CONTRACT_COMMAND = "python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py"
@@ -55,6 +56,14 @@ GATES = {
         "bin/theme-dev.sh build",
         "bin/theme-dev.sh up",
         THEME_TEST_COMMAND,
+    ),
+    # AJA-6228: the new sign-in screens. Unit tests, the theme archive test and the browser matrix.
+    "login-screens": (
+        "npm ci --ignore-scripts",
+        "npx --no-install playwright install --with-deps chromium webkit",
+        "npm run build-keycloak-theme",
+        "npm test",
+        LOGIN_SCREENS_COMMAND,
     ),
 }
 MANDATORY_JOBS = (
@@ -265,6 +274,23 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(test_step.get("continue-on-error"))
         lock = ROOT / "identity/keycloak/themes/identity/test/package-lock.json"
         self.assertTrue(lock.is_file(), "npm ci needs the lock file")
+
+    def test_login_screens_gate_builds_the_archive_and_runs_chromium_and_webkit(self):
+        # AJA-6228: the sign-in screens are tested in their own folder. Firefox never runs.
+        job = self.jobs["login-screens"]
+        self.assertNotIn("firefox", yaml.safe_dump(job).lower())
+        self.assertEqual(job["defaults"]["run"]["working-directory"], "identity/keycloak/keycloakify")
+        build = find_step(job, "Build the theme archive")
+        self.assertIn('export JAVA_HOME="$JAVA_HOME_21_X64"', run_lines(build))
+        for name in ("Build the theme archive", "Unit tests", "Screen tests"):
+            step = find_step(job, name)
+            self.assertNotIn("if", step)
+            self.assertFalse(step.get("continue-on-error"))
+        config = (ROOT / "identity/keycloak/keycloakify/playwright.config.ts").read_text(encoding="utf-8")
+        self.assertIn('name: "chromium"', config)
+        self.assertIn('name: "webkit"', config)
+        self.assertNotIn("firefox", config.lower())
+        self.assertTrue((ROOT / "identity/keycloak/keycloakify/package-lock.json").is_file())
 
     def test_theme_gate_keeps_both_html_reports_in_separate_folders(self):
         # AJA-4648: the screenshot run must not overwrite the report of the first run.
