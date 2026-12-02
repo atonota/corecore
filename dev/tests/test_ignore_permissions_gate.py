@@ -294,7 +294,12 @@ def _is_try_stmt(stmt: ast.stmt) -> bool:
 
 def _iter_statement_exprs(stmt: ast.stmt):
     for child in ast.iter_child_nodes(stmt):
-        if isinstance(child, (ast.stmt, ast.ExceptHandler)):
+        if isinstance(child, ast.ExceptHandler):
+            # The exception type of a handler is evaluated as part of the try statement.
+            if child.type is not None:
+                yield child.type
+            continue
+        if isinstance(child, ast.stmt):
             continue
         if hasattr(ast, "match_case") and isinstance(child, ast.match_case):
             # The guard runs before the body, so its calls belong to the match statement.
@@ -348,7 +353,9 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                 rebound = _stored_names(stmt.body)
                 in_handler = {name: owner for name, owner in saved.items() if name not in rebound}
                 for except_clause in stmt.handlers:
-                    inspect_block(except_clause.body, protected, in_handler)
+                    # "except ... as name" rebinds the name for its own block.
+                    in_clause = {name: owner for name, owner in in_handler.items() if name != except_clause.name}
+                    inspect_block(except_clause.body, protected, in_clause)
                 # The else block runs after the whole try body.
                 inspect_block(stmt.orelse, protected, after_body)
                 # Cleanup may run after any part of the body, a handler or the else block.
