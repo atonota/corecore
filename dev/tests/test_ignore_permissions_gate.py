@@ -585,6 +585,32 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(source), [(5, "missing-finally")])
 
+    def test_exit_in_finally_before_the_restore_is_caught(self):
+        for exit_statement in ("return", "raise RuntimeError()"):
+            with self.subTest(exit_statement=exit_statement):
+                source = (
+                    "def write(doc, done):\n"
+                    "    previous = doc.flags.ignore_permissions\n"
+                    "    try:\n"
+                    "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+                    "    finally:\n"
+                    f"        if done:\n            {exit_statement}\n"
+                    "        doc.flags.ignore_permissions = previous\n"
+                )
+                self.assertEqual(scan_source(source), [(4, "missing-finally")])
+
+    def test_exit_in_a_nested_function_of_finally_passes(self):
+        source = (
+            "def write(doc):\n"
+            "    previous = doc.flags.ignore_permissions\n"
+            "    try:\n"
+            "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "    finally:\n"
+            "        def report():\n            return None\n"
+            "        doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(source), [])
+
     def test_overwrite_in_a_branch_that_can_follow_the_enable_is_caught(self):
         source = (
             "previous = doc.flags.ignore_permissions\n"
