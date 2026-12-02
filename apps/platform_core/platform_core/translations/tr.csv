@@ -912,6 +912,8 @@ Failure Code,Hata Kodu,PLT AI File Chunk
 Result,Sonuç,PLT AI File Chunk
 File Job,Dosya İşi,PLT AI Usage Log
 Chunk Index,Parça Sırası,PLT AI Usage Log
+Session ID,Konuşma kimliği,PLT AI Usage Log
+SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.,İstemcinin model çağrısıyla gönderdiği konuşma kimliğinin SHA-256 özeti. Kimliğin kendisi saklanmaz. Aynı konuşmanın işlem günlüğü satırları bu değeri paylaşır. İstemci kimlik göndermediyse alan boş kalır.,PLT AI Usage Log
 No permission to explain permissions.,İzinleri açıklama yetkiniz yok.,
 Not permitted,İzin verilmedi,
 Only a System Manager can give or change the System Manager and Administrator roles.,System Manager ve Administrator rollerini yalnız System Manager verebilir ve değiştirebilir.,
