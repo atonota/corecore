@@ -1,7 +1,7 @@
 """G-9: the press_tr plan set, the trial and the plan limits.
 
-The product owner gave the prices and the limits on 24 November 2026. CPU time is still open, so
-each plan warns that its limits are missing. The test needs no Frappe
+The product owner gave the prices and the limits on 24 November 2026. CPU time holds a trial
+value from 2 December 2026, so no plan warns about a missing limit. The test needs no Frappe
 install: ``frappe`` is replaced with an in-memory stub.
 
 This file holds the plan data and its functions. Wiring them to Press hooks is a separate step.
@@ -20,6 +20,13 @@ NAMES = {
 	"growth": "press-tr-growth",
 	"enterprise": "press-tr-enterprise",
 	"trial": "press-tr-trial",
+}
+# Trial values in hours per day. They are not measured and they are not a sales promise.
+CPU_HOURS_PER_DAY = {
+	"press-tr-trial": 2,
+	"press-tr-starter": 4,
+	"press-tr-growth": 8,
+	"press-tr-enterprise": 16,
 }
 
 
@@ -51,7 +58,7 @@ class PlanSetTest(unittest.TestCase):
 		self.assertEqual(trial, {NAMES["trial"]})
 
 	def test_new_plans_stay_closed_until_an_operator_opens_them(self):
-		# Limits are missing, so migrate must not open a plan to customers on its own.
+		# Migrate must not open a plan to customers on its own. An operator opens it.
 		self.plans.sync_plans()
 		self.assertTrue(all(row["enabled"] == 0 for row in self.site_plans().values()))
 
@@ -90,26 +97,42 @@ class PlanSetTest(unittest.TestCase):
 		self.assertEqual(self.site_plans()[NAMES["trial"]]["max_storage_usage"], 1024)
 		self.assertEqual(self.site_plans()[NAMES["enterprise"]]["max_database_usage"], 20480)
 
-	def test_only_cpu_time_is_missing_and_each_plan_warns(self):
-		# The warning counts exactly these Press fields. CPU time waits for the DevOps owner.
+	def test_each_plan_has_its_cpu_time_trial_value(self):
+		# Press reads the field in hours: get_plan_config multiplies it by 3600 (Press 7a4384d5).
 		self.assertEqual(
 			self.plans.LIMIT_FIELDS, ("max_database_usage", "max_storage_usage", "cpu_time_per_day")
 		)
+		by_name = {plan["name"]: plan for plan in self.plans.PLANS}
+		self.assertEqual(set(by_name), set(CPU_HOURS_PER_DAY))
+		for name, hours in CPU_HOURS_PER_DAY.items():
+			with self.subTest(plan=name):
+				self.assertEqual(set(by_name[name]["limits"]), set(self.plans.LIMIT_FIELDS))
+				self.assertEqual(by_name[name]["limits"]["cpu_time_per_day"], hours)
+
+	def test_cpu_time_is_written_to_press(self):
+		self.plans.sync_plans()
+		written = {name: row.get("cpu_time_per_day") for name, row in self.site_plans().items()}
+		self.assertEqual(written, CPU_HOURS_PER_DAY)
+		# Press pushes the size limits to a site only when this value is above zero.
+		self.assertTrue(all(hours > 0 for hours in written.values()))
+
+	def test_no_plan_warns_about_missing_limits(self):
 		for plan in self.plans.PLANS:
 			with self.subTest(plan=plan["name"]):
-				self.assertEqual(set(plan["limits"]), set(self.plans.LIMIT_FIELDS))
-				self.assertIsNone(plan["limits"]["cpu_time_per_day"])
-				self.assertEqual(self.plans.missing_limits(plan), ["cpu_time_per_day"])
-		warnings = self.plans.sync_plans()
-		self.assertEqual(len(warnings), len(self.plans.PLANS))
-		for plan, warning in zip(self.plans.PLANS, warnings, strict=True):
-			self.assertIn(plan["title"], warning)
-			self.assertIn("missing limits: cpu_time_per_day.", warning)
+				self.assertEqual(self.plans.missing_limits(plan), [])
+		self.assertEqual(self.plans.limit_warnings(), [])
+		self.assertEqual(self.plans.sync_plans(), [])
 
-	def test_empty_cpu_time_is_not_written_to_press(self):
-		self.plans.sync_plans()
-		for row in self.site_plans().values():
-			self.assertNotIn("cpu_time_per_day", row)
+	def test_plan_with_an_empty_limit_still_warns_and_is_not_written(self):
+		first = self.plans.PLANS[0]
+		empty = dict(first, limits=dict(first["limits"], cpu_time_per_day=None))
+		self.plans.PLANS = (empty, *self.plans.PLANS[1:])
+		self.assertEqual(self.plans.missing_limits(empty), ["cpu_time_per_day"])
+		warnings = self.plans.sync_plans()
+		self.assertEqual(len(warnings), 1)
+		self.assertIn(empty["title"], warnings[0])
+		self.assertIn("missing limits: cpu_time_per_day.", warnings[0])
+		self.assertNotIn("cpu_time_per_day", self.site_plans()[empty["name"]])
 
 	def test_plan_with_all_limits_does_not_warn(self):
 		plan = dict(self.plans.PLANS[0], limits=dict.fromkeys(self.plans.LIMIT_FIELDS, 10))
