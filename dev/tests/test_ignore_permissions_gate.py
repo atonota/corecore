@@ -147,13 +147,46 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
         ):
             continue
         # The snapshot must still hold its value when cleanup runs.
+        # A branch that excludes the branch of the enable cannot run after it.
+        excluded = _excluded_after(try_node, enable)
         if not any(
             isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, (ast.Store, ast.Del))
+            and id(node) not in excluded
             and (enable.lineno, enable.col_offset) <= (node.lineno, node.col_offset) < (stmt.lineno, stmt.col_offset)
             for node in ast.walk(try_node)
         ):
             return True
     return False
+
+
+def _contains(roots: list[ast.AST], target: ast.AST) -> bool:
+    return any(node is target for root in roots for node in ast.walk(root))
+
+
+def _excluded_after(try_node: ast.stmt, enable: ast.stmt) -> set[int]:
+    """Ids of nodes in branches that cannot run once the branch holding `enable` ran."""
+    excluded: set[int] = set()
+
+    def exclude(branches: list[list[ast.AST]]) -> None:
+        for branch in branches:
+            excluded.update(id(node) for root in branch for node in ast.walk(root))
+
+    for node in ast.walk(try_node):
+        if isinstance(node, ast.If):
+            if _contains(node.body, enable):
+                exclude([node.orelse])
+            elif _contains(node.orelse, enable):
+                exclude([node.body])
+        elif _is_try_stmt(node):
+            # Only one handler runs, and the else block runs only when no handler ran.
+            for except_clause in node.handlers:
+                if _contains([except_clause], enable):
+                    exclude([[other] for other in node.handlers if other is not except_clause] + [node.orelse])
+        elif hasattr(ast, "Match") and isinstance(node, ast.Match):
+            for case in node.cases:
+                if _contains(case.body, enable):
+                    exclude([other.body for other in node.cases if other is not case])
+    return excluded
 
 
 def _stored_names(stmts: list[ast.stmt]) -> set[str]:
@@ -227,7 +260,10 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                     inspect_block(except_clause.body, protected, in_handler)
                 # The else block runs after the whole try body.
                 inspect_block(stmt.orelse, protected, after_body)
-                inspect_block(stmt.finalbody, active_tries, saved)
+                # Cleanup may run after any part of the body, a handler or the else block.
+                rebound |= _stored_names([*stmt.handlers, *stmt.orelse])
+                in_finally = {name: owner for name, owner in saved.items() if name not in rebound}
+                inspect_block(stmt.finalbody, active_tries, in_finally)
             else:
                 for field_name in ("body", "orelse", "finalbody"):
                     nested = getattr(stmt, field_name, None)
