@@ -119,13 +119,13 @@ def _frappe_range_ok(spec):
 def validate_pyproject(text):
 	"""Return the app name when ``pyproject.toml`` text follows the rule."""
 	try:
-		data = tomllib.loads(text)
+		pyproject = tomllib.loads(text)
 	except tomllib.TOMLDecodeError as error:
 		raise ReleaseRuleError(f"pyproject.toml is not valid TOML: {error}") from None
-	name = data.get("project", {}).get("name")
+	name = pyproject.get("project", {}).get("name")
 	if not isinstance(name, str) or not name:
 		raise ReleaseRuleError("pyproject.toml has no [project] name.")
-	spec = data.get("tool", {}).get("bench", {}).get("frappe-dependencies", {}).get("frappe")
+	spec = pyproject.get("tool", {}).get("bench", {}).get("frappe-dependencies", {}).get("frappe")
 	if not isinstance(spec, str):
 		raise ReleaseRuleError(f"{name}: [tool.bench.frappe-dependencies] frappe is missing.")
 	if not _frappe_range_ok(spec):
