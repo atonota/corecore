@@ -32,6 +32,10 @@ class ProductDomainWordingTests(unittest.TestCase):
             self.assertNotIn(PROMOTION, line.lower(), line)
         self.assertTrue(any(TECHNICAL_SITE in line for line in matches), matches)
 
+    def test_readme_names_the_customer_facing_promotion_site(self):
+        matches = lines_naming(README, "`corecore.app`")
+        self.assertTrue(any("müşteriye dönük tanıtım sitesi" in line.lower() for line in matches), matches)
+
     def test_dns_draft_note_calls_the_product_domain_the_technical_site(self):
         rows = lines_naming(DRAFT, f"| {PRODUCT_DOMAIN} |")
         self.assertEqual(len(rows), 1, rows)
