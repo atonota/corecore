@@ -682,6 +682,20 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(source), [(3, "missing-finally")])
 
+    def test_rebinding_the_flag_owner_after_the_snapshot_is_caught(self):
+        # The snapshot belongs to the first document, so it cannot restore the second one.
+        for rebind in ("doc = other_doc\n", "self.doc = other_doc\n"):
+            owner = "self.doc" if rebind.startswith("self.") else "doc"
+            with self.subTest(rebind=rebind):
+                source = (
+                    f"previous = {owner}.flags.ignore_permissions\n"
+                    f"{rebind}"
+                    "try:\n"
+                    f"    {owner}.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+                    f"finally:\n    {owner}.flags.ignore_permissions = previous\n"
+                )
+                self.assertEqual(scan_source(source), [(4, "missing-finally")])
+
     def test_other_flag_restores_may_come_before_the_restore_in_finally(self):
         source = (
             "def write(doc, other):\n"
