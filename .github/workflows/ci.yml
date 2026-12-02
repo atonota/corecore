@@ -208,6 +208,10 @@ jobs:
           python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py
           python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py
           python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py
+      # The Press bench suite does not run in GitHub CI. This file needs only the standard library,
+      # so a missing Turkish text fails here (AJA-5921).
+      - name: Press translation contract
+        run: python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py
       # dev-tests runs this file too, but its log does not name skipped tests. Verbose output here
       # shows each schema test as "ok" after the validators above are installed (AJA-5299).
       - name: Customization contract schema tests

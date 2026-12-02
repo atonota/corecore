@@ -15,6 +15,7 @@
 !identity/atonota_login/
 !identity/atonota_login/**
 !contracts/
+!contracts/billing_identity.schema.json
 !contracts/locales.json
 !contracts/terms_acceptance.schema.json
 !contracts/platform_core-ai.openapi.yaml
