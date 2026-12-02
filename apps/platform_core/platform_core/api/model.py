@@ -6,7 +6,8 @@ from typing import Literal, NotRequired, TypedDict
 
 import frappe
 
-from platform_core.model_gateway import api, connections, gateway, maintenance, policy
+from platform_core.identity import step_up
+from platform_core.model_gateway import api, connections, gateway, maintenance, policy, usage
 
 
 class CompletionMessage(TypedDict):
@@ -161,10 +162,19 @@ def _respond(call, *args, allow_api_key=False):
 		return {"error": failure.code, "fields": fields} if fields else {"error": failure.code}
 
 
+@frappe.whitelist(methods=["POST"])
+def usage_summary() -> usage.UsageSummary | ErrorResponse:
+	"""Read this tenant's monthly usage by user, account and currency."""
+	frappe.only_for(sorted(policy.MANAGERS))
+	if not frappe.has_permission("PLT AI Usage Log", "read"):
+		frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+	return _respond(usage.summary)
+
+
 # Defer annotations so Frappe leaves JSON values to the gateway's strict validators.
 # Eager validation could coerce malformed input or change the HTTP error response.
 # Access to a route is checked by gateway.complete and policy.require_route.
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def complete(
 	route: str,
 	messages: list[CompletionMessage],
@@ -177,13 +187,13 @@ def complete(
 
 
 # Gateway operations check manager permissions and record access in the service layer.
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def test_api(api: str, model: str) -> CompletionResult | ErrorResponse:
 	"""Send one bounded, billable test request as an AI or site manager."""
 	return _respond(gateway.test_api, api, model)
 
 
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def resolve_usage(
 	log: str, cost: str, currency: str | None = None, note: str | None = None
 ) -> ResolvedUsage | ErrorResponse:
@@ -191,31 +201,33 @@ def resolve_usage(
 	return _respond(maintenance.resolve_usage, log, cost, currency, note)
 
 
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def reconcile_stale_pending() -> ReconciledPending | ErrorResponse:
 	"""Close expired reservations as unknown without releasing reserved cost."""
 	return _respond(maintenance.reconcile_stale_pending)
 
 
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def purge_usage(dry_run: bool = True, preview_token: str | None = None) -> PurgedUsage | ErrorResponse:
 	"""Preview or delete closed usage records beyond the fixed 365-day retention window."""
+	step_up.require("platform_core.api.model.purge_usage")
 	return _respond(maintenance.purge_usage, dry_run, preview_token)
 
 
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def clear_api_credential(api: str) -> ClearedCredential | ErrorResponse:
 	"""Remove the credential of a disabled API connection."""
+	step_up.require("platform_core.api.model.clear_api_credential")
 	return _respond(maintenance.clear_api_credential, api)
 
 
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def provider_catalog() -> ProviderCatalog | ErrorResponse:
 	"""List the provider definitions the connection form draws from, for AI or site managers."""
 	return _respond(connections.provider_catalog)
 
 
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def save_connection(
 	provider: str,
 	api_name: str,
@@ -224,17 +236,18 @@ def save_connection(
 	account_name: str | None = None,
 ) -> SavedConnection | ErrorResponse:
 	"""Save a new API connection from a provider definition. Secrets are stored encrypted."""
+	step_up.require("platform_core.api.model.save_connection")
 	return _respond(connections.save_connection, provider, api_name, fields, account, account_name)
 
 
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def check_connection(api: str) -> ConnectionCheck | ErrorResponse:
 	"""Check a saved connection with one model-list request and record the result."""
 	return _respond(connections.check_connection, api)
 
 
 # Large file jobs (G-156). The service checks the route, the file and the job owner.
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def create_file_job(
 	route: str, file: str, instruction: str, limit: int = 1024
 ) -> FileJobCreated | ErrorResponse:
@@ -242,13 +255,13 @@ def create_file_job(
 	return _respond(lambda: {"name": api.create_file_job(route, file, instruction, limit)})
 
 
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def file_job_status(file_job: str) -> FileJobStatus | ErrorResponse:
 	"""Show the chunk plan, the cost estimate and the progress of the caller's job."""
 	return _respond(api.file_job_status, file_job)
 
 
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def start_file_job(file_job: str) -> FileJobQueued | ErrorResponse:
 	"""Queue every planned chunk. Each chunk is a separate, possibly billable gateway call."""
 
@@ -259,7 +272,7 @@ def start_file_job(file_job: str) -> FileJobQueued | ErrorResponse:
 	return _respond(start)
 
 
-@frappe.whitelist(methods=["POST"])  # nosemgrep: backend.dev.security.fixtures.frappe-missing-permission
+@frappe.whitelist(methods=["POST"])  # nosemgrep: dev.security.fixtures.frappe-missing-permission
 def retry_file_chunk(file_job: str, chunk_index: int) -> FileChunkQueued | ErrorResponse:
 	"""Queue one failed chunk again. Finished chunks are not sent again."""
 

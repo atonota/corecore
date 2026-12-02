@@ -94,6 +94,13 @@ class TestPanelTemplate(TestCase):
 		self.assertEqual(panel.element["lang"], "tr")
 		self.assertEqual(panel.csrf, 'test"&token')
 
+	def test_stylesheet_tokens_come_from_the_shared_file(self):
+		# build-css.mjs writes this section from design/shared/tokens.json (AJA-4518).
+		stylesheet = (APP / "public" / "panel" / "panel.bundle.css").read_text(encoding="utf-8")
+		start = stylesheet.index("/* tokens:start */")
+		self.assertGreater(stylesheet.index("/* tokens:end */"), start)
+		self.assertIn("--panel-link:", stylesheet[start:])
+
 	def test_rendered_page_matches_style_scope(self):
 		panel = self.render_panel(panel_language="tr", panel_csrf_token="test-token")
 		self.assertIn(PANEL_CLASS, panel.element.get("class", "").split())

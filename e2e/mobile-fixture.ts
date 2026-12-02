@@ -40,7 +40,7 @@ export async function authorizeMobile(browser: Browser, client: string, redirect
     await page.goto(url.href);
     await page.locator('#username').fill(email);
     await page.locator('#password').fill(password);
-    await page.locator('#kc-login').click();
+    await page.locator('#at-login').click();
     await expect.poll(() => Boolean(code)).toBe(true);
     return { code: code!, verifier };
   } finally {

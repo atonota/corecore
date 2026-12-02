@@ -7,7 +7,7 @@ Değerleri yalnız Jenkins'e girin. Değerleri depoya, yoruma ve Jenkinsfile dos
 
 Jenkinsfile gizli değeri yalnız kayıt adıyla okur.
 Örneğin `withCredentials([usernamePassword(credentialsId: 'atonota-registry', ...)])` ya da `sshagent(credentials: [...])` kullanılır.
-`backend/deploy/tests/test_jenkins_gates.py` bu listeyi Jenkinsfile dosyalarıyla karşılaştırır.
+`deploy/tests/test_jenkins_gates.py` bu listeyi Jenkinsfile dosyalarıyla karşılaştırır.
 Yeni kayıt adı gelirse tabloya satır ekleyin.
 
 ## Kayıtlar
@@ -49,17 +49,29 @@ Uzak sunucuya giden adımlar şunlardır:
 Onay gelmezse geçişi başlatmayın.
 Jenkins onay adımında bekler. Onaylanmayan iş sunucuya dokunmaz.
 
+## Jenkins işlerinin kaynak deposu
+
+DevOps sorumlusu her işi tablodaki kaynak depoya bağlar.
+Jenkins, iş dosyasını ve dağıtım betiklerini bu depodan okur.
+
+| Jenkins işi | Kaynak depo | Jenkinsfile yolu |
+| --- | --- | --- |
+| `atonota-delivery/atonota-backend` | `atonota/corecore` | `deploy/jenkins/backend.Jenkinsfile` |
+| `atonota-delivery/atonota-promote` | `atonota/corecore` | `deploy/jenkins/promote.Jenkinsfile` |
+| `atonota-release/atonota-promote` | `atonota/corecore` | `deploy/jenkins/promote.Jenkinsfile` |
+| `atonota-delivery/atonota-web` | `atonota/corecore` | `deploy/jenkins/web.Jenkinsfile` |
+
 ## Kurulum sırası
 
 1. DevOps sorumlusu Jenkins'te iki klasörü açar: `atonota-delivery` ve `atonota-release`.
 2. DevOps sorumlusu tablodaki kayıtları ilgili klasöre ekler.
 3. DevOps sorumlusu `atonota-build` etiketli ajanı hazırlar. Ajanın ihtiyaçları `backend.Jenkinsfile` dosyasının başında yazılıdır.
-4. DevOps sorumlusu işleri açar. İş adları Jenkinsfile dosyalarının başında yazılıdır.
+4. DevOps sorumlusu işleri açar. İş adları ve dosya yolları kaynak depo tablosunda yer alır.
 5. DevOps sorumlusu ortam onaylayıcısını onay gruplarına ekler.
 6. DevOps sorumlusu ilk koşuyu izler. Her `Gate: ` aşaması ayrı görünmelidir.
 
 ## Kurallar
 
 - Zamanlanmış tetikleyici eklemeyin. `cron` ve `pollSCM` kullanmayın. İşi yalnız GitHub push tetikler.
-- Sunucu adresini Jenkinsfile dosyasına yazmayın. Adresler `backend/deploy/environments/` dosyalarındadır.
+- Sunucu adresini Jenkinsfile dosyasına yazmayın. Adresler `deploy/environments/` dosyalarındadır.
 - Alan adı gerekirse tek ayardan okuyun. Sabit alan adı yazmayın.

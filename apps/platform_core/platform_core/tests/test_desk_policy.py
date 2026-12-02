@@ -29,7 +29,11 @@ WORKSPACE_USER = "desk-policy-workspace@example.test"
 HOME_OPERATOR = "desk-policy-home-operator@example.test"
 HOME_PAGE_PATHS = ("/", "/index", "/index.html")
 DESK_HOME_USERS = (HOME_ROLE_USER, WORKSPACE_USER)
+# AJA-971: a plain role, and "Home Page" values that open the Desk.
+PLAIN_ROLE = "Desk Policy Plain Role"
+DESK_HOME_PAGES = ("app", "desk", "app/user", "desk.html", "./desk", "/desk/")
 RESOLVER_HOOK = "platform_core.config.desk_policy.resolve_website_path"
+ROLE_HOOK = "platform_core.config.desk_policy.guard_role_home_page"
 SETTINGS_HOOK = "platform_core.config.desk_policy.apply"
 REQUEST_HOOK = "platform_core.config.desk_policy.before_request"
 AUTH_HOOK = "platform_core.config.desk_policy.after_auth"
@@ -107,6 +111,8 @@ class TestDeskPolicy(IntegrationTestCase):
 			frappe.get_doc({"doctype": "Role", "role_name": HOME_ROLE, "desk_access": 1}).insert()
 		frappe.db.set_value("Role", HOME_ROLE, "home_page", "desk")
 		_user(HOME_ROLE_USER, [HOME_ROLE])
+		if not frappe.db.exists("Role", PLAIN_ROLE):
+			frappe.get_doc({"doctype": "Role", "role_name": PLAIN_ROLE, "desk_access": 0}).insert()
 		_user(HOME_OPERATOR, [HOME_ROLE, OPERATOR_ROLE])
 		# Way 2: the user writes a default workspace on the own record.
 		_user(WORKSPACE_USER, [TENANT_ADMIN_ROLE])
@@ -332,6 +338,44 @@ class TestDeskPolicy(IntegrationTestCase):
 		# Frappe sends /app/x to /desk/x. The check then sends the Desk address to the panel.
 		response = self.get("/app/user", TENANT_ADMIN, follow_redirects=True)
 		self.assertEqual(response.request.path, PANEL_PATH)
+
+	# --- The "Home Page" field of a role (AJA-971) -------------------------------------------------
+
+	def save_role_home_page(self, user, page):
+		"""Save the field the way a request does: Frappe checks the page only inside a request."""
+		frappe.db.set_value("Role", PLAIN_ROLE, "home_page", None)
+		set_request(method="PUT", path=f"/api/resource/Role/{quote(PLAIN_ROLE)}")
+		frappe.set_user(user)
+		try:
+			role = frappe.get_doc("Role", PLAIN_ROLE)
+			role.home_page = page
+			role.save(ignore_permissions=True)
+		finally:
+			frappe.set_user("Administrator")
+			frappe.local.request = None
+
+	def test_desk_home_page_on_a_role_is_refused_with_a_clear_message(self):
+		for page in DESK_HOME_PAGES:
+			with self.subTest(page=page):
+				# A ValidationError reaches the user as a message. A redirect error does not.
+				with self.assertRaises(frappe.ValidationError) as refused:
+					self.save_role_home_page(TENANT_ADMIN, page)
+				message = str(refused.exception)
+				self.assertIn("Desk", message)
+				self.assertIn("Platform Operator", message)
+				self.assertIn(PANEL_PATH.lstrip("/"), message)
+				self.assertFalse(frappe.db.get_value("Role", PLAIN_ROLE, "home_page"))
+
+	def test_panel_home_page_on_a_role_is_saved(self):
+		self.save_role_home_page(TENANT_ADMIN, "panel")
+		self.assertEqual(frappe.db.get_value("Role", PLAIN_ROLE, "home_page"), "panel")
+
+	def test_platform_operator_saves_a_desk_home_page_on_a_role(self):
+		self.save_role_home_page(OPERATOR, "desk")
+		self.assertEqual(frappe.db.get_value("Role", PLAIN_ROLE, "home_page"), "desk")
+
+	def test_role_home_page_check_runs_before_frappe_validates_the_page(self):
+		self.assertIn(ROLE_HOOK, hooks.doc_events["Role"]["before_validate"])
 
 	# --- Settings -----------------------------------------------------------------------------------
 

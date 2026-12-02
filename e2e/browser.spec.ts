@@ -38,7 +38,7 @@ async function login(page: Page, entry: 'button' | 'api') {
   expect((loginParameters.get('scope') ?? '').split(/\s+/)).not.toContain('aud-identity-sync');
   await page.locator('#username').fill(account);
   await page.locator('#password').fill(required('E2E_KEYCLOAK_PASSWORD'));
-  await page.locator('#kc-login').click();
+  await page.locator('#at-login').click();
   await expect.poll(() => new URL(page.url()).origin).toBe(site);
 
   const currentUser = async () => {
@@ -63,7 +63,7 @@ test('Keycloak logout closes the tenant session within 60 seconds', async ({ pag
   test.setTimeout(90_000);
   const { identity, currentUser, blockedOrigins } = await login(page, 'api');
   await page.goto(`${identity}/realms/platform/protocol/openid-connect/logout`);
-  await page.locator('#kc-logout').click();
+  await page.locator('#at-logout').click();
   await expect.poll(currentUser, { timeout: 60_000 }).toBe('Guest');
   expect([...blockedOrigins]).toEqual([]);
 });

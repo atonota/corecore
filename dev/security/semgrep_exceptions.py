@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 
 CONFIG = Path(__file__).with_name("semgrep-exceptions.json")
-RULES = Path("backend/dev/security/fixtures/rules.yaml")
+RULES = Path("dev/security/fixtures/rules.yaml")
 REVIEWABLE = {"frappe-missing-permission", "frappe-ignore-permissions"}
-PRESS_LOGOUT = "backend/apps/press_tr/press_tr/api/__init__.py"
+PRESS_LOGOUT = "apps/press_tr/press_tr/api/__init__.py"
 GUEST_LIMIT = "frappe-guest-without-limit"
 
 
@@ -49,11 +49,16 @@ def source_digest(root, scope, files=None):
     return digest.hexdigest()
 
 
-def review_path(value):
-    path = Path(value)
-    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != value:
+def review_path(raw_path):
+    path = Path(raw_path)
+    if not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != raw_path:
         raise ValueError("Invalid Semgrep review path.")
     return path
+
+
+def review_scope(raw_scope):
+    # "." is the repository root. Only a review with a file list may use it (AJA-1587).
+    return Path(".") if raw_scope == "." else review_path(raw_scope)
 
 
 def review_scopes(config):
@@ -62,13 +67,15 @@ def review_scopes(config):
     scopes = set()
     targets = []
     for entry in reviews:
-        scope = review_path(entry["scope"])
+        scope = review_scope(entry["scope"])
         if scope in scopes:
             raise ValueError("Semgrep review scopes overlap or share a snapshot key.")
         scopes.add(scope)
         files = entry.get("files")
         if files is not None and (not isinstance(files, list) or not files):
             raise ValueError("Expected a nonempty Semgrep review file list.")
+        if files is None and scope == Path("."):
+            raise ValueError("A repository root review needs a file list.")
         for target in map(review_path, files if files is not None else [entry["scope"]]):
             if not target.is_relative_to(scope) or (files is not None and target == scope):
                 raise ValueError("Semgrep review target is outside its scope.")
