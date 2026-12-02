@@ -46,7 +46,7 @@ Proje sahibi şunu bildirdi:
 
 Envanter iki grup makine gösterdi.
 
-Birinci grup dört Press sunucusudur. Dört sunucu da Ubuntu 22.04.5 kullanır. Dört sunucu da 20 haftadır açıktır. Sunucular canlı Press benchlerini taşır.
+Birinci grup dört Press sunucusudur. Sunucular canlı Press benchlerini taşır.
 
 | Sunucu | Rolü | Üzerinde ne çalışır |
 | --- | --- | --- |
@@ -59,9 +59,7 @@ Birinci grup dört Press sunucusudur. Dört sunucu da Ubuntu 22.04.5 kullanır. 
 
 | Makine | Rolü | Üzerinde ne çalışır |
 | --- | --- | --- |
-| `b3d` | Jenkins ve MVP testleri (doğrulama bekliyor) | Jenkins 2.580.3 LTS, Java 21 ile, Docker kapsayıcısında |
-
-`b3d` makinesi Debian 13 kullanır. Jenkins yalnız makinenin kendi içinden erişilen adreste dinler. Jenkins internete açık değildir.
+| `b3d` | Jenkins ve MVP testleri (doğrulama bekliyor) | Docker kapsayıcısında Jenkins |
 
 Envanter şunu da gösterdi:
 
@@ -104,7 +102,7 @@ Gerekçe şudur:
 - Sürüm paketi imajı özetiyle çağırır. Elle kurulumun özeti yoktur. Bu yüzden elle kurulum bir sonraki ortama taşınamaz.
 - Compose içindeki Press henüz tam değildir. Yedek, geri yükleme ve `migrate` adımları Press sitesini kapsamaz (E-2).
 - Bu yüzden bugün taşınacak hazır bir hedef yoktur.
-- Dört sunucu 20 haftadır açıktır ve 7 bench taşır. Bu sunucular yalnız MVP için yeni alınmış görünmez.
+- Dört sunucu uzun süredir çalışır ve 7 bench taşır. Bu sunucular yalnız MVP için yeni alınmış görünmez.
 - Bu yüzden benchlerde gerçek kullanıcının işi olabilir. Takım bunu bilmeden veri yazmamalıdır.
 - Taşıma çalışan sunuculara dokunmayı gerektirir. Benchlerdeki işler bu sırada dururdu.
 
@@ -944,7 +942,7 @@ Bu belge karar sitesini değiştirmedi. Düzeltmeleri orkestratör ayrı bir iş
 | E-7 | Proje sahibi 26 Kasım 2026 Perşembe günü karar verdi. Frappe zamanlayıcısı ve düzenli yedek sunucularda açıktır. Geliştirme Mac'inde zamanlanmış iş kurulmaz. Sunucuda kurulum henüz yapılmadı. Çalışma durumu doğrulanmadı | DevOps sorumlusu zamanlayıcıyı sunucuda `COMPOSE_PROFILES=scheduler` ile açar. Düzenli yedeği de sunucuda kurar. Sorumlu, ayrı sunucu işinde sonucu doğrular. Bu görev yalnız kaynak payını hesaplar | DevOps sorumlusu |
 | E-8 | Üretim işçi sayısı ölçülmedi | DevOps sorumlusu rc'de yük ölçer. `ATONOTA_GUNICORN_WORKERS` değerini ölçümle seçer | DevOps sorumlusu |
 | E-9 | Gerçek servislerle uçtan uca test yok | Uçtan uca test beta'da gerçek Keycloak ve kiracıyla koşar | integration-e2e işi |
-| E-10 | Dört sunucu yok. Tek bir MVP test sunucusu var. Bu sunucuda Jenkins kurulu, ama Jenkins GitHub'a ve Press'e bağlı değil. Tailscale ve GHCR hesabının durumu bilinmiyor ("Bugünkü durum" bölümü, 2 Aralık 2026) | Devir notundaki adımlar uygulanır. Jenkins işleri hat dosyasını `atonota/corecore` deposundan okur | DevOps sorumlusu |
+| E-10 | Dört Press sunucusu ve `b3d` makinesi var. Jenkins `b3d` makinesinde kurulu, ama Jenkins GitHub'a ve Press'e bağlı değil. MVP test sunucusu doğrulanmadı. Tailscale ve GHCR hesabının durumu bilinmiyor ("Bugünkü durum" bölümü, 2 Aralık 2026) | Devir notundaki adımlar uygulanır. Jenkins işleri hat dosyasını `atonota/corecore` deposundan okur | DevOps sorumlusu |
 | E-11 | GoDaddy'nin `*.app.alpha` gibi çok katlı joker kaydı kabul ettiği doğrulanmadı | Kayıt girilirken denenir. Kabul edilmezse her kiracı için ayrı A kaydı girilir | Alan adı sorumlusu |
 | E-12 | E-posta aktarma sunucusu seçilmedi (G-47) | SMTP sağlayıcısı seçilir. Sırlar `keycloak.env` dosyasına yazılır | DevOps sorumlusu |
 | E-13 | Arayüz ve arka uç ayrı taşınır. Bir ortamda uyumsuz ikili oluşabilir | Bir ortamda önce arka uç taşınır. Arayüz arka ucun sözleşmesini aşmaz | Orkestratör |
