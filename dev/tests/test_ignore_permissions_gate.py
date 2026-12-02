@@ -174,12 +174,33 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
     return False
 
 
+def _executed_nodes(stmts: list[ast.stmt]):
+    """Nodes that run when `stmts` run. A function body runs only when the function is called."""
+    pending: list[ast.AST] = list(reversed(stmts))
+    while pending:
+        node = pending.pop()
+        yield node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            # The decorators and the default values run when the function is defined.
+            parts: list[ast.AST] = [*getattr(node, "decorator_list", []), *node.args.defaults]
+            parts += [default for default in node.args.kw_defaults if default is not None]
+            if not isinstance(node, ast.Lambda):
+                # The name of the function is bound in the enclosing block.
+                yield ast.Name(id=node.name, ctx=ast.Store())
+        else:
+            parts = list(ast.iter_child_nodes(node))
+        pending.extend(reversed(parts))
+
+
 def _writes_flag_after(stmts: list[ast.stmt], owner_expr: str, saved_name: str) -> bool:
-    """True when `stmts` write the flag of `owner_expr` with anything but `saved_name`."""
-    for node in (inner for stmt in stmts for inner in ast.walk(stmt)):
+    """True when `stmts` write the flag of `owner_expr` with anything but the unchanged `saved_name`."""
+    nodes = list(_executed_nodes(stmts))
+    # A rebound snapshot or owner no longer holds the old value, so writing it again is no restore.
+    rebound = any(_bound_name(node) == saved_name or _rebinds_owner(node, owner_expr) for node in nodes)
+    for node in nodes:
         if isinstance(node, (ast.Assign, ast.AnnAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            same_restore = isinstance(node.value, ast.Name) and node.value.id == saved_name
+            same_restore = not rebound and isinstance(node.value, ast.Name) and node.value.id == saved_name
         elif isinstance(node, (ast.AugAssign, ast.Delete)):
             targets = node.targets if isinstance(node, ast.Delete) else [node.target]
             same_restore = False
