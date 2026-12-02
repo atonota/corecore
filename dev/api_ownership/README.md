@@ -38,6 +38,15 @@ Denetim `hooks.py` dosyasının en üst düzeyindeki üç yazımı okur:
 Ad ve hedef düz metin olmalıdır. Başka yazım denetimi düşürür.
 Örneğin `override_whitelisted_methods.update(...)` satırı denetimi düşürür.
 
+Kanca atama yapmadan da gelebilir. Denetim bu satırları da düşürür:
+
+- `from .settings import override_whitelisted_methods`
+- `from .settings import x as override_whitelisted_methods`
+- `from .settings import *`
+- `globals()["override_whitelisted_methods"] = {...}`
+
+Yorum satırı ve açıklama metni denetimi düşürmez.
+
 Yeni uç ekleyen kişi kayda da bir satır ekler.
 
 Denetimi depo kökünden şu komutla koşun:

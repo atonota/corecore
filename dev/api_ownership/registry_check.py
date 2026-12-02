@@ -88,7 +88,8 @@ def hook_overrides(tree: ast.Module) -> tuple[dict[str, str], list[int]]:
 
     The check reads three top-level forms: a dict assignment, an annotated dict assignment and
     `override_whitelisted_methods["name"] = "target"`. Every other use of the name is unreadable,
-    so that an override cannot stay out of the registry unseen.
+    so that an override cannot stay out of the registry unseen. An import of the name, a star
+    import and the name written as text are unreadable too.
     """
     found = {}
     unreadable_lines = set()
@@ -116,13 +117,37 @@ def hook_overrides(tree: ast.Module) -> tuple[dict[str, str], list[int]]:
             else:
                 unreadable_lines.add(statement.lineno)
     for node in ast.walk(tree):
-        if is_hook_name(node) and node not in readable_names:
+        if node not in readable_names and brings_in_hook(node):
             unreadable_lines.add(node.lineno)
     return found, sorted(unreadable_lines)
 
 
 def is_hook_name(node: ast.AST) -> bool:
     return isinstance(node, ast.Name) and node.id == HOOK
+
+
+def brings_in_hook(node: ast.AST) -> bool:
+    """Tell whether a node can set the hook in a way the check does not read.
+
+    Examples: `from .settings import override_whitelisted_methods`, `from .settings import *`,
+    `globals()["override_whitelisted_methods"] = {...}` and `def override_whitelisted_methods()`.
+    Comments and docstrings that only mention the name are not nodes of this kind.
+    """
+    if is_hook_name(node):
+        return True
+    if isinstance(node, ast.ImportFrom):
+        return any(alias.name == "*" or (alias.asname or alias.name) == HOOK for alias in node.names)
+    if isinstance(node, ast.Import):
+        return any((alias.asname or alias.name.split(".")[0]) == HOOK for alias in node.names)
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return node.name == HOOK
+    if isinstance(node, (ast.Global, ast.Nonlocal)):
+        return HOOK in node.names
+    if isinstance(node, ast.Attribute):
+        return node.attr == HOOK
+    if isinstance(node, ast.keyword):
+        return node.arg == HOOK
+    return isinstance(node, ast.Constant) and node.value == HOOK
 
 
 def is_text(node: ast.AST) -> bool:

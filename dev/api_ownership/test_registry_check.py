@@ -195,7 +195,7 @@ class ApiOwnershipCheckTest(unittest.TestCase):
         for source in hidden_sources:
             with self.subTest(source=source):
                 self.write("apps/demo/demo/hooks.py", source)
-                self.assert_fails("apps/demo/demo/hooks.py: override_whitelisted_methods cannot be read on line")
+                self.assert_fails("hooks.py: override_whitelisted_methods cannot be read on line")
 
     def test_hook_name_in_comments_and_docstrings_passes(self):
         self.write(
