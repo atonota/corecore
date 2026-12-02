@@ -22,7 +22,7 @@ before_request = [
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
 # Keep the idle clock across site cache clears. Frappe matches prefixes.
-persistent_cache_keys = ["kimlik_activity:"]
+persistent_cache_keys = ["kimlik_activity:", "kimlik_kc_check:", "kimlik_kc_refresh:"]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [
 	"platform_core.identity.service_token.validate",
@@ -33,6 +33,8 @@ auth_hooks = [
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
 	"platform_core.config.desk_policy.after_auth",
+	# White label (AJA-5427): a guest who comes through the edge gets no answer from the probe.
+	"platform_core.config.guest_probe.after_auth",
 ]
 # AU-19: local sign-in functions are replaced by gated wrappers (identity/login_policy.py).
 override_whitelisted_methods = {
@@ -144,6 +146,9 @@ website_user_allowed_methods = [
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",
+	# G-139: each user reads and writes only their own tour progress.
+	"platform_core.api.tour.get_tour_progress",
+	"platform_core.api.tour.save_tour_progress",
 	"frappe.auth.get_logged_user",
 	"logout",
 	"frappe.desk.search.search_link",
@@ -228,6 +233,8 @@ doc_events = {
 		"on_trash": [
 			"platform_core.shell.cache.invalidate_permissions",
 			"platform_core.mobile.store.delete_user_state",
+			# G-139: tour progress is personal data of the user.
+			"platform_core.shell.tour.delete_user_progress",
 		],
 	},
 	"Role": {

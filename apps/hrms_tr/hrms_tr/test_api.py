@@ -19,7 +19,7 @@ from hrms_tr.api import approve_leave, cancel_leave, get_home_summary, get_leave
 
 # Employee fields that hold the person's name. Other record types copy them through a Link to Employee.
 EMPLOYEE_NAME_FIELDS = frozenset(("employee_name", "first_name", "middle_name", "last_name"))
-# Record types that the PO left outside the name cleanup, with the reason (O-78). None is approved yet.
+# Record types that the PO left outside the name cleanup, with the reason (O-79). None is approved yet.
 NAME_COPY_EXCEPTIONS: dict[str, str] = {}
 
 
