@@ -706,6 +706,25 @@ class DetectorTest(unittest.TestCase):
                 )
                 self.assertEqual(scan_source(source), [(4, "missing-finally")])
 
+    def test_loop_target_that_rebinds_the_flag_owner_is_caught(self):
+        enable = "doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        restore = "doc.flags.ignore_permissions = previous\n"
+        sources = {
+            "loop in try": (
+                "previous = doc.flags.ignore_permissions\n"
+                f"try:\n    for doc in records:\n        {enable}finally:\n    {restore}",
+                [(4, "missing-finally")],
+            ),
+            "try in loop": (
+                "previous = doc.flags.ignore_permissions\n"
+                f"for doc in records:\n    try:\n        {enable}    finally:\n        {restore}",
+                [(4, "missing-finally")],
+            ),
+        }
+        for layout, (source, expected) in sources.items():
+            with self.subTest(layout=layout):
+                self.assertEqual(scan_source(source), expected)
+
     def test_other_flag_restores_may_come_before_the_restore_in_finally(self):
         source = (
             "def write(doc, other):\n"
