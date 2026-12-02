@@ -726,6 +726,19 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü önce O-76 oldu.
   - `main` dalı aynı gün O-76 ve O-77 numaralarını destek erişimi kararlarına verdi. Karar aynı gün O-78 oldu.
 
+- **O-79. Dil ve sayfalama kanıtı mevcut Frappe yollarını kullanır.** Tarih biçimi için dil ayarı önceliklidir. Dil ayarı boşsa site ayarı geçerlidir. Sayı biçimini site ayarı belirler. Liste testi, her sayfayı sunucudan ayrı ister. Alt tablo testi yalnız seçilen üst kaydın satırlarını ister. Yerel sorgu planı henüz alınmadı. Kalan adımlar [devir notundadır](docs/handoff/locale-pagination.md). Bu karar eski depoda önce O-58, sonra O-63 numarasını taşıyordu. Bu depoda O-63 başka bir karardadır. Karar 2 Aralık 2026 Çarşamba günü AJA-97 taşımasında O-79 oldu.
+
+- **O-80. Liste ucu bir sayfada en çok 20 satır döndürür (G-150).** Karar 25 Kasım 2026 Çarşamba günü alındı.
+  - Uç `platform_core.api.collection.list_records` adını taşır.
+  - İstek daha büyük sayfa isterse sunucu sayfayı 20 satırda keser. İstek hata almaz.
+  - Frappe kendi başına üst sınır koymaz. B Takımı Architect bunu AJA-168 görevinde gösterdi.
+  - 20 sayısı Frappe liste görünümünün varsayılan sayfa boyutudur. Panel de bu boyutla ister. Bu yüzden normal istek değişmez.
+  - Uç izinler için `frappe.get_list` kullanır. Uç istenen, süzülen ve sıralanan her alanın okuma iznini ayrıca denetler.
+  - Alt tablo yalnız tek üst kaydın içinde okunur. İstek `parent`, `parenttype` ve `parentfield` süzgecini vermelidir. Eksik süzgeç 417 alır.
+  - Kullanıcı üst türü, üst kaydı ve tablo alanını okuyamıyorsa istek 403 alır.
+  - Yerel sorgu planı henüz alınmadı. Kalan adımlar [devir notundadır](docs/handoff/locale-pagination.md).
+  - Bu karar eski depoda O-64 numarasını taşıyordu. Bu depoda O-64 başka bir karardadır. Karar 2 Aralık 2026 Çarşamba günü AJA-97 taşımasında O-80 oldu.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:
