@@ -18,7 +18,7 @@
             <i class="fas fa-fw fa-bell" aria-hidden="true"></i>
         </div>
         <h2 class="${properties.kcAlertTitleClass!}">
-            <span class="pf-v5-screen-reader">${msg("atWarningLabel")}:</span>
+            <span class="at-screen-reader">${msg("atWarningLabel")}:</span>
             ${msg("recovery-code-config-warning-title")}
         </h2>
         <div class="${properties.kcAlertDescriptionClass!}">
@@ -52,10 +52,10 @@
     </div>
 
     <!-- confirmation checkbox -->
-    <div class="${properties.kcFormOptionsClass!} pf-v5-u-mt-md">
-        <label class="pf-v5-c-check" for="kcRecoveryCodesConfirmationCheck">
-            <input class="pf-v5-c-check__input" type="checkbox" id="kcRecoveryCodesConfirmationCheck" name="kcRecoveryCodesConfirmationCheck" />
-            <span class="pf-v5-c-check__label">${msg("recovery-codes-confirmation-message")}</span>
+    <div class="${properties.kcFormOptionsClass!} at-u-mt-md">
+        <label class="at-c-check" for="kcRecoveryCodesConfirmationCheck">
+            <input class="at-c-check__input" type="checkbox" id="kcRecoveryCodesConfirmationCheck" name="kcRecoveryCodesConfirmationCheck" />
+            <span class="at-c-check__label">${msg("recovery-codes-confirmation-message")}</span>
         </label>
     </div>
 
@@ -72,7 +72,7 @@
             disabled
             />
             <button type="submit"
-                class="${properties.kcButtonClass!} ${properties.kcButtonDefaultClass!} ${properties.kcButtonLargeClass!} pf-m-link"
+                class="${properties.kcButtonClass!} ${properties.kcButtonDefaultClass!} ${properties.kcButtonLargeClass!} at-m-link"
                 id="cancelRecoveryAuthnCodesBtn" name="cancel-aia" value="true">${msg("recovery-codes-action-cancel")}
             </button>
         <#else>

@@ -179,7 +179,7 @@ export function loginUrl(locale?: string, realm = REALM, server = KC): string {
 
 export async function openLogin(page: Page, locale?: string): Promise<void> {
   await page.goto(loginUrl(locale));
-  await expect(page.locator('#kc-form-login')).toBeVisible();
+  await expect(page.locator('#at-form-login')).toBeVisible();
 }
 
 export async function submitPassword(page: Page, email: string, password = PASSWORD): Promise<void> {
@@ -196,7 +196,7 @@ export async function submitPassword(page: Page, email: string, password = PASSW
     expect((await username.inputValue()) === email, 'the email field holds the email').toBe(true);
     expect((await secret.inputValue()) === password, 'the password field holds the password').toBe(true);
   }).toPass({ timeout: 20_000 });
-  await page.locator('#kc-login').click();
+  await page.locator('#at-login').click();
 }
 
 export type Screen = { name: string; open: (page: Page) => Promise<void> };
@@ -218,7 +218,7 @@ export const screens: Screen[] = [
     open: async (page) => {
       await openLogin(page);
       await page.waitForLoadState('load');
-      await page.locator('#kc-login').click();
+      await page.locator('#at-login').click();
       await expect(page.locator('#input-error-username')).toBeVisible();
       await expect(page.locator('#input-error-password')).toBeVisible();
     },
@@ -227,7 +227,7 @@ export const screens: Screen[] = [
     name: 'register',
     open: async (page) => {
       await openLogin(page);
-      await page.locator('#kc-registration a').click();
+      await page.locator('#at-registration a').click();
       await expect(page.locator('#kc-register-form')).toBeVisible();
     },
   },
@@ -235,7 +235,7 @@ export const screens: Screen[] = [
     name: 'register-error',
     open: async (page) => {
       await openLogin(page);
-      await page.locator('#kc-registration a').click();
+      await page.locator('#at-registration a').click();
       await page.locator('#kc-register-form [type=submit]').click();
       await expect(page.locator('#input-error-email')).toBeVisible();
     },
@@ -245,7 +245,7 @@ export const screens: Screen[] = [
     open: async (page) => {
       await openLogin(page);
       await page.locator('a[href*="reset-credentials"]').click();
-      await expect(page.locator('#kc-reset-password-form')).toBeVisible();
+      await expect(page.locator('#at-reset-password-form')).toBeVisible();
     },
   },
   {
@@ -366,7 +366,7 @@ export const screens: Screen[] = [
       await submitPassword(page, email);
       await expect(page.locator('#otp')).toBeVisible({ timeout: 20_000 });
       await page.locator('#otp').fill(totp());
-      await page.locator('#kc-login').click();
+      await page.locator('#at-login').click();
       await expect(page.locator('#kc-accept')).toBeVisible({ timeout: 20_000 });
     },
   },
@@ -374,14 +374,14 @@ export const screens: Screen[] = [
     name: 'sign-out-confirm',
     open: async (page) => {
       await page.goto(`${KC}/realms/${REALM}/protocol/openid-connect/logout`);
-      await expect(page.locator('#kc-logout')).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('#at-logout')).toBeVisible({ timeout: 20_000 });
     },
   },
   {
     name: 'signed-out',
     open: async (page) => {
       await page.goto(`${KC}/realms/${REALM}/protocol/openid-connect/logout`);
-      await page.locator('#kc-logout').click();
+      await page.locator('#at-logout').click();
       await expect(page.locator('#kc-info-message')).toBeVisible({ timeout: 20_000 });
     },
   },
@@ -398,7 +398,7 @@ export const screens: Screen[] = [
     open: async (page) => {
       const email = await createUser({ totp: true });
       await openLogin(page);
-      const firstStep = (await page.locator('#kc-form-login').getAttribute('action'))!;
+      const firstStep = (await page.locator('#at-form-login').getAttribute('action'))!;
       await submitPassword(page, email);
       await expect(page.locator('#otp')).toBeVisible({ timeout: 20_000 });
       // The address of the first step is now out of date. A restored tab or an old link opens it like this.
@@ -605,7 +605,7 @@ export async function submitFeaturesSignIn(page: Page, email: string, password =
     await username.fill(email);
     expect((await username.inputValue()) === email, 'the email field holds the email').toBe(true);
   }).toPass({ timeout: 20_000 });
-  await page.locator('#kc-login').click();
+  await page.locator('#at-login').click();
   const secret = page.locator('#password');
   await expect(secret).toBeVisible({ timeout: 20_000 });
   await page.waitForLoadState('load');
@@ -613,5 +613,5 @@ export async function submitFeaturesSignIn(page: Page, email: string, password =
     await secret.fill(password);
     expect((await secret.inputValue()) === password, 'the password field holds the password').toBe(true);
   }).toPass({ timeout: 20_000 });
-  await page.locator('#kc-login').click();
+  await page.locator('#at-login').click();
 }

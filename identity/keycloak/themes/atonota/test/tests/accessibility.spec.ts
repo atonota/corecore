@@ -10,7 +10,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test(`${item.name}: axe (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await item.open(page);
-      if (scheme === 'dark') await expect(page.locator('html')).toHaveClass(/pf-v5-theme-dark/);
+      if (scheme === 'dark') await expect(page.locator('html')).toHaveClass(/at-theme-dark/);
       // Renk geçişi bitmeden ölçülen kontrast yanlış çıkar. Önce geçişlerin bitmesi beklenir.
       await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
       const results = await new AxeBuilder({ page }).withTags(tags).analyze();

@@ -33,6 +33,7 @@ PARTS = {
     "identity/keycloak/event-listener": ("LICENSE", APACHE, False, True),
     "identity/keycloak/keycloakify": ("LICENSE", MIT, False, False),
     "identity/keycloak/magic-link-fork": ("LICENSE", APACHE, False, True),
+    "identity/keycloak/themes/atonota/test": ("LICENSE", MIT, False, False),
     "libs/oidc_verify": ("LICENSE", MIT, False, False),
 }
 
