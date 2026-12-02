@@ -816,6 +816,35 @@ class DetectorTest(unittest.TestCase):
         self.assertEqual(scan_source(head + "    doc.flags.ignore_permissions = previous\n"), [])
         self.assertEqual(scan_source(head + "    other.flags.ignore_permissions = stale_value\n"), [])
 
+    def test_saved_value_changed_between_two_restores_in_finally_is_caught(self):
+        source = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n"
+            "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "finally:\n"
+            "    doc.flags.ignore_permissions = previous\n"
+            "    previous = stale_value\n"
+            "    doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(source), [(3, "missing-finally")])
+
+    def test_flag_write_in_a_local_function_after_the_restore_is_ignored(self):
+        # Defining a function does not run its body.
+        source = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n"
+            "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "finally:\n"
+            "    doc.flags.ignore_permissions = previous\n"
+            "    def later():\n"
+            "        previous = doc.flags.ignore_permissions\n"
+            "        try:\n"
+            "            doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "        finally:\n"
+            "            doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(source), [])
+
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
         source = (
