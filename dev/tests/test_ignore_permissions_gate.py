@@ -156,8 +156,9 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
         excluded = _excluded_after(try_node, enable)
         # A loop around the enable runs its whole body again, so its order in the source does not count.
         repeated = _in_loops_around(try_node, enable)
+        # The owner of the flag must also still be the same object, or the restore hits another one.
         if not any(
-            _bound_name(node) == name
+            (_bound_name(node) == name or _rebinds_owner(node, owner_expr))
             and id(node) not in excluded
             and (
                 id(node) in repeated
@@ -169,7 +170,22 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
     return False
 
 
+def _rebinds_owner(node: ast.AST, owner_expr: str) -> bool:
+    """True when `node` binds a name or a part of `owner_expr`, such as doc in doc.flags."""
+    bound = _bound_name(node)
+    if bound is not None:
+        owner_tree = ast.parse(owner_expr, mode="eval")
+        owner_names = {part.id for part in ast.walk(owner_tree) if isinstance(part, ast.Name)}
+        return bound in owner_names
+    if isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.ctx, (ast.Store, ast.Del)):
+        written = ast.unparse(node)
+        return owner_expr == written or owner_expr.startswith((written + ".", written + "["))
+    return False
+
+
 def _is_flag_restore(stmt: ast.stmt) -> bool:
+    if isinstance(stmt, ast.Pass):
+        return True
     if not isinstance(stmt, (ast.Assign, ast.AnnAssign)):
         return False
     if not isinstance(stmt.value, (ast.Name, ast.Constant)):
