@@ -377,8 +377,8 @@ class CodeScan(unittest.TestCase):
                       (DEPLOY / "remote/apply").read_text())
 
     def test_operator_and_staff_settings_are_optional(self):
-        # AJA-6039: only the "[isteğe bağlı]" marker makes a key optional. A site without operators
-        # or staff sign-in must still pass the settings check.
+        # AJA-6039: only the optional key marker of deploy/remote/settings.py makes a key optional.
+        # A site without operators or staff sign-in must still pass the settings check.
         self.assertFalse({"press_operator_accounts", "press_service_users"} & required("press-site"))
         self.assertLessEqual({"press_operator_accounts", "press_service_users"}, listed("press-site"))
         staff = {"platform_staff_login", "platform_staff_accounts", "platform_staff_helpdesk_revision"}
