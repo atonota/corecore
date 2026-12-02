@@ -42,6 +42,7 @@ class GitignoreTest(unittest.TestCase):
             "e2e/.env.production",
             "deploy/settings/press.production.env",
             "identity/keycloak/secrets.env",
+            "deploy/secrets/prod.env",
             "e2e/.fs-stack-env.0123456789abcdef.tmp",
         ):
             with self.subTest(path=path):
@@ -52,6 +53,9 @@ class GitignoreTest(unittest.TestCase):
             ".env.example",
             "dev/.env.example",
             "deploy/settings/press.production.env.example",
+            # sops-encrypted files are tracked on purpose (.sops.yaml).
+            "deploy/secrets/example.sops.env",
+            "deploy/secrets/prod.sops.env",
             # e2e/stack tests use these names as paths Git does not ignore.
             "e2e/stack-candidate.env",
             "e2e/.env.tmp-review.md",

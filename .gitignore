@@ -10,6 +10,9 @@
 !/deploy/environments/*.env
 !/dev/security/tool-versions.env
 
+# sops-encrypted server environment files (.sops.yaml). They are meant to be tracked.
+!/deploy/secrets/*.sops.env
+
 # e2e/stack tests use this name as a path that Git does not ignore.
 !/e2e/stack-candidate.env
 
