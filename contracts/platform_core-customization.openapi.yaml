@@ -169,8 +169,14 @@ paths:
               oneOf:
                 - properties:
                     property: {const: label}
-                    # The server removes the spaces at the ends. A label of spaces alone is empty.
-                    property_value: {type: string, minLength: 1, maxLength: 140, pattern: "\\S"}
+                    # The server removes the spaces at the ends with Python `str.strip()`. A label of spaces alone is empty.
+                    # The class lists every character that `strip()` removes, such as U+0085.
+                    # `\S` is not used: JavaScript lets U+0085 and U+001C to U+001F through.
+                    property_value:
+                      type: string
+                      minLength: 1
+                      maxLength: 140
+                      pattern: '[^\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]'
                 - properties:
                     property: {const: hidden}
                     property_value:
