@@ -145,6 +145,43 @@ class ValidationTest(unittest.TestCase):
         problems = self.problems(lambda plan: plan.update(upgrade_schedule=[]))
         self.assertTrue(any("upgrade_schedule" in problem for problem in problems))
 
+    def test_missing_requirement_is_refused(self):
+        problems = self.problems(lambda plan: plan.pop("requirement"))
+        self.assertTrue(any(problem.startswith("requirement:") for problem in problems))
+        for bad in ("", "  ", None, 151, ["G-151"]):
+            with self.subTest(bad=bad):
+                problems = self.problems(lambda plan, bad=bad: plan.update(requirement=bad))
+                self.assertTrue(any(problem.startswith("requirement:") for problem in problems))
+
+    def test_schedule_cadence_must_be_a_known_text(self):
+        for bad in ([], ["monthly"], {}, {"monthly": 1}, None, 1, "weekly"):
+            with self.subTest(bad=bad):
+                problems = self.problems(lambda plan, bad=bad: plan["upgrade_schedule"][0].update(cadence=bad))
+                self.assertTrue(
+                    any("upgrade_schedule[0]" in problem and "cadence" in problem for problem in problems)
+                )
+
+    def test_canary_cadence_must_be_a_known_text(self):
+        for bad in ([], ["nightly"], {}, {"nightly": 1}, None, 1, "weekly"):
+            with self.subTest(bad=bad):
+                problems = self.problems(
+                    lambda plan, bad=bad: plan["rules"]["next_version_canary"].update(cadence=bad)
+                )
+                self.assertTrue(
+                    any("next_version_canary" in problem and "cadence" in problem for problem in problems)
+                )
+
+    def test_one_bad_cadence_does_not_hide_other_problems(self):
+        def change(plan):
+            plan["upgrade_schedule"][0].update(cadence=[])
+            plan["rules"]["next_version_canary"].update(cadence=[])
+            plan["rules"]["emergency_security_patch"].update(waits_for_schedule=True)
+
+        problems = self.problems(change)
+        self.assertTrue(any("upgrade_schedule[0]" in problem for problem in problems))
+        self.assertTrue(any("next_version_canary" in problem for problem in problems))
+        self.assertTrue(any("emergency_security_patch" in problem for problem in problems))
+
 
 class ReportTest(unittest.TestCase):
     def setUp(self):
@@ -219,6 +256,22 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(printed, "")
         self.assertIn("support_ends", errors)
+
+    def test_record_without_requirement_stops_the_report(self):
+        plan = sample()
+        del plan["requirement"]
+        code, printed, errors = self.run_script("--as-of", "2026-12-02", plan=plan)
+        self.assertEqual((code, printed), (1, ""))
+        self.assertIn("requirement", errors)
+
+    def test_list_cadence_stops_the_report_with_a_message(self):
+        plan = sample()
+        plan["upgrade_schedule"][0]["cadence"] = []
+        plan["rules"]["next_version_canary"]["cadence"] = []
+        code, printed, errors = self.run_script("--as-of", "2026-12-02", plan=plan)
+        self.assertEqual((code, printed), (1, ""))
+        self.assertIn("upgrade_schedule[0]", errors)
+        self.assertIn("next_version_canary", errors)
 
     def test_unreadable_file_stops_the_report(self):
         code, printed, _ = self.run_script("--as-of", "2026-12-02", plan="not an object")
