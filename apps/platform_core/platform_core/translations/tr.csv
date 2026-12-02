@@ -1112,3 +1112,23 @@ Seen Steps,Görülen Adımlar,PLT Tour Progress
 "Step identifier to resume the tour from. Empty when there is none.","Turun sürdüreceği adımın kimliği. Böyle bir adım yoksa alan boş kalır.",PLT Tour Progress
 "JSON list of step identifiers the user has seen, in first-seen order.","Kullanıcının gördüğü adımların kimlik listesi. Liste JSON biçimindedir. Sıra ilk görülme sırasıdır.",PLT Tour Progress
 The tour progress is not valid.,Tur ilerlemesi geçerli değil.,shell.tour
+PLT Record Link,Kayıt bağlantısı,PLT Record Link
+A private link to a record. The recipient needs their own read permission.,Bir kayda giden özel bağlantı. Bağlantıyı alan kişinin kendi okuma izni olmalıdır.,PLT Record Link
+Token hash,Bağlantı anahtarının özeti,PLT Record Link
+SHA-256 hash of the private link token.,Özel bağlantı anahtarının SHA-256 özeti.,PLT Record Link
+Target type,Hedef kayıt türü,PLT Record Link
+Document type of the linked record.,Bağlantının gösterdiği kaydın türü.,PLT Record Link
+Target name,Hedef kayıt adı,PLT Record Link
+Name of the linked record.,Bağlantının gösterdiği kaydın adı.,PLT Record Link
+Expires at,Bitiş zamanı,PLT Record Link
+Date and time when the link expires.,Bağlantının süresinin bittiği tarih ve saat.,PLT Record Link
+Revoked at,Kapatılma zamanı,PLT Record Link
+Date and time when the link was revoked. Empty while it has not been revoked.,Bağlantının kapatıldığı tarih ve saat. Bağlantı kapatılmadıysa alan boş kalır.,PLT Record Link
+PLT Record Access Request,Kayıt erişim isteği,PLT Record Access Request
+A private request to read a record. The request grants no access.,Bir kaydı okumak için gönderilen özel istek. İstek tek başına erişim vermez.,PLT Record Access Request
+Record link,Kayıt bağlantısı,PLT Record Access Request
+Private link used to request access. Empty for a direct request.,İsteğin gönderildiği özel bağlantı. İstek doğrudan gönderildiyse alan boş kalır.,PLT Record Access Request
+Target type,Hedef kayıt türü,PLT Record Access Request
+Document type of the requested record.,İstenen kaydın türü.,PLT Record Access Request
+Target name,Hedef kayıt adı,PLT Record Access Request
+Name of the requested record.,İstenen kaydın adı.,PLT Record Access Request

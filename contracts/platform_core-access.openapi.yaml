@@ -890,6 +890,8 @@ paths:
                     properties:
                       id: {type: string, description: "Link identifier used for revocation."}
                       path: {type: string, description: "Relative link with the private token in the URL fragment."}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
         "404":
           description: The record is unavailable.
           content:
@@ -935,6 +937,8 @@ paths:
                     properties:
                       doctype: {type: string, description: "Target document type."}
                       name: {type: string, description: "Target record name."}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
         "404":
           description: The record is unavailable.
           content:
@@ -992,6 +996,8 @@ paths:
                     required: [status]
                     properties:
                       status: {type: string, const: "revoked"}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
         "404":
           description: The link is unavailable.
           content:
@@ -1040,6 +1046,8 @@ paths:
                     required: [status]
                     properties:
                       status: {type: string, const: "received"}
+        "401":
+          $ref: "#/components/responses/SessionExpired"
         "429":
           description: The caller exceeded ten requests per minute.
 
