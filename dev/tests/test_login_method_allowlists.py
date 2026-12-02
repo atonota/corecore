@@ -180,6 +180,8 @@ EXPECTED = {
     # G-139 tour progress. A signed-in panel account reads and writes only its own progress.
     "platform_core.api.tour.get_tour_progress": PANEL,
     "platform_core.api.tour.save_tour_progress": PANEL,
+    # G-97 KVKK personal data request (AJA-2493). A signed-in panel account asks only for its own data.
+    "platform_core.api.privacy.request_personal_data": PANEL,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

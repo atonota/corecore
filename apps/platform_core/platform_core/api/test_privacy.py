@@ -1,0 +1,138 @@
+"""Personal data download request over the Frappe request path (G-97, KVKK, AJA-2493).
+
+Frappe gives the `All` role only read access to `Personal Data Download Request`, so a panel
+account cannot create the record through `/api/resource`. The panel calls
+`platform_core.api.privacy.request_personal_data` instead. The person comes only from the session.
+A guest gets 403. A body that names a user is refused and creates no record.
+The expected results come from `contracts/platform_core-identity.openapi.yaml`.
+"""
+
+import json
+import secrets
+
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.tests.test_api import make_request
+from frappe.utils import get_test_client
+
+API = "/api/method/platform_core.api.privacy.request_personal_data"
+DOCTYPE = "Personal Data Download Request"
+OWNER = "privacy-owner@example.test"
+OTHER = "privacy-other@example.test"
+PEOPLE = (OWNER, OTHER)
+
+
+class TestPersonalDataRequest(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		frappe.set_user("Administrator")
+		cls.password = secrets.token_urlsafe(30)
+		cls.delete_requests()
+		for email in PEOPLE:
+			if frappe.db.exists("User", email):
+				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+			frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": email,
+					"first_name": "Sample",
+					"user_type": "Website User",
+					"send_welcome_email": 0,
+					"new_password": cls.password,
+				}
+			).insert(ignore_permissions=True)
+		frappe.db.commit()
+
+	@classmethod
+	def tearDownClass(cls):
+		frappe.set_user("Administrator")
+		cls.delete_requests()
+		for email in PEOPLE:
+			if frappe.db.exists("User", email):
+				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+		frappe.db.commit()
+		super().tearDownClass()
+
+	@staticmethod
+	def delete_requests():
+		frappe.db.delete(DOCTYPE, {"user": ("in", PEOPLE)})
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.delete_requests()
+		frappe.db.commit()
+
+	def requests_of(self, user: str) -> list[str]:
+		return frappe.get_all(DOCTYPE, filters={"user": user}, pluck="name")
+
+	def send(self, client, method: str, path: str, *, body=None):
+		headers = {"Accept": "application/json"}
+		kwargs = {"path": path, "method": method, "headers": headers}
+		if body is not None:
+			headers["Content-Type"] = "application/json"
+			kwargs["data"] = json.dumps(body)
+		# Committed on purpose: the request uses another connection.
+		frappe.db.commit()  # nosemgrep: frappe-request-commit
+		try:
+			return make_request(client.open, args=(), kwargs=kwargs, site=frappe.local.site)
+		finally:
+			frappe.db.rollback()
+
+	def login(self, user: str):
+		client = get_test_client(use_cookies=True)
+		response = self.send(client, "POST", "/api/method/login", body={"usr": user, "pwd": self.password})
+		self.assertEqual(response.status_code, 200)
+		return client
+
+	def anonymous(self):
+		return get_test_client(use_cookies=False)
+
+	# --- the reason for the endpoint ---
+
+	def test_standard_rest_create_is_refused_for_a_panel_account(self):
+		"""Frappe's own permission: the panel cannot create the record through the REST resource."""
+		response = self.send(self.login(OWNER), "POST", f"/api/resource/{DOCTYPE}", body={"user": OWNER})
+
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(self.requests_of(OWNER), [])
+
+	# --- the endpoint ---
+
+	def test_request_personal_data_creates_a_request_for_the_session_user(self):
+		response = self.send(self.login(OWNER), "POST", API, body={})
+
+		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+		message = response.json["message"]
+		self.assertEqual(set(message), {"name"})
+		self.assertEqual(self.requests_of(OWNER), [message["name"]])
+		self.assertEqual(self.requests_of(OTHER), [])
+
+	def test_request_personal_data_guest_denied(self):
+		response = self.send(self.anonymous(), "POST", API, body={})
+
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(self.requests_of(OWNER), [])
+
+	def test_request_personal_data_foreign_data_denied(self):
+		"""A body naming another user is refused. No request is made for anyone."""
+		response = self.send(self.login(OTHER), "POST", API, body={"user": OWNER})
+
+		self.assertEqual(response.status_code, 400)
+		self.assertEqual(self.requests_of(OWNER), [])
+		self.assertEqual(self.requests_of(OTHER), [])
+
+	def test_request_personal_data_refuses_get(self):
+		response = self.send(self.login(OWNER), "GET", API)
+
+		self.assertIn(response.status_code, (403, 405))
+		self.assertEqual(self.requests_of(OWNER), [])
+
+	def test_owner_reads_only_their_own_request(self):
+		"""The `All` role reads only its own record (if_owner). The other user sees nothing."""
+		self.assertEqual(self.send(self.login(OWNER), "POST", API, body={}).status_code, 200)
+		name = self.requests_of(OWNER)[0]
+
+		response = self.send(self.login(OTHER), "GET", f"/api/resource/{DOCTYPE}/{name}")
+
+		self.assertEqual(response.status_code, 403)
