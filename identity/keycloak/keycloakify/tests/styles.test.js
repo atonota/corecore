@@ -29,8 +29,15 @@ test("token bölümü ortak dosyadan üretilir ve günceldir", () => {
     execFileSync("node", [path.join(repo, "design", "shared", "build-css.mjs"), "--check"], { stdio: "pipe" });
 });
 
-test("kurallarda sabit renk ya da piksel değeri yok", () => {
+/** The rules without the forced-colours block. That block keeps the system outline (owner decision of 15 October 2026). */
+function normalRules() {
     const body = rules();
+    const forced = body.match(/@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+    return body.replace(forced, "");
+}
+
+test("kurallarda sabit renk ya da piksel değeri yok", () => {
+    const body = normalRules();
     assert.doesNotMatch(body, /#[0-9a-fA-F]{3,8}\b/, "sabit hex renk");
     assert.doesNotMatch(body, /\b(rgb|rgba|hsl|hsla|oklch)\(/, "sabit renk işlevi");
     // 0 is allowed. Any other px value must come from a token.
@@ -49,7 +56,7 @@ test("çevreleyen odak halkası yok, odak tek alt çizgidir", () => {
     const body = rules();
     const forced = body.match(/@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
     const normal = body.replace(forced, "");
-    assert.doesNotMatch(normal, /outline\s*:\s*(?!none|0)/, "normal temada outline");
+    assert.doesNotMatch(normal, /outline\s*:(?!\s*(none|0)\b)/, "normal temada outline");
     assert.match(normal, /:focus-visible[^{]*\{[^}]*box-shadow:\s*var\(--at-focus-bar\)/);
     assert.match(forced, /outline:\s*2px solid CanvasText/);
     assert.doesNotMatch(normal, /:focus-within[^{]*\{[^}]*(outline|border|box-shadow)/);

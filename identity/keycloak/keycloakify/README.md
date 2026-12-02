@@ -1,6 +1,8 @@
 # Keycloakify iskeleti (giriş teması)
 
-Bu klasör giriş temasının Keycloakify iskeletidir. Ekranlar henüz yazılmadı. Bu işi Keycloakify karar notu (D-17) anlatır.
+Bu klasör giriş temasının Keycloakify iskeletidir. Bu işi Keycloakify karar notu (D-17) anlatır.
+
+idp pass giriş ekranlarından altısı yazıldı (G-80, AJA-6228). Tasarım AJA-6227 işindedir. Öteki sayfalar henüz boş döner. Canlı tema bugün de eski FTL temasıdır. Geçiş karar notunun P8 parçasıdır.
 
 Karar notu `frappesetup` deposundadır: [0021-keycloakify-login-screens.md](https://github.com/karacaismail/frappesetup/blob/main/backend/docs/decisions/0021-keycloakify-login-screens.md). Bu depodaki `docs/decisions/0021-g43-settings-floor.md` dosyası başka bir karardır.
 
@@ -14,4 +16,39 @@ Karar notu `frappesetup` deposundadır: [0021-keycloakify-login-screens.md](http
 1. `npm ci` komutuyla bağımlılıkları kurun.
 2. `npm run build-keycloak-theme` komutuyla arşivi üretin. Maven ve JDK 21 gerekir. Maven yalnız arşivi paketler.
 3. `npm test` komutuyla testleri koşun. Arşiv testi önce 2. adımı ister.
-4. `npm run audit` komutuyla bilinen açıkları denetleyin. Komut `npm audit` olur. Komut geliştirme bağımlılıklarını da tarar. Arşivi Vite üretir.
+4. `npm run test:e2e:hizli` komutu ekranları 320 px genişlikte ve Chromium'da dener. Yerelde komutu ortak test kilidiyle koşun. Tam matrisi (Chromium ve WebKit, altı genişlik) CI'daki `login-screens` işi koşar.
+5. `npm run audit` komutuyla bilinen açıkları denetleyin. Komut `npm audit` olur. Komut geliştirme bağımlılıklarını da tarar. Arşivi Vite üretir.
+
+## Ekranlar
+
+| Ekran | Sayfa | Dosya |
+| --- | --- | --- |
+| Giriş | `login.ftl` | `src/login/pages/Login.tsx` |
+| Kayıt | `register.ftl` | `src/login/pages/Register.tsx` |
+| Parola unutma | `login-reset-password.ftl` | `src/login/pages/ResetPassword.tsx` |
+| Yeni parola | `login-update-password.ftl` | `src/login/pages/UpdatePassword.tsx` |
+| Tek kullanımlık kod | `login-otp.ftl` | `src/login/pages/LoginOtp.tsx` |
+| Onay | `login-oauth-grant.ftl` | `src/login/pages/LoginOauthGrant.tsx` |
+| Yeniden giriş | `login.ftl` ya da `login-password.ftl`, kullanıcı belliyse | `src/login/pages/Reauth.tsx` |
+
+Her ekranın dört durumu vardır: boş, hata, yükleniyor ve başarılı.
+
+- Metinler `src/login/messages.ts` dosyasındadır. Türkçe birinci dildir.
+- Stil `src/login/idpass.css` dosyasındadır. Token bölümünü `design/shared/build-css.mjs` yazar.
+- Odak kipi `src/login/focus.ts` dosyasındadır. Kip eski temadaki betikle aynıdır.
+- Önizleme sayfası `dev/preview.html` adresidir. Örnek: `npx vite --config vite.preview.config.ts`, sonra `/dev/preview.html?screen=login&state=error`. Bu sayfa arşive girmez.
+
+### Yeniden giriş
+
+Hassas işten önce kişi parolasını yeniden girer. Bu, proje sahibinin 2 Aralık 2026 Çarşamba günkü kararıdır.
+
+1. Uygulama sunucuya `kc_action` ve `prompt=login` ile gelir.
+2. Sunucu kullanıcısı belli giriş formunu gösterir.
+3. Ekran `kc_action` değerinden işin adını yazar. Örneğin `UPDATE_PASSWORD` için "Parolanızı değiştirmek için parolanızı yeniden girin." yazar.
+4. İşin adı bilinmezse ekran genel metni yazar.
+
+Ekran adımı atlatan bir bağlantı göstermez. Adımı zorunlu kılan sunucudur. Ekran bu kuralı tek başına sağlamaz.
+
+### Deneme sayfası
+
+"Hesap açın" bağlantısı `IDPASS_TRIAL_URL` tema değişkenine gider. Değişken boşsa bağlantı realm kayıt sayfasına gider. Kayıt kapalıysa bağlantı görünmez.

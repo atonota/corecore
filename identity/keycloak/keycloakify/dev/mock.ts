@@ -4,6 +4,8 @@ import type { KcContext } from "../src/login/KcContext";
 
 const { getKcContextMock } = createGetKcContextMock({
     kcContextExtension: { themeName: "atonota", properties: { IDPASS_TRIAL_URL: "" } },
+    // Same values as the platform realm (realm/platform-realm.json).
+    overrides: { realm: { registrationEmailAsUsername: true, internationalizationEnabled: true } },
     kcContextExtensionPerPage: {}
 });
 

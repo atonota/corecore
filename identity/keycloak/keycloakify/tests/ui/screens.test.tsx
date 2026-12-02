@@ -301,7 +301,7 @@ describe("Ekran 6: Yeniden giriş (hassas iş kuralı, 2 Aralık 2026)", () => {
         fireEvent.submit(form());
         expectFieldError("Parola", "Parola alanı boş. Parolanızı yazın.");
         expect(submitButton().getAttribute("aria-busy")).not.toBe("true");
-        // No link skips the step. Only "Vazgeçin" leaves, back to the account page.
+        // No link skips the step. Only the cancel button leaves, back to the account page.
         expect(screen.queryByRole("link", { name: /Hesap açın|atla|skip/i })).toBeNull();
         expect(screen.getByRole("button", { name: "Vazgeçin" })).toBeTruthy();
         expectNoInfraTrace();
