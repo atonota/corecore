@@ -584,45 +584,45 @@ class TestAiToolLayer(SurfaceMatrixTestCase):
 		for user, owners in EXPECTED_VISIBLE.items():
 			with self.subTest(user=user):
 				client, token = self.agent(user)
-				result = self.call_tool(
+				tool_result = self.call_tool(
 					client,
 					token,
 					"plt_list_documents",
 					{"doctype": DOCTYPE, "fields": ["name"], "limit": 100},
 				)
-				self.assertFalse(result.get("isError"), result)
-				names = {row["name"] for row in result["structuredContent"]["documents"]}
+				self.assertFalse(tool_result.get("isError"), tool_result)
+				names = {row["name"] for row in tool_result["structuredContent"]["documents"]}
 				self.assertEqual(names, self.names_of(owners))
 
 	def test_record_tool_refuses_a_record_outside_the_rule(self):
 		client, token = self.agent(EMPLOYEE_1)
 
-		result = self.call_tool(
+		tool_result = self.call_tool(
 			client, token, "plt_get_document", {"doctype": DOCTYPE, "name": self.records[MANAGER_1]}
 		)
 
-		self.assertTrue(result.get("isError"), result)
-		self.assertNotIn(SALARY_TEXT, json.dumps(result))
+		self.assertTrue(tool_result.get("isError"), tool_result)
+		self.assertNotIn(SALARY_TEXT, json.dumps(tool_result))
 
 	def test_record_tool_leaves_out_the_level_1_field(self):
 		client, token = self.agent(EMPLOYEE_1)
 
-		result = self.call_tool(
+		tool_result = self.call_tool(
 			client, token, "plt_get_document", {"doctype": DOCTYPE, "name": self.records[EMPLOYEE_1]}
 		)
 
-		self.assertFalse(result.get("isError"), result)
-		self.assertNotIn(SALARY_TEXT, json.dumps(result))
+		self.assertFalse(tool_result.get("isError"), tool_result)
+		self.assertNotIn(SALARY_TEXT, json.dumps(tool_result))
 
 	def test_list_tool_refuses_the_level_1_field(self):
 		client, token = self.agent(EMPLOYEE_1)
 
-		result = self.call_tool(
+		tool_result = self.call_tool(
 			client,
 			token,
 			"plt_list_documents",
 			{"doctype": DOCTYPE, "fields": ["name", "salary_amount"], "limit": 100},
 		)
 
-		self.assertTrue(result.get("isError"), result)
-		self.assertNotIn(SALARY_TEXT, json.dumps(result))
+		self.assertTrue(tool_result.get("isError"), tool_result)
+		self.assertNotIn(SALARY_TEXT, json.dumps(tool_result))
