@@ -839,8 +839,8 @@ def _without_titles(row: dict, fields: set[str], titles: set[str]) -> dict:
 	The row keeps its link and its other fields. No other record has these titles (`_history_names`).
 	"""
 	return {
-		field: REDACTED if field in fields and _is_title(value, titles) else value
-		for field, value in row.items()
+		field: REDACTED if field in fields and _is_title(field_value, titles) else field_value
+		for field, field_value in row.items()
 	}
 
 
