@@ -32,6 +32,8 @@ import time
 import frappe
 from frappe.utils import cint, cstr, now_datetime, time_diff_in_seconds
 
+from platform_core.shell.api import forget_user_bootstrap
+
 # System Settings validates hh:mm. Frappe's session parser expects hh:mm:ss.
 SYSTEM_SETTINGS_IDLE_TIMEOUT = "01:00"
 IDLE_TIMEOUT = f"{SYSTEM_SETTINGS_IDLE_TIMEOUT}:00"
@@ -119,6 +121,28 @@ def mark_activity(sid: str | None, user: str) -> None:
 	frappe.cache.set_value(_user_key(user), int(time.time()), expires_in_sec=IDLE_SECONDS)
 
 
+def forget_session(sid: str | None, user: str | None) -> None:
+	"""Deletes the server-side data a closed session leaves behind (O-73).
+
+	Removes the activity key of the session and the shell bootstrap cache of the user. The user activity
+	key stays: other sessions of the same user read it. Every sign-out path calls this function.
+
+	A cache failure is logged, not raised. Sign-out must still close the session, and the keys expire on
+	their own: the activity key after the idle limit, the bootstrap cache after 60 seconds.
+	"""
+	# Each delete has its own guard: a failing first delete still lets the second one run.
+	if sid and sid != "Guest":
+		try:
+			frappe.cache.delete_value(_session_key(sid))
+		except Exception:
+			frappe.log_error(title="Session activity key cleanup failed")
+	if user and user != "Guest":
+		try:
+			forget_user_bootstrap(user)
+		except Exception:
+			frappe.log_error(title="Session bootstrap cache cleanup failed")
+
+
 def _fresh_sign_in_key(user: str) -> str:
 	return f"{ACTIVITY_PREFIX}:fresh_sign_in:{user}"
 
@@ -144,6 +168,23 @@ def on_session_creation(login_manager=None) -> None:
 	"""`on_session_creation` hook (frappe/auth.py:246): a new session counts as activity."""
 	if not frappe.flags.identity_sign_in_pending:
 		mark_activity(frappe.session.sid, frappe.session.user)
+
+
+def on_logout(login_manager=None) -> None:
+	"""Clean up the current cookie session before Frappe switches it to Guest."""
+	# LoginManager also fires this hook when an admin signs out another user. The hook
+	# receives no target user, so only handle Frappe's native logout methods here.
+	request = getattr(frappe.local, "request", None)
+	if request is None:
+		return
+
+	# Frappe dispatches cmd before looking at the API path.
+	method = frappe.form_dict.get("cmd")
+	if not method:
+		match = METHOD_PATH.match(request.path or "")
+		method = match[1] if match else None
+	if method in ("logout", "web_logout", "frappe.handler.logout", "frappe.handler.web_logout"):
+		forget_session(frappe.session.sid, frappe.session.user)
 
 
 def is_background_request(request) -> bool:
@@ -208,29 +249,42 @@ def before_request() -> None:
 		return
 	sid, user = session.get("sid"), session.get("user")
 	# Important finding 1 in the merge review: check cookie sessions even with an Authorization header.
-	# Token identities (service and mobile) carry no cookie session and have no session id here.
-	if not sid or sid == "Guest" or not user or user == "Guest":
+	# Token identities (service and mobile) carry no session record: their sid is "Guest", or the user
+	# name for Frappe API keys (frappe/auth.py validate_auth_via_api_keys).
+	if not sid or sid == "Guest" or not user or user == "Guest" or sid == user:
 		return
-	if request.cookies.get("sid") != sid:
-		return
-	reason = None
+	# G-163 review: Frappe also takes the session id from the `sid` form field (frappe/sessions.py:228).
+	# Such a request is checked like a cookie request.
 	if _lifespan_reached():
-		reason = "Session lifetime"
-	elif _idle_limit_reached(sid):
-		reason = "Idle timeout"
-	if reason:
-		from frappe.auth import clear_cookies
-		from frappe.sessions import delete_session
+		end_session(sid, user, "Session lifetime")
+	if _idle_limit_reached(sid):
+		end_session(sid, user, "Idle timeout")
+	# G-163 item 3: background requests are checked too. A closed Keycloak session must not stay open here.
+	from platform_core.identity import keycloak_session
 
-		delete_session(sid, user=user, reason=reason)
-		if reason == "Session lifetime":
-			_demand_fresh_sign_in(user)
-		clear_cookies()
-		frappe.local.session = frappe._dict({"user": "Guest", "sid": "Guest", "data": frappe._dict()})
-		frappe.set_user("Guest")
-		raise frappe.SessionExpired
-	if not is_background_request(request):
+	background = is_background_request(request)
+	if not keycloak_session.ensure_active(sid, session.get("data") or {}, renew=not background):
+		end_session(sid, user, "Keycloak session ended")
+	if not background:
 		mark_activity(sid, user)
+
+
+def end_session(sid: str, user: str, reason: str) -> None:
+	"""Closes the cookie session and answers 401 `SessionExpired` (SZ-8)."""
+	from frappe.auth import clear_cookies
+	from frappe.sessions import delete_session
+
+	from platform_core.identity import keycloak_session
+
+	delete_session(sid, user=user, reason=reason)
+	if reason == "Session lifetime":
+		_demand_fresh_sign_in(user)
+	forget_session(sid, user)
+	keycloak_session.forget(sid)
+	clear_cookies()
+	frappe.local.session = frappe._dict({"user": "Guest", "sid": "Guest", "data": frappe._dict()})
+	frappe.set_user("Guest")
+	raise frappe.SessionExpired
 
 
 def check_fresh_authentication(user: str, claims: dict, record: dict) -> str:
@@ -243,7 +297,7 @@ def check_fresh_authentication(user: str, claims: dict, record: dict) -> str:
 	24 hours, or whose Keycloak sign-in is older than 24 hours, does not continue on activity alone (G-43).
 	"""
 	# Keycloak confirmed a sign-in made during this attempt: that is a fresh authentication.
-	if _fresh_for_attempt(claims, record):
+	if fresh_for_attempt(claims, record):
 		frappe.cache.delete_value(_fresh_sign_in_key(user))
 		return "ok"
 	# docs/sozlesmeler.md section 3: on the tenant site every user gets the employee durations.
@@ -265,7 +319,8 @@ def session_auth_time(claims: dict) -> dict:
 	return {AUTH_TIME_FIELD: int(auth_time)} if _valid_auth_time(auth_time) else {}
 
 
-def _fresh_for_attempt(claims: dict, record: dict) -> bool:
+def fresh_for_attempt(claims: dict, record: dict) -> bool:
+	"""Keycloak's `auth_time` is not older than the start of this sign-in attempt (with a small leeway)."""
 	auth_time = claims.get("auth_time")
 	started = record.get("started_at")
 	if type(auth_time) not in (int, float) or type(started) is not int:
