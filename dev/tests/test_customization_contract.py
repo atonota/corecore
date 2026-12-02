@@ -107,8 +107,8 @@ class LabelPatternTests(unittest.TestCase):
             "process.stdout.write(JSON.stringify(chars.filter((c) => re.test(c))));"
         )
         payload = json.dumps([self.pattern, STRIP_REMOVES])
-        result = subprocess.run(["node", "-e", script], input=payload, capture_output=True, text=True, check=True)
-        passed = [f"U+{ord(char):04X}" for char in json.loads(result.stdout)]
+        node_run = subprocess.run(["node", "-e", script], input=payload, capture_output=True, text=True, check=True)
+        passed = [f"U+{ord(char):04X}" for char in json.loads(node_run.stdout)]
         self.assertEqual(passed, [])
 
 
