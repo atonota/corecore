@@ -784,7 +784,7 @@ components:
 
     PurgeResult:
       type: object
-      required: [dry_run, older_than_days, proposal_days, batch_size, logs, logs_waiting, usage_logs, proposals, proposals_waiting]
+      required: [dry_run, older_than_days, proposal_days, batch_size, logs, logs_waiting, usage_logs, proposals, proposals_waiting, sessions]
       properties:
         dry_run: {type: boolean}
         older_than_days: {type: integer, description: Retention period of the PLT AI Action Log in days.}
@@ -808,6 +808,25 @@ components:
             reason: {type: string, description: "With `not_run`: `gateway_purge_unavailable` if the gateway offers no such function, or `gateway_purge_outdated` if its function does not take `names`. With `error`: the type of the error, never its text."}
         proposals: {type: integer, description: Number of PLT AI Action Proposal records this run deletes.}
         proposals_waiting: {type: integer, description: Number of PLT AI Action Proposal records past their period when the run started.}
+        sessions:
+          type: object
+          description: "Conversation digests this run clears (decision AJA-5650). Conversation content is never stored. The conversation metadata is the `session_id` digest of PLT AI Action Log and PLT AI Usage Log records. The digest is emptied after a fixed 90 days. The records stay until their own period is over. Records this run deletes are not counted here. A preview shows these numbers, and its digest covers the chosen names."
+          required: [session_days, logs, logs_waiting, logs_cleared, usage_logs]
+          properties:
+            session_days: {type: integer, description: "Days a conversation digest is kept. Fixed at 90. A caller cannot change it."}
+            logs: {type: integer, description: "Number of PLT AI Action Log records whose digest this run clears. At most 500, oldest first."}
+            logs_waiting: {type: integer, description: Number of PLT AI Action Log records with a digest past 90 days when the run started.}
+            logs_cleared: {type: integer, description: "Number of PLT AI Action Log digests this run cleared. Zero in the counting mode."}
+            usage_logs:
+              type: object
+              description: "The gateway clears its own usage records with its shared function `platform_core.model_gateway.api.clear_usage_sessions(*, dry_run, names)`. The counting call returns the names. The clear call gets exactly them back and clears all of them or none."
+              required: [status]
+              properties:
+                status: {type: string, enum: [ok, not_run, error]}
+                eligible: {type: integer, description: "With `ok`: number of usage records with a digest past 90 days that wait."}
+                to_clear: {type: integer, description: "With `ok`: number of usage digests this run clears, at most 500."}
+                cleared: {type: integer, description: "With `ok`: number of usage digests this run cleared. Zero in the counting mode."}
+                reason: {type: string, description: "With `not_run`: `gateway_clear_unavailable`. With `error`: the type of the error, never its text."}
 
     ApprovalRequired:
       type: object

@@ -97,6 +97,28 @@ class UsageSummaryTests(unittest.TestCase):
 		)
 		self.assertEqual(query.call_args.kwargs, {"ignore_permissions": False})
 
+	def test_team_and_user_consumption_are_read_separately(self):
+		"""G-87: the team total and each user's own total come back as separate readings."""
+		from platform_core.model_gateway import usage
+
+		rows = [
+			self.row("first", "shared", "USD", "1", input_tokens=10, output_tokens=4),
+			self.row("first", "shared", "USD", "2", input_tokens=20, output_tokens=6),
+			self.row("second", "shared", "USD", "0.5", input_tokens=5, output_tokens=1),
+		]
+		with patch.object(policy, "require_user"), patch.object(ledger, "_usage", return_value=rows):
+			summary = usage.summary()
+
+		def reading(total):
+			return (total["requests"], total["input_tokens"], total["output_tokens"], total["cost"])
+
+		self.assertEqual([reading(total) for total in summary["team"]], [(3, 35, 11, "3.5")])
+		self.assertNotIn("user", summary["team"][0])
+		self.assertEqual(
+			{total["user"]: reading(total) for total in summary["users"]},
+			{"first": (2, 30, 10, "3"), "second": (1, 5, 1, "0.5")},
+		)
+
 	def test_permission_aware_summary_query_preserves_record_filters_on_every_page(self):
 		with patch.object(ledger, "frappe") as framework, patch.object(ledger, "USAGE_PAGE_SIZE", 1):
 			framework.qb.get_query.return_value.run.side_effect = [[SimpleNamespace(name="a")], []]
@@ -159,6 +181,7 @@ class UsageSummaryTests(unittest.TestCase):
 				SimpleNamespace(name="model", cost_currency="USD"),
 				cost=None,
 				tokens=4,
+				session_id=conversation.session_id(),
 			)
 		self.assertEqual(stored[0]["session_id"], hashlib.sha256(b"synthetic-conversation").hexdigest())
 		self.assertNotIn("synthetic-conversation", repr(stored))

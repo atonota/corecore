@@ -7,7 +7,7 @@ Code written by this project
 - License: MIT. The text is in the LICENSE file next to this one.
 - Documents (Markdown files): CC BY 4.0. The text is in LICENSE-CONTENT.
 - Covers: Dockerfile, bin/, conf/, event-sink/, realm/ (except the password list below),
-  tests/, themes/atonota/ (except the templates and fonts below).
+  tests/, themes/identity/ (except the templates and fonts below).
 
 event-listener/
 - A modified copy of sashyo/keycloak-webhook-listener.
@@ -19,7 +19,7 @@ magic-link-fork/
 - License: Apache License, Version 2.0. Copyright 2025 Cloudflight GmbH.
   See magic-link-fork/LICENSE and magic-link-fork/NOTICE.
 
-themes/atonota/login/ templates
+themes/identity/login/ templates
 - Eight templates are modified copies of the Keycloak 26.8.2 keycloak.v2 login theme:
   template.ftl, login-config-totp.ftl, select-authenticator.ftl, login-verify-email.ftl,
   webauthn-register.ftl, login-page-expired.ftl, login-recovery-authn-code-config.ftl and
@@ -27,9 +27,9 @@ themes/atonota/login/ templates
 - Source: https://github.com/keycloak/keycloak (tag 26.8.2).
 - License: Apache License, Version 2.0. The text is the same as event-listener/LICENSE.
 - template.ftl names its source at its top. The changes in all eight templates are listed in
-  themes/atonota/README.md, section "Temel temadan kopyalanan şablonlar".
+  themes/identity/README.md, section "Temel temadan kopyalanan şablonlar".
 
-themes/atonota/*/resources/fonts/
+themes/identity/*/resources/fonts/
 - Outfit font. Copyright 2021 The Outfit Project Authors.
 - License: SIL Open Font License, Version 1.1. See OFL.txt next to the font files.
 
