@@ -119,7 +119,8 @@ def _flag_assign_targets(stmt: ast.stmt) -> list[ast.Attribute | ast.Subscript]:
 
 
 def _saved_flag_owner(snapshot_expr: ast.expr | None) -> str | None:
-    if isinstance(snapshot_expr, (ast.Attribute, ast.Subscript)) and _is_flags_ignore_permissions(snapshot_expr):
+    flag_read = isinstance(snapshot_expr, (ast.Attribute, ast.Subscript))
+    if flag_read and _is_flags_ignore_permissions(snapshot_expr):
         return _flag_owner_expr(snapshot_expr)
     if (
         isinstance(snapshot_expr, ast.Call)
@@ -139,8 +140,9 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
     for index, stmt in enumerate(try_node.finalbody):
         if not isinstance(stmt, (ast.Assign, ast.AnnAssign)) or not isinstance(stmt.value, ast.Name):
             continue
-        # Cleanup must reach the restore on every path.
-        if _may_leave(try_node.finalbody[:index]):
+        # Cleanup must reach the restore on every path. Any statement but another flag restore
+        # may raise or leave, so only flag restores may come first.
+        if not all(_is_flag_restore(earlier) for earlier in try_node.finalbody[:index]):
             continue
         name = stmt.value.id
         targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
@@ -167,57 +169,13 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
     return False
 
 
-def _raised_name(raise_stmt: ast.Raise) -> str | None:
-    raised = raise_stmt.exc.func if isinstance(raise_stmt.exc, ast.Call) else raise_stmt.exc
-    return raised.id if isinstance(raised, ast.Name) else None
-
-
-def _surely_catches(handlers: list[ast.ExceptHandler], raise_stmt: ast.Raise) -> bool:
-    raised = _raised_name(raise_stmt)
-    for except_clause in handlers:
-        if except_clause.type is None:
-            return True
-        caught = except_clause.type.elts if isinstance(except_clause.type, ast.Tuple) else [except_clause.type]
-        names = {kind.id for kind in caught if isinstance(kind, ast.Name)}
-        if "BaseException" in names or (raised is not None and raised in names):
-            return True
-    return False
-
-
-def _may_leave(
-    stmts: list[ast.stmt], in_loop: bool = False, catchers: tuple[list[ast.ExceptHandler], ...] = ()
-) -> bool:
-    """True when running `stmts` can leave the block before its end."""
-    for stmt in stmts:
-        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            continue
-        if isinstance(stmt, ast.Return):
-            return True
-        # A bare raise re-raises an unknown exception, so only a named raise can be surely caught.
-        if isinstance(stmt, ast.Raise) and (
-            stmt.exc is None or not any(_surely_catches(handlers, stmt) for handlers in catchers)
-        ):
-            return True
-        if isinstance(stmt, (ast.Break, ast.Continue)) and not in_loop:
-            return True
-        loop = isinstance(stmt, (ast.For, ast.AsyncFor, ast.While))
-        for field_name in ("body", "orelse", "finalbody"):
-            nested = getattr(stmt, field_name, None)
-            if not isinstance(nested, list):
-                continue
-            # Only plain except handlers catch the raises of their own try body.
-            inner_catchers = catchers
-            if field_name == "body" and isinstance(stmt, ast.Try) and stmt.handlers:
-                inner_catchers = (*catchers, stmt.handlers)
-            if _may_leave(nested, in_loop or (loop and field_name == "body"), inner_catchers):
-                return True
-        for except_clause in getattr(stmt, "handlers", []):
-            if _may_leave(except_clause.body, in_loop, catchers):
-                return True
-        if hasattr(ast, "Match") and isinstance(stmt, ast.Match):
-            if any(_may_leave(case.body, in_loop, catchers) for case in stmt.cases):
-                return True
-    return False
+def _is_flag_restore(stmt: ast.stmt) -> bool:
+    if not isinstance(stmt, (ast.Assign, ast.AnnAssign)):
+        return False
+    if not isinstance(stmt.value, (ast.Name, ast.Constant)):
+        return False
+    targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+    return all(_is_flags_ignore_permissions(target) for target in targets)
 
 
 def _contains(roots: list[ast.AST], target: ast.AST) -> bool:
@@ -354,7 +312,9 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                 in_handler = {name: owner for name, owner in saved.items() if name not in rebound}
                 for except_clause in stmt.handlers:
                     # "except ... as name" rebinds the name for its own block.
-                    in_clause = {name: owner for name, owner in in_handler.items() if name != except_clause.name}
+                    in_clause = {
+                        name: owner for name, owner in in_handler.items() if name != except_clause.name
+                    }
                     inspect_block(except_clause.body, protected, in_clause)
                 # The else block runs after the whole try body.
                 inspect_block(stmt.orelse, protected, after_body)
@@ -616,8 +576,12 @@ class DetectorTest(unittest.TestCase):
     def test_overwrite_in_a_branch_that_cannot_follow_the_enable_passes(self):
         enable = "doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
         branches = {
-            "other handler": f"    prepare()\nexcept ValueError:\n    {enable}except TypeError:\n    previous = None\n",
-            "else after handler": f"    prepare()\nexcept ValueError:\n    {enable}else:\n    previous = None\n",
+            "other handler": (
+                f"    prepare()\nexcept ValueError:\n    {enable}except TypeError:\n    previous = None\n"
+            ),
+            "else after handler": (
+                f"    prepare()\nexcept ValueError:\n    {enable}else:\n    previous = None\n"
+            ),
             "if and else": f"    if ready:\n        {enable}    else:\n        previous = None\n",
         }
         for branch, try_part in branches.items():
