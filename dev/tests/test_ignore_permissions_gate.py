@@ -18,6 +18,7 @@ Run without Frappe:
 from __future__ import annotations
 
 import ast
+import functools
 import importlib.util
 import io
 import re
@@ -170,17 +171,31 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
     return False
 
 
+@functools.cache
+def _owner_names(owner_expr: str) -> frozenset[str]:
+    owner_tree = ast.parse(owner_expr, mode="eval")
+    return frozenset(part.id for part in ast.walk(owner_tree) if isinstance(part, ast.Name))
+
+
 def _rebinds_owner(node: ast.AST, owner_expr: str) -> bool:
     """True when `node` binds a name or a part of `owner_expr`, such as doc in doc.flags."""
     bound = _bound_name(node)
     if bound is not None:
-        owner_tree = ast.parse(owner_expr, mode="eval")
-        owner_names = {part.id for part in ast.walk(owner_tree) if isinstance(part, ast.Name)}
-        return bound in owner_names
+        return bound in _owner_names(owner_expr)
     if isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.ctx, (ast.Store, ast.Del)):
         written = ast.unparse(node)
         return owner_expr == written or owner_expr.startswith((written + ".", written + "["))
     return False
+
+
+def _without_stale(saved: dict[str, str], roots: list[ast.AST]) -> dict[str, str]:
+    """The snapshots that `roots` leave valid: neither the snapshot nor its owner is rebound."""
+    changes = [node for root in roots for node in ast.walk(root)]
+    return {
+        name: owner
+        for name, owner in saved.items()
+        if not any(_bound_name(node) == name or _rebinds_owner(node, owner) for node in changes)
+    }
 
 
 def _is_flag_restore(stmt: ast.stmt) -> bool:
@@ -256,10 +271,6 @@ def _bound_name(node: ast.AST) -> str | None:
     return None
 
 
-def _stored_names(stmts: list[ast.AST]) -> set[str]:
-    return {name for stmt in stmts for node in ast.walk(stmt) if (name := _bound_name(node))}
-
-
 def _is_try_stmt(stmt: ast.stmt) -> bool:
     if isinstance(stmt, ast.Try):
         return True
@@ -324,19 +335,19 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                 protected = (*active_tries, stmt)
                 after_body = inspect_block(stmt.body, protected, saved)
                 # A handler may run after any part of the try body, so a name the body rebinds is no snapshot.
-                rebound = _stored_names(stmt.body)
-                in_handler = {name: owner for name, owner in saved.items() if name not in rebound}
+                in_handler = _without_stale(saved, stmt.body)
                 for except_clause in stmt.handlers:
                     # "except ... as name" rebinds the name for its own block.
                     in_clause = {
-                        name: owner for name, owner in in_handler.items() if name != except_clause.name
+                        name: owner
+                        for name, owner in in_handler.items()
+                        if except_clause.name not in {name, *_owner_names(owner)}
                     }
                     inspect_block(except_clause.body, protected, in_clause)
                 # The else block runs after the whole try body.
                 inspect_block(stmt.orelse, protected, after_body)
                 # Cleanup may run after any part of the body, a handler or the else block.
-                rebound |= _stored_names([*stmt.handlers, *stmt.orelse])
-                in_finally = {name: owner for name, owner in saved.items() if name not in rebound}
+                in_finally = _without_stale(saved, [*stmt.body, *stmt.handlers, *stmt.orelse])
                 inspect_block(stmt.finalbody, active_tries, in_finally)
             else:
                 for field_name in ("body", "orelse", "finalbody"):
@@ -348,8 +359,7 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                         inspect_block(case.body, active_tries, saved)
 
             if saved:
-                for name in _stored_names([stmt]):
-                    saved.pop(name, None)
+                saved = _without_stale(saved, [stmt])
             if isinstance(stmt, (ast.Assign, ast.AnnAssign)):
                 owner = _saved_flag_owner(stmt.value)
                 if owner is not None:
