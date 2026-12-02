@@ -2,7 +2,7 @@
 
 Every runbook in deploy/runbooks/ must have these sections, in this order:
 purpose, owner, prerequisites, steps, verification.
-- The owner section names a person by full name.
+- The owner section names a role, never a real person (release residue gate, K-03).
 - The steps section is a numbered list.
 - The verification section is not empty.
 - Every repository path written in backticks exists, so a runbook cannot point at a removed script.
@@ -25,7 +25,7 @@ REQUIRED = {
     "alerts.md": ("deploy/monitoring/prometheus/alerts.rules.json",),
 }
 SECTIONS = ("Amaç", "Görev sahibi", "Ön koşullar", "Adımlar", "Doğrulama")
-OWNERS = ("Hüseyin Cengiz", "Asistan Hüseyin")
+OWNERS = ("DevOps sorumlusu", "alan adı sorumlusu")
 PATH_PREFIXES = ("deploy/", "docs/", "dev/")
 
 
