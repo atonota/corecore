@@ -207,6 +207,37 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("baseline grew", output)
 
+    def test_renamed_file_keeps_its_baseline_against_base_ref(self):
+        # A moved file is not a new file. Its baseline entry moves with it (AJA-5435).
+        self.repo.write("apps/core/reader.py", TURKISH_COMMENT)
+        self.repo.baseline({"apps/core/reader.py": 1})
+        self.repo.commit()
+        self.repo.git("mv", "apps/core/reader.py", "apps/core/records.py")
+        self.repo.baseline({"apps/core/records.py": 1})
+        code, output = self.repo.run("--check", "--base-ref", "main")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("baseline grew", output)
+
+    def test_renamed_file_may_not_grow_against_base_ref(self):
+        self.repo.write("apps/core/reader.py", TURKISH_COMMENT + ENGLISH_COMMENT * 8)
+        self.repo.baseline({"apps/core/reader.py": 1})
+        self.repo.commit()
+        self.repo.git("mv", "apps/core/reader.py", "apps/core/records.py")
+        self.repo.write("apps/core/records.py", TURKISH_COMMENT + ENGLISH_COMMENT * 8 + "# Kaydı sil\n")
+        self.repo.baseline({"apps/core/records.py": 2})
+        code, output = self.repo.run("--check", "--base-ref", "main")
+        self.assertEqual(code, 1, output)
+        self.assertIn("baseline grew for apps/core/records.py (1 on main", output)
+
+    def test_renamed_file_comments_from_base_ref_are_noted_not_failed(self):
+        self.repo.write("apps/core/reader.py", TURKISH_COMMENT)
+        self.repo.baseline({})
+        self.repo.commit()
+        self.repo.git("mv", "apps/core/reader.py", "apps/core/records.py")
+        code, output = self.repo.run("--check", "--base-ref", "main")
+        self.assertEqual(code, 0, output)
+        self.assertIn("NOTE apps/core/records.py", output)
+
     def test_first_baseline_against_base_ref_without_one_passes(self):
         self.repo.write("apps/core/reader.py", ENGLISH_COMMENT)
         self.repo.commit()

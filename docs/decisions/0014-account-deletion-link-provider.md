@@ -25,7 +25,7 @@ Tema bunu tek başına yapamaz. Nedenleri şunlardır:
 
 ## Seçim
 
-Eklenti iki küçük Java sınıfıdır. Kaynak `backend/identity/keycloak/themes/atonota/account-provider/` klasöründedir.
+Eklenti iki küçük Java sınıfıdır. Kaynak `backend/identity/keycloak/themes/identity/account-provider/` klasöründedir.
 
 - `AccountDeletionLinkConsole`, Keycloak'ın `AccountConsole` sınıfını genişletir. Sayfayı Keycloak üretir. Sınıf yalnız iki şey yapar: hazır silme özelliğini kapatır ve müşteriye bağlantıyı ekler.
 - `AccountDeletionLinkConsoleFactory` eklentiyi `account-deletion-link` adıyla kaydeder.
@@ -41,7 +41,7 @@ Eklentiyi derlemek için bir JDK imajı gerekir: `eclipse-temurin:21-jdk`. İmaj
 
 - Eclipse Temurin, GPL-2.0 lisansını Classpath istisnasıyla taşır. İmaj yalnız derlemede kullanılır, ürüne girmez.
 - Keycloak Apache-2.0 lisanslıdır. Eklenti MIT lisanslı depo kodudur.
-- Derleme adımı tek bir betiktir: `themes/atonota/account-provider/build.sh`. Deneme `Dockerfile` dosyası bu betiği çağırır.
+- Derleme adımı tek bir betiktir: `themes/identity/account-provider/build.sh`. Deneme `Dockerfile` dosyası bu betiği çağırır.
 
 ## Riskler ve bakım
 
