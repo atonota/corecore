@@ -154,6 +154,14 @@ class PlanSetTest(unittest.TestCase):
 				self.assertIn("missing limits: cpu_time_per_day.", warnings[0])
 				self.assertEqual(self.plans.limit_warnings(), warnings)
 
+	def test_fake_get_value_returns_a_tuple_like_frappe(self):
+		# Frappe returns a tuple for a field list unless as_dict is set. A tuple has no field names.
+		self.fake.records["Site Plan"] = {"plan": {"max_storage_usage": 5120, "cpu_time_per_day": 3}}
+		fields = ["max_storage_usage", "cpu_time_per_day"]
+		self.assertEqual(self.fake.get_value("Site Plan", "plan", fields), (5120, 3))
+		row = self.fake.get_value("Site Plan", "plan", fields, as_dict=True)
+		self.assertEqual((row.max_storage_usage, row.cpu_time_per_day), (5120, 3))
+
 	def test_stored_plans_with_their_cpu_time_do_not_warn(self):
 		self.plans.sync_plans()
 		self.assertEqual(self.plans.sync_plans(), [])
