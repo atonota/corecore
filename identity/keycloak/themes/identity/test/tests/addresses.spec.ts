@@ -16,32 +16,49 @@ const digestFile = fileURLToPath(new URL('../../../../../../dev/white_label/name
 const digests = JSON.parse(readFileSync(digestFile, 'utf8')) as Digests;
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
-const parts = new Map<number, Set<string>>();
-for (const entry of digests.part) {
-  if (!parts.has(entry.length)) parts.set(entry.length, new Set());
-  parts.get(entry.length)!.add(entry.sha256);
+type Table = { parts: Map<number, Set<string>>; words: Set<string> };
+
+/** Builds the lookup table of a digest file. */
+function tableOf(source: Digests): Table {
+  const parts = new Map<number, Set<string>>();
+  for (const entry of source.part) {
+    if (!parts.has(entry.length)) parts.set(entry.length, new Set());
+    parts.get(entry.length)!.add(entry.sha256);
+  }
+  return { parts, words: new Set(source.word) };
 }
-const words = new Set(digests.word);
+
+const table = tableOf(digests);
 
 /** Returns the places in the text that match a digest. A place is an offset, never a name. */
-function bannedHits(text: string): string[] {
+function bannedHits(text: string, lookup: Table = table): string[] {
   const lowered = text.toLowerCase();
   const hits: string[] = [];
-  for (const [length, set] of parts) {
+  for (const [length, set] of lookup.parts) {
     for (let start = 0; start + length <= lowered.length; start += 1) {
       if (set.has(sha256(lowered.slice(start, start + length)))) hits.push(`part at ${start}, length ${length}`);
     }
   }
   for (const match of lowered.matchAll(/[a-z0-9]+/g)) {
-    if (words.has(sha256(match[0]))) hits.push(`word at ${match.index}, length ${match[0].length}`);
+    if (lookup.words.has(sha256(match[0]))) hits.push(`word at ${match.index}, length ${match[0].length}`);
   }
   return hits;
 }
 
-test('the address scanner finds a digest inside a longer word and as a whole word', () => {
+test('the digest file holds well-formed digests', () => {
   expect(digests.part.length).toBeGreaterThan(0);
   expect(digests.word.length).toBeGreaterThan(0);
   for (const value of [...digests.part.map((entry) => entry.sha256), ...digests.word]) expect(value).toMatch(/^[0-9a-f]{64}$/);
+});
+
+// The scanner runs on made-up names here. A scanner that returns nothing must fail this test.
+test('the address scanner finds a digest inside a longer word and as a whole word', () => {
+  const madeUp = tableOf({ part: [{ length: 6, sha256: sha256('zorvex') }], word: [sha256('quil')] });
+  expect(bannedHits('/resources/abc/common/xzorvexy/a.css', madeUp)).toEqual(['part at 23, length 6']);
+  expect(bannedHits('/resources/abc/quil/a.css', madeUp)).toEqual(['word at 15, length 4']);
+  // A word digest matches only a whole word, never a part of a longer word.
+  expect(bannedHits('/resources/abc/quilted/a.css', madeUp)).toEqual([]);
+  expect(bannedHits('/resources/abc/common/identity/a.css', madeUp)).toEqual([]);
 });
 
 // Screens that load the shared files: the sign-in page, the forms and the passkey page.
@@ -64,7 +81,7 @@ for (const name of ['sign-in', 'register', 'password-reset', 'passkey-register']
     await page.waitForLoadState('networkidle');
     const resources = [...addresses].filter((path) => path.startsWith('/resources/'));
     expect(resources.length, 'the page loads theme files').toBeGreaterThan(2);
-    expect(resources.some((path) => path.includes('/common/')), 'the page loads the shared files').toBe(true);
+    expect(resources.some((path) => /^\/resources\/[^/]+\/common\/identity\//.test(path)), 'the page loads the shared files from the neutral path').toBe(true);
     const hits = [...addresses].flatMap((path) => bannedHits(path).map((hit) => `${hit} in an address of ${path.length} characters`));
     expect(hits).toEqual([]);
     expect(failed, 'theme files that did not load').toEqual([]);
