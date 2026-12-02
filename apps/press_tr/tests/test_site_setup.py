@@ -101,8 +101,8 @@ class FakePress:
 
 	def get_doc(self, doctype, name):
 		site = self.site_class()
-		for field, value in self.site.items():
-			setattr(site, field, value)
+		for field, field_value in self.site.items():
+			setattr(site, field, field_value)
 		return site
 
 	def enqueue_doc(self, doctype, name, method, enqueue_after_commit=False, **kwargs):
@@ -153,7 +153,7 @@ class TestSiteActivationPatch(unittest.TestCase):
 		press, queue_setup_wizard = self.load()
 		queue_setup_wizard("tenant.example.test", "Active")
 		self.assertEqual(press.agent_calls, [], "The Agent call must wait for the commit")
-		self.assertTrue(all(item[3] for item in press.queue), "Jobs must run after the commit")
+		self.assertTrue(all(queued_job[3] for queued_job in press.queue), "Jobs must run after the commit")
 		press.commit()
 		self.assertEqual(len(press.agent_calls), 1)
 		self.assertEqual(press.agent_calls[0][:2], ("f1.example.test", "tenant.example.test"))
