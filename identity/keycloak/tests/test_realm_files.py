@@ -34,9 +34,9 @@ class RealmFileTest(unittest.TestCase):
         self.assertEqual(set(self.realm["supportedLocales"]), {"tr", "en"})
 
     def test_login_and_email_use_project_theme(self):
-        # Sözleşme 2. bölüm: giriş ve e-posta teması atonota adını taşır. Tema kimlik-tema işinden gelir.
-        self.assertEqual(self.realm["loginTheme"], "atonota")
-        self.assertEqual(self.realm["emailTheme"], "atonota")
+        # Sözleşme 2. bölüm: giriş ve e-posta teması identity adını taşır. Tema kimlik-tema işinden gelir.
+        self.assertEqual(self.realm["loginTheme"], "identity")
+        self.assertEqual(self.realm["emailTheme"], "identity")
 
     def test_clients_exist(self):
         self.assertTrue(CLIENTS <= set(self.clients), set(self.clients))

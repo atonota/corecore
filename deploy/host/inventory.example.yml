@@ -1,0 +1,18 @@
+{
+  "all": {
+    "children": {
+      "corecore_hosts": {
+        "hosts": {
+          "corecore-example": {
+            "ansible_host": "host.example.invalid",
+            "ansible_user": "example-user"
+          }
+        }
+      }
+    },
+    "vars": {
+      "host_ssh_ca_public_key": "",
+      "host_ssh_sources": []
+    }
+  }
+}

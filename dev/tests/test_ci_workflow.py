@@ -240,17 +240,17 @@ class WorkflowTests(unittest.TestCase):
         job = self.jobs["theme-tests"]
         text = yaml.safe_dump(job)
         self.assertNotIn("firefox", text.lower())
-        config = (ROOT / "identity/keycloak/themes/atonota/test/playwright.config.ts").read_text(encoding="utf-8")
+        config = (ROOT / "identity/keycloak/themes/identity/test/playwright.config.ts").read_text(encoding="utf-8")
         self.assertIn("'1366': { width: 1366, height: 768 }", config)
         self.assertIn("'320': { width: 320, height: 568 }", config)
         self.assertRegex(config, r"fullRun = new Set\(\[[^]]*'320'[^]]*'1366'[^]]*\]\)")
         self.assertIn("(['chromium', 'webkit'] as const)", config)
         for spec in ("layout", "accessibility", "focus"):
-            self.assertTrue((ROOT / f"identity/keycloak/themes/atonota/test/tests/{spec}.spec.ts").is_file())
+            self.assertTrue((ROOT / f"identity/keycloak/themes/identity/test/tests/{spec}.spec.ts").is_file())
         test_step = find_step(job, "Theme tests")
         self.assertNotIn("if", test_step)
         self.assertFalse(test_step.get("continue-on-error"))
-        lock = ROOT / "identity/keycloak/themes/atonota/test/package-lock.json"
+        lock = ROOT / "identity/keycloak/themes/identity/test/package-lock.json"
         self.assertTrue(lock.is_file(), "npm ci needs the lock file")
 
     def test_theme_gate_keeps_both_html_reports_in_separate_folders(self):
@@ -265,7 +265,7 @@ class WorkflowTests(unittest.TestCase):
         upload = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/upload-artifact@"))
         paths = upload["with"]["path"]
         for folder in (folder_a, folder_b):
-            self.assertIn(f"identity/keycloak/themes/atonota/test/{folder}/", paths)
+            self.assertIn(f"identity/keycloak/themes/identity/test/{folder}/", paths)
 
     def test_naming_gate_reads_the_target_baseline_from_the_target_commit(self):
         # A pull request must not grow the reviewed baseline (AJA-1721, B1). The target commit comes
