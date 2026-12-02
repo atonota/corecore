@@ -293,18 +293,19 @@ class CommandTest(unittest.TestCase):
 
     def refuse_same_file(self, directory, out, cwd=None):
         """Run the command with --out naming the data file in some way."""
-        data = Path(directory) / "lifecycle.json"
-        before = data.read_bytes()
+        lifecycle_file = Path(directory) / "lifecycle.json"
+        before = lifecycle_file.read_bytes()
         printed, errors = io.StringIO(), io.StringIO()
         with contextlib.ExitStack() as stack:
             if cwd is not None:
                 stack.enter_context(contextlib.chdir(cwd))
             stack.enter_context(contextlib.redirect_stdout(printed))
             stack.enter_context(contextlib.redirect_stderr(errors))
-            code = self.lifecycle.main(["--as-of", "2026-12-02", "--data", str(data), "--out", str(out)])
+            argv = ["--as-of", "2026-12-02", "--data", str(lifecycle_file), "--out", str(out)]
+            code = self.lifecycle.main(argv)
         self.assertEqual((code, printed.getvalue()), (1, ""))
         self.assertIn("--out", errors.getvalue())
-        self.assertEqual(data.read_bytes(), before)
+        self.assertEqual(lifecycle_file.read_bytes(), before)
 
     def data_directory(self):
         directory = tempfile.TemporaryDirectory()
