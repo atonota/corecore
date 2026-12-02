@@ -139,7 +139,9 @@ class StandardsAccuracyTests(unittest.TestCase):
             self.assertNotIn("PR'ı ProPR birleştirir", text, doc.name)
             self.assertNotIn("ProPR PR'ı birleştirir", text, doc.name)
             self.assertNotIn("ProPR bu PR'ı birleştirmez", text, doc.name)
-        self.assertIn("Bu depo ProPR'a bağlı değildir.", read(STANDARDS / "rule-change-process.md"))
+        process = read(STANDARDS / "rule-change-process.md")
+        self.assertIn("Bu depo ProPR incelemesini kullanır.", process)
+        self.assertIn("Committer PR'ı karar betiğinin yazdığı komutla birleştirir.", process)
 
     def test_propr_review_finishes_before_qa(self):
         text = read(TEMPLATE)
@@ -160,6 +162,7 @@ class StandardsAccuracyTests(unittest.TestCase):
             "- [ ] PR'a `/review` yorumu yazıldı ve ProPR incelemesi bitti.",
             text,
         )
+        self.assertIn("Geliştirici bir bulguyu düzeltmezse nedenini PR'a yazar.", text)
         self.assertNotIn("Bu depo ProPR'a bağlı değildir.", text)
 
     def test_project_record_does_not_hand_the_merge_to_propr(self):
