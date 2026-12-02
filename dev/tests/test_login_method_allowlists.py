@@ -164,6 +164,8 @@ EXPECTED = {
     # G-138 field help. A signed-in panel account reads the help of one field.
     "platform_core.api.help.get_field_help": PANEL,
     "platform_core.api.help.get_component_help": PANEL,
+    # G-138 page help (AJA-6323). A signed-in panel account reads the help of one route.
+    "platform_core.api.help.get_route_help": PANEL,
     # G-138 help coverage report. `frappe.only_for("System Manager")` guards it, so only an
     # administrator calls it. It stays off the Website User list.
     "platform_core.api.help.get_help_coverage": ADMIN,

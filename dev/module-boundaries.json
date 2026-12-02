@@ -60,6 +60,7 @@
       "platform_core.api.collection",
       "platform_core.api.help",
       "platform_core.api.help.get_component_help",
+      "platform_core.api.help.get_route_help",
       "platform_core.api.tour",
       "platform_core.shell.http"
     ],

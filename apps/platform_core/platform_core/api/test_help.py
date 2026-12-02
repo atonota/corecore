@@ -12,7 +12,9 @@ from platform_core.tests.shell_http_fixture import DOCTYPE, ShellHTTPFixture
 FIELD_HELP = "/api/method/platform_core.api.help.get_field_help"
 COVERAGE = "/api/method/platform_core.api.help.get_help_coverage"
 COMPONENT_HELP = "/api/method/platform_core.api.help.get_component_help"
+ROUTE_HELP = "/api/method/platform_core.api.help.get_route_help"
 COMPONENT_ID = "test-private-component"
+PRIVATE_ROUTE = "/app/test-private-route/:name"
 PRIVATE_HELP = "Tenant help for the private note."
 
 
@@ -56,6 +58,19 @@ class TestHelpHTTP(ShellHTTPFixture):
 				"support_url": "/test-support",
 			}
 		).insert()
+		frappe.get_doc(
+			{
+				"doctype": "PLT Help Topic",
+				"title": "Private page",
+				"layer": "Tenant",
+				"target_type": "Route",
+				"route_pattern": PRIVATE_ROUTE,
+				"status": "Published",
+				"target_roles": [{"role": "Shell Test Desk"}],
+				"content": PRIVATE_HELP,
+				"doc_url": "https://docs.example.test/private-page",
+			}
+		).insert()
 		frappe.db.commit()
 
 	@classmethod
@@ -63,6 +78,7 @@ class TestHelpHTTP(ShellHTTPFixture):
 		frappe.set_user("Administrator")
 		frappe.db.delete("PLT Help Topic", {"document_type": DOCTYPE})
 		frappe.db.delete("PLT Help Topic", {"component_id": COMPONENT_ID})
+		frappe.db.delete("PLT Help Topic", {"route_pattern": PRIVATE_ROUTE})
 		frappe.db.commit()
 		super().tearDownClass()
 
@@ -140,6 +156,26 @@ class TestHelpHTTP(ShellHTTPFixture):
 		self.assertNotIn(PRIVATE_HELP, body.decode())
 		# A request cannot select a different tenant or impersonate another user.
 		for parameter in ("tenant", "site", "user"):
+			status, _headers, body = self.request(path + "&" + parameter + "=other", self.reader_sid)
+			self.assertEqual(status, 417)
+			self.assertNotIn(PRIVATE_HELP, body.decode())
+
+	def test_get_route_help_guest_denied(self):
+		status, _headers, _body = self.request(ROUTE_HELP + "?" + urlencode({"route": "/app/todo"}))
+		self.assertEqual(status, 403)
+
+	def test_get_route_help_foreign_data_denied(self):
+		path = ROUTE_HELP + "?" + urlencode({"route": "/app/test-private-route/R-1"})
+		status, _headers, body = self.request(path, self.desk_sid)
+		self.assertEqual(status, 200)
+		self.assertEqual(json.loads(body)["message"]["doc_url"], "https://docs.example.test/private-page")
+		# A reader without the topic's role gets the generic answer, not the private page help.
+		status, _headers, body = self.request(path, self.reader_sid)
+		self.assertEqual(status, 200)
+		self.assertEqual(json.loads(body)["message"]["source"], "none")
+		self.assertNotIn(PRIVATE_HELP, body.decode())
+		# A request cannot select a different tenant, user or support link.
+		for parameter in ("tenant", "site", "user", "support_url"):
 			status, _headers, body = self.request(path + "&" + parameter + "=other", self.reader_sid)
 			self.assertEqual(status, 417)
 			self.assertNotIn(PRIVATE_HELP, body.decode())

@@ -16,6 +16,7 @@ COMPONENT = "Component"
 ROUTE = "Route"
 LAYERS = ((TENANT, "tenant"), (APP, "app"))
 NO_HELP_MESSAGE = "No help is available for this field."
+NO_PAGE_HELP_MESSAGE = "No help is available for this page."
 REQUEST_HELP = "request_help"
 HELP_URL_FIELDS = ("tour_url", "doc_url", "support_url")
 
@@ -86,6 +87,19 @@ def _rank(topic: Mapping, language: str, version: str | None, roles: set[str]) -
 	return (language_rank, 1 if topic_version else 0, str(topic.get("modified") or ""))
 
 
+def safe_support_url(link) -> str | None:
+	"""The tenant's general support link (F8). Blank or unsafe values give no link."""
+	return link.strip() if isinstance(link, str) and link.strip() and is_safe_help_url(link) else None
+
+
+def _no_help(message: str, support_url) -> dict:
+	"""Generic answer without a help topic. Only the tenant support link may be filled."""
+	return {
+		**_answer("none", message=message, actions=(REQUEST_HELP,)),
+		"support_url": safe_support_url(support_url),
+	}
+
+
 def _answer(source: str, *, topic: Mapping | None = None, content=None, message=None, actions=()) -> dict:
 	return {
 		"source": source,
@@ -111,8 +125,12 @@ def resolve_field_help(
 	language: str,
 	version: str | None,
 	roles: Iterable[str],
+	support_url: str | None = None,
 ) -> dict:
-	"""Pick the help of one field. `readable` is the user's read permission on the field."""
+	"""Pick the help of one field. `readable` is the user's read permission on the field.
+
+	`support_url` is the tenant's general support link. It is used only without a help topic.
+	"""
 	if not readable:
 		return _answer("unavailable")
 	role_set = set(roles)
@@ -128,8 +146,11 @@ def resolve_field_help(
 			best = max(ranked[layer], key=lambda item: item[0])[1]
 			return _answer(source, topic=best, content=best.get("content"))
 	if _text(description):
-		return _answer("description", content=description.strip())
-	return _answer("none", message=NO_HELP_MESSAGE, actions=(REQUEST_HELP,))
+		return {
+			**_answer("description", content=description.strip()),
+			"support_url": safe_support_url(support_url),
+		}
+	return _no_help(NO_HELP_MESSAGE, support_url)
 
 
 def resolve_component_help(
@@ -159,6 +180,65 @@ def resolve_component_help(
 			best = max(ranked[layer], key=lambda item: item[0])[1]
 			return {"component_id": component_id, **_answer(source, topic=best, content=best.get("content"))}
 	return None
+
+
+def _route_segments(route: str) -> list[str]:
+	path = route.split("?", 1)[0].split("#", 1)[0].strip()
+	return [part for part in path.split("/") if part]
+
+
+def _is_placeholder(segment: str) -> bool:
+	return segment == "*" or (segment.startswith(":") and len(segment) > 1)
+
+
+def route_matches(pattern: str, route: str) -> bool:
+	"""Match a route to a pattern. `*` and `:name` match exactly one path segment.
+
+	Trailing slashes, the query string and the fragment of the route are ignored.
+	"""
+	if not _text(pattern) or not _text(route):
+		return False
+	expected, actual = _route_segments(pattern), _route_segments(route)
+	return len(expected) == len(actual) and all(
+		_is_placeholder(want) or want == got for want, got in zip(expected, actual, strict=True)
+	)
+
+
+def resolve_route_help(
+	*,
+	route: str,
+	topics: Iterable[Mapping],
+	language: str,
+	versions: Mapping[str, str | None],
+	roles: Iterable[str],
+	support_url: str | None = None,
+) -> dict:
+	"""Pick the page help of one route (F9). Without a topic, return the generic answer (F8).
+
+	Order: tenant before application, then the pattern with more literal segments, then
+	the field-help language, version and recency ranking.
+	"""
+	role_set = set(roles)
+	ranked: dict[str, list] = {layer: [] for layer, _source in LAYERS}
+	for topic in topics:
+		pattern = topic.get("route_pattern") or ""
+		if (
+			topic.get("status") != PUBLISHED
+			or topic.get("target_type") != ROUTE
+			or topic.get("layer") not in ranked
+			or not route_matches(pattern, route)
+		):
+			continue
+		rank = _rank(topic, language or "", versions.get(topic.get("app")), role_set)
+		if rank is not None:
+			literal = sum(not _is_placeholder(part) for part in _route_segments(pattern))
+			ranked[topic["layer"]].append(((literal, *rank), topic))
+	for layer, source in LAYERS:
+		if ranked[layer]:
+			best = max(ranked[layer], key=lambda candidate: candidate[0])[1]
+			answer = _answer(source, topic=best, content=best.get("content"))
+			return {"route": route, "route_pattern": best.get("route_pattern"), **answer}
+	return {"route": route, "route_pattern": None, **_no_help(NO_PAGE_HELP_MESSAGE, support_url)}
 
 
 def target_errors(topic: Mapping, *, field_exists: bool = False, field_is_custom: bool = False) -> list[str]:
