@@ -1289,6 +1289,10 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				self.delete_account(issuer, subject)
 		version.reload()
 		self.assertEqual(json.loads(version.data)["changed"], changes)
+		# The deletion record keeps only a digest of the shared title, never the title itself.
+		deletion = "Platform Identity Deletion"
+		self.assertTrue(frappe.db.exists(deletion, {"shared_titles": ("is", "set")}))
+		self.assertFalse(frappe.db.exists(deletion, {"shared_titles": ("like", "%Synthetic%")}))
 
 	def test_account_deletion_skips_a_malformed_history_of_an_unrelated_record(self):
 		# AJA-6071 finding 3: another employee's broken history names the person only in a note.

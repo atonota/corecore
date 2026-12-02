@@ -23,6 +23,8 @@ The caller renames the user afterwards; Frappe then rewrites every Link, `owner`
 (frappe/core/doctype/user/user.py:732).
 """
 
+import hashlib
+import hmac
 import json
 import re
 from collections.abc import Callable, Iterable, Iterator
@@ -45,6 +47,9 @@ TEXT_TYPES = frozenset(
 EMPTY_TYPES = frozenset(("Date", "Datetime", "Time", "Attach", "Attach Image", "Phone", "Int", "Float"))
 ATTACH_TYPES = frozenset(("Attach", "Attach Image"))
 NUMBER_TYPES = frozenset(("Int", "Float", "Currency", "Percent", "Check", "Rating", "Duration"))
+# The deletion record keeps the keyed digests of titles that the person shared with another record.
+DELETION = "Platform Identity Deletion"
+KEY_SETTING = "kimlik_deletion_hmac_key"
 
 
 def _rows(
@@ -104,18 +109,22 @@ def scrub_after_rename(user: str, anon: str) -> None:
 			frappe.db.set_value("Comment", row.name, "content", content, update_modified=False)
 
 
-def anonymize(user: str, anon: str) -> None:
+def anonymize(user: str, anon: str, deletion: str | None = None) -> None:
+	"""`deletion` names the deletion record. It keeps the digests of the person's shared titles."""
 	full_name = frappe.db.get_value("User", user, "full_name") or ""
 	owned = _ownership(user)
+	shared: set[str] = set()
 	for ref in frappe.get_hooks("user_data_fields"):
 		doctype = ref.get("doctype")
 		if not doctype or doctype in HANDLED_BY_OWNERSHIP or not frappe.db.exists("DocType", doctype):
 			continue
 		if ref.get("redact_fields"):
-			_redact_fields(ref, user, anon, owned)
+			_redact_fields(ref, user, anon, owned, shared)
 		else:
 			_replace_in_bound_rows(ref, user, anon, full_name)
 	_extra_records(user, anon, full_name, owned)
+	if deletion and shared:
+		_remember_shared_titles(deletion, shared)
 
 
 def _ownership(user: str) -> frappe._dict:
@@ -210,7 +219,10 @@ def _value_for(df, anon: str):
 	return REDACTED
 
 
-def _redact_fields(ref: dict, user: str, anon: str, owned: frappe._dict) -> None:
+def _redact_fields(
+	ref: dict, user: str, anon: str, owned: frappe._dict, shared: set[str] | None = None
+) -> None:
+	"""`shared` collects the digests of titles that a bound record shares with another record."""
 	doctype = ref["doctype"]
 	meta = frappe.get_meta(doctype)
 	clear_fields = set(ref.get("clear_fields") or ())
@@ -255,7 +267,7 @@ def _redact_fields(ref: dict, user: str, anon: str, owned: frappe._dict) -> None
 		if not current:
 			continue
 		# Read before the record and its history lose the title.
-		person = _history_names(doctype, name, meta) if name_copies else set()
+		person = _history_names(doctype, name, meta, shared) if name_copies else set()
 		frappe.db.set_value(doctype, name, values, update_modified=False)
 		_redact_version_fields(doctype, name, redacted_fields, child_fields)
 		_redact_child_rows(doctype, name, child_tables)
@@ -370,14 +382,16 @@ def _redact_child_rows(doctype: str, name: str, tables: dict[str, tuple[str, dic
 			_write_rows(child_doctype, list(page), values)
 
 
-def _history_names(doctype: str, name: str, meta) -> set[str]:
+def _history_names(doctype: str, name: str, meta, shared: set[str] | None = None) -> set[str]:
 	"""Values that name this record, and no other record, as a link in histories.
 
 	Frappe writes the record name, or the title when links show titles (Version.get_diff). The set holds
 	the record name, the current title and the earlier titles from the record's own history. The option
 	that shows titles in links can be off now and have been on earlier, so it is not read here. A value
 	that another record has as name or title, now or earlier, is left out: in a history it does not tell
-	the two records apart, and the other record keeps its history.
+	the two records apart, and the other record keeps its history. Its digest goes into `shared`. The
+	deletion removes the title from this record and its history, so a later deletion of the other record
+	reads the digest instead (AJA-6071).
 	"""
 	title_field = meta.get_title_field()
 	if title_field == "name":
@@ -392,17 +406,46 @@ def _history_names(doctype: str, name: str, meta) -> set[str]:
 		for change in changes if isinstance(changes, list) else ():
 			if isinstance(change, list) and len(change) == 3 and change[0] == title_field:
 				names.extend(change[1:])
-	return {
-		known
-		for known in names
-		if isinstance(known, str) and known and not _title_of_another(doctype, name, title_field, known)
-	}
+	own = set()
+	for known in dict.fromkeys(names):
+		if not isinstance(known, str) or not known:
+			continue
+		if not _title_of_another(doctype, name, title_field, known):
+			own.add(known)
+		elif shared is not None and (digest := _title_digest(doctype, known)):
+			shared.add(digest)
+	return own
+
+
+def _title_digest(doctype: str, title: str) -> str | None:
+	"""Keyed digest of a title. The deletion record keeps it instead of the title itself."""
+	key = frappe.conf.get(KEY_SETTING)
+	if not key:
+		return None
+	return hmac.new(str(key).encode(), f"{doctype}\n{title}".encode(), hashlib.sha256).hexdigest()
+
+
+def _shared_by_a_deleted_record(doctype: str, title: str) -> bool:
+	"""Tells whether an earlier deletion found `title` shared. That record has lost the title since."""
+	digest = _title_digest(doctype, title)
+	return bool(digest) and bool(frappe.db.exists(DELETION, {"shared_titles": ("like", f"%{digest}%")}))
+
+
+def _remember_shared_titles(deletion: str, digests: set[str]) -> None:
+	known = frappe.db.get_value(DELETION, deletion, "shared_titles") or ""
+	merged = "\n".join(sorted({*known.split(), *digests}))
+	frappe.db.set_value(DELETION, deletion, "shared_titles", merged, update_modified=False)
 
 
 def _title_of_another(doctype: str, name: str, title_field: str, title: str) -> bool:
-	"""Tells whether another record of `doctype` has `title` as title or name, or shows it in its own history."""
-	if frappe.db.exists(doctype, {title_field: title, "name": ("!=", name)}) or (
-		title != name and frappe.db.exists(doctype, title)
+	"""Tells whether another record of `doctype` has `title` as title or name, or shows it in its own history.
+
+	A deleted record that shared the title counts too: its deletion kept the title's digest.
+	"""
+	if (
+		frappe.db.exists(doctype, {title_field: title, "name": ("!=", name)})
+		or (title != name and frappe.db.exists(doctype, title))
+		or _shared_by_a_deleted_record(doctype, title)
 	):
 		return True
 	return any(
@@ -427,7 +470,7 @@ def _redact_name_copies(
 		earlier = {
 			row.docname
 			for alias in sorted(person)
-			for row, history in _histories_mentioning((doctype,), alias)
+			for row, history in _histories_mentioning((doctype,), alias, strict=alias == name)
 			if _changes_link(history.get("changed"), link_field, alias)
 		}
 		_redact_link_history(
@@ -462,7 +505,7 @@ def _redact_child_name_copies(
 					parent_tables.append(row["parentfield"])
 	# A row in `added` or `removed` shows the record name itself, so the name counts here in any case.
 	for alias in sorted({name, *person}):
-		for row, history in _histories_mentioning(tuple(tables), alias):
+		for row, history in _histories_mentioning(tuple(tables), alias, strict=alias == name):
 			if _rows_linked_in_history(history, set(tables[row.ref_doctype]), link_field, alias):
 				rows.setdefault((row.ref_doctype, row.docname), set())
 	for parenttype in sorted({parenttype for parenttype, _parent in rows}):
@@ -495,11 +538,16 @@ def _escape_like(text: str) -> str:
 	return re.sub(r"([\\%_])", r"\\\1", text)
 
 
-def _histories_mentioning(doctypes: Iterable[str], name: str) -> Iterator[tuple[frappe._dict, dict]]:
+def _histories_mentioning(
+	doctypes: Iterable[str], name: str, strict: bool = False
+) -> Iterator[tuple[frappe._dict, dict]]:
 	"""Version entries of `doctypes` whose text holds `name`, with the parsed data.
 
 	The search reads the plain name and its two JSON forms: escaped to ASCII, and UTF-8 as Frappe stores
-	it. A malformed entry stops the deletion.
+	it. A malformed entry stops the deletion only when `strict` is set, that is when `name` is a record
+	name. A title can also stand in a note of an unrelated record, so a malformed entry found by a title
+	is skipped (AJA-6071). A record found by its link is read again in full, and there any malformed
+	entry stops the deletion.
 	"""
 	doctypes = tuple(doctypes)
 	if not doctypes:
@@ -519,6 +567,8 @@ def _histories_mentioning(doctypes: Iterable[str], name: str) -> Iterator[tuple[
 			except ValueError:
 				history = None
 			if not isinstance(history, dict):
+				if not strict:
+					continue
 				frappe.throw(
 					_(
 						"Repair Version record {0} before account deletion.", context="platform_core.identity"
@@ -656,8 +706,16 @@ def _without_person(
 	With both, the selected changes leave. With one, a selected change keeps the other side: it belongs
 	to another record. The link change itself always stays, so a later deletion can still read who held
 	the record. Its person's side is cleared when it is selected or holds one of the `titles`.
+
+	A copied name can change in a later entry than the link (AJA-6071). That entry shows no link change,
+	but its old side can still hold the person's title. A side of a selected change that holds one of
+	the `titles` is cleared in any entry. No other record has these titles (`_history_names`).
 	"""
-	if not (bound_before or bound):
+	if not (bound_before or bound) and not any(
+		change[0] in fields and change[0] != link_field and _is_title(side, titles)
+		for change in changes
+		for side in change[1:]
+	):
 		return changes
 	kept = []
 	for change in changes:
@@ -669,13 +727,17 @@ def _without_person(
 			continue
 		sides = [
 			REDACTED
-			if of_person
-			and (not is_link or link_field in fields or (isinstance(side, str) and side in titles))
+			if (of_person and (not is_link or link_field in fields or _is_title(side, titles)))
+			or (not is_link and _is_title(side, titles))
 			else side
 			for side, of_person in zip(change[1:], (bound_before, bound), strict=True)
 		]
 		kept.append([change[0], *sides] if sides != change[1:] else change)
 	return kept
+
+
+def _is_title(side, titles: set[str]) -> bool:
+	return isinstance(side, str) and side in titles
 
 
 def _redact_child_link_history(
@@ -714,12 +776,15 @@ def _redact_child_link_history(
 					).format(row.name)
 				)
 			if "row_changed" in cleaned:
+				# A row that does not link to the person can still hold the person's title (AJA-6071).
 				entries = [
 					[
 						*entry[:3],
-						_without_person(entry[3], link_field, fields, titles, *changed_rows[entry[2]]),
+						_without_person(
+							entry[3], link_field, fields, titles, *changed_rows.get(entry[2], (False, False))
+						),
 					]
-					if entry[0] in tables and entry[2] in changed_rows
+					if entry[0] in tables
 					else entry
 					for entry in cleaned["row_changed"]
 				]

@@ -26,6 +26,8 @@ Bu yüzden ne kaydın yaşam döngüsü ne de motor kullanılır. Kapsam yine Fr
 
 Yeni DocType “Platform Identity Deletion” silme kaydını tutar. Kayıt ham kimliği tutmaz. Kaydın adı `(iss, sub)` çiftinin HMAC-SHA256 özetidir. Anahtar `kimlik_deletion_hmac_key` site ayarıdır. Anahtar yoksa kimlik değiştiren uçlar 503 döner.
 
+Silme kaydı ortak adların özetini de tutar. Ortak ad, silinen kişinin başka bir kayıtla paylaştığı görünen addır. Kayıt adın kendisini tutmaz. Kayıt adın aynı anahtarla alınmış HMAC-SHA256 özetini tutar. Sonraki bir silme bu özeti okur ve adı yine ortak sayar (AJA-6071).
+
 `provision`, `set_enabled` ve `change_email` önce bu kaydı denetler. Silinmiş kimlik 410 alır. Giriş de aynı kaydı denetler ve 403 döner.
 
 ### İki adım
