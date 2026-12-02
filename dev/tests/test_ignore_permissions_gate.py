@@ -360,8 +360,12 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                     if isinstance(nested, list):
                         inspect_block(nested, active_tries, in_block)
                 if hasattr(ast, "Match") and isinstance(stmt, ast.Match):
+                    # A case whose guard fails has already bound its pattern names, so a later case
+                    # runs with every earlier pattern applied too.
+                    patterns: list[ast.AST] = []
                     for case in stmt.cases:
-                        inspect_block(case.body, active_tries, _without_stale(in_block, [case.pattern]))
+                        patterns.append(case.pattern)
+                        inspect_block(case.body, active_tries, _without_stale(in_block, patterns))
 
             if saved:
                 saved = _without_stale(saved, [stmt])
