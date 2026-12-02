@@ -14,6 +14,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import urllib.parse
 from pathlib import Path
 
@@ -43,7 +44,7 @@ REDIS = "redis:7.4-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb
 
 
 def template_entries():
-    root = BACKEND if (BACKEND / "dev/.env.example").is_file() else REPOSITORY / "backend"
+    root = BACKEND if (BACKEND / "dev/.env.example").is_file() else REPOSITORY
     for template in (
         root / "dev/.env.example",
         root / "identity/keycloak/.env.example",
@@ -496,7 +497,7 @@ def require_press_settings(environment):
         raise ValueError(
             "Press setup needs these settings: "
             + ", ".join(missing)
-            + ". Copy the missing keys from backend/identity/keycloak/.env.example into E2E_ENV_FILE."
+            + ". Copy the missing keys from identity/keycloak/.env.example into E2E_ENV_FILE."
         )
 
 
@@ -536,7 +537,7 @@ def require_tenant_login_settings(environment):
             "Tenant sign-in needs these settings: "
             + ", ".join(missing)
             + ". setup() derives the tenant URL from PANE_PORT. Copy the missing secret from"
-            " backend/identity/keycloak/.env.example into E2E_ENV_FILE."
+            " identity/keycloak/.env.example into E2E_ENV_FILE."
         )
 
 
@@ -605,23 +606,74 @@ def require_tenant_settings(environment):
         raise ValueError(
             "Tenant setup needs these settings: "
             + ", ".join(missing)
-            + ". Copy the missing keys from backend/identity/keycloak/.env.example into E2E_ENV_FILE."
+            + ". Copy the missing keys from identity/keycloak/.env.example into E2E_ENV_FILE."
         )
 
 
-def configure_tenant(compose, environment):
+# G-98, AJA-3609: the tenant reaches identity-sync and the Keycloak token endpoint through the
+# merge preview's HTTPS relay in the identity-sync container (e2e/preview/session_tls.py). The
+# service token request carries a secret, so product code refuses plain HTTP for it in every
+# environment (docs/decisions/0003-keycloak-extensions.md, the local stack service token section).
+STACK_IDENTITY_SYNC_URL = "https://identity-sync:9443"
+STACK_KEYCLOAK_INTERNAL_URL = "https://identity-sync:9444"
+SESSION_TLS = BACKEND / "e2e/preview/session-tls.sh"
+CONTAINER_ID = re.compile(r"[0-9a-f]{12,64}")
+# Exit 0 only when both relay ports already listen inside the identity-sync container.
+RELAY_PROBE = (
+    "import socket\n"
+    "for port in (9443, 9444):\n"
+    "    socket.create_connection(('127.0.0.1', port), timeout=2).close()\n"
+)
+ORGANIZATION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+
+
+def tenant_organization(compose, environment):
+    """The ID of the stack Keycloak's tenant organization. Creates it when it is missing.
+
+    The invitation endpoint sends this ID to identity-sync, and identity-sync accepts only the
+    organization bound to the calling tenant. The admin password travels on stdin only.
+    """
+    result = _seed_output(
+        run(
+            [*compose, "run", "--rm", "--no-deps", "-T", "identity-sync", "python", "-I", "-c",
+             REVIEW_SCRIPTS["keycloak"].read_text()],
+            environment,
+            input=json.dumps(
+                {
+                    "action": "organization",
+                    "keycloak_url": environment["KC_PUBLIC_URL"],
+                    "admin_username": environment["KC_BOOTSTRAP_ADMIN_USERNAME"],
+                    "admin_password": environment["KC_BOOTSTRAP_ADMIN_PASSWORD"],
+                    "organization": REVIEW_ORGANIZATION,
+                }
+            ),
+            text=True,
+            stdout=subprocess.PIPE,
+        )
+    )
+    return result.get("organization_id")
+
+
+def configure_tenant(compose, environment, organization_id):
     """Write the tenant's Keycloak settings (platform_core identity/README.md, site settings).
 
     Builds on the sign-in settings of `configure_tenant_login`, so the Vite browser origin stays,
-    and adds the realm and the service client that identity-sync calls the tenant with.
+    and adds the realm and the service client that identity-sync calls the tenant with. The
+    invitation settings are local stack values: the tenant organization and the HTTPS relay
+    addresses that `start_identity_relay` serves.
     """
     require_tenant_settings(environment)
+    if not isinstance(organization_id, str) or not ORGANIZATION_ID.fullmatch(organization_id):
+        raise ValueError("The tenant organization must have one valid Keycloak ID.")
     settings = {
         **tenant_login_settings(environment),
         "keycloak_realm": "platform",
         "keycloak_service_client_id": "site-tenant1-service",
         "keycloak_service_client_secret": environment["ATONOTA_SITE_TENANT1_SERVICE_SECRET"],
         "identity_brand_name": environment["IDENTITY_BRAND_NAME"],
+        "keycloak_organization_id": organization_id,
+        "keycloak_internal_url": STACK_KEYCLOAK_INTERNAL_URL,
+        "mobile_identity_sync_url": STACK_IDENTITY_SYNC_URL,
     }
     script = (BACKEND / "e2e/preview/configure-stack-tenant.py").read_text()
     run(
@@ -630,6 +682,39 @@ def configure_tenant(compose, environment):
         input=json.dumps(settings),
         text=True,
     )
+
+
+def _container_id(compose, environment, service):
+    container = run(
+        [*compose, "ps", "-q", service], environment, capture_output=True, text=True
+    ).stdout.strip()
+    if not CONTAINER_ID.fullmatch(container):
+        raise ValueError(f"The stack has no single running {service} container.")
+    return container
+
+
+def start_identity_relay(engine, compose, environment):
+    """Start the HTTPS relay that the tenant uses for identity-sync and the Keycloak token.
+
+    The relay and its one-day certificate come from the merge preview (session-tls.sh). The
+    script makes the tenant trust the certificate and keeps it in the sites volume, so a recreated
+    tenant trusts it too. The tenant builds its CA bundle at start, so tenant-web restarts here.
+    A relay that already listens is kept: its certificate is the one the tenant trusts.
+    """
+    probe = [*compose, "exec", "-T", "identity-sync", "python", "-c", RELAY_PROBE]
+    if run(probe, environment, check=False, capture_output=True).returncode == 0:
+        return
+    sync = _container_id(compose, environment, "identity-sync")
+    tenant = _container_id(compose, environment, "tenant-web")
+    context = engine[engine.index("--context") + 1]
+    with tempfile.TemporaryDirectory(prefix="fs-stack-tls-") as directory:
+        # The relay key stays in this directory only while the script copies it.
+        run(
+            ["bash", str(SESSION_TLS), context, sync, tenant, "6115", environment["KC_PORT"],
+             str(Path(directory) / "session-tls")],
+            environment,
+        )
+    run([*compose, "restart", "tenant-web"], environment)
 
 
 def stack_realm(realm, environment):
@@ -659,7 +744,7 @@ def require_realm_sync_settings(environment):
         raise ValueError(
             "Realm sync needs these settings: "
             + ", ".join(missing)
-            + ". Copy the missing keys from backend/identity/keycloak/.env.example into E2E_ENV_FILE."
+            + ". Copy the missing keys from identity/keycloak/.env.example into E2E_ENV_FILE."
         )
 
 
@@ -738,6 +823,7 @@ def up(engine, compose, environment):
         raise ValueError("The platform realm must have one valid internal ID.")
     environment["IDENTITY_SYNC_REALM_ID"] = realm_id
     run([*compose, "up", "-d", "--no-build", "--wait", "identity-sync"], environment)
+    organization_id = tenant_organization(compose, environment)
     run(
         [
             *compose,
@@ -757,7 +843,8 @@ def up(engine, compose, environment):
         [*compose, "up", "-d", "--no-build", "tenant-web", "tenant-socket", "web"],
         environment,
     )
-    configure_tenant(compose, environment)
+    start_identity_relay(engine, compose, environment)
+    configure_tenant(compose, environment, organization_id)
     run(
         [
             *compose,
@@ -1089,7 +1176,7 @@ def load_review_accounts(path=REVIEW_ACCOUNTS):
     if "password" in data:
         # AJA-1074: the repository is public. The password lives in the Git-ignored env file only.
         raise ValueError("review-accounts.json must not hold a password. Put it in E2E_REVIEW_PASSWORD"
-                         " in backend/e2e/.env.")
+                         " in e2e/.env.")
     if not isinstance(accounts, list) or not accounts:
         raise ValueError("review-accounts.json needs a list of accounts.")
     for account in accounts:
@@ -1126,10 +1213,10 @@ def check_reseller_links(links):
 
 
 def review_password(environment):
-    """The shared review password from E2E_REVIEW_PASSWORD (backend/e2e/.env, ignored by Git)."""
+    """The shared review password from E2E_REVIEW_PASSWORD (e2e/.env, ignored by Git)."""
     password = environment.get("E2E_REVIEW_PASSWORD", "")
     if len(password) < REVIEW_RELAXED_LENGTH:
-        raise ValueError(f"Set E2E_REVIEW_PASSWORD in backend/e2e/.env to at least {REVIEW_RELAXED_LENGTH}"
+        raise ValueError(f"Set E2E_REVIEW_PASSWORD in e2e/.env to at least {REVIEW_RELAXED_LENGTH}"
                          " characters, then run review-accounts again. No account was changed.")
     return password
 
@@ -1149,7 +1236,7 @@ def require_local_stack(environment):
 
 
 def review_accounts(compose, environment):
-    """Create or update the local review accounts (backend/e2e/review-accounts.json).
+    """Create or update the local review accounts (e2e/review-accounts.json).
 
     The shared password comes from E2E_REVIEW_PASSWORD in the Git-ignored env file.
 
@@ -1263,7 +1350,7 @@ ACTION_HELP = """actions:
   resources        show free disk and memory in the container VM
   seed-deletion    write the account deletion test fixture
   seed-preview     load the API and browser test data into a running stack
-  review-accounts  create the local review accounts (local stack only; see backend/e2e/README.md)
+  review-accounts  create the local review accounts (local stack only; see e2e/README.md)
 """
 
 
@@ -1323,7 +1410,7 @@ def main():
             require_local_stack(environment)
             assert_owner(engine, compose, environment)
             summary = review_accounts(compose, environment)
-            print("Review accounts ready. See backend/e2e/README.md.")
+            print("Review accounts ready. See e2e/README.md.")
             print(json.dumps(summary, indent=2))
         elif args.action == "seed-preview":
             assert_owner(engine, compose, environment)
