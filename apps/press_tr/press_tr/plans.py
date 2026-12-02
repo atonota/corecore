@@ -54,14 +54,13 @@ BACKUP_SCHEDULE = (
 TENANT_ROLES = ("Tenant Admin", "Tenant Admin Assistant", "Reseller Admin", "Reseller Admin Assistant")
 
 
-def _plan(name, title, price_usd, gigabytes, *, self_service=True, trial=False, outbound_email_daily=0):
-	return {
+def _plan(name, title, price_usd, gigabytes, *, self_service=True, trial=False, outbound_email_daily=None):
+	plan = {
 		"name": name,
 		"title": title,
 		"price_usd": price_usd,
 		"self_service": self_service,
 		"trial": trial,
-		QUOTA_FIELD: outbound_email_daily,
 		"limits": {
 			"max_database_usage": gigabytes * MIB_PER_GB,
 			"max_storage_usage": gigabytes * MIB_PER_GB,
@@ -72,15 +71,18 @@ def _plan(name, title, price_usd, gigabytes, *, self_service=True, trial=False, 
 		# Apps have no limit. Only the Enterprise plan may install a custom app.
 		"custom_apps": not self_service,
 	}
+	if outbound_email_daily is not None:
+		plan[QUOTA_FIELD] = outbound_email_daily
+	return plan
 
 
 PLANS = (
 	# The titles are Turkish product names. The dotless i is correct here.
-	_plan("press-tr-starter", "Başlangıç", 400, 5),  # noqa: RUF001
-	_plan("press-tr-growth", "Büyüme", 750, 10),
+	_plan("press-tr-starter", "Başlangıç", 400, 5, outbound_email_daily=500),  # noqa: RUF001
+	_plan("press-tr-growth", "Büyüme", 750, 10, outbound_email_daily=2000),
 	# No price is written. The panel shows a contact message for this plan.
 	_plan("press-tr-enterprise", "Kurumsal", None, 20, self_service=False),
-	_plan("press-tr-trial", "Deneme", 0, 1, trial=True),
+	_plan("press-tr-trial", "Deneme", 0, 1, trial=True, outbound_email_daily=0),
 )
 
 
@@ -148,10 +150,11 @@ def _site_plan(plan):
 		"is_trial_plan": int(plan["trial"]),
 		"private_benches": int(plan["custom_apps"]),
 		"enabled": 0,
-		QUOTA_FIELD: plan[QUOTA_FIELD],
 		# Press lists a plan only to the roles on it, so customers never see the Enterprise plan.
 		"roles": [{"role": role}],
 	}
+	if QUOTA_FIELD in plan:
+		values[QUOTA_FIELD] = plan[QUOTA_FIELD]
 	for field in LIMIT_FIELDS:
 		if plan["limits"][field] is not None:
 			values[field] = plan["limits"][field]
@@ -176,7 +179,7 @@ def sync_email_quota_fields():
 		}
 	)
 	for plan in PLANS:
-		if frappe.db.exists("Site Plan", plan["name"]):
+		if QUOTA_FIELD in plan and frappe.db.exists("Site Plan", plan["name"]):
 			frappe.db.set_value("Site Plan", plan["name"], QUOTA_FIELD, plan[QUOTA_FIELD])
 
 

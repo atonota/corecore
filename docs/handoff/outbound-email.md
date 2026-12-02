@@ -99,7 +99,7 @@ Kanıt dosyasına yalnız gizli olmayan sonuçlar girer. Alıcı adresleri ve me
 
 ## Açık maddeler
 
-1. Plan sayıları gelene kadar kiracı planlarının kotası sıfırdır.
+1. Başlangıç planının günlük kotası 500 e-postadır. Büyüme planının günlük kotası 2.000 e-postadır. Kurumsal planın kotası teklifte belirlenir.
 2. Otomatik DNS denetimi ayrı bir iştir.
 3. Press sitesinin adresi `https` ile başlamalıdır. Adres `host_name` ayarından gelir. Adres `http` ile başlarsa bağlantı taşıyan e-postalar gönderilmez.
 4. Press sürümü değişince konu listesi yeniden denetlenir. Liste `outbound_email/messages.py` dosyasındaki `PRESS_SUBJECTS` listesidir.
