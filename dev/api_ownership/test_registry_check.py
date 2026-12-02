@@ -249,6 +249,56 @@ class ApiOwnershipCheckTest(unittest.TestCase):
         self.registry([ENDPOINT])
         self.assertEqual(check(self.backend), [])
 
+    def test_import_inside_a_function_stays_in_that_function(self):
+        self.write(
+            "apps/demo/demo/api/local.py",
+            """
+            from .tools import whitelist
+
+            def helper():
+                from frappe import whitelist
+                return whitelist
+
+            @whitelist
+            def plain():
+                return "not an endpoint"
+            """,
+        )
+        self.registry([ENDPOINT])
+        self.assertEqual(check(self.backend), [])
+
+    def test_import_inside_a_class_counts_for_that_class(self):
+        self.write(
+            "apps/demo/demo/api/scoped.py",
+            """
+            from .tools import whitelist
+
+            class Api:
+                from frappe import whitelist
+
+                @whitelist()
+                def inside(self):
+                    return "endpoint"
+
+            @whitelist
+            def outside():
+                return "not an endpoint"
+            """,
+        )
+        self.registry([ENDPOINT])
+        errors = check(self.backend)
+        self.assertTrue(
+            any("demo.api.scoped.Api.inside is not in the API ownership registry" in e for e in errors),
+            errors,
+        )
+        self.assertFalse(any("demo.api.scoped.outside" in e for e in errors), errors)
+
+    def test_methods_that_are_not_text_fail_with_the_endpoint_name(self):
+        for methods in ([None], [1], ["POST", None]):
+            with self.subTest(methods=methods):
+                self.registry([{**ENDPOINT, "methods": methods}])
+                self.assert_fails("demo.api.begin: methods")
+
     def test_test_files_are_not_endpoints(self):
         self.write("apps/demo/demo/api/test_extra.py", SOURCE)
         self.registry([ENDPOINT])
