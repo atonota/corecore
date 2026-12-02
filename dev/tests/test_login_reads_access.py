@@ -106,11 +106,14 @@ class LoginReadsAccessTests(unittest.TestCase):
             with self.subTest(method=method):
                 self.assertIn(method, allowed)
 
+    def test_the_account_link_callback_is_on_the_list(self):
+        # The account link returns to the callback while the panel session is open (AJA-473).
+        self.assertIn("platform_core.api.auth.keycloak_callback", website_user_methods())
+
     def test_sign_in_and_service_endpoints_stay_off_the_list(self):
         allowed = website_user_methods()
         for method in (
             "platform_core.api.auth.start_login",
-            "platform_core.api.auth.keycloak_callback",
             "platform_core.api.auth.setup_keycloak_login",
             "platform_core.api.identity.provision",
         ):

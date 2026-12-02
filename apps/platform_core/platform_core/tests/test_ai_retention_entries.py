@@ -16,16 +16,20 @@ from platform_core.ai import retention
 from platform_core.ai.tests.base import DESK_USER, MANAGER, SECOND_MANAGER, USER_A, AiTestCase
 
 USAGE_LOG = "PLT AI Usage Log"
+ACTION_LOG = "PLT AI Action Log"
+# Conversation digests of the 90 day test. Their action log rows are cleaned up by digest.
+OLD_TALK, NEW_TALK = "c" * 64, "d" * 64
 # Names of the usage records this test made. Only these are cleaned up.
 MADE: list[str] = []
 
 
-def usage_record(days: int, result: str = "success") -> str:
+def usage_record(days: int, result: str = "success", session_id: str | None = None) -> str:
 	"""A settled usage record that was attempted `days` ago. The links point at made-up names."""
 	doc = frappe.get_doc(
 		{
 			"doctype": USAGE_LOG,
 			"attempted_at": add_days(now_datetime(), -days),
+			"session_id": session_id,
 			"user": "Administrator",
 			# The link columns hold UUIDs. These point at nothing.
 			"provider": str(uuid4()),
@@ -55,6 +59,8 @@ class TestRetentionEntries(AiTestCase):
 			frappe.db.delete(USAGE_LOG, {"name": ("in", MADE)})
 			MADE.clear()
 		frappe.db.delete("Deleted Document", {"deleted_doctype": USAGE_LOG})
+		frappe.db.delete(ACTION_LOG, {"session_id": ("in", [OLD_TALK, NEW_TALK])})
+		frappe.db.delete(ACTION_LOG, {"tool": "aja2500_session_test"})
 		frappe.db.commit()  # nosemgrep: frappe-request-commit -- test setup, the request reads on another connection
 
 	def need_gateway_with_names(self) -> None:
@@ -137,6 +143,49 @@ class TestRetentionEntries(AiTestCase):
 		self.assertTrue(outcome["executed"], "Retention was not executed after the second approval")
 		self.assertEqual(outcome["proposal"]["second_approver"], SECOND_MANAGER)
 		self.assert_only_the_old_one_went(young, old)
+
+	def action_log(self, days: int, session_id: str) -> str:
+		"""An action log row of a conversation, written `days` ago."""
+		doc = frappe.get_doc(
+			{"doctype": ACTION_LOG, "stage": "call", "tool": "aja2500_session_test", "session_id": session_id}
+		)
+		doc.db_insert()
+		frappe.db.set_value(
+			ACTION_LOG, doc.name, "creation", add_days(now_datetime(), -days), update_modified=False
+		)
+		return doc.name
+
+	def test_the_trail_cannot_find_a_conversation_past_90_days(self):
+		"""Decision AJA-5650: the digest goes after 90 days. The records stay until their 365 days."""
+		from platform_core.ai import audit_trail
+
+		self.need_gateway_with_names()
+		old_log, new_log = self.action_log(91, OLD_TALK), self.action_log(89, NEW_TALK)
+		old_use, new_use = usage_record(91, session_id=OLD_TALK), usage_record(89, session_id=NEW_TALK)
+		frappe.db.commit()  # nosemgrep: frappe-request-commit -- test setup, the request reads on another connection
+		frappe.set_user(MANAGER)
+
+		counted = retention.purge()
+		frappe.set_user(MANAGER)
+		before = audit_trail.conversation_trail(OLD_TALK)["events"]
+		frappe.set_user(MANAGER)
+		retention.purge(365, dry_run=False)
+		frappe.db.commit()  # nosemgrep: frappe-request-commit -- the bench command commits when it ends
+		frappe.set_user(MANAGER)
+		old_trail = audit_trail.conversation_trail(OLD_TALK)["events"]
+		new_trail = audit_trail.conversation_trail(NEW_TALK)["events"]
+		frappe.set_user("Administrator")
+
+		self.assertGreaterEqual(counted["sessions"]["logs"], 1)
+		self.assertGreaterEqual(counted["sessions"]["usage_logs"]["to_clear"], 1)
+		self.assertEqual({event["name"] for event in before}, {old_log, old_use})
+		self.assertEqual(old_trail, [])
+		self.assertEqual({event["name"] for event in new_trail}, {new_log, new_use})
+		# The rows stay. Only their digest is gone.
+		self.assertTrue(self.exists(old_use))
+		self.assertTrue(frappe.db.exists(ACTION_LOG, old_log))
+		self.assertFalse(frappe.db.get_value(ACTION_LOG, old_log, "session_id"))
+		self.assertFalse(frappe.db.get_value(USAGE_LOG, old_use, "session_id"))
 
 	def test_callers_without_the_role_delete_nothing(self):
 		young, old = self.records(deleted_by_gateway=False)

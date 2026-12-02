@@ -14,6 +14,14 @@
   code: ptr_keycloak_session
   doctype: PTR Keycloak Session
   definition_tr: Bu kayıt Press oturumunu Keycloak oturumuyla eşler.
+- term_tr: Press faturalama
+  code: press_billing
+  scope: press_tr module
+  definition_tr: Bu modül Press faturalamasına ait kayıtları tutar.
+- term_tr: Press döviz kuru
+  code: ptr_exchange_rate
+  doctype: PTR Exchange Rate
+  definition_tr: Bu kayıt günlük dolar ve Türk lirası kurunu saklar.
 - term_tr: Keycloak kuruluş kimliği
   code: custom_ptr_keycloak_org_id
   scope: Team Custom Field
@@ -22,3 +30,15 @@
   code: ansible_bridge
   scope: press_tr package
   definition_tr: Bu paket Press'in Ansible geri çağrısını yeni Ansible sürümüne bağlar.
+- term_tr: iyzico ödeme kaydı
+  code: ptr_iyzico_payment_record
+  doctype: PTR Iyzico Payment Record
+  definition_tr: Bu kayıt iyzico ile yapılan bir kart ödemesini tutar. Kaydın adı iyzico conversationId değeridir.
+- term_tr: iyzico bildirim kaydı
+  code: ptr_iyzico_webhook_log
+  doctype: PTR Iyzico Webhook Log
+  definition_tr: Bu kayıt imzalı bir iyzico bildirimini tutar. Aynı bildirim ikinci kez işlenmez.
+- term_tr: iyzico ödemesi
+  code: iyzico
+  scope: press_tr module
+  definition_tr: Bu modül iyzico ödeme formunu açar ve iyzico bildirimini bir kez işler.
