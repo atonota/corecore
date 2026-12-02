@@ -9,7 +9,15 @@ import unittest
 from pathlib import Path
 from urllib.error import URLError
 
-from keys import ISSUER, LOGOUT_EVENT, SigningKeyPair, FakeJwks, access_payload, identity_payload, logout_payload
+from keys import (
+    ISSUER,
+    LOGOUT_EVENT,
+    FakeJwks,
+    SigningKeyPair,
+    access_payload,
+    identity_payload,
+    logout_payload,
+)
 
 from oidc_verify import (
     JwksCache,
@@ -178,7 +186,13 @@ class AccessTokenTest(VerifierTestCase):
 
 class IdentityTokenTest(VerifierTestCase):
     def identity(self, token, **extra):
-        options = {"cache": self.cache, "issuer": ISSUER, "client_id": "press", "nonce": "n-123", "leeway": 30}
+        options = {
+            "cache": self.cache,
+            "issuer": ISSUER,
+            "client_id": "press",
+            "nonce": "n-123",
+            "leeway": 30,
+        }
         options.update(extra)
         return verify_id_token(token, **options)
 

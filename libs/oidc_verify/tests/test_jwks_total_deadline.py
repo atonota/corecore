@@ -17,7 +17,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from keys import SigningKeyPair, FakeJwks
+from keys import FakeJwks, SigningKeyPair
 
 from oidc_verify import JwksCache, JwksUnavailable
 from oidc_verify.jwks import _Deadline, _http_fetcher

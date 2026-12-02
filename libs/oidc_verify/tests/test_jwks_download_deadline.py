@@ -15,7 +15,7 @@ import threading
 import time
 import unittest
 
-from keys import ISSUER, SigningKeyPair, FakeJwks, access_payload
+from keys import ISSUER, FakeJwks, SigningKeyPair, access_payload
 
 from oidc_verify import JwksCache, JwksUnavailable, TokenError, verify_access_token
 

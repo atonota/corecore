@@ -404,7 +404,9 @@ class JwksCache:
                 if self._generation != seen_generation:
                     # Another thread already fetched while this one waited for the lock.
                     return True
-                if self._refreshed_recently(self._failed_at) or (forced and self._refreshed_recently(self._forced_at)):
+                if self._refreshed_recently(self._failed_at) or (
+                    forced and self._refreshed_recently(self._forced_at)
+                ):
                     return False
                 if forced:
                     self._forced_at = self._clock()

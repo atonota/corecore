@@ -12,7 +12,15 @@ import unittest
 from urllib.error import URLError
 
 from jwt.algorithms import RSAAlgorithm
-from keys import ISSUER, LOGOUT_EVENT, SigningKeyPair, FakeJwks, access_payload, identity_payload, logout_payload
+from keys import (
+    ISSUER,
+    LOGOUT_EVENT,
+    FakeJwks,
+    SigningKeyPair,
+    access_payload,
+    identity_payload,
+    logout_payload,
+)
 
 from oidc_verify import (
     JwksCache,
@@ -124,9 +132,7 @@ class TokenTypeConfusionTest(VerifierBase):
         self.assertEqual(
             self.error_code(self.access, self.key.sign(access_payload(typ=["Bearer"]))), "malformed"
         )
-        self.assertEqual(
-            self.error_code(self.identity, self.key.sign(identity_payload(typ=1))), "malformed"
-        )
+        self.assertEqual(self.error_code(self.identity, self.key.sign(identity_payload(typ=1))), "malformed")
         self.assertEqual(self.error_code(self.logout, self.key.sign(logout_payload(typ={}))), "malformed")
 
     def test_typ_check_is_case_sensitive(self):
@@ -155,9 +161,7 @@ class LogoutTokenClaimsTest(VerifierBase):
     def test_jti_must_be_non_empty_string(self):
         self.assertEqual(self.error_code(self.logout, self.key.sign(logout_payload(jti=""))), "malformed")
         self.assertEqual(self.error_code(self.logout, self.key.sign(logout_payload(jti=42))), "malformed")
-        self.assertEqual(
-            self.error_code(self.logout, self.key.sign(logout_payload(jti=["j"]))), "malformed"
-        )
+        self.assertEqual(self.error_code(self.logout, self.key.sign(logout_payload(jti=["j"]))), "malformed")
 
     def test_events_must_be_object(self):
         token = sign_raw(self.key, logout_payload(events="x") | {"events": None})
