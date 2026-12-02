@@ -53,10 +53,10 @@
    "reqd": 1
   },
   {
-   "description": "SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.",
+   "description": "SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.",
    "fieldname": "session_id",
    "fieldtype": "Data",
-   "label": "Conversation Digest",
+   "label": "Session ID",
    "read_only": 1,
    "search_index": 1
   },

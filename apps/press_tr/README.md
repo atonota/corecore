@@ -133,3 +133,29 @@ Press, Identity Sync'in iç adresini `identity_sync_url` ayarından okur.
 `press_service_client_secret` değerini site ayarındaki sır olarak saklayın.
 Keycloak'ta `press-service` istemcisine `aud-identity-sync` kapsamını verin.
 Press yalnız yeniden doğrulanan tarayıcı oturumundan silme isteği gönderir.
+
+### G-4 panel settings
+
+From the bench directory, run the command for the intended site:
+
+```sh
+bench --site <site> execute press_tr.panel_settings.apply
+```
+
+The command applies the fixed settings in `press_tr/panel_settings.json`. To
+fill the optional fields, keep a JSON object outside the repository in a
+file readable only by the operator. Set only fields marked `null` in the
+template. Use JSON numbers for `enable_site_pooling` and
+`tls_renewal_queue_size`. Use strings for the other fields, including
+`rsa_key_size`. Omitted and `null` fields keep their stored values.
+
+```sh
+bench --site <site> execute press_tr.panel_settings.apply --kwargs '{"private_settings_path": "/path/to/private-panel-settings.json"}'
+```
+
+The command prints `true` after saving changes. It prints nothing when
+the values already match. Run the unit tests from the repository root:
+
+```sh
+python3.14 -B -m unittest discover -s deploy/tests -p test_panel_settings.py
+```

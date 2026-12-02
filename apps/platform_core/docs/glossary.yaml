@@ -91,6 +91,10 @@
   code: plt_mcp_call_budget
   doctype: PLT MCP Call Budget
   definition_tr: Bu kayıt bir MCP belirteciyle yapılan araç çağrılarını sayar.
+- term_tr: İş anahtarı
+  code: plt_idempotency_key
+  doctype: PLT Idempotency Key
+  definition_tr: Bu kayıt bir isteğin iş anahtarını ve sonucunu saklar.
 - term_tr: Yapay zekâ yöneticisi
   code: PLT AI Manager
   scope: platform_core role
@@ -119,3 +123,7 @@
   code: plt_terms_acceptance
   doctype: PLT Terms Acceptance
   definition_tr: Bu kayıt bir kullanıcının kabul ettiği koşul sürümünü ve dili saklar.
+- term_tr: Tur ilerlemesi
+  code: plt_tour_progress
+  doctype: PLT Tour Progress
+  definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.

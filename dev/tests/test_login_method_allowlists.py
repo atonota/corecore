@@ -125,6 +125,7 @@ EXPECTED = {
     "press_tr.api.identity.anonymize_user": SERVICE,
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
+    "press_tr.panel_settings.apply_panel_settings": ADMIN,
     # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
     "press_tr.api.support.request_access": SUPPORT,
     "press_tr.api.support.approve_access": SUPPORT,
@@ -163,6 +164,9 @@ EXPECTED = {
     "platform_core.api.customization.list_workspaces": PANEL,
     "platform_core.api.customization.set_workspace_layout": PANEL,
     "platform_core.api.customization.reset_workspace_layout": PANEL,
+    # G-139 tour progress. A signed-in panel account reads and writes only its own progress.
+    "platform_core.api.tour.get_tour_progress": PANEL,
+    "platform_core.api.tour.save_tour_progress": PANEL,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

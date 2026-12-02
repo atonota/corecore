@@ -509,6 +509,30 @@ paths:
           description: Number of removed session mappings in the message object.
         "403":
           description: The caller cannot run System Manager maintenance.
+  /api/method/press_tr.panel_settings.apply_panel_settings:
+    post:
+      operationId: applyPanelSettings
+      summary: Apply the managed panel settings.
+      description: A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.
+      security:
+        - deskSession: []
+      responses:
+        "200":
+          description: Whether any managed settings changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [changed]
+                    properties:
+                      changed:
+                        type: boolean
+        "403":
+          description: The caller does not have permission to apply panel settings.
 components:
   securitySchemes:
     pressSession:

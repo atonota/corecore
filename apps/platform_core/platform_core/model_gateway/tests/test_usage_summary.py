@@ -159,6 +159,7 @@ class UsageSummaryTests(unittest.TestCase):
 				SimpleNamespace(name="model", cost_currency="USD"),
 				cost=None,
 				tokens=4,
+				session_id=conversation.session_id(),
 			)
 		self.assertEqual(stored[0]["session_id"], hashlib.sha256(b"synthetic-conversation").hexdigest())
 		self.assertNotIn("synthetic-conversation", repr(stored))
