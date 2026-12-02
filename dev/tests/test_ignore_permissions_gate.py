@@ -798,6 +798,34 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(source), [(2, "missing-reason")])
 
+    @unittest.skipUnless(hasattr(ast, "Match"), "match needs Python 3.10")
+    def test_capture_in_an_earlier_case_that_rebinds_the_saved_value_is_caught(self):
+        # "case previous if allow" binds previous first. When allow is false, the next case runs
+        # with the rebound name, so its cleanup does not restore the old flag value.
+        body = (
+            "        try:\n"
+            "            doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "            doc.save()\n"
+            "        finally:\n"
+            "            doc.flags.ignore_permissions = previous\n"
+        )
+        stale = (
+            "previous = doc.flags.ignore_permissions\n"
+            "match command:\n"
+            "    case previous if allow:\n"
+            "        pass\n"
+            f"    case _:\n{body}"
+        )
+        fresh = (
+            "previous = doc.flags.ignore_permissions\n"
+            "match command:\n"
+            "    case other if allow:\n"
+            "        pass\n"
+            f"    case _:\n{body}"
+        )
+        self.assertEqual(scan_source(stale), [(7, "missing-finally")])
+        self.assertEqual(scan_source(fresh), [])
+
     def test_overwrite_in_a_branch_that_can_follow_the_enable_is_caught(self):
         source = (
             "previous = doc.flags.ignore_permissions\n"
