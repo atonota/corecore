@@ -1222,6 +1222,104 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			self.assertEqual(json.loads(version.data)[key], expected)
 			self.assertNotIn("Synthetic", version.data)
 
+	def test_account_deletion_cleans_a_name_copy_that_changed_after_the_link(self):
+		# AJA-6071 finding 1: the link and the copied name change in two history entries. The later entry
+		# shows no link change, but its old side still holds the person's name.
+		for show_title in (0, 1):
+			with self.subTest(show_title=show_title):
+				issuer, subject, user = self.make_account()
+				moved = f"Synthetic Moved {subject}"
+				current = frappe.get_doc(
+					doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+					employee_name=moved,
+				)
+				current.db_insert()
+				other = frappe.get_doc(
+					doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name="Other Person"
+				)
+				other.db_insert()
+				application = frappe.get_doc(
+					doctype="Leave Application", name=f"{subject}-leave", employee=other.name,
+					employee_name="Other Person",
+				)
+				application.db_insert()
+				move = ["employee", moved, "Other Person"] if show_title else ["employee", current.name, other.name]
+				status = ["status", "Open", "Approved"]
+				cases = (
+					([move, status], 1, [["employee", "[REDACTED]", "Other Person"] if show_title else move, status]),
+					([["employee_name", moved, "Other Person"]], 2, [["employee_name", "[REDACTED]", "Other Person"]]),
+					([["employee_name", "Other Person", "Other Fixed"]], 3, [["employee_name", "Other Person", "Other Fixed"]]),
+				)
+				versions = [
+					(self.insert_history(application, changes, minute), expected)
+					for changes, minute, expected in cases
+				]
+				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
+					self.delete_account(issuer, subject)
+				for version, expected in versions:
+					version.reload()
+					self.assertEqual(json.loads(version.data)["changed"], expected)
+					self.assertNotIn("Synthetic", version.data)
+
+	def test_sequential_deletions_of_namesakes_keep_the_shared_title_history(self):
+		# AJA-6071 finding 2: two employees share a title. The first deletion removes the first employee's
+		# title from the card and its history. The second deletion must still treat the title as shared,
+		# so a record that went from one of them to a third employee keeps its history.
+		accounts = [self.make_account(), self.make_account()]
+		shared = f"Synthetic Same {accounts[0][1]}"
+		for _issuer, subject, user in accounts:
+			frappe.get_doc(
+				doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic",
+				employee_name=shared,
+			).db_insert()
+		other = frappe.get_doc(
+			doctype="Employee", name=f"{accounts[0][1]}-other", first_name="Other", employee_name="Other Person"
+		)
+		other.db_insert()
+		application = frappe.get_doc(
+			doctype="Leave Application", name=f"{accounts[0][1]}-leave", employee=other.name,
+			employee_name="Other Person",
+		)
+		application.db_insert()
+		changes = [["employee", shared, "Other Person"], ["employee_name", shared, "Other Person"]]
+		version = self.insert_history(application, changes, 1)
+		for issuer, subject, _user in accounts:
+			# A deletion renews the cached Employee type, so each deletion sets the option again.
+			with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", 1):
+				self.delete_account(issuer, subject)
+		version.reload()
+		self.assertEqual(json.loads(version.data)["changed"], changes)
+
+	def test_account_deletion_skips_a_malformed_history_of_an_unrelated_record(self):
+		# AJA-6071 finding 3: another employee's broken history names the person only in a note.
+		# The record never linked to the person, so it must not stop the deletion.
+		issuer, subject, user = self.make_account()
+		title = f"Synthetic Person {subject}"
+		current = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+			employee_name=title,
+		)
+		current.db_insert()
+		other = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name="Other Person"
+		)
+		other.db_insert()
+		application = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-leave", employee=other.name,
+			employee_name="Other Person",
+		)
+		application.db_insert()
+		broken = json.dumps({"comment": f"Approved after a call with {title}"})[:-1]
+		version = frappe.get_doc(
+			doctype="Version", ref_doctype="Leave Application", docname=application.name,
+			owner="Administrator", data=broken,
+		)
+		version.db_insert()
+		self.delete_account(issuer, subject)
+		self.assertEqual(frappe.db.get_value("Employee", current.name, "employee_name"), "[REDACTED]")
+		version.reload()
+		self.assertEqual(version.data, broken)
+
 	def test_account_deletion_keeps_the_child_row_history_of_the_next_employee(self):
 		# AJA-4982 review: a child row moved to another employee. Only the person's time on the row is cleaned.
 		for show_title in (0, 1):
