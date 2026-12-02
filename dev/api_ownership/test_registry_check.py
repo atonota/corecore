@@ -182,6 +182,33 @@ class ApiOwnershipCheckTest(unittest.TestCase):
                 self.write("apps/demo/demo/hooks.py", source)
                 self.assert_fails("apps/demo/demo/hooks.py: override_whitelisted_methods cannot be read")
 
+    def test_hook_brought_in_without_assignment_fails(self):
+        hidden_sources = (
+            "from .settings import override_whitelisted_methods\n",
+            "from .settings import overrides as override_whitelisted_methods\n",
+            "from .settings import *\n",
+            'globals()["override_whitelisted_methods"] = {"frappe.core.sign_up": "demo.api.begin"}\n',
+            'import sys\nsetattr(sys.modules[__name__], "override_whitelisted_methods", {})\n',
+            "def override_whitelisted_methods():\n    return {}\n",
+        )
+        self.registry([ENDPOINT])
+        for source in hidden_sources:
+            with self.subTest(source=source):
+                self.write("apps/demo/demo/hooks.py", source)
+                self.assert_fails("apps/demo/demo/hooks.py: override_whitelisted_methods cannot be read on line")
+
+    def test_hook_name_in_comments_and_docstrings_passes(self):
+        self.write(
+            "apps/demo/demo/hooks.py",
+            '''
+            """The overrides live in override_whitelisted_methods below."""
+            # override_whitelisted_methods = {"frappe.core.sign_up": "demo.api.begin"}
+            from .settings import other_hook
+            ''',
+        )
+        self.registry([ENDPOINT])
+        self.assertEqual(check(self.backend), [])
+
     def test_test_files_are_not_endpoints(self):
         self.write("apps/demo/demo/api/test_extra.py", SOURCE)
         self.registry([ENDPOINT])
