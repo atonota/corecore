@@ -15,6 +15,9 @@ The allow lists are these:
 - Press administrator: `ADMIN_METHOD` in `request_policy.py`. It answers only on Tailscale.
 - Press support consent (G-18): `API_METHODS` in `press_tr/support/service.py`. A signed-in Press
   account calls it. It stays off the customer edge (O-55).
+- Press dashboard account (AJA-136, AJA-5920): the values of `override_whitelisted_methods` in the
+  `press_tr` hooks. The dashboard calls the Press address and the hook routes it to the method.
+  The account is signed in and comes only over Tailscale. It stays off the customer edge (O-55).
 - Tenant server to Press (G-18, O-65): `GUEST_METHODS` in `request_policy.py`, but not the Caddy
   paths. The tenant calls it over the private network with a site-bound secret.
 - Tenant to identity-sync: the token routes in `identity_sync/server.py` and the preview relay
@@ -47,6 +50,10 @@ PRESS = APPS / "press_tr/press_tr"
 # calls Press over the private network with a site-bound secret, so Frappe sees a guest (O-65).
 GUEST, CLOSED, PANEL, ADMIN, SERVICE, PUBLIC = "guest", "closed", "panel", "admin", "service", "public"
 SUPPORT, TENANT = "support", "tenant"
+# "dashboard" is a signed-in Press dashboard account that comes only over Tailscale (O-55). It
+# calls a Press address, and `override_whitelisted_methods` routes that address to the method.
+# Press's own function decides the access, so the method is on no request policy list (AJA-5920).
+DASHBOARD = "dashboard"
 
 LOCAL_SIGN_IN_WRAPPERS = (
     "reset_password",
@@ -131,6 +138,10 @@ EXPECTED = {
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
+    # Site plan prices (AJA-136). Only a System Manager creates a price revision, in Desk.
+    "press_tr.pricing.create_price_revision": ADMIN,
+    # The dashboard reads the plans through press.api.site.get_site_plans (AJA-5920).
+    "press_tr.pricing.get_panel_plans": DASHBOARD,
     # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
     "press_tr.api.support.request_access": SUPPORT,
     "press_tr.api.support.approve_access": SUPPORT,
@@ -144,6 +155,8 @@ EXPECTED = {
     # a bearer credential, so Frappe sees a guest. The panel user decides on their own proposals.
     "platform_core.api.ai.mcp": PUBLIC,
     "platform_core.api.ai.mcp_resource_metadata": PUBLIC,
+    # G-149: the web-vitals beacon. The sign-in page and the panel both send it; it names no person.
+    "platform_core.api.observability.collect_rum": PUBLIC,
     "platform_core.api.ai.issue_agent_token": PANEL,
     "platform_core.api.ai.list_proposals": PANEL,
     "platform_core.api.ai.list_second_approvals": PANEL,
@@ -336,6 +349,19 @@ def caddy_customer_paths() -> set[str]:
     return paths
 
 
+def dashboard_list_problems(
+    method: str, overrides: set[str], edge: set[str], policy_lists: dict[str, set[str]]
+) -> list[str]:
+    """Why a dashboard method is on a wrong list. An empty answer means every list is right."""
+    problems = []
+    if method not in overrides:
+        problems.append("not a value of override_whitelisted_methods")
+    if f"/api/method/{method}" in edge:
+        problems.append("on the Caddy customer paths")
+    problems.extend(f"on {name}" for name, methods in sorted(policy_lists.items()) if method in methods)
+    return problems
+
+
 REQUEST_POLICY = PRESS / "press_identity/request_policy.py"
 SERVICE_FILE = PRESS / "press_identity/service.py"
 SUPPORT_FILE = PRESS / "support/service.py"
@@ -420,6 +446,20 @@ class LoginMethodAllowListTests(unittest.TestCase):
                 if caller in (SERVICE, ADMIN, SUPPORT):
                     self.assertNotIn(f"/api/method/{method}", edge)
 
+    def test_press_dashboard_methods_wrap_a_press_call_and_stay_off_every_list(self):
+        overrides = set(assigned(PRESS / "hooks.py", "override_whitelisted_methods").values())
+        edge = caddy_customer_paths()
+        policy_lists = {
+            "GUEST_METHODS": set(assigned(REQUEST_POLICY, "GUEST_METHODS")),
+            "ADMIN_METHOD": as_set(assigned(REQUEST_POLICY, "ADMIN_METHOD")),
+            "ACCOUNT_METHOD": as_set(assigned(REQUEST_POLICY, "ACCOUNT_METHOD")),
+        }
+        dashboard = [method for method in self.methods if EXPECTED.get(method) == DASHBOARD]
+        self.assertTrue(dashboard, "no dashboard method was found")
+        for method in dashboard:
+            with self.subTest(method=method):
+                self.assertEqual(dashboard_list_problems(method, overrides, edge, policy_lists), [])
+
     def test_tenant_identity_sync_calls_have_a_route_and_a_relay_target(self):
         server = (BACKEND / "identity/identity_sync/identity_sync/server.py").read_text(encoding="utf-8")
         relay = assigned(BACKEND / "e2e/preview/session_tls.py", "RELAY_TARGETS")["sessions"]
@@ -480,10 +520,28 @@ class ScannerSelfTests(unittest.TestCase):
         self.assertEqual({path for path in SCANNED if path.parent == api}, set(api.glob("*.py")))
         self.assertIn("platform_core.api.ai.mcp", scanned_methods())
 
+    def test_a_dashboard_method_on_a_wrong_list_is_found(self):
+        method = "sample.read_plans"
+        self.assertEqual(dashboard_list_problems(method, {method}, set(), {"ADMIN_METHOD": set()}), [])
+        self.assertEqual(
+            dashboard_list_problems(
+                method, set(), {f"/api/method/{method}"}, {"ADMIN_METHOD": {method}, "GUEST_METHODS": set()}
+            ),
+            [
+                "not a value of override_whitelisted_methods",
+                "on the Caddy customer paths",
+                "on ADMIN_METHOD",
+            ],
+        )
+
     def test_lists_are_read(self):
         self.assertIn("platform_core.api.auth.logout", website_user_methods())
         self.assertIn("/api/method/press_tr.api.auth.get_login_url", caddy_customer_paths())
         self.assertIn("press_tr.api.identity.list_identities", assigned(SERVICE_FILE, "SERVICE_PARAMETERS"))
+        self.assertIn(
+            "press_tr.pricing.get_panel_plans",
+            assigned(PRESS / "hooks.py", "override_whitelisted_methods").values(),
+        )
 
 
 if __name__ == "__main__":

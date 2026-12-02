@@ -74,6 +74,8 @@ ADMIN_METHOD = (
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",
+	# AJA-136: a System Manager creates a Site Plan price revision.
+	"press_tr.pricing.create_price_revision",
 )
 ACCOUNT_METHOD = "press_tr.api.account.request_deletion"
 # Methods for a signed-in customer. Each one checks its own caller.

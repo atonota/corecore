@@ -28,6 +28,7 @@ from press_tr.api.test_support import SupportAccessTests
 from press_tr.api.test_team import TeamAccessTests
 from press_tr.api.test_trial import TrialAccessTests
 from press_tr.test_panel_settings import PanelSettingsAccessTests
+from press_tr.test_pricing import PricingAccessTests
 
 ISSUER = "http://keycloak.example.test/realms/platform"
 KID = uuid4().hex
@@ -45,6 +46,7 @@ class IdentityHttpTest(
 	IdentityAccessTests,
 	MaintenanceAccessTests,
 	PanelSettingsAccessTests,
+	PricingAccessTests,
 	SupportAccessTests,
 	TeamAccessTests,
 	TrialAccessTests,
