@@ -968,6 +968,23 @@ Birleştiren tüketici site ve kullanıcı sınırını da korumalıdır.
 Eski kullanım kayıtlarının boş alanları geriye dönük doldurulmaz.
 
 Konuşma içeriği için kayıt deposu yoktur. Bu yüzden 90 günlük saklama kanıtı açık kalır.
+
+#### Konuşmanın denetim izi (G-87, AJA-2500)
+
+`platform_core.ai.audit_trail.conversation_trail(session_id)` bir konuşmanın izini tek okumada döndürür.
+Bu işlev bir Python işlevidir. Yeni HTTP ucu açılmadı.
+
+- Okuma üç kaynağı aynı `session_id` değeriyle birleştirir.
+- Kaynaklar araç günlüğü, onay önerisi ve kullanım günlüğüdür.
+- Her satır `kind` alanı taşır. Değer `tool`, `approval` veya `cost` olur.
+- Satırlar zamana göre eskiden yeniye sıralanır.
+- İşlev önce "System Manager" rolünü denetler. Rol yoksa hiçbir kayıt okunmaz.
+- Okuma kullanıcının kayıt izinlerini korur.
+- `session_id` 64 karakterlik küçük harfli SHA-256 metni olmalıdır.
+- İz mesaj içeriğini, araç girdisini, önizlemeyi ve IP adresini taşımaz.
+- Ücret ondalık metin olarak döner. Bilinmeyen ücret ve token sayısı `null` kalır.
+- Her kaynaktan en çok 500 satır okunur. Dolan kaynak `truncated` listesinde yazılır.
+
 Araç günlüğünün varsayılan saklaması 365 gündür. Kullanım günlüğünün süresi sabit 365 gündür.
 Onay önerisinin mevcut 30 günlük süresi değişmez.
 
