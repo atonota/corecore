@@ -49,7 +49,7 @@ export default function Register({ kcContext }: Props) {
     for (const name of ORDER) {
         if (!messagesPerField.existsError(name)) continue;
         const text = messagesPerField.get(name);
-        server[name] = name === "email" && /exist|kayıtlı|zaten|already/i.test(text) ? t("atEmailExists") : text;
+        server[name] = name === "email" && /exist|already|zaten|mevcut/i.test(text) ? t("atEmailExists") : text;
     }
     const shown = (name: string) => flow.errors[name] ?? server[name];
     const count = ORDER.filter((name) => shown(name)).length;

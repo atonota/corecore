@@ -11,7 +11,7 @@ const state = params.get("state") ?? "empty";
 const lang = params.get("lang") ?? "tr";
 
 const success = state === "success" ? { message: { type: "success", summary: "ok" } } : {};
-const longEmail = "ayse.nur.yilmaz-karaosmanoglu@ornek-kurulus.com.tr";
+const longEmail = "uzun.bir.e-posta.adresi-ornegi.icin@example.com";
 const grant = {
     oauth: {
         client: "Muhasebe ve Bordro",
@@ -71,7 +71,7 @@ function context() {
 
 const FILL: Record<string, Record<string, string>> = {
     login: { username: longEmail, password: "uzun-bir-parola" },
-    register: { firstName: "Ayşe Nur", lastName: "Yılmaz", email: longEmail, password: "uzun-bir-parola", "password-confirm": "uzun-bir-parola" },
+    register: { firstName: "Deniz", lastName: "Kaya", email: longEmail, password: "uzun-bir-parola", "password-confirm": "uzun-bir-parola" },
     reset: { username: longEmail },
     "update-password": { "password-new": "uzun-bir-parola", "password-confirm": "uzun-bir-parola" },
     otp: { otp: "482 913" },
