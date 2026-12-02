@@ -39,7 +39,7 @@ Her klasörün tek sahibi vardır. Başka işin klasörünü değiştirmeyin. De
 | `apps/platform_core/platform_core/model_gateway/`, `api/model.py` | Sağlayıcı kaydı ve model geçidi | platform-core-gecit |
 | `apps/press_tr/` | Press'in Türkiye uygulaması | press-tr |
 | `identity/keycloak/realm/` | Realm tanımı | kimlik-realm |
-| `identity/keycloak/themes/identity/` | Atonota giriş teması | kimlik-tema |
+| `identity/keycloak/themes/identity/` | idp pass giriş teması | kimlik-tema |
 | `identity/identity_sync/` | Kullanıcı eşitleme servisi | identity-sync |
 | `libs/oidc_verify/` | Ortak belirteç doğrulama kitaplığı | kimlik-realm |
 | `apps/platform_core/platform_core/access/`, `api/access.py` | Erişim kuralı motoru | erisim-kurali |
