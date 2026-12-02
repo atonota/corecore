@@ -468,6 +468,45 @@ class DetectorTest(unittest.TestCase):
                 )
                 self.assertEqual(scan_source(source), [(enable_line, "missing-finally")])
 
+    def test_try_body_overwrite_of_the_saved_value_is_caught_in_finally(self):
+        source = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n    previous = True\n"
+            "finally:\n"
+            "    try:\n"
+            "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "    finally:\n"
+            "        doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(source), [(6, "missing-finally")])
+
+    def test_overwrite_in_a_branch_that_cannot_follow_the_enable_passes(self):
+        enable = "doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        branches = {
+            "other handler": f"    prepare()\nexcept ValueError:\n    {enable}except TypeError:\n    previous = None\n",
+            "else after handler": f"    prepare()\nexcept ValueError:\n    {enable}else:\n    previous = None\n",
+            "if and else": f"    if ready:\n        {enable}    else:\n        previous = None\n",
+        }
+        for branch, try_part in branches.items():
+            with self.subTest(branch=branch):
+                source = (
+                    "previous = doc.flags.ignore_permissions\n"
+                    f"try:\n{try_part}"
+                    "finally:\n    doc.flags.ignore_permissions = previous\n"
+                )
+                self.assertEqual(scan_source(source), [])
+
+    def test_overwrite_in_a_branch_that_can_follow_the_enable_is_caught(self):
+        source = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n"
+            "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "    prepare()\n"
+            "except TypeError:\n    previous = None\n"
+            "finally:\n    doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(source), [(3, "missing-finally")])
+
     def test_valid_flag_assignments_pass(self):
         before_try = (
             "previous = doc.flags.ignore_permissions\n"
