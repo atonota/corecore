@@ -29,6 +29,10 @@ Denetim kodu tarar ve kayıtla karşılaştırır.
 5. İki uygulama aynı hazır ucu değiştiriyor.
 6. Denetim bir `override_whitelisted_methods` satırını okuyamıyor.
 
+Denetim `frappe` içe aktarmasını dosyanın her yerinde arar.
+Örneğin `try` ya da `if` içindeki `import frappe` satırı da sayılır.
+Böylece bu bloklarla yazılan uç kayıttan kaçamaz.
+
 Denetim `hooks.py` dosyasının en üst düzeyindeki üç yazımı okur:
 
 - `override_whitelisted_methods = {"ad": "hedef"}`

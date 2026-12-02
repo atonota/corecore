@@ -59,7 +59,7 @@ def scan(apps: Path) -> tuple[dict, dict, list[str]]:
         file = (Path("apps") / relative).as_posix()
         imports = relative.with_suffix("").parts[1:]
         module = ".".join(imports[:-1] if path.name == "__init__.py" else imports)
-        modules, decorators, _ = frappe_names(tree)
+        modules, decorators, _ = frappe_names_anywhere(tree)
         for name, statement in definitions(tree):
             for decorator in statement.decorator_list:
                 if is_whitelist(decorator, modules, decorators):
@@ -81,6 +81,16 @@ def scan(apps: Path) -> tuple[dict, dict, list[str]]:
         if len(apps_for_name) > 1:
             errors.append(f"{name} is overridden by more than one app: {', '.join(apps_for_name)}.")
     return endpoints, overrides, errors
+
+
+def frappe_names_anywhere(tree: ast.Module) -> tuple[set[str], set[str], set[str]]:
+    """Return the frappe names imported anywhere in the module, not only at the top level.
+
+    `definitions` finds functions inside every block. An import inside `try` or `if` must count
+    too, so that `try: import frappe` cannot hide a whitelisted method from the registry.
+    """
+    imports = [node for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
+    return frappe_names(ast.Module(body=imports, type_ignores=[]))
 
 
 def hook_overrides(tree: ast.Module) -> tuple[dict[str, str], list[int]]:
