@@ -96,6 +96,26 @@ Giriş her zaman Keycloak üzerinden olur.
 Komut kiracıda ve Press'te kimlik bağını kurar.
 Kimlik bağı, Keycloak hesabını yerel kullanıcıya bağlayan kayıttır.
 
+## Playwright paketlerini kurun
+
+Playwright, tarayıcıyı testle yöneten araçtır.
+Paket listesi `e2e/package.json` dosyasındadır.
+Kilit dosyası `e2e/package-lock.json` dosyasıdır. Kilit dosyası herkese aynı sürümü kurar.
+Önce depo kökünden bu komutu çalıştırın.
+
+```sh
+npm ci --prefix e2e
+```
+
+Komut paketleri `e2e/node_modules` klasörüne indirir. Git bu klasörü yok sayar.
+Birleştirme önizlemesi paketleri yalnız bu klasörden okur.
+Paketler kurulu değilse önizleme durur ve bu komutu yazar.
+Playwright komutlarını depo kökünden şöyle çalıştırın.
+
+```sh
+e2e/node_modules/.bin/playwright test -c e2e/playwright.config.ts
+```
+
 ## Birleştirme önizlemesi
 
 Resmî birleşme öncesi depo kökünden bu komutu çalıştırın.
@@ -113,7 +133,7 @@ Werkzeug için onaylı çözüm `Werkzeug~=3.1.9` yazmaktır. Frappe 16.56.0, We
 Birleşen `hooks.py` dosyasında aynı üst düzey ad yeniden atanırsa komut durur.
 Rapor, Git çakışması olmasa bile adı ve satırları gösterir.
 
-Canlı koşu `PANE_PORT`, kurulu Playwright ve çalışan bir Colima profili ister.
+Canlı koşu `PANE_PORT`, `e2e/node_modules` klasöründe kurulu Playwright ve çalışan bir Colima profili ister.
 Ağır ortam için en az 3 GiB kullanılabilir bellek gerekir.
 Komut belleği seçilen Colima profilinde ölçer.
 Komut o profilde örnek ortamı açar ve senaryoları çalıştırır.
@@ -161,6 +181,24 @@ Komutları depo kökünden ve kendi Pane ortamınızda çalıştırın.
 Pane, `PANE_PORT` değişkeniyle bu çalışma alanına port ayırır.
 
 `e2e/stack up` Keycloak hazır olunca realm eşitleme adımını çalıştırır. Bu adım realm dosyasındaki istemci ve kapsamları korunan veritabanına uygular. Adım kullanıcı ve oturum silmez. Ayrıntı `identity/keycloak/README.md` dosyasının "Korunan veritabanında realm eşitleme" bölümündedir.
+
+`e2e/stack up` kiracıya iki davet ayarını da yazar. Bu ayarlar olmazsa davet ucu 503 döner.
+
+- `keycloak_organization_id` yerel Keycloak'taki `tenant1` kuruluşunun kimliğidir. Kuruluş yoksa komut kuruluşu açar.
+- `mobile_identity_sync_url` değeri `https://identity-sync:9443` olur.
+- `keycloak_internal_url` değeri `https://identity-sync:9444` olur.
+
+İki adres yalnız yığının iç ağında çalışır.
+
+Davet önce Keycloak'tan bir servis belirteci alır. Belirteç bir sırla alınır. Bu yüzden kod belirteç adresinde düz HTTP'yi her ortamda reddeder. Kural `docs/decisions/0003-keycloak-extensions.md` dosyasındadır.
+
+Bu nedenle komut HTTPS aktarıcısını açar. Aktarıcı `e2e/preview/session-tls.sh` betiğidir.
+
+1. Aktarıcı `identity-sync` kapsayıcısında çalışır.
+2. Betik kiracıya aktarıcının sertifikasını güvenilir yapar.
+3. Komut sonra `tenant-web` kapsayıcısını yeniden başlatır.
+
+Sertifika 1 gün geçerlidir. Süre dolunca `e2e/stack down` ve `e2e/stack up` komutlarını çalıştırın. Aktarıcı zaten çalışıyorsa `e2e/stack up` onu değiştirmez.
 
 Ayrı Vite arayüzü için yerel yığını şu komutla açın.
 
@@ -219,9 +257,9 @@ Factory'de `down`, yeniden kullanılan mevcut veri birimlerini korur.
 Aynı Pane için bir seferde tek ortam açın.
 
 ```sh
-npx --no-install playwright test -c backend/e2e/playwright.config.ts --list
-npx --no-install playwright test -c backend/e2e/playwright.config.ts --project=chromium --project=webkit
-npx --no-install playwright test -c backend/e2e/playwright.config.ts --project=api
+e2e/node_modules/.bin/playwright test -c e2e/playwright.config.ts --list
+e2e/node_modules/.bin/playwright test -c e2e/playwright.config.ts --project=chromium --project=webkit
+e2e/node_modules/.bin/playwright test -c e2e/playwright.config.ts --project=api
 ```
 
 Silme testinin ayar dosyası yüklüyken iki motorlu genel komutu çalıştırmayın. `E2E_PRESS_DELETION=1` ayarı silme testlerini açar.
@@ -304,7 +342,7 @@ Komutları depo kökünden çalıştırın.
 ```sh
 backend/e2e/stack seed-deletion
 set -a; . .pane/scratch/e2e-deletion.env; set +a
-npx --no-install playwright test -c backend/e2e/playwright.config.ts --project=chromium press-deletion.spec.ts
+e2e/node_modules/.bin/playwright test -c e2e/playwright.config.ts --project=chromium press-deletion.spec.ts
 ```
 
 WebKit için komutları yeniden çalıştırın. Önce yeni `seed-deletion`, sonra `--project=webkit` ile test. Bir deneme hesabı tek motor için yeter.
@@ -341,7 +379,7 @@ Silme ve iptal için her koşuda yeni örnek veri hazırlayın.
 - **Keycloak okuma yetkisi.** İlk iki senaryo `E2E_LIFECYCLE_KEYCLOAK_READER_TOKEN` ayarını ister. Bu belirteç yerel örnek kullanıcı ve oturumlarını okumalıdır.
 - **Çalışan oturumu.** `E2E_EMPLOYEE_IDLE=1` kullanın. Çalışan hesabı `e2e-employee-` ile başlamalı ve `@example.test` ile bitmeli. Hesabı `E2E_EMPLOYEE_EMAIL` ile verin. Parolayı `E2E_EMPLOYEE_PASSWORD` ile verin. Test gerçek saatte bir saat bekler. Test bu sırada yalnız Keycloak oturumunu kontrol eder.
 
-`playwright test -c backend/e2e/playwright.config.ts --project=chromium lifecycle.spec.ts` komutunu kullanın.
+`e2e/node_modules/.bin/playwright test -c e2e/playwright.config.ts --project=chromium lifecycle.spec.ts` komutunu kullanın.
 
 ### Press silme sayfası test sözleşmesi
 

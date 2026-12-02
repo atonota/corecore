@@ -27,7 +27,10 @@ class BrandRedirectTest(unittest.TestCase):
         for name in ("release.py", "brand.py"):
             shutil.copy2(BACKEND / "deploy" / name, deploy / name)
         self.brand = self.backend / "brand.env"
-        self.brand.write_text("PRODUCT_NAME=Example Login\nBRAND_DOMAIN=example.test\n", encoding="utf-8")
+        self.brand.write_text(
+            "PRODUCT_NAME=Example Login\nBRAND_DOMAIN=example.test\nIDENTITY_DOMAIN=example-id.test\n",
+            encoding="utf-8",
+        )
         self.command = product / "bin" / "atonota-login"
         self.aliases = {json.loads(path.read_text())["alias"] for path in (product / "platforms").glob("*.json")}
 
@@ -46,20 +49,27 @@ class BrandRedirectTest(unittest.TestCase):
                 names = ("alpha", "beta", "rc", "prod") if name == "all" else (name,)
                 expected = {}
                 for environment in names:
-                    base = "example.test" if environment == "prod" else f"{environment}.example.test"
+                    # The login host lives under IDENTITY_DOMAIN, not BRAND_DOMAIN (AJA-4396).
+                    base = "example-id.test" if environment == "prod" else f"{environment}.example-id.test"
                     for alias in self.aliases:
                         expected[f"{environment} {alias}"] = (
-                            f"https://api.login.{base}/realms/platform/broker/{alias}/endpoint"
+                            f"https://login.{base}/realms/platform/broker/{alias}/endpoint"
                         )
                 self.assertEqual(json.loads(result.stdout), expected)
 
     def test_invalid_brand_is_refused_without_a_traceback(self):
-        for content in ("PRODUCT_NAME=Example Login\n", "PRODUCT_NAME=Example Login\nBRAND_DOMAIN=https://example.test\n"):
+        for content, key in (
+            ("PRODUCT_NAME=Example Login\n", "BRAND_DOMAIN"),
+            ("PRODUCT_NAME=Example Login\nBRAND_DOMAIN=https://example.test\nIDENTITY_DOMAIN=id.test\n", "BRAND_DOMAIN"),
+            ("PRODUCT_NAME=Example Login\nBRAND_DOMAIN=example.test\n", "IDENTITY_DOMAIN"),
+            ("PRODUCT_NAME=Example Login\nBRAND_DOMAIN=example.test\nIDENTITY_DOMAIN=alpha.example.test\n",
+             "IDENTITY_DOMAIN"),
+        ):
             with self.subTest(content=content):
                 self.brand.write_text(content, encoding="utf-8")
                 result = self.run_command("--env", "alpha")
                 self.assertEqual(result.returncode, 1)
-                self.assertIn("BRAND_DOMAIN", result.stderr)
+                self.assertIn(key, result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertEqual(result.stdout, "")
 
