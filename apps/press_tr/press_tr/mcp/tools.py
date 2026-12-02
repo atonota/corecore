@@ -17,7 +17,7 @@ MAX_LIMIT = 100
 def _limit(requested) -> int:
 	try:
 		return max(1, min(int(requested or DEFAULT_LIMIT), MAX_LIMIT))
-	except TypeError, ValueError:
+	except (TypeError, ValueError):
 		return DEFAULT_LIMIT
 
 

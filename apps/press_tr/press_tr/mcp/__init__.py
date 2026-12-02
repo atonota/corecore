@@ -20,8 +20,15 @@ from press_tr.mcp import access, history
 mcp = frappe_mcp.MCP("press-tr-mcp")
 
 
-@mcp.register()
+# access.check_request is the permission check: only the service account, only from an allowed network.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
 def serve_request():
+	"""Check the caller, then pass the request to the MCP server.
+
+	This does what frappe_mcp's `register()` does, but the AI readiness gate can see the endpoint.
+	"""
+	from werkzeug import Response
+
 	try:
 		access.check_request()
 	except frappe.AuthenticationError as error:
@@ -30,3 +37,5 @@ def serve_request():
 
 	# Importing the module registers the tools on `mcp`.
 	import press_tr.mcp.tools  # noqa: F401
+
+	return mcp.handle(frappe.request, Response())
