@@ -18,7 +18,7 @@ test('the test environment uses a brand name that differs from the theme name', 
 test('login screens show the brand name from the variable', async ({ page }) => {
   for (const name of ['sign-in', 'register', 'password-reset']) {
     await screen(name).open(page);
-    await expect(page.locator('#kc-header-wrapper .at-brand__name')).toHaveText(BRAND);
+    await expect(page.locator('#at-header-wrapper .at-brand__name')).toHaveText(BRAND);
     await expect(page.locator('body')).not.toContainText(/atonota/i);
   }
 });
@@ -27,10 +27,10 @@ test('login screens show the brand name from the variable', async ({ page }) => 
 test('@matrix sign-in shows the brand name and a visible sign-in button', async ({ page }) => {
   await screen('sign-in').open(page);
   await expect(page).toHaveTitle(new RegExp(BRAND));
-  const name = page.locator('#kc-header-wrapper .at-brand__name');
+  const name = page.locator('#at-header-wrapper .at-brand__name');
   await expect(name).toHaveText(BRAND);
   await expect(name).toBeVisible();
-  const button = page.locator('#kc-login');
+  const button = page.locator('#at-login');
   await button.scrollIntoViewIfNeeded();
   await expect(button).toBeVisible();
   await expect(button).toBeInViewport({ ratio: 1 });
@@ -96,7 +96,7 @@ test('emails show the brand name from the variable', async ({ page }) => {
   const email = await createUser();
   await screen('password-reset').open(page);
   await page.locator('#username').fill(email);
-  await page.locator('#kc-reset-password-form [type=submit]').click();
+  await page.locator('#at-reset-password-form [type=submit]').click();
   let id = '';
   await expect
     .poll(async () => {

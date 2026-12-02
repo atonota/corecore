@@ -29,7 +29,7 @@ test('giriş ekranında Tab ve Shift+Tab sırası görsel sırayı izler', async
     'password',
     'password-show-password',
     // The draft puts the forgot-password link after the sign-in button (AJA-1125).
-    'kc-login',
+    'at-login',
     'at-forgot-password',
     'authenticateWebAuthnButton',
     'register-account',
@@ -116,7 +116,7 @@ for (const { name, scheme } of focusCases) {
     const { tab } = keys(browserName);
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await screen(name).open(page);
-    if (scheme === 'dark') await expect(page.locator('html')).toHaveClass(/pf-v5-theme-dark/);
+    if (scheme === 'dark') await expect(page.locator('html')).toHaveClass(/at-theme-dark/);
     await page.addStyleTag({ content: '* { caret-color: transparent !important; } ::selection { background: transparent !important; color: inherit !important; }' });
     const checked: string[] = [];
     const first = await activeName(page);

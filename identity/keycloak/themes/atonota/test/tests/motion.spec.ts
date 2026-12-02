@@ -30,6 +30,8 @@ const collectMotion = (page: Page) =>
 for (const name of ['sign-in', 'totp-setup', 'passkey-sign-in', 'sign-in-method']) {
   test(`${name}: her geçiş onaylı eğriyi ve sınırlı süreyi kullanır`, async ({ page }) => {
     await screen(name).open(page);
+    // Açılışta geçiş süresi sıfırdır (AJA-1293). Ölçüm açılış bitince yapılır.
+    await expect(page.locator('html')).toHaveAttribute('data-at-motion', '');
     const motion = await collectMotion(page);
     const wrong = motion.filter((item) => item.easing.split(/,(?![^(]*\))/).some((part) => part.trim() !== EASE));
     expect(wrong, 'onaysız eğri').toEqual([]);
@@ -38,7 +40,7 @@ for (const name of ['sign-in', 'totp-setup', 'passkey-sign-in', 'sign-in-method'
     expect(motion.filter((item) => Math.abs(item.seconds - tokenSeconds()) > 0.001), 'token dışı süre').toEqual([]);
     expect(motion.filter((item) => item.property.split(',').some((part) => part.trim() === 'all')), 'transition: all').toEqual([]);
     // Ana düğmenin rengi iki yönde de yumuşak değişir. Geçiş temel kuraldadır, yalnız hover dalında değildir.
-    const button = motion.filter((item) => item.where.includes('pf-m-primary') || item.where.includes('at-choice'));
+    const button = motion.filter((item) => item.where.includes('at-m-primary') || item.where.includes('at-choice'));
     expect(button.length, 'ana düğmede geçiş var').toBeGreaterThan(0);
   });
 }
@@ -46,6 +48,8 @@ for (const name of ['sign-in', 'totp-setup', 'passkey-sign-in', 'sign-in-method'
 test('azaltılmış hareket tercihinde geçiş ve animasyon kalkar', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await screen('sign-in').open(page);
+  // Açılış kipi de süreyi sıfırlar. Ölçüm açılış bitince yapılır. Yoksa bu test tercihi sınamaz.
+  await expect(page.locator('html')).toHaveAttribute('data-at-motion', '');
   const motion = await collectMotion(page);
   expect(motion.filter((item) => item.seconds > 0.011)).toEqual([]);
 });

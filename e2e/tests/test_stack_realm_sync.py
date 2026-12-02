@@ -68,6 +68,7 @@ class StackRealmSyncTest(unittest.TestCase):
         replacements = {
             "run": run,
             "sync_realm": lambda compose, env: order.append("sync_realm"),
+            "tenant_organization": Mock(return_value="org-tenant1"),
             "require_press_settings": Mock(),
             "check_resources": Mock(),
             "config": Mock(return_value={}),

@@ -6,6 +6,9 @@
      Ayrı bir başlık bölgesi yoktur. Bütün içerik tek main bölgesindedir.
   3. Dil seçimi işletim sisteminin açılır listesi değildir. Kartın altında bağlantı listesidir.
   4. Girişi başlatan e-posta adresi düz metindir. Baştan başlama bağlantısı yazıyla görünür.
+  5. White label (AJA-5436): stock class names carry the "at-" prefix, and the ids of this template
+     start with "at-". The body id is "at-page". The import map loads its module from this theme.
+     The rename list is in login-style/build.sh.
   Keycloak sürümü değişince bu dosyayı yeni temel şablonla karşılaştırın.
 -->
 <#import "field.ftl" as field>
@@ -19,7 +22,7 @@
   <div class="at-attempted">
     <div class="at-attempted__text">
       <span class="at-attempted__label">${label}</span>
-      <span id="kc-attempted-username" class="at-attempted__value">${auth.attemptedUsername}</span>
+      <span id="at-attempted-username" class="at-attempted__value">${auth.attemptedUsername}</span>
     </div>
     <a id="reset-login" class="at-attempted__restart" href="${url.loginRestartFlowUrl}" data-at-standalone>${msg("restartLoginTooltip")}</a>
   </div>
@@ -64,7 +67,7 @@
     <script type="importmap">
         {
             "imports": {
-                "rfc4648": "${url.resourcesCommonPath}/vendor/rfc4648/rfc4648.js"
+                "rfc4648": "${url.resourcesPath}/js/rfc4648.js"
             }
         }
     </script>
@@ -151,7 +154,7 @@
     </script>
 </head>
 
-<body id="keycloak-bg" class="${properties.kcBodyClass!}" data-page-id="login-${pageId}">
+<body id="at-page" class="${properties.kcBodyClass!}" data-page-id="login-${pageId}">
 <div class="${properties.kcLogin!}">
   <div class="${properties.kcLoginContainer!}">
     <main class="${properties.kcLoginMain!}">
@@ -159,12 +162,12 @@
            İşaret, marka adının ilk harfidir. Ad ve harf realm'in görünen adından gelir, şablona yazılmaz. -->
       <#assign atBrandName = (realm.displayName!"")?trim>
       <#if !atBrandName?has_content><#assign atBrandName = realm.name></#if>
-      <div id="kc-header-wrapper" class="at-brand">
+      <div id="at-header-wrapper" class="at-brand">
         <span class="at-brand__mark" aria-hidden="true">${atBrandName?substring(0, 1)?upper_case}</span>
         <span class="at-brand__name">${atBrandName}</span>
       </div>
       <div class="${properties.kcLoginMainHeader!}">
-        <h1 class="${properties.kcLoginMainTitle!}" id="kc-page-title"><#nested "header"></h1>
+        <h1 class="${properties.kcLoginMainTitle!}" id="at-page-title"><#nested "header"></h1>
       </div>
       <div class="${properties.kcLoginMainBody!}">
         <#if !(auth?has_content && auth.showUsername() && !auth.showResetCredentials())>
@@ -201,21 +204,21 @@
         <#-- App-initiated actions should not see warning messages about the need to complete the action -->
         <#-- during login.                                                                               -->
         <#if displayMessage && message?has_content && (message.type != 'warning' || !isAppInitiatedAction??)>
-            <div class="${properties.kcAlertClass!} pf-m-${(message.type = 'error')?then('danger', message.type)}">
+            <div class="${properties.kcAlertClass!} at-m-${(message.type = 'error')?then('danger', message.type)}">
                 <div class="${properties.kcAlertIconClass!}">
                     <#if message.type = 'success'><span class="${properties.kcFeedbackSuccessIcon!}"></span></#if>
                     <#if message.type = 'warning'><span class="${properties.kcFeedbackWarningIcon!}"></span></#if>
                     <#if message.type = 'error'><span class="${properties.kcFeedbackErrorIcon!}"></span></#if>
                     <#if message.type = 'info'><span class="${properties.kcFeedbackInfoIcon!}"></span></#if>
                 </div>
-                <span class="${properties.kcAlertTitleClass!} kc-feedback-text">${message.summary}</span>
+                <span class="${properties.kcAlertTitleClass!} at-feedback-text">${message.summary}</span>
             </div>
         </#if>
 
         <#nested "form">
 
         <#if auth?has_content && auth.showTryAnotherWayLink()>
-          <form id="kc-select-try-another-way-form" action="${url.loginAction}" method="post" novalidate="novalidate">
+          <form id="at-select-try-another-way-form" action="${url.loginAction}" method="post" novalidate="novalidate">
               <input type="hidden" name="tryAnotherWay" value="on"/>
               <button id="try-another-way" type="submit"
                   class="${properties.kcButtonSecondaryClass} ${properties.kcButtonBlockClass} ${properties.kcMarginTopClass}">
@@ -225,7 +228,7 @@
         </#if>
 
         <#if switchOrganizationEnabled?? && switchOrganizationEnabled>
-          <form id="kc-switch-organization-form" action="${url.loginAction}" method="post" novalidate="novalidate">
+          <form id="at-switch-organization-form" action="${url.loginAction}" method="post" novalidate="novalidate">
               <input type="hidden" name="switchOrganization" value="true"/>
               <button id="switch-organization" type="submit"
                   class="${properties.kcButtonSecondaryClass} ${properties.kcButtonBlockClass} ${properties.kcMarginTopClass}">
@@ -238,8 +241,8 @@
               <#nested "socialProviders">
 
               <#if displayInfo>
-                  <div id="kc-info" class="${properties.kcLoginMainFooterBand!} ${properties.kcFormClass}">
-                      <div id="kc-info-wrapper" class="${properties.kcLoginMainFooterBandItem!}">
+                  <div id="at-info" class="${properties.kcLoginMainFooterBand!} ${properties.kcFormClass}">
+                      <div id="at-info-wrapper" class="${properties.kcLoginMainFooterBandItem!}">
                           <#nested "info">
                       </div>
                   </div>

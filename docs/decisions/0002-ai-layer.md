@@ -477,7 +477,12 @@ G-64 `model`, token ve maliyet alanlarını da sayar. Bu alanlar bu kayıtta yok
 
 - Bu katman model çağırmaz. Hangi modelin konuştuğunu bilemez.
 - Token ve maliyet “PLT AI Usage Log” kaydındadır. O kaydın sahibi `model_gecidi` modülüdür.
-- İki kayıt `session_id` değeriyle eşleşir.
+- İki kayıt `session_id` değeriyle konuşma düzeyinde eşleşir.
+- İstemci `complete` ucuna aynı `Mcp-Conversation-Id` başlığını gönderir. Model geçidi başlığın SHA-256 özetini “PLT AI Usage Log” kaydının `session_id` alanına yazar.
+- Özeti tek işlev üretir. İşlev `platform_core.conversation.session_id` adındadır. Bu katman ve model geçidi aynı işlevi kullanır.
+- Bir konuşmanın araç satırları ile maliyet satırları aynı değeri taşır. Tek bir araç çağrısı tek bir model çağrısına bağlanmaz.
+- İstemci başlığı göndermezse alan boş kalır. `test_api` ve `check_connection` çağrılarında da alan boş kalır.
+- Testler `ai/tests/test_usage_session.py` ve `model_gateway/tests/test_conversation_session.py` dosyalarındadır.
 
 Günlüğün saklama süresi 365 gündür (Rail 5). Eski kaydı elle başlatılan bir komut siler. Komut `retention.purge` işlevidir. Komutun HTTP ucu `purge_logs`, aracı `purge_action_log` olur. Zamanlanmış iş yoktur (D-6). Sonucu bilinmeyen öneriler silinmez.
 
