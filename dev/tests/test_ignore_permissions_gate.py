@@ -350,13 +350,15 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                 in_finally = _without_stale(saved, [*stmt.body, *stmt.handlers, *stmt.orelse])
                 inspect_block(stmt.finalbody, active_tries, in_finally)
             else:
+                # The header runs first: a loop target, a with name or a walrus can rebind a snapshot.
+                in_block = _without_stale(saved, list(_iter_statement_exprs(stmt)))
                 for field_name in ("body", "orelse", "finalbody"):
                     nested = getattr(stmt, field_name, None)
                     if isinstance(nested, list):
-                        inspect_block(nested, active_tries, saved)
+                        inspect_block(nested, active_tries, in_block)
                 if hasattr(ast, "Match") and isinstance(stmt, ast.Match):
                     for case in stmt.cases:
-                        inspect_block(case.body, active_tries, saved)
+                        inspect_block(case.body, active_tries, _without_stale(in_block, [case.pattern]))
 
             if saved:
                 saved = _without_stale(saved, [stmt])
