@@ -12,6 +12,7 @@ import calendar
 import datetime
 import json
 import sys
+import urllib.parse
 from pathlib import Path
 
 DEV = Path(__file__).resolve().parent
@@ -71,6 +72,17 @@ def _cadence(raw):
     return isinstance(raw, str) and raw in CADENCES
 
 
+def _web_address(raw):
+    """Tell if the text is an http or https address with a host name. Nothing is fetched."""
+    if not isinstance(raw, str) or any(char.isspace() or not char.isprintable() for char in raw):
+        return False
+    try:
+        parts = urllib.parse.urlsplit(raw)
+        return parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:
+        return False
+
+
 def validate(plan):
     """Return a message for every record the report cannot trust."""
     if not isinstance(plan, dict):
@@ -95,9 +107,12 @@ def validate(plan):
         if label in seen:
             problems.append(f"{label}: duplicate id")
         seen.add(label)
-        for field in ("id", "name", "version", "source"):
+        for field in ("id", "name", "version"):
             if not _text(record.get(field)):
                 problems.append(f"{label}: {field} is missing")
+        # A placeholder such as TODO would leave the reader with no page to open.
+        if not _web_address(record.get("source")):
+            problems.append(f"{label}: source must be an http or https address with a host name")
         if parse_date(record.get("checked_on")) is None:
             problems.append(f"{label}: checked_on must be a YYYY-MM-DD date")
         model = record.get("support_model")

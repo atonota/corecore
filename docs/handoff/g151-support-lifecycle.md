@@ -48,6 +48,8 @@ Destek durumunu son etiketin tarihinden çıkarmayın. Durumu üreticinin destek
 
 Betik eksik kaydı kabul etmez. Örneğin `support_ends` alanı boşsa betik rapor üretmez ve hatayı yazar.
 
+Betik adres olmayan kaynağı da kabul etmez. Kaynak `http` ya da `https` ile başlar ve sunucu adı içerir. Örneğin `source` alanına `TODO` yazarsanız betik rapor üretmez. Betik adresi açmaz, yalnız yazımını denetler.
+
 Bazı bileşenler bitiş tarihi yayımlamaz. Bu kayıtlarda `support_model` alanı `latest-only` olur.
 Bu bileşenlerde yalnız en yeni sürüm yama alır.
 
