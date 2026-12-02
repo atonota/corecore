@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 GATE = Path(__file__).with_name("gate.py").resolve()
-SCRATCH = GATE.parents[3] / ".pane" / "scratch"
+SCRATCH = GATE.parents[2] / ".pane" / "scratch"
 TR = "apps/sample_app/sample_app/translations/tr.csv"
 CORE = "apps/frappe/frappe"
 
@@ -20,7 +20,7 @@ class TranslationChecksTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.repository = Path(temporary.name)
         subprocess.run(["git", "init", "--quiet", self.repository], check=True)
-        self.root = self.repository / "backend"
+        self.root = self.repository
 
     def write(self, path, text):
         file = self.root / path
@@ -130,3 +130,35 @@ class TranslationChecksTests(unittest.TestCase):
         payload = json.loads(result.stdout)
         self.assertEqual(payload["findings"], [])
         self.assertEqual(payload["checks"]["translation_core"], "pass")
+
+    def test_recorded_core_typo_may_be_corrected_without_context(self):
+        self.write(TR, "Connected App,Bağlı Uygulamalar,\n")
+        self.write(f"{CORE}/locale/tr.po", 'msgid "Connected App"\nmsgstr "Bağlı Uyulamalar"\n')
+        scan_process = self.scan()
+        self.assertEqual(scan_process.returncode, 0, scan_process.stdout)
+        payload = json.loads(scan_process.stdout)
+        self.assertEqual(payload["findings"], [])
+        self.assertEqual(payload["checks"]["translation_core"], "pass")
+
+    def test_core_correction_ends_when_core_text_changes(self):
+        self.write(TR, "Connected App,Bağlı Uygulamalar,\n")
+        self.write(f"{CORE}/locale/tr.po", 'msgid "Connected App"\nmsgstr "Bağlantılı Uygulama"\n')
+        scan_process = self.scan()
+        self.assertEqual(scan_process.returncode, 1, scan_process.stdout)
+        findings = json.loads(scan_process.stdout)["findings"]
+        self.assertEqual([(row["line"], row["rule"]) for row in findings], [(1, "translation-core")])
+
+    def test_core_correction_covers_one_source_in_one_language(self):
+        spanish = TR.replace("tr.csv", "es.csv")
+        self.write(TR, "Connected App,Bağlı Uygulamalar,\nToken Cache,Bağlı Uygulamalar,\n")
+        self.write(spanish, "Connected App,Bağlı Uygulamalar,\n")
+        typo = 'msgid "Connected App"\nmsgstr "Bağlı Uyulamalar"\n'
+        self.write(f"{CORE}/locale/tr.po", typo + '\nmsgid "Token Cache"\nmsgstr "Bağlı Uyulamalar"\n')
+        self.write(f"{CORE}/locale/es.po", typo)
+        scan_process = self.scan()
+        self.assertEqual(scan_process.returncode, 1, scan_process.stdout)
+        findings = json.loads(scan_process.stdout)["findings"]
+        self.assertCountEqual(
+            [(row["path"], row["line"], row["rule"]) for row in findings],
+            [(TR, 2, "translation-core"), (spanish, 1, "translation-core")],
+        )
