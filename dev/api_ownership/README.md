@@ -26,6 +26,17 @@ Denetim kodu tarar ve kayıtla karşılaştırır.
 2. Kayıtta bir uç var ama kodda yok.
 3. Kayıtta sahip takım ya da sürüm boş.
 4. Kayıttaki dosya, yöntem ya da erişim kodla uyuşmuyor.
+5. İki uygulama aynı hazır ucu değiştiriyor.
+6. Denetim bir `override_whitelisted_methods` satırını okuyamıyor.
+
+Denetim `hooks.py` dosyasının en üst düzeyindeki üç yazımı okur:
+
+- `override_whitelisted_methods = {"ad": "hedef"}`
+- `override_whitelisted_methods: dict[str, str] = {"ad": "hedef"}`
+- `override_whitelisted_methods["ad"] = "hedef"`
+
+Ad ve hedef düz metin olmalıdır. Başka yazım denetimi düşürür.
+Örneğin `override_whitelisted_methods.update(...)` satırı denetimi düşürür.
 
 Yeni uç ekleyen kişi kayda da bir satır ekler.
 

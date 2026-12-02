@@ -3,7 +3,8 @@
 Every whitelisted method and every `override_whitelisted_methods` entry in `apps/` needs one
 record in `contracts/api-ownership.json`. A record names the endpoint, owner app and file, owner
 team, status and version. Methods and access must match the decorator in the code. An endpoint
-without a record, or a record without an endpoint, makes the check fail.
+without a record, or a record without an endpoint, makes the check fail. One endpoint overridden by
+two apps fails too, and so does an override hook the check cannot read.
 
 Run: python3 -I dev/api_ownership/registry_check.py .
 """
@@ -31,12 +32,14 @@ STATUSES = ("upstream-ready", "new-custom", "upstream-patch")
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 ENDPOINT_FIELDS = ("app", "file", "owner_team", "status", "version")
 OVERRIDE_FIELDS = ("target", "app", "owner_team", "status", "version")
+HOOK = "override_whitelisted_methods"
 
 
 def scan(apps: Path) -> tuple[dict, dict, list[str]]:
     """Return whitelisted methods, overrides and read errors found in the app sources."""
     endpoints = {}
     overrides = {}
+    overriding_apps = {}
     errors = []
     if not apps.is_dir():
         return endpoints, overrides, [f"Application directory not found: {apps}"]
@@ -68,25 +71,71 @@ def scan(apps: Path) -> tuple[dict, dict, list[str]]:
                         "access": access[guest_access(decorator)],
                     }
         if path.name == "hooks.py":
-            for name, target in hook_overrides(tree):
+            file_overrides, unreadable_lines = hook_overrides(tree)
+            for line in unreadable_lines:
+                errors.append(f"{file}: {HOOK} cannot be read on line {line}. Write it as one dict of text.")
+            for name, target in file_overrides.items():
+                overriding_apps.setdefault(name, []).append(relative.parts[0])
                 overrides[name] = {"app": relative.parts[0], "target": target}
+    for name, apps_for_name in sorted(overriding_apps.items()):
+        if len(apps_for_name) > 1:
+            errors.append(f"{name} is overridden by more than one app: {', '.join(apps_for_name)}.")
     return endpoints, overrides, errors
 
 
-def hook_overrides(tree: ast.Module) -> list[tuple[str, str]]:
-    found = []
+def hook_overrides(tree: ast.Module) -> tuple[dict[str, str], list[int]]:
+    """Return the overrides of one hooks file and the lines the check cannot read.
+
+    The check reads three top-level forms: a dict assignment, an annotated dict assignment and
+    `override_whitelisted_methods["name"] = "target"`. Every other use of the name is unreadable,
+    so that an override cannot stay out of the registry unseen.
+    """
+    found = {}
+    unreadable_lines = set()
+    readable_names = set()
     for statement in tree.body:
-        if not isinstance(statement, ast.Assign) or not isinstance(statement.value, ast.Dict):
+        if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
+            target, assigned = statement.targets[0], statement.value
+        elif isinstance(statement, ast.AnnAssign):
+            target, assigned = statement.target, statement.value
+        else:
             continue
-        if not any(
-            isinstance(target, ast.Name) and target.id == "override_whitelisted_methods"
-            for target in statement.targets
-        ):
-            continue
-        for upstream, replacement in zip(statement.value.keys, statement.value.values):
-            if isinstance(upstream, ast.Constant) and isinstance(replacement, ast.Constant):
-                found.append((str(upstream.value), str(replacement.value)))
-    return found
+        if is_hook_name(target):
+            readable_names.add(target)
+            if assigned is None:
+                continue
+            pairs = text_pairs(assigned)
+            if pairs is None:
+                unreadable_lines.add(statement.lineno)
+            else:
+                found = dict(pairs)
+        elif isinstance(target, ast.Subscript) and is_hook_name(target.value):
+            readable_names.add(target.value)
+            if is_text(target.slice) and is_text(assigned):
+                found[target.slice.value] = assigned.value
+            else:
+                unreadable_lines.add(statement.lineno)
+    for node in ast.walk(tree):
+        if is_hook_name(node) and node not in readable_names:
+            unreadable_lines.add(node.lineno)
+    return found, sorted(unreadable_lines)
+
+
+def is_hook_name(node: ast.AST) -> bool:
+    return isinstance(node, ast.Name) and node.id == HOOK
+
+
+def is_text(node: ast.AST) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
+def text_pairs(node: ast.AST):
+    """Return the (name, target) pairs of a dict of text, or None when a part is not plain text."""
+    if not isinstance(node, ast.Dict):
+        return None
+    if not all(is_text(part) for part in (*node.keys, *node.values)):
+        return None
+    return [(upstream.value, replacement.value) for upstream, replacement in zip(node.keys, node.values)]
 
 
 def records(registry: dict, section: str, fields: tuple, errors: list[str]) -> dict:

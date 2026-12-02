@@ -171,9 +171,9 @@ class ApiOwnershipCheckTest(unittest.TestCase):
     def test_unreadable_override_forms_fail(self):
         unreadable_sources = (
             'override_whitelisted_methods = dict([("frappe.core.sign_up", "demo.api.begin")])\n',
-            'override_whitelisted_methods = {}\noverride_whitelisted_methods.update(extra)\n',
+            "override_whitelisted_methods = {}\noverride_whitelisted_methods.update(extra)\n",
             'override_whitelisted_methods = {"frappe.core.sign_up": target_name}\n',
-            'override_whitelisted_methods = {**extra}\n',
+            "override_whitelisted_methods = {**extra}\n",
             'if True:\n    override_whitelisted_methods = {"frappe.core.sign_up": "demo.api.begin"}\n',
         )
         self.registry([ENDPOINT])
