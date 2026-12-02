@@ -68,6 +68,11 @@ class PreviewFixturesTest(unittest.TestCase):
             mobile_origin = runpy.run_path(str(client))["_identity_sync_origin"]
             self.assertEqual(mobile_origin(), "http://identity-sync.localhost:43825")
 
+    def test_identity_sync_settings_accept_the_press_invite_preview_client(self):
+        # Without this value identity-sync rejects every Press invitation preview (AJA-3592).
+        runtime = (PREVIEW / "runtime.sh").read_text()
+        self.assertIn("'IDENTITY_SYNC_PREVIEW_AZP=press-invite-preview'", runtime)
+
     def test_resolves_docker_once_for_both_fixture_commands(self):
         with patch("shutil.which", return_value="/tools/docker") as which:
             preview = load_fixtures()

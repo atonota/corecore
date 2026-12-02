@@ -66,7 +66,7 @@ for (const item of screens) {
     const smallTargets = await page.evaluate((min) => {
       const found: string[] = [];
       const selector =
-        'button, a[class*="c-button"], input:not([type=hidden]):not([type=checkbox]):not([type=radio]), [data-at-standalone], .pf-v5-c-helper-text a, #kc-registration a, .at-link-line a, .at-link-list a';
+        'button, a[class*="c-button"], input:not([type=hidden]):not([type=checkbox]):not([type=radio]), [data-at-standalone], .at-c-helper-text a, #at-registration a, #kc-registration a, .at-link-line a, .at-link-list a';
       for (const control of document.querySelectorAll<HTMLElement>(selector)) {
         if (!control.checkVisibility()) continue;
         const box = control.getBoundingClientRect();
@@ -117,7 +117,7 @@ for (const percent of [125, 200]) {
       }));
       expect(size.root).toBe((16 * percent) / 100);
       expect(size.scroll, 'yatay taşma').toBeLessThanOrEqual(size.client);
-      await expect(page.locator('.pf-v5-c-button.pf-m-primary').first()).toBeVisible();
+      await expect(page.locator('.at-c-button.at-m-primary').first()).toBeVisible();
     });
   }
 }

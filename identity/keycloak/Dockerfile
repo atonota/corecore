@@ -42,6 +42,12 @@ COPY --from=keycloak-base /opt/keycloak/lib/lib /keycloak-lib
 COPY themes/atonota/account-provider /provider
 RUN /provider/build.sh /keycloak-lib /provider/src /out
 
+# Base style of the login theme (AJA-5436, white label). Built from the jars of the same server image.
+FROM ${MAVEN_IMAGE} AS login-style-build
+COPY --from=keycloak-base /opt/keycloak/lib/lib/main/org.keycloak.keycloak-themes-*.jar /theme-jars/
+COPY themes/atonota/login-style /login-style
+RUN /login-style/build.sh /theme-jars /out
+
 FROM keycloak-base AS prod
 COPY --from=account-provider-build --chown=1000:0 /out/account-deletion-link-provider.jar /opt/keycloak/providers/account-deletion-link-provider.jar
 COPY --from=event-listener-build --chown=1000:0 /build/keycloak-webhook-listener.jar /opt/keycloak/providers/keycloak-webhook-listener-identity-sync.jar
@@ -56,6 +62,7 @@ COPY --chown=1000:0 realm/platform-realm.json /opt/keycloak/data/import/platform
 COPY --chown=1000:0 realm/password-blacklists/common-passwords.txt /opt/keycloak/data/password-blacklists/common-passwords.txt
 # Temalar (themes/README.md). atonota teması kimlik-tema işinindir. test klasörü .dockerignore ile dışarıda kalır.
 COPY --chown=1000:0 themes/ /opt/keycloak/themes/
+COPY --from=login-style-build --chown=1000:0 /out/ /opt/keycloak/themes/atonota/login/resources/
 
 # Geliştirme hedefi örnek kullanıcıları da taşır. Üretim imajı prod hedefinden alınır.
 FROM prod AS dev

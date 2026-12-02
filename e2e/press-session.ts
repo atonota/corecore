@@ -57,7 +57,7 @@ export async function enterCredentials(page: Page, email: string, password: stri
   const username = page.locator('#username');
   if (await username.isVisible()) await username.fill(email);
   await page.locator('#password').fill(password);
-  await page.locator('#kc-login').click();
+  await page.locator('#at-login').click();
 }
 
 export async function resource(request: APIRequestContext, origin: string, cookie: string, doctype: string, name: string) {

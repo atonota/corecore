@@ -3,6 +3,8 @@
 import json
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
+from hashlib import sha256
 from io import BytesIO
 from threading import Event
 from time import time
@@ -16,7 +18,13 @@ from frappe.utils import add_days, now_datetime
 from frappe.utils.password import get_decrypted_password, set_encrypted_password
 from pypdf import PdfWriter
 
+from platform_core.identity import helpers, step_up
 from platform_core.model_gateway import adapters, gateway, policy
+
+# G-163: these methods call `step_up.require` before any other check.
+STEP_UP_ENDPOINTS = ("purge_usage", "clear_api_credential", "save_connection")
+# Sessions that carry a token instead of a cookie.
+TOKEN_ACTORS = {"oauth", "api_key", "manager_key"}
 
 
 class TestModelHTTP(unittest.TestCase):
@@ -40,6 +48,24 @@ class TestModelHTTP(unittest.TestCase):
 		frappe.cache.delete_keys("rl:platform_core.model_gateway.connections.")
 		frappe.db.commit()
 		self.fixture["provider_status"]["/first/api/chat"] = 429
+		# The password form opens a session without a Keycloak sign-in. Most tests here check other rules,
+		# so every cookie session gets a fresh `admin` sign-in. The step-up tests below change it.
+		for actor in self.fixture["sessions"]:
+			self._record_sign_in(actor)
+
+	def _record_sign_in(self, actor, *, acr=helpers.ADMIN_ACR, age=0):
+		"""Write the values that the Keycloak callback stores (`sign_in.py`) into the actor's session."""
+		if actor in TOKEN_ACTORS:
+			return
+		sid = self.fixture["sessions"][actor].cookies.get("sid")
+		session = frappe.cache.hget("session", sid) if sid and sid != "Guest" else None
+		if not session:
+			return
+		for key in ("keycloak_acr", "keycloak_auth_time"):
+			session["data"].pop(key, None)
+		if acr is not None:
+			session["data"].update(keycloak_acr=acr, keycloak_auth_time=int(time()) - age)
+		frappe.cache.hset("session", sid, session)
 
 	def _cooldown_key(self, api):
 		return frappe.cache.make_key(f"model_gateway:cooldown:{api}")
@@ -61,11 +87,12 @@ class TestModelHTTP(unittest.TestCase):
 			path += "/" + quote(name, safe="")
 		return path
 
-	def complete(self, actor, route=None, *, limit=12):
+	def complete(self, actor, route=None, *, limit=12, headers=None):
 		return self.request(
 			actor,
 			"POST",
 			"/api/method/platform_core.api.model.complete",
+			headers=headers,
 			json={
 				"route": route or self.fixture["route"],
 				"messages": [{"role": "user", "content": "fixture message for failover"}],
@@ -73,16 +100,83 @@ class TestModelHTTP(unittest.TestCase):
 			},
 		)
 
-	def _test_api_request(self, actor):
+	def _test_api_request(self, actor, headers=None):
 		return self.request(
 			actor,
 			"POST",
 			"/api/method/platform_core.api.model.test_api",
+			headers=headers,
 			json={"api": self.fixture["second_api"], "model": self.fixture["model"]},
 		)
 
 	def test_complete_guest_denied(self):
 		self.assertEqual(self.complete("guest").status_code, 403)
+
+	def test_usage_summary_guest_denied(self):
+		response = self._maintenance("guest", "usage_summary", {})
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("team", response.json())
+
+	def test_usage_summary_foreign_data_denied(self):
+		response = self._maintenance("regular", "usage_summary", {})
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("team", response.json())
+
+	def test_usage_summary_manager_reads_local_totals(self):
+		self.assertEqual(self.complete("manager").status_code, 200)
+		response = self._maintenance("manager", "usage_summary", {})
+		self.assertEqual(response.status_code, 200)
+		summary = response.json()["message"]
+		self.assertGreater(sum(row["requests"] for row in summary["team"]), 0)
+		self.assertTrue(summary["users"])
+		self.assertTrue(summary["accounts"])
+
+	def test_usage_summary_respects_manager_account_permissions(self):
+		self.assertEqual(self.complete("manager").status_code, 200)
+		user = self.fixture["users"]["manager"]
+		permission = frappe.get_doc(
+			{
+				"doctype": "User Permission",
+				"user": user,
+				"allow": "PLT AI Account",
+				"for_value": self.fixture["first_account"],
+				"apply_to_all_doctypes": 1,
+			}
+		).insert()
+		frappe.db.commit()
+		try:
+			response = self._maintenance("manager", "usage_summary", {})
+			self.assertEqual(response.status_code, 200)
+			summary = response.json()["message"]
+			self.assertEqual({row["account"] for row in summary["accounts"]}, {self.fixture["first_account"]})
+			self.assertEqual(sum(row["requests"] for row in summary["team"]), 1)
+		finally:
+			frappe.delete_doc("User Permission", permission.name)
+			frappe.clear_cache(user=user)
+			frappe.db.commit()
+
+	def test_usage_summary_denies_a_hidden_cost_field(self):
+		setting = frappe.get_doc(
+			{
+				"doctype": "Property Setter",
+				"doctype_or_field": "DocField",
+				"doc_type": "PLT AI Usage Log",
+				"field_name": "cost",
+				"property": "permlevel",
+				"property_type": "Int",
+				"value": "1",
+			}
+		).insert()
+		frappe.clear_cache(doctype="PLT AI Usage Log")
+		frappe.db.commit()
+		try:
+			response = self._maintenance("manager", "usage_summary", {})
+			self.assertEqual(response.status_code, 403)
+			self.assertNotIn("team", response.json())
+		finally:
+			frappe.delete_doc("Property Setter", setting.name)
+			frappe.clear_cache(doctype="PLT AI Usage Log")
+			frappe.db.commit()
 
 	def test_complete_foreign_data_denied(self):
 		self.assertEqual(self.complete("regular").status_code, 403)
@@ -137,6 +231,31 @@ class TestModelHTTP(unittest.TestCase):
 		self.assertEqual(response.json()["message"]["api"], self.fixture["second_api"])
 		self.assertEqual(self.fixture["attempts"][count:], ["/second/api/chat"])
 
+	def _usage_rows(self):
+		frappe.db.rollback()
+		return frappe.get_all("PLT AI Usage Log", filters={"api": self.fixture["second_api"]}, fields=["*"])
+
+	def test_usage_log_stores_the_digest_of_the_conversation_header(self):
+		# A made-up value shaped like a credential. A client may send one by mistake.
+		raw = "fsat_" + "x1" * 20
+		response = self.complete(
+			"authorized", self.fixture["role_route"], headers={"Mcp-Conversation-Id": raw}
+		)
+		self.assertEqual(response.status_code, 200, response.json().get("exc_type"))
+		rows = self._usage_rows()
+		self.assertEqual([row.session_id for row in rows], [sha256(raw.encode()).hexdigest()])
+		self.assertNotIn(raw, json.dumps(rows, default=str))
+
+	def test_usage_log_has_no_session_without_the_conversation_header(self):
+		response = self.complete("authorized", self.fixture["role_route"])
+		self.assertEqual(response.status_code, 200, response.json().get("exc_type"))
+		self.assertEqual([row.session_id for row in self._usage_rows()], [None])
+
+	def test_api_test_has_no_session_even_with_the_conversation_header(self):
+		response = self._test_api_request("manager", headers={"Mcp-Conversation-Id": "conversation-1"})
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual([row.session_id for row in self._usage_rows()], [None])
+
 	def test_route_falls_back_to_another_account_and_api(self):
 		count = len(self.fixture["attempts"])
 		route = self.fixture["route"]
@@ -187,8 +306,108 @@ class TestModelHTTP(unittest.TestCase):
 		for endpoint, payload in checks.items():
 			with self.subTest(endpoint=endpoint):
 				response = self._maintenance("manager_key", endpoint, payload)
-				self.assertEqual(response.status_code, 401)
-				self.assertEqual(response.json()["message"]["error"], "authentication_required")
+				if endpoint in STEP_UP_ENDPOINTS:
+					# A token carries no sign-in time, so the step-up check stops it first (G-163).
+					self._assert_reauthentication_required(response)
+				else:
+					self.assertEqual(response.status_code, 401)
+					self.assertEqual(response.json()["message"]["error"], "authentication_required")
+
+	def _assert_reauthentication_required(self, response):
+		self.assertEqual(response.status_code, 403, response.text[:300])
+		body = response.json()
+		self.assertEqual(body["error"], step_up.ERROR_CODE)
+		self.assertEqual(body["exc_type"], "ReauthenticationRequired")
+		self.assertIn("prompt=login", body["reauthentication_url"])
+		self.assertIn(f"acr_values={helpers.ADMIN_ACR}", body["reauthentication_url"])
+
+	def _disabled_credential(self, api_name):
+		frappe.db.set_value("PLT AI API", api_name, "enabled", 0)
+		set_encrypted_password("PLT AI API", api_name, self.fixture["credential"], "api_key")
+		frappe.db.commit()
+
+	def test_token_request_needs_reauthentication_for_sensitive_operations(self):
+		api_name = self.fixture["d6_clearable_api"]
+		self._disabled_credential(api_name)
+		log = self._probe_log()
+		frappe.db.set_value("PLT AI Usage Log", log, "attempted_at", add_days(now_datetime(), -366))
+		frappe.db.commit()
+		payloads = {
+			"purge_usage": {"dry_run": True},
+			"clear_api_credential": {"api": api_name},
+			"save_connection": self._connection_payload(),
+		}
+		for actor in ("manager_key", "oauth"):
+			for endpoint, payload in payloads.items():
+				with self.subTest(actor=actor, endpoint=endpoint):
+					self._assert_reauthentication_required(self._maintenance(actor, endpoint, payload))
+		frappe.db.rollback()
+		self.assertEqual(
+			get_decrypted_password("PLT AI API", api_name, "api_key", raise_exception=False),
+			self.fixture["credential"],
+		)
+		self.assertTrue(frappe.db.exists("PLT AI Usage Log", log))
+		self.assertFalse(
+			frappe.db.exists("PLT AI API", {"api_name": payloads["save_connection"]["api_name"]})
+		)
+
+	def test_sensitive_operations_need_a_fresh_strong_sign_in(self):
+		api_name = self.fixture["d6_clearable_api"]
+		max_age = step_up.SENSITIVE_OPERATIONS["platform_core.api.model.purge_usage"].max_age
+		sign_ins = {
+			"password only": {"acr": None},
+			"employee level": {"acr": helpers.EMPLOYEE_ACR},
+			"older than the limit": {"age": max_age + step_up.CLOCK_LEEWAY + 60},
+		}
+		for case, sign_in in sign_ins.items():
+			self._disabled_credential(api_name)
+			self._record_sign_in("system_manager", **sign_in)
+			for endpoint, payload in (
+				("purge_usage", {"dry_run": True}),
+				("clear_api_credential", {"api": api_name}),
+				("save_connection", self._connection_payload()),
+			):
+				with self.subTest(sign_in=case, endpoint=endpoint):
+					self._assert_reauthentication_required(
+						self._maintenance("system_manager", endpoint, payload)
+					)
+			frappe.db.rollback()
+			self.assertEqual(
+				get_decrypted_password("PLT AI API", api_name, "api_key", raise_exception=False),
+				self.fixture["credential"],
+			)
+
+	def test_system_manager_with_fresh_sign_in_purges_and_clears(self):
+		self._record_sign_in("system_manager")
+		api_name = self.fixture["d6_clearable_api"]
+		self._disabled_credential(api_name)
+		cleared = self._maintenance("system_manager", "clear_api_credential", {"api": api_name})
+		self.assertEqual(cleared.status_code, 200, cleared.text[:300])
+		frappe.db.rollback()
+		self.assertFalse(get_decrypted_password("PLT AI API", api_name, "api_key", raise_exception=False))
+		log = self._probe_log()
+		frappe.db.set_value(
+			"PLT AI Usage Log", log, {"attempted_at": add_days(now_datetime(), -366), "result": "success"}
+		)
+		frappe.db.commit()
+		preview = self._maintenance("system_manager", "purge_usage", {"dry_run": True})
+		self.assertEqual(preview.status_code, 200, preview.text[:300])
+		self.assertEqual(preview.json()["message"]["targets"], [log])
+		purged = self._maintenance(
+			"system_manager",
+			"purge_usage",
+			{"dry_run": False, "preview_token": preview.json()["message"]["preview_token"]},
+		)
+		self.assertEqual(purged.status_code, 200, purged.text[:300])
+		self.assertEqual(purged.json()["message"]["deleted"], 1)
+		frappe.db.rollback()
+		self.assertFalse(frappe.db.exists("PLT AI Usage Log", log))
+		audit = frappe.db.exists(
+			"Activity Log",
+			{"subject": "Model gateway usage logs purged", "user": self.fixture["users"]["system_manager"]},
+		)
+		if audit:
+			self.addCleanup(self._delete_activity_log, audit)
 
 	def test_ordinary_user_with_matching_role_can_complete(self):
 		count = len(self.fixture["attempts"])
@@ -457,9 +676,7 @@ class TestModelHTTP(unittest.TestCase):
 		api_name = self.fixture["d6_clearable_api"]
 
 		def request(actor):
-			frappe.db.set_value("PLT AI API", api_name, "enabled", 0)
-			set_encrypted_password("PLT AI API", api_name, self.fixture["credential"], "api_key")
-			frappe.db.commit()
+			self._disabled_credential(api_name)
 			return self._maintenance(actor, "clear_api_credential", {"api": api_name})
 
 		self._assert_d6_access("clear_api_credential", request)
@@ -776,8 +993,8 @@ class TestModelHTTP(unittest.TestCase):
 		current_user = frappe.session.user
 		try:
 			frappe.set_user(self.fixture["users"]["authorized"])
-			result = gateway.complete(route, messages, [], None, 12)
-			self.assertEqual(result["api"], self.fixture["second_api"])
+			completion = gateway.complete(route, messages, [], None, 12)
+			self.assertEqual(completion["api"], self.fixture["second_api"])
 			frappe.set_user("Guest")
 			with self.assertRaises(policy.Denied):
 				gateway.complete(route, messages, [], None, 12)
@@ -800,7 +1017,9 @@ class TestModelHTTP(unittest.TestCase):
 		denied = self._maintenance("manager", "clear_api_credential", {"api": name})
 		self.assertEqual(denied.status_code, 417)
 		self.assertEqual(
-			self.request("manager", "PUT", self.resource("PLT AI API", name), json={"enabled": 0}).status_code,
+			self.request(
+				"manager", "PUT", self.resource("PLT AI API", name), json={"enabled": 0}
+			).status_code,
 			200,
 		)
 		cleared = self._maintenance("manager", "clear_api_credential", {"api": name})
@@ -878,6 +1097,26 @@ class TestModelHTTP(unittest.TestCase):
 		frappe.db.rollback()
 		self.assertEqual(frappe.db.count("PLT AI Usage Log", {"api": self.fixture["second_api"]}), 0)
 
+	def test_successful_model_call_records_actor_and_measured_cost(self):
+		model = self.fixture["model"]
+		prices = {"prices_known": 1, "input_price": 1000, "output_price": 2000}
+		original = frappe.db.get_value("PLT AI Model", model, list(prices), as_dict=True)
+		self.addCleanup(self._restore_fields, "PLT AI Model", model, original)
+		self._restore_fields("PLT AI Model", model, prices)
+
+		response = self.complete("manager", self.fixture["role_route"])
+
+		self.assertEqual(response.status_code, 200)
+		frappe.db.rollback()
+		logs = frappe.get_all("PLT AI Usage Log", filters={"api": self.fixture["second_api"]}, fields=["*"])
+		self.assertEqual(len(logs), 1)
+		log = logs[0]
+		self.assertEqual(log.user, self.fixture["users"]["manager"])
+		self.assertEqual((log.model, log.route, log.result), (model, self.fixture["role_route"], "success"))
+		self.assertEqual((log.input_tokens, log.output_tokens), (4, 3))
+		self.assertEqual((log.cost_known, log.currency), (1, "USD"))
+		self.assertEqual(Decimal(str(log.cost)), Decimal("0.01"))
+
 	def _complete_concurrently(self, *, budget, expected_second_status):
 		account = self.fixture["second_account"]
 		model = self.fixture["model"]
@@ -894,7 +1133,9 @@ class TestModelHTTP(unittest.TestCase):
 			{"prices_known": 0, "input_price": 0, "output_price": 0},
 		)
 		frappe.db.set_value("PLT AI Account", account, {"has_monthly_budget": 1, "monthly_budget": budget})
-		frappe.db.set_value("PLT AI Model", model, {"prices_known": 1, "input_price": 0, "output_price": 1000})
+		frappe.db.set_value(
+			"PLT AI Model", model, {"prices_known": 1, "input_price": 0, "output_price": 1000}
+		)
 		frappe.db.commit()
 
 		first_dispatched, release_first, second_dispatched = Event(), Event(), Event()
