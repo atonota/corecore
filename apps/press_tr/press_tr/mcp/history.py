@@ -10,8 +10,8 @@ DOCTYPE = "PTR MCP Call"
 MAX_TEXT = 2000
 
 
-def _text(value) -> str:
-	return json.dumps(value, default=str, sort_keys=True)[:MAX_TEXT]
+def _text(payload) -> str:
+	return json.dumps(payload, default=str, sort_keys=True)[:MAX_TEXT]
 
 
 def _write(tool: str, status: str, arguments: dict, error: str = "", commit: bool = False) -> None:
@@ -51,12 +51,12 @@ def recorded(fn):
 		except TypeError:
 			arguments = {"args": list(args), **kwargs}
 		try:
-			result = fn(*args, **kwargs)
+			tool_result = fn(*args, **kwargs)
 		except Exception as error:
 			_write(fn.__name__, "Failed", arguments, f"{type(error).__name__}: {error}", commit=True)
 			raise
-		status = "Preview" if isinstance(result, dict) and result.get("preview") else "Done"
+		status = "Preview" if isinstance(tool_result, dict) and tool_result.get("preview") else "Done"
 		_write(fn.__name__, status, arguments)
-		return result
+		return tool_result
 
 	return wrapper

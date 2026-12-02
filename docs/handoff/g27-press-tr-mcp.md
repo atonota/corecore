@@ -2,7 +2,7 @@
 
 Bu not DevOps sorumlusu içindir. Not 28 Kasım 2026 Cumartesi günü yazıldı. Not, canlı Press'te yapılacak işi anlatır. Geliştirici canlı Press'e dokunmadı.
 
-MCP, yapay zekâ aracının bir sunucudaki araçları çağırma yöntemidir. press_tr MCP sunucusu Press'in yanında çalışan ikinci MCP sunucusudur. Sunucunun adresi `/api/method/press_tr.mcp.handler` yoludur.
+MCP, yapay zekâ aracının bir sunucudaki araçları çağırma yöntemidir. press_tr MCP sunucusu Press'in yanında çalışan ikinci MCP sunucusudur. Sunucunun adresi `/api/method/press_tr.mcp.serve_request` yoludur.
 
 ## Sunucudaki araçlar
 

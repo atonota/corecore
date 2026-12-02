@@ -22,8 +22,8 @@ def _refuse(message: str) -> None:
 
 
 def _check_enabled() -> None:
-	value = frappe.get_value("Press Settings", None, "enable_mcp")
-	if str(value).strip().lower() not in {"1", "true", "yes"}:
+	enabled = frappe.get_value("Press Settings", None, "enable_mcp")
+	if str(enabled).strip().lower() not in {"1", "true", "yes"}:
 		_refuse(_("Press MCP is not enabled.", context="press_tr"))
 
 
@@ -39,12 +39,12 @@ def _check_service_account() -> None:
 
 
 def allowed_networks() -> list:
-	value = frappe.conf.get(ALLOWED_NETWORKS_KEY) or []
-	if isinstance(value, str):
-		value = value.split(",")
+	configured = frappe.conf.get(ALLOWED_NETWORKS_KEY) or []
+	if isinstance(configured, str):
+		configured = configured.split(",")
 	networks = []
-	for item in value:
-		text = str(item).strip()
+	for entry in configured:
+		text = str(entry).strip()
 		if not text:
 			continue
 		try:

@@ -533,7 +533,7 @@ paths:
                         type: boolean
         "403":
           description: The caller does not have permission to apply panel settings.
-  /api/method/press_tr.mcp.handler:
+  /api/method/press_tr.mcp.serve_request:
     post:
       operationId: pressTrMcp
       summary: Commercial MCP server of press_tr.
