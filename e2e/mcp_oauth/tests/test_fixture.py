@@ -36,8 +36,8 @@ class StateDirectoryTests(unittest.TestCase):
             fixture.state_dir({"MCP_FIXTURE_DIR": "state"})
 
     def test_default_directory_is_outside_repository(self):
-        path = fixture.state_dir({"HOME": "/home/example"})
-        self.assertEqual(path, Path("/home/example/.cache/frappesetup/mcp-oauth-fixture"))
+        path = fixture.state_dir({"HOME": "/home/frappe"})
+        self.assertEqual(path, Path("/home/frappe/.cache/frappesetup/mcp-oauth-fixture"))
 
 
 class RealmTests(unittest.TestCase):

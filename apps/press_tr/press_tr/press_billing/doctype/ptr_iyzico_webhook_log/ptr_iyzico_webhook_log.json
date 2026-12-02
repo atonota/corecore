@@ -1,0 +1,76 @@
+{
+ "doctype": "DocType",
+ "description": "One signed iyzico notification. A repeated notification finds this record.",
+ "name": "PTR Iyzico Webhook Log",
+ "module": "Press Billing",
+ "autoname": "field:iyzi_reference_code",
+ "engine": "InnoDB",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "field_order": [
+  "iyzi_reference_code",
+  "event_type",
+  "token",
+  "conversation_id",
+  "status",
+  "processed"
+ ],
+ "fields": [
+  {
+   "fieldname": "iyzi_reference_code",
+   "label": "iyzi Reference Code",
+   "fieldtype": "Data",
+   "description": "Identifier of the notification. The same notification comes with the same code.",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "event_type",
+   "label": "Event Type",
+   "fieldtype": "Data",
+   "description": "iyziEventType of the notification.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "token",
+   "label": "Token",
+   "fieldtype": "Data",
+   "description": "Checkout form token in the notification.",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "conversation_id",
+   "label": "Conversation ID",
+   "fieldtype": "Data",
+   "description": "paymentConversationId in the notification. It is the payment record name.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Data",
+   "description": "Status in the notification. The charge never trusts it alone.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "processed",
+   "label": "Processed",
+   "fieldtype": "Check",
+   "description": "Set in the same transaction as the payment transition. A processed notification is not run again.",
+   "read_only": 1,
+   "default": "0",
+   "in_list_view": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ]
+}

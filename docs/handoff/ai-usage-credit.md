@@ -9,11 +9,16 @@ AJA-133 mimari kararı işin sınırını belirler. O-74 kararı bu sınırı ka
 
 | Kayıt | Hazırlanan parça | Açık kalan parça |
 | --- | --- | --- |
-| G-87 | Ortak konuşma izi ve yönetici kullanım özeti eklendi. | Konuşma deposu yoktur. 90 günlük saklama ve çoklu site toplamı açık kalır. |
+| G-87 | Ortak konuşma izi ve yönetici kullanım özeti eklendi. Konuşma izi 90 gün sonra boşalır. | Çoklu site toplamı açık kalır. |
 | G-90 | İlk giden isteğin gizleme testi eklendi. | Hukuki aktarım onayı kod işi değildir. Hukuk sorumlusu aktarım koşullarını onaylar. |
 | SA-15 | Tek ücret ve süre aşımı testleri eklendi. | P2 ödeme bağı çözülmedi. P2, MVP kapsamı dışındadır. |
 
 G-87 tamamen kapanmaz. Kullanıcı arayüzü kapsam dışıdır: atonota-web.
+
+Konuşma içeriği saklanmaz. Konuşma üst verisi 90 gün saklanır. Karar AJA-5650 işindedir.
+Üst veri, araç ve kullanım günlüğündeki `session_id` izidir.
+Elle çalışan saklama komutu 90 günden eski izi boşaltır. Kayıtların kendisi 365 gün kalır.
+İz boşalınca denetim izi o konuşmayı bulamaz.
 Mevcut maskeleme bilinen sayı ve e-posta biçimlerini bulur.
 Serbest metindeki her kişi adını veya adresi bulduğu iddia edilmez.
 
@@ -46,7 +51,7 @@ QA, dalın son commit'ini ayrı test ortamında inceler.
 HTTP, ağ üzerinden yapılan sunucu isteğidir.
 Birim testindeki istek gövdesi kaydı gerçek ağ yakalaması değildir.
 QA, dış sağlayıcı yerine yerel sahte sağlayıcı kullanır.
-Hüseyin Cengiz daha sonra ayrı hazırlık ortamını doğrular.
+DevOps mühendisi daha sonra ayrı hazırlık ortamını doğrular.
 Bu not canlı dağıtım veya gerçek veriyle deneme yetkisi vermez.
 
 ## Doğrulama durumu

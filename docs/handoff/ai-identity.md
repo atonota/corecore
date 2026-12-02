@@ -1,7 +1,7 @@
 # Yapay zekâ kimliği devri
 
 Bu not AJA-82 görevinin yerel kodunu ve kalan işlerini açıklar.
-Dalın adı `pc/aja1617-ai-identity` olur. Karar O-75 içindedir.
+Dalın adı `pc/aja1617-ai-identity` olur. Karar O-79 içindedir.
 
 ## Yerel değişiklikler
 

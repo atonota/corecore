@@ -1,7 +1,7 @@
 """Tests for the release manifest and the promotion rules (docs/dagitim/ortamlar.md).
 
 Run from the repository root:
-    python3 -I -m unittest discover -s backend/deploy/tests
+    python3 -I -m unittest discover -s deploy/tests
 """
 
 import json
@@ -18,6 +18,8 @@ import release  # noqa: E402
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 DIGEST = "sha256:" + "a" * 64
+# The retired login host form (O-51). It is built here so that a repository search finds no use.
+OLD_LOGIN_PREFIX = "api." + "login."
 
 
 def image(name):
@@ -50,25 +52,90 @@ class EnvironmentFiles(unittest.TestCase):
         )
 
     def test_host_names_follow_the_domain_map(self):
+        brand = release.load_brand()
         for name, settings in release.load_environments().items():
-            domain = release.load_brand()["BRAND_DOMAIN"]
+            domain = brand["BRAND_DOMAIN"]
             base = domain if name == "prod" else f"{name}.{domain}"
+            identity = brand["IDENTITY_DOMAIN"]
+            id_base = identity if name == "prod" else f"{name}.{identity}"
             self.assertEqual(settings["ATONOTA_BASE_HOST"], base)
-            self.assertEqual(settings["ATONOTA_ID_HOST"], f"api.login.{base}")
+            # The identity product has its own domain; platform hosts keep BRAND_DOMAIN (AJA-4396).
+            self.assertEqual(settings["ATONOTA_ID_BASE_HOST"], id_base)
+            self.assertEqual(settings["ATONOTA_ID_HOST"], f"login.{id_base}")
+            self.assertEqual(settings["ATONOTA_ID_API_HOST"], f"api.{id_base}")
             self.assertEqual(settings["ATONOTA_PRESS_HOST"], f"press.{base}")
             self.assertEqual(settings["ATONOTA_TENANT_ZONE"], f"app.{base}")
             for site in settings["ATONOTA_TENANT_SITES"].split():
                 self.assertTrue(site.endswith("." + settings["ATONOTA_TENANT_ZONE"]), site)
 
-    def test_prod_keycloak_host_stays_as_recorded(self):
-        # PROJECT-RECORD.md O-51 (replaces the address in O-1).
-        self.assertEqual(release.load_environments()["prod"]["ATONOTA_ID_HOST"], "api.login." + release.load_brand()["BRAND_DOMAIN"])
+    def test_prod_identity_hosts_stay_as_recorded(self):
+        # The identity domain decision replaces the address rule of O-51 (AJA-4396).
+        prod = release.load_environments()["prod"]
+        identity = release.load_brand()["IDENTITY_DOMAIN"]
+        self.assertEqual(prod["ATONOTA_ID_BASE_HOST"], identity)
+        self.assertEqual(prod["ATONOTA_ID_HOST"], "login." + identity)
+        self.assertEqual(prod["ATONOTA_ID_API_HOST"], "api." + identity)
+
+    def test_identity_hosts_are_not_under_the_platform_domain(self):
+        # The old O-51 login form under the platform base gets no alias or redirect (AJA-4396, section 3.5).
+        for name, settings in release.load_environments().items():
+            for host in settings.values():
+                self.assertNotIn(OLD_LOGIN_PREFIX, host, name)
+
+    def test_jenkins_host_stays_on_the_platform_domain(self):
+        # Platform hosts do not move with the identity domain (AJA-4396, section 4).
+        text = (DEPLOY.parent / "docs" / "dagitim" / "ortamlar.md").read_text(encoding="utf-8")
+        self.assertIn("`ci.<BRAND_DOMAIN>`", text)
+        self.assertNotIn("ci.<IDENTITY_DOMAIN>", text)
+        self.assertIn("| Press | `press.alpha.<BRAND_DOMAIN>`", text)
+
+    def test_keycloak_hostname_is_the_login_host(self):
+        # The issuer of the discovery document follows KC_HOSTNAME (AJA-4396, section 3.2).
+        stack = (DEPLOY / "compose" / "stack.yaml").read_text()
+        self.assertIn("KC_HOSTNAME: https://${ATONOTA_ID_HOST:?}", stack)
 
     def test_old_identity_host_names_are_gone(self):
         # O-51: the old id.* names get no alias or redirect.
         for name, settings in release.load_environments().items():
             for value in settings.values():
                 self.assertFalse(value.startswith("id.") or " id." in value, f"{name}: {value}")
+
+    def load_with_fake_brand(self, folder, brand_domain, identity_domain):
+        # A fake brand file in a temporary folder; the real brand.env is never changed.
+        path = Path(folder) / f"{brand_domain}-{identity_domain}.env"
+        path.write_text(
+            f"PRODUCT_NAME=Example\nBRAND_DOMAIN={brand_domain}\nIDENTITY_DOMAIN={identity_domain}\n",
+            encoding="utf-8",
+        )
+        return release.load_environments(brand_file=path)
+
+    def test_brand_domain_and_identity_domain_change_independently(self):
+        # Two products, two domains (AJA-4446, AJA-4496). Each domain moves only its own hosts.
+        identity_keys = ("ATONOTA_ID_BASE_HOST", "ATONOTA_ID_HOST", "ATONOTA_ID_API_HOST")
+        platform_keys = (
+            "ATONOTA_BASE_HOST",
+            "ATONOTA_PRESS_HOST",
+            "ATONOTA_TENANT_ZONE",
+            "ATONOTA_TENANT_SITES",
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            start = self.load_with_fake_brand(folder, "platform-a.test", "identity-a.test")
+            new_brand = self.load_with_fake_brand(folder, "platform-b.test", "identity-a.test")
+            new_identity = self.load_with_fake_brand(folder, "platform-a.test", "identity-b.test")
+        self.assertEqual(list(start), list(release.ORDER))
+        for name in release.ORDER:
+            with self.subTest(env=name, changed="BRAND_DOMAIN"):
+                for key in identity_keys:
+                    self.assertEqual(new_brand[name][key], start[name][key], key)
+                for key in platform_keys:
+                    self.assertNotEqual(new_brand[name][key], start[name][key], key)
+                    self.assertIn("platform-b.test", new_brand[name][key], key)
+            with self.subTest(env=name, changed="IDENTITY_DOMAIN"):
+                for key in platform_keys:
+                    self.assertEqual(new_identity[name][key], start[name][key], key)
+                for key in identity_keys:
+                    self.assertNotEqual(new_identity[name][key], start[name][key], key)
+                    self.assertIn("identity-b.test", new_identity[name][key], key)
 
     def test_release_candidate_and_prod_are_strict(self):
         environments = release.load_environments()
