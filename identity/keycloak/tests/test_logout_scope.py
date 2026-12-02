@@ -18,7 +18,7 @@ import unittest
 
 from helpers import DIRECTORY
 
-THEME = DIRECTORY / "themes" / "atonota"
+THEME = DIRECTORY / "themes" / "identity"
 TEMPLATE = THEME / "login" / "logout-confirm.ftl"
 MESSAGES = {locale: THEME / "login" / "messages" / f"messages_{locale}.properties" for locale in ("tr", "en")}
 ACCOUNT_MESSAGES = {

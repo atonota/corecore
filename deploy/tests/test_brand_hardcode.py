@@ -196,7 +196,6 @@ class DocumentationBrandTests(unittest.TestCase):
         legacy_brand = re.compile(
             r"atonota[.]net|(?<![^\W_])atonota(?![^\W_])", re.IGNORECASE
         )
-        document = document.replace("`identity/keycloak/themes/atonota/`", "")
         return legacy_brand.search(document)
 
     def test_hyphenated_legacy_brand_is_detected(self):
@@ -215,7 +214,10 @@ class DocumentationBrandTests(unittest.TestCase):
                 self.assertIsNone(self.legacy_brand_match(text))
 
     def test_documented_theme_path_is_allowed(self):
-        self.assertIsNone(self.legacy_brand_match("`identity/keycloak/themes/atonota/`"))
+        self.assertIsNone(self.legacy_brand_match("`identity/keycloak/themes/identity/`"))
+
+    def test_removed_theme_path_is_detected(self):
+        self.assertIsNotNone(self.legacy_brand_match("`identity/keycloak/themes/atonota/`"))
 
     def test_public_docs_do_not_use_legacy_brand(self):
         for filename in ("AGENTS.md", "README.md"):
