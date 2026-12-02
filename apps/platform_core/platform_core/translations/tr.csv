@@ -568,7 +568,7 @@ Scope must be one of: {0},Kapsam şunlardan biri olmalıdır: {0},
 Select at least one operation for the rule.,Kural için en az bir işlem seçin.,
 The proposal does not change the rule.,Öneri kuralı değiştirmiyor.,
 This file belongs to a prepared report that is switched off.,Bu dosya kapatılmış bir hazır rapora ait.,
-Unknown field: {0},Bilinmeyen alan: {0},
+Unknown field: {0},Bilinmeyen alan: {0},platform_core.access
 Unknown variable {0}. Allowed: {1},{0} değişkeni bilinmiyor. İzinli değişkenler: {1},
 User {0} not found.,{0} kullanıcısı bulunamadı.,
 Variables can only be used with = and !=.,Değişkenler yalnız = ve != işleçleriyle kullanılabilir.,
