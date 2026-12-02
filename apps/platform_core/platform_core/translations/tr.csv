@@ -1070,6 +1070,13 @@ Event Id,Olay kimliği,platform_core
 Payload,Olay içeriği,platform_core
 "Strictly validated status metadata, without execution output or secrets.",İçeriği kontrol edilmiş durum bilgileri. İş çıktısı ve gizli değerler burada tutulmaz.,platform_core
 "Unique signed event ID, shared across signing key rotation.",İmza anahtarı değişince de aynı kalan tekil olay kimliği.,platform_core
+The RUM beacon must be a JSON object.,Ölçüm kaydı bir JSON nesnesi olmalı.,
+The RUM beacon has a field that is not allowed.,Ölçüm kaydında izin verilmeyen bir alan var.,
+"The route must be a route template, such as /panel/leave-application/:name.","Sayfa yolu bir şablon olmalı. Örneğin /panel/leave-application/:name yazın.",
+"Send at least one of LCP, INP, CLS, FCP and TTFB.","LCP, INP, CLS, FCP ve TTFB değerlerinden en az birini gönderin.",
+A metric value is out of range.,Bir ölçüm değeri izin verilen aralığın dışında.,
+The sample rate must be above 0 and at most 1.,Örnekleme oranı 0'dan büyük olmalı. Oran en çok 1 olabilir.,
+The navigation type is not known.,Gezinme türü tanınmıyor.,
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
 Choose whether the billing party is a person or a company.,Faturanın kişiye mi şirkete mi kesileceğini seçin.,platform_core.billing_identity

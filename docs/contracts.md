@@ -29,6 +29,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/billing_identity.schema.json` | press-tr | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
+| `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
