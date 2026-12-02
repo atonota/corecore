@@ -25,7 +25,7 @@ load_brand = runpy.run_path(str(BACKEND / "deploy/brand.py"))["load_brand"]
 def repository_root(start):
     """Return the nearest folder with a .git entry (a directory, or a file in a worktree).
 
-    The backend is its own repository now; the old monorepo kept it in a backend/ folder.
+    The backend is its own repository now. The old monorepo kept it in a subfolder.
     """
     for folder in (start, *start.parents):
         if (folder / ".git").exists():
