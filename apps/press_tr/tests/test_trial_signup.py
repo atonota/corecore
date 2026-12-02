@@ -246,6 +246,19 @@ class RequestSignupEndpointTest(unittest.TestCase):
 				self.assertIs(type(self.answer), expected)
 				self.assertNotIn(form["email"].lower(), record.lower())
 
+	def test_wrong_field_types_keep_417_and_leave_no_record_with_the_address(self):
+		# SecOps note AJA-5194: frappe.whitelist checks argument types before redact_email runs.
+		# A list with the address then reached the Error Log in developer mode.
+		address = "yeni.kisi@example.test"
+		for form in (self.valid(email=[address]), self.valid(product=["erp"])):
+			with self.subTest(form=form), patch.object(frappe, "in_test", True):
+				# Frappe checks the types only inside a request or a test, as here.
+				record = self.error_log_record(form)
+				self.assertEqual(getattr(self.answer, "http_status_code", None), 417)
+				self.assertNotIn(address, record.lower())
+				self.assertNotIn("email", self.facade.form_dict)
+				self.request.assert_not_called()
+
 	def test_endpoint_is_a_rate_limited_guest_post(self):
 		# PO decision: at most 5 requests from one IP address in one hour.
 		tree = ast.parse((APP / "api/trial.py").read_text(encoding="utf-8"))
