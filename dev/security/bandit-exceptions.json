@@ -4810,5 +4810,23 @@
     "reason": "The guard test runs Git in a temporary repository with separate arguments and no shell.",
     "owner": "name-guard",
     "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_observability.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for the load trial script test subprocess.",
+    "owner": "platform-core-olcum",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_observability.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "bca47c451bb0f1a81e87f37467ab1c80dfa0cab5967af69c4741bb8a9bf0b726",
+    "reason": "Test invokes its own Python and the fixed load trial script.",
+    "owner": "platform-core-olcum",
+    "ignoreUntil": "2027-02-22"
   }
 ]
