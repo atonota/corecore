@@ -354,6 +354,31 @@ class CodeScan(unittest.TestCase):
         self.assertEqual(unresolved, [])
         self.assertEqual(keys, {"from_import_alias", "from_site_config_variable", "from_get_conf_variable"})
 
+    def test_scan_names_a_key_family_from_an_fstring_prefix(self):
+        # Press writes one key per Marketplace app (sk_<app>), so the code builds the key name.
+        # A literal prefix with one trailing variable names the family; any other f-string stays unresolved.
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            (app / "module.py").write_text(
+                "import frappe\n"
+                "def secret(app):\n"
+                "    return frappe.conf.get(f'sk_{app}')\n"
+                "def bare(name):\n"
+                "    return frappe.conf.get(f'{name}')\n"
+                "def middle(app):\n"
+                "    return frappe.conf.get(f'sk_{app}_key')\n")
+            keys, unresolved = site_reads(app)
+        self.assertEqual(keys, {"sk_<app>"})
+        self.assertEqual(unresolved, [("module.py", 5), ("module.py", 7)])
+
+    def test_key_family_is_documented_in_a_comment(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "list.env.example"
+            path.write_text("# Press writes sk_<app> for each app.\nhost_name=<adres>\n")
+            self.assertEqual(documented_families(path), {"sk_<app>"})
+            path.write_text("host_name=<sk_<app>>\n")
+            self.assertEqual(documented_families(path), set())
+
     def test_unresolved_read_fails(self):
         with tempfile.TemporaryDirectory() as folder:
             app = Path(folder)

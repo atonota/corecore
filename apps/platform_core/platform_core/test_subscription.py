@@ -225,7 +225,7 @@ class AppStateModelTest(unittest.TestCase):
 	# G-35: subscription information
 
 	def test_press_result_is_cached_on_the_tenant(self):
-		for _ in range(3):
+		for _attempt in range(3):
 			self.assertTrue(self.gate.has_feature("example", "export_report"))
 		self.post.assert_called_once()
 		self.clock += self.gate.CACHE_SECONDS - 1
