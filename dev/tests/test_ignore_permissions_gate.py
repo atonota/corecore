@@ -155,7 +155,7 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
         # A loop around the enable runs its whole body again, so its order in the source does not count.
         repeated = _in_loops_around(try_node, enable)
         if not any(
-            isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, (ast.Store, ast.Del))
+            _bound_name(node) == name
             and id(node) not in excluded
             and (
                 id(node) in repeated
@@ -267,13 +267,23 @@ def _excluded_after(try_node: ast.stmt, enable: ast.stmt) -> set[int]:
     return excluded
 
 
-def _stored_names(stmts: list[ast.stmt]) -> set[str]:
-    return {
-        node.id
-        for stmt in stmts
-        for node in ast.walk(stmt)
-        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del))
-    }
+def _bound_name(node: ast.AST) -> str | None:
+    """The name that `node` binds or deletes, or None."""
+    if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+        return node.id
+    # An except handler binds its name and deletes it at the end of the handler.
+    if isinstance(node, ast.ExceptHandler):
+        return node.name
+    # Capture patterns of a match statement bind names too.
+    if hasattr(ast, "MatchAs") and isinstance(node, (ast.MatchAs, ast.MatchStar)):
+        return node.name
+    if hasattr(ast, "MatchMapping") and isinstance(node, ast.MatchMapping):
+        return node.rest
+    return None
+
+
+def _stored_names(stmts: list[ast.AST]) -> set[str]:
+    return {name for stmt in stmts for node in ast.walk(stmt) if (name := _bound_name(node))}
 
 
 def _is_try_stmt(stmt: ast.stmt) -> bool:
@@ -287,6 +297,9 @@ def _iter_statement_exprs(stmt: ast.stmt):
         if isinstance(child, (ast.stmt, ast.ExceptHandler)):
             continue
         if hasattr(ast, "match_case") and isinstance(child, ast.match_case):
+            # The guard runs before the body, so its calls belong to the match statement.
+            if child.guard is not None:
+                yield child.guard
             continue
         yield child
 
@@ -352,9 +365,8 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                         inspect_block(case.body, active_tries, saved)
 
             if saved:
-                for node in ast.walk(stmt):
-                    if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
-                        saved.pop(node.id, None)
+                for name in _stored_names([stmt]):
+                    saved.pop(name, None)
             if isinstance(stmt, (ast.Assign, ast.AnnAssign)):
                 owner = _saved_flag_owner(stmt.value)
                 if owner is not None:
