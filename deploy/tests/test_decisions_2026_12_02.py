@@ -1,0 +1,73 @@
+"""The owner's server report of 2 December 2026 stays written in the environments document (AJA-5847).
+
+The document must describe today's state without calling any environment installed, and it must
+keep the two decisions: the hand-installed tenant manager is not an environment, and the single
+server is only for MVP tests.
+
+    python3 -I -m unittest discover -s deploy/tests -p test_decisions_2026_12_02.py -v
+"""
+
+import re
+import unittest
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parents[2]
+ENVIRONMENTS = BACKEND / "docs" / "dagitim" / "ortamlar.md"
+HEADING = "## Bugünkü durum"
+
+
+def today_section():
+    text = ENVIRONMENTS.read_text(encoding="utf-8")
+    if HEADING not in text:
+        return ""
+    return text.split(HEADING, 1)[1].split("\n## ", 1)[0]
+
+
+class Decisions20261202Tests(unittest.TestCase):
+    def test_section_is_dated_and_names_its_source(self):
+        section = today_section()
+        self.assertIn("2 Aralık 2026 Çarşamba", section)
+        self.assertIn("AJA-5842", section)
+
+    def test_no_environment_is_called_installed(self):
+        section = today_section()
+        self.assertIn("alpha, beta, rc ve prod ortamları kurulmadı.", section)
+        self.assertIn("Press, Jenkins ve GitHub birbirine bağlanmadı.", section)
+        self.assertIn("CI/CD iş akışları kurulmadı.", section)
+
+    def test_stale_claims_are_gone(self):
+        text = ENVIRONMENTS.read_text(encoding="utf-8")
+        self.assertNotIn("Henüz hiçbir sunucu kurulmadı.", text)
+        self.assertNotIn("| E-10 | Sunucular, Jenkins, Tailscale ve GHCR hesabı yok |", text)
+
+    def test_hand_installed_press_is_not_an_environment(self):
+        section = today_section()
+        self.assertIn("### Fark 1", section)
+        self.assertIn("Elle kurulan Press hiçbir ortam sayılmaz.", section)
+        self.assertIn("Elle kurulan Press, Compose projesine taşınmaz.", section)
+        self.assertIn("Hedef tasarım değişmez.", section)
+
+    def test_single_server_is_only_for_mvp_tests(self):
+        section = today_section()
+        self.assertIn("### Fark 2", section)
+        self.assertIn("Bu sunucu yalnız MVP testleri içindir.", section)
+        self.assertIn("Dört sunuculu yerleşim MVP bitince geçerli olur.", section)
+
+    def test_jenkins_jobs_read_from_this_repository(self):
+        section = today_section()
+        self.assertIn("`atonota/corecore`", section)
+        self.assertIn("`deploy/jenkins/`", section)
+
+    def test_unknowns_are_listed_as_unknown(self):
+        section = today_section()
+        self.assertIn("### Bilinmeyenler", section)
+        self.assertGreaterEqual(section.count("bilinmiyor"), 3)
+
+    def test_section_holds_no_estimate_and_no_address(self):
+        section = today_section()
+        self.assertNotRegex(section, r"(?i)story point|\bhafta\b|\bsprint\b")
+        self.assertNotRegex(section, r"\b\d{1,3}(\.\d{1,3}){3}\b")
+
+
+if __name__ == "__main__":
+    unittest.main()
