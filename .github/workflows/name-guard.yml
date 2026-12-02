@@ -1,0 +1,39 @@
+# Name guard (white label, owner's order of 1 December 2026). The pull request title and the messages
+# of the pull request's own commits must not name the software, vendors or hosts the product runs on.
+# dev/name_guard/hashes.json holds only SHA-256 hashes, so this public repository never lists the names.
+# Only base..head is read: the history before the pull request is not scanned and is never rewritten.
+# The `edited` event runs the guard again when someone changes the title.
+name: Name guard
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: name-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  name-guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - name: Guard tests
+        run: python -I -m unittest discover -s dev/name_guard/tests -v
+      - name: Check the title and the commit messages
+        # The title is untrusted text. It reaches the script only through this environment variable.
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python -I dev/name_guard/check_pr_text.py --title-env PR_TITLE --base "$BASE_SHA" --head "$HEAD_SHA"

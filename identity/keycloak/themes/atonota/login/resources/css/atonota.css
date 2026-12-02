@@ -4,6 +4,7 @@
  * koyu mürekkep rengine ve küçük bir mühür noktasına dayanır.
  *
  * Bu dosya temel temanın (keycloak.v2, PatternFly 5) üzerine yüklenir.
+ * White label (AJA-5436): the stock style comes from css/base.css with the "at-" prefix.
  * Bütün renk, yazı, boşluk, köşe ve hareket değerleri aşağıdaki --at-* değişkenlerindedir.
  * Kuralların içinde sabit değer yazılmaz.
  */
@@ -101,7 +102,7 @@
   --at-space-xxs: 4px;
 }
 
-:root.pf-v5-theme-dark {
+:root.at-theme-dark {
   --at-color-bg-button: #34343B;
   --at-color-bg-button-hover: #3F3F47;
   --at-color-bg-elevated: #2A2A30;
@@ -178,39 +179,39 @@
 
 /* PatternFly değişkenleri Atonota tokenlarına bağlanır. Böylece temel bileşenler de aynı kimliği taşır. */
 :root,
-:root.pf-v5-theme-dark {
-  --pf-v5-global--FontFamily--text: var(--at-font-ui);
-  --pf-v5-global--FontFamily--heading: var(--at-font-ui);
-  --pf-v5-global--FontFamily--text--vf: var(--at-font-ui);
-  --pf-v5-global--FontFamily--heading--vf: var(--at-font-ui);
-  --pf-v5-global--FontFamily--monospace: var(--at-font-code);
-  --pf-v5-global--FontFamily--monospace--vf: var(--at-font-code);
-  --pf-v5-global--FontSize--xs: var(--at-font-min);
-  --pf-v5-global--FontSize--sm: var(--at-font-min);
-  --pf-v5-global--FontSize--md: var(--at-font-body);
-  --pf-v5-global--Color--100: var(--at-color-text);
-  --pf-v5-global--Color--200: var(--at-color-text-quiet);
-  --pf-v5-global--BackgroundColor--100: var(--at-color-bg-panel);
-  --pf-v5-global--BackgroundColor--200: var(--at-color-bg-panel-alt);
-  --pf-v5-global--BorderColor--100: var(--at-color-line);
-  --pf-v5-global--BorderColor--200: var(--at-color-line);
-  --pf-v5-global--BorderColor--300: var(--at-color-line);
-  --pf-v5-global--primary-color--100: var(--at-primary-bg);
-  --pf-v5-global--primary-color--200: var(--at-primary-bg-hover);
-  --pf-v5-global--link--Color: var(--at-color-link);
-  --pf-v5-global--link--Color--hover: var(--at-color-link-hover);
-  --pf-v5-global--danger-color--100: var(--at-color-error);
-  --pf-v5-global--danger-color--200: var(--at-color-error);
-  --pf-v5-global--BorderRadius--sm: var(--at-radius);
+:root.at-theme-dark {
+  --at-global--FontFamily--text: var(--at-font-ui);
+  --at-global--FontFamily--heading: var(--at-font-ui);
+  --at-global--FontFamily--text--vf: var(--at-font-ui);
+  --at-global--FontFamily--heading--vf: var(--at-font-ui);
+  --at-global--FontFamily--monospace: var(--at-font-code);
+  --at-global--FontFamily--monospace--vf: var(--at-font-code);
+  --at-global--FontSize--xs: var(--at-font-min);
+  --at-global--FontSize--sm: var(--at-font-min);
+  --at-global--FontSize--md: var(--at-font-body);
+  --at-global--Color--100: var(--at-color-text);
+  --at-global--Color--200: var(--at-color-text-quiet);
+  --at-global--BackgroundColor--100: var(--at-color-bg-panel);
+  --at-global--BackgroundColor--200: var(--at-color-bg-panel-alt);
+  --at-global--BorderColor--100: var(--at-color-line);
+  --at-global--BorderColor--200: var(--at-color-line);
+  --at-global--BorderColor--300: var(--at-color-line);
+  --at-global--primary-color--100: var(--at-primary-bg);
+  --at-global--primary-color--200: var(--at-primary-bg-hover);
+  --at-global--link--Color: var(--at-color-link);
+  --at-global--link--Color--hover: var(--at-color-link-hover);
+  --at-global--danger-color--100: var(--at-color-error);
+  --at-global--danger-color--200: var(--at-color-error);
+  --at-global--BorderRadius--sm: var(--at-radius);
   /* Temel temanın "transition: all" ve 250 ms değeri merkezi tokenlara bağlanır. */
-  --pf-v5-global--TransitionDuration: var(--at-motion-duration-mid);
-  --pf-v5-global--TimingFunction: var(--at-motion-easing-standard);
-  --pf-v5-global--Transition: background-color var(--at-motion-duration-mid) var(--at-motion-easing-standard);
+  --at-global--TransitionDuration: var(--at-motion-duration-mid);
+  --at-global--TimingFunction: var(--at-motion-easing-standard);
+  --at-global--Transition: background-color var(--at-motion-duration-mid) var(--at-motion-easing-standard);
 }
 
 /* ---------- Sayfa ve kart ---------- */
 
-.login-pf body {
+.at-html body {
   background: var(--at-color-bg-layout);
   color: var(--at-color-text);
   font-family: var(--at-font-ui);
@@ -221,7 +222,7 @@
   overflow-wrap: break-word;
 }
 
-.pf-v5-c-login {
+.at-c-login {
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -230,7 +231,7 @@
   padding-inline: max(var(--at-space-md), env(safe-area-inset-left)) max(var(--at-space-md), env(safe-area-inset-right));
 }
 
-.pf-v5-c-login__container {
+.at-c-login__container {
   display: block;
   width: 100%;
   max-width: var(--at-form-max-width);
@@ -240,13 +241,13 @@
 }
 
 @media (min-width: 30rem) and (min-height: 40rem) {
-  .pf-v5-c-login {
+  .at-c-login {
     align-items: center;
   }
 }
 
 .at-brand,
-#kc-header-wrapper.at-brand {
+#at-header-wrapper.at-brand {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -278,77 +279,77 @@
   min-inline-size: 0;
 }
 
-.pf-v5-c-login__main {
+.at-c-login__main {
   background: var(--at-color-bg-panel);
   border-radius: var(--at-radius);
   box-shadow: var(--at-shadow-card);
   margin: 0;
 }
 
-.pf-v5-c-login__main {
+.at-c-login__main {
   padding: var(--at-card-padding-block) var(--at-card-padding-inline);
 }
 
-.pf-v5-c-login__main-header {
+.at-c-login__main-header {
   display: block;
   border: 0;
   padding: 0 0 var(--at-space-md);
 }
 
-.pf-v5-c-login__main-header .pf-v5-c-title {
+.at-c-login__main-header .at-c-title {
   color: var(--at-color-text);
   font-size: var(--at-font-h1);
   font-weight: var(--at-font-weight-lg);
   line-height: var(--at-line-height-tight);
 }
 
-.pf-v5-c-login__main-body {
+.at-c-login__main-body {
   padding: 0;
 }
 
-.pf-v5-c-login__main-footer {
+.at-c-login__main-footer {
   padding: 0;
   margin: 0;
 }
 
-.pf-v5-c-login__main-footer-band {
+.at-c-login__main-footer-band {
   background: transparent;
   border: 0;
   padding: var(--at-space-md) 0 0;
   text-align: start;
 }
 
-.pf-v5-c-login__main-footer-band:first-child {
+.at-c-login__main-footer-band:first-child {
   margin-block-start: var(--at-space-xs);
 }
 
-.pf-v5-c-login__main-footer-band-item {
+.at-c-login__main-footer-band-item {
   padding: 0;
 }
 
 /* ---------- Metin ve bağlantı ---------- */
 
-.login-pf .pf-v5-u-font-size-sm,
-.login-pf .pf-v5-c-helper-text__item-text {
+.at-html .at-u-font-size-sm,
+.at-html .at-c-helper-text__item-text {
   font-size: var(--at-font-min);
 }
 
 /* Taslak: alan etiketi gövde boyutunda ve orta kalınlıktadır (.field > label). */
-.login-pf .pf-v5-c-form__label {
+.at-html .at-c-form__label {
   font-size: var(--at-font-body);
 }
 
-.login-pf .pf-v5-u-color-200 {
+.at-html .at-u-color-200 {
   /* !important: the base theme sets this with a utility class that uses !important. */
   color: var(--at-color-text-quiet) !important;
 }
 
-.login-pf .pf-v5-c-form__label-text {
+.at-html .at-c-form__label-text {
   color: var(--at-color-text);
   font-weight: var(--at-font-weight-md);
 }
 
-.login-pf a:not([class*="c-button"]) {
+.at-html a:not([class*="c-button"]) {
   color: var(--at-color-link);
   font-weight: var(--at-font-weight-md);
   text-decoration: underline;
@@ -357,29 +358,32 @@
   transition: color var(--at-motion-duration-mid) var(--at-motion-easing-standard);
 }
 
-.login-pf a:not([class*="c-button"]):hover {
+.at-html a:not([class*="c-button"]):hover {
   color: var(--at-color-link-hover);
 }
 
 /* Tek başına duran bağlantılar dokunma alanını doldurur. Dokunmatik ekranda bu alan 48px olur. */
-.login-pf .at-forgot {
+.at-html .at-forgot {
   margin: 0;
 }
 
-.login-pf .at-forgot a,
-.login-pf .pf-v5-c-helper-text a,
-.login-pf #kc-registration a,
+.at-html .at-forgot a,
+.at-html .at-c-helper-text a,
+.at-html #at-registration a,
+/* Stock screens such as the passkey sign-in still write the old id of this block (AJA-5436). */
+.at-html #kc-registration a,
 .at-locale__link {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--at-hit-target);
 }
 
-.login-pf #kc-registration {
+.at-html #at-registration,
+.at-html #kc-registration {
   color: var(--at-color-text-quiet);
 }
 
-.login-pf .pf-v5-c-list {
+.at-html .at-c-list {
   padding-inline-start: var(--at-space-lg);
 }
 
@@ -418,7 +422,7 @@
   min-inline-size: 0;
 }
 
-.login-pf a.at-attempted__restart {
+.at-html a.at-attempted__restart {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--at-hit-target);
@@ -426,56 +430,56 @@
 }
 
 /* Temel tema bu boşluğu yalnız geniş ekranda verir. Dar ekranda da bölümler ayrı durur. */
-.login-pf .pf-v5-u-mb-md-on-md {
+.at-html .at-u-mb-md-on-md {
   /* !important: the base theme sets this with a utility class that uses !important. */
   margin-block-end: var(--at-space-md) !important;
 }
 
 /* Parola sıfırlamada açıklama formun üstünde görünür. Açıklamada odaklanan öğe yoktur. */
-[data-page-id="login-login-reset-password"] .pf-v5-c-login__main-body {
+[data-page-id="login-login-reset-password"] .at-c-login__main-body {
   display: flex;
   flex-direction: column;
 }
 
-[data-page-id="login-login-reset-password"] .pf-v5-c-login__main-body > .pf-v5-c-login__main-footer {
+[data-page-id="login-login-reset-password"] .at-c-login__main-body > .at-c-login__main-footer {
   order: -1;
   margin-block-end: var(--at-space-md);
 }
 
-[data-page-id="login-login-reset-password"] .pf-v5-c-login__main-footer-band {
+[data-page-id="login-login-reset-password"] .at-c-login__main-footer-band {
   margin: 0;
   padding: 0;
 }
 
-.login-pf .at-intro {
+.at-html .at-intro {
   color: var(--at-color-text-quiet);
   margin-block-end: var(--at-space-md);
 }
 
 /* Bazı temel şablonlarda etiket alanına değer. Etiket ile alan arasına boşluk konur. */
-.login-pf .pf-v5-c-form__group > .pf-v5-c-form__label {
+.at-html .at-c-form__group > .at-c-form__label {
   display: block;
   margin-block-end: var(--at-space-xxs);
 }
 
 /* ---------- Form alanı ---------- */
 
-.login-pf .pf-v5-c-form {
+.at-html .at-c-form {
   gap: var(--at-space-md);
 }
 
 /* Izgara ve esnek kutu öğeleri içeriğinden dar olabilir. Böylece büyük yazıda sayfa taşmaz. */
-.login-pf .pf-v5-c-form > *,
-.login-pf .pf-v5-c-form__group > *,
-.login-pf .pf-v5-c-check__label,
-.login-pf .pf-v5-c-list > li,
-.login-pf .kc-qr-code > * {
+.at-html .at-c-form > *,
+.at-html .at-c-form__group > *,
+.at-html .at-c-check__label,
+.at-html .at-c-list > li,
+.at-html .kc-qr-code > * {
   min-inline-size: 0;
   max-inline-size: 100%;
 }
 
-.login-pf .pf-v5-c-form-control {
-  --pf-v5-c-form-control--FontSize: var(--at-font-body);
+.at-html .at-c-form-control {
+  --at-c-form-control--FontSize: var(--at-font-body);
   background: var(--at-color-bg-input);
   border: var(--at-border-width) solid var(--at-color-line);
   border-radius: var(--at-radius);
@@ -485,32 +489,32 @@
 }
 
 /* Temel tema kenarlığı sözde öğelerle çizer ve odakta alt çizgiyi kalınlaştırır. Bu çizim kapatılır. */
-.login-pf .pf-v5-c-form-control::before,
-.login-pf .pf-v5-c-form-control::after {
+.at-html .at-c-form-control::before,
+.at-html .at-c-form-control::after {
   content: none;
 }
 
-.login-pf .pf-v5-c-form-control:hover {
+.at-html .at-c-form-control:hover {
   border-color: var(--at-color-text-quiet);
 }
 
 /* Hata sınırı dört kenardadır. Kayıt formundaki alanlar hatayı yalnız aria-invalid ile bildirir. */
-.login-pf .pf-v5-c-form-control.pf-m-error,
-.login-pf .pf-v5-c-form-control:has(> input[aria-invalid="true"]) {
+.at-html .at-c-form-control.at-m-error,
+.at-html .at-c-form-control:has(> input[aria-invalid="true"]) {
   border-color: var(--at-color-error);
 }
 
 /* Kayıt formunda giriş alanı da aynı sınıfı taşır. İç alan ikinci bir çerçeve çizmez. */
-.login-pf .pf-v5-c-form-control > input.pf-v5-c-form-control {
+.at-html .at-c-form-control > input.at-c-form-control {
   background: transparent;
   border: 0;
 }
 
-.login-pf .pf-v5-c-form-control.pf-m-readonly {
+.at-html .at-c-form-control.at-m-readonly {
   background: var(--at-color-bg-panel-alt);
 }
 
-.login-pf .pf-v5-c-form-control > input {
+.at-html .at-c-form-control > input {
   border-radius: var(--at-radius);
   font-family: var(--at-font-ui);
   font-size: var(--at-font-body);
@@ -518,23 +522,23 @@
   padding-inline: var(--at-space-sm);
 }
 
-.login-pf .pf-v5-c-form-control__icon.pf-m-status {
+.at-html .at-c-form-control__icon.at-m-status {
   color: var(--at-color-error);
 }
 
-.login-pf .pf-v5-c-helper-text__item.pf-m-error .pf-v5-c-helper-text__item-text,
-.login-pf .kc-feedback-text.pf-m-error {
+.at-html .at-c-helper-text__item.at-m-error .at-c-helper-text__item-text,
+.at-html .at-feedback-text.at-m-error {
   color: var(--at-color-error);
   font-weight: var(--at-font-weight-md);
 }
 
-.login-pf label.pf-v5-c-check {
+.at-html label.at-c-check {
   align-content: center;
   align-items: center;
   min-block-size: var(--at-hit-target);
 }
 
-.login-pf .pf-v5-c-check__input {
+.at-html .at-c-check__input {
   accent-color: var(--at-primary-bg);
   inline-size: var(--at-checkbox-box);
   block-size: var(--at-checkbox-box);
@@ -544,21 +548,21 @@
  * Parola alanı ve "Parolayı göster" düğmesi. Taslakta düğme alanın içinde, sağ uçtadır (.pw-wrap).
  * Alanın yazısı düğmenin altına girmez.
  */
-.login-pf .pf-v5-c-input-group {
+.at-html .at-c-input-group {
   position: relative;
   gap: 0;
 }
 
 /* Yazı düğmenin altına girmez. Hata simgesi de düğmenin solunda kalır. */
-.login-pf .pf-v5-c-input-group:has(> .pf-v5-c-input-group__item > [data-password-toggle]) .pf-v5-c-form-control > input {
+.at-html .at-c-input-group:has(> .at-c-input-group__item > [data-password-toggle]) .at-c-form-control > input {
   padding-inline-end: calc(var(--at-hit-target) + var(--at-space-xs));
 }
 
-.login-pf .pf-v5-c-input-group:has(> .pf-v5-c-input-group__item > [data-password-toggle]) .pf-v5-c-form-control__utilities {
+.at-html .at-c-input-group:has(> .at-c-input-group__item > [data-password-toggle]) .at-c-form-control__utilities {
   margin-inline-end: var(--at-hit-target);
 }
 
-.login-pf .pf-v5-c-input-group__item:has(> [data-password-toggle]) {
+.at-html .at-c-input-group__item:has(> [data-password-toggle]) {
   /* Temel temanın koyu kipi bu öğeye sol kenarlık çizer. Düğme alanın içinde olduğu için çizgi kalkar. */
   border: 0;
   position: absolute;
@@ -568,19 +572,19 @@
   align-items: center;
 }
 
-.login-pf .pf-v5-c-button.pf-m-control[data-password-toggle] {
+.at-html .at-c-button.at-m-control[data-password-toggle] {
   background: transparent;
   color: var(--at-color-text-quiet);
 }
 
-.login-pf .pf-v5-c-button.pf-m-control[data-password-toggle]:hover {
+.at-html .at-c-button.at-m-control[data-password-toggle]:hover {
   background: var(--at-color-bg-button);
   color: var(--at-color-text);
 }
 
 /* ---------- Düğme ---------- */
 
-.login-pf .pf-v5-c-button {
+.at-html .at-c-button {
   border: var(--at-border-width) solid transparent;
   border-radius: var(--at-radius);
   font-family: var(--at-font-ui);
@@ -603,54 +607,54 @@
     color var(--at-motion-duration-mid) var(--at-motion-easing-standard);
 }
 
-.login-pf .pf-v5-c-button.pf-m-block {
+.at-html .at-c-button.at-m-block {
   display: flex;
   inline-size: 100%;
 }
 
 /* Temel tema düğme kenarlığını sözde öğeyle çizer ve odakta kalınlaştırır. Bu çizim kapatılır. */
-.login-pf .pf-v5-c-button::after {
+.at-html .at-c-button::after {
   content: none;
 }
 
-.login-pf .pf-v5-c-button.pf-m-primary {
-  --pf-v5-c-button--m-primary--BackgroundColor: var(--at-primary-bg);
-  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--at-primary-bg-hover);
-  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--at-primary-bg);
-  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--at-primary-bg-active);
-  --pf-v5-c-button--m-primary--Color: var(--at-primary-text);
-  --pf-v5-c-button--m-primary--hover--Color: var(--at-primary-text-hover);
-  --pf-v5-c-button--m-primary--focus--Color: var(--at-primary-text);
-  --pf-v5-c-button--m-primary--active--Color: var(--at-primary-text-hover);
+.at-html .at-c-button.at-m-primary {
+  --at-c-button--m-primary--BackgroundColor: var(--at-primary-bg);
+  --at-c-button--m-primary--hover--BackgroundColor: var(--at-primary-bg-hover);
+  --at-c-button--m-primary--focus--BackgroundColor: var(--at-primary-bg);
+  --at-c-button--m-primary--active--BackgroundColor: var(--at-primary-bg-active);
+  --at-c-button--m-primary--Color: var(--at-primary-text);
+  --at-c-button--m-primary--hover--Color: var(--at-primary-text-hover);
+  --at-c-button--m-primary--focus--Color: var(--at-primary-text);
+  --at-c-button--m-primary--active--Color: var(--at-primary-text-hover);
 }
 
-.login-pf .pf-v5-c-button.pf-m-primary:focus:hover {
-  --pf-v5-c-button--m-primary--BackgroundColor: var(--at-primary-bg-hover);
+.at-html .at-c-button.at-m-primary:focus:hover {
+  --at-c-button--m-primary--BackgroundColor: var(--at-primary-bg-hover);
 }
 
 /* Taslak: ikincil düğme dolgulu bir yüzeydir, kenarlığı yoktur (.btn). */
-.login-pf .pf-v5-c-button.pf-m-secondary,
-.login-pf .pf-v5-c-button.pf-m-tertiary {
+.at-html .at-c-button.at-m-secondary,
+.at-html .at-c-button.at-m-tertiary {
   background: var(--at-color-bg-button);
   border-color: transparent;
   color: var(--at-color-text);
 }
 
-.login-pf .pf-v5-c-button.pf-m-secondary:hover,
-.login-pf .pf-v5-c-button.pf-m-tertiary:hover {
+.at-html .at-c-button.at-m-secondary:hover,
+.at-html .at-c-button.at-m-tertiary:hover {
   background: var(--at-color-bg-button-hover);
   border-color: transparent;
   color: var(--at-color-text);
 }
 
 /* Make room for an entire recovery code before adding another column. */
-.login-pf #kc-recovery-codes-list {
+.at-html #kc-recovery-codes-list {
   column-count: auto;
   column-width: var(--at-recovery-code-column);
   column-gap: var(--at-space-lg);
 }
 
-.login-pf #kc-recovery-codes-list > li {
+.at-html #kc-recovery-codes-list > li {
   break-inside: avoid;
 }
 
@@ -658,7 +662,7 @@
  * Sign-out scope (G-163). The three choices are a plain list. Space and a heading separate them.
  * No card or border is drawn around a choice.
  */
-.login-pf .at-logout-scopes {
+.at-html .at-logout-scopes {
   display: grid;
   gap: var(--at-space-xl);
   margin: var(--at-space-lg) 0 0;
@@ -666,30 +670,30 @@
   list-style: none;
 }
 
-.login-pf .at-logout-scope {
+.at-html .at-logout-scope {
   display: grid;
   gap: var(--at-space-xs);
   margin: 0;
 }
 
-.login-pf .at-logout-scope-title {
+.at-html .at-logout-scope-title {
   margin: 0;
   font-size: var(--at-font-h3);
   font-weight: var(--at-font-weight-lg);
   color: var(--at-color-text);
 }
 
-.login-pf .at-logout-scope-text {
+.at-html .at-logout-scope-text {
   margin: 0;
   font-size: var(--at-font-body);
 }
 
-.login-pf .at-logout-scope .form-actions,
-.login-pf .at-logout-scope #kc-form-buttons {
+.at-html .at-logout-scope .form-actions,
+.at-html .at-logout-scope #at-form-buttons {
   margin: 0;
 }
 
-.login-pf .at-logout-scope .pf-v5-c-button {
+.at-html .at-logout-scope .at-c-button {
   margin-block-start: var(--at-space-xs);
   white-space: normal;
 }
@@ -699,46 +703,46 @@
  * The base theme gives it its own blue and changes colour and background on plain focus.
  * Here it uses the link tokens. Focus alone changes nothing. The shared focus line shows keyboard focus.
  */
-.login-pf .pf-v5-c-button.pf-m-link {
-  --pf-v5-c-button--m-link--Color: var(--at-color-link);
-  --pf-v5-c-button--m-link--BackgroundColor: transparent;
-  --pf-v5-c-button--m-link--focus--Color: var(--at-color-link);
-  --pf-v5-c-button--m-link--focus--BackgroundColor: transparent;
-  --pf-v5-c-button--m-link--hover--Color: var(--at-color-link-hover);
-  --pf-v5-c-button--m-link--hover--BackgroundColor: var(--at-color-bg-panel-alt);
-  --pf-v5-c-button--m-link--active--Color: var(--at-color-link-hover);
-  --pf-v5-c-button--m-link--active--BackgroundColor: var(--at-color-bg-button-hover);
+.at-html .at-c-button.at-m-link {
+  --at-c-button--m-link--Color: var(--at-color-link);
+  --at-c-button--m-link--BackgroundColor: transparent;
+  --at-c-button--m-link--focus--Color: var(--at-color-link);
+  --at-c-button--m-link--focus--BackgroundColor: transparent;
+  --at-c-button--m-link--hover--Color: var(--at-color-link-hover);
+  --at-c-button--m-link--hover--BackgroundColor: var(--at-color-bg-panel-alt);
+  --at-c-button--m-link--active--Color: var(--at-color-link-hover);
+  --at-c-button--m-link--active--BackgroundColor: var(--at-color-bg-button-hover);
 }
 
-.login-pf .pf-v5-c-button.pf-m-control {
+.at-html .at-c-button.at-m-control {
   background: var(--at-color-bg-panel-alt);
   color: var(--at-color-text);
 }
 
-.login-pf .pf-v5-c-button.pf-m-control:hover {
+.at-html .at-c-button.at-m-control:hover {
   background: var(--at-color-bg-button-hover);
 }
 
-.login-pf .pf-v5-c-button:disabled,
-.login-pf .pf-v5-c-button.pf-m-aria-disabled {
+.at-html .at-c-button:disabled,
+.at-html .at-c-button.at-m-aria-disabled {
   background: var(--at-color-bg-panel-alt);
   border-color: transparent;
   color: var(--at-color-text-quiet);
 }
 
-.login-pf .pf-v5-c-form__actions {
+.at-html .at-c-form__actions {
   gap: var(--at-space-sm);
   margin: 0;
 }
 
-.login-pf .pf-v5-c-form__actions > * {
+.at-html .at-c-form__actions > * {
   margin: 0;
 }
 
 /* ---------- İleti kutusu ---------- */
 
-.login-pf .pf-v5-c-alert {
-  --pf-v5-c-alert--BoxShadow: none;
+.at-html .at-c-alert {
+  --at-c-alert--BoxShadow: none;
   background: var(--at-color-tint);
   border: 0;
   border-radius: var(--at-radius);
@@ -747,26 +751,26 @@
   padding: var(--at-space-sm) var(--at-space-md);
 }
 
-.login-pf .pf-v5-c-alert.pf-m-danger {
+.at-html .at-c-alert.at-m-danger {
   background: var(--at-color-error-tint);
 }
 
-.login-pf .pf-v5-c-alert.pf-m-warning {
+.at-html .at-c-alert.at-m-warning {
   background: var(--at-color-warn-tint);
 }
 
-.login-pf .pf-v5-c-alert.pf-m-success {
+.at-html .at-c-alert.at-m-success {
   background: var(--at-color-ok-tint);
 }
 
-.login-pf .pf-v5-c-alert__icon,
-.login-pf .pf-v5-c-alert__title {
+.at-html .at-c-alert__icon,
+.at-html .at-c-alert__title {
   color: var(--at-color-text);
   font-size: var(--at-font-body);
   font-weight: var(--at-font-weight-md);
 }
 
-.login-pf .pf-v5-c-alert.pf-m-danger .pf-v5-c-alert__icon {
+.at-html .at-c-alert.at-m-danger .at-c-alert__icon {
   color: var(--at-color-error);
 }
 
@@ -832,8 +836,8 @@
   gap: 0 var(--at-space-xs);
 }
 
-.login-pf .at-link-line a,
-.login-pf .at-link-list a {
+.at-html .at-link-line a,
+.at-html .at-link-list a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--at-hit-target);
@@ -841,29 +845,29 @@
 
 /* ---------- Kayıtlı geçiş anahtarı listesi ---------- */
 
-.login-pf .pf-v5-c-data-list {
+.at-html .at-c-data-list {
   /* Temel tema üstüne gelinen satırın komşusuna tek kenar çizgisi ekler. Bu çizgi kapatılır. */
-  --pf-v5-c-data-list__item--BorderBottomWidth: 0;
-  --pf-v5-c-data-list__item--m-clickable--hover--item--BorderTopWidth: 0;
-  --pf-v5-c-data-list__item--before--BackgroundColor: transparent;
+  --at-c-data-list__item--BorderBottomWidth: 0;
+  --at-c-data-list__item--m-clickable--hover--item--BorderTopWidth: 0;
+  --at-c-data-list__item--before--BackgroundColor: transparent;
   border: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--at-space-xs);
 }
 
-.login-pf .pf-v5-c-data-list__item {
+.at-html .at-c-data-list__item {
   background: var(--at-color-bg-panel-alt);
   border: 0;
   border-radius: var(--at-radius);
   box-shadow: none;
 }
 
-.login-pf .pf-v5-c-data-list__item::before {
+.at-html .at-c-data-list__item::before {
   content: none;
 }
 
-.login-pf .pf-v5-c-data-list__item-row {
+.at-html .at-c-data-list__item-row {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--at-space-sm);
@@ -871,32 +875,32 @@
   padding: var(--at-space-xs) var(--at-space-sm);
 }
 
-.login-pf .pf-v5-c-data-list__cell {
+.at-html .at-c-data-list__cell {
   margin: 0;
   padding: 0;
 }
 
-.login-pf .pf-v5-c-data-list__cell.pf-m-no-fill {
+.at-html .at-c-data-list__cell.at-m-no-fill {
   flex: 1 1 8rem;
   min-inline-size: 0;
   padding-block: var(--at-space-xs);
 }
 
-.login-pf .pf-v5-c-data-list__item-action:empty {
+.at-html .at-c-data-list__item-action:empty {
   display: none;
 }
 
-.login-pf .pf-v5-c-data-list__cell.pf-m-icon .pf-v5-c-icon {
+.at-html .at-c-data-list__cell.at-m-icon .at-c-icon {
   color: var(--at-color-text);
 }
 
-.login-pf .select-auth-box-headline {
+.at-html .select-auth-box-headline {
   font-weight: var(--at-font-weight-lg);
 }
 
 /* ---------- Ayırıcı, QR kodu, ipucu ---------- */
 
-.kc-login-divider {
+.at-login-divider {
   color: var(--at-color-text-quiet);
   font-size: var(--at-font-min);
 }
@@ -924,18 +928,18 @@
 
 /* ---------- Dil seçimi ---------- */
 
-.login-pf .pf-v5-c-login__main > .at-locale {
+.at-html .at-c-login__main > .at-locale {
   padding: var(--at-space-lg) 0 0;
 }
 
 /* Boş alt bölüm yer tutmaz. */
-.pf-v5-c-login__main-footer:empty,
-.pf-v5-c-login__main-footer:not(:has(*)) {
+.at-c-login__main-footer:empty,
+.at-c-login__main-footer:not(:has(*)) {
   display: none;
 }
 
-.login-pf .pf-v5-u-mt-md-on-md,
-.login-pf #authenticateWebAuthnButton {
+.at-html .at-u-mt-md-on-md,
+.at-html #authenticateWebAuthnButton {
   /* !important: the base theme sets this with a utility class that uses !important. */
   margin-block-start: var(--at-space-sm) !important;
 }
@@ -949,14 +953,14 @@
   padding: 0;
 }
 
-.login-pf a.at-locale__link {
+.at-html a.at-locale__link {
   color: var(--at-color-text-quiet);
   font-size: var(--at-font-min);
   text-decoration: none;
 }
 
 /* Seçili dil renkle değil, kalın yazı ve onay işaretiyle ayrılır. */
-.login-pf a.at-locale__link[aria-current="true"] {
+.at-html a.at-locale__link[aria-current="true"] {
   color: var(--at-color-text);
   font-weight: var(--at-font-weight-lg);
 }
@@ -974,22 +978,22 @@
  * Gösterge yalnız klavye kipi açıkken ve :focus-visible iken görünür.
  * Betik yüklenmezse (data-at-js yoksa) gösterge :focus-visible ile yine görünür.
  */
-.login-pf :is(a, button, input, select, textarea, summary, [tabindex]):focus,
-.login-pf :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+.at-html :is(a, button, input, select, textarea, summary, [tabindex]):focus,
+.at-html :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 0;
 }
 
 /* Kutu biçimli kontroller: düğme, seçenek ve kendi başına duran alan */
-:is(html[data-at-focus="keyboard"], html:not([data-at-js])).login-pf
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
   :is(button, [class*="c-button"], [role="button"], summary, [tabindex]:not(a, input, select, textarea)):focus-visible,
-:is(html[data-at-focus="keyboard"], html:not([data-at-js])).login-pf
-  :is(input:not([type="checkbox"], [type="radio"]), select, textarea):not(.pf-v5-c-form-control > *):focus-visible {
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea):not(.at-c-form-control > *):focus-visible {
   box-shadow: var(--at-focus-bar);
 }
 
 /* Sarmalayıcı içindeki alan: çizgi sarmalayıcının altına gelir. Kural ayrıdır, çünkü :has() her tarayıcıda yoktur. */
-:is(html[data-at-focus="keyboard"], html:not([data-at-js])).login-pf
-  .pf-v5-c-form-control:has(> :is(input, select, textarea):focus-visible) {
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
+  .at-c-form-control:has(> :is(input, select, textarea):focus-visible) {
   box-shadow: var(--at-focus-bar);
 }
 
@@ -998,9 +1002,9 @@
  * WebKit yerel onay kutusuna gölge çizmez. Bu yüzden gösterge etikettedir.
  * İlk kural kutuyu saran etiketi, ikinci kural kutudan sonra gelen etiketi kapsar.
  */
-:is(html[data-at-focus="keyboard"], html:not([data-at-js])).login-pf
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
   label:has(input:is([type="checkbox"], [type="radio"]):focus-visible),
-:is(html[data-at-focus="keyboard"], html:not([data-at-js])).login-pf
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
   input:is([type="checkbox"], [type="radio"]):focus-visible + label {
   text-decoration-line: underline;
   text-decoration-thickness: var(--at-focus-indicator-size);
@@ -1009,7 +1013,7 @@
 }
 
 /* Metin bağlantıları: kalın alt çizgi */
-:is(html[data-at-focus="keyboard"], html:not([data-at-js])).login-pf a:not([class*="c-button"]):focus-visible {
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html a:not([class*="c-button"]):focus-visible {
   text-decoration-line: underline;
   text-decoration-thickness: var(--at-focus-indicator-size);
   text-decoration-color: var(--at-focus-indicator-color);
@@ -1017,7 +1021,7 @@
 }
 
 @media (forced-colors: active) {
-  :is(html[data-at-focus="keyboard"], html:not([data-at-js])).login-pf
+  :is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
     :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid CanvasText;
   }
@@ -1026,9 +1030,9 @@
 /* ---------- Hareket ---------- */
 
 /* Temel temadan gelen bütün geçişler de onaylı eğriyi kullanır. */
-.login-pf *,
-.login-pf *::before,
-.login-pf *::after {
+.at-html *,
+.at-html *::before,
+.at-html *::after {
   transition-timing-function: var(--at-motion-easing-standard);
   animation-timing-function: var(--at-motion-easing-standard);
 }
@@ -1046,9 +1050,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-pf *,
-  .login-pf *::before,
-  .login-pf *::after {
+  .at-html *,
+  .at-html *::before,
+  .at-html *::after {
     /* !important: reduced motion must win over every transition in the base theme. */
     transition-duration: var(--at-motion-duration-instant) !important;
     animation-duration: var(--at-motion-duration-instant) !important;
