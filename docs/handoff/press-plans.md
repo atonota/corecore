@@ -83,6 +83,8 @@ Uyarı kodu yerinde durur. Biri bir sınırı boş bırakırsa o plan yine uyar�
 - `max_storage_usage`
 - `cpu_time_per_day`
 
+Uyarı Press'teki kayıtlı planı okur. Kayıt yoksa uyarı plan verisini okur. Önceki bir sürüm planı sınırsız kurmuş olabilir. `sync_plans` bu kaydı değiştirmez. Bu yüzden o plan her migrate sırasında uyarı verir. Press boş sayı alanını 0 diye saklar. Uyarı 0 değerini de eksik sayar.
+
 ## Yedek takvimi
 
 Takvim `BACKUP_SCHEDULE` değişkenindedir. Bütün planlar aynı takvimi kullanır.

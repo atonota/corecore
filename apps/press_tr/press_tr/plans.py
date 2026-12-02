@@ -11,7 +11,8 @@ CPU time (``cpu_time_per_day``) holds a trial value (`deneme değeri`) from 2 De
 Business Owner chose the values for the MVP tests. They are not measured and they are not a sales
 promise. The real values are measured after the MVP, when the production servers join Press.
 Press reads the field in hours per day. A plan with an empty limit warns on every migrate, and an
-empty limit is never written to Press.
+empty limit is never written to Press. The warning reads the stored Press plan, so a plan that an
+older release created without a limit also warns.
 
 The backup schedule, the four tenant roles and the custom app rule are plan data only. The backup
 copy job belongs to G-5, and the roles are created by G-62.
@@ -138,10 +139,22 @@ def missing_limits(plan):
 	return [field for field in LIMIT_FIELDS if plan["limits"].get(field) is None]
 
 
+def stored_missing_limits(plan):
+	"""Missing limits on the stored Press plan, or on the plan data when Press has no record.
+
+	``sync_plans`` never edits an existing record, so a plan created by an older release keeps
+	its old values. Press stores an empty Int field as 0, and 0 sends no limit to the site.
+	"""
+	if not frappe.db.exists("Site Plan", plan["name"]):
+		return missing_limits(plan)
+	stored = frappe.db.get_value("Site Plan", plan["name"], list(LIMIT_FIELDS))
+	return [field for field in LIMIT_FIELDS if not getattr(stored, field, None)]
+
+
 def limit_warnings():
 	warnings = []
 	for plan in PLANS:
-		missing = missing_limits(plan)
+		missing = stored_missing_limits(plan)
 		if missing:
 			message = frappe._("The {0} plan has missing limits: {1}.", context="press_tr")
 			warnings.append(message.format(plan["title"], ", ".join(missing)))
