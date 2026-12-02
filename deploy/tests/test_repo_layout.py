@@ -367,6 +367,28 @@ class StandardsGuideTests(unittest.TestCase):
                 numbers = re.findall(r"Karar \d+", self.read(name))
                 self.assertEqual(numbers, [decision])
 
+    def test_the_readme_states_the_manual_scan_limit_beside_the_security_guide(self):
+        # The guide suggests nightly security tests; AGENTS.md bans scheduled jobs (AJA-5985).
+        lines = [
+            line
+            for line in self.read("README.md").splitlines()
+            if "](frappe-guvenlik-onlemleri.md)" in line
+        ]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("elle başlatır", lines[0])
+        self.assertIn("AGENTS.md", lines[0])
+
+    def test_a_guide_does_not_claim_a_decision_record_that_is_missing(self):
+        # A guide may say its record is in KARARLAR.md only when the record exists (AJA-5985).
+        records = self.read("KARARLAR.md")
+        for name, _, decision in self.GUIDES:
+            if decision is None or f"### {decision}." in records:
+                continue
+            with self.subTest(name=name):
+                text = self.read(name)
+                self.assertNotIn(f"dosyasındaki {decision}", text)
+                self.assertIn("henüz yazılmadı", text)
+
 
 if __name__ == "__main__":
     unittest.main()
