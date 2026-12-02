@@ -197,6 +197,8 @@ class ReviewTests(unittest.TestCase):
                 f"{py} -m unittest discover -s dev/security -p test_semgrep_exceptions.py",
                 f"{py} -m unittest discover -s dev/security -p test_endpoints.py",
                 f"{py} dev/security/endpoints.py .",
+                # G-143: the tenant endpoint inventory test runs after the endpoint scan.
+                f"{py} -m unittest discover -s dev/security -p test_tenant_endpoints.py",
             ]
             for base, bandit_status, gate_status, remaining in (
                 ("abc", 0, 0, ["--self-test", "--commit-base abc"]),

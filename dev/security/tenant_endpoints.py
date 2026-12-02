@@ -71,13 +71,13 @@ def hook_values(backend: Path, apps: list[str]) -> tuple[dict[str, str], list[st
 
 
 def check(backend: Path) -> list[str]:
-    data = load(backend)
-    apps = data["apps"]
-    sources = data["sources"]
+    inventory = load(backend)
+    apps = inventory["apps"]
+    sources = inventory["sources"]
     found, problems = scan(backend, apps)
     overrides, allowed = hook_values(backend, apps)
     override_targets = set(overrides.values())
-    listed = {row["route"]: row for row in data["endpoints"]}
+    listed = {row["route"]: row for row in inventory["endpoints"]}
 
     for route in sorted(found.keys() - listed.keys()):
         problems.append(f"{route} is missing from {INVENTORY}.")
@@ -98,16 +98,16 @@ def check(backend: Path) -> list[str]:
         if row.get("source") == "override" and route[len(METHOD_PREFIX) :] not in override_targets:
             problems.append(f"{route} is marked override but no override_whitelisted_methods entry uses it.")
 
-    desk = {row["route"]: row for row in data["desk"]}
+    desk = {row["route"]: row for row in inventory["desk"]}
     for route, row in sorted(desk.items()):
         if not str(row.get("reason", "")).strip():
             problems.append(f"Desk method {route} has no reason.")
         if not row.get("methods"):
             problems.append(f"Desk method {route} has no methods.")
-        handler = row.get("handler")
-        if handler and overrides.get(route[len(METHOD_PREFIX) :]) != handler:
+        override_handler = row.get("handler")
+        if override_handler and overrides.get(route[len(METHOD_PREFIX) :]) != override_handler:
             problems.append(
-                f"Desk method {route}: override_whitelisted_methods does not send it to {handler}."
+                f"Desk method {route}: override_whitelisted_methods does not send it to {override_handler}."
             )
 
     for method in allowed:
@@ -119,10 +119,10 @@ def check(backend: Path) -> list[str]:
 
 def update(backend: Path) -> None:
     """Write the scanned routes, methods and access; keep the existing source and evidence."""
-    data = load(backend)
-    found, _ = scan(backend, data["apps"])
-    old = {row["route"]: row for row in data["endpoints"]}
-    data["endpoints"] = [
+    inventory = load(backend)
+    found, _ = scan(backend, inventory["apps"])
+    old = {row["route"]: row for row in inventory["endpoints"]}
+    inventory["endpoints"] = [
         {
             "route": route,
             **code,
@@ -131,7 +131,7 @@ def update(backend: Path) -> None:
         }
         for route, code in sorted(found.items())
     ]
-    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    text = json.dumps(inventory, indent=2, ensure_ascii=False) + "\n"
     (backend / INVENTORY).write_text(text, encoding="utf-8")
 
 

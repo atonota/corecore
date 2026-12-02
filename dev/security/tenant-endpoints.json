@@ -295,7 +295,7 @@
       ],
       "access": "authenticated",
       "source": "none",
-      "evidence": "In website_user_allowed_methods for Atonota Login (G-161, G-166); no frontend call found."
+      "evidence": "In website_user_allowed_methods for the login product (G-161, G-166); no frontend call found."
     },
     {
       "route": "/api/method/platform_core.api.atonota_login.open_paid_plan",
@@ -304,7 +304,7 @@
       ],
       "access": "authenticated",
       "source": "none",
-      "evidence": "In website_user_allowed_methods for Atonota Login (G-161, G-166); no frontend call found."
+      "evidence": "In website_user_allowed_methods for the login product (G-161, G-166); no frontend call found."
     },
     {
       "route": "/api/method/platform_core.api.atonota_login.verification_notice",
