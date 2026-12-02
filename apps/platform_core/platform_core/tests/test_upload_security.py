@@ -3,12 +3,15 @@
 The test runs on a separate test site through `bin/test`.
 """
 
+import io
 from unittest.mock import patch
 
 import frappe
 from frappe.core.doctype.file.file import FileTypeNotAllowed
 from frappe.tests import IntegrationTestCase
+from frappe.tests.test_api import make_request
 from frappe.tests.utils import set_request
+from frappe.utils import get_test_client
 
 from platform_core.config import turkey_setup
 
@@ -45,14 +48,20 @@ class TestUploadSecurity(IntegrationTestCase):
 				self.assertEqual(frappe.db.get_single_value("System Settings", field), expected_setting)
 
 	def test_guest_cannot_upload_a_file(self):
+		# The guest check runs on the network route, so the test sends a real HTTP POST (rule D-6).
 		frappe.db.set_single_value("System Settings", "allow_guests_to_upload_files", 1)
 		turkey_setup.apply()
-		from frappe.handler import upload_file
-
-		set_request(method="POST", path="/api/method/upload_file")
-		frappe.set_user("Guest")
-		frappe.form_dict.update(doctype="User", docname="Guest", file_name="g48.txt", content="x")
-		self.assertRaises(frappe.PermissionError, upload_file)
+		# The test client answers in another thread with its own connection. It reads committed rows.
+		frappe.db.commit()
+		file_name = f"g48-{frappe.generate_hash()}.txt"
+		upload = {"file": (io.BytesIO(b"x"), file_name), "is_private": "1"}
+		response = make_request(
+			target=get_test_client().post,
+			args=("/api/method/upload_file",),
+			kwargs={"data": upload, "content_type": "multipart/form-data"},
+		)
+		self.assertEqual(response.status_code, 403, response.get_data(as_text=True)[:200])
+		self.assertFalse(frappe.db.exists("File", {"file_name": file_name}))
 
 	def test_extension_outside_the_whitelist_is_rejected(self):
 		with patch.object(turkey_setup, "ALLOWED_FILE_EXTENSIONS", ("pdf", "csv")):
