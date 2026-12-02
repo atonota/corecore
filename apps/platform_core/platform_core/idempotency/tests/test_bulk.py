@@ -39,7 +39,9 @@ class BulkJobCase(IntegrationTestCase):
 		frappe.db.rollback()
 		jobs = frappe.get_all(JOB_DOCTYPE, filters={"endpoint": ENDPOINT}, pluck="name")
 		for file_name in frappe.get_all(
-			"File", filters={"attached_to_doctype": JOB_DOCTYPE, "attached_to_name": ("in", jobs or [""])}, pluck="name"
+			"File",
+			filters={"attached_to_doctype": JOB_DOCTYPE, "attached_to_name": ("in", jobs or [""])},
+			pluck="name",
 		):
 			frappe.delete_doc("File", file_name, ignore_permissions=True, force=True)
 		frappe.db.delete(ROW_DOCTYPE, {"job": ("in", jobs or [""])})
@@ -69,7 +71,9 @@ class BulkJobCase(IntegrationTestCase):
 		)
 
 	def status(self, organization: str = ORGANIZATION):
-		return bulk.job_status(endpoint=ENDPOINT, key=self.key, organization=organization, account="Administrator")
+		return bulk.job_status(
+			endpoint=ENDPOINT, key=self.key, organization=organization, account="Administrator"
+		)
 
 	def attach(self, content: bytes, file_name: str = "list.csv"):
 		return bulk.attach_file(
@@ -130,7 +134,10 @@ class BulkJobCase(IntegrationTestCase):
 		second = self.attach(b"row_key,text\nrow-000,line 0\n")
 		self.assertEqual(first.name, second.name)
 		self.assertEqual(
-			frappe.db.count("File", {"attached_to_doctype": JOB_DOCTYPE, "attached_to_name": self.job_name()}), 1
+			frappe.db.count(
+				"File", {"attached_to_doctype": JOB_DOCTYPE, "attached_to_name": self.job_name()}
+			),
+			1,
 		)
 		other = self.attach(b"row_key,text\nrow-001,line 1\n", file_name="list-2.csv")
 		self.assertNotEqual(other.name, first.name)
@@ -168,7 +175,9 @@ class BulkJobCase(IntegrationTestCase):
 
 	def test_running_job_answers_in_progress(self):
 		self.start(rows=self.rows(2))
-		frappe.db.set_value(JOB_DOCTYPE, self.job_name(), {"status": "running", "lock_expires_at": bulk.lock_end()})
+		frappe.db.set_value(
+			JOB_DOCTYPE, self.job_name(), {"status": "running", "lock_expires_at": bulk.lock_end()}
+		)
 		frappe.db.commit()
 		with self.assertRaises(IdempotencyInProgressError):
 			self.start(rows=self.rows(2))
