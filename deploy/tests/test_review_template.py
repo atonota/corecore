@@ -139,9 +139,9 @@ class StandardsAccuracyTests(unittest.TestCase):
             self.assertNotIn("PR'ı ProPR birleştirir", text, doc.name)
             self.assertNotIn("ProPR PR'ı birleştirir", text, doc.name)
             self.assertNotIn("ProPR bu PR'ı birleştirmez", text, doc.name)
-        process = read(STANDARDS / "rule-change-process.md")
-        self.assertIn("Bu depo ProPR incelemesini kullanır.", process)
-        self.assertIn("Committer PR'ı karar betiğinin yazdığı komutla birleştirir.", process)
+        rule_change_guide = read(STANDARDS / "rule-change-process.md")
+        self.assertIn("Bu depo ProPR incelemesini kullanır.", rule_change_guide)
+        self.assertIn("Committer PR'ı karar betiğinin yazdığı komutla birleştirir.", rule_change_guide)
 
     def test_propr_review_finishes_before_qa(self):
         text = read(TEMPLATE)
