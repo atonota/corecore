@@ -59,6 +59,15 @@ class ApiOwnershipCheckTest(unittest.TestCase):
         self.registry([ENDPOINT])
         self.assertEqual(check(self.backend), [])
 
+    def test_methods_must_list_each_method_separately(self):
+        self.write(ENDPOINT["file"], SOURCE.replace('["POST"]', '["GET", "POST"]'))
+        self.registry([{**ENDPOINT, "methods": ["GET", "POST"]}])
+        self.assertEqual(check(self.backend), [])
+        for methods in (["GET, POST"], "GET, POST"):
+            with self.subTest(methods=methods):
+                self.registry([{**ENDPOINT, "methods": methods}])
+                self.assert_fails("demo.api.begin: methods")
+
     def test_missing_registry_fails(self):
         self.assert_fails("contracts/api-ownership.json")
 
