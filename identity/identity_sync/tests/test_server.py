@@ -1704,6 +1704,36 @@ class RecoveryKeyRemovalEndpointTest(ServerCase):
         self.assertIn("outcome=upstream_failed", audit)
         self.assertNotIn(SUBJECT, audit)
 
+    def test_all_keycloak_calls_share_one_total_deadline(self) -> None:
+        # AJA-4335: each Keycloak call has its own timeout, so many slow calls could wait without end.
+        # The whole removal waits at most the anonymize timeout, like the account deletion route.
+        import dataclasses
+
+        kc = self.stack.keycloak
+        second_key = kc.add_credential(SUBJECT, "webauthn", created=(self.APPROVED_AT - 1800) * 1000)
+
+        def slow_delete(_req: object) -> object:
+            time.sleep(0.6)
+            return kc._delete_credential(SUBJECT, self.old_key)
+
+        kc.on("DELETE", f"{kc.admin}/users/{SUBJECT}/credentials/{self.old_key}", slow_delete)
+        self.stack.app.settings = dataclasses.replace(self.stack.app.settings, anonymize_timeout=0.3)
+        self.start_server(fake_verifier)  # the handler reads the settings when it starts
+        started = time.monotonic()
+
+        with self.assertLogs("identity_sync", level="INFO") as logs:
+            reply = self.request()
+
+        self.assertEqual(reply, (502, {"error": "upstream_failed"}))
+        # The time ran out during the first delete: no later Keycloak call is made.
+        self.assertEqual(kc.calls("DELETE", f"{kc.admin}/users/{SUBJECT}/credentials/{second_key}"), [])
+        self.assertEqual(kc.logged_out, [])
+        self.assertLess(time.monotonic() - started, 3.0)
+        audit = "\n".join(logs.output)
+        self.assertIn(f"operation=remove_recovery_keys azp=press-service request_id={self.REVIEW_ID}", audit)
+        self.assertIn("outcome=deadline_passed", audit)
+        self.assertNotIn(SUBJECT, audit)
+
     def test_user_missing_in_keycloak_counts_as_done(self) -> None:
         self.stack.keycloak.remove_user(SUBJECT)
         self.stack.keycloak.on("GET", f"{self.stack.keycloak.admin}/users/{SUBJECT}/credentials", (404, None))

@@ -24,13 +24,16 @@ PARTS = {
     "apps/platform_core": ("license.txt", MIT, True, False),
     "apps/press_tr": ("license.txt", AGPL, False, False),
     "apps/hrms_tr": ("license.txt", GPL, False, False),
+    "apps/tr_localization": ("license.txt", MIT, False, False),
     "dev/mobile_test_app": ("license.txt", MIT, False, False),
     "e2e": ("LICENSE", MIT, True, False),
     "identity/atonota_login": ("LICENSE", MIT, False, False),
     "identity/identity_sync": ("LICENSE", MIT, True, False),
     "identity/keycloak": ("LICENSE", MIT, True, True),
     "identity/keycloak/event-listener": ("LICENSE", APACHE, False, True),
+    "identity/keycloak/keycloakify": ("LICENSE", MIT, False, False),
     "identity/keycloak/magic-link-fork": ("LICENSE", APACHE, False, True),
+    "identity/keycloak/themes/identity/test": ("LICENSE", MIT, False, False),
     "libs/oidc_verify": ("LICENSE", MIT, False, False),
 }
 
