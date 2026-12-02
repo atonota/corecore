@@ -134,6 +134,32 @@ class PlanSetTest(unittest.TestCase):
 		self.assertIn("missing limits: cpu_time_per_day.", warnings[0])
 		self.assertNotIn("cpu_time_per_day", self.site_plans()[empty["name"]])
 
+	def test_stored_plan_from_an_older_release_warns_about_its_empty_cpu_time(self):
+		# An older release created the plan without cpu_time_per_day. sync_plans keeps the record,
+		# so the warning must come from the stored Press value, not from the new plan data.
+		for stored in ({}, {"cpu_time_per_day": None}, {"cpu_time_per_day": 0}):
+			with self.subTest(stored=stored):
+				self.fake.records["Site Plan"] = {
+					NAMES["starter"]: {
+						"plan_title": "Başlangıç",  # noqa: RUF001
+						"max_database_usage": 5120,
+						"max_storage_usage": 5120,
+						"enabled": 0,
+						**stored,
+					}
+				}
+				warnings = self.plans.sync_plans()
+				self.assertEqual(len(warnings), 1)
+				self.assertIn("Başlangıç", warnings[0])  # noqa: RUF001
+				self.assertIn("missing limits: cpu_time_per_day.", warnings[0])
+				self.assertEqual(self.plans.limit_warnings(), warnings)
+
+	def test_stored_plans_with_their_cpu_time_do_not_warn(self):
+		self.plans.sync_plans()
+		self.assertEqual(self.plans.sync_plans(), [])
+		stored = {name: row["cpu_time_per_day"] for name, row in self.site_plans().items()}
+		self.assertEqual(stored, CPU_HOURS_PER_DAY)
+
 	def test_plan_with_all_limits_does_not_warn(self):
 		plan = dict(self.plans.PLANS[0], limits=dict.fromkeys(self.plans.LIMIT_FIELDS, 10))
 		self.assertEqual(self.plans.missing_limits(plan), [])
