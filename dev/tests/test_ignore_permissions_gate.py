@@ -960,6 +960,11 @@ class DetectorTest(unittest.TestCase):
                     "    reset()\n"
                 )
                 self.assertEqual(scan_source(wrap(block)), [(3, "missing-finally")])
+        # A declared name that the body only reads does not change.
+        for declaration in ("nonlocal", "global"):
+            with self.subTest(read_only=declaration):
+                block = f"    def read():\n        {declaration} previous\n        return previous\n    read()\n"
+                self.assertEqual(scan_source(wrap(block)), [])
         # A class body runs when the class is defined, so its nonlocal or global name changes outside.
         for declaration in ("nonlocal", "global"):
             with self.subTest(class_declaration=declaration):
