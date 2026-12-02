@@ -49,12 +49,24 @@ Uzak sunucuya giden adımlar şunlardır:
 Onay gelmezse geçişi başlatmayın.
 Jenkins onay adımında bekler. Onaylanmayan iş sunucuya dokunmaz.
 
+## Jenkins işlerinin kaynak deposu
+
+DevOps sorumlusu her işi tablodaki kaynak depoya bağlar.
+Jenkins, iş dosyasını ve dağıtım betiklerini bu depodan okur.
+
+| Jenkins işi | Kaynak depo | Jenkinsfile yolu |
+| --- | --- | --- |
+| `atonota-delivery/atonota-backend` | `atonota/corecore` | `deploy/jenkins/backend.Jenkinsfile` |
+| `atonota-delivery/atonota-promote` | `atonota/corecore` | `deploy/jenkins/promote.Jenkinsfile` |
+| `atonota-release/atonota-promote` | `atonota/corecore` | `deploy/jenkins/promote.Jenkinsfile` |
+| `atonota-delivery/atonota-web` | `atonota/corecore` | `deploy/jenkins/web.Jenkinsfile` |
+
 ## Kurulum sırası
 
 1. DevOps sorumlusu Jenkins'te iki klasörü açar: `atonota-delivery` ve `atonota-release`.
 2. DevOps sorumlusu tablodaki kayıtları ilgili klasöre ekler.
 3. DevOps sorumlusu `atonota-build` etiketli ajanı hazırlar. Ajanın ihtiyaçları `backend.Jenkinsfile` dosyasının başında yazılıdır.
-4. DevOps sorumlusu işleri açar. İş adları Jenkinsfile dosyalarının başında yazılıdır.
+4. DevOps sorumlusu işleri açar. İş adları ve dosya yolları kaynak depo tablosunda yer alır.
 5. DevOps sorumlusu ortam onaylayıcısını onay gruplarına ekler.
 6. DevOps sorumlusu ilk koşuyu izler. Her `Gate: ` aşaması ayrı görünmelidir.
 

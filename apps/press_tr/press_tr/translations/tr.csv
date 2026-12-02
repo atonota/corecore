@@ -269,7 +269,11 @@ Start the site again before this date to keep it.,Siteyi korumak için siteyi bu
 We could not charge your card.,Kartınızdan ödeme alamadık.,press_tr.email
 Invited by,Davet eden,press_tr.email
 Accept the invitation,Daveti kabul et,press_tr.email
-Turkey already has a different localization app.,Türkiye için başka bir yerelleştirme uygulaması var.,
+Turkey already has a different localization app.,Türkiye için başka bir yerelleştirme uygulaması var.,press_tr
+Apply the managed panel settings.,Yönetilen panel ayarlarını uygulayın.,press_tr.openapi
+A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,Sistem Yöneticisi hazır ayarları ve varsa özel ayarları uygular. Sunucu özel dosyayı yalnız site ayarındaki panel_settings_path yolundan okur. İşlem istek değeri almaz.,press_tr.openapi
+Whether any managed settings changed.,Yönetilen ayarlardan birinin değişip değişmediğini gösterir.,press_tr.openapi
+The caller does not have permission to apply panel settings.,Bu kişinin panel ayarlarını uygulama izni yok.,press_tr.openapi
 Enter a price with at most two decimal places.,En çok iki ondalık basamağı olan bir fiyat yazın.,press_tr
 Create a new plan to change its price.,Fiyatı değiştirmek için yeni bir plan açın.,press_tr
 You cannot change the price start date.,Fiyatın başlangıç tarihini değiştiremezsiniz.,press_tr
@@ -303,3 +307,4 @@ The Press plan list with Turkish lira prices.,Türk lirası fiyatlı Press plan 
 List the panel site plans with Turkish lira prices by POST.,Paneldeki site planlarını POST isteğiyle ve Türk lirası fiyatlarıyla listeler.,press_tr.openapi
 Same response as the GET operation. Press clients may call the original address by POST.,Yanıt GET isteğiyle aynıdır. Press istemcileri asıl adresi POST isteğiyle çağırabilir.,press_tr.openapi
 The Press plan list with Turkish lira prices. The shape is the same as the GET response.,Türk lirası fiyatlı Press plan listesi. Yapısı GET yanıtıyla aynıdır.,press_tr.openapi
+The caller is not signed in to Press.,İstek sahibi Press'e giriş yapmamış.,press_tr.openapi

@@ -1054,6 +1054,10 @@ Only a shared workspace can change here.,Burada yalnız ortak çalışma alanı 
 Only the operator changes the workspace {0}.,{0} çalışma alanını yalnız operatör değiştirir.,
 The order must be a number from 0 up.,Sıra 0 ya da daha büyük bir sayı olmalıdır.,
 "Send the hidden flag, the order or both.","Gizlilik değerini, sırayı ya da ikisini gönderin.",
+PLT Bulk Job,Toplu İş,
+PLT Bulk Job Row,Toplu İş Satırı,
+Each row needs its own key.,Her satırın kendi anahtarı olmalı.,platform_core.idempotency
+Bulk job records are internal.,Toplu iş kayıtları sistemin iç kaydıdır.,platform_core.idempotency
 Conversation Digest,Konuşma izi,
 "SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","SHA-256, konuşma başlığından sabit uzunlukta bir iz üretir. Ham başlık saklanmaz. Alan Keycloak oturumu veya yetki bilgisi değildir. Araç günlüğü aynı izi kullanır.",
 This record changed after you opened it.,Bu kayıt siz açtıktan sonra değişti.,platform_core.version_check
