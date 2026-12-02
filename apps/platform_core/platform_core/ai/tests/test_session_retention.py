@@ -53,7 +53,7 @@ class SessionRetentionTests(unittest.TestCase):
 			patch.object(retention.store, "select_old_sessions", return_value=dict(sessions)) as select,
 			patch.object(retention.store, "delete_selected") as delete,
 			patch.object(retention.store, "clear_sessions", side_effect=lambda names: len(names)) as clear,
-			patch("platform_core.model_gateway.api", module),
+			patch("platform_core.model_gateway.api", module, create=True),
 			patch.dict("sys.modules", {"platform_core.model_gateway.api": module}),
 		):
 			outcome = (call or retention.purge)(**kwargs)
@@ -119,7 +119,7 @@ class SessionRetentionTests(unittest.TestCase):
 			patch.object(retention.store, "select_expired", return_value=dict(OWN)),
 			patch.object(retention.store, "select_old_sessions", return_value=dict(SESSIONS)),
 			patch.dict("sys.modules", {"platform_core.model_gateway.api": module}),
-			patch("platform_core.model_gateway.api", module),
+			patch("platform_core.model_gateway.api", module, create=True),
 		):
 			outcome = retention.purge()
 
