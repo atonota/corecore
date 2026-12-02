@@ -354,7 +354,7 @@ class TestTenantSettingsAndBranding(IntegrationTestCase):
 				self.assertEqual(resp.status_code, 417)
 		self.assertEqual(frappe.db.get_single_value("System Settings", "session_expiry"), before_expiry)
 
-		for bad_tz in ("Mars/Olympus", "../etc/passwd", "Europe/Istanbul; x", ["UTC"]):
+		for bad_tz in ("Mars/Olympus", "../etc/hosts", "Europe/Istanbul; x", ["UTC"]):
 			current = self.resource(client, "GET", TENANT_SETTINGS, TENANT_SETTINGS)
 			with self.subTest(time_zone=bad_tz):
 				resp = self.resource(
