@@ -210,14 +210,16 @@ Bir kural daha geçerlidir. Hiçbir servis `Domain=<BRAND_DOMAIN>` ya da `Domain
 
 ## Hetzner yerleşimi
 
-Kararım dört sunucudur:
+Proje sahibi yerleşimi 2 Aralık 2026 Çarşamba günü onayladı. Bu, HZ-42 kararıdır. Ayrıntı ["Makine yerleşimi" bölümündedir](#makine-yerleşimi).
+
+Tasarım önce dört boş sunucu sayıyordu. Bu varsayım kalktı. Yerleşim şudur:
 
 | Sunucu adı | İçinde ne var | Neden |
 | --- | --- | --- |
-| `atonota-ci` | Jenkins ve derleme ajanı | Derleme ürün sunucusunun kaynağını tüketmez |
-| `atonota-nonprod` | alpha ve beta | İki deneme ortamı tek sunucuyu paylaşır |
-| `atonota-rc` | rc | rc, prod'un aynı tip sunucusunda sınanır |
-| `atonota-prod` | prod | Prod hiçbir ortamla sunucu paylaşmaz |
+| `b3d` | Jenkins ve derleme ajanı | Jenkins zaten bu makinededir |
+| `b3d` | alpha ve beta | İki deneme ortamı Jenkins'in makinesini paylaşır. Makinede çok boş yer vardır |
+| `atonota-rc` | rc | Sunucu henüz yok (HZ-36). rc, prod'un aynı tip sunucusunda sınanır |
+| `atonota-prod` | prod | Sunucu henüz yok (HZ-36). Prod hiçbir ortamla sunucu paylaşmaz |
 
 Sunucu tipini DevOps sorumlusu seçer. rc ve prod aynı tip olur. Sunucu tipini ölçümle seçin. Proje kaydında üretim işçi sayısı henüz ölçülmedi.
 
@@ -386,125 +388,57 @@ Dosyalar şunlardır:
 4. `ci.<BRAND_DOMAIN>` adresi yalnız `/github-webhook/` yolunu Jenkins'e iletir. GitHub bildirimi gizli bir paylaşılan anahtarla imzalanır.
 5. Keycloak yönetim konsolu herkese açık adreste kapalıdır. Ön vekil `/admin` ve `master` realm yollarına 404 yanıtı verir.
 
-## Makine yerleşimi önerisi
+## Makine yerleşimi
 
-Bu bölüm bir öneridir. Proje sahibi öneriyi onaylamadı. Kaynak iş AJA-6446 kaydıdır. Bölüm 2 Aralık 2026 Çarşamba günü yazıldı.
+Bu bölüm HZ-42 kararını yazar. Proje sahibi kararı 2 Aralık 2026 Çarşamba günü onayladı. Kaynak işler AJA-5842 ve AJA-6446 kayıtlarıdır.
 
-Bilgi AJA-5842 işindeki envanterden gelir. Envanter salt okumayla çıkarıldı. Bu bölüm sunucu adresi, parola ya da anahtar yazmaz.
+Proje sahibinin kararı değişmez. MVP bitmeden backend hiçbir makineye dağıtılmaz.
 
-Proje sahibi öneriyi onaylamadan şu işler başlamaz: HZ-04, HZ-05, HZ-18 ve HZ-21.
+Bu bölüm IP adresi, parola ya da anahtar yazmaz. Depoda makinenin yalnız Tailscale adı geçer.
 
-Proje sahibinin kararı değişmez. MVP bitmeden backend hiçbir makineye dağıtılmaz. Bu öneri yalnız MVP sonrasının yerleşimini seçer.
+### Hangi ortam nerede çalışır
 
-### Bugün elimizde ne var
-
-- Tasarım dört boş sunucu bekler. Sunucular ["Hetzner yerleşimi" bölümündedir](#hetzner-yerleşimi).
-- Bugün boş sunucu yoktur.
-- Dört Press sunucusu elle kurulan Press'i taşır. Bu sunuculara ortam kurulmaz. Karar ["Fark 2" bölümündedir](#bugünkü-durum).
-- `b3d` makinesinde Jenkins çalışır. Makinede başka kapsayıcılar da çalışır. Örneğin Penpot, `ui-kit-platform`, `blender`, `sb-beta` ve `sb-rc` kapsayıcıları vardır.
-- `b3d` büyük bir makinedir. Makinede 48 çekirdek ve 125 GiB bellek vardır. Diskin yüzde 4'ü doludur.
-- alpha, beta, rc ve prod hiçbir makinede kurulu değildir.
-
-Aşağıdaki seçeneklerde `ci` bir ortam değildir. `ci`, Jenkins ve derleme ajanının yeridir. Tabloda yine de ayrı satırdır.
-
-### Seçenek A: deneme ortamları b3d'de, rc ve prod yeni sunucuda
-
-| Yer | Önerilen makine | Gerekçe |
+| Yer | Makine | Ortam dosyasındaki ad |
 | --- | --- | --- |
-| ci | `b3d` | Jenkins zaten bu makinededir. Taşımaya gerek yoktur |
-| alpha | `b3d` | alpha deneme verisi taşır. Makinede çok boş yer vardır |
-| beta | `b3d` | beta da deneme verisi taşır. alpha ile aynı makineyi paylaşır |
-| rc | yeni sunucu: `atonota-rc` | rc, prod ile aynı tip sunucuda sınanır |
-| prod | yeni sunucu: `atonota-prod` | prod hiçbir ortamla sunucu paylaşmaz |
+| ci: Jenkins | `b3d` | Ortam dosyası yok |
+| ci: derleme ajanı | `b3d` | Ortam dosyası yok |
+| alpha | `b3d` | `b3d.tail943ef4.ts.net` |
+| beta | `b3d` | `b3d.tail943ef4.ts.net` |
+| rc | Sunucu henüz yok (HZ-36) | `atonota-rc`. Bu ad yalnız yer tutucudur |
+| prod | Sunucu henüz yok (HZ-36) | `atonota-prod`. Bu ad yalnız yer tutucudur |
 
-Bu seçenek iki yeni sunucu ister.
+Dört Press sunucusuna ortam kurulmaz. Karar ["Fark 2" bölümündedir](#bugünkü-durum).
 
-Riskler şunlardır:
+rc ve prod ileride alınacak gerçek prod sunucularına kurulur. Sunucuyu proje sahibi alır. Ajanlar sunucu satın almaz.
 
-1. Jenkins ile alpha ve beta aynı root sınırını paylaşır. Örneğin alpha'daki bir açık Jenkins'e ulaşabilir. Jenkins prod'a dağıtım yapan anahtarları tutar.
-2. Derleme sırasında makine yüklenir. alpha ve beta bu sırada yavaşlayabilir.
-3. `b3d` bozulursa üç yer birden durur: ci, alpha ve beta. Prod bundan etkilenmez.
-4. `b3d` üzerindeki öteki kapsayıcılar da aynı root sınırındadır. Bu kapsayıcıların sahibi henüz bilinmiyor.
-5. `sb-beta` ve `sb-rc` adları ortam adlarına benzer. İki ad karışabilir.
+Ortam dosyaları `deploy/environments/` klasöründedir. `alpha.env` ve `beta.env` dosyaları b3d'nin Tailscale adını gösterir. `test_release.py` dosyasındaki bir test bu adı denetler. Test rc ve prod'un b3d'ye yazılmasını da reddeder.
 
-Riskleri azaltan önlemler şunlardır:
+### b3d makinesi
 
-1. alpha ve beta ayrı Compose projesi olur. Bu kural ["Bir sunucunun içi" bölümünde](#bir-sunucunun-içi) yazılıdır.
-2. DevOps sorumlusu derleme ajanına işlemci ve bellek sınırı koyar.
-3. Prod anahtarı yalnız "Move to prod" işinde açılır. Anahtar alpha ve beta işlerine verilmez.
+- b3d büyük bir makinedir. Makinede 48 çekirdek ve 125 GiB bellek vardır. Makine Debian 13 ve amd64 kullanır.
+- Diskin yüzde 4'ü doludur.
+- Makinede başka kapsayıcılar da çalışır. Örneğin Penpot, `ui-kit-platform` ve `blender` vardır.
+- Jenkins internete kapalıdır. Jenkins yalnız Tailscale ağına açıktır.
 
-### Seçenek B: tasarımdaki gibi dört ayrı sunucu
+### b3d'de yapılan hazırlık
 
-| Yer | Önerilen makine | Gerekçe |
-| --- | --- | --- |
-| ci | `b3d` | Jenkins zaten bu makinededir |
-| alpha | yeni sunucu: `atonota-nonprod` | Deneme ortamı Jenkins'ten ayrı durur |
-| beta | yeni sunucu: `atonota-nonprod` | alpha ile aynı sunucuyu paylaşır |
-| rc | yeni sunucu: `atonota-rc` | rc, prod ile aynı tip sunucuda sınanır |
-| prod | yeni sunucu: `atonota-prod` | prod hiçbir ortamla sunucu paylaşmaz |
+Orkestratör hazırlığı 2 Aralık 2026 Çarşamba gecesi yaptı. Kayıt AJA-5842 işindedir.
 
-Bu seçenek üç yeni sunucu ister. Tasarımdaki `atonota-ci` sunucusunun yerini `b3d` alır.
+1. Derleme ajanı kuruldu (HZ-08). Ajan kendi kullanıcısıyla çalışır. Ajanda Java 21, Node 24, Python, uv, Docker ve git vardır.
+2. Jenkins'te ajanın etiketi `atonota-build` olur. Ajan aynı anda 4 iş çalıştırabilir.
+3. Ortam kullanıcıları açıldı (HZ-04). Kullanıcılar `deploy-alpha` ve `deploy-beta` adını taşır.
+4. Güvenlik duvarına tek kural eklendi. Kural Jenkins kapsayıcısının b3d'ye SSH ile bağlanmasına izin verir.
 
-Riskler şunlardır:
+Dağıtım anahtarları Jenkins'e eklenmedi. Bu yüzden Jenkins bugün hiçbir ortama dağıtım yapamaz. MVP bitmeden dağıtım yapılmaz.
 
-1. Bir yeni sunucu daha gerekir. Bu sunucunun aylık bir gideri vardır.
-2. `b3d` makinesinin çok büyük bölümü boş kalır.
-3. Kurulacak ve bakımı yapılacak makine sayısı artar.
+### Açık konular
 
-### Seçenek C: her şey b3d'de
+DevOps sorumlusu bu konuları değerlendirir. Sonuç AJA-5842 kaydına yazılır.
 
-Bu seçenek yalnız karşılaştırma içindir. Önermiyorum.
-
-| Yer | Önerilen makine |
-| --- | --- |
-| ci | `b3d` |
-| alpha | `b3d` |
-| beta | `b3d` |
-| rc | `b3d` |
-| prod | `b3d` |
-
-Riskler şunlardır:
-
-1. prod ile deneme ortamları aynı root sınırını paylaşır. Örneğin alpha'daki bir açık prod verisine ulaşabilir.
-2. Bir derleme ya da deneme makineyi yüklerse prod yavaşlar.
-3. `b3d` bozulursa prod da durur.
-4. Bu yerleşim ["Fark 2" bölümündeki](#bugünkü-durum) kurala aykırıdır. Kural şudur: tek sunucuya rc ya da prod kurulmaz.
-
-### Önerim: Seçenek A
-
-Seçenek A'yı öneriyorum. Nedenleri şunlardır:
-
-1. prod ve rc kendi sunucularındadır. Asıl korunması gereken veri prod'dadır.
-2. alpha ve beta yalnız deneme verisi taşır. Bu ortamların Jenkins ile aynı makinede durması kabul edilebilir.
-3. `b3d` büyük ve boştur. Bu yer alpha ve beta için yeter.
-4. Seçenek A, Seçenek B'den bir sunucu az ister.
-5. Seçenek A sonra Seçenek B'ye geçebilir. Yük artarsa alpha ve beta yeni bir sunucuya taşınır. Kod ve hat değişmez. Yalnız ortamın sunucu ayarı değişir.
-
-Öneri şu koşullara bağlıdır:
-
-1. DevOps sorumlusu aşağıdaki soruları yanıtlar.
-2. `b3d` makinesindeki öteki kapsayıcılar alpha ve beta için yer bırakır.
-3. rc ve prod sunucularını proje sahibi satın alır. Ajanlar sunucu satın almaz.
-4. rc ve prod aynı tip sunucu olur. Tipi DevOps sorumlusu ölçümle seçer.
-
-Yanıtlar öneriyle çelişirse öneri Seçenek B'ye döner. Örneğin öteki kapsayıcılar kalıcıysa ve çok yer tutuyorsa Seçenek B seçilir.
-
-### DevOps sorumlusu için sorular
-
-DevOps sorumlusu bu soruları yanıtlar. Yanıtlar AJA-6446 kaydına yazılır.
-
-1. `b3d` makinesindeki öteki kapsayıcılar kalacak mı? Örneğin Penpot, `ui-kit-platform` ve `blender` kalacak mı?
-2. `sb-beta` ve `sb-rc` kapsayıcıları nedir? Bunlar bizim ortamlarımızla ilgili mi?
-3. Proje sahibinin "yalnız MVP testleri için alınan sunucu" dediği makine `b3d` mi?
-4. "İşçi ve kuyruk önerisi" bölümündeki 128 GB sunucu `b3d` mi?
-5. `b3d` bir Hetzner makinesi mi? Hetzner güvenlik duvarı bu makineye uygulanabilir mi?
-6. `b3d` Tailscale ağında mı?
-7. `b3d` üzerinde `deploy/host/hardening.yml` çalışabilir mi? Öteki kapsayıcılar bundan etkilenir mi?
-8. `b3d` üzerinde 80 ve 443 portları boş mu? Ön vekil bu iki portu ister.
-9. Derleme ajanına işlemci ve bellek sınırı nasıl konur?
-10. rc ve prod için hangi sunucu tipi uygun?
-11. `b3d` diski hangi tür disktir? Yedeğin sunucu dışına kopyası nereye gider?
-12. `b3d` bozulursa yerine hangi makine geçer?
+1. Üç kullanıcı docker grubundadır: derleme ajanı, `deploy-alpha` ve `deploy-beta`. Bu, b3d'de root'a yakın yetki demektir. b3d başka servisleri de taşır.
+2. b3d'de eski bir güvenlik duvarı kuralı vardır. Kural bir adrese bütün portları açar. Adresin sahibi doğrulanmadı. Bu belge adresi yazmaz.
+3. b3d'de SSH varsayılan portta dinlemeyebilir. Dağıtım betikleri bugün port ayarı taşımaz. Port, Jenkins'e anahtar eklenmeden önce doğrulanır.
+4. alpha ve beta, Jenkins ile aynı root sınırını paylaşır. Jenkins prod'a dağıtım yapan anahtarları da tutacak. Bu yüzden prod anahtarı yalnız "Move to prod" işine verilir.
 
 ## Bir kez derle, aynı paketi taşı
 

@@ -87,19 +87,19 @@ class DeployScript(unittest.TestCase):
         commands = [call for call in self.calls() if call[0] == "ssh"]
         self.assertEqual(len(commands), 2, commands)
         for call in commands:
-            self.assertEqual(call[-3:-1], ["--", "deploy-alpha@atonota-nonprod"])
+            self.assertEqual(call[-3:-1], ["--", "deploy-alpha@b3d.tail943ef4.ts.net"])
             # ssh joins its arguments and the server shell splits them again. The last argument
             # must already be quoted, so the server sees exactly these words.
         self.assertEqual(shlex.split(commands[0][-1]), ["install", "-d", "-m", "0750", incoming])
         self.assertEqual(shlex.split(commands[1][-1]), [f"{incoming}/apply", "alpha", incoming])
         copies = [call for call in self.calls() if call[0] == "scp"]
-        self.assertEqual(copies[0][-1], f"deploy-alpha@atonota-nonprod:{incoming}/")
+        self.assertEqual(copies[0][-1], f"deploy-alpha@b3d.tail943ef4.ts.net:{incoming}/")
 
     def test_each_environment_uses_its_own_server_user(self):
         data = manifest()
         result = self.deploy(data, "beta")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(all("deploy-beta@atonota-nonprod" in " ".join(call) for call in self.calls()))
+        self.assertTrue(all("deploy-beta@b3d.tail943ef4.ts.net" in " ".join(call) for call in self.calls()))
 
     def test_a_bad_build_field_stops_before_any_connection(self):
         build = "1;touch${IFS}/tmp/pwned"
@@ -174,7 +174,7 @@ class DeployScript(unittest.TestCase):
         commands = [shlex.split(call[-1]) for call in self.calls() if call[0] == "ssh"]
         self.assertEqual(commands[0], ["/srv/atonota/beta/backend-pending/bin/apply", "beta", "--resume"])
         copies = [call for call in self.calls() if call[0] == "scp"]
-        self.assertEqual(copies[-1][-2], "deploy-beta@atonota-nonprod:/srv/atonota/beta/backend-current/release.json")
+        self.assertEqual(copies[-1][-2], "deploy-beta@b3d.tail943ef4.ts.net:/srv/atonota/beta/backend-current/release.json")
 
 
 def jenkinsfile(name):

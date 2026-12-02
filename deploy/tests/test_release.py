@@ -180,6 +180,17 @@ class EnvironmentFiles(unittest.TestCase):
         self.assertNotIn(environments["prod"]["ATONOTA_SSH_HOST"], others)
         self.assertNotEqual(environments["rc"]["ATONOTA_SSH_HOST"], environments["beta"]["ATONOTA_SSH_HOST"])
 
+    def test_alpha_and_beta_run_on_b3d(self):
+        # HZ-42 decision of 2 December 2026 (AJA-6446): alpha and beta run on b3d.
+        # Only the Tailscale name is written. An IP address never enters the repository.
+        environments = release.load_environments()
+        for name in ("alpha", "beta"):
+            host = environments[name]["ATONOTA_SSH_HOST"]
+            self.assertEqual(host, "b3d.tail943ef4.ts.net", name)
+            self.assertNotRegex(host, r"^[0-9.]+$", name)
+        for name in ("rc", "prod"):
+            self.assertNotEqual(environments[name]["ATONOTA_SSH_HOST"], "b3d.tail943ef4.ts.net", name)
+
     def test_each_environment_has_its_own_server_user(self):
         # A key of one environment never logs in as the user of another (review 1, finding 6).
         environments = release.load_environments()
