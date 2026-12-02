@@ -7,10 +7,11 @@ from urllib.parse import urlencode
 import frappe
 
 from platform_core.shell.collection import InvalidSummaryQuery, invalid_query
-from platform_core.tests.shell_http_fixture import PRIVILEGED, READER, ShellHTTPFixture
+from platform_core.tests.shell_http_fixture import PRIVILEGED, PROTECTED_DOCTYPE, READER, ShellHTTPFixture
 
 SUMMARY_DOCTYPE = "Shell Summary Test"
 SUMMARY_PATH = "/api/method/platform_core.api.collection.group_summary"
+LIST_PATH = "/api/method/platform_core.api.collection.list_records"
 
 
 class TestCollectionSummary(ShellHTTPFixture):
@@ -171,4 +172,15 @@ class TestCollectionSummary(ShellHTTPFixture):
 
 	def test_group_summary_guest_denied(self):
 		status, _unused_response = self.summary_request(None)
+		self.assertEqual(status, 403)
+
+	def test_list_records_guest_denied(self):
+		query = urlencode({"doctype": SUMMARY_DOCTYPE, "fields": json.dumps(["bucket"])})
+		status, _unused_headers, _unused_body = self.request(f"{LIST_PATH}?{query}")
+		self.assertEqual(status, 403)
+
+	def test_list_records_foreign_data_denied(self):
+		# The reader has no role on the protected DocType, so its rows stay hidden.
+		query = urlencode({"doctype": PROTECTED_DOCTYPE, "fields": json.dumps(["title"])})
+		status, _unused_headers, _unused_body = self.request(f"{LIST_PATH}?{query}", self.reader_sid)
 		self.assertEqual(status, 403)
