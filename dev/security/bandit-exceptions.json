@@ -4695,7 +4695,8 @@
     "ignoreUntil": "2027-02-24"
   },
   {
-"file": "dev/tests/test_shared_design_tokens.py",
+    "rule": "B404",
+    "file": "dev/tests/test_shared_design_tokens.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
     "reason": "Test imports subprocess to run the two fixed design token check scripts.",
