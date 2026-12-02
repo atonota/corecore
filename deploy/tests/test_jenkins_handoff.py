@@ -72,6 +72,36 @@ class EnvironmentApprover(unittest.TestCase):
             self.assertIn(APPROVAL, step)
 
 
+class JenkinsJobSources(unittest.TestCase):
+    def test_each_jenkinsfile_has_a_source_row(self):
+        jenkinsfiles = sorted(DEPLOY.glob("jenkins/*Jenkinsfile"))
+        self.assertTrue(jenkinsfiles, "no Jenkinsfiles found under deploy/jenkins")
+        rows = re.findall(
+            r"^\| +`([^`]+)` +\| +`atonota/corecore` +\| +`([^`]+)` +\| *$",
+            NOTE.read_text(encoding="utf-8"),
+            re.MULTILINE,
+        )
+        self.assertSetEqual(
+            {path for _, path in rows},
+            {path.relative_to(BACKEND).as_posix() for path in jenkinsfiles},
+        )
+        for folder in ("atonota-delivery", "atonota-release"):
+            with self.subTest(folder=folder):
+                self.assertIn(
+                    (f"{folder}/atonota-promote", "deploy/jenkins/promote.Jenkinsfile"),
+                    rows,
+                )
+        self.assertEqual(len({job for job, _ in rows}), len(rows), "duplicate Jenkins job")
+
+    def test_note_does_not_point_to_frappesetup(self):
+        self.assertNotRegex(NOTE.read_text(encoding="utf-8"), r"(?i)\bfrappesetup\b")
+
+    def test_jenkinsfiles_do_not_point_to_frappesetup(self):
+        for path in sorted(DEPLOY.glob("jenkins/*Jenkinsfile")):
+            with self.subTest(path=path.name):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?i)\bfrappesetup\b")
+
+
 class ChecksFire(unittest.TestCase):
     """Synthetic samples prove each check finds what it looks for."""
 
