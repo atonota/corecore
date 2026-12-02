@@ -56,6 +56,8 @@ KEPT = (
         "backend/dev/",
         "quotes the commands of decision 0009",
     ),
+    # This test checks that no operations handoff note uses the old prefix (AJA-2454).
+    ("dev/tests/test_handoff_notes.py", None, "checks the handoff notes have no old prefix"),
 )
 # The old folder in the middle of a path, as in $worktree/backend/dev or /suite/backend/e2e.
 # The first search skips these, because a slash stands before the folder name (AJA-2827).

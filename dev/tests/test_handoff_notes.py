@@ -5,7 +5,7 @@ repository kept the code under a "backend/" folder; this repository keeps it at 
 test checks that:
 
 - every operations note is in docs/handoff,
-- every relative Markdown link in a handoff note opens an existing file,
+- every Markdown link in a handoff note opens an existing file (a task tracker link is not a file),
 - every repository path in backticks in an operations note exists,
 - no operations note uses the old "backend/" prefix,
 - no operations note names a commit code, because the code may not be on main.
@@ -31,6 +31,8 @@ SHELL_BLOCK = re.compile(r"```sh\n(.*?)```", re.S)
 TOP_FOLDERS = ("apps/", "contracts/", "deploy/", "dev/", "docs/", "e2e/", "identity/", "libs/")
 COMMIT = re.compile(r"\b[0-9a-f]{7,40}\b")
 OLD_PREFIX = re.compile(r"(?<![\w/.-])backend/[\w./-]*")
+# A task tracker link such as /AJA/issues/AJA-3656 names a task, not a file.
+TRACKER_LINK = re.compile(r"^/[A-Z]+/issues/[A-Z]+-\d+$")
 
 
 def relative_links(text):
@@ -38,6 +40,17 @@ def relative_links(text):
         if "://" in target or target.startswith(("#", "mailto:")):
             continue
         yield target.split("#", 1)[0]
+
+
+def link_files(note, text):
+    """Files the links of a note open. A link that starts with / opens from the repository root."""
+    for target in relative_links(text):
+        if not target or TRACKER_LINK.match(target):
+            continue
+        if target.startswith("/"):
+            yield ROOT / target.lstrip("/")
+        else:
+            yield note.parent / target
 
 
 def code_paths(text):
@@ -54,12 +67,22 @@ class HandoffNotes(unittest.TestCase):
             with self.subTest(note=name):
                 self.assertTrue((HANDOFF / name).is_file())
 
+    def test_link_targets_resolve_from_the_note_or_the_root(self):
+        """A root link opens from the repository root. A task tracker link is not a file."""
+        note = HANDOFF / "sample.md"
+        text = "[a](capacity-monitoring.md#x) [b](/docs/handoff/staging-e2e.md) [c](/AJA/issues/AJA-3656)"
+        self.assertEqual(
+            list(link_files(note, text)),
+            [HANDOFF / "capacity-monitoring.md", ROOT / "docs/handoff/staging-e2e.md"],
+        )
+        self.assertEqual(list(link_files(note, "[d](/docs/missing.md)")), [ROOT / "docs/missing.md"])
+
     def test_relative_links_open_existing_files(self):
         problems = []
         for note in sorted(HANDOFF.glob("*.md")):
-            for target in relative_links(note.read_text()):
-                if target and not (note.parent / target).exists():
-                    problems.append(f"{note.name}: {target}")
+            for path in link_files(note, note.read_text()):
+                if not path.exists():
+                    problems.append(f"{note.name}: {path.relative_to(ROOT)}")
         self.assertEqual(problems, [])
 
     def test_code_paths_exist_without_the_old_prefix(self):

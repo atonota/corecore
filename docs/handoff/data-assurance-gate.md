@@ -14,8 +14,8 @@ Bu not gerçek kişi verisinin Hetzner'e girmesinden önceki kapıyı anlatır. 
 Bu iş bir insan kararıdır. Ajan bu kararı veremez.
 
 - Karar sahibi proje sahibi ve hukuk sorumlusudur.
-- Teknik sahip Hüseyin Cengiz'dir.
-- Hüseyin Cengiz Hetzner ile teknik konuları konuşur.
+- Teknik sahip DevOps sorumlusudur.
+- DevOps sorumlusu Hetzner ile teknik konuları konuşur.
 
 ## Neden bu kapı var
 
@@ -25,14 +25,14 @@ Hetzner Almanya merkezli bir sunucu şirketidir. Türkiye'deki kişinin verisi H
 
 1. Proje sahibi Hetzner'e resmî bir soru gönderir.
 2. Soru şudur: "KVKK standart sözleşmesini imzalar mısınız?"
-3. Hüseyin Cengiz bu yazışmada teknik soruları yanıtlar.
+3. DevOps sorumlusu bu yazışmada teknik soruları yanıtlar.
 4. Hukuk sorumlusu Hetzner'in yanıtını değerlendirir.
 5. Hetzner imzalamazsa hukuk sorumlusu öteki güvenceleri değerlendirir. Örneğin Kurul izinli taahhütname bir seçenektir.
 6. Hukuk sorumlusu bildirim servislerini de değerlendirir. Örneğin Google, Apple ve e-posta sağlayıcısı ayrı yurt dışı alıcılarıdır.
 7. Taraflar standart sözleşmeyi imzalarsa proje sahibi imza tarihini kayda yazar.
 8. Proje sahibi imzadan sonraki 5 iş günü içinde Kurula bildirim yapar.
 9. Proje sahibi kararı proje kaydına yazdırır. Karar en büyük O numarasından sonraki numarayı alır. Proje sahibi proje kaydına ve açık PR'lara bakar.
-10. Hüseyin Cengiz AB kullanıcılarının verisini Hetzner'in AB veri merkezinde tutar.
+10. DevOps sorumlusu AB kullanıcılarının verisini Hetzner'in AB veri merkezinde tutar.
 
 Bildirim yapılmazsa para cezası vardır. Ceza 50.000 TL ile 1.000.000 TL arasındadır.
 
@@ -44,7 +44,7 @@ Bildirim yapılmazsa para cezası vardır. Ceza 50.000 TL ile 1.000.000 TL aras�
 
 ## Doğrulama
 
-Hüseyin Cengiz şu kontrolleri yapar:
+DevOps sorumlusu şu kontrolleri yapar:
 
 1. Proje kaydında güvence kararının yazılı olduğunu görür.
 2. Kararda güvence türünü, imza tarihini ve bildirim tarihini görür.

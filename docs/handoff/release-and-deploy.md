@@ -13,32 +13,32 @@ Bu not yayın onayını, üretime dağıtımı ve geri almayı anlatır. Not 23 
 
 - 21. iş bir insan kararıdır. Karar sahibi proje sahibidir.
 - Gerçek kişi verisi için hukuk sorumlusunun onayı da gerekir. Ayrıntı [data-assurance-gate.md](data-assurance-gate.md) dosyasındadır.
-- 22. işin görev sahibi Hüseyin Cengiz'dir.
-- DNS kayıtlarını Asistan Hüseyin GoDaddy'de uygular.
+- 22. işin görev sahibi DevOps sorumlusudur.
+- DNS kayıtlarını alan adı sorumlusu GoDaddy'de uygular.
 
 ## Yayın onayı adımları
 
-1. Hüseyin Cengiz açık borçların listesini proje kaydından çıkarır.
-2. Hüseyin Cengiz dört kanıtı listeye ekler. Kanıtlar kapasite, izleme, güvenlik ve uçtan uca sınamadır.
+1. DevOps sorumlusu açık borçların listesini proje kaydından çıkarır.
+2. DevOps sorumlusu dört kanıtı listeye ekler. Kanıtlar kapasite, izleme, güvenlik ve uçtan uca sınamadır.
 3. Proje sahibi listeyi okur.
 4. Proje sahibi bütün borçlar kapandıysa yayına onay verir.
 5. Proje sahibi onayı yazılı verir. Onay proje kaydına yazılır.
 
 ## Dağıtım adımları
 
-1. Hüseyin Cengiz sunucudaki sır dosyalarını hazırlar. Sırlar `/etc/atonota/prod/` klasöründe durur.
-2. Hüseyin Cengiz anahtar listesinin tam olduğunu denetler. Liste `deploy/settings/` klasöründedir.
-3. Hüseyin Cengiz prod için sunucu dışı yedek ayarını hazırlar. Ayar yoksa dağıtım betiği durur.
-4. Hüseyin Cengiz paketin rc ortamında sağlıklı olduğunu görür.
-5. Hüseyin Cengiz Jenkins'te yükseltme işini açar. İşin tanımı `deploy/jenkins/promote.Jenkinsfile` dosyasındadır.
-6. Hüseyin Cengiz `ACTION` değerini `promote`, `ENVIRONMENT` değerini `prod` seçer.
-7. Hüseyin Cengiz önce `KIND` değerini `backend` seçer ve işi çalıştırır.
+1. DevOps sorumlusu sunucudaki sır dosyalarını hazırlar. Sırlar `/etc/atonota/prod/` klasöründe durur.
+2. DevOps sorumlusu anahtar listesinin tam olduğunu denetler. Liste `deploy/settings/` klasöründedir.
+3. DevOps sorumlusu prod için sunucu dışı yedek ayarını hazırlar. Ayar yoksa dağıtım betiği durur.
+4. DevOps sorumlusu paketin rc ortamında sağlıklı olduğunu görür.
+5. DevOps sorumlusu Jenkins'te yükseltme işini açar. İşin tanımı `deploy/jenkins/promote.Jenkinsfile` dosyasındadır.
+6. DevOps sorumlusu `ACTION` değerini `promote`, `ENVIRONMENT` değerini `prod` seçer.
+7. DevOps sorumlusu önce `KIND` değerini `backend` seçer ve işi çalıştırır.
 8. prod işinde onayı `atonota-release-managers` grubundan biri verir.
 9. Jenkins prod'da yedek alır, veritabanını taşır ve servisleri başlatır.
 10. Jenkins sağlık denetimini çalıştırır.
-11. Arka uç sağlıklıysa Hüseyin Cengiz `KIND` değerini `web` seçer ve işi yeniden çalıştırır.
+11. Arka uç sağlıklıysa DevOps sorumlusu `KIND` değerini `web` seçer ve işi yeniden çalıştırır.
 
-İlk kurulumda çalışan sürüm yoktur. Bu durumda betik yalnız `ATONOTA_FIRST_INSTALL=1` ile çalışır. Ortamlar belgesi ilk kurulum adımları için bir devir notuna işaret eder. Bu not 28 Kasım 2026 Cumartesi günü de depoda yoktu. Hüseyin Cengiz ilk kurulumdan önce bu notu yazdırmalıdır.
+İlk kurulumda çalışan sürüm yoktur. Bu durumda betik yalnız `ATONOTA_FIRST_INSTALL=1` ile çalışır. Ortamlar belgesi ilk kurulum adımları için bir devir notuna işaret eder. Bu not 28 Kasım 2026 Cumartesi günü de depoda yoktu. DevOps sorumlusu ilk kurulumdan önce bu notu yazdırmalıdır.
 
 ## Geri alma adımları
 
@@ -46,18 +46,18 @@ Sağlık denetimi başarısız olursa Jenkins yalnız başarısız paketi geri a
 
 Bir kişi geri almak isterse şu adımları izler:
 
-1. Hüseyin Cengiz paketin `phase` dosyasındaki aşamayı okur.
+1. DevOps sorumlusu paketin `phase` dosyasındaki aşamayı okur.
 2. Aşama `preparing` ya da `pulling` ise hiçbir şey yapmaz. Eski paket zaten çalışır.
-3. Öteki aşamalarda Hüseyin Cengiz Jenkins'te yükseltme işini açar.
-4. Hüseyin Cengiz `ACTION` değerini `rollback`, `ENVIRONMENT` değerini `prod` seçer.
-5. Hüseyin Cengiz `KIND` değerini geri alınacak pakete göre seçer: `backend` ya da `web`.
+3. Öteki aşamalarda DevOps sorumlusu Jenkins'te yükseltme işini açar.
+4. DevOps sorumlusu `ACTION` değerini `rollback`, `ENVIRONMENT` değerini `prod` seçer.
+5. DevOps sorumlusu `KIND` değerini geri alınacak pakete göre seçer: `backend` ya da `web`.
 6. Jenkins önceki paketi yeniden başlatır.
-7. Veritabanı yeni pakete uymuyorsa Hüseyin Cengiz yedeği geri yükleme kararını verir.
-8. Yedek geri yüklenirse yedekten sonra yazılan veri silinir. Hüseyin Cengiz bu kaybı önce proje sahibine onaylatır.
-9. Onaydan sonra Hüseyin Cengiz `ACTION` değerini `rollback-restore` seçer.
-10. Hüseyin Cengiz sağlık denetimini yeniden çalıştırır.
+7. Veritabanı yeni pakete uymuyorsa DevOps sorumlusu yedeği geri yükleme kararını verir.
+8. Yedek geri yüklenirse yedekten sonra yazılan veri silinir. DevOps sorumlusu bu kaybı önce proje sahibine onaylatır.
+9. Onaydan sonra DevOps sorumlusu `ACTION` değerini `rollback-restore` seçer.
+10. DevOps sorumlusu sağlık denetimini yeniden çalıştırır.
 
-Taşıma yarım kaldıysa aynı paket yeniden taşınmaz. Aşama `migrating`, `migrated` ya da `starting` ise Hüseyin Cengiz `resume` seçebilir. Bunun yerine `rollback-restore` da seçebilir. Bu iki seçenek yalnız `backend` paketinde çalışır.
+Taşıma yarım kaldıysa aynı paket yeniden taşınmaz. Aşama `migrating`, `migrated` ya da `starting` ise DevOps sorumlusu `resume` seçebilir. Bunun yerine `rollback-restore` da seçebilir. Bu iki seçenek yalnız `backend` paketinde çalışır.
 
 Jenkins'in dışındaki komut biçimi şudur:
 

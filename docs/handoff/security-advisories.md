@@ -12,28 +12,28 @@ Güvenlik danışmanlığı, bir yazılımın açığını duyuran resmî nottur
 
 ## Görev sahibi
 
-- Görev sahibi Hüseyin Cengiz'dir.
+- Görev sahibi DevOps sorumlusudur.
 - Platform ekibi açığın bizi etkileyip etkilemediğini değerlendirir.
 - Yama süreleri bir insan kararıdır. Karar sahibi proje sahibidir. Bu karar K-26'dır.
 
 ## Adımlar
 
-1. Hüseyin Cengiz izlenen bileşenlerin listesini yazar.
+1. DevOps sorumlusu izlenen bileşenlerin listesini yazar.
 2. Listede Frappe, ERPNext, HRMS, Press, Agent, CRM, Helpdesk, Keycloak ve Hocuspocus bulunur. Arayüz bağımlılıkları da bulunur.
-3. Hüseyin Cengiz her bileşen için kaynakları yazar. Kaynaklar GitHub danışmanlıkları, NVD ve satıcı sürüm notlarıdır.
+3. DevOps sorumlusu her bileşen için kaynakları yazar. Kaynaklar GitHub danışmanlıkları, NVD ve satıcı sürüm notlarıdır.
 4. Yeni bir danışmanlık gelince Platform ekibi kurulu sürümü yazar.
 5. Platform ekibi etkilenen sürüm aralığını yazar.
 6. Platform ekibi ilgili özelliğin bizde açık olup olmadığını yazar.
 7. Platform ekibi saldırının ön koşulunu yazar.
 8. Platform ekibi düzeltilmiş sürümü yazar.
-9. Hüseyin Cengiz kararı kayda geçirir. Karar üç seçenekten biridir: hemen uygula, planla ya da uygulanamaz.
+9. DevOps sorumlusu kararı kayda geçirir. Karar üç seçenekten biridir: hemen uygula, planla ya da uygulanamaz.
 10. Karar "uygulanamaz" ise Platform ekibi sürüm ve ayar kanıtını kayda ekler.
-11. Acil yama normal yükseltme takvimini beklemez. Hüseyin Cengiz yamayı önce rc ortamında dener.
-12. Hüseyin Cengiz her ay destek durumu kaydı yazar.
+11. Acil yama normal yükseltme takvimini beklemez. DevOps sorumlusu yamayı önce rc ortamında dener.
+12. DevOps sorumlusu her ay destek durumu kaydı yazar.
 13. Aylık kayıtta her bileşenin destek bitiş tarihi bulunur. Örneğin ERPNext 16 için plan 2029 sonudur.
-14. Hüseyin Cengiz Node ve Python sürümlerinin destek sonunu da yazar.
-15. Hüseyin Cengiz her rutin yükseltmeyi rc ortamında dener.
-16. Hüseyin Cengiz yükseltmenin uçtan uca sınama sonucunu kayda ekler.
+14. DevOps sorumlusu Node ve Python sürümlerinin destek sonunu da yazar.
+15. DevOps sorumlusu her rutin yükseltmeyi rc ortamında dener.
+16. DevOps sorumlusu yükseltmenin uçtan uca sınama sonucunu kayda ekler.
 
 Destek durumu son sürümün tarihinden çıkarılmaz. Resmî destek tablosu okunur.
 
@@ -51,7 +51,7 @@ Bu not zamanlanmış iş kurmaz. Aylık kaydı bir kişi elle yazar.
 ## Doğrulama
 
 1. Son tarama raporunu depo kökünde şu komut üretir: `dev/bin/release-report`.
-2. Hüseyin Cengiz raporda yüksek ya da kritik açık arar.
+2. DevOps sorumlusu raporda yüksek ya da kritik açık arar.
 3. Her yüksek ya da kritik açığın kayıtta bir kararı olmalıdır.
 4. Aylık destek kaydı bu ayın tarihini taşımalıdır.
 

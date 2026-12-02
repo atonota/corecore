@@ -14,28 +14,28 @@ Bu not işçi sayısının ölçümle seçilmesini ve izlemenin kurulmasını an
 
 ## Görev sahibi
 
-- Görev sahibi Hüseyin Cengiz'dir.
+- Görev sahibi DevOps sorumlusudur.
 - Platform ekibi ve Frontend ekibi gerçek kullanıcı ölçümünü kurar.
 
 ## Adımlar
 
-1. Hüseyin Cengiz G-50 başlangıç değerlerini hazırlık sunucusuna yazar. Değerler ve denetim betiği [g50-worker-sizing.md](g50-worker-sizing.md) notundadır.
+1. DevOps sorumlusu G-50 başlangıç değerlerini hazırlık sunucusuna yazar. Değerler ve denetim betiği [g50-worker-sizing.md](g50-worker-sizing.md) notundadır.
 2. Başlangıçta web işçisi en az 2, en çok 8 olur.
 3. Başlangıçta arka plan işçisi en az 2, en çok 6 olur.
-4. Hüseyin Cengiz uzun iş kuyruğunun süre sınırını 3000 saniye yapar.
-5. Hüseyin Cengiz `reports` kuyruğunu açar.
-6. Hüseyin Cengiz her yeni sitede zamanlayıcının açık olduğunu doğrular.
-7. Hüseyin Cengiz Prometheus ve Grafana izleme sunucusunu kurar.
-8. Hüseyin Cengiz günlük sunucusunu kurar.
-9. Hüseyin Cengiz hata izleme servisini kurar. Servis kendi sunucumuzdaki GlitchTip olur.
-10. Hüseyin Cengiz hata kayıtlarından kişisel bilgiyi temizleyen ayarı açar.
-11. Hüseyin Cengiz dışarıdan çalışma denetimi kurar.
+4. DevOps sorumlusu uzun iş kuyruğunun süre sınırını 3000 saniye yapar.
+5. DevOps sorumlusu `reports` kuyruğunu açar.
+6. DevOps sorumlusu her yeni sitede zamanlayıcının açık olduğunu doğrular.
+7. DevOps sorumlusu Prometheus ve Grafana izleme sunucusunu kurar.
+8. DevOps sorumlusu günlük sunucusunu kurar.
+9. DevOps sorumlusu hata izleme servisini kurar. Servis kendi sunucumuzdaki GlitchTip olur.
+10. DevOps sorumlusu hata kayıtlarından kişisel bilgiyi temizleyen ayarı açar.
+11. DevOps sorumlusu dışarıdan çalışma denetimi kurar.
 12. Platform ekibi gerçek kullanıcı ölçümünü kendi toplayıcımıza bağlar. Üçüncü taraf ölçüm aracı kullanılmaz.
-13. Hüseyin Cengiz gerçek kullanıcı yolculuklarından k6 yük denemesi hazırlar.
-14. Hüseyin Cengiz yük denemesini hazırlık sunucusunda çalıştırır.
-15. Hüseyin Cengiz işçi sayısını ölçüm sonucuna göre seçer.
-16. Hüseyin Cengiz bir örnek hata üretir. Hatanın doğru alıcıya ulaştığını görür.
-17. Hüseyin Cengiz kapasite ve maliyet kaydını yazar.
+13. DevOps sorumlusu gerçek kullanıcı yolculuklarından k6 yük denemesi hazırlar.
+14. DevOps sorumlusu yük denemesini hazırlık sunucusunda çalıştırır.
+15. DevOps sorumlusu işçi sayısını ölçüm sonucuna göre seçer.
+16. DevOps sorumlusu bir örnek hata üretir. Hatanın doğru alıcıya ulaştığını görür.
+17. DevOps sorumlusu kapasite ve maliyet kaydını yazar.
 
 Bu not zamanlanmış iş kurmaz. Yük denemesini bir kişi elle başlatır.
 
