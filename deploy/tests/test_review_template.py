@@ -165,11 +165,12 @@ class StandardsAccuracyTests(unittest.TestCase):
         self.assertIn("Geliştirici bir bulguyu düzeltmezse nedenini PR'a yazar.", text)
         self.assertNotIn("Bu depo ProPR'a bağlı değildir.", text)
 
-    def test_project_record_does_not_hand_the_merge_to_propr(self):
-        # AJA-3283: this repo is not linked to ProPR; the Committer merges.
-        text = read(RECORD)
-        self.assertNotIn("PR'ları ProPR birleştirir", text)
-        self.assertIn("Committer karar betiğinin yazdığı komutla birleştirir.", text)
+    def test_d17_gives_review_to_propr_and_merge_to_committer(self):
+        decision = read(RECORD).split("- **D-17.", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("ProPR, `/review` yorumuyla incelemeyi başlatır.", decision)
+        self.assertIn("Committer karar betiğinin yazdığı komutla birleştirir.", decision)
+        self.assertNotIn("Bu depo ProPR'a bağlı değildir.", decision)
+        self.assertNotIn("PR'ları ProPR birleştirir", decision)
 
     def test_template_names_the_current_rule_file_version(self):
         text = read(TEMPLATE)
