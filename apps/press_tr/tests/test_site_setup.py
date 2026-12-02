@@ -1,5 +1,6 @@
 import importlib.util
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -145,9 +146,14 @@ class TestSiteActivationPatch(unittest.TestCase):
 		):
 			spec.loader.exec_module(module)
 		press.site_class = module.SetupSite
-		namespace = {"frappe": press.frappe}
-		exec(patch_function(self.patch_text, "queue_setup_wizard"), namespace)
-		return press, namespace["queue_setup_wizard"]
+		with tempfile.TemporaryDirectory() as folder:
+			source = Path(folder) / "site_activation_patch.py"
+			source.write_text(patch_function(self.patch_text, "queue_setup_wizard"), encoding="utf-8")
+			spec = importlib.util.spec_from_file_location("site_activation_patch", source)
+			patched = importlib.util.module_from_spec(spec)
+			patched.frappe = press.frappe
+			spec.loader.exec_module(patched)
+		return press, patched.queue_setup_wizard
 
 	def test_active_site_sends_setup_wizard_to_the_agent_once(self):
 		press, queue_setup_wizard = self.load()
