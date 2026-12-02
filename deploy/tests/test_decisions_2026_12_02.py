@@ -44,6 +44,8 @@ class Decisions20261202Tests(unittest.TestCase):
         text = ENVIRONMENTS.read_text(encoding="utf-8")
         self.assertNotIn("Henüz hiçbir sunucu kurulmadı.", text)
         self.assertNotIn("| E-10 | Sunucular, Jenkins, Tailscale ve GHCR hesabı yok |", text)
+        # AJA-6441: E-10 must follow the inventory, not the single-server report.
+        self.assertNotIn("| E-10 | Dört sunucu yok. Tek bir MVP test sunucusu var.", text)
 
     def test_hand_installed_press_is_not_an_environment(self):
         section = today_section()
@@ -89,8 +91,15 @@ class Decisions20261202Tests(unittest.TestCase):
 
     def test_section_holds_no_estimate_and_no_address(self):
         section = today_section()
-        self.assertNotRegex(section, r"(?i)story point|\bhafta\b|\bsprint\b")
+        self.assertNotRegex(section, r"(?i)story point|\bhafta|\bsprint\b")
         self.assertNotRegex(section, r"\b\d{1,3}(\.\d{1,3}){3}\b")
+
+    def test_section_holds_no_version_or_exposure_detail(self):
+        # AJA-6441: the repository is public. Versions and listening details stay in the issue record.
+        section = today_section()
+        self.assertNotRegex(section, r"\b\d+\.\d+\.\d+\b")
+        self.assertNotRegex(section, r"(?i)ubuntu|debian|\bLTS\b")
+        self.assertNotIn("dinler", section)
 
 
 if __name__ == "__main__":
