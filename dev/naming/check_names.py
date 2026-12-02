@@ -30,9 +30,13 @@ RECORD_NAME = re.compile(r"[A-Za-z][A-Za-z0-9 _-]{0,60}")
 MODULE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9]*(?: [A-Za-z][A-Za-z0-9]*)*")
 TURKISH_LETTER = re.compile(r"[çÇğĞıİöÖşŞüÜ]")
 TURKISH_WORD = re.compile(
-    r"\b(?:acik|aciklamasi|alan|baslik|belge|cihaz|degisiklik|durum|esitleme|gecerli|"
-    r"giris|getir|hesap|islem|izin|kapali|kaydi|kayit|kimlik|kullanici|onay|parola|"
-    r"saglayici|secenek|tanim|uygulama|yapin|yok|yetki)\b",
+    r"\b(?:acik|aciklamasi|akis|akislar|alan|anahtar|anahtarlari|ayar|ayikla|baska|baslik|"
+    r"beklenen|belge|bilgi|cihaz|degildir|degisiklik|degistir|denetle|desen|durum|eklenir|"
+    r"eklenti|esitleme|eslesme|eylemler|gecerli|gelecekte|giris|getir|hesap|islem|islev|izin|"
+    r"jarlari|kapali|kavanoz|kaydi|kayit|kimlik|kodlar|kullanici|kuruluslar|marka|mobil|numara|"
+    r"olamaz|onay|ozellikler|ozetle|parola|sabit|saglayici|saglayicilar|saglik|secenek|simdi|"
+    r"surum|tanim|tema|temel|tunel|uygulama|yabanci|yakinda|yapin|yasak|yetki|yok|yurutmeler|"
+    r"zorunlu)\b",
     re.IGNORECASE,
 )
 COPY_KEYS = {"label", "description", "title"}

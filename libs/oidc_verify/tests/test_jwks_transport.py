@@ -11,7 +11,7 @@ import threading
 import unittest
 import warnings
 
-from keys import Anahtar, jwks
+from keys import SigningKeyPair, jwks
 
 from oidc_verify import JwksCache, JwksUnavailable
 
@@ -76,7 +76,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 class RedirectTest(unittest.TestCase):
     def setUp(self):
-        self.key = Anahtar("k1")
+        self.key = SigningKeyPair("k1")
         handler = type("Handler", (_Handler,), {"body": json.dumps(jwks(self.key)).encode(), "paths": []})
         self.handler = handler
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)

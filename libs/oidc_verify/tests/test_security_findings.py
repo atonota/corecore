@@ -12,7 +12,7 @@ import unittest
 from urllib.error import URLError
 
 from jwt.algorithms import RSAAlgorithm
-from keys import ISSUER, LOGOUT_EVENT, Anahtar, FakeJwks, access_payload, identity_payload, logout_payload
+from keys import ISSUER, LOGOUT_EVENT, SigningKeyPair, FakeJwks, access_payload, identity_payload, logout_payload
 
 from oidc_verify import (
     JwksCache,
@@ -30,7 +30,7 @@ def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def sign_raw(key: Anahtar, payload: dict) -> str:
+def sign_raw(key: SigningKeyPair, payload: dict) -> str:
     """Builds and signs a JWT without PyJWT's encoder, so any JSON payload can be produced.
 
     `None` values stay in the payload as JSON null. Non-finite floats are written as JSON Infinity.
@@ -44,7 +44,7 @@ def sign_raw(key: Anahtar, payload: dict) -> str:
 
 class VerifierBase(unittest.TestCase):
     def setUp(self):
-        self.key = Anahtar("kid-1")
+        self.key = SigningKeyPair("kid-1")
         self.fetcher = FakeJwks(self.key)
         self.cache = JwksCache(JWKS_URL, ttl_seconds=600, fetcher=self.fetcher)
 
@@ -203,7 +203,7 @@ class StaleKeyWindowTest(unittest.TestCase):
     """O3: stale keys are served only for `ttl_seconds + max_stale_seconds` after the last good load."""
 
     def setUp(self):
-        self.key = Anahtar("kid-1")
+        self.key = SigningKeyPair("kid-1")
         self.fetcher = FakeJwks(self.key)
         self.now = [1000.0]
         self.cache = JwksCache(
@@ -301,7 +301,7 @@ class JwksFetchBoundsTest(unittest.TestCase):
         )
 
     def test_cached_kid_does_not_wait_for_in_flight_refresh(self):
-        key = Anahtar("kid-1")
+        key = SigningKeyPair("kid-1")
         inner = FakeJwks(key)
         started = threading.Event()
         now = [1000.0]
@@ -330,8 +330,8 @@ class JwksFetchBoundsTest(unittest.TestCase):
         self.assertEqual(inner.call_count, 2)
 
     def test_concurrent_unknown_kid_calls_trigger_one_fetch(self):
-        key = Anahtar("kid-1")
-        new_key = Anahtar("kid-2")
+        key = SigningKeyPair("kid-1")
+        new_key = SigningKeyPair("kid-2")
         inner = FakeJwks(key)
         worker_count = 8
         in_fetch = threading.Semaphore(0)
@@ -378,7 +378,7 @@ class JwksFetchBoundsTest(unittest.TestCase):
         return server, f"http://127.0.0.1:{server.server_address[1]}/certs"
 
     def test_oversized_jwks_body_is_rejected_on_cold_cache(self):
-        key = Anahtar("kid-1")
+        key = SigningKeyPair("kid-1")
         padding = b" " * (1_048_576 + 1)
         body = b'{"keys": [' + padding + json.dumps(key.jwk()).encode() + b"]}"
         _, url = self._serve(body)
@@ -387,7 +387,7 @@ class JwksFetchBoundsTest(unittest.TestCase):
             self.access(key.sign(access_payload()), cache)
 
     def test_oversized_body_keeps_warm_keys(self):
-        key = Anahtar("kid-1")
+        key = SigningKeyPair("kid-1")
         now = [1000.0]
         _, url = self._serve(b"[" + b"1," * 40 + b"1]")
         cache = JwksCache(url, ttl_seconds=600, fetcher=FakeJwks(key), clock=lambda: now[0])
@@ -400,7 +400,7 @@ class JwksFetchBoundsTest(unittest.TestCase):
         self.assertEqual(self.access(token, small)["azp"], "identity-sync")
 
     def test_http_fetcher_reads_body_within_cap(self):
-        key = Anahtar("kid-1")
+        key = SigningKeyPair("kid-1")
         _, url = self._serve(json.dumps({"keys": [key.jwk()]}).encode())
         cache = JwksCache(url, ttl_seconds=600)
         self.assertEqual(self.access(key.sign(access_payload()), cache)["azp"], "identity-sync")

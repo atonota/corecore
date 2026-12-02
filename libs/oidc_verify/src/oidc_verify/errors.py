@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-KODLAR = frozenset(
+ERROR_CODES = frozenset(
     {
         "malformed",
         "invalid_signature",
@@ -22,7 +22,7 @@ class TokenError(Exception):
     """Invalid token. `code` is one of the error codes defined by the contract."""
 
     def __init__(self, code: str, message: str | None = None):
-        if code not in KODLAR:
+        if code not in ERROR_CODES:
             raise ValueError(f"Unknown error code: {code}")
         self.code = code
         super().__init__(message or code)
