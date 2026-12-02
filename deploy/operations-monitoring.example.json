@@ -1,0 +1,33 @@
+{
+  "incident_settings": {
+    "doctype": "Incident Settings",
+    "enable_incident_detection": true,
+    "confirmation_threshold_seconds": {
+      "day": 5,
+      "night": 10
+    },
+    "recipients": {
+      "telegram": ["<TELEGRAM_CHAT_ID>"],
+      "email": ["alerts@example.invalid"]
+    }
+  },
+  "agent_update": {
+    "doctype": "Agent Update",
+    "stages": [
+      {"environment": "rc", "requires_success_in": []},
+      {"environment": "prod", "requires_success_in": ["rc"]}
+    ]
+  },
+  "servers": {
+    "trace": {
+      "doctype": "Trace Server",
+      "provider": "GlitchTip",
+      "endpoint": "https://trace.example.invalid"
+    },
+    "analytics": {
+      "doctype": "Analytics Server",
+      "provider": "Plausible",
+      "endpoint": "https://analytics.example.invalid"
+    }
+  }
+}

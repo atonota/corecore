@@ -14,7 +14,7 @@ from pathlib import Path
 
 from atonota_login import platforms
 from atonota_login.platforms import RegistryError
-from tests.brand_values import BRAND_DOMAIN, LOGIN_HOST
+from tests.brand_values import BRAND_DOMAIN, IDENTITY_DOMAIN, LOGIN_HOST
 
 PRODUCT = Path(__file__).resolve().parents[1]
 BACKEND = PRODUCT.parents[1]
@@ -268,26 +268,34 @@ class RedirectTest(unittest.TestCase):
         )
 
     def test_every_environment_uses_the_login_name_rule(self):
-        # docs/dagitim/ortamlar.md: the login host is api.login.<environment base>.
+        # docs/dagitim/ortamlar.md: the login host is login.<identity base> (AJA-4396).
         files = sorted(ENVIRONMENTS.glob("*.env"))
         self.assertEqual({f.stem for f in files}, {"alpha", "beta", "rc", "prod"})
         environments = load_environments(ENVIRONMENTS)
         for path in files:
             values = environments[path.stem]
             with self.subTest(environment=path.stem):
-                self.assertEqual(values["ATONOTA_ID_HOST"], "api.login." + values["ATONOTA_BASE_HOST"])
+                identity_base = IDENTITY_DOMAIN if path.stem == "prod" else f"{path.stem}.{IDENTITY_DOMAIN}"
+                self.assertEqual(values["ATONOTA_ID_BASE_HOST"], identity_base)
+                self.assertEqual(values["ATONOTA_ID_HOST"], "login." + identity_base)
                 table = platforms.environment_redirects(values)
                 for platform in platforms.load_platforms():
                     self.assertEqual(
                         table[platform.alias],
-                        f"https://api.login.{values['ATONOTA_BASE_HOST']}/realms/platform/broker/{platform.alias}/endpoint",
+                        f"https://login.{identity_base}/realms/platform/broker/{platform.alias}/endpoint",
                     )
 
     def test_a_host_that_breaks_the_rule_is_refused(self):
+        identity_base = f"alpha.{IDENTITY_DOMAIN}"
         for values in (
-            {"ATONOTA_BASE_HOST": f"alpha.{BRAND_DOMAIN}", "ATONOTA_ID_HOST": f"id.alpha.{BRAND_DOMAIN}"},
-            {"ATONOTA_BASE_HOST": f"alpha.{BRAND_DOMAIN}", "ATONOTA_ID_HOST": LOGIN_HOST},
-            {"ATONOTA_BASE_HOST": f"alpha.{BRAND_DOMAIN}", "ATONOTA_ID_HOST": f"api.login.alpha.{BRAND_DOMAIN}/x"},
+            {"ATONOTA_ID_BASE_HOST": identity_base, "ATONOTA_ID_HOST": f"id.{identity_base}"},
+            {"ATONOTA_ID_BASE_HOST": identity_base, "ATONOTA_ID_HOST": LOGIN_HOST},
+            {"ATONOTA_ID_BASE_HOST": identity_base, "ATONOTA_ID_HOST": f"login.{identity_base}/x"},
+            # The old form under the platform domain is refused (AJA-4396, section 3.5).
+            {"ATONOTA_BASE_HOST": f"alpha.{BRAND_DOMAIN}", "ATONOTA_ID_HOST": f"api.{'login'}.alpha.{BRAND_DOMAIN}"},
+            {"ATONOTA_ID_BASE_HOST": identity_base, "ATONOTA_ID_HOST": f"api.{'login'}.{identity_base}"},
+            {"ATONOTA_ID_BASE_HOST": identity_base, "ATONOTA_ID_HOST": f"api.{identity_base}"},
+            {"ATONOTA_ID_BASE_HOST": "", "ATONOTA_ID_HOST": "login."},
         ):
             with self.subTest(values=values), self.assertRaises(RegistryError):
                 platforms.environment_redirects(values)
