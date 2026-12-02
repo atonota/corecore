@@ -190,15 +190,28 @@ class BrandScannerTests(unittest.TestCase):
 
 
 class DocumentationBrandTests(unittest.TestCase):
-    def test_public_docs_do_not_use_legacy_brand(self):
+    @staticmethod
+    def legacy_brand_match(document):
         legacy_brand = re.compile(
-            r"atonota[.]net|(?<![\w-])atonota(?![\w-])", re.IGNORECASE
+            r"atonota[.]net|(?<!\w)atonota(?!\w)", re.IGNORECASE
         )
+        document = document.replace("`identity/keycloak/themes/atonota/`", "")
+        return legacy_brand.search(document)
+
+    def test_hyphenated_legacy_brand_is_detected(self):
+        for text in ("Atonota-login", "Atonota-tabanlı"):
+            with self.subTest(text=text):
+                self.assertIsNotNone(self.legacy_brand_match(text))
+
+    def test_documented_theme_path_is_allowed(self):
+        self.assertIsNone(self.legacy_brand_match("`identity/keycloak/themes/atonota/`"))
+
+    def test_public_docs_do_not_use_legacy_brand(self):
         for filename in ("AGENTS.md", "README.md"):
             with self.subTest(filename=filename):
                 document = (BACKEND / filename).read_text(encoding="utf-8")
-                document = document.replace("`identity/keycloak/themes/atonota/`", "")
-                self.assertNotRegex(document, legacy_brand)
+                match = self.legacy_brand_match(document)
+                self.assertIsNone(match, f"Legacy brand found in {filename}: {match and match.group()}")
 
 
 class RepositoryBrandTests(unittest.TestCase):
