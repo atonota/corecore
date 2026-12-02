@@ -18,37 +18,37 @@
         ${msg("logoutConfirmTitle")}
     <#elseif section = "form">
         <#assign deviceActivityUrl = url.resourcesPath?keep_before("/resources/") + "/realms/" + realm.name?url('UTF-8') + "/account/account-security/device-activity">
-        <div id="kc-logout-confirm" class="content-area">
+        <div id="at-logout-confirm" class="content-area">
             <p class="instruction">${msg("logoutScopeQuestion")}</p>
 
-            <ul id="kc-logout-scopes" class="at-logout-scopes">
+            <ul id="at-logout-scopes" class="at-logout-scopes">
                 <li class="at-logout-scope">
                     <h2 class="at-logout-scope-title">${msg("logoutScopeThisTitle")}</h2>
                     <p class="at-logout-scope-text">${msg("logoutScopeThisText")}</p>
                     <form class="form-actions" action="${url.logoutConfirmAction}" onsubmit="confirmLogout.disabled = true; return true;" method="POST">
                         <input type="hidden" name="session_code" value="${logoutConfirm.code}">
-                        <div id="kc-form-buttons" class="${properties.kcFormGroupClass!}">
+                        <div id="at-form-buttons" class="${properties.kcFormGroupClass!}">
                             <input
                                    class="${properties.kcButtonClass!} ${properties.kcButtonPrimaryClass!} ${properties.kcButtonBlockClass!} ${properties.kcButtonLargeClass!}"
-                                   name="confirmLogout" id="kc-logout" type="submit" value="${msg("logoutThisSession")}"/>
+                                   name="confirmLogout" id="at-logout" type="submit" value="${msg("logoutThisSession")}"/>
                         </div>
                     </form>
                 </li>
                 <li class="at-logout-scope">
                     <h2 class="at-logout-scope-title">${msg("logoutScopeOtherTitle")}</h2>
                     <p class="at-logout-scope-text">${msg("logoutScopeOtherText")}</p>
-                    <a id="kc-logout-other-session" href="${deviceActivityUrl}"
+                    <a id="at-logout-other-session" href="${deviceActivityUrl}"
                        class="${properties.kcButtonSecondaryClass!} ${properties.kcButtonBlockClass!} ${properties.kcButtonLargeClass!}">${msg("logoutOtherSession")}</a>
                 </li>
                 <li class="at-logout-scope">
                     <h2 class="at-logout-scope-title">${msg("logoutScopeAllTitle")}</h2>
                     <p class="at-logout-scope-text">${msg("logoutScopeAllText")}</p>
-                    <a id="kc-logout-all-devices" href="${deviceActivityUrl}"
+                    <a id="at-logout-all-devices" href="${deviceActivityUrl}"
                        class="${properties.kcButtonSecondaryClass!} ${properties.kcButtonBlockClass!} ${properties.kcButtonLargeClass!}">${msg("logoutAllDevices")}</a>
                 </li>
             </ul>
 
-            <div id="kc-info-message">
+            <div id="at-info-message">
                 <#if logoutConfirm.skipLink>
                 <#else>
                     <#if (client.baseUrl)?has_content>

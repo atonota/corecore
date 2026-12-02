@@ -31,6 +31,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
+| `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
 
 “Etkin” durumu, sözleşmedeki uçların kodda çalıştığını gösterir. `contracts/` klasörüne eklenen her sözleşme bu tabloya da yazılır. `dev/ai_readiness/test_call_registry.py` testi tabloda olmayan sözleşmeyi yakalar.
 
@@ -823,6 +824,9 @@ Karar sitesinin AI bölümü de geçerlidir. Sayfalar `src/content/docs/ai-*.md`
 - Uygulama araçlarının adı `<uygulama>_<araç>` biçimindedir. Uygulama araçlarını `ai_tools` kancasıyla bildirir.
 - Yönetim araçları şunlardır: `add_custom_field`, `set_field_property`, `set_role_permission`, `assign_role`, `remove_role` ve `purge_action_log`. Yalnız “System Manager” rolü kullanır. “System Manager” rolü yapay zekâ yoluyla verilmez.
 - MCP istemcisi konuşma kimliğini `Mcp-Conversation-Id` başlığıyla gönderir. Günlükler bu kimlikle eşleşir.
+- İstemci aynı başlığı `platform_core.api.model.complete` ucuna da gönderir. Başlık isteğe bağlıdır.
+- Sunucu başlığın SHA-256 özetini iki kaydın `session_id` alanına yazar. Bu kayıtlar “AI Action Log” ve “AI Usage Log” kayıtlarıdır. Sunucu ham değeri saklamaz.
+- Eşleşme konuşma düzeyindedir. Başlık yoksa “AI Usage Log” kaydında alan boş kalır.
 - Panel, yazan her istekte `X-Frappe-CSRF-Token` başlığını gönderir. Oturumda CSRF belirteci yoksa onay reddedilir.
 
 ### Öteki modüllerin araç bildirimi
@@ -844,7 +848,7 @@ Bütün DocType'lar `model_gateway` modülündedir. Her alan açıklama taşır 
 | `AI API` | Hesaba bağlı adres ve kimlik bilgisi | hesap, adres, kimlik türü, gizli anahtar, izinli modeller, dakika sınırları, öncelik, ağırlık, sağlık durumu, açık mı |
 | `AI Model` | Model ve yetenekleri | sağlayıcı, model kimliği, yetenekler, bağlam boyu, birim fiyatlar |
 | `AI Route` | İş türüne göre model sırası | ad, gereken yetenekler, seçme yolu, sıralı model ve API listesi, veri kısıtı |
-| `AI Usage Log` | Her çağrının kaydı | zaman, kullanıcı, yol, sağlayıcı, hesap, API, model, token sayıları, maliyet, süre, sonuç, dosya işi, parça sırası |
+| `AI Usage Log` | Her çağrının kaydı | zaman, kullanıcı, konuşma özeti (`session_id`), yol, sağlayıcı, hesap, API, model, token sayıları, maliyet, süre, sonuç, dosya işi, parça sırası |
 | `AI File Job` | Büyük dosya işi (G-156) | yol, kaynak dosya, talimat, çıktı sınırı, durum, parça sayısı, tahmini maliyet, parçalar |
 | `AI File Chunk` | Dosya işinin bir parçası | sıra, ilk ve son sayfa, metin, durum, hata kodu, sonuç |
 

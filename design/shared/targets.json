@@ -5,7 +5,7 @@
       "indent": "  ",
       "prefix": "at-",
       "root": ":root",
-      "dark": { "selector": ":root.pf-v5-theme-dark" },
+      "dark": { "selector": ":root.at-theme-dark" },
       "rem": ["font-min", "font-body", "font-h1", "font-h2", "font-h3"]
     },
     {

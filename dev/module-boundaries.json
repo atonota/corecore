@@ -36,7 +36,10 @@
     "oidc_verify": [],
     "atonota_login": [],
     "platform_core.reseller": [],
-    "platform_core.conversation": []
+    "platform_core.idempotency": [],
+    "platform_core.conversation": [],
+    "tr_localization": [],
+    "press_tr.localization": []
   },
   "public_paths": {
     "press_tr.support": ["press_tr.support.service"],
@@ -83,6 +86,9 @@
     ],
     "platform_core.reseller": [
       "platform_core.api.reseller"
+    ],
+    "platform_core.idempotency": [
+      "platform_core.idempotency.core"
     ],
     "platform_core.conversation": [
       "platform_core.conversation"

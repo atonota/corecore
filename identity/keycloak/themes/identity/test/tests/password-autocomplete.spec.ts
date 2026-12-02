@@ -93,7 +93,7 @@ async function openAfterSignIn(page: Page, url: string): Promise<Page> {
 
 test('giriş ekranı: e-posta alanı username, parola alanı current-password taşır', async ({ page }) => {
   await openLogin(page);
-  const form = page.locator('#kc-form-login');
+  const form = page.locator('#at-form-login');
   await expect(form.locator('#username')).toHaveAttribute('autocomplete', /(^|\s)username(\s|$)/);
   await expect(form.locator('#password')).toHaveAttribute('autocomplete', 'current-password');
 });
@@ -105,7 +105,7 @@ test('yeniden giriş ekranı: e-posta yalnız yazıyken de formda username alan�
   await expect(page).toHaveURL(accountUrl);
   // prompt=login asks a signed-in user for the password again. Keycloak shows the e-mail only as text.
   const again = await openAfterSignIn(page, `${loginUrl()}&prompt=login`);
-  const form = again.locator('#kc-form-login');
+  const form = again.locator('#at-form-login');
   await expect(form.locator('#password')).toHaveAttribute('autocomplete', 'current-password');
   const username = await expectUsernameField(form, email);
   await expectQuietField(username);
@@ -133,9 +133,9 @@ test('hesap ekranından parola değiştirme: form hesabı bilir', async ({ page 
 test('parolamı unuttum: e-postadaki bağlantının açtığı form hesabı bilir', async ({ page }) => {
   const email = await createUser();
   await openLogin(page);
-  await page.locator('#kc-form-login a[href*="reset-credentials"]').click();
+  await page.locator('#at-form-login a[href*="reset-credentials"]').click();
   await page.locator('#username').fill(email);
-  await page.locator('#kc-reset-password-form [type=submit]').click();
+  await page.locator('#at-reset-password-form [type=submit]').click();
   const link = await resetLink(email);
   await page.goto(link);
   await expectUpdatePasswordForm(page, email);

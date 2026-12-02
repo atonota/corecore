@@ -24,6 +24,7 @@ PARTS = {
     "apps/platform_core": ("license.txt", MIT, True, False),
     "apps/press_tr": ("license.txt", AGPL, False, False),
     "apps/hrms_tr": ("license.txt", GPL, False, False),
+    "apps/tr_localization": ("license.txt", MIT, False, False),
     "dev/mobile_test_app": ("license.txt", MIT, False, False),
     "e2e": ("LICENSE", MIT, True, False),
     "identity/atonota_login": ("LICENSE", MIT, False, False),

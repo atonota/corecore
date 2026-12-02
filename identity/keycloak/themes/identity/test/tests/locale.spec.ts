@@ -44,16 +44,16 @@ test('ileti dosyalarında marka adı sabit yazılmaz', () => {
 test('varsayılan dil Türkçedir ve dil bağlantısı İngilizceye geçirir', async ({ page }) => {
   await openLogin(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
-  await expect(page.locator('#kc-page-title')).toHaveText('Giriş yapın');
-  await expect(page.locator('#kc-login')).toHaveText('Giriş yap');
-  await expect(page.locator('#kc-header-wrapper')).toContainText(BRAND);
+  await expect(page.locator('#at-page-title')).toHaveText('Giriş yapın');
+  await expect(page.locator('#at-login')).toHaveText('Giriş yap');
+  await expect(page.locator('#at-header-wrapper')).toContainText(BRAND);
   await expect(page.locator('#at-locale-tr')).toHaveAttribute('aria-current', 'true');
 
   await page.locator('#at-locale-en').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('#kc-login')).toHaveText('Sign in');
+  await expect(page.locator('#at-login')).toHaveText('Sign in');
   await expect(page.locator('#at-locale-en')).toHaveAttribute('aria-current', 'true');
 
   await page.locator('#at-locale-tr').click();
-  await expect(page.locator('#kc-login')).toHaveText('Giriş yap');
+  await expect(page.locator('#at-login')).toHaveText('Giriş yap');
 });

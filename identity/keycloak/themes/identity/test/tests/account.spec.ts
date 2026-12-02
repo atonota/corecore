@@ -620,7 +620,11 @@ test.describe('account style source', () => {
   };
 
   test('design tokens are identical in the login and account themes', () => {
-    expect(tokenBlock(accountCssPath)).toBe(tokenBlock(loginCssPath));
+    // The dark mode class differs: the login theme renamed the stock class (AJA-5436, white label), the
+    // account console is the stock application and keeps its own class. Everything else is equal.
+    const darkSelector = /:root\.[a-z0-9-]*theme-dark/g;
+    expect(tokenBlock(accountCssPath).replace(darkSelector, ':root.dark')).toBe(tokenBlock(loginCssPath).replace(darkSelector, ':root.dark'));
+    expect(tokenBlock(loginCssPath)).toContain(':root.at-theme-dark');
   });
 
   test('account tokens carry the shared copy values (AJA-4518)', () => {

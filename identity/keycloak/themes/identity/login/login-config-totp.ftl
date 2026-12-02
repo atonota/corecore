@@ -14,7 +14,7 @@
     <#if section = "header">
         ${msg("loginTotpTitle")}
     <#elseif section = "form">
-        <ol id="kc-totp-settings" class="pf-v5-c-list pf-v5-u-mb-md">
+        <ol id="kc-totp-settings" class="at-c-list at-u-mb-md">
             <li>
                 <p>${msg("loginTotpStep1")}</p>
 
@@ -63,11 +63,11 @@
         <form action="${url.loginAction}" class="${properties.kcFormClass!}" id="kc-totp-settings-form" method="post" novalidate="novalidate">
             <div class="${properties.kcFormGroupClass!}">
                 <div class="${properties.kcLabelClass!}">
-                    <label class="pf-v5-c-form__label" for="totp">
-                        <span class="pf-v5-c-form__label-text">${msg("authenticatorCode")}</span>&nbsp;<span class="pf-v5-c-form__label-required" aria-hidden="true">&#42;</span>
+                    <label class="at-c-form__label" for="totp">
+                        <span class="at-c-form__label-text">${msg("authenticatorCode")}</span>&nbsp;<span class="at-c-form__label-required" aria-hidden="true">&#42;</span>
                     </label>
                 </div>
-                <div class="${properties.kcInputClass!} <#if messagesPerField.existsError('totp')>pf-m-error</#if>">
+                <div class="${properties.kcInputClass!} <#if messagesPerField.existsError('totp')>at-m-error</#if>">
                     <input type="text" required id="totp" name="totp" autocomplete="one-time-code"
                            aria-invalid="<#if messagesPerField.existsError('totp')>true</#if>"
                            <#if messagesPerField.existsError('totp')>aria-describedby="input-error-otp-code"</#if>
@@ -86,12 +86,12 @@
             </div>
             <div class="${properties.kcFormGroupClass!}">
                 <div class="${properties.kcLabelClass!}">
-                    <label class="pf-v5-c-form__label" for="userLabel">
-                        <span class="pf-v5-c-form__label-text">${msg("loginTotpDeviceName")}</span><#if totp.otpCredentials?size gte 1>&nbsp;<span class="pf-v5-c-form__label-required" aria-hidden="true">&#42;</span></#if>
+                    <label class="at-c-form__label" for="userLabel">
+                        <span class="at-c-form__label-text">${msg("loginTotpDeviceName")}</span><#if totp.otpCredentials?size gte 1>&nbsp;<span class="at-c-form__label-required" aria-hidden="true">&#42;</span></#if>
                     </label>
                 </div>
 
-                <div class="${properties.kcInputClass!} <#if messagesPerField.existsError('userLabel')>pf-m-error</#if>">
+                <div class="${properties.kcInputClass!} <#if messagesPerField.existsError('userLabel')>at-m-error</#if>">
                     <input type="text" id="userLabel" name="userLabel" autocomplete="off"
                            aria-invalid="<#if messagesPerField.existsError('userLabel')>true</#if>"
                            <#if messagesPerField.existsError('userLabel')>aria-describedby="input-error-otp-label"</#if>

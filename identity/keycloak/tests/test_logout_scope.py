@@ -25,7 +25,7 @@ ACCOUNT_MESSAGES = {
     locale: THEME / "account" / "messages" / f"messages_{locale}.properties" for locale in ("tr", "en")
 }
 DEVICE_ACTIVITY = "/account/account-security/device-activity"
-SCOPES = ("kc-logout", "kc-logout-other-session", "kc-logout-all-devices")
+SCOPES = ("at-logout", "at-logout-other-session", "at-logout-all-devices")
 
 
 def _messages(path) -> dict[str, str]:
@@ -55,7 +55,7 @@ class LogoutScopeTemplateTest(unittest.TestCase):
         self.assertEqual(len(set(elements)), 3)
         # Every choice has its own heading and its own explanation. The headings are a list,
         # so a screen reader announces three items.
-        self.assertRegex(self.template, r"<ul\b[^>]*\bid=\"kc-logout-scopes\"")
+        self.assertRegex(self.template, r"<ul\b[^>]*\bid=\"at-logout-scopes\"")
         for key in (
             "logoutScopeQuestion",
             "logoutScopeThisTitle",
@@ -68,20 +68,20 @@ class LogoutScopeTemplateTest(unittest.TestCase):
             self.assertIn(f'msg("{key}")', self.template, key)
 
     def test_this_session_posts_to_the_keycloak_logout_action(self):
-        button = _element(self.template, "kc-logout")
+        button = _element(self.template, "at-logout")
         self.assertIn('type="submit"', button)
         self.assertIn('msg("logoutThisSession")', button)
         form = re.search(r"<form\b[^>]*>.*?</form>", self.template, re.S)
         self.assertIsNotNone(form)
         self.assertIn("${url.logoutConfirmAction}", form.group(0))
-        self.assertIn('id="kc-logout"', form.group(0))
-        self.assertNotIn("kc-logout-other-session", form.group(0))
-        self.assertNotIn("kc-logout-all-devices", form.group(0))
+        self.assertIn('id="at-logout"', form.group(0))
+        self.assertNotIn("at-logout-other-session", form.group(0))
+        self.assertNotIn("at-logout-all-devices", form.group(0))
 
     def test_other_session_and_every_device_open_the_device_activity_page(self):
         for element_id, label in (
-            ("kc-logout-other-session", "logoutOtherSession"),
-            ("kc-logout-all-devices", "logoutAllDevices"),
+            ("at-logout-other-session", "logoutOtherSession"),
+            ("at-logout-all-devices", "logoutAllDevices"),
         ):
             with self.subTest(element_id):
                 link = _element(self.template, element_id)

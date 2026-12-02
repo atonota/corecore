@@ -21,7 +21,7 @@ async function signIn(page: Page, options: { customer: boolean }): Promise<strin
 /** The themed sign-in screen: brand header, the theme stylesheet and the password form. */
 async function expectThemedSignIn(page: Page): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`/realms/${REALM}/protocol/openid-connect/auth|/realms/${REALM}/login-actions/`), { timeout: 20_000 });
-  await expect(page.locator('#kc-form-login')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#at-form-login')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.at-brand')).toContainText(BRAND);
   expect(await page.locator('link[href*="css/identity.css"]').count(), 'theme stylesheet').toBe(1);
 }
@@ -59,7 +59,7 @@ test.describe('signed in', () => {
     await page.goto(loginUrl());
     await expect(page).toHaveURL(new RegExp(`${ACCOUNT}`));
     await expect(page.locator('#save-btn')).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('#kc-form-login')).toHaveCount(0);
+    await expect(page.locator('#at-form-login')).toHaveCount(0);
   });
 
   test('the account data request answers a signed-in user with the own account only', async ({ page }) => {
@@ -133,8 +133,8 @@ test.describe('session ended on the server', () => {
     await context.clearCookies();
     await page.locator('#username').fill(email);
     await page.locator('#password').fill('not-used-here');
-    await page.locator('#kc-login').click();
-    await expect(page.locator('#kc-page-title')).toHaveText('Bir sorun oldu');
+    await page.locator('#at-login').click();
+    await expect(page.locator('#at-page-title')).toHaveText('Bir sorun oldu');
     await expect(page.locator('#kc-error-message')).toContainText('Giriş bilgisini bulamadık.');
     await expect(page.locator('#backToApplication')).toBeVisible();
     await expect(page.locator('.at-brand')).toContainText(BRAND);
@@ -148,12 +148,12 @@ test.describe('session ended on the server', () => {
     // The user has a second step. After the password the attempt has moved on to that step.
     const email = await createUser({ totp: true });
     await openLogin(page);
-    const firstStep = (await page.locator('#kc-form-login').getAttribute('action'))!;
+    const firstStep = (await page.locator('#at-form-login').getAttribute('action'))!;
     await submitPassword(page, email);
     await expect(page.locator('#otp')).toBeVisible();
     // The address of the first step is now out of date. A restored tab or an old link opens it like this.
     await page.goto(firstStep);
-    await expect(page.locator('#kc-page-title')).toHaveText('Sayfanın süresi doldu');
+    await expect(page.locator('#at-page-title')).toHaveText('Sayfanın süresi doldu');
     await expect(page.locator('#instruction1')).toHaveText('Bu sayfanın süresi doldu. Ne yapmak istersiniz?');
     await expect(page.locator('#loginRestartLink')).toHaveText('Baştan başlayın');
     await expect(page.locator('#loginContinueLink')).toHaveText('Kaldığınız yerden devam edin');
