@@ -12,7 +12,7 @@ GIT = shutil.which("git")
 
 def git(*arguments):
     # GIT_* variables could point the check at another repository.
-    clean = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    clean = {name: setting for name, setting in os.environ.items() if not name.startswith("GIT_")}
     return subprocess.run(
         [GIT, "-C", str(ROOT), *arguments],
         env=clean,
@@ -66,9 +66,9 @@ class GitignoreTest(unittest.TestCase):
                 self.assertFalse(ignored(path), f"{path} must not be ignored by Git")
 
     def test_no_tracked_file_is_ignored(self):
-        result = git("ls-files", "-ci", "--exclude-standard")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "", "tracked files became ignored")
+        listing = git("ls-files", "-ci", "--exclude-standard")
+        self.assertEqual(listing.returncode, 0, listing.stderr)
+        self.assertEqual(listing.stdout, "", "tracked files became ignored")
 
 
 if __name__ == "__main__":

@@ -4199,6 +4199,24 @@
     "ignoreUntil": "2027-02-27"
   },
   {
+    "rule": "B404",
+    "file": "dev/tests/test_gitignore.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_gitignore.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "a3a79c480aec7fbd7f5e4adb08e0afe1d7917e2e4eac8beee8bb19ec7ce17d71",
+    "reason": "Runs the git executable found by shutil.which with a fixed argument list and constant test paths, without a shell and without GIT_* variables (AJA-1649).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
     "rule": "B105",
     "file": "apps/platform_core/platform_core/identity/session_policy.py",
     "code": "\"enable_password_policy\": 1,",
