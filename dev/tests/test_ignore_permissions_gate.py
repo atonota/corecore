@@ -774,6 +774,26 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(source), [])
 
+    def test_flag_written_again_after_the_restore_in_finally_is_caught(self):
+        # The last write in cleanup decides the flag value for later operations.
+        head = (
+            "previous = doc.flags.ignore_permissions\n"
+            "try:\n"
+            "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "finally:\n"
+            "    doc.flags.ignore_permissions = previous\n"
+        )
+        later_writes = {
+            "name": "    doc.flags.ignore_permissions = stale_value\n",
+            "subscript": '    doc.flags["ignore_permissions"] = stale_value\n',
+            "augmented": "    doc.flags.ignore_permissions |= stale_value\n",
+        }
+        for name, write in later_writes.items():
+            with self.subTest(write=name):
+                self.assertEqual(scan_source(head + write), [(3, "missing-finally")])
+        self.assertEqual(scan_source(head + "    doc.flags.ignore_permissions = previous\n"), [])
+        self.assertEqual(scan_source(head + "    other.flags.ignore_permissions = stale_value\n"), [])
+
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
         source = (
