@@ -866,6 +866,36 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(source), [])
 
+    def test_local_assignment_in_a_nested_function_does_not_spoil_the_snapshot(self):
+        # A name assigned inside a function is local to it and the body runs only when called.
+        enable = "doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        restore = "doc.flags.ignore_permissions = previous\n"
+        nested = "def later():\n{indent}    previous = None\n"
+        layouts = {
+            "in try": (
+                "previous = doc.flags.ignore_permissions\n"
+                f"try:\n    {enable}    " + nested.format(indent="    ") + f"finally:\n    {restore}"
+            ),
+            "between snapshot and try": (
+                "previous = doc.flags.ignore_permissions\n"
+                + nested.format(indent="")
+                + f"try:\n    {enable}finally:\n    {restore}"
+            ),
+            "lambda in try": (
+                "previous = doc.flags.ignore_permissions\n"
+                f"try:\n    {enable}    later = lambda: (previous := None)\nfinally:\n    {restore}"
+            ),
+        }
+        for layout, source in layouts.items():
+            with self.subTest(layout=layout):
+                self.assertEqual(scan_source(source), [])
+        # The function name itself is bound in the enclosing block.
+        rebinds = (
+            "previous = doc.flags.ignore_permissions\n"
+            f"try:\n    {enable}    def previous():\n        pass\nfinally:\n    {restore}"
+        )
+        self.assertEqual(scan_source(rebinds), [(3, "missing-finally")])
+
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
         source = (
