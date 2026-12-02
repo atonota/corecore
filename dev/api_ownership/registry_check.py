@@ -22,7 +22,6 @@ from endpoints import (  # noqa: E402
     frappe_names,
     guest_access,
     is_whitelist,
-    method_list,
     read_tree,
 )
 
@@ -32,6 +31,20 @@ VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 ENDPOINT_FIELDS = ("app", "file", "owner_team", "status", "version")
 OVERRIDE_FIELDS = ("target", "app", "owner_team", "status", "version")
 HOOK = "override_whitelisted_methods"
+
+
+def decorator_methods(decorator: ast.expr) -> list[str]:
+    if not isinstance(decorator, ast.Call):
+        return ["unknown"]
+    value = next(
+        (keyword.value for keyword in decorator.keywords if keyword.arg == "methods"),
+        decorator.args[2] if len(decorator.args) > 2 else None,
+    )
+    if value is None:
+        return ["unspecified"]
+    if isinstance(value, (ast.List, ast.Tuple)) and all(is_text(item) for item in value.elts):
+        return [item.value for item in value.elts] or ["empty"]
+    return ["unknown"]
 
 
 def scan(apps: Path) -> tuple[dict, dict, list[str]]:
@@ -66,7 +79,7 @@ def scan(apps: Path) -> tuple[dict, dict, list[str]]:
                     endpoints[f"{module}.{name}"] = {
                         "app": relative.parts[0],
                         "file": file,
-                        "methods": method_list(decorator),
+                        "methods": decorator_methods(decorator),
                         "access": access[guest_access(decorator)],
                     }
         if path.name == "hooks.py":
@@ -236,11 +249,9 @@ def compare(found: dict, registered: dict, keys: tuple, errors: list[str]) -> No
         for key in keys:
             expected = found[name][key]
             actual = registered[name].get(key)
-            if key == "methods" and isinstance(actual, list):
-                if not all(isinstance(method, str) for method in actual):
-                    errors.append(f"{name}: methods in the registry must be a list of text, not {actual!r}.")
-                    continue
-                actual = ", ".join(actual)
+            if key == "methods" and not isinstance(actual, list):
+                errors.append(f"{name}: methods in the registry must be a list of text, not {actual!r}.")
+                continue
             if actual != expected:
                 errors.append(f"{name}: {key} is {actual!r} in the registry but {expected!r} in the code.")
 

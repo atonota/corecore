@@ -13,6 +13,7 @@ Her kayıt bir uçtur. Kayıtta şu alanlar bulunur:
 - `status` alanı üç değerden birini alır: `upstream-ready`, `new-custom`, `upstream-patch`.
 - `version` alanı ucun sürümünü tutar. Biçim `1.2.3` şeklindedir.
 - `methods` ve `access` alanları koddaki `frappe.whitelist` ayarıyla aynı olur.
+- `methods` alanı bir listedir. Her yöntem ayrı öğe olur. Örnek: `["GET", "POST"]`.
 
 `overrides` bölümü `override_whitelisted_methods` satırlarını tutar.
 Bu satırlarda `target` alanı bizim fonksiyonumuzu gösterir.
@@ -26,6 +27,8 @@ Denetim kodu tarar ve kayıtla karşılaştırır.
 2. Kayıtta bir uç var ama kodda yok.
 3. Kayıtta sahip takım ya da sürüm boş.
 4. Kayıttaki dosya, yöntem ya da erişim kodla uyuşmuyor.
+   Kayıttaki `methods` alanı liste değilse denetim düşer. Örnek: `"GET, POST"`.
+   Yöntemler tek öğede birleşirse de denetim düşer. Örnek: `["GET, POST"]`.
    Kayıttaki `methods` listesinde metin olmayan öğe varsa da denetim düşer.
 5. İki uygulama aynı hazır ucu değiştiriyor.
 6. Denetim bir `override_whitelisted_methods` satırını okuyamıyor.
