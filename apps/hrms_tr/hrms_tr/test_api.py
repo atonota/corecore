@@ -1,12 +1,15 @@
 """Check the leave endpoints' transport and record permission boundaries."""
 
+import json
 from inspect import signature
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
+from platform_core.version_check import VersionConflictError
 
 from hrms_tr import leave, retention
 from hrms_tr.api import approve_leave, cancel_leave, get_home_summary, get_leave_approver, reject_leave
@@ -95,8 +98,9 @@ class ApprovalEndpointTest(TestCase):
 			fake.get_doc.return_value = doc
 			fake.TimestampMismatchError = frappe.TimestampMismatchError
 			fake.throw.side_effect = raise_permission_error
-			with self.assertRaises(frappe.TimestampMismatchError):
+			with self.assertRaises(VersionConflictError) as error:
 				reject_leave("LEAVE-STALE-0001", "2026-11-22 12:00:00")
+		self.assertEqual(error.exception.http_status_code, 409)
 		fake.get_doc.assert_called_once_with("Leave Application", "LEAVE-STALE-0001", for_update=True)
 		for operation in ("read", "write", "submit"):
 			doc.check_permission.assert_any_call(operation)
@@ -215,9 +219,9 @@ class ApprovalEndpointTest(TestCase):
 			fake.get_doc.return_value = doc
 			fake.TimestampMismatchError = frappe.TimestampMismatchError
 			fake.throw.side_effect = raise_permission_error
-			with self.assertRaises(frappe.TimestampMismatchError) as error:
+			with self.assertRaises(VersionConflictError) as error:
 				approve_leave("LEAVE-STALE-0001", "2026-11-22 12:00:00")
-		self.assertEqual(error.exception.http_status_code, 417)
+		self.assertEqual(error.exception.http_status_code, 409)
 		fake.get_doc.assert_called_once_with("Leave Application", "LEAVE-STALE-0001", for_update=True)
 		doc.submit.assert_not_called()
 		self.assertEqual(doc.status, "Open")
@@ -369,7 +373,13 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			**personal_fields,
 		)
 		historical.db_insert()
-		other = frappe.get_doc(doctype="Employee", name=f"{suffix}-other", **personal_fields)
+		other_user = f"retention-other-{suffix}@example.test"
+		frappe.get_doc(
+			doctype="User", email=other_user, first_name="Other", last_name="Employee", send_welcome_email=0
+		).insert()
+		other = frappe.get_doc(
+			doctype="Employee", name=f"{suffix}-other", user_id=other_user, **personal_fields
+		)
 		other.db_insert()
 		application = frappe.get_doc(
 			doctype="Leave Application",
@@ -380,6 +390,32 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			to_date=today(),
 		)
 		application.db_insert()
+		with patch.object(frappe, "sendmail") as sendmail:
+			request = frappe.get_doc(
+				doctype="Personal Data Download Request", user=user, user_name="Synthetic Employee"
+			).insert()
+		sendmail.assert_called_once()
+		self.assertEqual(sendmail.call_args.kwargs["recipients"], user)
+		files = frappe.get_all(
+			"File",
+			filters={"attached_to_doctype": request.doctype, "attached_to_name": request.name},
+			pluck="name",
+		)
+		self.assertEqual(len(files), 1)
+		export = frappe.get_doc("File", files[0])
+		# The rollback removes the File row only. Remove the written file as well.
+		self.addCleanup(Path(export.get_full_path()).unlink, missing_ok=True)
+		self.assertEqual((export.owner, export.is_private), (user, 1))
+		employees = {record["name"]: record for record in json.loads(export.get_content())["Employee"]}
+		self.assertEqual(set(employees), {employee.name, historical.name})
+		self.assertEqual(employees[employee.name]["personal_email"], email_fields["personal_email"])
+
+		changes = {
+			"changed": [["first_name", "Previous name", "Synthetic"], ["status", "Inactive", "Active"]]
+		}
+		version = frappe.get_doc(
+			doctype="Version", ref_doctype="Employee", docname=employee.name, data=json.dumps(changes)
+		).insert()
 		delete_account = frappe.get_attr("platform_core.api.identity.anonymize_user")
 		with (
 			patch.dict(
@@ -413,10 +449,14 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		other.reload()
 		self.assertEqual(other.employee_name, personal_fields["employee_name"])
 		self.assertEqual(other.personal_email, personal_fields["personal_email"])
+		self.assertEqual(other.user_id, other_user)
 		application.reload()
 		self.assertEqual(application.employee, employee.name)
 		self.assertEqual(application.employee_name, personal_fields["employee_name"])
 		self.assertEqual(employee.status, "Active")
+		version.reload()
+		self.assertEqual((version.ref_doctype, version.docname), ("Employee", employee.name))
+		self.assertEqual(json.loads(version.data)["changed"], [["status", "Inactive", "Active"]])
 
 
 class LeaveRequestContextCleanupTest(TestCase):
