@@ -959,6 +959,11 @@ class DetectorTest(unittest.TestCase):
                     "    reset()\n"
                 )
                 self.assertEqual(scan_source(wrap(block)), [(3, "missing-finally")])
+        # A class body runs when the class is defined, so its nonlocal or global name changes outside.
+        for declaration in ("nonlocal", "global"):
+            with self.subTest(class_declaration=declaration):
+                block = f"    class Holder:\n        {declaration} previous\n        previous = None\n"
+                self.assertEqual(scan_source(wrap(block)), [(3, "missing-finally")])
 
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
