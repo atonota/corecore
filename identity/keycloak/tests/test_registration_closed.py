@@ -95,7 +95,7 @@ class DisposableEmailTest(unittest.TestCase):
     def test_error_message_is_translated_in_the_login_theme(self):
         self.assertEqual(self.validator["error-message"], ERROR_KEY)
         for locale in ("tr", "en"):
-            messages = DIRECTORY / "themes" / "atonota" / "login" / "messages" / f"messages_{locale}.properties"
+            messages = DIRECTORY / "themes" / "identity" / "login" / "messages" / f"messages_{locale}.properties"
             with self.subTest(locale=locale):
                 self.assertRegex(messages.read_text(encoding="utf-8"), rf"(?m)^{ERROR_KEY}=\S")
 
