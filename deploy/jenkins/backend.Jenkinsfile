@@ -91,7 +91,7 @@ pipeline {
                             env.AUDIT_BASE = scmVars.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: scmVars.GIT_PREVIOUS_COMMIT ?: ''
                         }
                         sh 'git update-ref refs/heads/backend "${AUDIT_BASE:-$(git rev-parse --verify HEAD^)}"'
-                        stash name: 'deploy', includes: 'deploy/**'
+                        stash name: 'deploy', includes: 'deploy/**,brand.env'
                     }
                 }
                 // security-audit scans the Press lock offline with the pinned OSV-Scanner and a

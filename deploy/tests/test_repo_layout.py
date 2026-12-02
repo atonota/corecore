@@ -101,7 +101,7 @@ class JenkinsfilePathTests(unittest.TestCase):
                 text = (JENKINS / name).read_text(encoding="utf-8")
                 self.assertIn("deploy/bin/deploy ", text)
                 self.assertIn("python3 -I deploy/release.py ", text)
-                self.assertIn("includes: 'deploy/**'", text)
+                self.assertIn("includes: 'deploy/**,brand.env'", text)
 
     def test_web_job_fetches_the_frontend_repository(self):
         text = (JENKINS / "web.Jenkinsfile").read_text(encoding="utf-8")
