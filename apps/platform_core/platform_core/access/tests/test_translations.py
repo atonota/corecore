@@ -39,8 +39,8 @@ def doctype_strings() -> dict[str, tuple[set[str], set[str]]]:
 	return found
 
 
-def message_strings() -> set[str]:
-	"""Every text passed to `_()` in the engine's code, tests excluded."""
+def message_keys() -> set[tuple[str, str]]:
+	"""Every text and its translation context passed to `_()` in the engine's code, tests excluded."""
 	files = [
 		*(ROOT / "access").glob("*.py"),
 		*(ROOT / "access" / "doctype").rglob("*.py"),
@@ -58,7 +58,8 @@ def message_strings() -> set[str]:
 				and node.args
 				and isinstance(node.args[0], ast.Constant)
 			):
-				messages.add(node.args[0].value)
+				context = next((ast.literal_eval(kw.value) for kw in node.keywords if kw.arg == "context"), "")
+				messages.add((node.args[0].value, context))
 	return messages
 
 
@@ -80,7 +81,7 @@ def csv_rows() -> dict[tuple[str, str], str]:
 
 class TestTranslations(AccessRuleTestCase):
 	def all_visible(self) -> set[str]:
-		visible = message_strings() | tool_strings()
+		visible = {text for text, _context in message_keys()} | tool_strings()
 		for labels, descriptions in doctype_strings().values():
 			visible |= labels | descriptions
 		return visible
@@ -93,7 +94,7 @@ class TestTranslations(AccessRuleTestCase):
 
 	def test_every_visible_text_has_a_turkish_row(self):
 		rows = csv_rows()
-		expected = {(text, "") for text in message_strings() | tool_strings()}
+		expected = message_keys() | {(text, "") for text in tool_strings()}
 		for doctype, (labels, descriptions) in doctype_strings().items():
 			expected |= {(text, doctype) for text in labels | descriptions}
 		for source, context in sorted(expected):
