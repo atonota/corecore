@@ -33,11 +33,17 @@ def limit_user_requests(command: str, limit: int, seconds: int) -> None:
 
 	Frappe's `rate_limit` decorator counts by IP address or by a request field that the caller
 	chooses. This count follows the session user, so another address does not reset it.
+
+	INCRBY and EXPIRE run in one MULTI/EXEC step, so two requests at the same moment both count.
+	EXPIRE NX sets the lifetime only on a key that has none, so a new request does not extend the
+	window and no key stays without a lifetime. EXPIRE NX needs Redis 7.0 or later.
 	"""
 	cache_key = frappe.cache.make_key(f"rl:{command}:{frappe.session.user}:{seconds}")
-	if not frappe.cache.get(cache_key):
-		frappe.cache.setex(cache_key, seconds, 0)
-	if frappe.cache.incrby(cache_key, 1) > limit:
+	with frappe.cache.pipeline() as pipe:
+		pipe.incrby(cache_key, 1)
+		pipe.expire(cache_key, seconds, nx=True)
+		count, _lifetime_set = pipe.execute()
+	if count > limit:
 		frappe.throw(
 			_("Too many requests. Try again later.", context="press_tr"), frappe.RateLimitExceededError
 		)
