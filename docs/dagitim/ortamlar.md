@@ -10,7 +10,7 @@ Kod `backend/deploy/` klasöründedir. Bu belge o kodun tasarımıdır.
 
 Belge yalnız tasarımdır. Tasarımdaki dört ortamın hiçbiri kurulmadı. Hiçbir dağıtım yapılmadı.
 
-Bugün tek bir sunucu vardır. Bu sunucu yalnız MVP testleri içindir. Ayrıntı ["Bugünkü durum" bölümündedir](#bugünkü-durum).
+Bugün dört Press sunucusu vardır. Hiçbiri tasarımdaki ortam sunucusu değildir. Ayrıntı ["Bugünkü durum" bölümündedir](#bugünkü-durum).
 
 ## Proje sahibinin kararları
 
@@ -26,20 +26,39 @@ Proje sahibi şu kararları 23 Kasım 2026 Pazartesi günü verdi:
 
 ## Bugünkü durum
 
-Proje sahibi sunucunun durumunu 2 Aralık 2026 Çarşamba günü bildirdi. Kaynak iş AJA-5842 kaydıdır.
+Bu bölüm iki kaynağa dayanır. Kaynak iş AJA-5842 kaydıdır.
+
+1. Proje sahibi durumu 2 Aralık 2026 Çarşamba günü bildirdi.
+2. Orkestratör aynı akşam sunucu envanterini çıkardı. Orkestratör sunuculara yalnız okumak için bağlandı. Hiçbir şeyi değiştirmedi.
 
 Bu bölüm o günkü durumu yazar. Durum değişince bu bölümü güncelleyin.
 
-Bildirilen durum şudur:
+Proje sahibi şunu bildirdi:
 
 - Kurulu bir ortam yoktur. alpha, beta, rc ve prod ortamları kurulmadı.
-- Bir sunucu satın alındı. Bu sunucu yalnız MVP testleri içindir.
-- Sunucuya Press elle kuruldu.
-- Sunucuya Jenkins kuruldu. Jenkins'te bir deneme işi başarıyla koştu.
+- Yalnız MVP testleri için bir sunucu satın alındı.
+- Press elle kuruldu.
+- Jenkins kuruldu. Jenkins'te bir deneme işi başarıyla koştu.
 - Jenkins ajanında Java 21, git ve ssh vardır.
 - Press, Jenkins ve GitHub birbirine bağlanmadı.
 - Jenkins'te ürünün derleme ve dağıtım işleri kurulmadı. Jenkins'te ürün işi yoktur.
 - Gerçek prod sunucuları Press'e sonra eklenecek.
+
+Envanter dört sunucu gösterdi. Dört sunucu da Ubuntu 22.04.5 kullanır. Dört sunucu da 20 haftadır açıktır.
+
+| Sunucu | Rolü | Üzerinde ne çalışır |
+| --- | --- | --- |
+| `press-app` | Press uygulama sunucusu | 7 Press bench kapsayıcısı |
+| `press-db` | Press veritabanı sunucusu | MariaDB. Bu sunucuda Docker yoktur |
+| `press-panel` | Press paneli | Press paneli, MariaDB, Redis ve Supervisor |
+| `press-proxy` | Press ön vekili | nginx, Redis ve `metaframer-headless-api` kapsayıcısı |
+
+Envanter şunu da gösterdi:
+
+- Elle kurulan Press tek sunucuda değildir. Press bu dört sunucuya dağılmıştır.
+- Jenkins bu dört sunucunun hiçbirinde yoktur.
+
+Bu belge sunucu adresini, parolayı ve anahtarı yazmaz. Envanterin tamamı AJA-5842 kaydındadır.
 
 Bu depoda pull request denetimleri GitHub'da koşar. Bu denetimler bildirimin konusu değildir.
 
@@ -47,7 +66,7 @@ Bu belgenin öteki bölümleri hedef tasarımı anlatır. O bölümlerdeki sunuc
 
 Bugünkü durum tasarımdan iki yerde ayrılır. İki farkın kararı aşağıdadır.
 
-### Fark 1: Press elle kuruldu
+### Fark 1: Press elle kuruldu ve dört sunucuya dağıldı
 
 Tasarımda Press'in yeri ortamın Compose projesidir. Press yalnız `ATONOTA_PRESS_ENABLED=1` olan ortamda açılır.
 
@@ -55,18 +74,19 @@ Bu anahtar bugün dört ortamda da 0 değerindedir (E-2). Bu yüzden bir ortam k
 
 Press açılınca sürüm paketindeki `atonota-press` imajından açılır.
 
-Sunucudaki Press ise elle kuruldu. Bu kurulum sürüm paketinden gelmedi.
+Bugünkü Press ise elle kuruldu. Bu kurulum sürüm paketinden gelmedi. Kurulum dört sunucuya dağılmıştır.
 
-Kararım şudur:
+Kararı envantere göre yeniden denetledim. Kararım şudur:
 
-1. Elle kurulan Press olduğu gibi kalır. Takım onu yalnız MVP testlerinde kullanır.
+1. Elle kurulan Press olduğu gibi kalır. Takım bu dört sunucuya dokunmaz.
 2. Elle kurulan Press hiçbir ortam sayılmaz. Bu kurulum alpha, beta, rc ya da prod değildir.
 3. Elle kurulan Press, Compose projesine taşınmaz.
 4. Hedef tasarım değişmez. Bir ortamda Press açılırsa Press sürüm paketindeki imajdan açılır.
-5. Elle kurulan Press'teki veri deneme verisidir. Bu veri yeni ortama taşınmaz.
-6. Elle kurulan Press'e gerçek müşteri verisi girmez.
-7. Elle kurulan Press'e gerçek prod sunucusu eklenmez. Önce Press bir ortamda sürüm paketindeki imajdan açılır.
-8. Elle kurulan Press'teki bir deneme, hattın sağlık kaydı yerine geçmez. Taşıma denetimi yalnız hattın yazdığı sağlık kaydını kabul eder.
+5. Benchlerdeki verinin türü bilinmiyor. Takım bu veriyi deneme verisi saymaz. Veri yeni ortama taşınmaz.
+6. Takım bu kurulumu MVP testinde ancak bir koşulla kullanır. Proje sahibi bu dört sunucunun MVP testi için olduğunu doğrulamalıdır.
+7. Doğrulama gelene kadar takım bu kurulumda veri yazan deneme yapmaz.
+8. Elle kurulan Press'e gerçek prod sunucusu eklenmez. Önce Press bir ortamda sürüm paketindeki imajdan açılır.
+9. Elle kurulan Press'teki bir deneme, hattın sağlık kaydı yerine geçmez. Taşıma denetimi yalnız hattın yazdığı sağlık kaydını kabul eder.
 
 Gerekçe şudur:
 
@@ -74,23 +94,27 @@ Gerekçe şudur:
 - Sürüm paketi imajı özetiyle çağırır. Elle kurulumun özeti yoktur. Bu yüzden elle kurulum bir sonraki ortama taşınamaz.
 - Compose içindeki Press henüz tam değildir. Yedek, geri yükleme ve `migrate` adımları Press sitesini kapsamaz (E-2).
 - Bu yüzden bugün taşınacak hazır bir hedef yoktur.
-- Taşıma çalışan sunucuya dokunmayı gerektirir. MVP testleri bu sırada dururdu.
-- Deneme verisi korunmaya değmez. Yeni ortam temiz veriyle başlar.
+- Dört sunucu 20 haftadır açıktır ve 7 bench taşır. Bu sunucular yalnız MVP için yeni alınmış görünmez.
+- Bu yüzden benchlerde gerçek kullanıcının işi olabilir. Takım bunu bilmeden veri yazmamalıdır.
+- Taşıma çalışan sunuculara dokunmayı gerektirir. Benchlerdeki işler bu sırada dururdu.
 
-Elle kurulan Press bir işe yarar. Takım MVP testlerinde Press ekranlarını ve `press_tr` davranışını bu kurulumda dener.
+Önceki kararda iki madde vardı. Bu iki madde envanterle çelişti ve değişti:
+
+- Eski karar "veri deneme verisidir" diyordu. Bu bilgi doğrulanmadı. Yeni 5. madde bunun yerine geçer.
+- Eski karar "takım bu kurulumu MVP testlerinde kullanır" diyordu. Yeni 6. ve 7. madde bunun yerine geçer.
 
 Bir kural değişmez. Press imajının sunucuda ve amd64'te denenmesi yine gerekir (E-2). Elle kurulumdaki deneme bu denemenin yerini tutmaz.
 
-### Fark 2: bugün tek sunucu var
+### Fark 2: bugünkü sunucular tasarımdaki sunucular değil
 
 Tasarım dört sunucu sayar. Sunucular ["Hetzner yerleşimi" bölümündedir](#hetzner-yerleşimi).
 
-Bugün tek sunucu vardır. Bu sunucu yalnız MVP testleri içindir.
+Bugün de dört sunucu vardır. Ama bu dört sunucu tasarımdaki dört sunucu değildir. Örneğin tasarımda ayrı bir veritabanı sunucusu yoktur. Bugünkü dört sunucu yalnız elle kurulan Press'i taşır.
 
 Kararım şudur:
 
-1. MVP test sunucusu dört sunucudan biri sayılmaz. Bu sunucu tasarımdaki adlardan hiçbirini almaz.
-2. Press ve Jenkins bugün aynı sunucudadır. Bu durum yalnız MVP testleri için kabul edilir.
+1. Bugünkü dört sunucu tasarımdaki sunuculardan hiçbiri sayılmaz. Bu sunucular tasarımdaki adları almaz.
+2. Hiçbir ortam bugünkü dört sunucuya kurulmaz.
 3. Dört sunuculu yerleşim MVP bitince geçerli olur. Proje sahibinin 1. kararı budur: önce MVP biter, sonra ürün canlıya çıkar.
 4. İlk ortam kurulmadan önce DevOps sorumlusu ortamın sunucusunu tasarıma göre hazırlar. İlk ortam alpha ortamıdır.
 5. Tasarımda Jenkins ürün sunucusundan ayrı durur. Hat prod'a dağıtım yapmadan önce bu ayrım sağlanır.
@@ -99,9 +123,10 @@ Kararım şudur:
 Gerekçe şudur:
 
 - Tasarımın sınırı sunucudur. Dağıtım kullanıcıları sunucuda root yetkisine denktir. Ayrıntı ["Sırlar" bölümündedir](#sırlar).
-- Tek sunucuda bu sınır yoktur. Bu yüzden tek sunucuya rc ya da prod kurulmaz.
-- Tasarımda derleme ürün sunucusunun kaynağını tüketmez. Tek sunucuda derleme ve Press aynı kaynağı paylaşır.
-- MVP testlerinde gerçek müşteri verisi yoktur. Bu yüzden paylaşım bugün kabul edilir.
+- Bugünkü sunucular çalışan benchleri taşır. Bir ortam bu sunuculara kurulursa iki iş aynı root sınırını paylaşır.
+- Tasarımda derleme ürün sunucusunun kaynağını tüketmez. Bugünkü sunucuların belleği ve diski bu yük için ayrılmadı.
+
+Önceki karar "Press ve Jenkins bugün aynı sunucudadır" diyordu. Envanter bunu doğrulamadı. Jenkins dört Press sunucusunun hiçbirinde yoktur.
 
 ### Jenkins işleri betiği nereden okur
 
@@ -119,19 +144,23 @@ Jenkins'i GitHub'a ve sunuculara DevOps sorumlusu bağlar. Adımlar devir notund
 
 ### Bilinmeyenler
 
-Proje sahibinin bildirimi şu ayrıntıları vermedi. Bu belge bu ayrıntıları uydurmaz.
+Bildirim ve envanter şu ayrıntıları vermedi. Bu belge bu ayrıntıları uydurmaz.
 
 | Konu | Durum |
 | --- | --- |
+| "Yalnız MVP testleri için alınan sunucu" bu dört sunucudan biri mi, ayrı bir sunucu mu | bilinmiyor. Proje sahibine soruldu (AJA-5842) |
+| Jenkins hangi makinede çalışıyor | bilinmiyor. Orkestratör Jenkins'i dört Press sunucusundan ayrı, beşinci bir makinede gördü. Proje sahibi ve DevOps sorumlusu bunu doğrulamadı |
+| Beşinci makine MVP test sunucusu mu | bilinmiyor. Bu makinede 48 çekirdek ve 125 GiB bellek görüldü. "İşçi ve kuyruk önerisi" bölümündeki 128 GB sunucunun bu makine olduğu doğrulanmadı |
+| Benchlerdeki verinin türü | bilinmiyor. Gerçek kullanıcı verisi olup olmadığı yazılmadı |
 | Elle kurulan Press'in sürümü | bilinmiyor |
-| Elle kurulan Press'in kurulum yöntemi | bilinmiyor. Örneğin bench ile mi, konteyner ile mi kurulduğu yazılmadı |
 | Elle kurulan Press'te `press_tr` ve `oidc_verify` uygulamaları | bilinmiyor |
-| MVP test sunucusunun belleği, çekirdek sayısı ve mimarisi | bilinmiyor. "İşçi ve kuyruk önerisi" bölümündeki 128 GB sunucunun bu sunucu olduğu doğrulanmadı |
-| MVP test sunucusunda Tailscale ve güvenlik duvarı ayarı | bilinmiyor |
-| MVP test sunucusunda `deploy/host/hardening.yml` çalıştı mı | bilinmiyor |
+| `metaframer-headless-api` kapsayıcısının görevi ve sahibi | bilinmiyor |
+| Sunucularda `deploy/host/hardening.yml` çalıştı mı | bilinmiyor |
 | GHCR hesabı ve imaj yükleme yetkisi | bilinmiyor |
-| MVP test sunucusu MVP sonrasında ne olacak | bilinmiyor. Sunucu kalabilir, kapanabilir ya da dört sunucudan biri olarak yeniden kurulabilir |
+| Bugünkü sunucular MVP sonrasında ne olacak | bilinmiyor. Sunucular kalabilir, kapanabilir ya da tasarıma göre yeniden kurulabilir |
 | Gerçek prod sunucuları Press'e nasıl eklenecek | bilinmiyor. Aşağıdaki nota bakın |
+
+Envanter sunucuların bakım ve güvenlik durumunu da çıkardı. Bu bulgular bu belgeye yazılmaz. Bulgular iş kaydındadır. Bu işleri DevOps sorumlusu proje sahibinin onayıyla yapar.
 
 Son satır için bir not gerekir. Proje sahibi "gerçek prod sunucuları Press'e sonra eklenecek" dedi.
 
@@ -139,7 +168,7 @@ Tasarımda ise MVP'de Press sunucu kurmaz (E-1). Tasarımda rc ve prod ortamlar�
 
 Bu iki bilgi henüz birleştirilmedi. Sunucu ekleme akışı MVP sonrası ayrı bir işte tasarlanır. Bu belge o tasarımı içermez.
 
-DevOps sorumlusu bilinmeyen satırları sunucuda doğrular. Sonra sonucu bu tabloya yazar.
+DevOps sorumlusu bilinmeyen satırları doğrular. Sonra sonucu bu tabloya yazar.
 
 ## Sözlük
 
