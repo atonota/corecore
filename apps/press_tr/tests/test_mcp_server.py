@@ -10,6 +10,7 @@ The test needs no Frappe install: ``frappe`` and ``frappe_mcp`` are replaced wit
 also runs outside the Press container. All names and addresses are made-up examples.
 """
 
+import ast
 import json
 import sys
 import unittest
@@ -45,15 +46,12 @@ class Invalid(Exception):
 class FakeMCP:
 	def __init__(self, name):
 		self.name = name
-		self.handler = None
 		self.tools = {}
+		self.handled = []
 
-	def register(self, **_kwargs):
-		def decorate(fn):
-			self.handler = fn
-			return fn
-
-		return decorate
+	def handle(self, request, response):
+		self.handled.append((request, response))
+		return response
 
 	def tool(self, **_kwargs):
 		def decorate(fn):
@@ -75,6 +73,17 @@ def fake_modules():
 		raise exc(message)
 
 	frappe.throw = throw
+	frappe.whitelisted = {}
+
+	def whitelist(**options):
+		def decorate(fn):
+			frappe.whitelisted[fn.__name__] = options
+			return fn
+
+		return decorate
+
+	frappe.whitelist = whitelist
+	frappe.request = SimpleNamespace(method="POST")
 	frappe.session = SimpleNamespace(user=SERVICE_USER)
 	frappe.local = SimpleNamespace(request_ip="10.20.0.5")
 	frappe.conf = {
@@ -110,13 +119,17 @@ def fake_modules():
 
 	frappe_mcp = ModuleType("frappe_mcp")
 	frappe_mcp.MCP = FakeMCP
-	return frappe, frappe_mcp
+	werkzeug = ModuleType("werkzeug")
+	werkzeug.Response = SimpleNamespace
+	return frappe, frappe_mcp, werkzeug
 
 
 class McpServerTest(unittest.TestCase):
 	def setUp(self):
-		self.frappe, frappe_mcp = fake_modules()
-		patcher = patch.dict(sys.modules, {"frappe": self.frappe, "frappe_mcp": frappe_mcp})
+		self.frappe, frappe_mcp, werkzeug = fake_modules()
+		patcher = patch.dict(
+			sys.modules, {"frappe": self.frappe, "frappe_mcp": frappe_mcp, "werkzeug": werkzeug}
+		)
 		patcher.start()
 		self.addCleanup(patcher.stop)
 		for name in [name for name in sys.modules if name.startswith("press_tr.mcp")]:
@@ -145,9 +158,26 @@ class McpServerTest(unittest.TestCase):
 
 	# Service account
 
-	def test_handler_is_the_registered_press_tr_server(self):
-		self.assertEqual(self.server.mcp.handler, self.server.serve_request)
+	def test_route_is_a_post_only_endpoint_that_needs_a_login(self):
+		# The AI readiness gate sees only frappe.whitelist, not frappe_mcp's register().
+		self.assertEqual(self.frappe.whitelisted, {"serve_request": {"methods": ["POST"]}})
 		self.assertEqual(self.server.mcp.name, "press-tr-mcp")
+
+	def test_an_allowed_request_is_passed_to_the_mcp_server(self):
+		response = self.server.serve_request()
+		self.assertEqual(self.server.mcp.handled, [(self.frappe.request, response)])
+
+	def test_a_refused_request_does_not_reach_the_mcp_server(self):
+		self.frappe.local.request_ip = "192.0.2.10"
+		with self.assertRaises(Refused):
+			self.server.serve_request()
+		self.assertEqual(self.server.mcp.handled, [])
+
+	def test_mcp_sources_parse_on_python_3_12(self):
+		# Bandit and Semgrep run on Python 3.12 in CI. The Press image runs Python 3.14.
+		for path in sorted((APP / "press_tr/mcp").glob("*.py")):
+			with self.subTest(path=path.name):
+				ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 12))
 
 	def test_tools_run_only_as_the_configured_service_account(self):
 		self.assertEqual(set(self.tools()), ALL_TOOLS)
