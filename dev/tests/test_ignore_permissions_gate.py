@@ -136,8 +136,11 @@ def _saved_flag_owner(snapshot_expr: ast.expr | None) -> str | None:
 
 
 def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], enable: ast.stmt) -> bool:
-    for stmt in try_node.finalbody:
+    for index, stmt in enumerate(try_node.finalbody):
         if not isinstance(stmt, (ast.Assign, ast.AnnAssign)) or not isinstance(stmt.value, ast.Name):
+            continue
+        # Cleanup must reach the restore on every path.
+        if _may_leave(try_node.finalbody[:index]):
             continue
         name = stmt.value.id
         targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
@@ -161,6 +164,31 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
             for node in ast.walk(try_node)
         ):
             return True
+    return False
+
+
+def _may_leave(stmts: list[ast.stmt], in_loop: bool = False) -> bool:
+    """True when running `stmts` can leave the block before its end."""
+    for stmt in stmts:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(stmt, (ast.Return, ast.Raise)):
+            return True
+        if isinstance(stmt, (ast.Break, ast.Continue)) and not in_loop:
+            return True
+        loop = isinstance(stmt, (ast.For, ast.AsyncFor, ast.While))
+        for field_name in ("body", "orelse", "finalbody", "handlers"):
+            nested = getattr(stmt, field_name, None)
+            if isinstance(nested, list) and _may_leave(
+                [part for part in nested if isinstance(part, ast.stmt)], in_loop or (loop and field_name == "body")
+            ):
+                return True
+        for except_clause in getattr(stmt, "handlers", []):
+            if _may_leave(except_clause.body, in_loop):
+                return True
+        if hasattr(ast, "Match") and isinstance(stmt, ast.Match):
+            if any(_may_leave(case.body, in_loop) for case in stmt.cases):
+                return True
     return False
 
 
