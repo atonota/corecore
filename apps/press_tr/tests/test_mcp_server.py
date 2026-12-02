@@ -140,13 +140,13 @@ class McpServerTest(unittest.TestCase):
 		self.frappe.docs[("Site Plan", "business")] = SimpleNamespace(name="business")
 
 	def tools(self):
-		self.server.handler()
+		self.server.serve_request()
 		return self.server.mcp.tools
 
 	# Service account
 
 	def test_handler_is_the_registered_press_tr_server(self):
-		self.assertEqual(self.server.mcp.handler, self.server.handler)
+		self.assertEqual(self.server.mcp.handler, self.server.serve_request)
 		self.assertEqual(self.server.mcp.name, "press-tr-mcp")
 
 	def test_tools_run_only_as_the_configured_service_account(self):
@@ -155,12 +155,12 @@ class McpServerTest(unittest.TestCase):
 			with self.subTest(user=user):
 				self.frappe.session.user = user
 				with self.assertRaises(Refused):
-					self.server.handler()
+					self.server.serve_request()
 
 	def test_handler_refuses_when_no_service_account_is_configured(self):
 		del self.frappe.conf["press_tr_mcp_service_user"]
 		with self.assertRaises(Refused):
-			self.server.handler()
+			self.server.serve_request()
 
 	def test_service_account_must_be_a_system_manager_system_user(self):
 		for change in ({"user_type": "Website User"}, {"roles": ["Press Member"]}):
@@ -171,12 +171,12 @@ class McpServerTest(unittest.TestCase):
 					**change,
 				}
 				with self.assertRaises(Refused):
-					self.server.handler()
+					self.server.serve_request()
 
 	def test_handler_refuses_when_press_mcp_is_disabled(self):
 		self.frappe.settings["enable_mcp"] = 0
 		with self.assertRaises(Refused):
-			self.server.handler()
+			self.server.serve_request()
 
 	# Allowed networks
 
@@ -185,24 +185,24 @@ class McpServerTest(unittest.TestCase):
 			with self.subTest(address=address):
 				self.frappe.local.request_ip = address
 				with self.assertRaises(Refused):
-					self.server.handler()
+					self.server.serve_request()
 
 	def test_an_empty_allowlist_refuses_every_request(self):
 		self.frappe.conf["press_tr_mcp_allowed_networks"] = []
 		with self.assertRaises(Refused):
-			self.server.handler()
+			self.server.serve_request()
 
 	def test_an_allowlist_given_as_text_is_read_as_a_list(self):
 		self.frappe.conf["press_tr_mcp_allowed_networks"] = "192.0.2.0/28, 10.20.0.5"
-		self.server.handler()
+		self.server.serve_request()
 		self.frappe.local.request_ip = "192.0.2.20"
 		with self.assertRaises(Refused):
-			self.server.handler()
+			self.server.serve_request()
 
 	def test_a_refused_request_is_written_to_the_history(self):
 		self.frappe.local.request_ip = "203.0.113.9"
 		with self.assertRaises(Refused):
-			self.server.handler()
+			self.server.serve_request()
 		self.assertEqual(self.frappe.logs[-1]["status"], "Refused")
 		self.assertEqual(self.frappe.logs[-1]["request_ip"], "203.0.113.9")
 		self.frappe.db.commit.assert_called()
@@ -217,11 +217,11 @@ class McpServerTest(unittest.TestCase):
 			"change_site_plan": tools["change_site_plan"](site="demo.example.test", plan="business"),
 		}
 		self.assertEqual(set(previews), COMMERCIAL_TOOLS)
-		for name, result in previews.items():
+		for name, preview in previews.items():
 			with self.subTest(tool=name):
-				self.assertTrue(result["preview"])
-				self.assertTrue(result["requires_confirm"])
-				self.assertEqual(result["action"], name)
+				self.assertTrue(preview["preview"])
+				self.assertTrue(preview["requires_confirm"])
+				self.assertEqual(preview["action"], name)
 		self.site.install_app.assert_not_called()
 		self.site.set_plan.assert_not_called()
 		self.subscription.save.assert_not_called()
@@ -266,7 +266,7 @@ class McpServerTest(unittest.TestCase):
 		]
 		for name, arguments in calls:
 			tools[name](**arguments)
-		self.assertEqual([log["tool"] for log in self.frappe.logs], [name for name, _ in calls])
+		self.assertEqual([log["tool"] for log in self.frappe.logs], [name for name, _arguments in calls])
 		for log in self.frappe.logs:
 			with self.subTest(tool=log["tool"]):
 				self.assertEqual(log["doctype"], "PTR MCP Call")
@@ -298,6 +298,14 @@ class McpServerTest(unittest.TestCase):
 					permission.get("write") or permission.get("delete") or permission.get("create")
 				)
 		self.assertIn("Press TR MCP", (APP / "press_tr/modules.txt").read_text().splitlines())
+
+	def test_contract_names_the_registered_route(self):
+		path = APP.parents[1] / "contracts/press_tr.openapi.yaml"
+		if not path.exists():
+			# The Press container copies the contract next to the tests.
+			path = APP / "tests/press_tr.openapi.yaml"
+		route = f"/api/method/press_tr.mcp.{self.server.serve_request.__name__}:"
+		self.assertIn(route, [line.strip() for line in path.read_text(encoding="utf-8").splitlines()])
 
 
 if __name__ == "__main__":
