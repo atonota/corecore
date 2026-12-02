@@ -627,6 +627,29 @@ class DetectorTest(unittest.TestCase):
                 )
                 self.assertEqual(scan_source(source), [(4, "missing-finally")])
 
+    def test_raise_in_finally_counts_as_exit_unless_a_local_handler_surely_catches_it(self):
+        # A handler of the same type, a bare except or BaseException surely catches the raise.
+        # For any other type the gate cannot tell, so it counts the raise as an exit.
+        cases = (
+            ("ValueError()", "except ValueError:", []),
+            ("ValueError", "except (TypeError, ValueError):", []),
+            ("RuntimeError()", "except:", []),
+            ("KeyError()", "except BaseException:", []),
+            ("RuntimeError()", "except ValueError:", [(4, "missing-finally")]),
+        )
+        for raised, except_line, expected in cases:
+            with self.subTest(raised=raised, except_line=except_line):
+                source = (
+                    "def write(doc):\n"
+                    "    previous = doc.flags.ignore_permissions\n"
+                    "    try:\n"
+                    "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+                    "    finally:\n"
+                    f"        try:\n            raise {raised}\n        {except_line}\n            pass\n"
+                    "        doc.flags.ignore_permissions = previous\n"
+                )
+                self.assertEqual(scan_source(source), expected)
+
     def test_exit_in_a_nested_function_of_finally_passes(self):
         source = (
             "def write(doc):\n"
