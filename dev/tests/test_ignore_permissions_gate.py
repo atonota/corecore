@@ -437,6 +437,20 @@ class DetectorTest(unittest.TestCase):
                 )
                 self.assertEqual(scan_source(source), [])
 
+    def test_try_body_overwrite_of_the_saved_value_is_caught_in_handler_and_else(self):
+        # The try body may rebind the snapshot before the handler or the else block runs.
+        enable = "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        for handler_body, else_body, enable_line in ((enable, "    pass\n", 6), ("    pass\n", enable, 8)):
+            with self.subTest(enable_line=enable_line):
+                source = (
+                    "previous = doc.flags.ignore_permissions\n"
+                    "try:\n    previous = True\n    prepare()\n"
+                    f"except ValueError:\n{handler_body}"
+                    f"else:\n{else_body}"
+                    "finally:\n    doc.flags.ignore_permissions = previous\n"
+                )
+                self.assertEqual(scan_source(source), [(enable_line, "missing-finally")])
+
     def test_valid_flag_assignments_pass(self):
         before_try = (
             "previous = doc.flags.ignore_permissions\n"
