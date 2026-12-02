@@ -16,10 +16,10 @@ PRICE_PATTERN = re.compile(r"[0-9]{1,12}(?:\.[0-9]{1,2})?")
 NOTICE_TYPE = "Site Plan Price Change"
 
 
-def parse_price(value: str) -> Decimal:
-	if not PRICE_PATTERN.fullmatch(value):
+def parse_price(price_text: str) -> Decimal:
+	if not PRICE_PATTERN.fullmatch(price_text):
 		frappe.throw(_("Enter a price with at most two decimal places.", context="press_tr"))
-	return Decimal(value)
+	return Decimal(price_text)
 
 
 def reject_price_edit(doc, method=None):

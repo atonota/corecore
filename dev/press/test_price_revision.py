@@ -51,7 +51,7 @@ class PriceRevisionTest(unittest.TestCase):
             sendmail=Mock(),
             get_all=Mock(return_value=["subscriber-a", "subscriber-b"]),
             throw=reject,
-            utils=SimpleNamespace(getdate=lambda value=None: value or date(2026, 11, 23), rounded=round),
+            utils=SimpleNamespace(getdate=lambda day=None: day or date(2026, 11, 23), rounded=round),
         )
         self.frappe.db = SimpleNamespace(get_value=Mock(return_value=date(2026, 12, 23)))
         self.contacts = Mock(return_value=["subscriber@example.test"])
@@ -178,7 +178,7 @@ class PriceRevisionTest(unittest.TestCase):
         before = Record(enabled=0, price_effective_date=start, price_previous_plan="old")
         revision = Record(**vars(before), name="new", get_doc_before_save=lambda: before)
         revision.enabled = 1
-        self.frappe.utils.getdate = lambda value=None: value or today
+        self.frappe.utils.getdate = lambda day=None: day or today
         self.pricing.reject_price_edit(revision)
         self.pricing.move_subscriptions_on_activation(revision)
 
@@ -219,13 +219,13 @@ class PriceRevisionTest(unittest.TestCase):
         press_site = SimpleNamespace(get_site_plans=Mock(return_value=[Record(name="new", price_usd=6)]))
         self.frappe.get_all.return_value = [{"name": "new", "price_try": 125.5}]
         with patch.dict(sys.modules, {"press.api": SimpleNamespace(site=press_site)}):
-            result = self.pricing.get_panel_plans()
+            panel_plans = self.pricing.get_panel_plans()
         press_site.get_site_plans.assert_called_once_with()
         self.frappe.get_all.assert_called_once_with(
             "Site Plan", filters={"name": ["in", ["new"]]}, fields=["name", "price_try"]
         )
-        self.assertEqual(result[0].currency, "TRY")
-        self.assertEqual(result[0].price_try, 125.5)
+        self.assertEqual(panel_plans[0].currency, "TRY")
+        self.assertEqual(panel_plans[0].price_try, 125.5)
 
     def test_application_registers_install_and_save_hooks(self):
         with patch.object(sys, "path", [str(APP), *sys.path]):
