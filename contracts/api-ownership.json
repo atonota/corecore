@@ -1152,6 +1152,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.observability.collect_rum",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/observability.py",
+      "owner_team": "platform-core-olcum",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "platform_core.api.reseller.approve_customer_request",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/reseller.py",
@@ -1702,6 +1714,31 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.pricing.create_price_revision",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/pricing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.pricing.get_panel_plans",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/pricing.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "tr_localization.api.exchange.import_rates",
       "app": "tr_localization",
       "file": "apps/tr_localization/tr_localization/api/exchange.py",
@@ -1928,6 +1965,14 @@
       "target": "hrms_tr.hrms_endpoints.deny_legacy_leave_query",
       "app": "hrms_tr",
       "owner_team": "ilk-dikey-dilim",
+      "status": "upstream-patch",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "press.api.site.get_site_plans",
+      "target": "press_tr.pricing.get_panel_plans",
+      "app": "press_tr",
+      "owner_team": "press-tr",
       "status": "upstream-patch",
       "version": "0.1.0"
     }
