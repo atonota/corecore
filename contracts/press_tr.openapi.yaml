@@ -91,6 +91,50 @@ paths:
           description: Rejected logout token limit reached. Valid logout notifications do not count.
         "503":
           description: Keycloak configuration or verification keys are unavailable.
+  /api/method/press_tr.api.billing.iyzico_webhook:
+    post:
+      operationId: receiveIyzicoNotification
+      summary: Receive one signed iyzico payment notification.
+      description: iyzico calls this endpoint without a session. A wrong or missing signature changes nothing. The same notification is processed once. A charge is made only after iyzico's own query says SUCCESS with the expected amount.
+      parameters:
+        - name: X-IYZ-SIGNATURE-V3
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{64}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [iyziEventType, iyziPaymentId, iyziReferenceCode, token, paymentConversationId, status]
+              properties:
+                iyziEventType:
+                  type: string
+                iyziPaymentId:
+                  type: string
+                iyziReferenceCode:
+                  type: string
+                token:
+                  type: string
+                paymentConversationId:
+                  type: string
+                status:
+                  type: string
+      security: []
+      responses:
+        "200":
+          description: Notification processed, including a repeated notification.
+        "401":
+          description: The signature or the body is not valid.
+        "422":
+          description: The notification does not match a payment.
+        "429":
+          description: Notification request limit reached.
+        "503":
+          description: Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam
@@ -412,6 +456,47 @@ paths:
           description: Keycloak or Identity Sync did not accept the service request.
         "503":
           description: The account deletion service or Keycloak verification keys are unavailable.
+  /api/method/press_tr.api.account.remove_recovered_keys:
+    post:
+      operationId: removeRecoveredKeys
+      summary: Remove the old keys after an approved recovery.
+      description: A named person with the Recovery Reviewer role and write permission on the recovery review, who is not the account owner, starts this from the desk form. The Administrator account and a person without the role are refused. Press asks identity-sync to remove the passkeys and security keys set up before the approval and to end the user's sessions. A Completed record does not call the service again. A failed call sets Removal Failed with a short error code.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [review]
+              properties:
+                review:
+                  type: string
+                  description: Name of the approved recovery review record.
+      responses:
+        "200":
+          description: The state after the call. A failed call also returns the short error code.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [status]
+                    additionalProperties: false
+                    properties:
+                      status:
+                        type: string
+                        enum: [Completed, Removal Failed]
+                      error:
+                        type: string
+                        enum: [not_configured, upstream_failed, unknown]
+        "403":
+          description: The caller has no write permission, owns the account, uses a token or the review is not approved.
   /api/method/press_tr.api.maintenance.cleanup_expired_sessions:
     post:
       operationId: cleanupExpiredPressSessions
@@ -424,6 +509,30 @@ paths:
           description: Number of removed session mappings in the message object.
         "403":
           description: The caller cannot run System Manager maintenance.
+  /api/method/press_tr.panel_settings.apply_panel_settings:
+    post:
+      operationId: applyPanelSettings
+      summary: Apply the managed panel settings.
+      description: A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.
+      security:
+        - deskSession: []
+      responses:
+        "200":
+          description: Whether any managed settings changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [changed]
+                    properties:
+                      changed:
+                        type: boolean
+        "403":
+          description: The caller does not have permission to apply panel settings.
 components:
   securitySchemes:
     pressSession:

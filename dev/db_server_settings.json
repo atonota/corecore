@@ -1,0 +1,20 @@
+{
+  "requirement": "G-55",
+  "note": "Starting values. The server RAM and bench count decide innodb_buffer_pool_size and max_connections; db_server_settings.py calculates them. Tune them with load measurements (G-149).",
+  "buffer_pool_ratio": 0.65,
+  "connection_margin": 50,
+  "database_server": {
+    "is_performance_schema_enabled": 1,
+    "enable_physical_backup": 1,
+    "binlog_retention_days": 7,
+    "enable_binlog_indexing": 1,
+    "is_database_audit_log_enabled": 1,
+    "audit_log_retention_days": 365,
+    "memory_allocator": "jemalloc"
+  },
+  "mariadb_system_variables": {
+    "tmp_table_size": "67108864",
+    "max_heap_table_size": "67108864",
+    "server_audit_events": "QUERY_DDL,QUERY_DML_NO_SELECT"
+  }
+}

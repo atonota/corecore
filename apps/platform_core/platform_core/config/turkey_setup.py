@@ -2,11 +2,9 @@
 
 import frappe
 from frappe.core.doctype.system_settings.system_settings import clear_system_settings_cache
-from frappe.translate import set_default_language
 
 SYSTEM_SETTINGS = {
 	"country": "Türkiye",
-	"language": "tr",
 	"time_zone": "Europe/Istanbul",
 	"currency": "TRY",
 	"number_format": "#.###,##",
@@ -18,6 +16,8 @@ SYSTEM_SETTINGS = {
 	# Product decision, 24 November 2026: half values round up. Change it here only.
 	"rounding_method": "Commercial Rounding",
 }
+# Decision 44 (AJA-3656): the site keeps its own language (en-GB for a new site), so this
+# hook never writes System Settings.language or the "lang" default. Users pick their own.
 # Accounts, Selling and Buying Settings keep the ERPNext defaults on purpose.
 
 
@@ -29,8 +29,6 @@ def apply(_wizard_args=None) -> None:
 	for key, value in SYSTEM_SETTINGS.items():
 		if frappe.db.get_default(key) != value:
 			frappe.db.set_default(key, value)
-	if frappe.db.get_default("lang") != SYSTEM_SETTINGS["language"]:
-		set_default_language(SYSTEM_SETTINGS["language"])
 
 	if "erpnext" in frappe.get_installed_apps():
 		currency = SYSTEM_SETTINGS["currency"]

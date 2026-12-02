@@ -83,7 +83,11 @@ class PanelSessionCookieTest(unittest.TestCase):
                 self.assertIn(f"SOCKETIO: {socket}:9000", service(self.stack, name))
                 self.assertNotRegex(service(self.stack, socket), r"(?m)^    (ports|network_mode):")
         template = (DEPLOY / "compose" / "site.caddy.template").read_text(encoding="utf-8")
-        self.assertNotRegex(template, r"(?i)socket|:9000")
+        # The exclusion is checked by the private panel test. It never forwards traffic.
+        lines = template.splitlines()
+        if "\t\tnot path /socket.io /socket.io/*" in lines:
+            lines.remove("\t\tnot path /socket.io /socket.io/*")
+        self.assertNotRegex("\n".join(lines), r"(?i)socket|:9000")
         tenant = re.search(r"(?ms)^__TENANT_SITES__ \{\n(.*?)^\}", template).group(1)
         self.assertRegex(tenant, r"(?m)^\treverse_proxy __ENV__-tenant:8080$")
 

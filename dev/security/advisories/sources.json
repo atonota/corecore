@@ -103,7 +103,7 @@
     {
       "component": "frontend-dependencies",
       "name": "Frontend npm dependencies (package lock files)",
-      "repository": "https://github.com/metafrappe/frontend",
+      "repository": "https://github.com/atonota/corecore-web",
       "advisory_feeds": [
         "https://github.com/advisories?query=ecosystem%3Anpm",
         "https://osv.dev/list?ecosystem=npm"
