@@ -350,8 +350,11 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                 in_finally = _without_stale(saved, [*stmt.body, *stmt.handlers, *stmt.orelse])
                 inspect_block(stmt.finalbody, active_tries, in_finally)
             else:
+                is_match = hasattr(ast, "Match") and isinstance(stmt, ast.Match)
                 # The header runs first: a loop target, a with name or a walrus can rebind a snapshot.
-                in_block = _without_stale(saved, list(_iter_statement_exprs(stmt)))
+                # In a match statement only the subject runs first. The cases run in order below.
+                header = [stmt.subject] if is_match else list(_iter_statement_exprs(stmt))
+                in_block = _without_stale(saved, header)
                 # A loop turn may run after the rest of the previous turn changed a snapshot.
                 if isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
                     in_block = _without_stale(in_block, stmt.body)
@@ -359,13 +362,16 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                     nested = getattr(stmt, field_name, None)
                     if isinstance(nested, list):
                         inspect_block(nested, active_tries, in_block)
-                if hasattr(ast, "Match") and isinstance(stmt, ast.Match):
-                    # A case whose guard fails has already bound its pattern names, so a later case
-                    # runs with every earlier pattern applied too.
-                    patterns: list[ast.AST] = []
+                if is_match:
+                    # A case body runs after its own pattern and guard. A case whose guard failed has
+                    # already bound its pattern names and run its guard, so a later case sees those too.
+                    # A later case never runs before an earlier body, so its pattern and guard do not count.
+                    tried: list[ast.AST] = []
                     for case in stmt.cases:
-                        patterns.append(case.pattern)
-                        inspect_block(case.body, active_tries, _without_stale(in_block, patterns))
+                        tried.append(case.pattern)
+                        if case.guard is not None:
+                            tried.append(case.guard)
+                        inspect_block(case.body, active_tries, _without_stale(in_block, tried))
 
             if saved:
                 saved = _without_stale(saved, [stmt])
