@@ -87,14 +87,13 @@ Bugünkü Press ise elle kuruldu. Bu kurulum sürüm paketinden gelmedi. Kurulum
 Kararı envantere göre yeniden denetledim. Kararım şudur:
 
 1. Elle kurulan Press olduğu gibi kalır. Takım bu dört sunucuya dokunmaz.
-2. Elle kurulan Press hiçbir ortam sayılmaz. Bu kurulum alpha, beta, rc ya da prod değildir.
+2. Elle kurulan Press hiçbir ortam sayılmaz. Bugün kurulu ortam yoktur. Proje sahibinin kararına göre rc ve prod ileride bu kurulumda çalışır. Ayrıntı AJA-6446 işindedir.
 3. Elle kurulan Press, Compose projesine taşınmaz.
 4. Hedef tasarım değişmez. Bir ortamda Press açılırsa Press sürüm paketindeki imajdan açılır.
 5. Benchlerdeki verinin türü bilinmiyor. Takım bu veriyi deneme verisi saymaz. Veri yeni ortama taşınmaz.
 6. Dört Press sunucusu büyük olasılıkla MVP test sunucusu değildir. Takım bu kurulumu MVP testinde ancak proje sahibi onaylarsa kullanır.
 7. Onay gelene kadar takım bu kurulumda veri yazan deneme yapmaz.
-8. Elle kurulan Press'e gerçek prod sunucusu eklenmez. Önce Press bir ortamda sürüm paketindeki imajdan açılır.
-9. Elle kurulan Press'teki bir deneme, hattın sağlık kaydı yerine geçmez. Taşıma denetimi yalnız hattın yazdığı sağlık kaydını kabul eder.
+8. Elle kurulan Press'teki bir deneme, hattın sağlık kaydı yerine geçmez. Taşıma denetimi yalnız hattın yazdığı sağlık kaydını kabul eder.
 
 Gerekçe şudur:
 
@@ -111,6 +110,8 @@ Gerekçe şudur:
 - Eski karar "veri deneme verisidir" diyordu. Bu bilgi doğrulanmadı. Yeni 5. madde bunun yerine geçer.
 - Eski karar "takım bu kurulumu MVP testlerinde kullanır" diyordu. Yeni 6. ve 7. madde bunun yerine geçer.
 
+Bir madde de proje sahibinin kararıyla çelişti ve kalktı. Madde "elle kurulan Press'e gerçek prod sunucusu eklenmez" diyordu. Proje sahibi 2 Aralık 2026 Çarşamba gecesi rc ve prod'un bu kurulumda çalışacağını söyledi.
+
 Bir kural değişmez. Press imajının sunucuda ve amd64'te denenmesi yine gerekir (E-2). Elle kurulumdaki deneme bu denemenin yerini tutmaz.
 
 ### Fark 2: bugünkü sunucular tasarımdaki sunucular değil
@@ -122,7 +123,7 @@ Bugün de dört sunucu vardır. Ama bu dört sunucu tasarımdaki dört sunucu de
 Kararım şudur:
 
 1. Bugünkü dört sunucu tasarımdaki sunuculardan hiçbiri sayılmaz. Bu sunucular tasarımdaki adları almaz.
-2. Hiçbir ortam bugünkü dört sunucuya kurulmaz.
+2. alpha ve beta b3d'de çalışır. rc ve prod mevcut Press kurulumunda çalışır. Ayrıntı AJA-6446 işindedir.
 3. Dört sunuculu yerleşim MVP bitince geçerli olur. Proje sahibinin 1. kararı budur: önce MVP biter, sonra ürün canlıya çıkar.
 4. İlk ortam kurulmadan önce DevOps sorumlusu ortamın sunucusunu tasarıma göre hazırlar. İlk ortam alpha ortamıdır.
 5. Tasarımda Jenkins ürün sunucusundan ayrı durur. Bugün Jenkins ve MVP testleri büyük olasılıkla aynı makinededir. Bu durum yalnız MVP testleri için kabul edilir. Hat prod'a dağıtım yapmadan önce bu ayrım sağlanır.
@@ -131,7 +132,7 @@ Kararım şudur:
 Gerekçe şudur:
 
 - Tasarımın sınırı sunucudur. Dağıtım kullanıcıları sunucuda root yetkisine denktir. Ayrıntı ["Sırlar" bölümündedir](#sırlar).
-- Bugünkü sunucular çalışan benchleri taşır. Bir ortam bu sunuculara kurulursa iki iş aynı root sınırını paylaşır.
+- Bugünkü sunucular çalışan benchleri taşır. rc ve prod'un bu sunuculardaki sınırı AJA-6446 işinde tasarlanır.
 - Tasarımda derleme ürün sunucusunun kaynağını tüketmez. Bugünkü sunucuların belleği ve diski bu yük için ayrılmadı.
 
 Önceki karar "Press ve Jenkins bugün aynı sunucudadır" diyordu. Envanter bunu doğrulamadı. Jenkins dört Press sunucusunun hiçbirinde yoktur. Jenkins `b3d` makinesindedir.
@@ -240,7 +241,11 @@ Jenkins için ayrıca `ci.<BRAND_DOMAIN>` adı açılır. Bu ad yalnız GitHub b
 3. Kiracı adları karar sitesindeki K-2 biçimini korur. K-2'de kiracılar `<kiracı>.app.<marka>` biçimindedir.
 4. Panel her kiracının kendi adresinde `/panel` yolundadır. Ayrı bir `panel.` adı açılmaz. Nedeni şudur: panel Frappe çerezini ve CSRF belirtecini aynı kökten okur (SZ-7). CSRF belirteci, sahte istekleri engelleyen tek kullanımlık koddur.
 5. `press.` adı DNS'te geneldir. Kenar vekil bu adı yalnız Tailscale ağına tam açar. Müşteri yalnız hesap silme akışının yollarına ve hesap kurtarma isteğine ulaşır. Öteki her istek 404 alır. Yol listesi O-55 kararındadır. Bu kural G-6, G-13 ve G-119 ile uyumludur.
-6. Prod temel adı `<BRAND_DOMAIN>` markanın tanıtım sayfasıdır. Tanıtım sayfası henüz yok. Bu yüzden temel ad şimdilik ilk kiracının paneline yönlendirir.
+6. Prod temel adı `<BRAND_DOMAIN>` ürün ve teknik sitedir. Bu adreste yedi ön sayfa açılır (G-180).
+   - Ön sayfalar henüz yok. Bu yüzden temel ad şimdilik ilk kiracının paneline yönlendirir.
+   - Ön sayfalar çalışınca bu yönlendirme kalkar.
+   - alpha, beta ve rc ortamlarında ön sayfalar o ortamın temel adında açılır.
+   - Müşteriye dönük tanıtım sitesi ayrı bir adrestedir (G-181). O site MVP işi değildir.
 
 Bir kural daha geçerlidir. Hiçbir servis `Domain=<BRAND_DOMAIN>` ya da `Domain=<IDENTITY_DOMAIN>` çerezi yazmaz. Yazarsa prod çerezi alpha'ya da gider. Frappe ve Keycloak çerezleri yalnız kendi adlarında geçerlidir.
 

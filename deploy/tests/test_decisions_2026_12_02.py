@@ -69,7 +69,14 @@ class Decisions20261202Tests(unittest.TestCase):
             self.assertIn(server, section)
         self.assertNotIn("Bu sunucu yalnız MVP testleri içindir.", section)
         self.assertNotIn("Press ve Jenkins bugün aynı sunucudadır. Bu durum", section)
-        self.assertIn("Hiçbir ortam bugünkü dört sunucuya kurulmaz.", section)
+        self.assertNotIn("Hiçbir ortam bugünkü dört sunucuya kurulmaz.", section)
+        # AJA-6435: owner decision; rc and prod run on the existing Press install.
+        self.assertIn(
+            "alpha ve beta b3d'de çalışır. rc ve prod mevcut Press kurulumunda çalışır. "
+            "Ayrıntı AJA-6446 işindedir.",
+            section,
+        )
+        self.assertNotIn("Elle kurulan Press'e gerçek prod sunucusu eklenmez.", section)
         self.assertIn("Dört sunuculu yerleşim MVP bitince geçerli olur.", section)
 
     def test_jenkins_machine_is_listed_and_mvp_server_is_unconfirmed(self):
@@ -104,3 +111,14 @@ class Decisions20261202Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProdBaseName20261202Tests(unittest.TestCase):
+    # AJA-6435 (from AJA-6105): the prod base name hosts the product site.
+    def test_prod_base_name_is_the_product_site(self):
+        text = ENVIRONMENTS.read_text(encoding="utf-8")
+        self.assertNotIn("markanın tanıtım sayfasıdır", text)
+        self.assertIn("ürün ve teknik sitedir", text)
+        self.assertIn("(G-180)", text)
+        self.assertIn("(G-181)", text)
+
