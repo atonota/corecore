@@ -98,7 +98,7 @@ class TestLiveKeycloak(IntegrationTestCase):
 		# Browsers send them to http://*.localhost; the requests cookie jar does not, so the flag is dropped.
 		for cookie in browser.cookies:
 			cookie.secure = False
-		match = re.search(r'<form[^>]+id="kc-form-login"[^>]+action="([^"]+)"', page.text)
+		match = re.search(r'<form[^>]+id="(?:at|kc)-form-login"[^>]+action="([^"]+)"', page.text)
 		self.assertIsNotNone(match, "Keycloak login form not found")
 		form_action = html.unescape(match.group(1))
 

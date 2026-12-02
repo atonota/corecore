@@ -112,12 +112,12 @@ Number of matching records to skip.,Listede atlanacak kayıt sayısı.,press_tr.
 An identity page and a flag that indicates whether another page exists.,Yanıt kimlikleri verir. Sonraki sayfanın var olup olmadığını da gösterir.,press_tr.openapi
 The page start or length is invalid.,İlk sıra veya kayıt sayısı geçersiz.,press_tr.openapi
 The service token or request parameters were rejected.,Press servis belirtecini veya istek alanlarını reddetti.,press_tr.openapi
+Valid customer consent is required for support access.,Destek erişimi için geçerli müşteri onayı gerekir.,press_tr
 The {0} value is not a valid key. A valid key is 44 characters of URL-safe base64 and ends with one = sign. Copy the key again exactly.,{0} değeri geçerli bir anahtar değil. Geçerli anahtar 44 karakterdir ve tek bir = işaretiyle biter. Anahtarı yeniden ve eksiksiz kopyalayın.,press_tr
 Records an account recovery request. Email access alone never recovers an account; a reviewer decides each request.,Hesap kurtarma isteğini kaydeder. E-posta erişimi tek başına hesabı kurtarmaz. Her isteğe bir inceleyici karar verir.,PTR Recovery Review
 Identity Link,Kimlik bağı,PTR Recovery Review
 Verified identity whose account recovery was requested.,Kurtarma isteği bu doğrulanmış kimliğe aittir.,PTR Recovery Review
 Status,Durum,PTR Recovery Review
-Open until a reviewer approves or rejects the request. Approved and Rejected are final.,İnceleyici karar verene kadar istek açık kalır. Onaylandı ve Reddedildi kesin kararlardır.,PTR Recovery Review
 Requested At,İstek zamanı,PTR Recovery Review
 Time the recovery request was received.,Kurtarma isteğinin geldiği zaman.,PTR Recovery Review
 Review Note,İnceleme notu,PTR Recovery Review
@@ -141,3 +141,136 @@ Email address of the account to recover.,Kurtarılacak hesabın e-posta adresi.,
 The request was received. The answer does not show whether an account exists.,İstek alındı. Yanıt hesabın var olup olmadığını göstermez.,press_tr.openapi
 The request had extra fields.,İstekte fazladan alan vardı.,press_tr.openapi
 Recovery request limit reached.,Kurtarma isteği sınırına ulaşıldı.,press_tr.openapi
+"Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.",İnceleyici karar verene kadar istek açık kalır. Reddedildi kesin karardır. Onaydan sonra anahtar silme adımı durumu Silme Başarısız ya da Tamamlandı yapar. Tamamlandı kesin durumdur.,PTR Recovery Review
+Removal Attempted At,Son silme denemesi,PTR Recovery Review
+Time of the last attempt to remove the old keys.,Eski anahtarları silmek için yapılan son denemenin zamanı.,PTR Recovery Review
+Removal Error,Silme hatası,PTR Recovery Review
+"Short code of the last removal error: not_configured, upstream_failed or unknown. It never holds personal data.","Son silme hatasının kısa kodu. Kod not_configured, upstream_failed ya da unknown olur. Bu alana kişisel bilgi yazılmaz.",PTR Recovery Review
+Completed At,Tamamlanma zamanı,PTR Recovery Review
+Time when the old keys were removed and the sessions ended.,Eski anahtarların silindiği ve oturumların kapandığı zaman.,PTR Recovery Review
+Remove Old Keys,Eski anahtarları sil,PTR Recovery Review
+Remove every passkey and security key that was set up before the approval? The user's sessions end too.,Onaydan önce kurulan bütün geçiş anahtarları ve güvenlik anahtarları silinsin mi? Kullanıcının oturumları da kapanır.,PTR Recovery Review
+Choose a recovery review.,Bir kurtarma incelemesi seçin.,press_tr
+You cannot remove keys for this recovery review.,Bu kurtarma incelemesi için anahtar silemezsiniz.,press_tr
+The account owner cannot remove keys for their own recovery request.,Hesap sahibi kendi kurtarma isteği için anahtar silemez.,press_tr
+Keys are removed only after a recovery review is approved.,Anahtarlar yalnız kurtarma incelemesi onaylandıktan sonra silinir.,press_tr
+The approval time is missing.,Onay saati eksik.,press_tr
+The identity link is missing.,Kimlik bağı eksik.,press_tr
+Remove the old keys after an approved recovery.,Onaylı kurtarmadan sonra eski anahtarları siler.,press_tr.openapi
+"A named person with the Recovery Reviewer role and write permission on the recovery review, who is not the account owner, starts this from the desk form. The Administrator account and a person without the role are refused. Press asks identity-sync to remove the passkeys and security keys set up before the approval and to end the user's sessions. A Completed record does not call the service again. A failed call sets Removal Failed with a short error code.","Bu işi Kurtarma İnceleyicisi rolü olan, kurtarma incelemesinde yazma izni olan ve hesap sahibi olmayan adı belli bir kişi Desk formundan başlatır. Administrator hesabının ve bu rolü olmayan kişinin isteği reddedilir. Press, identity-sync servisinden iki iş ister. Servis onaydan önce kurulan geçiş anahtarlarını ve güvenlik anahtarlarını siler. Sonra kullanıcının oturumlarını kapatır. Tamamlandı durumundaki kayıt servisi yeniden çağırmaz. Başarısız çağrı kaydı Silme Başarısız yapar ve kısa bir hata kodu yazar.",press_tr.openapi
+Name of the approved recovery review record.,Onaylı kurtarma inceleme kaydının adı.,press_tr.openapi
+The state after the call. A failed call also returns the short error code.,Çağrıdan sonraki durum. Başarısız çağrı kısa hata kodunu da döner.,press_tr.openapi
+"The caller has no write permission, owns the account, uses a token or the review is not approved.","Çağıranın yazma izni yoktur, hesap sahibidir, belirteç kullanır ya da inceleme onaylı değildir.",press_tr.openapi
+Turkish lira rate could not be updated,Türk lirası kuru güncellenemedi,press_tr
+TCMB and ECB did not answer. The last known rate stays in use.,TCMB ve ECB yanıt vermedi. Son bilinen kur kullanılmaya devam ediyor.,press_tr
+Turkish lira rate deviation,Türk lirası kurunda büyük sapma,press_tr
+A source gave a rate that moved more than 15 percent. The rate was not recorded.,Bir kaynak yüzde 15'ten çok değişen bir kur verdi. Kur kaydedilmedi.,press_tr
+No Turkish lira rate is recorded yet.,Henüz kayıtlı bir Türk lirası kuru yok.,press_tr
+The Turkish lira rate is older than 3 days. Rate date: {0}.,Türk lirası kuru 3 günden eski. Kur tarihi: {0}.,press_tr
+Daily US dollar to Turkish lira rate.,Günlük dolar ve Türk lirası kuru.,PTR Exchange Rate
+Rate Date,Kur Tarihi,PTR Exchange Rate
+Date the source published the rate.,Kaynağın kuru yayımladığı tarih.,PTR Exchange Rate
+Source,Kaynak,PTR Exchange Rate
+TCMB is the main source. ECB is used when TCMB fails.,Ana kaynak TCMB'dir. TCMB yanıt vermezse ECB kullanılır.,PTR Exchange Rate
+Rate,Kur,PTR Exchange Rate
+Turkish lira for one US dollar.,Bir dolar karşılığı Türk lirası.,PTR Exchange Rate
+You cannot change the invoice exchange rate.,Faturanın kurunu değiştiremezsiniz.,press_tr
+Invoice has no Turkish lira rate,Faturada Türk lirası kuru yok,press_tr
+Invoice e-mail was not sent,Fatura e-postası gönderilmedi,press_tr
+Turkish Lira Rate,Türk Lirası Kuru,press_tr
+US dollar selling rate on the invoice day.,Fatura günündeki dolar satış kuru.,press_tr
+Turkish Lira Rate Date,Türk Lirası Kuru Tarihi,press_tr
+Turkish Lira Rate Source,Türk Lirası Kuru Kaynağı,press_tr
+Total in Turkish Lira,Türk Lirası Toplam,press_tr
+The {0} plan has missing limits: {1}.,{0} planının sınırları eksik: {1}.,press_tr
+Contact us to open an Enterprise plan.,Kurumsal plan için bize ulaşın.,press_tr
+Card payment is not available. Try again.,Kartla ödeme şu an yapılamıyor. Yeniden deneyin.,press_tr
+Card payment is not set up.,Kartla ödeme henüz kurulmadı.,press_tr
+The payment form is opening. Try again in a moment.,Ödeme formu açılıyor. Biraz sonra yeniden deneyin.,press_tr
+Payment received,Ödemeniz alındı,press_tr
+Something went wrong. Reload the page.,Bir sorun oldu. Sayfayı yenileyin.,press_tr
+The notification does not match a payment.,Bildirim hiçbir ödemeyle eşleşmiyor.,press_tr
+The notification is not valid.,Bildirim geçerli değil.,press_tr
+The payment amount is not valid.,Ödeme tutarı geçerli değil.,press_tr
+The payment answer does not match this payment.,Ödeme yanıtı bu ödemeyle eşleşmiyor.,press_tr
+This action was sent with different details. Reload the page and try again.,Bu işlem başka bilgilerle gönderilmiş. Sayfayı yenileyin ve yeniden deneyin.,press_tr
+We received your payment of {0} TRY. The credit is in your account.,{0} TL ödemenizi aldık. Kredi hesabınıza eklendi.,press_tr
+One card payment through iyzico. The name is the iyzico conversationId.,iyzico ile yapılan bir kart ödemesi. Kaydın adı iyzico conversationId değeridir.,PTR Iyzico Payment Record
+Team,Takım,PTR Iyzico Payment Record
+Team that pays.,Ödemeyi yapan takım.,PTR Iyzico Payment Record
+Idempotency Key,İş Anahtarı,PTR Iyzico Payment Record
+Idempotency-Key of the checkout request. Unique together with the team.,Ödeme isteğinin iş anahtarı. Takımla birlikte tekildir.,PTR Iyzico Payment Record
+Amount,Tutar,PTR Iyzico Payment Record
+Amount requested at checkout.,Ödeme sırasında istenen tutar.,PTR Iyzico Payment Record
+Currency,Para Birimi,PTR Iyzico Payment Record
+Currency of the payment. Only TRY is used.,Ödemenin para birimi. Yalnız TRY kullanılır.,PTR Iyzico Payment Record
+Status,Durum,PTR Iyzico Payment Record
+Pending until iyzico's own answer says SUCCESS. Review means the paid amount did not match.,"iyzico'nun kendi yanıtı SUCCESS diyene kadar Pending kalır. Review, ödenen tutarın tutmadığını gösterir.",PTR Iyzico Payment Record
+Token,Token,PTR Iyzico Payment Record
+Checkout form token from iyzico. One payment record has one token.,iyzico ödeme formunun token değeri. Bir ödeme kaydının bir token değeri olur.,PTR Iyzico Payment Record
+Payment Page URL,Ödeme Sayfası Adresi,PTR Iyzico Payment Record
+Form Claim,Form Hakkı,PTR Iyzico Payment Record
+Random value of the one request that may ask iyzico for the checkout form now.,iyzico'dan ödeme formunu şu an isteyebilen tek isteğin rastgele değeri.,PTR Iyzico Payment Record
+Form Claim Until,Form Hakkının Bitişi,PTR Iyzico Payment Record
+The form claim ends at this time. A request that died does not block the form longer.,Form hakkı bu saatte biter. Yarıda kalan bir istek formu daha uzun süre kapatmaz.,PTR Iyzico Payment Record
+iyzico payment page of this checkout form.,Bu ödeme formunun iyzico ödeme sayfası.,PTR Iyzico Payment Record
+Payment ID,Ödeme Kimliği,PTR Iyzico Payment Record
+iyzico payment identifier after a successful payment.,Başarılı ödemeden sonra iyzico'nun verdiği ödeme kimliği.,PTR Iyzico Payment Record
+Transaction Amount,İşlem Tutarı,PTR Iyzico Payment Record
+"SA-11: amount of the charge, written once.",SA-11: tahsilatın tutarı. Bir kez yazılır.,PTR Iyzico Payment Record
+Transaction Fee,İşlem Ücreti,PTR Iyzico Payment Record
+"SA-11: iyzico commission of the charge, written once.",SA-11: tahsilatın iyzico komisyonu. Bir kez yazılır.,PTR Iyzico Payment Record
+Transaction Net,Net İşlem Tutarı,PTR Iyzico Payment Record
+"SA-11: amount after the iyzico commission, written once.",SA-11: iyzico komisyonundan sonra kalan tutar. Bir kez yazılır.,PTR Iyzico Payment Record
+Exchange Rate,Döviz Kuru,PTR Iyzico Payment Record
+"SA-11: rate to TRY, written once. It is 1 for TRY.",SA-11: TRY karşılığı kur. Bir kez yazılır. TRY için 1'dir.,PTR Iyzico Payment Record
+Amount Paid,Ödenen Tutar,PTR Iyzico Payment Record
+"SA-11: amount iyzico reports as paid, written once.",SA-11: iyzico'nun ödendi dediği tutar. Bir kez yazılır.,PTR Iyzico Payment Record
+One signed iyzico notification. A repeated notification finds this record.,İmzalı bir iyzico bildirimi. Tekrar gelen bildirim bu kaydı bulur.,PTR Iyzico Webhook Log
+iyzi Reference Code,iyzi Referans Kodu,PTR Iyzico Webhook Log
+Identifier of the notification. The same notification comes with the same code.,Bildirimin kimliği. Aynı bildirim aynı kodla gelir.,PTR Iyzico Webhook Log
+Event Type,Olay Türü,PTR Iyzico Webhook Log
+iyziEventType of the notification.,Bildirimin iyziEventType değeri.,PTR Iyzico Webhook Log
+Token,Token,PTR Iyzico Webhook Log
+Checkout form token in the notification.,Bildirimdeki ödeme formu token değeri.,PTR Iyzico Webhook Log
+Conversation ID,Conversation ID,PTR Iyzico Webhook Log
+paymentConversationId in the notification. It is the payment record name.,Bildirimdeki paymentConversationId değeri. Ödeme kaydının adıdır.,PTR Iyzico Webhook Log
+Status,Durum,PTR Iyzico Webhook Log
+Status in the notification. The charge never trusts it alone.,Bildirimdeki durum. Tahsilat yalnız bu değere güvenmez.,PTR Iyzico Webhook Log
+Processed,İşlendi,PTR Iyzico Webhook Log
+Set in the same transaction as the payment transition. A processed notification is not run again.,Ödeme geçişiyle aynı veritabanı işleminde işaretlenir. İşlenmiş bildirim yeniden çalışmaz.,PTR Iyzico Webhook Log
+Receive one signed iyzico payment notification.,İmzalı bir iyzico ödeme bildirimini alır.,press_tr.openapi
+iyzico calls this endpoint without a session. A wrong or missing signature changes nothing. The same notification is processed once. A charge is made only after iyzico's own query says SUCCESS with the expected amount.,iyzico bu ucu oturum olmadan çağırır. İmza yanlışsa ya da yoksa hiçbir şey değişmez. Aynı bildirim bir kez işlenir. Tahsilat yalnız iyzico'nun kendi sorgusu beklenen tutarla SUCCESS derse yapılır.,press_tr.openapi
+"Notification processed, including a repeated notification.",Bildirim işlendi. Tekrar gelen bildirim de bu yanıtı alır.,press_tr.openapi
+The signature or the body is not valid.,İmza ya da gövde geçerli değil.,press_tr.openapi
+The notification does not match a payment.,Bildirim hiçbir ödemeyle eşleşmiyor.,press_tr.openapi
+Notification request limit reached.,Bildirim istek sınırı doldu.,press_tr.openapi
+"Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.",Kartla ödeme kurulmadı ya da iyzico ödeme sorgusu şu an yapılamıyor. iyzico bildirimi yeniden gönderir.,press_tr.openapi
+Your invoice is ready,Faturanız hazır,press_tr.email
+We could not take your payment,Ödemeniz alınamadı,press_tr.email
+Your sites have been stopped,Siteleriniz durduruldu,press_tr.email
+Your site will be archived,Siteniz arşivlenecek,press_tr.email
+Your trial has ended,Deneme süreniz bitti,press_tr.email
+Update your card details,Kart bilginizi güncelleyin,press_tr.email
+You have been invited to a team,Takıma davet edildiniz,press_tr.email
+You get this e-mail because you have a corecore account.,Bu e-postayı corecore hesabınız olduğu için alıyorsunuz.,press_tr.email
+Invoice number,Fatura numarası,press_tr.email
+Amount,Tutar,press_tr.email
+Open billing,Faturalara git,press_tr.email
+Card ending in,Kartın son dört hanesi,press_tr.email
+These sites may be stopped if the payment is not made:,Ödeme yapılmazsa şu siteler durdurulabilir:,press_tr.email
+Pay now,Şimdi öde,press_tr.email
+Update payment details,Ödeme bilgilerini güncelle,press_tr.email
+We stopped these sites because a payment is overdue:,Ödemenin süresi geçtiği için şu siteleri durdurduk:,press_tr.email
+Pay the open invoice to start the sites again.,Siteleri yeniden açmak için açık faturayı ödeyin.,press_tr.email
+Site,Site,press_tr.email
+Days left before archiving,Arşivlemeye kalan gün,press_tr.email
+Start the site again before this date to keep it.,Siteyi korumak için siteyi bu süre bitmeden yeniden açın.,press_tr.email
+We could not charge your card.,Kartınızdan ödeme alamadık.,press_tr.email
+Invited by,Davet eden,press_tr.email
+Accept the invitation,Daveti kabul et,press_tr.email
+Turkey already has a different localization app.,Türkiye için başka bir yerelleştirme uygulaması var.,press_tr
+Apply the managed panel settings.,Yönetilen panel ayarlarını uygulayın.,press_tr.openapi
+A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,Sistem Yöneticisi hazır ayarları ve varsa özel ayarları uygular. Sunucu özel dosyayı yalnız site ayarındaki panel_settings_path yolundan okur. İşlem istek değeri almaz.,press_tr.openapi
+Whether any managed settings changed.,Yönetilen ayarlardan birinin değişip değişmediğini gösterir.,press_tr.openapi
+The caller does not have permission to apply panel settings.,Bu kişinin panel ayarlarını uygulama izni yok.,press_tr.openapi

@@ -1,12 +1,12 @@
 """The Jenkins handoff note names the environment approver by role, never by person.
 
 Decision of 26 November 2026: one person approves every change on a remote server. The repository
-does not hold that person's name. The note backend/docs/handoff/jenkins-credentials.md calls the
+does not hold that person's name. The note docs/handoff/jenkins-credentials.md calls the
 person "ortam onaylayıcısı", asks for that approval before steps that reach a remote server, does
 not use the older wording "ortamın sorumlusundan" and does not list the server fee as an open item:
 the fee is approved.
 
-Person names are checked with the release residue scanner (backend/dev/tests/test_release_residue.py),
+Person names are checked with the release residue scanner (dev/tests/test_release_residue.py),
 so the list of names stays in one place and only as digests.
 """
 
@@ -70,6 +70,45 @@ class EnvironmentApprover(unittest.TestCase):
         self.assertTrue(steps, "the note has no numbered step for rc or prod")
         for step in steps:
             self.assertIn(APPROVAL, step)
+
+
+class JenkinsJobSources(unittest.TestCase):
+    def test_each_jenkinsfile_has_a_source_row(self):
+        jenkinsfiles = sorted(DEPLOY.glob("jenkins/*Jenkinsfile"))
+        self.assertTrue(jenkinsfiles, "no Jenkinsfiles found under deploy/jenkins")
+        rows = re.findall(
+            r"^\| +`([^`]+)` +\| +`atonota/corecore` +\| +`([^`]+)` +\| *$",
+            NOTE.read_text(encoding="utf-8"),
+            re.MULTILINE,
+        )
+        self.assertSetEqual(
+            {path for _, path in rows},
+            {path.relative_to(BACKEND).as_posix() for path in jenkinsfiles},
+        )
+        for folder in ("atonota-delivery", "atonota-release"):
+            with self.subTest(folder=folder):
+                self.assertIn(
+                    (f"{folder}/atonota-promote", "deploy/jenkins/promote.Jenkinsfile"),
+                    rows,
+                )
+        self.assertEqual(len({job for job, _ in rows}), len(rows), "duplicate Jenkins job")
+        self.assertCountEqual(
+            rows,
+            [
+                ("atonota-delivery/atonota-backend", "deploy/jenkins/backend.Jenkinsfile"),
+                ("atonota-delivery/atonota-promote", "deploy/jenkins/promote.Jenkinsfile"),
+                ("atonota-release/atonota-promote", "deploy/jenkins/promote.Jenkinsfile"),
+                ("atonota-delivery/atonota-web", "deploy/jenkins/web.Jenkinsfile"),
+            ],
+        )
+
+    def test_note_does_not_point_to_frappesetup(self):
+        self.assertNotRegex(NOTE.read_text(encoding="utf-8"), r"(?i)\bfrappesetup\b")
+
+    def test_jenkinsfiles_do_not_point_to_frappesetup(self):
+        for path in sorted(DEPLOY.glob("jenkins/*Jenkinsfile")):
+            with self.subTest(path=path.name):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?i)\bfrappesetup\b")
 
 
 class ChecksFire(unittest.TestCase):
