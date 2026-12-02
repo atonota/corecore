@@ -8,3 +8,7 @@ PROJECT-RECORD.md  # Proje kaydı. Eski kararlar o günkü adla kalır.
 docs/standards/KARARLAR.md  # Karar kaydı. Eski kararlar o günkü adla kalır.
 docs/decisions/  # Mimari karar kayıtları.
 docs/handoff/  # Devir belgeleri.
+AGENTS.md  # Documents the sign-in theme. A separate test checks for the legacy name.
+README.md  # Documents product names and addresses. A separate test checks for the legacy brand.
+CLAUDE.md  # Mirrors AGENTS.md. The branch flow tests check that both guides match.
+docs/dagitim/dns-taslagi.md  # DNS record draft. The domain owner enters the names as written. test_dns_draft.py compares the identity names with the setting.

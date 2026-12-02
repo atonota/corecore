@@ -28,9 +28,10 @@ class BrandDeployment(unittest.TestCase):
         self.brand_file = self.source.parent / "brand.env"
         self.write_brand("Example Login", "example.test")
 
-    def write_brand(self, product, domain):
+    def write_brand(self, product, domain, identity="example-id.test"):
         self.brand_file.write_text(
-            f"PRODUCT_NAME={product}\nBRAND_DOMAIN={domain}\n", encoding="utf-8"
+            f"PRODUCT_NAME={product}\nBRAND_DOMAIN={domain}\nIDENTITY_DOMAIN={identity}\n",
+            encoding="utf-8",
         )
 
     def pack(self, name):
@@ -57,18 +58,21 @@ class BrandDeployment(unittest.TestCase):
 
     def test_brand_changes_every_environment_in_new_release_only(self):
         first = self.pack("first")
-        self.write_brand("Second Login", "second.test")
+        self.write_brand("Second Login", "second.test", "second-id.test")
         second = self.pack("second")
-        for packed, domain, product in (
-            (first, "example.test", "Example Login"),
-            (second, "second.test", "Second Login"),
+        for packed, domain, identity, product in (
+            (first, "example.test", "example-id.test", "Example Login"),
+            (second, "second.test", "second-id.test", "Second Login"),
         ):
             for env in ("alpha", "beta", "rc", "prod"):
                 with self.subTest(release=packed.parent.name, env=env):
                     actual = self.read_host(packed, env)
                     base = domain if env == "prod" else f"{env}.{domain}"
+                    id_base = identity if env == "prod" else f"{env}.{identity}"
                     self.assertEqual(actual["ATONOTA_BASE_HOST"], base)
-                    self.assertEqual(actual["ATONOTA_ID_HOST"], f"api.login.{base}")
+                    self.assertEqual(actual["ATONOTA_ID_BASE_HOST"], id_base)
+                    self.assertEqual(actual["ATONOTA_ID_HOST"], f"login.{id_base}")
+                    self.assertEqual(actual["ATONOTA_ID_API_HOST"], f"api.{id_base}")
                     self.assertEqual(actual["ATONOTA_PRESS_HOST"], f"press.{base}")
                     self.assertEqual(actual["ATONOTA_TENANT_ZONE"], f"app.{base}")
                     self.assertEqual(actual["ATONOTA_TENANT_SITES"], f"demo.app.{base}")
@@ -136,15 +140,29 @@ class BrandDeployment(unittest.TestCase):
 
     def test_reader_rejects_incomplete_ambiguous_or_unsafe_settings(self):
         load_brand = importlib.import_module("brand").load_brand
+        ok = "PRODUCT_NAME=Example\nBRAND_DOMAIN=x.test\n"
         for content in (
             "PRODUCT_NAME=Example\n",
-            "PRODUCT_NAME=Example\nBRAND_DOMAIN=x.test\nEXTRA=x\n",
-            "PRODUCT_NAME=Example\nPRODUCT_NAME=Other\nBRAND_DOMAIN=x.test\n",
-            "PRODUCT_NAME=\nBRAND_DOMAIN=x.test\n",
-            "PRODUCT_NAME=Example\nBRAND_DOMAIN=https://x.test/path\n",
-            "PRODUCT_NAME=Example\nBRAND_DOMAIN=$(touch x)\n",
-            "PRODUCT_NAME=Example\nBRAND_DOMAIN=-bad.test\n",
-            "PRODUCT_NAME=Example\nBRAND_DOMAIN=x..test\n",
+            "PRODUCT_NAME=Example\nIDENTITY_DOMAIN=id.test\n",
+            ok,
+            ok + "IDENTITY_DOMAIN=id.test\nEXTRA=x\n",
+            "PRODUCT_NAME=Example\nPRODUCT_NAME=Other\nBRAND_DOMAIN=x.test\nIDENTITY_DOMAIN=id.test\n",
+            "PRODUCT_NAME=\nBRAND_DOMAIN=x.test\nIDENTITY_DOMAIN=id.test\n",
+            "PRODUCT_NAME=Example\nBRAND_DOMAIN=https://x.test/path\nIDENTITY_DOMAIN=id.test\n",
+            "PRODUCT_NAME=Example\nBRAND_DOMAIN=$(touch x)\nIDENTITY_DOMAIN=id.test\n",
+            "PRODUCT_NAME=Example\nBRAND_DOMAIN=-bad.test\nIDENTITY_DOMAIN=id.test\n",
+            "PRODUCT_NAME=Example\nBRAND_DOMAIN=x..test\nIDENTITY_DOMAIN=id.test\n",
+            # IDENTITY_DOMAIN passes the same root DNS name check as BRAND_DOMAIN (AJA-4396).
+            ok + "IDENTITY_DOMAIN=\n",
+            ok + "IDENTITY_DOMAIN=https://id.test\n",
+            ok + "IDENTITY_DOMAIN=id.test:8443\n",
+            ok + "IDENTITY_DOMAIN=id.test/path\n",
+            ok + "IDENTITY_DOMAIN=localhost\n",
+            ok + "IDENTITY_DOMAIN=-bad.test\n",
+            ok + "IDENTITY_DOMAIN=$(touch x)\n",
+            # A name under BRAND_DOMAIN collides with the environment names, e.g. alpha.<BRAND_DOMAIN>.
+            ok + "IDENTITY_DOMAIN=alpha.x.test\n",
+            ok + "IDENTITY_DOMAIN=login.X.TEST\n",
         ):
             with self.subTest(content=content):
                 self.brand_file.write_text(content)
@@ -155,8 +173,34 @@ class BrandDeployment(unittest.TestCase):
         self.write_brand("Örnek Giriş", "example.test")
         self.assertEqual(
             importlib.import_module("brand").load_brand(self.brand_file),
-            {"PRODUCT_NAME": "Örnek Giriş", "BRAND_DOMAIN": "example.test"},
+            {
+                "PRODUCT_NAME": "Örnek Giriş",
+                "BRAND_DOMAIN": "example.test",
+                "IDENTITY_DOMAIN": "example-id.test",
+            },
         )
+
+    def test_identity_domain_may_equal_the_brand_domain(self):
+        # AJA-4396, section 3.7: the same name is allowed, a name under BRAND_DOMAIN is not.
+        self.write_brand("Example Login", "example.test", "example.test")
+        values = importlib.import_module("brand").load_brand(self.brand_file)
+        self.assertEqual(values["IDENTITY_DOMAIN"], "example.test")
+        self.write_brand("Example Login", "example.test", "notexample.test")
+        values = importlib.import_module("brand").load_brand(self.brand_file)
+        self.assertEqual(values["IDENTITY_DOMAIN"], "notexample.test")
+
+    def test_checkout_brand_file_names_the_identity_domain(self):
+        # The value lives only in brand.env; the test reads it and never writes it (AJA-1053).
+        values = importlib.import_module("brand").load_brand()
+        self.assertEqual(set(values), {"PRODUCT_NAME", "BRAND_DOMAIN", "IDENTITY_DOMAIN"})
+
+    def test_missing_identity_domain_stops_before_release_output(self):
+        self.brand_file.write_text(
+            "PRODUCT_NAME=Example Login\nBRAND_DOMAIN=example.test\n", encoding="utf-8"
+        )
+        with self.assertRaises(ValueError):
+            self.pack("no-identity")
+        self.assertFalse((self.root / "no-identity" / "deploy").exists())
 
     def test_missing_brand_stops_before_release_output(self):
         self.brand_file.unlink()
@@ -254,7 +298,7 @@ class BrandDeployment(unittest.TestCase):
 
     def test_health_uses_running_release_hosts_after_checkout_brand_changes(self):
         packed = self.pack("health")
-        self.write_brand("Second Login", "second.test")
+        self.write_brand("Second Login", "second.test", "second-id.test")
         fake = self.root / "fake-bin"
         fake.mkdir()
         script = """#!/usr/bin/env python3
@@ -267,8 +311,8 @@ elif name == "scp" and sys.argv[-2].endswith("/host.env"):
 elif name == "curl":
     url=sys.argv[-1]
     with open(os.environ["FAKE_URL_LOG"],"a") as log: log.write(url+"\\n")
-    if "openid-configuration" in url: print(json.dumps({"issuer":url.split("/.well-known")[0]},separators=(",",":")))
-    elif url.endswith("/admin/"): print("404")
+    if "openid-configuration" in url: print(json.dumps({"issuer":os.environ.get("FAKE_ISSUER") or url.split("/.well-known")[0]},separators=(",",":")))
+    elif url.endswith("/admin/") or "://api." in url: print("404")
     elif url.endswith("/panel"): print("302 /login")
     else: print('{"message":"pong"}')
 """
@@ -315,8 +359,39 @@ elif name == "curl":
                 urls = log.read_text().splitlines()
                 self.assertTrue(urls)
                 self.assertTrue(
-                    all(".alpha.example.test/" in url for url in urls), urls
+                    all(
+                        ".alpha.example.test/" in url
+                        or ".alpha.example-id.test/" in url
+                        for url in urls
+                    ),
+                    urls,
                 )
+                if kind == "backend":
+                    # The issuer of the discovery document is the login host (AJA-4396).
+                    self.assertIn(
+                        "https://login.alpha.example-id.test/realms/platform/.well-known/openid-configuration",
+                        urls,
+                    )
+                    self.assertIn("https://api.alpha.example-id.test/", urls)
+                    self.assertIn(
+                        "pass https://login.alpha.example-id.test/realms/platform/.well-known/openid-configuration",
+                        result.stdout,
+                    )
+                    self.assertIn("pass identity gateway closed", result.stdout)
+                    wrong = subprocess.run(
+                        [str(self.source / "bin/health"), "alpha", str(folder)],
+                        env={
+                            **os.environ,
+                            "PATH": f"{fake}:{os.environ['PATH']}",
+                            "FAKE_RELEASE_ID": manifest["release_id"],
+                            "FAKE_URL_LOG": str(log),
+                            "FAKE_HOST_ENV": str(packed / "environments/alpha.env"),
+                            "FAKE_ISSUER": "https://login.alpha.example.test/realms/platform",
+                        },
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertNotEqual(wrong.returncode, 0, wrong.stdout)
 
 
 if __name__ == "__main__":

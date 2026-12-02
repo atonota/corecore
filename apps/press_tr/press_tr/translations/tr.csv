@@ -176,6 +176,7 @@ Rate,Kur,PTR Exchange Rate
 Turkish lira for one US dollar.,Bir dolar karşılığı Türk lirası.,PTR Exchange Rate
 You cannot change the invoice exchange rate.,Faturanın kurunu değiştiremezsiniz.,press_tr
 Invoice has no Turkish lira rate,Faturada Türk lirası kuru yok,press_tr
+Invoice e-mail was not sent,Fatura e-postası gönderilmedi,press_tr
 Turkish Lira Rate,Türk Lirası Kuru,press_tr
 US dollar selling rate on the invoice day.,Fatura günündeki dolar satış kuru.,press_tr
 Turkish Lira Rate Date,Türk Lirası Kuru Tarihi,press_tr
@@ -245,3 +246,31 @@ The signature or the body is not valid.,İmza ya da gövde geçerli değil.,pres
 The notification does not match a payment.,Bildirim hiçbir ödemeyle eşleşmiyor.,press_tr.openapi
 Notification request limit reached.,Bildirim istek sınırı doldu.,press_tr.openapi
 "Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.",Kartla ödeme kurulmadı ya da iyzico ödeme sorgusu şu an yapılamıyor. iyzico bildirimi yeniden gönderir.,press_tr.openapi
+Your invoice is ready,Faturanız hazır,press_tr.email
+We could not take your payment,Ödemeniz alınamadı,press_tr.email
+Your sites have been stopped,Siteleriniz durduruldu,press_tr.email
+Your site will be archived,Siteniz arşivlenecek,press_tr.email
+Your trial has ended,Deneme süreniz bitti,press_tr.email
+Update your card details,Kart bilginizi güncelleyin,press_tr.email
+You have been invited to a team,Takıma davet edildiniz,press_tr.email
+You get this e-mail because you have a corecore account.,Bu e-postayı corecore hesabınız olduğu için alıyorsunuz.,press_tr.email
+Invoice number,Fatura numarası,press_tr.email
+Amount,Tutar,press_tr.email
+Open billing,Faturalara git,press_tr.email
+Card ending in,Kartın son dört hanesi,press_tr.email
+These sites may be stopped if the payment is not made:,Ödeme yapılmazsa şu siteler durdurulabilir:,press_tr.email
+Pay now,Şimdi öde,press_tr.email
+Update payment details,Ödeme bilgilerini güncelle,press_tr.email
+We stopped these sites because a payment is overdue:,Ödemenin süresi geçtiği için şu siteleri durdurduk:,press_tr.email
+Pay the open invoice to start the sites again.,Siteleri yeniden açmak için açık faturayı ödeyin.,press_tr.email
+Site,Site,press_tr.email
+Days left before archiving,Arşivlemeye kalan gün,press_tr.email
+Start the site again before this date to keep it.,Siteyi korumak için siteyi bu süre bitmeden yeniden açın.,press_tr.email
+We could not charge your card.,Kartınızdan ödeme alamadık.,press_tr.email
+Invited by,Davet eden,press_tr.email
+Accept the invitation,Daveti kabul et,press_tr.email
+Turkey already has a different localization app.,Türkiye için başka bir yerelleştirme uygulaması var.,press_tr
+Apply the managed panel settings.,Yönetilen panel ayarlarını uygulayın.,press_tr.openapi
+A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,Sistem Yöneticisi hazır ayarları ve varsa özel ayarları uygular. Sunucu özel dosyayı yalnız site ayarındaki panel_settings_path yolundan okur. İşlem istek değeri almaz.,press_tr.openapi
+Whether any managed settings changed.,Yönetilen ayarlardan birinin değişip değişmediğini gösterir.,press_tr.openapi
+The caller does not have permission to apply panel settings.,Bu kişinin panel ayarlarını uygulama izni yok.,press_tr.openapi

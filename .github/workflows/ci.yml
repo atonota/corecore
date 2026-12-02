@@ -1,4 +1,4 @@
-# Backend CI: runs the eight backend gates on every pull request and on every push to main.
+# Backend CI: runs the nine backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
@@ -8,7 +8,9 @@
 #   5. naming             dev/naming/tests and check_names.py against the reviewed baseline
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
-#   8. contract           press-ai check-contract and the OpenAPI tests that need no Frappe bench
+#   8. contract           press-ai check-contract, the OpenAPI tests and the customization schema tests
+#                         that need no Frappe bench
+#   9. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
 #
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
@@ -206,6 +208,14 @@ jobs:
           python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py
           python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py
           python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py
+      # The Press bench suite does not run in GitHub CI. This file needs only the standard library,
+      # so a missing Turkish text fails here (AJA-5921).
+      - name: Press translation contract
+        run: python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py
+      # dev-tests runs this file too, but its log does not name skipped tests. Verbose output here
+      # shows each schema test as "ok" after the validators above are installed (AJA-5299).
+      - name: Customization contract schema tests
+        run: python3.14 -B -m unittest discover -s dev/tests -p test_customization_contract.py -v
       - name: press-ai contract check
         run: |
           if [ ! -f tools/press-ai/server.py ]; then
@@ -213,6 +223,56 @@ jobs:
           else
             python3.14 -I tools/press-ai/server.py check-contract
           fi
+
+  # The login theme runs in its own Keycloak test image (identity/keycloak/themes/identity/test).
+  # Chromium and WebKit only. Firefox is not tested (permanent project rule).
+  theme-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # theme-dev.sh picks a Colima context by default. The runner has only the default Docker context.
+      DOCKER_CONTEXT: default
+    defaults:
+      run:
+        working-directory: identity/keycloak/themes/identity/test
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install theme test packages
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium webkit
+      - name: Start theme test environment
+        run: |
+          bin/theme-dev.sh build
+          bin/theme-dev.sh up
+      - name: Theme tests
+        env:
+          PLAYWRIGHT_HTML_REPORT: playwright-report-tests
+        run: npx --no-install playwright test layout accessibility focus --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366
+      - name: Theme screenshots
+        env:
+          VISUAL: '1'
+          PLAYWRIGHT_HTML_REPORT: playwright-report-screenshots
+        run: npx --no-install playwright test visual --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366 --output=test-results-visual
+      - name: Upload theme report and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: theme-tests
+          path: |
+            identity/keycloak/themes/identity/test/playwright-report-tests/
+            identity/keycloak/themes/identity/test/playwright-report-screenshots/
+            identity/keycloak/themes/identity/test/reference/*-320/
+            identity/keycloak/themes/identity/test/reference/*-1366/
+          retention-days: 14
+      - name: Stop theme test environment
+        if: always()
+        run: bin/theme-dev.sh down
 
   build-and-test:
     name: build-and-test
@@ -226,6 +286,7 @@ jobs:
       - deploy-tests
       - press-ai
       - contract
+      - theme-tests
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
