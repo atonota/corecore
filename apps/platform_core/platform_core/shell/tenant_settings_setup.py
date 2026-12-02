@@ -1,4 +1,4 @@
-"""Seed initial single rows and Tenant Admin permissions for Tenant Settings and Tenant Branding.
+"""Seed initial single rows and Tenant Admin permissions for PLT Tenant Settings and PLT Tenant Branding.
 
 Frappe's REST PUT optimistic concurrency check requires a `modified` timestamp.
 Seeding missing single rows ensures a freshly installed site returns a `modified`
@@ -15,7 +15,7 @@ import frappe
 from frappe.core.doctype.custom_docperm.custom_docperm import update_custom_docperm
 from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
 
-from platform_core.shell.doctype.tenant_settings.tenant_settings import (
+from platform_core.shell.doctype.plt_tenant_settings.plt_tenant_settings import (
 	DEFAULT_SESSION_EXPIRY,
 	SYNCED_FIELDS,
 	parse_session_expiry_minutes,
@@ -23,7 +23,7 @@ from platform_core.shell.doctype.tenant_settings.tenant_settings import (
 )
 
 TENANT_ADMIN_ROLE = "Tenant Admin"
-TENANT_SETTING_DOCTYPES = ("Tenant Settings", "Tenant Branding")
+TENANT_SETTING_DOCTYPES = ("PLT Tenant Settings", "PLT Tenant Branding")
 
 DEFAULT_SETTINGS = {
 	"language": "tr",
@@ -40,9 +40,9 @@ DEFAULT_BRANDING = {
 }
 
 
-def _clamped_session_expiry(value: object) -> str:
-	if isinstance(value, str) and parse_session_expiry_minutes(value) is not None:
-		return value
+def _clamped_session_expiry(saved_expiry: object) -> str:
+	if isinstance(saved_expiry, str) and parse_session_expiry_minutes(saved_expiry) is not None:
+		return saved_expiry
 	return DEFAULT_SESSION_EXPIRY
 
 
@@ -88,8 +88,8 @@ def _ensure_tenant_admin_permissions() -> None:
 def ensure() -> None:
 	"""Seed missing single records, clamp O-25 expiry and ensure Tenant Admin permissions."""
 	_ensure_tenant_admin_permissions()
-	if frappe.db.exists("DocType", "Tenant Settings"):
-		existing = frappe.db.get_singles_dict("Tenant Settings")
+	if frappe.db.exists("DocType", "PLT Tenant Settings"):
+		existing = frappe.db.get_singles_dict("PLT Tenant Settings")
 		system_values = frappe.db.get_singles_dict("System Settings")
 		if not existing:
 			email_domain, email_account = read_only_email_values()
@@ -97,7 +97,7 @@ def ensure() -> None:
 			values["session_expiry"] = _clamped_session_expiry(values["session_expiry"])
 			values["email_domain"] = email_domain
 			values["email_account"] = email_account
-			frappe.db.set_single_value("Tenant Settings", values)
+			frappe.db.set_single_value("PLT Tenant Settings", values)
 		else:
 			updates = {}
 			for field in SYNCED_FIELDS:
@@ -108,7 +108,7 @@ def ensure() -> None:
 				elif not existing.get(field):
 					updates[field] = system_values.get(field) or DEFAULT_SETTINGS[field]
 			if updates:
-				frappe.db.set_single_value("Tenant Settings", updates)
+				frappe.db.set_single_value("PLT Tenant Settings", updates)
 
-	if frappe.db.exists("DocType", "Tenant Branding") and not frappe.db.get_singles_dict("Tenant Branding"):
-		frappe.db.set_single_value("Tenant Branding", DEFAULT_BRANDING)
+	if frappe.db.exists("DocType", "PLT Tenant Branding") and not frappe.db.get_singles_dict("PLT Tenant Branding"):
+		frappe.db.set_single_value("PLT Tenant Branding", DEFAULT_BRANDING)

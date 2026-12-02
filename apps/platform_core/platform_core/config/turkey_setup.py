@@ -16,7 +16,7 @@ SYSTEM_SETTINGS = {
 	# Product decision, 24 November 2026: half values round up. Change it here only.
 	"rounding_method": "Commercial Rounding",
 }
-# Fields a Tenant Admin may customize through Tenant Settings (G-97).
+# Fields a Tenant Admin may customize through PLT Tenant Settings (G-97).
 # Migrations keep saved tenant choices instead of resetting them back to defaults.
 TENANT_MANAGED_FIELDS = frozenset({"language", "time_zone", "date_format", "time_format", "number_format"})
 # Decision 44 (AJA-3656): the site keeps its own language (en-GB for a new site), so this
@@ -27,14 +27,16 @@ TENANT_MANAGED_FIELDS = frozenset({"language", "time_zone", "date_format", "time
 def apply(_wizard_args=None) -> None:
 	"""Apply defaults after the wizard and fill missing defaults after migrations."""
 	preserved = _preserved_tenant_fields() if _wizard_args is None else frozenset()
-	target_settings = {key: value for key, value in SYSTEM_SETTINGS.items() if key not in preserved}
+	target_settings = {
+		key: default_value for key, default_value in SYSTEM_SETTINGS.items() if key not in preserved
+	}
 
 	if _update_settings("System Settings", target_settings | _brand_settings()):
 		clear_system_settings_cache()
 
-	for key, value in target_settings.items():
-		if frappe.db.get_default(key) != value:
-			frappe.db.set_default(key, value)
+	for key, default_value in target_settings.items():
+		if frappe.db.get_default(key) != default_value:
+			frappe.db.set_default(key, default_value)
 
 	if "erpnext" in frappe.get_installed_apps():
 		currency = SYSTEM_SETTINGS["currency"]
@@ -46,10 +48,10 @@ def apply(_wizard_args=None) -> None:
 
 
 def _preserved_tenant_fields() -> frozenset[str]:
-	"""Return tenant-managed fields already saved in Tenant Settings so migrate preserves them."""
-	if not frappe.db.exists("DocType", "Tenant Settings"):
+	"""Return tenant-managed fields already saved in PLT Tenant Settings so migrate preserves them."""
+	if not frappe.db.exists("DocType", "PLT Tenant Settings"):
 		return frozenset()
-	saved = frappe.db.get_singles_dict("Tenant Settings")
+	saved = frappe.db.get_singles_dict("PLT Tenant Settings")
 	if not saved:
 		return frozenset()
 	return frozenset(field for field in TENANT_MANAGED_FIELDS if saved.get(field))
@@ -63,7 +65,9 @@ def _brand_settings() -> dict[str, str]:
 
 def _update_settings(doctype: str, defaults: dict[str, str]) -> bool:
 	settings = frappe.get_single(doctype)
-	changes = {field: value for field, value in defaults.items() if settings.get(field) != value}
+	changes = {
+		field: field_value for field, field_value in defaults.items() if settings.get(field) != field_value
+	}
 	if not changes:
 		return False
 

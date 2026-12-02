@@ -1,4 +1,4 @@
-"""G-97 part 1 (AJA-2551): Tenant Settings single DocType controller.
+"""G-97 part 1 (AJA-2551): PLT Tenant Settings single DocType controller.
 
 Exposes only the allow-listed regional, format and session fields from System Settings
 to the Tenant Admin role, plus read-only outgoing mail domain and account identifiers.
@@ -93,11 +93,11 @@ def read_only_email_values() -> tuple[str, str]:
 	return str(email_domain), str(email_account)
 
 
-def parse_session_expiry_minutes(value: object) -> int | None:
+def parse_session_expiry_minutes(raw_expiry: object) -> int | None:
 	"""Return total minutes for a valid ASCII hh:mm duration within the O-25 ceiling, else None."""
-	if not isinstance(value, str) or not SESSION_EXPIRY_PATTERN.fullmatch(value):
+	if not isinstance(raw_expiry, str) or not SESSION_EXPIRY_PATTERN.fullmatch(raw_expiry):
 		return None
-	hours_str, minutes_str = value.split(":")
+	hours_str, minutes_str = raw_expiry.split(":")
 	hours, minutes = int(hours_str), int(minutes_str)
 	total_minutes = hours * 60 + minutes
 	if minutes >= 60 or total_minutes < 1 or total_minutes > MAX_SESSION_EXPIRY_MINUTES:
@@ -105,29 +105,29 @@ def parse_session_expiry_minutes(value: object) -> int | None:
 	return total_minutes
 
 
-def validate_session_expiry(value: object) -> None:
-	if not isinstance(value, str) or not SESSION_EXPIRY_PATTERN.fullmatch(value):
+def validate_session_expiry(raw_expiry: object) -> None:
+	if not isinstance(raw_expiry, str) or not SESSION_EXPIRY_PATTERN.fullmatch(raw_expiry):
 		frappe.throw(
 			_("Session Expiry must use hours:minutes format such as 00:30."),
 			frappe.ValidationError,
 		)
-	if parse_session_expiry_minutes(value) is None:
+	if parse_session_expiry_minutes(raw_expiry) is None:
 		frappe.throw(
 			_("Session Expiry must be between 00:01 and 01:00."),
 			frappe.ValidationError,
 		)
 
 
-def validate_time_zone(value: object) -> None:
-	if not isinstance(value, str) or value not in ALLOWED_TIME_ZONES:
+def validate_time_zone(time_zone_name: object) -> None:
+	if not isinstance(time_zone_name, str) or time_zone_name not in ALLOWED_TIME_ZONES:
 		frappe.throw(_("Select a supported time zone."), frappe.ValidationError)
 	try:
-		ZoneInfo(value)
+		ZoneInfo(time_zone_name)
 	except (ValueError, KeyError, OSError):
 		frappe.throw(_("Select a supported time zone."), frappe.ValidationError)
 
 
-class TenantSettings(Document):
+class PLTTenantSettings(Document):
 	def load_from_db(self):
 		super().load_from_db()
 		system_values = frappe.db.get_singles_dict("System Settings")
@@ -175,8 +175,8 @@ class TenantSettings(Document):
 		changes = {field: self.get(field) for field in SYNCED_FIELDS}
 		# Only the six allow-listed fields sync to System Settings; security settings stay untouched.
 		frappe.db.set_single_value("System Settings", changes)
-		for field, value in changes.items():
-			frappe.db.set_default(field, value)
+		for field, field_value in changes.items():
+			frappe.db.set_default(field, field_value)
 		if self.language:
 			set_default_language(self.language)
 		clear_system_settings_cache()

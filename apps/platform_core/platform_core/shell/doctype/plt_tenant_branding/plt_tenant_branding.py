@@ -1,4 +1,4 @@
-"""G-97 part 1 (AJA-2551): Tenant Branding single DocType controller.
+"""G-97 part 1 (AJA-2551): PLT Tenant Branding single DocType controller.
 
 Validates hex color tokens and public same-site raster logo paths server-side so
 CSS injection, script URLs, path traversal and private file references are rejected.
@@ -17,28 +17,28 @@ LOGO_PATH_PATTERN = re.compile(r"/files/[A-Za-z0-9._/-]+")
 ALLOWED_LOGO_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif"})
 
 
-def validate_hex_color(value: object, label: str, *, required: bool = False) -> None:
-	if value is None or value == "":
+def validate_hex_color(color: object, label: str, *, required: bool = False) -> None:
+	if color is None or color == "":
 		if required:
 			frappe.throw(
 				_("{0} must be a six-digit hex color such as #12ab34.").format(label),
 				frappe.ValidationError,
 			)
 		return
-	if not isinstance(value, str) or not HEX_COLOR_PATTERN.fullmatch(value):
+	if not isinstance(color, str) or not HEX_COLOR_PATTERN.fullmatch(color):
 		frappe.throw(
 			_("{0} must be a six-digit hex color such as #12ab34.").format(label),
 			frappe.ValidationError,
 		)
 
 
-def validate_logo_path(value: object) -> None:
-	if value is None or value == "":
+def validate_logo_path(logo_path: object) -> None:
+	if logo_path is None or logo_path == "":
 		return
-	if not isinstance(value, str) or not LOGO_PATH_PATTERN.fullmatch(value):
+	if not isinstance(logo_path, str) or not LOGO_PATH_PATTERN.fullmatch(logo_path):
 		frappe.throw(_("Logo must be a public uploaded raster image path."), frappe.ValidationError)
-	normalized = posixpath.normpath(value)
-	if normalized != value or not normalized.startswith("/files/") or ".." in value.split("/"):
+	normalized = posixpath.normpath(logo_path)
+	if normalized != logo_path or not normalized.startswith("/files/") or ".." in logo_path.split("/"):
 		frappe.throw(_("Logo must be a public uploaded raster image path."), frappe.ValidationError)
 	_root, ext = posixpath.splitext(normalized.lower())
 	if ext not in ALLOWED_LOGO_EXTENSIONS:
@@ -51,7 +51,7 @@ def validate_logo_path(value: object) -> None:
 		frappe.throw(_("Logo file does not exist on this site."), frappe.ValidationError)
 
 
-class TenantBranding(Document):
+class PLTTenantBranding(Document):
 	def validate(self):
 		validate_hex_color(self.primary_color, _("Primary Color"), required=True)
 		validate_hex_color(self.accent_color, _("Accent Color"), required=False)

@@ -79,11 +79,11 @@ BACKGROUND_METHOD_PREFIXES = (
 )
 
 
-def parse_idle_seconds(value: object) -> int | None:
+def parse_idle_seconds(raw_timeout: object) -> int | None:
 	"""Parse an ASCII hh:mm timeout within the O-25 ceiling (1..60 minutes) into seconds."""
-	if not isinstance(value, str) or not SESSION_EXPIRY_PATTERN.fullmatch(value):
+	if not isinstance(raw_timeout, str) or not SESSION_EXPIRY_PATTERN.fullmatch(raw_timeout):
 		return None
-	hours_str, minutes_str = value.split(":")
+	hours_str, minutes_str = raw_timeout.split(":")
 	hours, minutes = int(hours_str), int(minutes_str)
 	total_seconds = (hours * 60 + minutes) * 60
 	if minutes >= 60 or total_seconds < 60 or total_seconds > IDLE_SECONDS:
