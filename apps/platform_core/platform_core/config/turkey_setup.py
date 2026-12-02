@@ -2,11 +2,9 @@
 
 import frappe
 from frappe.core.doctype.system_settings.system_settings import clear_system_settings_cache
-from frappe.translate import set_default_language
 
 SYSTEM_SETTINGS = {
 	"country": "Türkiye",
-	"language": "tr",
 	"time_zone": "Europe/Istanbul",
 	"currency": "TRY",
 	"number_format": "#.###,##",
@@ -21,6 +19,8 @@ SYSTEM_SETTINGS = {
 # Fields a Tenant Admin may customize through Tenant Settings (G-97).
 # Migrations keep saved tenant choices instead of resetting them back to defaults.
 TENANT_MANAGED_FIELDS = frozenset({"language", "time_zone", "date_format", "time_format", "number_format"})
+# Decision 44 (AJA-3656): the site keeps its own language (en-GB for a new site), so this
+# hook never writes System Settings.language or the "lang" default. Users pick their own.
 # Accounts, Selling and Buying Settings keep the ERPNext defaults on purpose.
 
 
@@ -35,8 +35,6 @@ def apply(_wizard_args=None) -> None:
 	for key, value in target_settings.items():
 		if frappe.db.get_default(key) != value:
 			frappe.db.set_default(key, value)
-	if "language" not in preserved and frappe.db.get_default("lang") != SYSTEM_SETTINGS["language"]:
-		set_default_language(SYSTEM_SETTINGS["language"])
 
 	if "erpnext" in frappe.get_installed_apps():
 		currency = SYSTEM_SETTINGS["currency"]

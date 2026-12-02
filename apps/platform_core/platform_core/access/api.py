@@ -1,10 +1,10 @@
 """Public functions of the access rule engine.
 
 Other modules of `platform_core` may import this module and nothing else from the engine
-(`backend/dev/modul-sinirlari.json`). The AI layer calls `report_guard` before it runs a report.
+(`dev/modul-sinirlari.json`). The AI layer calls `report_guard` before it runs a report.
 """
 
-from platform_core.access import link_search, reports
+from platform_core.access import customization, link_search, reports, workspace_layout
 
 
 def report_guard(report_name: str, user: str | None = None) -> None:
@@ -24,3 +24,33 @@ def link_search_guard(doctype: str, query: str | None = None) -> None:
 def search_link(doctype: str, txt: str, query: str | None = None, **kwargs) -> list:
 	"""Link search for Python callers. It follows the same rule as the HTTP endpoint."""
 	return link_search.search_link(doctype, txt, query, **kwargs)
+
+
+def list_field_properties(doctype: str) -> dict:
+	"""The label and hidden records of a type (G-97). The engine checks the caller."""
+	return customization.list_field_properties(doctype)
+
+
+def set_field_property(doctype: str, fieldname: str, prop: str, property_value: object = None) -> dict:
+	"""Adds or changes the label or the hidden flag of a field. The engine checks the caller."""
+	return customization.set_field_property(doctype, fieldname, prop, property_value)
+
+
+def remove_field_property(doctype: str, fieldname: str, prop: str) -> dict:
+	"""Deletes the label or hidden record of a field. The engine checks the caller."""
+	return customization.remove_field_property(doctype, fieldname, prop)
+
+
+def list_workspaces() -> dict:
+	"""The shared workspaces with their hidden flag and order. The engine checks the caller."""
+	return workspace_layout.list_workspaces()
+
+
+def set_workspace_layout(workspace: str, hidden: object = None, sequence_id: object = None) -> dict:
+	"""Hides or shows a standard shared workspace and sets its order. The engine checks the caller."""
+	return workspace_layout.set_workspace_layout(workspace, hidden, sequence_id)
+
+
+def reset_workspace_layout(workspace: str) -> dict:
+	"""The workspace shows the values of the application again. The engine checks the caller."""
+	return workspace_layout.reset_workspace_layout(workspace)

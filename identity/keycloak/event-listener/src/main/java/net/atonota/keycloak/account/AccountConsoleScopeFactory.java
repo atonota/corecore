@@ -22,7 +22,7 @@ public final class AccountConsoleScopeFactory implements EventListenerProviderFa
         factory.register(event -> {
             if (event instanceof RealmModel.RealmPostCreateEvent created) {
                 var realm = created.getCreatedRealm();
-                if ("platform".equals(realm.getName()) && "atonota".equals(realm.getAccountTheme())) {
+                if ("platform".equals(realm.getName()) && "identity".equals(realm.getAccountTheme())) {
                     // Keycloak creates account-console before importing the realm's scopes.
                     // Attach roles once the scope exists, preserving the built-in client's role mappings.
                     var console = Objects.requireNonNull(realm.getClientByClientId("account-console"),
