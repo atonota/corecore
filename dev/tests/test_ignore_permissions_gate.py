@@ -352,6 +352,9 @@ def scan_source(source: str) -> list[tuple[int, str]]:
             else:
                 # The header runs first: a loop target, a with name or a walrus can rebind a snapshot.
                 in_block = _without_stale(saved, list(_iter_statement_exprs(stmt)))
+                # A loop turn may run after the rest of the previous turn changed a snapshot.
+                if isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
+                    in_block = _without_stale(in_block, stmt.body)
                 for field_name in ("body", "orelse", "finalbody"):
                     nested = getattr(stmt, field_name, None)
                     if isinstance(nested, list):
