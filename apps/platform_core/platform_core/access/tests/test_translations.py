@@ -58,7 +58,9 @@ def message_keys() -> set[tuple[str, str]]:
 				and node.args
 				and isinstance(node.args[0], ast.Constant)
 			):
-				context = next((ast.literal_eval(kw.value) for kw in node.keywords if kw.arg == "context"), "")
+				context = next(
+					(ast.literal_eval(kw.value) for kw in node.keywords if kw.arg == "context"), ""
+				)
 				messages.add((node.args[0].value, context))
 	return messages
 
