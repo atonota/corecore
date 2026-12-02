@@ -1,7 +1,13 @@
 """Public Python interface for the model gateway."""
 
-from platform_core.model_gateway import gateway, large_file
+from platform_core import conversation
+from platform_core.model_gateway import gateway, large_file, policy
 from platform_core.model_gateway.maintenance import purge_usage_logs as purge_usage_logs
+
+# The AI layer writes the same digest to its action log. The helper lives only in
+# `platform_core.conversation` (G-64).
+CONVERSATION_HEADER = conversation.CONVERSATION_HEADER
+session_id = conversation.session_id
 
 
 def complete(route, messages, tools=None, schema=None, limit=1024):

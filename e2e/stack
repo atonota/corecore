@@ -20,8 +20,21 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
 load_brand = runpy.run_path(str(BACKEND / "deploy/brand.py"))["load_brand"]
+
+
+def repository_root(start):
+    """Return the nearest folder with a .git entry (a directory, or a file in a worktree).
+
+    The backend is its own repository now. The old monorepo kept it in a subfolder.
+    """
+    for folder in (start, *start.parents):
+        if (folder / ".git").exists():
+            return folder
+    return start
+
+
 # Tests may move BACKEND. The trusted credential root stays this checkout.
-REPOSITORY = Path(__file__).resolve().parents[1]
+REPOSITORY = repository_root(Path(__file__).resolve().parents[1])
 CONTAINER_ID = re.compile(r"[0-9a-f]{12,64}")
 REQUIRED_SETTING = re.compile(r"\$\{([A-Z][A-Z0-9_]*):\?[^}]*\}")
 INCLUDE_FILE = re.compile(r"^\s*-\s*(?:path:\s*)?([A-Za-z0-9_.-]+\.ya?ml)\s*$")
