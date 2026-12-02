@@ -1,11 +1,11 @@
 """G-151 support lifecycle plan, monthly report and upgrade schedule."""
 
+import contextlib
 import copy
 import datetime
 import importlib.util
+import io
 import json
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -185,39 +185,55 @@ class ReportTest(unittest.TestCase):
 
 
 class CommandTest(unittest.TestCase):
+    """The command runs in this process, so the test starts no other program."""
+
+    def setUp(self):
+        self.lifecycle = load_module()
+
     def run_script(self, *args, plan=None):
         with tempfile.TemporaryDirectory() as directory:
-            command = [sys.executable, "-I", "-B", str(SCRIPT), *args]
+            argv = list(args)
             if plan is not None:
                 path = Path(directory) / "lifecycle.json"
                 path.write_text(json.dumps(plan), encoding="utf-8")
-                command += ["--data", str(path)]
-            return subprocess.run(command, capture_output=True, text=True, timeout=60, check=False)
+                argv += ["--data", str(path)]
+            printed, errors = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(errors):
+                try:
+                    code = self.lifecycle.main(argv)
+                except SystemExit as stop:
+                    code = stop.code
+            return code, printed.getvalue(), errors.getvalue()
 
     def test_repository_data_gives_a_stable_report(self):
         first = self.run_script("--as-of", "2026-12-02")
         second = self.run_script("--as-of", "2026-12-02")
-        self.assertEqual(first.returncode, 0, first.stderr)
-        self.assertEqual(first.stdout, second.stdout)
-        self.assertIn("# Aylık destek yaşam döngüsü raporu", first.stdout)
+        self.assertEqual(first[0], 0, first[2])
+        self.assertEqual(first[1], second[1])
+        self.assertIn("# Aylık destek yaşam döngüsü raporu", first[1])
 
     def test_record_without_date_stops_the_report(self):
         plan = sample()
         del plan["components"][0]["support_ends"]
-        finished = self.run_script("--as-of", "2026-12-02", plan=plan)
-        self.assertEqual(finished.returncode, 1)
-        self.assertEqual(finished.stdout, "")
-        self.assertIn("support_ends", finished.stderr)
+        code, printed, errors = self.run_script("--as-of", "2026-12-02", plan=plan)
+        self.assertEqual(code, 1)
+        self.assertEqual(printed, "")
+        self.assertIn("support_ends", errors)
+
+    def test_unreadable_file_stops_the_report(self):
+        code, printed, _ = self.run_script("--as-of", "2026-12-02", plan="not an object")
+        self.assertEqual((code, printed), (1, ""))
 
     def test_bad_as_of_date_is_refused(self):
-        finished = self.run_script("--as-of", "02.12.2026", plan=sample())
-        self.assertEqual(finished.returncode, 2)
+        code, _, _ = self.run_script("--as-of", "02.12.2026", plan=sample())
+        self.assertEqual(code, 2)
 
     def test_output_file_is_written_once_asked(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "report.md"
-            finished = self.run_script("--as-of", "2026-12-02", "--out", str(out), plan=sample())
-            self.assertEqual(finished.returncode, 0, finished.stderr)
+            code, printed, errors = self.run_script("--as-of", "2026-12-02", "--out", str(out), plan=sample())
+            self.assertEqual(code, 0, errors)
+            self.assertEqual(printed, "")
             self.assertIn("Old database", out.read_text(encoding="utf-8"))
 
 
