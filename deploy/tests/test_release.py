@@ -4,6 +4,8 @@ Run from the repository root:
     python3 -I -m unittest discover -s deploy/tests
 """
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -202,11 +204,11 @@ class EnvironmentFiles(unittest.TestCase):
         self.assertEqual(release.approver_group(environments, "rc"), "atonota-deployers")
 
     def test_the_approvers_command_prints_the_group(self):
-        output = subprocess.run(
-            [sys.executable, "-I", str(DEPLOY / "release.py"), "approvers", "rc"],
-            capture_output=True, text=True, check=True,
-        ).stdout
-        self.assertEqual(output, "atonota-release-managers\n")
+        # The command runs in this process. promote.Jenkinsfile calls the same main().
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(release.main(["approvers", "rc"]), 0)
+        self.assertEqual(output.getvalue(), "atonota-release-managers\n")
 
     def test_alpha_and_beta_run_on_b3d(self):
         # HZ-42 decision of 2 December 2026 (AJA-6446): alpha and beta run on b3d.
