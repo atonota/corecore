@@ -78,6 +78,8 @@ def _web_address(raw):
         return False
     try:
         parts = urllib.parse.urlsplit(raw)
+        # Reading the port is what makes urlsplit refuse a port that is not a valid number.
+        _ = parts.port
         return parts.scheme in ("http", "https") and bool(parts.hostname)
     except ValueError:
         return False
