@@ -118,20 +118,20 @@ def _flag_assign_targets(stmt: ast.stmt) -> list[ast.Attribute | ast.Subscript]:
     return []
 
 
-def _saved_flag_owner(value: ast.expr | None) -> str | None:
-    if isinstance(value, (ast.Attribute, ast.Subscript)) and _is_flags_ignore_permissions(value):
-        return _flag_owner_expr(value)
+def _saved_flag_owner(snapshot_expr: ast.expr | None) -> str | None:
+    if isinstance(snapshot_expr, (ast.Attribute, ast.Subscript)) and _is_flags_ignore_permissions(snapshot_expr):
+        return _flag_owner_expr(snapshot_expr)
     if (
-        isinstance(value, ast.Call)
-        and isinstance(value.func, ast.Attribute)
-        and value.func.attr == "get"
-        and _is_flags_attr(value.func.value)
-        and len(value.args) == 1
-        and not value.keywords
-        and isinstance(value.args[0], ast.Constant)
-        and value.args[0].value == "ignore_permissions"
+        isinstance(snapshot_expr, ast.Call)
+        and isinstance(snapshot_expr.func, ast.Attribute)
+        and snapshot_expr.func.attr == "get"
+        and _is_flags_attr(snapshot_expr.func.value)
+        and len(snapshot_expr.args) == 1
+        and not snapshot_expr.keywords
+        and isinstance(snapshot_expr.args[0], ast.Constant)
+        and snapshot_expr.args[0].value == "ignore_permissions"
     ):
-        return ast.unparse(value.func.value)
+        return ast.unparse(snapshot_expr.func.value)
     return None
 
 
@@ -156,6 +156,15 @@ def _restores_flag(try_node: ast.stmt, owner_expr: str, saved: dict[str, str], e
     return False
 
 
+def _stored_names(stmts: list[ast.stmt]) -> set[str]:
+    return {
+        node.id
+        for stmt in stmts
+        for node in ast.walk(stmt)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del))
+    }
+
+
 def _is_try_stmt(stmt: ast.stmt) -> bool:
     if isinstance(stmt, ast.Try):
         return True
@@ -178,7 +187,10 @@ def scan_source(source: str) -> list[tuple[int, str]]:
     comments = _comments_by_line(source)
     findings: set[tuple[int, str]] = set()
 
-    def inspect_block(stmts: list[ast.stmt], active_tries: tuple[ast.stmt, ...], snapshots: dict[str, str]) -> None:
+    def inspect_block(
+        stmts: list[ast.stmt], active_tries: tuple[ast.stmt, ...], snapshots: dict[str, str]
+    ) -> dict[str, str]:
+        """Inspect `stmts` and return the snapshots that still hold after the block."""
         saved = snapshots.copy()
         for index, stmt in enumerate(stmts):
             for target in _flag_assign_targets(stmt):
@@ -207,10 +219,14 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                 inspect_block(stmt.body, (), {})
             elif _is_try_stmt(stmt):
                 protected = (*active_tries, stmt)
-                inspect_block(stmt.body, protected, saved)
+                after_body = inspect_block(stmt.body, protected, saved)
+                # A handler may run after any part of the try body, so a name the body rebinds is no snapshot.
+                rebound = _stored_names(stmt.body)
+                in_handler = {name: owner for name, owner in saved.items() if name not in rebound}
                 for except_clause in stmt.handlers:
-                    inspect_block(except_clause.body, protected, saved)
-                inspect_block(stmt.orelse, protected, saved)
+                    inspect_block(except_clause.body, protected, in_handler)
+                # The else block runs after the whole try body.
+                inspect_block(stmt.orelse, protected, after_body)
                 inspect_block(stmt.finalbody, active_tries, saved)
             else:
                 for field_name in ("body", "orelse", "finalbody"):
@@ -232,6 +248,7 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                     for target in targets:
                         if isinstance(target, ast.Name):
                             saved[target.id] = owner
+        return saved
 
     inspect_block(tree.body, (), {})
     return sorted(findings)
@@ -412,27 +429,27 @@ class DetectorTest(unittest.TestCase):
         self.assertEqual(scan_source(source), [(5, "missing-finally")])
 
     def test_restore_requires_a_saved_value_from_the_same_flag(self):
-        for value in ("doc.flags.ignore_permissions", "unrelated", "other_previous", "False"):
-            with self.subTest(value=value):
+        for restored_expr in ("doc.flags.ignore_permissions", "unrelated", "other_previous", "False"):
+            with self.subTest(restored_expr=restored_expr):
                 source = (
                     "previous = doc.flags.ignore_permissions\n"
                     "other_previous = other.flags.ignore_permissions\n"
                     "try:\n"
                     "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
                     "finally:\n"
-                    f"    doc.flags.ignore_permissions = {value}\n"
+                    f"    doc.flags.ignore_permissions = {restored_expr}\n"
                 )
                 self.assertEqual(scan_source(source), [(4, "missing-finally")])
 
     def test_finally_restores_flag_enabled_in_handler_or_else(self):
         enable = "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
-        for handler, otherwise in ((enable, "    pass\n"), ("    pass\n", enable)):
-            with self.subTest(handler=handler):
+        for handler_body, else_body in ((enable, "    pass\n"), ("    pass\n", enable)):
+            with self.subTest(handler_body=handler_body):
                 source = (
                     "previous = doc.flags.ignore_permissions\n"
                     "try:\n    prepare()\n"
-                    f"except ValueError:\n{handler}"
-                    f"else:\n{otherwise}"
+                    f"except ValueError:\n{handler_body}"
+                    f"else:\n{else_body}"
                     "finally:\n    doc.flags.ignore_permissions = previous\n"
                 )
                 self.assertEqual(scan_source(source), [])
