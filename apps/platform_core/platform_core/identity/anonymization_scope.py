@@ -508,8 +508,11 @@ def _redact_child_name_copies(
 	# A row in `added` or `removed` shows the record name itself, so the name counts here in any case.
 	earlier_rows = set()
 	for alias in sorted({name, *person}):
+		# A title can also stay in a copied field of a row that links elsewhere (AJA-6071).
+		copied = () if alias == name else tuple(values)
 		for row, history in _histories_mentioning(tuple(tables), alias, strict=alias == name):
-			if found := _rows_linked_in_history(history, set(tables[row.ref_doctype]), link_field, alias):
+			table_fields = set(tables[row.ref_doctype])
+			if found := _rows_linked_in_history(history, table_fields, link_field, alias, copied):
 				rows.setdefault((row.ref_doctype, row.docname), set())
 				earlier_rows.update(found)
 	_redact_stale_copies(doctype, earlier_rows - set(chain.from_iterable(rows.values())), values, person)
@@ -607,8 +610,15 @@ def _changes_link(changes, link_field: str, name: str) -> bool:
 	)
 
 
-def _rows_linked_in_history(history: dict, tables: set[str], link_field: str, name: str) -> set[str]:
-	"""Names of child rows that the history shows with a link to `name`. Other shapes are skipped here."""
+def _rows_linked_in_history(
+	history: dict, tables: set[str], link_field: str, name: str, copied: Iterable[str] = ()
+) -> set[str]:
+	"""Names of child rows that the history shows with a link to `name`. Other shapes are skipped here.
+
+	A row also counts when one of the `copied` fields holds `name`: the row can link to another record
+	while its copied name is still the person's (AJA-6071).
+	"""
+	fields = (link_field, *copied)
 	found = set()
 	for key in ("added", "removed"):
 		for entry in history.get(key) or ():
@@ -617,7 +627,7 @@ def _rows_linked_in_history(history: dict, tables: set[str], link_field: str, na
 				and len(entry) == 2
 				and entry[0] in tables
 				and isinstance(entry[1], dict)
-				and entry[1].get(link_field) == name
+				and any(entry[1].get(field) == name for field in fields)
 				and entry[1].get("name")
 			):
 				found.add(entry[1]["name"])
@@ -626,7 +636,7 @@ def _rows_linked_in_history(history: dict, tables: set[str], link_field: str, na
 			isinstance(entry, list)
 			and len(entry) == 4
 			and entry[0] in tables
-			and _changes_link(entry[3], link_field, name)
+			and any(_changes_link(entry[3], field, name) for field in fields)
 		):
 			found.add(entry[2])
 	return found
@@ -775,8 +785,9 @@ def _redact_child_link_history(
 
 	`linked` holds the parents to read and, for each, the rows that link to the person now. As in
 	`_redact_link_history`, each parent's entries are read from the newest to the oldest. An added or
-	removed row is judged by the link it shows: it holds the record `name`, never a title. A malformed
-	record stops the deletion.
+	removed row is judged by the link it shows: it holds the record `name`, never a title. A row that
+	links elsewhere keeps its fields, but a selected field that holds one of the person's titles is
+	cleared (AJA-6071). A malformed record stops the deletion.
 	"""
 	titles = person - {name}
 	child_fields = dict.fromkeys(tables, fields)
@@ -797,6 +808,13 @@ def _redact_child_link_history(
 						"Repair Version record {0} before account deletion.", context="platform_core.identity"
 					).format(row.name)
 				)
+			for key in ("added", "removed"):
+				if key in cleaned:
+					# A row that links to another record can still hold the person's title (AJA-6071).
+					cleaned[key] = [
+						[entry[0], _without_titles(entry[1], fields, titles)] if entry[0] in tables else entry
+						for entry in cleaned[key]
+					]
 			if "row_changed" in cleaned:
 				# A row that does not link to the person can still hold the person's title (AJA-6071).
 				entries = [
@@ -813,6 +831,17 @@ def _redact_child_link_history(
 				cleaned["row_changed"] = [entry for entry in entries if entry[3]]
 			if cleaned != history:
 				frappe.db.set_value("Version", row.name, "data", json.dumps(cleaned), update_modified=False)
+
+
+def _without_titles(row: dict, fields: set[str], titles: set[str]) -> dict:
+	"""An added or removed row whose selected fields no longer hold one of the `titles`.
+
+	The row keeps its link and its other fields. No other record has these titles (`_history_names`).
+	"""
+	return {
+		field: REDACTED if field in fields and _is_title(value, titles) else value
+		for field, value in row.items()
+	}
 
 
 def _person_rows_in_entry(
