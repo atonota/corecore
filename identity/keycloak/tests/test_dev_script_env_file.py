@@ -4,7 +4,7 @@ The script reads the file line by line, the way `docker run --env-file` does. Th
 the value, with no shell quoting. So a value with a space, like "Sample Brand", stays whole. If the
 file were run by the shell again, these tests would fail.
 
-The visible product name comes from `backend/brand.env` (AJA-1062). The script reads that file the
+The visible product name comes from `brand.env` (AJA-1062). The script reads that file the
 same strict way and gives its PRODUCT_NAME value to Keycloak as IDENTITY_BRAND_NAME.
 
 The tests run a copy of the real script. A stand-in `docker` command records the environment it
@@ -58,7 +58,7 @@ class KcDevScriptCase(unittest.TestCase):
         self.env_file = self.dir / "test.env"
         # The script adds missing keys from .env.example. An empty example keeps the test file as written.
         (root / ".env.example").write_text("", encoding="utf-8")
-        # A made-up brand file. The real one is backend/brand.env; tests never read its value here.
+        # A made-up brand file. The real one is brand.env; tests never read its value here.
         self.brand_file = self.dir / "backend" / "brand.env"
         self.write_brand("Sample Brand", "sample.test")
         self.env = {
@@ -75,7 +75,8 @@ class KcDevScriptCase(unittest.TestCase):
 
     def write_brand(self, name: str, domain: str):
         self.brand_file.write_text(
-            f"# Made-up brand for a test.\nPRODUCT_NAME={name}\nBRAND_DOMAIN={domain}\n", encoding="utf-8"
+            f"# Made-up brand for a test.\nPRODUCT_NAME={name}\nBRAND_DOMAIN={domain}\nIDENTITY_DOMAIN=id-{domain}\n",
+            encoding="utf-8",
         )
 
     def run_script(self, content: bytes) -> subprocess.CompletedProcess:
@@ -157,7 +158,7 @@ class EnvFileReadingTest(KcDevScriptCase):
 
 
 class BrandFileTest(KcDevScriptCase):
-    """AJA-1062: the login theme shows the product name from backend/brand.env."""
+    """AJA-1062: the login theme shows the product name from brand.env."""
 
     def test_brand_name_comes_from_the_brand_file(self):
         result = self.run_script(b"TEST_OK=1\n")
@@ -200,6 +201,9 @@ class BrandFileTest(KcDevScriptCase):
         self.assert_stopped(b"TEST_OK=1\n", "PRODUCT_NAME")
         self.brand_file.write_text("PRODUCT_NAME=\nBRAND_DOMAIN=sample.test\n", encoding="utf-8")
         self.assert_stopped(b"TEST_OK=1\n", "PRODUCT_NAME")
+        # IDENTITY_DOMAIN is the third brand key and has no default (AJA-4396).
+        self.brand_file.write_text("PRODUCT_NAME=Sample Brand\nBRAND_DOMAIN=sample.test\n", encoding="utf-8")
+        self.assert_stopped(b"TEST_OK=1\n", "IDENTITY_DOMAIN")
 
 
 if __name__ == "__main__":

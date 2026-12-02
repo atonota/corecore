@@ -280,6 +280,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.get_manifest",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods; only the frontend contract lists it (contracts/openapi/platform_core-app-modules.openapi.yaml). No frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.atonota_login.evaluate",
       "methods": [
         "POST"
@@ -370,6 +379,15 @@
       "evidence": "System Manager only (docstring)."
     },
     {
+      "route": "/api/method/platform_core.api.auth.start_link",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "metafrappe/frontend main 6ba86ec: src/api/login-client.ts, src/modules/account/LinkedAccounts.tsx"
+    },
+    {
       "route": "/api/method/platform_core.api.auth.start_login",
       "methods": [
         "GET"
@@ -379,6 +397,24 @@
       "evidence": "metafrappe/frontend main f90be99: src/auth/auth.ts, src/auth/LoginScreen.tsx; backend www/login.py redirects here"
     },
     {
+      "route": "/api/method/platform_core.api.auth.start_support_session",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "A customer-approved support session (guest, checked with Press on every request; docstring). No frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.auth.unlink_account",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "metafrappe/frontend main 6ba86ec: src/api/login-client.ts"
+    },
+    {
       "route": "/api/method/platform_core.api.collection.group_summary",
       "methods": [
         "GET"
@@ -386,6 +422,60 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/group-summary.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.list_field_properties",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-97 customization panel; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.list_workspaces",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-97 customization panel; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.remove_field_property",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-97 customization panel; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.reset_workspace_layout",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-97 customization panel; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.set_field_property",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-97 customization panel; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.customization.set_workspace_layout",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-97 customization panel; no frontend call found."
     },
     {
       "route": "/api/method/platform_core.api.help.get_component_help",
@@ -431,6 +521,15 @@
       "access": "authenticated",
       "source": "integration",
       "evidence": "identity-sync service token only (platform_core/identity/service_token.py)."
+    },
+    {
+      "route": "/api/method/platform_core.api.identity.get_user_role_profiles",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "metafrappe/frontend main 6ba86ec: src/modules/administration/users-client.ts"
     },
     {
       "route": "/api/method/platform_core.api.identity.invite_user",
@@ -766,6 +865,15 @@
       "evidence": "A test request by an AI or site manager. No panel call."
     },
     {
+      "route": "/api/method/platform_core.api.model.usage_summary",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "Monthly AI usage for a site manager (docstring). No frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"
@@ -809,6 +917,24 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.tour.get_tour_progress",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "metafrappe/frontend main 6ba86ec: src/api/tour-client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.tour.save_tour_progress",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "metafrappe/frontend main 6ba86ec: src/api/tour-client.ts"
     },
     {
       "route": "/api/method/platform_core.identity.enterprise_membership.approve_exception",

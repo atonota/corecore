@@ -68,11 +68,11 @@ class OwnerMessageTest(unittest.TestCase):
     def test_names_the_container_and_folder_of_another_worktree(self):
         message = self.owner_error({
             "Name": "/fs-e2e-43820-x-tenant-web-1",
-            "Config": {"Labels": {"com.docker.compose.project.working_dir": "/another/worktree/backend/dev"}},
+            "Config": {"Labels": {"com.docker.compose.project.working_dir": "/another/worktree/dev"}},
         })
         self.assertIn("another worktree", message)
         self.assertIn("fs-e2e-43820-x-tenant-web-1", message)
-        self.assertIn("/another/worktree/backend/dev", message)
+        self.assertIn("/another/worktree/dev", message)
 
 
 class SeedPreviewTest(unittest.TestCase):
