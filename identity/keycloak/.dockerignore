@@ -22,5 +22,5 @@ keycloakify/**/.keycloakify
 !magic-link-fork/**
 !themes/**
 themes/**/*.md
-themes/atonota/test/
+themes/identity/test/
 .env

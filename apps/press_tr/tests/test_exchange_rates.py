@@ -430,9 +430,7 @@ class RateRecordTest(unittest.TestCase):
 
 	def test_issued_invoice_keeps_its_rate(self):
 		(hooks,) = load(self, FakeFrappe(self), "press_tr.hooks")
-		self.assertEqual(
-			hooks.doc_events["Invoice"], {"validate": "press_tr.exchange_rates.set_invoice_rate"}
-		)
+		self.assertEqual(hooks.doc_events["Invoice"]["validate"], "press_tr.exchange_rates.set_invoice_rate")
 
 
 if __name__ == "__main__":

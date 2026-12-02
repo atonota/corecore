@@ -879,11 +879,17 @@ Only the system writes the Added By field.,Ekleyen alanını yalnız sistem yaza
 "The user already has an active membership in this organisation: {0}.",Kullanıcının bu kuruluşta etkin bir üyeliği zaten var: {0}.,platform_core.identity
 Only a grant record waiting for approval can be approved.,Yalnız onay bekleyen izin kaydı onaylanabilir.,platform_core.identity
 This action needs a human session.,Bu işlem için insan oturumu gerekir.,platform_core.identity
+Connected App,Bağlı Uygulamalar,
 You cannot open this exception record.,Bu istisna kaydını açamazsınız.,platform_core.identity
 The sign-in service is not available. Try again later.,Giriş hizmeti şu anda çalışmıyor. Biraz sonra yeniden deneyin.,platform_core.identity
 This sign-in information cannot be read on this site.,Bu giriş bilgisi bu sitede okunamaz.,platform_core.identity
 This endpoint takes no parameters.,Bu işlem ek bilgi almaz.,platform_core.identity
 This session is not linked to a {0} account.,Bu oturum bir {0} hesabına bağlı değil.,platform_core.identity
+This endpoint does not take this parameter.,Bu işlem bu bilgiyi almaz.,platform_core.identity
+This sign-in platform is not valid.,Bu giriş platformu geçerli değil.,platform_core.identity
+This sign-in platform is not open on this site.,Bu giriş platformu bu sitede açık değil.,platform_core.identity
+This is your last way to sign in. Add another way before you remove it.,Bu sizin son giriş yolunuz. Kaldırmadan önce başka bir giriş yolu ekleyin.,platform_core.identity
+This account link was finished by a different person.,Bu hesap bağlama işini başka bir kişi bitirdi.,platform_core.identity
 PLT AI File Job,Yapay Zekâ Dosya İşi,
 PLT AI File Chunk,Yapay Zekâ Dosya Parçası,
 Route,Yol,PLT AI File Job
@@ -906,6 +912,8 @@ Failure Code,Hata Kodu,PLT AI File Chunk
 Result,Sonuç,PLT AI File Chunk
 File Job,Dosya İşi,PLT AI Usage Log
 Chunk Index,Parça Sırası,PLT AI Usage Log
+Session ID,Konuşma kimliği,PLT AI Usage Log
+SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.,İstemcinin model çağrısıyla gönderdiği konuşma kimliğinin SHA-256 özeti. Kimliğin kendisi saklanmaz. Aynı konuşmanın işlem günlüğü satırları bu değeri paylaşır. İstemci kimlik göndermediyse alan boş kalır.,PLT AI Usage Log
 No permission to explain permissions.,İzinleri açıklama yetkiniz yok.,
 Not permitted,İzin verilmedi,
 Only a System Manager can give or change the System Manager and Administrator roles.,System Manager ve Administrator rollerini yalnız System Manager verebilir ve değiştirebilir.,
@@ -1015,6 +1023,41 @@ Support URL,Destek bağlantısı,PLT Help Topic
 Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,HTTPS adresini veya site içindeki yolu yazın. Bağlantı yoksa alanı boş bırakın.,PLT Help Topic
 Help links must use HTTPS or a same-site relative path.,Yardım bağlantılarında HTTPS adresi veya site içindeki yol kullanılmalıdır.,
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
+PLT Idempotency Key,İş Anahtarı,
+Something went wrong. Reload the page.,Bir sorun oldu. Sayfayı yenileyin.,platform_core.idempotency
+This action was sent with different details. Reload the page and try again.,Bu işlem başka bilgilerle gönderilmiş. Sayfayı yenileyin ve yeniden deneyin.,platform_core.idempotency
+Processing,İşleniyor,platform_core.idempotency
+Idempotency keys are internal.,İş anahtarları sistemin iç kaydıdır.,platform_core.idempotency
+A site administrator must sign in with a passkey or a security key.,Site yöneticisi geçiş anahtarı ya da güvenlik anahtarıyla oturum açmalıdır.,platform_core.identity
+Sign in again to continue this operation.,Bu işleme devam etmek için yeniden oturum açın.,platform_core.identity
+The sign-in options are not valid.,Oturum açma seçenekleri geçerli değil.,platform_core.identity
+The support session is not authorized.,Destek oturumuna izin verilmiyor.,platform_core.identity
+Only a System Manager can add fields to {0}.,{0} türüne alanı yalnız System Manager ekleyebilir.,
+Only a System Manager can change the field {0}.,{0} alanını yalnız System Manager değiştirebilir.,
+A tenant cannot add a field of type {0}.,Kiracı {0} türünde alan ekleyemez.,
+A tenant field cannot link to {0}.,Kiracının alanı {0} türüne bağlanamaz.,
+Only a System Manager can set {0} on a field.,Alanın {0} ayarını yalnız System Manager değiştirebilir.,
+Workspaces cannot be changed while developer mode is on.,Geliştirici kipi açıkken çalışma alanları değişmez.,
+Only a System Manager can add or delete a workspace.,Çalışma alanını yalnız System Manager ekleyebilir ya da silebilir.,
+Only a System Manager can change the workspace {0}.,{0} çalışma alanını yalnız System Manager değiştirebilir.,
+Only a System Manager can change {0} of a workspace.,Çalışma alanının {0} alanını yalnız System Manager değiştirebilir.,
+Only a System Manager can change field properties.,Alan ayarlarını yalnız System Manager değiştirebilir.,
+Only a System Manager can customize {0}.,{0} türünü yalnız System Manager özelleştirebilir.,
+Only the label and the hidden flag of a field can change here.,Burada yalnız alanın adı ve gizliliği değişir.,
+The field {0} is a system field.,{0} bir sistem alanıdır.,
+Field {0} not found in {1}.,{1} türünde {0} alanı bulunamadı.,
+The label must have from 1 to {0} characters.,Alan adı 1 ile {0} karakter arasında olmalıdır.,
+The hidden flag must be 0 or 1.,Gizlilik değeri 0 ya da 1 olmalıdır.,
+The field has no such setting.,Alanda bu ayar yok.,
+Workspace {0} not found.,{0} çalışma alanı bulunamadı.,
+Only a shared workspace can change here.,Burada yalnız ortak çalışma alanı değişir.,
+Only the operator changes the workspace {0}.,{0} çalışma alanını yalnız operatör değiştirir.,
+The order must be a number from 0 up.,Sıra 0 ya da daha büyük bir sayı olmalıdır.,
+"Send the hidden flag, the order or both.","Gizlilik değerini, sırayı ya da ikisini gönderin.",
+PLT Bulk Job,Toplu İş,
+PLT Bulk Job Row,Toplu İş Satırı,
+Each row needs its own key.,Her satırın kendi anahtarı olmalı.,platform_core.idempotency
+Bulk job records are internal.,Toplu iş kayıtları sistemin iç kaydıdır.,platform_core.idempotency
 Conversation Digest,Konuşma izi,
 "SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","SHA-256, konuşma başlığından sabit uzunlukta bir iz üretir. Ham başlık saklanmaz. Alan Keycloak oturumu veya yetki bilgisi değildir. Araç günlüğü aynı izi kullanır.",
 This record changed after you opened it.,Bu kayıt siz açtıktan sonra değişti.,platform_core.version_check
@@ -1025,4 +1068,38 @@ Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_
 Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
+Choose whether the billing party is a person or a company.,Faturanın kişiye mi şirkete mi kesileceğini seçin.,platform_core.billing_identity
+Enter the name or the company title.,Adı ya da şirket unvanını yazın.,platform_core.billing_identity
+Choose the billing country.,Fatura ülkesini seçin.,platform_core.billing_identity
+Enter the street address.,Sokak ve kapı numarasını yazın.,platform_core.billing_identity
+Enter the district.,İlçeyi yazın.,platform_core.billing_identity
+Enter the province.,İli yazın.,platform_core.billing_identity
+Enter the city.,Şehri yazın.,platform_core.billing_identity
+Enter the region.,Bölgeyi yazın.,platform_core.billing_identity
+Enter the postal code.,Posta kodunu yazın.,platform_core.billing_identity
 Contact us for pricing.,Fiyat için bize ulaşın,platform_core.identity
+A published terms version cannot be changed.,Yayımlanan koşul sürümü değiştirilemez.,platform_core.identity
+This terms version is already published.,Bu koşul sürümü zaten yayımlandı.,platform_core.identity
+A published terms version cannot be deleted.,Yayımlanan koşul sürümü silinemez.,platform_core.identity
+A terms acceptance cannot be changed.,Koşul kabul kaydı değiştirilemez.,platform_core.identity
+A terms acceptance cannot be deleted.,Koşul kabul kaydı silinemez.,platform_core.identity
+Enter the terms id and the terms version.,Koşulun kimliğini ve sürümünü yazın.,platform_core.identity
+The user who accepted the terms is missing.,Koşulu kabul eden kullanıcı eksik.,platform_core.identity
+The language of the shown terms is not valid.,Gösterilen koşul metninin dili geçerli değil.,platform_core.identity
+The terms are not offered in this language.,Koşul metni bu dilde sunulmuyor.,platform_core.identity
+This terms version is not published.,Bu koşul sürümü yayımlanmadı.,platform_core.identity
+PLT Terms Version,Koşul Sürümü,
+PLT Terms Acceptance,Koşul Kabul Kaydı,
+PLT Tour Progress,Tur İlerlemesi,PLT Tour Progress
+"Progress of one user in one interface tour or task list. The tour engine reads it to resume the tour and to show only new steps after a tour version change. Users change it only through the tour API.","Bir kullanıcının bir arayüz turundaki ya da görev listesindeki ilerlemesi. Tur motoru bu kaydı okur. Turu kaldığı yerden sürdürür. Tur sürümü değişince yalnız yeni adımları gösterir. Kullanıcılar bu kaydı yalnız tur uçlarıyla değiştirir.",PLT Tour Progress
+Tour ID,Tur Kimliği,PLT Tour Progress
+Tour Version,Tur Sürümü,PLT Tour Progress
+Current Step,Geçerli Adım,PLT Tour Progress
+Seen Steps,Görülen Adımlar,PLT Tour Progress
+"User who owns this progress. The record is deleted with the user.","Bu ilerlemenin sahibi olan kullanıcı. Kullanıcı silinince kayıt da silinir.",PLT Tour Progress
+"Stable identifier of the tour, defined by the user interface. Example: leave-application.","Turun değişmeyen kimliği. Kimliği arayüz verir. Örnek: leave-application.",PLT Tour Progress
+"Version of the tour content the user last saw. A newer version shows only the steps the user has not seen.","Kullanıcının en son gördüğü tur içeriğinin sürümü. Yeni sürüm yalnız görülmemiş adımları gösterir.",PLT Tour Progress
+"Active: the tour is open or opens again. Snoozed: it opens again on the next visit. Skipped: closed for this version. Completed: finished for this version.","Etkin: tur açıktır ya da yeniden açılır. Ertelendi: tur sonraki ziyarette yeniden açılır. Atlandı: tur bu sürüm için kapalıdır. Bitti: tur bu sürüm için tamamlandı.",PLT Tour Progress
+"Step identifier to resume the tour from. Empty when there is none.","Turun sürdüreceği adımın kimliği. Böyle bir adım yoksa alan boş kalır.",PLT Tour Progress
+"JSON list of step identifiers the user has seen, in first-seen order.","Kullanıcının gördüğü adımların kimlik listesi. Liste JSON biçimindedir. Sıra ilk görülme sırasıdır.",PLT Tour Progress
+The tour progress is not valid.,Tur ilerlemesi geçerli değil.,shell.tour

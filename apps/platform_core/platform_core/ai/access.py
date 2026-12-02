@@ -143,13 +143,10 @@ def args_hash(arguments: Any) -> str:
 	return hashlib.sha256(text.encode()).hexdigest()
 
 
-def session_id() -> str | None:
-	"""SHA-256 of the conversation id the client sent. The id itself is never stored.
-
-	A client may put a credential into this header by mistake. Rows of one conversation still
-	share the same value, so they can be matched.
-	"""
-	return conversation.session_id()
+# The model gateway writes the same digest to its usage log. The helper lives only in
+# `platform_core.conversation` (G-64).
+CONVERSATION_HEADER = conversation.CONVERSATION_HEADER
+session_id = conversation.session_id
 
 
 def record(

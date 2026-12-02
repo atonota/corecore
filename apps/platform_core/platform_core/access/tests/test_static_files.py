@@ -190,6 +190,11 @@ class TestEngineCode(unittest.TestCase):
 KNOWN_INTERNAL_USERS = {
 	# The shell allows a Website User to call the guarded search and must name the replacement.
 	("shell/native_metadata.py", f"{ENGINE_MODULE}.link_search.search_link"),
+	# The endpoint test signs in a “Tenant Admin” with the fake password of the engine's tests.
+	# It also switches developer mode off inside the engine, which no public function does.
+	("api/test_customization.py", f"{ENGINE_MODULE}.tests.base"),
+	# Its docstring names the engine test that holds the business rules of the same endpoints.
+	("api/test_customization.py", f"{ENGINE_MODULE}.tests.test_customization"),
 }
 ENGINE_PATH = re.compile(re.escape(ENGINE_MODULE) + r"(?:\.\w+)+")
 

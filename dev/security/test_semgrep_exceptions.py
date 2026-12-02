@@ -163,7 +163,9 @@ class SemgrepExceptionsTests(unittest.TestCase):
             unrelated.write_text("changed = True\n")
             self.assertEqual(reviewed_findings(root, config, [finding, other], {"core": before}), [other])
             (root / files[1]).write_text("changed = True\n")
-            self.assertEqual(reviewed_findings(root, config, [finding, other], {"core": before}), [finding, other])
+            self.assertEqual(
+                reviewed_findings(root, config, [finding, other], {"core": before}), [finding, other]
+            )
             (root / files[1]).unlink()
             self.assertIsNone(source_digest(root, "core", files))
 
@@ -264,3 +266,16 @@ class SemgrepExceptionsTests(unittest.TestCase):
             rule_file.write_text("rules: []")
             (source / "guard.py").write_text("guard = False\n")
             self.assertEqual(reviewed_findings(root, config, [finding, other], before), [finding, other])
+
+    def test_recorded_digests_match_the_current_sources(self):
+        # A reviewed file changed without a new review must fail here, not only in CI (AJA-2476).
+        repo = CONFIG.parents[2]
+        if not (repo / ".git").exists():
+            self.skipTest("the sources are not in a Git work tree")
+        for review in review_scopes(CONFIG):
+            with self.subTest(scope=review["scope"]):
+                self.assertEqual(
+                    source_digest(repo, review["scope"], review.get("files")),
+                    review["sha256"],
+                    "Re-review the changed files, then record the new digest.",
+                )

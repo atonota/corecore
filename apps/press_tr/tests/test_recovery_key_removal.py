@@ -5,6 +5,7 @@ The design is in AJA-426:
 - only the removal step writes these states; a desk form or API write cannot set them;
 - a named Recovery Reviewer with write permission who is not the account owner starts the removal;
 - Administrator and a person without the Recovery Reviewer role are refused (AJA-1139);
+- the record check applies the same reviewer rule to every removal write (AJA-2694);
 - a Completed record does not call the service again;
 - the error field holds a short code, never personal data.
 """
@@ -52,7 +53,7 @@ class KeyRemovalStateTest(unittest.TestCase):
 
 		self.recovery = recovery
 
-	def _save(self, before, after, *, flag=False, changes=None, removal_before=None):
+	def _save(self, before, after, *, flag=False, changes=None, removal_before=None, framework=None):
 		stored = {**REVIEW_FIELDS, **EMPTY_REMOVAL, **(removal_before or {}), "status": before}
 		previous = SimpleNamespace(**stored)
 		doc = SimpleNamespace(**stored, get_doc_before_save=lambda: previous)
@@ -61,11 +62,32 @@ class KeyRemovalStateTest(unittest.TestCase):
 		for field, field_value in (changes or {}).items():
 			setattr(doc, field, field_value)
 		with (
-			patch.object(self.recovery, "frappe", _framework()),
+			patch.object(self.recovery, "frappe", framework or _framework()),
 			patch.object(self.recovery, "_", lambda text, context=None: text),
 		):
 			self.recovery.check_decision(doc)
 		return doc
+
+	def test_removal_step_needs_a_named_recovery_reviewer(self):
+		# AJA-2694: the record check applies the reviewer rule too, whoever sets the removal flag.
+		attempt = {"removal_attempted_at": "2026-11-22 08:00:00", "completed_at": "2026-11-22 08:00:00"}
+		for user, roles in (
+			("Administrator", ["Recovery Reviewer", "System Manager"]),
+			("Guest", ["Guest"]),
+			("manager@example.test", ["System Manager"]),
+		):
+			framework = _framework(user)
+			framework.get_roles.return_value = roles
+			for before in ("Approved", "Removal Failed"):
+				with self.subTest(user=user, before=before), self.assertRaises(PermissionError):
+					self._save(before, "Completed", flag=True, changes=attempt, framework=framework)
+
+	def test_account_owner_cannot_save_their_own_removal_step(self):
+		# AJA-2694: the owner holds the role here, and still cannot move their own record on.
+		attempt = {"removal_attempted_at": "2026-11-22 08:00:00", "completed_at": "2026-11-22 08:00:00"}
+		for before in ("Approved", "Removal Failed"):
+			with self.subTest(before=before), self.assertRaises(PermissionError):
+				self._save(before, "Completed", flag=True, changes=attempt, framework=_framework("customer@example.test"))
 
 	def test_removal_step_moves_an_approved_record_on(self):
 		attempt = {"removal_attempted_at": "2026-11-22 08:00:00"}

@@ -25,7 +25,9 @@ Kiracı Türkiye ayarlarıyla açılır. Ayarları `platform_core/config/turkey_
 
 Yazılan değerler şunlardır:
 
-- System Settings içinde on değer yazılır. Örneğin dil `tr`, saat dilimi `Europe/Istanbul` ve para birimi `TRY` olur.
+- System Settings içinde on değer yazılır. Örneğin saat dilimi `Europe/Istanbul` ve para birimi `TRY` olur.
+- Kod site dilini yazmaz. Yeni site `en-GB` diliyle kurulur ve bu dilde kalır. Bu kural Karar 44'tür ([AJA-3656](/AJA/issues/AJA-3656)).
+- Kullanıcı kendi dilini profilinde seçer. Kod kullanıcı kaydına dokunmaz.
 - ERPNext kuruluysa Global Defaults içinde ülke ve para birimi yazılır. TRY para birimi etkinleşir.
 - Kod `default_company` değerine dokunmaz. Bu değeri kurulum sihirbazı yazar.
 
@@ -43,7 +45,7 @@ Yazılan değerler şunlardır:
 
 G-42 yerel kabul testi bu değerleri yeni kiracıda da denetleyecek.
 
-Dikkat edilecek bir nokta var. `after_migrate` test sitesinde de dili `tr` yapar. İngilizce hata metni bekleyen başka bir test bu yüzden düşebilir. Gerçek arka uç denemesinde bunu izleyin.
+`after_migrate` artık site dilini değiştirmez. Daha önce dili `tr` yapan sitelerde dil kendiliğinden geri dönmez.
 
 ## Yazışma kanalı
 
