@@ -32,7 +32,7 @@ LOGS = [
 		tool="plt_search_doctypes",
 		tool_class="read",
 		decision="allowed",
-		trail="succeeded",
+		result="succeeded",
 		proposal=None,
 		approval_state=None,
 		target_doctype=None,
@@ -47,7 +47,7 @@ LOGS = [
 		tool="plt_update_document",
 		tool_class="write",
 		decision="allowed",
-		trail="succeeded",
+		result="succeeded",
 		proposal="prop-1",
 		approval_state="approved",
 		target_doctype="Note",
@@ -62,7 +62,7 @@ PROPOSALS = [
 		user="u@example.test",
 		tool="plt_update_document",
 		status="approved",
-		trail="succeeded",
+		result="succeeded",
 		risk_level="R2",
 		decided_at=datetime(2026, 12, 1, 10, 0, 5),
 		second_approver=None,
@@ -81,7 +81,7 @@ USAGE = [
 		cost_known=1,
 		cost=0.000123,
 		currency="USD",
-		trail="success",
+		result="success",
 	),
 	row(
 		name="use-2",
@@ -94,7 +94,7 @@ USAGE = [
 		cost_known=0,
 		cost=0,
 		currency="USD",
-		trail="unknown",
+		result="unknown",
 	),
 ]
 
@@ -151,6 +151,16 @@ class ConversationTrailTests(unittest.TestCase):
 		self.assertIsNone(costs["use-2"]["cost"])
 		self.assertIsNone(costs["use-2"]["input_tokens"])
 
+	def test_a_whole_cost_has_no_trailing_zero(self):
+		whole = [
+			row(**{**USAGE[0], "name": "use-9", "cost": 9.0}),
+			row(**{**USAGE[0], "name": "use-10", "cost": 10.50}),
+		]
+		trail, _get_list, _only_for = self.read(usage=whole)
+		costs = {event["name"]: event["cost"] for event in trail["events"] if event["kind"] == "cost"}
+
+		self.assertEqual(costs, {"use-9": "9", "use-10": "10.5"})
+
 	def test_the_trail_carries_no_message_content_or_arguments(self):
 		trail, get_list, _only_for = self.read()
 
@@ -194,6 +204,8 @@ class DefaultRetentionTests(unittest.TestCase):
 			patch.object(retention.frappe, "only_for"),
 			patch.object(retention.store, "select_expired", return_value=chosen) as select,
 			patch.object(retention, "_preview_usage_logs", return_value=({"status": "not_run"}, None)),
+			patch.object(retention.store, "select_old_sessions", return_value={"names": [], "waiting": 0}),
+			patch.object(retention, "_preview_usage_sessions", return_value=({"status": "not_run"}, None)),
 		):
 			preview = retention.purge()
 
