@@ -1,4 +1,4 @@
-"""G-151 support lifecycle data, monthly report and upgrade schedule."""
+"""G-151 support lifecycle plan, monthly report and upgrade schedule."""
 
 import copy
 import datetime
@@ -23,19 +23,34 @@ def load_module():
     return module
 
 
+def dated(key, name, support_ends):
+    return {
+        "id": key,
+        "name": name,
+        "version": "1",
+        "support_model": "dated",
+        "support_ends": support_ends,
+        "source": f"https://example.invalid/{key}",
+        "checked_on": "2026-12-01",
+    }
+
+
 def sample():
     return {
         "requirement": "G-151",
         "warning_months": 6,
         "components": [
-            {"id": "old-db", "name": "Old database", "version": "1", "support_model": "dated",
-             "support_ends": "2026-01-31", "source": "https://example.invalid/old", "checked_on": "2026-12-01"},
-            {"id": "soon-os", "name": "Soon system", "version": "2", "support_model": "dated",
-             "support_ends": "2027-06-02", "source": "https://example.invalid/soon", "checked_on": "2026-12-01"},
-            {"id": "fresh-runtime", "name": "Fresh runtime", "version": "3", "support_model": "dated",
-             "support_ends": "2027-06-03", "source": "https://example.invalid/fresh", "checked_on": "2026-12-01"},
-            {"id": "rolling-proxy", "name": "Rolling proxy", "version": "4", "support_model": "latest-only",
-             "source": "https://example.invalid/rolling", "checked_on": "2026-12-01"},
+            dated("old-db", "Old database", "2026-01-31"),
+            dated("soon-os", "Soon system", "2027-06-02"),
+            dated("fresh-runtime", "Fresh runtime", "2027-06-03"),
+            {
+                "id": "rolling-proxy",
+                "name": "Rolling proxy",
+                "version": "4",
+                "support_model": "latest-only",
+                "source": "https://example.invalid/rolling-proxy",
+                "checked_on": "2026-12-01",
+            },
         ],
         "upgrade_schedule": [
             {"target": "core minor", "cadence": "monthly", "method": "rc trial", "evidence": "rc-e2e"},
@@ -51,8 +66,8 @@ class StatusTest(unittest.TestCase):
     def setUp(self):
         self.lifecycle = load_module()
 
-    def statuses(self, data):
-        return {row["id"]: row["status"] for row in self.lifecycle.classify(data, AS_OF)}
+    def statuses(self, plan):
+        return {row["id"]: row["status"] for row in self.lifecycle.classify(plan, AS_OF)}
 
     def test_expired_component_is_marked(self):
         self.assertEqual(self.statuses(sample())["old-db"], "expired")
@@ -63,9 +78,9 @@ class StatusTest(unittest.TestCase):
         self.assertEqual(statuses["fresh-runtime"], "supported")
 
     def test_last_supported_day_is_not_expired(self):
-        data = sample()
-        data["components"][0]["support_ends"] = AS_OF.isoformat()
-        self.assertEqual(self.statuses(data)["old-db"], "ending")
+        plan = sample()
+        plan["components"][0]["support_ends"] = AS_OF.isoformat()
+        self.assertEqual(self.statuses(plan)["old-db"], "ending")
 
     def test_component_without_published_date_is_tracked(self):
         self.assertEqual(self.statuses(sample())["rolling-proxy"], "tracked")
@@ -79,53 +94,55 @@ class ValidationTest(unittest.TestCase):
         self.lifecycle = load_module()
 
     def problems(self, change):
-        data = sample()
-        change(data)
-        return self.lifecycle.validate(data)
+        plan = sample()
+        change(plan)
+        return self.lifecycle.validate(plan)
 
     def test_sample_is_valid(self):
         self.assertEqual(self.lifecycle.validate(sample()), [])
 
     def test_missing_support_end_date_is_refused(self):
-        problems = self.problems(lambda data: data["components"][0].pop("support_ends"))
+        problems = self.problems(lambda plan: plan["components"][0].pop("support_ends"))
         self.assertTrue(any("old-db" in problem and "support_ends" in problem for problem in problems))
 
     def test_missing_check_date_is_refused(self):
-        problems = self.problems(lambda data: data["components"][3].pop("checked_on"))
+        problems = self.problems(lambda plan: plan["components"][3].pop("checked_on"))
         self.assertTrue(any("rolling-proxy" in problem and "checked_on" in problem for problem in problems))
 
     def test_malformed_date_is_refused(self):
-        for value in ("2027", "31.01.2027", "2027-02-30", "", None, 20270131):
-            with self.subTest(value=value):
-                problems = self.problems(lambda data, value=value: data["components"][0].update(support_ends=value))
+        for bad in ("2027", "31.01.2027", "2027-02-30", "", None, 20270131):
+            with self.subTest(bad=bad):
+                problems = self.problems(lambda plan, bad=bad: plan["components"][0].update(support_ends=bad))
                 self.assertTrue(any("support_ends" in problem for problem in problems))
 
     def test_missing_source_is_refused(self):
-        problems = self.problems(lambda data: data["components"][1].update(source=" "))
+        problems = self.problems(lambda plan: plan["components"][1].update(source=" "))
         self.assertTrue(any("soon-os" in problem and "source" in problem for problem in problems))
 
     def test_unknown_support_model_is_refused(self):
-        problems = self.problems(lambda data: data["components"][3].update(support_model="none"))
+        problems = self.problems(lambda plan: plan["components"][3].update(support_model="none"))
         self.assertTrue(any("support_model" in problem for problem in problems))
 
     def test_duplicate_id_is_refused(self):
-        problems = self.problems(lambda data: data["components"].append(copy.deepcopy(data["components"][0])))
+        problems = self.problems(lambda plan: plan["components"].append(copy.deepcopy(plan["components"][0])))
         self.assertTrue(any("duplicate" in problem for problem in problems))
 
     def test_emergency_patch_must_not_wait_for_the_schedule(self):
-        for value in (True, None, "false"):
-            with self.subTest(value=value):
+        for bad in (True, None, "false"):
+            with self.subTest(bad=bad):
                 problems = self.problems(
-                    lambda data, value=value: data["rules"]["emergency_security_patch"].update(
-                        waits_for_schedule=value))
+                    lambda plan, bad=bad: plan["rules"]["emergency_security_patch"].update(
+                        waits_for_schedule=bad
+                    )
+                )
                 self.assertTrue(any("emergency_security_patch" in problem for problem in problems))
-        problems = self.problems(lambda data: data["rules"].pop("emergency_security_patch"))
+        problems = self.problems(lambda plan: plan["rules"].pop("emergency_security_patch"))
         self.assertTrue(any("emergency_security_patch" in problem for problem in problems))
 
     def test_every_upgrade_needs_rc_evidence(self):
-        problems = self.problems(lambda data: data["upgrade_schedule"][0].update(evidence="none"))
+        problems = self.problems(lambda plan: plan["upgrade_schedule"][0].update(evidence="none"))
         self.assertTrue(any("evidence" in problem for problem in problems))
-        problems = self.problems(lambda data: data.update(upgrade_schedule=[]))
+        problems = self.problems(lambda plan: plan.update(upgrade_schedule=[]))
         self.assertTrue(any("upgrade_schedule" in problem for problem in problems))
 
 
@@ -144,14 +161,15 @@ class ReportTest(unittest.TestCase):
     def test_report_lists_risky_components_in_their_own_section(self):
         report = self.lifecycle.build_report(sample(), AS_OF)
         expired, ending, rest = report.split("## Destek süresi bitenler")[1].partition(
-            "## 6 ay içinde bitecekler")
+            "## 6 ay içinde bitecekler"
+        )
         ending, _, rest = rest.partition("## Desteği sürenler")
         self.assertIn("Old database", expired)
         self.assertNotIn("Soon system", expired)
         self.assertIn("Soon system", ending)
         self.assertNotIn("Fresh runtime", ending)
         self.assertIn("Fresh runtime", rest)
-        self.assertIn("https://example.invalid/old", expired)
+        self.assertIn("https://example.invalid/old-db", expired)
 
     def test_report_states_schedule_and_emergency_rule(self):
         report = self.lifecycle.build_report(sample(), AS_OF)
@@ -160,19 +178,19 @@ class ReportTest(unittest.TestCase):
         self.assertIn("G-142", report)
 
     def test_empty_risk_sections_say_so(self):
-        data = sample()
-        del data["components"][:2]
-        report = self.lifecycle.build_report(data, AS_OF)
+        plan = sample()
+        del plan["components"][:2]
+        report = self.lifecycle.build_report(plan, AS_OF)
         self.assertEqual(report.count("Bu bölümde bileşen yok."), 2)
 
 
 class CommandTest(unittest.TestCase):
-    def run_script(self, *args, data=None):
+    def run_script(self, *args, plan=None):
         with tempfile.TemporaryDirectory() as directory:
             command = [sys.executable, "-I", "-B", str(SCRIPT), *args]
-            if data is not None:
+            if plan is not None:
                 path = Path(directory) / "lifecycle.json"
-                path.write_text(json.dumps(data), encoding="utf-8")
+                path.write_text(json.dumps(plan), encoding="utf-8")
                 command += ["--data", str(path)]
             return subprocess.run(command, capture_output=True, text=True, timeout=60, check=False)
 
@@ -184,42 +202,42 @@ class CommandTest(unittest.TestCase):
         self.assertIn("# Aylık destek yaşam döngüsü raporu", first.stdout)
 
     def test_record_without_date_stops_the_report(self):
-        data = sample()
-        del data["components"][0]["support_ends"]
-        result = self.run_script("--as-of", "2026-12-02", data=data)
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, "")
-        self.assertIn("support_ends", result.stderr)
+        plan = sample()
+        del plan["components"][0]["support_ends"]
+        finished = self.run_script("--as-of", "2026-12-02", plan=plan)
+        self.assertEqual(finished.returncode, 1)
+        self.assertEqual(finished.stdout, "")
+        self.assertIn("support_ends", finished.stderr)
 
     def test_bad_as_of_date_is_refused(self):
-        result = self.run_script("--as-of", "02.12.2026", data=sample())
-        self.assertEqual(result.returncode, 2)
+        finished = self.run_script("--as-of", "02.12.2026", plan=sample())
+        self.assertEqual(finished.returncode, 2)
 
     def test_output_file_is_written_once_asked(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "report.md"
-            result = self.run_script("--as-of", "2026-12-02", "--out", str(out), data=sample())
-            self.assertEqual(result.returncode, 0, result.stderr)
+            finished = self.run_script("--as-of", "2026-12-02", "--out", str(out), plan=sample())
+            self.assertEqual(finished.returncode, 0, finished.stderr)
             self.assertIn("Old database", out.read_text(encoding="utf-8"))
 
 
 class RepositoryDataTest(unittest.TestCase):
     def setUp(self):
         self.lifecycle = load_module()
-        self.data = json.loads(DATA.read_text(encoding="utf-8"))
+        self.plan = json.loads(DATA.read_text(encoding="utf-8"))
 
     def test_repository_data_is_valid(self):
-        self.assertEqual(self.lifecycle.validate(self.data), [])
-        self.assertEqual(self.data["requirement"], "G-151")
-        self.assertEqual(self.data["warning_months"], 6)
+        self.assertEqual(self.lifecycle.validate(self.plan), [])
+        self.assertEqual(self.plan["requirement"], "G-151")
+        self.assertEqual(self.plan["warning_months"], 6)
 
     def test_emergency_patch_does_not_wait(self):
-        rule = self.data["rules"]["emergency_security_patch"]
+        rule = self.plan["rules"]["emergency_security_patch"]
         self.assertIs(rule["waits_for_schedule"], False)
         self.assertEqual(rule["requirement"], "G-142")
 
     def test_core_minor_upgrade_is_monthly(self):
-        cadences = {entry["id"]: entry["cadence"] for entry in self.data["upgrade_schedule"]}
+        cadences = {entry["id"]: entry["cadence"] for entry in self.plan["upgrade_schedule"]}
         self.assertEqual(cadences["core-minor"], "monthly")
         self.assertEqual(cadences["tenant-tool-tag"], "monthly")
 
