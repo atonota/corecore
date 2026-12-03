@@ -115,6 +115,9 @@ class TestFieldHelp(IntegrationTestCase):
 		record.status = "Published"
 		with self.assertRaises(frappe.ValidationError):
 			record.save()
+		# The refused save changed the record in memory. The stored record is read again.
+		record.reload()
+		self.assertEqual(record.status, "Archived")
 		record.status = "In Review"
 		record.save()
 		record.status = "Published"
