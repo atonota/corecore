@@ -1,0 +1,116 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-03 12:00:00.000000",
+ "description": "One user's saved view of one DocType list in the panel. A view keeps a search text, one filter and a sort order. Users change it only through the list view API.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "reference_doctype",
+  "label",
+  "search",
+  "filter_field",
+  "filter_value",
+  "sort_field",
+  "sort_direction"
+ ],
+ "fields": [
+  {
+   "description": "User who owns this view. The record is deleted with the user.",
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "User",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "DocType whose list the view belongs to.",
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Reference DocType",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "DocType",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Name of the view that the user sees.",
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "label": "Label",
+   "read_only": 1,
+   "in_list_view": 1,
+   "length": 80,
+   "reqd": 1
+  },
+  {
+   "description": "Text searched in the title field. Empty when there is none.",
+   "fieldname": "search",
+   "fieldtype": "Data",
+   "label": "Search",
+   "read_only": 1,
+   "length": 200
+  },
+  {
+   "description": "List field the view filters by. Empty when there is none.",
+   "fieldname": "filter_field",
+   "fieldtype": "Data",
+   "label": "Filter Field",
+   "read_only": 1,
+   "length": 140
+  },
+  {
+   "description": "Value the filter field must equal.",
+   "fieldname": "filter_value",
+   "fieldtype": "Data",
+   "label": "Filter Value",
+   "read_only": 1,
+   "length": 200
+  },
+  {
+   "description": "List field the rows are sorted by.",
+   "fieldname": "sort_field",
+   "fieldtype": "Data",
+   "label": "Sort Field",
+   "read_only": 1,
+   "length": 140,
+   "reqd": 1
+  },
+  {
+   "description": "Ascending or descending order.",
+   "fieldname": "sort_direction",
+   "fieldtype": "Select",
+   "label": "Sort Direction",
+   "read_only": 1,
+   "options": "asc\ndesc",
+   "reqd": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-03 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shell",
+ "name": "PLT Saved List View",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

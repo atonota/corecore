@@ -196,7 +196,7 @@ Son güvenlik kapısının tekrarı bu incelemeye dahil değildir.
 ## Son dal kapıları
 
 Bu kod önce eski depoda yazıldı. Kod 28 Kasım 2026 Cumartesi günü bu depoya taşındı (AJA-2370).
-Taşımada karar numarası O-57 yerine O-72 oldu. O-57, O-63, O-64 ve O-71 başka kararlara verilmişti. Ana dal O-72 ile O-74 numaralarını da başka kararlara verdi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu. `main` dalı O-75 ile O-78 numaralarını başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
+Taşımada karar numarası O-57 yerine O-72 oldu. O-57, O-63, O-64 ve O-71 başka kararlara verilmişti. Ana dal O-72 ile O-74 numaralarını da başka kararlara verdi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu. `main` dalı O-75 ile O-78 numaralarını başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu. `main` dalı 3 Aralık 2026 Perşembe günü O-79 numarasını başka karara verdi. Karar aynı gün O-80 oldu.
 Komutlar yeni dalın çalışma klasöründe çalıştırıldı.
 
 | Komut | Yerel sonuç |

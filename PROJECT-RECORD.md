@@ -659,6 +659,10 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Her kiracı ayrı bir Frappe sitesidir. Redis anahtarlarının başında site adı vardır. Bu yüzden bir sitenin kaydı öteki siteye açılmaz.
   - Çıkışta iki kayıt daha silinir. Birincisi oturumun etkinlik anahtarıdır: `kimlik_activity:sid:<sid>`.
   - İkincisi kullanıcının başlangıç verisi önbelleğidir. Sunucu `v2` ön ekli kayıt yazar. Çıkışta sunucu kullanıcının `v1` ve `v2` kayıtlarını siler.
+  - Sunucu her kullanıcı için ayrı bir panel sürümü tutar. Sürüm anahtarı 600 saniye sonra silinir.
+  - Çıkış işlevi önce panel sürümünü değiştirir. Sonra kullanıcının panel kayıtlarını siler.
+  - Panel isteği, hazırlıktan önce sürümü okur. Sunucu yanıtı bu sürümü içeren anahtara yazar.
+  - Sunucu yazımdan sonra sürümü Redis'ten tekrar okur. Sürüm değişmişse veya silinmişse sunucu yazdığı kaydı siler.
   - Kullanıcının etkinlik anahtarı silinmez: `kimlik_activity:user:<kullanıcı>`. Kullanıcının başka cihazdaki oturumu bu anahtarı okur.
   - Silme işini tek bir işlev yapar: `session_policy.forget_session`. İşlevi beş yol çağırır.
   - Birinci yol kullanıcının kendi çıkışıdır: `sign_out.logout_current_session`.
@@ -671,6 +675,8 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Kiracı değişiminde arayüz eski sitenin `logout` ucunu çağırır. Sunucu aynı temizliği yapar. Arayüz adımları kapsam dışıdır: atonota-web.
   - Çağrı gitmezse kayıtlar kendi sürelerinde düşer. Oturum 1 saat boşta kalınca kapanır (O-25). Başlangıç verisi 60 saniye sonra düşer.
   - Önce oturum silinir, sonra önbellek temizlenir. Önbellek temizliği hata verirse sunucu hatayı günlüğe yazar. Oturum yine kapanır. Kayıtlar kendi sürelerinde düşer.
+  - Çıkış, panel sürümünü değiştirir ve panel kayıtlarını siler. Sürüm yoksa panel isteği yalnız boş anahtara yeni sürüm yazar.
+  - Başka bir işlem önce sürüm yazarsa panel isteği yanıtı önbelleğe yazmaz. Panel, önbelleğe yazdıktan sonra sürümü yeniden okur. Sürüm değişmişse veya silinmişse panel yazdığı kaydı siler.
   - Testler `identity/tests/test_session_cleanup.py` dosyasındadır. Gerçek iki siteli deneme [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
 
 - **O-74. AJA-84 kullanım ve kredi kapsamı.** Karar 23 Kasım 2026 Pazartesi günü yazıldı.
@@ -720,8 +726,26 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü önce O-76 oldu.
   - `main` dalı aynı gün O-76 ve O-77 numaralarını destek erişimi kararlarına verdi. Karar aynı gün O-78 oldu.
 
-- **O-79. Operatör kimliği ve personel girişi (AJA-98, AJA-2370).**
+- **O-79. Yapay zekâ aracı kimlik kullanımını açıkça ayırır.**
+  AJA-82 görevi, yerel araçla servis kullanımını ayrı tutar.
+  Mimarın AJA-170 incelemesi bu sınırı önerdi.
+  `own_user`, kullanıcının mevcut yerel aracıdır.
+  `service_account`, ayrı Press hesabıyla yalnız operasyon araçlarını kullanır.
+  `delegated`, kısa süreli Press kullanıcı iznini yalnız bellekte tutar.
+  Keycloak girişi, Press erişim izninin yerine geçmez.
+  Aracı izni tek hedef taşır. Her kullanımda hedef yeniden denetlenir.
+  Mevcut `fsat_` izni, rastgele üretilen ve sunucuda kaydı tutulan bir değerdir.
+  Bu düzeltme, `fsat_` iznini imzalı JWT olarak sunmaz.
+  İmzalı izin kanıtı, ortak doğrulama kitaplığının ayrı testlerinden gelir.
+  Destek onayı AJA-101 görevindedir. Bu dal destek kodunu değiştirmez.
+  Gerçek hesap, bağlantı sınırı ve OAuth kurulumu sunucu devrinde doğrulanır.
+  Yerel testler gerçek Press denemesi yerine geçmez.
+  - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-74 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
+  - `main` dalı O-75 ile O-78 arasındaki numaraları başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
+
+- **O-80. Operatör kimliği ve personel girişi (AJA-98, AJA-2370).**
   - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 başka karara verildi. O-63 ve O-64 numaraları da başka kararlara verildi. O-71 numarası da AJA-2436 taşımasında başka karara verildi. Karar 29 Kasım 2026 Pazar günü O-72 oldu. Ana dal O-72 ile O-74 numaralarını başka kararlara verdi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu. `main` dalı O-75 ile O-78 numaralarını başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
+  - `main` dalı 3 Aralık 2026 Perşembe günü O-79 numarasını yapay zekâ aracının kimlik kararına verdi. Karar aynı gün O-80 oldu.
 
 
 SAFe System Architect, AJA-197 görevinde rol eşlemesini belirledi.

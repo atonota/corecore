@@ -390,5 +390,61 @@ class StandardsGuideTests(unittest.TestCase):
                 self.assertIn("henüz yazılmadı", text)
 
 
+class DecisionRecordTests(unittest.TestCase):
+    """Decisions 44 to 48 came from the old guide repository with new numbers (AJA-5941)."""
+
+    # (new heading, old number in the guide repository)
+    DECISIONS = (
+        ("### Karar 44. GILT kuralları onaylandı", 43),
+        ("### Karar 45. Varsayılan dil İngiliz İngilizcesi olacak", 44),
+        ("### Karar 46. Köşe yuvarlaklığının tek kuralı radius.md yönergesidir", 45),
+        ("### Karar 47. Güvenlik yönergesi depoda korunur", 46),
+        ("### Karar 48. Kod GitHub'da PR ile birleşir", 47),
+    )
+
+    @staticmethod
+    def sections():
+        text = (ROOT / "docs" / "standards" / "KARARLAR.md").read_text(encoding="utf-8")
+        parts = re.split(r"^(?=#{2,3} )", text, flags=re.MULTILINE)
+        return {part.splitlines()[0]: part for part in parts if part.startswith("#")}
+
+    def test_every_decision_has_its_new_heading(self):
+        sections = self.sections()
+        for heading, _ in self.DECISIONS:
+            with self.subTest(heading=heading):
+                self.assertIn(heading, sections)
+
+    def test_every_decision_names_its_old_number(self):
+        sections = self.sections()
+        for heading, old in self.DECISIONS:
+            with self.subTest(heading=heading):
+                self.assertIn(f"Eski yönerge deposunda Karar {old} idi.", sections.get(heading, ""))
+
+    def test_decision_43_is_still_the_brand_decision(self):
+        self.assertIn(
+            "### Karar 43. Ürün kodu marka adına ve alan adına bağlı olmayacak", self.sections()
+        )
+
+    def test_decision_numbers_are_unique_and_in_order(self):
+        numbers = [int(n) for n in re.findall(r"^### Karar (\d+)\.", "\n".join(self.sections()), re.MULTILINE)]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+
+    def test_the_radius_and_security_decisions_link_their_guides(self):
+        sections = self.sections()
+        for heading, guide in (
+            (self.DECISIONS[2][0], "radius.md"),
+            (self.DECISIONS[3][0], "frappe-guvenlik-onlemleri.md"),
+        ):
+            with self.subTest(guide=guide):
+                self.assertIn(f"]({guide})", sections.get(heading, ""))
+
+    def test_the_new_decisions_do_not_use_the_old_brand(self):
+        sections = self.sections()
+        old = "ato" + "nota"
+        for heading, _ in self.DECISIONS:
+            with self.subTest(heading=heading):
+                self.assertNotIn(old, sections.get(heading, "").lower())
+
+
 if __name__ == "__main__":
     unittest.main()

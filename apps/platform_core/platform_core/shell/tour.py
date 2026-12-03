@@ -88,7 +88,7 @@ def save_progress(user: str, payload: dict, *, restart: bool = False, _retry: bo
 		doc = frappe.new_doc(DOCTYPE)
 		doc.update({"user": user, "tour_id": merged["tour_id"], **values})
 		try:
-			# The API checked the session. Users have no direct permission on this DocType.
+			# ignore-permissions: the API checked the session. Users have no direct permission on this DocType.
 			doc.insert(set_name=name, ignore_permissions=True)
 		except frappe.DuplicateEntryError:
 			# A parallel first save won. Merge into its record instead.
