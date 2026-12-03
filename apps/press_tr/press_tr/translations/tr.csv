@@ -168,6 +168,9 @@ Turkish lira rate could not be updated,Türk lirası kuru güncellenemedi,press_
 TCMB and ECB did not answer. The last known rate stays in use.,TCMB ve ECB yanıt vermedi. Son bilinen kur kullanılmaya devam ediyor.,press_tr
 Turkish lira rate deviation,Türk lirası kurunda büyük sapma,press_tr
 A source gave a rate that moved more than 15 percent. The rate was not recorded.,Bir kaynak yüzde 15'ten çok değişen bir kur verdi. Kur kaydedilmedi.,press_tr
+The {0} rate was refused. It moved more than 15 percent. The {1} rate was recorded.,{0} kuru reddedildi. Kur yüzde 15'ten çok değişti. {1} kuru kaydedildi.,press_tr
+Turkish lira rate recorded without the deviation check,Türk lirası kuru sapma denetimi olmadan kaydedildi,press_tr
+The newest rate record is older than {0} days. The new rate moved more than 15 percent. The new rate was recorded.,En yeni kur kaydı {0} günden eski. Yeni kur yüzde 15'ten çok değişti. Yeni kur kaydedildi.,press_tr
 No Turkish lira rate is recorded yet.,Henüz kayıtlı bir Türk lirası kuru yok.,press_tr
 The Turkish lira rate is older than 3 days. Rate date: {0}.,Türk lirası kuru 3 günden eski. Kur tarihi: {0}.,press_tr
 Daily US dollar to Turkish lira rate.,Günlük dolar ve Türk lirası kuru.,PTR Exchange Rate
