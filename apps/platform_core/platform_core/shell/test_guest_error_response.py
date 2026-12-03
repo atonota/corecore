@@ -156,6 +156,22 @@ class TestGuestErrorResponse(unittest.TestCase):
 			},
 		)
 
+	def test_oauth_error_code_stays(self):
+		# OAuth clients read the standard code in "error" (RFC 6749 section 5.2).
+		path = "/api/method/" + FRAMEWORK_WORD + ".integrations.oauth2.get_token"
+		for code in ("invalid_grant", "invalid_client", "invalid_request", "unsupported_grant_type"):
+			with self.subTest(code=code):
+				body = self.trimmed({"error": code, "error_description": "Invalid credentials given."}, 400, path)
+				self.assert_clean(body)
+				self.assertEqual(body, {"error": code, "error_description": "Invalid credentials given."})
+
+	def test_unknown_error_text_is_replaced(self):
+		# Only a standard OAuth code stays; any other text in "error" may carry internal names.
+		for text in ("Traceback (most recent call last): ...", FRAMEWORK_WORD + ".exceptions.DataError", "Invalid_Grant"):
+			with self.subTest(text=text):
+				body = self.trimmed({"error": text}, 400)
+				self.assertEqual(body, {"error": error_response.generic_message(400)})
+
 	def test_v1_return_value_is_not_kept_in_an_error(self):
 		# In v1 "message" is the return value of a call; a failed call must not keep it.
 		body = self.trimmed({"exc_type": "IdentityInternalError", "message": "Logged In"}, 500)
