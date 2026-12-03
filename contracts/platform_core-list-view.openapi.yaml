@@ -14,7 +14,10 @@ info:
     Hidden and Password fields are never list fields. A filter field also needs in_standard_filter.
     A Select filter value must be one of the field's options.
     A stored view whose field left the list is returned with that part reset to the default.
+    A user who can no longer read the DocType gets 403 for its views, also for a delete.
     Views are "PLT Saved List View" documents. They are deleted with their user.
+    The account deletion flow renames the user instead. It clears the search text and the
+    filter value and replaces the label (user_data_fields hook).
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
@@ -63,7 +66,7 @@ paths:
       operationId: saveSavedView
       summary: Create, change or delete one of the current user's saved views
       description: |
-        Send either view or delete, never both.
+        Send either view or delete, never both. An explicit null counts as sent and gets 417.
         A view without id creates a new view. A view with id replaces that view.
         delete removes the view with that id.
         The answer is the user's views of the DocType after the change.
@@ -214,7 +217,9 @@ components:
           type: string
           minLength: 1
           maxLength: 80
-          description: Leading and trailing spaces are removed. A blank label is refused.
+          description: |
+            Leading and trailing spaces are removed. A blank label is refused.
+            The server measures the length after trimming. Send at most 80 characters.
         query:
           $ref: '#/components/schemas/ViewQuery'
     SavedViewChange:

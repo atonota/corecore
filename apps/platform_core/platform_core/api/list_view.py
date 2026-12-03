@@ -48,7 +48,8 @@ def save_saved_view(doctype: str = "", view: object = None, delete: object = Non
 	"""Create, change or delete one of the current user's saved views. Returns the views after the change."""
 	user = require_session()
 	validate_query(SavedViewChange)
-	if (view is None) == (delete is None):
+	# Exactly one of the two keys. An explicit null counts as sent, as in the contract.
+	if ("view" in frappe.form_dict) == ("delete" in frappe.form_dict) or (view is None and delete is None):
 		_invalid()
 	if delete is not None:
 		return delete_view(user, doctype, delete)

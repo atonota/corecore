@@ -103,6 +103,8 @@ def save_view(user: str, doctype: str, view: dict) -> dict:
 	if checked["id"]:
 		frappe.db.set_value(DOCTYPE, _owned(user, doctype, checked["id"]), values)
 	else:
+		# Lock the user's row so two parallel saves cannot both pass the limit.
+		frappe.db.get_value("User", user, "name", for_update=True)
 		if frappe.db.count(DOCTYPE, {"user": user, "reference_doctype": doctype}) >= MAX_VIEWS:
 			_invalid()
 		record = frappe.new_doc(DOCTYPE)

@@ -1,4 +1,7 @@
-"""The saved list view contract accepts what the server accepts (G-70, `platform_core.api.list_view`)."""
+"""The saved list view contract accepts and refuses the bodies the server tests use (G-70).
+
+The server side is `apps/platform_core/platform_core/api/test_list_view.py`.
+"""
 
 import unittest
 from pathlib import Path
@@ -53,6 +56,8 @@ class SavedViewSchemaTests(unittest.TestCase):
             {"doctype": "ToDo", "view": {"label": "", "query": {}}},
             {"doctype": "ToDo", "view": view(sort="status, name")},
             {"doctype": "ToDo", "delete": "../x"},
+            {"doctype": "ToDo", "view": view(), "delete": None},
+            {"doctype": "ToDo", "view": None, "delete": "3f2a9c1b7e"},
         ):
             with self.subTest(body=body):
                 self.assertFalse(check.is_valid(body))

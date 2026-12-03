@@ -15,14 +15,15 @@ from frappe.utils import get_test_client
 
 API = "/api/method/platform_core.api.list_view."
 DOCTYPE = "PLT Saved List View"
-LISTED = "List View Test Ticket"
+LISTED = "List View Test Record"
 CLOSED = "List View Test Closed"
+CHILD = "List View Test Line"
 ROLE = "List View Test Reader"
 OWNER = "list-view-owner@example.test"
 OTHER = "list-view-other@example.test"
 
 
-def make_doctype(name, permissions):
+def make_doctype(name, permissions, *, istable=0):
 	if frappe.db.exists("DocType", name):
 		return
 	frappe.get_doc(
@@ -31,6 +32,7 @@ def make_doctype(name, permissions):
 			"name": name,
 			"module": "Shell",
 			"custom": 1,
+			"istable": istable,
 			"title_field": "subject",
 			"fields": [
 				{"fieldname": "subject", "fieldtype": "Data", "label": "Subject"},
@@ -44,6 +46,14 @@ def make_doctype(name, permissions):
 				},
 				{"fieldname": "amount", "fieldtype": "Currency", "label": "Amount", "in_list_view": 1},
 				{"fieldname": "notes", "fieldtype": "Small Text", "label": "Notes"},
+				{
+					"fieldname": "private_note",
+					"fieldtype": "Data",
+					"label": "Private note",
+					"permlevel": 1,
+					"in_list_view": 1,
+					"in_standard_filter": 1,
+				},
 			],
 			"permissions": permissions,
 		}
@@ -60,6 +70,7 @@ class TestListViewEndpoints(IntegrationTestCase):
 			frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 0}).insert()
 		make_doctype(LISTED, [{"role": ROLE, "read": 1}])
 		make_doctype(CLOSED, [{"role": "System Manager", "read": 1}])
+		make_doctype(CHILD, [], istable=1)
 		for email in (OWNER, OTHER):
 			if frappe.db.exists("User", email):
 				frappe.delete_doc("User", email, force=True)
@@ -190,6 +201,62 @@ class TestListViewEndpoints(IntegrationTestCase):
 		self.assertEqual(self.save(owner, doctype=CLOSED).status_code, 403)
 		self.assertFalse(frappe.db.exists(DOCTYPE, {"reference_doctype": CLOSED}))
 
+	def test_a_child_table_or_an_unknown_doctype_gets_403(self):
+		owner = self.login(OWNER)
+		for doctype in (CHILD, "List View Test Missing"):
+			with self.subTest(doctype=doctype):
+				self.assertEqual(self.read(owner, doctype).status_code, 403)
+				self.assertEqual(self.save(owner, doctype=doctype).status_code, 403)
+
+	def test_a_view_is_stored_under_the_exact_doctype_name(self):
+		owner = self.login(OWNER)
+		self.views(self.save(owner, doctype=LISTED.lower()))
+		self.assertEqual(frappe.db.get_value(DOCTYPE, {"user": OWNER}, "reference_doctype"), LISTED)
+		self.assertEqual(len(self.views(self.read(owner))), 1)
+
+	def test_a_change_needs_exactly_one_of_view_and_delete(self):
+		owner = self.login(OWNER)
+		view_id = self.views(self.save(owner))[0]["id"]
+		for body in (
+			{"doctype": LISTED},
+			{"doctype": LISTED, "view": self.view(), "delete": view_id},
+			{"doctype": LISTED, "view": self.view(), "delete": None},
+			{"doctype": LISTED, "view": None, "delete": view_id},
+		):
+			with self.subTest(body=body):
+				response = self.send(owner, "POST", "save_saved_view", body=body)
+				self.assertEqual(response.status_code, 417)
+		self.assertEqual(frappe.db.count(DOCTYPE, {"user": OWNER}), 1)
+
+	def test_the_view_limit_refuses_a_new_view(self):
+		for number in range(50):
+			frappe.get_doc(
+				{
+					"doctype": DOCTYPE,
+					"user": OWNER,
+					"reference_doctype": LISTED,
+					"label": f"View {number:02d}",
+					"sort_field": "name",
+					"sort_direction": "asc",
+				}
+			).insert()
+		owner = self.login(OWNER)
+
+		self.assertEqual(self.save(owner).status_code, 417)
+		self.assertEqual(frappe.db.count(DOCTYPE, {"user": OWNER}), 50)
+		self.assertEqual(len(self.views(self.read(owner))), 50)
+
+	def test_a_view_whose_field_left_the_list_is_reset(self):
+		owner = self.login(OWNER)
+		view_id = self.views(self.save(owner, self.view(sort="amount", filter="status", value="Open")))[0][
+			"id"
+		]
+		frappe.db.set_value(DOCTYPE, view_id, {"sort_field": "notes", "filter_field": "private_note"})
+
+		query = self.views(self.read(owner))[0]["query"]
+
+		self.assertEqual((query["sort"], query["filter"], query["value"]), ("name", "", ""))
+
 	def test_a_saved_view_is_stored_and_read_back(self):
 		owner = self.login(OWNER)
 		saved = self.views(
@@ -225,6 +292,8 @@ class TestListViewEndpoints(IntegrationTestCase):
 			self.view(filter="amount", value="5"),
 			self.view(filter="notes", value="x"),
 			self.view(filter="status", value="Unknown"),
+			self.view(sort="private_note"),
+			self.view(filter="private_note", value="x"),
 		):
 			with self.subTest(view=view):
 				self.assertEqual(self.save(owner, view).status_code, 417)
@@ -235,6 +304,22 @@ class TestListViewEndpoints(IntegrationTestCase):
 		self.views(self.save(owner))
 		frappe.db.set_value(DOCTYPE, {"user": OWNER}, "reference_doctype", CLOSED)
 		self.assertEqual(self.views(self.read(owner)), [])
+
+	def test_account_anonymization_removes_the_free_text_of_views(self):
+		"""The account deletion flow renames the user instead of deleting it (identity/anonymization.py)."""
+		from platform_core.identity import anonymization_scope
+
+		other = self.login(OTHER)
+		self.views(self.save(other, self.view(label="Calls of jane", search="jane@example.test")))
+		view_id = frappe.db.get_value(DOCTYPE, {"user": OTHER}, "name")
+
+		anonymization_scope.anonymize(OTHER, "deleted-list-view@example.test")
+
+		row = frappe.db.get_value(DOCTYPE, view_id, ["label", "search", "filter_value"], as_dict=True)
+		self.assertNotIn("jane", row.label)
+		self.assertFalse(row.search)
+		self.assertFalse(row.filter_value)
+		frappe.db.rollback()
 
 	def test_deleting_the_user_deletes_their_views(self):
 		self.views(self.save(self.login(OTHER)))
