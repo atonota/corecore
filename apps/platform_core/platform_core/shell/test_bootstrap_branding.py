@@ -42,7 +42,7 @@ def ensure_user(email: str, role: str) -> None:
 		}
 	)
 	user.append("roles", {"role": role})
-	user.insert(ignore_permissions=True)
+	user.insert()
 
 
 def save_branding(**values) -> None:
