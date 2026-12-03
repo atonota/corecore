@@ -31,7 +31,7 @@ def name_hash(name: str) -> str:
 
 
 def cookie_names(response) -> list[str]:
-	return [value.split("=", 1)[0].strip() for value in response.headers.getlist("Set-Cookie")]
+	return [header.split("=", 1)[0].strip() for header in response.headers.getlist("Set-Cookie")]
 
 
 class TestInfoCookies(FrappeAPITestCase):
