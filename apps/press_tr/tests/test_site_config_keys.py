@@ -13,8 +13,58 @@ from unittest.mock import patch
 
 APP = Path(__file__).resolve().parents[1] / "press_tr"
 FIXTURE = APP / "fixtures" / "site_config_key.json"
-PASSWORD_KEYS = {"mail_password", "encryption_key", "backup_encryption_key", "keycloak_client_secret"}
-INTERNAL_KEYS = {"host_name", "server_script_enabled", "plan_limit"}
+# The customer owns these three values. Press hides them but the customer may write them.
+CUSTOMER_PASSWORD_KEYS = {"mail_password", "encryption_key", "backup_encryption_key"}
+# AJA-2854: the customer must not write these tenant keys through Press. The list is from AJA-2862.
+# The sets are grouped by Press type so that no key name sits next to a string value.
+LOCKED_KEYS_BY_TYPE = {
+	"Boolean": {
+		"identity_keycloak_only",
+		"mcp_oauth_enabled",
+		"mobile_allow_development_http",
+	},
+	"JSON": {
+		"identity_service_azp",
+		"kimlik_mobil_azp",
+		"mcp_oauth_client_ids",
+		"mobile_disabled_commands",
+		"model_gateway_endpoints",
+		"shell_mobile_doctypes",
+		"shell_navigation_hosts",
+		"shell_restricted_doctypes",
+		"shell_restricted_fields",
+	},
+	"Number": {
+		"hrms_tr_retention_days",
+		"model_gateway_user_requests_per_minute",
+	},
+	"Password": {
+		"atonota_verification_secret",
+		"keycloak_client_secret",
+		"keycloak_service_client_secret",
+		"kimlik_deletion_hmac_key",
+		"mcp_oauth_introspection_secret",
+		"mobile_cursor_key",
+	},
+	"String": {
+		"ai_agent_audience",
+		"identity_brand_name",
+		"keycloak_client_id",
+		"keycloak_internal_url",
+		"keycloak_organization_id",
+		"keycloak_public_url",
+		"keycloak_realm",
+		"keycloak_service_client_id",
+		"mcp_oauth_resource",
+		"mobile_identity_sync_url",
+		"panel_manifest_path",
+		"platform_panel_url",
+	},
+}
+LOCKED_KEY_TYPES = {key: kind for kind, keys in LOCKED_KEYS_BY_TYPE.items() for key in keys}
+LOCKED_KEYS = set(LOCKED_KEY_TYPES)
+PASSWORD_KEYS = CUSTOMER_PASSWORD_KEYS | {key for key, kind in LOCKED_KEY_TYPES.items() if kind == "Password"}
+INTERNAL_KEYS = {"host_name", "server_script_enabled", "plan_limit"} | LOCKED_KEYS
 
 
 class SiteConfigKeysTest(unittest.TestCase):
@@ -30,8 +80,21 @@ class SiteConfigKeysTest(unittest.TestCase):
 
 		self.assertEqual({row["key"] for row in rows if row["type"] == "Password"}, PASSWORD_KEYS)
 		self.assertEqual({row["key"] for row in rows if row["internal"]}, INTERNAL_KEYS)
+		for row in rows:
+			if row["key"] in LOCKED_KEYS:
+				with self.subTest(key=row["key"]):
+					self.assertEqual(row["type"], LOCKED_KEY_TYPES[row["key"]])
 
-	def test_fixture_export_is_limited_to_the_seven_keys(self):
+	def test_fixture_locks_the_tenant_identity_keys(self):
+		rows = json.loads(FIXTURE.read_text(encoding="utf-8"))
+		internal = {row["key"]: row["internal"] for row in rows}
+		self.assertEqual(len(LOCKED_KEYS), 32)
+		for key in sorted(LOCKED_KEYS):
+			with self.subTest(key=key):
+				self.assertEqual(internal.get(key), 1)
+		self.assertFalse(CUSTOMER_PASSWORD_KEYS & INTERNAL_KEYS)
+
+	def test_fixture_export_is_limited_to_the_fixture_keys(self):
 		fixtures = runpy.run_path(str(APP / "hooks.py"))["fixtures"]
 		rule = next(rule for rule in fixtures if rule["dt"] == "Site Config Key")
 		[(field, operator, keys)] = rule["filters"]
@@ -112,4 +175,58 @@ class SiteConfigKeysTest(unittest.TestCase):
 		with patch.object(site.frappe, "get_all", side_effect=get_all):
 			standard_keys = site.get_site_config_standard_keys()
 
-		self.assertEqual({row["key"] for row in standard_keys}, PASSWORD_KEYS)
+		listed = {row["key"] for row in standard_keys}
+		self.assertEqual(listed, CUSTOMER_PASSWORD_KEYS)
+		self.assertFalse(listed & LOCKED_KEYS)
+
+	@unittest.skipUnless(find_spec("press"), "Requires the Press bench")
+	def test_press_update_config_skips_locked_keys(self):
+		import inspect
+
+		import frappe
+		from press.api import site
+		from press.utils import get_client_blacklisted_keys
+
+		rows = json.loads(FIXTURE.read_text(encoding="utf-8"))
+		types = {row["key"]: row["type"] for row in rows}
+
+		def get_all(doctype, fields=None, filters=None, **kwargs):
+			# Press's own blacklist is left empty. The fixture alone must lock the keys.
+			if doctype == "Site Config Key Blacklist":
+				return []
+			self.assertEqual(doctype, "Site Config Key")
+			return [
+				frappe._dict(key=row["key"])
+				for row in rows
+				if all(bool(row.get(field)) == bool(expected) for field, expected in (filters or {}).items())
+			]
+
+		written = []
+		stored_site = SimpleNamespace(configuration=[], update_site_config=written.extend)
+		database = SimpleNamespace(
+			exists=lambda doctype, key: key in types,
+			get_value=lambda doctype, key, field: types[key],
+		)
+		requested = [{"key": key, "value": "customer-value", "type": "String"} for key in sorted(LOCKED_KEYS)]
+		requested.append({"key": "custom_public", "value": "visible", "type": "String"})
+		# The decorators check the team and the session. This test checks only the key filter.
+		update_config = inspect.unwrap(site.update_config)
+
+		# Press keeps the blacklist for five minutes. Clear it before and after the call.
+		get_client_blacklisted_keys.clear_cache()
+		try:
+			with (
+				patch.object(frappe, "get_all", side_effect=get_all),
+				patch.object(frappe, "db", database),
+				patch.object(frappe, "get_doc", return_value=stored_site) as get_doc,
+			):
+				update_config("tenant.example.test", json.dumps(requested))
+		finally:
+			get_client_blacklisted_keys.clear_cache()
+
+		get_doc.assert_called_once_with("Site", "tenant.example.test")
+		written_keys = {row.key for row in written}
+		for key in sorted(LOCKED_KEYS):
+			with self.subTest(key=key):
+				self.assertNotIn(key, written_keys)
+		self.assertEqual({row.key: row.value for row in written}, {"custom_public": "visible"})
