@@ -364,3 +364,8 @@ class ApiOwnershipCheckTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TrialFailureTests(unittest.TestCase):
+    def test_trial_failure_shows_ci_turns_red(self):
+        self.fail("AJA-6753 trial: this commit is reverted before merge")
