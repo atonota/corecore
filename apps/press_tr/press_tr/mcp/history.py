@@ -15,6 +15,7 @@ def _text(payload) -> str:
 
 
 def _write(tool: str, status: str, arguments: dict, error: str = "", commit: bool = False) -> None:
+	# ignore-permissions: the history DocType gives no role create rights; only this server code adds a row.
 	frappe.get_doc(
 		{
 			"doctype": DOCTYPE,

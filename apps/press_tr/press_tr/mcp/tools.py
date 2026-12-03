@@ -105,6 +105,7 @@ def change_app_plan(subscription: str, new_plan: str, confirm: bool = False) -> 
 		)
 	doc.enabled = 1
 	doc.plan = new_plan
+	# ignore-permissions: serve_request already accepted the service account; the plan is checked and confirm is true.
 	doc.save(ignore_permissions=True)
 	return {"action": "change_app_plan", "subscription": subscription, "plan": new_plan, "status": "done"}
 
