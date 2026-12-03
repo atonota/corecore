@@ -154,6 +154,7 @@ def start_checkout(team, idempotency_key, amount, details=None):
 	name = find_payment(filters)
 	if name is None:
 		try:
+			# ignore-permissions: server side caller gives the team and the amount; the user picks no document.
 			record = frappe.get_doc(
 				{
 					"doctype": PAYMENT_DOCTYPE,
@@ -278,6 +279,7 @@ def handle_notification(raw, signature):
 	reference = body["iyziReferenceCode"]
 	replayed = False
 	try:
+		# ignore-permissions: runs only after read_notification verified the iyzico signature; the caller has no session.
 		frappe.get_doc(
 			{
 				"doctype": WEBHOOK_DOCTYPE,
@@ -338,6 +340,7 @@ def settle_payment(token, conversation_id, reference=None):
 		if payment_answer.get("paymentStatus") != "SUCCESS":
 			if payment_answer.get("paymentStatus") == "FAILURE":
 				payment.status = "Failed"
+				# ignore-permissions: the locked record is marked Failed only after iyzico's own server side answer said FAILURE.
 				payment.save(ignore_permissions=True)
 			mark_processed(reference)
 			frappe.db.commit()
@@ -346,6 +349,7 @@ def settle_payment(token, conversation_id, reference=None):
 		if paid != money(payment.amount) or payment_answer.get("currency") != CURRENCY:
 			frappe.log_error(title="iyzico payment amount mismatch", message=name)
 			payment.status = "Review"
+			# ignore-permissions: the locked record moves to Review after iyzico's server side answer had another amount or currency.
 			payment.save(ignore_permissions=True)
 			mark_processed(reference)
 			frappe.db.commit()
@@ -364,6 +368,7 @@ def settle_payment(token, conversation_id, reference=None):
 		}
 		for field, field_value in values.items():
 			setattr(payment, field, field_value)
+		# ignore-permissions: the locked record is settled only after iyzico's server side answer said SUCCESS with the expected amount.
 		payment.save(ignore_permissions=True)
 		frappe.get_doc("Team", payment.team).allocate_credit_amount(
 			paid, source=CREDIT_SOURCE, remark=f"iyzico {name}"
