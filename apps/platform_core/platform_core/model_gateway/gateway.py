@@ -442,11 +442,24 @@ def route_targets(route):
 	return route, _route_targets(route.targets)
 
 
+def _turn_setting(key, minimum, maximum):
+	value = frappe.conf.get(key, maximum)
+	if type(value) is not int or not minimum <= value <= maximum:
+		raise Denied(503, "gateway_unavailable")
+	return value
+
+
 def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None):
-	deadline = monotonic() + MAX_ROUTE_SECONDS
+	started = monotonic()
 	policy.require_user()
 	_require_clean_transaction()
 	request = policy.parse(messages, tools, schema, limit)
+	minimum_seconds = ceil(RESPONSE_OVERHEAD_SECONDS + 1 + CONNECT_SECONDS + FINALIZATION_SECONDS)
+	turn_seconds = _turn_setting("model_gateway_turn_max_seconds", minimum_seconds, MAX_ROUTE_SECONDS)
+	output_cap = _turn_setting("model_gateway_turn_max_output_tokens", 1, policy.MAX_OUTPUT)
+	if request.limit > output_cap:
+		raise Denied(400, "turn_output_limit_exceeded")
+	deadline = started + turn_seconds
 	route, targets = route_targets(route)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()

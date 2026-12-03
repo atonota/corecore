@@ -149,6 +149,13 @@ Geçit okuma süresini model hızına ve çıktı sınırına göre hesaplar.
 Hız belirtilmezse geçit saniyede 30 token kullanır.
 Süreye sığmayan çağrı bütçeden pay ayırmadan reddedilir.
 Geçit bir yol için en çok 60 saniye ayırır.
+Kiracı ayarındaki `model_gateway_turn_max_seconds` sınırı 15 ile 60 saniye arasında belirler.
+Kiracı ayarındaki `model_gateway_turn_max_output_tokens` yanıtın token sınırını düşürebilir.
+Token, modelin saydığı metin parçasıdır.
+Geçit bu sınırı aşan isteği sağlayıcıya göndermeden reddeder.
+Ayarlar boş bırakılırsa geçit mevcut üst sınırları kullanır.
+Ayar varsa geçit pozitif bir tam sayı bekler.
+Geçit geçersiz ayarla çağrı başlatmaz.
 Deneme ortamı `bench serve` kullanır. Temel imaj Gunicorn için 120 saniye ayırır.
 
 Yönetici, `model_gateway_endpoints` ayarına tam bağlantı adresini ekler.
@@ -239,3 +246,10 @@ Sağlayıcı tanımları `model_gateway/provider_catalog.json` dosyasındadır. 
 Canlı deneme model listesini okur. Bu istek token harcamaz. Bu yüzden deneme kullanım kaydına satır yazmaz. Sonuç `PLT AI API` kaydının `connection_status` alanına yazılır.
 
 Büyük dosya sağlayıcıya bütün olarak gönderilmez. Sunucu dosyayı metne çevirir ve parçalara böler. Sağlayıcının dosya API'si bu aşamada kullanılmaz. Neden şudur: İkili dosya örtülemez ve dosya tek hesaba bağlanır.
+
+### Mevcut kota kapsamı
+
+Geçit dakika başına istek sayısını kullanıcı için sınırlar.
+Geçit sağlayıcı bağlantısında dakika başına istek ve token sayısını sınırlar.
+Aylık sağlayıcı hesabı bütçesi kullanıcıların toplam harcamasını sayar.
+Takım oranı ve ürün planı için ayrı bir AI kotası yoktur.

@@ -643,6 +643,7 @@ components:
       description: Code of the deny reason. It is the same as the `deny_reason` field of the AI Action Log record.
       enum:
         - invalid_arguments
+        - suspicious_instruction
         - unknown_doctype
         - permission
         - field_not_permitted

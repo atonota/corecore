@@ -5,9 +5,11 @@ modules. The tools, the identity rules and the log belong to this layer.
 Decision: docs/kararlar/0002-yapay-zeka-katmani.md.
 """
 
+import hashlib
 import json
 import time
 from typing import Any
+from uuid import UUID
 
 import frappe
 from frappe import _
@@ -17,13 +19,24 @@ from frappe.mcp.tools import validation_message
 from frappe.utils import get_fullname, get_host_name, strip_html
 from frappe.utils.response import json_handler
 from pydantic import ValidationError
+from redis.exceptions import RedisError
 from werkzeug.wrappers import Response
 
-from platform_core.ai import access, agent_token, oauth, policy, proposals, registry
+from platform_core.ai import access, agent_token, instruction_guard, oauth, policy, proposals, registry
 from platform_core.ai.errors import CONTEXT, ToolDenied, log_tool_error, traceback_without_text
 from platform_core.identity import api as identity_api
 
 LIST_TTL_MS = 60000
+TURN_ID_META = "dev.corecore/turnId"
+TURN_MAX_CALLS = 8
+TURN_TTL_SECONDS = 60
+TURN_COUNTER = """
+local count = redis.call("INCR", KEYS[1])
+if count == 1 then
+    redis.call("EXPIRE", KEYS[1], ARGV[1])
+end
+return count
+"""
 
 
 def handle() -> Response:
@@ -161,6 +174,30 @@ def _server_configuration() -> dict:
 	return {"serverInfo": protocol.server_info(), "instructions": instructions}
 
 
+def _charge_turn(params: dict) -> str | None:
+	meta = params.get("_meta")
+	if not isinstance(meta, dict) or TURN_ID_META not in meta:
+		return None
+	turn_id = meta[TURN_ID_META]
+	if not isinstance(turn_id, str) or len(turn_id) != 36:
+		return "invalid_turn_id"
+	try:
+		turn = UUID(turn_id)
+	except ValueError:
+		return "invalid_turn_id"
+	if turn.version != 4 or str(turn) != turn_id:
+		return "invalid_turn_id"
+
+	# A client label groups calls but never replaces the credential-wide allowance.
+	digest = hashlib.sha256(f"{frappe.session.user}:{turn}".encode()).hexdigest()
+	key = frappe.cache.make_key(f"plt-mcp-turn:{digest}")
+	try:
+		count = frappe.cache.eval(TURN_COUNTER, 1, key, TURN_TTL_SECONDS)
+	except RedisError:
+		return "turn_budget_unavailable"
+	return "turn_call_limit" if count > TURN_MAX_CALLS else None
+
+
 def call_tool(params: dict) -> dict:
 	"""Run the tool. Every result and every denial is written to an "AI Action Log" record."""
 	started = time.monotonic()
@@ -182,6 +219,15 @@ def call_tool(params: dict) -> dict:
 	if not agent_token.spend_call():
 		access.record_denial("call", "token_call_limit", tool=known_name, started=started)
 		raise _logged(McpError(protocol.INVALID_REQUEST, "The agent token has no calls left", status=401))
+	if reason := _charge_turn(params):
+		access.record_denial("call", reason, tool=known_name, started=started)
+		status = {"invalid_turn_id": 400, "turn_call_limit": 429, "turn_budget_unavailable": 503}
+		message = {
+			"invalid_turn_id": "Invalid MCP turn identifier",
+			"turn_call_limit": "The MCP turn has no calls left",
+			"turn_budget_unavailable": "The MCP turn budget is unavailable",
+		}
+		raise _logged(McpError(protocol.INVALID_PARAMS, message[reason], status=status[reason]))
 	if tool is None:
 		access.record_denial("call", "unknown_tool", started=started)
 		raise _logged(McpError(METHOD_NOT_FOUND, "Unknown tool.", status=404))
@@ -199,6 +245,13 @@ def call_tool(params: dict) -> dict:
 			arguments = tool.arguments.model_validate(raw).model_dump()
 		except ValidationError as error:
 			raise ToolDenied("invalid_arguments", validation_message(error)) from None
+		if instruction_guard.blocks_call(arguments, destructive=tool.destructive, billable=tool.billable):
+			context.pop("target_name", None)
+			context.pop("target_doctype", None)
+			raise ToolDenied(
+				"suspicious_instruction",
+				_("A suspicious instruction was found in the tool arguments. The call was stopped.", context=CONTEXT),
+			)
 		context["arguments"] = arguments
 
 		if tool.kind == "write":

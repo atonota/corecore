@@ -1013,7 +1013,7 @@ components:
                 error:
                   type: string
                   enum: [invalid_request, invalid_route, invalid_target, invalid_cost, invalid_currency, currency_mismatch,
-                    invalid_note, output_limit_exceeds_deadline, authentication_required, data_policy_denied,
+                    invalid_note, turn_output_limit_exceeded, output_limit_exceeds_deadline, authentication_required, data_policy_denied,
                     transaction_active, attempt_in_progress, attempt_already_settled, quota_exceeded, gateway_busy,
                     endpoint_unavailable, gateway_unavailable, provider_unavailable, provider_timeout, preview_required, preview_invalid,
                     unknown_provider, invalid_fields, catalog_unavailable, unsupported_file, job_not_planned,
