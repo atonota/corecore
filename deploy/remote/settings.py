@@ -34,7 +34,8 @@ Entry = namedtuple("Entry", "key value optional fixed")
 # merged with common_site_config.json. when: "always", "tenantless" (the environment file says
 # ATONOTA_TENANTLESS=1), "press" (Press is on: the release has a Press image
 # and ATONOTA_PRESS_ENABLED=1, see press_on in common.sh),
-# "offsite" (environment rule ATONOTA_REQUIRE_OFFSITE_BACKUP=1; a present file is checked anyway) or
+# "offsite" (environment rule ATONOTA_REQUIRE_OFFSITE_BACKUP=1; a present file is checked anyway),
+# "public-edge" (the edge holds ports 80 and 443 and gets the certificates; ATONOTA_EDGE_MODE=public) or
 # "press-image" (checked once a Press site is open in an environment, blocker E-2; not checked today).
 LISTS = {
     "tenant": Target("tenant.production.env.example", "env", "{etc}/{env}/tenant.env", "always"),
@@ -47,7 +48,7 @@ LISTS = {
     "press": Target("press.production.env.example", "env", "{etc}/{env}/press.env", "press"),
     "press-site": Target("press-site.production.env.example", "site", "sites/<site>/site_config.json", "press-image"),
     "offsite": Target("offsite.production.env.example", "env", "{etc}/{env}/offsite.env", "offsite"),
-    "edge": Target("edge.production.env.example", "env", "{etc}/edge.env", "always"),
+    "edge": Target("edge.production.env.example", "env", "{etc}/edge.env", "public-edge"),
     "site-upstream": Target(
         "site-upstream.production.env.example", "env", "{etc}/{env}/site-upstream.env", "tenantless"),
 }
@@ -219,11 +220,15 @@ def sync_target_problem(present, allowed):
     return None
 
 
-def check_files(env, lists, etc, press=False, offsite_required=False, tenantless=False, sites=()):
+def check_files(env, lists, etc, press=False, offsite_required=False, tenantless=False, sites=(),
+                edge_mode="public"):
     known_environment(env)
     problems = []
     for name, target in LISTS.items():
         if target.kind != "env":
+            continue
+        # The edge behind the proxy of the server gets no certificate and reads no mail address.
+        if target.when == "public-edge" and edge_mode != "public":
             continue
         if (target.when == "tenantless" and not tenantless) or (name in TENANT_ONLY and tenantless):
             continue
@@ -314,6 +319,7 @@ def main(argv=None):
     files.add_argument("--offsite", choices=("0", "1"), required=True)
     files.add_argument("--tenantless", choices=("0", "1"), default="0")
     files.add_argument("--sites", default="", help="tenant site names, separated by spaces")
+    files.add_argument("--edge-mode", choices=("public", "loopback"), default="public")
     upstream = commands.add_parser("site-upstream", help="print the Press host name of a tenantless site")
     upstream.add_argument("env", choices=ENVIRONMENTS)
     upstream.add_argument("--etc", default="/etc/atonota")
@@ -357,7 +363,8 @@ def main(argv=None):
         if arguments.command == "check-files":
             problems = check_files(arguments.env, arguments.lists, arguments.etc,
                                    press=arguments.press == "1", offsite_required=arguments.offsite == "1",
-                                   tenantless=arguments.tenantless == "1", sites=arguments.sites.split())
+                                   tenantless=arguments.tenantless == "1", sites=arguments.sites.split(),
+                                   edge_mode=arguments.edge_mode)
         else:
             probe = json.loads(Path(arguments.probe).read_text(encoding="utf-8"))
             if not isinstance(probe, dict):

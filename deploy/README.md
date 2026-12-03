@@ -134,6 +134,9 @@ Bu dosyalar `compose/edge.loopback.yaml` ve `compose/Caddyfile.inner` dosyaları
 - `release.py check-deploy` bu iki dosyayı yalnız bir koşulda ister.
 - Koşul şudur: paketteki bir ortam dosyası `loopback` biçimini seçer.
 - `bin/deploy` bu dosyaları yalnız pakette varsa gönderir.
+- Eski paket `loopback` biçimindeki ortama gönderilmez. Örneğin eski paket alpha ortamına gitmez.
+- Nedeni şudur: eski paketin `apply` betiği biçimi bilmez. Betik açık ön vekili geri koyardı.
+- `bin/deploy` paketteki biçimi ortamın biçimiyle karşılaştırır. Biçimler farklıysa betik durur.
 - Yeni paket bu iki dosyayı her zaman taşır. `release.py pack-deploy` bunu denetler.
 
 ### Neden Unix soket dosyası değil?
@@ -153,6 +156,9 @@ Bu risk yalnız alpha için kabul edildi. Kayıt planın R-17 satırındadır.
 ### Ön vekil kabı
 
 `loopback` biçiminde ön vekil `compose/Caddyfile.inner` dosyasını kullanır.
+
+- Bu biçim sertifika almaz. Bu yüzden `/etc/atonota/edge.env` dosyası gerekmez.
+- Sertifika e-postası yalnız `public` biçiminde istenir.
 
 - Ön vekil adları düz HTTP ile ve yalnız iç portta karşılar.
 - Ön vekil yalnız ortamın adlarını karşılar. Başka adla gelen istek 421 alır.
@@ -197,6 +203,14 @@ Test beşinci bir adı, genel ayar bloğunu, `import` satırını, `tls` satır�
 Ön vekil bütün sunucu için tek projedir.
 Çalışan ön vekilin biçimi yeni sürümün biçiminden farklıysa `remote/apply` durur.
 Bu durumda kararı bir kişi verir.
+
+İlk dağıtım `edge/mode.claim` adlı bir sahiplik dosyası yazar.
+
+- Dosya ön vekilin biçimini taşır. `loopback` biçiminde ortamın adını da taşır.
+- Örnek içerik şudur: `loopback alpha`.
+- Kabuk dosyayı `noclobber` ayarıyla açar. Aynı anda başlayan iki dağıtımdan yalnız biri dosyayı yazar.
+- Öteki dağıtım sunucuda hiçbir şeyi değiştirmeden durur.
+- Biçimi değiştirmek için dosyayı bir kişi siler.
 `loopback` biçiminde aynı sunucuda tek ortam çalışır.
 
 İkinci bir ortam aynı sunucuya `loopback` biçiminde gelebilir.

@@ -76,7 +76,8 @@ if [[ "$kind" == backend && "$resume" == 0 ]]; then
     fi
     python3 -I "$here/settings.py" check-files "$env" "$incoming" --etc "$ATONOTA_ETC" \
         --press "$press" --offsite "$ATONOTA_REQUIRE_OFFSITE_BACKUP" \
-        --tenantless "${ATONOTA_TENANTLESS:-0}" --sites "$ATONOTA_TENANT_SITES" ||
+        --tenantless "${ATONOTA_TENANTLESS:-0}" --sites "$ATONOTA_TENANT_SITES" \
+        --edge-mode "${ATONOTA_EDGE_MODE:-public}" ||
         fail "settings of $env are incomplete; $settings_help"
 fi
 
@@ -230,6 +231,19 @@ if [[ "$resume" == 0 ]]; then
     fi
     if [[ ! -L "$current" && "${ATONOTA_FIRST_INSTALL:-0}" != 1 ]]; then
         fail "$env has no running release. Follow the first install steps, then set ATONOTA_FIRST_INSTALL=1"
+    fi
+    # The claim names the mode of the edge, and in the mode loopback its one environment. The
+    # shell makes it with noclobber, so of two releases that start at the same time only one makes
+    # it; the other one stops here, before anything of this server changes (second review of
+    # PR 263, finding 2). A person removes the file to change the mode (deploy/README.md).
+    claim="$edge_mode"
+    [[ "$edge_mode" == public ]] || claim+=" $env"
+    install -d -m 0755 "$edge_root"
+    if ! (set -o noclobber; printf '%s\n' "$claim" >"$edge_root/mode.claim") 2>/dev/null; then
+        claimed="$(cat "$edge_root/mode.claim")"
+        [[ "$claimed" == "$claim" ]] ||
+            fail "the edge of this server is claimed for \"$claimed\" and release $id asks for \"$claim\";" \
+                "a person decides (deploy/README.md, edge behind the proxy of the server)"
     fi
 
     # From here on backend-pending names this release, so rollback knows what to undo. Until the
@@ -395,8 +409,11 @@ mv -T "$edge_root/sites/$env.caddy.next" "$edge_root/sites/$env.caddy"
     done
 } >"$edge_root/networks.yaml.next"
 mv -T "$edge_root/networks.yaml.next" "$edge_root/networks.yaml"
-edge=(docker compose --project-name atonota-edge --env-file "$ATONOTA_ETC/edge.env")
-if [[ "$edge_mode" != public ]]; then
+edge=(docker compose --project-name atonota-edge)
+# Only the public edge gets certificates and reads their mail address.
+if [[ "$edge_mode" == public ]]; then
+    edge+=(--env-file "$ATONOTA_ETC/edge.env")
+else
     # mode.env holds what the inner edge files read. It also records the mode of this server.
     mapfile -t trusted_networks < <(edge_networks)
     trusted="$(edge_trust "${trusted_networks[@]}")" || exit 1

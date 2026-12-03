@@ -845,7 +845,8 @@ class DeployFromJenkins(unittest.TestCase):
         finished = self.run_script("deploy")
         self.assertNotEqual(finished.returncode, 0)
         self.assertIn("ATONOTA_EDGE_MODE", finished.stderr)
-        self.assertFalse(any(line.startswith(("scp", "ssh")) for line in self.log.read_text().splitlines()))
+        calls = self.log.read_text().splitlines() if self.log.exists() else []
+        self.assertFalse(any(line.startswith(("scp", "ssh")) for line in calls))
 
     def deploy_to(self, env):
         """bin/deploy to another environment; the release holds the images every environment needs."""
