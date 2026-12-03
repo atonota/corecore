@@ -15,7 +15,7 @@ Usage:
   settings.py site-upstream <env> --etc <folder> [--sites "<site> ..."]   prints the Press host name
   settings.py check-sites <lists folder> <probe json> --env <env> [--first-install 0|1] <site>...
   settings.py site-fixed <lists folder> --env <env>   prints the fixed site values as JSON for site-probe.py
-  settings.py edge-trust loopback|network|subnet <address>...   prints the address a proxy may trust
+  settings.py edge-trust loopback|subnet <address>...   prints the address a proxy may trust
 """
 
 import argparse
@@ -168,9 +168,6 @@ def edge_trust(mode, words):
     (remote/apply). The answer must stay narrow, so every form but the expected one is refused:
       loopback  the proxy of the server reaches the published port from the server itself. The edge
                 sees the gateway address of its network. Exactly one single address passes.
-      network   the proxy of the server is a container with a fixed address on a network of its
-                own. The first word is that address (ATONOTA_EDGE_PROXY_ADDRESS), the others are
-                the subnets of the network. The address passes when it lies in one of them.
       subnet    for the identity service: the subnet of the edge network of the environment, whose
                 only other member is the edge. The edge has no fixed address there. A wide subnet
                 does not pass: at most 65536 addresses (IPv4 /16) or one IPv6 /64.
@@ -199,13 +196,6 @@ def edge_trust(mode, words):
         if len(gateways) != 1:
             raise SettingsError(f"the edge needs exactly one gateway address to trust, found {len(gateways)}")
         return gateways[0]
-    if mode == "network":
-        if len(words) < 2:
-            raise SettingsError("the edge needs the address of the server proxy and the subnet of the shared network")
-        address, subnets = single(words[0]), [small(word) for word in words[1:]]
-        if not any(address in subnet for subnet in subnets):
-            raise SettingsError(f"{address} is not an address of the shared network")
-        return str(address)
     if mode == "subnet":
         subnets = list(dict.fromkeys(str(small(word)) for word in words))
         if not subnets:
@@ -338,7 +328,7 @@ def main(argv=None):
     fixed.add_argument("lists")
     fixed.add_argument("--env", choices=ENVIRONMENTS, required=True)
     trust = commands.add_parser("edge-trust", help="print the addresses the edge may trust")
-    trust.add_argument("mode", choices=("loopback", "network", "subnet"))
+    trust.add_argument("mode", choices=("loopback", "subnet"))
     trust.add_argument("words", nargs="*")
     host = commands.add_parser("host-env", help="read generated host values without shell evaluation")
     host.add_argument("path")

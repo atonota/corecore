@@ -1,6 +1,6 @@
-# Global settings of the edge behind the proxy of the server (ATONOTA_EDGE_MODE loopback or
-# network, AJA-6832). remote/apply copies this file as Caddyfile in those modes. Each environment
-# adds sites/<env>.caddy; its site addresses are "http://<name>:<inner port>".
+# Global settings of the edge behind the proxy of the server (ATONOTA_EDGE_MODE loopback,
+# AJA-6832). remote/apply copies this file as Caddyfile in that mode. Each environment adds
+# sites/<env>.caddy; its site addresses are "http://<name>:<inner port>".
 #
 # The proxy of the server holds ports 80 and 443 and the certificates. This edge speaks plain
 # HTTP on one inner port and never asks for a certificate: automatic HTTPS is off and no site

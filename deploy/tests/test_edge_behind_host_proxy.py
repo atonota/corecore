@@ -697,10 +697,10 @@ class ServerScripts(unittest.TestCase):
         before = {path.name: path.read_text() for path in sites.iterdir()}
         mode_before = (self.edge / "mode.env").read_text()
         self.log.write_text("")
-        finished = self.apply(2, FAKE_GATEWAY_atonota_edge_beta="172.30.5.1")
+        finished = self.apply(2)
         self.assertNotEqual(finished.returncode, 0)
-        self.assertFalse(any(" pull" in line or " up " in line or "reload" in line for line in self.calls()))
-        self.assertTrue(any(line.endswith(" atonota-edge-beta") for line in self.asked("Gateway")))
+        self.assertIn("beta", finished.stderr)
+        self.assertEqual(self.calls(), [])
         self.assertEqual({path.name: path.read_text() for path in sites.iterdir()}, before)
         self.assertEqual((self.edge / "mode.env").read_text(), mode_before)
         self.assertFalse((self.root / "alpha" / "backend-pending").exists())
@@ -812,6 +812,8 @@ def older_release(folder):
 
 class OlderRelease(unittest.TestCase):
     """Line 17 and finding 1: check-deploy takes a release built before the inner edge files."""
+
+    environment = dict(os.environ)
 
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())

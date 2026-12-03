@@ -28,10 +28,13 @@ if [[ "$kind" == web ]]; then
 else
     files+=("$packed/compose/stack.yaml" "$packed/compose/stack.tenantless.yaml"
         "$packed/compose/edge.yaml" "$packed/compose/Caddyfile"
-        "$packed/compose/edge.loopback.yaml" "$packed/compose/edge.network.yaml"
-        "$packed/compose/Caddyfile.inner"
         "$packed/compose/site.caddy.template" "$packed/compose/site.tenantless.caddy.template"
         "$packed"/settings/*.production.env.example)
+    # The edge behind the proxy of the server (AJA-6832). A release built before it has no such
+    # files; check-deploy above needs them only when the release asks for that edge.
+    for name in edge.loopback.yaml Caddyfile.inner; do
+        [[ ! -f "$packed/compose/$name" ]] || files+=("$packed/compose/$name")
+    done
 fi
 files+=("$packed"/remote/*)
 

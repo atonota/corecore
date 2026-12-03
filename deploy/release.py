@@ -8,7 +8,6 @@ Design: docs/dagitim/ortamlar.md. Python 3.9+, standard library only.
 
 import argparse
 import hashlib
-import ipaddress
 import json
 import re
 import shutil
@@ -48,25 +47,19 @@ ENV_KEYS = {
 #                                   "public"    it holds ports 80 and 443 and gets the certificates
 #                                   "loopback"  another proxy of the server holds those ports; the
 #                                               edge listens on ATONOTA_EDGE_PORT of 127.0.0.1
-#                                   "network"   that other proxy is a container; both join the
-#                                               Docker network ATONOTA_EDGE_NETWORK, no port opens
-#   ATONOTA_EDGE_PORT               inner port of the edge in the modes "loopback" and "network"
-#   ATONOTA_EDGE_NETWORK            name of the shared network in the mode "network"
-#   ATONOTA_EDGE_PROXY_ADDRESS      fixed address of the other proxy on that network; the edge
-#                                   believes a forwarded address from this one address only
+#   ATONOTA_EDGE_PORT               inner port of the edge in the mode "loopback"
 OPTIONAL_ENV_KEYS = {
     "ATONOTA_TENANTLESS": "0",
     "ATONOTA_REGISTRATION_ALLOWED": "true",
     "ATONOTA_EDGE_MODE": "public",
     "ATONOTA_EDGE_PORT": "",
-    "ATONOTA_EDGE_NETWORK": "",
-    "ATONOTA_EDGE_PROXY_ADDRESS": "",
 }
 # The file for the proxy of the server. It is not part of a release (host_proxy_text).
 HOST_PROXY_TEMPLATE = DEPLOY / "host" / "edge-proxy.caddy.template"
-EDGE_MODES = ("public", "loopback", "network")
+EDGE_MODES = ("public", "loopback")
 EDGE_PORT = re.compile(r"[1-9][0-9]{3,4}")
-EDGE_NETWORK = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}")
+# compose/Caddyfile.inner keeps the admin address of the edge on this port.
+EDGE_ADMIN_PORT = 2019
 # A tenantless backend release must carry these images. It may carry no other one that runs.
 TENANTLESS_COMPONENTS = ("keycloak", "identity-sync")
 SECRET_KEY = re.compile(r"(?:^|_)(?:SECRET|PASSWORD|TOKEN|KEY)(?:_|$)")
@@ -140,30 +133,18 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
 
 def check_edge_settings(name, settings):
     """The edge mode and the settings that belong to it (AJA-6832)."""
-    mode, port, network, proxy_address = (
-        settings[f"ATONOTA_EDGE_{part}"] for part in ("MODE", "PORT", "NETWORK", "PROXY_ADDRESS"))
+    mode, port = settings["ATONOTA_EDGE_MODE"], settings["ATONOTA_EDGE_PORT"]
     if mode not in EDGE_MODES:
         raise ReleaseError(f"{name}.env: ATONOTA_EDGE_MODE must be one of {', '.join(EDGE_MODES)}")
     if mode == "public":
-        if port or network or proxy_address:
-            raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT, ATONOTA_EDGE_NETWORK and ATONOTA_EDGE_PROXY_ADDRESS "
-                               "belong to the modes loopback and network; ATONOTA_EDGE_MODE is public")
+        if port:
+            raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT belongs to the mode loopback; ATONOTA_EDGE_MODE is public")
         return
     # Ports below 1024 belong to the system. 80 and 443 are the ports this mode leaves alone.
     if not EDGE_PORT.fullmatch(port) or not 1024 <= int(port) <= 65535:
         raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT must be a port number from 1024 to 65535")
-    if mode == "network" and not EDGE_NETWORK.fullmatch(network):
-        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_NETWORK must name the shared Docker network")
-    if mode == "loopback" and (network or proxy_address):
-        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_NETWORK and ATONOTA_EDGE_PROXY_ADDRESS belong to the mode network")
-    if mode == "network":
-        try:
-            fixed = ipaddress.ip_address(proxy_address)
-        except ValueError:
-            fixed = None
-        if fixed is None or fixed.is_unspecified or fixed.is_loopback:
-            raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PROXY_ADDRESS must be the one fixed address of the "
-                               "server proxy on the shared network")
+    if int(port) == EDGE_ADMIN_PORT:
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT {port} is the admin port of the edge; choose another port")
 
 
 def host_proxy_text(name, folder=None):
@@ -175,14 +156,13 @@ def host_proxy_text(name, folder=None):
     mode = settings["ATONOTA_EDGE_MODE"]
     if mode == "public":
         raise ReleaseError(f"{name}.env: ATONOTA_EDGE_MODE is public; the edge holds the ports itself")
-    inner = {"loopback": "127.0.0.1", "network": "atonota-edge"}[mode]
     filled = {
         "__ENV__": name,
         "__BASE_HOST__": settings["ATONOTA_BASE_HOST"],
         "__TENANT_SITES__": ", ".join(settings["ATONOTA_TENANT_SITES"].split()),
         "__ID_HOST__": settings["ATONOTA_ID_HOST"],
         "__ID_API_HOST__": settings["ATONOTA_ID_API_HOST"],
-        "__EDGE_UPSTREAM__": f"{inner}:{settings['ATONOTA_EDGE_PORT']}",
+        "__EDGE_UPSTREAM__": f"127.0.0.1:{settings['ATONOTA_EDGE_PORT']}",
     }
     text = HOST_PROXY_TEMPLATE.read_text(encoding="utf-8")
     for mark, written in filled.items():
@@ -310,7 +290,6 @@ DEPLOY_PATTERNS = (
     "compose/edge.yaml",
     "compose/Caddyfile",
     "compose/edge.loopback.yaml",
-    "compose/edge.network.yaml",
     "compose/Caddyfile.inner",
     "compose/site.caddy.template",
     "compose/site.tenantless.caddy.template",
@@ -328,9 +307,6 @@ NEEDED = (
     "compose/stack.tenantless.yaml",
     "compose/edge.yaml",
     "compose/Caddyfile",
-    "compose/edge.loopback.yaml",
-    "compose/edge.network.yaml",
-    "compose/Caddyfile.inner",
     "compose/site.caddy.template",
     "compose/site.tenantless.caddy.template",
     "remote/apply",
@@ -344,6 +320,15 @@ NEEDED = (
 ) + tuple(f"environments/{name}.env" for name in ORDER) + tuple(
     f"settings/{name}.production.env.example" for name in SETTING_LISTS
 )
+# The edge behind the proxy of the server (AJA-6832). Every new release carries these files. A
+# release built before them has none, and it must still go to the next environment and serve a
+# rollback. So check_deploy needs them only when an environment file of the release asks for
+# the edge behind the proxy of the server.
+INNER_EDGE_FILES = (
+    "compose/edge.loopback.yaml",
+    "compose/Caddyfile.inner",
+)
+INNER_EDGE_MODE = re.compile(r"(?m)^ATONOTA_EDGE_MODE=(?!public$)\S")
 
 
 def sha256_of(path):
@@ -384,7 +369,7 @@ def pack_deploy(source, release_folder, commit):
         text = re.sub(r"(?m)^identity_brand_name=.*$", lambda _: f"# [sabit]\nidentity_brand_name={product}", text)
         tenant_list.write_text(text, encoding="utf-8")
         files["settings/tenant-site.production.env.example"] = sha256_of(tenant_list)
-    missing = [name for name in NEEDED if name not in files]
+    missing = [name for name in NEEDED + INNER_EDGE_FILES if name not in files]
     if missing:
         raise ReleaseError(f"deploy files missing in {source}: {', '.join(missing)}")
     write_json({"commit": commit, "files": files}, out / "files.json")
@@ -413,6 +398,12 @@ def check_deploy(release_folder):
     extra = sorted(present - set(files))
     if extra:
         raise ReleaseError(f"extra deploy files: {', '.join(extra)}")
+    inner = [name for name in files if name.startswith("environments/")
+             and INNER_EDGE_MODE.search((folder / name).read_text(encoding="utf-8"))]
+    missing = [name for name in INNER_EDGE_FILES if inner and name not in files]
+    if missing:
+        raise ReleaseError(f"{', '.join(inner)} ask for the edge behind the proxy of the server; "
+                           f"deploy files are not listed: {', '.join(missing)}")
     manifest = read_json(Path(release_folder) / "release.json")
     # A backend release and its deploy files come from one commit. A web release comes from the
     # atonota-web repository; its deploy files come from this repository at build time.

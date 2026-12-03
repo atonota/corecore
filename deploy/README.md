@@ -115,14 +115,26 @@ Biçimi ortam dosyasındaki `ATONOTA_EDGE_MODE` satırı seçer.
 | --- | --- | --- |
 | `public` | Kap 80 ve 443 portlarını kendisi açar. Satır yoksa değer budur | `compose/edge.yaml` |
 | `loopback` | Kap yalnız `127.0.0.1` adresinde tek bir iç port dinler | `compose/edge.loopback.yaml` |
-| `network` | İki kap yalnız bu iş için açılan bir Docker ağında buluşur. Hiç port açılmaz | `compose/edge.network.yaml` |
 
 - İç portun numarası `ATONOTA_EDGE_PORT` satırındadır.
 - Port sunucuda boş olmalıdır. Numarayı değiştirmeden önce sunucu sahibine sorun.
-- `network` biçiminde ağın adı `ATONOTA_EDGE_NETWORK` satırındadır.
-- `network` biçiminde sunucudaki vekilin sabit adresi `ATONOTA_EDGE_PROXY_ADDRESS` satırındadır.
-- Ağı sunucu sahibi açar. Ağın iki üyesi olur. Ağ yoksa dağıtım hiçbir şeyi değiştirmeden durur.
+- 2019 portu reddedilir. Ön vekilin yönetim arayüzü bu portu kullanır.
 - Bugün yalnız `environments/alpha.env` dosyası bu satırları taşır.
+
+Alpha sunucusundaki vekil bir sunucu servisidir. Bu vekil kap değildir.
+Bu bilgi 3 Aralık 2026 Perşembe günü ölçüldü. Kaynak AJA-6687 işidir.
+Bu yüzden iki kabın ayrı bir Docker ağında buluştuğu bir biçim yoktur.
+
+### Eski sürüm paketi
+
+Bu değişiklikten önce üretilen paketlerde iç ön vekil dosyaları yoktur.
+Bu dosyalar `compose/edge.loopback.yaml` ve `compose/Caddyfile.inner` dosyalarıdır.
+
+- Eski paket yine öteki ortamlara taşınabilir. Geri dönüş de eski paketle yapılabilir.
+- `release.py check-deploy` bu iki dosyayı yalnız bir koşulda ister.
+- Koşul şudur: paketteki bir ortam dosyası `loopback` biçimini seçer.
+- `bin/deploy` bu dosyaları yalnız pakette varsa gönderir.
+- Yeni paket bu iki dosyayı her zaman taşır. `release.py pack-deploy` bunu denetler.
 
 ### Neden Unix soket dosyası değil?
 
@@ -140,7 +152,7 @@ Bu risk yalnız alpha için kabul edildi. Kayıt planın R-17 satırındadır.
 
 ### Ön vekil kabı
 
-İki iç biçimde ön vekil `compose/Caddyfile.inner` dosyasını kullanır.
+`loopback` biçiminde ön vekil `compose/Caddyfile.inner` dosyasını kullanır.
 
 - Ön vekil adları düz HTTP ile ve yalnız iç portta karşılar.
 - Ön vekil yalnız ortamın adlarını karşılar. Başka adla gelen istek 421 alır.
@@ -149,8 +161,7 @@ Bu risk yalnız alpha için kabul edildi. Kayıt planın R-17 satırındadır.
 
 Güvenilen adresi `remote/apply` sunucudan okur.
 
-- `loopback` biçiminde adres, ön vekil ağının geçit adresidir. Sunucunun kendisi bu adresten bağlanır.
-- `network` biçiminde adres, sunucudaki vekilin sabit adresidir. Adres ağın içinde olmalıdır.
+- Adres, ön vekil ağının geçit adresidir. Sunucunun kendisi bu adresten bağlanır.
 - Yanıt boşsa, bir aralıksa ya da iki adres taşıyorsa dağıtım durur. Örneğin `0.0.0.0/0` reddedilir.
 
 ### Giriş ürünü
@@ -187,6 +198,12 @@ Test beşinci bir adı, genel ayar bloğunu, `import` satırını, `tls` satır�
 Çalışan ön vekilin biçimi yeni sürümün biçiminden farklıysa `remote/apply` durur.
 Bu durumda kararı bir kişi verir.
 `loopback` biçiminde aynı sunucuda tek ortam çalışır.
+
+İkinci bir ortam aynı sunucuya `loopback` biçiminde gelebilir.
+Bu durumda `remote/apply` servislere dokunmadan önce durur.
+Betik ortak site klasörüne de dosya yazmaz.
+Nedeni şudur: her ortamın ön vekil ağı ayrıdır. Bu yüzden iki ayrı geçit adresi çıkar.
+Ön vekil yalnız tek bir adrese güvenir.
 
 ### Testler
 

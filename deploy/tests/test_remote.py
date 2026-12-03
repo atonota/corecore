@@ -41,11 +41,7 @@ case "$*" in
 *"tar -C"*"-cf -"*) tar -cf - -T /dev/null ;;
 *"site-settings-probe"*) printf '%s\n' "$FAKE_SITE_KEYS" ;;
 # Addresses of a Docker network, for the edge behind the proxy of the server (AJA-6832).
-# FAKE_GATEWAY_<network, "-" as "_"> answers for one network, FAKE_GATEWAY for every other one.
-*"network inspect --format"*".Gateway"*)
-    one="FAKE_GATEWAY_${*: -1}"
-    one="${one//-/_}"
-    printf '%s\n' "${!one-${FAKE_GATEWAY-172.30.0.1}}" ;;
+*"network inspect --format"*".Gateway"*) printf '%s\n' "${FAKE_GATEWAY-172.30.0.1}" ;;
 *"network inspect --format"*".Subnet"*) printf '%s\n' "${FAKE_SUBNET-172.31.0.0/24}" ;;
 *"pg_dump"*) printf 'dump\n' ;;
 *"cat /tmp/backup.sqlite3"*) printf 'sqlite\n' ;;
