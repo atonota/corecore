@@ -88,7 +88,7 @@ def parse(messages, tools, schema, limit):
 			raise Denied(400, "invalid_request")
 	try:
 		body = json.dumps([messages, tools, schema], allow_nan=False, ensure_ascii=False).encode()
-	except TypeError, ValueError, RecursionError:
+	except (TypeError, ValueError, RecursionError):
 		raise Denied(400, "invalid_request") from None
 	if len(body) > MAX_BYTES:
 		raise Denied(400, "invalid_request")
