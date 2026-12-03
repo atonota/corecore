@@ -38,6 +38,17 @@ ENV_KEYS = {
     "ATONOTA_REQUIRE_OFFSITE_BACKUP",
     "ATONOTA_AUTO_RESTORE_ON_FAILURE",
 }
+# Settings an environment file may leave out, with the value it then gets. beta, rc and prod do not
+# name them, so their files stay as they are (AJA-6699).
+#   ATONOTA_TENANTLESS=1            the Frappe site runs on Press. The server runs only keycloak,
+#                                   keycloak-db, identity-sync and the edge (stack.tenantless.yaml).
+#   ATONOTA_REGISTRATION_ALLOWED    "false" closes self registration in the sign-in product.
+OPTIONAL_ENV_KEYS = {
+    "ATONOTA_TENANTLESS": "0",
+    "ATONOTA_REGISTRATION_ALLOWED": "true",
+}
+# A tenantless backend release must carry these images. It may carry no other one that runs.
+TENANTLESS_COMPONENTS = ("keycloak", "identity-sync")
 SECRET_KEY = re.compile(r"(?:^|_)(?:SECRET|PASSWORD|TOKEN|KEY)(?:_|$)")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 IMAGE = re.compile(r"[a-z0-9.-]+(?::[0-9]+)?/[a-z0-9._/-]+@sha256:[0-9a-f]{64}")
@@ -57,7 +68,7 @@ def parse_env_file(path):
         if not line.strip() or line.startswith("#"):
             continue
         key, separator, value = line.partition("=")
-        if not separator or key not in ENV_KEYS or key in settings:
+        if not separator or key not in ENV_KEYS | OPTIONAL_ENV_KEYS.keys() or key in settings:
             raise ReleaseError(f"{path}:{number}: unknown setting {key!r}")
         settings[key] = value
     return settings
@@ -71,6 +82,16 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
         missing = ENV_KEYS - settings.keys()
         if missing or settings["ATONOTA_ENV"] != name:
             raise ReleaseError(f"{name}.env is incomplete: {sorted(missing)}")
+        for key, default in OPTIONAL_ENV_KEYS.items():
+            settings.setdefault(key, default)
+        if settings["ATONOTA_TENANTLESS"] not in ("0", "1"):
+            raise ReleaseError(f"{name}.env: ATONOTA_TENANTLESS must be 0 or 1")
+        if settings["ATONOTA_REGISTRATION_ALLOWED"] not in ("true", "false"):
+            raise ReleaseError(f"{name}.env: ATONOTA_REGISTRATION_ALLOWED must be true or false")
+        if settings["ATONOTA_TENANTLESS"] == "1" and settings["ATONOTA_PRESS_ENABLED"] == "1":
+            raise ReleaseError(f"{name}.env: ATONOTA_TENANTLESS=1 has no Press; ATONOTA_PRESS_ENABLED must be 0")
+        if settings["ATONOTA_TENANTLESS"] == "1" and settings["ATONOTA_REQUIRE_ALL_COMPONENTS"] == "1":
+            raise ReleaseError(f"{name}.env: ATONOTA_TENANTLESS=1 is refused where every component is required")
         if settings["ATONOTA_PRESS_ENABLED"] not in ("0", "1"):
             raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED must be 0 or 1")
         if settings["ATONOTA_PRESS_ENABLED"] == "1" and name not in PRESS_ENVIRONMENTS:
@@ -163,10 +184,15 @@ def check_manifest(manifest, environment):
         raise ReleaseError(f"unknown components: {sorted(unknown)}")
     for name, component in components.items():
         check_component(kind, name, component)
-    strict = load_environments()[environment]["ATONOTA_REQUIRE_ALL_COMPONENTS"] == "1"
+    settings = load_environments()[environment]
+    strict = settings["ATONOTA_REQUIRE_ALL_COMPONENTS"] == "1"
     missing = [name for name in REQUIRED[kind] if name not in components]
     if strict and missing:
         raise ReleaseError(f"{environment} needs every component; missing: {', '.join(missing)}")
+    if kind == "backend" and settings["ATONOTA_TENANTLESS"] == "1":
+        missing = [name for name in TENANTLESS_COMPONENTS if name not in components]
+        if missing:
+            raise ReleaseError(f"{environment} runs tenantless and needs: {', '.join(missing)}")
 
 
 def health_record(manifest, environment):
@@ -207,9 +233,11 @@ def check_same_release(archived, server):
 # newest main. Paths are relative to deploy.
 DEPLOY_PATTERNS = (
     "compose/stack.yaml",
+    "compose/stack.tenantless.yaml",
     "compose/edge.yaml",
     "compose/Caddyfile",
     "compose/site.caddy.template",
+    "compose/site.tenantless.caddy.template",
     "environments/*.env",
     "remote/*",
     "settings/*.production.env.example",
@@ -217,13 +245,15 @@ DEPLOY_PATTERNS = (
 # Production setting lists (blocker E-4). remote/apply checks the server against them.
 SETTING_LISTS = (
     "tenant", "tenant-db", "tenant-site", "keycloak", "keycloak-db", "identity-sync", "press",
-    "press-site", "offsite", "edge",
+    "press-site", "offsite", "edge", "site-upstream",
 )
 NEEDED = (
     "compose/stack.yaml",
+    "compose/stack.tenantless.yaml",
     "compose/edge.yaml",
     "compose/Caddyfile",
     "compose/site.caddy.template",
+    "compose/site.tenantless.caddy.template",
     "remote/apply",
     "remote/common.sh",
     "remote/backup",
