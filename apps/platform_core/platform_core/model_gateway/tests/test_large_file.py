@@ -741,8 +741,8 @@ class ExpiryTests(unittest.TestCase):
 
 	def test_one_turn_expires_at_most_the_batch_size_of_planned_jobs(self):
 		jobs = self._old_jobs(large_file.CLEANUP_BATCH + 3)
-		result = large_file.expire_stale_jobs()
-		self.assertEqual(result, {"expired_jobs": large_file.CLEANUP_BATCH, "lost_chunks": 0, "more": True})
+		turn = large_file.expire_stale_jobs()
+		self.assertEqual(turn, {"expired_jobs": large_file.CLEANUP_BATCH, "lost_chunks": 0, "more": True})
 		expired = [job for job in jobs if job.failure_code == "expired"]
 		self.assertEqual(len(expired), large_file.CLEANUP_BATCH)
 		# The oldest jobs go first, so no job waits behind newer ones forever.
@@ -755,26 +755,26 @@ class ExpiryTests(unittest.TestCase):
 
 	def test_one_turn_fails_at_most_the_batch_size_of_lost_chunks(self):
 		jobs = self._lost_chunks(large_file.CLEANUP_BATCH + 2)
-		result = large_file.expire_stale_jobs()
-		self.assertEqual(result, {"expired_jobs": 0, "lost_chunks": large_file.CLEANUP_BATCH, "more": True})
+		turn = large_file.expire_stale_jobs()
+		self.assertEqual(turn, {"expired_jobs": 0, "lost_chunks": large_file.CLEANUP_BATCH, "more": True})
 		lost = [job for job in jobs if job.chunks[0].failure_code == "worker_lost"]
 		self.assertEqual(len(lost), large_file.CLEANUP_BATCH)
 
 	def test_exactly_the_batch_size_reports_nothing_left(self):
 		self._old_jobs(large_file.CLEANUP_BATCH)
-		result = large_file.expire_stale_jobs()
-		self.assertEqual(result, {"expired_jobs": large_file.CLEANUP_BATCH, "lost_chunks": 0, "more": False})
+		turn = large_file.expire_stale_jobs()
+		self.assertEqual(turn, {"expired_jobs": large_file.CLEANUP_BATCH, "lost_chunks": 0, "more": False})
 
 	def test_turns_in_a_row_finish_every_stale_job(self):
 		jobs = self._old_jobs(2 * large_file.CLEANUP_BATCH + 1)
 		chunks = self._lost_chunks(large_file.CLEANUP_BATCH + 1)
-		results = []
-		while not results or results[-1]["more"]:
-			results.append(large_file.expire_stale_jobs())
-			self.assertLessEqual(len(results), 5)
-		self.assertEqual(len(results), 3)
-		self.assertEqual(sum(result["expired_jobs"] for result in results), len(jobs))
-		self.assertEqual(sum(result["lost_chunks"] for result in results), len(chunks))
+		turns = []
+		while not turns or turns[-1]["more"]:
+			turns.append(large_file.expire_stale_jobs())
+			self.assertLessEqual(len(turns), 5)
+		self.assertEqual(len(turns), 3)
+		self.assertEqual(sum(turn["expired_jobs"] for turn in turns), len(jobs))
+		self.assertEqual(sum(turn["lost_chunks"] for turn in turns), len(chunks))
 		self.assertTrue(all(job.failure_code == "expired" for job in jobs))
 		self.assertTrue(all(job.chunks[0].failure_code == "worker_lost" for job in chunks))
 		self.assertEqual(large_file.expire_stale_jobs(), {"expired_jobs": 0, "lost_chunks": 0, "more": False})
