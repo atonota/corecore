@@ -395,6 +395,8 @@ after_request = [
 	"platform_core.shell.headers.add_security_headers",
 	# G-149: the app duration of the request.
 	"platform_core.observability.server_timing.add_server_timing",
+	# AJA-7004 (B3-2): the framework's info cookies stay inside the server; "sid" is untouched.
+	"platform_core.identity.info_cookies.drop_info_cookies",
 ]
 
 # Panel client routes (platform-core-kabuk): every /panel/<path> renders the /panel page.
