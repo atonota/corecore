@@ -14,6 +14,6 @@ DOCTYPE = "Personal Data Download Request"
 def request_download(user: str) -> dict:
 	"""Create a download request for `user`, the session user. Returns only the record name."""
 	doc = frappe.get_doc({"doctype": DOCTYPE, "user": user})
-	# The caller passes only the session user. Frappe grants the `All` role no create right here.
+	# ignore-permissions: the caller passes only the session user. Frappe grants the `All` role no create right here.
 	doc.insert(ignore_permissions=True)
 	return {"name": doc.name}

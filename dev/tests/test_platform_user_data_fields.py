@@ -26,7 +26,9 @@ LEFT_OUT = {
     ),
     "PLT Enterprise IdP Exception": "organization approval record; the person is only requester or approver",
     "PLT Help Topic": "help content record; content_owner names the editor, not personal data",
-    "PLT Mobile Installation": "live session id and notification token; revoke_user_installations deletes the rows",
+    "PLT Mobile Installation": (
+        "live session id and notification token; revoke_user_installations deletes the rows"
+    ),
     "Reseller Customer Request": "reseller business record; the person is only requester or approver",
 }
 
@@ -81,11 +83,14 @@ class PlatformUserDataFieldsTest(unittest.TestCase):
             if definition.get("istable"):
                 continue
             links_user = any(
-                field["fieldtype"] == "Link" and field.get("options") == "User" for field in definition["fields"]
+                field["fieldtype"] == "Link" and field.get("options") == "User"
+                for field in definition["fields"]
             )
             if links_user or name in DATA_USER_FIELDS:
                 with self.subTest(doctype=name):
-                    self.assertTrue(name in listed or name in LEFT_OUT, f"{name} is neither listed nor left out")
+                    self.assertTrue(
+                        name in listed or name in LEFT_OUT, f"{name} is neither listed nor left out"
+                    )
         self.assertFalse(listed & LEFT_OUT.keys())
         for name, reason in LEFT_OUT.items():
             self.assertIn(name, doctype_definitions())
