@@ -43,3 +43,6 @@ __pycache__/
 
 # Local Pane state and temporary test data
 /.pane/
+
+# Made-up secrets of the live-like local environment (deploy/parity/parity.py)
+/deploy/parity/.state/

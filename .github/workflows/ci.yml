@@ -15,9 +15,8 @@
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
 #
-# Temporary Path 1 (AJA-2624): two gates whose prerequisite code is not on main yet skip only
-# while their prerequisite is absent, print a CI notice with their tracking issue (AJA-2622,
-# AJA-2623), and automatically become mandatory as soon as the prerequisite PR merges.
+# Temporary Path 1 (AJA-2624) is over. No gate has a skip path any more.
+# press-ai (AJA-2622) and the press-ai contract check (AJA-2623) always run since PR #28 merged.
 # deploy-tests (AJA-2621) always runs since PR #31 merged. dev-tests (AJA-2620) always runs since
 # PR #9 and PR #31 merged. security always runs since PR #9 merged.
 #
@@ -180,12 +179,7 @@ jobs:
         with:
           python-version: '3.14'
       - name: press-ai tests
-        run: |
-          if [ ! -d tools/press-ai/tests ]; then
-            echo '::notice::Skipping press-ai gate until PR #28 adds tools/press-ai/tests (tracking: AJA-2622).'
-          else
-            python3.14 -I -m unittest discover -s tools/press-ai/tests
-          fi
+        run: python3.14 -I -m unittest discover -s tools/press-ai/tests
 
   # The pressguide data is not in this repository, so check-contract skips the guide order check.
   contract:
@@ -208,17 +202,16 @@ jobs:
           python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py
           python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py
           python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py
+      # The Press bench suite does not run in GitHub CI. This file needs only the standard library,
+      # so a missing Turkish text fails here (AJA-5921).
+      - name: Press translation contract
+        run: python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py
       # dev-tests runs this file too, but its log does not name skipped tests. Verbose output here
       # shows each schema test as "ok" after the validators above are installed (AJA-5299).
       - name: Customization contract schema tests
         run: python3.14 -B -m unittest discover -s dev/tests -p test_customization_contract.py -v
       - name: press-ai contract check
-        run: |
-          if [ ! -f tools/press-ai/server.py ]; then
-            echo '::notice::Skipping press-ai contract check until PR #28 adds tools/press-ai/server.py (tracking: AJA-2623).'
-          else
-            python3.14 -I tools/press-ai/server.py check-contract
-          fi
+        run: python3.14 -I tools/press-ai/server.py check-contract
 
   # The login theme runs in its own Keycloak test image (identity/keycloak/themes/identity/test).
   # Chromium and WebKit only. Firefox is not tested (permanent project rule).

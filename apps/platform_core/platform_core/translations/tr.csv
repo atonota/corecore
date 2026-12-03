@@ -568,6 +568,7 @@ Scope must be one of: {0},Kapsam şunlardan biri olmalıdır: {0},
 Select at least one operation for the rule.,Kural için en az bir işlem seçin.,
 The proposal does not change the rule.,Öneri kuralı değiştirmiyor.,
 This file belongs to a prepared report that is switched off.,Bu dosya kapatılmış bir hazır rapora ait.,
+Unknown field: {0},Bilinmeyen alan: {0},platform_core.access
 Unknown variable {0}. Allowed: {1},{0} değişkeni bilinmiyor. İzinli değişkenler: {1},
 User {0} not found.,{0} kullanıcısı bulunamadı.,
 Variables can only be used with = and !=.,Değişkenler yalnız = ve != işleçleriyle kullanılabilir.,
@@ -1054,6 +1055,10 @@ Only a shared workspace can change here.,Burada yalnız ortak çalışma alanı 
 Only the operator changes the workspace {0}.,{0} çalışma alanını yalnız operatör değiştirir.,
 The order must be a number from 0 up.,Sıra 0 ya da daha büyük bir sayı olmalıdır.,
 "Send the hidden flag, the order or both.","Gizlilik değerini, sırayı ya da ikisini gönderin.",
+PLT Bulk Job,Toplu İş,
+PLT Bulk Job Row,Toplu İş Satırı,
+Each row needs its own key.,Her satırın kendi anahtarı olmalı.,platform_core.idempotency
+Bulk job records are internal.,Toplu iş kayıtları sistemin iç kaydıdır.,platform_core.idempotency
 Conversation Digest,Konuşma izi,
 "SHA-256 of the optional client conversation header, shared with AI Action Log. Not a Keycloak session or an authorization identity. The raw header is never stored.","SHA-256, konuşma başlığından sabit uzunlukta bir iz üretir. Ham başlık saklanmaz. Alan Keycloak oturumu veya yetki bilgisi değildir. Araç günlüğü aynı izi kullanır.",
 This record changed after you opened it.,Bu kayıt siz açtıktan sonra değişti.,platform_core.version_check
@@ -1062,8 +1067,24 @@ You have a new task: {title}. Due date: {due_date}.,Size yeni bir iş verildi: {
 An event key is required.,Olay anahtarını yazın.,platform_core.notification
 Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_core.market_gate
 Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
+The RUM beacon must be a JSON object.,Ölçüm kaydı bir JSON nesnesi olmalı.,
+The RUM beacon has a field that is not allowed.,Ölçüm kaydında izin verilmeyen bir alan var.,
+"The route must be a route template, such as /panel/leave-application/:name.","Sayfa yolu bir şablon olmalı. Örneğin /panel/leave-application/:name yazın.",
+"Send at least one of LCP, INP, CLS, FCP and TTFB.","LCP, INP, CLS, FCP ve TTFB değerlerinden en az birini gönderin.",
+A metric value is out of range.,Bir ölçüm değeri izin verilen aralığın dışında.,
+The sample rate must be above 0 and at most 1.,Örnekleme oranı 0'dan büyük olmalı. Oran en çok 1 olabilir.,
+The navigation type is not known.,Gezinme türü tanınmıyor.,
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
+Choose whether the billing party is a person or a company.,Faturanın kişiye mi şirkete mi kesileceğini seçin.,platform_core.billing_identity
+Enter the name or the company title.,Adı ya da şirket unvanını yazın.,platform_core.billing_identity
+Choose the billing country.,Fatura ülkesini seçin.,platform_core.billing_identity
+Enter the street address.,Sokak ve kapı numarasını yazın.,platform_core.billing_identity
+Enter the district.,İlçeyi yazın.,platform_core.billing_identity
+Enter the province.,İli yazın.,platform_core.billing_identity
+Enter the city.,Şehri yazın.,platform_core.billing_identity
+Enter the region.,Bölgeyi yazın.,platform_core.billing_identity
+Enter the postal code.,Posta kodunu yazın.,platform_core.billing_identity
 Contact us for pricing.,Fiyat için bize ulaşın,platform_core.identity
 A published terms version cannot be changed.,Yayımlanan koşul sürümü değiştirilemez.,platform_core.identity
 This terms version is already published.,Bu koşul sürümü zaten yayımlandı.,platform_core.identity
