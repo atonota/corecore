@@ -1,7 +1,9 @@
 """G-123: the shared condition golden list and the Leave Application behavior matrix.
 
 The panel keeps a byte-identical copy of contracts/condition-golden.json. Its test evaluates the
-projections below against the expected truth values. This test checks the backend half: every
+projections below against the expected truth values. The digest test proves only that this file is
+consistent with itself. The byte comparison needs a panel checkout: set CORECORE_WEB_DIR.
+This test checks the backend half: every
 source projects to the listed structure, and Leave Application metadata projects to the listed fields.
 Expected values come from the G-123 text and the Frappe Desk semantics, not from the code under test.
 These tests need no Frappe bench.
@@ -9,6 +11,7 @@ These tests need no Frappe bench.
 
 import hashlib
 import json
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -17,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps" / "platform_core"
 GOLDEN = ROOT / "contracts" / "condition-golden.json"
 MATRIX_DOC = ROOT / "docs" / "behavior-matrix" / "leave-application.md"
+PANEL_DIR = os.environ.get("CORECORE_WEB_DIR")
+PANEL_COPY = ("src", "views", "record", "__tests__", "condition-golden.json")
 DEPENDENCY_PROPERTIES = ("depends_on", "mandatory_depends_on", "read_only_depends_on", "collapsible_depends_on")
 PROJECTED_KEYS = ("fieldname", "fieldtype", "reqd", "read_only", "set_only_once", "collapsible")
 
@@ -42,8 +47,14 @@ class TestConditionGolden(unittest.TestCase):
 		self.golden = load_golden()
 
 	def test_digest_matches_the_content(self):
-		# The panel test checks the same digest. A one-sided edit fails in that repository.
 		self.assertEqual(self.golden["sha256"], canonical_digest(self.golden))
+
+	@unittest.skipUnless(PANEL_DIR, "set CORECORE_WEB_DIR to a corecore-web checkout")
+	def test_panel_copy_is_byte_identical(self):
+		# The digest is stored in the file it describes.
+		# It cannot show that two repositories agree.
+		panel_copy = Path(PANEL_DIR).joinpath(*PANEL_COPY)
+		self.assertEqual(panel_copy.read_bytes(), GOLDEN.read_bytes())
 
 	def test_every_source_projects_to_the_golden_structure(self):
 		for case in self.golden["cases"]:

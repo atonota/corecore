@@ -58,7 +58,7 @@ Gönderilmiş kayıtta bütün alanlar salt okunurdur. Bu durumu matristeki son 
 
 Bu farklar bilerek kabul edildi. Her farkı sunucu doğrulaması karşılar.
 
-1. `half_day_date` kuralı bileşiktir. Kural `&&` ve `!=` kullanır. Güvenli alt küme bu işaretleri desteklemez. Desk alanı gizler. Panel alanı gösterir.
+1. `half_day_date` kuralı bileşiktir. Kural `&&` ve `!=` kullanır. Güvenli alt küme bu işaretleri desteklemez. Panel alanı her zaman gösterir. Desk alanı koşula göre gösterir. Yarım gün seçiliyse ve iki tarih dolu ve farklıysa Desk alanı gösterir. Öteki durumlarda Desk alanı gizler. Fark yalnız bu öteki durumlarda görünür.
 2. hrms formu `leave_application.js` dosyasında başka kurallar da çalıştırır. Örneğin yarım gün tarihini zorunlu yapar. Bu kurallar alan meta verisinde yoktur. Panel bu kuralları uygulamaz.
 3. Desk, `eval:` kuralını JavaScript olarak çalıştırır. JavaScript boş tabloyu doğru sayar. Panel boş tabloyu yanlış sayar. Leave Application'da tabloya bağlı kural yoktur.
 4. JavaScript farklı türleri karşılaştırırken türü çevirir. Örneğin `null >= 0` doğrudur. Panel farklı türleri karşılaştırmaz ve yanlış döner. Altın listede yalnız aynı türden değerler vardır.
