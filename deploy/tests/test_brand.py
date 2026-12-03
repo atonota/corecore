@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 DEPLOY = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(DEPLOY))
@@ -311,11 +312,14 @@ elif name == "scp" and sys.argv[-2].endswith("/host.env"):
 elif name == "curl":
     url=sys.argv[-1]
     with open(os.environ["FAKE_URL_LOG"],"a") as log: log.write(url+"\\n")
-    if "openid-configuration" in url: print(json.dumps({"issuer":os.environ.get("FAKE_ISSUER") or url.split("/.well-known")[0]},separators=(",",":")))
+    if "openid-configuration" in url:
+        issuer = url.split("/.well-known")[0]
+        if not os.environ.get("FAKE_GUEST_RESULT"): issuer = os.environ.get("FAKE_ISSUER") or issuer
+        print(json.dumps({"issuer":issuer},separators=(",",":")))
     elif url.endswith("/admin/") or "://api." in url: print("404")
     elif url.endswith("/panel"): print("302 /login")
     elif url.endswith("/api/method/ping") and not url.startswith("https://press."):
-        print(os.environ.get("FAKE_GUEST_RESULT", "404 0"))
+        print(os.environ.get("FAKE_GUEST_RESULT") or "404 0")
     else: print('{"message":"pong"}')
 """
         for name in ("ssh", "scp", "curl"):
@@ -380,12 +384,10 @@ elif name == "curl":
                         result.stdout,
                     )
                     self.assertIn("pass identity gateway closed", result.stdout)
-                    for overrides, error in (
-                        ({"FAKE_ISSUER": "https://login.alpha.example.test/realms/platform"}, "issuer"),
-                        ({"FAKE_GUEST_RESULT": "404 1"}, "empty 404"),
-                        ({"FAKE_GUEST_RESULT": "502 0"}, "empty 404"),
-                    ):
-                        with self.subTest(overrides=overrides):
+                    for guest_response, error in (("", "issuer"), ("404 1", "empty 404"), ("502 0", "empty 404")):
+                        with self.subTest(guest_response=guest_response), patch.dict(
+                            os.environ, {"FAKE_GUEST_RESULT": guest_response}
+                        ):
                             wrong = subprocess.run(
                                 [str(self.source / "bin/health"), "alpha", str(folder)],
                                 env={
@@ -394,14 +396,13 @@ elif name == "curl":
                                     "FAKE_RELEASE_ID": manifest["release_id"],
                                     "FAKE_URL_LOG": str(log),
                                     "FAKE_HOST_ENV": str(packed / "environments/alpha.env"),
-                                    **overrides,
+                                    "FAKE_ISSUER": "https://login.alpha.example.test/realms/platform",
                                 },
                                 capture_output=True,
                                 text=True,
                             )
                             self.assertNotEqual(wrong.returncode, 0, wrong.stdout)
                             self.assertIn(error, wrong.stderr)
-
 
 
 if __name__ == "__main__":
