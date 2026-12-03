@@ -24,13 +24,13 @@ class InvalidInput(frappe.ValidationError):
 	http_status_code = 400
 
 
-def _whole(value: object, name: str, low: int, high: int | None) -> int:
+def _whole(raw: object, name: str, low: int, high: int | None) -> int:
 	"""A whole number from a query parameter, or 400."""
 	try:
-		number = int(value)
+		number = int(raw)
 	except (TypeError, ValueError):
 		number = None
-	if number is None or isinstance(value, bool) or number < low or (high is not None and number > high):
+	if number is None or isinstance(raw, bool) or number < low or (high is not None and number > high):
 		frappe.throw(_("{0} must be a whole number in range.").format(name), InvalidInput)
 	return number
 
