@@ -10,7 +10,7 @@ DEPLOY = Path(__file__).resolve().parents[1]
 
 class ReleaseGroupPinsTest(unittest.TestCase):
     def setUp(self):
-        self.pins = json.loads((DEPLOY / "settings" / "release-group-v16.json").read_text())
+        self.pins = json.loads((DEPLOY / "environments" / "release-group-v16.json").read_text())
 
     def test_press_pin_matches_production_image(self):
         press = self.pins["press"]
