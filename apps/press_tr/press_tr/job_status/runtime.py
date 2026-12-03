@@ -53,7 +53,7 @@ def _register(record_type, record_name):
 			"active": 1,
 		}
 	)
-	# Private tracking state is keyed by a trusted source DocType/name pair.
+	# ignore-permissions: private tracking state is keyed by a trusted source DocType/name pair.
 	document.insert(ignore_permissions=True, ignore_if_duplicate=True)  # nosemgrep: frappe-ignore-permissions
 	frappe.db.set_value(STATE, state_key, "active", 1, update_modified=False)
 	return state_key
@@ -169,7 +169,7 @@ def _observe(state_name, *, record=None, capture="reconcile", identity=None):
 				"delivered": 0,
 			}
 		)
-		# Private immutable metadata, created only by trusted hooks and the internal worker.
+		# ignore-permissions: private immutable metadata, created only by trusted hooks and the internal worker.
 		document.insert(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
 	frappe.db.set_value(
 		STATE,

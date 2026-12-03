@@ -177,7 +177,7 @@ def receive():
 			"payload": json.dumps(event, separators=(",", ":")),
 		}
 	)
-	# Only this private inbox write follows verified HMAC and strict metadata validation.
+	# ignore-permissions: only this private inbox write follows verified HMAC and strict metadata validation.
 	document.insert(ignore_permissions=True, ignore_if_duplicate=True)  # nosemgrep: frappe-ignore-permissions
 	return {"accepted": True, "event_id": event_id}
 
