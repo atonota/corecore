@@ -81,9 +81,9 @@ PLATFORM_ERROR_TYPES = frozenset(
 	}
 )
 PUBLIC_ERROR_TYPES = GENERIC_ERROR_TYPES | PLATFORM_ERROR_TYPES
-# Standard OAuth 2.0 and OpenID Connect error codes. OAuth clients read the code
-# in "error" (RFC 6749 5.2 and 4.1.2.1, RFC 6750 3.1, RFC 7009 2.2.1, RFC 8628
-# 3.5, OpenID Connect Core 3.1.2.6). Any other text in "error" is replaced.
+# Standard OAuth 2.0 and OpenID Connect error codes from RFC 6749, RFC 6750,
+# RFC 7009, RFC 8628 and OpenID Connect Core. OAuth clients read the code in
+# "error". Any other text in "error" is replaced.
 OAUTH_ERROR_CODES = frozenset(
 	{
 		"access_denied",
