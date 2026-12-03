@@ -64,6 +64,7 @@ Sunucu betiği testleri sahte komutlarla çalışır.
 | `compose/` | Bir ortamın servisleri ve ön vekil |
 | `images/` | Üretim imajlarının derleme dosyaları |
 | `environments/` | Dört ortamın sır içermeyen ayarı |
+| `parity/` | Canlıya eş yerel ortam. Ayrıntı `parity/README.md` dosyasındadır |
 | `settings/` | Sunucudaki sır dosyalarının anahtar listeleri. Değer yoktur |
 | `tests/` | Paket kuralı, sunucu betiği ve Jenkins tarafı testleri |
 
