@@ -1,0 +1,192 @@
+"""G-56: platform_core is the single home of tenant-side code (AJA-6870).
+
+The requirement names ten hook points in `hooks.py` and forbids fixtures that carry a secret.
+This test reads `hooks.py`, the DocType files and the fixture files as text, so it runs without
+Frappe or a site. The Frappe tests of each hook stay in the app.
+"""
+
+import ast
+import json
+import re
+import unittest
+from pathlib import Path
+
+APP = Path(__file__).resolve().parents[2] / "apps" / "platform_core"
+PACKAGE = APP / "platform_core"
+HOOKS = PACKAGE / "hooks.py"
+FIXTURES = PACKAGE / "fixtures"
+
+# The hook points that requirement G-56 lists, in the same order.
+REQUIRED_HOOKS = (
+    "setup_wizard_complete",
+    "after_install",
+    "after_migrate",
+    "before_request",
+    "on_logout",
+    "on_session_creation",
+    "auth_hooks",
+    "permission_query_conditions",
+    "has_permission",
+    "user_data_fields",
+)
+
+# Fixture DocTypes that hold credentials. Frappe would write their secrets into the repository.
+SECRET_DOCTYPES = frozenset(
+    (
+        "User",
+        "OAuth Client",
+        "OAuth Bearer Token",
+        "OAuth Authorization Code",
+        "Social Login Key",
+        "Email Account",
+        "LDAP Settings",
+        "Connected App",
+        "Token Cache",
+        "Integration Request",
+        "PLT AI Account",
+        "PLT AI API",
+    )
+)
+SECRET_KEY = re.compile(r"(secret|password|passwd|token|api_?key|private_?key|credential)", re.I)
+SECRET_VALUE = re.compile(
+    r"(-----BEGIN [A-Z ]*PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{20,}|\bsk-[A-Za-z0-9_-]{20,}"
+    r"|\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.)"
+)
+
+
+def hooks():
+    values = {}
+    for node in ast.parse(HOOKS.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    values[target.id] = ast.literal_eval(node.value)
+    return values
+
+
+def dotted_paths(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from dotted_paths(item)
+    elif isinstance(value, list | tuple):
+        for item in value:
+            yield from dotted_paths(item)
+
+
+def module_functions(dotted):
+    module, _, name = dotted.rpartition(".")
+    parts = module.split(".")
+    if parts[0] != "platform_core":
+        return None, name
+    base = PACKAGE.joinpath(*parts[1:])
+    source = base.with_suffix(".py") if base.with_suffix(".py").exists() else base / "__init__.py"
+    if not source.exists():
+        return set(), name
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    return {node.name for node in tree.body if isinstance(node, ast.FunctionDef | ast.ClassDef)}, name
+
+
+def doctype_fields():
+    fields = {}
+    for path in PACKAGE.glob("**/doctype/*/*.json"):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("doctype") == "DocType" and path.stem == path.parent.name:
+            fields[data["name"]] = {field["fieldname"]: field for field in data.get("fields", [])}
+    return fields
+
+
+def walk(value, key=""):
+    if isinstance(value, dict):
+        for child_key, child in value.items():
+            yield from walk(child, child_key)
+    elif isinstance(value, list):
+        for child in value:
+            yield from walk(child, key)
+    else:
+        yield key, value
+
+
+class RequiredHookTests(unittest.TestCase):
+    def test_every_g56_hook_point_is_defined(self):
+        defined = hooks()
+        for name in REQUIRED_HOOKS:
+            with self.subTest(hook=name):
+                self.assertTrue(name in defined, f"{name} is not defined")
+                self.assertTrue(defined[name], f"{name} is empty")
+
+    def test_every_g56_hook_names_an_existing_function(self):
+        defined = hooks()
+        for name in REQUIRED_HOOKS:
+            if name == "user_data_fields":
+                continue
+            for dotted in dotted_paths(defined.get(name)):
+                with self.subTest(hook=name, path=dotted):
+                    functions, function = module_functions(dotted)
+                    self.assertIsNotNone(functions, f"{dotted} is outside platform_core")
+                    self.assertIn(function, functions)
+
+    def test_user_data_fields_name_real_fields(self):
+        fields = doctype_fields()
+        entries = hooks().get("user_data_fields") or []
+        for entry in entries:
+            doctype = entry.get("doctype")
+            with self.subTest(doctype=doctype):
+                self.assertIn(doctype, fields)
+                known = fields[doctype]
+                self.assertIn(entry.get("filter_by", "owner"), {*known, "owner"})
+                redact = entry.get("redact_fields") or []
+                clear = entry.get("clear_fields") or []
+                for field in [*redact, *clear]:
+                    self.assertIn(field, known)
+                self.assertLessEqual(set(clear), set(redact))
+                for field in clear:
+                    self.assertFalse(known[field].get("reqd"), f"{doctype}.{field} is required")
+
+    def test_ai_action_log_network_fields_are_anonymized(self):
+        entries = {entry["doctype"]: entry for entry in hooks().get("user_data_fields") or []}
+        entry = entries.get("PLT AI Action Log")
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.get("filter_by"), "user")
+        self.assertEqual(set(entry.get("clear_fields") or ()), {"ip", "client_info"})
+
+
+class FixtureSecretTests(unittest.TestCase):
+    def test_fixture_hook_names_no_credential_doctype(self):
+        local = doctype_fields()
+        for entry in hooks().get("fixtures") or []:
+            doctype = entry["dt"] if isinstance(entry, dict) else entry
+            with self.subTest(doctype=doctype):
+                self.assertNotIn(doctype, SECRET_DOCTYPES)
+                password_fields = [
+                    name for name, field in local.get(doctype, {}).items() if field.get("fieldtype") == "Password"
+                ]
+                self.assertEqual(password_fields, [])
+
+    def test_fixture_files_carry_no_secret(self):
+        files = sorted(FIXTURES.glob("*.json"))
+        self.assertTrue(files)
+        for path in files:
+            for key, value in walk(json.loads(path.read_text(encoding="utf-8"))):
+                with self.subTest(file=path.name, key=key):
+                    if SECRET_KEY.search(key):
+                        self.assertIn(value, (None, "", 0))
+                    if isinstance(value, str):
+                        self.assertIsNone(SECRET_VALUE.search(value))
+
+    def test_secret_check_catches_a_planted_secret(self):
+        # The planted values are split so that the repository secret scan does not flag this test.
+        header = "-----BEGIN RSA " + "PRIVATE KEY-----"
+        secret_key = "client_" + "secret"
+        planted = {"name": "x", secret_key: "abc", "note": header}
+        hits = [
+            key
+            for key, value in walk(planted)
+            if (SECRET_KEY.search(key) and value) or (isinstance(value, str) and SECRET_VALUE.search(value))
+        ]
+        self.assertEqual(hits, [secret_key, "note"])
+
+
+if __name__ == "__main__":
+    unittest.main()
