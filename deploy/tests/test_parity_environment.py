@@ -205,6 +205,10 @@ class SiteSettingsTest(unittest.TestCase):
             self.parity.installable_apps(),
             [app for app in self.parity.APPS if app not in self.parity.NOT_INSTALLED])
 
+    def test_turkish_localization_is_installed(self):
+        """AJA-6592: the app installs next to ERPNext, so the environment no longer leaves it out."""
+        self.assertIn("tr_localization", self.parity.installable_apps())
+
 
 class TextRecognitionTest(unittest.TestCase):
     """G-156 needs a text recognition tool in the tenant image."""
