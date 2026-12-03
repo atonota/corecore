@@ -1272,6 +1272,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.record_identity.resolve_record",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/record_identity.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "platform_core.identity.enterprise_membership.approve_exception",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/identity/enterprise_membership.py",

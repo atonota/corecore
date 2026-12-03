@@ -81,6 +81,8 @@ after_install = [
 	"platform_core.config.desk_policy.apply",
 	# G-64: change tracking on the types that installed apps list in `audited_doctypes` (AJA-3164).
 	"platform_core.setup.audited_doctypes.ensure",
+	# G-132: the surrogate ID field of User, Contact and Employee, and the missing values.
+	"platform_core.record_identity.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 before_migrate = ["platform_core.net.frappe_egress.install"]
@@ -94,6 +96,7 @@ after_migrate = [
 	"platform_core.access.tenant_admin.ensure_permissions",
 	"platform_core.config.desk_policy.apply",
 	"platform_core.setup.audited_doctypes.ensure",
+	"platform_core.record_identity.ensure",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -164,6 +167,8 @@ website_user_allowed_methods = [
 	# G-70: each user reads and changes only their own saved list views.
 	"platform_core.api.list_view.get_saved_views",
 	"platform_core.api.list_view.save_saved_view",
+	# G-132: the panel resolves a surrogate ID. The endpoint checks the read permission on the record.
+	"platform_core.api.record_identity.resolve_record",
 	"frappe.auth.get_logged_user",
 	"logout",
 	"frappe.desk.search.search_link",
@@ -244,6 +249,9 @@ doc_events = {
 		"before_update_after_submit": ["platform_core.html_sanitize.sanitize_rich_text_after_submit"],
 	},
 	"User": {
+		# G-132: a new record gets a surrogate ID, and a saved record keeps it.
+		"before_insert": ["platform_core.record_identity.assign"],
+		"before_validate": ["platform_core.record_identity.protect"],
 		# G-62: only a System Manager gives or takes the two protected roles.
 		"validate": ["platform_core.access.tenant_admin.guard_user"],
 		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
@@ -255,6 +263,15 @@ doc_events = {
 			# G-70: saved list views are personal data of the user.
 			"platform_core.shell.list_view.delete_user_views",
 		],
+	},
+	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
+	"Contact": {
+		"before_insert": ["platform_core.record_identity.assign"],
+		"before_validate": ["platform_core.record_identity.protect"],
+	},
+	"Employee": {
+		"before_insert": ["platform_core.record_identity.assign"],
+		"before_validate": ["platform_core.record_identity.protect"],
 	},
 	"Role": {
 		# Before Frappe's own validate: disabling a role deletes its user rows there.
