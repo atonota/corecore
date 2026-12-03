@@ -726,6 +726,14 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü önce O-76 oldu.
   - `main` dalı aynı gün O-76 ve O-77 numaralarını destek erişimi kararlarına verdi. Karar aynı gün O-78 oldu.
 
+- **AJA-6687, bölüm 4. Giriş adresi `pass.` ile başlar.** Bu karar O-78'deki giriş adresi kuralının yerini alır.
+  - Giriş adresi prod ortamında `pass.idpass.dev` olur.
+  - Giriş adresi alpha ortamında `pass.alpha.idpass.dev` olur.
+  - Giriş adresi beta ortamında `pass.beta.idpass.dev` olur.
+  - Giriş adresi rc ortamında `pass.rc.idpass.dev` olur.
+  - Kimlik geçidinin prod adresi `api.idpass.dev` olarak kalır.
+  - Giriş adresini `ATONOTA_ID_HOST` ayarı taşır.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:

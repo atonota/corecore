@@ -22,7 +22,7 @@ Proje sahibi şu kararları 23 Kasım 2026 Pazartesi günü verdi:
 4. Ana dal güncellenince alpha ortamı kendiliğinden güncellenir.
 5. Sonraki ortamlara geçiş Jenkins'te elle basılan düğmeyle olur. Sıra alpha, beta, rc ve prod şeklindedir.
 6. alpha, beta ve rc birer alt alan adıdır. Prod ana alan adındadır: `<BRAND_DOMAIN>`.
-7. Giriş adresi prod'da `login.<IDENTITY_DOMAIN>` olur. Giriş ürünü Keycloak üzerinde çalışır. Ürünün görünen adı `PRODUCT_NAME` ayarından gelir. Bu adres proje kaydındaki O-78 kararıdır.
+7. Giriş adresi prod'da `pass.<IDENTITY_DOMAIN>` olur. Giriş ürünü Keycloak üzerinde çalışır. Ürünün görünen adı `PRODUCT_NAME` ayarından gelir. Adres kuralı AJA-6687 kararının 4. bölümünde yer alır.
 
 ## Bugünkü durum
 
@@ -223,7 +223,7 @@ Kararım şudur: her ortamın bir temel adı vardır. Öteki adlar bu temel adı
 | --- | --- | --- | --- | --- |
 | Temel ad | `alpha.<BRAND_DOMAIN>` | `beta.<BRAND_DOMAIN>` | `rc.<BRAND_DOMAIN>` | `<BRAND_DOMAIN>` |
 | Kimlik temel adı | `alpha.<IDENTITY_DOMAIN>` | `beta.<IDENTITY_DOMAIN>` | `rc.<IDENTITY_DOMAIN>` | `<IDENTITY_DOMAIN>` |
-| Giriş ürünü (Keycloak) | `login.alpha.<IDENTITY_DOMAIN>` | `login.beta.<IDENTITY_DOMAIN>` | `login.rc.<IDENTITY_DOMAIN>` | `login.<IDENTITY_DOMAIN>` |
+| Giriş ürünü (Keycloak) | `pass.alpha.<IDENTITY_DOMAIN>` | `pass.beta.<IDENTITY_DOMAIN>` | `pass.rc.<IDENTITY_DOMAIN>` | `pass.<IDENTITY_DOMAIN>` |
 | Kimlik geçidi | `api.alpha.<IDENTITY_DOMAIN>` | `api.beta.<IDENTITY_DOMAIN>` | `api.rc.<IDENTITY_DOMAIN>` | `api.<IDENTITY_DOMAIN>` |
 | Press | `press.alpha.<BRAND_DOMAIN>` | `press.beta.<BRAND_DOMAIN>` | `press.rc.<BRAND_DOMAIN>` | `press.<BRAND_DOMAIN>` |
 | Kiracı bölgesi | `*.app.alpha.<BRAND_DOMAIN>` | `*.app.beta.<BRAND_DOMAIN>` | `*.app.rc.<BRAND_DOMAIN>` | `*.app.<BRAND_DOMAIN>` |
@@ -235,7 +235,7 @@ Jenkins için ayrıca `ci.<BRAND_DOMAIN>` adı açılır. Bu ad yalnız GitHub b
 ### Gerekçe
 
 1. Her ortamda adların biçimi aynıdır. Ortam dosyası yalnız temel adı değiştirir.
-2. Kimlik ürününün kendi alan adı vardır. Alan adı `brand.env` dosyasındaki `IDENTITY_DOMAIN` ayarından gelir. Giriş adresi `login.<kimlik tabanı>` biçimindedir. Geçit adresi `api.<kimlik tabanı>` biçimindedir. Kimlik tabanı prod'da `<IDENTITY_DOMAIN>` olur. Öteki ortamlarda `<ortam>.<IDENTITY_DOMAIN>` olur. Eski `id.` adları ve eski giriş adı kalkar. Ürün canlıda olmadığı için yönlendirme gerekmez (O-78).
+2. Kimlik ürününün kendi alan adı vardır. Alan adı `brand.env` dosyasındaki `IDENTITY_DOMAIN` ayarından gelir. Giriş adresi `pass.<kimlik tabanı>` biçimindedir. Geçit adresi `api.<kimlik tabanı>` biçimindedir. Kimlik tabanı prod'da `<IDENTITY_DOMAIN>` olur. Öteki ortamlarda `<ortam>.<IDENTITY_DOMAIN>` olur. Eski adresler için yönlendirme gerekmez. Ürün canlıda değildir (AJA-6687, bölüm 4).
    - Kimlik geçidi bugün her yola 404 verir. Bir yol hizmeti hazır olunca tek tek açılır. Nedeni proje kaydına yazılır.
    - Keycloak'ın kendi uçları giriş adresinde kalır. Keycloak yönetim konsolu hiçbir açık adreste yoktur.
 3. Kiracı adları karar sitesindeki K-2 biçimini korur. K-2'de kiracılar `<kiracı>.app.<marka>` biçimindedir.

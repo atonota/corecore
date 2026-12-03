@@ -106,7 +106,7 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
         settings.update({
             "ATONOTA_BASE_HOST": base,
             "ATONOTA_ID_BASE_HOST": id_base,
-            "ATONOTA_ID_HOST": f"login.{id_base}",
+            "ATONOTA_ID_HOST": f"pass.{id_base}",
             "ATONOTA_ID_API_HOST": f"api.{id_base}",
             "ATONOTA_PRESS_HOST": f"press.{base}",
             "ATONOTA_TENANT_ZONE": f"app.{base}",

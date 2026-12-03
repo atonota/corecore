@@ -66,22 +66,17 @@ alpha ve beta ortamları aynı deneme sunucusunu paylaşır. rc ortamının kend
 
 | Tür | Ad | Değer | Ortam | Not |
 | --- | --- | --- | --- | --- |
-| A | `login.idpass.dev` | DevOps sorumlusu belirler | prod | Giriş ekranının adresidir. |
+| A | `pass.idpass.dev` | DevOps sorumlusu belirler | prod | Giriş ekranının adresidir. |
 | A | `api.idpass.dev` | DevOps sorumlusu belirler | prod | Program geçidinin adresidir. |
-| A | alpha kimlik adresi | DevOps sorumlusu belirler | alpha | Ad henüz belirlenmedi. Notu aşağıda okuyun. |
-| A | beta kimlik adresi | DevOps sorumlusu belirler | beta | Ad henüz belirlenmedi. Notu aşağıda okuyun. |
-| A | rc kimlik adresi | DevOps sorumlusu belirler | rc | Ad henüz belirlenmedi. Notu aşağıda okuyun. |
+| A | `pass.alpha.idpass.dev` | DevOps sorumlusu belirler | alpha | Giriş ekranının adresidir. |
+| A | `pass.beta.idpass.dev` | DevOps sorumlusu belirler | beta | Giriş ekranının adresidir. |
+| A | `pass.rc.idpass.dev` | DevOps sorumlusu belirler | rc | Giriş ekranının adresidir. |
 
-### Deneme ortamlarının kimlik adları için not
-
-Proje sahibi yalnız iki kimlik adresi belirledi. Bu adresler `login.idpass.dev` ve `api.idpass.dev` adresidir.
-Deneme ortamlarının kimlik adları için karar yoktur.
-Bu yüzden belge bu adları uydurmaz. Adları ve değerleri DevOps sorumlusu belirler.
+DevOps sorumlusu kayıt değerlerini belirler.
 
 ## Bu belgenin dışında kalanlar
 
 - Kod, klasör, komut ve ortam değişkeni adları bu belgeyle değişmez.
 - Marka ayar dosyası ve sürüm betiği bu belgeyle değişmez.
-- Kodun ürettiği giriş adresi bugün eski biçimdedir. Kodu değiştirme kararı ayrı bir iştir.
 - Eski ad kayıtları bu taslağın konusu değildir.
 - Bu belgede şifre, anahtar ve başka gizli bilgi yoktur.
