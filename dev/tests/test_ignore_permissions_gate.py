@@ -498,17 +498,21 @@ def scan_source(source: str) -> list[tuple[int, str]]:
                 # A handler may run after any part of the try body, so a name the body rebinds is no snapshot.
                 in_handler = _without_stale(saved, stmt.body)
                 # Python tries the except headers in order, so a body runs after its own and every earlier header.
-                headers: list[ast.AST] = []
+                earlier: list[ast.AST] = []
                 for except_clause in stmt.handlers:
                     if except_clause.type is not None:
-                        headers.append(except_clause.type)
+                        earlier.append(except_clause.type)
                     # "except ... as name" rebinds the name for its own block.
                     in_clause = {
                         name: owner
-                        for name, owner in _without_stale(in_handler, headers).items()
+                        for name, owner in _without_stale(in_handler, earlier).items()
                         if except_clause.name not in {name, *_owner_names(owner)}
                     }
                     inspect_block(except_clause.body, protected, in_clause)
+                    if not isinstance(stmt, ast.Try):
+                        # Several except* blocks can run for one exception group, so a later block
+                        # also runs after the earlier blocks and their names.
+                        earlier.append(except_clause)
                 # The else block runs after the whole try body.
                 inspect_block(stmt.orelse, protected, after_body)
                 # Cleanup may run after any part of the body, a handler or the else block.
@@ -1308,6 +1312,8 @@ class DetectorTest(unittest.TestCase):
         # Several except* blocks can run for one exception group, each after the earlier ones.
         star = start + "except* ValueError:\n    previous = None\nexcept* TypeError:\n" + enable + end
         self.assertEqual(scan_source(star), [(7, "missing-finally")])
+        named = start + "except* ValueError as previous:\n    pass\nexcept* TypeError:\n" + enable + end
+        self.assertEqual(scan_source(named), [(7, "missing-finally")])
         # Only one plain except block runs, so an earlier block cannot run before a later one.
         plain = star.replace("except*", "except")
         self.assertEqual(scan_source(plain), [])
