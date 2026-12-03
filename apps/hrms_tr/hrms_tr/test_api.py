@@ -473,7 +473,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 	def make_account(self):
 		subject = frappe.generate_hash(length=12)
 		user = f"name-copy-{subject}@example.test"
-		frappe.get_doc(doctype="User", email=user, first_name="Synthetic", send_welcome_email=0).insert()
+		# Frappe stops user creation after 60 users in an hour. This class creates more test accounts.
+		with patch.dict(frappe.conf, {"throttle_user_limit": 1000}):
+			frappe.get_doc(doctype="User", email=user, first_name="Synthetic", send_welcome_email=0).insert()
 		issuer = "http://identity.localhost:8660/realms/platform"
 		frappe.get_doc(doctype="PLT Identity Link", issuer=issuer, subject=subject, user=user).insert()
 		return issuer, subject, user
@@ -1731,6 +1733,211 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				with self.subTest(show_title=show_title, cell=cell):
 					version.reload()
 					self.assertEqual(json.loads(version.data), expected)
+
+	def test_account_deletion_cleans_a_name_copy_whose_history_shows_no_link_change(self):
+		# AJA-6717: a record went from the person to another employee, and no history entry shows the link
+		# change. Only a change of the copied name or of the composed title shows the person's name. The
+		# name leaves the history and, where it still stands, the record. The next employee's link, name
+		# and own changes stay.
+		for show_title in (0, 1):
+			issuer, subject, user = self.make_account()
+			title = f"Synthetic Unlinked {subject}"
+			_current, other = self.make_moved_pair(subject, user, title)
+			leave_stale, leave_fixed, leave_kept = (
+				frappe.get_doc(
+					doctype="Leave Application", name=f"{subject}-{suffix}", employee=other.name,
+					employee_name=copied,
+				)
+				for suffix, copied in (("stale", title), ("fixed", "Other Person"), ("kept", "Other Person"))
+			)
+			for record in (leave_stale, leave_fixed, leave_kept):
+				record.db_insert()
+			cost_stale = self.make_activity_cost(f"{subject}-cost-stale", other, "Other Person", f"{title} for Design")
+			cost_fixed = self.make_activity_cost(f"{subject}-cost-fixed", other, "Other Person", "Other Person for Design")
+			other_name = ["employee_name", "Other Earlier", "Other Person"]
+			other_title = ["title", "Other Person for Review", "Other Person for Design"]
+			cases = {
+				"full name, still in the record": (
+					leave_stale,
+					[["employee_name", "Other Earlier", title], ["status", "Open", "Approved"]],
+					[["employee_name", "Other Earlier", "[REDACTED]"], ["status", "Open", "Approved"]],
+				),
+				"full name, corrected": (
+					leave_fixed,
+					[["employee_name", title, "Other Person"]],
+					[["employee_name", "[REDACTED]", "Other Person"]],
+				),
+				"composed title, still in the record": (
+					cost_stale,
+					[["title", "Other Person for Design", f"{title} for Design"]],
+					[["title", "Other Person for Design", "[REDACTED]"]],
+				),
+				"composed title, corrected": (
+					cost_fixed,
+					[["title", f"{title} for Design", "Other Person for Design"]],
+					[["title", "[REDACTED]", "Other Person for Design"]],
+				),
+				"next employee, full name": (leave_kept, [other_name], [other_name]),
+				"next employee, composed title": (cost_fixed, [other_title], [other_title]),
+			}
+			versions = {
+				cell: (self.insert_history(record, changes, minute), expected)
+				for minute, (cell, (record, changes, expected)) in enumerate(cases.items(), start=1)
+			}
+			with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
+				self.delete_account(issuer, subject)
+			for cell, (version, expected) in versions.items():
+				with self.subTest(show_title=show_title, cell=cell):
+					version.reload()
+					self.assertEqual(json.loads(version.data)["changed"], expected)
+			with self.subTest(show_title=show_title, cell="current full name"):
+				for record, expected in (
+					(leave_stale, "[REDACTED]"), (leave_fixed, "Other Person"), (leave_kept, "Other Person")
+				):
+					self.assertEqual(
+						frappe.db.get_value("Leave Application", record.name, ["employee", "employee_name"]),
+						(other.name, expected),
+					)
+			with self.subTest(show_title=show_title, cell="current composed title"):
+				for record, expected in ((cost_stale, "[REDACTED]"), (cost_fixed, "Other Person for Design")):
+					self.assertEqual(
+						frappe.db.get_value("Activity Cost", record.name, ["employee", "employee_name", "title"]),
+						(other.name, "Other Person", expected),
+					)
+
+	def test_account_deletion_keeps_a_namesake_name_copy_whose_history_shows_no_link_change(self):
+		# AJA-6717: as above, but another employee has the same display name. The name does not tell the
+		# two apart, so the record and its history keep it.
+		issuer, subject, user = self.make_account()
+		shared = f"Synthetic Shared {subject}"
+		_current, other = self.make_moved_pair(subject, user, shared)
+		frappe.get_doc(
+			doctype="Employee", name=f"{subject}-namesake", first_name="Synthetic", employee_name=shared
+		).db_insert()
+		application = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-leave", employee=other.name, employee_name=shared
+		)
+		application.db_insert()
+		cost = self.make_activity_cost(f"{subject}-cost", other, "Other Person", f"{shared} for Design")
+		cases = (
+			(application, [["employee_name", "Other Earlier", shared]]),
+			(cost, [["title", "Other Person for Design", f"{shared} for Design"]]),
+		)
+		versions = [
+			(self.insert_history(record, changes, minute), changes)
+			for minute, (record, changes) in enumerate(cases, start=1)
+		]
+		self.delete_account(issuer, subject)
+		for version, expected in versions:
+			version.reload()
+			self.assertEqual(json.loads(version.data)["changed"], expected)
+		self.assertEqual(
+			frappe.db.get_value("Leave Application", application.name, ["employee", "employee_name"]),
+			(other.name, shared),
+		)
+		self.assertEqual(frappe.db.get_value("Activity Cost", cost.name, "title"), f"{shared} for Design")
+
+	def test_account_deletion_cleans_a_child_row_name_copy_whose_history_shows_no_link_change(self):
+		# AJA-6717: the same for a child row. The parent's history shows only a change of the copied name.
+		for show_title in (0, 1):
+			issuer, subject, user = self.make_account()
+			title = f"Synthetic Unlinked {subject}"
+			_current, other = self.make_moved_pair(subject, user, title)
+			rows = {}
+			for suffix, copied in (("stale", title), ("fixed", "Other Person"), ("kept", "Other Person")):
+				parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-{suffix}", docstatus=1)
+				parent.db_insert()
+				row = parent.append("employees", {"employee": other.name, "employee_name": copied})
+				row.db_insert()
+				rows[suffix] = (parent, row)
+			other_name = ["employee_name", "Other Earlier", "Other Person"]
+			cases = {
+				"stale": (["employee_name", "Other Earlier", title], ["employee_name", "Other Earlier", "[REDACTED]"]),
+				"fixed": (["employee_name", title, "Other Person"], ["employee_name", "[REDACTED]", "Other Person"]),
+				"kept": (other_name, other_name),
+			}
+			versions = {}
+			for minute, (cell, (change, expected)) in enumerate(cases.items(), start=1):
+				parent, row = rows[cell]
+				history = {"row_changed": [["employees", 0, row.name, [change, ["idx", 1, 2]]]]}
+				versions[cell] = (
+					self.insert_history(parent, history, minute),
+					[["employees", 0, row.name, [expected, ["idx", 1, 2]]]],
+				)
+			with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
+				self.delete_account(issuer, subject)
+			for cell, (version, expected) in versions.items():
+				with self.subTest(show_title=show_title, cell=f"history, {cell}"):
+					version.reload()
+					self.assertEqual(json.loads(version.data)["row_changed"], expected)
+			for cell, expected in (("stale", "[REDACTED]"), ("fixed", "Other Person"), ("kept", "Other Person")):
+				with self.subTest(show_title=show_title, cell=f"current, {cell}"):
+					self.assertEqual(
+						frappe.db.get_value(
+							"Payroll Employee Detail", rows[cell][1].name, ["employee", "employee_name"]
+						),
+						(other.name, expected),
+					)
+
+	def test_account_deletion_cleans_a_name_copy_that_no_history_shows(self):
+		# AJA-6717: a record or child row links to another employee and still holds the person's name. No
+		# history entry shows the person at all. The name leaves the copied field. The link stays, and so
+		# do the next employee's name and a name that another employee shares.
+		issuer, subject, user = self.make_account()
+		title = f"Synthetic Silent {subject}"
+		shared = f"Synthetic Shared {subject}"
+		_current, other = self.make_moved_pair(subject, user, title)
+		for label, employee_name in (("namesake", shared), ("longer", f"{title} for Design")):
+			frappe.get_doc(
+				doctype="Employee", name=f"{subject}-{label}", first_name="Synthetic", employee_name=employee_name
+			).db_insert()
+		leaves = {}
+		for suffix, copied in (("stale", title), ("kept", "Other Person"), ("lower", title.lower())):
+			leaves[suffix] = frappe.get_doc(
+				doctype="Leave Application", name=f"{subject}-{suffix}", employee=other.name, employee_name=copied
+			)
+			leaves[suffix].db_insert()
+		costs = {
+			"stale": self.make_activity_cost(f"{subject}-cost-stale", other, "Other Person", f"{title} for Review"),
+			"kept": self.make_activity_cost(f"{subject}-cost-kept", other, "Other Person", "Other Person for Design"),
+			# "<title> for Design" is another employee's name, so this title belongs to that employee.
+			"longer": self.make_activity_cost(
+				f"{subject}-cost-longer", other, "Other Person", f"{title} for Design for Review"
+			),
+		}
+		parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
+		parent.db_insert()
+		child_rows = {}
+		for suffix, copied in (("stale", title), ("kept", "Other Person")):
+			child_rows[suffix] = parent.append("employees", {"employee": other.name, "employee_name": copied})
+			child_rows[suffix].db_insert()
+		self.delete_account(issuer, subject)
+		expected_leaves = {"stale": "[REDACTED]", "kept": "Other Person", "lower": title.lower()}
+		for suffix, expected in expected_leaves.items():
+			with self.subTest(cell=f"record, full name, {suffix}"):
+				self.assertEqual(
+					frappe.db.get_value("Leave Application", leaves[suffix].name, ["employee", "employee_name"]),
+					(other.name, expected),
+				)
+		expected_costs = {
+			"stale": "[REDACTED]",
+			"kept": "Other Person for Design",
+			"longer": f"{title} for Design for Review",
+		}
+		for suffix, expected in expected_costs.items():
+			with self.subTest(cell=f"record, composed title, {suffix}"):
+				self.assertEqual(
+					frappe.db.get_value("Activity Cost", costs[suffix].name, ["employee", "employee_name", "title"]),
+					(other.name, "Other Person", expected),
+				)
+		for suffix, expected in (("stale", "[REDACTED]"), ("kept", "Other Person")):
+			with self.subTest(cell=f"child row, {suffix}"):
+				self.assertEqual(
+					frappe.db.get_value(
+						"Payroll Employee Detail", child_rows[suffix].name, ["employee", "employee_name"]
+					),
+					(other.name, expected),
+				)
 
 	def test_account_deletion_cleans_a_stale_composed_title_on_a_record_moved_to_another_employee(self):
 		# AJA-6071 review: a record moved from the person to another employee. Its title still holds the
