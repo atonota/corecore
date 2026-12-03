@@ -1159,6 +1159,42 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(finally_body(loop_rebind)), [(4, "missing-finally")])
 
+    def test_rebind_in_the_other_if_branch_does_not_spoil_the_restore(self):
+        def finally_body(cleanup: str) -> str:
+            return (
+                "def write(doc, cond):\n"
+                "    previous = doc.flags.ignore_permissions\n"
+                "    try:\n"
+                "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+                "    finally:\n"
+                "        doc.flags.ignore_permissions = previous\n" + cleanup
+            )
+
+        # Only one of the two branches runs, so the write in else still sees the old value.
+        other_branch = (
+            "        if cond:\n"
+            "            previous = None\n"
+            "        else:\n"
+            "            doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(finally_body(other_branch)), [])
+        # A loop may take the if branch first and the else branch on a later turn.
+        looped = (
+            "        for _ in range(2):\n"
+            "            if cond():\n"
+            "                previous = None\n"
+            "            else:\n"
+            "                doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(finally_body(looped)), [(4, "missing-finally")])
+        # A rebind in the same branch still runs before the write.
+        same_branch = (
+            "        if cond:\n"
+            "            previous = None\n"
+            "            doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(finally_body(same_branch)), [(4, "missing-finally")])
+
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
         source = (
