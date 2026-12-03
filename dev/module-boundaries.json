@@ -64,6 +64,7 @@
       "platform_core.api.help",
       "platform_core.api.help.get_component_help",
       "platform_core.api.tour",
+      "platform_core.api.list_view",
       "platform_core.shell.http"
     ],
     "platform_core.model_gateway": [
@@ -111,6 +112,7 @@
     "platform_core.api.collection": "platform_core.shell",
     "platform_core.api.help": "platform_core.shell",
     "platform_core.api.tour": "platform_core.shell",
+    "platform_core.api.list_view": "platform_core.shell",
     "platform_core.api.model": "platform_core.model_gateway",
     "platform_core.api.access": "platform_core.access",
     "platform_core.api.mobile": "platform_core.mobile",
