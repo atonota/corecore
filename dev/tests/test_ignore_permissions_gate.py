@@ -1283,6 +1283,20 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(source), [(5, "missing-finally")])
 
+    def test_except_header_that_rebinds_the_saved_value_is_caught(self):
+        enable = "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        start = "previous = doc.flags.ignore_permissions\ntry:\n    prepare()\n"
+        end = "finally:\n    doc.flags.ignore_permissions = previous\n"
+        # The header runs before the handler body, so the snapshot is gone when the body enables the flag.
+        own_header = start + "except (previous := ValueError):\n" + enable + end
+        self.assertEqual(scan_source(own_header), [(5, "missing-finally")])
+        # Python tries the headers in order, so an earlier header also runs before a later body.
+        earlier_header = start + "except (previous := ValueError):\n    pass\nexcept TypeError:\n" + enable + end
+        self.assertEqual(scan_source(earlier_header), [(7, "missing-finally")])
+        # A later header does not run once an earlier handler matched.
+        later_header = start + "except TypeError:\n" + enable + "except (previous := ValueError):\n    pass\n" + end
+        self.assertEqual(scan_source(later_header), [])
+
     def test_call_in_an_except_header_needs_a_reason(self):
         source = (
             "try:\n    prepare()\n"
