@@ -14,8 +14,15 @@ check_env_name "$env"
 load_host_env "$folder/host.env"
 (cd "$backup" && sha256sum --quiet --check SHA256SUMS) || fail "backup $backup is damaged"
 
-stack "$folder" up --detach --wait tenant-db tenant-redis-cache tenant-redis-queue keycloak-db
-for site in $ATONOTA_TENANT_SITES; do
+# A tenantless release (common.sh) has no tenant site: only the identity data comes back.
+sites="$ATONOTA_TENANT_SITES"
+if tenantless "$folder"; then
+    sites=""
+    stack "$folder" up --detach --wait keycloak-db
+else
+    stack "$folder" up --detach --wait tenant-db tenant-redis-cache tenant-redis-queue keycloak-db
+fi
+for site in $sites; do
     inside="/home/frappe/frappe-bench/sites/deploy-restore/$site"
     stack "$folder" run --rm --no-deps --entrypoint sh tenant-web -c "mkdir -p '$inside'"
     tar -C "$backup/tenant/$site" -cf - . |
