@@ -77,8 +77,8 @@ def resolve_endpoints(endpoints):
                 # This service has an optional profile. No address means no renderer access.
                 continue
             raise
-        for result in records:
-            address = ipaddress.ip_address(result[4][0])
+        for address_record in records:
+            address = ipaddress.ip_address(address_record[4][0])
             # The bridge is IPv4. Do not allow unroutable or special endpoints.
             if address.version == 4 and not (
                 address.is_loopback or address.is_link_local or address.is_multicast
