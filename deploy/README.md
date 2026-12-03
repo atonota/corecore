@@ -102,6 +102,130 @@ Bir ortam bir kipten ötekine kendiliğinden geçmez.
 Çalışan sürümün kipi yeni sürümün kipinden farklıysa `remote/apply` durur.
 Bu durumda kararı bir kişi verir.
 
+## Ön vekil sunucudaki vekilin arkasında
+
+Bazı sunucularda 80 ve 443 portlarını başka bir vekil kullanır.
+Örneğin alpha sunucusunda bu vekil başka siteleri yayınlar.
+Bu durumda sertifikayı sunucudaki vekil alır.
+Ön vekil kabı dışarıya port açmaz ve sertifika almaz.
+
+Biçimi ortam dosyasındaki `ATONOTA_EDGE_MODE` satırı seçer.
+
+| Değer | Ön vekil kabı nasıl bağlanır | Compose dosyası |
+| --- | --- | --- |
+| `public` | Kap 80 ve 443 portlarını kendisi açar. Satır yoksa değer budur | `compose/edge.yaml` |
+| `loopback` | Kap yalnız `127.0.0.1` adresinde tek bir iç port dinler | `compose/edge.loopback.yaml` |
+
+- İç portun numarası `ATONOTA_EDGE_PORT` satırındadır.
+- Port sunucuda boş olmalıdır. Numarayı değiştirmeden önce sunucu sahibine sorun.
+- 2019 portu reddedilir. Ön vekilin yönetim arayüzü bu portu kullanır.
+- Bugün yalnız `environments/alpha.env` dosyası bu satırları taşır.
+
+Alpha sunucusundaki vekil bir sunucu servisidir. Bu vekil kap değildir.
+Bu bilgi 3 Aralık 2026 Perşembe günü ölçüldü. Kaynak AJA-6687 işidir.
+Bu yüzden iki kabın ayrı bir Docker ağında buluştuğu bir biçim yoktur.
+
+### Eski sürüm paketi
+
+Bu değişiklikten önce üretilen paketlerde iç ön vekil dosyaları yoktur.
+Bu dosyalar `compose/edge.loopback.yaml` ve `compose/Caddyfile.inner` dosyalarıdır.
+
+- Eski paket yine öteki ortamlara taşınabilir. Geri dönüş de eski paketle yapılabilir.
+- `release.py check-deploy` bu iki dosyayı yalnız bir koşulda ister.
+- Koşul şudur: paketteki bir ortam dosyası `loopback` biçimini seçer.
+- `bin/deploy` bu dosyaları yalnız pakette varsa gönderir.
+- Eski paket `loopback` biçimindeki ortama gönderilmez. Örneğin eski paket alpha ortamına gitmez.
+- Nedeni şudur: eski paketin `apply` betiği biçimi bilmez. Betik açık ön vekili geri koyardı.
+- `bin/deploy` paketteki biçimi ortamın biçimiyle karşılaştırır. Biçimler farklıysa betik durur.
+- Yeni paket bu iki dosyayı her zaman taşır. `release.py pack-deploy` bunu denetler.
+
+### Neden Unix soket dosyası değil?
+
+Plan önce iki vekilin bir Unix soket dosyasıyla konuşmasını ister.
+Ön vekilin sürümü 2.10.2 sürümüdür. Bu sürüm soketten gelen adres başlığına güvenemez.
+
+- Sürümde `trusted_proxies_unix` ayarı yoktur.
+- Soket bağlantısının adresi olmaz. Bu yüzden hiçbir adres listesi bağlantıyı eşlemez.
+- Denemede arkadaki servis hiçbir istemci adresi görmedi.
+
+Bu yüzden planın yedek yolu kullanılır: `loopback` biçimi.
+Yedek yolda sunucudaki her yerel süreç iç porta bağlanabilir.
+Bu risk yalnız alpha için kabul edildi. Kayıt planın R-17 satırındadır.
+`SocketLink` testi bu nedeni kayda geçirir. Sürüm ayarı öğrenirse test düşer.
+
+### Ön vekil kabı
+
+`loopback` biçiminde ön vekil `compose/Caddyfile.inner` dosyasını kullanır.
+
+- Bu biçim sertifika almaz. Bu yüzden `/etc/atonota/edge.env` dosyası gerekmez.
+- Sertifika e-postası yalnız `public` biçiminde istenir.
+
+- Ön vekil adları düz HTTP ile ve yalnız iç portta karşılar.
+- Ön vekil yalnız ortamın adlarını karşılar. Başka adla gelen istek 421 alır.
+- Ön vekil `X-Forwarded-For` başlığına yalnız tek bir adresten gelirse güvenir.
+- Ön vekil `X-Real-IP` ve `Forwarded` başlıklarını siler. Bu başlıklar giriş ürününe ve siteye ulaşmaz.
+
+Güvenilen adresi `remote/apply` sunucudan okur.
+
+- Adres, ön vekil ağının geçit adresidir. Sunucunun kendisi bu adresten bağlanır.
+- Yanıt boşsa, bir aralıksa ya da iki adres taşıyorsa dağıtım durur. Örneğin `0.0.0.0/0` reddedilir.
+
+### Giriş ürünü
+
+Giriş ürünü vekil başlıklarına yalnız ortamın ön vekil ağından gelirse güvenir.
+Ayarın adı `KC_PROXY_TRUSTED_ADDRESSES` adıdır. Giriş ürününün 26.8.2 sürümü bu ayarı destekler.
+
+- Ön vekil kabının sabit adresi yoktur. Adresi kap açılırken Docker verir.
+- Bu yüzden değer ön vekil ağının alt ağıdır. Bu ağın iki üyesi vardır: giriş ürünü ve ön vekil.
+- `remote/apply` alt ağı sunucudan okur ve `release.env` dosyasına yazar.
+- Alt ağ genişse dağıtım sürüm başlamadan durur.
+
+### Sunucudaki vekil için ek dosya
+
+Ek dosyanın şablonu `host/edge-proxy.caddy.template` dosyasıdır.
+Dosya yalnız ortamın adlarını taşır. Her ad isteği yalnız iç bağlantıya iletir.
+Her blok `X-Forwarded-For` başlığını kendisi yazar. Böylece istemcinin yazdığı değer geçmez.
+
+Dağıtım sunucudaki vekile dokunmaz ve bu dosyayı sunucuya yazmaz.
+Dosyayı sunucuya yalnız sunucu sahibi koyar.
+
+1. Dosyayı şu komutla üretin: `python3 deploy/release.py host-proxy alpha`.
+2. Dosyayı sunucudaki vekilin ayarına elle ekleyin. Dosyanın sahibi root olur.
+3. Sunucudaki dosyanın özetini komutun çıktısının özetiyle karşılaştırın.
+4. Önce `caddy validate` komutunu koşun.
+5. Denetim geçerse vekili yeniden yükleyin. Vekili yeniden başlatmayın.
+
+Bir test dosyayı `caddy adapt` çıktısından okur ve izin listesiyle denetler.
+Test beşinci bir adı, genel ayar bloğunu, `import` satırını, `tls` satırını ve başka hedefi reddeder.
+
+### Biçim değişikliği
+
+Ön vekil bütün sunucu için tek projedir.
+Çalışan ön vekilin biçimi yeni sürümün biçiminden farklıysa `remote/apply` durur.
+Bu durumda kararı bir kişi verir.
+
+İlk dağıtım `edge/mode.claim` adlı bir sahiplik dosyası yazar.
+
+- Dosya ön vekilin biçimini taşır. `loopback` biçiminde ortamın adını da taşır.
+- Örnek içerik şudur: `loopback alpha`.
+- Kabuk dosyayı `noclobber` ayarıyla açar. Aynı anda başlayan iki dağıtımdan yalnız biri dosyayı yazar.
+- Öteki dağıtım sunucuda hiçbir şeyi değiştirmeden durur.
+- Biçimi değiştirmek için dosyayı bir kişi siler.
+`loopback` biçiminde aynı sunucuda tek ortam çalışır.
+
+İkinci bir ortam aynı sunucuya `loopback` biçiminde gelebilir.
+Bu durumda `remote/apply` servislere dokunmadan önce durur.
+Betik ortak site klasörüne de dosya yazmaz.
+Nedeni şudur: her ortamın ön vekil ağı ayrıdır. Bu yüzden iki ayrı geçit adresi çıkar.
+Ön vekil yalnız tek bir adrese güvenir.
+
+### Testler
+
+Testler `tests/test_edge_behind_host_proxy.py` dosyasındadır.
+`TwoProxies` sınıfı iki vekili ve arkadaki servisi açar. Sınıf sahte adres başlığı yollar.
+Arkadaki servis sahte adresi görürse test düşer.
+Bu testler `caddy` ve `wget` programlarını ya da kap aracını ister. CI'da biri yoksa test düşer.
+
 ## Klasörler
 
 | Klasör | İçerik |
