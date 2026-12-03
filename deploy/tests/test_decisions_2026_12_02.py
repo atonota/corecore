@@ -1,8 +1,8 @@
 """The owner's server report of 2 December 2026 stays written in the environments document (AJA-5847).
 
 The document must describe today's state without calling any environment installed, and it must
-keep the two decisions: the hand-installed tenant manager is not an environment, and the single
-server is only for MVP tests.
+keep the two decisions: the hand-installed tenant manager is not an environment, and the placement
+decision (HZ-42) replaces the four empty servers the design once assumed.
 
     python3 -I -m unittest discover -s deploy/tests -p test_decisions_2026_12_02.py -v
 """
@@ -59,11 +59,30 @@ class Decisions20261202Tests(unittest.TestCase):
         self.assertIn("Press yalnız `ATONOTA_PRESS_ENABLED=1` olan ortamda açılır.", section)
         self.assertIn("Bir ortamda Press açılırsa Press sürüm paketindeki imajdan açılır.", section)
 
-    def test_single_server_is_only_for_mvp_tests(self):
+    def test_placement_decision_replaces_the_four_server_assumption(self):
         section = today_section()
         self.assertIn("### Fark 2", section)
-        self.assertIn("Bu sunucu yalnız MVP testleri içindir.", section)
-        self.assertIn("Dört sunuculu yerleşim MVP bitince geçerli olur.", section)
+        difference = section.split("### Fark 2", 1)[1].split("\n### ", 1)[0]
+        self.assertIn("HZ-42", difference)
+        self.assertIn("(#makine-yerleşimi)", difference)
+        self.assertIn("ci, alpha ve beta `b3d` makinesinde çalışır.", difference)
+        self.assertIn("rc ve prod mevcut Press sunucusunda çalışır.", difference)
+        self.assertNotIn("Tasarım dört sunucu sayar.", section)
+        self.assertNotIn("Bugün tek sunucu vardır.", section)
+        self.assertNotIn("dört sunucudan biri", section)
+        self.assertNotIn("Press ve Jenkins bugün aynı sunucudadır.", section)
+        self.assertNotIn("Dört sunuculu yerleşim MVP bitince geçerli olur.", section)
+        self.assertNotIn("Tasarımda Jenkins ürün sunucusundan ayrı durur.", section)
+        self.assertNotIn("tek sunucuya rc ya da prod kurulmaz", section)
+
+    def test_handoff_documents_follow_the_placement_decision(self):
+        staging = (BACKEND / "docs" / "handoff" / "staging-server.md").read_text(encoding="utf-8")
+        checklist = (BACKEND / "docs" / "handoff" / "canli-deneme-listesi.md").read_text(encoding="utf-8")
+        text = ENVIRONMENTS.read_text(encoding="utf-8")
+        self.assertNotIn("RC ile prod ayrı sunucularda çalışır.", staging)
+        self.assertIn("RC ile prod aynı sunucuda çalışır.", staging)
+        self.assertNotIn("`atonota-rc` sunucusunun", checklist)
+        self.assertNotIn("| E-10 | Dört sunucu yok. Tek bir MVP test sunucusu var.", text)
 
     def test_jenkins_jobs_read_from_this_repository(self):
         section = today_section()
