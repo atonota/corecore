@@ -37,6 +37,8 @@ class TestSharedDictionary(unittest.TestCase):
 		for options in ("Email", "Phone"):
 			with self.subTest(options=options):
 				self.assertTrue(masking.is_personal_field("contact_value", "Data", options))
+		# Frappe also has a Phone field type of its own.
+		self.assertTrue(masking.is_personal_field("contact_value", "Phone", None))
 
 	def test_plain_fields_are_not_personal(self):
 		for fieldname in PLAIN_FIELDNAMES:

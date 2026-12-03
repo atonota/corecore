@@ -5,13 +5,15 @@ supplies only what the imported modules read at import time.
 """
 
 import importlib.util
+import json
 import sys
 import types
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-if "frappe" not in sys.modules and importlib.util.find_spec("frappe") is None:
+REAL_FRAPPE = "frappe" in sys.modules or importlib.util.find_spec("frappe") is not None
+if not REAL_FRAPPE:
 	stand_in = types.ModuleType("frappe")
 	stand_in.conf = {}
 	stand_in.PermissionError = PermissionError
@@ -128,6 +130,104 @@ class TestToolFieldMasking(unittest.TestCase):
 		self.assertEqual(failure.exception.code, "invalid_arguments")
 		fields.check_not_masked(PARENT.get_field("tax_id"), "4840847211")
 		fields.check_not_masked(PARENT.get_field("title"), REDACTED)
+
+
+class Row(dict):
+	"""A stored child row. Frappe rows answer both `row.name` and `row.get(key)`."""
+
+	@property
+	def name(self):
+		return self["name"]
+
+	def as_dict(self):
+		return dict(self)
+
+
+class Doc:
+	def __init__(self, values):
+		self.values = values
+
+	def get(self, key):
+		return self.values.get(key)
+
+
+STORED = Doc(
+	{
+		"tax_id": "4840847211",
+		"banks": [Row(name="row-1", bank_name="Banka", iban="TR330006100519786457841326")],
+	}
+)
+
+
+@unittest.skipUnless(REAL_FRAPPE, "The write, report and revert tools import Frappe itself")
+class TestToolPathsWithFrappe(unittest.TestCase):
+	"""The write, report and revert paths keep personal values away from the model."""
+
+	def setUp(self):
+		for target in ("platform_core.ai.fields._", "platform_core.ai.tools.write._"):
+			translation = patch(target, lambda text, context=None: text)
+			translation.start()
+			self.addCleanup(translation.stop)
+		meta = patch.object(frappe, "get_meta", child_meta)
+		meta.start()
+		self.addCleanup(meta.stop)
+
+	def test_existing_row_keeps_its_masked_personal_value(self):
+		from platform_core.ai.tools import write
+
+		# The client read the row as masked. It sends the marker back or leaves the field out.
+		for row in (
+			{"name": "row-1", "bank_name": "Yeni", "iban": REDACTED},
+			{"name": "row-1", "bank_name": "Yeni"},
+		):
+			with self.subTest(row=row):
+				submitted = {"banks": [row]}
+				write.check_data(PARENT, submitted, doc=STORED)
+				kept = write.restore_masked(PARENT, STORED, submitted)
+				self.assertEqual(kept["banks"][0]["iban"], "TR330006100519786457841326")
+				self.assertEqual(kept["banks"][0]["bank_name"], "Yeni")
+				self.assertNotIn("TR33", json.dumps(submitted))
+
+	def test_new_row_cannot_carry_the_marker(self):
+		from platform_core.ai.tools import write
+
+		with self.assertRaises(ToolDenied) as failure:
+			write.check_data(PARENT, {"banks": [{"bank_name": "Yeni", "iban": REDACTED}]}, doc=STORED)
+		self.assertEqual(failure.exception.code, "invalid_arguments")
+
+	def test_update_preview_shows_personal_values_masked(self):
+		from platform_core.ai.tools import write
+
+		restored = write.restore_masked(PARENT, STORED, {"banks": [{"name": "row-1", "bank_name": "Yeni"}]})
+		shown = write.shown_value(PARENT, "banks", restored["banks"])
+		self.assertEqual(shown, [{"name": "row-1", "bank_name": "Yeni", "iban": REDACTED}])
+		self.assertEqual(write.shown_value(PARENT, "tax_id", "1234567890"), REDACTED)
+		self.assertEqual(write.shown_value(PARENT, "title", "Yeni"), "Yeni")
+
+	def test_report_masks_personal_columns(self):
+		from platform_core.ai.tools import read
+
+		self.assertTrue(read.personal_column(PARENT, "tax_id", "Data"))
+		self.assertTrue(read.personal_column(PARENT, "mobile_no", ""))
+		# A report column that is not a field of the source DocType is judged by its own name and type.
+		self.assertTrue(read.personal_column(PARENT, "iban", "Data"))
+		self.assertTrue(read.personal_column(PARENT, "contact_phone", "Phone"))
+		self.assertFalse(read.personal_column(PARENT, "title", "Data"))
+
+	def test_old_revert_data_with_a_personal_field_is_refused(self):
+		from platform_core.ai import revert
+
+		source = SimpleNamespace(
+			status="consumed",
+			result="succeeded",
+			tool="plt_update_document",
+			revert_json=json.dumps({"tax_id": "4840847211"}),
+			applied_version="v1",
+			target_doctype=PARENT.name,
+			target_name="CUST-1",
+		)
+		with patch.object(frappe, "get_meta", lambda doctype: PARENT):
+			self.assertEqual(revert._refusal(source), "not_revertable")
 
 
 if __name__ == "__main__":
