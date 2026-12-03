@@ -138,7 +138,9 @@ def _check_rows(meta, field, rows: Any, doc) -> None:
 				raise ToolDenied(
 					"field_not_permitted", _("You may not write row field {0}.", context=CONTEXT).format(key)
 				)
-			fields.check_not_masked(child_field, row[key])
+			if "name" not in row:
+				# A new row has no stored value to keep. The marker would be written as data.
+				fields.check_not_masked(child_field, row[key])
 			if child_field.fieldtype in ("Table", "Table MultiSelect"):
 				raise ToolDenied(
 					"invalid_arguments", _("Rows cannot carry their own tables.", context=CONTEXT)
@@ -205,18 +207,59 @@ def write_create(prepared: tuple) -> dict:
 # --- update ---
 
 
+def restore_masked(meta, doc, submitted: dict[str, Any]) -> dict[str, Any]:
+	"""Keep the stored personal values of the existing rows that the client sends back (G-90).
+
+	The client read those values only as the mask marker. The submitted list replaces the whole
+	table, so a row that carries the marker or leaves the field out would erase the value.
+	The caller's dict is not changed.
+	"""
+	restored = dict(submitted)
+	for key, rows in submitted.items():
+		field = meta.get_field(key)
+		if (
+			field is None
+			or field.fieldtype not in ("Table", "Table MultiSelect")
+			or not isinstance(rows, list)
+		):
+			continue
+		child_meta = frappe.get_meta(field.options)
+		personal = [child.fieldname for child in child_meta.fields if fields.is_personal(child)]
+		stored = {row.name: row for row in (doc.get(key) or [])}
+		kept_rows = []
+		for row in rows:
+			if personal and isinstance(row, dict) and row.get("name") in stored:
+				row = dict(row)
+				for fieldname in personal:
+					if row.get(fieldname, masking.REDACTED) == masking.REDACTED:
+						row[fieldname] = stored[row["name"]].get(fieldname)
+			kept_rows.append(row)
+		restored[key] = kept_rows
+	return restored
+
+
+def shown_value(meta, key: str, submitted: Any) -> Any:
+	"""The new value as the preview shows it. The preview goes back to the client (G-90)."""
+	field = meta.get_field(key)
+	if field.fieldtype in ("Table", "Table MultiSelect") and isinstance(submitted, list):
+		child_meta = frappe.get_meta(field.options)
+		return [fields.mask_row(row, child_meta) if isinstance(row, dict) else row for row in submitted]
+	return masking.mask_value(submitted) if fields.is_personal(field) else submitted
+
+
 def preview_update(doctype: str, name: str, data: dict[str, Any]) -> dict:
 	meta, doc = _load(doctype, name, "write")
 	check_data(meta, data, doc=doc)
+	kept = restore_masked(meta, doc, data)
 	can_read = fields.readable(meta)
 	changes = [
 		{
 			"fieldname": key,
 			"label": meta.get_field(key).label,
 			"old": _old_value(meta, doc, key) if key in can_read else None,
-			"new": value,
+			"new": shown_value(meta, key, value),
 		}
-		for key, value in data.items()
+		for key, value in kept.items()
 	]
 	return _spec("update", f"Update {doctype} {name}", doctype, doc, changes)
 
@@ -240,7 +283,7 @@ def prepare_update(
 	"""Pre-check for an update: lock the row, re-check permission, version and every field."""
 	meta, doc = _load(doctype, name, "write", expected_version)
 	check_data(meta, data, doc=doc)
-	return doc, data
+	return doc, restore_masked(meta, doc, data)
 
 
 def write_update(prepared: tuple) -> dict:

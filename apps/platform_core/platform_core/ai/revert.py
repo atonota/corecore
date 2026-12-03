@@ -63,6 +63,13 @@ def _refusal(source) -> str | None:
 		return "not_applied"
 	if source.tool not in REVERTABLE_TOOLS or not source.revert_json or not source.applied_version:
 		return "not_revertable"
+	meta = frappe.get_meta(source.target_doctype)
+	if any(
+		(field := meta.get_field(key)) is not None and fields.is_personal(field)
+		for key in json.loads(source.revert_json)
+	):
+		# Revert data stored before G-90 can hold a personal value. The preview would show it.
+		return "not_revertable"
 	if store.row_stamp(source.target_doctype, source.target_name) != source.applied_version:
 		return "record_changed"
 	return None

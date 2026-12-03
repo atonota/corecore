@@ -20,8 +20,8 @@ SENSITIVE = re.compile(
 )
 NUMBER_RUN = re.compile(r"(?<![\w])[0-9](?:[ -]?[0-9])*(?![\w])")
 
-# Field classes. A field holds personal data when its name is in this list, or when it is a
-# Data field whose options say it holds an e-mail address or a phone number.
+# Field classes. A field holds personal data when its name is in this list, when it is a Phone
+# field, or when it is a Data field whose options say it holds an e-mail address or a phone number.
 PERSONAL_FIELDNAMES = frozenset(
 	{
 		# National identity and tax numbers.
@@ -90,7 +90,7 @@ def is_personal_field(fieldname, fieldtype=None, options=None):
 	"""Whether a field holds personal data by its class, whatever its value looks like."""
 	if fieldname in PERSONAL_FIELDNAMES:
 		return True
-	return fieldtype == "Data" and options in PERSONAL_DATA_OPTIONS
+	return fieldtype == "Phone" or (fieldtype == "Data" and options in PERSONAL_DATA_OPTIONS)
 
 
 def mask_value(raw):
