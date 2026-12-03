@@ -58,7 +58,8 @@ class SavedViewSchemaTests(unittest.TestCase):
                 self.assertFalse(check.is_valid(body))
 
     def test_the_answer_carries_every_query_part(self):
-        schema = self.contract["paths"][READ]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+        answer = self.contract["paths"][READ]["get"]["responses"]["200"]
+        schema = answer["content"]["application/json"]["schema"]
         check = self.validator(schema)
         stored = {
             "id": "3f2a9c1b7e",

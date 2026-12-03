@@ -151,6 +151,9 @@ website_user_allowed_methods = [
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",
+	# G-70: each user reads and changes only their own saved list views.
+	"platform_core.api.list_view.get_saved_views",
+	"platform_core.api.list_view.save_saved_view",
 	"frappe.auth.get_logged_user",
 	"logout",
 	"frappe.desk.search.search_link",
@@ -239,6 +242,8 @@ doc_events = {
 			"platform_core.mobile.store.delete_user_state",
 			# G-139: tour progress is personal data of the user.
 			"platform_core.shell.tour.delete_user_progress",
+			# G-70: saved list views are personal data of the user.
+			"platform_core.shell.list_view.delete_user_views",
 		],
 	},
 	"Role": {

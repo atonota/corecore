@@ -20,13 +20,24 @@ SCHEMA = {
 	"title_field": "subject",
 	"fields": [
 		{"fieldname": "subject", "fieldtype": "Data"},
-		{"fieldname": "status", "fieldtype": "Select", "in_list_view": 1, "in_standard_filter": 1,
-			"choices": [{"value": "Open"}, {"value": "Closed"}]},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+			"choices": [{"value": "Open"}, {"value": "Closed"}],
+		},
 		{"fieldname": "owner_team", "fieldtype": "Data", "in_list_view": 1, "in_standard_filter": 1},
 		{"fieldname": "amount", "fieldtype": "Currency", "in_list_view": 1},
 		{"fieldname": "notes", "fieldtype": "Text"},
 		{"fieldname": "secret", "fieldtype": "Password", "in_list_view": 1, "in_standard_filter": 1},
-		{"fieldname": "internal", "fieldtype": "Data", "hidden": 1, "in_list_view": 1, "in_standard_filter": 1},
+		{
+			"fieldname": "internal",
+			"fieldtype": "Data",
+			"hidden": 1,
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+		},
 		{"fieldname": "region", "fieldtype": "Data", "in_standard_filter": 1},
 	],
 }
@@ -57,7 +68,10 @@ class NormalizeViewTests(unittest.TestCase):
 
 	def test_a_full_view_is_kept(self):
 		saved = normalize_view(
-			{**view(search="printer", sort="amount", direction="desc", filter="status", value="Open"), "id": "abc123"},
+			{
+				**view(search="printer", sort="amount", direction="desc", filter="status", value="Open"),
+				"id": "abc123",
+			},
 			self.fields,
 		)
 		self.assertEqual(
@@ -65,7 +79,13 @@ class NormalizeViewTests(unittest.TestCase):
 			{
 				"id": "abc123",
 				"label": "Open tickets",
-				"query": {"search": "printer", "sort": "amount", "direction": "desc", "filter": "status", "value": "Open"},
+				"query": {
+					"search": "printer",
+					"sort": "amount",
+					"direction": "desc",
+					"filter": "status",
+					"value": "Open",
+				},
 			},
 		)
 
@@ -105,7 +125,10 @@ class NormalizeViewTests(unittest.TestCase):
 			{"label": "   ", "query": {}},
 			{"label": "x" * (MAX_LABEL + 1), "query": {}},
 			{"label": 5, "query": {}},
-			{"label": "x", "query": [],},
+			{
+				"label": "x",
+				"query": [],
+			},
 			{"label": "x", "query": {}, "user": "other@example.test"},
 			{"label": "x", "query": {"user": "other@example.test"}},
 			{"label": "x", "query": {}, "id": "../x"},
@@ -133,7 +156,13 @@ class SanitizeViewTests(unittest.TestCase):
 		stored = {
 			"id": "abc123",
 			"label": "Old",
-			"query": {"search": "a", "sort": "notes", "direction": "desc", "filter": "region", "value": "North"},
+			"query": {
+				"search": "a",
+				"sort": "notes",
+				"direction": "desc",
+				"filter": "region",
+				"value": "North",
+			},
 		}
 		self.assertEqual(
 			sanitize_view(stored, list_fields(SCHEMA)),
