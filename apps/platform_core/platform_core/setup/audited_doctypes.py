@@ -33,6 +33,7 @@ def ensure() -> None:
 	for doctype, app in listed_doctypes().items():
 		if not frappe.db.exists("DocType", doctype) or frappe.get_meta(doctype).get(PROPERTY):
 			continue
+		# ignore-permissions: install and migrate step, not a request path; writes only a system-generated track_changes setter.
 		frappe.get_doc(
 			{
 				"doctype": "Property Setter",
@@ -59,4 +60,5 @@ def remove(app: str) -> None:
 		},
 		pluck="name",
 	):
+		# ignore-permissions: uninstall step, not a request path; deletes only the system-generated setters of this app.
 		frappe.delete_doc("Property Setter", name, ignore_permissions=True)
