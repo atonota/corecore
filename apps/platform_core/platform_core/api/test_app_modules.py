@@ -72,7 +72,7 @@ class TestAppModules(TestCase):
 			patch.object(frappe.local, "session", guest, create=True),
 			patch.object(frappe.local, "session_obj", guest, create=True),
 			patch.object(frappe.local, "request", request, create=True),
-			patch.object(frappe.local, "response_headers", {}, create=True),
+			patch.object(frappe.local, "response_headers", {}),
 			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True), create=True),
 			patch.object(frappe, "_", lambda message, **kwargs: message),
 			patch("platform_core.api.app_modules.read_manifest") as read_manifest,
