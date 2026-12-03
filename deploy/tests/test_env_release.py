@@ -3,6 +3,8 @@
 import ast
 import json
 import re
+import runpy
+import tempfile
 import textwrap
 import unittest
 from pathlib import Path
@@ -29,7 +31,8 @@ def workflow():
 
 def inline_script():
     prefix, script = workflow().split("          python3 -I - <<'PYTHON'\n")
-    assert script.endswith("          PYTHON\n")
+    if not script.endswith("          PYTHON\n"):
+        raise AssertionError("Unexpected end of inline Python")
     return prefix, textwrap.dedent(script.removesuffix("          PYTHON\n"))
 
 
@@ -110,11 +113,12 @@ class FakeGitHub:
         if path.startswith("/compare/") and path.endswith("...main"):
             return {"status": "ahead" if self.ancestor else "diverged"}
         if path == "/releases/generate-notes":
-            assert payload == {
+            if payload != {
                 "tag_name": f"beta/{DATE}.2",
                 "target_commitish": SHA,
                 "previous_tag_name": f"beta/{DATE}.1",
-            }
+            }:
+                raise AssertionError("Unexpected range for generated release notes")
             return {"body": (
                 "* A title by @example-user in https://github.com/atonota/corecore/pull/42\n"
                 "* Bad link in https://github.com/another/corecore/pull/43\n"
@@ -151,9 +155,10 @@ class FakeGitHub:
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
         _, script = inline_script()
-        module = {"__name__": "env_release"}
-        exec(compile(script, str(WORKFLOW), "exec"), module)
-        self.publish = module["publish"]
+        with tempfile.TemporaryDirectory() as module_dir:
+            module_path = Path(module_dir) / "env_release.py"
+            module_path.write_text(script, encoding="utf-8")
+            self.publish = runpy.run_path(str(module_path), run_name="env_release")["publish"]
         self.api = FakeGitHub()
 
     def run_release(self, **changes):
