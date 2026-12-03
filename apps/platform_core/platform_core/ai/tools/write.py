@@ -13,6 +13,7 @@ from pydantic import Field
 
 from platform_core.ai import fields, policy
 from platform_core.ai.errors import CONTEXT, ToolDenied
+from platform_core.privacy import masking
 
 ROW_RESERVED_KEYS = frozenset({"parenttype", "parentfield"})
 RESERVED_KEYS = frozenset(
@@ -87,6 +88,7 @@ def check_data(meta, data: dict[str, Any], *, doc=None, allow_name: bool = False
 			raise ToolDenied(
 				"field_not_permitted", _("You may not write field {0}.", context=CONTEXT).format(key)
 			)
+		fields.check_not_masked(field, value)
 		if field.fieldtype in ("Table", "Table MultiSelect"):
 			_check_rows(meta, field, value, doc)
 
@@ -136,6 +138,7 @@ def _check_rows(meta, field, rows: Any, doc) -> None:
 				raise ToolDenied(
 					"field_not_permitted", _("You may not write row field {0}.", context=CONTEXT).format(key)
 				)
+			fields.check_not_masked(child_field, row[key])
 			if child_field.fieldtype in ("Table", "Table MultiSelect"):
 				raise ToolDenied(
 					"invalid_arguments", _("Rows cannot carry their own tables.", context=CONTEXT)
@@ -225,7 +228,8 @@ def _old_value(meta, doc, key: str) -> Any:
 	"""
 	value = doc.get(key)
 	if not isinstance(value, list):
-		return value
+		# The preview goes back to the client. A personal field shows only the mask (G-90).
+		return masking.mask_value(value) if fields.is_personal(meta.get_field(key)) else value
 	child_meta = frappe.get_meta(meta.get_field(key).options)
 	return [fields.clean(row.as_dict(), child_meta, meta.name) for row in value]
 

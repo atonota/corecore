@@ -24,6 +24,7 @@ def capture(tool: registry.AiTool, prepared: Any) -> dict | None:
 
 	Only fields the user may read are kept. A revert preview shows the old value as its new
 	value, so an unreadable field would leak through it. Such an update gets no revert values.
+	A personal field is masked for the client (G-90), so its update gets none either.
 	A child table is replaced as a whole and its rows carry their own names, so an update of a
 	table gets none either.
 	"""
@@ -31,7 +32,12 @@ def capture(tool: registry.AiTool, prepared: Any) -> dict | None:
 		return None
 	doc, data = prepared
 	readable = fields.readable(doc.meta)
-	if any(key not in readable or doc.meta.get_field(key).fieldtype in table_fields for key in data):
+	if any(
+		key not in readable
+		or doc.meta.get_field(key).fieldtype in table_fields
+		or fields.is_personal(doc.meta.get_field(key))
+		for key in data
+	):
 		return None
 	return {key: doc.get(key) for key in data}
 

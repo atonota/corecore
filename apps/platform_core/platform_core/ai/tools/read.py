@@ -77,7 +77,7 @@ def list_documents(
 
 	query_filters = {}
 	for fieldname, condition in (filters or {}).items():
-		field_rules.check_readable(meta, fieldname)
+		field_rules.check_filterable(meta, fieldname)
 		query_filters[fieldname] = _condition(condition)
 
 	order = DEFAULT_ORDER
@@ -87,7 +87,7 @@ def list_documents(
 			raise ToolDenied(
 				"invalid_arguments", _("order_by takes a field name and asc or desc.", context=CONTEXT)
 			)
-		field_rules.check_readable(meta, match.group(1))
+		field_rules.check_filterable(meta, match.group(1))
 		field, direction = match.group(1), (match.group(2) or "asc").lower()
 		# The name breaks ties. Without it rows with equal values can repeat or drop out between pages.
 		order = f"{field} {direction}" if field == "name" else f"{field} {direction}, name {direction}"
@@ -101,7 +101,7 @@ def list_documents(
 		limit_start=start,
 		limit_page_length=limit + 1,
 	)
-	page = rows[:limit]
+	page = [field_rules.mask_row(row, meta) for row in rows[:limit]]
 	documents, cut = envelope.fit_rows(page, MAX_RESULT_BYTES)
 	if cut and not documents:
 		# The first document alone is over the byte limit. It is returned cut, so that the

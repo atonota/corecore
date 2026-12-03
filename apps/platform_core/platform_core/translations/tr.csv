@@ -701,6 +701,8 @@ Rows cannot carry their own tables.,Satırlar kendi alt tablolarını taşıyama
 You may not create {0}.,{0} oluşturma izniniz yok.,platform_core.ai
 Field {0} cannot be set.,{0} alanına değer verilemez.,platform_core.ai
 Field {0} is secret. A human enters it.,{0} alanı gizlidir. Bu değeri bir insan girer.,platform_core.ai
+Field {0} holds personal data. It cannot filter or sort.,{0} alanında kişisel veri vardır. Bu alanla süzme ve sıralama yapılmaz.,platform_core.ai
+Field {0} shows a masked value. Send the real value or leave the field out.,{0} alanı gizlenmiş değeri gösterir. Gerçek değeri gönderin ya da alanı göndermeyin.,platform_core.ai
 You may not write field {0}.,{0} alanına yazma izniniz yok.,platform_core.ai
 A row name must be an existing row of this document. New rows carry no name.,Satır adı bu kaydın var olan bir satırı olmalı. Yeni satır ad taşımaz.,platform_core.ai
 Row field {0} cannot be set.,Satırdaki {0} alanına değer verilemez.,platform_core.ai

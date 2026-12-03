@@ -2,78 +2,32 @@
 
 import json
 import re
-from bisect import bisect_right
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 import frappe
+
+from platform_core.privacy.masking import mask_text
 
 MAX_BYTES = 256 * 1024
 MAX_OUTPUT = 16_384
 MANAGERS = {"PLT AI Manager", "System Manager"}
 ROLES = {"user", "assistant", "system"}
 TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
-SENSITIVE = re.compile(
-	r"(?i)(?<![\w])(?:TR(?:[ -]?[0-9]){24}|"
-	r"(?:\+90[ .-]?|0[ .-]?)?\(?[2-5][0-9]{2}\)?(?:[ .-]?[0-9]){7}|"
-	r"[0-9](?:[ -]?[0-9]){9,10})(?![\w])"
-	r"|[\w.+-]+@[\w.-]+\.[a-z]{2,}"
-)
-NUMBER_RUN = re.compile(r"(?<![\w])[0-9](?:[ -]?[0-9])*(?![\w])")
-
-
-def _is_card_number(text):
-	digits = [int(char) for char in text if char.isdigit()]
-	checksum = sum(
-		(value * 2 - 9 if value > 4 else value * 2) if index % 2 else value
-		for index, value in enumerate(reversed(digits))
-	)
-	return 13 <= len(digits) <= 19 and checksum % 10 == 0
-
-
-def _mask_cards(text):
-	# Numbers next to a card can join one run of digit groups. Test every
-	# group-aligned span, so a card is found after or before another number.
-	spans = []
-	for run in NUMBER_RUN.finditer(text):
-		group = run.group()
-		separators = [separator.start() for separator in re.finditer(r"[ -]", group)]
-		starts = [0, *(index + 1 for index in separators)]
-		ends = [*separators, len(group)]
-		for start in starts:
-			# A card has at most 19 digits and 18 separators. Bound the work per start.
-			nearby = ends[bisect_right(ends, start) : bisect_right(ends, start + 37)]
-			valid = [end for end in nearby if _is_card_number(group[start:end])]
-			if valid:
-				spans.append((run.start() + start, run.start() + max(valid)))
-	parts = []
-	cursor = 0
-	for start, end in spans:
-		if start > cursor:
-			parts.extend((text[cursor:start], "[REDACTED]"))
-		elif not parts or parts[-1] != "[REDACTED]":
-			parts.append("[REDACTED]")
-		cursor = max(cursor, end)
-	parts.append(text[cursor:])
-	return "".join(parts)
-
-
-def _mask(text):
-	return SENSITIVE.sub("[REDACTED]", _mask_cards(text))
 
 
 def _mask_metadata(value):
 	if isinstance(value, dict):
-		if any(not isinstance(key, str) or _mask(key) != key for key in value):
+		if any(not isinstance(key, str) or mask_text(key) != key for key in value):
 			raise Denied(403, "data_policy_denied")
 		return {key: _mask_metadata(entry) for key, entry in value.items()}
 	if isinstance(value, list):
 		return [_mask_metadata(entry) for entry in value]
 	if isinstance(value, str):
-		return _mask(value)
+		return mask_text(value)
 	if type(value) in (int, float):
 		text = format(value, "f") if type(value) is float else str(value)
-		if _mask(text) != text:
+		if mask_text(text) != text:
 			raise Denied(403, "data_policy_denied")
 	return value
 
@@ -94,7 +48,7 @@ class Request:
 
 	def masked(self):
 		return Request(
-			[{**message, "content": _mask(message["content"])} for message in self.messages],
+			[{**message, "content": mask_text(message["content"])} for message in self.messages],
 			_mask_metadata(self.tools),
 			_mask_metadata(self.schema),
 			self.limit,
@@ -134,7 +88,7 @@ def parse(messages, tools, schema, limit):
 			raise Denied(400, "invalid_request")
 	try:
 		body = json.dumps([messages, tools, schema], allow_nan=False, ensure_ascii=False).encode()
-	except (TypeError, ValueError, RecursionError):
+	except TypeError, ValueError, RecursionError:
 		raise Denied(400, "invalid_request") from None
 	if len(body) > MAX_BYTES:
 		raise Denied(400, "invalid_request")
