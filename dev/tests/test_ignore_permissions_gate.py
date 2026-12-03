@@ -245,6 +245,12 @@ def _escaping_names(scope: ast.AST) -> set[tuple[str, bool]]:
     return escaping
 
 
+def _repeated_in_loop(loop: ast.stmt) -> set[int]:
+    """Ids of the nodes that a later turn of `loop` runs again. Its else block runs once, after the last turn."""
+    once = {id(inner) for part in loop.orelse for inner in ast.walk(part)}
+    return {id(inner) for inner in ast.walk(loop) if inner is not loop and id(inner) not in once}
+
+
 def _writes_flag_after(stmts: list[ast.stmt], owner_expr: str, saved_name: str) -> bool:
     """True when `stmts` write the flag of `owner_expr` with anything but the unchanged `saved_name`."""
     nodes = list(_executed_nodes(stmts))
@@ -252,7 +258,7 @@ def _writes_flag_after(stmts: list[ast.stmt], owner_expr: str, saved_name: str) 
     rebinds = [node for node in nodes if _bound_name(node) == saved_name or _rebinds_owner(node, owner_expr)]
     # A loop runs its body again, so a rebind later in the body also runs before the next write.
     loops = [
-        {id(inner) for inner in ast.walk(node)}
+        _repeated_in_loop(node)
         for root in stmts
         for node in ast.walk(root)
         if isinstance(node, (ast.For, ast.AsyncFor, ast.While))
@@ -350,8 +356,10 @@ def _in_loops_around(try_node: ast.stmt, enable: ast.stmt) -> set[int]:
     """Ids of nodes inside the loops of `try_node` that hold `enable`."""
     repeated: set[int] = set()
     for node in ast.walk(try_node):
-        if isinstance(node, (ast.For, ast.AsyncFor, ast.While)) and _contains([node], enable):
-            repeated.update(id(inner) for inner in ast.walk(node) if inner is not node)
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
+            turn = _repeated_in_loop(node)
+            if id(enable) in turn:
+                repeated.update(turn)
     return repeated
 
 
