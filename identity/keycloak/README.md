@@ -145,7 +145,7 @@ Colima'nın factory profili depo klasörünü sanal makineye bağlamaz. Bu yüzd
 Üç eklenti imaja eklenir. Seçim gerekçesi `backend/docs/decisions/0003-keycloak-extensions.md` notundadır.
 
 - Olay dinleyiciyi `keycloak-webhook-listener` çatalı sağlar. Kaynak `event-listener/` klasöründedir. İmaj derlemesinde JUnit testleriyle derlenir. Olayları identity-sync servisine imzalı gönderir. Adres HTTPS olmalıdır. Düz HTTP yalnız `conf/webhook-plain-http-hosts.txt` listesindeki adrese izinlidir. Bu liste yalnız geliştirme imajına girer.
-- Hesap ekranı `account-deletion-link-provider` eklentisini kullanır. Keycloak imajı eklentiyi `themes/atonota/account-provider/build.sh` ile derler. Geliştirme örnekleri, yeni kullanıcılarla aynı varsayılan rolü alır.
+- Hesap ekranı `account-deletion-link-provider` eklentisini kullanır. Keycloak imajı eklentiyi `themes/identity/account-provider/build.sh` ile derler. Geliştirme örnekleri, yeni kullanıcılarla aynı varsayılan rolü alır.
 - İlk kurulumda Keycloak, yerleşik `account-console` istemcisine `roles` kapsamını ekler. Kapsam, hesap rollerini belirtece yazar.
 - Önceden kurulmuş `platform` alanında `account-console` istemcisini açın. “Client scopes” sekmesinde `roles` kapsamını “Default” olarak ekleyin. “Full scope allowed” ayarı kapalı kalsın.
 

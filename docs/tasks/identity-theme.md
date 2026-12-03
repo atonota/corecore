@@ -12,7 +12,7 @@ Bu iş Keycloak'ın giriş ve e-posta ekranlarını Atonota markasıyla yeniden 
 
 ## Sahip olduğunuz yer
 
-- `backend/identity/keycloak/themes/atonota/`
+- `backend/identity/keycloak/themes/identity/`
 
 ## Kararlar
 
