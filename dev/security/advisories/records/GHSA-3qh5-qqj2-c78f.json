@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-3qh5-qqj2-c78f",
+  "component": "keycloak",
+  "severity": "high",
+  "known_exploited": false,
+  "deployed_version": "26.8.2",
+  "affected_range": "< 21.1.2",
+  "feature_enabled": "yes",
+  "attack_precondition": "GitHub danışmanlık özeti: Improper Client Certificate Validation for OAuth/OpenID clients. Ayrıntılı koşul: https://github.com/keycloak/keycloak/security/advisories/GHSA-3qh5-qqj2-c78f",
+  "fixed_version": "21.1.2",
+  "decision": "not_applicable",
+  "rationale": "Sabit sürüm 26.8.2 etkilenen aralıkların hiçbirinde değildir. Aralıklar: < 21.1.2. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "identity/keycloak/Dockerfile satır 7: ARG KEYCLOAK_VERSION=26.8.2. Satır 37: FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION}.",
+    "configuration": "Keycloak, idp pass kimlik ürününün sunucusudur. İmaj identity/keycloak/Dockerfile ile kurulur."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}

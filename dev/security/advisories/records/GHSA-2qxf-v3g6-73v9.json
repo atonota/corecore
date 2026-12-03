@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-2qxf-v3g6-73v9",
+  "component": "keycloak",
+  "severity": "high",
+  "known_exploited": false,
+  "deployed_version": "26.8.2",
+  "affected_range": "< 26.6.4",
+  "feature_enabled": "yes",
+  "attack_precondition": "GitHub danışmanlık özeti: group-admin escalation to realm-admin. Ayrıntılı koşul: https://github.com/keycloak/keycloak/security/advisories/GHSA-2qxf-v3g6-73v9",
+  "fixed_version": "26.6.4",
+  "decision": "not_applicable",
+  "rationale": "Sabit sürüm 26.8.2 etkilenen aralıkların hiçbirinde değildir. Aralıklar: < 26.6.4. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "identity/keycloak/Dockerfile satır 7: ARG KEYCLOAK_VERSION=26.8.2. Satır 37: FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION}.",
+    "configuration": "Keycloak, idp pass kimlik ürününün sunucusudur. İmaj identity/keycloak/Dockerfile ile kurulur."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}
