@@ -133,6 +133,16 @@ ai_write_closed_doctypes = [
 	# AJA-2633: the site's layer of a standard workspace changes only through the layout endpoints.
 	"Custom Workspace",
 ]
+# Personal data that the account deletion flow clears (identity/anonymization_scope.py).
+# G-70: a saved list view keeps the label, search text and filter value the user typed.
+user_data_fields = [
+	{
+		"doctype": "PLT Saved List View",
+		"filter_by": "user",
+		"redact_fields": ["label", "search", "filter_value"],
+		"clear_fields": ["search", "filter_value"],
+	},
+]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
 	"platform_core.api.auth.logout",
@@ -154,6 +164,9 @@ website_user_allowed_methods = [
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",
+	# G-70: each user reads and changes only their own saved list views.
+	"platform_core.api.list_view.get_saved_views",
+	"platform_core.api.list_view.save_saved_view",
 	# G-132: the panel resolves a surrogate ID. The endpoint checks the read permission on the record.
 	"platform_core.api.record_identity.resolve_record",
 	"frappe.auth.get_logged_user",
@@ -247,6 +260,8 @@ doc_events = {
 			"platform_core.mobile.store.delete_user_state",
 			# G-139: tour progress is personal data of the user.
 			"platform_core.shell.tour.delete_user_progress",
+			# G-70: saved list views are personal data of the user.
+			"platform_core.shell.list_view.delete_user_views",
 		],
 	},
 	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
