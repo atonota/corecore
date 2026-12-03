@@ -580,6 +580,10 @@ class ExpiryStore:
 			value = getattr(row, key)
 			if isinstance(expected, list):
 				operator, operand = expected
+				if [operator, operand] == ["is", "set"]:
+					if not value:
+						return False
+					continue
 				if operator != "<":
 					raise AssertionError(operator)
 				if not value < operand:
@@ -772,12 +776,55 @@ class ExpiryTests(unittest.TestCase):
 		while not turns or turns[-1]["more"]:
 			turns.append(large_file.expire_stale_jobs())
 			self.assertLessEqual(len(turns), 5)
-		self.assertEqual(len(turns), 3)
+		# One chunk batch is shared: 100, 100, then 1 planned and 99 lost, then 2 lost.
+		self.assertEqual(len(turns), 4)
 		self.assertEqual(sum(turn["expired_jobs"] for turn in turns), len(jobs))
 		self.assertEqual(sum(turn["lost_chunks"] for turn in turns), len(chunks))
 		self.assertTrue(all(job.failure_code == "expired" for job in jobs))
 		self.assertTrue(all(job.chunks[0].failure_code == "worker_lost" for job in chunks))
 		self.assertEqual(large_file.expire_stale_jobs(), {"expired_jobs": 0, "lost_chunks": 0, "more": False})
+
+	def _big_old_job(self, chunk_count):
+		return self.store.add("big", "planned", self.DAY + 1, [("planned", self.DAY + 1)] * chunk_count)
+
+	def test_one_turn_removes_the_text_of_at_most_the_batch_size_of_chunks(self):
+		job = self._big_old_job(large_file.CLEANUP_BATCH + 1)
+		first = large_file.expire_stale_jobs()
+		self.assertEqual(first, {"expired_jobs": 0, "lost_chunks": 0, "more": True})
+		self.assertEqual(sum(text is not None for text in self._texts(job)), 1)
+		self.assertEqual(job.status, "planned")
+		second = large_file.expire_stale_jobs()
+		self.assertEqual(second, {"expired_jobs": 1, "lost_chunks": 0, "more": False})
+		self.assertEqual((job.status, job.failure_code), ("failed", "expired"))
+		self.assertEqual(self._texts(job), [None] * (large_file.CLEANUP_BATCH + 1))
+
+	def test_the_largest_job_is_cleaned_within_the_batch_in_every_turn(self):
+		job = self._big_old_job(large_file.DEFAULT_MAX_CHUNKS)
+		turns = []
+		while not turns or turns[-1]["more"]:
+			before = sum(text is not None for text in self._texts(job))
+			turns.append(large_file.expire_stale_jobs())
+			removed = before - sum(text is not None for text in self._texts(job))
+			self.assertLessEqual(removed, large_file.CLEANUP_BATCH)
+			self.assertLessEqual(len(turns), 5)
+		self.assertEqual(len(turns), 2)
+		self.assertEqual((job.status, job.failure_code), ("failed", "expired"))
+
+	def test_planned_and_lost_chunks_share_one_chunk_batch(self):
+		self._big_old_job(large_file.CLEANUP_BATCH - 1)
+		lost = self._lost_chunks(2)
+		turn = large_file.expire_stale_jobs()
+		self.assertEqual(turn, {"expired_jobs": 1, "lost_chunks": 1, "more": True})
+		self.assertEqual([job.chunks[0].failure_code for job in lost], [None, "worker_lost"])
+
+	def test_start_refuses_a_stale_job_whose_text_is_partly_removed(self):
+		job = self._big_old_job(large_file.CLEANUP_BATCH + 1)
+		with self.assertRaises(policy.Denied) as failure:
+			large_file.start_job("big")
+		self.assertEqual(failure.exception.code, "job_not_planned")
+		self.assertEqual(job.status, "planned")
+		self.assertTrue(all(chunk.status == "planned" for chunk in job.chunks))
+		large_file.frappe.enqueue.assert_not_called()
 
 	def test_start_refuses_an_expired_job(self):
 		job = self.store.add("old", "planned", self.DAY + 1, [("planned", self.DAY + 1)])
