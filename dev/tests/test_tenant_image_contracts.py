@@ -1,0 +1,64 @@
+"""Check that the tenant image holds every contract the platform_core tests read at import time.
+
+Colima cannot bind-mount the checkout, so `dev/bin/test` sees only the files that
+dev/Dockerfile.tenant copies. A test module that reads a missing contract at import time
+stops test discovery for the whole app (AJA-7149).
+"""
+
+from pathlib import Path
+import re
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCKERFILE = ROOT / "dev/Dockerfile.tenant"
+BENCH = "/home/frappe/frappe-bench"
+APP = ROOT / "apps/platform_core/platform_core"
+
+# Test modules that read a contract from the bench root while the module is imported.
+# Each value is the contract path below the bench root.
+IMPORT_TIME_CONTRACTS = {
+    "tests/test_tax_quote.py": "contracts/tax_result.openapi.json",
+    "reseller/tests/test_reseller_contract.py": "contracts/platform_core-reseller.openapi.yaml",
+    "shell/test_help_contract.py": "contracts/platform_core-help.openapi.yaml",
+    "ai/tests/test_standards.py": "contracts/platform_core-ai.openapi.yaml",
+}
+
+
+def copied_files():
+    """Return the image paths that the COPY lines of the Dockerfile create."""
+    text = DOCKERFILE.read_text(encoding="utf-8").replace("\\\n", " ")
+    result = set()
+    for line in text.splitlines():
+        parts = line.split()
+        if not parts or parts[0] != "COPY":
+            continue
+        args = [part for part in parts[1:] if not part.startswith("--")]
+        *sources, target = args
+        for source in sources:
+            if target.endswith("/"):
+                result.add(target + Path(source).name)
+            else:
+                result.add(target)
+    return result
+
+
+class TenantImageContractsTest(unittest.TestCase):
+    def test_import_time_contracts_are_in_the_image(self):
+        image = copied_files()
+        for module, contract in IMPORT_TIME_CONTRACTS.items():
+            with self.subTest(module=module):
+                self.assertIn(contract, (APP / module).read_text(encoding="utf-8").replace('" / "', "/"))
+                self.assertTrue((ROOT / contract).is_file(), contract)
+                self.assertIn(f"{BENCH}/{contract}", image)
+
+    def test_copied_contracts_exist_in_the_checkout(self):
+        for path in copied_files():
+            for prefix in (f"{BENCH}/apps/platform_core/contracts/", f"{BENCH}/contracts/"):
+                if path.startswith(prefix):
+                    with self.subTest(path=path):
+                        self.assertTrue((ROOT / "contracts" / path[len(prefix) :]).is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()
