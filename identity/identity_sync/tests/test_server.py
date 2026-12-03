@@ -714,6 +714,30 @@ class ApprovalLayerTest(ServerCase):
         self.assertEqual((status, body["subject"]), (200, "yeni-kullanici"))
         self.assertEqual(len(self.keycloak_writes()), 3)
 
+    def test_invitation_preview_of_an_existing_user_hides_the_keycloak_id(self) -> None:
+        # AJA-6408: previews name no Keycloak id. The digest stays the value the approval layer sends.
+        kc = self.stack.keycloak
+        kc.on("GET", f"{kc.admin}/users", (200, [keycloak_user(email="davetli@example.test")]))
+        kc.on("POST", f"{kc.admin}/organizations/{ORG_ID}/members", (201, None))
+        kc.on("PUT", f"{kc.admin}/users/{SUBJECT}/execute-actions-email", (204, None))
+        invitation = {"email": "davetli@example.test", "first_name": "Deniz", "organization_id": ORG_ID}
+
+        status, preview = self.post_json("/v1/invitations", {**invitation, "dry_run": True}, PREVIEW_TOKEN)
+        self.assertEqual(status, 200)
+        for step in preview["previews"]:
+            self.assertNotIn(SUBJECT, step["summary"])
+            self.assertNotIn(SUBJECT, step["target"])
+        _status, again = self.post_json("/v1/invitations", {**invitation, "dry_run": True}, PREVIEW_TOKEN)
+        self.assertEqual(again["preview_digest"], preview["preview_digest"])
+
+        execute = {**invitation, "dry_run": False, "preview_digest": preview["preview_digest"], "approval_id": "onay-9"}
+        status, body = self.post_json("/v1/invitations", execute)
+        self.assertEqual(status, 200)
+        for step in body["previews"]:
+            self.assertNotIn(SUBJECT, step["summary"])
+            self.assertNotIn(SUBJECT, step["target"])
+        self.assertEqual(len(self.keycloak_writes()), 2)
+
     def test_invitation_digest_is_bound_to_the_request(self) -> None:
         # The approval of one invitation cannot be used for another person.
         kc = self.stack.keycloak
