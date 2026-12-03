@@ -6,7 +6,7 @@ stops test discovery for the whole app (AJA-7149).
 """
 
 from pathlib import Path
-import re
+import ast
 import unittest
 
 
@@ -51,6 +51,21 @@ class TenantImageContractsTest(unittest.TestCase):
                 self.assertIn(contract, (APP / module).read_text(encoding="utf-8").replace('" / "', "/"))
                 self.assertTrue((ROOT / contract).is_file(), contract)
                 self.assertIn(f"{BENCH}/{contract}", image)
+
+    def test_pinned_identity_client_files_are_in_the_image(self):
+        # net/tests/test_identity_clients.py reads these files below the bench apps folder.
+        tree = ast.parse((APP / "net/safe_fetch.py").read_text(encoding="utf-8"))
+        clients = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "PINNED_IDENTITY_CLIENTS"
+        )
+        image = copied_files()
+        for _name, relative in clients:
+            with self.subTest(file=relative):
+                app = relative.split("/", 1)[0]
+                self.assertIn(f"{BENCH}/apps/{app}", image)
+                self.assertTrue((ROOT / "apps" / relative).is_file())
 
     def test_copied_contracts_exist_in_the_checkout(self):
         for path in copied_files():
