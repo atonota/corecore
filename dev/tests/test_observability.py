@@ -23,6 +23,8 @@ HOOKS = PACKAGE / "hooks.py"
 API = PACKAGE / "api" / "observability.py"
 CONTRACT = ROOT / "contracts" / "platform_core-observability.openapi.yaml"
 LOAD_TRIAL = ROOT / "dev" / "load" / "load_trial.py"
+HANDOFF = ROOT / "docs" / "handoff" / "g149-measurement.md"
+BASELINE = ROOT / "docs" / "handoff" / "g149-baseline.md"
 SERVER_TIMING = re.compile(r"app;dur=\d+(\.\d)?")
 # Fields that would name or track a person. None of them may reach the RUM record.
 PERSONAL_FIELDS = ("user", "email", "ip", "user_agent", "url", "session", "name", "full_name")
@@ -334,3 +336,32 @@ class TestLoadTrial(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMeasurementDocs(unittest.TestCase):
+    """The handoff note and the baseline report must match the code."""
+
+    def test_handoff_names_the_responses_without_the_header(self):
+        text = HANDOFF.read_text(encoding="utf-8")
+        self.assertNotIn("Her sunucu yanıtı `Server-Timing` başlığını taşır", text)
+        self.assertIn("Misafir yanıtı", text)
+        self.assertIn("AJA-5942", text)
+
+    def test_handoff_points_to_job_and_queue_wait_times(self):
+        text = HANDOFF.read_text(encoding="utf-8")
+        self.assertNotIn("RQ kuyruk bekleme süresi bu işte yoktur", text)
+        for marker in ("monitor.json.log", "job.wait", "long_query_time"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, text)
+
+    def test_baseline_report_has_the_trial_table_and_open_steps(self):
+        text = BASELINE.read_text(encoding="utf-8")
+        for marker in (
+            "| Yol | İstek | Hata | İstemci p95 | Sunucu p95 |",
+            "`/api/method/ping`",
+            "`/login`",
+            "not_run",
+            "ölçülmüş kapasite",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, text)
