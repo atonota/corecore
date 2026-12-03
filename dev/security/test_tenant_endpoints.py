@@ -9,7 +9,7 @@ from pathlib import Path
 from textwrap import dedent
 from unittest.mock import patch
 
-from tenant_endpoints import INVENTORY, check, main, update
+from tenant_endpoints import INVENTORY, TENANT_IMAGES, check, image_apps, main, update
 
 BACKEND = Path(__file__).resolve().parents[2]
 
@@ -25,6 +25,12 @@ class TenantInventoryIsCurrentTest(unittest.TestCase):
             "The tenant endpoint inventory is stale. "
             "Run `python3.14 -B dev/security/tenant_endpoints.py --write .` and classify the new rows.",
         )
+
+
+    def test_every_app_of_the_tenant_image_is_scanned(self):
+        apps = set(json.loads((BACKEND / INVENTORY).read_text(encoding="utf-8"))["apps"])
+        for image in TENANT_IMAGES:
+            self.assertEqual(image_apps(BACKEND / image), apps, image)
 
 
 class TenantInventoryRulesTest(unittest.TestCase):
@@ -61,8 +67,11 @@ class TenantInventoryRulesTest(unittest.TestCase):
                 return "test"
             """,
         )
+        for image in TENANT_IMAGES:
+            self.write(image, "FROM base\nCOPY --chown=1000:0 apps/demo /bench/apps/demo\n")
         self.inventory = {
             "apps": ["demo"],
+            "excluded_apps": {"press_tr": "It runs on the control plane, not on a tenant site."},
             "sources": {"spa": "Panel", "override": "Replaces a Frappe method"},
             "endpoints": [
                 {
@@ -109,6 +118,42 @@ class TenantInventoryRulesTest(unittest.TestCase):
     def test_control_plane_app_is_not_a_tenant_endpoint(self):
         problems = check(self.backend)
         self.assertFalse(any("press_tr" in problem for problem in problems))
+
+    def test_app_in_a_tenant_image_must_be_listed(self):
+        self.write("apps/extra/extra/api.py", "")
+        self.inventory["excluded_apps"]["extra"] = "Not installed."
+        self.save()
+        self.write(TENANT_IMAGES[0], "FROM base\nCOPY apps/demo apps/extra /bench/apps/\n")
+        problems = check(self.backend)
+        self.assertTrue(
+            any("extra" in p and str(TENANT_IMAGES[0]) in p and '"apps"' in p for p in problems), problems
+        )
+
+    def test_listed_app_must_be_in_every_tenant_image(self):
+        self.write(TENANT_IMAGES[1], "FROM base\n")
+        problems = check(self.backend)
+        self.assertTrue(any("demo" in p and str(TENANT_IMAGES[1]) in p for p in problems), problems)
+
+    def test_missing_tenant_image_file_is_reported(self):
+        (self.backend / TENANT_IMAGES[0]).unlink()
+        problems = check(self.backend)
+        self.assertTrue(any(str(TENANT_IMAGES[0]) in p and "Could not read" in p for p in problems), problems)
+
+    def test_app_folder_outside_inventory_needs_a_reason(self):
+        self.inventory["excluded_apps"]["press_tr"] = " "
+        self.save()
+        problems = check(self.backend)
+        self.assertTrue(any("press_tr" in p and "reason" in p for p in problems), problems)
+        del self.inventory["excluded_apps"]["press_tr"]
+        self.save()
+        problems = check(self.backend)
+        self.assertTrue(any("press_tr" in p and "excluded_apps" in p for p in problems), problems)
+
+    def test_app_cannot_be_both_listed_and_excluded(self):
+        self.inventory["excluded_apps"]["demo"] = "A reason."
+        self.save()
+        problems = check(self.backend)
+        self.assertTrue(any("demo" in p and "both" in p for p in problems), problems)
 
     def test_new_endpoint_is_reported(self):
         self.write(
