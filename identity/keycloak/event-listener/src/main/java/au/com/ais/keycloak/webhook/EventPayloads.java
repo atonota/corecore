@@ -25,6 +25,8 @@ final class EventPayloads {
             Set.of(EventType.REGISTER, EventType.VERIFY_EMAIL, EventType.UPDATE_EMAIL, EventType.DELETE_ACCOUNT);
     private static final Set<EventType> AUDIT_USER_TYPES =
             Set.of(EventType.LOGIN, EventType.LOGOUT, EventType.LOGIN_ERROR, EventType.UPDATE_EMAIL);
+    private static final Set<String> AUDIT_USER_ERRORS = Set.of(
+            "invalid_user_credentials", "user_not_found", "user_disabled", "user_temporarily_disabled");
     private static final Set<OperationType> USER_OPERATIONS =
             Set.of(OperationType.CREATE, OperationType.UPDATE, OperationType.DELETE);
     private static final Set<OperationType> MEMBERSHIP_OPERATIONS =
@@ -58,7 +60,10 @@ final class EventPayloads {
         body.put("realmId", event.getRealmId());
         body.put("clientId", event.getClientId());
         body.put("userId", event.getUserId());
-        body.put("error", event.getError());
+        String error = event.getError();
+        if (error != null) {
+            body.put("error", AUDIT_USER_ERRORS.contains(error) ? error : "user_event_failed");
+        }
         body.values().removeIf(value -> value == null);
         return Optional.of(body);
     }
@@ -69,7 +74,9 @@ final class EventPayloads {
         body.put("realmId", event.getRealmId());
         body.put("operationType", event.getOperationType() == null ? null : event.getOperationType().name());
         body.put("resourceType", event.getResourceTypeAsString());
-        body.put("error", event.getError());
+        if (event.getError() != null) {
+            body.put("error", "admin_event_failed");
+        }
         var auth = event.getAuthDetails();
         if (auth != null) {
             body.put("clientId", auth.getClientId());

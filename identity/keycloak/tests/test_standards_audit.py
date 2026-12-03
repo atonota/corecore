@@ -117,6 +117,10 @@ class PersonalDataTest(unittest.TestCase):
         self.assertGreater(realm["eventsExpiration"], 0)
         self.assertLessEqual(realm["eventsExpiration"], 2592000)
 
+    def test_ip_filtering_store_is_registered(self):
+        service = DIRECTORY / "event-listener/src/main/resources/META-INF/services/org.keycloak.events.EventStoreProviderFactory"
+        self.assertEqual(service.read_text().strip(), "net.atonota.keycloak.events.PrivateEventStoreFactory")
+
     def test_admin_events_expire(self):
         realm = read_realm()
         self.assertTrue(realm["adminEventsEnabled"])

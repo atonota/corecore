@@ -67,6 +67,18 @@ class EventPayloadsTest {
     }
 
     @Test
+    void auditReplacesFreeTextErrorsWithACode() {
+        String privateMessage = "Account private@example.test is unavailable";
+        Event user = userEvent(EventType.LOGIN_ERROR);
+        user.setError(privateMessage);
+        AdminEvent admin = adminEvent(ResourceType.USER, OperationType.UPDATE, "users/private");
+        admin.setError(privateMessage);
+
+        assertEquals("user_event_failed", EventPayloads.auditUser(user).orElseThrow().get("error"));
+        assertEquals("admin_event_failed", EventPayloads.auditAdmin(admin).get("error"));
+    }
+
+    @Test
     void auditAdminEventsCarryOnlyAllowedFields() {
         AdminEvent event = adminEvent(ResourceType.CLIENT, OperationType.UPDATE, "clients/private");
         var auth = new org.keycloak.events.admin.AuthDetails();

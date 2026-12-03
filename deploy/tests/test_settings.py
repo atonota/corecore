@@ -263,7 +263,9 @@ class CodeScan(unittest.TestCase):
                 self.fail(f"{path.name} reads SPI settings of an unknown SPI type; extend this test")
             provider = re.search(r'String ID = "([a-z0-9-]+)"', text).group(1)
             for option in options:
-                found.add(f"KC_SPI_EVENTS_LISTENER__{provider.upper()}__{option.upper()}")
+                prefix = provider.upper().replace("-", "_")
+                suffix = option.upper().replace("-", "_")
+                found.add(f"KC_SPI_EVENTS_LISTENER__{prefix}__{suffix}")
         self.assertTrue(found)
         self.assertLessEqual(found, listed("keycloak"))
 
