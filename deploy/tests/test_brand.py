@@ -314,6 +314,8 @@ elif name == "curl":
     if "openid-configuration" in url: print(json.dumps({"issuer":os.environ.get("FAKE_ISSUER") or url.split("/.well-known")[0]},separators=(",",":")))
     elif url.endswith("/admin/") or "://api." in url: print("404")
     elif url.endswith("/panel"): print("302 /login")
+    elif url.endswith("/api/method/ping") and not url.startswith("https://press."):
+        print(os.environ.get("FAKE_GUEST_RESULT", "404 0"))
     else: print('{"message":"pong"}')
 """
         for name in ("ssh", "scp", "curl"):
@@ -378,20 +380,28 @@ elif name == "curl":
                         result.stdout,
                     )
                     self.assertIn("pass identity gateway closed", result.stdout)
-                    wrong = subprocess.run(
-                        [str(self.source / "bin/health"), "alpha", str(folder)],
-                        env={
-                            **os.environ,
-                            "PATH": f"{fake}:{os.environ['PATH']}",
-                            "FAKE_RELEASE_ID": manifest["release_id"],
-                            "FAKE_URL_LOG": str(log),
-                            "FAKE_HOST_ENV": str(packed / "environments/alpha.env"),
-                            "FAKE_ISSUER": "https://login.alpha.example.test/realms/platform",
-                        },
-                        capture_output=True,
-                        text=True,
-                    )
-                    self.assertNotEqual(wrong.returncode, 0, wrong.stdout)
+                    for overrides, error in (
+                        ({"FAKE_ISSUER": "https://login.alpha.example.test/realms/platform"}, "issuer"),
+                        ({"FAKE_GUEST_RESULT": "404 1"}, "empty 404"),
+                        ({"FAKE_GUEST_RESULT": "502 0"}, "empty 404"),
+                    ):
+                        with self.subTest(overrides=overrides):
+                            wrong = subprocess.run(
+                                [str(self.source / "bin/health"), "alpha", str(folder)],
+                                env={
+                                    **os.environ,
+                                    "PATH": f"{fake}:{os.environ['PATH']}",
+                                    "FAKE_RELEASE_ID": manifest["release_id"],
+                                    "FAKE_URL_LOG": str(log),
+                                    "FAKE_HOST_ENV": str(packed / "environments/alpha.env"),
+                                    **overrides,
+                                },
+                                capture_output=True,
+                                text=True,
+                            )
+                            self.assertNotEqual(wrong.returncode, 0, wrong.stdout)
+                            self.assertIn(error, wrong.stderr)
+
 
 
 if __name__ == "__main__":
