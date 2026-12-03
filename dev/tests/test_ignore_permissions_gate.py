@@ -1301,6 +1301,17 @@ class DetectorTest(unittest.TestCase):
         later_header = start + "except TypeError:\n" + enable + "except (previous := ValueError):\n    pass\n" + end
         self.assertEqual(scan_source(later_header), [])
 
+    def test_rebind_in_an_earlier_except_star_block_is_caught(self):
+        enable = "    doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+        start = "previous = doc.flags.ignore_permissions\ntry:\n    prepare()\n"
+        end = "finally:\n    doc.flags.ignore_permissions = previous\n"
+        # Several except* blocks can run for one exception group, each after the earlier ones.
+        star = start + "except* ValueError:\n    previous = None\nexcept* TypeError:\n" + enable + end
+        self.assertEqual(scan_source(star), [(7, "missing-finally")])
+        # Only one plain except block runs, so an earlier block cannot run before a later one.
+        plain = star.replace("except*", "except")
+        self.assertEqual(scan_source(plain), [])
+
     def test_call_in_an_except_header_needs_a_reason(self):
         source = (
             "try:\n    prepare()\n"
