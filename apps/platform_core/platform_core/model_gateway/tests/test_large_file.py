@@ -817,6 +817,13 @@ class ExpiryTests(unittest.TestCase):
 		self.assertEqual(turn, {"expired_jobs": 1, "lost_chunks": 1, "more": True})
 		self.assertEqual([job.chunks[0].failure_code for job in lost], [None, "worker_lost"])
 
+	def test_an_older_lost_chunk_is_not_starved_by_planned_jobs(self):
+		self._big_old_job(large_file.CLEANUP_BATCH)
+		lost = self.store.add("lost", "running", self.DAY + 2, [("running", self.DAY + 2)])
+		turn = large_file.expire_stale_jobs()
+		self.assertEqual(turn, {"expired_jobs": 0, "lost_chunks": 1, "more": True})
+		self.assertEqual(lost.chunks[0].failure_code, "worker_lost")
+
 	def test_start_refuses_a_stale_job_whose_text_is_partly_removed(self):
 		job = self._big_old_job(large_file.CLEANUP_BATCH + 1)
 		with self.assertRaises(policy.Denied) as failure:
