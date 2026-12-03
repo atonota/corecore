@@ -27,16 +27,39 @@ BENCH = "/home/frappe/frappe-bench"
 SITE_SECRETS = ["db_password", "keycloak_client_secret", "keycloak_service_client_secret",
                 "kimlik_deletion_hmac_key", "mobile_cursor_key"]
 
-# Writes the database password of the site into the named file; the text never leaves the container.
+# Writes the database password of the site into the named files; the text never leaves the container.
+# It prints the folders it had to make, deepest first, so that the test can take them away again.
 PLANT = r"""
 import json, os, sys
-site, target = sys.argv[1], sys.argv[2]
+site, made = sys.argv[1], []
 held = json.load(open(f"/home/frappe/frappe-bench/sites/{site}/site_config.json"))
-with open(target, "w") as stream:
-    stream.write("connect failed for password " + held["db_password"] + "\n")
-os.chmod(target, 0o644)
+for target in sys.argv[2:]:
+    folder, missing = os.path.dirname(target), []
+    while not os.path.isdir(folder):
+        missing.append(folder)
+        folder = os.path.dirname(folder)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    made += missing
+    with open(target, "w") as stream:
+        stream.write("connect failed for password " + held["db_password"] + "\n")
+    os.chmod(target, 0o644)
+print(json.dumps(made))
 """
-
+# Takes the planted files away, then the folders the plant made; a folder with other files stays.
+CLEAR = r"""
+import json, os, sys
+task = json.loads(sys.argv[1])
+for path in task["files"]:
+    if os.path.isfile(path):
+        os.remove(path)
+for folder in task["folders"]:
+    try:
+        os.rmdir(folder)
+    except OSError:
+        pass
+"""
+# The trial once left out every folder with one of these names, at any depth (QA of AJA-6575).
+FORMER_NAMES = ("apps", "env", "node_modules", "assets", ".git", "__pycache__")
 
 def trial(**options):
     return secret_files.run_trial(
@@ -89,6 +112,8 @@ class SecretFilesTest(unittest.TestCase):
             self.assertIn(name, web["logs"])
         self.assertGreater(web["files"], 20)
         self.assertGreater(web["processes"], 0)
+        # Only the code and the Python of the bench are left out, and the report says so.
+        self.assertEqual(web["skipped"], [f"{BENCH}/apps", f"{BENCH}/env"])
         self.assertEqual(set(self.report["containers"]), set(parity.STACK_SERVICES + parity.EXTRA_SERVICES))
         self.assertGreater(self.report["containers"]["tenant-web"]["log_lines"], 0)
 
@@ -111,18 +136,31 @@ class PlantedSecretTest(unittest.TestCase):
 
     def setUp(self):
         self.site = parity.sites()[0]
-        self.targets = [f"{BENCH}/logs/planted-{uuid.uuid4().hex}.log",
-                        f"{BENCH}/sites/{self.site}/public/files/planted-{uuid.uuid4().hex}.txt"]
-        self.addCleanup(parity.compose, "exec", "-T", "tenant-web", "rm", "-f", *self.targets, capture=True)
+        mark, site = uuid.uuid4().hex, f"{BENCH}/sites/{parity.sites()[0]}"
+        # The first two are the plain places; the next five are the places QA found unread.
+        self.targets = [f"{BENCH}/logs/planted-{mark}.log",
+                        f"{site}/public/files/planted-{mark}.txt",
+                        f"{site}/public/files/assets/planted-{mark}.txt",
+                        f"{site}/private/files/env/planted-{mark}.txt",
+                        f"{BENCH}/sites/assets/planted-{mark}.txt",
+                        f"/tmp/env/planted-{mark}.log",
+                        f"{BENCH}/logs/apps/planted-{mark}.log"]
+        self.targets += [f"{site}/{part}/files/{name}/deep/planted-{mark}.txt"
+                         for name in FORMER_NAMES for part in ("public", "private")]
+        self.made = []
+        self.addCleanup(self.clear)
 
-    def test_planted_database_password_is_found_in_a_log_and_in_a_public_file(self):
-        for target in self.targets:
-            parity.run_python("tenant-web", PLANT, self.site, target)
+    def clear(self):
+        parity.run_python("tenant-web", CLEAR, json.dumps({"files": self.targets, "folders": self.made}))
+
+    def test_planted_database_password_is_found_wherever_the_bench_account_can_write(self):
+        self.made += json.loads(parity.run_python("tenant-web", PLANT, self.site, *self.targets))
         report = trial()
         found = {(finding["name"], finding["where"]) for finding in report["findings"]
                  if finding["kind"] == "file"}
-        for target in self.targets:
-            self.assertIn((f"{self.site}:db_password", f"tenant-web:{target}"), found)
+        missed = [target for target in self.targets
+                  if (f"{self.site}:db_password", f"tenant-web:{target}") not in found]
+        self.assertEqual(missed, [])
         text = "\n".join(secret_files.lines(report))
         self.assertIn("FAIL", text)
         self.assertNotIn(self.database_password(), text)

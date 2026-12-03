@@ -53,6 +53,64 @@ class SearchTest(unittest.TestCase):
         self.assertEqual(secret_files.held_in("nothing here", known), [])
 
 
+class FileProbeTest(unittest.TestCase):
+    """The file search of the trial on a made-up bench: only a whole path may be left out."""
+
+    FORMER_NAMES = ("apps", "env", "node_modules", "assets", ".git", "__pycache__")
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(os.path.realpath(folder.name))
+        self.bench = self.root / "bench"
+        self.site = self.bench / "sites" / "demo.test"
+        self.site.mkdir(parents=True)
+        config = self.site / "site_config.json"
+        config.write_text(json.dumps({"db_password": SITE_MADE_UP, "db_name": "demo"}), encoding="utf-8")
+        config.chmod(0o600)
+
+    def plant(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"connect failed for password {SITE_MADE_UP}\n", encoding="utf-8")
+        return str(path)
+
+    def probe(self, skipped):
+        task = {"name_rule": secret_files.NAME_RULE, "shortest": secret_files.SHORTEST, "secrets": {},
+                "roots": [str(self.root)], "skipped": [str(path) for path in skipped]}
+        finished = subprocess.run(
+            [sys.executable, "-I", "-c", secret_files.FILE_PROBE], input=json.dumps(task), capture_output=True,
+            text=True, check=True, env={**os.environ, "ATONOTA_SITES_PATH": str(self.bench / "sites")})
+        return json.loads(finished.stdout)
+
+    def test_folder_name_alone_never_hides_a_secret(self):
+        """QA of AJA-6575: a secret under public/files/assets was served and the trial said PASS."""
+        planted = []
+        for name in self.FORMER_NAMES:
+            planted.append(self.plant(self.site / "public" / "files" / name / "planted.txt"))
+            planted.append(self.plant(self.site / "private" / "files" / name / "planted.txt"))
+            planted.append(self.plant(self.bench / "logs" / name / "planted.log"))
+            planted.append(self.plant(self.root / "tmp" / name / "deep" / "planted.log"))
+        planted.append(self.plant(self.bench / "sites" / "assets" / "planted.txt"))
+        report = self.probe([self.bench / "apps", self.bench / "env"])
+        found = {finding["where"] for finding in report["findings"] if finding["kind"] == "file"}
+        self.assertEqual(sorted(set(planted) - found), [])
+
+    def test_only_the_named_whole_path_is_left_out_and_the_report_names_it(self):
+        inside = self.plant(self.bench / "apps" / "frappe" / "planted.txt")
+        same_name = self.plant(self.site / "public" / "apps" / "planted.txt")
+        report = self.probe([self.bench / "apps", self.bench / "env"])
+        found = {finding["where"] for finding in report["findings"]}
+        self.assertNotIn(inside, found)
+        self.assertIn(same_name, found)
+        # bench/env does not exist here; the report names only what the search did leave out.
+        self.assertEqual(report["skipped"], [str(self.bench / "apps")])
+
+    def test_trial_leaves_out_only_the_code_and_the_python_of_the_bench(self):
+        self.assertEqual(secret_files.SKIPPED_FOLDERS,
+                         ["/home/frappe/frappe-bench/apps", "/home/frappe/frappe-bench/env"])
+        self.assertIn('"skipped": SKIPPED_FOLDERS', (DEPLOY / "live/secret_files.py").read_text(encoding="utf-8"))
+
+
 class SecretFolderTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -106,7 +164,8 @@ class ReportTest(unittest.TestCase):
     def report(self, findings):
         return {
             "project": "fs-parity", "sites": ["demo.test"], "containers": {"tenant-web": {"log_lines": 3}},
-            "file_checks": {"tenant-web": {"files": 5, "unreadable": 0, "logs": ["/x/bench.log"], "processes": 2}},
+            "file_checks": {"tenant-web": {"files": 5, "unreadable": 0, "logs": ["/x/bench.log"], "processes": 2,
+                                           "skipped": ["/x/apps"]}},
             "secret_files": [{"name": "tenant-db.env", "mode": "0o600", "secrets": ["MARIADB_ROOT_PASSWORD"]}],
             "homes": [{"path": "/x/site_config.json", "mode": "0o600", "secrets": ["db_password"]}],
             "requests": {"demo.test": {"refused_sign_in": 401, "refused_header": 401,
@@ -120,6 +179,9 @@ class ReportTest(unittest.TestCase):
         text = list(secret_files.lines(self.report([finding])))
         self.assertEqual(text[-1], "FAIL")
         self.assertIn("FINDING file: secret demo.test:db_password in tenant-web:/x/a.log (mode 0o644)", text)
+
+    def test_report_names_the_folders_that_were_not_read(self):
+        self.assertIn("      not read /x/apps", list(secret_files.lines(self.report([]))))
 
 
 class ScriptTest(unittest.TestCase):
