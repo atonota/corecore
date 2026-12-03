@@ -311,6 +311,7 @@ extend_doctype_class = {
 override_whitelisted_methods = {
 	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
 }
+override_doctype_class = {"Site": "press_tr.site_setup.SetupSite"}
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
 scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
