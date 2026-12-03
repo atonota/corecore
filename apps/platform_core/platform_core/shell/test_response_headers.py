@@ -13,9 +13,14 @@ LOGIN_POLICY = (
 	"default-src 'self'; script-src 'self'; frame-ancestors 'none'; "
 	"object-src 'none'; base-uri 'self'; form-action 'self'"
 )
+PERMISSIONS_POLICY = (
+	"accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), "
+	"magnetometer=(), microphone=(), payment=(), usb=(), web-share=(self)"
+)
 EXPECTED_HEADERS = {
 	"X-Content-Type-Options": "nosniff",
 	"Referrer-Policy": "strict-origin-when-cross-origin",
+	"Permissions-Policy": PERMISSIONS_POLICY,
 }
 
 
