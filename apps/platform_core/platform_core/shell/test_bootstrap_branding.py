@@ -25,8 +25,8 @@ class TestBootstrapBranding(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
 		self.components = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
-		bump_permission_version()
 		save_branding()
+		bump_permission_version()
 
 	def assert_contract(self, branding):
 		self.assertTrue(matches(branding, self.components["Branding"], self.components), branding)
@@ -52,6 +52,8 @@ class TestBootstrapBranding(IntegrationTestCase):
 		first = get_bootstrap(user)
 		self.assertIsNone(first["branding"]["primary_color"])
 		save_branding(primary_color=COLOR)
+		# The save retires cached responses after its commit. The test runner never commits.
+		frappe.db.after_commit.run()
 		second = get_bootstrap(user)
 		self.assertEqual(second["branding"]["primary_color"], COLOR)
 		self.assertNotEqual(second["meta_hash"], first["meta_hash"])
@@ -80,7 +82,7 @@ class TestBootstrapBranding(IntegrationTestCase):
 			DOCTYPE,
 			{"logo": "https://other-tenant.example.test/logo.png", "primary_color": "url(x)"},
 		)
-		frappe.clear_document_cache(DOCTYPE, DOCTYPE)
+		bump_permission_version()
 		self.assertEqual(read_branding(), DEFAULT_BRANDING)
 		self.assertEqual(get_bootstrap(frappe.session.user)["branding"], DEFAULT_BRANDING)
 

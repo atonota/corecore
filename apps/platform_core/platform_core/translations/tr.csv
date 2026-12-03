@@ -1110,3 +1110,11 @@ Seen Steps,Görülen Adımlar,PLT Tour Progress
 "Step identifier to resume the tour from. Empty when there is none.","Turun sürdüreceği adımın kimliği. Böyle bir adım yoksa alan boş kalır.",PLT Tour Progress
 "JSON list of step identifiers the user has seen, in first-seen order.","Kullanıcının gördüğü adımların kimlik listesi. Liste JSON biçimindedir. Sıra ilk görülme sırasıdır.",PLT Tour Progress
 The tour progress is not valid.,Tur ilerlemesi geçerli değil.,shell.tour
+PLT Tenant Branding,Kiracı Markası,PLT Tenant Branding
+"Brand of this tenant site: its logo and primary color. The panel reads it from the shell bootstrap and applies it over the product theme. Empty values mean the product default.","Bu kiracı sitesinin markası. Marka, logodan ve birincil renkten oluşur. Panel markayı açılış verisinden okur. Panel markayı ürün temasının üzerine uygular. Boş değer ürünün varsayılanını gösterir.",PLT Tenant Branding
+Logo,Logo,PLT Tenant Branding
+Public image file of this site shown as the tenant logo. The address starts with /files/. Private files and addresses of other sites are refused. Empty means the product logo.,Kiracının logosu olarak görünen görsel. Görsel bu sitenin herkese açık dosyasıdır. Adres /files/ ile başlar. Özel dosya ve başka sitenin adresi kabul edilmez. Alan boşsa ürün logosu görünür.,PLT Tenant Branding
+Primary Color,Birincil Renk,PLT Tenant Branding
+"Primary color of the tenant as six hexadecimal digits, for example #0a7d5a. The panel checks its contrast before use. Empty means the product color.","Kiracının birincil rengi. Renk altı haneli onaltılık sayıyla yazılır. Örnek: #0a7d5a. Panel rengi kullanmadan önce karşıtlığını denetler. Alan boşsa ürün rengi kullanılır.",PLT Tenant Branding
+Use a public image file of this site as the logo.,Logo için bu sitenin herkese açık bir görsel dosyasını seçin.,shell.branding
+"Enter the primary color as six hexadecimal digits, for example #0a7d5a.","Birincil rengi altı haneli onaltılık sayıyla yazın. Örnek: #0a7d5a.",shell.branding

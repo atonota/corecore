@@ -48,8 +48,8 @@ class ShellBrandingContractTests(unittest.TestCase):
         ):
             self.assertFalse(logo.search(address), address)
         self.assertTrue(color.search("#0a7d5a"))
-        for value in ("#0A7D5A", "#fff", "red", "#0a7d5a;x", "url(x)"):
-            self.assertFalse(color.search(value), value)
+        for unsafe_color in ("#0A7D5A", "#fff", "red", "#0a7d5a;x", "url(x)"):
+            self.assertFalse(color.search(unsafe_color), unsafe_color)
 
     def test_bootstrap_example_carries_the_brand(self):
         response = self.contract["paths"][BOOTSTRAP]["get"]["responses"]["200"]

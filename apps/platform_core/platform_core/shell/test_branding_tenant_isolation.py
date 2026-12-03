@@ -5,7 +5,7 @@ Run it in a separate process from the bench `sites` folder:
 
     PLT_SHELL_TEST_SITE=test-platform-core.localhost \
     PLT_BRANDING_FOREIGN_TEST_SITE=test-branding-foreign.localhost \
-    ../env/bin/python -B -m unittest -v platform_core.shell.test_branding_tenant_isolation
+    /home/frappe/frappe-bench/env/bin/python -B -m unittest -v platform_core.shell.test_branding_tenant_isolation
 """
 
 import os

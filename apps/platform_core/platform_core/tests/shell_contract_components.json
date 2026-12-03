@@ -727,6 +727,35 @@
       }
     }
   },
+  "Branding": {
+    "type": "object",
+    "description": "Brand of the tenant site that serves this request, from its PLT Tenant Branding record. A site returns only its own brand. The request cannot name another tenant. Null values mean the tenant has not defined them and the panel keeps the product default. The short response keeps this object.",
+    "additionalProperties": false,
+    "required": [
+      "logo_url",
+      "primary_color"
+    ],
+    "properties": {
+      "logo_url": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "default": null,
+        "pattern": "^/files/(?!.*\\.\\.)[^\\x00-\\x1f\\x7f\\\\?#]+$",
+        "description": "Same-origin path of the tenant logo, a public file of this site. Never an absolute address or a private file. Null when no logo is defined."
+      },
+      "primary_color": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "default": null,
+        "pattern": "^#[0-9a-f]{6}$",
+        "description": "Primary color as lower-case #rrggbb. The panel checks its contrast before use. Null when no color is defined."
+      }
+    }
+  },
   "Locale": {
     "type": "object",
     "description": "Language, region, time zone, currency, billing country, measurement system and market of the session. Each value is a separate field. Choosing a language does not open a market. The response language of the shell stays in user.language and the site time zone stays in formatting.time_zone.",
