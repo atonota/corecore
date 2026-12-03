@@ -69,8 +69,11 @@ alpha ve beta ortamları aynı deneme sunucusunu paylaşır. rc ortamının kend
 | A | `pass.idpass.dev` | DevOps sorumlusu belirler | prod | Giriş ekranının adresidir. |
 | A | `api.idpass.dev` | DevOps sorumlusu belirler | prod | Program geçidinin adresidir. |
 | A | `pass.alpha.idpass.dev` | DevOps sorumlusu belirler | alpha | Giriş ekranının adresidir. |
+| A | `api.alpha.idpass.dev` | DevOps sorumlusu belirler | alpha | Program geçidinin adresidir. |
 | A | `pass.beta.idpass.dev` | DevOps sorumlusu belirler | beta | Giriş ekranının adresidir. |
+| A | `api.beta.idpass.dev` | DevOps sorumlusu belirler | beta | Program geçidinin adresidir. |
 | A | `pass.rc.idpass.dev` | DevOps sorumlusu belirler | rc | Giriş ekranının adresidir. |
+| A | `api.rc.idpass.dev` | DevOps sorumlusu belirler | rc | Program geçidinin adresidir. |
 
 DevOps sorumlusu kayıt değerlerini belirler.
 
