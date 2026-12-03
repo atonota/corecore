@@ -67,6 +67,16 @@ Bu bölüm 3 Aralık 2026 Perşembe günü eklendi (AJA-6587).
 - ERPNext başlığı çeviri işleviyle üretir. Sitenin dili “ for ” metnini değiştirirse yeni ayırıcı kancaya ayrıca yazılmalıdır.
 - “Activity Cost” kayıt adı sayaçla üretilir (`PROJ-ACC-.#####`). Kayıt adında kişinin adı geçmez.
 
+Şu kurallar 3 Aralık 2026 Perşembe günü eklendi (AJA-6641).
+
+- Kişinin görünen adı kendi kayıt kimliğiyle aynı olabilir. Örneğin ikisi de “SYN-001” olur.
+- Ad kopyası alanında kişinin doğrulanmış bütün adları geçerlidir. Kayıt kimliği de bu adlardan biridir.
+- Örneğin “SYN-001 for Design” başlığı güncel alanda ve geçmişte `[REDACTED]` olur.
+- Kayıt kimliği başka bir çalışanın görünen adıysa kimlik doğrulanmış ad sayılmaz. O zaman değer korunur.
+- Bağlantı alanındaki kayıt kimliği geçmişte kalır. Sonraki silme, kaydın eski sahibini bu satırdan okur.
+- Bağlantı alanında yalnız görünen ad temizlenir. Kayıt kimliği temizlenmez.
+- Bağlantılar başlık gösteriyorsa Frappe geçmişe kimliği değil başlığı yazar. Kod o zaman bağlantı satırındaki kişi tarafını temizler.
+
 ### Modül sınırı
 
 - Her uygulama kişi alanlarını `user_data_fields` kancasına yazar.

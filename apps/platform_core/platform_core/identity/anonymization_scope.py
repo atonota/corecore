@@ -534,7 +534,9 @@ def _redact_name_copies(
 	person: set[str],
 	of_another: Callable[[str], bool],
 ) -> None:
-	# A history names the person by record name, or by title when the link showed its title at that time.
+	# A link names the person by record name, or by title when the link showed its title at that time.
+	# The record name stays in a link, so only the `titles` are cleared there. A copied field is judged
+	# by all of `person`: the record name can be the person's own display name (AJA-6641).
 	titles = person - {name}
 	for doctype, link_field, values, history_fields, is_child, separators in copies:
 		composed = _Composed(separators, of_another)
@@ -598,8 +600,10 @@ def _redact_child_name_copies(
 	# A row in `added` or `removed` shows the record name itself, so the name counts here in any case.
 	earlier_rows = set()
 	for alias in sorted({name, *person}):
-		# A title can also stay in a copied field of a row that links elsewhere (AJA-6071).
-		copied = () if alias == name else tuple(values)
+		# One of the person's names can also stay in a copied field of a row that links elsewhere
+		# (AJA-6071). The record name is such a name only when it is in `person` (AJA-6641): a record name
+		# that another record has as title names that record in a copied field.
+		copied = tuple(values) if alias in person else ()
 		for row, history in _histories_mentioning(tuple(tables), alias, strict=alias == name):
 			table_fields = set(tables[row.ref_doctype])
 			if found := _rows_linked_in_history(history, table_fields, link_field, alias, copied, composed):
@@ -822,7 +826,7 @@ def _redact_link_history(
 		for row in rows:
 			history, changes = _history_changes(row)
 			bound_before, bound = _link_sides(changes, link_field, person, bound)
-			kept = _without_person(changes, link_field, fields, titles, bound_before, bound, composed)
+			kept = _without_person(changes, link_field, fields, person, titles, bound_before, bound, composed)
 			if kept != changes:
 				history["changed"] = kept
 				frappe.db.set_value("Version", row.name, "data", json.dumps(history), update_modified=False)
@@ -843,6 +847,7 @@ def _without_person(
 	changes: list,
 	link_field: str,
 	fields: set[str],
+	person: set[str],
 	titles: set[str],
 	bound_before: bool,
 	bound: bool,
@@ -853,14 +858,16 @@ def _without_person(
 	`bound_before` and `bound` tell whether the link points to the person before and after the entry.
 	With both, the selected changes leave. With one, a selected change keeps the other side: it belongs
 	to another record. The link change itself always stays, so a later deletion can still read who held
-	the record. Its person's side is cleared when it is selected or holds one of the `titles`.
+	the record. Its person's side is cleared when it is selected or holds one of the `titles`: the
+	record name stays in a link.
 
 	A copied name can change in a later entry than the link (AJA-6071). That entry shows no link change,
-	but its old side can still hold the person's title. A side of a selected change that names the
-	person by one of the `titles` is cleared in any entry (`_names_person`).
+	but its old side can still hold the person's name. A side of a selected change that names the
+	person is cleared in any entry (`_names_person`). Here every name in `person` counts, also the
+	record name: it can be the person's own display name (AJA-6641).
 	"""
 	if not (bound_before or bound) and not any(
-		change[0] in fields and change[0] != link_field and _names_person(change[0], side, titles, composed)
+		change[0] in fields and change[0] != link_field and _names_person(change[0], side, person, composed)
 		for change in changes
 		for side in change[1:]
 	):
@@ -879,7 +886,7 @@ def _without_person(
 				of_person
 				and (not is_link or link_field in fields or _names_person(change[0], side, titles, composed))
 			)
-			or (not is_link and _names_person(change[0], side, titles, composed))
+			or (not is_link and _names_person(change[0], side, person, composed))
 			else side
 			for side, of_person in zip(change[1:], (bound_before, bound), strict=True)
 		]
@@ -902,7 +909,7 @@ def _redact_child_link_history(
 	`linked` holds the parents to read and, for each, the rows that link to the person now. As in
 	`_redact_link_history`, each parent's entries are read from the newest to the oldest. An added or
 	removed row is judged by the link it shows: it holds the record `name`, never a title. A row that
-	links elsewhere keeps its fields, but a selected field that holds one of the person's titles is
+	links elsewhere keeps its fields, but a selected field that holds one of the person's names is
 	cleared (AJA-6071). A malformed record stops the deletion.
 	"""
 	titles = person - {name}
@@ -926,15 +933,15 @@ def _redact_child_link_history(
 				)
 			for key in ("added", "removed"):
 				if key in cleaned:
-					# A row that links to another record can still hold the person's title (AJA-6071).
+					# A row that links to another record can still hold the person's name (AJA-6071).
 					cleaned[key] = [
-						[entry[0], _without_titles(entry[1], fields, titles, composed)]
+						[entry[0], _without_names(entry[1], link_field, fields, person, titles, composed)]
 						if entry[0] in tables
 						else entry
 						for entry in cleaned[key]
 					]
 			if "row_changed" in cleaned:
-				# A row that does not link to the person can still hold the person's title (AJA-6071).
+				# A row that does not link to the person can still hold the person's name (AJA-6071).
 				entries = [
 					[
 						*entry[:3],
@@ -942,6 +949,7 @@ def _redact_child_link_history(
 							entry[3],
 							link_field,
 							fields,
+							person,
 							titles,
 							*changed_rows.get(entry[2], (False, False)),
 							composed,
@@ -956,14 +964,18 @@ def _redact_child_link_history(
 				frappe.db.set_value("Version", row.name, "data", json.dumps(cleaned), update_modified=False)
 
 
-def _without_titles(row: dict, fields: set[str], titles: set[str], composed: _Composed) -> dict:
-	"""An added or removed row whose selected fields no longer name the person by one of the `titles`.
+def _without_names(
+	row: dict, link_field: str, fields: set[str], person: set[str], titles: set[str], composed: _Composed
+) -> dict:
+	"""An added or removed row whose selected fields no longer name the person (`_names_person`).
 
-	The row keeps its link and its other fields (`_names_person`).
+	A copied field is judged by all of `person`, also the record name (AJA-6641). The link is judged by
+	the `titles` only, so it keeps the record name. The row keeps its other fields.
 	"""
 	return {
 		field: REDACTED
-		if field in fields and _names_person(field, field_value, titles, composed)
+		if field in fields
+		and _names_person(field, field_value, titles if field == link_field else person, composed)
 		else field_value
 		for field, field_value in row.items()
 	}
