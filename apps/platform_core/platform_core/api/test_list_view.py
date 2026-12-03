@@ -47,7 +47,7 @@ def make_doctype(name, permissions):
 			],
 			"permissions": permissions,
 		}
-	).insert(ignore_permissions=True)
+	).insert()
 
 
 class TestListViewEndpoints(IntegrationTestCase):
@@ -57,14 +57,12 @@ class TestListViewEndpoints(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		cls.password = secrets.token_urlsafe(30)
 		if not frappe.db.exists("Role", ROLE):
-			frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 0}).insert(
-				ignore_permissions=True
-			)
+			frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 0}).insert()
 		make_doctype(LISTED, [{"role": ROLE, "read": 1}])
 		make_doctype(CLOSED, [{"role": "System Manager", "read": 1}])
 		for email in (OWNER, OTHER):
 			if frappe.db.exists("User", email):
-				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+				frappe.delete_doc("User", email, force=True)
 			frappe.get_doc(
 				{
 					"doctype": "User",
@@ -75,7 +73,7 @@ class TestListViewEndpoints(IntegrationTestCase):
 					"roles": [{"role": ROLE}],
 					"new_password": cls.password,
 				}
-			).insert(ignore_permissions=True)
+			).insert()
 		frappe.db.delete(DOCTYPE, {"reference_doctype": ("in", (LISTED, CLOSED))})
 		frappe.db.commit()
 		frappe.clear_cache()
@@ -86,7 +84,7 @@ class TestListViewEndpoints(IntegrationTestCase):
 		frappe.db.delete(DOCTYPE, {"reference_doctype": ("in", (LISTED, CLOSED))})
 		for email in (OWNER, OTHER):
 			if frappe.db.exists("User", email):
-				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+				frappe.delete_doc("User", email, force=True)
 		frappe.db.commit()
 		super().tearDownClass()
 
@@ -143,7 +141,7 @@ class TestListViewEndpoints(IntegrationTestCase):
 		return self.send(client, "GET", "get_saved_views", query={"doctype": doctype})
 
 	def views(self, response):
-		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+		self.assertEqual(response.status_code, 200)
 		return response.json["message"]["views"]
 
 	# --- security gate pairs ---
@@ -241,6 +239,6 @@ class TestListViewEndpoints(IntegrationTestCase):
 	def test_deleting_the_user_deletes_their_views(self):
 		self.views(self.save(self.login(OTHER)))
 		self.assertTrue(frappe.db.exists(DOCTYPE, {"user": OTHER}))
-		frappe.delete_doc("User", OTHER, force=True, ignore_permissions=True)
+		frappe.delete_doc("User", OTHER, force=True)
 		self.assertFalse(frappe.db.exists(DOCTYPE, {"user": OTHER}))
 		frappe.db.rollback()
