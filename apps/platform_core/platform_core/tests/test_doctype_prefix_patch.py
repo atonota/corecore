@@ -82,10 +82,12 @@ class TestPrefixPatchKeepsRecords(IntegrationTestCase):
 		frappe.flags.in_patch = True
 		try:
 			frappe.rename_doc("DocType", self.NEW, self.OLD, force=True, show_alert=False)
-			frappe.db.sql(
-				f"insert into `tab{self.OLD}` (name, reseller_tenant, customer_name, status, creation, modified)"
-				" values (%s, %s, %s, %s, now(), now())",
-				(name, "reseller.example.test", "Example Customer", "Pending"),
+			created_at = frappe.utils.now()
+			(
+				frappe.qb.into(frappe.qb.DocType(self.OLD))
+				.columns("name", "reseller_tenant", "customer_name", "status", "creation", "modified")
+				.insert(name, "reseller.example.test", "Example Customer", "Pending", created_at, created_at)
+				.run()
 			)
 			prefix_doctype_names.execute()
 			self.assertFalse(frappe.db.exists("DocType", self.OLD))

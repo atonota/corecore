@@ -108,9 +108,7 @@ class TestResellerEndpointSecurity(IntegrationTestCase):
 
 	def login(self):
 		client = get_test_client(use_cookies=True)
-		response = self.send(
-			client, "POST", "/api/method/login", body={"usr": RESELLER, "pwd": FAKE_LOGIN_TEXT}
-		)
+		response = self.send(client, "POST", "/api/method/login", body={"usr": RESELLER, "pwd": FAKE_LOGIN_TEXT})
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		return client
 
