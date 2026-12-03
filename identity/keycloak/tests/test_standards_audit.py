@@ -117,6 +117,13 @@ class PersonalDataTest(unittest.TestCase):
         self.assertGreater(realm["eventsExpiration"], 0)
         self.assertLessEqual(realm["eventsExpiration"], 2592000)
 
+    def test_release_starts_keycloak_with_mandatory_audit_reconciliation(self):
+        deploy = DIRECTORY.parents[1] / "deploy" / "compose"
+        for name in ("stack.yaml", "stack.tenantless.yaml"):
+            with self.subTest(name=name):
+                self.assertIn('KC_SPI_EVENTS_LISTENER__WEBHOOK__AUDIT_REQUIRED: "true"',
+                              (deploy / name).read_text())
+
     def test_ip_filtering_store_is_registered(self):
         service = DIRECTORY / "event-listener/src/main/resources/META-INF/services/org.keycloak.events.EventStoreProviderFactory"
         self.assertEqual(service.read_text().strip(), "net.atonota.keycloak.events.PrivateEventStoreFactory")

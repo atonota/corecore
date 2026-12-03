@@ -15,6 +15,7 @@ import org.keycloak.events.EventListenerProvider;
 import org.keycloak.events.EventListenerProviderFactory;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.KeycloakSessionFactory;
+import org.keycloak.models.utils.PostMigrationEvent;
 
 public class WebhookEventListenerProviderFactory implements EventListenerProviderFactory {
 
@@ -33,11 +34,17 @@ public class WebhookEventListenerProviderFactory implements EventListenerProvide
 
     private WebhookSender sender;
     private WebhookSender auditSender;
+    private boolean auditRequired;
 
     @Override
     public void init(Config.Scope config) {
         sender = createSender(config.get("url"), config.get("secret"));
-        auditSender = createSender(config.get("audit-url"), config.get("audit-secret"));
+        auditRequired = config.getBoolean("audit-required", false);
+        String auditUrl = config.get("audit-url");
+        if (auditRequired && (auditUrl == null || auditUrl.isBlank())) {
+            throw new IllegalArgumentException("Webhook audit URL is required");
+        }
+        auditSender = createSender(auditUrl, config.get("audit-secret"));
         if (sender == null && auditSender == null) {
             LOG.warn("Webhook listener has no URL. Events are not sent.");
         }
@@ -73,6 +80,13 @@ public class WebhookEventListenerProviderFactory implements EventListenerProvide
 
     @Override
     public void postInit(KeycloakSessionFactory factory) {
+        if (auditRequired) {
+            factory.register(event -> {
+                if (event instanceof PostMigrationEvent) {
+                    AuditRealmSettings.reconcile(factory);
+                }
+            });
+        }
     }
 
     @Override

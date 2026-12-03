@@ -494,6 +494,18 @@ class FileCheck(unittest.TestCase):
         problems = self.check()
         self.assertTrue(any("ATONOTA_SSL_REQUIRED" in line and "all" in line for line in problems), problems)
 
+    def test_missing_keycloak_audit_receiver_stops_deployment(self):
+        keys = ("KC_SPI_EVENTS_LISTENER__WEBHOOK__AUDIT_URL",
+                "KC_SPI_EVENTS_LISTENER__WEBHOOK__AUDIT_SECRET")
+        for key in keys:
+            with self.subTest(key=key):
+                fill_server(self.etc, "prod")
+                values = filled("keycloak")
+                values.pop(key, None)
+                path = self.etc / "prod" / "keycloak.env"
+                write_env(path, values)
+                self.assertIn(f"{path}: {key} (missing)", self.check("prod"))
+
     def test_optional_key_may_be_absent(self):
         fill_server(self.etc, "alpha")
         optional = [e.key for e in settings.parse_list(SETTINGS / settings.LISTS["keycloak"].list_file) if e.optional]
