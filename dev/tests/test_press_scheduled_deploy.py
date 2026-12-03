@@ -1,10 +1,10 @@
 """Check the local policy and the scheduling behavior of an optional Press checkout."""
 
-import ast
 import os
 import sys
 import unittest
 from datetime import datetime
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
@@ -71,14 +71,12 @@ class SchedulePolicyTest(unittest.TestCase):
 				policy.validate()
 
 
-def definitions(path, scope, *, functions, class_name=None):
-	tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-	body = tree.body
-	if class_name:
-		body = next(node.body for node in body if isinstance(node, ast.ClassDef) and node.name == class_name)
-	selected = [node for node in body if isinstance(node, ast.FunctionDef) and node.name in functions]
-	exec(compile(ast.Module(body=selected, type_ignores=[]), str(path), "exec"), scope)
-	return [scope[name] for name in functions]
+def load_press_module(path, dependencies):
+	spec = spec_from_file_location(path.stem, path)
+	module = module_from_spec(spec)
+	with patch.dict(sys.modules, dependencies):
+		spec.loader.exec_module(module)
+	return module
 
 
 class PressContractTest(unittest.TestCase):
@@ -87,31 +85,34 @@ class PressContractTest(unittest.TestCase):
 		if not root:
 			self.skipTest("not_run: PRESS_SOURCE is not configured")
 		doctypes = Path(root) / "press/press/doctype"
-		self.settings = doctypes / "scheduled_deploy_settings/scheduled_deploy_settings.py"
-		self.group = doctypes / "scheduled_deploy_group/scheduled_deploy_group.py"
+		self.frappe = Mock()
+		self.frappe.whitelist.return_value = lambda method: method
+		dependencies = {
+			"frappe": self.frappe,
+			"frappe.model.document": SimpleNamespace(Document=object),
+			"frappe.utils.background_jobs": Mock(),
+			"rq.job": Mock(),
+			"press.press.doctype.bench_update.bench_update": Mock(),
+			"press.press.doctype.release_group.release_group": Mock(),
+			"press.utils": Mock(),
+		}
+		self.group = load_press_module(
+			doctypes / "scheduled_deploy_group/scheduled_deploy_group.py", dependencies,
+		)
+		dependencies["press.press.doctype.scheduled_deploy_group.scheduled_deploy_group"] = self.group
+		self.settings = load_press_module(
+			doctypes / "scheduled_deploy_settings/scheduled_deploy_settings.py", dependencies,
+		)
 
 	def test_upstream_validation_still_exists(self):
-		tree = ast.parse(self.settings.read_text(encoding="utf-8"))
-		settings = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "ScheduledDeploySettings")
-		self.assertIn("validate", [node.name for node in settings.body if isinstance(node, ast.FunctionDef)])
+		self.assertIn("validate", vars(self.settings.ScheduledDeploySettings))
 
 	def test_dispatch_uses_each_rows_hour_and_day(self):
-		weekdays = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-		(is_due,) = definitions(
-			self.group, {"datetime": datetime, "WEEKDAYS": weekdays},
-			functions=("is_due",), class_name="ScheduledDeployGroup",
-		)
 		rows = [Row(2, monday=1), Row(14, monday=1), Row(14, "beta", monday=1)]
 		for row in rows:
-			row.is_due = lambda now, row=row: is_due(row, now)
-		frappe = Mock()
-		deploy = Mock()
-		(dispatch,) = definitions(
-			self.settings,
-			{"frappe": frappe, "deploy_release_group": deploy, "log_error": Mock(),
-			 "ScheduledDeploySettings": Mock(return_value=SimpleNamespace(enabled=True, groups=rows))},
-			functions=("deploy_scheduled_release_groups",),
-		)
+			row.is_due = self.group.ScheduledDeployGroup.is_due.__get__(row)
+		self.settings.ScheduledDeploySettings = Mock(return_value=SimpleNamespace(enabled=True, groups=rows))
+		deploy = self.settings.deploy_release_group = Mock()
 		schedules = (
 			(7, 2, [call("alpha")]),
 			(7, 3, []),
@@ -121,18 +122,12 @@ class PressContractTest(unittest.TestCase):
 		for day, hour, expected in schedules:
 			with self.subTest(day=day, hour=hour):
 				deploy.reset_mock()
-				frappe.utils.now_datetime.return_value = datetime(2026, 12, day, hour)
-				dispatch()
+				self.frappe.utils.now_datetime.return_value = datetime(2026, 12, day, hour)
+				self.settings.deploy_scheduled_release_groups()
 				self.assertEqual(deploy.call_args_list, expected)
 
 	def test_no_update_does_not_build(self):
-		release_group = Mock()
-		release_group.deploy_information.return_value.update_available = False
-		build = Mock()
-		(deploy,) = definitions(
-			self.settings,
-			{"ReleaseGroup": Mock(return_value=release_group), "get_bench_update": build},
-			functions=("deploy_release_group",),
-		)
-		self.assertIsNone(deploy("alpha"))
-		build.assert_not_called()
+		group = self.settings.ReleaseGroup.return_value
+		group.deploy_information.return_value.update_available = False
+		self.assertIsNone(self.settings.deploy_release_group("alpha"))
+		self.settings.get_bench_update.assert_not_called()
