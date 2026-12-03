@@ -807,3 +807,13 @@ Bilerek bırakılan yerler şunlardır:
 - Sürecin yürütme ortasında ölmesi testle denenmedi. Bu durumda sonuç `unknown` kalır. Kod okunarak incelendi.
 - GitHub'daki `version-16` dalı 16.60.2 sürümündedir. İmajdaki sürüm 16.56.0'dır. Aradaki fark incelenmedi.
 - Katman uygulama aracının `ToolDenied` iletisini denetlemez. Aracın sahibi bu iletiye alan değeri koyarsa değer yanıta girer.
+
+### MCP tur etiketi
+
+İstemci, araç isteğinin `_meta` alanına `dev.corecore/turnId` yazabilir.
+Sunucu bu alanda standart biçimde yazılmış küçük harfli UUID v4 bekler.
+UUID, turu tanıtan bir kimliktir.
+Sunucu, site ve kullanıcı için aynı etikette 8 çağrıya izin verir.
+Sayaç ilk çağrıdan 60 saniye sonra silinir.
+İstemci etiket göndermese de sunucu mevcut belirteç sınırını uygular.
+Etiket, model geçidindeki çağrıyla doğrulanmış bir bağ kurmaz.

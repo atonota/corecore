@@ -10,6 +10,33 @@ from platform_core.model_gateway import adapters, gateway, ledger, routing
 
 
 class DispatchTests(unittest.TestCase):
+	def test_tenant_turn_output_cap_rejects_before_routing(self):
+		with (
+			patch.object(gateway.frappe, "conf", {"model_gateway_turn_max_output_tokens": 100}),
+			patch.object(gateway.policy, "require_user"),
+			patch.object(gateway, "_require_clean_transaction"),
+			patch.object(gateway, "route_targets", return_value=(None, [])) as route,
+			patch.object(gateway.conversation, "session_id", return_value=None),
+			patch.object(gateway, "_dispatch"),
+			self.assertRaises(gateway.Denied) as failure,
+		):
+			gateway.complete("test", [{"role": "user", "content": "test"}], limit=101)
+		self.assertEqual(failure.exception.code, "turn_output_limit_exceeded")
+		route.assert_not_called()
+
+	def test_tenant_turn_deadline_reaches_dispatch(self):
+		with (
+			patch.object(gateway.frappe, "conf", {"model_gateway_turn_max_seconds": 15}),
+			patch.object(gateway, "monotonic", return_value=100),
+			patch.object(gateway.policy, "require_user"),
+			patch.object(gateway, "_require_clean_transaction"),
+			patch.object(gateway, "route_targets", return_value=(None, [])),
+			patch.object(gateway.conversation, "session_id", return_value=None),
+			patch.object(gateway, "_dispatch") as dispatch,
+		):
+			gateway.complete("test", [{"role": "user", "content": "test"}])
+		self.assertEqual(dispatch.call_args.args[3], 115)
+
 	def test_output_speed_controls_provider_read_time(self):
 		self.assertEqual(gateway.read_timeout(2300, 50), 54)
 		self.assertEqual(gateway.read_timeout(9200, 200), 54)
@@ -38,6 +65,33 @@ class DispatchTests(unittest.TestCase):
 		with patch.object(ledger, "_usage", return_value=[pending, unknown]):
 			with patch.object(ledger, "now_datetime", return_value=datetime(2026, 1, 1)):
 				self.assertEqual(ledger.remaining(account), Decimal(5))
+
+	def test_gateway_refuses_when_user_or_provider_rate_limit_is_reached(self):
+		account = SimpleNamespace(name="account", enabled=1)
+		api = SimpleNamespace(
+			name="api", account=account.name, modified="current", enabled=1,
+			requests_per_minute=1, tokens_per_minute=0,
+		)
+		model = SimpleNamespace(context_size=4096, prices_known=0)
+		target = SimpleNamespace(account=account, api=api, model=model, provider=Mock())
+		request = gateway.policy.Request([{"role": "user", "content": "test"}], [], None, 12)
+		for previous_attempts, user_count in (([], 30), ([Mock()], 0)):
+			with (
+				self.subTest(user_count=user_count),
+				patch.object(gateway.frappe, "conf", {}),
+				patch.object(gateway.frappe, "db", Mock(count=Mock(return_value=user_count))),
+				patch.object(gateway.frappe, "session", SimpleNamespace(user="fixture")),
+				patch.object(gateway, "scoped_lock"),
+				patch.object(gateway, "lock_row", side_effect=[account, api, SimpleNamespace(enabled=1)]),
+				patch.object(ledger, "remaining", return_value=None),
+				patch.object(ledger, "now_datetime", return_value=datetime(2026, 1, 1)),
+				patch.object(ledger, "_usage", return_value=previous_attempts),
+				patch.object(ledger, "begin") as begin,
+				self.assertRaises(gateway.Denied) as failure,
+			):
+				gateway._reserve(None, target, request)
+			self.assertEqual(failure.exception.code, "quota_exceeded")
+			begin.assert_not_called()
 
 	def test_lost_reservation_is_settled_without_calling_the_provider(self):
 		target = Mock()
