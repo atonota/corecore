@@ -54,9 +54,10 @@ class WorkflowBoundaryTests(unittest.TestCase):
 
     def test_permissions_and_only_approved_secret(self):
         prefix, _ = inline_script()
-        self.assertEqual(re.findall(r"^permissions:\n  (.*)$", prefix, re.M), ["contents: read"])
+        self.assertEqual(re.findall(r"^permissions:\n((?:[ \t]+[^\n]+\n)+)", prefix, re.M),
+                         ["  contents: read\n"])
         self.assertEqual(len(re.findall(r"^ *permissions:", prefix, re.M)), 1)
-        self.assertEqual([line for line in prefix.splitlines() if "secrets" in line],
+        self.assertEqual([line for line in prefix.splitlines() if "secrets" in line.lower()],
                          ["          RELEASE_TOKEN: ${{ secrets.ENV_RELEASE_TOKEN }}"])
 
     def test_actions_are_pinned(self):
@@ -75,6 +76,9 @@ class WorkflowBoundaryTests(unittest.TestCase):
                 modules.update(alias.name for alias in node.names)
             if isinstance(node, ast.ImportFrom):
                 modules.add(node.module)
+                self.assertNotEqual(node.module, "os")
+            if isinstance(node, ast.Attribute) and getattr(node.value, "id", "") == "os":
+                self.assertEqual(node.attr, "environ")
             if isinstance(node, ast.Call):
                 self.assertNotIn(getattr(node.func, "id", ""), {
                     "exec", "eval", "compile", "open", "__import__"
