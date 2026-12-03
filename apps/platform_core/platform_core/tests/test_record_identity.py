@@ -325,6 +325,21 @@ class TestRecordIdentity(IntegrationTestCase):
 
 		self.assertEqual(self.stored_identities(), first_run, "A second run changes no surrogate ID.")
 
+	def test_patch_does_not_overwrite_an_identity_set_by_a_concurrent_run(self):
+		from platform_core import record_identity
+
+		doc = self.new_contact()
+		frappe.db.set_value("Contact", doc.name, FIELD, None, update_modified=False)
+		# A concurrent run reads the same empty record, then the first run gives it an ID.
+		stale_names = [doc.name]
+		first_id = record_identity.new_id()
+		frappe.db.set_value("Contact", doc.name, FIELD, first_id, update_modified=False)
+
+		with mock.patch.object(record_identity.frappe, "get_all", return_value=stale_names):
+			record_identity.backfill("Contact")
+
+		self.assertEqual(frappe.db.get_value("Contact", doc.name, FIELD), first_id)
+
 	def test_save_gives_an_old_record_its_missing_identity(self):
 		doc = self.new_contact()
 		self.assert_surrogate(doc)

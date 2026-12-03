@@ -58,9 +58,20 @@ def ensure() -> None:
 
 
 def backfill(doctype: str) -> None:
-	"""Give a surrogate ID to each record that has none. Existing values stay."""
+	"""Give a surrogate ID to each record that has none. Existing values stay.
+
+	The write repeats the empty-value check. A concurrent run may have given the record an ID
+	after this run read the names, and links may already use that ID.
+	"""
+	table = frappe.qb.DocType(doctype)
+	field = table[FIELD]
 	for name in frappe.get_all(doctype, filters={FIELD: ("is", "not set")}, pluck="name"):
-		frappe.db.set_value(doctype, name, FIELD, new_id(), update_modified=False)
+		(
+			frappe.qb.update(table)
+			.set(field, new_id())
+			.where(table.name == name)
+			.where(field.isnull() | (field == ""))
+		).run()
 
 
 def assign(doc, method=None) -> None:

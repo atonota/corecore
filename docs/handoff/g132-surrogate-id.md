@@ -136,7 +136,8 @@ Bu testler isteği Frappe'nin gerçek HTTP giriş yolundan gönderir.
 Testler üç durumu dener: izinli kullanıcı, izinsiz kullanıcı ve oturumsuz istek.
 Testler durum kodunu ve alan adlarını sözleşme dosyasından okur.
 Bir test, var olan ve olmayan kimliğin yanıtını karşılaştırır.
-Test durum kodunu, gövdeyi ve başlıkları karşılaştırır. Test yalnız `Date` başlığını dışarıda tutar.
+Test durum kodunu, gövdeyi ve başlıkları karşılaştırır. Test iki başlığı dışarıda tutar: `Date` ve `Server-Timing`.
+Bu iki başlık her istekte değişir. `Server-Timing` başlığı isteğin süresini yazar (G-149).
 
 Testte izni kayıt paylaşımı verir. Okuyan kullanıcı üç kaydı paylaşımla okur.
 Öteki kullanıcının hiçbir izni yoktur.
