@@ -23,3 +23,6 @@
 **/*.pyc
 **/.ruff_cache
 **/node_modules/
+!deploy/
+!deploy/images/
+!deploy/images/tenant-egress.py

@@ -58,7 +58,7 @@ print(json.dumps({"secure": secure, "plain": plain, "untrusted": untrusted}))
 """
 
 MAIL_PROBE = r"""
-import json, smtplib, sys, time, urllib.parse, urllib.request
+import smtplib, sys
 from email.message import EmailMessage
 subject = sys.argv[1]
 message = EmailMessage()
@@ -66,6 +66,11 @@ message["From"], message["To"], message["Subject"] = "noreply@example.test", "ok
 message.set_content("Deneme iletisi.")
 with smtplib.SMTP("mailpit", 1025, timeout=20) as server:
     server.send_message(message)
+"""
+
+MAIL_RESULT = r"""
+import json, sys, time, urllib.parse, urllib.request
+subject = sys.argv[1]
 query = urllib.parse.urlencode({"query": f'subject:"{subject}"'})
 for _ in range(20):
     with urllib.request.urlopen(f"http://mailpit:8025/api/v1/search?{query}", timeout=20) as reply:
@@ -227,7 +232,8 @@ class MailTest(LiveCase):
 
     def test_message_from_the_tenant_reaches_the_catcher(self):
         subject = f"parity-{uuid.uuid4().hex}"
-        found = json.loads(parity.run_python("tenant-web", MAIL_PROBE, subject))
+        parity.run_python("tenant-web", MAIL_PROBE, subject)
+        found = json.loads(parity.run_python("tenant-frontend", MAIL_RESULT, subject))
         self.assertEqual(found, [[subject, "okur@example.test"]])
 
 

@@ -26,10 +26,10 @@ install -d -m 0700 "$out"
     fi
     for site in $sites; do
         inside="/home/frappe/frappe-bench/sites/deploy-backups/$stamp/$site"
-        stack "$folder" exec -T tenant-web bench --site "$site" backup --with-files --backup-path "$inside"
+        stack "$folder" exec -T --user frappe tenant-web bench --site "$site" backup --with-files --backup-path "$inside"
         install -d -m 0700 "$out/tenant/$site"
-        stack "$folder" exec -T tenant-web tar -C "$inside" -cf - . | tar -xf - -C "$out/tenant/$site"
-        stack "$folder" exec -T tenant-web rm -rf "$inside"
+        stack "$folder" exec -T --user frappe tenant-web tar -C "$inside" -cf - . | tar -xf - -C "$out/tenant/$site"
+        stack "$folder" exec -T --user frappe tenant-web rm -rf "$inside"
     done
     stack "$folder" exec -T keycloak-db pg_dump --username keycloak --format custom keycloak >"$out/keycloak.dump"
     # A one-off container reads the identity-sync volume, so the service itself can stay stopped.

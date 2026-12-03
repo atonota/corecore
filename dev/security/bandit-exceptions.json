@@ -4936,5 +4936,59 @@
     "reason": "Test finds docker and git by name, as the other deploy tests do.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/images/tenant-egress.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Used only for the fixed firewall and unprivileged configuration commands.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/images/tenant-egress.py",
+    "code": "subprocess.run([\"/usr/sbin/nft\", \"-f\", \"-\"], input=\"\\n\".join(rules) + \"\\n\", text=True, check=True)",
+    "statementSha256": "2708baeddd8165a864753e939d3dbf4fcc399d714823700ec3b09cfd3e35079a",
+    "reason": "Runs the absolute firewall binary without a shell, passing validated IPv4 addresses and TCP ports on stdin.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/images/tenant-egress.py",
+    "code": "output = subprocess.check_output([*DROP_PRIVILEGES, PYTHON, \"-I\", SCRIPT, \"resolve\"])",
+    "statementSha256": "aae4cb08e5b9a17107c8defec041a66153f4ddea274683acef18ba9bb3311814",
+    "reason": "Calls fixed absolute binaries without a shell and drops privileges before reading site configuration.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B606",
+    "file": "deploy/images/tenant-egress.py",
+    "code": "os.execv(DROP_PRIVILEGES[0], [*DROP_PRIVILEGES, \"/usr/local/bin/entrypoint.sh\", *arguments])",
+    "statementSha256": "1c0c9ea6cd87d09c788a8efedc8ac973bd796e6732ac4f5cab7d152a6cb543d9",
+    "reason": "Replaces the bootstrap process with the fixed unprivileged launcher. The command is supplied by the deployment operator.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_tenant_egress_live.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Used only to launch the fixed policy script inside the disposable test namespace.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_tenant_egress_live.py",
+    "code": "subprocess.run(",
+    "statementSha256": "fb8503829d82105051359ea7325390dd56e61a06aaaa4dc377e8b769c51d8512",
+    "reason": "Runs the policy script by an absolute path with a synthetic address and the test listener port.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
   }
 ]

@@ -201,7 +201,7 @@ def compose(*arguments, check=True, capture=False, text_input=None, extra=None):
 def run_python(service, code, *arguments, extra=None):
     """Run code with the bench Python inside a running service; the code goes in on stdin."""
     names = [argument for name in (extra or {}) for argument in ("-e", name)]
-    finished = compose("exec", "-T", *names, service, "/home/frappe/frappe-bench/env/bin/python",
+    finished = compose("exec", "-T", "--user", "frappe", *names, service, "/home/frappe/frappe-bench/env/bin/python",
                      "-I", "-", *arguments, capture=True, text_input=code, extra=extra)
     return finished.stdout
 
@@ -326,7 +326,9 @@ def up():
     if docker("network", "inspect", network, check=False).returncode != 0:
         docker("network", "create", network)
     compose("up", "--detach", "--wait", "--wait-timeout", "600",
-            "tenant-db", "tenant-redis-cache", "tenant-redis-queue")
+            "tenant-db", "tenant-redis-cache", "tenant-redis-queue", "mailpit")
+    # Resolve the local identity hostname before starting the tenant processes.
+    compose("up", "--detach", "--no-deps", "caddy")
     for site in sites():
         if not site_exists(site):
             create_site(site)

@@ -305,7 +305,7 @@ PY
     if ! tenantless "$folder"; then
         say "check the site settings of $id"
         fixed="$(python3 -I "$here/settings.py" site-fixed "$incoming" --env "$env")"
-        stack "$folder" run --rm --no-deps -T --entrypoint /home/frappe/frappe-bench/env/bin/python tenant-web \
+        stack "$folder" run --rm --no-deps -T --user frappe --entrypoint /home/frappe/frappe-bench/env/bin/python tenant-web \
             -I - site-settings-probe "$fixed" "${sites[@]}" <"$here/site-probe.py" >"$folder/site-settings.json"
         python3 -I "$here/settings.py" check-sites "$incoming" "$folder/site-settings.json" --env "$env" \
             --first-install "$([[ ! -L "$current" && "${ATONOTA_FIRST_INSTALL:-0}" == 1 ]] && printf 1 || printf 0)" \
@@ -329,7 +329,7 @@ PY
         # Stop every writer first, then back up: a write after the backup would be lost on restore.
         phase "$folder" stopping
         say "maintenance mode on"
-        stack "$current" exec -T tenant-web bench --site all set-maintenance-mode on
+        stack "$current" exec -T --user frappe tenant-web bench --site all set-maintenance-mode on
         stack "$current" stop tenant-frontend tenant-socket tenant-worker identity-sync keycloak
         stack "$current" stop tenant-scheduler 2>/dev/null || true
         say "back up $env before $id"
@@ -372,7 +372,7 @@ if tenantless "$folder"; then
     upstream="$(python3 -I "$here/settings.py" site-upstream "$env" --etc "$ATONOTA_ETC" \
         --sites "$ATONOTA_TENANT_SITES")" || fail "the Press name of the site is not set; $settings_help"
 else
-    stack "$folder" exec -T tenant-web bench --site all set-maintenance-mode off
+    stack "$folder" exec -T --user frappe tenant-web bench --site all set-maintenance-mode off
 fi
 
 # Edge proxy: one Caddy file per environment, then a reload without downtime.
