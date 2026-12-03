@@ -589,6 +589,37 @@ class TestAnonymizeUser(FrappeAPITestCase):
 			with self.subTest(history=history):
 				self.assertIs(anonymization_scope._well_formed(history), False)
 
+	def test_history_readers_take_unchecked_version_data_without_a_python_error(self):
+		# AJA-6786: the readers of a history found by a name also stand alone. Malformed data names nobody.
+		name = "TEST-ONLY-NAME"
+		composed = anonymization_scope._Composed({}, lambda _known: False)
+		malformed = (
+			{"changed": 1, "added": 1, "removed": 1, "row_changed": 1},
+			{"changed": [[[], name, "x"]]},
+			{"changed": [[{}, name, "x"]]},
+			{"added": 1},
+			{"added": [[[], {"label": name}]]},
+			{"added": [["tags", {"name": ["row"], "label": name}]]},
+			{"removed": [["tags", [name]]]},
+			{"row_changed": 1},
+			{"row_changed": [[{}, 0, "row", [["label", name, "x"]]]]},
+			{"row_changed": [["tags", 0, ["row"], [["label", name, "x"]]]]},
+			{"row_changed": [["tags", 0, "row", [[[], name, "x"]]]]},
+		)
+		for history in malformed:
+			with self.subTest(history=history):
+				changes = history.get("changed")
+				self.assertFalse(anonymization_scope._changes_link(changes, "label", name))
+				self.assertFalse(
+					anonymization_scope._changes_name_copy(changes, ("label",), {name}, composed)
+				)
+				self.assertEqual(
+					anonymization_scope._rows_linked_in_history(
+						history, {"tags"}, "label", name, ("label",), composed
+					),
+					set(),
+				)
+
 	def test_communication_redacts_only_the_deleted_sender(self):
 		body = "<p>Shared name and personal signature</p>"
 		phone = "+90 000 000 00 01"

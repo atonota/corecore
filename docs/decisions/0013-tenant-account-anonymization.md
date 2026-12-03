@@ -121,6 +121,7 @@ Bozuk verinin iki sonucu vardır. Sonucu, kaydın nasıl bulunduğu belirler.
 
 - Birinci sonuç `_histories_mentioning` işlevindedir. İkinci sonuç aynı işlevin `strict` yolunda ve `_history_changes` işlevindedir.
 - Geçmişi okuyan öteki işlevler veriyi bu iki işlevden alır. Bu yüzden hiçbir yolda ham Python hatası çıkmaz.
+- Adla bulunan kaydı okuyan üç işlev kendi başına da güvenlidir. Bu işlevler bozuk veride kimseyi bulmaz. İşlevler `_changes_link`, `_changes_name_copy` ve `_rows_linked_in_history` işlevleridir.
 - Bağlantıyla bulunan kayıtta kod bütün veriyi denetler. Kodun okumadığı bir alan bozuksa silme yine durur.
 - Kişinin kendi kaydında kod önce eski adları toplar (`_history_names`). Bu adımda bozuk veri atlanır. Metin olmayan eski ya da yeni ad da atlanır.
 - Sonraki adım aynı kayıtları yeniden okur (`_redact_version_fields`). Bozuk veri silmeyi bu adımda onarım iletisiyle durdurur.

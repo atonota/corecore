@@ -841,8 +841,7 @@ def _well_formed(history) -> bool:
 def _changes_link(changes, link_field: str, name: str) -> bool:
 	"""Tells whether a `changed` list sets `link_field` from or to `name`."""
 	return isinstance(changes, list) and any(
-		isinstance(change, list) and len(change) == 3 and change[0] == link_field and name in change[1:]
-		for change in changes
+		_field_change(change) and change[0] == link_field and name in change[1:] for change in changes
 	)
 
 
@@ -850,8 +849,7 @@ def _changes_name_copy(changes, copied: Iterable[str], person: set[str], compose
 	"""Tells whether a `changed` list sets one of the `copied` fields from or to a name of the person."""
 	fields = set(copied)
 	return isinstance(changes, list) and any(
-		isinstance(change, list)
-		and len(change) == 3
+		_field_change(change)
 		and change[0] in fields
 		and any(_names_person(change[0], side, person, composed) for side in change[1:])
 		for change in changes
@@ -866,7 +864,7 @@ def _rows_linked_in_history(
 	copied: Iterable[str] = (),
 	composed: _Composed | None = None,
 ) -> set[str]:
-	"""Names of child rows that the history shows with a link to `name`. Other shapes are skipped here.
+	"""Names of child rows that the history shows with a link to `name`. A malformed history shows none.
 
 	A row also counts when one of the `copied` fields names the person by `name`: the row can link to
 	another record while its copied name is still the person's (AJA-6071).
@@ -874,6 +872,8 @@ def _rows_linked_in_history(
 	fields = (link_field, *copied)
 	alias = {name}
 	found = set()
+	if not _well_formed(history):
+		return found
 	for key in ("added", "removed"):
 		for entry in history.get(key) or ():
 			if (
