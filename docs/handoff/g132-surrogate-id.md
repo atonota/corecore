@@ -4,7 +4,7 @@ Bu not AJA-109 işinin backend parçasını anlatır.
 Birinci parça vekil kimliği üretir ve saklar. İkinci parça okuma ucunu ekler.
 G-132 durumu `in-progress` kalır. Ekran işleri bu notun sonundadır.
 Dalın adı `pc/g132-surrogate-id` olur.
-Kararın gerekçesi proje kaydındaki O-74 kararıdır.
+Kararın gerekçesi proje kaydındaki O-81 kararıdır.
 
 ## Vekil kimlik nedir
 

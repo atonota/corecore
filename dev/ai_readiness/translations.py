@@ -4,6 +4,15 @@ import ast
 import csv
 import re
 
+# Contextless rows that may differ from Frappe core, keyed by (CSV language, source).
+# Each value pairs the faulty core text with its approved application translation.
+# A context cannot replace it: Frappe translates sidebar labels without a context.
+# "Connected App": Frappe 16 misspells the Turkish label of the Integrations menu link
+# (frappe/locale/tr.po, G-73).
+CORE_CORRECTIONS = {
+    ("tr", "Connected App"): ("Bağlı Uyulamalar", "Bağlı Uygulamalar"),
+}
+
 
 class TranslationCSVError(ValueError):
     def __init__(self, line):
@@ -121,6 +130,7 @@ def check_csv(path, core, emit):
                 and core is not None
                 and source in core
                 and csv_source(translated).strip() != core[source]
+                and CORE_CORRECTIONS.get((path.stem, source)) != (core[source], translated)
             ):
                 emit(
                     path,

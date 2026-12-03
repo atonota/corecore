@@ -1,0 +1,268 @@
+[
+  {
+    "doctype": "Site Config Key",
+    "name": "ai_agent_audience",
+    "key": "ai_agent_audience",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "atonota_verification_secret",
+    "key": "atonota_verification_secret",
+    "type": "Password",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "backup_encryption_key",
+    "key": "backup_encryption_key",
+    "type": "Password",
+    "internal": 0
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "encryption_key",
+    "key": "encryption_key",
+    "type": "Password",
+    "internal": 0
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "host_name",
+    "key": "host_name",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "hrms_tr_retention_days",
+    "key": "hrms_tr_retention_days",
+    "type": "Number",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "identity_brand_name",
+    "key": "identity_brand_name",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "identity_keycloak_only",
+    "key": "identity_keycloak_only",
+    "type": "Boolean",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "identity_service_azp",
+    "key": "identity_service_azp",
+    "type": "JSON",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "keycloak_client_id",
+    "key": "keycloak_client_id",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "keycloak_client_secret",
+    "key": "keycloak_client_secret",
+    "type": "Password",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "keycloak_internal_url",
+    "key": "keycloak_internal_url",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "keycloak_organization_id",
+    "key": "keycloak_organization_id",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "keycloak_public_url",
+    "key": "keycloak_public_url",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "keycloak_realm",
+    "key": "keycloak_realm",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "keycloak_service_client_id",
+    "key": "keycloak_service_client_id",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "keycloak_service_client_secret",
+    "key": "keycloak_service_client_secret",
+    "type": "Password",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "kimlik_deletion_hmac_key",
+    "key": "kimlik_deletion_hmac_key",
+    "type": "Password",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "kimlik_mobil_azp",
+    "key": "kimlik_mobil_azp",
+    "type": "JSON",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "mail_password",
+    "key": "mail_password",
+    "type": "Password",
+    "internal": 0
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "mcp_oauth_client_ids",
+    "key": "mcp_oauth_client_ids",
+    "type": "JSON",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "mcp_oauth_enabled",
+    "key": "mcp_oauth_enabled",
+    "type": "Boolean",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "mcp_oauth_introspection_secret",
+    "key": "mcp_oauth_introspection_secret",
+    "type": "Password",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "mcp_oauth_resource",
+    "key": "mcp_oauth_resource",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "mobile_allow_development_http",
+    "key": "mobile_allow_development_http",
+    "type": "Boolean",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "mobile_cursor_key",
+    "key": "mobile_cursor_key",
+    "type": "Password",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "mobile_disabled_commands",
+    "key": "mobile_disabled_commands",
+    "type": "JSON",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "mobile_identity_sync_url",
+    "key": "mobile_identity_sync_url",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "model_gateway_endpoints",
+    "key": "model_gateway_endpoints",
+    "type": "JSON",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "model_gateway_user_requests_per_minute",
+    "key": "model_gateway_user_requests_per_minute",
+    "type": "Number",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "panel_manifest_path",
+    "key": "panel_manifest_path",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "plan_limit",
+    "key": "plan_limit",
+    "type": "Number",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "platform_panel_url",
+    "key": "platform_panel_url",
+    "type": "String",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "server_script_enabled",
+    "key": "server_script_enabled",
+    "type": "Boolean",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "shell_mobile_doctypes",
+    "key": "shell_mobile_doctypes",
+    "type": "JSON",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "shell_navigation_hosts",
+    "key": "shell_navigation_hosts",
+    "type": "JSON",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "shell_restricted_doctypes",
+    "key": "shell_restricted_doctypes",
+    "type": "JSON",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
+    "name": "shell_restricted_fields",
+    "key": "shell_restricted_fields",
+    "type": "JSON",
+    "internal": 1
+  }
+]
