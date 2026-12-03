@@ -11,8 +11,10 @@ Two confirmation rules do not depend on the list (SB-31): a rollback always asks
 parameter with the value "prod" always asks. confirm_required applies them first.
 """
 
+import functools
 import json
 import re
+import string
 
 RULES = (
     "shape",
@@ -52,12 +54,23 @@ PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 REASON_CODE = re.compile(r"[a-z][a-z0-9_]*")
 MAX_LINE = 300
 
-# A pattern parameter must refuse each of these. So no pattern can let through free text,
-# a shell sign, a path step, an option or a placeholder.
-PATTERN_PROBES = (
-    "", "a b", "a\n", "\n", "a\tb", "$(id)", "`id`", "a;b", "a|b", "a&b", "a>b", "a<b",
-    "../a", "a/../b", "a'b", 'a"b', "{a}", "a\\b", "-a", "a*", "a?", "a=b", "a,b",
-)
+# No value of a parameter is longer than this. A repeat count in a pattern has the same limit.
+MAX_VALUE_LENGTH = 100
+
+# A pattern is built only from these parts (AJA-6841). So no pattern can take free text, a
+# space, a line end, a shell sign, a quote or a brace, however long the text is.
+#   characters: letters, digits, "_", "/", "-" and the escapes "\." and "\-"
+#   sets: "[...]" of those characters, "." and the ranges 0-9, a-z, A-Z; never "[^...]"
+#   groups: "(...)" and "(?:...)" with "|"; a group may be optional with "?", never repeated
+#   repeats of one character or set: "?", "*", "+", "{n}", "{n,}", "{n,m}"
+# Left out on purpose: ".", "\s", "\S", "\w", "\d" and every other escape.
+PLAIN = frozenset(string.ascii_letters + string.digits + "_/-")
+ESCAPED = frozenset(".-")
+IN_SET = frozenset(string.ascii_letters + string.digits + "_/.")
+RANGES = (string.digits, string.ascii_lowercase, string.ascii_uppercase)
+REPEAT_SIGNS = frozenset("?*+{")
+BOUNDS = re.compile(r"\{([0-9]{1,4})(?:(,)([0-9]{1,4})?)?\}")
+CHARS, SEQUENCE, CHOICE, REPEAT = "chars", "sequence", "choice", "repeat"
 
 
 class CommandListError(ValueError):
@@ -77,69 +90,232 @@ def _full(regex, candidate):
     return isinstance(candidate, str) and regex.fullmatch(candidate) is not None
 
 
-def _top_level_alternative(body):
-    """True when the expression has "|" outside every group, as in "^a|b$"."""
-    depth = 0
-    index = 0
-    while index < len(body):
-        char = body[index]
-        if char == "\\":
-            index += 2
-            continue
+class _PatternRefused(ValueError):
+    """The pattern uses a part that is not allowed."""
+
+
+class _PatternReader:
+    """Turn the text between "^" and "$" into a tree of the allowed parts."""
+
+    def __init__(self, body):
+        self.body = body
+        self.index = 0
+
+    def peek(self):
+        return self.body[self.index : self.index + 1]
+
+    def take(self):
+        char = self.peek()
+        self.index += 1
+        return char
+
+    def read(self):
+        tree = self.choice()
+        if self.index < len(self.body):
+            raise _PatternRefused("a group is closed but never opened")
+        return tree
+
+    def choice(self):
+        branches = [self.sequence()]
+        while self.peek() == "|":
+            self.index += 1
+            branches.append(self.sequence())
+        return branches[0] if len(branches) == 1 else (CHOICE, tuple(branches))
+
+    def sequence(self):
+        parts = []
+        while self.peek() not in ("", "|", ")"):
+            parts.append(self.repeat(*self.atom()))
+        return (SEQUENCE, tuple(parts))
+
+    def atom(self):
+        """Return the node and whether it is a group."""
+        char = self.take()
+        if char == "(":
+            if self.peek() == "?":
+                if self.body[self.index : self.index + 2] != "?:":
+                    raise _PatternRefused("the pattern uses a flag or a look-around group")
+                self.index += 2
+            tree = self.choice()
+            if self.take() != ")":
+                raise _PatternRefused("a group is not closed")
+            return tree, True
         if char == "[":
-            # Skip the character class. A "]" right after "[" or "[^" is a plain character.
-            index += 1
-            if body[index : index + 1] == "^":
-                index += 1
-            if body[index : index + 1] == "]":
-                index += 1
-            while index < len(body) and body[index] != "]":
-                index += 2 if body[index] == "\\" else 1
-        elif char == "(":
-            depth += 1
-        elif char == ")":
-            depth -= 1
-        elif char == "|" and depth == 0:
-            return True
-        index += 1
-    return False
+            return (CHARS, self.char_set()), False
+        if char == "\\":
+            escaped = self.take()
+            if escaped not in ESCAPED or not escaped:
+                raise _PatternRefused(f"the escape \\{escaped} is not allowed")
+            return (CHARS, frozenset(escaped)), False
+        if char == ".":
+            raise _PatternRefused("'.' takes any character")
+        if char in REPEAT_SIGNS:
+            raise _PatternRefused(f"{char!r} repeats nothing or repeats a repeat")
+        if char not in PLAIN:
+            raise _PatternRefused(f"the character {char!r} is not allowed")
+        return (CHARS, frozenset(char)), False
+
+    def set_char(self):
+        char = self.take()
+        if char == "\\":
+            char = self.take()
+            if char not in ESCAPED or not char:
+                raise _PatternRefused(f"the escape \\{char} is not allowed in a set")
+            return char, True
+        if char == "":
+            raise _PatternRefused("a set is not closed")
+        return char, False
+
+    def char_set(self):
+        if self.peek() == "^":
+            raise _PatternRefused("a set that starts with ^ takes every other character")
+        chars = set()
+        while self.peek() != "]":
+            char, escaped = self.set_char()
+            if char == "-" and not escaped and chars and self.peek() != "]":
+                raise _PatternRefused("a range in a set must be inside 0-9, a-z or A-Z")
+            if self.peek() == "-" and self.body[self.index + 1 : self.index + 2] not in ("]", ""):
+                self.index += 1
+                last, last_escaped = self.set_char()
+                span = next((row for row in RANGES if char in row and last in row), None)
+                if escaped or last_escaped or span is None or char > last:
+                    raise _PatternRefused("a range in a set must be inside 0-9, a-z or A-Z")
+                chars.update(span[span.index(char) : span.index(last) + 1])
+            elif char in IN_SET or char == "-":
+                chars.add(char)
+            else:
+                raise _PatternRefused(f"the character {char!r} is not allowed in a set")
+        self.index += 1
+        if not chars:
+            raise _PatternRefused("a set is empty")
+        return frozenset(chars)
+
+    def repeat(self, tree, is_group):
+        sign = self.peek()
+        if sign not in REPEAT_SIGNS or not sign:
+            return tree
+        if sign == "{":
+            bounds = BOUNDS.match(self.body, self.index)
+            if bounds is None:
+                raise _PatternRefused("a repeat count must be {n}, {n,} or {n,m}")
+            self.index = bounds.end()
+            low = int(bounds.group(1))
+            high = low if bounds.group(2) is None else bounds.group(3)
+            high = None if high is None else int(high)
+        else:
+            self.index += 1
+            low, high = {"?": (0, 1), "*": (0, None), "+": (1, None)}[sign]
+        if max(low, high or 0) > MAX_VALUE_LENGTH or (high is not None and low > high):
+            raise _PatternRefused(f"a repeat count must be ordered and at most {MAX_VALUE_LENGTH}")
+        if is_group and (low, high) != (0, 1):
+            raise _PatternRefused("a group is repeated; a group may only be optional")
+        if self.peek() in REPEAT_SIGNS and self.peek():
+            raise _PatternRefused("a repeat follows a repeat")
+        return (REPEAT, tree, low, high)
+
+
+def _outline(tree):
+    """Return (can be empty, first characters, last characters, can hold "..") of every match."""
+    kind = tree[0]
+    if kind == CHARS:
+        return False, tree[1], tree[1], False
+    if kind == REPEAT:
+        empty, first, last, dots = _outline(tree[1])
+        twice = tree[3] is None or tree[3] > 1
+        return empty or tree[2] == 0, first, last, dots or (twice and "." in first and "." in last)
+    parts = [_outline(part) for part in tree[1]]
+    if kind == CHOICE:
+        return (
+            any(part[0] for part in parts),
+            frozenset().union(*(part[1] for part in parts)),
+            frozenset().union(*(part[2] for part in parts)),
+            any(part[3] for part in parts),
+        )
+    empty, first, last, dots = True, frozenset(), frozenset(), False
+    for part_empty, part_first, part_last, part_dots in parts:
+        dots = dots or part_dots or ("." in last and "." in part_first)
+        first = first | part_first if empty else first
+        last = part_last | last if part_empty else part_last
+        empty = empty and part_empty
+    return empty, first, last, dots
+
+
+@functools.lru_cache(maxsize=256)
+def _read_pattern(pattern):
+    """Return (tree, None) for a safe pattern and (None, why) for any other."""
+    if len(pattern) < 3 or len(pattern) > MAX_LINE:
+        return None, "the pattern is too short or too long"
+    if not pattern.startswith("^"):
+        return None, "the pattern does not start with ^"
+    trailing_backslashes = len(pattern[:-1]) - len(pattern[:-1].rstrip("\\"))
+    if not pattern.endswith("$") or trailing_backslashes % 2:
+        return None, "the pattern does not end with $"
+    try:
+        tree = _PatternReader(pattern[1:-1]).read()
+    except _PatternRefused as refused:
+        return None, str(refused)
+    if tree[0] == CHOICE:
+        return None, "an alternative is outside a group, so one side is not bound"
+    empty, first, _, dots = _outline(tree)
+    if empty:
+        return None, "the pattern accepts ''"
+    if "-" in first:
+        return None, "a value can start with '-', so it can look like an option"
+    if dots:
+        return None, "a value can hold '..', a path step"
+    return tree, None
 
 
 def pattern_problem(pattern):
     """Return why the expression is not a safe, fully bound pattern, or None."""
-    if not isinstance(pattern, str) or len(pattern) < 3:
+    if not isinstance(pattern, str):
         return "the pattern is not text"
-    if not pattern.startswith("^"):
-        return "the pattern does not start with ^"
-    trailing_backslashes = len(pattern[:-1]) - len(pattern[:-1].rstrip("\\"))
-    if not pattern.endswith("$") or trailing_backslashes % 2:
-        return "the pattern does not end with $"
-    if "(?" in pattern.replace("(?:", ""):
-        return "the pattern uses a flag or a look-around group"
-    if _top_level_alternative(pattern[1:-1]):
-        return "an alternative is outside a group, so one side is not bound"
-    try:
-        compiled = re.compile(pattern)
-    except re.error as error:
-        return f"the pattern does not compile: {error}"
-    for probe in PATTERN_PROBES:
-        if compiled.fullmatch(probe):
-            return f"the pattern accepts {probe!r}"
-    return None
+    return _read_pattern(pattern)[1]
+
+
+def _ends(tree, text, starts):
+    """Return every place where a match of the tree can end, when it starts at one of starts.
+
+    The work grows with the text length times the pattern size. Nothing is tried twice,
+    so no pattern and no text can make matching slow.
+    """
+    kind = tree[0]
+    if kind == CHARS:
+        return {place + 1 for place in starts if place < len(text) and text[place] in tree[1]}
+    if kind == SEQUENCE:
+        for part in tree[1]:
+            starts = _ends(part, text, starts)
+        return starts
+    if kind == CHOICE:
+        return set().union(*(_ends(part, text, starts) for part in tree[1]))
+    _, inner, low, high = tree
+    reached = set(starts) if low == 0 else set()
+    current, count = set(starts), 0
+    while current and (high is None or count < high):
+        current = _ends(inner, text, current)
+        count += 1
+        if count >= low:
+            if current <= reached:
+                break
+            reached |= current
+    return reached
 
 
 def value_allowed(param, candidate):
-    """True when the text fits the parameter. The whole text must match."""
+    """True when the text fits the parameter. The whole text must match.
+
+    A pattern that pattern_problem refuses takes no text at all.
+    """
     if not isinstance(param, dict) or not isinstance(candidate, str):
+        return False
+    if len(candidate) > MAX_VALUE_LENGTH:
         return False
     if param.get("type") == "enum":
         values = param.get("values")
         return isinstance(values, list) and candidate in values
     if param.get("type") == "pattern" and isinstance(param.get("pattern"), str):
-        try:
-            return re.fullmatch(param["pattern"], candidate) is not None
-        except re.error:
-            return False
+        tree = _read_pattern(param["pattern"])[0]
+        return tree is not None and len(candidate) in _ends(tree, candidate, {0})
     return False
 
 
