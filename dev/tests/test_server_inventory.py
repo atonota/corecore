@@ -18,7 +18,16 @@ SCRIPT = DEV / "server_inventory.py"
 DOMAIN = "example.test"
 
 # Select options copied from Press v0.154.1 (7a4384d5) DocType JSON files.
-SERVER_PROVIDERS = {"Generic", "Scaleway", "AWS EC2", "OCI", "Hetzner", "Vodacom", "DigitalOcean", "Frappe Compute"}
+SERVER_PROVIDERS = {
+    "Generic",
+    "Scaleway",
+    "AWS EC2",
+    "OCI",
+    "Hetzner",
+    "Vodacom",
+    "DigitalOcean",
+    "Frappe Compute",
+}
 SMALL_PROVIDERS = {"Generic", "Scaleway", "AWS EC2", "OCI"}
 CLUSTER_PROVIDERS = {"AWS EC2", "Generic", "OCI", "Hetzner", "DigitalOcean", "Frappe Compute"}
 PROVIDERS = {
@@ -148,10 +157,10 @@ class ValidationTest(unittest.TestCase):
         self.data = json.loads(INVENTORY.read_text(encoding="utf-8"))
 
     def broken(self, change):
-        data = copy.deepcopy(self.data)
-        change(data["servers"])
+        inventory = copy.deepcopy(self.data)
+        change(inventory["servers"])
         with self.assertRaises(ValueError):
-            self.inv.render(data, DOMAIN)
+            self.inv.render(inventory, DOMAIN)
 
     def test_missing_server_type_is_refused(self):
         self.broken(lambda servers: servers.remove(next(s for s in servers if s["doctype"] == "Log Server")))
@@ -160,16 +169,19 @@ class ValidationTest(unittest.TestCase):
         def change(servers):
             build = next(s for s in servers if s["fields"].get("use_for_build"))
             build["fields"]["use_for_new_sites"] = 1
+
         self.broken(change)
 
     def test_arm_build_server_is_refused(self):
         def change(servers):
             next(s for s in servers if s["fields"].get("use_for_build"))["fields"]["platform"] = "arm64"
+
         self.broken(change)
 
     def test_link_to_missing_proxy_is_refused(self):
         def change(servers):
             next(s for s in servers if s["hostname"] == "f1")["fields"]["proxy_server"] = "n9"
+
         self.broken(change)
 
     def test_duplicate_hostname_is_refused(self):
@@ -178,6 +190,7 @@ class ValidationTest(unittest.TestCase):
     def test_secret_field_is_refused(self):
         def change(servers):
             servers[0]["fields"]["agent_password"] = "not-a-real-secret"
+
         self.broken(change)
 
     def test_bad_domain_is_refused(self):
