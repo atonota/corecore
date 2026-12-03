@@ -1,7 +1,8 @@
 """Paid plan gate bound to the plan decision (G-166, AJA-18, AJA-585).
 
 Expected rules, from the plan decision (AJA-18) and the task AJA-585:
-- The Starter plan costs 400 US dollars a month. The Growth plan costs 750 US dollars a month.
+- The Starter plan costs 49 US dollars a month. The Growth plan costs 199 US dollars a month.
+  These are the prices of the sign-in product, decided on 2 December 2026 (G-166, AJA-5993).
 - The Enterprise plan has no price. The screen text source is "Contact us for pricing."; the
   Turkish screen shows "Fiyat için bize ulaşın" from the translation file.
   A customer cannot buy it alone. A person opens an Enterprise tenant.
@@ -208,16 +209,16 @@ class PlanFileTest(unittest.TestCase):
         self.assertEqual(
             found,
             {
-                "starter": (400, True, None),
-                "growth": (750, True, None),
+                "starter": (49, True, None),
+                "growth": (199, True, None),
                 "enterprise": (None, False, "Contact us for pricing."),
             },
         )
 
     def test_5b_loaded_plans_carry_the_same_values(self):
         loaded = plans.load_plans()
-        self.assertEqual(loaded.plans["starter"].monthly_usd, 400)
-        self.assertEqual(loaded.plans["growth"].monthly_usd, 750)
+        self.assertEqual(loaded.plans["starter"].monthly_usd, 49)
+        self.assertEqual(loaded.plans["growth"].monthly_usd, 199)
         self.assertIsNone(loaded.plans["enterprise"].monthly_usd)
         self.assertEqual(loaded.plans["enterprise"].price_text, "Contact us for pricing.")
 
