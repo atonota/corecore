@@ -27,7 +27,7 @@ import unittest
 import urllib.parse
 import uuid
 
-from test_extensions import AKIS, _open, _cookie_opener, _form_action, _follow_keycloak_redirect
+from test_extensions import BROWSER_FLOW, _open, _cookie_opener, _form_action, _follow_keycloak_redirect
 from test_second_factor import TOTP_USER, fresh_totp_code
 from test_event_listener import _sink_requests
 from helpers import DIRECTORY, admin, live_available, request, get_environment_value, read_realm, tenant_authorize_url, admin_token
@@ -160,13 +160,13 @@ class MagicLinkFileTest(unittest.TestCase):
 
 
 def _magic_link_execution_id(admin_token: str) -> str:
-    executions = admin(f"/authentication/flows/{AKIS}/executions", admin_token).json()
+    executions = admin(f"/authentication/flows/{BROWSER_FLOW}/executions", admin_token).json()
     return [e["id"] for e in executions if e.get("providerId") == MAGIC_LINK][0]
 
 
 def _magic_link_config(token: str) -> tuple[str, dict]:
     """Returns the id and body of the live magic link step configuration."""
-    executions = admin(f"/authentication/flows/{AKIS}/executions", token).json()
+    executions = admin(f"/authentication/flows/{BROWSER_FLOW}/executions", token).json()
     config_id = [e for e in executions if e.get("providerId") == MAGIC_LINK][0]["authenticationConfig"]
     return config_id, admin(f"/authentication/config/{config_id}", token).json()
 
@@ -287,7 +287,7 @@ class MagicLinkLiveTest(unittest.TestCase):
         self.assertTrue("code=" in headers.get("Location", ""), f"HTTP {status}")
 
     def test_link_lifetime_matches_configuration(self):
-        executions = admin(f"/authentication/flows/{AKIS}/executions", self.admin_token).json()
+        executions = admin(f"/authentication/flows/{BROWSER_FLOW}/executions", self.admin_token).json()
         step = [e for e in executions if e.get("providerId") == MAGIC_LINK][0]
         config = admin(f"/authentication/config/{step['authenticationConfig']}", self.admin_token).json()
         self.assertLessEqual(int(config["config"]["magickey.validity.duration"]), MAX_LIFETIME)

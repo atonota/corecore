@@ -9,8 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime, validate_email_address
 
-LINK = "Reseller Customer Link"
-REQUEST = "Reseller Customer Request"
+LINK = "PLT Reseller Customer Link"
+REQUEST = "PLT Reseller Customer Request"
 RESELLER_ADMIN = "Reseller Admin"
 RESELLER_ASSISTANT = "Reseller Assistant"
 PLATFORM_OPERATOR = "Platform Operator"

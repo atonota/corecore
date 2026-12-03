@@ -485,18 +485,18 @@ Stable user identifier at the identity provider (the sub claim). Together with I
 The Frappe user this identity signs in as. One user has at most one link.,Bu kimliğin oturum açtığı Frappe kullanıcısı. Bir kullanıcının en çok bir bağı olur.,PLT Identity Link
 The deletion key is not configured: {0},Silme anahtarı kurulu değil: {0},platform_core.identity
 This identity was deleted and cannot be used again.,Bu kimlik silindi ve yeniden kullanılamaz.,platform_core.identity
-Platform Identity Deletion,Kimlik Silme Kaydı,
-Identity Hash,Kimlik özeti,Platform Identity Deletion
-State,Durum,Platform Identity Deletion
-User,Kullanıcı,Platform Identity Deletion
-Deleted At,Silinme zamanı,Platform Identity Deletion
-Disabled,Kapatıldı,Platform Identity Deletion
-Anonymized,Anonim yapıldı,Platform Identity Deletion
-"Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Bir kimliğin silindiğini kaydeder (Proje kaydı O-27). Ham kimliği tutmaz. Yalnız veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özetini tutar. Hesap açma, açıp kapama ve e-posta değiştirme önce bu kaydı denetler. Böylece silinen kimlik geri gelemez.",Platform Identity Deletion
-"HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.","Veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özeti 64 onaltılık karakterden oluşur. Anahtar site ayarından gelir. Ham çift saklanmaz.",Platform Identity Deletion
-"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Kapatıldı durumunda 1. adım hesabı, oturumları ve API anahtarlarını kapattı. Anonim yapıldı durumunda 2. adım kişisel veriyi kaldırdı.",Platform Identity Deletion
-Current name of the Frappe user. It is the anonymous name after step 2.,Frappe kullanıcısının şimdiki adı. 2. adımdan sonra anonim addır.,Platform Identity Deletion
-When step 1 recorded the deletion.,1. adımın silmeyi kaydettiği zaman.,Platform Identity Deletion
+PLT Identity Deletion,Kimlik Silme Kaydı,
+Identity Hash,Kimlik özeti,PLT Identity Deletion
+State,Durum,PLT Identity Deletion
+User,Kullanıcı,PLT Identity Deletion
+Deleted At,Silinme zamanı,PLT Identity Deletion
+Disabled,Kapatıldı,PLT Identity Deletion
+Anonymized,Anonim yapıldı,PLT Identity Deletion
+"Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Bir kimliğin silindiğini kaydeder (Proje kaydı O-27). Ham kimliği tutmaz. Yalnız veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özetini tutar. Hesap açma, açıp kapama ve e-posta değiştirme önce bu kaydı denetler. Böylece silinen kimlik geri gelemez.",PLT Identity Deletion
+"HMAC-SHA256 digest of the issuer and subject pair, as 64 hexadecimal characters. The site supplies the deletion HMAC key. The raw pair is not stored.","Veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özeti 64 onaltılık karakterden oluşur. Anahtar site ayarından gelir. Ham çift saklanmaz.",PLT Identity Deletion
+"Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Kapatıldı durumunda 1. adım hesabı, oturumları ve API anahtarlarını kapattı. Anonim yapıldı durumunda 2. adım kişisel veriyi kaldırdı.",PLT Identity Deletion
+Current name of the Frappe user. It is the anonymous name after step 2.,Frappe kullanıcısının şimdiki adı. 2. adımdan sonra anonim addır.,PLT Identity Deletion
+When step 1 recorded the deletion.,1. adımın silmeyi kaydettiği zaman.,PLT Identity Deletion
 Unknown field: {0},Bilinmeyen alan: {0},platform_core.identity
 The identity endpoint failed.,Kimlik ucu başarısız oldu.,platform_core.identity
 The requested method could not be resolved.,İstenen yöntem bulunamadı.,shell.request
@@ -943,20 +943,20 @@ role_profiles must be a list of role profile names.,role_profiles alanı rol pro
 {0} must be a name.,{0} alanı bir ad olmalıdır.,
 {0} must be a text of at most {1} characters.,{0} alanı en çok {1} karakterlik bir metin olmalıdır.,
 {0} must be a whole number in range.,{0} alanı izin verilen aralıkta bir tam sayı olmalıdır.,
-Reseller Customer Link,Bayi Müşteri Bağı,
-Reseller Customer Request,Bayi Müşteri İsteği,
+PLT Reseller Customer Link,Bayi Müşteri Bağı,
+PLT Reseller Customer Request,Bayi Müşteri İsteği,
 Platform Operator,Platform Operatörü,
 Reseller Tenant,Bayi kiracısı,
 Customer Tenant,Müşteri kiracısı,
 Customer Name,Müşteri adı,
-Site Status,Site durumu,Reseller Customer Link
-Pending,Bekliyor,Reseller Customer Link
-Active,Etkin,Reseller Customer Link
-Suspended,Durduruldu,Reseller Customer Link
+Site Status,Site durumu,PLT Reseller Customer Link
+Pending,Bekliyor,PLT Reseller Customer Link
+Active,Etkin,PLT Reseller Customer Link
+Suspended,Durduruldu,PLT Reseller Customer Link
 Contact Email,İletişim e-postası,
-Status,Durum,Reseller Customer Request
-Pending,Bekliyor,Reseller Customer Request
-Approved,Onaylandı,Reseller Customer Request
+Status,Durum,PLT Reseller Customer Request
+Pending,Bekliyor,PLT Reseller Customer Request
+Approved,Onaylandı,PLT Reseller Customer Request
 Requested By,İsteyen,
 Approved By,Onaylayan,
 Approved On,Onay zamanı,

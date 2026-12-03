@@ -70,11 +70,11 @@ def _coz(token: str, *, cache: JwksCache, issuer: str, leeway: int, require: Ite
     # Type-check the time claims before PyJWT compares them, so bool/str values are reported as
     # malformed instead of expired and PyJWT 2.13 never sees a value it cannot convert.
     _check_time_claims(_unverified_claims(token))
-    anahtar = cache.get_signing_key(kid)
+    signing_key = cache.get_signing_key(kid)
     try:
         claims = jwt.decode(
             token,
-            anahtar,
+            signing_key,
             algorithms=[ALGORITHM],
             issuer=issuer,
             leeway=leeway,
@@ -124,17 +124,17 @@ def _check_token_type(
         raise TokenError("malformed")
 
 
-def _single_aud(claims: dict, beklenen: str) -> None:
+def _single_aud(claims: dict, expected_audience: str) -> None:
     aud = claims.get("aud")
     if isinstance(aud, list):
         if len(aud) != 1:
             raise TokenError("wrong_audience")
         aud = aud[0]
-    if not isinstance(aud, str) or aud != beklenen:
+    if not isinstance(aud, str) or aud != expected_audience:
         raise TokenError("wrong_audience")
 
 
-def _iat_denetle(claims: dict, leeway: int) -> None:
+def _check_iat(claims: dict, leeway: int) -> None:
     iat = claims.get("iat")
     if not isinstance(iat, int | float) or isinstance(iat, bool):
         raise TokenError("malformed")
@@ -199,7 +199,7 @@ def verify_logout_token(
     # A well-formed token of another type is "not a logout token" rather than malformed.
     _check_token_type(claims, TYP_LOGOUT, allow_events=True, wrong_type_code="not_logout_token")
     _single_aud(claims, client_id)
-    _iat_denetle(claims, leeway)
+    _check_iat(claims, leeway)
     if not _non_empty_str(claims.get("jti")):
         raise TokenError("malformed")
     events = claims.get("events")

@@ -85,7 +85,7 @@ class TestWebRules(FrappeAPITestCase):
 		h.make_link("sub-portal-kural", PORTAL_USER)
 		client = h.new_client()
 		h.login_with_keycloak(client, h.userinfo("sub-portal-kural", PORTAL_USER))
-		for doctype in ("PLT Identity Link", "Platform Identity Deletion"):
+		for doctype in ("PLT Identity Link", "PLT Identity Deletion"):
 			response = h.request(client.get, f"/api/resource/{doctype}")
 			self.assertIn(response.status_code, (403,), f"{doctype}: {response.data[:160]}")
 
@@ -96,12 +96,12 @@ class TestWebRules(FrappeAPITestCase):
 		h.ensure_system_manager(manager, frappe.generate_hash(length=24))
 		frappe.set_user(manager)
 		doc = frappe.get_doc(
-			{"doctype": "Platform Identity Deletion", "identity_hash": "b" * 64, "state": "Disabled"}
+			{"doctype": "PLT Identity Deletion", "identity_hash": "b" * 64, "state": "Disabled"}
 		)
 		with self.assertRaises(frappe.PermissionError):
 			doc.insert()
 		frappe.set_user("Administrator")
-		frappe.db.delete("Platform Identity Deletion", {"name": "b" * 64})
+		frappe.db.delete("PLT Identity Deletion", {"name": "b" * 64})
 
 	# --- U-6, R-7 -----------------------------------------------------------------------------------
 
@@ -132,7 +132,7 @@ class TestWebRules(FrappeAPITestCase):
 	def test_turkish_select_descriptions_use_turkish_options(self):
 		with open(os.path.join(APP, "translations", "tr.csv"), encoding="utf-8", newline="") as handle:
 			rows = {(r[0], r[2] if len(r) > 2 else ""): r[1] for r in csv.reader(handle) if r}
-		for doctype in ("PLT Identity Link", "Platform Identity Deletion"):
+		for doctype in ("PLT Identity Link", "PLT Identity Deletion"):
 			for field in frappe.get_meta(doctype).fields:
 				if field.fieldtype != "Select" or not field.description:
 					continue

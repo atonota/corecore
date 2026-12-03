@@ -16,7 +16,7 @@ from helpers import DIRECTORY, EXAMPLE_ENV, admin, live_available, request, clie
 DOCKERFILE = DIRECTORY / "Dockerfile"
 PLACEHOLDER = re.compile(r"^\$\{[A-Z0-9_]+\}$")
 MAGIC_LINK_AUTHENTICATOR = "skycloak-magic-link"
-AKIS = "atonota-browser"
+BROWSER_FLOW = "atonota-browser"
 POST_BROKER = "atonota-post-broker"
 
 
@@ -26,7 +26,7 @@ class ExtensionFileTest(unittest.TestCase):
         cls.realm = read_realm()
         cls.dockerfile = DOCKERFILE.read_text(encoding="utf-8")
 
-    def test_eklenti_jarlari_sabit_surum_ve_ozetle_eklenir(self):
+    def test_extension_jars_are_pinned_by_version_and_checksum(self):
         # The sky-cloak extension is out (second review, E1 and E2). Apple jar and the cloudflight
         # magic link source archive are pinned by checksum; the Maven image is pinned by digest.
         self.assertNotIn("sky-cloak", self.dockerfile)
@@ -36,26 +36,26 @@ class ExtensionFileTest(unittest.TestCase):
         self.assertIn("FROM ${MAVEN_IMAGE} AS magiclink-build", self.dockerfile)
 
     def test_browser_flow_has_no_magic_link(self):
-        self.assertEqual(self.realm["browserFlow"], AKIS)
-        yurutmeler = [y for a in self.realm["authenticationFlows"] for y in a["authenticationExecutions"]]
-        self.assertEqual([y for y in yurutmeler if y.get("authenticator") == MAGIC_LINK_AUTHENTICATOR], [])
-        password = [y for y in yurutmeler if y.get("authenticator") == "auth-username-password-form"]
+        self.assertEqual(self.realm["browserFlow"], BROWSER_FLOW)
+        executions = [y for a in self.realm["authenticationFlows"] for y in a["authenticationExecutions"]]
+        self.assertEqual([y for y in executions if y.get("authenticator") == MAGIC_LINK_AUTHENTICATOR], [])
+        password = [y for y in executions if y.get("authenticator") == "auth-username-password-form"]
         self.assertEqual(len(password), 1, "password path stays")
-        otp = [y for y in yurutmeler if y.get("authenticator") == "auth-otp-form"]
+        otp = [y for y in executions if y.get("authenticator") == "auth-otp-form"]
         self.assertTrue(otp and all(o["requirement"] == "ALTERNATIVE" for o in otp))
 
     def test_social_providers_have_post_broker_second_factor(self):
         # O6: after a social login the second factor must be asked when the user has one.
         # O-51: the platform list is data. The rule covers every provider in the realm, not a fixed list.
-        akislar = {a["alias"]: a for a in self.realm["authenticationFlows"]}
+        flows = {a["alias"]: a for a in self.realm["authenticationFlows"]}
         self.assertTrue(self.realm["identityProviders"])
         for idp in self.realm["identityProviders"]:
             self.assertEqual(idp.get("postBrokerLoginFlowAlias"), POST_BROKER, idp["alias"])
-        self.assertIn(POST_BROKER, akislar)
-        alt = [y.get("flowAlias") for y in akislar[POST_BROKER]["authenticationExecutions"] if y.get("authenticatorFlow")]
-        yurutmeler = [y for a in [akislar[POST_BROKER]] + [akislar[x] for x in alt] for y in a["authenticationExecutions"]]
-        self.assertIn("conditional-user-configured", [y.get("authenticator") for y in yurutmeler])
-        self.assertIn("auth-otp-form", [y.get("authenticator") for y in yurutmeler])
+        self.assertIn(POST_BROKER, flows)
+        subflow_aliases = [y.get("flowAlias") for y in flows[POST_BROKER]["authenticationExecutions"] if y.get("authenticatorFlow")]
+        executions = [y for a in [flows[POST_BROKER]] + [flows[x] for x in subflow_aliases] for y in a["authenticationExecutions"]]
+        self.assertIn("conditional-user-configured", [y.get("authenticator") for y in executions])
+        self.assertIn("auth-otp-form", [y.get("authenticator") for y in executions])
 
     def test_current_platforms_stay_in_the_realm(self):
         # Review 1, minor finding 4: the rule above covers every provider, so a deleted provider would
@@ -68,11 +68,11 @@ class ExtensionFileTest(unittest.TestCase):
         self.assertEqual(len(apple), 1)
         self.assertEqual(apple[0]["providerId"], "apple")
         self.assertFalse(apple[0]["enabled"])
-        for anahtar in ("clientId", "clientSecret", "teamId", "keyId"):
-            self.assertRegex(apple[0]["config"][anahtar], PLACEHOLDER, anahtar)
-        env_anahtarlari = set(re.findall(r"^([A-Z0-9_]+)=", EXAMPLE_ENV.read_text(encoding="utf-8"), re.M))
-        for anahtar in ("clientId", "clientSecret", "teamId", "keyId"):
-            self.assertIn(apple[0]["config"][anahtar][2:-1], env_anahtarlari)
+        for config_key in ("clientId", "clientSecret", "teamId", "keyId"):
+            self.assertRegex(apple[0]["config"][config_key], PLACEHOLDER, config_key)
+        env_keys = set(re.findall(r"^([A-Z0-9_]+)=", EXAMPLE_ENV.read_text(encoding="utf-8"), re.M))
+        for config_key in ("clientId", "clientSecret", "teamId", "keyId"):
+            self.assertIn(apple[0]["config"][config_key][2:-1], env_keys)
 
 
 def _cookie_opener() -> urllib.request.OpenerDirector:
@@ -82,8 +82,8 @@ def _cookie_opener() -> urllib.request.OpenerDirector:
 
     # Keycloak çerezleri Secure bayrağıyla verir. Tarayıcılar *.localhost adresini güvenli sayar ve
     # çerezi http üzerinden de gönderir. Python'un kavanozu aynı davranışı bu ayarla verir.
-    kavanoz = CookieJar(DefaultCookiePolicy(secure_protocols=("https", "wss", "http")))
-    return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(kavanoz), NoRedirect())
+    cookie_jar = CookieJar(DefaultCookiePolicy(secure_protocols=("https", "wss", "http")))
+    return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookie_jar), NoRedirect())
 
 
 def _open(opener, address, request_body=None):
@@ -108,10 +108,10 @@ def _follow_keycloak_redirect(opener, address: str, kc: str):
 
 
 def _form_action(html: str) -> str:
-    eslesme = re.search(r'action="([^"]*login-actions/authenticate[^"]*)"', html)
-    if not eslesme:
+    form_match = re.search(r'action="([^"]*login-actions/authenticate[^"]*)"', html)
+    if not form_match:
         raise AssertionError("giriş formu bulunamadı")
-    return eslesme.group(1).replace("&amp;", "&")
+    return form_match.group(1).replace("&amp;", "&")
 
 
 @unittest.skipUnless(live_available(), "KC_PUBLIC_URL yok, canlı Keycloak testi atlandı")
@@ -122,28 +122,28 @@ class LiveExtensionTest(unittest.TestCase):
         cls.admin_token = admin_token()
 
     def test_extensions_loaded_on_server(self):
-        bilgi = request("GET", f"{self.kc}/admin/serverinfo", token=self.admin_token).json()
-        saglayicilar = bilgi["providers"]
-        self.assertIn("apple", saglayicilar["social"]["providers"])
+        server_info = request("GET", f"{self.kc}/admin/serverinfo", token=self.admin_token).json()
+        provider_map = server_info["providers"]
+        self.assertIn("apple", provider_map["social"]["providers"])
         # Passkey özelliği sunucuda açık olmalı. Yoksa realm'deki passkey ayarı etkisizdir.
-        ozellikler = {o["name"]: o for o in bilgi.get("features", [])}
-        self.assertIn("PASSKEYS", ozellikler, sorted(ozellikler))
-        self.assertTrue(ozellikler["PASSKEYS"]["enabled"])
+        features = {o["name"]: o for o in server_info.get("features", [])}
+        self.assertIn("PASSKEYS", features, sorted(features))
+        self.assertTrue(features["PASSKEYS"]["enabled"])
 
     def test_browser_flow_has_passkey_condition_and_otp(self):
-        yurutmeler = admin(f"/authentication/flows/{AKIS}/executions", self.admin_token).json()
-        saglayicilar = {y.get("providerId"): y for y in yurutmeler}
+        executions = admin(f"/authentication/flows/{BROWSER_FLOW}/executions", self.admin_token).json()
+        provider_map = {y.get("providerId"): y for y in executions}
         # The flow has several steps of the same kind. Each TOTP step is optional among the second factors.
         # A strong key step is REQUIRED only in the open enrollment branch (tests/test_admin_strong_key.py).
-        self.assertTrue(all(y["requirement"] == "ALTERNATIVE" for y in yurutmeler if y.get("providerId") == "auth-otp-form"))
-        self.assertTrue(all(y["requirement"] == "REQUIRED" for y in yurutmeler if y.get("providerId") == "conditional-credential"))
-        self.assertIn("ALTERNATIVE", {y["requirement"] for y in yurutmeler if y.get("providerId") == "webauthn-authenticator"})
-        self.assertNotIn(MAGIC_LINK_AUTHENTICATOR, saglayicilar)
-        self.assertEqual(saglayicilar["auth-username-password-form"]["requirement"], "REQUIRED")
+        self.assertTrue(all(y["requirement"] == "ALTERNATIVE" for y in executions if y.get("providerId") == "auth-otp-form"))
+        self.assertTrue(all(y["requirement"] == "REQUIRED" for y in executions if y.get("providerId") == "conditional-credential"))
+        self.assertIn("ALTERNATIVE", {y["requirement"] for y in executions if y.get("providerId") == "webauthn-authenticator"})
+        self.assertNotIn(MAGIC_LINK_AUTHENTICATOR, provider_map)
+        self.assertEqual(provider_map["auth-username-password-form"]["requirement"], "REQUIRED")
 
     def test_browser_flow_bound_and_apple_disabled(self):
         realm = admin("", self.admin_token).json()
-        self.assertEqual(realm["browserFlow"], AKIS)
+        self.assertEqual(realm["browserFlow"], BROWSER_FLOW)
         apple = admin("/identity-provider/instances/apple", self.admin_token).json()
         self.assertFalse(apple["enabled"])
         self.assertTrue(apple["hideOnLogin"])
@@ -153,8 +153,8 @@ class LiveExtensionTest(unittest.TestCase):
 
     def test_magic_link_endpoints_are_gone(self):
         # Acceptance for removing the extension: its realm resource no longer exists.
-        saglik = request("GET", f"{self.kc}/realms/platform/skycloak-magic-link/health")
-        self.assertEqual(saglik.status, 404)
+        health = request("GET", f"{self.kc}/realms/platform/skycloak-magic-link/health")
+        self.assertEqual(health.status, 404)
         response = client_token("identity-sync", get_environment_value("ATONOTA_IDENTITY_SYNC_SECRET"), "admin-api kc-admin-api")
         self.assertEqual(response.status, 200)
         production = request(
@@ -164,8 +164,8 @@ class LiveExtensionTest(unittest.TestCase):
             token=response.json()["access_token"],
         )
         self.assertEqual(production.status, 404)
-        bilgi = request("GET", f"{self.kc}/admin/serverinfo", token=self.admin_token).json()["providers"]
-        self.assertNotIn(MAGIC_LINK_AUTHENTICATOR, bilgi["authenticator"]["providers"])
+        server_info = request("GET", f"{self.kc}/admin/serverinfo", token=self.admin_token).json()["providers"]
+        self.assertNotIn(MAGIC_LINK_AUTHENTICATOR, server_info["authenticator"]["providers"])
 
     def test_post_broker_flow_is_bound_to_social_providers(self):
         # O-51: every provider on the server, whatever the list holds.
@@ -173,10 +173,10 @@ class LiveExtensionTest(unittest.TestCase):
         self.assertTrue(providers)
         for idp in providers:
             self.assertEqual(idp.get("postBrokerLoginFlowAlias"), POST_BROKER, idp["alias"])
-        yurutmeler = admin(f"/authentication/flows/{POST_BROKER}/executions", self.admin_token).json()
-        saglayicilar = {y.get("providerId"): y for y in yurutmeler}
-        self.assertIn("conditional-user-configured", saglayicilar)
-        self.assertEqual(saglayicilar["auth-otp-form"]["requirement"], "ALTERNATIVE")
+        executions = admin(f"/authentication/flows/{POST_BROKER}/executions", self.admin_token).json()
+        provider_map = {y.get("providerId"): y for y in executions}
+        self.assertIn("conditional-user-configured", provider_map)
+        self.assertEqual(provider_map["auth-otp-form"]["requirement"], "ALTERNATIVE")
 
 
 if __name__ == "__main__":

@@ -22,8 +22,8 @@ Two kinds of tests use this file:
 
 Contract chosen by QA for the reseller tests (AJA-833 may change it with the PO):
 
-- "Reseller Customer Link" has the fields `reseller_tenant` and `customer_tenant`.
-- "Reseller Customer Request" has the fields `reseller_tenant`, `customer_name` and `contact_email`.
+- "PLT Reseller Customer Link" has the fields `reseller_tenant` and `customer_tenant`.
+- "PLT Reseller Customer Request" has the fields `reseller_tenant`, `customer_name` and `contact_email`.
 - A tenant is its own Frappe site. The reseller tenant of a request is the site that serves it.
 - `list_customers` (GET) returns a list. Each row has `customer_tenant`.
 - `customer_status` (GET, `customer_tenant`) returns `customer_tenant` and `status`.
@@ -70,8 +70,8 @@ PLATFORM_OPERATOR = "Platform Operator"
 # No panel role and no panel profile may hold these roles.
 PROTECTED_ROLES = ("System Manager", "Administrator")
 
-LINK_DOCTYPE = "Reseller Customer Link"
-REQUEST_DOCTYPE = "Reseller Customer Request"
+LINK_DOCTYPE = "PLT Reseller Customer Link"
+REQUEST_DOCTYPE = "PLT Reseller Customer Request"
 RESELLER_API = "platform_core.api.reseller."
 ACCESS_API = "platform_core.api.access."
 METHOD = "/api/method/"

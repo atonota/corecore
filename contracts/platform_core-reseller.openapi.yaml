@@ -9,10 +9,10 @@ info:
     A reseller sells the platform to customers. A tenant is its own Frappe site.
     The reseller tenant of a call is always the site that serves it. The request body cannot change it.
 
-    A “Reseller Customer Link” record links one reseller tenant to one customer tenant.
+    A “PLT Reseller Customer Link” record links one reseller tenant to one customer tenant.
     A reseller sees only its linked customers. One customer tenant belongs to one reseller only.
     Only the “Platform Operator” role opens, changes and closes a link. It uses Frappe's built-in
-    endpoint: `/api/v2/document/Reseller Customer Link`. A reseller role gets 403 there.
+    endpoint: `/api/v2/document/PLT Reseller Customer Link`. A reseller role gets 403 there.
 
     A reseller never reads the business data of a customer tenant. For example a leave record
     request is refused. The endpoints return the link fields only.
@@ -133,7 +133,7 @@ paths:
       operationId: requestResellerCustomer
       summary: Opens a request for a new customer tenant.
       description: |
-        The endpoint opens a “Reseller Customer Request” record with the status `Pending`.
+        The endpoint opens a “PLT Reseller Customer Request” record with the status `Pending`.
         The request belongs to the serving site. A `reseller_tenant` value in the body is ignored.
         The request does not create a site. A Platform Operator approves it later.
 
@@ -208,7 +208,7 @@ paths:
                 request:
                   type: string
                   maxLength: 140
-                  description: Name of the “Reseller Customer Request” record.
+                  description: Name of the “PLT Reseller Customer Request” record.
       responses:
         "200":
           description: The request was approved.
@@ -281,7 +281,7 @@ components:
       properties:
         name:
           type: string
-          description: Name of the “Reseller Customer Request” record.
+          description: Name of the “PLT Reseller Customer Request” record.
         status:
           type: string
           enum: [Pending, Approved]

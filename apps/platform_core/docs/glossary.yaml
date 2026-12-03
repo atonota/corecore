@@ -135,3 +135,15 @@
   code: plt_tour_progress
   doctype: PLT Tour Progress
   definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.
+- term_tr: Kimlik silme kaydı
+  code: plt_identity_deletion
+  doctype: PLT Identity Deletion
+  definition_tr: Bu kayıt silinen bir kimliğin özetini saklar. Aynı kimlik yeniden bağlanamaz.
+- term_tr: Bayi müşteri bağı
+  code: plt_reseller_customer_link
+  doctype: PLT Reseller Customer Link
+  definition_tr: Bu kayıt bir bayiyi müşteri sitesine bağlar.
+- term_tr: Bayi müşteri isteği
+  code: plt_reseller_customer_request
+  doctype: PLT Reseller Customer Request
+  definition_tr: Bu kayıt bir bayinin yeni müşteri sitesi isteğini saklar.

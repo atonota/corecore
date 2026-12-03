@@ -218,13 +218,13 @@ class RealmFileTest(unittest.TestCase):
     def test_identity_sync_has_least_privilege(self):
         # Contract 26a274c: identity-sync writes users (invites) and organizations (membership).
         # Minimum set verified in Keycloak 26.8.2 (docs/kararlar/0003-keycloak-eklentileri.md).
-        beklenen = {"view-users", "query-users", "manage-users", "view-organizations", "manage-organizations", "view-identity-providers"}
+        expected_roles = {"view-users", "query-users", "manage-users", "view-organizations", "manage-organizations", "view-identity-providers"}
         mappers = self.realm["clientScopeMappings"]["realm-management"]
-        self.assertEqual(set(mappers[0]["roles"]), beklenen)
+        self.assertEqual(set(mappers[0]["roles"]), expected_roles)
         account = [u for u in self.realm["users"] if u.get("serviceAccountClientId") == "identity-sync"][0]
-        self.assertEqual(set(account["clientRoles"]["realm-management"]), beklenen)
-        for yasak in ("manage-realm", "manage-clients", "realm-admin", "impersonation", "manage-identity-providers"):
-            self.assertNotIn(yasak, mappers[0]["roles"])
+        self.assertEqual(set(account["clientRoles"]["realm-management"]), expected_roles)
+        for forbidden_role in ("manage-realm", "manage-clients", "realm-admin", "impersonation", "manage-identity-providers"):
+            self.assertNotIn(forbidden_role, mappers[0]["roles"])
 
     def test_admin_roles_require_separate_scope(self):
         mappers = self.realm["clientScopeMappings"]["realm-management"]
@@ -302,16 +302,16 @@ class ExampleUserTest(unittest.TestCase):
 
 class ExampleEnvTest(unittest.TestCase):
     def test_example_env_lists_realm_placeholders(self):
-        metin = REALM_FILE.read_text(encoding="utf-8")
-        keys = set(re.findall(r"\$\{([A-Z0-9_]+)\}", metin))
+        realm_text = REALM_FILE.read_text(encoding="utf-8")
+        keys = set(re.findall(r"\$\{([A-Z0-9_]+)\}", realm_text))
         self.assertTrue(keys)
         example = EXAMPLE_ENV.read_text(encoding="utf-8")
-        env_anahtarlari = set(re.findall(r"^([A-Z0-9_]+)=", example, re.M))
+        env_keys = set(re.findall(r"^([A-Z0-9_]+)=", example, re.M))
         # Betiğin PANE_PORT'tan türettiği anahtarlar örnek dosyada "# Türetilen:" satırında yazılıdır.
         for line in example.splitlines():
             if line.startswith("# Türetilen:"):
-                env_anahtarlari |= set(line.split(":", 1)[1].split())
-        self.assertTrue(keys <= env_anahtarlari, keys - env_anahtarlari)
+                env_keys |= set(line.split(":", 1)[1].split())
+        self.assertTrue(keys <= env_keys, keys - env_keys)
 
 
 if __name__ == "__main__":
