@@ -339,6 +339,8 @@ class ForwardedFor(unittest.TestCase):
             self.assertNotRegex(code_text(path), r"(?i)header_up\s+[+-]?X-Forwarded-", path.name)
 
     def test_the_address_comes_from_the_server_and_has_no_default(self):
+        # The proxy program itself accepts an empty list. ":?" makes the container tool stop on
+        # an unset and on an empty value, and settings.py refuses an empty answer before that.
         for path in (LOOPBACK_EDGE, NETWORK_EDGE):
             self.assertRegex(path.read_text(encoding="utf-8"),
                              r"ATONOTA_EDGE_TRUSTED_PROXIES: \$\{ATONOTA_EDGE_TRUSTED_PROXIES:\?", path.name)
@@ -569,7 +571,7 @@ class HostProxyFile(ProxyProgram):
         self.assertNotEqual(self.problems(forged), [])
 
     def test_a_broken_file_is_refused(self):
-        self.assertIn("the file is not valid", self.problems(self.text.rstrip().rstrip("}")))
+        self.assertIn("the file is not valid", self.problems(self.text.replace("reverse_proxy", "reverse_proxi", 1)))
 
 
 class SocketLink(ProxyProgram):
@@ -848,11 +850,6 @@ class EdgeFilesAreValid(ProxyProgram):
 
     def test_broken_edge_file_fails(self):
         self.assertNotEqual(self.validate(self.text.replace("auto_https off", "auto_https of")).returncode, 0)
-
-    def test_an_empty_trust_list_is_not_valid(self):
-        # Line 8: without an address the edge would start with a list that means nothing.
-        self.environment["ATONOTA_EDGE_TRUSTED_PROXIES"] = ""
-        self.assertNotEqual(self.validate(self.text).returncode, 0)
 
 
 # The ports of the three programs of TwoProxies. The edge port is the one of alpha.

@@ -115,44 +115,85 @@ Biçimi ortam dosyasındaki `ATONOTA_EDGE_MODE` satırı seçer.
 | --- | --- | --- |
 | `public` | Kap 80 ve 443 portlarını kendisi açar. Satır yoksa değer budur | `compose/edge.yaml` |
 | `loopback` | Kap yalnız `127.0.0.1` adresinde tek bir iç port dinler | `compose/edge.loopback.yaml` |
-| `network` | İki kap ortak bir Docker ağında buluşur. Hiç port açılmaz | `compose/edge.network.yaml` |
+| `network` | İki kap yalnız bu iş için açılan bir Docker ağında buluşur. Hiç port açılmaz | `compose/edge.network.yaml` |
 
 - İç portun numarası `ATONOTA_EDGE_PORT` satırındadır.
 - Port sunucuda boş olmalıdır. Numarayı değiştirmeden önce sunucu sahibine sorun.
-- `network` biçiminde ortak ağın adı `ATONOTA_EDGE_NETWORK` satırındadır.
-- Ortak ağı sunucu sahibi açar. Ağ yoksa dağıtım hiçbir şeyi değiştirmeden durur.
+- `network` biçiminde ağın adı `ATONOTA_EDGE_NETWORK` satırındadır.
+- `network` biçiminde sunucudaki vekilin sabit adresi `ATONOTA_EDGE_PROXY_ADDRESS` satırındadır.
+- Ağı sunucu sahibi açar. Ağın iki üyesi olur. Ağ yoksa dağıtım hiçbir şeyi değiştirmeden durur.
 - Bugün yalnız `environments/alpha.env` dosyası bu satırları taşır.
+
+### Neden Unix soket dosyası değil?
+
+Plan önce iki vekilin bir Unix soket dosyasıyla konuşmasını ister.
+Ön vekilin sürümü 2.10.2 sürümüdür. Bu sürüm soketten gelen adres başlığına güvenemez.
+
+- Sürümde `trusted_proxies_unix` ayarı yoktur.
+- Soket bağlantısının adresi olmaz. Bu yüzden hiçbir adres listesi bağlantıyı eşlemez.
+- Denemede arkadaki servis hiçbir istemci adresi görmedi.
+
+Bu yüzden planın yedek yolu kullanılır: `loopback` biçimi.
+Yedek yolda sunucudaki her yerel süreç iç porta bağlanabilir.
+Bu risk yalnız alpha için kabul edildi. Kayıt planın R-17 satırındadır.
+`SocketLink` testi bu nedeni kayda geçirir. Sürüm ayarı öğrenirse test düşer.
+
+### Ön vekil kabı
 
 İki iç biçimde ön vekil `compose/Caddyfile.inner` dosyasını kullanır.
 
 - Ön vekil adları düz HTTP ile ve yalnız iç portta karşılar.
 - Ön vekil yalnız ortamın adlarını karşılar. Başka adla gelen istek 421 alır.
-- Ön vekil `X-Forwarded-For` başlığına yalnız sunucudaki vekilden gelirse güvenir.
+- Ön vekil `X-Forwarded-For` başlığına yalnız tek bir adresten gelirse güvenir.
+- Ön vekil `X-Real-IP` ve `Forwarded` başlıklarını siler. Bu başlıklar giriş ürününe ve siteye ulaşmaz.
 
 Güvenilen adresi `remote/apply` sunucudan okur.
 
 - `loopback` biçiminde adres, ön vekil ağının geçit adresidir. Sunucunun kendisi bu adresten bağlanır.
-- `network` biçiminde adres, ortak ağın alt ağıdır. Bu ağa yalnız iki vekil bağlanmalıdır.
-- Liste boş ya da genişse dağıtım durur. Örneğin `0.0.0.0/0` reddedilir.
+- `network` biçiminde adres, sunucudaki vekilin sabit adresidir. Adres ağın içinde olmalıdır.
+- Yanıt boşsa, bir aralıksa ya da iki adres taşıyorsa dağıtım durur. Örneğin `0.0.0.0/0` reddedilir.
 
-Sunucudaki vekil için ek dosyanın şablonu `compose/host-proxy.caddy.template` dosyasıdır.
+### Giriş ürünü
 
-1. `remote/apply` dolu dosyayı `/srv/atonota/edge/host-proxy/<ortam>.caddy` yoluna yazar.
-2. Dosya yalnız ortamın adlarını taşır. Her ad isteği yalnız iç porta iletir.
-3. Sunucu sahibi dosyayı sunucudaki vekilin ayarına ekler.
-4. Sunucu sahibi önce `caddy validate` komutunu koşar.
-5. Denetim geçerse sunucu sahibi `caddy reload` komutunu koşar. Vekili yeniden başlatmaz.
+Giriş ürünü vekil başlıklarına yalnız ortamın ön vekil ağından gelirse güvenir.
+Ayarın adı `KC_PROXY_TRUSTED_ADDRESSES` adıdır. Giriş ürününün 26.8.2 sürümü bu ayarı destekler.
 
-Dağıtım sunucudaki vekile dokunmaz.
-Sunucudaki vekil istemcinin gönderdiği `X-Forwarded-For` başlığına güvenmemelidir.
+- Ön vekil kabının sabit adresi yoktur. Adresi kap açılırken Docker verir.
+- Bu yüzden değer ön vekil ağının alt ağıdır. Bu ağın iki üyesi vardır: giriş ürünü ve ön vekil.
+- `remote/apply` alt ağı sunucudan okur ve `release.env` dosyasına yazar.
+- Alt ağ genişse dağıtım sürüm başlamadan durur.
+
+### Sunucudaki vekil için ek dosya
+
+Ek dosyanın şablonu `host/edge-proxy.caddy.template` dosyasıdır.
+Dosya yalnız ortamın adlarını taşır. Her ad isteği yalnız iç bağlantıya iletir.
+Her blok `X-Forwarded-For` başlığını kendisi yazar. Böylece istemcinin yazdığı değer geçmez.
+
+Dağıtım sunucudaki vekile dokunmaz ve bu dosyayı sunucuya yazmaz.
+Dosyayı sunucuya yalnız sunucu sahibi koyar.
+
+1. Dosyayı şu komutla üretin: `python3 deploy/release.py host-proxy alpha`.
+2. Dosyayı sunucudaki vekilin ayarına elle ekleyin. Dosyanın sahibi root olur.
+3. Sunucudaki dosyanın özetini komutun çıktısının özetiyle karşılaştırın.
+4. Önce `caddy validate` komutunu koşun.
+5. Denetim geçerse vekili yeniden yükleyin. Vekili yeniden başlatmayın.
+
+Bir test dosyayı `caddy adapt` çıktısından okur ve izin listesiyle denetler.
+Test beşinci bir adı, genel ayar bloğunu, `import` satırını, `tls` satırını ve başka hedefi reddeder.
+
+### Biçim değişikliği
 
 Ön vekil bütün sunucu için tek projedir.
 Çalışan ön vekilin biçimi yeni sürümün biçiminden farklıysa `remote/apply` durur.
 Bu durumda kararı bir kişi verir.
+`loopback` biçiminde aynı sunucuda tek ortam çalışır.
+
+### Testler
 
 Testler `tests/test_edge_behind_host_proxy.py` dosyasındadır.
-Bir test ek dosyayı ve ön vekil dosyalarını `caddy validate` ile denetler.
-Bu test `caddy` programını ya da kap aracını ister. CI'da biri yoksa test düşer.
+`TwoProxies` sınıfı iki vekili ve arkadaki servisi açar. Sınıf sahte adres başlığı yollar.
+Arkadaki servis sahte adresi görürse test düşer.
+Bu testler `caddy` ve `wget` programlarını ya da kap aracını ister. CI'da biri yoksa test düşer.
 
 ## Klasörler
 

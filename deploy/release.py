@@ -8,6 +8,7 @@ Design: docs/dagitim/ortamlar.md. Python 3.9+, standard library only.
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import re
 import shutil
@@ -51,13 +52,18 @@ ENV_KEYS = {
 #                                               Docker network ATONOTA_EDGE_NETWORK, no port opens
 #   ATONOTA_EDGE_PORT               inner port of the edge in the modes "loopback" and "network"
 #   ATONOTA_EDGE_NETWORK            name of the shared network in the mode "network"
+#   ATONOTA_EDGE_PROXY_ADDRESS      fixed address of the other proxy on that network; the edge
+#                                   believes a forwarded address from this one address only
 OPTIONAL_ENV_KEYS = {
     "ATONOTA_TENANTLESS": "0",
     "ATONOTA_REGISTRATION_ALLOWED": "true",
     "ATONOTA_EDGE_MODE": "public",
     "ATONOTA_EDGE_PORT": "",
     "ATONOTA_EDGE_NETWORK": "",
+    "ATONOTA_EDGE_PROXY_ADDRESS": "",
 }
+# The file for the proxy of the server. It is not part of a release (host_proxy_text).
+HOST_PROXY_TEMPLATE = DEPLOY / "host" / "edge-proxy.caddy.template"
 EDGE_MODES = ("public", "loopback", "network")
 EDGE_PORT = re.compile(r"[1-9][0-9]{3,4}")
 EDGE_NETWORK = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}")
@@ -134,21 +140,54 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
 
 def check_edge_settings(name, settings):
     """The edge mode and the settings that belong to it (AJA-6832)."""
-    mode, port, network = (settings[f"ATONOTA_EDGE_{part}"] for part in ("MODE", "PORT", "NETWORK"))
+    mode, port, network, proxy_address = (
+        settings[f"ATONOTA_EDGE_{part}"] for part in ("MODE", "PORT", "NETWORK", "PROXY_ADDRESS"))
     if mode not in EDGE_MODES:
         raise ReleaseError(f"{name}.env: ATONOTA_EDGE_MODE must be one of {', '.join(EDGE_MODES)}")
     if mode == "public":
-        if port or network:
-            raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT and ATONOTA_EDGE_NETWORK belong to the modes "
-                               "loopback and network; ATONOTA_EDGE_MODE is public")
+        if port or network or proxy_address:
+            raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT, ATONOTA_EDGE_NETWORK and ATONOTA_EDGE_PROXY_ADDRESS "
+                               "belong to the modes loopback and network; ATONOTA_EDGE_MODE is public")
         return
     # Ports below 1024 belong to the system. 80 and 443 are the ports this mode leaves alone.
     if not EDGE_PORT.fullmatch(port) or not 1024 <= int(port) <= 65535:
         raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT must be a port number from 1024 to 65535")
     if mode == "network" and not EDGE_NETWORK.fullmatch(network):
         raise ReleaseError(f"{name}.env: ATONOTA_EDGE_NETWORK must name the shared Docker network")
-    if mode == "loopback" and network:
-        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_NETWORK belongs to the mode network")
+    if mode == "loopback" and (network or proxy_address):
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_NETWORK and ATONOTA_EDGE_PROXY_ADDRESS belong to the mode network")
+    if mode == "network":
+        try:
+            fixed = ipaddress.ip_address(proxy_address)
+        except ValueError:
+            fixed = None
+        if fixed is None or fixed.is_unspecified or fixed.is_loopback:
+            raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PROXY_ADDRESS must be the one fixed address of the "
+                               "server proxy on the shared network")
+
+
+def host_proxy_text(name, folder=None):
+    """The site blocks for the proxy of the server of one environment (AJA-6832).
+
+    Only an environment whose edge stands behind another proxy has such a file. The names and
+    the inner target come from the settings, so the file never writes them out in the repository."""
+    settings = (load_environments(folder) if folder else load_environments())[name]
+    mode = settings["ATONOTA_EDGE_MODE"]
+    if mode == "public":
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_MODE is public; the edge holds the ports itself")
+    inner = {"loopback": "127.0.0.1", "network": "atonota-edge"}[mode]
+    filled = {
+        "__ENV__": name,
+        "__BASE_HOST__": settings["ATONOTA_BASE_HOST"],
+        "__TENANT_SITES__": ", ".join(settings["ATONOTA_TENANT_SITES"].split()),
+        "__ID_HOST__": settings["ATONOTA_ID_HOST"],
+        "__ID_API_HOST__": settings["ATONOTA_ID_API_HOST"],
+        "__EDGE_UPSTREAM__": f"{inner}:{settings['ATONOTA_EDGE_PORT']}",
+    }
+    text = HOST_PROXY_TEMPLATE.read_text(encoding="utf-8")
+    for mark, written in filled.items():
+        text = text.replace(mark, written)
+    return text
 
 
 def environment_text(settings, quoted=True):
@@ -273,7 +312,6 @@ DEPLOY_PATTERNS = (
     "compose/edge.loopback.yaml",
     "compose/edge.network.yaml",
     "compose/Caddyfile.inner",
-    "compose/host-proxy.caddy.template",
     "compose/site.caddy.template",
     "compose/site.tenantless.caddy.template",
     "environments/*.env",
@@ -293,7 +331,6 @@ NEEDED = (
     "compose/edge.loopback.yaml",
     "compose/edge.network.yaml",
     "compose/Caddyfile.inner",
-    "compose/host-proxy.caddy.template",
     "compose/site.caddy.template",
     "compose/site.tenantless.caddy.template",
     "remote/apply",
@@ -434,6 +471,8 @@ def main(argv=None):
     pack.add_argument("--from", dest="source", default=str(DEPLOY))
     pack.add_argument("--commit", required=True)
     pack.add_argument("release_folder")
+    host_proxy = commands.add_parser("host-proxy", help="print the site blocks for the proxy of the server")
+    host_proxy.add_argument("env", choices=ORDER)
     check_files = commands.add_parser("check-deploy", help="refuse changed or missing deploy files")
     check_files.add_argument("release_folder")
     arguments = parser.parse_args(argv)
@@ -458,6 +497,8 @@ def main(argv=None):
             check_promotion(
                 read_json(arguments.manifest), arguments.target, read_json(arguments.source_record)
             )
+        elif arguments.command == "host-proxy":
+            sys.stdout.write(host_proxy_text(arguments.env))
         elif arguments.command == "same-release":
             check_same_release(read_json(arguments.archived), read_json(arguments.server))
         elif arguments.command == "field":

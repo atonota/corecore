@@ -15,7 +15,7 @@ Usage:
   settings.py site-upstream <env> --etc <folder> [--sites "<site> ..."]   prints the Press host name
   settings.py check-sites <lists folder> <probe json> --env <env> [--first-install 0|1] <site>...
   settings.py site-fixed <lists folder> --env <env>   prints the fixed site values as JSON for site-probe.py
-  settings.py edge-trust loopback|network <address>...   prints the addresses the edge may trust
+  settings.py edge-trust loopback|network|subnet <address>...   prints the address a proxy may trust
 """
 
 import argparse
@@ -162,36 +162,56 @@ def site_upstream(etc, env, sites=()):
 
 
 def edge_trust(mode, words):
-    """Addresses whose X-Forwarded-For the edge believes, for an edge behind the proxy of the server.
+    """The one source whose forwarded address is believed, for an edge behind the proxy of the server.
 
-    The words come from "docker network inspect" on the server (remote/apply). The list must stay
-    narrow, so every form but the expected one is refused:
+    The words come from the environment file and from "docker network inspect" on the server
+    (remote/apply). The answer must stay narrow, so every form but the expected one is refused:
       loopback  the proxy of the server reaches the published port from the server itself. The edge
-                sees the gateway address of its own networks. Only single addresses pass.
-      network   the proxy of the server is a container on the shared network. Its address may
-                change at a restart, so the subnet of that one network passes. A wide subnet does
-                not: at most 65536 addresses (IPv4 /16) or one IPv6 /64.
+                sees the gateway address of its network. Exactly one single address passes.
+      network   the proxy of the server is a container with a fixed address on a network of its
+                own. The first word is that address (ATONOTA_EDGE_PROXY_ADDRESS), the others are
+                the subnets of the network. The address passes when it lies in one of them.
+      subnet    for the identity service: the subnet of the edge network of the environment, whose
+                only other member is the edge. The edge has no fixed address there. A wide subnet
+                does not pass: at most 65536 addresses (IPv4 /16) or one IPv6 /64.
     """
-    if mode not in ("loopback", "network"):
-        raise SettingsError(f"the edge mode {mode} trusts no address")
-    trusted = []
-    for word in " ".join(words).split():
+    def single(word):
         try:
-            if mode == "loopback":
-                address = ipaddress.ip_address(word)
-                refused = address.is_unspecified or address.is_loopback or address.is_multicast
-            else:
-                address = ipaddress.ip_network(word, strict=True)
-                refused = "/" not in word or address.prefixlen < (16 if address.version == 4 else 64)
+            address = ipaddress.ip_address(word)
         except ValueError:
-            refused = True
-        if refused:
-            raise SettingsError(f"the edge cannot trust {word!r} in the mode {mode}")
-        if str(address) not in trusted:
-            trusted.append(str(address))
-    if not trusted:
-        raise SettingsError(f"no address of the server proxy was found for the edge mode {mode}")
-    return " ".join(trusted)
+            address = None
+        if address is None or address.is_unspecified or address.is_loopback or address.is_multicast:
+            raise SettingsError(f"{word!r} is not a single address a proxy can have")
+        return address
+
+    def small(word):
+        try:
+            network = ipaddress.ip_network(word, strict=True)
+        except ValueError:
+            network = None
+        if network is None or "/" not in word or network.prefixlen < (16 if network.version == 4 else 64):
+            raise SettingsError(f"{word!r} is not a small subnet")
+        return network
+
+    words = " ".join(words).split()
+    if mode == "loopback":
+        gateways = sorted({str(single(word)) for word in words})
+        if len(gateways) != 1:
+            raise SettingsError(f"the edge needs exactly one gateway address to trust, found {len(gateways)}")
+        return gateways[0]
+    if mode == "network":
+        if len(words) < 2:
+            raise SettingsError("the edge needs the address of the server proxy and the subnet of the shared network")
+        address, subnets = single(words[0]), [small(word) for word in words[1:]]
+        if not any(address in subnet for subnet in subnets):
+            raise SettingsError(f"{address} is not an address of the shared network")
+        return str(address)
+    if mode == "subnet":
+        subnets = list(dict.fromkeys(str(small(word)) for word in words))
+        if not subnets:
+            raise SettingsError("the edge network has no subnet")
+        return ",".join(subnets)
+    raise SettingsError(f"the edge mode {mode} trusts no address")
 
 
 def sync_target_problem(present, allowed):
@@ -318,7 +338,7 @@ def main(argv=None):
     fixed.add_argument("lists")
     fixed.add_argument("--env", choices=ENVIRONMENTS, required=True)
     trust = commands.add_parser("edge-trust", help="print the addresses the edge may trust")
-    trust.add_argument("mode", choices=("loopback", "network"))
+    trust.add_argument("mode", choices=("loopback", "network", "subnet"))
     trust.add_argument("words", nargs="*")
     host = commands.add_parser("host-env", help="read generated host values without shell evaluation")
     host.add_argument("path")

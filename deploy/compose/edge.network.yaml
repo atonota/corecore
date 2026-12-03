@@ -2,8 +2,9 @@
 # The proxy of the server is a container. It and this edge join one Docker network that already
 # exists (ATONOTA_EDGE_NETWORK). The other proxy reaches the edge there as
 # "atonota-edge:<ATONOTA_EDGE_PORT>". No port of the server is published at all.
-# Only that proxy and this edge may join the shared network: the edge believes the
-# X-Forwarded-For of every address of it.
+# The network is made for this link only and has these two members. The other proxy has a fixed
+# address there (ATONOTA_EDGE_PROXY_ADDRESS); the edge believes the X-Forwarded-For of that one
+# address. The other proxy does not join the edge network of an environment.
 #
 # remote/apply copies this file as edge.yaml and Caddyfile.inner as Caddyfile, and writes mode.env
 # beside it with the three values below.
@@ -18,8 +19,8 @@ services:
       - caddy-config:/config
     environment:
       ATONOTA_EDGE_PORT: ${ATONOTA_EDGE_PORT:?mode.env is missing}
-      # Addresses whose X-Forwarded-For the edge believes: the subnet of the shared network.
-      # remote/apply reads it from the server.
+      # The one address whose X-Forwarded-For the edge believes: the fixed address of the proxy
+      # of the server. remote/apply checks that it lies in the shared network.
       ATONOTA_EDGE_TRUSTED_PROXIES: ${ATONOTA_EDGE_TRUSTED_PROXIES:?mode.env is missing}
     networks:
       host-proxy:

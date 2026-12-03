@@ -20,8 +20,10 @@ services:
       - caddy-config:/config
     environment:
       ATONOTA_EDGE_PORT: ${ATONOTA_EDGE_PORT:?mode.env is missing}
-      # Addresses whose X-Forwarded-For the edge believes: the gateway of each edge network, which
-      # is the address the server itself has there. remote/apply reads them from the server.
+      # The one address whose X-Forwarded-For the edge believes: the gateway of the edge network,
+      # which is the address the server itself has there. remote/apply reads it from the server.
+      # Every program of the server reaches the port from that address, not only the proxy
+      # (accepted for alpha, plan AJA-6688 risk R-17).
       ATONOTA_EDGE_TRUSTED_PROXIES: ${ATONOTA_EDGE_TRUSTED_PROXIES:?mode.env is missing}
 volumes:
   caddy-config:

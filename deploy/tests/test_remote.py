@@ -62,7 +62,7 @@ def commit(number):
 def public_edge(text):
     """An environment file with the edge settings of every environment but alpha (AJA-6832)."""
     text = re.sub(r"(?m)^ATONOTA_EDGE_MODE=.*$", "ATONOTA_EDGE_MODE=public", text)
-    return re.sub(r"(?m)^(ATONOTA_EDGE_(?:PORT|NETWORK))=.*$", r"\1=", text)
+    return re.sub(r"(?m)^(ATONOTA_EDGE_(?:PORT|NETWORK|PROXY_ADDRESS))=.*$", r"\1=", text)
 
 
 @unittest.skipUnless(gnu_tools(), "needs GNU coreutils (Linux)")

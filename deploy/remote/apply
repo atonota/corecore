@@ -26,9 +26,10 @@
 # Edge behind the proxy of the server (ATONOTA_EDGE_MODE=loopback or network in the environment
 # file, AJA-6832): another proxy of the server holds ports 80 and 443 and the certificates. The
 # edge then runs from edge.loopback.yaml or edge.network.yaml with Caddyfile.inner, serves the
-# names over plain HTTP on one inner port and publishes no outside port. The script also writes
-# the site block for that other proxy to edge/host-proxy/<env>.caddy; the server owner adds it
-# there. The edge is one project per server, so a release with another mode is refused.
+# names over plain HTTP on one inner port and publishes no outside port. This script never
+# touches that other proxy and writes no file for it: the server owner places its site blocks by
+# hand (release.py host-proxy). The edge is one project per server, so a release with another
+# mode is refused.
 #
 # The same release again: while it is pending in phase preparing or pulling, the old release
 # still runs untouched and the release starts again. From phase stopping on, the old release is
@@ -123,23 +124,29 @@ network) edge_file=edge.network.yaml edge_config=Caddyfile.inner ;;
 *) fail "unknown edge mode: $edge_mode" ;;
 esac
 
-# edge_trust <network>...: print the addresses whose X-Forwarded-For the edge believes. In the mode
-# loopback they are the gateways of the edge networks: the address the server itself has there. In
-# the mode network it is the subnet of the network shared with the proxy of the server.
-# settings.py refuses an empty or a wide answer.
+# network_field <field> <network>: print one address field of a Docker network of this server.
+network_field() {
+    docker network inspect --format "{{range .IPAM.Config}}{{.$1}} {{end}}" "$2" ||
+        fail "the Docker network $2 does not exist; the server owner creates it"
+}
+
+# edge_trust <edge network>...: print the one address whose X-Forwarded-For the edge believes. In
+# the mode loopback it is the gateway of the edge network: the address the server itself has
+# there. In the mode network it is the fixed address of the proxy of the server
+# (ATONOTA_EDGE_PROXY_ADDRESS), which must lie in the shared network. settings.py refuses an
+# empty answer, a range and a second address.
 edge_trust() {
-    local field=Gateway name answer=""
+    local name answer=""
     if [[ "$edge_mode" == network ]]; then
-        field=Subnet
-        set -- "$ATONOTA_EDGE_NETWORK"
+        answer="$ATONOTA_EDGE_PROXY_ADDRESS $(network_field Subnet "$ATONOTA_EDGE_NETWORK")" || exit 1
+    else
+        for name in "$@"; do
+            answer+=" $(network_field Gateway "$name")" || exit 1
+        done
     fi
-    for name in "$@"; do
-        answer+=" $(docker network inspect --format "{{range .IPAM.Config}}{{.$field}} {{end}}" "$name")" ||
-            fail "the Docker network $name of the edge does not exist; the server owner creates it"
-    done
     # shellcheck disable=SC2086  # the answer is a list of words
     python3 -I "$here/settings.py" edge-trust "$edge_mode" $answer ||
-        fail "the edge found no narrow address list to trust in the mode $edge_mode"
+        fail "the edge found no single address to trust in the mode $edge_mode"
 }
 
 base="$ATONOTA_ROOT/$env"
@@ -212,7 +219,7 @@ if [[ "$resume" == 0 ]]; then
     switch_link "releases/$id" "$pending"
     phase "$folder" preparing
     cp "$incoming"/{release.json,stack.yaml,stack.tenantless.yaml,edge.yaml,Caddyfile} "$folder/"
-    cp "$incoming"/{edge.loopback.yaml,edge.network.yaml,Caddyfile.inner,host-proxy.caddy.template} "$folder/"
+    cp "$incoming"/{edge.loopback.yaml,edge.network.yaml,Caddyfile.inner} "$folder/"
     cp "$incoming"/{site.caddy.template,site.tenantless.caddy.template} "$folder/"
     cp "$incoming/$env.env" "$folder/host.env"
     install -d -m 0750 "$folder/bin"
@@ -237,7 +244,16 @@ PY
     # Each environment has its own edge network, so one environment cannot reach another's services.
     network="atonota-edge-$env"
     docker network create "$network" >/dev/null 2>&1 || docker network inspect "$network" >/dev/null
-    # The running release is still untouched here: stop now when the edge would trust nothing.
+    # The identity service believes proxy headers from the edge network of this environment only.
+    # Its only other member is the edge. The running release is still untouched here.
+    if tenantless "$folder"; then
+        edge_subnet="$(network_field Subnet "$network")" || exit 1
+        # shellcheck disable=SC2086  # the answer is a list of words
+        identity_trust="$(python3 -I "$here/settings.py" edge-trust subnet $edge_subnet)" ||
+            fail "the edge network $network has no small subnet for the identity service to trust"
+        printf 'ATONOTA_KEYCLOAK_TRUSTED_PROXY=%s\n' "$identity_trust" >>"$folder/release.env"
+    fi
+    # Stop now when the edge would trust nothing.
     if [[ "$edge_mode" != public ]]; then
         edge_trust "$network" >/dev/null
     fi
@@ -363,22 +379,11 @@ if [[ "$edge_mode" != public ]]; then
     for site_file in "$edge_root"/sites/*.caddy; do
         edge_networks+=("atonota-edge-$(basename "$site_file" .caddy)")
     done
-    trusted="$(edge_trust "${edge_networks[@]}")"
+    trusted="$(edge_trust "${edge_networks[@]}")" || exit 1
     printf 'ATONOTA_EDGE_MODE=%s\nATONOTA_EDGE_PORT=%s\nATONOTA_EDGE_NETWORK=%s\nATONOTA_EDGE_TRUSTED_PROXIES=%s\n' \
         "$edge_mode" "$ATONOTA_EDGE_PORT" "${ATONOTA_EDGE_NETWORK:-}" "$trusted" >"$edge_root/mode.env.next"
     mv -T "$edge_root/mode.env.next" "$edge_root/mode.env"
     edge+=(--env-file "$edge_root/mode.env")
-    # The site block for the proxy of the server. The server owner adds it there; see the template.
-    edge_upstream="127.0.0.1:$ATONOTA_EDGE_PORT"
-    if [[ "$edge_mode" == network ]]; then
-        edge_upstream="atonota-edge:$ATONOTA_EDGE_PORT"
-    fi
-    install -d -m 0755 "$edge_root/host-proxy"
-    sed -e "s/__ENV__/$env/g" -e "s/__BASE_HOST__/$ATONOTA_BASE_HOST/g" \
-        -e "s/__ID_HOST__/$ATONOTA_ID_HOST/g" -e "s/__ID_API_HOST__/$ATONOTA_ID_API_HOST/g" \
-        -e "s/__TENANT_SITES__/${ATONOTA_TENANT_SITES// /, }/g" -e "s/__EDGE_UPSTREAM__/$edge_upstream/g" \
-        "$folder/host-proxy.caddy.template" >"$edge_root/host-proxy/$env.caddy.next"
-    mv -T "$edge_root/host-proxy/$env.caddy.next" "$edge_root/host-proxy/$env.caddy"
 fi
 edge+=(--file "$edge_root/edge.yaml" --file "$edge_root/networks.yaml")
 "${edge[@]}" up --detach --wait

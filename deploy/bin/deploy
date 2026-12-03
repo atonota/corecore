@@ -29,7 +29,7 @@ else
     files+=("$packed/compose/stack.yaml" "$packed/compose/stack.tenantless.yaml"
         "$packed/compose/edge.yaml" "$packed/compose/Caddyfile"
         "$packed/compose/edge.loopback.yaml" "$packed/compose/edge.network.yaml"
-        "$packed/compose/Caddyfile.inner" "$packed/compose/host-proxy.caddy.template"
+        "$packed/compose/Caddyfile.inner"
         "$packed/compose/site.caddy.template" "$packed/compose/site.tenantless.caddy.template"
         "$packed"/settings/*.production.env.example)
 fi

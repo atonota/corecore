@@ -6,8 +6,8 @@
 # HTTP on one inner port and never asks for a certificate: automatic HTTPS is off and no site
 # names a certificate setting.
 #
-# X-Forwarded-For and X-Forwarded-Proto count only when the request comes from a listed address.
-# remote/apply fills the list from the server (remote/settings.py, edge-trust). From any other
+# X-Forwarded-For and X-Forwarded-Proto count only when the request comes from the one listed
+# address. remote/apply fills it from the server (remote/settings.py, edge-trust). From any other
 # address the edge drops both headers and writes the address it saw. The strict form reads the
 # header from the right, so a value the client put in front is never taken.
 {
