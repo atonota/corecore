@@ -22,7 +22,9 @@ Proje sahibi şu kararları 23 Kasım 2026 Pazartesi günü verdi:
 4. Ana dal güncellenince alpha ortamı kendiliğinden güncellenir.
 5. Sonraki ortamlara geçiş Jenkins'te elle basılan düğmeyle olur. Sıra alpha, beta, rc ve prod şeklindedir.
 6. alpha, beta ve rc birer alt alan adıdır. Prod ana alan adındadır: `<BRAND_DOMAIN>`.
-7. Giriş adresi prod'da `pass.<IDENTITY_DOMAIN>` olur. Giriş ürünü Keycloak üzerinde çalışır. Ürünün görünen adı `PRODUCT_NAME` ayarından gelir. Adres kuralı AJA-6687 kararının 4. bölümünde yer alır.
+7. Giriş adresi prod'da `login.<IDENTITY_DOMAIN>` olur. Giriş ürünü Keycloak üzerinde çalışır. Ürünün görünen adı `PRODUCT_NAME` ayarından gelir. Bu adres proje kaydındaki O-78 kararıdır.
+
+Güncel giriş adresi `pass.` ile başlar. Bu kural AJA-6687 kararının 4. bölümünde yer alır.
 
 ## Bugünkü durum
 
