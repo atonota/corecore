@@ -874,6 +874,15 @@
       "evidence": "Monthly AI usage for a site manager (docstring). No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.observability.collect_rum",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "Browser measurement beacon of G-149 (docs/handoff/g149-measurement.md, contracts/platform_core-observability.openapi.yaml). No call found in the panel repository on 3 December 2026 (main 957a18b)."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"
