@@ -37,7 +37,7 @@ class TestShellPermissionHooks(IntegrationTestCase):
 					add_security_headers(response, request=request)
 				values = response.headers.getlist("Permissions-Policy")
 				self.assertEqual(len(values), 1)
-				directives = dict(item.split("=", 1) for item in values[0].split(", "))
+				directives = dict(directive.split("=", 1) for directive in values[0].split(", "))
 				self.assertEqual(directives["web-share"], "(self)")
 				for feature in ("camera", "microphone", "geolocation", "payment", "usb"):
 					self.assertEqual(directives[feature], "()", feature)
