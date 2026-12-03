@@ -16,6 +16,8 @@ Steps:
      secrets from then on. Ask for the files of the site over HTTP; none may be served.
   4. Read the files of every tenant container: sites, logs, home and temporary folders.
      A secret may be only in its own file: site_config.json of its site, closed to others.
+     Only two whole paths are left out: the code and the Python of the bench (SKIPPED_FOLDERS).
+     A folder name alone leaves nothing out; the record names each folder that was not read.
      A file that the bench account cannot read counts as a finding when the account can write
      its folder.
   5. Read the arguments and the environment of the running programs of those containers.
@@ -43,6 +45,10 @@ NAME_RULE = r"password|passwd|secret|token|hmac|credential|(^|_)key($|_)|_x_clie
 SHORTEST = 8
 # Folders of a tenant container that the trial reads; it writes nothing into them.
 SEARCHED_FOLDERS = ["/home/frappe", "/tmp", "/var/tmp", "/var/log", "/run"]
+# Whole paths the search leaves out: the application code and the Python of the bench. Both come
+# with the image. A folder with the same name anywhere else is read (QA of AJA-6575: a secret
+# under sites/<site>/public/files/assets was served to anybody while the trial said PASS).
+SKIPPED_FOLDERS = ["/home/frappe/frappe-bench/apps", "/home/frappe/frappe-bench/env"]
 BENCH_PYTHON = "/home/frappe/frappe-bench/env/bin/python"
 # Files of a site that a browser must never get.
 CLOSED_PATHS = [
@@ -58,7 +64,8 @@ task = json.load(sys.stdin)
 bench = "/home/frappe/frappe-bench"
 sites_folder = os.environ.get("ATONOTA_SITES_PATH", bench + "/sites")
 name_rule = re.compile(task["name_rule"], re.I)
-skipped_folders = {"apps", "env", "node_modules", "assets", ".git", "__pycache__"}
+# Whole paths only. A folder name alone must never keep a file from the search.
+skipped_paths = {os.path.normpath(path) for path in task.get("skipped", [])}
 homes, findings, site_secrets, short, needles = [], [], {}, [], []
 
 def forms(text):
@@ -102,14 +109,35 @@ def held_in(path):
                     found.add(name)
             tail = window[-keep:]
 
-files, unreadable, logs = 0, [], []
-for root in task["roots"]:
+def inside(path, folders):
+    return any(path == folder or path.startswith(folder.rstrip("/") + "/") for folder in folders)
+
+# The walk does not enter a link. A link to a place outside the searched folders would hide that
+# place, so its target joins the roots. The kernel folders hold no file of the site.
+files, unreadable, logs, skipped = 0, [], [], []
+roots = [os.path.realpath(root) for root in task["roots"]]
+for root in roots:
     for folder, folders, names in os.walk(root):
-        folders[:] = [name for name in folders if name not in skipped_folders]
+        left_out = [name for name in folders if os.path.normpath(os.path.join(folder, name)) in skipped_paths]
+        skipped += [os.path.normpath(os.path.join(folder, name)) for name in left_out]
+        folders[:] = [name for name in folders if name not in left_out]
+        for name in folders + names:
+            path = os.path.join(folder, name)
+            if os.path.islink(path):
+                target = os.path.realpath(path)
+                if (os.path.isdir(target) and not inside(target, roots) and not inside(target, skipped_paths)
+                        and not inside(target, ["/proc", "/sys", "/dev"])):
+                    roots.append(target)
         for name in names:
             path = os.path.join(folder, name)
             try:
-                if not stat.S_ISREG(os.lstat(path).st_mode):
+                if os.path.islink(path):
+                    # A link to a file that the walk reads at its own place is not read twice.
+                    target = os.path.realpath(path)
+                    if (inside(target, roots) or inside(target, skipped_paths)
+                            or inside(target, ["/proc", "/sys", "/dev"])):
+                        continue
+                if not stat.S_ISREG(os.stat(path).st_mode):
                     continue
                 found = held_in(path)
             except OSError:
@@ -132,9 +160,11 @@ for home in homes:
                          "where": home["path"], "mode": home["mode"]})
 
 programs = 0
-for entry in sorted(os.listdir("/proc")):
+for entry in sorted(os.listdir("/proc") if os.path.isdir("/proc") else []):
     if not entry.isdigit() or int(entry) == os.getpid():
         continue
+    # Without this line a program with a closed cmdline would carry the name of the one before it.
+    command = "unnamed program"
     for part in ("cmdline", "environ"):
         try:
             with open(f"/proc/{entry}/{part}", "rb") as stream:
@@ -150,7 +180,7 @@ for entry in sorted(os.listdir("/proc")):
                                  "name": name, "where": f"{command} (pid {entry})", "mode": ""})
 print(json.dumps({"sites": sites, "homes": homes, "findings": findings, "site_secrets": site_secrets,
                   "short": short, "files": files, "unreadable": len(unreadable), "logs": sorted(logs),
-                  "processes": programs}))
+                  "processes": programs, "skipped": sorted(skipped)}))
 """
 
 # Runs inside tenant-frontend; asks the web server of the container as a browser behind the edge would.
@@ -341,7 +371,7 @@ def run_trial(docker, project, secret_folder, sign_in=None):
     for service in tenant:
         probe = docker.python(running[service]["id"], FILE_PROBE, {
             "name_rule": NAME_RULE, "shortest": SHORTEST, "secrets": outside,
-            "roots": SEARCHED_FOLDERS})
+            "roots": SEARCHED_FOLDERS, "skipped": SKIPPED_FOLDERS})
         site_secrets.update(probe.pop("site_secrets"))
         short += [name for name in probe.pop("short") if name not in short]
         homes = probe.pop("homes")
@@ -390,6 +420,8 @@ def lines(report):
            f"to the bench account and lie in folders it cannot write")
     for home in report["homes"]:
         yield f"      own file {home['path']} mode {home['mode']} holds {len(home['secrets'])} secrets"
+    for path in sorted({path for check in checks.values() for path in check["skipped"]}):
+        yield f"      not read {path}"
     for path in sorted({path for check in checks.values() for path in check["logs"]}):
         yield f"      log read {path}"
     yield f"5/6 programs: {sum(check['processes'] for check in checks.values())} running programs read"

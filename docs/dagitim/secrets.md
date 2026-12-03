@@ -161,6 +161,16 @@ Betik altı adım koşar:
 5. Betik çalışan programların argümanlarını ve ortam değişkenlerini okur.
 6. Betik her kapsayıcının çıktısını ve ayarını okur.
 
+Betik 4. adımda yalnız iki klasörü okumaz:
+
+- `/home/frappe/frappe-bench/apps` klasörü uygulama kodunu tutar.
+- `/home/frappe/frappe-bench/env` klasörü Python ortamını tutar.
+
+Betik klasörü tam yoluyla atlar. Betik klasörü adına bakarak atlamaz.
+Örneğin betik `sites/<site>/public/files/assets` klasörünü okur.
+Bir bağ aranan klasörlerin dışını gösterebilir. Betik o zaman bağın gösterdiği yeri de okur.
+Betik okumadığı her klasörü çıktıda `not read` satırıyla yazar.
+
 Betik yalnız sırrın adını ve yerini yazar. Betik sır değerini hiç yazmaz.
 Sonuç `PASS` ise betik 0 ile biter. Sonuç `FAIL` ise betik 1 ile biter.
 

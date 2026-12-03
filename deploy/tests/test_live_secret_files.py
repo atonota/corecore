@@ -105,6 +105,25 @@ class FileProbeTest(unittest.TestCase):
         # bench/env does not exist here; the report names only what the search did leave out.
         self.assertEqual(report["skipped"], [str(self.bench / "apps")])
 
+    def test_link_to_a_folder_or_a_file_outside_the_searched_folders_is_followed(self):
+        """sites/assets of the bench is such a link; a link must not hide its target."""
+        searched, outside = self.root / "bench", self.root / "elsewhere"
+        in_folder = self.plant(outside / "folder" / "planted.txt")
+        in_file = self.plant(outside / "single.txt")
+        in_code = self.plant(self.bench / "apps" / "frappe" / "public" / "planted.txt")
+        (searched / "sites" / "assets").symlink_to(outside / "folder")
+        (searched / "logs").mkdir()
+        (searched / "logs" / "linked.log").symlink_to(outside / "single.txt")
+        (searched / "sites" / "code").symlink_to(self.bench / "apps" / "frappe" / "public")
+        task_root, self.root = self.root, searched
+        report = self.probe([self.bench / "apps"])
+        self.root = task_root
+        found = {finding["where"] for finding in report["findings"]}
+        self.assertIn(in_folder, found)
+        self.assertIn(str(searched / "logs" / "linked.log"), found)
+        self.assertNotIn(in_file, found)
+        self.assertNotIn(in_code, found)
+
     def test_trial_leaves_out_only_the_code_and_the_python_of_the_bench(self):
         self.assertEqual(secret_files.SKIPPED_FOLDERS,
                          ["/home/frappe/frappe-bench/apps", "/home/frappe/frappe-bench/env"])

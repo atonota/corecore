@@ -28,10 +28,11 @@ SITE_SECRETS = ["db_password", "keycloak_client_secret", "keycloak_service_clien
                 "kimlik_deletion_hmac_key", "mobile_cursor_key"]
 
 # Writes the database password of the site into the named files; the text never leaves the container.
-# It prints the folders it had to make, deepest first, so that the test can take them away again.
+# It prints the folders it had to make, deepest first, so that the test can take them away again,
+# and the place of each file without links: the trial names a file by that place.
 PLANT = r"""
 import json, os, sys
-site, made = sys.argv[1], []
+site, made, places = sys.argv[1], [], []
 held = json.load(open(f"/home/frappe/frappe-bench/sites/{site}/site_config.json"))
 for target in sys.argv[2:]:
     folder, missing = os.path.dirname(target), []
@@ -43,7 +44,8 @@ for target in sys.argv[2:]:
     with open(target, "w") as stream:
         stream.write("connect failed for password " + held["db_password"] + "\n")
     os.chmod(target, 0o644)
-print(json.dumps(made))
+    places.append(os.path.realpath(target))
+print(json.dumps({"made": made, "places": places}))
 """
 # Takes the planted files away, then the folders the plant made; a folder with other files stays.
 CLEAR = r"""
@@ -154,12 +156,14 @@ class PlantedSecretTest(unittest.TestCase):
         parity.run_python("tenant-web", CLEAR, json.dumps({"files": self.targets, "folders": self.made}))
 
     def test_planted_database_password_is_found_wherever_the_bench_account_can_write(self):
-        self.made += json.loads(parity.run_python("tenant-web", PLANT, self.site, *self.targets))
+        planted = json.loads(parity.run_python("tenant-web", PLANT, self.site, *self.targets))
+        self.made += planted["made"]
         report = trial()
         found = {(finding["name"], finding["where"]) for finding in report["findings"]
                  if finding["kind"] == "file"}
-        missed = [target for target in self.targets
-                  if (f"{self.site}:db_password", f"tenant-web:{target}") not in found]
+        # sites/assets is a link to the assets folder of the bench; the trial names the real place.
+        missed = [target for target, place in zip(self.targets, planted["places"])
+                  if (f"{self.site}:db_password", f"tenant-web:{place}") not in found]
         self.assertEqual(missed, [])
         text = "\n".join(secret_files.lines(report))
         self.assertIn("FAIL", text)
