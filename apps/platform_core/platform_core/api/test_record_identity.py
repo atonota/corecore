@@ -190,8 +190,8 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 		for kind, pattern in PERSONAL_PATTERNS.items():
 			with self.subTest(pattern=kind):
 				self.assertEqual(re.findall(pattern, text), [])
-		for value in (*forbidden, FIELD, "Traceback", "exc_type", "_server_messages"):
-			self.assertNotIn(value, text)
+		for candidate in (*forbidden, FIELD, "Traceback", "exc_type", "_server_messages"):
+			self.assertNotIn(candidate, text)
 
 	# --- request helpers ---
 
@@ -246,22 +246,22 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 		)
 
 	def surrogate(self, doc) -> str:
-		value = frappe.db.get_value(doc.doctype, doc.name, FIELD)
-		self.assertRegex(value or "", r"\Arid_[a-p]{32}\Z")
-		return value
+		candidate = frappe.db.get_value(doc.doctype, doc.name, FIELD)
+		self.assertRegex(candidate or "", r"\Arid_[a-p]{32}\Z")
+		return candidate
 
 	def unused_surrogate(self) -> str:
 		"""A well-formed surrogate ID that no record carries."""
 		while True:
-			value = "rid_" + secrets.token_bytes(16).hex().translate(LETTERS)
-			if not any(frappe.db.exists(doctype, {FIELD: value}) for doctype in DOCTYPES):
-				return value
+			candidate = "rid_" + secrets.token_bytes(16).hex().translate(LETTERS)
+			if not any(frappe.db.exists(doctype, {FIELD: candidate}) for doctype in DOCTYPES):
+				return candidate
 
 	@staticmethod
 	def fingerprint(response):
 		headers = sorted(
-			(name.lower(), value)
-			for name, value in response.headers.items()
+			(name.lower(), candidate)
+			for name, candidate in response.headers.items()
 			if name.lower() not in VOLATILE_HEADERS
 		)
 		return response.status_code, headers, response.get_data()
@@ -381,10 +381,10 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 				self.anonymous(),
 				"GET",
 				"/api/method/" + METHOD,
-				query=dict(zip(self.parameter_names(), ("Contact", value), strict=True)),
+				query=dict(zip(self.parameter_names(), ("Contact", candidate), strict=True)),
 				headers=headers,
 			)
-			for value in (self.surrogate(doc), self.unused_surrogate())
+			for candidate in (self.surrogate(doc), self.unused_surrogate())
 		]
 		for response in replies:
 			self.assert_not_found(response, doc.name)
@@ -400,9 +400,9 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 		reader = self.login(READER)
 		expected = self.fingerprint(self.resolve(reader, "Contact", self.unused_surrogate()))
 		for doctype in ("ToDo", "DocType", "Custom Field", "G132 Absent Document Type", "contact", ""):
-			for value in (surrogate_id, todo.name):
-				with self.subTest(doctype=doctype, value=value):
-					response = self.resolve(reader, doctype, value)
+			for candidate in (surrogate_id, todo.name):
+				with self.subTest(doctype=doctype, candidate=candidate):
+					response = self.resolve(reader, doctype, candidate)
 					self.assert_not_found(response, todo.name, surrogate_id)
 					self.assertEqual(self.fingerprint(response), expected)
 
@@ -427,9 +427,9 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 			'{"name": "' + doc.name + '"}',
 			"rid_" + "a" * 4000,
 		)
-		for value in values:
-			with self.subTest(value=value[:40]):
-				response = self.resolve(reader, "Contact", value)
+		for candidate in values:
+			with self.subTest(candidate=candidate[:40]):
+				response = self.resolve(reader, "Contact", candidate)
 				self.assert_not_found(response, doc.name)
 				self.assertEqual(self.fingerprint(response), expected)
 

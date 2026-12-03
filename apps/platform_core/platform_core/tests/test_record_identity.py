@@ -103,19 +103,19 @@ class TestRecordIdentity(IntegrationTestCase):
 		return "Synthetic renamed " + secrets.token_hex(8)
 
 	def assert_surrogate(self, doc):
-		value = doc.get(FIELD)
-		self.assertIsInstance(value, str, f"A {doc.doctype} record must have a surrogate ID.")
-		self.assertRegex(value, rf"\A{SURROGATE_PATTERN}\Z")
-		self.assertEqual(frappe.db.get_value(doc.doctype, doc.name, FIELD), value)
+		surrogate_id = doc.get(FIELD)
+		self.assertIsInstance(surrogate_id, str, f"A {doc.doctype} record must have a surrogate ID.")
+		self.assertRegex(surrogate_id, rf"\A{SURROGATE_PATTERN}\Z")
+		self.assertEqual(frappe.db.get_value(doc.doctype, doc.name, FIELD), surrogate_id)
 		for kind, pattern in PERSONAL_PATTERNS.items():
 			with self.subTest(doctype=doc.doctype, pattern=kind):
-				self.assertEqual(len(re.findall(pattern, value)), 0)
+				self.assertEqual(len(re.findall(pattern, surrogate_id)), 0)
 		# The record's own name and name parts are not in the value either.
 		for part in (doc.name, doc.get("first_name"), doc.get("last_name"), doc.get("email")):
 			if part:
 				with self.subTest(doctype=doc.doctype, part="own name"):
-					self.assertNotIn(part.lower(), value.lower())
-		return value
+					self.assertNotIn(part.lower(), surrogate_id.lower())
+		return surrogate_id
 
 	def stored_identities(self):
 		return {
@@ -147,7 +147,7 @@ class TestRecordIdentity(IntegrationTestCase):
 
 	# Acceptance 4: the values differ and the database holds a unique index.
 	def test_different_records_have_different_surrogates(self):
-		values = [self.assert_surrogate(self.new_contact()) for _ in range(12)]
+		values = [self.assert_surrogate(self.new_contact()) for _index in range(12)]
 		values.append(self.assert_surrogate(self.new_user()))
 		values.append(self.assert_surrogate(self.new_employee()))
 		self.assertEqual(len(values), len(set(values)))
@@ -179,10 +179,10 @@ class TestRecordIdentity(IntegrationTestCase):
 		with mock.patch.object(
 			record_identity.secrets, "token_bytes", return_value=bytes(range(16))
 		) as source:
-			value = record_identity.new_id()
+			surrogate_id = record_identity.new_id()
 		source.assert_called_once_with(16)
 		# Each half byte becomes one letter: 0 is "a" and 15 is "p".
-		self.assertEqual(value, "rid_" + "aaabacadaeafagahaiajakalamanaoap")
+		self.assertEqual(surrogate_id, "rid_" + "aaabacadaeafagahaiajakalamanaoap")
 
 	def test_incoming_personal_value_is_not_used_as_surrogate(self):
 		for doctype in DOCTYPES:
@@ -317,7 +317,9 @@ class TestRecordIdentity(IntegrationTestCase):
 				changed = {
 					name for name in before[doctype] if before[doctype][name] != first_run[doctype][name]
 				}
-				self.assertEqual(changed, {name for name, value in before[doctype].items() if not value})
+				self.assertEqual(
+					changed, {name for name, surrogate_id in before[doctype].items() if not surrogate_id}
+				)
 
 		execute()
 

@@ -164,6 +164,9 @@ EXPECTED = {
     # G-138 field help. A signed-in panel account reads the help of one field.
     "platform_core.api.help.get_field_help": PANEL,
     "platform_core.api.help.get_component_help": PANEL,
+    # G-132 surrogate ID lookup. A panel account calls it. A guest gets the same "not found"
+    # answer as a reader without permission, so the method is open to guests too (O-81).
+    "platform_core.api.record_identity.resolve_record": PUBLIC,
     # G-138 help coverage report. `frappe.only_for("System Manager")` guards it, so only an
     # administrator calls it. It stays off the Website User list.
     "platform_core.api.help.get_help_coverage": ADMIN,
