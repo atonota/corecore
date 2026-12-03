@@ -78,6 +78,19 @@ class PackTest(unittest.TestCase):
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn("40", result.stderr)
 
+    def test_rejects_broken_manifest(self):
+        for chunk in (
+            {"isEntry": True, "file": "assets/main.js", "imports": ["missing"]},
+            {"isEntry": True, "file": "assets/main..js"},
+        ):
+            with self.subTest(chunk=chunk):
+                (self.panel / "assets/main..js").write_text("export {};")
+                (self.panel / ".vite/manifest.json").write_text(json.dumps({"index.html": chunk}))
+                result = self.pack()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Vite manifest", result.stderr)
+                self.assertFalse(self.output.exists())
+
     def test_rejects_secret_panel_inputs(self):
         for name, content in ((".env.production", "TOKEN=sample"),
                               ("test.pem", "placeholder"),
