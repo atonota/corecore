@@ -4828,5 +4828,131 @@
     "reason": "Test invokes its own Python and the fixed load trial script.",
     "owner": "platform-core-olcum",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/parity/parity.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The local environment script runs docker with argument lists and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/parity/site_setup.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The site setup script runs the installed bench executable inside the tenant container.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_parity_environment.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run docker compose config and git check-ignore.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/parity/parity.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "81fa8d21d168f1457cffa2870fc6c3da3970ff405fed1eec21e6230500813bc8",
+    "reason": "Runs docker, the macOS lock tool or this repository's tests with argument lists and no shell; no argument comes from a request.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/parity/parity.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "4aac0befae7acc9ffa36189ad746037c74ecedaccbd72381fe45b1f16c809836",
+    "reason": "Runs docker, the macOS lock tool or this repository's tests with argument lists and no shell; no argument comes from a request.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/parity/parity.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "54799a78f498219638d0f1c7c6d6002abcfc4fd0685ff00193b824935391ee2c",
+    "reason": "Runs docker, the macOS lock tool or this repository's tests with argument lists and no shell; no argument comes from a request.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/parity/site_setup.py",
+    "code": "subprocess.run([\"bench\", \"--site\", site, \"install-app\", app], check=True)",
+    "statementSha256": "81b51fb894a7ea58f55aafeef7af31d216645fecbcb4cfa19c501ad8db4ef88c",
+    "reason": "Runs bench install-app inside the tenant container with app names from the fixed list in parity.py, no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_parity_environment.py",
+    "code": "ignored = subprocess.run(",
+    "statementSha256": "771ff272a27f2549582e662ca6f533f199d83fa58df969c42a7ee3188785b1b2",
+    "reason": "Test runs docker compose config or git check-ignore with fixed arguments and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_parity_environment.py",
+    "code": "listed = subprocess.run(",
+    "statementSha256": "7af1fb1663bb708df7d7084a5c6e1c1940fcfd666735ef073d354d79e0317911",
+    "reason": "Test runs docker compose config or git check-ignore with fixed arguments and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_parity_environment.py",
+    "code": "subprocess.run([\"docker\", \"compose\", \"version\"], check=True, capture_output=True)",
+    "statementSha256": "ae61cf043422e21d56eb3535352d6e48368782ed4ad078731745ef1c49d4c20c",
+    "reason": "Test runs docker compose config or git check-ignore with fixed arguments and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/parity/site_setup.py",
+    "code": "subprocess.run([\"bench\", \"--site\", site, \"install-app\", app], check=True)",
+    "statementSha256": "81b51fb894a7ea58f55aafeef7af31d216645fecbcb4cfa19c501ad8db4ef88c",
+    "reason": "The tenant image puts bench on PATH; the script runs only inside that container.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/tests/test_parity_environment.py",
+    "code": "ignored = subprocess.run(",
+    "statementSha256": "771ff272a27f2549582e662ca6f533f199d83fa58df969c42a7ee3188785b1b2",
+    "reason": "Test finds docker and git by name, as the other deploy tests do.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/tests/test_parity_environment.py",
+    "code": "listed = subprocess.run(",
+    "statementSha256": "7af1fb1663bb708df7d7084a5c6e1c1940fcfd666735ef073d354d79e0317911",
+    "reason": "Test finds docker and git by name, as the other deploy tests do.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/tests/test_parity_environment.py",
+    "code": "subprocess.run([\"docker\", \"compose\", \"version\"], check=True, capture_output=True)",
+    "statementSha256": "ae61cf043422e21d56eb3535352d6e48368782ed4ad078731745ef1c49d4c20c",
+    "reason": "Test finds docker and git by name, as the other deploy tests do.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
   }
 ]

@@ -16,7 +16,12 @@ The product owner fixed the rate checks on 25 November 2026. They are constants,
 A rate must lie from ``MIN_RATE`` to ``MAX_RATE`` lira per US dollar. It may move at most
 ``MAX_DEVIATION`` from the newest record. Without a record only the range is checked. A rate out
 of range, a larger move, a decimal error or a future date is a source failure: the next source is
-tried. A larger move also sends System Managers an email, even when ECB gives a usable rate.
+tried. A larger move also sends System Managers an email, even when ECB gives a usable rate. The
+email says which rate was refused and whether another rate was recorded.
+
+The deviation check stops when the newest record is older than ``DEVIATION_RECORD_MAX_AGE_DAYS``.
+An old record must not refuse a correct rate every day. The range check still applies. System
+Managers get an email when such a rate is recorded.
 """
 
 import re
@@ -51,6 +56,13 @@ MIN_RATE = Decimal("1")
 MAX_RATE = Decimal("500")
 # The largest allowed move from the newest record, 15 percent. Exactly 15 percent is allowed.
 MAX_DEVIATION = Decimal("0.15")
+# AJA-603: the deviation check compares with the newest record only while that record is at most
+# this many days old. The longest run of days without a TCMB bulletin is a 9 day religious holiday
+# joined with weekends, so 10 days never lifts the check after an ordinary gap. A larger gap means
+# the sources were down for long or a real move was refused day after day. Without this limit a
+# real move of more than 15 percent would be refused forever and invoices would keep the old rate.
+# The limit also bounds that wait to 10 days. System Managers get an email on each refused day.
+DEVIATION_RECORD_MAX_AGE_DAYS = 10
 
 
 def commercial_round(amount: Decimal, places: Decimal = MONEY_PLACES) -> Decimal:
@@ -241,39 +253,70 @@ def _alert_admins(failures: list[str]) -> None:
 	_mail_admins(title, message)
 
 
-def _alert_deviation(deviations: list[RateDeviationError]) -> None:
-	title = frappe._("Turkish lira rate deviation", context="press_tr")
-	message = frappe._(
-		"A source gave a rate that moved more than 15 percent. The rate was not recorded.",
-		context="press_tr",
-	)
-	lines = [
+def _deviation_lines(deviations: list[RateDeviationError]) -> list[str]:
+	return [
 		f"{error.source}: {error.rate} ({error.last['source']} {error.last['rate_date'].isoformat()}: "
 		f"{error.last['rate']})"
 		for error in deviations
 	]
-	frappe.log_error(title=title, message="\n".join([message, *lines]))
-	_mail_admins(title, "\n".join([message, *lines]))
 
 
-def check_rate(source: str, day: date, rate: Decimal, last) -> None:
-	"""Refuse a rate dated in the future, out of range or too far from the newest record."""
-	if day > frappe.utils.getdate():
+def _alert_deviation(deviations: list[RateDeviationError], recorded) -> None:
+	"""Tell System Managers about refused rates and whether another rate was recorded."""
+	title = frappe._("Turkish lira rate deviation", context="press_tr")
+	if recorded is None:
+		message = frappe._(
+			"A source gave a rate that moved more than 15 percent. The rate was not recorded.",
+			context="press_tr",
+		)
+	else:
+		message = frappe._(
+			"The {0} rate was refused. It moved more than 15 percent. The {1} rate was recorded.",
+			context="press_tr",
+		).format(", ".join(error.source for error in deviations), recorded["source"])
+	body = "\n".join([message, *_deviation_lines(deviations)])
+	frappe.log_error(title=title, message=body)
+	_mail_admins(title, body)
+
+
+def _alert_old_record(waived: RateDeviationError) -> None:
+	title = frappe._("Turkish lira rate recorded without the deviation check", context="press_tr")
+	message = frappe._(
+		"The newest rate record is older than {0} days. The new rate moved more than 15 percent. "
+		"The new rate was recorded.",
+		context="press_tr",
+	).format(DEVIATION_RECORD_MAX_AGE_DAYS)
+	body = "\n".join([message, *_deviation_lines([waived])])
+	frappe.log_error(title=title, message=body)
+	_mail_admins(title, body)
+
+
+def check_rate(source: str, day: date, rate: Decimal, last):
+	"""Refuse a rate dated in the future, out of range or too far from the newest record.
+
+	A large move from a record older than ``DEVIATION_RECORD_MAX_AGE_DAYS`` is not refused. It is
+	returned as a ``RateDeviationError`` so that the caller can tell System Managers.
+	"""
+	today = frappe.utils.getdate()
+	if day > today:
 		raise RateSourceError("Exchange rate date is in the future.")
 	if not MIN_RATE <= rate <= MAX_RATE:
 		raise RateSourceError("Exchange rate is out of range.")
-	if last is not None and abs(rate - last["rate"]) > last["rate"] * MAX_DEVIATION:
-		raise RateDeviationError(source, rate, last)
+	if last is None or abs(rate - last["rate"]) <= last["rate"] * MAX_DEVIATION:
+		return None
+	deviation = RateDeviationError(source, rate, last)
+	if (today - last["rate_date"]).days > DEVIATION_RECORD_MAX_AGE_DAYS:
+		return deviation
+	raise deviation
 
 
-def _fetch(source: str, last) -> tuple[date, Decimal]:
+def _fetch(source: str, last) -> tuple[date, Decimal, RateDeviationError | None]:
 	try:
 		day, rate = PARSERS[source](download(SOURCE_URLS[source]))
 	except ArithmeticError as exc:
 		# A decimal error, for example a rate of 1E40 that cannot be rounded.
 		raise RateSourceError("Exchange rate is not a usable number.") from exc
-	check_rate(source, day, rate, last)
-	return day, rate
+	return day, rate, check_rate(source, day, rate, last)
 
 
 def update_rate():
@@ -282,11 +325,11 @@ def update_rate():
 	TCMB publishes no rate on weekends and holidays. Its file then still holds the last bulletin,
 	so that date is kept and no record is written twice.
 	"""
-	failures, deviations, recorded = [], [], None
+	failures, deviations, recorded, waived = [], [], None, None
 	last = current_rate()
 	for source in SOURCE_ORDER:
 		try:
-			day, rate = _fetch(source, last)
+			day, rate, waived = _fetch(source, last)
 		except RateDeviationError as exc:
 			deviations.append(exc)
 			failures.append(f"{source}: {type(exc).__name__}")
@@ -297,7 +340,9 @@ def update_rate():
 		recorded = _record(source, day, rate)
 		break
 	if deviations:
-		_alert_deviation(deviations)
+		_alert_deviation(deviations, recorded)
+	if waived is not None:
+		_alert_old_record(waived)
 	if recorded is None:
 		_alert_admins(failures)
 	return recorded
