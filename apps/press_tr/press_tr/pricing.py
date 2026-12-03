@@ -59,13 +59,25 @@ def move_subscriptions_on_activation(doc, method=None):
 	)
 	for name in subscriptions:
 		subscription = frappe.get_doc("Subscription", name, for_update=True)
-		if (
+		if not (
 			subscription.enabled
 			and subscription.plan_type == "Site Plan"
 			and subscription.plan == previous_plan
 		):
+			continue
+		if subscription.document_type == "Site":
+			# Press records a Site Plan Change, moves the subscription and sends the new limits to the site.
+			frappe.get_doc("Site", subscription.document_name, for_update=True).change_plan(doc.name)
+		else:
 			subscription.plan = doc.name
 			subscription.save()
+
+	# The old plan keeps its price history but is no longer offered (G-9).
+	frappe.db.set_value(
+		"Site Plan",
+		previous_plan,
+		{"enabled": 0, "legacy_plan": 1, "allow_downgrading_from_other_plan": 1},
+	)
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -148,6 +160,8 @@ def create_price_revision(plan: str, name: str, price_try: str, price_usd: str, 
 	successor.price_previous_plan = original.name
 	successor.enabled = 0
 	successor.legacy_plan = 0
+	# Press calls a move to a cheaper plan a downgrade. Without this flag a price cut blocks the move.
+	successor.allow_downgrading_from_other_plan = 1
 	successor.insert(set_name=name)
 
 	subject = _("Site plan price change", lang="tr", context="press_tr")
