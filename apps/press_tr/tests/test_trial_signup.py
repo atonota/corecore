@@ -482,6 +482,76 @@ class TrialSignupJobTest(unittest.TestCase):
 		post.assert_not_called()
 		facade.db.set_value.assert_called_once_with("PTR Trial Signup", "trial-1", "link_status", "Failed")
 
+	def test_job_of_a_removed_record_never_asks_identity_sync(self):
+		# AJA-6194: the account deletion removed the record while the job waited in the queue.
+		# The job must not open the account again, even when the address is still in the cache.
+		facade = _facade()
+		facade.db.exists.return_value = None
+		post, token = self.run_job(facade)
+
+		facade.db.exists.assert_called_once_with("PTR Trial Signup", "trial-1")
+		post.assert_not_called()
+		token.assert_not_called()
+		facade.db.set_value.assert_not_called()
+		self.assertEqual(facade.cache.values, {})
+
+	def test_job_that_cannot_read_the_record_never_asks_identity_sync(self):
+		# AJA-6194: without an answer about the record the job stays on the safe side.
+		facade = _facade()
+		facade.db.exists.side_effect = RuntimeError("database yeni@example.test")
+		post, _token = self.run_job(facade)
+
+		post.assert_not_called()
+		self.assertEqual(facade.cache.values, {})
+		self.assertNotIn("yeni@example.test", str(facade.logger.return_value.warning.call_args_list))
+
+	def test_job_stops_when_the_address_leaves_the_cache_between_two_tries(self):
+		# AJA-6194: the account deletion can run while the job waits for its next try.
+		facade = _facade()
+		key = facade.cache.make_key("press_tr:trial-signup:trial-1")
+		facade.cache.setex(key, 3600, "yeni@example.test")
+
+		def busy_then_forgotten(*args, **kwargs):
+			facade.cache.delete(key)
+			return SimpleNamespace(status_code=503, json=lambda: {"error": "busy"})
+
+		post = Mock(side_effect=busy_then_forgotten)
+		with (
+			patch.object(self.module, "frappe", facade),
+			patch.object(self.module, "service_token", return_value="t"),
+			patch.object(self.module.requests, "post", post),
+			patch.object(self.module.time, "sleep"),
+		):
+			self.module.send_trial_signup("trial-1")
+		self.assertEqual(post.call_count, 1)
+
+	def test_account_deletion_before_the_job_runs_keeps_the_account_closed(self):
+		# AJA-6194: request, then account deletion, then the waiting job. Nothing reaches identity-sync.
+		facade = _facade()
+		records = {}
+		facade.get_doc.side_effect = None
+		facade.get_doc.return_value = SimpleNamespace(
+			name="trial-1", insert=Mock(side_effect=lambda **kwargs: records.update({"trial-1": True}))
+		)
+		facade.get_all.side_effect = lambda *args, **kwargs: list(records)
+		facade.db.exists.side_effect = lambda doctype, name: name if name in records else None
+		facade.db.delete.side_effect = lambda doctype, filters: records.clear() if "email_digest" in filters else None
+		post = Mock()
+		with (
+			patch.object(self.module, "frappe", facade),
+			patch.object(self.module, "service_token", return_value="t"),
+			patch.object(self.module.requests, "post", post),
+			patch.object(self.module.time, "sleep"),
+		):
+			self.module.request_trial_signup("Yeni@Example.test", "erp")
+			self.assertIn("yeni@example.test", facade.cache.values.values())
+			self.module.forget("yeni@example.test")
+			self.assertNotIn("yeni@example.test", facade.cache.values.values())
+			self.assertEqual(records, {})
+			self.module.send_trial_signup("trial-1")
+		post.assert_not_called()
+		facade.db.set_value.assert_not_called()
+
 
 class PendingTrialTest(unittest.TestCase):
 	def setUp(self):
@@ -533,9 +603,25 @@ class PendingTrialTest(unittest.TestCase):
 	def test_forget_removes_the_records_of_an_address(self):
 		# O-27: the account deletion removes these records too.
 		facade = _facade()
+		facade.get_all.return_value = []
 		with patch.object(self.module, "frappe", facade):
 			digest = self.module.email_digest("kisi@example.test")
 			self.module.forget("Kisi@Example.test")
+		facade.db.delete.assert_called_once_with("PTR Trial Signup", {"email_digest": digest})
+
+	def test_forget_removes_the_waiting_addresses_from_the_cache(self):
+		# AJA-6194: the address waits in the cache for up to one hour. The account deletion removes it.
+		facade = _facade()
+		facade.get_all.return_value = ["trial-1", "trial-4"]
+		for record in ("trial-1", "trial-4"):
+			facade.cache.setex(facade.cache.make_key(f"press_tr:trial-signup:{record}"), 3600, "kisi@example.test")
+		other = facade.cache.make_key("press_tr:trial-signup:trial-2")
+		facade.cache.setex(other, 3600, "baska@example.test")
+		with patch.object(self.module, "frappe", facade):
+			digest = self.module.email_digest("kisi@example.test")
+			self.module.forget("Kisi@Example.test")
+		facade.get_all.assert_called_once_with("PTR Trial Signup", filters={"email_digest": digest}, pluck="name")
+		self.assertEqual(facade.cache.values, {other: "baska@example.test"})
 		facade.db.delete.assert_called_once_with("PTR Trial Signup", {"email_digest": digest})
 
 
