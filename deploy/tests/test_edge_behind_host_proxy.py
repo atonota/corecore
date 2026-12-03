@@ -6,13 +6,19 @@ then publishes no outside port. The environment file picks how the two proxies m
 
   ATONOTA_EDGE_MODE=public    the edge holds 80 and 443 itself (every environment until now)
   ATONOTA_EDGE_MODE=loopback  the edge listens on one port of 127.0.0.1
-  ATONOTA_EDGE_MODE=network   both proxies are containers on one shared Docker network; no port
-                              is published at all
+  ATONOTA_EDGE_MODE=network   both proxies are containers on a network of their own; no port is
+                              published at all
 
-The classes follow the acceptance list of the task, one class per line. The server script tests
-need GNU tools, so they run on Linux only, like test_remote.py.
+The plan prefers a Unix socket file between the two proxies. The proxy version of the edge
+cannot believe a forwarded address that arrives over a socket, so the plan's second path is used:
+the loopback port (class SocketLink keeps the reason as a test).
+
+The classes follow the acceptance list of the task. TwoProxies starts both proxies and a service
+behind them and sends a forged address. The server script tests need GNU tools, so they run on
+Linux only, like test_remote.py.
 """
 
+import json
 import os
 import re
 import shutil
@@ -36,9 +42,17 @@ PUBLIC_EDGE = COMPOSE / "edge.yaml"
 LOOPBACK_EDGE = COMPOSE / "edge.loopback.yaml"
 NETWORK_EDGE = COMPOSE / "edge.network.yaml"
 INNER_CONFIG = COMPOSE / "Caddyfile.inner"
-HOST_TEMPLATE = COMPOSE / "host-proxy.caddy.template"
-NEW_FILES = (LOOPBACK_EDGE, NETWORK_EDGE, INNER_CONFIG, HOST_TEMPLATE)
+TENANTLESS_SITES = COMPOSE / "site.tenantless.caddy.template"
+TENANTLESS_STACK = COMPOSE / "stack.tenantless.yaml"
+# The file for the proxy of the server is not part of a release: the server owner places it.
+HOST_TEMPLATE = DEPLOY / "host" / "edge-proxy.caddy.template"
+EDGE_FILES = (LOOPBACK_EDGE, NETWORK_EDGE, INNER_CONFIG)
+NEW_FILES = (*EDGE_FILES, HOST_TEMPLATE)
 SHARED_NETWORK = "host-proxy-net"
+# Fixed address of the server proxy container on the shared network (mode "network").
+PROXY_ADDRESS = "172.31.0.2"
+# An address a client forges. It is from a range kept for examples.
+FORGED = "203.0.113.9"
 # Answers of the fake docker to "network inspect" (test_remote.FAKE_DOCKER).
 GATEWAY = "172.30.0.1"
 SUBNET = "172.31.0.0/24"
@@ -56,6 +70,52 @@ def alpha():
 
 def code_text(path):
     return "\n".join(code_lines(path))
+
+
+def proxy_command(*passed):
+    """The command that runs the proxy program: the program itself, or the pinned image.
+
+    The image runs without a network. It sees {folder} and the environment values named in
+    `passed`."""
+    if shutil.which("caddy") and shutil.which("wget"):
+        return []
+    if shutil.which("docker"):
+        image = re.search(r"(?m)^    image: (\S+)", PUBLIC_EDGE.read_text(encoding="utf-8")).group(1)
+        return ["docker", "run", "--rm", "--network", "none", "--volume", "{folder}:{folder}",
+                *(part for name in passed for part in ("--env", name)), "--entrypoint", "", image]
+    return None
+
+
+class ProxyProgram(unittest.TestCase):
+    """Base of the classes that run the proxy program. CI must run them: without the program they
+    fail there. Elsewhere they are skipped."""
+
+    PASSED = ()
+    run_script = test_remote.RemoteScripts.run_script
+
+    @classmethod
+    def setUpClass(cls):
+        cls.prefix = proxy_command(*cls.PASSED)
+        if cls.prefix is None and os.environ.get("GITHUB_ACTIONS") != "true":
+            raise unittest.SkipTest("needs the caddy and wget programs, or docker")
+
+    def setUp(self):
+        self.assertIsNotNone(self.prefix, "CI has neither the caddy program nor docker")
+        self.environment = dict(os.environ)
+        # Under the home folder, so a container runtime in a virtual machine sees it too.
+        self.folder = Path(tempfile.mkdtemp(dir=Path.home()))
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.folder.chmod(0o755)
+
+    def program(self, *arguments):
+        command = [part.replace("{folder}", str(self.folder)) for part in (*self.prefix, *arguments)]
+        return RUN(self, command[0], *command[1:])
+
+    def write(self, name, text):
+        path = self.folder / name
+        path.write_text(text)
+        path.chmod(0o644)
+        return path
 
 
 def published_ports(text):
@@ -131,26 +191,42 @@ class EdgeSetting(unittest.TestCase):
                 self.refused(ATONOTA_EDGE_PORT=port)
 
     def test_network_mode_needs_the_name_of_the_shared_network(self):
-        self.refused(ATONOTA_EDGE_MODE="network")
-        self.refused(ATONOTA_EDGE_MODE="network", ATONOTA_EDGE_NETWORK="bad name")
+        self.refused(ATONOTA_EDGE_MODE="network", ATONOTA_EDGE_PROXY_ADDRESS=PROXY_ADDRESS)
+        self.refused(ATONOTA_EDGE_MODE="network", ATONOTA_EDGE_NETWORK="bad name",
+                     ATONOTA_EDGE_PROXY_ADDRESS=PROXY_ADDRESS)
         accepted = release.load_environments(self.folder_with(
-            alpha={"ATONOTA_EDGE_MODE": "network", "ATONOTA_EDGE_NETWORK": SHARED_NETWORK}))
+            alpha={"ATONOTA_EDGE_MODE": "network", "ATONOTA_EDGE_NETWORK": SHARED_NETWORK,
+                   "ATONOTA_EDGE_PROXY_ADDRESS": PROXY_ADDRESS}))
         self.assertEqual(accepted["alpha"]["ATONOTA_EDGE_NETWORK"], SHARED_NETWORK)
+        self.assertEqual(accepted["alpha"]["ATONOTA_EDGE_PROXY_ADDRESS"], PROXY_ADDRESS)
 
-    def test_loopback_mode_refuses_a_network_name(self):
+    def test_network_mode_needs_the_fixed_address_of_the_server_proxy(self):
+        network = {"ATONOTA_EDGE_MODE": "network", "ATONOTA_EDGE_NETWORK": SHARED_NETWORK}
+        for address in ("", "172.31.0.0/24", "proxy", EVERY_ADDRESS, "172.31.0.2 172.31.0.3"):
+            with self.subTest(address=address):
+                self.refused(**network, ATONOTA_EDGE_PROXY_ADDRESS=address)
+
+    def test_loopback_mode_refuses_the_settings_of_the_network_mode(self):
         self.refused(ATONOTA_EDGE_NETWORK=SHARED_NETWORK)
+        self.refused(ATONOTA_EDGE_PROXY_ADDRESS=PROXY_ADDRESS)
 
     def test_public_mode_refuses_the_inner_settings(self):
         self.refused(ATONOTA_EDGE_MODE="public")
         self.refused(ATONOTA_EDGE_MODE="public", ATONOTA_EDGE_PORT="", ATONOTA_EDGE_NETWORK=SHARED_NETWORK)
+        self.refused(ATONOTA_EDGE_MODE="public", ATONOTA_EDGE_PORT="", ATONOTA_EDGE_PROXY_ADDRESS=PROXY_ADDRESS)
 
-    def test_release_carries_the_new_files(self):
-        for path in NEW_FILES:
+    def test_no_socket_mode_exists(self):
+        # The reason is in SocketLink. A socket mode must come with a proxy that can trust it.
+        self.assertEqual(release.EDGE_MODES, ("public", "loopback", "network"))
+
+    def test_release_carries_the_edge_files(self):
+        for path in EDGE_FILES:
             self.assertIn(f"compose/{path.name}", release.NEEDED)
 
 
-class Line1And2PublishedPorts(unittest.TestCase):
-    """Lines 1 and 2: no outside port; one port on 127.0.0.1; a test reads the port line."""
+class PublishedPorts(unittest.TestCase):
+    """Lines 4 and 5: an allow list reads the port lines. The loopback edge has one line and it
+    starts with 127.0.0.1; the network edge has none; network_mode is refused."""
 
     def test_loopback_edge_publishes_one_port_on_the_loopback_address(self):
         text = LOOPBACK_EDGE.read_text(encoding="utf-8")
@@ -194,8 +270,8 @@ class Line1And2PublishedPorts(unittest.TestCase):
             self.assertIn(f"    image: {image}\n", path.read_text(encoding="utf-8"), path.name)
 
 
-class Line3NoCertificate(unittest.TestCase):
-    """Line 3: the edge gets no certificate."""
+class NoCertificate(unittest.TestCase):
+    """Line 6: the edge gets no certificate."""
 
     def setUp(self):
         self.text = code_text(INNER_CONFIG)
@@ -211,6 +287,8 @@ class Line3NoCertificate(unittest.TestCase):
     def test_no_certificate_setting_is_left(self):
         self.assertNotRegex(self.text, r"(?m)^\s*(email|tls|acme_ca|acme_dns|cert_issuer)\b")
         self.assertNotIn("ATONOTA_ACME_EMAIL", self.text)
+        # No certificate means no mail address for it, and plain HTTP has no HTTP/3.
+        self.assertNotRegex(self.text, r"\bh3\b")
         for path in (LOOPBACK_EDGE, NETWORK_EDGE):
             self.assertNotIn("ATONOTA_ACME_EMAIL", code_text(path), path.name)
 
@@ -225,8 +303,8 @@ class Line3NoCertificate(unittest.TestCase):
         self.assertEqual(snippet(INNER_CONFIG), snippet(COMPOSE / "Caddyfile"))
 
 
-class Line4OtherNames(unittest.TestCase):
-    """Line 4, static half: a request for a name outside the site files is refused."""
+class OtherNames(unittest.TestCase):
+    """Line 7, static half: a request for a name outside the site files gets 421."""
 
     def test_every_other_name_gets_a_refusal(self):
         # The file holds one site of its own: every name on the inner port. A site file names a
@@ -240,21 +318,27 @@ class Line4OtherNames(unittest.TestCase):
         self.assertEqual(imports, ["/etc/caddy/sites/*.caddy"])
 
 
-class Line5ForwardedFor(unittest.TestCase):
-    """Line 5: X-Forwarded-For counts only when the proxy of the server sent it."""
+class ForwardedFor(unittest.TestCase):
+    """Line 8: the edge believes a forwarded address from one source only."""
 
-    def test_only_the_listed_addresses_are_trusted(self):
+    def test_only_the_listed_address_is_trusted(self):
         lines = [line.strip() for line in code_lines(INNER_CONFIG)]
         trusted = [line for line in lines if line.startswith("trusted_proxies")]
         self.assertEqual(trusted, ["trusted_proxies static {$ATONOTA_EDGE_TRUSTED_PROXIES}",
                                    "trusted_proxies_strict"])
-        self.assertNotIn("private_ranges", "\n".join(lines))
 
-    def test_no_file_writes_the_header_by_hand(self):
-        for path in NEW_FILES:
+    def test_private_ranges_are_never_trusted(self):
+        for path in sorted(COMPOSE.iterdir()) + [HOST_TEMPLATE]:
+            self.assertNotIn("private_ranges", code_text(path), path.name)
+        for mode in ("loopback", "network", "subnet"):
+            with self.subTest(mode=mode), self.assertRaises(settings.SettingsError):
+                settings.edge_trust(mode, ["private_ranges"])
+
+    def test_no_edge_file_writes_the_header_by_hand(self):
+        for path in (*EDGE_FILES, TENANTLESS_SITES):
             self.assertNotRegex(code_text(path), r"(?i)header_up\s+[+-]?X-Forwarded-", path.name)
 
-    def test_the_address_list_comes_from_the_server_and_has_no_default(self):
+    def test_the_address_comes_from_the_server_and_has_no_default(self):
         for path in (LOOPBACK_EDGE, NETWORK_EDGE):
             self.assertRegex(path.read_text(encoding="utf-8"),
                              r"ATONOTA_EDGE_TRUSTED_PROXIES: \$\{ATONOTA_EDGE_TRUSTED_PROXIES:\?", path.name)
@@ -262,17 +346,24 @@ class Line5ForwardedFor(unittest.TestCase):
     def trust(self, mode, *words):
         return settings.edge_trust(mode, words)
 
-    def test_loopback_mode_trusts_single_addresses_only(self):
-        self.assertEqual(self.trust("loopback", GATEWAY, "172.30.1.1", GATEWAY), f"{GATEWAY} 172.30.1.1")
-        for words in ((), ("",), (SUBNET,), (EVERY_ADDRESS,), ("127.0.0.1",), ("::",), ("gateway",),
-                      (GATEWAY, "0.0.0.0/0"), ("172.30.0.1/32",)):
+    def test_an_empty_list_is_refused(self):
+        for mode in ("loopback", "network", "subnet"):
+            for words in ((), ("",), ("  ",)):
+                with self.subTest(mode=mode, words=words), self.assertRaises(settings.SettingsError):
+                    self.trust(mode, *words)
+
+    def test_loopback_mode_trusts_one_single_address(self):
+        self.assertEqual(self.trust("loopback", GATEWAY, f"{GATEWAY} "), GATEWAY)
+        for words in ((SUBNET,), (EVERY_ADDRESS,), ("127.0.0.1",), ("::",), ("gateway",),
+                      (GATEWAY, "0.0.0.0/0"), ("172.30.0.1/32",), (GATEWAY, "172.30.1.1")):
             with self.subTest(words=words), self.assertRaises(settings.SettingsError):
                 self.trust("loopback", *words)
 
-    def test_network_mode_trusts_one_small_network_only(self):
-        self.assertEqual(self.trust("network", SUBNET), SUBNET)
-        for words in ((), ("0.0.0.0/0",), ("10.0.0.0/8",), ("172.16.0.0/12",), ("::/0",), ("fd00::/8",),
-                      (GATEWAY,), ("172.31.0.7/24",), (SUBNET, "0.0.0.0/0")):
+    def test_network_mode_trusts_the_fixed_address_of_the_server_proxy(self):
+        # First word: the address of the setting. The rest: the subnets of the shared network.
+        self.assertEqual(self.trust("network", PROXY_ADDRESS, SUBNET), PROXY_ADDRESS)
+        for words in ((PROXY_ADDRESS,), (SUBNET, SUBNET), ("172.30.0.2", SUBNET), (EVERY_ADDRESS, "0.0.0.0/0"),
+                      ("proxy", SUBNET), (PROXY_ADDRESS, "subnet")):
             with self.subTest(words=words), self.assertRaises(settings.SettingsError):
                 self.trust("network", *words)
 
@@ -283,26 +374,227 @@ class Line5ForwardedFor(unittest.TestCase):
             self.assertNotIn("trusted_proxies", (COMPOSE / name).read_text(encoding="utf-8"), name)
 
 
-class Line6HostProxyFile(unittest.TestCase):
-    """Line 6, static half: the file for the proxy of the server."""
+class OtherAddressHeaders(unittest.TestCase):
+    """Line 9, static half: X-Real-IP and Forwarded never reach the identity service or the site."""
+
+    def test_every_block_that_passes_requests_on_drops_both_headers(self):
+        blocks = site_blocks(TENANTLESS_SITES.read_text(encoding="utf-8"))
+        passing = {address: block for address, block in blocks.items() if "reverse_proxy" in block}
+        self.assertEqual(set(passing), {"__ID_HOST__", "__TENANT_SITES__"})
+        for address, block in passing.items():
+            lines = [line.strip() for line in block.splitlines()]
+            with self.subTest(block=address):
+                self.assertIn("request_header -X-Real-IP", lines)
+                self.assertIn("request_header -Forwarded", lines)
+                # The lines stand at block level, so they hold for every path of the block.
+                self.assertRegex(block, r"(?m)^\trequest_header -X-Real-IP$")
+                self.assertRegex(block, r"(?m)^\trequest_header -Forwarded$")
+
+
+class IdentityTrustsTheEdge(unittest.TestCase):
+    """Line 10: the identity service believes proxy headers from the edge network only.
+
+    The identity image is Keycloak 26.8.2 (identity/keycloak/Dockerfile). Its option
+    proxy-trusted-addresses exists there ("kc.sh start --help"). The edge has no fixed address:
+    Docker gives one at start. So the value is the subnet of the edge network of the environment,
+    whose only members are the identity service and the edge. remote/apply reads it."""
+
+    def test_identity_service_reads_the_trusted_subnet(self):
+        keycloak = test_tenantless.service_blocks(TENANTLESS_STACK)["keycloak"]
+        self.assertIn("KC_PROXY_HEADERS: xforwarded", keycloak)
+        self.assertRegex(keycloak, r"KC_PROXY_TRUSTED_ADDRESSES: \$\{ATONOTA_KEYCLOAK_TRUSTED_PROXY:\?[^}]+\}")
+
+    def test_identity_version_is_the_checked_one(self):
+        dockerfile = (DEPLOY.parent / "identity" / "keycloak" / "Dockerfile").read_text(encoding="utf-8")
+        version = re.search(r"(?m)^ARG KEYCLOAK_VERSION=(\d+)\.(\d+)", dockerfile)
+        # The option came with major version 26. An older image would not start with it.
+        self.assertGreaterEqual((int(version.group(1)), int(version.group(2))), (26, 0))
+
+    def test_the_subnet_must_be_small(self):
+        self.assertEqual(settings.edge_trust("subnet", [SUBNET]), SUBNET)
+        self.assertEqual(settings.edge_trust("subnet", [SUBNET, "fd00:1::/64"]), f"{SUBNET},fd00:1::/64")
+        for words in (("0.0.0.0/0",), ("10.0.0.0/8",), ("172.16.0.0/12",), ("::/0",), ("fd00::/8",),
+                      (GATEWAY,), ("172.31.0.7/24",), (SUBNET, "0.0.0.0/0")):
+            with self.subTest(words=words), self.assertRaises(settings.SettingsError):
+                settings.edge_trust("subnet", words)
+
+
+def host_file_parts(text):
+    """Split the file for the server proxy into its site blocks: [(address, body lines)]."""
+    return [(address, [line.strip() for line in block.splitlines()])
+            for address, block in re.findall(r"(?ms)^([^\s#{}][^{}\n]*) \{\n(.*?)^\}", text)]
+
+
+def expected_host_config(names, target):
+    """The adapted form of the file for the server proxy, and nothing else.
+
+    One route per name. Each route passes the request to the edge and writes X-Forwarded-For
+    itself from the address of the connection. Any other key is a setting the file must not carry:
+    "tls" (a certificate rule), "admin", "storage" or "logging" (a global block), a second upstream."""
+    def route(name):
+        return {
+            "match": [{"host": [name]}],
+            "handle": [{"handler": "subroute", "routes": [{"handle": [{
+                "handler": "reverse_proxy",
+                "headers": {"request": {"set": {"X-Forwarded-For": ["{http.request.remote.host}"]}}},
+                "upstreams": [{"dial": target}],
+            }]}]}],
+            "terminal": True,
+        }
+    return {"apps": {"http": {"servers": {"srv0": {"listen": [":443"], "routes": [route(name) for name in names]}}}}}
+
+
+def by_host(config):
+    """The same config with its routes in name order: the adapter orders them its own way."""
+    try:
+        config["apps"]["http"]["servers"]["srv0"]["routes"].sort(key=lambda route: json.dumps(route["match"]))
+    except (KeyError, TypeError, AttributeError):
+        pass
+    return config
+
+
+class HostProxyTemplate(unittest.TestCase):
+    """Lines 11 and 12, static half: the template of the file for the proxy of the server."""
 
     def setUp(self):
-        self.blocks = site_blocks(code_text(HOST_TEMPLATE))
+        self.parts = host_file_parts(code_text(HOST_TEMPLATE))
 
-    def test_one_block_carries_the_four_name_groups(self):
-        self.assertEqual(list(self.blocks), ["__BASE_HOST__, __TENANT_SITES__, __ID_HOST__, __ID_API_HOST__"])
+    def test_four_blocks_carry_the_four_name_groups(self):
+        self.assertEqual([address for address, _ in self.parts],
+                         ["__BASE_HOST__", "__TENANT_SITES__", "__ID_HOST__", "__ID_API_HOST__"])
 
-    def test_every_request_goes_to_the_edge_and_nowhere_else(self):
-        (block,) = self.blocks.values()
-        self.assertEqual([line.strip() for line in block.splitlines()], ["reverse_proxy __EDGE_UPSTREAM__"])
+    def test_every_block_passes_to_the_edge_and_writes_the_address_itself(self):
+        for address, lines in self.parts:
+            self.assertEqual(lines, ["reverse_proxy __EDGE_UPSTREAM__ {",
+                                     "header_up X-Forwarded-For {remote_host}", "}"], address)
 
-    def test_nothing_stands_outside_the_block(self):
+    def test_nothing_stands_outside_the_blocks(self):
         outside = re.sub(r"(?ms)^[^\s#{}][^{}\n]* \{\n.*?^\}\n?", "", code_text(HOST_TEMPLATE))
         self.assertEqual(outside.strip(), "")
 
+    def test_alpha_file_names_the_four_names_and_the_inner_port(self):
+        hosts = alpha()
+        parts = host_file_parts(release.host_proxy_text("alpha"))
+        self.assertEqual([address for address, _ in parts],
+                         [hosts["ATONOTA_BASE_HOST"], *hosts["ATONOTA_TENANT_SITES"].split(),
+                          hosts["ATONOTA_ID_HOST"], hosts["ATONOTA_ID_API_HOST"]])
+        self.assertEqual(len(parts), 4)
+        for _, lines in parts:
+            self.assertEqual(lines[0], f"reverse_proxy 127.0.0.1:{hosts['ATONOTA_EDGE_PORT']} {{")
+        self.assertNotIn("__", release.host_proxy_text("alpha"))
 
-class Line10NoOldSignInName(unittest.TestCase):
-    """Line 10: no new file writes the old name of the sign-in host. The name is a setting."""
+    def test_network_mode_passes_to_the_edge_by_its_name_on_the_shared_network(self):
+        folder = test_tenantless.Setting.folder_with(self, alpha={
+            "ATONOTA_EDGE_MODE": "network", "ATONOTA_EDGE_NETWORK": SHARED_NETWORK,
+            "ATONOTA_EDGE_PROXY_ADDRESS": PROXY_ADDRESS})
+        text = release.host_proxy_text("alpha", folder)
+        port = alpha()["ATONOTA_EDGE_PORT"]
+        self.assertEqual(text.count(f"reverse_proxy atonota-edge:{port} {{"), 4)
+        self.assertNotIn("127.0.0.1", text)
+
+    def test_public_edge_has_no_such_file(self):
+        with self.assertRaisesRegex(release.ReleaseError, "ATONOTA_EDGE_MODE"):
+            release.host_proxy_text("beta")
+
+    def test_command_prints_the_file(self):
+        printed = RUN(self, sys.executable, "-I", str(DEPLOY / "release.py"), "host-proxy", "alpha")
+        self.assertEqual(printed.returncode, 0, printed.stderr)
+        self.assertEqual(printed.stdout, release.host_proxy_text("alpha"))
+
+    environment = dict(os.environ)
+
+
+class HostProxyFile(ProxyProgram):
+    """Lines 13 and 14: the file is read from "caddy adapt" and held against an allow list."""
+
+    def setUp(self):
+        super().setUp()
+        hosts = alpha()
+        self.names = [hosts["ATONOTA_BASE_HOST"], *hosts["ATONOTA_TENANT_SITES"].split(),
+                      hosts["ATONOTA_ID_HOST"], hosts["ATONOTA_ID_API_HOST"]]
+        self.target = f"127.0.0.1:{hosts['ATONOTA_EDGE_PORT']}"
+        self.text = release.host_proxy_text("alpha")
+
+    def problems(self, text):
+        """Why a file for the server proxy is refused; an empty list when it passes."""
+        found = []
+        if re.search(r"(?m)^\s*import\b", text):
+            # The adapter puts an imported file in place of the line, so the line itself is read.
+            found.append("import line")
+        adapted = self.program("caddy", "adapt", "--adapter", "caddyfile", "--config", str(self.write("host.caddy", text)))
+        if adapted.returncode != 0:
+            return [*found, "the file is not valid"]
+        if by_host(json.loads(adapted.stdout)) != by_host(expected_host_config(self.names, self.target)):
+            found.append("the adapted file differs from the allow list")
+        return found
+
+    def test_alpha_file_passes(self):
+        self.assertEqual(len(self.names), 4)
+        self.assertEqual(self.problems(self.text), [])
+
+    def test_a_fifth_name_is_refused(self):
+        block = "fifth.name.test {\n\treverse_proxy " + self.target + " {\n\t\theader_up X-Forwarded-For {remote_host}\n\t}\n}\n"
+        self.assertNotEqual(self.problems(self.text + block), [])
+        self.assertNotEqual(self.problems(self.text.replace(self.names[0] + " {", self.names[0] + ", fifth.name.test {")), [])
+
+    def test_a_global_block_is_refused(self):
+        for options in ("admin off", "servers {\n\t\ttrusted_proxies static private_ranges\n\t}",
+                        "email ops@name.test", "http_port 8080", "auto_https off"):
+            with self.subTest(options=options):
+                self.assertNotEqual(self.problems("{\n\t" + options + "\n}\n" + self.text), [])
+
+    def test_an_import_line_is_refused(self):
+        self.write("other.caddy", "")
+        for line in ("import " + str(self.folder / "other.caddy"), "import " + str(self.folder / "*.none")):
+            with self.subTest(line=line):
+                self.assertIn("import line", self.problems(line + "\n" + self.text))
+        self.assertIn("import line", self.problems(self.text.replace("\treverse_proxy", "\timport other\n\treverse_proxy", 1)))
+
+    def test_a_tls_line_is_refused(self):
+        for line in ("tls internal", "tls ops@name.test", "tls {\n\t\ton_demand\n\t}"):
+            with self.subTest(line=line):
+                self.assertNotEqual(self.problems(self.text.replace("\treverse_proxy", "\t" + line + "\n\treverse_proxy", 1)), [])
+
+    def test_every_other_target_is_refused(self):
+        for target in ("127.0.0.1:8080", "10.0.0.5:" + self.target.split(":")[1], "localhost:2019",
+                       self.target + " 127.0.0.1:9", "https://other.name.test"):
+            with self.subTest(target=target):
+                self.assertNotEqual(self.problems(self.text.replace(self.target, target, 1)), [])
+
+    def test_a_block_that_keeps_the_address_of_the_client_is_refused(self):
+        without = self.text.replace("\t\theader_up X-Forwarded-For {remote_host}\n", "", 1)
+        self.assertNotEqual(without, self.text)
+        self.assertNotEqual(self.problems(without), [])
+        forged = self.text.replace("{remote_host}", "{header.X-Forwarded-For}", 1)
+        self.assertNotEqual(self.problems(forged), [])
+
+    def test_a_broken_file_is_refused(self):
+        self.assertIn("the file is not valid", self.problems(self.text.rstrip().rstrip("}")))
+
+
+class SocketLink(ProxyProgram):
+    """Lines 1 and 3: why the two proxies meet on a loopback port and not on a Unix socket.
+
+    The plan prefers a socket file that only the user of the server proxy can open. The edge
+    would then have to believe the forwarded address of a connection that has no address. The
+    proxy version of the edge has no setting for that ("trusted_proxies_unix" is not known), and
+    with any address list the service behind it got no client address at all (measured on
+    AJA-6832). So the second path of the plan is used. When this test fails, the proxy version
+    learned the setting: read the plan again (AJA-6688, gap 4) before changing the test."""
+
+    def test_this_proxy_version_cannot_trust_a_socket_peer(self):
+        config = "{\n\tauto_https off\n\tservers {\n\t\ttrusted_proxies_unix\n\t}\n}\nhttp://:8080 {\n\trespond 421\n}\n"
+        checked = self.program("caddy", "validate", "--adapter", "caddyfile", "--config", str(self.write("socket.caddy", config)))
+        self.assertNotEqual(checked.returncode, 0)
+        self.assertIn("trusted_proxies_unix", checked.stderr)
+
+    def test_no_edge_file_binds_a_socket(self):
+        for path in sorted(COMPOSE.iterdir()):
+            self.assertNotRegex(code_text(path), r"\bunix/", path.name)
+
+
+class NoOldSignInName(unittest.TestCase):
+    """Line 16: no new file writes the old name of the sign-in host. The name is a setting."""
 
     def test_new_files_do_not_write_a_host_name(self):
         brand = release.load_brand()
@@ -318,6 +610,7 @@ class Line10NoOldSignInName(unittest.TestCase):
         # release.py builds the name; every file of this task reads ATONOTA_ID_HOST.
         self.assertEqual(alpha()["ATONOTA_ID_HOST"].split(".", 1)[1], alpha()["ATONOTA_ID_BASE_HOST"])
         self.assertIn("__ID_HOST__", HOST_TEMPLATE.read_text(encoding="utf-8"))
+        self.assertIn(alpha()["ATONOTA_ID_HOST"] + " {", release.host_proxy_text("alpha"))
 
 
 @unittest.skipUnless(test_remote.gnu_tools(), "needs GNU coreutils (Linux)")
@@ -343,10 +636,12 @@ class ServerScripts(unittest.TestCase):
         folder = self.incoming("alpha", self.release(number))
         if mode:
             path = folder / "alpha.env"
-            text = re.sub(r"(?m)^ATONOTA_EDGE_(MODE|PORT|NETWORK)=.*\n", "", path.read_text())
-            lines = {"public": "ATONOTA_EDGE_MODE=public\nATONOTA_EDGE_PORT=\nATONOTA_EDGE_NETWORK=\n",
+            text = re.sub(r"(?m)^ATONOTA_EDGE_(MODE|PORT|NETWORK|PROXY_ADDRESS)=.*\n", "", path.read_text())
+            lines = {"public": "ATONOTA_EDGE_MODE=public\nATONOTA_EDGE_PORT=\nATONOTA_EDGE_NETWORK=\n"
+                               "ATONOTA_EDGE_PROXY_ADDRESS=\n",
                      "network": f"ATONOTA_EDGE_MODE=network\nATONOTA_EDGE_PORT={self.port}\n"
-                                f"ATONOTA_EDGE_NETWORK={SHARED_NETWORK}\n"}[mode]
+                                f"ATONOTA_EDGE_NETWORK={SHARED_NETWORK}\n"
+                                f"ATONOTA_EDGE_PROXY_ADDRESS={PROXY_ADDRESS}\n"}[mode]
             path.write_text(text + lines)
         return self.run_script(folder / "apply", "alpha", str(folder), **extra)
 
@@ -360,7 +655,15 @@ class ServerScripts(unittest.TestCase):
     def edge_calls(self):
         return [line for line in self.calls() if "--project-name atonota-edge " in line]
 
-    # Line 8, first form: one port on the loopback address.
+    def asked(self, field):
+        return [line for line in self.calls() if "network inspect --format" in line and f".{field}" in line]
+
+    def stopped_before_the_release(self, finished):
+        self.assertNotEqual(finished.returncode, 0)
+        self.assertFalse(any(" pull" in line or " up " in line for line in self.calls()))
+        self.assertFalse((self.edge / "mode.env").exists())
+
+    # Line 3: the loopback port, the path the plan names after the socket.
     def test_loopback_mode_runs_the_loopback_edge(self):
         self.install()
         self.assertEqual((self.edge / "edge.yaml").read_text(), LOOPBACK_EDGE.read_text())
@@ -372,7 +675,7 @@ class ServerScripts(unittest.TestCase):
         self.assertTrue(all(f"--env-file {self.edge}/mode.env" in line for line in self.edge_calls()))
         self.assertLess(self.index("--remove-orphans"), self.index("caddy reload"))
 
-    # Line 8, second form: a shared network and no port.
+    # The server proxy as a container: a network of their own and no port.
     def test_network_mode_runs_the_edge_without_a_port(self):
         self.install("network")
         self.assertEqual((self.edge / "edge.yaml").read_text(), NETWORK_EDGE.read_text())
@@ -381,29 +684,25 @@ class ServerScripts(unittest.TestCase):
         written = self.edge_settings()
         self.assertEqual(written["ATONOTA_EDGE_MODE"], "network")
         self.assertEqual(written["ATONOTA_EDGE_NETWORK"], SHARED_NETWORK)
-        host_file = (self.edge / "host-proxy" / "alpha.caddy").read_text()
-        self.assertIn(f"reverse_proxy atonota-edge:{self.port}\n", host_file)
-        self.assertNotIn("127.0.0.1", host_file)
 
     def test_network_mode_stops_early_when_the_shared_network_is_missing(self):
         finished = self.apply(1, "network", ATONOTA_FIRST_INSTALL="1",
-                              FAKE_FAIL=f"network inspect --format {{{{range .IPAM.Config}}}}{{{{.Subnet}}}}")
-        self.assertNotEqual(finished.returncode, 0)
+                              FAKE_FAIL=f"{{{{.Subnet}}}} {{{{end}}}} {SHARED_NETWORK}")
         self.assertIn(SHARED_NETWORK, finished.stderr)
-        self.assertFalse(any(" pull" in line or " up " in line for line in self.calls()))
+        self.stopped_before_the_release(finished)
 
-    # Line 11: the public mode is what it was.
+    # Line 17: the public mode is what it was.
     def test_public_mode_keeps_the_public_edge(self):
         self.install("public")
         self.assertEqual((self.edge / "edge.yaml").read_text(), PUBLIC_EDGE.read_text())
         self.assertEqual((self.edge / "Caddyfile").read_text(), (COMPOSE / "Caddyfile").read_text())
         self.assertEqual(set(site_blocks((self.edge / "sites" / "alpha.caddy").read_text())), self.names)
         self.assertFalse((self.edge / "mode.env").exists())
-        self.assertFalse((self.edge / "host-proxy").exists())
-        self.assertFalse(any("mode.env" in line or "network inspect --format" in line for line in self.calls()))
+        self.assertFalse(any("mode.env" in line for line in self.calls()))
+        self.assertEqual(self.asked("Gateway"), [])
 
-    # Line 4, rendered half.
-    def test_site_file_serves_exactly_the_four_names_on_the_inner_port(self):
+    # Line 7, rendered half.
+    def test_site_file_serves_exactly_the_four_names_over_plain_http(self):
         self.install()
         site = (self.edge / "sites" / "alpha.caddy").read_text()
         self.assertNotIn("__", site)
@@ -417,47 +716,62 @@ class ServerScripts(unittest.TestCase):
         self.assertIn("respond @admin 404", blocks[f"http://{self.hosts['ATONOTA_ID_HOST']}:{self.port}"])
         self.assertIn(f"reverse_proxy https://{test_tenantless.UPSTREAM}", blocks[f"http://{first_site}:{self.port}"])
 
-    # Line 5, rendered half.
+    # Line 8, rendered half.
     def test_loopback_mode_trusts_only_the_gateway_of_the_edge_network(self):
         self.install()
         self.assertEqual(self.edge_settings()["ATONOTA_EDGE_TRUSTED_PROXIES"], GATEWAY)
-        asked = [line for line in self.calls() if "network inspect --format" in line]
-        self.assertTrue(asked)
-        self.assertTrue(all(line.endswith(" atonota-edge-alpha") and ".Gateway" in line for line in asked), asked)
+        self.assertTrue(self.asked("Gateway"))
+        self.assertTrue(all(line.endswith(" atonota-edge-alpha") for line in self.asked("Gateway")))
 
-    def test_network_mode_trusts_only_the_shared_network(self):
+    def test_network_mode_trusts_only_the_fixed_address_of_the_server_proxy(self):
         self.install("network")
-        self.assertEqual(self.edge_settings()["ATONOTA_EDGE_TRUSTED_PROXIES"], SUBNET)
-        asked = [line for line in self.calls() if "network inspect --format" in line]
-        self.assertTrue(all(line.endswith(f" {SHARED_NETWORK}") and ".Subnet" in line for line in asked), asked)
+        self.assertEqual(self.edge_settings()["ATONOTA_EDGE_TRUSTED_PROXIES"], PROXY_ADDRESS)
+        self.assertEqual(self.asked("Gateway"), [])
+        self.assertTrue(any(line.endswith(f" {SHARED_NETWORK}") for line in self.asked("Subnet")))
+
+    def test_network_mode_refuses_an_address_outside_the_shared_network(self):
+        self.stopped_before_the_release(self.apply(1, "network", ATONOTA_FIRST_INSTALL="1", FAKE_SUBNET="172.29.0.0/24"))
 
     def test_a_wide_or_empty_trust_answer_stops_before_the_release_starts(self):
-        for answer in ("", EVERY_ADDRESS, "0.0.0.0/0", SUBNET):
+        for answer in ("", EVERY_ADDRESS, "0.0.0.0/0", SUBNET, f"{GATEWAY} 172.30.1.1"):
             with self.subTest(answer=answer):
                 self.log.write_text("")
-                finished = self.apply(1, ATONOTA_FIRST_INSTALL="1", FAKE_GATEWAY=answer)
-                self.assertNotEqual(finished.returncode, 0)
-                self.assertFalse(any(" pull" in line or " up " in line for line in self.calls()))
-                self.assertFalse((self.edge / "mode.env").exists())
+                self.stopped_before_the_release(self.apply(1, ATONOTA_FIRST_INSTALL="1", FAKE_GATEWAY=answer))
 
-    # Line 6, rendered half.
-    def test_host_proxy_file_carries_the_four_alpha_names_and_the_inner_port(self):
+    # Line 10, rendered half.
+    def test_identity_service_gets_the_subnet_of_the_edge_network(self):
         self.install()
-        host_file = (self.edge / "host-proxy" / "alpha.caddy").read_text()
-        self.assertNotIn("__", host_file)
-        blocks = site_blocks("\n".join(line for line in host_file.splitlines() if not line.startswith("#")) + "\n")
-        self.assertEqual(len(blocks), 1)
-        (address,), (block,) = blocks.keys(), blocks.values()
-        self.assertEqual(set(address.split(", ")), self.names)
-        self.assertEqual(len(address.split(", ")), 4)
-        self.assertEqual(block.strip(), f"reverse_proxy 127.0.0.1:{self.port}")
-        self.assertEqual(re.findall(r"\b\d+\.\d+\.\d+\.\d+(?::\d+)?", host_file), [f"127.0.0.1:{self.port}"])
+        release_env = (self.root / "alpha" / "releases" / self.id(1) / "release.env").read_text()
+        self.assertIn(f"\nATONOTA_KEYCLOAK_TRUSTED_PROXY={SUBNET}\n", release_env)
+        self.assertTrue(any(line.endswith(" atonota-edge-alpha") for line in self.asked("Subnet")))
+        first_start = self.index("up --detach --wait --wait-timeout 600 keycloak-db keycloak")
+        self.assertLess(self.calls().index(self.asked("Subnet")[0]), first_start)
 
-    def test_sign_in_name_of_the_rendered_files_is_the_setting(self):
-        self.install()
-        name = self.hosts["ATONOTA_ID_HOST"]
-        self.assertIn(f"http://{name}:{self.port} {{", (self.edge / "sites" / "alpha.caddy").read_text())
-        self.assertIn(f"{name}, ", (self.edge / "host-proxy" / "alpha.caddy").read_text())
+    def test_a_wide_edge_network_stops_before_the_release_starts(self):
+        for answer in ("", "0.0.0.0/0", "10.0.0.0/8"):
+            with self.subTest(answer=answer):
+                self.log.write_text("")
+                self.stopped_before_the_release(self.apply(1, ATONOTA_FIRST_INSTALL="1", FAKE_SUBNET=answer))
+
+    # Line 15: a release never touches the proxy of the server.
+    def test_apply_writes_nothing_for_the_proxy_of_the_server(self):
+        for mode in (None, "network"):
+            with self.subTest(mode=mode):
+                shutil.rmtree(self.root, ignore_errors=True)
+                self.log.write_text("")
+                self.install(mode)
+                written = {path.relative_to(self.edge).as_posix() for path in self.edge.rglob("*") if path.is_file()}
+                self.assertEqual(written, {"edge.yaml", "Caddyfile", "mode.env", "networks.yaml", "sites/alpha.caddy"})
+                reloads = [line for line in self.calls() if "reload" in line or "systemctl" in line]
+                self.assertEqual(len(reloads), 1)
+                self.assertIn("--project-name atonota-edge ", reloads[0])
+                self.assertIn("exec -T caddy caddy reload --config /etc/caddy/Caddyfile", reloads[0])
+
+    def test_release_does_not_carry_the_file_for_the_proxy_of_the_server(self):
+        folder = self.incoming("alpha", self.release(1))
+        self.assertFalse(list(folder.rglob(HOST_TEMPLATE.name)))
+        for script in ("apply", "common.sh", "rollback", "status", "backup", "restore"):
+            self.assertNotIn(HOST_TEMPLATE.name, (DEPLOY / "remote" / script).read_text(), script)
 
     # The edge is one project per server. A release with another mode would replace it.
     def test_a_release_with_another_edge_mode_is_left_to_a_person(self):
@@ -498,80 +812,169 @@ class DeployFromJenkins(unittest.TestCase):
         self.assertEqual(finished.returncode, 0, finished.stderr)
         sent = [word for line in self.log.read_text().splitlines() if line.startswith("scp")
                 for word in line.split("\t")]
-        for path in NEW_FILES:
+        for path in EDGE_FILES:
             self.assertTrue(any(word.endswith("/" + path.name) for word in sent), path.name)
+        self.assertFalse(any(word.endswith("/" + HOST_TEMPLATE.name) for word in sent))
 
 
-def proxy_command():
-    """The command that runs the proxy program: the program itself, or the pinned image."""
-    if shutil.which("caddy"):
-        return ["caddy"]
-    if shutil.which("docker"):
-        image = re.search(r"(?m)^    image: (\S+)", PUBLIC_EDGE.read_text(encoding="utf-8")).group(1)
-        return ["docker", "run", "--rm", "--network", "none", "--volume", "{folder}:{folder}:ro",
-                "--env", "ATONOTA_EDGE_PORT", "--env", "ATONOTA_EDGE_TRUSTED_PROXIES", image, "caddy"]
-    return None
+def rendered_edge(case):
+    """Run remote/apply for alpha with the fake docker and give back the test that holds the files."""
+    rendered = ServerScripts("test_next_release_in_the_same_mode_passes")
+    rendered.setUp()
+    case.addCleanup(rendered.doCleanups)
+    rendered.install()
+    return rendered
 
 
 @unittest.skipUnless(test_remote.gnu_tools(), "needs GNU coreutils (Linux)")
-class Line7Validation(unittest.TestCase):
-    """Line 7: "caddy validate" reads the rendered files. A broken file fails the test.
+class EdgeFilesAreValid(ProxyProgram):
+    """The proxy program reads the edge files that remote/apply wrote. A broken file fails."""
 
-    CI must run this class: without the program the class fails there. Elsewhere it is skipped.
-    """
-
-    run_script = test_remote.RemoteScripts.run_script
-
-    @classmethod
-    def setUpClass(cls):
-        cls.command = proxy_command()
-        if cls.command is None and os.environ.get("GITHUB_ACTIONS") != "true":
-            raise unittest.SkipTest("needs the caddy program or docker")
+    PASSED = ("ATONOTA_EDGE_PORT", "ATONOTA_EDGE_TRUSTED_PROXIES")
 
     def setUp(self):
-        self.assertIsNotNone(self.command, "CI has neither the caddy program nor docker")
-        self.rendered = ServerScripts("test_next_release_in_the_same_mode_passes")
-        self.rendered.setUp()
-        self.addCleanup(self.rendered.doCleanups)
-        self.rendered.install()
-        self.environment = {**os.environ, "ATONOTA_EDGE_PORT": self.rendered.port,
-                            "ATONOTA_EDGE_TRUSTED_PROXIES": GATEWAY}
-        self.folder = Path(tempfile.mkdtemp(dir=Path.home()))
-        self.addCleanup(shutil.rmtree, self.folder)
-        self.folder.chmod(0o755)
+        super().setUp()
+        self.rendered = rendered_edge(self)
+        self.environment.update(ATONOTA_EDGE_PORT=self.rendered.port, ATONOTA_EDGE_TRUSTED_PROXIES=GATEWAY)
+        shutil.copytree(self.rendered.edge / "sites", self.folder / "sites")
+        self.text = (self.rendered.edge / "Caddyfile").read_text().replace("/etc/caddy/sites", str(self.folder / "sites"))
 
     def validate(self, text):
-        config = self.folder / "Caddyfile"
-        config.write_text(text)
-        config.chmod(0o644)
-        command = [part.replace("{folder}", str(self.folder)) for part in self.command]
-        return RUN(self, command[0], *command[1:], "validate", "--adapter", "caddyfile", "--config", str(config))
-
-    def host_file(self):
-        return (self.rendered.edge / "host-proxy" / "alpha.caddy").read_text()
-
-    def edge_file(self):
-        sites = self.folder / "sites"
-        shutil.copytree(self.rendered.edge / "sites", sites, dirs_exist_ok=True)
-        return (self.rendered.edge / "Caddyfile").read_text().replace("/etc/caddy/sites", str(sites))
-
-    def test_host_proxy_file_is_valid(self):
-        finished = self.validate(self.host_file())
-        self.assertEqual(finished.returncode, 0, finished.stderr)
-
-    def test_broken_host_proxy_file_fails(self):
-        for broken in (self.host_file().replace("reverse_proxy", "reverse_proxi"),
-                       self.host_file().rstrip().rstrip("}"),
-                       self.host_file().replace(f":{self.rendered.port}", ":port")):
-            with self.subTest(broken=broken[-80:]):
-                self.assertNotEqual(self.validate(broken).returncode, 0)
+        return self.program("caddy", "validate", "--adapter", "caddyfile", "--config", str(self.write("Caddyfile", text)))
 
     def test_edge_files_are_valid(self):
-        finished = self.validate(self.edge_file())
+        finished = self.validate(self.text)
         self.assertEqual(finished.returncode, 0, finished.stderr)
 
     def test_broken_edge_file_fails(self):
-        self.assertNotEqual(self.validate(self.edge_file().replace("auto_https off", "auto_https of")).returncode, 0)
+        self.assertNotEqual(self.validate(self.text.replace("auto_https off", "auto_https of")).returncode, 0)
+
+    def test_an_empty_trust_list_is_not_valid(self):
+        # Line 8: without an address the edge would start with a list that means nothing.
+        self.environment["ATONOTA_EDGE_TRUSTED_PROXIES"] = ""
+        self.assertNotEqual(self.validate(self.text).returncode, 0)
+
+
+# The ports of the three programs of TwoProxies. The edge port is the one of alpha.
+BACKEND_PORT, HOST_PORT = "18481", "18482"
+# A stand-in for the identity service: it answers with the address headers it got.
+BACKEND = """{
+\tadmin off
+\tauto_https off
+}
+http://:%s {
+\trespond "xff=[{http.request.header.X-Forwarded-For}] proto=[{http.request.header.X-Forwarded-Proto}] real=[{http.request.header.X-Real-IP}] forwarded=[{http.request.header.Forwarded}] host=[{host}]"
+}
+""" % BACKEND_PORT
+# Starts the service, the edge and the server proxy, sends the requests and prints one line each.
+SCENARIO = """set -u
+cd "$1"
+started=""
+caddy run --adapter caddyfile --config backend.caddy >backend.log 2>&1 &
+started="$started $!"
+caddy run --adapter caddyfile --config edge.caddy >edge.log 2>&1 &
+started="$started $!"
+caddy run --config host.json >host.log 2>&1 &
+started="$started $!"
+trap 'kill $started 2>/dev/null' EXIT
+ready() { wget -q -O /dev/null --header "Host: $ID_HOST" "http://127.0.0.1:$1/" 2>/dev/null; }
+tries=0
+until ready "$HOST_PORT"; do
+    tries=$((tries + 1))
+    [ "$tries" -gt 100 ] && break
+    sleep 0.2
+done
+ask() {
+    label="$1" port="$2"
+    shift 2
+    printf '%s ' "$label"
+    wget -S -q -O - "$@" "http://127.0.0.1:$port/realms/platform" 2>&1 | tr '\\n' ' '
+    printf '\\n'
+}
+ask through-both "$HOST_PORT" --header "Host: $ID_HOST" --header "X-Forwarded-For: $FORGED" \\
+    --header "X-Real-IP: $FORGED" --header "Forwarded: for=$FORGED"
+ask fifth-name "$ATONOTA_EDGE_PORT" --header "Host: fifth.name.test"
+ask no-name "$ATONOTA_EDGE_PORT"
+"""
+
+
+@unittest.skipUnless(test_remote.gnu_tools(), "needs GNU coreutils (Linux)")
+class TwoProxies(ProxyProgram):
+    """Lines 2, 7 and 9, with running programs: the server proxy, the edge and a service behind.
+
+    The server proxy runs the alpha file (release.py host-proxy). The edge runs the files that
+    remote/apply wrote. A client sends a forged X-Forwarded-For. The test fails when the service
+    behind the edge sees the forged address.
+
+    Changes made for the test only: the server proxy listens on a test port without a
+    certificate, and the service stands in for the identity service on a local port. The three
+    programs share one network space, so every peer has the address 127.0.0.1."""
+
+    PASSED = ("ATONOTA_EDGE_PORT", "ATONOTA_EDGE_TRUSTED_PROXIES", "ID_HOST", "HOST_PORT", "FORGED")
+    CLIENT = "127.0.0.1"
+
+    def setUp(self):
+        super().setUp()
+        self.rendered = rendered_edge(self)
+        hosts = alpha()
+        sites = self.folder / "sites"
+        sites.mkdir()
+        site = (self.rendered.edge / "sites" / "alpha.caddy").read_text()
+        self.assertIn("reverse_proxy alpha-keycloak:8080", site)
+        (sites / "alpha.caddy").write_text(site.replace("alpha-keycloak:8080", f"127.0.0.1:{BACKEND_PORT}"))
+        self.write("edge.caddy", (self.rendered.edge / "Caddyfile").read_text().replace("/etc/caddy/sites", str(sites)))
+        self.write("backend.caddy", BACKEND)
+        adapted = self.program("caddy", "adapt", "--adapter", "caddyfile", "--config",
+                               str(self.write("host.caddy", release.host_proxy_text("alpha"))))
+        self.assertEqual(adapted.returncode, 0, adapted.stderr)
+        host = json.loads(adapted.stdout)
+        server = host["apps"]["http"]["servers"]["srv0"]
+        server["listen"] = [f":{HOST_PORT}"]
+        server["automatic_https"] = {"disable": True}
+        host["admin"] = {"disabled": True}
+        self.write("host.json", json.dumps(host))
+        self.write("scenario.sh", SCENARIO)
+        self.environment.update(ATONOTA_EDGE_PORT=self.rendered.port, ID_HOST=hosts["ATONOTA_ID_HOST"],
+                                HOST_PORT=HOST_PORT, FORGED=FORGED)
+
+    def answers(self, trusted):
+        self.environment["ATONOTA_EDGE_TRUSTED_PROXIES"] = trusted
+        finished = self.program("sh", str(self.folder / "scenario.sh"), str(self.folder))
+        lines = dict(line.split(" ", 1) for line in finished.stdout.splitlines() if " " in line)
+        logs = "".join(f"\n--- {path.name}\n{path.read_text()[-1500:]}" for path in sorted(self.folder.glob("*.log")))
+        self.assertEqual(set(lines), {"through-both", "fifth-name", "no-name"}, finished.stdout + finished.stderr + logs)
+        return lines
+
+    def seen(self, line, field):
+        return re.search(rf"{field}=\[([^\]]*)\]", line).group(1)
+
+    def test_a_forged_address_does_not_reach_the_service(self):
+        line = self.answers(self.CLIENT)["through-both"]
+        self.assertIn(" 200", line)
+        self.assertNotIn(FORGED, line)
+        # The server proxy wrote the address of the client. The edge added the address of the
+        # server proxy. The first one is what the identity service reads.
+        self.assertEqual(self.seen(line, "xff").split(", ")[0], self.CLIENT)
+        self.assertEqual(self.seen(line, "xff"), f"{self.CLIENT}, {self.CLIENT}")
+
+    def test_other_address_headers_do_not_reach_the_service(self):
+        line = self.answers(self.CLIENT)["through-both"]
+        self.assertEqual(self.seen(line, "real"), "")
+        self.assertEqual(self.seen(line, "forwarded"), "")
+        self.assertEqual(self.seen(line, "host"), alpha()["ATONOTA_ID_HOST"])
+
+    def test_a_fifth_name_gets_421_and_never_200(self):
+        lines = self.answers(self.CLIENT)
+        for label in ("fifth-name", "no-name"):
+            self.assertIn(" 421", lines[label], label)
+            self.assertNotIn(" 200", lines[label], label)
+            self.assertNotIn("xff=", lines[label], label)
+
+    def test_a_peer_outside_the_list_cannot_pass_an_address_on(self):
+        # The edge trusts an address nobody has. It then writes the address it saw itself.
+        line = self.answers("192.0.2.1")["through-both"]
+        self.assertNotIn(FORGED, line)
+        self.assertEqual(self.seen(line, "xff"), self.CLIENT)
 
 
 if __name__ == "__main__":
