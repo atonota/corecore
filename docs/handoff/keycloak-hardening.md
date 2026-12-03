@@ -18,7 +18,7 @@ Keycloak, kullanıcıların oturum açmasını sağlayan servistir.
 1. Kurulum için desteklenen Keycloak sürümünü doğrulayın. Gereksinimde 26.x hedefi geçer.
 2. En az iki Keycloak sunucusunu ortak kümede çalıştırın.
 3. PostgreSQL için ikinci sunucuya veri kopyalamayı kurun.
-4. Giriş servisini HTTPS ile yayınlayın. RC adresi `api.login.rc.atonota.net` olur.
+4. Giriş servisini HTTPS ile yayınlayın. RC adresi `pass.rc.idpass.dev` olur.
 5. Yönetim yollarını aracı sunucuda açık internete kapatın.
 6. Yönetim panelini ve yönetim API'sini yalnız özel ağdan açın.
 7. İstemcilerin dönüş adreslerini tam adres olarak kaydedin.

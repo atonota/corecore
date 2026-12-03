@@ -194,7 +194,7 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
 ### DNS satırı (alan adı sorumlusu)
 
 1. Giriş adresinin DNS kaydını açın.
-   - Ayar: `idpass.dev` bölgesinde `login` adı. Kayıt türü A kaydıdır. Değer `atonota-prod` sunucusunun genel IP adresidir. Aynı değerle `api` adı da açılır. `api` adı kimlik geçidinin adresidir.
+   - Ayar: `idpass.dev` bölgesinde `pass` adı. Kayıt türü A kaydıdır. Değer `atonota-prod` sunucusunun genel IP adresidir. Aynı değerle `api` adı da açılır. `api` adı kimlik geçidinin adresidir.
    - Komut: DevOps sorumlusu IP adresini alan adı sorumlusuna yazar. Alan adı sorumlusu kaydı `idpass.dev` bölgesine girer. IP adresi depoya yazılmaz.
    - Kabul: `dig +short pass.idpass.dev A` komutu sunucunun IP adresini döner.
    - IPv6: IPv6 ağ ayarı önce deneme sunucusunda yapılır. Sonuç doğrulanınca prod ortamına uygulanır (AJA-507).
