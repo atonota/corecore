@@ -15,9 +15,11 @@ Usage:
   settings.py site-upstream <env> --etc <folder> [--sites "<site> ..."]   prints the Press host name
   settings.py check-sites <lists folder> <probe json> --env <env> [--first-install 0|1] <site>...
   settings.py site-fixed <lists folder> --env <env>   prints the fixed site values as JSON for site-probe.py
+  settings.py edge-trust loopback|network <address>...   prints the addresses the edge may trust
 """
 
 import argparse
+import ipaddress
 import json
 import re
 import stat
@@ -159,6 +161,39 @@ def site_upstream(etc, env, sites=()):
     return str(host)
 
 
+def edge_trust(mode, words):
+    """Addresses whose X-Forwarded-For the edge believes, for an edge behind the proxy of the server.
+
+    The words come from "docker network inspect" on the server (remote/apply). The list must stay
+    narrow, so every form but the expected one is refused:
+      loopback  the proxy of the server reaches the published port from the server itself. The edge
+                sees the gateway address of its own networks. Only single addresses pass.
+      network   the proxy of the server is a container on the shared network. Its address may
+                change at a restart, so the subnet of that one network passes. A wide subnet does
+                not: at most 65536 addresses (IPv4 /16) or one IPv6 /64.
+    """
+    if mode not in ("loopback", "network"):
+        raise SettingsError(f"the edge mode {mode} trusts no address")
+    trusted = []
+    for word in " ".join(words).split():
+        try:
+            if mode == "loopback":
+                address = ipaddress.ip_address(word)
+                refused = address.is_unspecified or address.is_loopback or address.is_multicast
+            else:
+                address = ipaddress.ip_network(word, strict=True)
+                refused = "/" not in word or address.prefixlen < (16 if address.version == 4 else 64)
+        except ValueError:
+            refused = True
+        if refused:
+            raise SettingsError(f"the edge cannot trust {word!r} in the mode {mode}")
+        if str(address) not in trusted:
+            trusted.append(str(address))
+    if not trusted:
+        raise SettingsError(f"no address of the server proxy was found for the edge mode {mode}")
+    return " ".join(trusted)
+
+
 def sync_target_problem(present, allowed):
     """identity-sync reaches a tenantless site over the internet: HTTPS and a known name only.
 
@@ -282,6 +317,9 @@ def main(argv=None):
     fixed = commands.add_parser("site-fixed", help="print the fixed site values for site-probe.py")
     fixed.add_argument("lists")
     fixed.add_argument("--env", choices=ENVIRONMENTS, required=True)
+    trust = commands.add_parser("edge-trust", help="print the addresses the edge may trust")
+    trust.add_argument("mode", choices=("loopback", "network"))
+    trust.add_argument("words", nargs="*")
     host = commands.add_parser("host-env", help="read generated host values without shell evaluation")
     host.add_argument("path")
     arguments = parser.parse_args(argv)
@@ -299,6 +337,9 @@ def main(argv=None):
             return 0
         if arguments.command == "site-upstream":
             print(site_upstream(arguments.etc, arguments.env, arguments.sites.split()))
+            return 0
+        if arguments.command == "edge-trust":
+            print(edge_trust(arguments.mode, arguments.words))
             return 0
         if arguments.command == "site-fixed":
             print(json.dumps(site_fixed_values(arguments.lists, arguments.env), sort_keys=True))

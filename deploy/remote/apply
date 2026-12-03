@@ -23,6 +23,13 @@
 # (site.tenantless.caddy.template). The Press name of the site comes from
 # /etc/atonota/<env>/site-upstream.env and is checked in step 0.
 #
+# Edge behind the proxy of the server (ATONOTA_EDGE_MODE=loopback or network in the environment
+# file, AJA-6832): another proxy of the server holds ports 80 and 443 and the certificates. The
+# edge then runs from edge.loopback.yaml or edge.network.yaml with Caddyfile.inner, serves the
+# names over plain HTTP on one inner port and publishes no outside port. The script also writes
+# the site block for that other proxy to edge/host-proxy/<env>.caddy; the server owner adds it
+# there. The edge is one project per server, so a release with another mode is refused.
+#
 # The same release again: while it is pending in phase preparing or pulling, the old release
 # still runs untouched and the release starts again. From phase stopping on, the old release is
 # stopped and a backup may exist: the script refuses and a person decides (rollback,
@@ -105,6 +112,36 @@ if [[ "$kind" == web ]]; then
     exit 0
 fi
 
+# How the edge is reached (AJA-6832). A release from before the setting has no such line and
+# keeps the public edge.
+edge_root="$ATONOTA_ROOT/edge"
+edge_mode="${ATONOTA_EDGE_MODE:-public}"
+case "$edge_mode" in
+public) edge_file=edge.yaml edge_config=Caddyfile ;;
+loopback) edge_file=edge.loopback.yaml edge_config=Caddyfile.inner ;;
+network) edge_file=edge.network.yaml edge_config=Caddyfile.inner ;;
+*) fail "unknown edge mode: $edge_mode" ;;
+esac
+
+# edge_trust <network>...: print the addresses whose X-Forwarded-For the edge believes. In the mode
+# loopback they are the gateways of the edge networks: the address the server itself has there. In
+# the mode network it is the subnet of the network shared with the proxy of the server.
+# settings.py refuses an empty or a wide answer.
+edge_trust() {
+    local field=Gateway name answer=""
+    if [[ "$edge_mode" == network ]]; then
+        field=Subnet
+        set -- "$ATONOTA_EDGE_NETWORK"
+    fi
+    for name in "$@"; do
+        answer+=" $(docker network inspect --format "{{range .IPAM.Config}}{{.$field}} {{end}}" "$name")" ||
+            fail "the Docker network $name of the edge does not exist; the server owner creates it"
+    done
+    # shellcheck disable=SC2086  # the answer is a list of words
+    python3 -I "$here/settings.py" edge-trust "$edge_mode" $answer ||
+        fail "the edge found no narrow address list to trust in the mode $edge_mode"
+}
+
 base="$ATONOTA_ROOT/$env"
 folder="$base/releases/$id"
 current="$base/backend-current"
@@ -150,6 +187,21 @@ if [[ "$resume" == 0 ]]; then
                 "release $id is $([[ "${ATONOTA_TENANTLESS:-0}" == 1 ]] && printf tenantless || printf 'a full stack');" \
                 "a person decides (docs/dagitim/ortamlar.md)"
     fi
+    # The edge is one project for the whole server. A release with another mode would replace the
+    # running edge of every environment, so a change of mode is left to a person too.
+    running_edge=""
+    if [[ -f "$edge_root/mode.env" ]]; then
+        running_edge="$(sed -n 's/^ATONOTA_EDGE_MODE=//p' "$edge_root/mode.env")"
+    elif [[ -f "$edge_root/edge.yaml" ]]; then
+        running_edge=public
+    fi
+    [[ -z "$running_edge" || "$running_edge" == "$edge_mode" ]] ||
+        fail "the edge of this server runs in the mode $running_edge and release $id asks for $edge_mode;" \
+            "a person decides (deploy/README.md, edge behind the proxy of the server)"
+    # The shared network belongs to the server owner. Without it nothing starts.
+    if [[ "$edge_mode" == network ]]; then
+        edge_trust >/dev/null
+    fi
     if [[ ! -L "$current" && "${ATONOTA_FIRST_INSTALL:-0}" != 1 ]]; then
         fail "$env has no running release. Follow the first install steps, then set ATONOTA_FIRST_INSTALL=1"
     fi
@@ -160,6 +212,7 @@ if [[ "$resume" == 0 ]]; then
     switch_link "releases/$id" "$pending"
     phase "$folder" preparing
     cp "$incoming"/{release.json,stack.yaml,stack.tenantless.yaml,edge.yaml,Caddyfile} "$folder/"
+    cp "$incoming"/{edge.loopback.yaml,edge.network.yaml,Caddyfile.inner,host-proxy.caddy.template} "$folder/"
     cp "$incoming"/{site.caddy.template,site.tenantless.caddy.template} "$folder/"
     cp "$incoming/$env.env" "$folder/host.env"
     install -d -m 0750 "$folder/bin"
@@ -184,6 +237,10 @@ PY
     # Each environment has its own edge network, so one environment cannot reach another's services.
     network="atonota-edge-$env"
     docker network create "$network" >/dev/null 2>&1 || docker network inspect "$network" >/dev/null
+    # The running release is still untouched here: stop now when the edge would trust nothing.
+    if [[ "$edge_mode" != public ]]; then
+        edge_trust "$network" >/dev/null
+    fi
     say "pull images of $id"
     phase "$folder" pulling
     stack "$folder" pull --quiet
@@ -266,10 +323,20 @@ else
 fi
 
 # Edge proxy: one Caddy file per environment, then a reload without downtime.
-edge_root="$ATONOTA_ROOT/edge"
 install -d -m 0755 "$edge_root/sites"
-cp "$folder"/{edge.yaml,Caddyfile} "$edge_root/"
-sed -e "s/__ENV__/$env/g" -e "s/__BASE_HOST__/$ATONOTA_BASE_HOST/g" \
+cp "$folder/$edge_file" "$edge_root/edge.yaml"
+cp "$folder/$edge_config" "$edge_root/Caddyfile"
+# Behind the proxy of the server each site address is "http://<name>:<inner port>": plain HTTP on
+# the one port. Only the address lines change; the rules inside the blocks are the same.
+address=()
+if [[ "$edge_mode" != public ]]; then
+    inner_sites=""
+    for site in "${sites[@]}"; do
+        inner_sites+="${inner_sites:+, }http://$site:$ATONOTA_EDGE_PORT"
+    done
+    address=(-e "/^__[A-Z_]*__ {\$/{s|__TENANT_SITES__|$inner_sites|;s|__\([A-Z_]*\)__|http://__\1__:$ATONOTA_EDGE_PORT|g;}")
+fi
+sed ${address[@]+"${address[@]}"} -e "s/__ENV__/$env/g" -e "s/__BASE_HOST__/$ATONOTA_BASE_HOST/g" \
     -e "s/__ID_HOST__/$ATONOTA_ID_HOST/g" -e "s/__ID_API_HOST__/$ATONOTA_ID_API_HOST/g" \
     -e "s/__PRESS_HOST__/$ATONOTA_PRESS_HOST/g" \
     -e "s/__FIRST_SITE__/$first_site/g" -e "s/__TENANT_SITES__/${ATONOTA_TENANT_SITES// /, }/g" \
@@ -289,8 +356,31 @@ mv -T "$edge_root/sites/$env.caddy.next" "$edge_root/sites/$env.caddy"
     done
 } >"$edge_root/networks.yaml.next"
 mv -T "$edge_root/networks.yaml.next" "$edge_root/networks.yaml"
-edge=(docker compose --project-name atonota-edge --env-file "$ATONOTA_ETC/edge.env"
-    --file "$edge_root/edge.yaml" --file "$edge_root/networks.yaml")
+edge=(docker compose --project-name atonota-edge --env-file "$ATONOTA_ETC/edge.env")
+if [[ "$edge_mode" != public ]]; then
+    # mode.env holds what the inner edge files read. It also records the mode of this server.
+    edge_networks=()
+    for site_file in "$edge_root"/sites/*.caddy; do
+        edge_networks+=("atonota-edge-$(basename "$site_file" .caddy)")
+    done
+    trusted="$(edge_trust "${edge_networks[@]}")"
+    printf 'ATONOTA_EDGE_MODE=%s\nATONOTA_EDGE_PORT=%s\nATONOTA_EDGE_NETWORK=%s\nATONOTA_EDGE_TRUSTED_PROXIES=%s\n' \
+        "$edge_mode" "$ATONOTA_EDGE_PORT" "${ATONOTA_EDGE_NETWORK:-}" "$trusted" >"$edge_root/mode.env.next"
+    mv -T "$edge_root/mode.env.next" "$edge_root/mode.env"
+    edge+=(--env-file "$edge_root/mode.env")
+    # The site block for the proxy of the server. The server owner adds it there; see the template.
+    edge_upstream="127.0.0.1:$ATONOTA_EDGE_PORT"
+    if [[ "$edge_mode" == network ]]; then
+        edge_upstream="atonota-edge:$ATONOTA_EDGE_PORT"
+    fi
+    install -d -m 0755 "$edge_root/host-proxy"
+    sed -e "s/__ENV__/$env/g" -e "s/__BASE_HOST__/$ATONOTA_BASE_HOST/g" \
+        -e "s/__ID_HOST__/$ATONOTA_ID_HOST/g" -e "s/__ID_API_HOST__/$ATONOTA_ID_API_HOST/g" \
+        -e "s/__TENANT_SITES__/${ATONOTA_TENANT_SITES// /, }/g" -e "s/__EDGE_UPSTREAM__/$edge_upstream/g" \
+        "$folder/host-proxy.caddy.template" >"$edge_root/host-proxy/$env.caddy.next"
+    mv -T "$edge_root/host-proxy/$env.caddy.next" "$edge_root/host-proxy/$env.caddy"
+fi
+edge+=(--file "$edge_root/edge.yaml" --file "$edge_root/networks.yaml")
 "${edge[@]}" up --detach --wait
 "${edge[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 

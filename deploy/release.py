@@ -43,10 +43,24 @@ ENV_KEYS = {
 #   ATONOTA_TENANTLESS=1            the Frappe site runs on Press. The server runs only keycloak,
 #                                   keycloak-db, identity-sync and the edge (stack.tenantless.yaml).
 #   ATONOTA_REGISTRATION_ALLOWED    "false" closes self registration in the sign-in product.
+#   ATONOTA_EDGE_MODE               how the edge proxy is reached (AJA-6832):
+#                                   "public"    it holds ports 80 and 443 and gets the certificates
+#                                   "loopback"  another proxy of the server holds those ports; the
+#                                               edge listens on ATONOTA_EDGE_PORT of 127.0.0.1
+#                                   "network"   that other proxy is a container; both join the
+#                                               Docker network ATONOTA_EDGE_NETWORK, no port opens
+#   ATONOTA_EDGE_PORT               inner port of the edge in the modes "loopback" and "network"
+#   ATONOTA_EDGE_NETWORK            name of the shared network in the mode "network"
 OPTIONAL_ENV_KEYS = {
     "ATONOTA_TENANTLESS": "0",
     "ATONOTA_REGISTRATION_ALLOWED": "true",
+    "ATONOTA_EDGE_MODE": "public",
+    "ATONOTA_EDGE_PORT": "",
+    "ATONOTA_EDGE_NETWORK": "",
 }
+EDGE_MODES = ("public", "loopback", "network")
+EDGE_PORT = re.compile(r"[1-9][0-9]{3,4}")
+EDGE_NETWORK = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}")
 # A tenantless backend release must carry these images. It may carry no other one that runs.
 TENANTLESS_COMPONENTS = ("keycloak", "identity-sync")
 SECRET_KEY = re.compile(r"(?:^|_)(?:SECRET|PASSWORD|TOKEN|KEY)(?:_|$)")
@@ -92,6 +106,7 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
             raise ReleaseError(f"{name}.env: ATONOTA_TENANTLESS=1 has no Press; ATONOTA_PRESS_ENABLED must be 0")
         if settings["ATONOTA_TENANTLESS"] == "1" and settings["ATONOTA_REQUIRE_ALL_COMPONENTS"] == "1":
             raise ReleaseError(f"{name}.env: ATONOTA_TENANTLESS=1 is refused where every component is required")
+        check_edge_settings(name, settings)
         if settings["ATONOTA_PRESS_ENABLED"] not in ("0", "1"):
             raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED must be 0 or 1")
         if settings["ATONOTA_PRESS_ENABLED"] == "1" and name not in PRESS_ENVIRONMENTS:
@@ -115,6 +130,25 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
         })
         environments[name] = settings
     return environments
+
+
+def check_edge_settings(name, settings):
+    """The edge mode and the settings that belong to it (AJA-6832)."""
+    mode, port, network = (settings[f"ATONOTA_EDGE_{part}"] for part in ("MODE", "PORT", "NETWORK"))
+    if mode not in EDGE_MODES:
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_MODE must be one of {', '.join(EDGE_MODES)}")
+    if mode == "public":
+        if port or network:
+            raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT and ATONOTA_EDGE_NETWORK belong to the modes "
+                               "loopback and network; ATONOTA_EDGE_MODE is public")
+        return
+    # Ports below 1024 belong to the system. 80 and 443 are the ports this mode leaves alone.
+    if not EDGE_PORT.fullmatch(port) or not 1024 <= int(port) <= 65535:
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT must be a port number from 1024 to 65535")
+    if mode == "network" and not EDGE_NETWORK.fullmatch(network):
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_NETWORK must name the shared Docker network")
+    if mode == "loopback" and network:
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_NETWORK belongs to the mode network")
 
 
 def environment_text(settings, quoted=True):
@@ -236,6 +270,10 @@ DEPLOY_PATTERNS = (
     "compose/stack.tenantless.yaml",
     "compose/edge.yaml",
     "compose/Caddyfile",
+    "compose/edge.loopback.yaml",
+    "compose/edge.network.yaml",
+    "compose/Caddyfile.inner",
+    "compose/host-proxy.caddy.template",
     "compose/site.caddy.template",
     "compose/site.tenantless.caddy.template",
     "environments/*.env",
@@ -252,6 +290,10 @@ NEEDED = (
     "compose/stack.tenantless.yaml",
     "compose/edge.yaml",
     "compose/Caddyfile",
+    "compose/edge.loopback.yaml",
+    "compose/edge.network.yaml",
+    "compose/Caddyfile.inner",
+    "compose/host-proxy.caddy.template",
     "compose/site.caddy.template",
     "compose/site.tenantless.caddy.template",
     "remote/apply",

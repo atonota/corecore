@@ -1,0 +1,27 @@
+# Edge proxy behind the proxy of the server, mode "loopback" (ATONOTA_EDGE_MODE, AJA-6832).
+# Another proxy of the server holds ports 80 and 443. It gets the certificates and passes the
+# requests of this environment to the one port below. That port is bound to 127.0.0.1 only, so it
+# cannot be reached from outside the server. The port number comes from the environment file
+# (ATONOTA_EDGE_PORT). tests/test_edge_behind_host_proxy.py reads the port line of this file.
+#
+# remote/apply copies this file as edge.yaml and Caddyfile.inner as Caddyfile, and runs the project
+# "atonota-edge" as it does for the public edge. It writes mode.env beside this file with the
+# three values below. The edge gets no certificate, so it has no volume for certificates and
+# reads no mail address.
+services:
+  caddy:
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    restart: unless-stopped
+    ports: ["127.0.0.1:${ATONOTA_EDGE_PORT:?mode.env is missing}:${ATONOTA_EDGE_PORT:?mode.env is missing}"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/atonota/edge/sites:/etc/caddy/sites:ro
+      - /srv/atonota/web:/srv/web:ro
+      - caddy-config:/config
+    environment:
+      ATONOTA_EDGE_PORT: ${ATONOTA_EDGE_PORT:?mode.env is missing}
+      # Addresses whose X-Forwarded-For the edge believes: the gateway of each edge network, which
+      # is the address the server itself has there. remote/apply reads them from the server.
+      ATONOTA_EDGE_TRUSTED_PROXIES: ${ATONOTA_EDGE_TRUSTED_PROXIES:?mode.env is missing}
+volumes:
+  caddy-config:

@@ -102,6 +102,58 @@ Bir ortam bir kipten ötekine kendiliğinden geçmez.
 Çalışan sürümün kipi yeni sürümün kipinden farklıysa `remote/apply` durur.
 Bu durumda kararı bir kişi verir.
 
+## Ön vekil sunucudaki vekilin arkasında
+
+Bazı sunucularda 80 ve 443 portlarını başka bir vekil kullanır.
+Örneğin alpha sunucusunda bu vekil başka siteleri yayınlar.
+Bu durumda sertifikayı sunucudaki vekil alır.
+Ön vekil kabı dışarıya port açmaz ve sertifika almaz.
+
+Biçimi ortam dosyasındaki `ATONOTA_EDGE_MODE` satırı seçer.
+
+| Değer | Ön vekil kabı nasıl bağlanır | Compose dosyası |
+| --- | --- | --- |
+| `public` | Kap 80 ve 443 portlarını kendisi açar. Satır yoksa değer budur | `compose/edge.yaml` |
+| `loopback` | Kap yalnız `127.0.0.1` adresinde tek bir iç port dinler | `compose/edge.loopback.yaml` |
+| `network` | İki kap ortak bir Docker ağında buluşur. Hiç port açılmaz | `compose/edge.network.yaml` |
+
+- İç portun numarası `ATONOTA_EDGE_PORT` satırındadır.
+- Port sunucuda boş olmalıdır. Numarayı değiştirmeden önce sunucu sahibine sorun.
+- `network` biçiminde ortak ağın adı `ATONOTA_EDGE_NETWORK` satırındadır.
+- Ortak ağı sunucu sahibi açar. Ağ yoksa dağıtım hiçbir şeyi değiştirmeden durur.
+- Bugün yalnız `environments/alpha.env` dosyası bu satırları taşır.
+
+İki iç biçimde ön vekil `compose/Caddyfile.inner` dosyasını kullanır.
+
+- Ön vekil adları düz HTTP ile ve yalnız iç portta karşılar.
+- Ön vekil yalnız ortamın adlarını karşılar. Başka adla gelen istek 421 alır.
+- Ön vekil `X-Forwarded-For` başlığına yalnız sunucudaki vekilden gelirse güvenir.
+
+Güvenilen adresi `remote/apply` sunucudan okur.
+
+- `loopback` biçiminde adres, ön vekil ağının geçit adresidir. Sunucunun kendisi bu adresten bağlanır.
+- `network` biçiminde adres, ortak ağın alt ağıdır. Bu ağa yalnız iki vekil bağlanmalıdır.
+- Liste boş ya da genişse dağıtım durur. Örneğin `0.0.0.0/0` reddedilir.
+
+Sunucudaki vekil için ek dosyanın şablonu `compose/host-proxy.caddy.template` dosyasıdır.
+
+1. `remote/apply` dolu dosyayı `/srv/atonota/edge/host-proxy/<ortam>.caddy` yoluna yazar.
+2. Dosya yalnız ortamın adlarını taşır. Her ad isteği yalnız iç porta iletir.
+3. Sunucu sahibi dosyayı sunucudaki vekilin ayarına ekler.
+4. Sunucu sahibi önce `caddy validate` komutunu koşar.
+5. Denetim geçerse sunucu sahibi `caddy reload` komutunu koşar. Vekili yeniden başlatmaz.
+
+Dağıtım sunucudaki vekile dokunmaz.
+Sunucudaki vekil istemcinin gönderdiği `X-Forwarded-For` başlığına güvenmemelidir.
+
+Ön vekil bütün sunucu için tek projedir.
+Çalışan ön vekilin biçimi yeni sürümün biçiminden farklıysa `remote/apply` durur.
+Bu durumda kararı bir kişi verir.
+
+Testler `tests/test_edge_behind_host_proxy.py` dosyasındadır.
+Bir test ek dosyayı ve ön vekil dosyalarını `caddy validate` ile denetler.
+Bu test `caddy` programını ya da kap aracını ister. CI'da biri yoksa test düşer.
+
 ## Klasörler
 
 | Klasör | İçerik |

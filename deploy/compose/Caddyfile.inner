@@ -1,0 +1,45 @@
+# Global settings of the edge behind the proxy of the server (ATONOTA_EDGE_MODE loopback or
+# network, AJA-6832). remote/apply copies this file as Caddyfile in those modes. Each environment
+# adds sites/<env>.caddy; its site addresses are "http://<name>:<inner port>".
+#
+# The proxy of the server holds ports 80 and 443 and the certificates. This edge speaks plain
+# HTTP on one inner port and never asks for a certificate: automatic HTTPS is off and no site
+# names a certificate setting.
+#
+# X-Forwarded-For and X-Forwarded-Proto count only when the request comes from a listed address.
+# remote/apply fills the list from the server (remote/settings.py, edge-trust). From any other
+# address the edge drops both headers and writes the address it saw. The strict form reads the
+# header from the right, so a value the client put in front is never taken.
+{
+	admin localhost:2019
+	auto_https off
+	servers {
+		trusted_proxies static {$ATONOTA_EDGE_TRUSTED_PROXIES}
+		trusted_proxies_strict
+	}
+}
+
+# HSTS leaves out includeSubDomains on purpose: other names under <BRAND_DOMAIN> (mail, outside
+# services in the DNS zone) may not serve HTTPS. Every host this edge serves sets HSTS itself.
+# "?" sets a header only when the service did not: Frappe and Keycloak keep their own policy, and
+# static files and redirects still refuse framing by other sites. Each "?" header has its own
+# header line: in one block both shared one condition, and a service that sent only one of them
+# got neither.
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	header ?X-Frame-Options SAMEORIGIN
+	header ?Content-Security-Policy "frame-ancestors 'self'"
+}
+
+# A request for any other name ends here. Without this site the proxy would answer such a request
+# with an empty page. 421 says that this server does not serve the name.
+http://:{$ATONOTA_EDGE_PORT} {
+	respond 421
+}
+
+import /etc/caddy/sites/*.caddy

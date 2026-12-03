@@ -1,0 +1,11 @@
+# Site block for the proxy of the server, environment __ENV__ (AJA-6832). remote/apply writes the
+# filled file to /srv/atonota/edge/host-proxy/__ENV__.caddy. The server owner adds that file to the
+# settings of the proxy that holds ports 80 and 443, checks them and reloads the proxy. Nothing in
+# a release touches that proxy.
+#
+# The block carries only the names of this environment. That proxy gets their certificates and
+# passes every request on to the edge, which applies the rules (sites/__ENV__.caddy). That proxy
+# must not trust a forwarded header of a client: it writes X-Forwarded-For itself.
+__BASE_HOST__, __TENANT_SITES__, __ID_HOST__, __ID_API_HOST__ {
+	reverse_proxy __EDGE_UPSTREAM__
+}
