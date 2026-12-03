@@ -115,7 +115,7 @@ def _request(digest: str, email: str, product: str) -> None:
 			"expires_at": frappe.utils.add_to_date(now, hours=RECORD_HOURS),
 		}
 	)
-	# A guest request opens this record. Only this flow writes it.
+	# ignore-permissions: a guest request opens this pending record, and only this flow writes it.
 	doc.insert(ignore_permissions=True)
 	frappe.cache.setex(_address_key(doc.name), ADDRESS_TTL, email.strip().lower())
 	frappe.enqueue(
