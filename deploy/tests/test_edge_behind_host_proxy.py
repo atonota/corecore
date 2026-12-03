@@ -705,6 +705,48 @@ class ServerScripts(unittest.TestCase):
         self.assertEqual((self.edge / "mode.env").read_text(), mode_before)
         self.assertFalse((self.root / "alpha" / "backend-pending").exists())
 
+    # Second review of PR 263, finding 2: two first installs may start at the same time, before
+    # either writes its site file. The first one makes the claim file of the edge; it is made with
+    # noclobber, so the second one finds it and stops before anything of the server changes.
+    def test_the_first_release_claims_the_edge_for_its_environment(self):
+        self.install()
+        self.assertEqual((self.edge / "mode.claim").read_text(), "loopback alpha\n")
+        finished = self.apply(2)
+        self.assertEqual(finished.returncode, 0, finished.stderr)
+
+    def test_an_edge_claimed_by_another_environment_stops_the_release(self):
+        for claim in ("loopback beta\n", "public\n"):
+            with self.subTest(claim=claim):
+                shutil.rmtree(self.root, ignore_errors=True)
+                self.edge.mkdir(parents=True)
+                (self.edge / "mode.claim").write_text(claim)
+                self.log.write_text("")
+                finished = self.apply(1, ATONOTA_FIRST_INSTALL="1")
+                self.assertNotEqual(finished.returncode, 0)
+                self.assertIn(claim.strip(), finished.stderr)
+                self.assertEqual(self.calls(), [])
+                self.assertEqual((self.edge / "mode.claim").read_text(), claim)
+                self.assertFalse((self.root / "alpha" / "backend-pending").exists())
+
+    def test_a_public_release_claims_the_edge_for_the_public_mode(self):
+        self.install("public")
+        self.assertEqual((self.edge / "mode.claim").read_text(), "public\n")
+
+    # Second review of PR 263, finding 3: the edge behind the proxy of the server gets no
+    # certificate, so it needs no mail address and no edge.env.
+    def test_loopback_mode_needs_no_certificate_mail_address(self):
+        (self.etc / "edge.env").unlink()
+        self.install()
+        self.assertFalse(any("edge.env" in line for line in self.edge_calls()))
+        public = settings.check_files("alpha", DEPLOY / "settings", self.etc, tenantless=True,
+                                      sites=self.hosts["ATONOTA_TENANT_SITES"].split(), edge_mode="public")
+        self.assertTrue(any("edge.env" in line for line in public), public)
+
+    def test_public_mode_still_reads_the_certificate_mail_address(self):
+        self.install("public")
+        self.assertTrue(self.edge_calls())
+        self.assertTrue(all(f"--env-file {self.etc}/edge.env" in line for line in self.edge_calls()))
+
     # Line 10, rendered half.
     def test_identity_service_gets_the_subnet_of_the_edge_network(self):
         self.install()
@@ -728,7 +770,8 @@ class ServerScripts(unittest.TestCase):
                 self.log.write_text("")
                 self.install(mode)
                 written = {path.relative_to(self.edge).as_posix() for path in self.edge.rglob("*") if path.is_file()}
-                self.assertEqual(written, {"edge.yaml", "Caddyfile", "mode.env", "networks.yaml", "sites/alpha.caddy"})
+                self.assertEqual(written, {"edge.yaml", "Caddyfile", "mode.env", "mode.claim", "networks.yaml",
+                                           "sites/alpha.caddy"})
                 reloads = [line for line in self.calls() if "reload" in line or "systemctl" in line]
                 self.assertEqual(len(reloads), 1)
                 self.assertIn("--project-name atonota-edge ", reloads[0])
@@ -787,13 +830,32 @@ class DeployFromJenkins(unittest.TestCase):
     # It still goes to beta, rc and prod, and a rollback may send it again.
     def test_deploy_sends_an_older_release_without_the_inner_edge_files(self):
         older_release(self.release)
-        finished = self.run_script("deploy")
+        finished = self.deploy_to("beta")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         sent = [word for line in self.log.read_text().splitlines() if line.startswith("scp")
                 for word in line.split("\t")]
         self.assertTrue(any(word.endswith("/edge.yaml") for word in sent))
         for path in EDGE_FILES:
             self.assertFalse(any(word.endswith("/" + path.name) for word in sent), path.name)
+
+    # Second review of PR 263, finding 1: the apply script of an older release knows no edge mode.
+    # On alpha it would replace the edge behind the proxy of the server with the public edge.
+    def test_an_older_release_never_reaches_an_environment_behind_the_server_proxy(self):
+        older_release(self.release)
+        finished = self.run_script("deploy")
+        self.assertNotEqual(finished.returncode, 0)
+        self.assertIn("ATONOTA_EDGE_MODE", finished.stderr)
+        self.assertFalse(any(line.startswith(("scp", "ssh")) for line in self.log.read_text().splitlines()))
+
+    def deploy_to(self, env):
+        """bin/deploy to another environment; the release holds the images every environment needs."""
+        components = {name: {"image": f"ghcr.io/karacaismail/atonota-{name}@sha256:{'a' * 64}"}
+                      for name in release.REQUIRED["backend"]}
+        self.manifest = release.new_manifest("backend", "a" * 40, 4, components)
+        (self.release / "release.json").write_text(json.dumps(self.manifest))
+        self.environment = {**os.environ, "PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}",
+                            "FAKE_LOG": str(self.log), "FAKE_RELEASE_ID": self.manifest["release_id"]}
+        return RUN(self, DEPLOY / "bin" / "deploy", env, str(self.release), FAKE_ANSWERS=self.answers())
 
 
 def older_release(folder):
