@@ -96,11 +96,12 @@ class WorkflowBoundaryTests(unittest.TestCase):
 class FakeGitHub:
     def __init__(self):
         self.releases = []
-        self.tags = []
+        self.tags = {}
+        self.fail_publish = False
         self.writes = 0
         self.ancestor = True
 
-    def __call__(self, path, payload=None):
+    def __call__(self, path, payload=None, *, method=None):
         if path.startswith("/compare/"):
             if path.endswith("...main"):
                 return {"status": "ahead" if self.ancestor else "diverged"}
@@ -112,12 +113,28 @@ class FakeGitHub:
                 {"number": 43, "merged_at": None, "base": {"ref": "main"}},
             ]
         if path.startswith("/git/matching-refs/tags/"):
-            return [{"ref": f"refs/tags/{tag}"} for tag in self.tags]
+            prefix = path.removeprefix("/git/matching-refs/tags/")
+            return [
+                {"ref": f"refs/tags/{tag}", "object": {"type": "commit", "sha": sha}}
+                for tag, sha in self.tags.items() if tag.startswith(prefix)
+            ]
+        if path == "/git/refs":
+            tag = payload["ref"].removeprefix("refs/tags/")
+            if tag in self.tags:
+                raise AssertionError("Duplicate tag write")
+            self.tags[tag] = payload["sha"]
+            return {}
+        if method == "PATCH" and path.startswith("/releases/"):
+            if self.fail_publish:
+                raise TimeoutError()
+            release = self.releases[int(path.rsplit("/", 1)[1]) - 1]
+            release.update(payload)
+            return release
         if path.startswith("/releases?"):
             return self.releases if "page=1&" in path else []
         if path == "/releases" and payload is not None:
             self.writes += 1
-            self.tags.append(payload["tag_name"])
+            payload["id"] = len(self.releases) + 1
             self.releases.append(payload)
             return payload
         raise AssertionError(path)
@@ -175,12 +192,12 @@ class ReleaseTests(unittest.TestCase):
         self.run_release()
         self.run_release()
         self.assertEqual(self.api.writes, 1)
-        self.assertEqual(self.api.tags, [f"beta/{DATE}.1"])
+        self.assertEqual(list(self.api.tags), [f"beta/{DATE}.1"])
 
     def test_daily_sequence_uses_istanbul_date(self):
         self.run_release()
         self.run_release(request_id="102")
-        self.assertEqual(self.api.tags, [f"beta/{DATE}.1", f"beta/{DATE}.2"])
+        self.assertEqual(list(self.api.tags), [f"beta/{DATE}.1", f"beta/{DATE}.2"])
         release = self.api.releases[-1]
         self.assertEqual(release["name"], f"beta/{DATE}.2")
         self.assertTrue(release["prerelease"])
@@ -197,3 +214,26 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(release["tag_name"], f"prod/{DATE}.1")
         self.assertFalse(release["prerelease"])
         self.assertEqual(release["make_latest"], "true")
+
+    def test_retry_publishes_existing_draft_after_tag_creation(self):
+        self.api.fail_publish = True
+        with self.assertRaises(TimeoutError):
+            self.run_release()
+        self.assertTrue(self.api.releases[0]["draft"])
+        self.assertEqual(self.api.tags, {f"beta/{DATE}.1": SHA})
+        self.api.fail_publish = False
+        self.run_release()
+        self.assertFalse(self.api.releases[0]["draft"])
+        self.assertEqual(self.api.writes, 1)
+        self.assertEqual(self.api.tags, {f"beta/{DATE}.1": SHA})
+
+    def test_retry_refuses_tag_at_other_commit(self):
+        self.api.fail_publish = True
+        with self.assertRaises(TimeoutError):
+            self.run_release()
+        self.api.tags[f"beta/{DATE}.1"] = OLD_SHA
+        self.api.fail_publish = False
+        with self.assertRaises(ValueError):
+            self.run_release()
+        self.assertTrue(self.api.releases[0]["draft"])
+        self.assertEqual(self.api.writes, 1)
