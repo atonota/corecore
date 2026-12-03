@@ -20,7 +20,6 @@ import argparse
 import json
 import os
 import pwd
-import random
 import re
 import secrets
 import shutil
@@ -254,7 +253,7 @@ def under_lock(arguments):
             if finished.returncode != 75:  # 75: another run holds this place
                 return finished.returncode
         print("Test sırası bekleniyor", flush=True)
-        time.sleep(random.randint(10, 20))
+        time.sleep(15)
 
 
 def image_id(reference):
