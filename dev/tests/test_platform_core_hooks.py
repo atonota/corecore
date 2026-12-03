@@ -64,15 +64,15 @@ def hooks():
     return values
 
 
-def dotted_paths(value):
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, dict):
-        for item in value.values():
-            yield from dotted_paths(item)
-    elif isinstance(value, list | tuple):
-        for item in value:
-            yield from dotted_paths(item)
+def dotted_paths(hook_value):
+    if isinstance(hook_value, str):
+        yield hook_value
+    elif isinstance(hook_value, dict):
+        for entry in hook_value.values():
+            yield from dotted_paths(entry)
+    elif isinstance(hook_value, list | tuple):
+        for entry in hook_value:
+            yield from dotted_paths(entry)
 
 
 def module_functions(dotted):
@@ -91,21 +91,21 @@ def module_functions(dotted):
 def doctype_fields():
     fields = {}
     for path in PACKAGE.glob("**/doctype/*/*.json"):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if data.get("doctype") == "DocType" and path.stem == path.parent.name:
-            fields[data["name"]] = {field["fieldname"]: field for field in data.get("fields", [])}
+        definition = json.loads(path.read_text(encoding="utf-8"))
+        if definition.get("doctype") == "DocType" and path.stem == path.parent.name:
+            fields[definition["name"]] = {field["fieldname"]: field for field in definition.get("fields", [])}
     return fields
 
 
-def walk(value, key=""):
-    if isinstance(value, dict):
-        for child_key, child in value.items():
+def walk(node, key=""):
+    if isinstance(node, dict):
+        for child_key, child in node.items():
             yield from walk(child, child_key)
-    elif isinstance(value, list):
-        for child in value:
+    elif isinstance(node, list):
+        for child in node:
             yield from walk(child, key)
     else:
-        yield key, value
+        yield key, node
 
 
 class RequiredHookTests(unittest.TestCase):
@@ -168,12 +168,12 @@ class FixtureSecretTests(unittest.TestCase):
         files = sorted(FIXTURES.glob("*.json"))
         self.assertTrue(files)
         for path in files:
-            for key, value in walk(json.loads(path.read_text(encoding="utf-8"))):
+            for key, leaf in walk(json.loads(path.read_text(encoding="utf-8"))):
                 with self.subTest(file=path.name, key=key):
                     if SECRET_KEY.search(key):
-                        self.assertIn(value, (None, "", 0))
-                    if isinstance(value, str):
-                        self.assertIsNone(SECRET_VALUE.search(value))
+                        self.assertIn(leaf, (None, "", 0))
+                    if isinstance(leaf, str):
+                        self.assertIsNone(SECRET_VALUE.search(leaf))
 
     def test_secret_check_catches_a_planted_secret(self):
         # The planted values are split so that the repository secret scan does not flag this test.
@@ -182,8 +182,8 @@ class FixtureSecretTests(unittest.TestCase):
         planted = {"name": "x", secret_key: "abc", "note": header}
         hits = [
             key
-            for key, value in walk(planted)
-            if (SECRET_KEY.search(key) and value) or (isinstance(value, str) and SECRET_VALUE.search(value))
+            for key, leaf in walk(planted)
+            if (SECRET_KEY.search(key) and leaf) or (isinstance(leaf, str) and SECRET_VALUE.search(leaf))
         ]
         self.assertEqual(hits, [secret_key, "note"])
 
