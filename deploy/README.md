@@ -106,7 +106,7 @@ Bu durumda kararı bir kişi verir.
 
 | Klasör | İçerik |
 | --- | --- |
-| `jenkins/` | Üç Jenkins hattı |
+| `jenkins/` | Üç Jenkins hattı. Botun komut listesi, şeması ve neden listesi de buradadır |
 | `bin/` | Jenkins'in koştuğu betikler |
 | `remote/` | Sunucuda çalışan betikler |
 | `compose/` | Bir ortamın servisleri ve ön vekil |

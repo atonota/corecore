@@ -98,8 +98,16 @@ class UniqueKeyLoader(yaml.SafeLoader):
         return super().construct_mapping(node, deep=deep)
 
 
+def parse_yaml(text):
+    loader = UniqueKeyLoader(text)
+    try:
+        return loader.get_single_data()
+    finally:
+        loader.dispose()
+
+
 def load_commands():
-    return yaml.load(COMMANDS_FILE.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)  # noqa: S506
+    return parse_yaml(COMMANDS_FILE.read_text(encoding="utf-8"))
 
 
 def load_schema():
@@ -110,49 +118,49 @@ def load_reasons():
     return command_list.load_reasons(REASONS_FILE)
 
 
-def schema_errors(data):
+def schema_errors(listing):
     validator = jsonschema.Draft202012Validator(load_schema())
-    return [f"schema: {error.message}" for error in validator.iter_errors(data)]
+    return [f"schema: {error.message}" for error in validator.iter_errors(listing)]
 
 
-def problems(data):
+def problems(listing):
     """Every finding of the list test: the schema first, then the rules."""
-    return schema_errors(data) + command_list.check_command_list(data)
+    return schema_errors(listing) + command_list.check_command_list(listing)
 
 
-def command(data, command_id):
-    return next(item for item in data["commands"] if item["id"] == command_id)
+def command(listing, command_id):
+    return next(entry for entry in listing["commands"] if entry["id"] == command_id)
 
 
 class CommandListFileTests(unittest.TestCase):
     def setUp(self):
-        self.data = load_commands()
+        self.listing = load_commands()
 
     def test_schema_is_a_valid_schema(self):
         jsonschema.Draft202012Validator.check_schema(load_schema())
 
     def test_list_passes_schema_and_rules(self):
-        self.assertEqual(problems(self.data), [])
+        self.assertEqual(problems(self.listing), [])
 
     def test_list_holds_promote_and_rollback(self):
-        ids = [item["id"] for item in self.data["commands"]]
+        ids = [entry["id"] for entry in self.listing["commands"]]
         self.assertEqual(sorted(ids), sorted(PLAN_COMMANDS))
 
     def test_each_command_matches_the_plan(self):
         for command_id, expected in PLAN_COMMANDS.items():
-            item = command(self.data, command_id)
-            for field, value in expected.items():
+            entry = command(self.listing, command_id)
+            for field, candidate in expected.items():
                 with self.subTest(command=command_id, field=field):
-                    self.assertEqual(item[field], value)
+                    self.assertEqual(entry[field], candidate)
 
     def test_each_command_has_confirm_and_fixed(self):
-        for item in self.data["commands"]:
-            with self.subTest(command=item["id"]):
-                self.assertIn("confirm", item)
-                self.assertRegex(item["fixed"], r"^/[a-z]")
+        for entry in self.listing["commands"]:
+            with self.subTest(command=entry["id"]):
+                self.assertIn("confirm", entry)
+                self.assertRegex(entry["fixed"], r"^/[a-z]")
 
     def test_promote_parameters_match_the_plan(self):
-        params = command(self.data, "promote")["params"]
+        params = command(self.listing, "promote")["params"]
         self.assertEqual(params["SOURCE"], {"type": "enum", "values": ["alpha", "beta", "rc"]})
         self.assertEqual(params["TARGET"], {"type": "enum", "values": ["beta", "rc", "prod"]})
         self.assertEqual(
@@ -160,33 +168,33 @@ class CommandListFileTests(unittest.TestCase):
         )
 
     def test_rollback_parameters_match_the_plan(self):
-        params = command(self.data, "rollback")["params"]
+        params = command(self.listing, "rollback")["params"]
         self.assertEqual(params["ENV"], {"type": "enum", "values": ["beta", "rc", "prod"]})
         self.assertEqual(params["TO"]["type"], "pattern")
         self.assertEqual(params["TO"]["default"], "previous")
 
     def test_rollback_warns_about_the_database(self):
         self.assertEqual(
-            command(self.data, "rollback")["warning"],
+            command(self.listing, "rollback")["warning"],
             "Yalnız kod geri döner. Veritabanı değişikliği geri dönmez.",
         )
 
     def test_rollback_target_accepts_only_previous_or_a_tag(self):
-        pattern = command(self.data, "rollback")["params"]["TO"]
-        for value in ("previous", "rc/2026-12-01.2", "prod/2026-12-03.11"):
-            with self.subTest(value=value):
-                self.assertTrue(command_list.value_allowed(pattern, value))
-        for value in ("", "alpha/2026-12-01.2", "rc/2026-12-01", "previous\n", "rc/../x", "$(id)"):
-            with self.subTest(value=value):
-                self.assertFalse(command_list.value_allowed(pattern, value))
+        pattern = command(self.listing, "rollback")["params"]["TO"]
+        for candidate in ("previous", "rc/2026-12-01.2", "prod/2026-12-03.11"):
+            with self.subTest(candidate=candidate):
+                self.assertTrue(command_list.value_allowed(pattern, candidate))
+        for candidate in ("", "alpha/2026-12-01.2", "rc/2026-12-01", "previous\n", "rc/../x", "$(id)"):
+            with self.subTest(candidate=candidate):
+                self.assertFalse(command_list.value_allowed(pattern, candidate))
 
 
 class ConfirmationTests(unittest.TestCase):
     def setUp(self):
-        self.data = load_commands()
+        self.listing = load_commands()
 
     def test_promote_asks_only_for_prod(self):
-        promote = command(self.data, "promote")
+        promote = command(self.listing, "promote")
         self.assertFalse(
             command_list.confirm_required(promote, {"SOURCE": "alpha", "TARGET": "beta"})
         )
@@ -198,7 +206,7 @@ class ConfirmationTests(unittest.TestCase):
         )
 
     def test_rollback_always_asks(self):
-        rollback = command(self.data, "rollback")
+        rollback = command(self.listing, "rollback")
         for env in ("beta", "rc", "prod"):
             with self.subTest(env=env):
                 self.assertTrue(command_list.confirm_required(rollback, {"ENV": env}))
@@ -206,192 +214,192 @@ class ConfirmationTests(unittest.TestCase):
     def test_fixed_rule_holds_when_the_list_says_never(self):
         # Plan section 7, "Listeye bağlı olmayan sabit kurallar" (SB-31): a wrong list cannot
         # remove the confirmation for prod or for a rollback.
-        promote = copy.deepcopy(command(self.data, "promote"))
+        promote = copy.deepcopy(command(self.listing, "promote"))
         promote["confirm"] = "never"
         self.assertTrue(
             command_list.confirm_required(promote, {"SOURCE": "rc", "TARGET": "prod"})
         )
-        rollback = copy.deepcopy(command(self.data, "rollback"))
+        rollback = copy.deepcopy(command(self.listing, "rollback"))
         rollback["confirm"] = "never"
         self.assertTrue(command_list.confirm_required(rollback, {"ENV": "beta"}))
 
 
-def broken_rollback_confirm(data):
-    command(data, "rollback")["confirm"] = "never"
+def broken_rollback_confirm(listing):
+    command(listing, "rollback")["confirm"] = "never"
 
 
-def broken_rollback_confirm_by_param(data):
-    command(data, "rollback")["confirm"] = {"when_param": "ENV", "in": ["prod"]}
+def broken_rollback_confirm_by_param(listing):
+    command(listing, "rollback")["confirm"] = {"when_param": "ENV", "in": ["prod"]}
 
 
-def broken_prod_without_confirm(data):
-    command(data, "promote")["confirm"] = "never"
+def broken_prod_without_confirm(listing):
+    command(listing, "promote")["confirm"] = "never"
 
 
-def broken_prod_confirm_other_value(data):
-    command(data, "promote")["confirm"] = {"when_param": "TARGET", "in": ["rc"]}
+def broken_prod_confirm_other_value(listing):
+    command(listing, "promote")["confirm"] = {"when_param": "TARGET", "in": ["rc"]}
 
 
-def broken_prod_confirm_other_param(data):
-    promote = command(data, "promote")
+def broken_prod_confirm_other_param(listing):
+    promote = command(listing, "promote")
     promote["params"]["SOURCE"]["values"].append("prod")
 
 
-def broken_prod_by_pattern(data):
-    promote = command(data, "promote")
+def broken_prod_by_pattern(listing):
+    promote = command(listing, "promote")
     promote["params"]["TARGET"] = {"type": "pattern", "pattern": "^(beta|rc|prod)$"}
     promote["job"] = "corecore-ops/promote"
     promote["confirm"] = "never"
 
 
-def broken_job_outside_folder(data):
-    command(data, "promote")["job"] = "other-folder/{TARGET}/promote"
+def broken_job_outside_folder(listing):
+    command(listing, "promote")["job"] = "other-folder/{TARGET}/promote"
 
 
-def broken_job_parent_path(data):
-    command(data, "promote")["job"] = "corecore-ops/../{TARGET}/promote"
+def broken_job_parent_path(listing):
+    command(listing, "promote")["job"] = "corecore-ops/../{TARGET}/promote"
 
 
-def broken_job_absolute(data):
-    command(data, "promote")["job"] = "/corecore-ops/{TARGET}/promote"
+def broken_job_absolute(listing):
+    command(listing, "promote")["job"] = "/corecore-ops/{TARGET}/promote"
 
 
-def broken_job_empty_segment(data):
-    command(data, "promote")["job"] = "corecore-ops//promote"
+def broken_job_empty_segment(listing):
+    command(listing, "promote")["job"] = "corecore-ops//promote"
 
 
-def broken_job_unknown_param(data):
-    command(data, "promote")["job"] = "corecore-ops/{PLACE}/promote"
+def broken_job_unknown_param(listing):
+    command(listing, "promote")["job"] = "corecore-ops/{PLACE}/promote"
 
 
-def broken_job_pattern_param(data):
-    command(data, "rollback")["job"] = "corecore-ops/{TO}/rollback"
+def broken_job_pattern_param(listing):
+    command(listing, "rollback")["job"] = "corecore-ops/{TO}/rollback"
 
 
-def broken_job_enum_value_with_path(data):
-    command(data, "promote")["params"]["TARGET"]["values"].append("../prod")
+def broken_job_enum_value_with_path(listing):
+    command(listing, "promote")["params"]["TARGET"]["values"].append("../prod")
 
 
-def broken_free_text_param(data):
-    command(data, "promote")["params"]["NOTE"] = {"type": "text", "default": "x"}
+def broken_free_text_param(listing):
+    command(listing, "promote")["params"]["NOTE"] = {"type": "text", "default": "x"}
 
 
-def broken_string_param(data):
-    command(data, "promote")["params"]["NOTE"] = {"type": "string"}
+def broken_string_param(listing):
+    command(listing, "promote")["params"]["NOTE"] = {"type": "string"}
 
 
-def broken_pattern_without_start(data):
-    command(data, "rollback")["params"]["TO"]["pattern"] = "(previous|rc/[0-9]+)$"
+def broken_pattern_without_start(listing):
+    command(listing, "rollback")["params"]["TO"]["pattern"] = "(previous|rc/[0-9]+)$"
 
 
-def broken_pattern_without_end(data):
-    command(data, "rollback")["params"]["TO"]["pattern"] = "^(previous|rc/[0-9]+)"
+def broken_pattern_without_end(listing):
+    command(listing, "rollback")["params"]["TO"]["pattern"] = "^(previous|rc/[0-9]+)"
 
 
-def broken_pattern_escaped_end(data):
-    command(data, "rollback")["params"]["TO"]["pattern"] = "^previous\\$"
+def broken_pattern_escaped_end(listing):
+    command(listing, "rollback")["params"]["TO"]["pattern"] = "^previous\\$"
 
 
-def broken_pattern_open_alternative(data):
+def broken_pattern_open_alternative(listing):
     # "^previous|rc$" binds only one side of each alternative.
-    command(data, "rollback")["params"]["TO"]["pattern"] = "^previous|rc$"
+    command(listing, "rollback")["params"]["TO"]["pattern"] = "^previous|rc$"
 
 
-def broken_pattern_any_text(data):
-    command(data, "rollback")["params"]["TO"]["pattern"] = "^.*$"
+def broken_pattern_any_text(listing):
+    command(listing, "rollback")["params"]["TO"]["pattern"] = "^.*$"
 
 
-def broken_pattern_does_not_compile(data):
-    command(data, "rollback")["params"]["TO"]["pattern"] = "^(previous$"
+def broken_pattern_does_not_compile(listing):
+    command(listing, "rollback")["params"]["TO"]["pattern"] = "^(previous$"
 
 
-def broken_default_outside_values(data):
-    command(data, "promote")["params"]["SCOPE"]["default"] = "half"
+def broken_default_outside_values(listing):
+    command(listing, "promote")["params"]["SCOPE"]["default"] = "half"
 
 
-def broken_default_outside_pattern(data):
-    command(data, "rollback")["params"]["TO"]["default"] = "latest"
+def broken_default_outside_pattern(listing):
+    command(listing, "rollback")["params"]["TO"]["default"] = "latest"
 
 
-def broken_fixed_same_word(data):
-    command(data, "rollback")["fixed"] = "/tasi {ENV} {TO}"
+def broken_fixed_same_word(listing):
+    command(listing, "rollback")["fixed"] = "/tasi {ENV} {TO}"
 
 
-def broken_fixed_same_word_other_case(data):
-    command(data, "rollback")["fixed"] = "/TASI {ENV} {TO}"
+def broken_fixed_same_word_other_case(listing):
+    command(listing, "rollback")["fixed"] = "/TASI {ENV} {TO}"
 
 
-def broken_fixed_bot_word(data):
-    command(data, "rollback")["fixed"] = "/onay {ENV} {TO}"
+def broken_fixed_bot_word(listing):
+    command(listing, "rollback")["fixed"] = "/onay {ENV} {TO}"
 
 
-def broken_fixed_unknown_param(data):
-    command(data, "promote")["fixed"] = "/tasi {SOURCE} {PLACE}"
+def broken_fixed_unknown_param(listing):
+    command(listing, "promote")["fixed"] = "/tasi {SOURCE} {PLACE}"
 
 
-def broken_fixed_misses_required_param(data):
-    command(data, "promote")["fixed"] = "/tasi {SOURCE}"
+def broken_fixed_misses_required_param(listing):
+    command(listing, "promote")["fixed"] = "/tasi {SOURCE}"
 
 
-def broken_fixed_optional_before_required(data):
-    command(data, "rollback")["fixed"] = "/gerial {TO} {ENV}"
+def broken_fixed_optional_before_required(listing):
+    command(listing, "rollback")["fixed"] = "/gerial {TO} {ENV}"
 
 
-def broken_fixed_repeats_param(data):
-    command(data, "promote")["fixed"] = "/tasi {SOURCE} {TARGET} {TARGET}"
+def broken_fixed_repeats_param(listing):
+    command(listing, "promote")["fixed"] = "/tasi {SOURCE} {TARGET} {TARGET}"
 
 
-def broken_say_unknown_name(data):
-    command(data, "promote")["say"]["started"] = "{ENV} taşıması başladı."
+def broken_say_unknown_name(listing):
+    command(listing, "promote")["say"]["started"] = "{ENV} taşıması başladı."
 
 
-def broken_say_other_command_param(data):
-    command(data, "rollback")["say"]["done"] = "{TARGET} geri alındı."
+def broken_say_other_command_param(listing):
+    command(listing, "rollback")["say"]["done"] = "{TARGET} geri alındı."
 
 
-def broken_say_reason_in_done(data):
-    command(data, "promote")["say"]["done"] = "{TARGET} güncellendi. {reason}"
+def broken_say_reason_in_done(listing):
+    command(listing, "promote")["say"]["done"] = "{TARGET} güncellendi. {reason}"
 
 
-def broken_say_reason_in_understood(data):
-    command(data, "promote")["say"]["understood"] = "Anladığım: {reason}"
+def broken_say_reason_in_understood(listing):
+    command(listing, "promote")["say"]["understood"] = "Anladığım: {reason}"
 
 
-def broken_say_open_brace(data):
-    command(data, "promote")["say"]["started"] = "{TARGET taşıması başladı."
+def broken_say_open_brace(listing):
+    command(listing, "promote")["say"]["started"] = "{TARGET taşıması başladı."
 
 
-def broken_say_missing_kind(data):
-    del command(data, "promote")["say"]["failed"]
+def broken_say_missing_kind(listing):
+    del command(listing, "promote")["say"]["failed"]
 
 
-def broken_duplicate_id(data):
-    data["commands"].append(copy.deepcopy(command(data, "promote")))
-    data["commands"][-1]["fixed"] = "/kopya {SOURCE} {TARGET}"
+def broken_duplicate_id(listing):
+    listing["commands"].append(copy.deepcopy(command(listing, "promote")))
+    listing["commands"][-1]["fixed"] = "/kopya {SOURCE} {TARGET}"
 
 
-def broken_unknown_field(data):
-    command(data, "promote")["shell"] = "echo hello"
+def broken_unknown_field(listing):
+    command(listing, "promote")["shell"] = "echo hello"
 
 
-def broken_unknown_risk(data):
-    command(data, "promote")["risk"] = "safe"
+def broken_unknown_risk(listing):
+    command(listing, "promote")["risk"] = "safe"
 
 
-def broken_confirm_unknown_param(data):
-    command(data, "promote")["confirm"] = {"when_param": "PLACE", "in": ["prod"]}
+def broken_confirm_unknown_param(listing):
+    command(listing, "promote")["confirm"] = {"when_param": "PLACE", "in": ["prod"]}
 
 
-def broken_missing_confirm(data):
-    del command(data, "promote")["confirm"]
+def broken_missing_confirm(listing):
+    del command(listing, "promote")["confirm"]
 
 
-def broken_missing_fixed(data):
-    del command(data, "rollback")["fixed"]
+def broken_missing_fixed(listing):
+    del command(listing, "rollback")["fixed"]
 
 
-def broken_version(data):
-    data["version"] = 2
+def broken_version(listing):
+    listing["version"] = 2
 
 
 # (broken list, rule key the finding must carry).
@@ -470,9 +478,9 @@ class BrokenListTests(unittest.TestCase):
     def test_each_broken_list_is_refused_for_its_rule(self):
         for breaker, rule in BROKEN_LISTS:
             with self.subTest(case=breaker.__name__):
-                data = load_commands()
-                breaker(data)
-                found = problems(data)
+                listing = load_commands()
+                breaker(listing)
+                found = problems(listing)
                 self.assertTrue(
                     any(line.startswith(f"{rule}:") for line in found),
                     f"expected a '{rule}' finding, got {found}",
@@ -482,25 +490,25 @@ class BrokenListTests(unittest.TestCase):
         # The bot has no schema library. It loads the published list with the rule module only.
         for breaker, _ in BROKEN_LISTS:
             with self.subTest(case=breaker.__name__):
-                data = load_commands()
-                breaker(data)
-                self.assertNotEqual(command_list.check_command_list(data), [])
+                listing = load_commands()
+                breaker(listing)
+                self.assertNotEqual(command_list.check_command_list(listing), [])
 
     def test_schema_alone_refuses_shape_errors(self):
         for breaker in SCHEMA_ALONE:
             with self.subTest(case=breaker.__name__):
-                data = load_commands()
-                breaker(data)
-                self.assertNotEqual(schema_errors(data), [])
+                listing = load_commands()
+                breaker(listing)
+                self.assertNotEqual(schema_errors(listing), [])
 
     def test_every_listed_rule_has_a_broken_list(self):
         covered = {rule for _, rule in BROKEN_LISTS}
         self.assertEqual(covered, set(command_list.RULES))
 
     def test_rule_module_survives_a_list_that_is_not_a_mapping(self):
-        for data in (None, [], "text", {"version": 1}, {"version": 1, "commands": [None, 3]}):
-            with self.subTest(data=data):
-                found = command_list.check_command_list(data)
+        for listing in (None, [], "text", {"version": 1}, {"version": 1, "commands": [None, 3]}):
+            with self.subTest(listing=listing):
+                found = command_list.check_command_list(listing)
                 self.assertTrue(found and all(line.startswith("shape:") for line in found))
 
     def test_duplicate_yaml_key_is_refused(self):
@@ -509,7 +517,7 @@ class BrokenListTests(unittest.TestCase):
         )
         self.assertIn("confirm: never", text)
         with self.assertRaises(yaml.constructor.ConstructorError):
-            yaml.load(text, Loader=UniqueKeyLoader)  # noqa: S506
+            parse_yaml(text)
 
 
 class ReasonListTests(unittest.TestCase):
@@ -534,17 +542,17 @@ class ReasonListTests(unittest.TestCase):
             "wrong version": {**raw, "version": 2},
             "not a mapping": [],
         }
-        for name, data in broken.items():
+        for name, listing in broken.items():
             with self.subTest(case=name):
-                self.assertNotEqual(command_list.check_reasons(data), [])
+                self.assertNotEqual(command_list.check_reasons(listing), [])
 
 
 class SayTests(unittest.TestCase):
     def setUp(self):
-        self.data = load_commands()
+        self.listing = load_commands()
         self.reasons = load_reasons()
-        self.promote = command(self.data, "promote")
-        self.rollback = command(self.data, "rollback")
+        self.promote = command(self.listing, "promote")
+        self.rollback = command(self.listing, "rollback")
 
     def test_understood_sentence_of_promote(self):
         self.assertEqual(
@@ -635,14 +643,14 @@ class NewCommandTests(unittest.TestCase):
     """H-2: a new command changes only commands.yaml. No checking code changes."""
 
     def setUp(self):
-        self.data = load_commands()
-        self.data["commands"].append(copy.deepcopy(HELLO))
+        self.listing = load_commands()
+        self.listing["commands"].append(copy.deepcopy(HELLO))
 
     def test_list_with_a_new_command_passes(self):
-        self.assertEqual(problems(self.data), [])
+        self.assertEqual(problems(self.listing), [])
 
     def test_new_command_renders_and_needs_no_confirmation(self):
-        hello = command(self.data, "hello")
+        hello = command(self.listing, "hello")
         self.assertFalse(command_list.confirm_required(hello, {}))
         self.assertEqual(
             command_list.render_say(hello, "failed", {}, load_reasons(), reason="timeout"),
@@ -655,10 +663,10 @@ class NewCommandTests(unittest.TestCase):
         # A risk name is not a command name, so "rollback" as a risk may appear.
         risks = {"read", "change", "rollback"}
         words = [HELLO["id"], HELLO["fixed"]]
-        for item in load_commands()["commands"]:
-            words.append(item["fixed"].split()[0])
-            if item["id"] not in risks:
-                words += [f'"{item["id"]}"', f"'{item['id']}'"]
+        for entry in load_commands()["commands"]:
+            words.append(entry["fixed"].split()[0])
+            if entry["id"] not in risks:
+                words += [f'"{entry["id"]}"', f"'{entry['id']}'"]
         for path in (MODULE_FILE, SCHEMA_FILE):
             text = path.read_text(encoding="utf-8")
             for word in words:
