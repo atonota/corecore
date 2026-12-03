@@ -542,6 +542,34 @@ class TestAnonymizeUser(FrappeAPITestCase):
 
 		self.assertEqual(frappe.db.get_value("Version", version.name, "data"), data)
 
+	def test_record_name_search_stops_only_for_a_malformed_history_with_the_whole_name(self):
+		# AJA-6948: the search for "EMP-10" also finds "EMP-100". A malformed history of that other record
+		# does not stop the deletion. A malformed history that holds the whole name still stops it.
+		name = "TEST-ONLY-EMP-10"
+		longer = (
+			json.dumps({"changed": {"description": f"{name}0"}}),
+			json.dumps({"changed": [["description", f"x {name} y", "z"]], "added": 1}),
+			'{"changed": [["description", "TEST-ONLY-EMP-100", ',
+		)
+		whole = (
+			json.dumps({"changed": {"description": name}}),
+			'{"changed": [["description", "TEST-ONLY-EMP-10", ',
+		)
+		for data in (*longer, *whole):
+			with self.subTest(data=data):
+				version = frappe.get_doc(
+					{"doctype": "Version", "ref_doctype": "ToDo", "docname": self.todo.name, "data": data}
+				).insert(ignore_permissions=True)
+				search = anonymization_scope._histories_mentioning(("ToDo",), name, strict=True)
+				try:
+					if data in whole:
+						with self.assertRaisesRegex(frappe.ValidationError, f"Repair Version record {version.name}"):
+							list(search)
+					else:
+						self.assertEqual([row.name for row, _history in search], [])
+				finally:
+					frappe.db.delete("Version", {"name": version.name})
+
 	def test_history_shape_check_tells_malformed_version_data_apart(self):
 		# AJA-6786: one check decides whether Version data has Frappe's shape. It never raises.
 		well_formed = (
