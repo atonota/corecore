@@ -77,6 +77,28 @@ Bu bölüm 3 Aralık 2026 Perşembe günü eklendi (AJA-6587).
 - Bağlantı alanında yalnız görünen ad temizlenir. Kayıt kimliği temizlenmez.
 - Bağlantılar başlık gösteriyorsa Frappe geçmişe kimliği değil başlığı yazar. Kod o zaman bağlantı satırındaki kişi tarafını temizler.
 
+### Temizlenecek kaydın seçimi
+
+Bu bölüm 3 Aralık 2026 Perşembe günü eklendi (AJA-6717).
+
+Ad kopyası taşıyan kayıt iki türdür. Birincisi ana kayıttır. Örneğin bir izin kaydı ana kayıttır. İkincisi alt tablo satırıdır. Örneğin bordro kaydındaki çalışan satırı alt tablo satırıdır.
+
+Kod, temizlenecek kaydı dört yoldan bulur. Dört yol iki tür için de geçerlidir.
+
+1. Kaydın güncel bağlantısı kişiyi gösterir.
+2. Kaydın geçmişinde kişiye giden ya da kişiden gelen bir bağlantı değişikliği vardır.
+3. Kaydın geçmişinde yalnız ad kopyası değişikliği vardır. Değişikliğin bir tarafı kişinin adını taşır.
+4. Kaydın geçmişi kişiyi hiç göstermez. Kişinin adı yalnız güncel ad kopyası alanında durur.
+
+- Üçüncü yol şu durumu kapatır. Bir kayıt başka çalışana geçer ama bağlantı değişikliği geçmişe yazılmaz. Biri eski adı sonra düzeltir. Geçmişte yalnız `employee_name` ya da `title` değişikliği kalır.
+- Dördüncü yol şu durumu kapatır. Kayıt türü geçmiş tutmaz ya da bağlantı geçmiş yazılmadan değişmiştir.
+- Üçüncü ve dördüncü yolda kod yalnız kişinin doğrulanmış adlarını arar. Karar yine `_names_person` işlevindedir.
+- Bu yollarda yalnız kişinin adını taşıyan alan ve geçmiş tarafı `[REDACTED]` olur. Yeni çalışanın bağlantısı ve adı kalır.
+- Başka çalışanın da taşıdığı ad bu yollarda da korunur. Harf büyüklüğü farklı olan ad da korunur.
+- Dördüncü yol her ad kopyası alanını kişinin adlarıyla arar. Birleşik alanda “ad, sonra ayırıcı” ile başlayan değeri arar.
+- Kod üçüncü yolla bulduğu kaydın bütün geçmişini okur. Bu geçmişte bozuk bir kayıt varsa silme durur.
+- Kişinin adını yalnız bir notta taşıyan bozuk geçmiş kaydı silmeyi yine durdurmaz.
+
 ### Modül sınırı
 
 - Her uygulama kişi alanlarını `user_data_fields` kancasına yazar.
@@ -89,4 +111,6 @@ Bu bölüm 3 Aralık 2026 Perşembe günü eklendi (AJA-6587).
 - Kişi alanı taşıyan her yeni DocType `user_data_fields` kancasına girmelidir. Girmezse alan anonim olmaz.
 - Telefon kurulumları bu uçla kapanmaz. Onları `platform_core.api.mobile.revoke_user_installations` ucu kapatır.
 - `kimlik_deletion_hmac_key` değeri sonradan değişirse eski kayıtlar okunamaz.
+- Dördüncü yol ad kopyası alanlarını dizin olmadan arar. Büyük tabloda bu arama yavaş olabilir. Hız ölçümü bu kararın dışındadır.
+- Kişinin kayıt kimliği başka bir çalışanın görünen adı olabilir. O zaman kod, kişiden ayrılmış ana kaydı kimlikle aramaz. Bu durum AJA-6717 işinde değişmedi.
 - Geri dönüş gerekirse ekip ucu kaldırır. Ekip silme adımını elle yürütür.

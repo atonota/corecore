@@ -547,11 +547,14 @@ def _redact_name_copies(
 		for page in batched(records, PAGE_SIZE, strict=False):
 			_write_rows(doctype, list(page), values)
 		# AJA-3150: a record that linked to `name` earlier still holds the copied name in its history.
+		# The link change itself can be missing there. Then only a change of a copied field shows the
+		# person's name (AJA-6717).
 		earlier = {
 			row.docname
 			for alias in sorted(person)
 			for row, history in _histories_mentioning((doctype,), alias, strict=alias == name)
 			if _changes_link(history.get("changed"), link_field, alias)
+			or _changes_name_copy(history.get("changed"), values, person, composed)
 		}
 		_redact_link_history(
 			doctype,
@@ -563,7 +566,26 @@ def _redact_name_copies(
 			history_fields,
 			composed,
 		)
-		_redact_stale_copies(doctype, earlier - set(records), values, person, composed)
+		holding = _holding_a_name(doctype, values, person, separators)
+		_redact_stale_copies(doctype, (earlier | holding) - set(records), values, person, composed)
+
+
+def _holding_a_name(doctype: str, values: dict, person: set[str], separators: dict[str, str]) -> set[str]:
+	"""Records or child rows with one of the person's names in a copied field now.
+
+	Such a record can link to another record and show the person in no history at all (AJA-6717): its
+	DocType keeps no history, or the link was written without one. The search is wide: it also takes
+	another letter case and any text after a separator. `_redact_stale_copies` judges each field.
+	"""
+	found: set[str] = set()
+	names = sorted(person)
+	for field in values:
+		found.update(_rows(doctype, filters={field: ("in", names)}, pluck="name"))
+		if separator := separators.get(field):
+			for alias in names:
+				start = f"{_escape_like(alias + separator)}%"
+				found.update(_rows(doctype, filters={field: ("like", start)}, pluck="name"))
+	return found
 
 
 def _redact_child_name_copies(
@@ -609,6 +631,8 @@ def _redact_child_name_copies(
 			if found := _rows_linked_in_history(history, table_fields, link_field, alias, copied, composed):
 				rows.setdefault((row.ref_doctype, row.docname), set())
 				earlier_rows.update(found)
+	# A row can also hold one of the person's names while no history shows the person (AJA-6717).
+	earlier_rows.update(_holding_a_name(doctype, values, person, composed.separators))
 	_redact_stale_copies(
 		doctype, earlier_rows - set(chain.from_iterable(rows.values())), values, person, composed
 	)
@@ -706,6 +730,18 @@ def _changes_link(changes, link_field: str, name: str) -> bool:
 	"""Tells whether a `changed` list sets `link_field` from or to `name`."""
 	return isinstance(changes, list) and any(
 		isinstance(change, list) and len(change) == 3 and change[0] == link_field and name in change[1:]
+		for change in changes
+	)
+
+
+def _changes_name_copy(changes, copied: Iterable[str], person: set[str], composed: _Composed) -> bool:
+	"""Tells whether a `changed` list sets one of the `copied` fields from or to a name of the person."""
+	fields = set(copied)
+	return isinstance(changes, list) and any(
+		isinstance(change, list)
+		and len(change) == 3
+		and change[0] in fields
+		and any(_names_person(change[0], side, person, composed) for side in change[1:])
 		for change in changes
 	)
 
