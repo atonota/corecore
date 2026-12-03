@@ -50,6 +50,23 @@ Her yerde önce kimlik bağı, sonra silme kaydı kilitlenir. Giriş de aynı ki
 - Yalnız kişisel dosya silinir. Kişisel dosya, “User” kaydına ya da kişinin kendi “Contact” kaydına bağlı dosyadır. İş kaydına bağlı dosya kalır.
 - E-posta alanlarında yalnız tam adres değişir. Adres listeleri tek tek ayrıştırılır.
 
+### Ad eşleşmesi
+
+Bu bölüm 3 Aralık 2026 Perşembe günü eklendi (AJA-6587).
+
+- Kod, bir alanın kişinin adını taşıdığına tek yerde karar verir. Bu yer `_names_person` işlevidir.
+- Alan değeri kişinin adıyla tam aynıysa alan kişinin adını taşır.
+- Birleşik alan, adın başka metinle yan yana durduğu alandır. Örneğin “Activity Cost” başlığı “Example A for Design” biçimindedir.
+- Uygulama birleşik alanı kancada `composed_fields` anahtarıyla bildirir. Anahtar alan adını ayırıcıya bağlar. Örnek: `{"title": " for "}`.
+- Birleşik alanda değer “ad, sonra ayırıcı” ile başlıyorsa alan kişinin adını taşır. O zaman değerin tamamı `[REDACTED]` olur.
+- Kod adı metnin içinde serbestçe aramaz. Örneğin “Ali” silinince “Ali Veli for Design” başlığı kalır.
+- Bir değer iki bilinen adla başlayabilir. O zaman uzun ad geçerlidir. Örneğin “A for B for C” başlığı “A for B” adlı kişinindir.
+- İki kişinin adı aynıysa ad ortaktır. Ortak ad hiçbir silmede temizlenmez. Silinmiş kişinin ortak adı özetten okunur.
+- Harf büyüklüğü farklı olan ad eşleşmez. Kısaltma ve fazla boşluk da eşleşmez.
+- Ayırıcısı kancada olmayan birleşik alan temizlenmez.
+- ERPNext başlığı çeviri işleviyle üretir. Sitenin dili “ for ” metnini değiştirirse yeni ayırıcı kancaya ayrıca yazılmalıdır.
+- “Activity Cost” kayıt adı sayaçla üretilir (`PROJ-ACC-.#####`). Kayıt adında kişinin adı geçmez.
+
 ### Modül sınırı
 
 - Her uygulama kişi alanlarını `user_data_fields` kancasına yazar.

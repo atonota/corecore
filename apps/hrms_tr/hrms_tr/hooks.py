@@ -119,7 +119,13 @@ user_data_fields = [
 		# a Link to Employee. `test_hook_covers_every_installed_employee_name_copy` compares it with the site.
 		"linked_name_copies": [
 			# ERPNext writes "<employee name> for <activity type>" into the title.
-			{"doctype": "Activity Cost", "link_field": "employee", "fields": ["employee_name", "title"]},
+			# `composed_fields` gives the separator between the name and the rest (AJA-6587).
+			{
+				"doctype": "Activity Cost",
+				"link_field": "employee",
+				"fields": ["employee_name", "title"],
+				"composed_fields": {"title": " for "},
+			},
 			{"doctype": "Additional Salary", "link_field": "employee", "fields": ["employee_name"]},
 			{"doctype": "Appraisal", "link_field": "employee", "fields": ["employee_name"]},
 			{"doctype": "Arrear", "link_field": "employee", "fields": ["employee_name"]},
