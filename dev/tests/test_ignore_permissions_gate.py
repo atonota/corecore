@@ -110,12 +110,31 @@ def _flag_owner_expr(node: ast.Attribute | ast.Subscript) -> str:
     return ast.unparse(node.value)
 
 
+def _enabled_flag_targets(target: ast.expr, assigned: ast.expr | None) -> list[ast.Attribute | ast.Subscript]:
+    """Flag targets in `target` that get a truthy constant from `assigned`."""
+    if isinstance(target, (ast.Tuple, ast.List)):
+        # A multiple assignment gives each target the value at the same place.
+        if (
+            not isinstance(assigned, (ast.Tuple, ast.List))
+            or len(target.elts) != len(assigned.elts)
+            or any(isinstance(part, ast.Starred) for part in (*target.elts, *assigned.elts))
+        ):
+            return []
+        return [
+            found
+            for part, part_value in zip(target.elts, assigned.elts)
+            for found in _enabled_flag_targets(part, part_value)
+        ]
+    if _is_flags_ignore_permissions(target) and _is_truthy_constant(assigned):
+        return [target]
+    return []
+
+
 def _flag_assign_targets(stmt: ast.stmt) -> list[ast.Attribute | ast.Subscript]:
-    if isinstance(stmt, ast.Assign) and _is_truthy_constant(stmt.value):
-        return [target for target in stmt.targets if _is_flags_ignore_permissions(target)]
-    if isinstance(stmt, ast.AnnAssign) and _is_truthy_constant(stmt.value):
-        if _is_flags_ignore_permissions(stmt.target):
-            return [stmt.target]
+    if isinstance(stmt, ast.Assign):
+        return [found for target in stmt.targets for found in _enabled_flag_targets(target, stmt.value)]
+    if isinstance(stmt, ast.AnnAssign):
+        return _enabled_flag_targets(stmt.target, stmt.value)
     return []
 
 
