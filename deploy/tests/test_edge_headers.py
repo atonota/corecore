@@ -82,9 +82,9 @@ def _removed(rule: str, header: str) -> bool:
 class EdgeHeadersTest(unittest.TestCase):
     def check(self, name: str, answer: dict):
         """Fails when a header of the edge answer carries the name or a kept header is gone."""
-        for header, value in answer.items():
+        for header, content in answer.items():
             self.assertNotIn(name, header.lower(), "the edge let a header pass whose name carries the hashed name")
-            self.assertNotIn(name, value.lower(), f"the edge let {header} pass with the hashed name in its value")
+            self.assertNotIn(name, content.lower(), f"the edge let {header} pass with the hashed name in its content")
         lower = {header.lower() for header in answer}
         for header in KEPT:
             self.assertIn(header.lower(), lower, f"the edge removed {header}")
@@ -94,8 +94,8 @@ class EdgeHeadersTest(unittest.TestCase):
         rules = _removal_rules()
         self.assertIn(f"*{name}*", [rule.lower() for rule in rules], "the rule must match the name anywhere")
         answer = {
-            header: value
-            for header, value in _service_headers(name).items()
+            header: content
+            for header, content in _service_headers(name).items()
             if not any(_removed(rule, header) for rule in rules)
         }
         self.check(name, answer)
@@ -126,7 +126,7 @@ class EdgeHeadersTest(unittest.TestCase):
 
         name = _name()
         csrf = f"X-{name.title()}-CSRF-Token"
-        sent = "\n".join(f'\theader {header} "{value}"' for header, value in _service_headers(name).items())
+        sent = "\n".join(f'\theader {header} "{content}"' for header, content in _service_headers(name).items())
         sites = (
             "http://localhost:8080 {\n\timport security_headers\n\treverse_proxy 127.0.0.1:9000\n}\n"
             f'http://localhost:9000 {{\n{sent}\n\trespond "csrf={{header.{csrf}}}"\n}}\n'
