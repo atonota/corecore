@@ -44,6 +44,8 @@ Proje sahibi şunu bildirdi:
 - Jenkins'te ürünün derleme ve dağıtım işleri kurulmadı. Jenkins'te ürün işi yoktur.
 - Gerçek prod sunucuları Press'e sonra eklenecek.
 
+Bu bildirimin bazı maddeleri sonradan değişti. Güncel bilgi ["3 Aralık 2026 güncellemesi" bölümündedir](#3-aralık-2026-güncellemesi).
+
 Envanter iki grup makine gösterdi.
 
 Birinci grup dört Press sunucusudur. Sunucular canlı Press benchlerini taşır.
@@ -59,7 +61,7 @@ Birinci grup dört Press sunucusudur. Sunucular canlı Press benchlerini taşır
 
 | Makine | Rolü | Üzerinde ne çalışır |
 | --- | --- | --- |
-| `b3d` | Jenkins ve MVP testleri (doğrulama bekliyor) | Docker kapsayıcısında Jenkins |
+| `b3d` | Jenkins ve MVP testleri | Docker kapsayıcısında Jenkins |
 
 Envanter şunu da gösterdi:
 
@@ -67,6 +69,17 @@ Envanter şunu da gösterdi:
 - Jenkins dört Press sunucusunun hiçbirinde yoktur. Jenkins `b3d` makinesindedir.
 
 Bu belge sunucu adresini, parolayı ve anahtarı yazmaz. Envanterin tamamı AJA-5842 kaydındadır.
+
+### 3 Aralık 2026 güncellemesi
+
+Orkestratör 3 Aralık 2026 Perşembe günü yeni bir rapor yazdı. Rapor dört bilgiyi düzeltti. Kaynak iş AJA-6679 kaydıdır.
+
+1. Press'te gerçek müşteri yoktur. 16 etkin site deneme sitesidir.
+2. Hetzner hesabında dört Press sunucusu ve `b3d` vardır. Hesapta başka sunucu yoktur.
+3. Bugün Jenkins'te dört iş tanımlıdır. Derleme ajanı Jenkins'e bağlıdır. Dağıtım anahtarları Jenkins'e eklenmedi.
+4. Bakım ve güvenlik işlerini orkestratör yapar.
+
+Bu dört bilgi, aşağıdaki kararlara da işlendi.
 
 Bu depoda pull request denetimleri GitHub'da koşar. Bu denetimler bildirimin konusu değildir.
 
@@ -90,8 +103,8 @@ Kararı envantere göre yeniden denetledim. Kararım şudur:
 2. Elle kurulan Press hiçbir ortam sayılmaz. Bugün kurulu ortam yoktur. Proje sahibinin kararına göre rc ve prod ileride bu kurulumda çalışır. Ayrıntı ["Makine yerleşimi" bölümündedir](#makine-yerleşimi).
 3. Elle kurulan Press, Compose projesine taşınmaz.
 4. Hedef tasarım değişmez. Bir ortamda Press açılırsa Press sürüm paketindeki imajdan açılır.
-5. Benchlerdeki verinin türü bilinmiyor. Takım bu veriyi deneme verisi saymaz. Veri yeni ortama taşınmaz.
-6. Dört Press sunucusu büyük olasılıkla MVP test sunucusu değildir. Takım bu kurulumu MVP testinde ancak proje sahibi onaylarsa kullanır.
+5. Press'te gerçek müşteri yoktur. 16 etkin site deneme sitesidir. Veri yeni ortama taşınmaz.
+6. Dört Press sunucusu MVP test sunucusu değildir. MVP testleri `b3d` makinesinde koşar. Takım bu kurulumu MVP testinde ancak proje sahibi onaylarsa kullanır.
 7. Onay gelene kadar takım bu kurulumda veri yazan deneme yapmaz.
 8. Elle kurulan Press'teki bir deneme, hattın sağlık kaydı yerine geçmez. Taşıma denetimi yalnız hattın yazdığı sağlık kaydını kabul eder.
 
@@ -102,12 +115,12 @@ Gerekçe şudur:
 - Compose içindeki Press henüz tam değildir. Yedek, geri yükleme ve `migrate` adımları Press sitesini kapsamaz (E-2).
 - Bu yüzden bugün taşınacak hazır bir hedef yoktur.
 - Dört sunucu uzun süredir çalışır ve 7 bench taşır. Bu sunucular yalnız MVP için yeni alınmış görünmez.
-- Bu yüzden benchlerde gerçek kullanıcının işi olabilir. Takım bunu bilmeden veri yazmamalıdır.
+- Siteler deneme sitesidir, ama çalışır durumdadır. Bu yüzden takım onay olmadan veri yazmaz.
 - Taşıma çalışan sunuculara dokunmayı gerektirir. Benchlerdeki işler bu sırada dururdu.
 
 Önceki kararda iki madde vardı. Bu iki madde envanterle çelişti ve değişti:
 
-- Eski karar "veri deneme verisidir" diyordu. Bu bilgi doğrulanmadı. Yeni 5. madde bunun yerine geçer.
+- Eski karar "veri deneme verisidir" diyordu. Envanter bu bilgiyi doğrulayamadı. Orkestratör bilgiyi 3 Aralık 2026 Perşembe günü doğruladı. 5. madde bugünkü bilgiyi yazar.
 - Eski karar "takım bu kurulumu MVP testlerinde kullanır" diyordu. Yeni 6. ve 7. madde bunun yerine geçer.
 
 Bir madde de proje sahibinin kararıyla çelişti ve kalktı. Madde "elle kurulan Press'e gerçek prod sunucusu eklenmez" diyordu. Proje sahibi 2 Aralık 2026 Çarşamba gecesi rc ve prod'un bu kurulumda çalışacağını söyledi.
@@ -149,15 +162,16 @@ Gerekçe şudur:
 
 ### Jenkins işleri betiği nereden okur
 
-Bugün Jenkins'te ürün işi yoktur. Bu yüzden eski bir depodan okuyan Jenkins işi de yoktur.
+Bugün Jenkins'te dört iş tanımlıdır. Derleme ajanı Jenkins'e bağlıdır. Dağıtım anahtarları Jenkins'e eklenmedi. Bu yüzden işler henüz dağıtım yapamaz.
 
 Kural şudur:
 
-1. Jenkins işleri açılınca hat dosyasını doğrudan `atonota/corecore` deposundan okur. Hat dosyaları `deploy/jenkins/` klasöründedir.
+1. Jenkins işleri hat dosyasını doğrudan `atonota/corecore` deposundan okur. Hat dosyaları `deploy/jenkins/` klasöründedir.
 2. Dağıtım betikleri de aynı depodan gelir. Betikler `deploy/` klasöründedir.
 3. Hiçbir Jenkins işi başka bir depodaki kopyayı okumaz. Örneğin eski geliştirme deposundaki kopya kullanılmaz.
 4. Arayüz işi arayüz kodunu arayüz deposundan alır. Arayüz işinin hat dosyası yine `deploy/jenkins/web.Jenkinsfile` dosyasıdır.
 5. Jenkins işlerini açan işin kabul ölçütü bu kuralı taşır (AJA-1048).
+6. Orkestratör dört işin depo adresini okur. Eski bir depo adı varsa orkestratör adı düzeltir (AJA-4566).
 
 Jenkins'i GitHub'a ve sunuculara DevOps sorumlusu bağlar. Adımlar devir notundadır.
 
@@ -167,9 +181,7 @@ Bildirim ve envanter şu ayrıntıları vermedi. Bu belge bu ayrıntıları uydu
 
 | Konu | Durum |
 | --- | --- |
-| "Yalnız MVP testleri için alınan sunucu" hangisi | büyük olasılıkla `b3d`, doğrulanmadı. DevOps sorumlusu doğrulayacak (AJA-5842) |
-| `b3d` makinesinin belleği ve çekirdeği "İşçi ve kuyruk önerisi" bölümündeki sunucuya uyar mı | doğrulanmadı. Makinede 48 çekirdek ve 125 GiB bellek görüldü. 128 GB sunucunun bu makine olduğu doğrulanmadı |
-| Benchlerdeki verinin türü | bilinmiyor. Gerçek kullanıcı verisi olup olmadığı yazılmadı |
+| `b3d` makinesinin belleği ve çekirdeği "İşçi ve kuyruk önerisi" bölümündeki sunucuya uyar mı | Makinede 48 çekirdek ve 125 GiB bellek vardır. Hesapta başka sunucu yoktur. Önerinin bu makineye uyduğu ölçülmedi |
 | Elle kurulan Press'in sürümü | bilinmiyor |
 | Elle kurulan Press'te `press_tr` ve `oidc_verify` uygulamaları | bilinmiyor |
 | `metaframer-headless-api` kapsayıcısının görevi ve sahibi | bilinmiyor |
@@ -178,7 +190,7 @@ Bildirim ve envanter şu ayrıntıları vermedi. Bu belge bu ayrıntıları uydu
 | Bugünkü sunucular MVP sonrasında ne olacak | bilinmiyor. Sunucular kalabilir, kapanabilir ya da tasarıma göre yeniden kurulabilir |
 | Gerçek prod sunucuları Press'e nasıl eklenecek | bilinmiyor. Aşağıdaki nota bakın |
 
-Envanter sunucuların bakım ve güvenlik durumunu da çıkardı. Bu bulgular bu belgeye yazılmaz. Bulgular iş kaydındadır. Bu işleri DevOps sorumlusu proje sahibinin onayıyla yapar.
+Envanter sunucuların bakım ve güvenlik durumunu da çıkardı. Bu bulgular bu belgeye yazılmaz. Bulgular iş kaydındadır. Bakım ve güvenlik işlerini orkestratör yapar. Bazı işler proje sahibinin onayını bekler. Örneğin güvenlik duvarı değişikliği onay bekler.
 
 Son satır için bir not gerekir. Proje sahibi "gerçek prod sunucuları Press'e sonra eklenecek" dedi.
 
@@ -451,7 +463,7 @@ Proje sahibi kararı 2 Aralık 2026 Çarşamba günü verdi. Aynı gece rc ve pr
 
 Proje sahibinin kararı değişmez. MVP bitmeden backend hiçbir makineye dağıtılmaz.
 
-Bu bölüm IP adresi, parola ya da anahtar yazmaz. Depoda makinenin yalnız Tailscale adı geçer.
+Bu bölüm IP adresi, parola ya da anahtar yazmaz. Makinenin Tailscale adını da yazmaz. Ad yalnız ortam dosyalarında geçer.
 
 ### Hangi ortam nerede çalışır
 
@@ -459,8 +471,8 @@ Bu bölüm IP adresi, parola ya da anahtar yazmaz. Depoda makinenin yalnız Tail
 | --- | --- | --- |
 | ci: Jenkins | `b3d` | Ortam dosyası yok |
 | ci: derleme ajanı | `b3d` | Ortam dosyası yok |
-| alpha | `b3d` | `b3d.tail943ef4.ts.net` |
-| beta | `b3d` | `b3d.tail943ef4.ts.net` |
+| alpha | `b3d` | `b3d` makinesinin Tailscale adı. Ad `alpha.env` dosyasındadır |
+| beta | `b3d` | `b3d` makinesinin Tailscale adı. Ad `beta.env` dosyasındadır |
 | rc | Mevcut Press sunucusu | `atonota-press`. Bu ad yer tutucudur |
 | prod | Mevcut Press sunucusu | `atonota-press`. Bu ad yer tutucudur |
 
@@ -1062,7 +1074,7 @@ Bu belge karar sitesini değiştirmedi. Düzeltmeleri orkestratör ayrı bir iş
 | E-7 | Proje sahibi 26 Kasım 2026 Perşembe günü karar verdi. Frappe zamanlayıcısı ve düzenli yedek sunucularda açıktır. Geliştirme Mac'inde zamanlanmış iş kurulmaz. Sunucuda kurulum henüz yapılmadı. Çalışma durumu doğrulanmadı | DevOps sorumlusu zamanlayıcıyı sunucuda `COMPOSE_PROFILES=scheduler` ile açar. Düzenli yedeği de sunucuda kurar. Sorumlu, ayrı sunucu işinde sonucu doğrular. Bu görev yalnız kaynak payını hesaplar | DevOps sorumlusu |
 | E-8 | Üretim işçi sayısı ölçülmedi | DevOps sorumlusu rc'de yük ölçer. `ATONOTA_GUNICORN_WORKERS` değerini ölçümle seçer | DevOps sorumlusu |
 | E-9 | Gerçek servislerle uçtan uca test yok | Uçtan uca test beta'da gerçek Keycloak ve kiracıyla koşar | integration-e2e işi |
-| E-10 | Dört Press sunucusu ve `b3d` makinesi var. Jenkins `b3d` makinesinde kurulu, ama Jenkins GitHub'a ve Press'e bağlı değil. MVP test sunucusu doğrulanmadı. Tailscale ve GHCR hesabının durumu bilinmiyor ("Bugünkü durum" bölümü, 2 Aralık 2026) | Devir notundaki adımlar uygulanır. Jenkins işleri hat dosyasını `atonota/corecore` deposundan okur | DevOps sorumlusu |
+| E-10 | Dört Press sunucusu ve `b3d` makinesi var. Jenkins `b3d` makinesinde kurulu, ama Jenkins GitHub'a ve Press'e bağlı değil. Jenkins'te dört iş tanımlı, ama dağıtım anahtarları eklenmedi. MVP testleri `b3d` makinesinde koşar. GHCR hesabının durumu bilinmiyor ("Bugünkü durum" bölümü, 3 Aralık 2026) | Devir notundaki adımlar uygulanır. Jenkins işleri hat dosyasını `atonota/corecore` deposundan okur | DevOps sorumlusu |
 | E-11 | GoDaddy'nin `*.app.alpha` gibi çok katlı joker kaydı kabul ettiği doğrulanmadı | Kayıt girilirken denenir. Kabul edilmezse her kiracı için ayrı A kaydı girilir | Alan adı sorumlusu |
 | E-12 | E-posta aktarma sunucusu seçilmedi (G-47) | SMTP sağlayıcısı seçilir. Sırlar `keycloak.env` dosyasına yazılır | DevOps sorumlusu |
 | E-13 | Arayüz ve arka uç ayrı taşınır. Bir ortamda uyumsuz ikili oluşabilir | Bir ortamda önce arka uç taşınır. Arayüz arka ucun sözleşmesini aşmaz | Orkestratör |

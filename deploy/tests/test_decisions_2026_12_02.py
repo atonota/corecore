@@ -100,12 +100,11 @@ class Decisions20261202Tests(unittest.TestCase):
         self.assertIn("Bu sunucular tasarımdaki adları almaz.", section)
         self.assertNotIn("Elle kurulan Press'e gerçek prod sunucusu eklenmez.", section)
 
-    def test_jenkins_machine_is_listed_and_mvp_server_is_unconfirmed(self):
-        # AJA-6435: Jenkins runs on b3d; b3d as the MVP server is not confirmed.
+    def test_jenkins_machine_is_listed_as_the_mvp_test_machine(self):
+        # AJA-6435: Jenkins runs on b3d. AJA-6685: the account holds no other server.
         section = today_section()
-        self.assertIn("| `b3d` | Jenkins ve MVP testleri (doğrulama bekliyor) |", section)
+        self.assertIn("| `b3d` | Jenkins ve MVP testleri |", section)
         self.assertNotIn("Jenkins hangi makinede çalışıyor | bilinmiyor", section)
-        self.assertRegex(section, r"Yalnız MVP testleri için alınan sunucu.*\| büyük olasılıkla `b3d`, doğrulanmadı")
 
     def test_jenkins_jobs_read_from_this_repository(self):
         section = today_section()
