@@ -1,6 +1,6 @@
-"""Environment name, domains and mail sender come from settings (AJA-7096, plan AJA-6767 Ö-21).
+"""Environment name, domains and mail sender come from settings (AJA-7096, plan AJA-6767 section 21).
 
-Plan sections 4 ("Sitelerin adı") and 17 ("Alan adı kayıtları"):
+Plan sections 4 (names of the sites) and 17 (domain records):
   - platform names live under BRAND_DOMAIN, sign-in names under IDENTITY_DOMAIN (H-10).
   - every environment before the last has one site, the demo tenant (H-9).
   - each environment reads the mail sender address from a setting; no deploy file writes it out.
@@ -38,7 +38,7 @@ EXCEPTIONS_REL = "deploy/env-name-exceptions.txt"
 SCANNED_NAMES = ("alpha", "beta", "rc")
 # A name stands alone: no letter, digit, "_" or "." touches it. "alpha-web" counts, "rclone" does not.
 NAME = re.compile(r"(?<![A-Za-z0-9_.])(?:" + "|".join(SCANNED_NAMES) + r")(?![A-Za-z0-9_])")
-# Folders and files the scan leaves out by rule: the tests, the documents (Ö-22 updates them) and
+# Folders and files the scan leaves out by rule: the tests, the documents (another item of plan AJA-6767 updates them) and
 # the environment files themselves, which are the environment list.
 SKIPPED_PREFIXES = ("deploy/tests/", "deploy/parity/tests/", "deploy/environments/")
 IDENTITY_HOST_KEYS = ("ATONOTA_ID_BASE_HOST", "ATONOTA_ID_HOST", "ATONOTA_ID_API_HOST")
@@ -132,7 +132,7 @@ def value_hits(root, files, needle, skipped=()):
 
 
 class Examples(unittest.TestCase):
-    """beta, rc and prod each have one settings example (Ö-21, item 3)."""
+    """beta, rc and prod each have one settings example (AJA-7096, item 3)."""
 
     def test_one_example_per_environment(self):
         self.assertEqual(sorted(path.name for path in EXAMPLES.iterdir()),

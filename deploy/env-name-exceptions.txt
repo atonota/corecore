@@ -1,16 +1,16 @@
-# Ortam adı taramasının istisnaları (AJA-7096, plan AJA-6767 Ö-21).
-# Dağıtım dosyaları ortam adını ayardan okur. Bu dosya kuralın dışında kalan satırları listeler.
-# Her satırda bir yer ve bir neden bulunur. Biçim:
-#   yol  # neden                (bütün dosya; "/" ile biten yol bir klasördür)
-#   yol::satırın metni  # neden (tek satır; metin boşlukları kırpılmış hâliyle yazılır)
-# Nedenden önce iki boşluk bırakın. Kullanılmayan istisna testi düşürür.
+# Exceptions of the environment name scan (AJA-7096, plan AJA-6767 section 21).
+# Deploy files read the environment name from the settings. This file lists the lines outside that rule.
+# Each line holds a place and a reason. Forms:
+#   path  # reason                (the whole file; a path ending in "/" is a folder)
+#   path::text of the line  # reason (one line, written with its spaces trimmed)
+# Put two spaces before the reason. An unused exception fails the test.
 # Test: deploy/tests/test_environment_settings.py
-deploy/release.py::ORDER = ("alpha", "beta", "rc", "prod")  # Ortam listesi. Öteki kurallar adı bu listeden alır.
-deploy/release.py::PRESS_ENVIRONMENTS = ("alpha", "beta")  # Press açılabilen ortamların listesi (engel E-2).
-deploy/remote/settings.py::ENVIRONMENTS = ("alpha", "beta", "rc", "prod")  # Sunucudaki ortam listesi. Betik sunucuda tek başına çalışır.
-deploy/remote/settings.py::"rc": {"identity_keycloak_only": "1"},  # Yalnız Keycloak girişi isteyen ortamların listesi (G-163).
-deploy/remote/common.sh::case "$1" in alpha | beta | rc | prod) ;; *) fail "unknown environment: $1" ;; esac  # Sunucudaki ortam listesi.
-deploy/remote/common.sh::alpha | beta) ;;  # Press açılabilen ortamların listesi. release.py içindeki PRESS_ENVIRONMENTS ile aynıdır.
-deploy/bin/lib.sh::case "$env" in alpha | beta | rc | prod) ;; *) fail "unknown environment: $env" ;; esac  # Jenkins tarafındaki ortam listesi.
-deploy/operations-monitoring.example.json  # Ayar örneği. Gerçek değerler sunucudadır.
-deploy/jenkins/  # Jenkins işlerini plan AJA-6767 Ö-12, Ö-15, Ö-16 ve Ö-17 işleri yeniden yazar. Yeni işler ortamı parametreyle alır.
+deploy/release.py::ORDER = ("alpha", "beta", "rc", "prod")  # The environment list. Other rules take the names from it.
+deploy/release.py::PRESS_ENVIRONMENTS = ("alpha", "beta")  # List of the environments that may run Press (blocker E-2).
+deploy/remote/settings.py::ENVIRONMENTS = ("alpha", "beta", "rc", "prod")  # Environment list on the server. The script runs there on its own.
+deploy/remote/settings.py::"rc": {"identity_keycloak_only": "1"},  # List of the environments that accept only Keycloak sign-in (G-163).
+deploy/remote/common.sh::case "$1" in alpha | beta | rc | prod) ;; *) fail "unknown environment: $1" ;; esac  # Environment list on the server.
+deploy/remote/common.sh::alpha | beta) ;;  # List of the environments that may run Press. It equals PRESS_ENVIRONMENTS in release.py.
+deploy/bin/lib.sh::case "$env" in alpha | beta | rc | prod) ;; *) fail "unknown environment: $env" ;; esac  # Environment list on the Jenkins side.
+deploy/operations-monitoring.example.json  # A settings example. The real values are on the server.
+deploy/jenkins/  # Plan AJA-6767 items 12, 15, 16 and 17 rewrite the Jenkins jobs. The new jobs take the environment as a parameter.

@@ -59,7 +59,7 @@ OPTIONAL_ENV_KEYS = {
     "ATONOTA_EDGE_MODE": "public",
     "ATONOTA_EDGE_PORT": "",
 }
-# One settings example per environment (AJA-7096, plan AJA-6767 Ö-21). It shows where each value
+# One settings example per environment (AJA-7096, plan AJA-6767 section 21). It shows where each value
 # comes from: the environment name from environments/<env>.env, both domains from brand.env and
 # the mail sender from the keycloak.env file of the environment on the server.
 EXAMPLE_KEYS = ("ATONOTA_ENV", "BRAND_DOMAIN", "IDENTITY_DOMAIN", "ATONOTA_SMTP_FROM")
@@ -171,7 +171,7 @@ def check_sender(sender, where):
 
 
 def read_environment_example(path):
-    """Read a settings example of deploy/environments/examples (plan AJA-6767 Ö-21).
+    """Read a settings example of deploy/environments/examples (AJA-7096, plan AJA-6767 section 21).
 
     It holds the four keys of EXAMPLE_KEYS and nothing else, so no secret can stand in it."""
     path = Path(path)

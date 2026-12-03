@@ -12,4 +12,4 @@ AGENTS.md  # Documents the sign-in theme. A separate test checks for the legacy 
 README.md  # Documents product names and addresses. A separate test checks for the legacy brand.
 CLAUDE.md  # Mirrors AGENTS.md. The branch flow tests check that both guides match.
 docs/dagitim/dns-taslagi.md  # DNS record draft. The domain owner enters the names as written. test_dns_draft.py compares the identity names with the setting.
-deploy/environments/examples/  # Ortam ayar örnekleri (AJA-7096). Örnek değer olarak alan adlarını ve gönderen adresini taşır. test_environment_settings.py değerleri brand.env ile karşılaştırır.
+deploy/environments/examples/  # Environment settings examples (AJA-7096). They show the domains as example values. test_environment_settings.py compares them with brand.env.
