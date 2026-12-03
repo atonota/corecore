@@ -61,7 +61,7 @@ Bu dosyanın iki kopyası var. Biri `rules ai` klasöründe, öteki frappesetup 
 14. Düzenli silme için şimdilik cron kurulmaz.
 15. KVKK ve GDPR uyum çalışması şimdilik durdu.
 16. Backend geliştirmesi MVP seviyesinde başladı. Kod frappesetup deposundadır.
-17. Giriş Keycloak ile olur. Giriş ürününün adı AtonotA Login'dir. Giriş adresi `api.login.atonota.net` olur (Karar 42).
+17. Giriş Keycloak ile olur. Giriş ürününün adı AtonotA Login'dir. Giriş adresi `login.idpass.dev` olur (Karar 42, proje kaydı O-78).
 18. İlk turda Press de geliştirilir.
 19. Bütün uygulamalar Frappe 16 ile yazılır. Press de Frappe 16 üzerinde çalışır.
 20. Her şey yapay zekâyla yönetilebilir olur. Katman model sağlayıcısından bağımsızdır.
@@ -70,6 +70,12 @@ Bu dosyanın iki kopyası var. Biri `rules ai` klasöründe, öteki frappesetup 
 23. Bütün kod adları İngilizce ve ASCII olur. Eski adlar da kurallara göre güncellenir (Karar 40).
 24. Kural dosyasının sınırı varsayılan olarak 36.000 bayttır. Özel durumda en çok 39.000 bayttır (Karar 41).
 25. AtonotA Login bağımsız ve ücretli bir üründür. Ürünün geliştirilmesi MVP sonrasıdır (Karar 42).
+26. Ürün kodu marka adını ve alan adını bilmez. Görünen marka değerleri marka klasöründen gelir (Karar 43).
+27. GILT kuralları onaylandı. MVP'de dil altyapısı kurulur (Karar 44).
+28. Varsayılan dil İngiliz İngilizcesidir (`en-GB`). Kod yorumları da İngiliz İngilizcesiyle yazılır. Ölçü birimi kullanıcının ülkesine göre seçilir (Karar 45).
+29. Köşe yuvarlaklığının tek kuralı `radius.md` yönergesidir. Çevreleyen odak halkası yine yasaktır (Karar 46).
+30. Müşterinin güvenlik yönergesi depoda korunur (Karar 47).
+31. Kod GitHub'da PR ile birleşir. Hiçbir ajan ana dala doğrudan push etmez (Karar 48).
 
 ## 20 Kasım 2026 Cuma günü
 
@@ -701,7 +707,7 @@ Sonuç şudur:
 - Kimlik markası Atonota'dır. Düğme metni “Atonota ile oturum aç” olur. Karar 42 bu adı “AtonotA Login” yaptı.
 - Claude adı alan adından türetti. Proje sahibi adın yazımını ayrıca onaylamadı.
 - Keycloak atonota.net alan adında, platformdan ayrı durur.
-- Tam sunucu adı Karar 42 ile kapandı. Ad `api.login.atonota.net` oldu.
+- Tam sunucu adı Karar 42 ile kapandı. Proje kaydındaki O-78 kararı adı `login.idpass.dev` yaptı.
 - Marka adı ve alan adı koda sabit yazılmaz. İkisi de ayardan gelir.
 
 ### Karar 34. Backend'in seviyesi, yeri ve kapsamı belirlendi
@@ -782,7 +788,7 @@ Sonuç şudur. Claude açık kararları kapattı. Kararların tam listesi `backe
 
 | Konu | Karar |
 |---|---|
-| Keycloak'ın sunucu adı | `api.login.atonota.net`. Bu ad Karar 42'den gelir. |
+| Keycloak'ın sunucu adı | `login.idpass.dev`. Bu ad proje kaydındaki O-78 kararından gelir. |
 | Giriş teması | Keycloak'ın kendi tema yapısı. Keycloakify sonra yeniden değerlendirilir. |
 | Sihirli bağlantı ve Apple ile giriş | MVP'ye girer. Eklentinin lisansı Apache-2.0 ya da MIT olur. |
 | `press_tr` lisansı | AGPL-3.0. Press AGPL-3.0'dır. Hukuk görüşü alınmadı. |
@@ -887,12 +893,12 @@ Proje sahibi giriş ürününün kararlarını verdi. Kararlar kesindir. Sonuç 
 - Ürünün bir tanıtım sayfası olur. Sayfa ürünün değer önerilerini anlatır.
 - Ürünün kodu MIT lisanslıdır. Keycloak Apache-2.0 lisanslıdır. İki lisans karıştırılmaz.
 - Kullanıcı birçok platformla oturum açabilir. Örnekler Google, Facebook, LinkedIn ve X'tir. Platform listesi veriyle gelir.
-- Giriş adresi `api.login.atonota.net` olur.
-- Kullanıcı “Google ile oturum aç” düğmesine basarsa tarayıcı `accounts.google.com` adresine gider. Sonra tarayıcı `api.login.atonota.net` adresine döner.
+- Giriş adresi `login.idpass.dev` olur. Bu adres proje kaydındaki O-78 kararından gelir.
+- Kullanıcı “Google ile oturum aç” düğmesine basarsa tarayıcı `accounts.google.com` adresine gider. Sonra tarayıcı `login.idpass.dev` adresine döner.
 
 Proje sahibi backend kararlarını orkestratöre bıraktı. Orkestratör şunlara karar verdi:
 
-- alpha, beta ve rc ortamlarında adres `api.login.<ortam>.atonota.net` olur.
+- alpha, beta ve rc ortamlarında adres `login.<ortam>.idpass.dev` olur (O-78).
 - Eski `id.atonota.net` adı kalkar. Ürün canlıda olmadığı için yönlendirme gerekmez.
 - MVP'de realm adı, istemci kimlikleri ve tema klasörü değişmez. Yalnız görünen ad “AtonotA Login” olur.
 - Ürünün geliştirilmesi MVP sonrasıdır. MVP'de yalnız bu kararla çelişen yerler düzeltilir.
@@ -902,6 +908,158 @@ Sitedeki karşılığı şudur:
 - Ürün sayfası sitenin “AtonotA Login” bölümüdür.
 - Sitedeki karar kaydı K-61'dir.
 - Ürünün fazı P7'dir. Gereksinimler G-157 ile başlar.
+
+## 30 Kasım 2026 Pazartesi günü
+
+### Karar 43. Ürün kodu marka adına ve alan adına bağlı olmayacak
+
+Proje sahibi ilkeyi verdi. Karar AJA-4586 işinde yazıldı. Sonuç şudur:
+
+- Ürün kodu hiçbir marka adını ve alan adını bilmez.
+- Görünen her marka değeri marka klasöründen gelir.
+- Teknik adlar işi anlatır ve marka taşımaz.
+- Başka marka kurmak için yalnız marka klasörü ve ortam ayarları değişir.
+- İlke yeni kod için bugün geçerlidir.
+
+Tam karar `docs/decisions/0024-brand-independence.md` dosyasındadır.
+
+## 27 Kasım 2026 Cuma günü
+
+Bu günün beş kararı eski yönerge deposunda yazıldı. Kararlar bu depoya 2 Aralık 2026 Çarşamba günü taşındı. Taşıma işi AJA-5941'dir.
+
+Bu depoda Karar 43 marka kararıdır. Bu yüzden taşınan kararların numarası bir arttı. Her kararın altında eski numarası yazılıdır.
+
+### Karar 44. GILT kuralları onaylandı
+
+Eski yönerge deposunda Karar 43 idi.
+
+Proje sahibi GILT kuralını 27 Kasım 2026 Cuma günü onayladı.
+GILT, arayüzün birden çok dili desteklemesi için gereken hazırlıkları kapsar.
+Proje sahibi şöyle dedi: "Evet, onaylıyorum".
+Onay kaydı AJA-1350 işindedir.
+
+Kuralları ekleyen Git kaydı (commit) eski yönerge deposunda `d8822566` kimliğini taşır.
+Onay şu kapsamı içerir:
+
+- Sunucu tarafındaki `frappe-python-standartlari.md` dosyasının M-9 kuralı onaylandı.
+- Arayüz tarafındaki `headless-frontend-standartlari.md` dosyasının GILT bölümü onaylandı. Bölüm, IC-9 ile IC-16 arasındaki kuralları kapsar. AD-11 ve AX-9 kuralları da onaylandı.
+- G-73 gereksinimindeki GILT altyapısı onaylandı.
+
+Bu onay, G-73 gereksinimindeki kapsamı korur.
+İlk kullanılabilir sürümde yalnız dil altyapısı kurulur.
+Metin çevirisi ve varsayılan dili İngilizce yapma işi sonraya kalır.
+
+Karar 45, varsayılan dili İngilizce yapma işinin ertelenmesi hükmünü kaldırdı.
+Kaynak dil ve kullanıcı tercihi için Karar 45 geçerlidir.
+Kapsamın ayrıntısı [gilt-kapsami.md](gilt-kapsami.md) belgesindedir.
+
+### Karar 45. Varsayılan dil İngiliz İngilizcesi olacak
+
+Eski yönerge deposunda Karar 44 idi.
+
+Proje sahibi dil kararını 27 Kasım 2026 Cuma günü verdi.
+Kararın kaydı AJA-1407 işindedir.
+
+Karar şu beş kuralı içerir:
+
+1. Varsayılan dil İngiliz İngilizcesidir (`en-GB`).
+2. Bütün içerik önce İngiliz İngilizcesiyle yazılır. Türkçe ve diğer diller kullanıcının tercihiyle sunulur.
+3. Bütün kod İngilizce yazılır. Karar 40 bu kuralı zaten belirler.
+4. Ölçü birimi kullanıcının ülkesine göre seçilir. Uzunluk için metre ya da inç kullanılır. Ağırlık için kilogram ya da libre kullanılır.
+5. GILT altyapısı MVP'de tamamlanır. MVP, ürünün ilk kullanılabilir sürümüdür. Mimar, üst yapının kapsamını AJA-1408 işinde araştırır.
+
+Bu karar, Karar 44'teki varsayılan dili İngilizce yapmayı erteleme hükmünü kaldırır.
+Karar 44'ün GILT altyapısına ilişkin onayı geçerlidir.
+Bu karar üst yapının kapsamını belirlemez.
+
+#### Kod yorumlarının dili
+
+Proje sahibi bu maddeyi 27 Kasım 2026 Cuma günü ekledi.
+Maddenin kaydı AJA-1407 işindedir.
+
+Karar 40 kod adlarını İngilizce yaptı.
+Bu madde aynı kuralı kod yorumlarına genişletir.
+Kod yorumları da İngiliz İngilizcesiyle yazılır.
+
+Madde şu dört kuralı içerir:
+
+1. Kod yorumları da İngilizce yazılır. Yazım İngiliz İngilizcesidir (`en-GB`).
+2. Yeni kod Türkçe yorum eklemez.
+3. Var olan Türkçe yorumlar ayrı işlerde İngilizceye çevrilir.
+4. Yeni Türkçe yorumu reddeden bir denetim kurulacak. Bu denetim de ayrı bir iştir.
+
+### Karar 46. Köşe yuvarlaklığının tek kuralı radius.md yönergesidir
+
+Eski yönerge deposunda Karar 45 idi.
+
+Müşteri köşelerin birbirine uymasını istedi. Müşteri bunun için bir yönerge hazırlamıştı. Müşterinin sözü şudur:
+
+> ben dedim ki, apple gibi birbirine uyan, mükemmel köşe radius'lar olsun. bununla ilgili araştırmalar sonucunda md dosyası hazırladım. ... yönerge vermiştim zaten.
+
+Sonuç şudur:
+
+- Köşe yuvarlaklığının tek kuralı [radius.md](radius.md) yönergesidir. Yönerge bu klasördedir.
+- Yönerge iç içe kutuların köşelerini bir formülle hesaplar. Başlangıç değeri 5 px'tir.
+- Her köşe bu başlangıç değerinden ve aradaki boşluktan hesaplanır.
+- İzin verilen köşe değerleri 0, 3, 5, 7, 9, 13, 17, 21, 25 ve 29 px'tir.
+- Kapsül biçimli öğeler bu listenin dışındadır. Örneğin yuvarlak düğme ve profil resmi kapsüldür.
+- Ön yüz deposunun `control-size-config.json` dosyasında kart köşesi 10 px'tir. Bu değer bir karar değildir.
+- 10 px değeri dışa aktarılan bir tasarım dosyasından geldi. Yönerge bu değerin önüne geçer.
+- Örneğin 24 px iç boşluklu kart 21 px köşe alır.
+
+Yönergenin bir kısmı uygulanmaz:
+
+- Yönerge iki yerde "özel focus ring" anar. Bu odak halkası kısmı uygulanmaz.
+- Çevreleyen odak halkası müşterinin kalıcı kuralıyla yasaktır.
+- `--r-ring` değeri yalnız Segmented ve Radio.Group sarmalayıcısında kullanılır.
+- Bu istisna `radius.md` dosyasının başında da yazılıdır.
+
+Kaynak iş AJA-1378'dir. Bu kararı AJA-1379 işi yazdı. Yönerge bu depoya AJA-5940 işiyle girdi.
+
+### Karar 47. Güvenlik yönergesi depoda korunur
+
+Eski yönerge deposunda Karar 46 idi.
+
+Müşterinin güvenlik yönergesi [frappe-guvenlik-onlemleri.md](frappe-guvenlik-onlemleri.md) dosyasına eklendi.
+Kaynak iş AJA-1387'dir. Bu kararı AJA-1388 işi yazdı. Yönerge bu depoya AJA-5940 işiyle girdi.
+
+Sonuç şudur:
+
+- Dört kişi başlığı sırayla “Öneri listesi 1” ile “Öneri listesi 4” arasında adlandırılır.
+- “Tahta” başlığı “Ortak tahta” olur.
+- Başlıklar dışındaki kaynak metin aynen korunur. Metnin gövdesinde kişi adı bulunmadı.
+- README dosyası güvenlik yönergesine ve köşe yönergesine bağlantı verir.
+- Köşe yönergesi yeniden eklenmez. Karar 46 geçerliliğini korur.
+- Dosya gereksinimleri anlatır. Dosyanın eklenmesi, güvenlik önlemlerinin uygulandığı anlamına gelmez.
+- Yönerge gece taramaları önerir. Bu depoda zamanlanmış iş yasaktır. Taramayı bir kişi elle başlatır.
+
+`deploy/tests/test_repo_layout.py` iki yönergenin varlığını denetler.
+
+### Karar 48. Kod GitHub'da PR ile birleşir
+
+Eski yönerge deposunda Karar 47 idi.
+
+Proje sahibi bu kararı 27 Kasım 2026 Cuma günü verdi.
+Proje sahibinin sözü şudur: “backend GitHub'a gitsin”.
+Kararın kaydı AJA-1501 işindedir.
+
+Eski kararda `backend` adı eski yönerge deposundaki bir dalın adıydı. Bu depoda kodun tamamı backend kodudur. Bu yüzden kural bu depoda ana dala uygulanır.
+
+Karar şu beş kuralı içerir:
+
+1. Her iş kendi dalında yapılır. Dal güncel `origin/main` ucundan açılır.
+2. İş bitince dal GitHub'a gönderilir. Dal ana dala PR olarak açılır.
+3. PR'ı karar betiğinin söylediği rol birleştirir.
+4. Hiçbir ajan ana dala yerelde birleştirme yapmaz.
+5. Hiçbir ajan ana dala doğrudan push etmez.
+
+Eski kararda PR'ları ProPR adlı birleştirme aracı birleştiriyordu. Bu depo ProPR'a bağlı değildir (AJA-3283). Bu depoda Committer PR'ı karar betiğinin yazdığı komutla birleştirir.
+
+Her commit'te yazar ve committer `karacaismail` hesabıdır.
+GitHub'ın birleştirme servisi son birleşme commit'inin committer alanına GitHub yazar.
+Proje sahibi bu tek istisnayı kabul etti.
+
+Eski kararda “Çakışmayı da ProPR çözer.” kuralı vardı. Bu kural 29 Kasım 2026 Pazar günü değişti. Çakışmayı artık PR'ın yazarı çözer. Yazar dalı yerelde `git merge origin/main` ile günceller ve gönderir.
 
 ## Modellerin kararları
 

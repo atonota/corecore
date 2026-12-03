@@ -24,6 +24,7 @@ sys.path.insert(0, str(DEPLOY))
 import release  # noqa: E402
 
 DOMAIN = release.load_brand()["BRAND_DOMAIN"]
+IDENTITY_DOMAIN = release.load_brand()["IDENTITY_DOMAIN"]
 SITE = f"demo.app.alpha.{DOMAIN}"
 import test_settings  # noqa: E402
 
@@ -96,8 +97,9 @@ class RemoteScripts(unittest.TestCase):
         packed = folder / "deploy"
         (folder / "release.json").write_text(json.dumps(manifest))
         shutil.copy(packed / "environments" / f"{env}.env", folder)
-        for name in ("stack.yaml", "edge.yaml", "Caddyfile", "site.caddy.template"):
-            shutil.copy(packed / "compose" / name, folder)
+        # bin/deploy sends every compose file of the release.
+        for path in (packed / "compose").iterdir():
+            shutil.copy(path, folder)
         for script in (packed / "remote").iterdir():
             if script.is_file():
                 shutil.copy(script, folder)
@@ -119,8 +121,13 @@ class RemoteScripts(unittest.TestCase):
             text=True,
         )
 
-    def apply(self, env, manifest, bundle=None, drop=(), press_enabled=None, **extra):
+    def apply(self, env, manifest, bundle=None, drop=(), press_enabled=None, tenantless="0", **extra):
         folder = self.incoming(env, manifest, bundle, drop)
+        # These tests cover the full stack. alpha runs tenantless (test_tenantless.py), so the
+        # release file of a test turns the switch off unless the test asks for it.
+        mode_file = folder / f"{env}.env"
+        mode_file.write_text(re.sub(r"(?m)^ATONOTA_TENANTLESS=.*$", f"ATONOTA_TENANTLESS={tenantless}",
+                                    mode_file.read_text()))
         if press_enabled is not None:
             # The environment file comes with the release; a test may turn its Press switch.
             env_file = folder / f"{env}.env"
@@ -208,10 +215,14 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(self.link("alpha", "backend-current"), f"releases/backend-{commit(1)[:12]}-b1")
         self.assertFalse((self.root / "alpha" / "backend-pending").is_symlink())
         site = (self.root / "edge" / "sites" / "alpha.caddy").read_text()
-        self.assertIn(f"api.login.alpha.{DOMAIN} {{", site)
+        self.assertIn(f"\nlogin.alpha.{IDENTITY_DOMAIN} {{", site)
         self.assertIn(f"{SITE} {{", site)
         self.assertIn("reverse_proxy alpha-keycloak:8080", site)
         self.assertNotIn("__", site)
+        # The identity gateway starts empty: every path answers 404 (AJA-4396, section 5).
+        gateway = site.split(f"\napi.alpha.{IDENTITY_DOMAIN} {{\n", 1)[1].split("\n}\n", 1)[0]
+        self.assertNotIn("reverse_proxy", gateway)
+        self.assertIn("respond 404", gateway)
 
     def release_link(self, number):
         return f"releases/backend-{commit(number)[:12]}-b{number}"

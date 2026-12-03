@@ -18,6 +18,13 @@ ROOT = Path(__file__).resolve().parents[2]
 STACK = ROOT / "e2e/stack"
 PRODUCT_NAME = runpy.run_path(str(ROOT / "deploy/brand.py"))["load_brand"]()["PRODUCT_NAME"]
 CONTAINER_ID = "0123456789ab"
+# `up` reads the tenant organization from the stack Keycloak with this script (AJA-3609).
+ORGANIZATION_SCRIPT = (ROOT / "e2e/preview/stack-review-keycloak.py").read_text()
+
+
+def stack_stdout(command, default=CONTAINER_ID):
+    """The fake output of one `up` command: the organization JSON or the default text."""
+    return '{"organization_id": "org-tenant1"}\n' if ORGANIZATION_SCRIPT in command else default
 # setup() derives the URLs. The credential file supplies the two fake client values.
 PRESS_ENVIRONMENT = {
     "ATONOTA_PRESS_URL": "http://press.localhost:7153",
@@ -133,6 +140,27 @@ class StackTests(unittest.TestCase):
                 self.assertFalse(any(command[-1] == "identity-sync" for command in commands))
                 self.assertFalse(any("/workspace/dev/bootstrap.py" in command for command in commands))
                 self.assertNotIn("IDENTITY_SYNC_REALM_ID", environment)
+
+    def test_build_paths_stay_inside_this_checkout(self):
+        """AJA-3610: in a fresh clone `up` stopped at `lstat <clone>/backend` while building web.
+
+        The backend is its own repository now. Every build context and Dockerfile must resolve
+        inside this checkout, and the Dockerfile must exist, so `up` builds without an extra folder.
+        """
+        namespace = runpy.run_path(str(STACK))
+        with patch.dict(os.environ, self.env):
+            environment, _, compose = namespace["setup"]()
+        model = namespace["config"](compose, environment)
+        built = {name: service["build"] for name, service in model["services"].items() if "build" in service}
+        self.assertIn("web", built)
+        for name, build in built.items():
+            with self.subTest(service=name):
+                context = Path(build["context"]).resolve()
+                self.assertTrue(context.is_relative_to(ROOT), context)
+                self.assertTrue(context.is_dir(), context)
+                dockerfile = (context / build.get("dockerfile", "Dockerfile")).resolve()
+                self.assertTrue(dockerfile.is_relative_to(ROOT), dockerfile)
+                self.assertTrue(dockerfile.is_file(), dockerfile)
 
     def test_standalone_compose_keeps_its_image_names(self):
         namespace = runpy.run_path(str(STACK))
@@ -508,7 +536,7 @@ class StackTests(unittest.TestCase):
 
         def record(command, environment, **kwargs):
             calls.append(command)
-            return subprocess.CompletedProcess(command, 0, stdout=CONTAINER_ID)
+            return subprocess.CompletedProcess(command, 0, stdout=stack_stdout(command))
 
         with (
             patch.dict(
@@ -568,7 +596,7 @@ class StackTests(unittest.TestCase):
             calls.append(command)
             if "bench --site press.localhost migrate" in " ".join(command):
                 raise subprocess.CalledProcessError(1, command)
-            return subprocess.CompletedProcess(command, 0, stdout=CONTAINER_ID)
+            return subprocess.CompletedProcess(command, 0, stdout=stack_stdout(command))
 
         with (
             patch.dict(
@@ -748,7 +776,7 @@ class StackTests(unittest.TestCase):
 
         def record(command, environment, **kwargs):
             calls.append(command)
-            stdout = "--no-trunc\n" if command[-2:] == ["ps", "-q"] else CONTAINER_ID
+            stdout = "--no-trunc\n" if command[-2:] == ["ps", "-q"] else stack_stdout(command)
             return subprocess.CompletedProcess(command, 0, stdout=stdout)
 
         with patch.dict(
@@ -771,7 +799,7 @@ class StackTests(unittest.TestCase):
 
         def record(command, environment, check=True, **kwargs):
             calls.append((command, check))
-            return subprocess.CompletedProcess(command, 0, stdout=CONTAINER_ID)
+            return subprocess.CompletedProcess(command, 0, stdout=stack_stdout(command))
 
         with (
             patch.dict(

@@ -3,6 +3,80 @@ info:
   title: Press TR
   version: 0.1.0
 paths:
+  /api/method/press_tr.pricing.create_price_revision:
+    post:
+      operationId: createPriceRevision
+      summary: Copy a Site Plan with a new Turkish lira price.
+      description: Requires System Manager and Site Plan create permission. Creates a disabled successor and records a notice for each active subscriber team in the same transaction. Each team must have an email address. Email is queued in the transaction and sent after commit. The effective date must be at least 30 calendar days from the site date.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan, name, price_try, price_usd, effective_date]
+              properties:
+                plan: {type: string, minLength: 1, maxLength: 140}
+                name: {type: string, minLength: 1, maxLength: 140}
+                price_try: {type: string, pattern: '^[0-9]{1,12}([.][0-9]{1,2})?$'}
+                price_usd: {type: string, pattern: '^[0-9]{1,12}([.][0-9]{1,2})?$'}
+                effective_date: {type: string, format: date}
+      responses:
+        "200":
+          description: The new Site Plan name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {type: string}
+        "403":
+          description: The caller cannot create a price revision.
+        "417":
+          description: Invalid plan name, price, or effective date, or a subscriber team has no email address.
+  /api/method/press_tr.pricing.get_panel_plans:
+    get:
+      operationId: getPanelPlans
+      summary: List the panel site plans with Turkish lira prices.
+      description: Wraps the Press function press.api.site.get_site_plans. The override_whitelisted_methods hook routes the Press address in x-frappe-original to this function. Every plan gets currency TRY and the price_try value of its Site Plan. Press decides who may call the original function. This endpoint adds no access rule and changes no record.
+      x-frappe-original: [press.api.site.get_site_plans]
+      security:
+        - pressSession: []
+      responses:
+        "200":
+          description: The Press plan list with Turkish lira prices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, currency]
+                      properties:
+                        name: {type: string}
+                        currency: {type: string, enum: [TRY]}
+                        price_try: {type: [number, "null"]}
+        "403":
+          description: The caller is not signed in to Press.
+    post:
+      operationId: postPanelPlans
+      summary: List the panel site plans with Turkish lira prices by POST.
+      description: Same response as the GET operation. Press clients may call the original address by POST.
+      x-frappe-original: [press.api.site.get_site_plans]
+      security:
+        - pressSession: []
+      responses:
+        "200":
+          description: The Press plan list with Turkish lira prices. The shape is the same as the GET response.
+        "403":
+          description: The caller is not signed in to Press.
   /api/method/press_tr.api.auth.get_login_url:
     post:
       operationId: getLoginUrl
@@ -91,6 +165,50 @@ paths:
           description: Rejected logout token limit reached. Valid logout notifications do not count.
         "503":
           description: Keycloak configuration or verification keys are unavailable.
+  /api/method/press_tr.api.billing.iyzico_webhook:
+    post:
+      operationId: receiveIyzicoNotification
+      summary: Receive one signed iyzico payment notification.
+      description: iyzico calls this endpoint without a session. A wrong or missing signature changes nothing. The same notification is processed once. A charge is made only after iyzico's own query says SUCCESS with the expected amount.
+      parameters:
+        - name: X-IYZ-SIGNATURE-V3
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{64}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [iyziEventType, iyziPaymentId, iyziReferenceCode, token, paymentConversationId, status]
+              properties:
+                iyziEventType:
+                  type: string
+                iyziPaymentId:
+                  type: string
+                iyziReferenceCode:
+                  type: string
+                token:
+                  type: string
+                paymentConversationId:
+                  type: string
+                status:
+                  type: string
+      security: []
+      responses:
+        "200":
+          description: Notification processed, including a repeated notification.
+        "401":
+          description: The signature or the body is not valid.
+        "422":
+          description: The notification does not match a payment.
+        "429":
+          description: Notification request limit reached.
+        "503":
+          description: Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.
   /api/method/press_tr.api.identity.ensure_team:
     post:
       operationId: ensureTeam
@@ -465,6 +583,30 @@ paths:
           description: Number of removed session mappings in the message object.
         "403":
           description: The caller cannot run System Manager maintenance.
+  /api/method/press_tr.panel_settings.apply_panel_settings:
+    post:
+      operationId: applyPanelSettings
+      summary: Apply the managed panel settings.
+      description: A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.
+      security:
+        - deskSession: []
+      responses:
+        "200":
+          description: Whether any managed settings changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [changed]
+                    properties:
+                      changed:
+                        type: boolean
+        "403":
+          description: The caller does not have permission to apply panel settings.
 components:
   securitySchemes:
     pressSession:

@@ -1,0 +1,12 @@
+- term_tr: Türkiye yerelleştirmesi
+  code: tr_localization
+  scope: Frappe app
+  definition_tr: Bu uygulama Türkiye'ye özgü adres ve kur ayarlarını kurar.
+- term_tr: Türkiye yerelleştirme modülü
+  code: turkey_localization
+  scope: tr_localization module
+  definition_tr: Bu modül Türkiye'ye özgü kayıt türlerini tutar.
+- term_tr: Türkiye ilçesi
+  code: trl_district
+  doctype: TRL District
+  definition_tr: Bu kayıt bir ilçeyi bağlı olduğu ille birlikte saklar.

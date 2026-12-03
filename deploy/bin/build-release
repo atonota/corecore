@@ -2,6 +2,7 @@
 # Build the backend images once, push them and write the release manifest.
 # Usage: build-release <out/release.json>
 # Needs: GIT_COMMIT and BUILD_NUMBER (set by Jenkins), docker logged in to ATONOTA_REGISTRY.
+# Optional: ATONOTA_TENANTLESS=1 builds only the keycloak and identity-sync images (see below).
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
@@ -24,6 +25,14 @@ components=(
     "identity-sync|$root|$root/identity/identity_sync/Dockerfile|"
     "press|$root|$root/deploy/images/press.Dockerfile|"
 )
+# ATONOTA_TENANTLESS=1 (AJA-6699): the release is for an environment whose Frappe site runs on
+# Press. Press builds the image of the site, so this build holds only the sign-in product and the
+# sync service. backend.Jenkinsfile passes the switch of alpha.env. Without it every image is built.
+case "${ATONOTA_TENANTLESS:-0}" in
+0) ;;
+1) components=("${components[1]}" "${components[2]}") ;;
+*) fail "ATONOTA_TENANTLESS must be 0 or 1" ;;
+esac
 
 image_arguments=()
 for entry in "${components[@]}"; do
@@ -31,7 +40,7 @@ for entry in "${components[@]}"; do
     repository="$registry/atonota-$name"
     build_arguments=(--pull --platform "$platform" --file "$dockerfile" --tag "$repository:$tag"
         --label "org.opencontainers.image.revision=$commit"
-        --label "org.opencontainers.image.source=https://github.com/metafrappe/backend")
+        --label "org.opencontainers.image.source=https://github.com/atonota/corecore")
     if [[ -n "$target" ]]; then
         build_arguments+=(--target "$target")
     fi

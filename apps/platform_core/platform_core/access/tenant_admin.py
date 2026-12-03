@@ -46,10 +46,19 @@ GRANTS = {
 	"PLT AI Provider": ("read", "write", "create"),
 	"PLT AI Account": ("read", "write", "create"),
 	"PLT AI API": ("read", "write", "create"),
+	# G-97 (AJA-2516): the panel's customization page. `guard_custom_field` narrows these rights.
+	# “Property Setter” gets no right: only `platform_core.access.customization` writes it.
+	"Custom Field": ("read", "write", "create", "delete", "report"),
+	# AJA-2633: read only. Frappe lets only a “Workspace Manager” write a shared workspace, and
+	# the role does not get that role. `guard_workspace` stays as the second line.
+	"Workspace": ("read",),
 }
 # Higher level permissions. The role list of a profile is at level 1.
 # The credential of an API is at level 1. The admin writes it and never reads it back.
 LEVEL_GRANTS = {("Role Profile", 1): ("read", "write"), ("PLT AI API", 1): ("write",)}
+# Rights an earlier version gave and a later decision took back. The setup step turns them off.
+# AJA-2633: the first version of G-97 let the role write a workspace.
+WITHDRAWN = {("Workspace", 0): ("write",)}
 # Types of these applications hold scripts, sign-in, tokens, settings and the platform's own
 # records. Their permission rows are written by a System Manager only.
 CLOSED_APPS = frozenset({"frappe", "platform_core"})
@@ -81,6 +90,9 @@ def ensure_permissions() -> None:
 		# Frappe turns read on in every new row. A grant without read keeps it off (AJA-1024).
 		if "read" not in ptypes and frappe.db.get_value("Custom DocPerm", name, "read"):
 			missing["read"] = 0
+		for ptype in WITHDRAWN.get((doctype, level), ()):  # Installation reads its own row (G-3).
+			if frappe.db.get_value("Custom DocPerm", name, ptype):
+				missing[ptype] = 0
 		if missing:
 			# The row without “if owner” gets the rights. Each migrate gives back a removed right.
 			update_custom_docperm(name, missing)
@@ -271,6 +283,170 @@ def guard_user(doc, method=None, *args, **kwargs) -> None:
 		_deny(_protected_message())
 
 
+# --- customization (G-97) ---
+
+# Field types a tenant adds. A type that holds a secret, runs code or markup, opens a child table,
+# points to any type or holds a file is not on the list.
+CUSTOM_FIELD_TYPES = frozenset(
+	{
+		"Data",
+		"Small Text",
+		"Text",
+		"Long Text",
+		"Int",
+		"Float",
+		"Currency",
+		"Percent",
+		"Check",
+		"Date",
+		"Datetime",
+		"Time",
+		"Select",
+		"Link",
+	}
+)
+# These settings stay empty. `fetch_from` copies a value from another record without the field's
+# permission check: a new field could copy a level 1 field such as a birth date.
+CUSTOM_FIELD_EMPTY = ("fetch_from", "depends_on", "mandatory_depends_on", "read_only_depends_on")
+# These settings stay off. An application sets `is_system_generated`. A virtual field runs code.
+# `ignore_xss_filter` turns off the markup filter of the field.
+CUSTOM_FIELD_OFF = ("is_system_generated", "is_virtual", "ignore_xss_filter")
+# The only workspace fields the holder changes.
+WORKSPACE_FIELDS = frozenset({"is_hidden", "sequence_id"})
+# Derived from the link target on every save, so a stale stored value is not a change.
+WORKSPACE_DERIVED = frozenset({"report_ref_doctype"})
+
+
+def _field_message(fieldname: str) -> str:
+	return _("Only a System Manager can change the field {0}.").format(fieldname)
+
+
+def guard_custom_field(doc, method=None, *args, **kwargs) -> None:
+	"""A tenant field: on a business type, named `custom_`, of a plain type and at level 0.
+
+	A field an application installed (`is_system_generated`) is neither changed nor deleted.
+	A field stored above level 0 is neither changed nor deleted: a request with `permlevel: 0`
+	would open it. Frappe keeps the column of a deleted field, so a new field of the same name
+	at level 0 would open the old values too.
+	"""
+	if _trusted():
+		return
+	before = _before(doc)
+	for row in (doc, before):
+		if row is not None and not grantable_type(row.dt):
+			_deny(_("Only a System Manager can add fields to {0}.").format(row.dt))
+	if before is not None and (before.is_system_generated or cint(before.permlevel)):
+		_deny(_field_message(before.fieldname))
+	if method == "on_trash":
+		# A fixture file of an application can install a field without the prefix.
+		if not (doc.fieldname or "").startswith("custom_"):
+			_deny(_field_message(doc.fieldname))
+		# A “Property Setter” record holds the level of a field too (exception to G-3).
+		setter = {"doc_type": doc.dt, "field_name": doc.fieldname, "property": "permlevel"}
+		if frappe.db.exists("Property Setter", setter):
+			_deny(_field_message(doc.fieldname))
+		# Frappe deletes the settings of a deleted field. A setting of an application stays.
+		from platform_core.access import customization
+
+		if any(key[:2] == (doc.dt, doc.fieldname) for key in customization.fixture_keys()):
+			_deny(_field_message(doc.fieldname))
+		return
+	# The name gets its prefix only after `before_insert` (`CustomField.autoname`).
+	if method == "validate" and not (doc.fieldname or "").startswith("custom_"):
+		_deny(_field_message(doc.fieldname))
+	if doc.fieldtype not in CUSTOM_FIELD_TYPES:
+		_deny(_("A tenant cannot add a field of type {0}.").format(doc.fieldtype))
+	if doc.fieldtype == "Link" and not grantable_type(doc.options):
+		_deny(_("A tenant field cannot link to {0}.").format(doc.options))
+	for key in (*CUSTOM_FIELD_EMPTY, *CUSTOM_FIELD_OFF):
+		if doc.get(key):
+			_deny(_("Only a System Manager can set {0} on a field.").format(key))
+	if cint(doc.permlevel):
+		_deny(_("Only a System Manager can set {0} on a field.").format("permlevel"))
+
+
+class GuardedCustomField:
+	"""Extends “Custom Field” (`extend_doctype_class`): the delete guard runs before Frappe's step.
+
+	`CustomField.on_trash` deletes the settings of the field, and a document event runs only
+	after it. So the guard runs here first. The flag names the one field whose settings
+	`customization.guard_property_setter` lets go, and only during this delete.
+	"""
+
+	def on_trash(self):
+		guard_custom_field(self, "on_trash")
+		previous = frappe.flags.platform_field_delete
+		frappe.flags.platform_field_delete = (self.dt, self.fieldname)
+		try:
+			super().on_trash()
+		finally:
+			frappe.flags.platform_field_delete = previous
+
+
+def _workspace_value(doc, df):
+	"""The stored meaning of one field. A child table is compared by its rows' values."""
+	if df.fieldtype in frappe.model.table_fields:
+		child = frappe.get_meta(df.options)
+		return [
+			{
+				field.fieldname: _plain(row.get(field.fieldname))
+				for field in child.fields
+				if field.fieldname not in WORKSPACE_DERIVED and _stored(field)
+			}
+			for row in doc.get(df.fieldname) or []
+		]
+	return _plain(doc.get(df.fieldname))
+
+
+def _stored(df) -> bool:
+	"""A field that keeps a value. Frappe's `no_value_fields` also names the child tables."""
+	return df.fieldtype in frappe.model.table_fields or df.fieldtype not in frappe.model.no_value_fields
+
+
+def _plain(stored_value):
+	"""An empty text, a missing value and 0 are the same stored value."""
+	return stored_value if stored_value not in (None, "", 0) else None
+
+
+def developer_mode() -> bool:
+	return bool(cint(frappe.conf.get("developer_mode")))
+
+
+def guard_workspace(doc, method=None, *args, **kwargs) -> None:
+	"""Only the hidden flag and the order of a shared workspace change. No workspace is made,
+	renamed or deleted.
+
+	In developer mode Frappe writes a standard workspace to the application folder, which every
+	tenant shares, so every write is refused. The role has no write right on the type (AJA-2633),
+	so this guard is the second line: it meets a write that skips the permission check too.
+	"""
+	if _trusted():
+		return
+	if developer_mode():
+		_deny(_("Workspaces cannot be changed while developer mode is on."))
+	# A rename does not run `validate`.
+	if method == "before_rename":
+		_deny(_("Only a System Manager can change the workspace {0}.").format(doc.name))
+	before = _before(doc)
+	if method == "on_trash" or before is None:
+		_deny(_("Only a System Manager can add or delete a workspace."))
+	if not (before.public and doc.public):
+		_deny(_("Only a System Manager can change the workspace {0}.").format(before.name))
+	from frappe.desk.doctype.workspace.workspace import sanitize_content
+
+	for df in doc.meta.fields:
+		if df.fieldname in WORKSPACE_FIELDS or not _stored(df):
+			continue
+		old = _workspace_value(before, df)
+		# `Workspace.before_validate` cleans the content before this check runs.
+		if df.fieldname == "content" and before.content:
+			old = (old, _plain(sanitize_content(before.content)))
+		else:
+			old = (old,)
+		if _workspace_value(doc, df) not in old:
+			_deny(_("Only a System Manager can change {0} of a workspace.").format(df.fieldname))
+
+
 # --- permission rows (G-62) ---
 
 ROW_KEYS = ("role", "permlevel", "if_owner")
@@ -359,8 +535,10 @@ def set_role_permission(doctype: str, role: str, permissions: dict, permlevel=0,
 	doc.update({**key, **values})
 	# The caller's right was checked above. The guards of this module run on save.
 	if name:
+		# ignore-permissions: Tenant Admin lacks Custom DocPerm write permission; require_manager, _require_open, and guard_custom_docperm enforce scope.
 		doc.save(ignore_permissions=True)
 	else:
+		# ignore-permissions: Tenant Admin lacks Custom DocPerm create permission; require_manager, _require_open, and guard_custom_docperm enforce scope.
 		doc.insert(ignore_permissions=True)
 	validate_permissions_for_doctype(doctype)
 	frappe.clear_cache(doctype=doctype)
@@ -378,6 +556,7 @@ def remove_role_permission(doctype: str, role: str, permlevel=0, if_owner=0) -> 
 	name = frappe.db.get_value("Custom DocPerm", key)
 	if not name:
 		frappe.throw(_("The role has no permission row at this level."), frappe.DoesNotExistError)
+	# ignore-permissions: Tenant Admin lacks Custom DocPerm delete permission; require_manager, _require_open, and guard_custom_docperm enforce scope.
 	frappe.delete_doc("Custom DocPerm", name, ignore_permissions=True, force=True)
 	validate_permissions_for_doctype(doctype, for_remove=True)
 	frappe.clear_cache(doctype=doctype)
@@ -407,8 +586,13 @@ class GuardedRoleProfile:
 			if name == "Administrator" or any(not grantable_role(row.role) for row in user.roles):
 				skipped.append(name)
 				continue
+			previous = user.flags.ignore_permissions
+			# ignore-permissions: Tenant Admin lacks User write permission when syncing a guarded Role Profile; non-plain users are skipped and guard_user runs on save.
 			user.flags.ignore_permissions = True
-			user.save()
+			try:
+				user.save()
+			finally:
+				user.flags.ignore_permissions = previous
 		if skipped:
 			frappe.logger("platform_core.access").info(
 				"Role Profile %s: %s users kept their roles; a System Manager saves them.",

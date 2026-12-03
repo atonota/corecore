@@ -17,6 +17,21 @@ from platform_core.model_gateway import api, gateway, ledger, maintenance, manag
 
 
 class PreviewRequiredTests(unittest.TestCase):
+	def test_usage_log_default_period_is_365_days(self):
+		now = datetime(2026, 12, 1)
+		with (
+			patch.object(maintenance, "frappe") as framework,
+			patch.object(maintenance, "_require_retention_manager"),
+			patch.object(maintenance, "now_datetime", return_value=now),
+			patch.object(maintenance, "_purge_batch", return_value=[]),
+		):
+			framework.db.count.return_value = 0
+			maintenance.purge_usage_logs(dry_run=True)
+
+		filters = framework.db.count.call_args.args[1]
+		self.assertEqual(filters["attempted_at"], ["<", datetime(2025, 12, 1)])
+		self.assertEqual(maintenance.RETENTION_DAYS, 365)
+
 	def test_public_purge_previews_without_writes(self):
 		with (
 			patch.object(maintenance, "frappe") as framework,
