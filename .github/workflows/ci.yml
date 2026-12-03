@@ -4,7 +4,7 @@
 #   1. module-boundaries  dev/bin/module-boundaries
 #   2. security           dev/bin/security-audit and the security tool tests
 #   3. ai-readiness       dev/bin/ai-readiness
-#   4. dev-tests          dev/tests
+#   4. dev-tests          dev/tests and dev/api_ownership
 #   5. naming             dev/naming/tests and check_names.py against the reviewed baseline
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
@@ -131,6 +131,9 @@ jobs:
         run: docker context create colima-factory --docker host=unix:///var/run/docker.sock
       - name: Development tests
         run: python3.14 -B -m unittest discover -s dev/tests
+      # dev/tests runs the registry check. These tests guard the check itself (AJA-6753).
+      - name: API ownership tests
+        run: python3.14 -B -m unittest discover -s dev/api_ownership
 
   # check_names.py still reports 1585 old findings (AJA-1588). dev/naming/baseline.json lists the
   # reviewed old findings. The gate fails for a finding that is not in that list. It also fails if
