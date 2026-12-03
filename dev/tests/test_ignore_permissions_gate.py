@@ -258,11 +258,30 @@ def _writes_flag_after(stmts: list[ast.stmt], owner_expr: str, saved_name: str) 
         if isinstance(node, (ast.For, ast.AsyncFor, ast.While))
     ]
 
+    # Only one branch of an if statement runs in one pass.
+    branches = [
+        ({id(inner) for part in node.body for inner in ast.walk(part)},
+         {id(inner) for part in node.orelse for inner in ast.walk(part)})
+        for root in stmts
+        for node in ast.walk(root)
+        if isinstance(node, ast.If)
+    ]
+
+    def in_other_branch(rebind: ast.AST, write: ast.stmt) -> bool:
+        return any(
+            (id(rebind) in body and id(write) in orelse) or (id(rebind) in orelse and id(write) in body)
+            for body, orelse in branches
+        )
+
     def rebound_before(write: ast.stmt) -> bool:
         return any(
+            # A later loop turn may take the other branch, so a shared loop comes first.
+            any(id(write) in loop and id(rebind) in loop for loop in loops)
             # A node without a position counts as earlier, which keeps the check strict.
-            (getattr(rebind, "lineno", 0), getattr(rebind, "col_offset", 0)) < (write.lineno, write.col_offset)
-            or any(id(write) in loop and id(rebind) in loop for loop in loops)
+            or (
+                (getattr(rebind, "lineno", 0), getattr(rebind, "col_offset", 0)) < (write.lineno, write.col_offset)
+                and not in_other_branch(rebind, write)
+            )
             for rebind in rebinds
         )
 
