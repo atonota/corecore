@@ -41,7 +41,11 @@ case "$*" in
 *"tar -C"*"-cf -"*) tar -cf - -T /dev/null ;;
 *"site-settings-probe"*) printf '%s\n' "$FAKE_SITE_KEYS" ;;
 # Addresses of a Docker network, for the edge behind the proxy of the server (AJA-6832).
-*"network inspect --format"*".Gateway"*) printf '%s\n' "${FAKE_GATEWAY-172.30.0.1}" ;;
+# FAKE_GATEWAY_<network, "-" as "_"> answers for one network, FAKE_GATEWAY for every other one.
+*"network inspect --format"*".Gateway"*)
+    one="FAKE_GATEWAY_${*: -1}"
+    one="${one//-/_}"
+    printf '%s\n' "${!one-${FAKE_GATEWAY-172.30.0.1}}" ;;
 *"network inspect --format"*".Subnet"*) printf '%s\n' "${FAKE_SUBNET-172.31.0.0/24}" ;;
 *"pg_dump"*) printf 'dump\n' ;;
 *"cat /tmp/backup.sqlite3"*) printf 'sqlite\n' ;;
@@ -62,7 +66,7 @@ def commit(number):
 def public_edge(text):
     """An environment file with the edge settings of every environment but alpha (AJA-6832)."""
     text = re.sub(r"(?m)^ATONOTA_EDGE_MODE=.*$", "ATONOTA_EDGE_MODE=public", text)
-    return re.sub(r"(?m)^(ATONOTA_EDGE_(?:PORT|NETWORK|PROXY_ADDRESS))=.*$", r"\1=", text)
+    return re.sub(r"(?m)^ATONOTA_EDGE_PORT=.*$", "ATONOTA_EDGE_PORT=", text)
 
 
 @unittest.skipUnless(gnu_tools(), "needs GNU coreutils (Linux)")
