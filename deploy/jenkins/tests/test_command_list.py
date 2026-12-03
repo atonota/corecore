@@ -31,7 +31,7 @@ SCHEMA_FILE = JENKINS / "commands.schema.json"
 REASONS_FILE = JENKINS / "reasons.json"
 MODULE_FILE = JENKINS / "command_list.py"
 
-# Plan section 13, "Neden listesi": 14 codes, each with one fixed sentence.
+# Plan section 13, the reason list: 14 codes, each with one fixed sentence.
 PLAN_REASONS = {
     "request_invalid": "istek geçersiz",
     "not_confirmed": "onay yok ya da onayın süresi doldu",
@@ -49,7 +49,7 @@ PLAN_REASONS = {
     "timeout": "iş süre sınırını aştı",
 }
 
-# Plan section 7, "Biçim".
+# Plan section 7, the format example.
 PLAN_COMMANDS = {
     "promote": {
         "job": "corecore-ops/{TARGET}/promote",
@@ -212,7 +212,7 @@ class ConfirmationTests(unittest.TestCase):
                 self.assertTrue(command_list.confirm_required(rollback, {"ENV": env}))
 
     def test_fixed_rule_holds_when_the_list_says_never(self):
-        # Plan section 7, "Listeye bağlı olmayan sabit kurallar" (SB-31): a wrong list cannot
+        # Plan section 7, the fixed rules outside the list (SB-31): a wrong list cannot
         # remove the confirmation for prod or for a rollback.
         promote = copy.deepcopy(command(self.listing, "promote"))
         promote["confirm"] = "never"
