@@ -34,8 +34,9 @@ __ID_API_HOST__ {
 # ATONOTA_SITE_UPSTREAM_HOST (/etc/atonota/__ENV__/site-upstream.env). The edge speaks HTTPS to
 # it and checks its certificate against that name. The check is never turned off.
 #
-# Both matchers read the raw request path. Caddy cleans a path before "path" matches it, so
-# "path" would not see dot segments or encoded slashes.
+# Both matchers read the path of the original request. Caddy has decoded its percent codes but
+# has not cleaned it. "path" cleans a path before it matches, so it would not see dot segments or
+# doubled slashes. An encoded slash or dot arrives here decoded and fails the plain file form.
 #   @panel_file   one plain file straight under /panel/assets/. Only this form is translated.
 #   @panel_other  every other path under /panel/assets: the folder itself (no listing), sub
 #                 folders, dot segments, encoded or doubled slashes, backslashes. It gets 404

@@ -5,7 +5,7 @@
 # identity-sync and the edge.
 #
 # The three services here keep the settings of stack.yaml (test_tenantless.py compares them). They
-# add the container rules of the plan (AJA-6688, "Ö-2 ayrıntısı"):
+# add the container rules of the plan (AJA-6688, security rules of the tenantless mode):
 #   - no Docker socket and no host path is mounted
 #   - a numeric user that is not root, no capability, no new privileges
 # The users are the ones the images already use: postgres 70 (alpine image), Keycloak 1000

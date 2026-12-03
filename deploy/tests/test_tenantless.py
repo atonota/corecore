@@ -1,4 +1,4 @@
-"""Tests for the tenantless deployment mode (AJA-6699, plan AJA-6688 section "Ö-2 ayrıntısı").
+"""Tests for the tenantless deployment mode (AJA-6699; the plan is on AJA-6688).
 
 In alpha the Frappe site runs on Press. The server runs only four parts: keycloak, keycloak-db,
 identity-sync and the edge proxy. The switch ATONOTA_TENANTLESS=1 in the environment file turns the
@@ -91,8 +91,8 @@ class Setting(unittest.TestCase):
         for name, lines in changes.items():
             path = folder / "environments" / f"{name}.env"
             text = path.read_text(encoding="utf-8")
-            for key, value in lines.items():
-                text = re.sub(rf"(?m)^{key}=.*\n", "", text) + f"{key}={value}\n"
+            for key, setting in lines.items():
+                text = re.sub(rf"(?m)^{key}=.*\n", "", text) + f"{key}={setting}\n"
             path.write_text(text, encoding="utf-8")
         return folder / "environments"
 
@@ -269,17 +269,17 @@ class EdgeTranslation(unittest.TestCase):
 
     def test_asset_requests_are_translated_to_the_app_folder(self):
         tenant = self.blocks["__TENANT_SITES__"]
-        handler = re.search(r"(?ms)^\thandle @panel_file \{\n(.*?)^\t\}", tenant).group(1)
+        block = re.search(r"(?ms)^\thandle @panel_file \{\n(.*?)^\t\}", tenant).group(1)
         # {path} is "/panel/assets/<file>", so the site gets /assets/platform_core/panel/assets/<file>.
-        self.assertIn("rewrite * /assets/platform_core{path}\n", handler)
-        self.assertIn("reverse_proxy https://__SITE_UPSTREAM__", handler)
+        self.assertIn("rewrite * /assets/platform_core{path}\n", block)
+        self.assertIn("reverse_proxy https://__SITE_UPSTREAM__", block)
 
     def test_every_other_request_goes_to_the_site_on_press(self):
         tenant = self.blocks["__TENANT_SITES__"]
-        handler = re.search(r"(?ms)^\thandle \{\n(.*?)^\t\}", tenant).group(1)
-        self.assertIn("reverse_proxy https://__SITE_UPSTREAM__", handler)
-        self.assertIn("header_up Host __SITE_UPSTREAM__", handler)
-        self.assertNotIn("rewrite", handler)
+        block = re.search(r"(?ms)^\thandle \{\n(.*?)^\t\}", tenant).group(1)
+        self.assertIn("reverse_proxy https://__SITE_UPSTREAM__", block)
+        self.assertIn("header_up Host __SITE_UPSTREAM__", block)
+        self.assertNotIn("rewrite", block)
 
     def test_site_name_is_not_written_in_the_repository(self):
         # The Press name comes from the server setting ATONOTA_SITE_UPSTREAM_HOST.
@@ -357,11 +357,11 @@ class Rule6SyncTarget(unittest.TestCase):
         self.assertIn("site-upstream.env", problems[0])
 
     def test_upstream_must_be_a_plain_host_name(self):
-        for value in ("https://x.example", "x.example/path", "x.example:443", "x", "x.example;reload", "*.example",
+        for name in ("https://x.example", "x.example/path", "x.example:443", "x", "x.example;reload", "*.example",
                       "X.Example", self.site):
-            with self.subTest(value=value):
+            with self.subTest(name=name):
                 test_settings.write_env(self.etc / "alpha" / "site-upstream.env",
-                                        {"ATONOTA_SITE_UPSTREAM_HOST": value})
+                                        {"ATONOTA_SITE_UPSTREAM_HOST": name})
                 with self.assertRaises(settings.SettingsError):
                     settings.site_upstream(self.etc, "alpha", [self.site])
         test_settings.write_env(self.etc / "alpha" / "site-upstream.env", {"ATONOTA_SITE_UPSTREAM_HOST": UPSTREAM})
@@ -441,13 +441,13 @@ class Jenkins(unittest.TestCase):
             'printf \'%s@sha256:%064d\\n\' "${last%%:*}" 7; fi\n')
         (fake_bin / "docker").chmod(0o755)
         log = folder / "docker.log"
-        environment = {key: value for key, value in os.environ.items() if key != "ATONOTA_TENANTLESS"}
-        result = subprocess.run(
+        environment = {key: text for key, text in os.environ.items() if key != "ATONOTA_TENANTLESS"}
+        finished = subprocess.run(
             [str(DEPLOY / "bin" / "build-release"), str(folder / "out" / "release.json")],
             env={**environment, "PATH": f"{fake_bin}:{os.environ['PATH']}", "FAKE_LOG": str(log),
                  "GIT_COMMIT": "a" * 40, "BUILD_NUMBER": "3", **switch},
             capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(finished.returncode, 0, finished.stderr)
         built = re.findall(r"(?m)^build .*--tag \S+/atonota-([a-z-]+):", log.read_text())
         return built, json.loads((folder / "out" / "release.json").read_text())
 
@@ -524,8 +524,8 @@ elif name == "curl":
             capture_output=True, text=True)
 
     def test_deploy_sends_the_tenantless_files(self):
-        result = self.run_script("deploy")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        finished = self.run_script("deploy")
+        self.assertEqual(finished.returncode, 0, finished.stderr)
         sent = [word for line in self.log.read_text().splitlines() if line.startswith("scp")
                 for word in line.split("\t")]
         for name in ("stack.tenantless.yaml", "site.tenantless.caddy.template",
@@ -533,12 +533,12 @@ elif name == "curl":
             self.assertTrue(any(word.endswith("/" + name) for word in sent), name)
 
     def test_health_probes_the_site_from_outside_over_https(self):
-        result = self.run_script("health")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"pass https://{self.site}/api/method/ping", result.stdout)
-        self.assertIn(f"pass https://{self.site}/panel", result.stdout)
-        self.assertIn("pass identity gateway closed", result.stdout)
-        self.assertIn(f"health record of {self.manifest['release_id']} stored in alpha", result.stdout)
+        finished = self.run_script("health")
+        self.assertEqual(finished.returncode, 0, finished.stderr)
+        self.assertIn(f"pass https://{self.site}/api/method/ping", finished.stdout)
+        self.assertIn(f"pass https://{self.site}/panel", finished.stdout)
+        self.assertIn("pass identity gateway closed", finished.stdout)
+        self.assertIn(f"health record of {self.manifest['release_id']} stored in alpha", finished.stdout)
         calls = [line.split("\t") for line in self.log.read_text().splitlines() if line.startswith("curl")]
         self.assertTrue(calls)
         for call in calls:
@@ -549,13 +549,13 @@ elif name == "curl":
         self.assertFalse(any(UPSTREAM in call[-1] for call in calls))
 
     def test_health_fails_when_the_site_does_not_answer(self):
-        result = self.run_script("health", **{"/api/method/ping": "Bad Gateway"})
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("/api/method/ping", result.stderr)
+        finished = self.run_script("health", **{"/api/method/ping": "Bad Gateway"})
+        self.assertNotEqual(finished.returncode, 0)
+        self.assertIn("/api/method/ping", finished.stderr)
 
     def test_health_fails_when_the_panel_does_not_ask_for_sign_in(self):
-        result = self.run_script("health", **{f"https://{self.site}/panel": "200 "})
-        self.assertNotEqual(result.returncode, 0)
+        finished = self.run_script("health", **{f"https://{self.site}/panel": "200 "})
+        self.assertNotEqual(finished.returncode, 0)
 
 
 RS = test_remote.RemoteScripts
@@ -598,8 +598,8 @@ class ServerScripts(unittest.TestCase):
         return self.run_script(folder / "apply", "alpha", str(folder), **extra)
 
     def install(self):
-        result = self.apply(1, ATONOTA_FIRST_INSTALL="1")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        finished = self.apply(1, ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(finished.returncode, 0, finished.stderr)
 
     def id(self, number):
         return f"backend-{test_remote.commit(number)[:12]}-b{number}"
@@ -641,9 +641,9 @@ class ServerScripts(unittest.TestCase):
 
     def test_missing_upstream_setting_stops_before_any_change(self):
         (self.etc / "alpha" / "site-upstream.env").unlink()
-        result = self.apply(1, ATONOTA_FIRST_INSTALL="1")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("site-upstream.env", result.stderr)
+        finished = self.apply(1, ATONOTA_FIRST_INSTALL="1")
+        self.assertNotEqual(finished.returncode, 0)
+        self.assertIn("site-upstream.env", finished.stderr)
         self.assertEqual(self.calls(), [])
         self.assertFalse((self.root / "alpha" / "backend-pending").is_symlink())
 
@@ -653,16 +653,16 @@ class ServerScripts(unittest.TestCase):
             [{"name": "tenant1", "base_url": f"http://{self.site}", "organization": "tenant1"}],
             separators=(",", ":"))
         test_settings.write_env(self.etc / "alpha" / "identity-sync.env", values)
-        result = self.apply(1, ATONOTA_FIRST_INSTALL="1")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("IDENTITY_SYNC_TENANTS", result.stderr)
+        finished = self.apply(1, ATONOTA_FIRST_INSTALL="1")
+        self.assertNotEqual(finished.returncode, 0)
+        self.assertIn("IDENTITY_SYNC_TENANTS", finished.stderr)
         self.assertEqual(self.calls(), [])
 
-    def test_next_release_stops_the_writers_before_the_backup(self):
+    def test_next_release_backs_up_after_the_writers_stop(self):
         self.install()
         self.log.unlink()
-        result = self.apply(2)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        finished = self.apply(2)
+        self.assertEqual(finished.returncode, 0, finished.stderr)
         self.assert_no_tenant_call()
         stop = self.index("stop identity-sync keycloak")
         dump = self.index("pg_dump")
@@ -678,25 +678,25 @@ class ServerScripts(unittest.TestCase):
 
     def test_status_reports_the_release(self):
         self.install()
-        result = self.run_remote("alpha", "status", "backend")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), self.id(1))
+        finished = self.run_remote("alpha", "status", "backend")
+        self.assertEqual(finished.returncode, 0, finished.stderr)
+        self.assertEqual(finished.stdout.strip(), self.id(1))
 
     def test_status_sees_a_stopped_service(self):
         self.install()
-        result = self.run_remote(
+        finished = self.run_remote(
             "alpha", "status", "backend",
             FAKE_PS="keycloak-db running healthy\\nkeycloak exited \\nidentity-sync running \\n")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("keycloak", result.stderr)
+        self.assertNotEqual(finished.returncode, 0)
+        self.assertIn("keycloak", finished.stderr)
 
     def test_failed_start_returns_to_the_old_release(self):
         self.install()
-        result = self.apply(2, FAKE_FAIL=f"{self.id(2)}/stack.tenantless.yaml up --detach --wait --wait-timeout 600 --remove-orphans")
-        self.assertNotEqual(result.returncode, 0)
+        finished = self.apply(2, FAKE_FAIL=f"{self.id(2)}/stack.tenantless.yaml up --detach --wait --wait-timeout 600 --remove-orphans")
+        self.assertNotEqual(finished.returncode, 0)
         self.log.unlink()
-        result = self.run_remote("alpha", "rollback", "backend", "--failed", self.id(2))
-        self.assertEqual(result.returncode, 0, result.stderr)
+        finished = self.run_remote("alpha", "rollback", "backend", "--failed", self.id(2))
+        self.assertEqual(finished.returncode, 0, finished.stderr)
         self.assert_no_tenant_call()
         self.index(f"{self.id(1)}/stack.tenantless.yaml up --detach --wait")
         self.assertEqual(self.link("alpha", "backend-current"), f"releases/{self.id(1)}")
@@ -707,18 +707,18 @@ class ServerScripts(unittest.TestCase):
         self.install()
         self.assertEqual(self.apply(2).returncode, 0)
         self.log.unlink()
-        result = self.run_remote("alpha", "rollback", "backend")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        finished = self.run_remote("alpha", "rollback", "backend")
+        self.assertEqual(finished.returncode, 0, finished.stderr)
         self.assert_no_tenant_call()
         self.assertEqual(self.link("alpha", "backend-current"), f"releases/{self.id(1)}")
 
     def test_rollback_with_restore_brings_the_identity_data_back(self):
         self.install()
-        result = self.apply(2, FAKE_FAIL=f"{self.id(2)}/stack.tenantless.yaml up --detach --wait --wait-timeout 600 --remove-orphans")
-        self.assertNotEqual(result.returncode, 0)
+        finished = self.apply(2, FAKE_FAIL=f"{self.id(2)}/stack.tenantless.yaml up --detach --wait --wait-timeout 600 --remove-orphans")
+        self.assertNotEqual(finished.returncode, 0)
         self.log.unlink()
-        result = self.run_remote("alpha", "rollback", "backend", "--failed", self.id(2), "--restore-backup")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        finished = self.run_remote("alpha", "rollback", "backend", "--failed", self.id(2), "--restore-backup")
+        self.assertEqual(finished.returncode, 0, finished.stderr)
         self.assert_no_tenant_call()
         down = self.index("down --remove-orphans")
         restore = self.index("pg_restore")
@@ -735,9 +735,9 @@ class ServerScripts(unittest.TestCase):
         env_file.write_text(re.sub(r"(?m)^ATONOTA_TENANTLESS=.*$", "ATONOTA_TENANTLESS=0", env_file.read_text()))
         for name in ("tenant.env", "tenant-db.env"):
             test_settings.write_env(self.etc / "alpha" / name, test_settings.filled(name[:-4]))
-        result = self.run_script(folder / "apply", "alpha", str(folder))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("tenantless", result.stderr)
+        finished = self.run_script(folder / "apply", "alpha", str(folder))
+        self.assertNotEqual(finished.returncode, 0)
+        self.assertIn("tenantless", finished.stderr)
         self.assertEqual(self.calls(), [])
 
 

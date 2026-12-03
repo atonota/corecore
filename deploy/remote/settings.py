@@ -149,14 +149,14 @@ def site_upstream(etc, env, sites=()):
     known_environment(env)
     path = Path(LISTS["site-upstream"].path.format(etc=etc, env=env))
     try:
-        value = parse_env(path).get("ATONOTA_SITE_UPSTREAM_HOST", "")
+        host = parse_env(path).get("ATONOTA_SITE_UPSTREAM_HOST", "")
     except (OSError, UnicodeDecodeError) as error:
         raise SettingsError(f"{path}: cannot read ({error.__class__.__name__})") from error
     # A name this edge serves itself would send every request back to the edge.
-    if getattr(value, "expands", False) or not HOST_NAME.fullmatch(value) or value in sites:
+    if getattr(host, "expands", False) or not HOST_NAME.fullmatch(host) or host in sites:
         raise SettingsError(f"{path}: ATONOTA_SITE_UPSTREAM_HOST must be the Press host name of the site, "
                             "without scheme, port or path")
-    return str(value)
+    return str(host)
 
 
 def sync_target_problem(present, allowed):
