@@ -33,7 +33,8 @@ OUTSIDER = "g132-outsider@example.test"
 # A user whose role gives the read permission. No record is shared with this user.
 MANAGER = "g132-manager@example.test"
 # Headers that differ between any two replies, whatever the request asks for.
-VOLATILE_HEADERS = {"date"}
+# `Server-Timing` holds the measured duration of each request (G-149), so it differs like `Date`.
+VOLATILE_HEADERS = {"date", "server-timing"}
 # Shapes of personal data that must never appear in a reply that refuses the caller.
 PERSONAL_PATTERNS = {
 	"email": r"[^\s/@\"]+@[^\s/@\"]+\.[^\s/@\"]+",
