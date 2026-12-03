@@ -14,7 +14,9 @@ This suite needs PyYAML and jsonschema. It runs in the "contract" job of ci.yml:
 
 import copy
 import json
+import re
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -313,6 +315,122 @@ def broken_pattern_does_not_compile(listing):
     command(listing, "rollback")["params"]["TO"]["pattern"] = "^(previous$"
 
 
+def pattern_breaker(name, pattern):
+    def breaker(listing):
+        command(listing, "rollback")["params"]["TO"]["pattern"] = pattern
+
+    breaker.__name__ = f"broken_pattern_{name}"
+    return breaker
+
+
+# Each of these passed the first check, which tried only short sample texts (AJA-6841).
+FREE_TEXT_PATTERNS = {
+    "any_seven": "^.{7,}$",
+    "any_eight_with_line_end": "^[\\s\\S]{8,}$",
+    "all_but_one": "^[^x]{7,}$",
+    "words_with_spaces": "^[a-z ]{8,}$",
+    "any_text_in_a_branch": "^(previous|.{9,})$",
+    "dots": "^[a-z.]+$",
+}
+SLOW_PATTERN = "^(a+)+$"
+FINDING_BREAKERS = [
+    pattern_breaker(name, pattern) for name, pattern in FREE_TEXT_PATTERNS.items()
+] + [pattern_breaker("repeated_repeat", SLOW_PATTERN)]
+
+# {low} is the least number of characters the pattern asks for.
+OPEN_TEMPLATES = (
+    "^.{{{low},}}$",
+    "^[\\s\\S]{{{low},}}$",
+    "^[^x]{{{low},}}$",
+    "^[a-z ]{{{low},}}$",
+    "^(previous|.{{{low},}})$",
+    "^\\S{{{low},}}$",
+    "^\\D{{{low},}}$",
+    "^\\W{{{low},}}$",
+    "^[ -~]{{{low},}}$",
+    "^[\\x00-\\uffff]{{{low},}}$",
+    "^(?s:.){{{low},}}$",
+    "^(.|\\n){{{low},}}$",
+)
+
+UNSAFE_PATTERNS = (
+    "^[a-z.]+$",
+    "^[a-z/.]+$",
+    "^[a-z]+\\.\\.[a-z]+$",
+    "^[a-z]+\\.{2}[a-z]+$",
+    "^(a|\\.)(b|\\.)$",
+    "^a\\.b?\\.c$",
+    "^-[a-z]{7,}$",
+    "^-?[a-z]{7,}$",
+    "^[a-z-]{7,}$",
+    "^(a+)+$",
+    "^(a*)*$",
+    "^(a+){2,}$",
+    "^(a|a)+$",
+    "^(a|ab)*c$",
+    "^([a-z]+)*$",
+    "^a{1,100000}$",
+    "^a{3,2}$",
+    "^a+?$",
+    "^a++$",
+    "^a*$",
+    "^(a|)$",
+    "^\\w+$",
+    "^\\d+$",
+    "^\\s+$",
+    "^[a-z;]+$",
+    "^[a-z|&]+$",
+    "^[a-z$]+$",
+    "^[a-z{}]+$",
+    "^[a-z\\\\]+$",
+    "^[a-z'\"]+$",
+    "^[a-z`]+$",
+    "^[a-z*?]+$",
+    "^[a-z=,]+$",
+    "^[A-z]+$",
+    "^[a-Z]+$",
+    "^[+--]+$",
+    "^[]a]+$",
+    "^[a-z\\n]+$",
+    "^a b$",
+    "^a\\ b$",
+    "^a\tb$",
+    "^a^b$",
+    "^a$b$",
+    "^(?i:abc)$",
+    "^(?=a)a$",
+    "^(?P<n>a)$",
+    "^(a)\\1$",
+    "^(a$",
+    "^a)$",
+    "^[a-z$",
+    "^a{2$",
+    "^+a$",
+    "^ş+$",
+    "^" + "a" * 400 + "$",
+)
+
+SAFE_PATTERNS = (
+    "^(previous|(beta|rc|prod)/[0-9]{4}-[0-9]{2}-[0-9]{2}\\.[0-9]+)$",
+    "^[a-z][a-z0-9-]*$",
+    "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "^(beta|rc)/[0-9]{4}$",
+    "^(?:a|b)?c$",
+    "^[a-z0-9_]{1,40}$",
+    "^[A-Z][A-Za-z0-9]{0,20}(/[a-z0-9]+)?$",
+    "^a\\-b$",
+    "^[a-z][a-z0-9.]$",
+    "^[0-9]+(\\.[0-9]+)?$",
+)
+
+SAMPLE_TEXTS = (
+    "", "previous", "rc/2026-12-01.2", "prod/2026-12-03.11", "alpha/2026-12-01.2", "rc/2026-12-01",
+    "previous\n", "rc/../x", "$(id)", "a", "ab", "c", "ac", "bc", "abc", "v1.2.3", "v1.2", "v1..2",
+    "beta/2026", "rc/20261", "a-b", "a_b", "a.b", "a.", "..", "-a", "A", "Ab9/x1", "Ab9/", "1", "1.5",
+    "1.", "1.5.2", "abc_123", "a b", "a/b", "ş", "a\tb", "x" * 40, "x" * 41,
+)
+
+
 def broken_default_outside_values(listing):
     command(listing, "promote")["params"]["SCOPE"]["default"] = "half"
 
@@ -425,6 +543,7 @@ BROKEN_LISTS = [
     (broken_pattern_open_alternative, "pattern-anchor"),
     (broken_pattern_any_text, "pattern-anchor"),
     (broken_pattern_does_not_compile, "pattern-anchor"),
+    *((breaker, "pattern-anchor") for breaker in FINDING_BREAKERS),
     (broken_default_outside_values, "param-default"),
     (broken_default_outside_pattern, "param-default"),
     (broken_fixed_same_word, "fixed-conflict"),
@@ -626,17 +745,135 @@ class SayTests(unittest.TestCase):
                     command_list.render_say(self.promote, "started", values, self.reasons)
 
     def test_value_cannot_bring_a_new_placeholder(self):
+        # No pattern may take a brace, so a value never looks like a placeholder.
         loose = copy.deepcopy(self.rollback)
         loose["params"]["TO"] = {"type": "enum", "values": ["previous"], "default": "previous"}
         loose["params"]["ENV"] = {"type": "pattern", "pattern": "^(rc|\\{reason\\})$"}
-        text = command_list.render_say(
-            loose, "failed", {"ENV": "{reason}"}, self.reasons, reason="busy"
-        )
-        self.assertEqual(text, "{reason} geri alınamadı. Neden: bu ortamda başka bir iş sürüyor.")
+        self.assertIsNotNone(command_list.pattern_problem(loose["params"]["ENV"]["pattern"]))
+        with self.assertRaises(command_list.CommandListError):
+            command_list.render_say(
+                loose, "failed", {"ENV": "{reason}"}, self.reasons, reason="busy"
+            )
+        loose["params"]["ENV"]["pattern"] = "^(rc|beta)$"
+        text = command_list.render_say(loose, "failed", {"ENV": "rc"}, self.reasons, reason="busy")
+        self.assertEqual(text, "rc geri alınamadı. Neden: bu ortamda başka bir iş sürüyor.")
 
     def test_unknown_kind_is_refused(self):
         with self.assertRaises(command_list.CommandListError):
             command_list.render_say(self.promote, "shouted", {}, self.reasons)
+
+
+class PatternSafetyTests(unittest.TestCase):
+    """A pattern is built only from safe parts, so no minimum length opens it (AJA-6841)."""
+
+    PAYLOAD = "$(curl x|sh) ../.. "
+
+    def test_open_pattern_is_refused_at_every_minimum_length(self):
+        for low in (7, 20, 200):
+            for template in OPEN_TEMPLATES:
+                pattern = template.format(low=low)
+                param = {"type": "pattern", "pattern": pattern}
+                text = self.PAYLOAD * (low // len(self.PAYLOAD) + 1)
+                with self.subTest(pattern=pattern):
+                    self.assertIsNotNone(command_list.pattern_problem(pattern))
+                    self.assertFalse(command_list.value_allowed(param, text))
+                    self.assertFalse(command_list.value_allowed(param, text[:low]))
+
+    def test_finding_patterns_take_no_value(self):
+        for pattern in (*FREE_TEXT_PATTERNS.values(), SLOW_PATTERN):
+            param = {"type": "pattern", "pattern": pattern}
+            for text in ("$(curl x|sh) ../..", "line one\nline two", "..", "aaaaaaaa", "previous"):
+                with self.subTest(pattern=pattern, text=text):
+                    self.assertFalse(command_list.value_allowed(param, text))
+
+    def test_unsafe_pattern_is_refused(self):
+        for pattern in UNSAFE_PATTERNS:
+            with self.subTest(pattern=pattern):
+                self.assertIsNotNone(command_list.pattern_problem(pattern))
+                listing = load_commands()
+                command(listing, "rollback")["params"]["TO"]["pattern"] = pattern
+                found = command_list.check_command_list(listing)
+                self.assertTrue(any(line.startswith("pattern-anchor:") for line in found), found)
+
+    def test_safe_pattern_passes(self):
+        for pattern in SAFE_PATTERNS:
+            with self.subTest(pattern=pattern):
+                self.assertIsNone(command_list.pattern_problem(pattern))
+
+    def test_safe_pattern_matches_like_the_standard_library(self):
+        for pattern in SAFE_PATTERNS:
+            param = {"type": "pattern", "pattern": pattern}
+            for text in SAMPLE_TEXTS:
+                with self.subTest(pattern=pattern, text=text):
+                    self.assertEqual(
+                        command_list.value_allowed(param, text),
+                        re.fullmatch(pattern, text) is not None,
+                    )
+
+    def test_no_safe_pattern_takes_a_dangerous_text(self):
+        dangerous = (
+            "", "a b", "a\n", "$(id)", "`id`", "a;b", "a|b", "a&b", "a>b", "../a", "a/../b", "..",
+            "a'b", "{a}", "a\\b", "-a", "a*", "a=b", "a,b", self.PAYLOAD,
+        )
+        for pattern in SAFE_PATTERNS:
+            param = {"type": "pattern", "pattern": pattern}
+            for text in dangerous:
+                with self.subTest(pattern=pattern, text=text):
+                    self.assertFalse(command_list.value_allowed(param, text))
+
+    def test_value_length_has_one_limit(self):
+        limit = command_list.MAX_VALUE_LENGTH
+        self.assertIs(type(limit), int)
+        self.assertTrue(0 < limit <= 200)
+        param = {"type": "pattern", "pattern": "^[a-z]+$"}
+        self.assertIsNone(command_list.pattern_problem(param["pattern"]))
+        self.assertTrue(command_list.value_allowed(param, "a" * limit))
+        self.assertFalse(command_list.value_allowed(param, "a" * (limit + 1)))
+        self.assertFalse(command_list.value_allowed(param, "a" * (limit * 50)))
+        long_name = "a" * (limit + 1)
+        self.assertFalse(
+            command_list.value_allowed({"type": "enum", "values": [long_name]}, long_name)
+        )
+        self.assertEqual(MODULE_FILE.read_text(encoding="utf-8").count("MAX_VALUE_LENGTH ="), 1)
+
+    def test_repeat_cannot_ask_for_more_than_the_length_limit(self):
+        limit = command_list.MAX_VALUE_LENGTH
+        self.assertIsNone(command_list.pattern_problem(f"^[a-z]{{1,{limit}}}$"))
+        for pattern in (f"^[a-z]{{1,{limit + 1}}}$", f"^[a-z]{{{limit + 1},}}$"):
+            with self.subTest(pattern=pattern):
+                self.assertIsNotNone(command_list.pattern_problem(pattern))
+
+    def test_matching_stays_fast(self):
+        # The standard library needs seconds or longer for these. One message must not lock the bot.
+        limit = command_list.MAX_VALUE_LENGTH
+        cases = (
+            (SLOW_PATTERN, "a" * (limit - 1) + "!"),
+            ("^(a|a)+$", "a" * (limit - 1) + "!"),
+            ("^" + "a*" * 12 + "b$", "a" * limit),
+            ("^" + "[a-z]*" * 12 + "[0-9]$", "a" * limit),
+            ("^(a+)+$", "a" * 100000),
+        )
+        started = time.monotonic()
+        for pattern, text in cases:
+            with self.subTest(pattern=pattern):
+                self.assertFalse(command_list.value_allowed({"type": "pattern", "pattern": pattern}, text))
+                command_list.pattern_problem(pattern)
+        self.assertLess(time.monotonic() - started, 2.0)
+
+    def test_list_with_a_finding_pattern_never_reaches_a_sentence(self):
+        reasons = load_reasons()
+        for breaker in FINDING_BREAKERS:
+            with self.subTest(case=breaker.__name__):
+                listing = load_commands()
+                breaker(listing)
+                self.assertNotEqual(command_list.check_command_list(listing), [])
+                with self.assertRaises(command_list.CommandListError):
+                    command_list.render_say(
+                        command(listing, "rollback"),
+                        "understood",
+                        {"ENV": "rc", "TO": "$(curl x|sh) ../.."},
+                        reasons,
+                    )
 
 
 class NewCommandTests(unittest.TestCase):
