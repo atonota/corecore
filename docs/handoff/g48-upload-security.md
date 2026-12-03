@@ -37,11 +37,11 @@ Birim testleri `dev/tests/test_turkey_setup_defaults.py` dosyasındadır. Testle
 Gerçek site testi `platform_core/tests/test_upload_security.py` dosyasındadır. Test dört şeyi dener:
 
 - Beş ayarın sitede doğru değeri alması denenir.
-- Misafirin dosya yükleme isteği `PermissionError` ile reddedilir.
+- Misafirin dosya yükleme isteği HTTP 403 yanıtıyla reddedilir.
 - Listede olmayan `.exe` uzantısı `FileTypeNotAllowed` ile reddedilir.
 - Karar verilen listede `.svg` ve `.html` reddedilir. `.csv` kabul edilir.
 
-Gerçek site testi bu dalda koşulmadı. Bilgisayarın yükü 8'in üstündeydi. Test `dev/bin/test` ile ayrı test sitesinde koşar.
+Gerçek site testi 3 Aralık 2026 Perşembe günü koştu. 4 testin 4'ü geçti. Test `dev/bin/test` ile ayrı test sitesinde koşar.
 
 ## Canlı adım
 
