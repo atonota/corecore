@@ -249,11 +249,29 @@ def _writes_flag_after(stmts: list[ast.stmt], owner_expr: str, saved_name: str) 
     """True when `stmts` write the flag of `owner_expr` with anything but the unchanged `saved_name`."""
     nodes = list(_executed_nodes(stmts))
     # A rebound snapshot or owner no longer holds the old value, so writing it again is no restore.
-    rebound = any(_bound_name(node) == saved_name or _rebinds_owner(node, owner_expr) for node in nodes)
+    rebinds = [node for node in nodes if _bound_name(node) == saved_name or _rebinds_owner(node, owner_expr)]
+    # A loop runs its body again, so a rebind later in the body also runs before the next write.
+    loops = [
+        {id(inner) for inner in ast.walk(node)}
+        for root in stmts
+        for node in ast.walk(root)
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While))
+    ]
+
+    def rebound_before(write: ast.stmt) -> bool:
+        return any(
+            # A node without a position counts as earlier, which keeps the check strict.
+            (getattr(rebind, "lineno", 0), getattr(rebind, "col_offset", 0)) < (write.lineno, write.col_offset)
+            or any(id(write) in loop and id(rebind) in loop for loop in loops)
+            for rebind in rebinds
+        )
+
     for node in nodes:
         if isinstance(node, (ast.Assign, ast.AnnAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            same_restore = not rebound and isinstance(node.value, ast.Name) and node.value.id == saved_name
+            same_restore = (
+                isinstance(node.value, ast.Name) and node.value.id == saved_name and not rebound_before(node)
+            )
         elif isinstance(node, (ast.AugAssign, ast.Delete)):
             targets = node.targets if isinstance(node, ast.Delete) else [node.target]
             same_restore = False
