@@ -384,25 +384,28 @@ elif name == "curl":
                         result.stdout,
                     )
                     self.assertIn("pass identity gateway closed", result.stdout)
-                    for guest_response, error in (("", "issuer"), ("404 1", "empty 404"), ("502 0", "empty 404")):
-                        with self.subTest(guest_response=guest_response), patch.dict(
-                            os.environ, {"FAKE_GUEST_RESULT": guest_response}
-                        ):
-                            wrong = subprocess.run(
-                                [str(self.source / "bin/health"), "alpha", str(folder)],
-                                env={
-                                    **os.environ,
-                                    "PATH": f"{fake}:{os.environ['PATH']}",
-                                    "FAKE_RELEASE_ID": manifest["release_id"],
-                                    "FAKE_URL_LOG": str(log),
-                                    "FAKE_HOST_ENV": str(packed / "environments/alpha.env"),
-                                    "FAKE_ISSUER": "https://login.alpha.example.test/realms/platform",
-                                },
-                                capture_output=True,
-                                text=True,
-                            )
-                            self.assertNotEqual(wrong.returncode, 0, wrong.stdout)
-                            self.assertIn(error, wrong.stderr)
+            if kind != "backend":
+                continue
+            for guest_response, error in (("", "issuer"), ("404 1", "empty 404"), ("502 0", "empty 404")):
+                with self.subTest(guest_response=guest_response), patch.dict(
+                    os.environ, {"FAKE_GUEST_RESULT": guest_response}
+                ):
+                    wrong = subprocess.run(
+                        [str(self.source / "bin/health"), "alpha", str(folder)],
+                        env={
+                            **os.environ,
+                            "PATH": f"{fake}:{os.environ['PATH']}",
+                            "FAKE_RELEASE_ID": manifest["release_id"],
+                            "FAKE_URL_LOG": str(log),
+                            "FAKE_HOST_ENV": str(packed / "environments/alpha.env"),
+                            "FAKE_ISSUER": "https://login.alpha.example.test/realms/platform",
+                        },
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertNotEqual(wrong.returncode, 0, wrong.stdout)
+                    self.assertIn(error, wrong.stderr)
+
 
 
 if __name__ == "__main__":
