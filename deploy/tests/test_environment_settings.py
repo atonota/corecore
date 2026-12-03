@@ -15,7 +15,6 @@ Run from the repository root:
 
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -57,13 +56,9 @@ def write(path, text, mode=0o600):
 
 
 def deploy_files():
-    """Tracked files under deploy/, as paths relative to the repository root."""
-    try:
-        listed = subprocess.run(["git", "-C", str(REPO), "ls-files", "deploy"], check=True,
-                                capture_output=True, text=True).stdout.split()
-    except (OSError, subprocess.CalledProcessError):
-        listed = [str(path.relative_to(REPO)) for path in DEPLOY.rglob("*") if path.is_file()]
-    return sorted(listed)
+    """Files under deploy/, as paths relative to the repository root. Byte code is left out."""
+    return sorted(str(path.relative_to(REPO)) for path in DEPLOY.rglob("*")
+                  if path.is_file() and "__pycache__" not in path.parts)
 
 
 def read_text(path):
