@@ -1498,6 +1498,302 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 					self.assertEqual(json.loads(version.data)["row_changed"], expected)
 					self.assertNotIn("Synthetic", version.data)
 
+	def with_composed_name_copy(self, doctype, field, separator):
+		"""Declares `field` of a listed name copy as composed: the name, the separator, then other text."""
+		get_hooks = frappe.get_hooks
+
+		def extended(hook=None, *args, **kwargs):
+			hook_value = get_hooks(hook, *args, **kwargs)
+			if hook != "user_data_fields":
+				return hook_value
+			hook_value = deepcopy(hook_value)
+			for ref in hook_value:
+				for spec in ref.get("linked_name_copies") or ():
+					if spec.get("doctype") == doctype and field in spec.get("fields", ()):
+						spec.setdefault("composed_fields", {})[field] = separator
+			return hook_value
+
+		return patch.object(frappe, "get_hooks", side_effect=extended)
+
+	def make_moved_pair(self, subject, user, title, other_title="Other Person"):
+		"""The person's employee record and the employee that a moved record links to now."""
+		current = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+			employee_name=title,
+		)
+		current.db_insert()
+		other = frappe.get_doc(
+			doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name=other_title
+		)
+		other.db_insert()
+		return current, other
+
+	def make_activity_cost(self, name, employee, employee_name, title):
+		cost = frappe.get_doc(
+			doctype="Activity Cost", name=name, employee=employee.name, employee_name=employee_name,
+			activity_type="Design", title=title,
+		)
+		cost.db_insert()
+		return cost
+
+	def test_hook_composed_fields_are_selected_copy_fields(self):
+		# AJA-6544 section 3: a composed field is one of the selected fields and has a separator.
+		composed = {}
+		for ref in frappe.get_hooks("user_data_fields"):
+			if ref.get("doctype") != "Employee":
+				continue
+			for spec in ref.get("linked_name_copies") or ():
+				for field, separator in (spec.get("composed_fields") or {}).items():
+					with self.subTest(doctype=spec["doctype"], field=field):
+						self.assertIn(field, spec["fields"])
+						self.assertIsInstance(separator, str)
+						self.assertTrue(separator)
+					composed[spec["doctype"], field] = separator
+		# The installed ERPNext writes the employee name, the separator and the activity type.
+		cost = frappe.new_doc("Activity Cost")
+		cost.update({"employee": "synthetic-employee", "employee_name": "Synthetic Name", "activity_type": "Design"})
+		cost.set_title()
+		separator = composed.get(("Activity Cost", "title"))
+		self.assertEqual(separator, " for ")
+		self.assertEqual(cost.title, f"Synthetic Name{separator}Design")
+
+	def test_account_deletion_keeps_a_display_name_equal_to_the_deleted_record_id(self):
+		# AJA-6544 B-2: the person's record name is the display name of another employee. In a copied
+		# field it then names the other employee, so it stays in the record and in its history.
+		issuer, subject, user = self.make_account()
+		current, other = self.make_moved_pair(subject, user, "Synthetic Own", other_title=f"{subject}-current")
+		application = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-leave", employee=other.name,
+			employee_name=current.name,
+		)
+		application.db_insert()
+		cases = (
+			[["employee", current.name, other.name], ["status", "Open", "Approved"]],
+			[["employee_name", "Other Earlier", current.name]],
+		)
+		versions = [
+			(self.insert_history(application, changes, minute), changes)
+			for minute, changes in enumerate(cases, start=1)
+		]
+		self.delete_account(issuer, subject)
+		for version, expected in versions:
+			version.reload()
+			self.assertEqual(json.loads(version.data)["changed"], expected)
+		self.assertEqual(
+			frappe.db.get_value("Leave Application", application.name, ["employee", "employee_name"]),
+			(other.name, current.name),
+		)
+
+	def test_account_deletion_cleans_a_stale_composed_title_on_a_record_moved_to_another_employee(self):
+		# AJA-6071 review: a record moved from the person to another employee. Its title still holds the
+		# person's name, followed by the separator and the activity type. The whole title is cleaned.
+		for show_title in (0, 1):
+			with self.subTest(show_title=show_title):
+				issuer, subject, user = self.make_account()
+				title = f"Synthetic Stale {subject}"
+				current, other = self.make_moved_pair(subject, user, title)
+				move = ["employee", title, "Other Person"] if show_title else ["employee", current.name, other.name]
+				stale = self.make_activity_cost(f"{subject}-stale", other, "Other Person", f"{title} for Design")
+				kept = self.make_activity_cost(f"{subject}-kept", other, "Other Person", "Other Person for Design")
+				for record in (stale, kept):
+					self.insert_history(record, [move], 1)
+				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
+					self.delete_account(issuer, subject)
+				for record, expected in ((stale, "[REDACTED]"), (kept, "Other Person for Design")):
+					self.assertEqual(
+						frappe.db.get_value("Activity Cost", record.name, ["employee", "employee_name", "title"]),
+						(other.name, "Other Person", expected),
+					)
+
+	def test_account_deletion_cleans_a_composed_title_that_changed_after_the_link(self):
+		# AJA-6071 review: the link and the composed title change in two history entries. The later entry
+		# shows no link change, but its old side still starts with the person's name.
+		for show_title in (0, 1):
+			with self.subTest(show_title=show_title):
+				issuer, subject, user = self.make_account()
+				moved = f"Synthetic Moved {subject}"
+				current, other = self.make_moved_pair(subject, user, moved)
+				cost = self.make_activity_cost(f"{subject}-cost", other, "Other Person", "Other Person for Review")
+				move = ["employee", moved, "Other Person"] if show_title else ["employee", current.name, other.name]
+				next_title = ["title", "Other Person for Design", "Other Person for Review"]
+				cases = (
+					([move], [["employee", "[REDACTED]", "Other Person"] if show_title else move]),
+					(
+						[["title", f"{moved} for Design", "Other Person for Design"]],
+						[["title", "[REDACTED]", "Other Person for Design"]],
+					),
+					([next_title], [next_title]),
+				)
+				versions = [
+					(self.insert_history(cost, changes, minute), expected)
+					for minute, (changes, expected) in enumerate(cases, start=1)
+				]
+				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
+					self.delete_account(issuer, subject)
+				for version, expected in versions:
+					version.reload()
+					self.assertEqual(json.loads(version.data)["changed"], expected)
+					self.assertNotIn("Synthetic", version.data)
+
+	def test_account_deletion_cleans_a_composed_copy_in_child_row_history(self):
+		# AJA-6544 B-5: a child row moved to another employee. Its composed copy still starts with the
+		# person's name in the row and in the added, changed and removed parts of the parent's history.
+		for show_title in (0, 1):
+			with self.subTest(show_title=show_title):
+				issuer, subject, user = self.make_account()
+				title = f"Synthetic Left {subject}"
+				current, other = self.make_moved_pair(subject, user, title)
+				move = ["employee", title, "Other Person"] if show_title else ["employee", current.name, other.name]
+				kept_move = ["employee", "[REDACTED]", "Other Person"] if show_title else move
+				composed, next_composed = f"{title} for Design", "Other Person for Design"
+				payroll = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
+				payroll.db_insert()
+				stale = payroll.append("employees", {"employee": other.name, "employee_name": composed})
+				stale.db_insert()
+				gone, kept = f"{subject}-gone", f"{subject}-kept"
+				left = {"employee": other.name, "employee_name": composed, "idx": 1}
+				cleaned = {"employee": other.name, "employee_name": "[REDACTED]", "idx": 1}
+				other_row = {"name": kept, "employee": other.name, "employee_name": next_composed, "idx": 2}
+				cases = (
+					(
+						{"added": [["employees", {"name": stale.name, **left}], ["employees", other_row]]},
+						{"added": [["employees", {"name": stale.name, **cleaned}], ["employees", other_row]]},
+					),
+					(
+						{"row_changed": [["employees", 0, gone, [move, ["idx", 1, 2]]]]},
+						{"row_changed": [["employees", 0, gone, [kept_move, ["idx", 1, 2]]]]},
+					),
+					(
+						{"row_changed": [["employees", 0, gone, [["employee_name", composed, next_composed]]]]},
+						{"row_changed": [["employees", 0, gone, [["employee_name", "[REDACTED]", next_composed]]]]},
+					),
+					(
+						{"removed": [["employees", {"name": gone, **left}], ["employees", other_row]]},
+						{"removed": [["employees", {"name": gone, **cleaned}], ["employees", other_row]]},
+					),
+				)
+				versions = [
+					(self.insert_history(payroll, history, minute), expected)
+					for minute, (history, expected) in enumerate(cases, start=1)
+				]
+				with (
+					self.with_composed_name_copy("Payroll Employee Detail", "employee_name", " for "),
+					patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title),
+				):
+					self.delete_account(issuer, subject)
+				for version, expected in versions:
+					version.reload()
+					self.assertEqual(json.loads(version.data), expected)
+					self.assertNotIn("Synthetic", version.data)
+				self.assertEqual(
+					frappe.db.get_value("Payroll Employee Detail", stale.name, ["employee", "employee_name"]),
+					(other.name, "[REDACTED]"),
+				)
+
+	def test_account_deletion_keeps_a_composed_title_of_a_namesake_with_a_longer_name(self):
+		# AJA-6544 section 3: the next employee's name starts with the person's name. The title does not
+		# hold the person's name followed by the separator, so it stays.
+		issuer, subject, user = self.make_account()
+		title = f"Synthetic Short {subject}"
+		longer = f"{title} Longer"
+		current, other = self.make_moved_pair(subject, user, title, other_title=longer)
+		cost = self.make_activity_cost(f"{subject}-cost", other, longer, f"{longer} for Design")
+		cases = (
+			[["employee", current.name, other.name]],
+			[["title", f"{longer} for Draft", f"{longer} for Design"]],
+		)
+		versions = [
+			(self.insert_history(cost, changes, minute), changes) for minute, changes in enumerate(cases, start=1)
+		]
+		self.delete_account(issuer, subject)
+		for version, expected in versions:
+			version.reload()
+			self.assertEqual(json.loads(version.data)["changed"], expected)
+		self.assertEqual(
+			frappe.db.get_value("Activity Cost", cost.name, ["employee_name", "title"]),
+			(longer, f"{longer} for Design"),
+		)
+
+	def test_account_deletion_keeps_a_composed_title_that_starts_with_a_longer_known_name(self):
+		# AJA-6544 section 3: the next employee's name is the person's name, the separator and more text.
+		# A title can then start with both names. The longer known name comes first, so the title stays.
+		issuer, subject, user = self.make_account()
+		title = f"Synthetic Short {subject}"
+		longer = f"{title} for Lead"
+		current, other = self.make_moved_pair(subject, user, title, other_title=longer)
+		cost = self.make_activity_cost(f"{subject}-cost", other, longer, f"{longer} for Design")
+		cases = (
+			[["employee", current.name, other.name]],
+			[["title", f"{longer} for Draft", f"{longer} for Design"]],
+		)
+		versions = [
+			(self.insert_history(cost, changes, minute), changes) for minute, changes in enumerate(cases, start=1)
+		]
+		self.delete_account(issuer, subject)
+		for version, expected in versions:
+			version.reload()
+			self.assertEqual(json.loads(version.data)["changed"], expected)
+		self.assertEqual(
+			frappe.db.get_value("Activity Cost", cost.name, ["employee_name", "title"]),
+			(longer, f"{longer} for Design"),
+		)
+
+	def test_sequential_deletions_of_namesakes_keep_the_shared_composed_title(self):
+		# AJA-6544 section 3: two employees share a name. A composed title that starts with it names
+		# neither of them, also after the first deletion took the name from the first employee's record.
+		accounts = [self.make_account(), self.make_account()]
+		shared = f"Synthetic Same {accounts[0][1]}"
+		employees = []
+		for _issuer, subject, user in accounts:
+			employee = frappe.get_doc(
+				doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic",
+				employee_name=shared,
+			)
+			employee.db_insert()
+			employees.append(employee)
+		other = frappe.get_doc(
+			doctype="Employee", name=f"{accounts[0][1]}-other", first_name="Other", employee_name="Other Person"
+		)
+		other.db_insert()
+		cost = self.make_activity_cost(f"{accounts[0][1]}-cost", other, "Other Person", f"{shared} for Design")
+		cases = (
+			[["employee", employees[0].name, employees[1].name]],
+			[["employee", employees[1].name, other.name]],
+			[["title", f"{shared} for Draft", f"{shared} for Design"]],
+		)
+		versions = [
+			(self.insert_history(cost, changes, minute), changes) for minute, changes in enumerate(cases, start=1)
+		]
+		for issuer, subject, _user in accounts:
+			self.delete_account(issuer, subject)
+		for version, expected in versions:
+			version.reload()
+			self.assertEqual(json.loads(version.data)["changed"], expected)
+		self.assertEqual(frappe.db.get_value("Activity Cost", cost.name, "title"), f"{shared} for Design")
+
+	def test_account_deletion_keeps_a_name_copy_with_different_case(self):
+		# AJA-6544 B-8: Frappe copies the name as it is. A value with other letter case is not the copy.
+		issuer, subject, user = self.make_account()
+		title = f"Synthetic Case {subject}"
+		lower = title.lower()
+		current, other = self.make_moved_pair(subject, user, title)
+		cost = self.make_activity_cost(f"{subject}-cost", other, lower, f"{lower} for Design")
+		cases = (
+			[["employee", current.name, other.name]],
+			[["employee_name", lower, "Other Person"], ["title", f"{lower} for Draft", f"{lower} for Design"]],
+		)
+		versions = [
+			(self.insert_history(cost, changes, minute), changes) for minute, changes in enumerate(cases, start=1)
+		]
+		self.delete_account(issuer, subject)
+		for version, expected in versions:
+			version.reload()
+			self.assertEqual(json.loads(version.data)["changed"], expected)
+		self.assertEqual(
+			frappe.db.get_value("Activity Cost", cost.name, ["employee_name", "title"]),
+			(lower, f"{lower} for Design"),
+		)
+
 	def with_extra_name_copy(self, spec):
 		get_hooks = frappe.get_hooks
 
