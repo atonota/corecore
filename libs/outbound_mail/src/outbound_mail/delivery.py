@@ -35,7 +35,7 @@ def _flag(setting):
 		return setting
 	try:
 		return int(setting) == 1
-	except TypeError, ValueError:
+	except (TypeError, ValueError):
 		return False
 
 
@@ -46,7 +46,7 @@ def _check_transport(account):
 		raise DeliveryDenied("outgoing account must use STARTTLS on the submission port")
 	try:
 		port = int(account.get("smtp_port"))
-	except TypeError, ValueError:
+	except (TypeError, ValueError):
 		port = None
 	if port != SUBMISSION_PORT:
 		raise DeliveryDenied("outgoing account must use the submission port")
@@ -119,7 +119,7 @@ def deliver(*, site, sender, recipient, message, account, policy, reserve, timeo
 		connection.ehlo()
 		try:
 			connection.starttls(context=tls_context())
-		except ssl.SSLError, smtplib.SMTPException, OSError:
+		except (ssl.SSLError, smtplib.SMTPException, OSError):
 			raise DeliveryDenied("relay did not accept a verified TLS connection") from None
 		connection.ehlo()
 		if account.get("login_id"):
