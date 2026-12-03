@@ -1214,6 +1214,45 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(finally_body(same_branch)), [(4, "missing-finally")])
 
+    def test_else_block_of_a_loop_is_not_a_new_loop_turn(self):
+        # The else block runs once after the loop, so its rebind comes after every write in the body.
+        after_the_writes = (
+            "def write(doc, items):\n"
+            "    previous = doc.flags.ignore_permissions\n"
+            "    try:\n"
+            "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "    finally:\n"
+            "        doc.flags.ignore_permissions = previous\n"
+            "        for _ in items:\n"
+            "            doc.flags.ignore_permissions = previous\n"
+            "        else:\n"
+            "            previous = None\n"
+        )
+        self.assertEqual(scan_source(after_the_writes), [])
+        # A write in the else block runs after a rebind in the loop body.
+        write_in_else = after_the_writes.replace(
+            "            doc.flags.ignore_permissions = previous\n"
+            "        else:\n"
+            "            previous = None\n",
+            "            previous = None\n"
+            "        else:\n"
+            "            doc.flags.ignore_permissions = previous\n",
+        )
+        self.assertEqual(scan_source(write_in_else), [(4, "missing-finally")])
+        # An enable in the else block runs once, after every rebind in the loop body.
+        enable_in_else = (
+            "def write(doc, items):\n"
+            "    try:\n"
+            "        for item in items:\n"
+            "            previous = item\n"
+            "        else:\n"
+            "            previous = doc.flags.ignore_permissions\n"
+            "            doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+            "    finally:\n"
+            "        doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertNotIn((7, "missing-finally"), scan_source(enable_in_else))
+
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
         source = (
