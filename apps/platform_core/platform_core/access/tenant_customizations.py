@@ -106,14 +106,14 @@ def _invalid(message: str) -> None:
 	frappe.throw(message, frappe.ValidationError)
 
 
-def _check_file(data) -> tuple[list[dict], list[dict]]:
+def _check_file(export_file) -> tuple[list[dict], list[dict]]:
 	"""The whole file is checked before the first write. A field adds a table column, and the
 	database keeps a column even when the request fails later."""
-	if not isinstance(data, dict) or data.get("format") != FORMAT:
+	if not isinstance(export_file, dict) or export_file.get("format") != FORMAT:
 		_invalid(_("The file is not a customization export."))
-	if data.get("version") != VERSION:
-		_invalid(_("The file version {0} is not supported.").format(data.get("version")))
-	fields, properties = data.get("fields"), data.get("properties")
+	if export_file.get("version") != VERSION:
+		_invalid(_("The file version {0} is not supported.").format(export_file.get("version")))
+	fields, properties = export_file.get("fields"), export_file.get("properties")
 	if not isinstance(fields, list) or not isinstance(properties, list):
 		_invalid(_("The fields and the properties of the file must be lists."))
 	for row in fields:
@@ -136,13 +136,13 @@ def _check_file(data) -> tuple[list[dict], list[dict]]:
 	return fields, properties
 
 
-def import_customizations(data) -> dict:
+def import_customizations(export_file) -> dict:
 	"""Writes the fields and the settings of an export. A field that exists is updated.
 
 	Every record goes through the normal permission check and the guards of G-97 and G-153.
 	"""
 	tenant_admin.require_manager()
-	fields, properties = _check_file(data)
+	fields, properties = _check_file(export_file)
 	for row in fields:
 		name = frappe.db.get_value("Custom Field", {"dt": row["dt"], "fieldname": row["fieldname"]})
 		if name:

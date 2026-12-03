@@ -188,8 +188,8 @@ class TestTenantCustomizations(IntegrationTestCase):
 		self.clean()
 		self.assertEqual(self.tenant_fields(), [])
 		frappe.set_user(HOLDER)
-		result = tenant_customizations.import_customizations(exported)
-		self.assertEqual(result, {"fields": 2, "properties": 2})
+		written = tenant_customizations.import_customizations(exported)
+		self.assertEqual(written, {"fields": 2, "properties": 2})
 		self.assertEqual(tenant_customizations.export_customizations(TARGET), exported)
 
 	def test_import_runs_twice_without_a_copy(self):
@@ -215,7 +215,7 @@ class TestTenantCustomizations(IntegrationTestCase):
 
 	def test_import_refuses_a_closed_type_and_writes_nothing(self):
 		frappe.set_user(HOLDER)
-		data = {
+		export_file = {
 			"format": tenant_customizations.FORMAT,
 			"version": tenant_customizations.VERSION,
 			"fields": [
@@ -225,7 +225,7 @@ class TestTenantCustomizations(IntegrationTestCase):
 			"properties": [],
 		}
 		with self.assertRaises(frappe.PermissionError):
-			tenant_customizations.import_customizations(data)
+			tenant_customizations.import_customizations(export_file)
 		self.assertEqual(self.tenant_fields(), [])
 
 	def test_import_refuses_unknown_keys_and_formats(self):
@@ -246,10 +246,10 @@ class TestTenantCustomizations(IntegrationTestCase):
 			},
 			"not a list": {**base, "fields": "x", "properties": []},
 		}
-		for case, data in cases.items():
+		for case, export_file in cases.items():
 			with self.subTest(case=case):
 				with self.assertRaises(frappe.ValidationError):
-					tenant_customizations.import_customizations(data)
+					tenant_customizations.import_customizations(export_file)
 		self.assertEqual(self.tenant_fields(), [])
 
 	def test_export_and_import_need_a_manager(self):
