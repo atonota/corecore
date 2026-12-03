@@ -126,8 +126,10 @@ access = {}
 for role in ("Accounts Manager", "System Manager", "Sales User", "Accounts User"):
     # A person with this single role; no user record is written to the site.
     with patch.object(frappe, "get_roles", return_value=[role, "All"]):
+        # A level above zero counts only when the role holds the same right at level zero.
         access[role] = [kind for kind in ("read", "write") if "custom_trl_identity_number" in
-                        get_permitted_fields("Address", user="okur@example.test", permission_type=kind)]
+                        get_permitted_fields("Address", user="okur@example.test", permission_type=kind)
+                        and 0 in meta.get_permlevel_access(kind, user="okur@example.test")]
 print(json.dumps({"levels": levels, "access": access}))
 frappe.destroy()
 """
@@ -251,6 +253,8 @@ class LocalizationTest(LiveCase):
         report = json.loads(parity.run_python("tenant-web", IDENTITY_PROBE, self.site))
         self.assertEqual(
             report["levels"], {"is_your_company_address": 1, "custom_trl_identity_number": 2})
+        # Accounts Manager writes only its own addresses: ERPNext gives the role read at level
+        # zero, the write comes from the owner rule of "All". The installer never widens level zero.
         self.assertEqual(report["access"], {
             "Accounts Manager": ["read", "write"], "System Manager": ["read", "write"],
             "Sales User": [], "Accounts User": []})

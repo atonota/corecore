@@ -52,10 +52,9 @@ STACK_SERVICES = [
 EXTRA_SERVICES = ["caddy", "mailpit"]
 # sites/apps.txt of the tenant image, in install order (images/tenant.Dockerfile).
 APPS = ["frappe", "erpnext", "hrms", "tr_localization", "platform_core", "hrms_tr"]
-# Apps of the image that cannot be installed yet, each with the issue that tracks the reason.
-# tr_localization: its installer refuses a site where ERPNext already uses Address level one.
-# Remove the entry when the issue closes; tests/test_live.py then expects the full list.
-NOT_INSTALLED = {"tr_localization": "AJA-6592"}
+# Apps of the image that cannot be installed yet, each with the issue that tracks the reason,
+# for example {"some_app": "AJA-1"}. tests/test_live.py expects the list without these apps.
+NOT_INSTALLED = {}
 LISTS = DEPLOY / "settings"
 # The live check runs with the rules of alpha: the live trials run there first.
 CHECK_ENV = "alpha"
