@@ -240,6 +240,10 @@ if [[ "$resume" == 0 || "$reached" == migrating ]]; then
         stack "$folder" up --detach --wait --wait-timeout 600 keycloak-db keycloak
     else
         stack "$folder" up --detach --wait --wait-timeout 600 tenant-db tenant-redis-cache tenant-redis-queue keycloak-db keycloak
+        # G-97: a failed job keeps its arguments in tenant-redis-queue, which writes to disk (AOF).
+        # A personal data download job carries every record of the person. Frappe keeps failed
+        # jobs 7 days by default; one hour is enough to read the error. Error Log keeps the trace.
+        stack "$folder" run --rm --no-deps tenant-web bench set-config -gp -- rq_job_failure_ttl 3600
     fi
     for site in ${migrate_sites[@]+"${migrate_sites[@]}"}; do
         stack "$folder" run --rm --no-deps tenant-web bench --site "$site" list-apps >/dev/null ||
