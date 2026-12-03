@@ -89,10 +89,14 @@ required_apps = ["press"]
 after_install = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
+	"press_tr.pricing_schema.sync_pricing_fields",
 ]
+# G-65: registration runs again after the operator creates both Marketplace App records.
 after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
+	"press_tr.pricing_schema.sync_pricing_fields",
+	"press_tr.localization.register_localization",
 ]
 
 # Uninstallation
@@ -234,26 +238,13 @@ after_migrate = [
 # User Data Protection
 # --------------------
 
-# user_data_fields = [
-# 	{
-# 		"doctype": "{doctype_1}",
-# 		"filter_by": "{filter_by}",
-# 		"redact_fields": ["{field_1}", "{field_2}"],
-# 		"partial": 1,
-# 	},
-# 	{
-# 		"doctype": "{doctype_2}",
-# 		"filter_by": "{filter_by}",
-# 		"partial": 1,
-# 	},
-# 	{
-# 		"doctype": "{doctype_3}",
-# 		"strict": False,
-# 	},
-# 	{
-# 		"doctype": "{doctype_4}"
-# 	}
-# ]
+# G-52: personal data download (Frappe) reads these records.
+# press_identity/anonymization.py cleans them with its own steps.
+# PTR Keycloak Session is left out: it holds live session ids, and anonymization deletes it.
+user_data_fields = [
+	{"doctype": "PTR Identity Link", "filter_by": "user"},
+	{"doctype": "PTR Recovery Review", "filter_by": "identity_link.user", "redact_fields": ["review_note"]},
+]
 
 # Authentication and authorization
 # --------------------------------
@@ -300,11 +291,25 @@ doc_events = {
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
 	"Site": {"validate": "press_tr.backup_keys.validate_site_keys"},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
-	"Invoice": {"validate": "press_tr.exchange_rates.set_invoice_rate"},
+	# G-17: an issued invoice sends the ptr_invoice e-mail once.
+	"Invoice": {
+		"validate": "press_tr.exchange_rates.set_invoice_rate",
+		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
+	},
+	"Site Plan": {
+		"validate": "press_tr.pricing.reject_price_edit",
+		"on_update": "press_tr.pricing.move_subscriptions_on_activation",
+	},
+	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
 }
 extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
 	"Site": ["press_tr.support.service.SiteSupportPolicy"],
+	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
+}
+
+override_whitelisted_methods = {
+	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
@@ -320,21 +325,59 @@ ai_write_closed_doctypes = [
 
 fixtures = [
 	{
+		# AJA-2854: every tenant key the customer must not write is listed here with internal: 1.
 		"dt": "Site Config Key",
 		"filters": [
 			[
 				"key",
 				"in",
 				[
+					"ai_agent_audience",
+					"atonota_verification_secret",
 					"backup_encryption_key",
 					"encryption_key",
 					"host_name",
+					"hrms_tr_retention_days",
+					"identity_brand_name",
+					"identity_keycloak_only",
+					"identity_service_azp",
+					"keycloak_client_id",
 					"keycloak_client_secret",
+					"keycloak_internal_url",
+					"keycloak_organization_id",
+					"keycloak_public_url",
+					"keycloak_realm",
+					"keycloak_service_client_id",
+					"keycloak_service_client_secret",
+					"kimlik_deletion_hmac_key",
+					"kimlik_mobil_azp",
 					"mail_password",
+					"mcp_oauth_client_ids",
+					"mcp_oauth_enabled",
+					"mcp_oauth_introspection_secret",
+					"mcp_oauth_resource",
+					"mobile_allow_development_http",
+					"mobile_cursor_key",
+					"mobile_disabled_commands",
+					"mobile_identity_sync_url",
+					"model_gateway_endpoints",
+					"model_gateway_user_requests_per_minute",
+					"panel_manifest_path",
 					"plan_limit",
+					"platform_panel_url",
 					"server_script_enabled",
+					"shell_mobile_doctypes",
+					"shell_navigation_hosts",
+					"shell_restricted_doctypes",
+					"shell_restricted_fields",
 				],
 			],
 		],
 	},
 ]
+
+# G-17 and G-47 (AJA-103, O-69): checked delivery and Turkish subjects for outgoing e-mail.
+override_email_send = "press_tr.outbound_email.hooks.send_queued"
+make_email_body_message = "press_tr.outbound_email.hooks.localize_subject"
+# G-17: the e-mail templates check their own data and links, because Press renders them directly.
+jinja = {"methods": ["press_tr.outbound_email.template_methods"]}

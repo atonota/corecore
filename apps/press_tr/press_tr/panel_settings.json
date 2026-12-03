@@ -1,0 +1,23 @@
+{
+  "realtime_job_updates": 1,
+  "enable_google_oauth": 0,
+  "enable_email_pre_verification": 0,
+  "disallow_disposable_emails": 1,
+  "trial_sites_count": 1,
+  "domain": null,
+  "cluster": null,
+  "docker_registry_url": null,
+  "docker_registry_namespace": null,
+  "docker_registry_username": null,
+  "docker_registry_password": null,
+  "build_server": null,
+  "monitor_server": null,
+  "log_server": null,
+  "certbot_directory": null,
+  "eff_registration_email": null,
+  "rsa_key_size": null,
+  "enable_site_pooling": null,
+  "tls_renewal_queue_size": null,
+  "telegram_alerts_chat_group": null,
+  "email_recipients": null
+}

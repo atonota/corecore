@@ -165,6 +165,9 @@ Turkish lira rate could not be updated,Türk lirası kuru güncellenemedi,press_
 TCMB and ECB did not answer. The last known rate stays in use.,TCMB ve ECB yanıt vermedi. Son bilinen kur kullanılmaya devam ediyor.,press_tr
 Turkish lira rate deviation,Türk lirası kurunda büyük sapma,press_tr
 A source gave a rate that moved more than 15 percent. The rate was not recorded.,Bir kaynak yüzde 15'ten çok değişen bir kur verdi. Kur kaydedilmedi.,press_tr
+The {0} rate was refused. It moved more than 15 percent. The {1} rate was recorded.,{0} kuru reddedildi. Kur yüzde 15'ten çok değişti. {1} kuru kaydedildi.,press_tr
+Turkish lira rate recorded without the deviation check,Türk lirası kuru sapma denetimi olmadan kaydedildi,press_tr
+The newest rate record is older than {0} days. The new rate moved more than 15 percent. The new rate was recorded.,En yeni kur kaydı {0} günden eski. Yeni kur yüzde 15'ten çok değişti. Yeni kur kaydedildi.,press_tr
 No Turkish lira rate is recorded yet.,Henüz kayıtlı bir Türk lirası kuru yok.,press_tr
 The Turkish lira rate is older than 3 days. Rate date: {0}.,Türk lirası kuru 3 günden eski. Kur tarihi: {0}.,press_tr
 Daily US dollar to Turkish lira rate.,Günlük dolar ve Türk lirası kuru.,PTR Exchange Rate
@@ -176,6 +179,7 @@ Rate,Kur,PTR Exchange Rate
 Turkish lira for one US dollar.,Bir dolar karşılığı Türk lirası.,PTR Exchange Rate
 You cannot change the invoice exchange rate.,Faturanın kurunu değiştiremezsiniz.,press_tr
 Invoice has no Turkish lira rate,Faturada Türk lirası kuru yok,press_tr
+Invoice e-mail was not sent,Fatura e-postası gönderilmedi,press_tr
 Turkish Lira Rate,Türk Lirası Kuru,press_tr
 US dollar selling rate on the invoice day.,Fatura günündeki dolar satış kuru.,press_tr
 Turkish Lira Rate Date,Türk Lirası Kuru Tarihi,press_tr
@@ -245,3 +249,65 @@ The signature or the body is not valid.,İmza ya da gövde geçerli değil.,pres
 The notification does not match a payment.,Bildirim hiçbir ödemeyle eşleşmiyor.,press_tr.openapi
 Notification request limit reached.,Bildirim istek sınırı doldu.,press_tr.openapi
 "Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.",Kartla ödeme kurulmadı ya da iyzico ödeme sorgusu şu an yapılamıyor. iyzico bildirimi yeniden gönderir.,press_tr.openapi
+Your invoice is ready,Faturanız hazır,press_tr.email
+We could not take your payment,Ödemeniz alınamadı,press_tr.email
+Your sites have been stopped,Siteleriniz durduruldu,press_tr.email
+Your site will be archived,Siteniz arşivlenecek,press_tr.email
+Your trial has ended,Deneme süreniz bitti,press_tr.email
+Update your card details,Kart bilginizi güncelleyin,press_tr.email
+You have been invited to a team,Takıma davet edildiniz,press_tr.email
+You get this e-mail because you have a corecore account.,Bu e-postayı corecore hesabınız olduğu için alıyorsunuz.,press_tr.email
+Invoice number,Fatura numarası,press_tr.email
+Amount,Tutar,press_tr.email
+Open billing,Faturalara git,press_tr.email
+Card ending in,Kartın son dört hanesi,press_tr.email
+These sites may be stopped if the payment is not made:,Ödeme yapılmazsa şu siteler durdurulabilir:,press_tr.email
+Pay now,Şimdi öde,press_tr.email
+Update payment details,Ödeme bilgilerini güncelle,press_tr.email
+We stopped these sites because a payment is overdue:,Ödemenin süresi geçtiği için şu siteleri durdurduk:,press_tr.email
+Pay the open invoice to start the sites again.,Siteleri yeniden açmak için açık faturayı ödeyin.,press_tr.email
+Site,Site,press_tr.email
+Days left before archiving,Arşivlemeye kalan gün,press_tr.email
+Start the site again before this date to keep it.,Siteyi korumak için siteyi bu süre bitmeden yeniden açın.,press_tr.email
+We could not charge your card.,Kartınızdan ödeme alamadık.,press_tr.email
+Invited by,Davet eden,press_tr.email
+Accept the invitation,Daveti kabul et,press_tr.email
+Turkey already has a different localization app.,Türkiye için başka bir yerelleştirme uygulaması var.,press_tr
+Apply the managed panel settings.,Yönetilen panel ayarlarını uygulayın.,press_tr.openapi
+A System Manager applies the bundled defaults and optional private settings. The server reads the private file only from the panel_settings_path site configuration. The operation takes no request parameters.,Sistem Yöneticisi hazır ayarları ve varsa özel ayarları uygular. Sunucu özel dosyayı yalnız site ayarındaki panel_settings_path yolundan okur. İşlem istek değeri almaz.,press_tr.openapi
+Whether any managed settings changed.,Yönetilen ayarlardan birinin değişip değişmediğini gösterir.,press_tr.openapi
+The caller does not have permission to apply panel settings.,Bu kişinin panel ayarlarını uygulama izni yok.,press_tr.openapi
+Enter a price with at most two decimal places.,En çok iki ondalık basamağı olan bir fiyat yazın.,press_tr
+Create a new plan to change its price.,Fiyatı değiştirmek için yeni bir plan açın.,press_tr
+You cannot change the price start date.,Fiyatın başlangıç tarihini değiştiremezsiniz.,press_tr
+You can enable the plan when its price starts.,Fiyat başladığında planı açabilirsiniz.,press_tr
+Set a Turkish lira price for this paid plan.,Bu ücretli planın Türk lirası fiyatını belirleyin.,press_tr
+Enter valid plan names.,Geçerli plan adları yazın.,press_tr
+Enter a valid price start date.,Geçerli bir fiyat başlangıç tarihi yazın.,press_tr
+Choose a start date at least 30 days from today.,Bugünden en az 30 gün sonrasını seçin.,press_tr
+Enter a USD equivalent for a paid plan. Use zero for both prices on a free plan.,Ücretli planın dolar karşılığını yazın. Ücretsiz planın iki fiyatını da sıfır yazın.,press_tr
+Enter a price that differs from the current price.,Şu anki fiyattan farklı bir fiyat yazın.,press_tr
+Site plan price change,Site planı fiyat değişikliği,press_tr
+Site Plan Price Change,Site Planı Fiyat Değişikliği,Press Notification
+The new plan price is {0} TRY from {1}.,Yeni planın fiyatı {1} günü {0} Türk lirası olur.,press_tr
+Price (TRY),Fiyat (Türk lirası),Site Plan
+Price Start Date,Fiyat Başlangıç Tarihi,Site Plan
+Plan price in Turkish lira.,Planın Türk lirası fiyatı.,Site Plan
+First date when the revised price can be enabled.,Yeni fiyatın başlayabileceği ilk tarih.,Site Plan
+You can assign the plan when its price starts.,Fiyat başladığında aboneyi bu plana geçirebilirsiniz.,press_tr
+Add an email address for each subscriber team before changing the price.,Fiyatı değiştirmeden önce her abone ekibine e-posta adresi ekleyin.,press_tr
+Previous Plan,Önceki Plan,Site Plan
+You cannot change the previous plan.,Önceki planı değiştiremezsiniz.,press_tr
+Site plans only support Turkish lira.,Site planlarında yalnız Türk lirası kullanabilirsiniz.,press_tr
+Copy a Site Plan with a new Turkish lira price.,Site planını yeni Türk lirası fiyatıyla kopyalar.,press_tr.openapi
+Requires System Manager and Site Plan create permission. Creates a disabled successor and records a notice for each active subscriber team in the same transaction. Each team must have an email address. Email is queued in the transaction and sent after commit. The effective date must be at least 30 calendar days from the site date.,System Manager rolü ve Site Plan oluşturma izni gerekir. İşlem kapalı bir yeni plan açar. Aynı işlemde her etkin abone ekibi için bir bildirim kaydeder. Her ekibin bir e-posta adresi olmalıdır. E-posta işlem içinde sıraya girer ve kayıttan sonra gider. Başlangıç tarihi site tarihinden en az 30 takvim günü sonra olmalıdır.,press_tr.openapi
+The new Site Plan name.,Yeni site planının adı.,press_tr.openapi
+The caller cannot create a price revision.,İstek sahibi yeni fiyatlı plan açamaz.,press_tr.openapi
+"Invalid plan name, price, or effective date, or a subscriber team has no email address.","Plan adı, fiyat ya da başlangıç tarihi geçersiz. Ya da bir abone ekibinin e-posta adresi yok.",press_tr.openapi
+List the panel site plans with Turkish lira prices.,Paneldeki site planlarını Türk lirası fiyatlarıyla listeler.,press_tr.openapi
+Wraps the Press function press.api.site.get_site_plans. The override_whitelisted_methods hook routes the Press address in x-frappe-original to this function. Every plan gets currency TRY and the price_try value of its Site Plan. Press decides who may call the original function. This endpoint adds no access rule and changes no record.,"Bu uç nokta Press'in press.api.site.get_site_plans işlevini sarar. override_whitelisted_methods kancası, x-frappe-original içindeki Press adresini bu işleve yönlendirir. Her plana TRY para birimi eklenir. Her plana Site Plan kaydındaki price_try değeri de eklenir. Asıl işlevi kimin çağırabileceğine Press karar verir. Bu uç nokta yeni erişim kuralı eklemez. Bu uç nokta hiçbir kaydı değiştirmez.",press_tr.openapi
+The Press plan list with Turkish lira prices.,Türk lirası fiyatlı Press plan listesi.,press_tr.openapi
+List the panel site plans with Turkish lira prices by POST.,Paneldeki site planlarını POST isteğiyle ve Türk lirası fiyatlarıyla listeler.,press_tr.openapi
+Same response as the GET operation. Press clients may call the original address by POST.,Yanıt GET isteğiyle aynıdır. Press istemcileri asıl adresi POST isteğiyle çağırabilir.,press_tr.openapi
+The Press plan list with Turkish lira prices. The shape is the same as the GET response.,Türk lirası fiyatlı Press plan listesi. Yapısı GET yanıtıyla aynıdır.,press_tr.openapi
+The caller is not signed in to Press.,İstek sahibi Press'e giriş yapmamış.,press_tr.openapi

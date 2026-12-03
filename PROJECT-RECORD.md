@@ -71,7 +71,7 @@ Ortam komutları Pane'in verdiği `PANE_PORT` değerini kullanır.
 | Python kod ve biçim denetimi | `backend/dev/bin/ruff` | Depo kökü |
 | Modül sınırları | `backend/dev/bin/module-boundaries` | Depo kökü |
 | Ortam betiklerinin Python testleri | `python3 -m unittest discover -s backend/dev/tests` | Depo kökü |
-| Atonota giriş teması | Komut ve dosya listesi `backend/identity/keycloak/themes/atonota/README.md` dosyasındadır. Her sayfaya yüklenen stil ve betik ile ileti dosyalarının yolu da oradadır. | Depo kökü |
+| Atonota giriş teması | Komut ve dosya listesi `backend/identity/keycloak/themes/identity/README.md` dosyasındadır. Her sayfaya yüklenen stil ve betik ile ileti dosyalarının yolu da oradadır. | Depo kökü |
 
 ## Proje sahibinin kararları
 
@@ -610,6 +610,15 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - O-62 numarası da `main` dalında başka bir karardadır. Açık PR'lar O-63 ile O-67 arasındaki numaraları kullanıyor.
   - Karar 27 Kasım 2026 Cuma günü O-68 oldu.
 
+- **O-69. Press e-postaları Türkçe şablonla ve denetimli gönderimle çıkar (G-17, G-47).** Karar 27 Kasım 2026 Cuma günü alındı.
+  - Altı Türkçe şablon Press şablonuyla aynı adı taşır. Frappe'nin Jinja yükleyicisi uygulamaları ters sırayla arar. Bu yüzden önce `press_tr` dosyası okunur. Press kodu değişmez (M-4).
+  - Press konu satırlarını `_()` olmadan yazar. `make_email_body_message` kancası Press v0.154.1 konularını tam eşleşmeyle Türkçe konuya çevirir. Bilinmeyen konu değişmez. Press sürümü değişince liste yeniden denetlenir.
+  - Gönderim `override_email_send` kancasından geçer. Frappe 16 bu kancayı alıcı döngüsünün içinde çağırır. Alıcı durumu, yeniden deneme ve hata kaydı Frappe'de kalır.
+  - Frappe'nin kendi STARTTLS çağrısı sertifikayı doğrulamaz (`frappe/email/smtp.py`). Bu yüzden kanca bağlantıyı sertifika doğrulamasıyla kendisi açar.
+  - Gönderim kuralı Frappe kullanmayan bir modüldedir: `press_tr/outbound_email/delivery.py`. Mimar ortak kitaplık önerdi. Kitaplığı Press imajına koymak, dev-ortam işinin kurulum zincirini değiştirmeyi gerektirir. Bu yüzden ilk adımda modül `press_tr` içinde kalır.
+  - Frappe 16'da hazır e-posta kotası yoktur. Kota Redis sayacıyla günlük tutulur. Sayaç site önekli anahtarda atomik artar. Kota sınırı şimdilik site ayarından okunur.
+  - Gönderim ayarı yoksa hiçbir e-posta çıkmaz. Ayrıntı ve sunucu adımları [devir notundadır](docs/handoff/outbound-email.md).
+
 - **O-70. G-132 adres testleri kimlik sınırını ayrı doğrular.**
   - Sistem Mimarı, AJA-81 görevinde bu sınırı değerlendirdi.
   - `is_safe_redirect` yalnız güvenli dönüş yolunu denetler. Bu işleve kişisel veri sezgisi eklenmez.
@@ -650,6 +659,10 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Her kiracı ayrı bir Frappe sitesidir. Redis anahtarlarının başında site adı vardır. Bu yüzden bir sitenin kaydı öteki siteye açılmaz.
   - Çıkışta iki kayıt daha silinir. Birincisi oturumun etkinlik anahtarıdır: `kimlik_activity:sid:<sid>`.
   - İkincisi kullanıcının başlangıç verisi önbelleğidir. Sunucu `v2` ön ekli kayıt yazar. Çıkışta sunucu kullanıcının `v1` ve `v2` kayıtlarını siler.
+  - Sunucu her kullanıcı için ayrı bir panel sürümü tutar. Sürüm anahtarı 600 saniye sonra silinir.
+  - Çıkış işlevi önce panel sürümünü değiştirir. Sonra kullanıcının panel kayıtlarını siler.
+  - Panel isteği, hazırlıktan önce sürümü okur. Sunucu yanıtı bu sürümü içeren anahtara yazar.
+  - Sunucu yazımdan sonra sürümü Redis'ten tekrar okur. Sürüm değişmişse veya silinmişse sunucu yazdığı kaydı siler.
   - Kullanıcının etkinlik anahtarı silinmez: `kimlik_activity:user:<kullanıcı>`. Kullanıcının başka cihazdaki oturumu bu anahtarı okur.
   - Silme işini tek bir işlev yapar: `session_policy.forget_session`. İşlevi beş yol çağırır.
   - Birinci yol kullanıcının kendi çıkışıdır: `sign_out.logout_current_session`.
@@ -662,6 +675,8 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Kiracı değişiminde arayüz eski sitenin `logout` ucunu çağırır. Sunucu aynı temizliği yapar. Arayüz adımları kapsam dışıdır: atonota-web.
   - Çağrı gitmezse kayıtlar kendi sürelerinde düşer. Oturum 1 saat boşta kalınca kapanır (O-25). Başlangıç verisi 60 saniye sonra düşer.
   - Önce oturum silinir, sonra önbellek temizlenir. Önbellek temizliği hata verirse sunucu hatayı günlüğe yazar. Oturum yine kapanır. Kayıtlar kendi sürelerinde düşer.
+  - Çıkış, panel sürümünü değiştirir ve panel kayıtlarını siler. Sürüm yoksa panel isteği yalnız boş anahtara yeni sürüm yazar.
+  - Başka bir işlem önce sürüm yazarsa panel isteği yanıtı önbelleğe yazmaz. Panel, önbelleğe yazdıktan sonra sürümü yeniden okur. Sürüm değişmişse veya silinmişse panel yazdığı kaydı siler.
   - Testler `identity/tests/test_session_cleanup.py` dosyasındadır. Gerçek iki siteli deneme [devir notunda](docs/handoff/session-bootstrap.md) yer alır.
 
 - **O-74. AJA-84 kullanım ve kredi kapsamı.** Karar 23 Kasım 2026 Pazartesi günü yazıldı.
@@ -672,7 +687,9 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Ortak iz üreticisi iki modül arasında döngü kurmaz.
   - Yönetici özeti aynı sitenin tüketimini gösterir. Kullanıcı ve hesap toplamları ayrı döner.
   - Para birimleri toplanmaz. Bilinmeyen ücret doğrulanmış ücret sayılmaz.
-  - Konuşma içeriği için kayıt deposu yoktur. 90 günlük saklama kanıtı açık kalır.
+  - Konuşma içeriği saklanmaz. Konuşma içeriği için kayıt deposu yoktur.
+  - Konuşma üst verisi 90 gün saklanır. Üst veri, kayıtlardaki `session_id` izidir. Bu karar 2 Aralık 2026 Çarşamba günü AJA-5650 işinde verildi.
+  - Elle çalışan saklama komutu 90 günden eski izi boşaltır. Kayıtların kendisi 365 gün kalır.
   - Çoklu site takım toplamı Press gerektirir. G-87 bütünüyle kapanmaz.
   - G-90 hukuki aktarım onayı kod işi değildir. Hukuk sorumlusu bu parçayı tamamlar.
   - SA-15 ödeme bağı P2'ye bağlıdır. P2, MVP kapsamının dışındadır.
@@ -685,7 +702,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu yüzden testler `theme-test-features` adlı ikinci bir realm kurar. Kaynak asıl realm dosyasıdır. Ek ayarlar `theme-features.json` dosyasındadır.
   - Yazarak aranan seçim alanı da bu realm'dedir. Alan 12 seçenekli bir kullanıcı profili alanıdır.
   - Tema betiği bir durumda odağı taşır. Konsol, seçim alanında seçilen seçenekten sonra odağı sayfa gövdesine düşürür. Betik odağı alana geri verir.
-  - Ayrıntı [tema belgesindedir](identity/keycloak/themes/atonota/README.md).
+  - Ayrıntı [tema belgesindedir](identity/keycloak/themes/identity/README.md).
   - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 numarası burada başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
   - O-63 ile O-74 arasındaki numaralar `main` dalında başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
 
@@ -708,6 +725,23 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - O-58 ile O-74 arasındaki numaralar başka kararlara ya da açık PR'lara verildi. Bu yüzden karar önce O-75 oldu.
   - `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü önce O-76 oldu.
   - `main` dalı aynı gün O-76 ve O-77 numaralarını destek erişimi kararlarına verdi. Karar aynı gün O-78 oldu.
+
+- **O-79. Yapay zekâ aracı kimlik kullanımını açıkça ayırır.**
+  AJA-82 görevi, yerel araçla servis kullanımını ayrı tutar.
+  Mimarın AJA-170 incelemesi bu sınırı önerdi.
+  `own_user`, kullanıcının mevcut yerel aracıdır.
+  `service_account`, ayrı Press hesabıyla yalnız operasyon araçlarını kullanır.
+  `delegated`, kısa süreli Press kullanıcı iznini yalnız bellekte tutar.
+  Keycloak girişi, Press erişim izninin yerine geçmez.
+  Aracı izni tek hedef taşır. Her kullanımda hedef yeniden denetlenir.
+  Mevcut `fsat_` izni, rastgele üretilen ve sunucuda kaydı tutulan bir değerdir.
+  Bu düzeltme, `fsat_` iznini imzalı JWT olarak sunmaz.
+  İmzalı izin kanıtı, ortak doğrulama kitaplığının ayrı testlerinden gelir.
+  Destek onayı AJA-101 görevindedir. Bu dal destek kodunu değiştirmez.
+  Gerçek hesap, bağlantı sınırı ve OAuth kurulumu sunucu devrinde doğrulanır.
+  Yerel testler gerçek Press denemesi yerine geçmez.
+  - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-74 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
+  - `main` dalı O-75 ile O-78 arasındaki numaraları başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
 
 ## Karar sitesine işlenecek farklar
 
@@ -741,8 +775,8 @@ Bu turda gerçek kişisel veri yoktur. Saklama süresi ve silme yolu MVP yayın�
 | Kayıt | Kişisel veri | Saklama | Silme yolu |
 | --- | --- | --- | --- |
 | “User” ve kimlik bağı | E-posta, ad, Keycloak kimliği | Hesap açık kaldıkça | Hesap silme isteği |
-| “AI Action Log” | Kullanıcı adı, IP adresi, hedef kaydın adı (`target_name`). Hedef adı e-posta olabilir | 365 gün (Rail 5) | `platform_core.api.ai.purge_logs` komutu elle çalışır |
-| “AI Usage Log” | Kullanıcı adı | 365 gün. Bütçe ve fatura denetimi bu süreyi ister | Aynı silme komutu elle çalışır |
+| “AI Action Log” | Kullanıcı adı, IP adresi, hedef kaydın adı (`target_name`). Hedef adı e-posta olabilir. Konuşma izi (`session_id`) | 365 gün (Rail 5). Konuşma izi 90 gün kalır | `platform_core.api.ai.purge_logs` komutu elle çalışır. Aynı komut 90 günden eski konuşma izini boşaltır |
+| “AI Usage Log” | Kullanıcı adı. Konuşma izi (`session_id`) | 365 gün. Bütçe ve fatura denetimi bu süreyi ister. Konuşma izi 90 gün kalır | Aynı silme komutu elle çalışır. Model geçidi 90 günden eski konuşma izini boşaltır |
 | “AI Action Proposal” | Kullanıcı adı ve önizlemedeki kişi bilgisi. Örneğin çalışan adı ve izin tarihleri | Karar ya da süre dolumundan sonra 30 gün | Aynı silme komutu elle çalışır. Önizleme yalnız gerekli bilgiyi tutar |
 | Hesap silme isteği (O-27) | E-posta ve Keycloak kimliği | İş bitene kadar | İş bitince kayıt anonim yapılır |
 | identity-sync kayıt dosyası | Keycloak kullanıcı kimliği. E-posta ve ad tutulmaz | İş bitene kadar | İş bitince kimlik HMAC izine çevrilir (O-27) |

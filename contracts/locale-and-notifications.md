@@ -42,7 +42,7 @@ Her yerin türü `surface` alanında yazar. Üç tür vardır:
 
 | Tür | Yer | Anahtar |
 | --- | --- | --- |
-| `keycloak` | `identity/keycloak/themes/atonota/<tema>/messages/` | `message_key` alanı |
+| `keycloak` | `identity/keycloak/themes/identity/<tema>/messages/` | `message_key` alanı |
 | `backend` | Frappe uygulamasının `translations/<dil>.csv` dosyası | `source` alanındaki İngilizce kaynak metin |
 | `ui` | `atonota-web` deposundaki ileti dosyası | `message_key` alanı |
 

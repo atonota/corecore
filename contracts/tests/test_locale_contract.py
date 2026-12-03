@@ -29,7 +29,7 @@ TERMS = CONTRACTS / "terms_acceptance.schema.json"
 BILLING = CONTRACTS / "billing_identity.schema.json"
 DOC = CONTRACTS / "locale-and-notifications.md"
 CONTRACTS_DOC = ROOT / "docs" / "contracts.md"
-KEYCLOAK_THEME = ROOT / "identity" / "keycloak" / "themes" / "atonota"
+KEYCLOAK_THEME = ROOT / "identity" / "keycloak" / "themes" / "identity"
 
 SURFACES = {"backend", "keycloak", "ui"}
 KEYCLOAK_THEME_TYPES = {"login", "account", "email"}
@@ -53,9 +53,9 @@ def read_properties(path: Path) -> dict[str, str]:
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith(("#", "!")):
             continue
-        key, separator, text = line.partition("=")
+        key, separator, message_text = line.partition("=")
         if separator:
-            messages[key.strip()] = text.strip()
+            messages[key.strip()] = message_text.strip()
     return messages
 
 

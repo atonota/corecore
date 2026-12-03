@@ -36,7 +36,11 @@
     "oidc_verify": [],
     "atonota_login": [],
     "platform_core.reseller": [],
-    "platform_core.conversation": []
+    "platform_core.idempotency": [],
+    "platform_core.conversation": [],
+    "tr_localization": [],
+    "press_tr.localization": [],
+    "platform_core.observability": []
   },
   "public_paths": {
     "press_tr.support": ["press_tr.support.service"],
@@ -56,6 +60,7 @@
       "platform_core.api.collection",
       "platform_core.api.help",
       "platform_core.api.help.get_component_help",
+      "platform_core.api.tour",
       "platform_core.shell.http"
     ],
     "platform_core.model_gateway": [
@@ -83,6 +88,10 @@
     "platform_core.reseller": [
       "platform_core.api.reseller"
     ],
+    "platform_core.idempotency": [
+      "platform_core.idempotency.core",
+      "platform_core.idempotency.bulk"
+    ],
     "platform_core.conversation": [
       "platform_core.conversation"
     ]
@@ -95,13 +104,15 @@
     "platform_core.api.meta": "platform_core.shell",
     "platform_core.api.collection": "platform_core.shell",
     "platform_core.api.help": "platform_core.shell",
+    "platform_core.api.tour": "platform_core.shell",
     "platform_core.api.model": "platform_core.model_gateway",
     "platform_core.api.access": "platform_core.access",
     "platform_core.api.mobile": "platform_core.mobile",
     "platform_core.api.ai": "platform_core.ai",
     "platform_core.api.mcp": "platform_core.ai",
     "platform_core.api.atonota_login": "platform_core.identity",
-    "platform_core.api.reseller": "platform_core.reseller"
+    "platform_core.api.reseller": "platform_core.reseller",
+    "platform_core.api.observability": "platform_core.observability"
   },
   "forbidden_imports": [
     "openai",

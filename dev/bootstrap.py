@@ -11,7 +11,7 @@ from zoneinfo import available_timezones
 BENCH = Path("/home/frappe/frappe-bench")
 # Decision 44: a new tenant site starts in British English.
 SITE_LANGUAGE = "en-GB"
-# The tenant's country is not known at creation. Türkiye is the only open market for now.
+# The tenant's country is not known at creation. Turkey is the only open market for now.
 DEFAULT_TIME_ZONE = "Europe/Istanbul"
 
 
@@ -23,7 +23,7 @@ def check_time_zone(time_zone: str) -> str:
 
 
 def apply_locale(site: str, time_zone: str) -> None:
-    """Write the language and time zone of a site that was just created."""
+    """Write the language and time zone of a new site whose setup is not finished."""
     import frappe
     from frappe.translate import set_default_language
 
@@ -68,7 +68,13 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
     configure()
     os.chdir(BENCH / "sites")
     path = Path(site) / "site_config.json"
+    # This marker outlives a failed run, so the next run finishes the locale step.
+    # It holds the first chosen time zone, because a resumed run may not pass one.
+    pending = Path(f"{site}.locale-pending")
     if not path.exists():
+        # Keep an earlier choice when new-site stopped before writing site_config.json.
+        if not pending.exists():
+            pending.write_text(time_zone + "\n")
         # Run the actual new-site command without placing secrets in process arguments.
         new_site.main(
             [
@@ -87,8 +93,10 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
             standalone_mode=False,
         )
         frappe.destroy()
-        # Only a new site gets these values; a second run never creates or changes a site.
-        apply_locale(site, time_zone)
+    if pending.exists():
+        # Only an unfinished new site gets these values; a finished site is never changed.
+        apply_locale(site, check_time_zone(pending.read_text().strip() or time_zone))
+        pending.unlink()
     config = json.loads(path.read_text())
     config.update(
         allow_tests=site.startswith("test-"),

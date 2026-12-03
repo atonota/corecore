@@ -8,7 +8,9 @@ Bu belge ürünün Hetzner sunucularına nasıl çıkacağını anlatır. Belge 
 
 Kod `backend/deploy/` klasöründedir. Bu belge o kodun tasarımıdır.
 
-Belge yalnız tasarımdır. Henüz hiçbir sunucu kurulmadı. Hiçbir dağıtım yapılmadı.
+Belge yalnız tasarımdır. Tasarımdaki dört ortamın hiçbiri kurulmadı. Hiçbir dağıtım yapılmadı.
+
+Bugün dört Press sunucusu ve ayrı bir Jenkins makinesi vardır. Hiçbiri tasarımdaki ortam sunucusu değildir. Ayrıntı ["Bugünkü durum" bölümündedir](#bugünkü-durum).
 
 ## Proje sahibinin kararları
 
@@ -21,6 +23,160 @@ Proje sahibi şu kararları 23 Kasım 2026 Pazartesi günü verdi:
 5. Sonraki ortamlara geçiş Jenkins'te elle basılan düğmeyle olur. Sıra alpha, beta, rc ve prod şeklindedir.
 6. alpha, beta ve rc birer alt alan adıdır. Prod ana alan adındadır: `<BRAND_DOMAIN>`.
 7. Giriş adresi prod'da `login.<IDENTITY_DOMAIN>` olur. Giriş ürünü Keycloak üzerinde çalışır. Ürünün görünen adı `PRODUCT_NAME` ayarından gelir. Bu adres proje kaydındaki O-78 kararıdır.
+
+## Bugünkü durum
+
+Bu bölüm iki kaynağa dayanır. Kaynak iş AJA-5842 kaydıdır.
+
+1. Proje sahibi durumu 2 Aralık 2026 Çarşamba günü bildirdi.
+2. Orkestratör aynı akşam sunucu envanterini çıkardı. Orkestratör sunuculara yalnız okumak için bağlandı. Hiçbir şeyi değiştirmedi.
+
+Bu bölüm o günkü durumu yazar. Durum değişince bu bölümü güncelleyin.
+
+Proje sahibi şunu bildirdi:
+
+- Kurulu bir ortam yoktur. alpha, beta, rc ve prod ortamları kurulmadı.
+- Yalnız MVP testleri için bir sunucu satın alındı.
+- Press elle kuruldu.
+- Jenkins kuruldu. Jenkins'te bir deneme işi başarıyla koştu.
+- Jenkins ajanında Java 21, git ve ssh vardır.
+- Press, Jenkins ve GitHub birbirine bağlanmadı.
+- Jenkins'te ürünün derleme ve dağıtım işleri kurulmadı. Jenkins'te ürün işi yoktur.
+- Gerçek prod sunucuları Press'e sonra eklenecek.
+
+Envanter iki grup makine gösterdi.
+
+Birinci grup dört Press sunucusudur. Sunucular canlı Press benchlerini taşır.
+
+| Sunucu | Rolü | Üzerinde ne çalışır |
+| --- | --- | --- |
+| `press-app` | Press uygulama sunucusu | 7 Press bench kapsayıcısı |
+| `press-db` | Press veritabanı sunucusu | MariaDB. Bu sunucuda Docker yoktur |
+| `press-panel` | Press paneli | Press paneli, MariaDB, Redis ve Supervisor |
+| `press-proxy` | Press ön vekili | nginx, Redis ve `metaframer-headless-api` kapsayıcısı |
+
+İkinci grup tek makinedir. Makinenin adı `b3d` olur.
+
+| Makine | Rolü | Üzerinde ne çalışır |
+| --- | --- | --- |
+| `b3d` | Jenkins ve MVP testleri (doğrulama bekliyor) | Docker kapsayıcısında Jenkins |
+
+Envanter şunu da gösterdi:
+
+- Elle kurulan Press tek sunucuda değildir. Press dört Press sunucusuna dağılmıştır.
+- Jenkins dört Press sunucusunun hiçbirinde yoktur. Jenkins `b3d` makinesindedir.
+
+Bu belge sunucu adresini, parolayı ve anahtarı yazmaz. Envanterin tamamı AJA-5842 kaydındadır.
+
+Bu depoda pull request denetimleri GitHub'da koşar. Bu denetimler bildirimin konusu değildir.
+
+Bu belgenin öteki bölümleri hedef tasarımı anlatır. O bölümlerdeki sunucular ve ortamlar henüz yoktur.
+
+Bugünkü durum tasarımdan iki yerde ayrılır. İki farkın kararı aşağıdadır.
+
+### Fark 1: Press elle kuruldu ve dört sunucuya dağıldı
+
+Tasarımda Press'in yeri ortamın Compose projesidir. Press yalnız `ATONOTA_PRESS_ENABLED=1` olan ortamda açılır.
+
+Bu anahtar bugün dört ortamda da 0 değerindedir (E-2). Bu yüzden bir ortam kurulsa bile Press kendiliğinden açılmaz.
+
+Press açılınca sürüm paketindeki `atonota-press` imajından açılır.
+
+Bugünkü Press ise elle kuruldu. Bu kurulum sürüm paketinden gelmedi. Kurulum dört sunucuya dağılmıştır.
+
+Kararı envantere göre yeniden denetledim. Kararım şudur:
+
+1. Elle kurulan Press olduğu gibi kalır. Takım bu dört sunucuya dokunmaz.
+2. Elle kurulan Press hiçbir ortam sayılmaz. Bugün kurulu ortam yoktur. Proje sahibinin kararına göre rc ve prod ileride bu kurulumda çalışır. Ayrıntı AJA-6446 işindedir.
+3. Elle kurulan Press, Compose projesine taşınmaz.
+4. Hedef tasarım değişmez. Bir ortamda Press açılırsa Press sürüm paketindeki imajdan açılır.
+5. Benchlerdeki verinin türü bilinmiyor. Takım bu veriyi deneme verisi saymaz. Veri yeni ortama taşınmaz.
+6. Dört Press sunucusu büyük olasılıkla MVP test sunucusu değildir. Takım bu kurulumu MVP testinde ancak proje sahibi onaylarsa kullanır.
+7. Onay gelene kadar takım bu kurulumda veri yazan deneme yapmaz.
+8. Elle kurulan Press'teki bir deneme, hattın sağlık kaydı yerine geçmez. Taşıma denetimi yalnız hattın yazdığı sağlık kaydını kabul eder.
+
+Gerekçe şudur:
+
+- Elle kurulum yinelenemez. Kurulumun adımları ve sürümü depoda yazılı değildir.
+- Sürüm paketi imajı özetiyle çağırır. Elle kurulumun özeti yoktur. Bu yüzden elle kurulum bir sonraki ortama taşınamaz.
+- Compose içindeki Press henüz tam değildir. Yedek, geri yükleme ve `migrate` adımları Press sitesini kapsamaz (E-2).
+- Bu yüzden bugün taşınacak hazır bir hedef yoktur.
+- Dört sunucu uzun süredir çalışır ve 7 bench taşır. Bu sunucular yalnız MVP için yeni alınmış görünmez.
+- Bu yüzden benchlerde gerçek kullanıcının işi olabilir. Takım bunu bilmeden veri yazmamalıdır.
+- Taşıma çalışan sunuculara dokunmayı gerektirir. Benchlerdeki işler bu sırada dururdu.
+
+Önceki kararda iki madde vardı. Bu iki madde envanterle çelişti ve değişti:
+
+- Eski karar "veri deneme verisidir" diyordu. Bu bilgi doğrulanmadı. Yeni 5. madde bunun yerine geçer.
+- Eski karar "takım bu kurulumu MVP testlerinde kullanır" diyordu. Yeni 6. ve 7. madde bunun yerine geçer.
+
+Bir madde de proje sahibinin kararıyla çelişti ve kalktı. Madde "elle kurulan Press'e gerçek prod sunucusu eklenmez" diyordu. Proje sahibi 2 Aralık 2026 Çarşamba gecesi rc ve prod'un bu kurulumda çalışacağını söyledi.
+
+Bir kural değişmez. Press imajının sunucuda ve amd64'te denenmesi yine gerekir (E-2). Elle kurulumdaki deneme bu denemenin yerini tutmaz.
+
+### Fark 2: bugünkü sunucular tasarımdaki sunucular değil
+
+Tasarım dört sunucu sayar. Sunucular ["Hetzner yerleşimi" bölümündedir](#hetzner-yerleşimi).
+
+Bugün de dört sunucu vardır. Ama bu dört sunucu tasarımdaki dört sunucu değildir. Örneğin tasarımda ayrı bir veritabanı sunucusu yoktur. Bugünkü dört sunucu yalnız elle kurulan Press'i taşır.
+
+Kararım şudur:
+
+1. Bugünkü dört sunucu tasarımdaki sunuculardan hiçbiri sayılmaz. Bu sunucular tasarımdaki adları almaz.
+2. alpha ve beta b3d'de çalışır. rc ve prod mevcut Press kurulumunda çalışır. Ayrıntı AJA-6446 işindedir.
+3. Dört sunuculu yerleşim MVP bitince geçerli olur. Proje sahibinin 1. kararı budur: önce MVP biter, sonra ürün canlıya çıkar.
+4. İlk ortam kurulmadan önce DevOps sorumlusu ortamın sunucusunu tasarıma göre hazırlar. İlk ortam alpha ortamıdır.
+5. Tasarımda Jenkins ürün sunucusundan ayrı durur. Bugün Jenkins ve MVP testleri büyük olasılıkla aynı makinededir. Bu durum yalnız MVP testleri için kabul edilir. Hat prod'a dağıtım yapmadan önce bu ayrım sağlanır.
+6. Sunucu sayısı değişirse karar bu belgeye yazılır. Örneğin proje sahibi alpha ile beta'yı ayrı sunucuya koyabilir.
+
+Gerekçe şudur:
+
+- Tasarımın sınırı sunucudur. Dağıtım kullanıcıları sunucuda root yetkisine denktir. Ayrıntı ["Sırlar" bölümündedir](#sırlar).
+- Bugünkü sunucular çalışan benchleri taşır. rc ve prod'un bu sunuculardaki sınırı AJA-6446 işinde tasarlanır.
+- Tasarımda derleme ürün sunucusunun kaynağını tüketmez. Bugünkü sunucuların belleği ve diski bu yük için ayrılmadı.
+
+Önceki karar "Press ve Jenkins bugün aynı sunucudadır" diyordu. Envanter bunu doğrulamadı. Jenkins dört Press sunucusunun hiçbirinde yoktur. Jenkins `b3d` makinesindedir.
+
+### Jenkins işleri betiği nereden okur
+
+Bugün Jenkins'te ürün işi yoktur. Bu yüzden eski bir depodan okuyan Jenkins işi de yoktur.
+
+Kural şudur:
+
+1. Jenkins işleri açılınca hat dosyasını doğrudan `atonota/corecore` deposundan okur. Hat dosyaları `deploy/jenkins/` klasöründedir.
+2. Dağıtım betikleri de aynı depodan gelir. Betikler `deploy/` klasöründedir.
+3. Hiçbir Jenkins işi başka bir depodaki kopyayı okumaz. Örneğin eski geliştirme deposundaki kopya kullanılmaz.
+4. Arayüz işi arayüz kodunu arayüz deposundan alır. Arayüz işinin hat dosyası yine `deploy/jenkins/web.Jenkinsfile` dosyasıdır.
+5. Jenkins işlerini açan işin kabul ölçütü bu kuralı taşır (AJA-1048).
+
+Jenkins'i GitHub'a ve sunuculara DevOps sorumlusu bağlar. Adımlar devir notundadır.
+
+### Bilinmeyenler
+
+Bildirim ve envanter şu ayrıntıları vermedi. Bu belge bu ayrıntıları uydurmaz.
+
+| Konu | Durum |
+| --- | --- |
+| "Yalnız MVP testleri için alınan sunucu" hangisi | büyük olasılıkla `b3d`, doğrulanmadı. DevOps sorumlusu doğrulayacak (AJA-5842) |
+| `b3d` makinesinin belleği ve çekirdeği "İşçi ve kuyruk önerisi" bölümündeki sunucuya uyar mı | doğrulanmadı. Makinede 48 çekirdek ve 125 GiB bellek görüldü. 128 GB sunucunun bu makine olduğu doğrulanmadı |
+| Benchlerdeki verinin türü | bilinmiyor. Gerçek kullanıcı verisi olup olmadığı yazılmadı |
+| Elle kurulan Press'in sürümü | bilinmiyor |
+| Elle kurulan Press'te `press_tr` ve `oidc_verify` uygulamaları | bilinmiyor |
+| `metaframer-headless-api` kapsayıcısının görevi ve sahibi | bilinmiyor |
+| Sunucularda `deploy/host/hardening.yml` çalıştı mı | bilinmiyor |
+| GHCR hesabı ve imaj yükleme yetkisi | bilinmiyor |
+| Bugünkü sunucular MVP sonrasında ne olacak | bilinmiyor. Sunucular kalabilir, kapanabilir ya da tasarıma göre yeniden kurulabilir |
+| Gerçek prod sunucuları Press'e nasıl eklenecek | bilinmiyor. Aşağıdaki nota bakın |
+
+Envanter sunucuların bakım ve güvenlik durumunu da çıkardı. Bu bulgular bu belgeye yazılmaz. Bulgular iş kaydındadır. Bu işleri DevOps sorumlusu proje sahibinin onayıyla yapar.
+
+Son satır için bir not gerekir. Proje sahibi "gerçek prod sunucuları Press'e sonra eklenecek" dedi.
+
+Tasarımda ise MVP'de Press sunucu kurmaz (E-1). Tasarımda rc ve prod ortamlarında Press açılmaz (E-2).
+
+Bu iki bilgi henüz birleştirilmedi. Sunucu ekleme akışı MVP sonrası ayrı bir işte tasarlanır. Bu belge o tasarımı içermez.
+
+DevOps sorumlusu bilinmeyen satırları doğrular. Sonra sonucu bu tabloya yazar.
 
 ## Sözlük
 
@@ -85,7 +241,11 @@ Jenkins için ayrıca `ci.<BRAND_DOMAIN>` adı açılır. Bu ad yalnız GitHub b
 3. Kiracı adları karar sitesindeki K-2 biçimini korur. K-2'de kiracılar `<kiracı>.app.<marka>` biçimindedir.
 4. Panel her kiracının kendi adresinde `/panel` yolundadır. Ayrı bir `panel.` adı açılmaz. Nedeni şudur: panel Frappe çerezini ve CSRF belirtecini aynı kökten okur (SZ-7). CSRF belirteci, sahte istekleri engelleyen tek kullanımlık koddur.
 5. `press.` adı DNS'te geneldir. Kenar vekil bu adı yalnız Tailscale ağına tam açar. Müşteri yalnız hesap silme akışının yollarına ve hesap kurtarma isteğine ulaşır. Öteki her istek 404 alır. Yol listesi O-55 kararındadır. Bu kural G-6, G-13 ve G-119 ile uyumludur.
-6. Prod temel adı `<BRAND_DOMAIN>` markanın tanıtım sayfasıdır. Tanıtım sayfası henüz yok. Bu yüzden temel ad şimdilik ilk kiracının paneline yönlendirir.
+6. Prod temel adı `<BRAND_DOMAIN>` ürün ve teknik sitedir. Bu adreste yedi ön sayfa açılır (G-180).
+   - Ön sayfalar henüz yok. Bu yüzden temel ad şimdilik ilk kiracının paneline yönlendirir.
+   - Ön sayfalar çalışınca bu yönlendirme kalkar.
+   - alpha, beta ve rc ortamlarında ön sayfalar o ortamın temel adında açılır.
+   - Müşteriye dönük tanıtım sitesi ayrı bir adrestedir (G-181). O site MVP işi değildir.
 
 Bir kural daha geçerlidir. Hiçbir servis `Domain=<BRAND_DOMAIN>` ya da `Domain=<IDENTITY_DOMAIN>` çerezi yazmaz. Yazarsa prod çerezi alpha'ya da gider. Frappe ve Keycloak çerezleri yalnız kendi adlarında geçerlidir.
 
@@ -702,7 +862,7 @@ Betik şu durumları da reddeder:
 
 Site denetimi kapsayıcıdan yalnız anahtar adlarını alır. `[sabit]` değerleri kapsayıcının içinde karşılaştırılır. Sitenin değerleri kapsayıcıdan çıkmaz.
 
-Press sitesinin ayarları bugün denetlenmez. Press imajı vardır, ama Press sitesi hiçbir ortamda açılmadı (E-2). Site açılınca `press-site` listesi denetime eklenir.
+Press sitesinin ayarları bugün denetlenmez. Press imajı vardır, ama Press sitesi hiçbir ortamda açılmadı (E-2). Elle kurulan Press bir ortam değildir ("Bugünkü durum" bölümü). Site açılınca `press-site` listesi denetime eklenir.
 
 Paket listeleri kendi commit'inden taşır. Böylece rc, alpha'da kullanılan listeyle denetlenir.
 
@@ -778,7 +938,7 @@ Bu belge karar sitesini değiştirmedi. Düzeltmeleri orkestratör ayrı bir iş
 
 | No | Engel | Önerilen çözüm | Sahibi |
 | --- | --- | --- | --- |
-| E-1 | Press'in sunucu kurma akışı Frappe 16'da çalışmıyor. 23 Kasım 2026 Pazartesi günü üretim imajında ansible-core 2.21.6 yerel bir oyunu çalıştırdı. Gerçek sunucu kurma denenmedi | MVP'de Press sunucu kurmaz. Kiracı sitesini DevOps sorumlusu ilk kurulumda elle açar. Kurma akışı hazırlık sunucusunda ayrıca sınanır | press-tr işi ve DevOps sorumlusu |
+| E-1 | Press'in sunucu kurma akışı Frappe 16'da çalışmıyor. 23 Kasım 2026 Pazartesi günü üretim imajında ansible-core 2.21.6 yerel bir oyunu çalıştırdı. Gerçek sunucu kurma denenmedi | MVP'de Press sunucu kurmaz. DevOps sorumlusu ilk kurulumda `deploy/host/hardening.yml` dosyasını çalıştırır. Kiracı sitesini DevOps sorumlusu ilk kurulumda elle açar. Kurma akışı hazırlık sunucusunda ayrıca sınanır | press-tr işi ve DevOps sorumlusu |
 | E-2 | Press üretim imajı yazıldı ve Colima'da denendi ([Press imajı belgesi](press-imaji.md)). Press yalnız `ATONOTA_PRESS_ENABLED=1` olan ortamda açılır. Anahtar bütün ortamlarda bugün 0'dır. Kalan iş şudur: `remote/backup`, `remote/restore` ve `remote/apply` Press sitesini yedeklemez, geri yüklemez ve Press sitesinde `migrate` çalıştırmaz. `remote/site-probe.py` Press sitesinin ayarlarını denetlemez. Press'in migrate adımı Press'in kendi denetimi için internetten chromedriver indirmeye çalışır. İmaj sunucuda ve amd64'te denenmedi. Telegram yaması (0004) Press'in uyarılarını kapatır. Uyarı yalnız hata kaydına düşer. Örneğin bir sunucu düşerse kimse uyarıyı görmez | press-tr işi betiklere Press sitesini ekler. Ekleme bitmeden `release.py` rc ve prod'da anahtarı reddeder. Sunucudaki `remote/apply` de aynı kuralı yeniden denetler. Press açılmadan önce başka bir uyarı kanalı belirlenir. Kanal belirlenmeden hiçbir ortamda `ATONOTA_PRESS_ENABLED=1` yazılmaz. DevOps sorumlusu Press sitesini alpha'da elle açar. Açılışta üç denemeyi yapar. Press Keycloak'a genel adresle ulaşmalıdır (`keycloak_internal_url` boştur). `press-web` identity-sync'e `press-identity` ağından ulaşmalıdır. Masa Tailscale'den açılmalı ve birkaç ekran çalışmalıdır. `press_tr`, yolun yöntemini adlandırmayan `cmd` alanını reddeder (O-55). Bir ekran bu yüzden bozulursa ekran ve istek bu satıra yazılır. Sonucu bu satıra yazar | press-tr işi ve DevOps sorumlusu. Uyarı kanalının sahibi DevOps sorumlusudur |
 | E-3 | Arka uç tarafı hazır. `/panel` sayfası Vite listesini okur ve `/panel/assets/` dosyalarını yükler. Arayüz henüz bu adrese göre ayarlanmadı | atonota-web işi altı ayar yapar. (1) Yönlendiricinin kök yolu `/panel` olur. (2) Ant Design `ConfigProvider` nonce'u `csp-nonce` öğesinin `.nonce` özelliğinden alır. (3) Küçük dosyalar `data:` adresine çevrilmez. Gerekirse `build.assetsInlineLimit: 0` verilir. (4) Kök öğenin kimliği `root` olur. (5) `public/` klasörü kullanılmaz. Ön vekil `/panel/<ad>` adresini sunmaz. (6) Yerel derleme de `--base=/panel/ --manifest` kullanır. Jenkins bu seçenekleri zaten verir. Ayrıca atonota-web işi tarayıcıda politika ihlali olup olmadığını denetler. Örneğin `setAttribute('style', ...)` ile yazılan stil engellenir | atonota-web işi |
 | E-4 | Çözüldü. Listeler `backend/deploy/settings/` klasöründedir. Dağıtım eksik ayarda durur ("Üretim ayarları" bölümü). Gerçek değerleri sunucuya yazmak kaldı | DevOps sorumlusu sırları sunucuya yazar | DevOps sorumlusu |
@@ -787,7 +947,7 @@ Bu belge karar sitesini değiştirmedi. Düzeltmeleri orkestratör ayrı bir iş
 | E-7 | Proje sahibi 26 Kasım 2026 Perşembe günü karar verdi. Frappe zamanlayıcısı ve düzenli yedek sunucularda açıktır. Geliştirme Mac'inde zamanlanmış iş kurulmaz. Sunucuda kurulum henüz yapılmadı. Çalışma durumu doğrulanmadı | DevOps sorumlusu zamanlayıcıyı sunucuda `COMPOSE_PROFILES=scheduler` ile açar. Düzenli yedeği de sunucuda kurar. Sorumlu, ayrı sunucu işinde sonucu doğrular. Bu görev yalnız kaynak payını hesaplar | DevOps sorumlusu |
 | E-8 | Üretim işçi sayısı ölçülmedi | DevOps sorumlusu rc'de yük ölçer. `ATONOTA_GUNICORN_WORKERS` değerini ölçümle seçer | DevOps sorumlusu |
 | E-9 | Gerçek servislerle uçtan uca test yok | Uçtan uca test beta'da gerçek Keycloak ve kiracıyla koşar | integration-e2e işi |
-| E-10 | Sunucular, Jenkins, Tailscale ve GHCR hesabı yok | Devir notundaki adımlar uygulanır | DevOps sorumlusu |
+| E-10 | Dört Press sunucusu ve `b3d` makinesi var. Jenkins `b3d` makinesinde kurulu, ama Jenkins GitHub'a ve Press'e bağlı değil. MVP test sunucusu doğrulanmadı. Tailscale ve GHCR hesabının durumu bilinmiyor ("Bugünkü durum" bölümü, 2 Aralık 2026) | Devir notundaki adımlar uygulanır. Jenkins işleri hat dosyasını `atonota/corecore` deposundan okur | DevOps sorumlusu |
 | E-11 | GoDaddy'nin `*.app.alpha` gibi çok katlı joker kaydı kabul ettiği doğrulanmadı | Kayıt girilirken denenir. Kabul edilmezse her kiracı için ayrı A kaydı girilir | Alan adı sorumlusu |
 | E-12 | E-posta aktarma sunucusu seçilmedi (G-47) | SMTP sağlayıcısı seçilir. Sırlar `keycloak.env` dosyasına yazılır | DevOps sorumlusu |
 | E-13 | Arayüz ve arka uç ayrı taşınır. Bir ortamda uyumsuz ikili oluşabilir | Bir ortamda önce arka uç taşınır. Arayüz arka ucun sözleşmesini aşmaz | Orkestratör |

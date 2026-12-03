@@ -6,10 +6,16 @@ from werkzeug.wrappers import Request, Response
 CSP_RESTRICTIONS = "object-src 'none'; base-uri 'self'; form-action 'self'"
 BASE_CSP = f"frame-ancestors 'self'; {CSP_RESTRICTIONS}"
 STRICT_CSP = f"default-src 'self'; script-src 'self'; frame-ancestors 'none'; {CSP_RESTRICTIONS}"
+# G-75: sensor, capture and payment features stay off. Only same-origin Web Share stays on.
+PERMISSIONS_POLICY = (
+	"accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), "
+	"magnetometer=(), microphone=(), payment=(), usb=(), web-share=(self)"
+)
 SECURITY_HEADERS = {
 	"X-Content-Type-Options": "nosniff",
 	"Referrer-Policy": "strict-origin-when-cross-origin",
 	"X-Frame-Options": "SAMEORIGIN",
+	"Permissions-Policy": PERMISSIONS_POLICY,
 }
 
 

@@ -432,7 +432,7 @@ class StackServesPress(unittest.TestCase):
         lines = [line.strip() for line in block.splitlines() if line.strip() and not line.strip().startswith("#")]
         self.assertIn("@press_private remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48", lines)
         self.assertNotRegex(block, r"private_ranges|0\.0\.0\.0/0|::/0|\b10\.\d|172\.(1[6-9]|2\d|3[01])\.|192\.168\.")
-        public = re.search(r"(?m)^\s*@press_customer \{\n((?:\s*path .*\n)+)\s*\}", block)
+        public = re.search(r"(?m)^\s*@press_customer \{\n\s*not path /socket\.io /socket\.io/\*\n((?:\s*path .*\n)+)\s*\}", block)
         self.assertIsNotNone(public)
         paths = {word for line in public.group(1).splitlines() for word in line.split()[1:]}
         self.assertEqual(paths, self.PRESS_CUSTOMER_PATHS)

@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import secrets
 import sys
 import tempfile
 import unittest
@@ -57,11 +58,12 @@ class NewTenantSiteLocaleTests(unittest.TestCase):
         (site / "site_config.json").write_text("{}")
 
     def run_in_sites(self, site="test-locale.localhost", time_zone=None):
+        # Each run gets a random throwaway value, so no secret is written in the test.
         environment = {
             "FS_TENANT_SOCKET_PORT": "9000",
             "FS_TENANT_WEB_PORT": "8000",
-            "MARIADB_ROOT_PASSWORD": "not-a-real-password",
-            "ADMIN_PASSWORD": "not-a-real-password",
+            "MARIADB_ROOT_PASSWORD": secrets.token_hex(16),
+            "ADMIN_PASSWORD": secrets.token_hex(16),
         }
         (self.bench / "sites/apps.txt").write_text("frappe\n")
         arguments = [] if time_zone is None else [time_zone]
@@ -121,6 +123,55 @@ class NewTenantSiteLocaleTests(unittest.TestCase):
         self.assertEqual(self.system_settings, {})
         config = self.bench / "sites/test-locale.localhost/site_config.json"
         self.assertTrue(json.loads(config.read_text())["allow_tests"])
+
+    def test_interrupted_setup_resumes_at_the_locale_step(self):
+        self.frappe.connect.side_effect = [ConnectionError("database went away"), None]
+        with self.assertRaises(ConnectionError):
+            self.run_in_sites()
+        self.assertEqual(self.system_settings, {})
+        self.run_in_sites()
+        self.new_site.assert_called_once()
+        self.assertEqual(self.system_settings["language"], "en-GB")
+        self.assertEqual(self.defaults["lang"], "en-GB")
+        self.assertEqual(self.system_settings["time_zone"], self.bootstrap.DEFAULT_TIME_ZONE)
+        self.assertEqual(self.defaults["time_zone"], self.bootstrap.DEFAULT_TIME_ZONE)
+
+    def test_resumed_setup_keeps_the_given_time_zone(self):
+        self.frappe.connect.side_effect = [ConnectionError("database went away"), None]
+        with self.assertRaises(ConnectionError):
+            self.run_in_sites(time_zone="Europe/Berlin")
+        self.run_in_sites(time_zone="Europe/Berlin")
+        self.assertEqual(self.system_settings["time_zone"], "Europe/Berlin")
+
+    def test_resumed_setup_without_a_time_zone_keeps_the_first_choice(self):
+        # dev/bin/start resumes without --time-zone, so the marker must hold the first choice.
+        self.frappe.connect.side_effect = [ConnectionError("database went away"), None]
+        with self.assertRaises(ConnectionError):
+            self.run_in_sites(time_zone="Europe/Berlin")
+        self.run_in_sites()
+        self.assertEqual(self.system_settings["time_zone"], "Europe/Berlin")
+        self.assertEqual(self.defaults["time_zone"], "Europe/Berlin")
+
+    def test_setup_stopped_before_site_files_keeps_the_first_choice(self):
+        # The new-site command can stop before site_config.json exists.
+        self.new_site.side_effect = [ConnectionError("database went away"), self.create_site_files]
+        with self.assertRaises(ConnectionError):
+            self.run_in_sites(time_zone="Europe/Berlin")
+        self.new_site.side_effect = self.create_site_files
+        self.run_in_sites()
+        self.assertEqual(self.new_site.call_count, 2)
+        self.assertEqual(self.system_settings["time_zone"], "Europe/Berlin")
+        self.assertEqual(self.defaults["time_zone"], "Europe/Berlin")
+
+    def test_finished_site_is_not_changed_after_a_resumed_setup(self):
+        self.frappe.connect.side_effect = [ConnectionError("database went away"), None, None]
+        with self.assertRaises(ConnectionError):
+            self.run_in_sites()
+        self.run_in_sites()
+        self.system_settings.clear()
+        self.run_in_sites(time_zone="Europe/Berlin")
+        self.assertEqual(self.system_settings, {})
+        self.assertEqual(self.frappe.connect.call_count, 2)
 
 
 if __name__ == "__main__":
