@@ -13,7 +13,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -40,6 +39,11 @@ SERVICES = ("keycloak-db", "keycloak", "identity-sync")
 # The Press name of the site is a server setting. This name exists only in the tests.
 UPSTREAM = "corecore-alpha.press-root.example"
 RAW_PATH = r"vars_regexp \{http\.request\.orig_uri\.path\} (\S+)"
+
+
+# One runner for every script of these tests: it runs a script with self.environment and the extra
+# variables of the call (test_remote.py).
+RUN = test_remote.RemoteScripts.run_script
 
 
 def service_blocks(path):
@@ -441,12 +445,10 @@ class Jenkins(unittest.TestCase):
             'printf \'%s@sha256:%064d\\n\' "${last%%:*}" 7; fi\n')
         (fake_bin / "docker").chmod(0o755)
         log = folder / "docker.log"
-        environment = {key: text for key, text in os.environ.items() if key != "ATONOTA_TENANTLESS"}
-        finished = subprocess.run(
-            [str(DEPLOY / "bin" / "build-release"), str(folder / "out" / "release.json")],
-            env={**environment, "PATH": f"{fake_bin}:{os.environ['PATH']}", "FAKE_LOG": str(log),
-                 "GIT_COMMIT": "a" * 40, "BUILD_NUMBER": "3", **switch},
-            capture_output=True, text=True)
+        self.environment = {key: text for key, text in os.environ.items() if key != "ATONOTA_TENANTLESS"}
+        self.environment.update({"PATH": f"{fake_bin}:{os.environ['PATH']}", "FAKE_LOG": str(log),
+                                 "GIT_COMMIT": "a" * 40, "BUILD_NUMBER": "3"})
+        finished = RUN(self, DEPLOY / "bin" / "build-release", str(folder / "out" / "release.json"), **switch)
         self.assertEqual(finished.returncode, 0, finished.stderr)
         built = re.findall(r"(?m)^build .*--tag \S+/atonota-([a-z-]+):", log.read_text())
         return built, json.loads((folder / "out" / "release.json").read_text())
@@ -517,11 +519,9 @@ elif name == "curl":
         return json.dumps(list(answers.items()))
 
     def run_script(self, name, **changes):
-        return subprocess.run(
-            [str(DEPLOY / "bin" / name), "alpha", str(self.release)],
-            env={**os.environ, "PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}", "FAKE_LOG": str(self.log),
-                 "FAKE_RELEASE_ID": self.manifest["release_id"], "FAKE_ANSWERS": self.answers(**changes)},
-            capture_output=True, text=True)
+        self.environment = {**os.environ, "PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}",
+                            "FAKE_LOG": str(self.log), "FAKE_RELEASE_ID": self.manifest["release_id"]}
+        return RUN(self, DEPLOY / "bin" / name, "alpha", str(self.release), FAKE_ANSWERS=self.answers(**changes))
 
     def test_deploy_sends_the_tenantless_files(self):
         finished = self.run_script("deploy")
