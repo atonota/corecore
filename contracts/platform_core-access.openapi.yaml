@@ -892,6 +892,8 @@ paths:
                       path: {type: string, description: "Relative link with the private token in the URL fragment."}
         "401":
           $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: Guest request. The caller has no session.
         "404":
           description: The record is unavailable.
           content:
@@ -910,7 +912,7 @@ paths:
     post:
       operationId: openRecordLink
       summary: Open a private record link.
-      description: The recipient needs read permission on the target record. Send the token only in the request body.
+      description: The recipient needs read permission on the target record. Send the token only in the request body. A later record that reuses the name of a deleted target is unavailable.
       security:
         - frappeSession: []
       requestBody:
@@ -939,6 +941,8 @@ paths:
                       name: {type: string, description: "Target record name."}
         "401":
           $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: Guest request. The caller has no session.
         "404":
           description: The record is unavailable.
           content:
@@ -998,6 +1002,8 @@ paths:
                       status: {type: string, const: "revoked"}
         "401":
           $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: Guest request. The caller has no session.
         "404":
           description: The link is unavailable.
           content:
@@ -1048,6 +1054,8 @@ paths:
                       status: {type: string, const: "received"}
         "401":
           $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: Guest request. The caller has no session.
         "429":
           description: The caller exceeded ten requests per minute.
 

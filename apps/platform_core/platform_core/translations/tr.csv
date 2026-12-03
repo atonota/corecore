@@ -1120,6 +1120,8 @@ Target type,Hedef kayıt türü,PLT Record Link
 Document type of the linked record.,Bağlantının gösterdiği kaydın türü.,PLT Record Link
 Target name,Hedef kayıt adı,PLT Record Link
 Name of the linked record.,Bağlantının gösterdiği kaydın adı.,PLT Record Link
+Target created at,Hedef kaydın oluşturulma zamanı,PLT Record Link
+"Creation time of the linked record. A later record with the same name does not match.","Bağlantının gösterdiği kaydın oluşturulma zamanı. Aynı adla sonradan açılan kayıt bu bağlantıyla eşleşmez.",PLT Record Link
 Expires at,Bitiş zamanı,PLT Record Link
 Date and time when the link expires.,Bağlantının süresinin bittiği tarih ve saat.,PLT Record Link
 Revoked at,Kapatılma zamanı,PLT Record Link

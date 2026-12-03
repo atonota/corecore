@@ -11,6 +11,8 @@
 
 Özel bağlantı 7 gün geçerlidir. Bağlantı, alıcının mevcut yetkisini kullanır.
 
+Bağlantı yalnız oluşturulduğu kaydı açar. Kayıt silinebilir ve aynı adla yeni bir kayıt açılabilir. Bağlantı bu yeni kaydı açmaz. Sunucu bu durumda 404 döner.
+
 ## Sunucu yolları
 
 Yollar `/api/method/platform_core.api.access.` ile başlar. Arayüz bu yolları `POST` ile çağırır. Arayüz istek gövdesinde JSON ve oturumun CSRF başlığını gönderir. CSRF başlığı, isteğin sitedeki oturumdan geldiğini doğrulamaya yardım eder.

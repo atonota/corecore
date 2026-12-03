@@ -135,6 +135,7 @@ class TestEntryMatrix(AccessRuleTestCase):
 			token_hash=sha256(token.encode("ascii")).hexdigest(),
 			target_type=DOCTYPE,
 			target_name=self.record,
+			target_created_at=frappe.db.get_value(DOCTYPE, self.record, "creation"),
 			expires_at=now_datetime() + timedelta(days=7),
 		).db_insert()
 		return link_id, token

@@ -7,6 +7,7 @@
   "token_hash",
   "target_type",
   "target_name",
+  "target_created_at",
   "expires_at",
   "revoked_at"
  ],
@@ -32,6 +33,13 @@
    "fieldname": "target_name",
    "fieldtype": "Data",
    "label": "Target name",
+   "reqd": 1
+  },
+  {
+   "description": "Creation time of the linked record. A later record with the same name does not match.",
+   "fieldname": "target_created_at",
+   "fieldtype": "Datetime",
+   "label": "Target created at",
    "reqd": 1
   },
   {
