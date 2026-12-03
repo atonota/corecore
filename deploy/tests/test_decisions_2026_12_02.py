@@ -44,6 +44,8 @@ class Decisions20261202Tests(unittest.TestCase):
         text = ENVIRONMENTS.read_text(encoding="utf-8")
         self.assertNotIn("Henüz hiçbir sunucu kurulmadı.", text)
         self.assertNotIn("| E-10 | Sunucular, Jenkins, Tailscale ve GHCR hesabı yok |", text)
+        # AJA-6441: E-10 must follow the inventory, not the single-server report.
+        self.assertNotIn("| E-10 | Dört sunucu yok. Tek bir MVP test sunucusu var.", text)
 
     def test_hand_installed_press_is_not_an_environment(self):
         section = today_section()
@@ -84,6 +86,27 @@ class Decisions20261202Tests(unittest.TestCase):
         self.assertNotIn("`atonota-rc` sunucusunun", checklist)
         self.assertNotIn("| E-10 | Dört sunucu yok. Tek bir MVP test sunucusu var.", text)
 
+    def test_current_servers_follow_the_inventory(self):
+        # AJA-6435: the inventory shows four Press servers, not one MVP server.
+        section = today_section()
+        self.assertIn("### Fark 2", section)
+        for server in ("`press-app`", "`press-db`", "`press-panel`", "`press-proxy`"):
+            self.assertIn(server, section)
+        self.assertNotIn("Bu sunucu yalnız MVP testleri içindir.", section)
+        self.assertNotIn("Press ve Jenkins bugün aynı sunucudadır. Bu durum", section)
+        self.assertNotIn("Hiçbir ortam bugünkü dört sunucuya kurulmaz.", section)
+        # AJA-6446: the placement is written in this document, not in the issue.
+        self.assertNotIn("AJA-6446 işinde", section)
+        self.assertIn("Bu sunucular tasarımdaki adları almaz.", section)
+        self.assertNotIn("Elle kurulan Press'e gerçek prod sunucusu eklenmez.", section)
+
+    def test_jenkins_machine_is_listed_and_mvp_server_is_unconfirmed(self):
+        # AJA-6435: Jenkins runs on b3d; b3d as the MVP server is not confirmed.
+        section = today_section()
+        self.assertIn("| `b3d` | Jenkins ve MVP testleri (doğrulama bekliyor) |", section)
+        self.assertNotIn("Jenkins hangi makinede çalışıyor | bilinmiyor", section)
+        self.assertRegex(section, r"Yalnız MVP testleri için alınan sunucu.*\| büyük olasılıkla `b3d`, doğrulanmadı")
+
     def test_jenkins_jobs_read_from_this_repository(self):
         section = today_section()
         self.assertIn("`atonota/corecore`", section)
@@ -96,9 +119,26 @@ class Decisions20261202Tests(unittest.TestCase):
 
     def test_section_holds_no_estimate_and_no_address(self):
         section = today_section()
-        self.assertNotRegex(section, r"(?i)story point|\bhafta\b|\bsprint\b")
+        self.assertNotRegex(section, r"(?i)story point|\bhafta|\bsprint\b")
         self.assertNotRegex(section, r"\b\d{1,3}(\.\d{1,3}){3}\b")
+
+    def test_section_holds_no_version_or_exposure_detail(self):
+        # AJA-6441: the repository is public. Versions and listening details stay in the issue record.
+        section = today_section()
+        self.assertNotRegex(section, r"\b\d+\.\d+\.\d+\b")
+        self.assertNotRegex(section, r"(?i)ubuntu|debian|\bLTS\b")
+        self.assertNotIn("dinler", section)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProdBaseName20261202Tests(unittest.TestCase):
+    # AJA-6435 (from AJA-6105): the prod base name hosts the product site.
+    def test_prod_base_name_is_the_product_site(self):
+        text = ENVIRONMENTS.read_text(encoding="utf-8")
+        self.assertNotIn("markanın tanıtım sayfasıdır", text)
+        self.assertIn("ürün ve teknik sitedir", text)
+        self.assertIn("(G-180)", text)
+        self.assertIn("(G-181)", text)
