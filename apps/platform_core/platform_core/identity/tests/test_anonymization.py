@@ -542,6 +542,49 @@ class TestAnonymizeUser(FrappeAPITestCase):
 
 		self.assertEqual(frappe.db.get_value("Version", version.name, "data"), data)
 
+	def test_history_shape_check_tells_malformed_version_data_apart(self):
+		# AJA-6786: one check decides whether Version data has Frappe's shape. It never raises.
+		well_formed = (
+			{},
+			{"comment": "TEST-ONLY"},
+			{"changed": [], "added": [], "removed": [], "row_changed": []},
+			{"changed": [["description", None, 5], ["status", ["odd"], {"odd": 1}]]},
+			{"added": [["tags", {"name": "row", "label": ["odd"]}], ["tags", {"label": "No name"}]]},
+			{"removed": [["tags", {"name": 7}]]},
+			{"row_changed": [["tags", 0, "row", [["label", None, ["odd"]]]], ["tags", "1", 7, []]]},
+		)
+		malformed = (
+			None,
+			[],
+			"TEST-ONLY",
+			*({key: odd} for key in ("changed", "added", "removed", "row_changed") for odd in (1, "x", {}, None)),
+			{"changed": ["x"]},
+			{"changed": [["description", "x"]]},
+			{"changed": [[[], "x", "y"]]},
+			{"changed": [[{}, "x", "y"]]},
+			{"added": ["x"]},
+			{"added": [["tags"]]},
+			{"added": [[[], {}]]},
+			{"added": [["tags", "x"]]},
+			{"added": [["tags", {"name": ["row"]}]]},
+			{"removed": [["tags", ["x"]]]},
+			{"removed": [["tags", {"name": {}}]]},
+			{"row_changed": ["x"]},
+			{"row_changed": [["tags", 0, "row"]]},
+			{"row_changed": [[{}, 0, "row", []]]},
+			{"row_changed": [["tags", 0, ["row"], []]]},
+			{"row_changed": [["tags", 0, "row", 1]]},
+			{"row_changed": [["tags", 0, "row", ["x"]]]},
+			{"row_changed": [["tags", 0, "row", [["label", "x"]]]]},
+			{"row_changed": [["tags", 0, "row", [[[], "x", "y"]]]]},
+		)
+		for history in well_formed:
+			with self.subTest(history=history):
+				self.assertIs(anonymization_scope._well_formed(history), True)
+		for history in malformed:
+			with self.subTest(history=history):
+				self.assertIs(anonymization_scope._well_formed(history), False)
+
 	def test_communication_redacts_only_the_deleted_sender(self):
 		body = "<p>Shared name and personal signature</p>"
 		phone = "+90 000 000 00 01"

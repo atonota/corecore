@@ -2149,6 +2149,207 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			(lower, f"{lower} for Design"),
 		)
 
+	# AJA-6786: Version data that does not have Frappe's shape. "NAME" stands for a name in the test.
+	MALFORMED_HISTORIES = (
+		# 1: a part is not a list.
+		{"changed": 1, "note": "NAME"},
+		{"added": 1, "note": "NAME"},
+		{"removed": "NAME"},
+		{"row_changed": 1, "note": "NAME"},
+		# 2: an item is not a list, or has the wrong length.
+		{"changed": ["NAME"]},
+		{"changed": [["employee_name", "NAME"]]},
+		{"added": ["NAME"]},
+		{"removed": [["employees"]], "note": "NAME"},
+		{"row_changed": [["employees", 0, "NAME"]]},
+		{"row_changed": [["employees", 0, "row", [["employee_name", "NAME"]]]]},
+		# 3: a field name or a table name is not a text.
+		{"changed": [[[], "NAME", "note"]]},
+		{"changed": [[{}, "NAME", "note"]]},
+		{"added": [[[], {"employee_name": "NAME"}]]},
+		{"row_changed": [[{}, 0, "row", [["employee_name", "NAME", "note"]]]]},
+		{"row_changed": [["employees", 0, "row", [[[], "NAME", "note"]]]]},
+		# 4: a row name is a list.
+		{"added": [["employees", {"name": ["row"], "employee_name": "NAME"}]]},
+		{"row_changed": [["employees", 0, ["row"], [["employee_name", "NAME", "note"]]]]},
+		# 5: a child row is not a dictionary.
+		{"added": [["employees", "NAME"]]},
+		{"removed": [["employees", ["NAME"]]]},
+	)
+	# The shape is right, but an old or new value is not a text. Such an entry never stops a deletion.
+	ODD_VALUE_HISTORIES = (
+		{"changed": [["employee_name", ["NAME"], {"note": "NAME"}]]},
+		{"added": [["employees", {"name": "row", "employee_name": ["NAME"]}]]},
+		{"row_changed": [["employees", 0, "row", [["employee_name", ["NAME"], 5]]]]},
+	)
+
+	def named_history(self, shape, name):
+		return json.loads(json.dumps(shape).replace("NAME", name))
+
+	def make_records_of(self, subject, employee, employee_name, suffix):
+		"""A leave application and a payroll entry with one row. Both link to `employee`."""
+		application = frappe.get_doc(
+			doctype="Leave Application", name=f"{subject}-{suffix}-leave", employee=employee.name,
+			employee_name=employee_name,
+		)
+		application.db_insert()
+		payroll = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-{suffix}-payroll", docstatus=1)
+		payroll.db_insert()
+		payroll.append("employees", {"employee": employee.name, "employee_name": employee_name}).db_insert()
+		return application, payroll
+
+	def assert_deletion_asks_for_repair(self, issuer, subject, record, history):
+		"""The deletion stops with the repair message that names the Version record. Nothing stays written."""
+		frappe.db.savepoint("malformed_history")
+		version = self.insert_history(record, history, 1)
+		try:
+			with self.assertRaisesRegex(frappe.ValidationError, f"Repair Version record {version.name} "):
+				self.delete_account(issuer, subject)
+		finally:
+			frappe.db.rollback(save_point="malformed_history")
+
+	def test_account_deletion_skips_every_malformed_history_found_only_by_a_name(self):
+		# AJA-6786 findings 1 and 2: records of another employee name the person only in a note. Their
+		# malformed histories must not stop the deletion, whatever the broken part is. They stay as they are.
+		issuer, subject, user = self.make_account()
+		title = f"Synthetic Noted {subject}"
+		current, other = self.make_moved_pair(subject, user, title)
+		application, payroll = self.make_records_of(subject, other, "Other Person", "other")
+		versions = []
+		for minute, shape in enumerate((*self.MALFORMED_HISTORIES, *self.ODD_VALUE_HISTORIES), start=1):
+			history = self.named_history(shape, title)
+			for record in (other, application, payroll):
+				versions.append((self.insert_history(record, history, minute), history))
+		self.delete_account(issuer, subject)
+		self.assertEqual(frappe.db.get_value("Employee", current.name, "employee_name"), "[REDACTED]")
+		for version, history in versions:
+			version.reload()
+			self.assertEqual(json.loads(version.data), history)
+
+	def test_account_deletion_asks_for_repair_of_a_malformed_history_found_by_the_record_name(self):
+		# AJA-6786: the history of another employee's record holds the person's record name. That is the
+		# person's identifier, so a malformed entry stops the deletion with the repair message.
+		issuer, subject, user = self.make_account()
+		current, other = self.make_moved_pair(subject, user, f"Synthetic Named {subject}")
+		records = self.make_records_of(subject, other, "Other Person", "other")
+		for index, shape in enumerate(self.MALFORMED_HISTORIES):
+			for record in records:
+				with self.subTest(shape=index, doctype=record.doctype):
+					self.assert_deletion_asks_for_repair(
+						issuer, subject, record, self.named_history(shape, current.name)
+					)
+		# An odd value in a well-formed entry does not stop the deletion.
+		for minute, shape in enumerate(self.ODD_VALUE_HISTORIES, start=1):
+			for record in records:
+				self.insert_history(record, self.named_history(shape, current.name), minute)
+		self.delete_account(issuer, subject)
+
+	def test_account_deletion_asks_for_repair_of_a_malformed_history_found_by_the_link(self):
+		# AJA-6786: a record and a child row link to the person now. Their histories are read in full, so
+		# any malformed entry stops the deletion with the repair message, never with a Python error.
+		issuer, subject, user = self.make_account()
+		title = f"Synthetic Linked {subject}"
+		current, _other = self.make_moved_pair(subject, user, title)
+		records = self.make_records_of(subject, current, title, "own")
+		for index, shape in enumerate(self.MALFORMED_HISTORIES):
+			for record in records:
+				with self.subTest(shape=index, doctype=record.doctype):
+					self.assert_deletion_asks_for_repair(issuer, subject, record, self.named_history(shape, "note"))
+		for minute, shape in enumerate(self.ODD_VALUE_HISTORIES, start=1):
+			for record in records:
+				self.insert_history(record, self.named_history(shape, title), minute)
+		self.delete_account(issuer, subject)
+
+	def test_account_deletion_reads_a_malformed_history_of_the_person_record_without_a_python_error(self):
+		# AJA-6786 finding 3: the person's own record. An old or new name that is not a text is no name,
+		# so it is skipped. A malformed entry stops the deletion with the repair message.
+		issuer, subject, user = self.make_account()
+		title = f"Synthetic Own {subject}"
+		current, _other = self.make_moved_pair(subject, user, title)
+		for index, shape in enumerate(self.MALFORMED_HISTORIES):
+			with self.subTest(shape=index):
+				self.assert_deletion_asks_for_repair(issuer, subject, current, self.named_history(shape, title))
+		for minute, shape in enumerate(self.ODD_VALUE_HISTORIES, start=1):
+			self.insert_history(current, self.named_history(shape, title), minute)
+		self.delete_account(issuer, subject)
+		self.assertEqual(frappe.db.get_value("Employee", current.name, "employee_name"), "[REDACTED]")
+
+	def test_account_deletion_keeps_a_composed_copy_that_belongs_to_the_next_employee(self):
+		# AJA-6786 finding 4: the person is called "<next employee's name> for Design". A record moved to
+		# the next employee. Its title for the activity "Design" is then the person's whole name, and it is
+		# the next employee's valid title. It stays, in the record, in a child row and in the histories of
+		# the next employee's time. The person's side of the move and a plain copied name are still cleaned.
+		for show_title in (0, 1):
+			with self.subTest(show_title=show_title):
+				issuer, subject, user = self.make_account()
+				short = f"Synthetic Alpha {subject}"
+				title, draft = f"{short} for Design", f"{short} for Draft"
+				current, other = self.make_moved_pair(subject, user, title, other_title=short)
+				move = ["employee", title, short] if show_title else ["employee", current.name, other.name]
+				kept_move = ["employee", "[REDACTED]", short] if show_title else move
+				cost = self.make_activity_cost(f"{subject}-cost", other, short, title)
+				# The next employee's title for the activity "Design for Review".
+				longer = self.make_activity_cost(f"{subject}-longer", other, short, f"{title} for Review")
+				stale = frappe.get_doc(
+					doctype="Leave Application", name=f"{subject}-stale", employee=other.name, employee_name=title
+				)
+				stale.db_insert()
+				payroll = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
+				payroll.db_insert()
+				row = payroll.append("employees", {"employee": other.name, "employee_name": title})
+				row.db_insert()
+				gone = f"{subject}-gone"
+				shown = {"employee": other.name, "employee_name": title}
+				cases = (
+					(
+						cost,
+						[move, ["title", f"{title} for Draft", title]],
+						[kept_move, ["title", "[REDACTED]", title]],
+					),
+					(cost, [["title", title, draft]], None),
+					(cost, [["title", draft, title]], None),
+					(payroll, {"added": [["employees", {"name": row.name, **shown, "idx": 1}]]}, None),
+					(payroll, {"row_changed": [["employees", 0, row.name, [["employee_name", title, draft]]]]}, None),
+					(payroll, {"row_changed": [["employees", 1, gone, [["employee_name", draft, title]]]]}, None),
+					(payroll, {"removed": [["employees", {"name": gone, **shown, "idx": 2}]]}, None),
+				)
+				versions = [
+					(
+						self.insert_history(record, history, minute),
+						expected or history,
+					)
+					for minute, (record, history, expected) in enumerate(cases, start=1)
+				]
+				with (
+					patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title),
+					self.with_composed_name_copy("Payroll Employee Detail", "employee_name", " for "),
+				):
+					self.delete_account(issuer, subject)
+				self.assertEqual(frappe.db.get_value("Employee", current.name, "employee_name"), "[REDACTED]")
+				for record, expected in ((cost, title), (longer, f"{title} for Review")):
+					with self.subTest(show_title=show_title, cell=f"record, {expected}"):
+						self.assertEqual(
+							frappe.db.get_value("Activity Cost", record.name, ["employee", "employee_name", "title"]),
+							(other.name, short, expected),
+						)
+				with self.subTest(show_title=show_title, cell="child row"):
+					self.assertEqual(
+						frappe.db.get_value("Payroll Employee Detail", row.name, ["employee", "employee_name"]),
+						(other.name, title),
+					)
+				with self.subTest(show_title=show_title, cell="plain copied name"):
+					self.assertEqual(
+						frappe.db.get_value("Leave Application", stale.name, ["employee", "employee_name"]),
+						(other.name, "[REDACTED]"),
+					)
+				for index, (version, expected) in enumerate(versions):
+					with self.subTest(show_title=show_title, cell=f"history {index}"):
+						version.reload()
+						history = json.loads(version.data)
+						self.assertEqual(
+							history if isinstance(expected, dict) else history["changed"], expected
+						)
+
 	def with_extra_name_copy(self, spec):
 		get_hooks = frappe.get_hooks
 
