@@ -8,6 +8,7 @@
 # Tracked public settings that use the .env extension. They hold no secrets.
 !/brand.env
 !/deploy/environments/?*.env
+!/deploy/parity/release.env
 !/dev/security/tool-versions.env
 
 # sops-encrypted server environment files (.sops.yaml). They are meant to be tracked.

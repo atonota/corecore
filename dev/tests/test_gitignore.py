@@ -54,6 +54,7 @@ class GitignoreTest(unittest.TestCase):
             ".env.example",
             "dev/.env.example",
             "deploy/settings/press.production.env.example",
+            "deploy/parity/release.env",
             # sops-encrypted files are tracked on purpose (.sops.yaml).
             "deploy/secrets/example.sops.env",
             "deploy/secrets/prod.sops.env",
