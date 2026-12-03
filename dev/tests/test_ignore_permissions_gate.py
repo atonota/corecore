@@ -675,6 +675,18 @@ class DetectorTest(unittest.TestCase):
         )
         self.assertEqual(scan_source(source), [(3, "missing-finally")])
 
+    def test_flag_enabled_in_a_multiple_assignment_is_caught(self):
+        for source in (
+            "doc.flags.ignore_permissions, doc.status = True, 'Open'\n",
+            "[doc.status, doc.flags.ignore_permissions] = ['Open', True]\n",
+            "(doc.status, (doc.flags.ignore_permissions, count)) = ('Open', (1, 0))\n",
+            "other = doc.flags.ignore_permissions, doc.status = True, 'Open'\n",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(scan_source(source), [(1, "missing-finally"), (1, "missing-reason")])
+        # The value paired with the flag decides. A truthy value for another name does not enable the flag.
+        self.assertEqual(scan_source("doc.flags.ignore_permissions, doc.status = False, 'Open'\n"), [])
+
     def test_flag_assignment_without_reason_is_caught(self):
         source = (
             "previous = doc.flags.ignore_permissions\n"
