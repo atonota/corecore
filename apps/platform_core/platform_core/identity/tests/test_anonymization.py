@@ -563,7 +563,9 @@ class TestAnonymizeUser(FrappeAPITestCase):
 				search = anonymization_scope._histories_mentioning(("ToDo",), name, strict=True)
 				try:
 					if data in whole:
-						with self.assertRaisesRegex(frappe.ValidationError, f"Repair Version record {version.name}"):
+						with self.assertRaisesRegex(
+							frappe.ValidationError, f"Repair Version record {version.name}"
+						):
 							list(search)
 					else:
 						self.assertEqual([row.name for row, _history in search], [])

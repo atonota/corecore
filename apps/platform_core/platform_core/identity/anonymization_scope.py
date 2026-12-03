@@ -759,7 +759,7 @@ def _histories_mentioning(
 
 	The search reads the plain name and its two JSON forms: escaped to ASCII, and UTF-8 as Frappe stores
 	it. A malformed entry stops the deletion only when `strict` is set, that is when `name` is a record
-	name. A title can also stand in a note of an unrelated record, so a malformed entry found by a title
+	name, and the entry holds the whole name (`_holds_whole_name`). A title can also stand in a note of an unrelated record, so a malformed entry found by a title
 	is skipped (AJA-6071). A record found by its link is read again in full, and there any malformed
 	entry stops the deletion. `_well_formed` tells what malformed is, so the entries that leave here need
 	no further shape check.
@@ -782,10 +782,33 @@ def _histories_mentioning(
 			except ValueError:
 				history = None
 			if not _well_formed(history):
-				if not strict:
+				# The search also finds a longer name, such as EMP-100 for EMP-10 (AJA-6948). Only an
+				# entry that holds the whole name stops the deletion.
+				if not strict or not _holds_whole_name(row.data, history, name):
 					continue
 				_stop_for_repair(row.name)
 			yield row, history
+
+
+def _holds_whole_name(data: str, history, name: str) -> bool:
+	"""Tells whether malformed Version data holds `name` as a whole value, not inside a longer text.
+
+	Parsed data holds it as a text or a key anywhere. Data that is no JSON holds it in quotes, in either
+	JSON form, so an entry cut off after the name still counts.
+	"""
+	if history is not None or data.strip() == "null":
+		pending = [history]
+		while pending:
+			part = pending.pop()
+			if part == name:
+				return True
+			if isinstance(part, dict):
+				pending.extend(part)
+				pending.extend(part.values())
+			elif isinstance(part, list):
+				pending.extend(part)
+		return False
+	return any(form in data for form in {json.dumps(name), json.dumps(name, ensure_ascii=False)})
 
 
 def _stop_for_repair(version: str) -> None:
