@@ -16,6 +16,13 @@
 #   6. move the links: backend-previous <- old current, backend-current <- new, drop backend-pending
 # A failure stops the script. The "phase" file of the release tells rollback how far it got.
 #
+# Tenantless mode (ATONOTA_TENANTLESS=1 in the environment file, AJA-6699): the Frappe site runs on
+# Press. The release has only keycloak-db, keycloak and identity-sync (stack.tenantless.yaml). The
+# steps are the same, without the site parts: no site settings check, no maintenance mode, no
+# "bench migrate". The edge sends the tenant name to the site on Press
+# (site.tenantless.caddy.template). The Press name of the site comes from
+# /etc/atonota/<env>/site-upstream.env and is checked in step 0.
+#
 # The same release again: while it is pending in phase preparing or pulling, the old release
 # still runs untouched and the release starts again. From phase stopping on, the old release is
 # stopped and a backup may exist: the script refuses and a person decides (rollback,
@@ -60,7 +67,8 @@ if [[ "$kind" == backend && "$resume" == 0 ]]; then
         press=1
     fi
     python3 -I "$here/settings.py" check-files "$env" "$incoming" --etc "$ATONOTA_ETC" \
-        --press "$press" --offsite "$ATONOTA_REQUIRE_OFFSITE_BACKUP" ||
+        --press "$press" --offsite "$ATONOTA_REQUIRE_OFFSITE_BACKUP" \
+        --tenantless "${ATONOTA_TENANTLESS:-0}" --sites "$ATONOTA_TENANT_SITES" ||
         fail "settings of $env are incomplete; $settings_help"
 fi
 
@@ -133,6 +141,15 @@ if [[ "$resume" == 0 ]]; then
         say "backend release $id is already current in $env"
         exit 0
     fi
+    # Both modes share one compose project. "--remove-orphans" would remove the containers of the
+    # other mode with their site, so a change of mode is left to a person.
+    if [[ -L "$current" ]]; then
+        if tenantless "$current"; then running_mode=1; else running_mode=0; fi
+        [[ "$running_mode" == "${ATONOTA_TENANTLESS:-0}" ]] ||
+            fail "$env runs $([[ "$running_mode" == 1 ]] && printf tenantless || printf 'the full stack') and" \
+                "release $id is $([[ "${ATONOTA_TENANTLESS:-0}" == 1 ]] && printf tenantless || printf 'a full stack');" \
+                "a person decides (docs/dagitim/ortamlar.md)"
+    fi
     if [[ ! -L "$current" && "${ATONOTA_FIRST_INSTALL:-0}" != 1 ]]; then
         fail "$env has no running release. Follow the first install steps, then set ATONOTA_FIRST_INSTALL=1"
     fi
@@ -142,7 +159,8 @@ if [[ "$resume" == 0 ]]; then
     install -d -m 0750 "$folder"
     switch_link "releases/$id" "$pending"
     phase "$folder" preparing
-    cp "$incoming"/{release.json,stack.yaml,edge.yaml,Caddyfile,site.caddy.template} "$folder/"
+    cp "$incoming"/{release.json,stack.yaml,stack.tenantless.yaml,edge.yaml,Caddyfile} "$folder/"
+    cp "$incoming"/{site.caddy.template,site.tenantless.caddy.template} "$folder/"
     cp "$incoming/$env.env" "$folder/host.env"
     install -d -m 0750 "$folder/bin"
     cp "$here"/{common.sh,apply,backup,restore,status,rollback,settings.py,site-probe.py} "$folder/bin/"
@@ -173,20 +191,31 @@ PY
     # Site settings: the new image reads each site_config.json and prints key names only. The
     # running release is still untouched here. The image entrypoint is skipped: it prints to
     # stdout and relinks sites/assets on the volume that the running release uses.
-    say "check the site settings of $id"
-    fixed="$(python3 -I "$here/settings.py" site-fixed "$incoming" --env "$env")"
-    stack "$folder" run --rm --no-deps -T --entrypoint /home/frappe/frappe-bench/env/bin/python tenant-web \
-        -I - site-settings-probe "$fixed" "${sites[@]}" <"$here/site-probe.py" >"$folder/site-settings.json"
-    python3 -I "$here/settings.py" check-sites "$incoming" "$folder/site-settings.json" --env "$env" \
-        --first-install "$([[ ! -L "$current" && "${ATONOTA_FIRST_INSTALL:-0}" == 1 ]] && printf 1 || printf 0)" \
-        "${sites[@]}" || fail "site settings of $env are incomplete; the running release still runs; $settings_help"
+    # A tenantless release has no tenant image and no site on this server; Press holds the site.
+    if ! tenantless "$folder"; then
+        say "check the site settings of $id"
+        fixed="$(python3 -I "$here/settings.py" site-fixed "$incoming" --env "$env")"
+        stack "$folder" run --rm --no-deps -T --entrypoint /home/frappe/frappe-bench/env/bin/python tenant-web \
+            -I - site-settings-probe "$fixed" "${sites[@]}" <"$here/site-probe.py" >"$folder/site-settings.json"
+        python3 -I "$here/settings.py" check-sites "$incoming" "$folder/site-settings.json" --env "$env" \
+            --first-install "$([[ ! -L "$current" && "${ATONOTA_FIRST_INSTALL:-0}" == 1 ]] && printf 1 || printf 0)" \
+            "${sites[@]}" || fail "site settings of $env are incomplete; the running release still runs; $settings_help"
+    fi
 
     # Check what the backup needs before anything stops (remote/backup checks it again).
     if [[ -L "$current" && "$ATONOTA_REQUIRE_OFFSITE_BACKUP" == 1 && ! -r "$ATONOTA_ETC/$env/offsite.env" ]]; then
         fail "$env needs an offsite backup, but $ATONOTA_ETC/$env/offsite.env is missing"
     fi
 
-    if [[ -L "$current" ]]; then
+    if [[ -L "$current" ]] && tenantless "$folder"; then
+        # Stop every writer first, then back up: a write after the backup would be lost on restore.
+        phase "$folder" stopping
+        stack "$current" stop identity-sync keycloak
+        say "back up $env before $id"
+        phase "$folder" backing-up
+        backup_dir="$("$folder/bin/backup" "$env" "$current")"
+        printf '%s\n' "$backup_dir" >"$folder/backup-before"
+    elif [[ -L "$current" ]]; then
         # Stop every writer first, then back up: a write after the backup would be lost on restore.
         phase "$folder" stopping
         say "maintenance mode on"
@@ -204,8 +233,15 @@ fi
 if [[ "$resume" == 0 || "$reached" == migrating ]]; then
     phase "$folder" migrating
     say "start databases and Keycloak of $id"
-    stack "$folder" up --detach --wait --wait-timeout 600 tenant-db tenant-redis-cache tenant-redis-queue keycloak-db keycloak
-    for site in "${sites[@]}"; do
+    migrate_sites=("${sites[@]}")
+    if tenantless "$folder"; then
+        # Keycloak migrates its own database at start. Press migrates the site.
+        migrate_sites=()
+        stack "$folder" up --detach --wait --wait-timeout 600 keycloak-db keycloak
+    else
+        stack "$folder" up --detach --wait --wait-timeout 600 tenant-db tenant-redis-cache tenant-redis-queue keycloak-db keycloak
+    fi
+    for site in ${migrate_sites[@]+"${migrate_sites[@]}"}; do
         stack "$folder" run --rm --no-deps tenant-web bench --site "$site" list-apps >/dev/null ||
             fail "site $site does not exist; create it with the first install steps"
         say "migrate $site"
@@ -218,16 +254,27 @@ fi
 say "start every service of $id"
 phase "$folder" starting
 stack "$folder" up --detach --wait --wait-timeout 600 --remove-orphans
-stack "$folder" exec -T tenant-web bench --site all set-maintenance-mode off
+template=site.caddy.template
+upstream=""
+if tenantless "$folder"; then
+    template=site.tenantless.caddy.template
+    # Step 0 checked the name already; a resume reads it again. Only a plain host name passes.
+    upstream="$(python3 -I "$here/settings.py" site-upstream "$env" --etc "$ATONOTA_ETC" \
+        --sites "$ATONOTA_TENANT_SITES")" || fail "the Press name of the site is not set; $settings_help"
+else
+    stack "$folder" exec -T tenant-web bench --site all set-maintenance-mode off
+fi
 
 # Edge proxy: one Caddy file per environment, then a reload without downtime.
 edge_root="$ATONOTA_ROOT/edge"
 install -d -m 0755 "$edge_root/sites"
 cp "$folder"/{edge.yaml,Caddyfile} "$edge_root/"
 sed -e "s/__ENV__/$env/g" -e "s/__BASE_HOST__/$ATONOTA_BASE_HOST/g" \
-    -e "s/__ID_HOST__/$ATONOTA_ID_HOST/g" -e "s/__PRESS_HOST__/$ATONOTA_PRESS_HOST/g" \
+    -e "s/__ID_HOST__/$ATONOTA_ID_HOST/g" -e "s/__ID_API_HOST__/$ATONOTA_ID_API_HOST/g" \
+    -e "s/__PRESS_HOST__/$ATONOTA_PRESS_HOST/g" \
     -e "s/__FIRST_SITE__/$first_site/g" -e "s/__TENANT_SITES__/${ATONOTA_TENANT_SITES// /, }/g" \
-    "$folder/site.caddy.template" >"$edge_root/sites/$env.caddy.next"
+    -e "s/__SITE_UPSTREAM__/$upstream/g" \
+    "$folder/$template" >"$edge_root/sites/$env.caddy.next"
 mv -T "$edge_root/sites/$env.caddy.next" "$edge_root/sites/$env.caddy"
 # The edge joins the network of every environment that has a site file on this server.
 {

@@ -19,6 +19,140 @@ DOCTYPE = APP / "press_identity/doctype/ptr_recovery_review/ptr_recovery_review.
 FIXTURES = APP / "fixtures"
 SETUP_STEP = "press_tr.press_identity.recovery.ensure_reviewer_role"
 REVIEWER = "Recovery Reviewer"
+# AJA-4336: fixtures of these DocTypes can open a role or give a permission.
+ROLE_OPENING_DOCTYPES = frozenset(
+	{
+		"Role",
+		"Has Role",
+		"Role Profile",
+		"Custom Role",
+		"DocPerm",
+		"Custom DocPerm",
+		"User Permission",
+		"User",
+	}
+)
+
+
+UNREADABLE = "<unreadable>"
+
+
+def _fixture_names(entries):
+	"""Return the DocType names of fixture entries. A name or a "dt" or "doctype" key is read."""
+	names = set()
+	for entry in entries:
+		name = entry if isinstance(entry, str) else None
+		if isinstance(entry, dict):
+			name = entry.get("dt") or entry.get("doctype")
+		names.add(name if isinstance(name, str) else UNREADABLE)
+	return names
+
+
+def _literal(node):
+	try:
+		return ast.literal_eval(node)
+	except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+		return UNREADABLE
+
+
+def _is_fixtures(node):
+	return isinstance(node, ast.Name) and node.id == "fixtures"
+
+
+def _defines_fixtures(node):
+	"""Tell whether a def, a class or an except clause puts another object under the name `fixtures`."""
+	definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler)
+	return isinstance(node, definitions) and node.name == "fixtures"
+
+
+def _only_fixture_list(hooks_source):
+	"""Return the `fixtures` list of a hooks.py source, or None when it cannot be trusted.
+
+	The list is trusted only when `fixtures` is named once in the whole file,
+	in a plain top level assignment of a literal list. Any later change returns None.
+	"""
+	tree = ast.parse(hooks_source)
+	uses = [node for node in ast.walk(tree) if _is_fixtures(node) or _defines_fixtures(node)]
+	assignments = [
+		node
+		for node in tree.body
+		if isinstance(node, ast.Assign) and len(node.targets) == 1 and _is_fixtures(node.targets[0])
+	]
+	if len(uses) != 1 or len(assignments) != 1:
+		return None
+	fixture_list = _literal(assignments[0].value)
+	return fixture_list if isinstance(fixture_list, list) else None
+
+
+def _role_opening_fixtures(hooks_source):
+	"""Return the fixture DocTypes in a hooks.py source that can open a role or give a permission.
+
+	Every place that sets or changes `fixtures` is read: assignments (also inside if or try blocks),
+	annotated and augmented assignments, and append, extend and insert calls.
+	An assignment that also binds another name to the list is not read.
+	A text that stands alone on its line, such as a docstring, is not a use.
+	Any use that cannot be read as a literal is reported as "<unreadable>".
+	"""
+	entries = []
+	read = set()  # ids of the `fixtures` names that were read as a literal
+
+	def add_list(fixture_list):
+		entries.extend(fixture_list if isinstance(fixture_list, (list, tuple)) else [UNREADABLE])
+
+	tree = ast.parse(hooks_source)
+	for node in ast.walk(tree):
+		if isinstance(node, ast.Assign) and any(_is_fixtures(target) for target in node.targets):
+			# AJA-4647: `fixtures = shared = []` puts a second name on the list. That name can
+			# add a role later, so the assignment is left unread and reported below.
+			if len(node.targets) == 1:
+				read.add(id(node.targets[0]))
+				add_list(_literal(node.value))
+		elif isinstance(node, (ast.AnnAssign, ast.AugAssign)) and _is_fixtures(node.target):
+			if isinstance(node, ast.AugAssign) and not isinstance(node.op, ast.Add):
+				continue
+			read.add(id(node.target))
+			if node.value is not None:
+				add_list(_literal(node.value))
+		elif (
+			isinstance(node, ast.Call)
+			and isinstance(node.func, ast.Attribute)
+			and _is_fixtures(node.func.value)
+		):
+			arguments = {"append": 1, "extend": 1, "insert": 2}.get(node.func.attr)
+			if arguments is None or len(node.args) != arguments or node.keywords:
+				continue
+			fixture_entry = _literal(node.args[-1])
+			read.add(id(node.func.value))
+			if node.func.attr in {"append", "insert"}:
+				entries.append(fixture_entry)
+			else:
+				add_list(fixture_entry)
+	# AJA-4647: a text that stands alone on its line (a docstring) sets nothing, so it is not a use.
+	alone = {
+		id(node.value)
+		for node in ast.walk(tree)
+		if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+	}
+	for node in ast.walk(tree):
+		# Any other use (tuple targets, subscripts, reads, imports) cannot be checked.
+		# AJA-4647: a star import, a `.fixtures` attribute or any text holding "fixtures"
+		# (globals(), vars(), setattr() or exec()) can also set fixtures, so it cannot be checked.
+		# A call that passes a value named `fixtures` (globals().update(fixtures=...)) is the same.
+		if (
+			(_is_fixtures(node) and id(node) not in read)
+			or _defines_fixtures(node)
+			or (isinstance(node, ast.alias) and (node.asname or node.name) in {"fixtures", "*"})
+			or (isinstance(node, ast.Attribute) and node.attr == "fixtures")
+			or (isinstance(node, ast.keyword) and node.arg == "fixtures")
+			or (
+				isinstance(node, ast.Constant)
+				and isinstance(node.value, str)
+				and "fixtures" in node.value
+				and id(node) not in alone
+			)
+		):
+			entries.append(UNREADABLE)
+	return [name for name in _fixture_names(entries) if name == UNREADABLE or name in ROLE_OPENING_DOCTYPES]
 
 
 def _framework(
@@ -492,7 +626,169 @@ class ReviewerRoleSetupTest(unittest.TestCase):
 			for path in FIXTURES.glob("*.json"):
 				records = json.loads(path.read_text(encoding="utf-8"))
 				self.assertNotIn(REVIEWER, {record.get("name") for record in records}, path.name)
-		self.assertNotIn("fixtures", self._hooks())
+		self.assertEqual([], _role_opening_fixtures((APP / "hooks.py").read_text(encoding="utf-8")))
+
+	def test_fixture_check_catches_role_and_permission_fixtures(self):
+		# AJA-4336: a fixture of any role or permission DocType must still fail the check above.
+		for doctype in ("Role", "Custom DocPerm", "Has Role", "DocPerm", "Role Profile", "User Permission"):
+			for entry in (repr(doctype), f"{{'dt': {doctype!r}}}", f"{{'doctype': {doctype!r}}}"):
+				with self.subTest(entry=entry):
+					source = f"fixtures = [{{'dt': 'Site Config Key'}}, {entry}]\n"
+					self.assertEqual([doctype], _role_opening_fixtures(source))
+
+	def test_fixture_check_allows_site_config_key(self):
+		# AJA-1673 ships Site Config Key records. They describe config keys and open no role.
+		source = "fixtures = [{'dt': 'Site Config Key', 'filters': [['key', 'in', ['plan_limit']]]}]\n"
+		self.assertEqual([], _role_opening_fixtures(source))
+		self.assertEqual([], _role_opening_fixtures("app_name = 'press_tr'\n"))
+
+	def test_fixture_check_catches_roles_added_later(self):
+		# AJA-4634: a role fixture added after the first assignment must still fail the check.
+		cases = {
+			"second assignment": "fixtures = [{'dt': 'Site Config Key'}]\nfixtures = [{'dt': 'Role'}]\n",
+			"augmented assignment": "fixtures = []\nfixtures += [{'dt': 'Role'}]\n",
+			"append": "fixtures = []\nfixtures.append('Role')\n",
+			"extend": "fixtures = []\nfixtures.extend(['Has Role'])\n",
+			"insert": "fixtures = []\nfixtures.insert(0, {'doctype': 'Custom DocPerm'})\n",
+			"inside if": "fixtures = []\nif True:\n\tfixtures = ['Role']\n",
+			"annotated assignment": "fixtures: list = ['Role']\n",
+		}
+		for name, source in cases.items():
+			with self.subTest(case=name):
+				self.assertTrue(_role_opening_fixtures(source), name)
+
+	def test_fixture_check_refuses_every_use_it_cannot_read(self):
+		cases = (
+			"fixtures = []\nfixtures.append(make())\n",
+			"fixtures = []\nfixtures += more()\n",
+			"fixtures = []\nfixtures.sort()\n",
+			"fixtures = []\nfixtures[0] = 'Role'\n",
+			"fixtures = []\nfixtures = fixtures + extra\n",
+			"from elsewhere import fixtures\n",
+			"fixtures, other = [], []\n",
+		)
+		for source in cases:
+			with self.subTest(source=source):
+				self.assertIn("<unreadable>", _role_opening_fixtures(source))
+
+	def test_fixture_check_refuses_dynamic_and_star_imports(self):
+		# AJA-4647: these uses set fixtures without naming it, so the check cannot read them.
+		cases = (
+			"globals()['fixtures'] = ['Role']\n",
+			"from baska_dosya import *\n",
+			"vars()['fixtures'] = ['Role']\n",
+			"exec(\"fixtures = ['Role']\")\n",
+			"import sys\nsetattr(sys.modules[__name__], 'fixtures', ['Role'])\n",
+			"import sys\nsys.modules[__name__].fixtures = ['Role']\n",
+		)
+		for source in cases:
+			with self.subTest(source=source):
+				self.assertIn("<unreadable>", _role_opening_fixtures(source))
+
+	def test_fixture_check_fails_on_real_hooks_with_dynamic_additions(self):
+		# AJA-4647: the real hooks.py with an unreadable addition at the end must fail the check.
+		hooks_source = (APP / "hooks.py").read_text(encoding="utf-8")
+		for addition in ("globals()['fixtures'] = ['Role']\n", "from press_tr.baska_dosya import *\n"):
+			with self.subTest(addition=addition):
+				self.assertIn("<unreadable>", _role_opening_fixtures(hooks_source + "\n" + addition))
+
+	def test_fixture_check_keeps_harmless_additions(self):
+		source = "fixtures = []\nfixtures.append('Country')\nfixtures += [{'doctype': 'Country'}]\n"
+		self.assertEqual([], _role_opening_fixtures(source))
+
+	def test_fixture_check_refuses_a_list_shared_with_another_name(self):
+		# AJA-4647: a second name on the same list can add a role that the check never sees.
+		for source in (
+			"fixtures = shared = []\nshared.append('Role')\n",
+			"shared = fixtures = []\nshared.append('Role')\n",
+			"fixtures = shared = [{'dt': 'Site Config Key'}]\n",
+		):
+			with self.subTest(source=source):
+				self.assertIn("<unreadable>", _role_opening_fixtures(source))
+
+	def test_fixture_check_reads_one_entry_from_insert(self):
+		# AJA-4647: insert adds one entry, as append does. A harmless entry must not fail the check.
+		self.assertEqual([], _role_opening_fixtures("fixtures = []\nfixtures.insert(0, 'Country')\n"))
+		self.assertEqual(
+			[], _role_opening_fixtures("fixtures = []\nfixtures.insert(0, {'doctype': 'Country'})\n")
+		)
+		self.assertEqual(["Role"], _role_opening_fixtures("fixtures = []\nfixtures.insert(0, 'Role')\n"))
+		self.assertEqual(
+			["<unreadable>"], _role_opening_fixtures("fixtures = []\nfixtures.insert(0, make())\n")
+		)
+
+	def test_fixture_check_allows_a_text_that_stands_alone(self):
+		# AJA-4647: a docstring is a text on its own line. It sets nothing, so it is not refused.
+		hooks_source = (APP / "hooks.py").read_text(encoding="utf-8")
+		for source in (
+			'"""App fixtures."""\n' + hooks_source,
+			hooks_source + '\n"""App fixtures."""\n',
+			'"""App fixtures."""\nfixtures = [{"dt": "Site Config Key"}]\n',
+			"def helper():\n\t'''Explain fixtures.'''\n",
+		):
+			with self.subTest(source=source[-60:]):
+				self.assertEqual([], _role_opening_fixtures(source))
+		with_role = '"""App fixtures."""\nfixtures = ["Role"]\n'
+		self.assertEqual(["Role"], _role_opening_fixtures(with_role))
+		with_globals = '"""App fixtures."""\nglobals()["fixtures"] = ["Role"]\n'
+		self.assertEqual(["<unreadable>"], _role_opening_fixtures(with_globals))
+
+	def test_fixture_check_refuses_a_call_that_names_fixtures(self):
+		# AJA-4647: `globals().update(fixtures=[...])` sets fixtures through a named value.
+		hooks_source = (APP / "hooks.py").read_text(encoding="utf-8")
+		for source in (
+			"globals().update(fixtures=['Role'])\n",
+			"vars().update(fixtures=['Role'])\n",
+			"globals().update(dict(fixtures=['Role']))\n",
+			hooks_source + "\nglobals().update(fixtures=['Role'])\n",
+		):
+			with self.subTest(source=source[-60:]):
+				self.assertIn("<unreadable>", _role_opening_fixtures(source))
+
+	def test_fixture_checks_refuse_a_definition_named_fixtures(self):
+		# AJA-4647: `def fixtures(): pass` puts a function in place of the list without an assignment.
+		hooks_source = (APP / "hooks.py").read_text(encoding="utf-8")
+		for addition in (
+			"def fixtures():\n\tpass\n",
+			"async def fixtures():\n\tpass\n",
+			"class fixtures:\n\tpass\n",
+			"try:\n\tpass\nexcept Exception as fixtures:\n\tpass\n",
+		):
+			with self.subTest(addition=addition):
+				changed = hooks_source + "\n" + addition
+				self.assertIn("<unreadable>", _role_opening_fixtures(changed))
+				self.assertIsNone(_only_fixture_list(changed))
+
+	def test_fixture_check_refuses_fixtures_it_cannot_read(self):
+		# A computed list cannot be checked, so the check treats it as a role fixture.
+		self.assertEqual(["<unreadable>"], _role_opening_fixtures("fixtures = build_fixtures()\n"))
+		self.assertEqual(["<unreadable>"], _role_opening_fixtures("fixtures = [{'filters': []}]\n"))
+
+	def test_site_config_key_fixture_is_kept(self):
+		fixtures = _only_fixture_list((APP / "hooks.py").read_text(encoding="utf-8"))
+		self.assertIsNotNone(fixtures, "hooks.py must set fixtures once, as a plain list")
+		self.assertIn("Site Config Key", _fixture_names(fixtures))
+
+	def test_site_config_key_check_refuses_a_later_change(self):
+		# AJA-4647: a later change can drop the fixture, so the list is read only when it is set once.
+		hooks_source = (APP / "hooks.py").read_text(encoding="utf-8")
+		for addition in (
+			"if True:\n\tfixtures = []\n",
+			"fixtures = []\n",
+			"fixtures.clear()\n",
+			"fixtures.pop()\n",
+			"del fixtures\n",
+		):
+			with self.subTest(addition=addition):
+				self.assertIsNone(_only_fixture_list(hooks_source + "\n" + addition))
+		self.assertIsNone(_only_fixture_list("if True:\n\tfixtures = [{'dt': 'Site Config Key'}]\n"))
+		self.assertIsNone(_only_fixture_list("fixtures = build_fixtures()\n"))
+		self.assertEqual(["Country"], _only_fixture_list("fixtures = ['Country']\n"))
+
+	def test_fixture_names_read_plain_and_doctype_entries(self):
+		# AJA-4634: a harmless fixture in any accepted form must not break this check.
+		fixtures = ["Country", {"doctype": "Language"}, {"dt": "Site Config Key"}]
+		self.assertEqual({"Country", "Language", "Site Config Key"}, _fixture_names(fixtures))
 
 	def test_setup_step_runs_after_install_and_migrate(self):
 		hooks = self._hooks()

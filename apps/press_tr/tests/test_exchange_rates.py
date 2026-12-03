@@ -280,6 +280,70 @@ class RateCheckTest(RateCase):
 		self.assertEqual(len(self.deviation_mails()), 1)
 		self.assertEqual(len(self.mails), 1)
 
+	def test_deviation_mail_says_that_the_ecb_rate_was_recorded(self):
+		self.store("TCMB", MONDAY, "41.1000")
+		self.serve(tcmb=tcmb_rate("50.0000"), ecb=sample("ecb-daily.xml"))
+		self.assertEqual(self.rates.update_rate()["source"], "ECB")
+		(mail,) = self.mails
+		self.assertIn("The TCMB rate was refused.", mail["message"])
+		self.assertIn("The ECB rate was recorded.", mail["message"])
+		self.assertNotIn("not recorded", mail["message"])
+		self.assertIn("TCMB: 50.0000 (TCMB 2026-11-23: 41.1000)", mail["message"])
+
+	def test_deviation_mail_says_that_no_rate_was_recorded(self):
+		self.store("TCMB", MONDAY, "40.0000")
+		self.serve(tcmb=tcmb_rate("46.0001"), ecb=sample("ecb-daily.xml").replace(b"43.3125", b"52.5000", 1))
+		self.assertIsNone(self.rates.update_rate())
+		self.assertEqual(list(self.stored()), ["TCMB-2026-11-23"])
+		(mail,) = self.deviation_mails()
+		self.assertIn("The rate was not recorded.", mail["message"])
+		self.assertNotIn("was recorded.", mail["message"])
+		self.assertIn("TCMB: 46.0001", mail["message"])
+		self.assertIn("ECB: 50.0000", mail["message"])
+
+	def test_record_age_limit_is_a_fixed_constant(self):
+		self.assertEqual(self.rates.DEVIATION_RECORD_MAX_AGE_DAYS, 10)
+
+	def test_record_at_the_age_limit_still_blocks_a_large_move(self):
+		self.store("TCMB", date(2026, 11, 14), "30.0000")
+		self.serve(tcmb=sample("tcmb-today.xml"))
+		self.assertIsNone(self.rates.update_rate())
+		self.assertEqual(list(self.stored()), ["TCMB-2026-11-14"])
+		self.assertEqual(len(self.deviation_mails()), 1)
+
+	def test_old_record_does_not_block_the_rate_forever(self):
+		self.store("TCMB", date(2026, 11, 13), "30.0000")
+		self.serve(tcmb=sample("tcmb-today.xml"), ecb=sample("ecb-daily.xml"))
+		rate = self.rates.update_rate()
+		self.assertEqual((rate["source"], rate["rate"]), ("TCMB", Decimal("41.3088")))
+		self.assertIn("TCMB-2026-11-24", self.stored())
+		self.assertEqual([url for url, _kwargs in self.requests.calls], [TCMB])
+
+	def test_admins_are_told_when_an_old_record_lets_a_large_move_in(self):
+		self.store("TCMB", date(2026, 11, 13), "30.0000")
+		self.serve(tcmb=sample("tcmb-today.xml"))
+		self.rates.update_rate()
+		(mail,) = self.mails
+		self.assertEqual(mail["recipients"], ["ops@example.test"])
+		self.assertEqual(mail["subject"], "Turkish lira rate recorded without the deviation check")
+		self.assertIn("older than 10 days", mail["message"])
+		self.assertIn("TCMB: 41.3088 (TCMB 2026-11-13: 30.0000)", mail["message"])
+		self.assertEqual(len(self.errors), 1)
+
+	def test_old_record_with_a_small_move_sends_no_mail(self):
+		self.store("TCMB", date(2026, 11, 1), "40.0000")
+		self.serve(tcmb=sample("tcmb-today.xml"))
+		self.assertEqual(self.rates.update_rate()["rate"], Decimal("41.3088"))
+		self.assertEqual((self.errors, self.mails), ([], []))
+
+	def test_old_record_does_not_lift_the_range_check(self):
+		self.store("TCMB", date(2026, 11, 1), "40.0000")
+		for selling in ("500.0001", "0.9999"):
+			with self.subTest(selling=selling):
+				self.serve(tcmb=tcmb_rate(selling))
+				self.assertIsNone(self.rates.update_rate())
+				self.assertEqual(list(self.stored()), ["TCMB-2026-11-01"])
+
 	def test_without_a_record_only_the_range_is_checked(self):
 		self.serve(tcmb=tcmb_rate("499.0000"))
 		self.assertEqual(self.rates.update_rate()["rate"], Decimal("499.0000"))
@@ -430,9 +494,7 @@ class RateRecordTest(unittest.TestCase):
 
 	def test_issued_invoice_keeps_its_rate(self):
 		(hooks,) = load(self, FakeFrappe(self), "press_tr.hooks")
-		self.assertEqual(
-			hooks.doc_events["Invoice"], {"validate": "press_tr.exchange_rates.set_invoice_rate"}
-		)
+		self.assertEqual(hooks.doc_events["Invoice"]["validate"], "press_tr.exchange_rates.set_invoice_rate")
 
 
 if __name__ == "__main__":

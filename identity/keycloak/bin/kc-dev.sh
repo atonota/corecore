@@ -91,8 +91,8 @@ load_environment() {
   export ATONOTA_PRESS_URL="http://press.localhost:$((PANE_PORT + 3))"
 }
 
-# Reads brand.env with the same rules as .env. Only PRODUCT_NAME and BRAND_DOMAIN are allowed,
-# and both must have a value. Keycloak gets PRODUCT_NAME as IDENTITY_BRAND_NAME (AJA-1062).
+# Reads brand.env with the same rules as .env. Only PRODUCT_NAME, BRAND_DOMAIN and IDENTITY_DOMAIN
+# are allowed, and each must have a value (AJA-4396). Keycloak gets PRODUCT_NAME as IDENTITY_BRAND_NAME (AJA-1062).
 # .env may still hold IDENTITY_BRAND_NAME from an older copy. The same value or the example placeholder
 # is accepted. Any other value stops the script, so two names never compete.
 load_brand() {
@@ -100,7 +100,7 @@ load_brand() {
     printf 'The brand file is missing: %s (brand.env).\n' "$BRAND_FILE" >&2
     exit 2
   fi
-  local line key value number=0 product="" domain=""
+  local line key value number=0 product="" domain="" identity=""
   while IFS= read -r line || [ -n "$line" ]; do
     number=$((number + 1))
     line="${line%$'\r'}"
@@ -112,15 +112,16 @@ load_brand() {
     case "$key" in
       PRODUCT_NAME) [ "$key" != "$line" ] && product="$value" ;;
       BRAND_DOMAIN) [ "$key" != "$line" ] && domain="$value" ;;
+      IDENTITY_DOMAIN) [ "$key" != "$line" ] && identity="$value" ;;
       *)
-        printf '%s:%s: only PRODUCT_NAME and BRAND_DOMAIN are allowed, found "%s".\n' \
+        printf '%s:%s: only PRODUCT_NAME, BRAND_DOMAIN and IDENTITY_DOMAIN are allowed, found "%s".\n' \
           "$BRAND_FILE" "$number" "$key" >&2
         exit 2
         ;;
     esac
   done < "$BRAND_FILE"
-  if [ -z "$product" ] || [ -z "$domain" ]; then
-    printf '%s: PRODUCT_NAME and BRAND_DOMAIN both need a value (brand.env).\n' "$BRAND_FILE" >&2
+  if [ -z "$product" ] || [ -z "$domain" ] || [ -z "$identity" ]; then
+    printf '%s: PRODUCT_NAME, BRAND_DOMAIN and IDENTITY_DOMAIN each need a value (brand.env).\n' "$BRAND_FILE" >&2
     exit 2
   fi
   case "${IDENTITY_BRAND_NAME-}" in

@@ -13,6 +13,13 @@ The allow lists are these:
 - Press signed-in customer: `ACCOUNT_METHOD` in `request_policy.py` and the same Caddy paths.
 - Press service (identity-sync): `SERVICE_PARAMETERS` in `press_tr/press_identity/service.py`.
 - Press administrator: `ADMIN_METHOD` in `request_policy.py`. It answers only on Tailscale.
+- Press support consent (G-18): `API_METHODS` in `press_tr/support/service.py`. A signed-in Press
+  account calls it. It stays off the customer edge (O-55).
+- Press dashboard account (AJA-136, AJA-5920): the values of `override_whitelisted_methods` in the
+  `press_tr` hooks. The dashboard calls the Press address and the hook routes it to the method.
+  The account is signed in and comes only over Tailscale. It stays off the customer edge (O-55).
+- Tenant server to Press (G-18, O-65): `GUEST_METHODS` in `request_policy.py`, but not the Caddy
+  paths. The tenant calls it over the private network with a site-bound secret.
 - Tenant to identity-sync: the token routes in `identity_sync/server.py` and the preview relay
   targets in `e2e/preview/session_tls.py`.
 
@@ -39,7 +46,14 @@ PRESS = APPS / "press_tr/press_tr"
 # "closed" is a Frappe local sign-in wrapper: guest by Frappe, refused by the Keycloak-only gate.
 # "public" is called both without a session and by a signed-in panel account, so it is a guest
 # method and it is on the Website User list too (AJA-516, AJA-473).
+# "support" is a signed-in Press support consent route (G-18). "tenant" is a tenant server that
+# calls Press over the private network with a site-bound secret, so Frappe sees a guest (O-65).
 GUEST, CLOSED, PANEL, ADMIN, SERVICE, PUBLIC = "guest", "closed", "panel", "admin", "service", "public"
+SUPPORT, TENANT = "support", "tenant"
+# "dashboard" is a signed-in Press dashboard account that comes only over Tailscale (O-55). It
+# calls a Press address, and `override_whitelisted_methods` routes that address to the method.
+# Press's own function decides the access, so the method is on no request policy list (AJA-5920).
+DASHBOARD = "dashboard"
 
 LOCAL_SIGN_IN_WRAPPERS = (
     "reset_password",
@@ -72,6 +86,8 @@ EXPECTED = {
     # The sign-in screen reads the platform list before sign-in (AJA-516, panel contract G-159).
     "platform_core.api.auth.list_login_providers": PUBLIC,
     "platform_core.api.auth.list_linked_accounts": PANEL,
+    # A support agent's browser opens the consented tenant session with a Press ticket (G-18, O-65).
+    "platform_core.api.auth.start_support_session": GUEST,
     # The account page links and unlinks one platform of the signed-in person (G-160, AJA-473).
     "platform_core.api.auth.start_link": PANEL,
     "platform_core.api.auth.unlink_account": PANEL,
@@ -116,10 +132,26 @@ EXPECTED = {
     "press_tr.api.identity.anonymize_user": SERVICE,
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
+    "press_tr.panel_settings.apply_panel_settings": ADMIN,
+    # Site plan prices (AJA-136). Only a System Manager creates a price revision, in Desk.
+    "press_tr.pricing.create_price_revision": ADMIN,
+    # The dashboard reads the plans through press.api.site.get_site_plans (AJA-5920).
+    "press_tr.pricing.get_panel_plans": DASHBOARD,
+    # Support consent on Press (G-18, O-77). The support module checks the role and the owner.
+    "press_tr.api.support.request_access": SUPPORT,
+    "press_tr.api.support.approve_access": SUPPORT,
+    "press_tr.api.support.revoke_access": SUPPORT,
+    "press_tr.api.support.site_status": SUPPORT,
+    "press_tr.api.support.open_tenant_session": SUPPORT,
+    # The tenant server redeems the ticket and rechecks each support request (O-65).
+    "press_tr.api.support.redeem_tenant_session": TENANT,
+    "press_tr.api.support.check_tenant_session": TENANT,
     # AI access layer (platform_core.api.ai, AJA-1002). The MCP endpoint and its metadata take
     # a bearer credential, so Frappe sees a guest. The panel user decides on their own proposals.
     "platform_core.api.ai.mcp": PUBLIC,
     "platform_core.api.ai.mcp_resource_metadata": PUBLIC,
+    # G-149: the web-vitals beacon. The sign-in page and the panel both send it; it names no person.
+    "platform_core.api.observability.collect_rum": PUBLIC,
     "platform_core.api.ai.issue_agent_token": PANEL,
     "platform_core.api.ai.list_proposals": PANEL,
     "platform_core.api.ai.list_second_approvals": PANEL,
@@ -145,6 +177,9 @@ EXPECTED = {
     "platform_core.api.customization.list_workspaces": PANEL,
     "platform_core.api.customization.set_workspace_layout": PANEL,
     "platform_core.api.customization.reset_workspace_layout": PANEL,
+    # G-139 tour progress. A signed-in panel account reads and writes only its own progress.
+    "platform_core.api.tour.get_tour_progress": PANEL,
+    "platform_core.api.tour.save_tour_progress": PANEL,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.
@@ -309,8 +344,22 @@ def caddy_customer_paths() -> set[str]:
     return paths
 
 
+def dashboard_list_problems(
+    method: str, overrides: set[str], edge: set[str], policy_lists: dict[str, set[str]]
+) -> list[str]:
+    """Why a dashboard method is on a wrong list. An empty answer means every list is right."""
+    problems = []
+    if method not in overrides:
+        problems.append("not a value of override_whitelisted_methods")
+    if f"/api/method/{method}" in edge:
+        problems.append("on the Caddy customer paths")
+    problems.extend(f"on {name}" for name, methods in sorted(policy_lists.items()) if method in methods)
+    return problems
+
+
 REQUEST_POLICY = PRESS / "press_identity/request_policy.py"
 SERVICE_FILE = PRESS / "press_identity/service.py"
+SUPPORT_FILE = PRESS / "support/service.py"
 
 
 class LoginMethodAllowListTests(unittest.TestCase):
@@ -333,7 +382,7 @@ class LoginMethodAllowListTests(unittest.TestCase):
             if caller is None:
                 continue
             with self.subTest(method=method):
-                self.assertEqual(guest, caller in (GUEST, CLOSED, PUBLIC), f"{method} is {caller}")
+                self.assertEqual(guest, caller in (GUEST, CLOSED, PUBLIC, TENANT), f"{method} is {caller}")
 
     def test_tenant_panel_methods_are_on_the_website_user_list(self):
         allowed = website_user_methods()
@@ -356,6 +405,9 @@ class LoginMethodAllowListTests(unittest.TestCase):
                 if EXPECTED.get(method) == GUEST:
                     self.assertIn(method, guests)
                     self.assertIn(f"/api/method/{method}", edge)
+                elif EXPECTED.get(method) == TENANT:
+                    self.assertIn(method, guests)
+                    self.assertNotIn(f"/api/method/{method}", edge)
                 else:
                     self.assertNotIn(method, guests)
 
@@ -371,6 +423,7 @@ class LoginMethodAllowListTests(unittest.TestCase):
     def test_press_service_and_admin_methods_stay_behind_their_lists(self):
         service = set(assigned(SERVICE_FILE, "SERVICE_PARAMETERS"))
         admin = as_set(assigned(REQUEST_POLICY, "ADMIN_METHOD"))
+        support = set(assigned(SUPPORT_FILE, "API_METHODS"))
         edge = caddy_customer_paths()
         for method in self.methods:
             if not method.startswith("press_tr."):
@@ -381,8 +434,26 @@ class LoginMethodAllowListTests(unittest.TestCase):
                     self.assertIn(method, service)
                 if caller == ADMIN:
                     self.assertIn(method, admin)
-                if caller in (SERVICE, ADMIN):
+                if caller == SUPPORT:
+                    self.assertIn(method, support)
+                else:
+                    self.assertNotIn(method, support)
+                if caller in (SERVICE, ADMIN, SUPPORT):
                     self.assertNotIn(f"/api/method/{method}", edge)
+
+    def test_press_dashboard_methods_wrap_a_press_call_and_stay_off_every_list(self):
+        overrides = set(assigned(PRESS / "hooks.py", "override_whitelisted_methods").values())
+        edge = caddy_customer_paths()
+        policy_lists = {
+            "GUEST_METHODS": set(assigned(REQUEST_POLICY, "GUEST_METHODS")),
+            "ADMIN_METHOD": as_set(assigned(REQUEST_POLICY, "ADMIN_METHOD")),
+            "ACCOUNT_METHOD": as_set(assigned(REQUEST_POLICY, "ACCOUNT_METHOD")),
+        }
+        dashboard = [method for method in self.methods if EXPECTED.get(method) == DASHBOARD]
+        self.assertTrue(dashboard, "no dashboard method was found")
+        for method in dashboard:
+            with self.subTest(method=method):
+                self.assertEqual(dashboard_list_problems(method, overrides, edge, policy_lists), [])
 
     def test_tenant_identity_sync_calls_have_a_route_and_a_relay_target(self):
         server = (BACKEND / "identity/identity_sync/identity_sync/server.py").read_text(encoding="utf-8")
@@ -444,10 +515,28 @@ class ScannerSelfTests(unittest.TestCase):
         self.assertEqual({path for path in SCANNED if path.parent == api}, set(api.glob("*.py")))
         self.assertIn("platform_core.api.ai.mcp", scanned_methods())
 
+    def test_a_dashboard_method_on_a_wrong_list_is_found(self):
+        method = "sample.read_plans"
+        self.assertEqual(dashboard_list_problems(method, {method}, set(), {"ADMIN_METHOD": set()}), [])
+        self.assertEqual(
+            dashboard_list_problems(
+                method, set(), {f"/api/method/{method}"}, {"ADMIN_METHOD": {method}, "GUEST_METHODS": set()}
+            ),
+            [
+                "not a value of override_whitelisted_methods",
+                "on the Caddy customer paths",
+                "on ADMIN_METHOD",
+            ],
+        )
+
     def test_lists_are_read(self):
         self.assertIn("platform_core.api.auth.logout", website_user_methods())
         self.assertIn("/api/method/press_tr.api.auth.get_login_url", caddy_customer_paths())
         self.assertIn("press_tr.api.identity.list_identities", assigned(SERVICE_FILE, "SERVICE_PARAMETERS"))
+        self.assertIn(
+            "press_tr.pricing.get_panel_plans",
+            assigned(PRESS / "hooks.py", "override_whitelisted_methods").values(),
+        )
 
 
 if __name__ == "__main__":

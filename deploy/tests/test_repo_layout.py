@@ -33,6 +33,9 @@ KEPT = (
     ("dev/security/.gitleaksignore", None, "old commit fingerprints"),
     # This test names the prefix it looks for.
     ("deploy/tests/test_repo_layout.py", None, "the test itself"),
+    # The G-128 Press evidence link is pinned to an old frappesetup commit, where the file sat
+    # under the old folder (AJA-1673).
+    ("dev/bin/check-source-ledger", 'PRESS_EVIDENCE_PATH = "backend/', "pinned old-repository evidence"),
     # This test checks that the Semgrep review lists no file under the old prefix (AJA-1673).
     (
         "deploy/tests/test_moved_config_secrets.py",
@@ -59,6 +62,9 @@ KEPT = (
 OLD_FOLDER_INSIDE = re.compile(r"/backend/")
 # The repository address and the Jenkins credential folder are not paths in this checkout.
 OTHER_BACKEND_NAMES = ("metafrappe/backend/", "deploy/backend/")
+# Links into the old frappesetup repository point to its own history, not to this checkout.
+# The G-128 ledger pins such links, and the old repository kept the code under backend/ (AJA-1673).
+OLD_REPOSITORY_LINK = re.compile(r"https://github\.com/karacaismail/frappesetup/[^\s\"')]*")
 # The old folder as one part of a joined path: worktree / "backend" / "e2e" or join(x, 'backend').
 OLD_FOLDER_PART = r"""/ *["']backend["'] */|join\([^)]*["']backend["']"""
 # Jenkins writes these folders into the root of its workspace, which is the checkout (AJA-2827).
@@ -148,6 +154,14 @@ class SecurityAuditRootTests(unittest.TestCase):
                 self.assertEqual(old_prefix_lines(text), [])
 
 
+class OldRepositoryLinkTests(unittest.TestCase):
+    def test_only_the_old_repository_link_is_removed(self):
+        line = 'see "https://github.com/karacaismail/frappesetup/blob/abc/backend/x.py" and x/backend/y.py'
+        stripped = OLD_REPOSITORY_LINK.sub("", line)
+        self.assertNotIn("frappesetup", stripped)
+        self.assertTrue(OLD_FOLDER_INSIDE.search(stripped))
+
+
 def tracked_files_query(*arguments):
     """Run one read-only Git query over the tracked files of this checkout."""
     command = ["git", "-C", str(ROOT), *arguments]
@@ -177,6 +191,7 @@ class RepositoryPathTests(unittest.TestCase):
                 continue
             for name in OTHER_BACKEND_NAMES:
                 text = text.replace(name, "")
+            text = OLD_REPOSITORY_LINK.sub("", text)
             if OLD_FOLDER_INSIDE.search(text):
                 left.append(line[:160])
         self.assertEqual(left, [], f"{len(left)} lines still have the backend/ folder inside a path")
@@ -305,6 +320,130 @@ class StandardsFolderTests(unittest.TestCase):
         )
         self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
         self.assertEqual(grep_run.stdout, "")
+
+
+class StandardsGuideTests(unittest.TestCase):
+    """The radius, security and GILT scope guides sit in docs/standards/ (AJA-5940)."""
+
+    GUIDES = (
+        ("radius.md", "# Radius Uyum Yönergesi", "Karar 46"),
+        ("frappe-guvenlik-onlemleri.md", "## **Öneri listesi 1**", None),
+        ("gilt-kapsami.md", "# GILT kapsamı: gerçek kapsam, MVP altyapısı ve üst yapı", None),
+    )
+
+    @staticmethod
+    def read(name):
+        return (ROOT / "docs" / "standards" / name).read_text(encoding="utf-8")
+
+    def test_every_guide_is_in_docs_standards_with_its_heading(self):
+        for name, heading, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertTrue((ROOT / "docs" / "standards" / name).is_file())
+                self.assertIn(heading, self.read(name).splitlines())
+
+    def test_the_readme_links_every_guide(self):
+        readme = self.read("README.md")
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertIn(f"]({name})", readme)
+
+    def test_no_guide_uses_the_old_brand(self):
+        old = "ato" + "nota"
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertNotIn(old, self.read(name).lower())
+
+    def test_no_guide_names_the_old_folder(self):
+        old = "docs/" + "standartlar"
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertNotIn(old, self.read(name))
+
+    def test_a_guide_names_its_new_decision_number(self):
+        for name, _, decision in self.GUIDES:
+            if decision is None:
+                continue
+            with self.subTest(name=name):
+                numbers = re.findall(r"Karar \d+", self.read(name))
+                self.assertEqual(numbers, [decision])
+
+    def test_the_readme_states_the_manual_scan_limit_beside_the_security_guide(self):
+        # The guide suggests nightly security tests; AGENTS.md bans scheduled jobs (AJA-5985).
+        lines = [
+            line
+            for line in self.read("README.md").splitlines()
+            if "](frappe-guvenlik-onlemleri.md)" in line
+        ]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("elle başlatır", lines[0])
+        self.assertIn("AGENTS.md", lines[0])
+
+    def test_a_guide_does_not_claim_a_decision_record_that_is_missing(self):
+        # A guide may say its record is in KARARLAR.md only when the record exists (AJA-5985).
+        records = self.read("KARARLAR.md")
+        for name, _, decision in self.GUIDES:
+            if decision is None or f"### {decision}." in records:
+                continue
+            with self.subTest(name=name):
+                text = self.read(name)
+                self.assertNotIn(f"dosyasındaki {decision}", text)
+                self.assertIn("henüz yazılmadı", text)
+
+
+class DecisionRecordTests(unittest.TestCase):
+    """Decisions 44 to 48 came from the old guide repository with new numbers (AJA-5941)."""
+
+    # (new heading, old number in the guide repository)
+    DECISIONS = (
+        ("### Karar 44. GILT kuralları onaylandı", 43),
+        ("### Karar 45. Varsayılan dil İngiliz İngilizcesi olacak", 44),
+        ("### Karar 46. Köşe yuvarlaklığının tek kuralı radius.md yönergesidir", 45),
+        ("### Karar 47. Güvenlik yönergesi depoda korunur", 46),
+        ("### Karar 48. Kod GitHub'da PR ile birleşir", 47),
+    )
+
+    @staticmethod
+    def sections():
+        text = (ROOT / "docs" / "standards" / "KARARLAR.md").read_text(encoding="utf-8")
+        parts = re.split(r"^(?=#{2,3} )", text, flags=re.MULTILINE)
+        return {part.splitlines()[0]: part for part in parts if part.startswith("#")}
+
+    def test_every_decision_has_its_new_heading(self):
+        sections = self.sections()
+        for heading, _ in self.DECISIONS:
+            with self.subTest(heading=heading):
+                self.assertIn(heading, sections)
+
+    def test_every_decision_names_its_old_number(self):
+        sections = self.sections()
+        for heading, old in self.DECISIONS:
+            with self.subTest(heading=heading):
+                self.assertIn(f"Eski yönerge deposunda Karar {old} idi.", sections.get(heading, ""))
+
+    def test_decision_43_is_still_the_brand_decision(self):
+        self.assertIn(
+            "### Karar 43. Ürün kodu marka adına ve alan adına bağlı olmayacak", self.sections()
+        )
+
+    def test_decision_numbers_are_unique_and_in_order(self):
+        numbers = [int(n) for n in re.findall(r"^### Karar (\d+)\.", "\n".join(self.sections()), re.MULTILINE)]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+
+    def test_the_radius_and_security_decisions_link_their_guides(self):
+        sections = self.sections()
+        for heading, guide in (
+            (self.DECISIONS[2][0], "radius.md"),
+            (self.DECISIONS[3][0], "frappe-guvenlik-onlemleri.md"),
+        ):
+            with self.subTest(guide=guide):
+                self.assertIn(f"]({guide})", sections.get(heading, ""))
+
+    def test_the_new_decisions_do_not_use_the_old_brand(self):
+        sections = self.sections()
+        old = "ato" + "nota"
+        for heading, _ in self.DECISIONS:
+            with self.subTest(heading=heading):
+                self.assertNotIn(old, sections.get(heading, "").lower())
 
 
 if __name__ == "__main__":
