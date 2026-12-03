@@ -43,10 +43,23 @@ ENV_KEYS = {
 #   ATONOTA_TENANTLESS=1            the Frappe site runs on Press. The server runs only keycloak,
 #                                   keycloak-db, identity-sync and the edge (stack.tenantless.yaml).
 #   ATONOTA_REGISTRATION_ALLOWED    "false" closes self registration in the sign-in product.
+#   ATONOTA_EDGE_MODE               how the edge proxy is reached (AJA-6832):
+#                                   "public"    it holds ports 80 and 443 and gets the certificates
+#                                   "loopback"  another proxy of the server holds those ports; the
+#                                               edge listens on ATONOTA_EDGE_PORT of 127.0.0.1
+#   ATONOTA_EDGE_PORT               inner port of the edge in the mode "loopback"
 OPTIONAL_ENV_KEYS = {
     "ATONOTA_TENANTLESS": "0",
     "ATONOTA_REGISTRATION_ALLOWED": "true",
+    "ATONOTA_EDGE_MODE": "public",
+    "ATONOTA_EDGE_PORT": "",
 }
+# The file for the proxy of the server. It is not part of a release (host_proxy_text).
+HOST_PROXY_TEMPLATE = DEPLOY / "host" / "edge-proxy.caddy.template"
+EDGE_MODES = ("public", "loopback")
+EDGE_PORT = re.compile(r"[1-9][0-9]{3,4}")
+# compose/Caddyfile.inner keeps the admin address of the edge on this port.
+EDGE_ADMIN_PORT = 2019
 # A tenantless backend release must carry these images. It may carry no other one that runs.
 TENANTLESS_COMPONENTS = ("keycloak", "identity-sync")
 SECRET_KEY = re.compile(r"(?:^|_)(?:SECRET|PASSWORD|TOKEN|KEY)(?:_|$)")
@@ -92,6 +105,7 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
             raise ReleaseError(f"{name}.env: ATONOTA_TENANTLESS=1 has no Press; ATONOTA_PRESS_ENABLED must be 0")
         if settings["ATONOTA_TENANTLESS"] == "1" and settings["ATONOTA_REQUIRE_ALL_COMPONENTS"] == "1":
             raise ReleaseError(f"{name}.env: ATONOTA_TENANTLESS=1 is refused where every component is required")
+        check_edge_settings(name, settings)
         if settings["ATONOTA_PRESS_ENABLED"] not in ("0", "1"):
             raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED must be 0 or 1")
         if settings["ATONOTA_PRESS_ENABLED"] == "1" and name not in PRESS_ENVIRONMENTS:
@@ -127,6 +141,45 @@ def approver_group(environments, name):
     if name == "prod" or environments[name]["ATONOTA_SSH_HOST"] == prod_host:
         return "atonota-release-managers"
     return "atonota-deployers"
+
+
+def check_edge_settings(name, settings):
+    """The edge mode and the settings that belong to it (AJA-6832)."""
+    mode, port = settings["ATONOTA_EDGE_MODE"], settings["ATONOTA_EDGE_PORT"]
+    if mode not in EDGE_MODES:
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_MODE must be one of {', '.join(EDGE_MODES)}")
+    if mode == "public":
+        if port:
+            raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT belongs to the mode loopback; ATONOTA_EDGE_MODE is public")
+        return
+    # Ports below 1024 belong to the system. 80 and 443 are the ports this mode leaves alone.
+    if not EDGE_PORT.fullmatch(port) or not 1024 <= int(port) <= 65535:
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT must be a port number from 1024 to 65535")
+    if int(port) == EDGE_ADMIN_PORT:
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT {port} is the admin port of the edge; choose another port")
+
+
+def host_proxy_text(name, folder=None):
+    """The site blocks for the proxy of the server of one environment (AJA-6832).
+
+    Only an environment whose edge stands behind another proxy has such a file. The names and
+    the inner target come from the settings, so the file never writes them out in the repository."""
+    settings = (load_environments(folder) if folder else load_environments())[name]
+    mode = settings["ATONOTA_EDGE_MODE"]
+    if mode == "public":
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_MODE is public; the edge holds the ports itself")
+    filled = {
+        "__ENV__": name,
+        "__BASE_HOST__": settings["ATONOTA_BASE_HOST"],
+        "__TENANT_SITES__": ", ".join(settings["ATONOTA_TENANT_SITES"].split()),
+        "__ID_HOST__": settings["ATONOTA_ID_HOST"],
+        "__ID_API_HOST__": settings["ATONOTA_ID_API_HOST"],
+        "__EDGE_UPSTREAM__": f"127.0.0.1:{settings['ATONOTA_EDGE_PORT']}",
+    }
+    text = HOST_PROXY_TEMPLATE.read_text(encoding="utf-8")
+    for mark, written in filled.items():
+        text = text.replace(mark, written)
+    return text
 
 
 def environment_text(settings, quoted=True):
@@ -248,6 +301,8 @@ DEPLOY_PATTERNS = (
     "compose/stack.tenantless.yaml",
     "compose/edge.yaml",
     "compose/Caddyfile",
+    "compose/edge.loopback.yaml",
+    "compose/Caddyfile.inner",
     "compose/site.caddy.template",
     "compose/site.tenantless.caddy.template",
     "environments/*.env",
@@ -277,6 +332,15 @@ NEEDED = (
 ) + tuple(f"environments/{name}.env" for name in ORDER) + tuple(
     f"settings/{name}.production.env.example" for name in SETTING_LISTS
 )
+# The edge behind the proxy of the server (AJA-6832). Every new release carries these files. A
+# release built before them has none, and it must still go to the next environment and serve a
+# rollback. So check_deploy needs them only when an environment file of the release asks for
+# the edge behind the proxy of the server.
+INNER_EDGE_FILES = (
+    "compose/edge.loopback.yaml",
+    "compose/Caddyfile.inner",
+)
+INNER_EDGE_MODE = re.compile(r"(?m)^ATONOTA_EDGE_MODE=(?!public$)\S")
 
 
 def sha256_of(path):
@@ -317,7 +381,7 @@ def pack_deploy(source, release_folder, commit):
         text = re.sub(r"(?m)^identity_brand_name=.*$", lambda _: f"# [sabit]\nidentity_brand_name={product}", text)
         tenant_list.write_text(text, encoding="utf-8")
         files["settings/tenant-site.production.env.example"] = sha256_of(tenant_list)
-    missing = [name for name in NEEDED if name not in files]
+    missing = [name for name in NEEDED + INNER_EDGE_FILES if name not in files]
     if missing:
         raise ReleaseError(f"deploy files missing in {source}: {', '.join(missing)}")
     write_json({"commit": commit, "files": files}, out / "files.json")
@@ -346,6 +410,12 @@ def check_deploy(release_folder):
     extra = sorted(present - set(files))
     if extra:
         raise ReleaseError(f"extra deploy files: {', '.join(extra)}")
+    inner = [name for name in files if name.startswith("environments/")
+             and INNER_EDGE_MODE.search((folder / name).read_text(encoding="utf-8"))]
+    missing = [name for name in INNER_EDGE_FILES if inner and name not in files]
+    if missing:
+        raise ReleaseError(f"{', '.join(inner)} ask for the edge behind the proxy of the server; "
+                           f"deploy files are not listed: {', '.join(missing)}")
     manifest = read_json(Path(release_folder) / "release.json")
     # A backend release and its deploy files come from one commit. A web release comes from the
     # atonota-web repository; its deploy files come from this repository at build time.
@@ -406,6 +476,8 @@ def main(argv=None):
     pack.add_argument("--from", dest="source", default=str(DEPLOY))
     pack.add_argument("--commit", required=True)
     pack.add_argument("release_folder")
+    host_proxy = commands.add_parser("host-proxy", help="print the site blocks for the proxy of the server")
+    host_proxy.add_argument("env", choices=ORDER)
     check_files = commands.add_parser("check-deploy", help="refuse changed or missing deploy files")
     check_files.add_argument("release_folder")
     arguments = parser.parse_args(argv)
@@ -430,6 +502,8 @@ def main(argv=None):
             check_promotion(
                 read_json(arguments.manifest), arguments.target, read_json(arguments.source_record)
             )
+        elif arguments.command == "host-proxy":
+            sys.stdout.write(host_proxy_text(arguments.env))
         elif arguments.command == "same-release":
             check_same_release(read_json(arguments.archived), read_json(arguments.server))
         elif arguments.command == "field":

@@ -595,6 +595,10 @@ class ServerScripts(unittest.TestCase):
 
     def apply(self, number, **extra):
         folder = self.incoming("alpha", self.release(number))
+        # These tests cover the mode with the public edge. The edge behind the proxy of the server
+        # has its own tests (test_edge_behind_host_proxy.py).
+        mode_file = folder / "alpha.env"
+        mode_file.write_text(test_remote.public_edge(mode_file.read_text()))
         return self.run_script(folder / "apply", "alpha", str(folder), **extra)
 
     def install(self):
