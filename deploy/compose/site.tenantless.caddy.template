@@ -14,6 +14,10 @@ __ID_HOST__ {
 	# The admin console and the Admin REST API stay closed on the public host (P0 exit rule).
 	@admin path /admin /admin/* /realms/master /realms/master/*
 	respond @admin 404
+	# Only X-Forwarded-For names the client. The two other address headers never reach the
+	# identity service: nothing here writes them, so a value in them came from a client.
+	request_header -X-Real-IP
+	request_header -Forwarded
 	reverse_proxy __ENV__-keycloak:8080
 }
 
@@ -44,6 +48,9 @@ __ID_API_HOST__ {
 # "handle" blocks exclude each other. The first one that matches answers.
 __TENANT_SITES__ {
 	import security_headers
+	# As on the sign-in host: the site never gets an address header a client wrote.
+	request_header -X-Real-IP
+	request_header -Forwarded
 	@panel_file vars_regexp {http.request.orig_uri.path} ^/panel/assets/[A-Za-z0-9][A-Za-z0-9._-]*$
 	@panel_other vars_regexp {http.request.orig_uri.path} (?i)^/+panel/+assets([/%\\]|$)
 	handle @panel_file {
