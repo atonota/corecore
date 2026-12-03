@@ -23,6 +23,21 @@ TENANT_MANAGED_FIELDS = frozenset({"language", "time_zone", "date_format", "time
 # hook never writes System Settings.language or the "lang" default. Users pick their own.
 # Accounts, Selling and Buying Settings keep the ERPNext defaults on purpose.
 
+# G-48: upload security. These are System Settings fields, not user defaults.
+UPLOAD_SECURITY = {
+	"max_file_size": 25,  # MB
+	"strip_exif_metadata_from_uploaded_images": 1,
+	"allow_guests_to_upload_files": 0,
+	"only_allow_system_managers_to_upload_public_files": 1,
+}
+# Orchestrator decision, 25 November 2026 (AJA-701). Change the list here only.
+# xml is allowed for e-invoice and e-archive files. svg, html, htm, js and executables
+# stay out because they can run code in the browser. An empty list keeps the site value.
+ALLOWED_FILE_EXTENSIONS: tuple[str, ...] = (
+	"pdf", "jpg", "jpeg", "png", "webp", "gif", "heic", "csv", "txt",
+	"xlsx", "xls", "ods", "docx", "doc", "odt", "pptx", "xml", "zip",
+)  # fmt: skip
+
 
 def apply(_wizard_args=None) -> None:
 	"""Apply defaults after the wizard and fill missing defaults after migrations."""
@@ -31,7 +46,8 @@ def apply(_wizard_args=None) -> None:
 		key: default_value for key, default_value in SYSTEM_SETTINGS.items() if key not in preserved
 	}
 
-	if _update_settings("System Settings", target_settings | _brand_settings()):
+	system_settings = target_settings | UPLOAD_SECURITY | _extension_settings() | _brand_settings()
+	if _update_settings("System Settings", system_settings):
 		clear_system_settings_cache()
 
 	for key, default_value in target_settings.items():
@@ -57,13 +73,19 @@ def _preserved_tenant_fields() -> frozenset[str]:
 	return frozenset(field for field in TENANT_MANAGED_FIELDS if saved.get(field))
 
 
+def _extension_settings() -> dict[str, str]:
+	"""Write the whitelist in the form Frappe compares: one upper-case extension per line."""
+	extensions = [ext.strip().lstrip(".").upper() for ext in ALLOWED_FILE_EXTENSIONS if ext.strip()]
+	return {"allowed_file_extensions": "\n".join(extensions)} if extensions else {}
+
+
 def _brand_settings() -> dict[str, str]:
 	"""Show the tenant brand from the existing identity setting; never invent one."""
 	brand = (frappe.conf.get("identity_brand_name") or "").strip()
 	return {"app_name": brand} if brand else {}
 
 
-def _update_settings(doctype: str, defaults: dict[str, str]) -> bool:
+def _update_settings(doctype: str, defaults: dict[str, str | int]) -> bool:
 	settings = frappe.get_single(doctype)
 	changes = {
 		field: field_value for field, field_value in defaults.items() if settings.get(field) != field_value
