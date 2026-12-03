@@ -568,6 +568,7 @@ Scope must be one of: {0},Kapsam şunlardan biri olmalıdır: {0},
 Select at least one operation for the rule.,Kural için en az bir işlem seçin.,
 The proposal does not change the rule.,Öneri kuralı değiştirmiyor.,
 This file belongs to a prepared report that is switched off.,Bu dosya kapatılmış bir hazır rapora ait.,
+Unknown field: {0},Bilinmeyen alan: {0},platform_core.access
 Unknown variable {0}. Allowed: {1},{0} değişkeni bilinmiyor. İzinli değişkenler: {1},
 User {0} not found.,{0} kullanıcısı bulunamadı.,
 Variables can only be used with = and !=.,Değişkenler yalnız = ve != işleçleriyle kullanılabilir.,
@@ -1066,6 +1067,13 @@ You have a new task: {title}. Due date: {due_date}.,Size yeni bir iş verildi: {
 An event key is required.,Olay anahtarını yazın.,platform_core.notification
 Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_core.market_gate
 Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
+The RUM beacon must be a JSON object.,Ölçüm kaydı bir JSON nesnesi olmalı.,
+The RUM beacon has a field that is not allowed.,Ölçüm kaydında izin verilmeyen bir alan var.,
+"The route must be a route template, such as /panel/leave-application/:name.","Sayfa yolu bir şablon olmalı. Örneğin /panel/leave-application/:name yazın.",
+"Send at least one of LCP, INP, CLS, FCP and TTFB.","LCP, INP, CLS, FCP ve TTFB değerlerinden en az birini gönderin.",
+A metric value is out of range.,Bir ölçüm değeri izin verilen aralığın dışında.,
+The sample rate must be above 0 and at most 1.,Örnekleme oranı 0'dan büyük olmalı. Oran en çok 1 olabilir.,
+The navigation type is not known.,Gezinme türü tanınmıyor.,
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
 Choose whether the billing party is a person or a company.,Faturanın kişiye mi şirkete mi kesileceğini seçin.,platform_core.billing_identity
@@ -1103,3 +1111,23 @@ Seen Steps,Görülen Adımlar,PLT Tour Progress
 "Step identifier to resume the tour from. Empty when there is none.","Turun sürdüreceği adımın kimliği. Böyle bir adım yoksa alan boş kalır.",PLT Tour Progress
 "JSON list of step identifiers the user has seen, in first-seen order.","Kullanıcının gördüğü adımların kimlik listesi. Liste JSON biçimindedir. Sıra ilk görülme sırasıdır.",PLT Tour Progress
 The tour progress is not valid.,Tur ilerlemesi geçerli değil.,shell.tour
+PLT Saved List View,Kayıtlı Liste Görünümü,PLT Saved List View
+User,Kullanıcı,PLT Saved List View
+Label,Ad,PLT Saved List View
+"One user's saved view of one DocType list in the panel. A view keeps a search text, one filter and a sort order. Users change it only through the list view API.","Bir kullanıcının paneldeki bir belge listesi için kaydettiği görünüm. Görünüm bir arama metni, bir süzgeç ve bir sıralama saklar. Kullanıcılar bu kaydı yalnız liste görünümü uçlarıyla değiştirir.",PLT Saved List View
+"User who owns this view. The record is deleted with the user.","Bu görünümün sahibi olan kullanıcı. Kullanıcı silinince kayıt da silinir.",PLT Saved List View
+Reference DocType,Belge Türü,PLT Saved List View
+"DocType whose list the view belongs to.","Görünümün ait olduğu belge listesinin türü.",PLT Saved List View
+"Name of the view that the user sees.","Kullanıcının gördüğü görünüm adı.",PLT Saved List View
+Search,Arama,PLT Saved List View
+"Text searched in the title field. Empty when there is none.","Başlık alanında aranan metin. Arama yoksa alan boş kalır.",PLT Saved List View
+Filter Field,Süzgeç Alanı,PLT Saved List View
+"List field the view filters by. Empty when there is none.","Görünümün süzdüğü liste alanı. Süzgeç yoksa alan boş kalır.",PLT Saved List View
+Filter Value,Süzgeç Değeri,PLT Saved List View
+"Value the filter field must equal.","Süzgeç alanının eşit olması gereken değer.",PLT Saved List View
+Sort Field,Sıralama Alanı,PLT Saved List View
+"List field the rows are sorted by.","Satırların sıralandığı liste alanı.",PLT Saved List View
+Sort Direction,Sıralama Yönü,PLT Saved List View
+"Ascending or descending order.","Artan ya da azalan sıra.",PLT Saved List View
+The saved list view is not valid.,Kayıtlı liste görünümü geçerli değil.,shell.list_view
+The saved list view was not found.,Kayıtlı liste görünümü bulunamadı.,shell.list_view

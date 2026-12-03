@@ -11,6 +11,8 @@ before_login = ["platform_core.identity.login_policy.before_login"]
 before_request = [
 	# G-40: refuse System Console and test endpoints first, unless the site opts in.
 	"platform_core.development_access.guard_development_endpoints",
+	# G-149: start the Server-Timing clock right after the G-40 guard, before the other hooks.
+	"platform_core.observability.server_timing.start_request_timer",
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
@@ -128,6 +130,16 @@ ai_write_closed_doctypes = [
 	# AJA-2633: the site's layer of a standard workspace changes only through the layout endpoints.
 	"Custom Workspace",
 ]
+# Personal data that the account deletion flow clears (identity/anonymization_scope.py).
+# G-70: a saved list view keeps the label, search text and filter value the user typed.
+user_data_fields = [
+	{
+		"doctype": "PLT Saved List View",
+		"filter_by": "user",
+		"redact_fields": ["label", "search", "filter_value"],
+		"clear_fields": ["search", "filter_value"],
+	},
+]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
 	"platform_core.api.auth.logout",
@@ -149,6 +161,9 @@ website_user_allowed_methods = [
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",
+	# G-70: each user reads and changes only their own saved list views.
+	"platform_core.api.list_view.get_saved_views",
+	"platform_core.api.list_view.save_saved_view",
 	"frappe.auth.get_logged_user",
 	"logout",
 	"frappe.desk.search.search_link",
@@ -207,6 +222,8 @@ website_user_allowed_methods = [
 	"platform_core.api.customization.list_workspaces",
 	"platform_core.api.customization.set_workspace_layout",
 	"platform_core.api.customization.reset_workspace_layout",
+	# G-149: the web-vitals beacon. It names no person.
+	"platform_core.api.observability.collect_rum",
 ]
 
 
@@ -235,6 +252,8 @@ doc_events = {
 			"platform_core.mobile.store.delete_user_state",
 			# G-139: tour progress is personal data of the user.
 			"platform_core.shell.tour.delete_user_progress",
+			# G-70: saved list views are personal data of the user.
+			"platform_core.shell.list_view.delete_user_views",
 		],
 	},
 	"Role": {
@@ -387,7 +406,11 @@ doc_events = {
 	},
 }
 
-after_request = ["platform_core.shell.headers.add_security_headers"]
+after_request = [
+	"platform_core.shell.headers.add_security_headers",
+	# G-149: the app duration of the request.
+	"platform_core.observability.server_timing.add_server_timing",
+]
 
 # Panel client routes (platform-core-kabuk): every /panel/<path> renders the /panel page.
 website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "panel"}]
