@@ -256,7 +256,7 @@ class PriceRevisionTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             plan.get_price_per_day("TRY")
 
-    def test_new_team_from_turkiye_opens_in_turkish_lira(self):
+    def test_new_team_from_turkey_opens_in_lira(self):
         # Press's own Team.before_insert has already written USD for every country except India.
         for country in ("Türkiye", "Turkey"):
             team = Record(country=country, currency="USD")
