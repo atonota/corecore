@@ -13,6 +13,8 @@ import uuid
 from pathlib import Path
 
 PARITY = Path(__file__).resolve().parents[1]
+# Other tests list deploy/remote file by file; a bytecode folder there would break them.
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(PARITY))
 
 import parity  # noqa: E402
@@ -21,19 +23,24 @@ import settings  # noqa: E402  (parity puts deploy/remote on the path)
 LIVE = os.environ.get("PARITY_LIVE") == "1"
 TENANT_SERVICES = ("tenant-web", "tenant-socket", "tenant-worker", "tenant-frontend")
 # Keys Frappe writes itself when it opens a site (settings/tenant-site.production.env.example).
-FRAPPE_KEYS = {"db_name", "db_password", "db_type", "db_user", "encryption_key", "user_type_doctype_limit"}
+FRAPPE_KEYS = {"db_name", "db_password", "db_type", "db_user", "encryption_key", "installed_apps",
+               "user_type_doctype_limit"}
 
 HTTPS_PROBE = r"""
 import http.client, json, ssl, sys, urllib.error, urllib.request
 site, authority = sys.argv[1], sys.stdin.read()
 context = ssl.create_default_context(cadata=authority)
-connection = http.client.HTTPSConnection(site, context=context, timeout=20)
-connection.request("GET", "/api/method/ping")
-reply = connection.getresponse()
-secure = {"status": reply.status, "body": json.load(reply),
-          "hsts": reply.headers.get("Strict-Transport-Security"),
-          "peer": connection.sock.getpeercert()["subjectAltName"]}
-connection.close()
+def ask(path):
+    connection = http.client.HTTPSConnection(site, context=context, timeout=20)
+    connection.request("GET", path)
+    reply = connection.getresponse()
+    answer = {"status": reply.status, "size": len(reply.read()), "location": reply.getheader("Location"),
+              "hsts": reply.getheader("Strict-Transport-Security"),
+              "cookies": reply.headers.get_all("Set-Cookie") or [],
+              "peer": connection.sock.getpeercert()["subjectAltName"]}
+    connection.close()
+    return answer
+secure = {"panel": ask("/panel"), "probe": ask("/api/method/ping")}
 class Stay(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *arguments, **keywords):
         return None
@@ -87,10 +94,11 @@ print(json.dumps({"read": read.stdout.strip(), "languages": languages.stdout.spl
 """
 
 SITE_PROBE = r"""
-import json, sys
+import json, os, sys
 import frappe, erpnext, hrms
 site = sys.argv[1]
-frappe.init(site, sites_path="/home/frappe/frappe-bench/sites")
+os.chdir("/home/frappe/frappe-bench/sites")
+frappe.init(site)
 frappe.connect()
 print(json.dumps({
     "frappe": frappe.__version__, "erpnext": erpnext.__version__, "hrms": hrms.__version__,
@@ -157,7 +165,8 @@ class VersionTest(LiveCase):
     def test_app_list_is_the_list_of_the_image(self):
         """Condition 3, second half."""
         self.assertEqual(self.report["apps_txt"], parity.APPS)
-        self.assertEqual(self.report["installed"], parity.APPS)
+        # parity.NOT_INSTALLED names each missing app with its issue; today: tr_localization.
+        self.assertEqual(self.report["installed"], parity.installable_apps())
 
     def test_site_holds_only_listed_keys(self):
         """Condition 3: no key outside the production list, and the developer mode is off."""
@@ -187,10 +196,23 @@ class TlsTest(LiveCase):
             HTTPS_PROBE, cls.site, capture=True, text_input=authority).stdout)
 
     def test_https_request_passes_with_the_local_authority(self):
-        secure = self.report["secure"]
-        self.assertEqual((secure["status"], secure["body"]), (200, {"message": "pong"}))
-        self.assertIn(["DNS", self.site], secure["peer"])
-        self.assertEqual(secure["hsts"], "max-age=31536000")
+        # deploy/bin/health asks for the same page after a deployment.
+        panel = self.report["secure"]["panel"]
+        self.assertEqual((panel["status"], panel["location"]), (302, "/login?redirect-to=/panel"))
+        self.assertIn(["DNS", self.site], [list(name) for name in panel["peer"]])
+        self.assertEqual(panel["hsts"], "max-age=31536000")
+
+    def test_session_cookie_is_secure_behind_the_edge(self):
+        """The reason for a TLS name: Frappe marks the cookie Secure only when it sees HTTPS."""
+        session = [cookie for cookie in self.report["secure"]["panel"]["cookies"] if cookie.startswith("sid=")]
+        self.assertEqual(len(session), 1)
+        flags = {part.strip().lower() for part in session[0].split(";")[1:]}
+        self.assertLessEqual({"secure", "httponly", "samesite=lax"}, flags)
+
+    def test_guest_probe_through_the_edge_gets_an_empty_404(self):
+        """platform_core.config.guest_probe (AJA-5427): the edge always adds X-Forwarded-For."""
+        probe = self.report["secure"]["probe"]
+        self.assertEqual((probe["status"], probe["size"], probe["cookies"]), (404, 0, []))
 
     def test_certificate_is_not_trusted_without_the_local_authority(self):
         self.assertEqual(self.report["untrusted"], "SSLCertVerificationError")

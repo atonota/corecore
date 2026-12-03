@@ -14,6 +14,8 @@ from pathlib import Path
 DEPLOY = Path(__file__).resolve().parents[1]
 BACKEND = DEPLOY.parent
 PARITY = DEPLOY / "parity"
+# Other tests list deploy/remote file by file; a bytecode folder there would break them.
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(DEPLOY / "remote"))
 sys.path.insert(0, str(PARITY))
 
@@ -120,11 +122,11 @@ class ComposeTest(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("docker compose is not installed")
         environment = parity.compose_environment({"tenant": "/dev/null", "tenant-db": "/dev/null"})
-        result = subprocess.run(
+        listed = subprocess.run(
             ["docker", "compose", *parity.compose_files(), "config", "--services"],
             env=environment, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        services = set(result.stdout.split())
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        services = set(listed.stdout.split())
         self.assertLessEqual(set(parity.STACK_SERVICES) | {"caddy", "mailpit"}, services)
         # No identity or Press service starts without its profile (Press is off in alpha).
         self.assertFalse({name for name in services if name.startswith(("press-", "keycloak", "identity-"))})
@@ -171,7 +173,7 @@ class SiteSettingsTest(unittest.TestCase):
 
     def test_required_keys_are_all_written(self):
         values = self.parity.site_settings("demo.app.parity.test", lambda size: "x" * size)
-        present = {key: (value if isinstance(value, str) else None) for key, value in values.items()}
+        present = {key: (made_up if isinstance(made_up, str) else None) for key, made_up in values.items()}
         self.assertEqual(settings.compare(self.entries, present), [])
         self.assertLessEqual(values.keys(), {entry.key for entry in self.entries})
 
@@ -194,6 +196,14 @@ class SiteSettingsTest(unittest.TestCase):
         added = [app for group in re.findall(r"printf '((?:\\n\w+)+)\\n' >> sites/apps.txt", tenant)
                  for app in group.split("\\n") if app]
         self.assertEqual(self.parity.APPS, ["frappe", "erpnext", *added])
+
+    def test_every_app_left_out_names_its_issue(self):
+        self.assertLessEqual(self.parity.NOT_INSTALLED.keys(), set(self.parity.APPS))
+        for app, issue in self.parity.NOT_INSTALLED.items():
+            self.assertRegex(issue, r"^AJA-\d+$", app)
+        self.assertEqual(
+            self.parity.installable_apps(),
+            [app for app in self.parity.APPS if app not in self.parity.NOT_INSTALLED])
 
 
 class TextRecognitionTest(unittest.TestCase):
