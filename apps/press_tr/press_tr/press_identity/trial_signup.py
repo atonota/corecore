@@ -7,6 +7,8 @@ or sends the link again. Press never learns which of the two happened, and the p
 
 The pending record and the logs carry a keyed digest of the email, never the address. The job
 gets the record name only. The address waits in the cache for the job and is removed by it.
+The account deletion removes the record and the waiting address. A job that runs after it finds
+neither of them and asks identity-sync for nothing, so a deleted account is not opened again.
 Frappe writes the variables of every frame into the Error Log, so no error leaves this module
 while a variable still holds the address.
 """
@@ -128,29 +130,34 @@ def send_trial_signup(record: str) -> None:
 	"""Background job: ask identity-sync for the account. The log names the record, never the person."""
 	key = _address_key(record)
 	try:
-		email = frappe.cache.get(key)
-		if isinstance(email, bytes):
-			email = email.decode()
-		outcome = ("Failed", "address_missing") if not email else _ask_with_retries(record, email)
+		# AJA-6194: the account deletion may have removed the record while the job waited.
+		# This is the first read of the job, so it sees the newest committed state.
+		outcome = _ask_with_retries(record, key) if frappe.db.exists(TRIAL_SIGNUP, record) else None
 	except Exception as error:
 		outcome = ("Failed", type(error).__name__)
-	email = None
 	try:
 		frappe.cache.delete(key)
-		_finish(record, *outcome)
+		if outcome:
+			_finish(record, *outcome)
 	except Exception as error:
 		frappe.logger("press_tr").warning("Trial signup %s was not recorded: %s", record, type(error).__name__)
 
 
-def _ask_with_retries(record: str, email: str) -> tuple[str, str | None]:
+def _ask_with_retries(record: str, key: str) -> tuple[str, str | None]:
 	outcome = ("Failed", "not_tried")
 	for attempt in range(len(RETRY_WAITS) + 1):
 		if attempt:
 			time.sleep(RETRY_WAITS[attempt - 1])
 		try:
-			outcome = _ask(record, email)
+			# Every try reads the address again. The account deletion removes it from the cache,
+			# and the cache shows that at once, also to a job that is already waiting for its next try.
+			email = frappe.cache.get(key)
+			if isinstance(email, bytes):
+				email = email.decode()
+			outcome = _ask(record, email) if email else ("Failed", "address_missing")
 		except Exception as error:
 			outcome = ("Retry", type(error).__name__)
+		email = None
 		if outcome[0] != "Retry":
 			return outcome
 	return ("Failed", outcome[1])
@@ -217,7 +224,14 @@ def finish_pending(email: str, product: str) -> None:
 
 
 def forget(email: str) -> None:
-	"""O-27: the account deletion removes the trial requests of the address too."""
+	"""O-27: the account deletion removes the trial requests of the address too.
+
+	The address of a queued request waits in the cache for up to one hour. It goes first, so a
+	waiting job has nothing to send (AJA-6194).
+	"""
 	digest = _known_digest(email)
-	if digest is not None:
-		frappe.db.delete(TRIAL_SIGNUP, {"email_digest": digest})
+	if digest is None:
+		return
+	for name in frappe.get_all(TRIAL_SIGNUP, filters={"email_digest": digest}, pluck="name"):
+		frappe.cache.delete(_address_key(name))
+	frappe.db.delete(TRIAL_SIGNUP, {"email_digest": digest})
