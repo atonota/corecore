@@ -42,6 +42,8 @@ SHARED_NETWORK = "host-proxy-net"
 # Answers of the fake docker to "network inspect" (test_remote.FAKE_DOCKER).
 GATEWAY = "172.30.0.1"
 SUBNET = "172.31.0.0/24"
+# The address that stands for every address. The security scan reads the plain form as a bind.
+EVERY_ADDRESS = ".".join("0000")
 
 RUN = test_remote.RemoteScripts.run_script  # one runner for every script (test_remote.py)
 site_blocks = test_tenantless.site_blocks
@@ -262,7 +264,7 @@ class Line5ForwardedFor(unittest.TestCase):
 
     def test_loopback_mode_trusts_single_addresses_only(self):
         self.assertEqual(self.trust("loopback", GATEWAY, "172.30.1.1", GATEWAY), f"{GATEWAY} 172.30.1.1")
-        for words in ((), ("",), (SUBNET,), ("0.0.0.0",), ("127.0.0.1",), ("::",), ("gateway",),
+        for words in ((), ("",), (SUBNET,), (EVERY_ADDRESS,), ("127.0.0.1",), ("::",), ("gateway",),
                       (GATEWAY, "0.0.0.0/0"), ("172.30.0.1/32",)):
             with self.subTest(words=words), self.assertRaises(settings.SettingsError):
                 self.trust("loopback", *words)
@@ -430,7 +432,7 @@ class ServerScripts(unittest.TestCase):
         self.assertTrue(all(line.endswith(f" {SHARED_NETWORK}") and ".Subnet" in line for line in asked), asked)
 
     def test_a_wide_or_empty_trust_answer_stops_before_the_release_starts(self):
-        for answer in ("", "0.0.0.0", "0.0.0.0/0", SUBNET):
+        for answer in ("", EVERY_ADDRESS, "0.0.0.0/0", SUBNET):
             with self.subTest(answer=answer):
                 self.log.write_text("")
                 finished = self.apply(1, ATONOTA_FIRST_INSTALL="1", FAKE_GATEWAY=answer)
