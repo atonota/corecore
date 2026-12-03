@@ -1,0 +1,199 @@
+"""Check the dispatch boundary and exercise the inline workflow without GitHub."""
+
+import ast
+import json
+import re
+import textwrap
+import unittest
+from pathlib import Path
+
+WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/env-release.yml"
+SHA = "a" * 40
+OLD_SHA = "b" * 40
+DATE = "2026-12-03"
+APP_NAMES = ("frappe", "erpnext", "hrms", "platform_core", "hrms_tr", "tr_localization")
+MANIFEST = {
+    "source_environment": "alpha",
+    "completed_at": "2026-12-02T22:00:00Z",
+    "apps": dict.fromkeys(APP_NAMES, SHA),
+    "frontend_commit": SHA,
+    "identity_version": "1.2.3",
+    "jenkins_build": "34",
+    "signature": "e" * 64,
+}
+
+
+def workflow():
+    return WORKFLOW.read_text(encoding="utf-8")
+
+
+def inline_script():
+    prefix, script = workflow().split("          python3 -I - <<'PYTHON'\n")
+    assert script.endswith("          PYTHON\n")
+    return prefix, textwrap.dedent(script.removesuffix("          PYTHON\n"))
+
+
+class WorkflowBoundaryTests(unittest.TestCase):
+    def test_input_expressions_only_in_env_or_concurrency(self):
+        prefix, script = inline_script()
+        self.assertNotIn("${{", script)
+        self.assertTrue(prefix.endswith("        run: |\n"))
+        env = dict(re.findall(r"^          ([A-Z_]+): \$\{\{ inputs\.(\w+) \}\}$", prefix, re.M))
+        self.assertEqual(env, {name.upper(): name for name in (
+            "environment", "source_commit", "request_id", "kind", "manifest"
+        )})
+        self.assertEqual(prefix.count("${{ inputs."), len(env) + 2)
+
+    def test_choice(self):
+        self.assertIn(
+            "      environment:\n        description: Target environment\n"
+            "        required: true\n        type: choice\n"
+            "        options: [alpha, beta, rc, prod]\n",
+            workflow(),
+        )
+
+    def test_permissions_and_only_approved_secret(self):
+        prefix, _ = inline_script()
+        self.assertEqual(re.findall(r"^permissions:\n  (.*)$", prefix, re.M), ["contents: read"])
+        self.assertEqual(len(re.findall(r"^ *permissions:", prefix, re.M)), 1)
+        self.assertEqual(re.findall(r"secrets\.[\w.]+", prefix), ["secrets.ENV_RELEASE_TOKEN"])
+
+    def test_actions_are_pinned(self):
+        for action in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", workflow(), re.M):
+            self.assertRegex(action, r"^[\w.-]+/[\w./-]+@[a-f0-9]{40}$")
+
+    def test_dispatch_only_and_no_repository_code(self):
+        prefix, script = inline_script()
+        self.assertEqual(re.findall(r"^  (\w+):", prefix.split("\npermissions:", 1)[0], re.M),
+                         ["workflow_dispatch"])
+        self.assertEqual(len(re.findall(r"^\s*(- )?(uses|run):", prefix, re.M)), 1)
+        self.assertIn("runs-on: ubuntu-24.04", prefix)
+        modules = set()
+        for node in ast.walk(ast.parse(script)):
+            if isinstance(node, ast.Import):
+                modules.update(alias.name for alias in node.names)
+            if isinstance(node, ast.ImportFrom):
+                modules.add(node.module)
+            if isinstance(node, ast.Call):
+                self.assertNotIn(getattr(node.func, "id", ""), {
+                    "exec", "eval", "compile", "open", "__import__"
+                })
+                self.assertNotIn(getattr(node.func, "attr", ""), {
+                    "system", "popen", "spawn", "execv"
+                })
+        self.assertLessEqual(modules, {
+            "datetime", "json", "os", "re", "urllib.error", "urllib.request", "zoneinfo"
+        })
+
+    def test_identity_requires_main_and_protected_environment(self):
+        prefix, _ = inline_script()
+        self.assertIn("if: github.ref == 'refs/heads/main' && inputs.environment != 'alpha'", prefix)
+        self.assertIn("    environment: env-release\n", prefix)
+        self.assertIn("group: env-release-target-${{ inputs.environment }}", prefix)
+        self.assertIn("group: env-release-request-${{ inputs.request_id }}", prefix)
+
+
+class FakeGitHub:
+    def __init__(self):
+        self.releases = []
+        self.tags = []
+        self.writes = 0
+        self.ancestor = True
+
+    def __call__(self, path, payload=None):
+        if path.startswith("/compare/"):
+            if path.endswith("...main"):
+                return {"status": "ahead" if self.ancestor else "diverged"}
+            return {"commits": [{"sha": SHA}]}
+        if path.startswith("/commits/"):
+            return [
+                {"number": 42, "merged_at": "2026-12-02", "base": {"ref": "main"},
+                 "merge_commit_sha": SHA, "user": {"login": "example-user"}},
+                {"number": 43, "merged_at": None, "base": {"ref": "main"}},
+            ]
+        if path.startswith("/git/matching-refs/tags/"):
+            return [{"ref": f"refs/tags/{tag}"} for tag in self.tags]
+        if path.startswith("/releases?"):
+            return self.releases if "page=1&" in path else []
+        if path == "/releases" and payload is not None:
+            self.writes += 1
+            self.tags.append(payload["tag_name"])
+            self.releases.append(payload)
+            return payload
+        raise AssertionError(path)
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        _, script = inline_script()
+        module = {"__name__": "env_release"}
+        exec(compile(script, str(WORKFLOW), "exec"), module)
+        self.publish = module["publish"]
+        self.api = FakeGitHub()
+
+    def run_release(self, **changes):
+        args = dict(environment="beta", source_commit=SHA, request_id="101",
+                    kind="promote", manifest=json.dumps(MANIFEST))
+        args.update(changes)
+        self.publish(self.api, **args)
+
+    def test_reject_bad_environment(self):
+        with self.assertRaises(ValueError):
+            self.run_release(environment="Beta")
+        self.assertEqual(self.api.writes, 0)
+
+    def test_reject_bad_commit(self):
+        with self.assertRaises(ValueError):
+            self.run_release(source_commit="main")
+        self.assertEqual(self.api.writes, 0)
+
+    def test_reject_bad_request(self):
+        with self.assertRaises(ValueError):
+            self.run_release(request_id="1\nextra")
+        self.assertEqual(self.api.writes, 0)
+
+    def test_reject_bad_manifest(self):
+        for invalid in ("not json", json.dumps(dict(MANIFEST, telegram_id=123)),
+                        json.dumps(dict(MANIFEST, signature="fake")),
+                        json.dumps(dict(MANIFEST, apps={})),
+                        json.dumps(dict(MANIFEST, identity_version="name@example.org"))):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.run_release(manifest=invalid)
+        self.assertEqual(self.api.writes, 0)
+
+    def test_reject_non_main_commit(self):
+        self.api.ancestor = False
+        with self.assertRaises(ValueError):
+            self.run_release()
+        self.assertEqual(self.api.writes, 0)
+
+    def test_alpha_skips_release(self):
+        self.run_release(environment="alpha")
+        self.assertEqual(self.api.writes, 0)
+
+    def test_repeat_is_a_noop(self):
+        self.run_release()
+        self.run_release()
+        self.assertEqual(self.api.writes, 1)
+        self.assertEqual(self.api.tags, [f"beta/{DATE}.1"])
+
+    def test_daily_sequence_uses_istanbul_date(self):
+        self.run_release()
+        self.run_release(request_id="102")
+        self.assertEqual(self.api.tags, [f"beta/{DATE}.1", f"beta/{DATE}.2"])
+        release = self.api.releases[-1]
+        self.assertEqual(release["name"], f"beta/{DATE}.2")
+        self.assertTrue(release["prerelease"])
+        self.assertEqual(release["make_latest"], "false")
+        self.assertIn("#42", release["body"])
+        self.assertNotIn("#43", release["body"])
+        self.assertNotIn("example-user", release["body"])
+
+    def test_rollback_points_to_old_commit_and_prod_is_latest(self):
+        self.run_release(environment="prod", source_commit=OLD_SHA, kind="rollback",
+                         manifest=json.dumps(dict(MANIFEST, source_environment="prod")))
+        release = self.api.releases[0]
+        self.assertEqual(release["target_commitish"], OLD_SHA)
+        self.assertEqual(release["tag_name"], f"prod/{DATE}.1")
+        self.assertFalse(release["prerelease"])
+        self.assertEqual(release["make_latest"], "true")
