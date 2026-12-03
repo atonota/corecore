@@ -765,7 +765,7 @@ Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bi
 | G-57: Kiracıda kullanıcı “System User” olur. | Son kullanıcı “Website User” olur. | D-5, O-3 |
 | G-80: Tema Keycloakify ile yapılır. | Tema Keycloak'ın kendi tema yapısıyla yapılır. | O-4 |
 | Rail 4: Saatlik yoklama ve gece mutabakatı | Zamanlanmış iş yok. Mutabakat elle başlar. | D-6, O-11 |
-| Keycloak'ın sunucu adı `id.atonota.net` | Giriş ürününün adı “AtonotA Login” (O-51). Giriş adresi `login.idpass.dev`, geçit adresi `api.idpass.dev` (O-78) | O-51, O-78 |
+| Keycloak'ın sunucu adı `id.atonota.net` | Giriş ürününün adı “idp pass” olur. Giriş adresi `pass.idpass.dev` olur. Geçit adresi `api.idpass.dev` olarak kalır. | O-78, AJA-6687 bölüm 4 |
 
 ## Değişmeyen sınırlar
 
