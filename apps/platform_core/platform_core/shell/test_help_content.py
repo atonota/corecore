@@ -11,6 +11,8 @@ import unittest
 from platform_core.shell.help_content import (
 	NO_HELP_MESSAGE,
 	coverage_report,
+	layer_errors,
+	publish_errors,
 	resolve_field_help,
 	target_errors,
 )
@@ -216,3 +218,45 @@ class CoverageReportTest(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class EditBoundaryTest(unittest.TestCase):
+	"""G-138 ownership: the tenant administrator edits tenant content only (AJA-6425)."""
+
+	def test_tenant_editor_writes_the_tenant_layer(self):
+		self.assertEqual(layer_errors("Tenant", None, platform_editor=False), [])
+		self.assertEqual(layer_errors("Tenant", "Tenant", platform_editor=False), [])
+
+	def test_tenant_editor_cannot_create_or_change_application_content(self):
+		self.assertEqual(layer_errors("App", None, platform_editor=False), ["app_layer_closed"])
+		self.assertEqual(layer_errors("App", "App", platform_editor=False), ["app_layer_closed"])
+
+	def test_tenant_editor_cannot_move_a_topic_between_the_layers(self):
+		self.assertEqual(layer_errors("Tenant", "App", platform_editor=False), ["app_layer_closed"])
+		self.assertEqual(layer_errors("App", "Tenant", platform_editor=False), ["app_layer_closed"])
+
+	def test_platform_editor_writes_both_layers(self):
+		for layer, stored in (("App", None), ("App", "App"), ("Tenant", "App"), ("App", "Tenant")):
+			with self.subTest(layer=layer, stored=stored):
+				self.assertEqual(layer_errors(layer, stored, platform_editor=True), [])
+
+
+class PublishRuleTest(unittest.TestCase):
+	"""G-138 review flow: a topic is published only after its review (AJA-6425)."""
+
+	def test_topic_in_review_can_be_published(self):
+		self.assertEqual(publish_errors("Published", "In Review"), [])
+
+	def test_published_topic_stays_published_when_it_is_edited(self):
+		self.assertEqual(publish_errors("Published", "Published"), [])
+
+	def test_topic_without_a_review_cannot_be_published(self):
+		for stored in (None, "Draft", "Archived"):
+			with self.subTest(stored=stored):
+				self.assertEqual(publish_errors("Published", stored), ["publish_without_review"])
+
+	def test_other_states_need_no_review(self):
+		for status in ("Draft", "In Review", "Archived"):
+			for stored in (None, "Draft", "In Review", "Published", "Archived"):
+				with self.subTest(status=status, stored=stored):
+					self.assertEqual(publish_errors(status, stored), [])
