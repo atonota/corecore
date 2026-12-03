@@ -12,7 +12,7 @@
   "rationale": "Sabit sürüm 26.8.2 etkilenen aralıkların hiçbirinde değildir. Aralıklar: < 26.2.2. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
   "evidence": {
     "version": "identity/keycloak/Dockerfile satır 7: ARG KEYCLOAK_VERSION=26.8.2. Satır 37: FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION}.",
-    "configuration": "Keycloak, idp pass kimlik ürününün sunucusudur. İmaj identity/keycloak/Dockerfile ile kurulur."
+    "configuration": "Keycloak, kimlik ürününün sunucusudur. İmaj identity/keycloak/Dockerfile ile kurulur."
   },
   "decided_by": "Team A DevOps (AJA-6892)",
   "decided_on": "2026-12-03"
