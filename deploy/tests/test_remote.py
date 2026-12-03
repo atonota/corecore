@@ -550,8 +550,8 @@ class RemoteScripts(unittest.TestCase):
         # G-97: a personal data download job carries every record of the person as its argument.
         # Frappe v16.55.0 keeps a failed job with its arguments in the queue Redis for
         # rq_job_failure_ttl seconds, 7 days by default. The queue Redis writes to disk (AOF).
-        result = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
         setting = self.index("rq_job_failure_ttl")
         found = re.search(r"bench set-config -gp -- rq_job_failure_ttl (\d+)$", self.calls()[setting])
         self.assertIsNotNone(found, self.calls()[setting])
