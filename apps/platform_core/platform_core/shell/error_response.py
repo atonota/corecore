@@ -9,6 +9,7 @@ The API contracts let clients recognise an error by `exc_type` (v1) or `type`
 (v2), and the identity sync service relies on it. So a type stays only when it
 is in PUBLIC_ERROR_TYPES. Every other type is dropped. A type that names a
 vendor product is not in the list either; the client then uses the status code.
+A standard OAuth error code in "error" stays too, because OAuth clients read it.
 Signed-in users keep the full body, so their error flow does not change.
 """
 
@@ -80,6 +81,38 @@ PLATFORM_ERROR_TYPES = frozenset(
 	}
 )
 PUBLIC_ERROR_TYPES = GENERIC_ERROR_TYPES | PLATFORM_ERROR_TYPES
+# Standard OAuth 2.0 and OpenID Connect error codes. OAuth clients read the code
+# in "error" (RFC 6749 5.2 and 4.1.2.1, RFC 6750 3.1, RFC 7009 2.2.1, RFC 8628
+# 3.5, OpenID Connect Core 3.1.2.6). Any other text in "error" is replaced.
+OAUTH_ERROR_CODES = frozenset(
+	{
+		"access_denied",
+		"account_selection_required",
+		"authorization_pending",
+		"consent_required",
+		"expired_token",
+		"insufficient_scope",
+		"interaction_required",
+		"invalid_client",
+		"invalid_grant",
+		"invalid_request",
+		"invalid_request_object",
+		"invalid_request_uri",
+		"invalid_scope",
+		"invalid_token",
+		"login_required",
+		"registration_not_supported",
+		"request_not_supported",
+		"request_uri_not_supported",
+		"server_error",
+		"slow_down",
+		"temporarily_unavailable",
+		"unauthorized_client",
+		"unsupported_grant_type",
+		"unsupported_response_type",
+		"unsupported_token_type",
+	}
+)
 # Body keys of the framework that carry the traceback or internal names. In v1,
 # "message" is the return value of a call, so an error body does not keep it.
 INTERNAL_KEYS = frozenset({"exception", "exc", "exc_type", "message"})
@@ -109,7 +142,10 @@ def trimmed_v1_body(body: dict, message: str) -> dict:
 	kept = {key: field for key, field in body.items() if key not in INTERNAL_KEYS and not key.startswith("_")}
 	if error_type := public_type(body.get("exc_type")):
 		kept["exc_type"] = error_type
-	kept["error"] = message
+	# "error" may hold a list or an object, so check the type before the lookup.
+	error_code = body.get("error")
+	if not (isinstance(error_code, str) and error_code in OAUTH_ERROR_CODES):
+		kept["error"] = message
 	return kept
 
 

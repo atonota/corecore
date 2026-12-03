@@ -161,13 +161,21 @@ class TestGuestErrorResponse(unittest.TestCase):
 		path = "/api/method/" + FRAMEWORK_WORD + ".integrations.oauth2.get_token"
 		for code in ("invalid_grant", "invalid_client", "invalid_request", "unsupported_grant_type"):
 			with self.subTest(code=code):
-				body = self.trimmed({"error": code, "error_description": "Invalid credentials given."}, 400, path)
+				body = self.trimmed(
+					{"error": code, "error_description": "Invalid credentials given."}, 400, path
+				)
 				self.assert_clean(body)
 				self.assertEqual(body, {"error": code, "error_description": "Invalid credentials given."})
 
 	def test_unknown_error_text_is_replaced(self):
 		# Only a standard OAuth code stays; any other text in "error" may carry internal names.
-		for text in ("Traceback (most recent call last): ...", FRAMEWORK_WORD + ".exceptions.DataError", "Invalid_Grant"):
+		for text in (
+			"Traceback (most recent call last): ...",
+			FRAMEWORK_WORD + ".exceptions.DataError",
+			"Invalid_Grant",
+			["invalid_grant"],
+			{"code": 1},
+		):
 			with self.subTest(text=text):
 				body = self.trimmed({"error": text}, 400)
 				self.assertEqual(body, {"error": error_response.generic_message(400)})
@@ -255,7 +263,9 @@ class TestAfterRequestHook(unittest.TestCase):
 		frappe.local.response_headers = {}
 		frappe.local.session = frappe._dict(user=user) if user is not None else None
 		frappe.local.path = None
-		self.addCleanup(lambda: [setattr(frappe.local, name, saved_value) for name, saved_value in saved.items()])
+		self.addCleanup(
+			lambda: [setattr(frappe.local, name, saved_value) for name, saved_value in saved.items()]
+		)
 		response = json_response(framework_error_body(), 403)
 		request = Request(EnvironBuilder(path="/api/resource/User").get_environ())
 		add_security_headers(response, request)
