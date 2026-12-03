@@ -100,20 +100,20 @@ def generic_message(status: int) -> str:
 	return _("The request could not be completed.", context="platform_core.shell")
 
 
-def public_type(value: object) -> str | None:
-	return value if isinstance(value, str) and value in PUBLIC_ERROR_TYPES else None
+def public_type(candidate: object) -> str | None:
+	return candidate if isinstance(candidate, str) and candidate in PUBLIC_ERROR_TYPES else None
 
 
-def trimmed_v1(body: dict, message: str) -> dict:
+def trimmed_v1_body(body: dict, message: str) -> dict:
 	# Keys that start with "_" are framework message and debug keys.
-	kept = {key: value for key, value in body.items() if key not in INTERNAL_KEYS and not key.startswith("_")}
+	kept = {key: field for key, field in body.items() if key not in INTERNAL_KEYS and not key.startswith("_")}
 	if error_type := public_type(body.get("exc_type")):
 		kept["exc_type"] = error_type
 	kept["error"] = message
 	return kept
 
 
-def trimmed_v2(body: dict, message: str) -> dict:
+def trimmed_v2_body(body: dict, message: str) -> dict:
 	errors = body.get("errors")
 	types = (
 		[error.get("type") for error in errors if isinstance(error, dict)] if isinstance(errors, list) else []
@@ -139,5 +139,7 @@ def hide_guest_error_details(response: Response | None, user: str | None, path: 
 		body = None
 	if not isinstance(body, dict):
 		body = {}
-	trimmed = trimmed_v2(body, message) if path.startswith("/api/v2/") else trimmed_v1(body, message)
+	trimmed = (
+		trimmed_v2_body(body, message) if path.startswith("/api/v2/") else trimmed_v1_body(body, message)
+	)
 	response.set_data(json.dumps(trimmed))
