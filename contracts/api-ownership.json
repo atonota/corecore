@@ -1702,6 +1702,42 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.api.team.invite",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/team.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.trial.request_signup",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/trial.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
+      "endpoint": "press_tr.api.trial.start",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/trial.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.panel_settings.apply_panel_settings",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/panel_settings.py",
