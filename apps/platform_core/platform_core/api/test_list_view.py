@@ -175,7 +175,7 @@ class TestListViewEndpoints(IntegrationTestCase):
 		self.assertEqual(changed.status_code, 404)
 		self.assertEqual(self.remove(other, view_id).status_code, 404)
 
-		self.assertEqual([item["label"] for item in self.views(self.read(owner))], ["Open tickets"])
+		self.assertEqual([saved["label"] for saved in self.views(self.read(owner))], ["Open tickets"])
 		self.assertEqual(frappe.db.get_value(DOCTYPE, view_id, "user"), OWNER)
 
 	# --- behaviour ---
@@ -215,7 +215,7 @@ class TestListViewEndpoints(IntegrationTestCase):
 		view_id = self.views(self.save(owner))[0]["id"]
 
 		renamed = self.views(self.save(owner, {"id": view_id, **self.view(label="Renamed", sort="amount")}))
-		self.assertEqual([(item["id"], item["label"]) for item in renamed], [(view_id, "Renamed")])
+		self.assertEqual([(saved["id"], saved["label"]) for saved in renamed], [(view_id, "Renamed")])
 
 		self.assertEqual(self.views(self.remove(owner, view_id)), [])
 		self.assertFalse(frappe.db.exists(DOCTYPE, view_id))
