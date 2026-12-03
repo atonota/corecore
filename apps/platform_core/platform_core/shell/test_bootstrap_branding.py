@@ -1,18 +1,32 @@
 """G-63: the bootstrap carries the tenant brand of the current site (AJA-6421)."""
 
 import json
+from unittest.mock import patch
 
 import frappe
+from frappe.client import save as save_through_the_client
 from frappe.tests import IntegrationTestCase
 
+from platform_core.identity.tests.helpers import ensure_user
 from platform_core.shell.bootstrap import compact_bootstrap, get_bootstrap
-from platform_core.shell.branding import DEFAULT_BRANDING, read_branding
+from platform_core.shell.branding import DEFAULT_BRANDING, read_branding, safe_logo
 from platform_core.shell.cache import bump_permission_version
 from platform_core.tests.test_shell_contract import SCHEMA_FILE, matches
 
 DOCTYPE = "PLT Tenant Branding"
 LOGO = "/files/sample-tenant-logo.png"
 COLOR = "#0a7d5a"
+MANAGER = "branding.manager@example.test"
+EMPLOYEE = "branding.employee@example.test"
+# The browser decodes a percent-encoded segment before it resolves the path.
+ENCODED_ADDRESSES = (
+	"/files/%2e%2e/private/x.png",
+	"/files/%2E%2E/x.png",
+	"/files/%2e./x.png",
+	"/files/%252e%252e/x.png",
+	"/files/a%2f..%2fb.png",
+	"/files/logo%5c.png",
+)
 
 
 def save_branding(**values) -> None:
@@ -67,9 +81,38 @@ class TestBootstrapBranding(IntegrationTestCase):
 			"/files/../private/files/logo.png",
 			"/files/logo.png\\x",
 			"/files/logo.png\n",
+			*ENCODED_ADDRESSES,
 		):
 			with self.subTest(logo=logo), self.assertRaises(frappe.ValidationError):
 				save_branding(logo=logo)
+
+	def test_percent_encoded_logo_address_is_never_returned(self):
+		for logo in ENCODED_ADDRESSES:
+			with self.subTest(logo=logo):
+				self.assertIsNone(safe_logo(logo))
+				# A direct database write skips the save checks.
+				frappe.db.set_single_value(DOCTYPE, "logo", logo)
+				self.assertIsNone(read_branding()["logo_url"])
+				self.assertFalse(
+					matches(
+						{"logo_url": logo, "primary_color": None}, self.components["Branding"], self.components
+					)
+				)
+
+	def test_response_cached_before_the_brand_existed_is_not_served(self):
+		user = frappe.session.user
+		with patch.object(frappe.cache, "set_value", wraps=frappe.cache.set_value) as store:
+			get_bootstrap(user)
+		key = next(call.args[0] for call in store.call_args_list if ":shell:bootstrap:" in call.args[0])
+		self.assertIn(":shell:bootstrap:v3:", key)
+		# The previous release stored responses without the brand under the v2 prefix.
+		old_key = key.replace(":shell:bootstrap:v3:", ":shell:bootstrap:v2:")
+		frappe.cache.set_value(old_key, {"user": {"name": user}}, user=user, expires_in_sec=60)
+		self.addCleanup(frappe.cache.delete_value, old_key, user=user)
+		frappe.cache.delete_value(key, user=user)
+		payload = get_bootstrap(user)
+		self.assertEqual(payload["branding"], DEFAULT_BRANDING)
+		self.assertEqual(compact_bootstrap(payload)["branding"], DEFAULT_BRANDING)
 
 	def test_invalid_color_is_refused_on_save(self):
 		for color in ("red", "#fff", "#12345g", "rgb(0,0,0)", "#0a7d5a;background:url(x)"):
@@ -91,7 +134,32 @@ class TestBootstrapBranding(IntegrationTestCase):
 		payload = get_bootstrap(frappe.session.user)
 		self.assertEqual(compact_bootstrap(payload)["branding"], payload["branding"])
 
-	def test_only_a_system_manager_can_change_the_brand(self):
+	def save_as(self, user: str, **values) -> None:
+		"""Save through `frappe.client.save`, the method behind the desk and REST save request."""
+		record = frappe.get_doc(DOCTYPE).as_dict()
+		record.update(values)
+		frappe.set_user(user)
+		try:
+			save_through_the_client(record)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_system_manager_saves_the_brand_and_other_users_are_refused(self):
+		ensure_user(MANAGER, user_type="System User", roles=["System Manager"])
+		ensure_user(EMPLOYEE, user_type="System User", roles=["Desk User"])
+		self.assertNotIn("System Manager", frappe.get_roles(EMPLOYEE))
+
+		self.save_as(MANAGER, logo=LOGO, primary_color=COLOR)
+		self.assertEqual(read_branding(), {"logo_url": LOGO, "primary_color": COLOR})
+
+		with self.assertRaises(frappe.PermissionError):
+			self.save_as(EMPLOYEE, logo="/files/employee-logo.png", primary_color="#ff0000")
+		with self.assertRaises(frappe.PermissionError):
+			self.save_as("Guest", logo="/files/guest-logo.png", primary_color="#ff0000")
+		# The refused requests change nothing.
+		self.assertEqual(read_branding(), {"logo_url": LOGO, "primary_color": COLOR})
+
+	def test_brand_record_is_single_and_only_the_system_manager_role_writes_it(self):
 		meta = frappe.get_meta(DOCTYPE)
 		self.assertTrue(meta.issingle)
 		writers = {row.role for row in meta.permissions if row.write}

@@ -45,6 +45,11 @@ class ShellBrandingContractTests(unittest.TestCase):
             "//other-tenant.example.test/files/logo.png",
             "/private/files/logo.png",
             "javascript:alert(1)",
+            # The browser decodes these to a parent folder before it resolves the path.
+            "/files/%2e%2e/private/x.png",
+            "/files/%2E%2E/x.png",
+            "/files/%252e%252e/x.png",
+            "/files/a%2f..%2fb.png",
         ):
             self.assertFalse(logo.search(address), address)
         self.assertTrue(color.search("#0a7d5a"))

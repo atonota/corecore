@@ -19,6 +19,7 @@ FOREIGN_SITE = "test-branding-foreign.localhost"
 FIRST = {"logo_url": "/files/first-tenant-logo.png", "primary_color": "#112233"}
 SECOND = {"logo_url": "/files/second-tenant-logo.png", "primary_color": "#445566"}
 DEFAULT = {"logo_url": None, "primary_color": None}
+PRIOR = {"logo_url": "/files/prior-tenant-logo.png", "primary_color": "#778899"}
 
 
 class TestBrandingTenantIsolation(unittest.TestCase):
@@ -54,10 +55,26 @@ class TestBrandingTenantIsolation(unittest.TestCase):
 		self.open_site(site)
 		return get_bootstrap(USER)["branding"]
 
+	def stored_brand(self, site: str) -> dict:
+		"""The record as the database holds it, before any safety check."""
+		self.open_site(site)
+		stored = frappe.db.get_singles_dict(DOCTYPE)
+		return {"logo": stored.get("logo"), "primary_color": stored.get("primary_color")}
+
+	def restore_brand(self, site: str, stored: dict) -> None:
+		"""Put back exactly what the site held, even a value that a save would refuse."""
+		from platform_core.shell.cache import bump_permission_version
+
+		self.open_site(site)
+		frappe.db.set_single_value(DOCTYPE, stored)
+		frappe.db.commit()
+		bump_permission_version()
+
 	def setUp(self):
 		self.addCleanup(frappe.destroy)
+		# The check leaves each site with the brand it found.
 		for site in (self.first_site, self.second_site):
-			self.addCleanup(self.write_brand, site, DEFAULT)
+			self.addCleanup(self.restore_brand, site, self.stored_brand(site))
 
 	def test_each_tenant_reads_only_its_own_brand(self):
 		self.write_brand(self.second_site, DEFAULT)
@@ -72,6 +89,16 @@ class TestBrandingTenantIsolation(unittest.TestCase):
 		self.assertEqual(self.read_brand(self.second_site), SECOND)
 		# The second tenant's write and cache do not change what the first tenant reads.
 		self.assertEqual(self.read_brand(self.first_site), FIRST)
+
+	def test_the_check_restores_the_brand_it_found(self):
+		for site in (self.first_site, self.second_site):
+			self.write_brand(site, PRIOR)
+		outcome = unittest.TestResult()
+		type(self)("test_each_tenant_reads_only_its_own_brand").run(outcome)
+		self.assertTrue(outcome.wasSuccessful(), outcome.errors + outcome.failures)
+		self.assertEqual(outcome.testsRun, 1)
+		for site in (self.first_site, self.second_site):
+			self.assertEqual(self.read_brand(site), PRIOR, site)
 
 	def test_the_two_sites_use_separate_databases_and_cache_keys(self):
 		self.open_site(self.first_site)
