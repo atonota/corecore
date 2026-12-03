@@ -706,6 +706,43 @@ class DetectorTest(unittest.TestCase):
         # The value paired with the flag decides. A truthy value for another name does not enable the flag.
         self.assertEqual(scan_source("doc.flags.ignore_permissions, doc.status = False, 'Open'\n"), [])
 
+    def test_flag_in_a_starred_assignment_is_caught(self):
+        source = (
+            "def enable(doc):\n"
+            "\tdoc.flags.ignore_permissions, *rest = True, 1, 2\n"
+        )
+        self.assertEqual(scan_source(source), [(2, "missing-finally"), (2, "missing-reason")])
+
+    def test_flag_written_in_an_unknown_form_is_caught(self):
+        # The gate cannot pair these writes with a value, so each one counts as enabling the flag.
+        for source in (
+            "*rest, doc.flags.ignore_permissions = 1, 2, True\n",
+            "doc.status, (doc.flags.ignore_permissions, *rest) = 'Open', (True, 1)\n",
+            "doc.flags.ignore_permissions, doc.status = load()\n",
+            "doc.status, (doc.flags.ignore_permissions, count) = 'Open', load()\n",
+            "doc.flags.ignore_permissions, doc.status = True, 'Open', 1\n",
+            "doc.flags['ignore_permissions'], *rest = True, 1, 2\n",
+            "doc.flags.ignore_permissions |= True\n",
+            "for doc.flags.ignore_permissions in (True,):\n\tdoc.save()\n",
+            "with grant() as doc.flags.ignore_permissions:\n\tdoc.save()\n",
+            "with grant() as (doc.flags.ignore_permissions, other):\n\tdoc.save()\n",
+            "names = [0 for doc.flags.ignore_permissions in (True,)]\n",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(scan_source(source), [(1, "missing-finally"), (1, "missing-reason")])
+
+    def test_flag_written_in_a_known_form_with_another_value_is_allowed(self):
+        for source in (
+            "doc.flags.ignore_permissions = previous\n",
+            "doc.flags.ignore_permissions = False\n",
+            "doc.flags.ignore_permissions: bool\n",
+            "doc.flags.ignore_permissions, doc.status = previous, 'Open'\n",
+            "doc.status, *rest = 'Open', True, 1\n",
+            "del doc.flags.ignore_permissions\n",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(scan_source(source), [])
+
     def test_flag_assignment_without_reason_is_caught(self):
         source = (
             "previous = doc.flags.ignore_permissions\n"
