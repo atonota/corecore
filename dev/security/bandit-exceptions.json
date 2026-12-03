@@ -5000,5 +5000,23 @@
     "reason": "Runs the test interpreter with fixed code and no shell.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "be3aeaa1d91ea55b4f9d44578dace55c66f3a30139ab89450716a71cce5f197f",
+    "reason": "Runs the file search of the live trial with the test interpreter, fixed arguments and no shell, on a made-up bench in a temporary folder.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B108",
+    "file": "deploy/parity/tests/test_secret_files.py",
+    "code": "f\"/tmp/env/planted-{mark}.log\",",
+    "statementSha256": "37b83424a7c52def86af74f5863f23bcbdb8b35a8083c34f5bf9f11f85f7323c",
+    "reason": "The test plants a made-up file in the temporary folder of the disposable tenant container to prove that the trial reads it; the host never opens this path.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
   }
 ]
