@@ -239,7 +239,7 @@ class TestAfterRequestHook(unittest.TestCase):
 		frappe.local.response_headers = {}
 		frappe.local.session = frappe._dict(user=user) if user is not None else None
 		frappe.local.path = None
-		self.addCleanup(lambda: [setattr(frappe.local, name, value) for name, value in saved.items()])
+		self.addCleanup(lambda: [setattr(frappe.local, name, saved_value) for name, saved_value in saved.items()])
 		response = json_response(framework_error_body(), 403)
 		request = Request(EnvironBuilder(path="/api/resource/User").get_environ())
 		add_security_headers(response, request)
