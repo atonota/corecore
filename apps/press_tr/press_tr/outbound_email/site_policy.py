@@ -14,8 +14,8 @@ class SiteEmailPolicy:
 		plan = self.get_plan_name(plan)
 		limit = frappe.db.get_value("Site Plan", plan, QUOTA_FIELD) if plan else 0
 		row = next((row for row in self.configuration if row.key == POLICY_KEY), None)
-		value = row.value if row else {}
-		policy = json.loads(value) if isinstance(value, str) else value
+		raw_policy = row.value if row else {}
+		policy = json.loads(raw_policy) if isinstance(raw_policy, str) else raw_policy
 		policy = dict(policy) if isinstance(policy, dict) else {}
 		policy["quota"] = {
 			"feature": QUOTA_FEATURE,

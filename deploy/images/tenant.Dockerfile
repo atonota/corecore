@@ -5,6 +5,13 @@
 # volumes and server files (docs/dagitim/ortamlar.md). The development image is dev/Dockerfile.tenant;
 # this file keeps the same pinned base and HRMS commit, without test tools and the dev/ folder.
 FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84
+# Text recognition for scanned PDF pages (G-156): Tesseract with Turkish and English data.
+# The image keeps the bench user; only this step runs as root.
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-tur tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+USER frappe
 RUN git clone --depth 1 --branch v16.54.1 https://github.com/frappe/hrms.git apps/hrms \
     && test "$(git -C apps/hrms rev-parse HEAD)" = a01032350ba1b799345b862cb122fa408bf6780e \
     && rm -rf apps/hrms/.git \
