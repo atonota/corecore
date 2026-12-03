@@ -7,7 +7,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps/press_tr"
@@ -59,6 +59,17 @@ class SchedulePolicyTest(unittest.TestCase):
 			["validate"],
 		)
 
+		def throw(message):
+			raise RuntimeError(message)
+
+		policy = ScheduledDeploySettingsPolicy()
+		with patch.dict(sys.modules, {"frappe": SimpleNamespace(throw=throw)}):
+			policy.groups = [Row(2, monday=1), Row(14, monday=1)]
+			policy.validate()
+			policy.groups.append(Row(2, tuesday=1))
+			with self.assertRaisesRegex(RuntimeError, "alpha.*2"):
+				policy.validate()
+
 
 def definitions(path, scope, *, functions, class_name=None):
 	tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -101,8 +112,13 @@ class PressContractTest(unittest.TestCase):
 			 "ScheduledDeploySettings": Mock(return_value=SimpleNamespace(enabled=True, groups=rows))},
 			functions=("deploy_scheduled_release_groups",),
 		)
-		for day, hour, expected in ((7, 2, [call("alpha")]), (7, 3, []),
-		                            (7, 14, [call("alpha"), call("beta")]), (8, 14, [])):
+		schedules = (
+			(7, 2, [call("alpha")]),
+			(7, 3, []),
+			(7, 14, [call("alpha"), call("beta")]),
+			(8, 14, []),
+		)
+		for day, hour, expected in schedules:
 			with self.subTest(day=day, hour=hour):
 				deploy.reset_mock()
 				frappe.utils.now_datetime.return_value = datetime(2026, 12, day, hour)
