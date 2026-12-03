@@ -182,6 +182,9 @@ EXPECTED = {
     "platform_core.api.tour.save_tour_progress": PANEL,
     # G-97 KVKK personal data request (AJA-2493). A signed-in panel account asks only for its own data.
     "platform_core.api.privacy.request_personal_data": PANEL,
+    # G-70 saved list views. A signed-in panel account reads and changes only its own views.
+    "platform_core.api.list_view.get_saved_views": PANEL,
+    "platform_core.api.list_view.save_saved_view": PANEL,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.
