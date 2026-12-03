@@ -1015,3 +1015,4 @@ A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.
 Record ID,Kayıt Kimliği,
 The record ID cannot be changed.,Kayıt kimliği değiştirilemez.,
 "Random permanent ID of this record. Links use it instead of the record name, which can hold personal data. The system sets it once and it never changes.",Bu kaydın rastgele ve kalıcı kimliğidir. Bağlantılar kayıt adı yerine bu kimliği kullanır. Kayıt adı kişisel veri taşıyabilir. Sistem kimliği bir kez verir. Kimlik sonra değişmez.,
+Record not found.,Kayıt bulunamadı.,

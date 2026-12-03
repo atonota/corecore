@@ -12,6 +12,7 @@ import json
 import re
 import secrets
 from pathlib import Path
+from unittest import mock
 
 import frappe
 import yaml
@@ -29,6 +30,8 @@ DOCTYPES = ("User", "Contact", "Employee")
 COMPANY = "G132 Synthetic Company"
 READER = "g132-reader@example.test"
 OUTSIDER = "g132-outsider@example.test"
+# A user whose role gives the read permission. No record is shared with this user.
+MANAGER = "g132-manager@example.test"
 # Headers that differ between any two replies, whatever the request asks for.
 VOLATILE_HEADERS = {"date"}
 # Shapes of personal data that must never appear in a reply that refuses the caller.
@@ -68,6 +71,9 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 				# A Website User without a role, as the users of the panel are.
 				cls.new_user(email=email)
 			update_password(email, cls.password)
+		if not frappe.db.exists("User", MANAGER):
+			cls.new_user(email=MANAGER, user_type="System User", roles=[{"role": "System Manager"}])
+		update_password(MANAGER, cls.password)
 		cls.shared = {doctype: cls.new_record(doctype) for doctype in DOCTYPES}
 		cls.private = cls.new_record("Contact")
 		for doc in cls.shared.values():
@@ -82,7 +88,7 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 		frappe.db.rollback()
 		for doc in (*cls.shared.values(), cls.private):
 			frappe.db.delete("DocShare", {"share_doctype": doc.doctype, "share_name": doc.name})
-			frappe.delete_doc(doc.doctype, doc.name, force=True, ignore_permissions=True)
+			frappe.delete_doc(doc.doctype, doc.name, force=True)
 		# Committed on purpose: other connections must see this.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
 		super().tearDownClass()
@@ -170,7 +176,9 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 			)
 		)
 		Draft202012Validator({"$ref": pointer, **self.contract}).validate(response.json)
-		expected_cache = self.operation["responses"][str(status)]["headers"]["Cache-Control"]["schema"]["const"]
+		expected_cache = self.operation["responses"][str(status)]["headers"]["Cache-Control"]["schema"][
+			"const"
+		]
 		self.assertEqual(response.headers.get("Cache-Control"), expected_cache)
 
 	def assert_not_found(self, response, *forbidden: str):
@@ -187,7 +195,7 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 
 	# --- request helpers ---
 
-	def send(self, client, method: str, path: str, *, query=None, headers=None):
+	def send(self, client, method: str, path: str, *, query=None, headers=None, body=None):
 		kwargs = {
 			"path": path,
 			"method": method,
@@ -195,6 +203,9 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 		}
 		if query is not None:
 			kwargs["query_string"] = query
+		if body is not None:
+			kwargs["headers"]["Content-Type"] = "application/json"
+			kwargs["data"] = json.dumps(body)
 		# Committed on purpose: the request uses another connection.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
 		try:
@@ -265,12 +276,11 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 		self.assertEqual(list(self.contract["paths"][CONTRACT_PATH]), ["get"])
 		signature = inspect.signature(endpoint.resolve_record)
 		self.assertEqual(list(signature.parameters), self.parameter_names())
+		self.assertEqual(sorted(self.operation["responses"]), ["200", "401", "403", "404", "429"])
 		self.assertEqual(self.parameter_names(), ["doctype", "surrogate_id"])
 		schema = self.operation["parameters"][0]["schema"]
 		self.assertEqual(sorted(schema["enum"]), sorted(DOCTYPES))
-		self.assertEqual(
-			self.contract["components"]["schemas"]["SurrogateId"]["pattern"], r"^rid_[a-p]{32}$"
-		)
+		self.assertEqual(self.contract["components"]["schemas"]["SurrogateId"]["pattern"], r"^rid_[a-p]{32}$")
 		self.assertIn(METHOD, frappe.get_hooks("website_user_allowed_methods"))
 		self.assertEqual(frappe.get_hooks("website_user_allowed_methods").count(METHOD), 1)
 
@@ -312,6 +322,16 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 		self.assertTrue(frappe.has_permission("Contact", "read", doc=doc.name, user=READER))
 		self.assert_matches_contract(self.resolve(client, "Contact", surrogate_id), 200)
 
+	def test_role_permission_without_a_share_resolves_the_record(self):
+		"""The check is the permission system as a whole, not a look at the shares."""
+		doc = self.private
+		self.assertFalse(frappe.db.exists("DocShare", {"share_doctype": "Contact", "share_name": doc.name}))
+		self.assertTrue(frappe.has_permission("Contact", "read", doc=doc.name, user=MANAGER))
+		surrogate_id = self.surrogate(doc)
+		response = self.resolve(self.login(MANAGER), "Contact", surrogate_id)
+		self.assert_matches_contract(response, 200)
+		self.assertEqual(response.json["message"]["name"], doc.name)
+
 	# --- acceptance 3, 8 and 9: a user without the permission gets "not found" ---
 
 	def test_resolve_record_foreign_data_denied(self):
@@ -324,9 +344,7 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 		# The reader can read the shared contact, and still not another contact.
 		reader = self.login(READER)
 		surrogate_id = self.surrogate(self.private)
-		self.assert_not_found(
-			self.resolve(reader, "Contact", surrogate_id), self.private.name, surrogate_id
-		)
+		self.assert_not_found(self.resolve(reader, "Contact", surrogate_id), self.private.name, surrogate_id)
 
 	# --- acceptance 4: a denied record and a missing record look the same (G-130) ---
 
@@ -355,13 +373,23 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 				self.assertEqual(self.fingerprint(existing), self.fingerprint(missing))
 
 	def test_expired_session_does_not_reach_the_record(self):
+		"""Frappe treats an unknown session cookie as no session and marks the reply."""
 		doc = self.shared["Contact"]
-		client = get_test_client(use_cookies=True)
-		client.set_cookie("sid", "g132-" + letters(), domain="localhost")
-		response = self.resolve(client, "Contact", self.surrogate(doc))
-		self.assertEqual(response.status_code, 401)
-		self.assertIn("401", self.operation["responses"])
-		self.assertNotIn(doc.name, response.get_data(as_text=True))
+		headers = {"Cookie": "sid=g132-" + letters()}
+		replies = [
+			self.send(
+				self.anonymous(),
+				"GET",
+				"/api/method/" + METHOD,
+				query=dict(zip(self.parameter_names(), ("Contact", value), strict=True)),
+				headers=headers,
+			)
+			for value in (self.surrogate(doc), self.unused_surrogate())
+		]
+		for response in replies:
+			self.assert_not_found(response, doc.name)
+			self.assertEqual(response.json["session_expired"], 1)
+		self.assertEqual(self.fingerprint(replies[0]), self.fingerprint(replies[1]))
 
 	# --- acceptance 6: a document type outside the scope ---
 
@@ -414,6 +442,60 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 				response = self.send(reader, "GET", "/api/method/" + METHOD, query=query)
 				self.assert_not_found(response, self.shared["Contact"].name)
 
+	def test_non_text_parameters_are_not_found(self):
+		doc = self.shared["Contact"]
+		surrogate_id = self.surrogate(doc)
+		reader = self.login(READER)
+		expected = self.fingerprint(self.resolve(reader, "Contact", self.unused_surrogate()))
+		doctype_name, surrogate_name = self.parameter_names()
+		bodies = (
+			{doctype_name: ["Contact"], surrogate_name: surrogate_id},
+			{doctype_name: "Contact", surrogate_name: [surrogate_id]},
+			{doctype_name: "Contact", surrogate_name: {"like": "rid_%"}},
+			{doctype_name: "Contact", surrogate_name: 1},
+			{doctype_name: None, surrogate_name: None},
+			{doctype_name: {"name": "Contact"}, surrogate_name: True},
+		)
+		for body in bodies:
+			with self.subTest(body=json.dumps(body)[:60]):
+				response = self.send(reader, "GET", "/api/method/" + METHOD, body=body)
+				self.assert_not_found(response, doc.name)
+				self.assertEqual(self.fingerprint(response), expected)
+
+	def test_record_removed_during_the_check_is_not_found(self):
+		"""Another request can delete or rename the record between the lookup and the check."""
+		from platform_core.api import record_identity as endpoint
+
+		doc = self.shared["User"]
+		reader = self.login(READER)
+		expected = self.fingerprint(self.resolve(reader, "User", self.unused_surrogate()))
+		gone = frappe.DoesNotExistError(f"User {doc.name} not found")
+		with mock.patch.object(endpoint.frappe, "has_permission", side_effect=gone) as check:
+			response = self.resolve(reader, "User", self.surrogate(doc))
+		check.assert_called_once()
+		self.assert_not_found(response, doc.name)
+		self.assertEqual(self.fingerprint(response), expected)
+
+	def test_replies_of_frappe_itself_do_not_name_the_record(self):
+		"""Frappe answers these requests before the endpoint runs. The contract lists the codes."""
+		doc = self.shared["Contact"]
+		surrogate_id = self.surrogate(doc)
+		query = dict(zip(self.parameter_names(), ("Contact", surrogate_id), strict=True))
+		path = "/api/method/" + METHOD
+		cases = {
+			"401": self.send(
+				self.anonymous(), "GET", path, query=query, headers={"Authorization": "token g132:g132"}
+			),
+			"403": self.send(self.login(READER), "POST", path, query=query),
+		}
+		for status, response in cases.items():
+			with self.subTest(status=status):
+				self.assertEqual(str(response.status_code), status)
+				self.assertIn(status, self.operation["responses"])
+				text = response.get_data(as_text=True)
+				self.assertNotIn(doc.name, text)
+				self.assertNotIn(surrogate_id, text)
+
 	# --- acceptance 7: the endpoint only reads ---
 
 	def test_endpoint_changes_no_record(self):
@@ -423,7 +505,8 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 
 		def snapshot():
 			rows = {
-				doctype: frappe.db.get_value(doctype, doc.name, fields) for doctype, doc in self.shared.items()
+				doctype: frappe.db.get_value(doctype, doc.name, fields)
+				for doctype, doc in self.shared.items()
 			}
 			counts = {doctype: frappe.db.count(doctype) for doctype in (*DOCTYPES, "Version", "DocShare")}
 			return rows, counts

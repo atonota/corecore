@@ -126,6 +126,8 @@ website_user_allowed_methods = [
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",
+	# G-132: the panel resolves a surrogate ID. The endpoint checks the read permission on the record.
+	"platform_core.api.record_identity.resolve_record",
 	"frappe.auth.get_logged_user",
 	"logout",
 	"frappe.desk.search.search_link",

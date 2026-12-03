@@ -435,6 +435,24 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Eklerin listesi ve test adımları [devir notundadır](docs/handoff/press-tr-extension-test.md).
   - Bu karar önce O-54 numarasını taşıyordu. O-54 ile O-61 arasındaki numaralar başka kararlara verildi. Karar 25 Kasım 2026 Çarşamba günü O-62 oldu.
 
+- **O-74. Kişisel adlı kayıtlar bağlantıda vekil kimlikle anılır (G-132).**
+  - Bazı kayıtların adı kişisel veridir. Örneğin User kaydının adı e-postadır. Contact ve Employee kaydının adı kişi adı taşıyabilir.
+  - Kayıt adı adres çubuğuna girerse kişisel veri tarayıcı geçmişine ve sunucu günlüğüne yazılır. Bu yüzden bağlantılar kayıt adını taşımaz.
+  - Bu üç türün her kaydı bir vekil kimlik alır. Vekil kimlik, kayda verilen rastgele ve kalıcı bir koddur. Alanın adı `custom_plt_surrogate_id` olur.
+  - Sistem kimliği Python `secrets` modülüyle üretir. Kimlik 128 rastgele bit taşır. Kimlik kaydın içeriğinden türetilmez.
+  - Kimlik `rid_` ile başlar. Sonra `a` ile `p` arasında 32 harf gelir. Kimlikte rakam ve `@` işareti yoktur. Bu yüzden kimlik e-postaya, telefona, TCKN'ye ve VKN'ye benzemez.
+  - Kayıt kaydedilince ya da yeniden adlandırılınca kimlik aynı kalır. Kopya yeni kimlik alır. Kullanıcı kimliği değiştiremez. Veritabanında tekil indeks vardır.
+  - Kimliği bilmek yetki vermez. Okuma ucu `platform_core.api.record_identity.resolve_record` adını taşır. Uç, oturumdaki kullanıcının o kayıttaki okuma iznini Frappe'nin izin sistemiyle denetler.
+  - İzinli kullanıcı kaydın adını alır. Kayıt adı kişisel veri olabilir. Ekran bu adı adrese yazmaz, yalnız veri isteğinde kullanır.
+  - Öteki her durumda yanıt tek bir "bulunamadı" yanıtıdır (G-130). Durum kodu 404 olur. Oturumsuz istek, izinsiz kullanıcı ve kapsam dışı belge türü bu yanıtı alır. Bozuk kimlik ve olmayan kimlik de bu yanıtı alır.
+  - Aynı kullanıcı için var olan ve olmayan kimliğin yanıtı aynıdır. Durum kodu, gövde ve başlıklar aynıdır. Böylece yanıt kaydın var olup olmadığını belli etmez.
+  - "Bulunamadı" yanıtı kayıt adını, istenen kimliği ve hata ayrıntısını taşımaz.
+  - Uç oturumsuz isteğe açıktır. Neden şudur: Frappe oturumsuz isteğe kendi 403 yanıtını verir. Bu yanıt ucun var olduğunu ve yanıtın farklı olduğunu gösterirdi. Uç oturumsuz istekte veritabanına bakmaz.
+  - Uç yalnız okur ve yalnız GET isteğini kabul eder. Sınır, kullanıcı başına 60 saniyede 240 istektir. Oturumsuz istekte sınır adres başına sayılır.
+  - Genel `is_safe_redirect` doğrulayıcısı değişmedi. Giriş sonrası dönüş yolunu tarayıcı getirir. Yolda e-posta varsa sorun yolu üreten ekrandadır (AJA-81).
+  - Sözleşme `contracts/platform_core-record-identity.openapi.yaml` dosyasıdır. Ekran tarafına kalan işler [devir notundadır](docs/handoff/g132-surrogate-id.md).
+  - G-132 bu kararla kapanmaz. Ekran, adreslerde vekil kimliği kullanınca kapanır.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:
