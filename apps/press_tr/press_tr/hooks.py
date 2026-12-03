@@ -238,26 +238,13 @@ after_migrate = [
 # User Data Protection
 # --------------------
 
-# user_data_fields = [
-# 	{
-# 		"doctype": "{doctype_1}",
-# 		"filter_by": "{filter_by}",
-# 		"redact_fields": ["{field_1}", "{field_2}"],
-# 		"partial": 1,
-# 	},
-# 	{
-# 		"doctype": "{doctype_2}",
-# 		"filter_by": "{filter_by}",
-# 		"partial": 1,
-# 	},
-# 	{
-# 		"doctype": "{doctype_3}",
-# 		"strict": False,
-# 	},
-# 	{
-# 		"doctype": "{doctype_4}"
-# 	}
-# ]
+# G-52: personal data download (Frappe) reads these records.
+# press_identity/anonymization.py cleans them with its own steps.
+# PTR Keycloak Session is left out: it holds live session ids, and anonymization deletes it.
+user_data_fields = [
+	{"doctype": "PTR Identity Link", "filter_by": "user"},
+	{"doctype": "PTR Recovery Review", "filter_by": "identity_link.user", "redact_fields": ["review_note"]},
+]
 
 # Authentication and authorization
 # --------------------------------
@@ -338,19 +325,51 @@ ai_write_closed_doctypes = [
 
 fixtures = [
 	{
+		# AJA-2854: every tenant key the customer must not write is listed here with internal: 1.
 		"dt": "Site Config Key",
 		"filters": [
 			[
 				"key",
 				"in",
 				[
+					"ai_agent_audience",
+					"atonota_verification_secret",
 					"backup_encryption_key",
 					"encryption_key",
 					"host_name",
+					"hrms_tr_retention_days",
+					"identity_brand_name",
+					"identity_keycloak_only",
+					"identity_service_azp",
+					"keycloak_client_id",
 					"keycloak_client_secret",
+					"keycloak_internal_url",
+					"keycloak_organization_id",
+					"keycloak_public_url",
+					"keycloak_realm",
+					"keycloak_service_client_id",
+					"keycloak_service_client_secret",
+					"kimlik_deletion_hmac_key",
+					"kimlik_mobil_azp",
 					"mail_password",
+					"mcp_oauth_client_ids",
+					"mcp_oauth_enabled",
+					"mcp_oauth_introspection_secret",
+					"mcp_oauth_resource",
+					"mobile_allow_development_http",
+					"mobile_cursor_key",
+					"mobile_disabled_commands",
+					"mobile_identity_sync_url",
+					"model_gateway_endpoints",
+					"model_gateway_user_requests_per_minute",
+					"panel_manifest_path",
 					"plan_limit",
+					"platform_panel_url",
 					"server_script_enabled",
+					"shell_mobile_doctypes",
+					"shell_navigation_hosts",
+					"shell_restricted_doctypes",
+					"shell_restricted_fields",
 				],
 			],
 		],
