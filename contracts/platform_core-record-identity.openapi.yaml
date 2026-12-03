@@ -37,10 +37,11 @@ paths:
         GET (403) and a caller over the request limit (429). Those replies do
         not depend on the requested record. A caller that Frappe authenticates in
         another way than the session cookie, for example with an API key, is
-        checked with the same read permission.
-      security:
-        - session: []
-        - {}
+        checked with the same read permission. The endpoint is open to a caller
+        without a session (allow_guest) so that such a caller receives the same
+        404 reply. The endpoint reads the session itself and finds no record
+        without one.
+      security: []
       parameters:
         - name: doctype
           in: query

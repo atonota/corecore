@@ -164,7 +164,7 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 
 	def assert_matches_contract(self, response, status: int):
 		"""The reply has the status code and the body the contract gives for that code."""
-		self.assertEqual(response.status_code, status, response.get_data(as_text=True))
+		self.assertEqual(response.status_code, status, "Unexpected status")
 		self.assertIn(str(status), self.operation["responses"])
 		self.assertEqual(response.mimetype, "application/json")
 		pointer = "/".join(
@@ -225,7 +225,7 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 		# Committed on purpose: the login request uses another connection and must not wait for this one.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
 		response = make_request(client.open, args=(), kwargs=kwargs, site=self.site)
-		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+		self.assertEqual(response.status_code, 200, "Login failed")
 		return client
 
 	@staticmethod
