@@ -27,6 +27,30 @@ class TestShellPermissionHooks(IntegrationTestCase):
 		self.assertNotIn("Referrer-Policy", response.headers)
 		self.assertEqual(pending.getlist("Referrer-Policy"), ["no-referrer"])
 
+	def test_security_header_hook_sets_permissions_policy(self):
+		from platform_core.shell.headers import add_security_headers
+
+		for request in (None, Request.from_values(path="/login")):
+			with self.subTest(request=request):
+				response = Response()
+				with patch.object(frappe.local, "response_headers", Headers(), create=True):
+					add_security_headers(response, request=request)
+				values = response.headers.getlist("Permissions-Policy")
+				self.assertEqual(len(values), 1)
+				directives = dict(directive.split("=", 1) for directive in values[0].split(", "))
+				self.assertEqual(directives["web-share"], "(self)")
+				for feature in ("camera", "microphone", "geolocation", "payment", "usb"):
+					self.assertEqual(directives[feature], "()", feature)
+				self.assertEqual(response.headers.getlist("X-Content-Type-Options"), ["nosniff"])
+
+	def test_security_header_hook_preserves_existing_permissions_policy(self):
+		from platform_core.shell.headers import add_security_headers
+
+		response = Response(headers={"Permissions-Policy": "camera=(self)"})
+		with patch.object(frappe.local, "response_headers", Headers(), create=True):
+			add_security_headers(response)
+		self.assertEqual(response.headers.getlist("Permissions-Policy"), ["camera=(self)"])
+
 	def test_security_header_hook_preserves_existing_csp(self):
 		from platform_core.shell.headers import add_security_headers
 
