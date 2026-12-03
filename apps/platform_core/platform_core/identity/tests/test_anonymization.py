@@ -557,7 +557,11 @@ class TestAnonymizeUser(FrappeAPITestCase):
 			None,
 			[],
 			"TEST-ONLY",
-			*({key: odd} for key in ("changed", "added", "removed", "row_changed") for odd in (1, "x", {}, None)),
+			*(
+				{key: odd}
+				for key in ("changed", "added", "removed", "row_changed")
+				for odd in (1, "x", {}, None)
+			),
 			{"changed": ["x"]},
 			{"changed": [["description", "x"]]},
 			{"changed": [[[], "x", "y"]]},

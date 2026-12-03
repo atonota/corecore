@@ -273,10 +273,11 @@ def _redact_fields(
 		# Read before the record and its history lose the title.
 		person = _history_names(doctype, name, meta, shared) if name_copies else set()
 		of_another = _names_another(doctype, name, meta)
+		names_of = _link_names(doctype, meta)
 		frappe.db.set_value(doctype, name, values, update_modified=False)
 		_redact_version_fields(doctype, name, redacted_fields, child_fields)
 		_redact_child_rows(doctype, name, child_tables)
-		_redact_name_copies(name, name_copies, person, of_another)
+		_redact_name_copies(name, name_copies, person, of_another, names_of)
 		if attachment_fields:
 			removed_urls = {current[field] for field in attachment_fields if current[field]}
 			retained_urls = {current[field] for field in retained_attachment_fields}
@@ -414,10 +415,14 @@ def _history_names(doctype: str, name: str, meta, shared: set[str] | None = None
 			history = json.loads(stored or "{}")
 		except ValueError:
 			continue
-		changes = history.get("changed") if isinstance(history, dict) else None
-		for change in changes if isinstance(changes, list) else ():
-			if isinstance(change, list) and len(change) == 3 and change[0] == title_field:
-				names.extend(change[1:])
+		# A malformed entry is skipped here. `_redact_version_fields` reads the same entries next and stops
+		# the deletion with the repair message (AJA-6786).
+		if not _well_formed(history):
+			continue
+		for change in history.get("changed", []):
+			if change[0] == title_field:
+				# An old or new value that is not a text is no name.
+				names.extend(side for side in change[1:] if isinstance(side, str))
 	own = set()
 	for known in dict.fromkeys(names):
 		if not isinstance(known, str) or not known:
@@ -486,11 +491,45 @@ def _names_another(doctype: str, name: str, meta) -> Callable[[str], bool]:
 	return of_another
 
 
+def _link_names(doctype: str, meta) -> Callable[[object], frozenset[str]]:
+	"""A lookup of the names that a link value stands for: the value itself and that record's title.
+
+	A history shows a link as record name or as title, so the value counts as it is. Each value is looked
+	up once in a deletion. A value that is not a text gives no name.
+	"""
+	title_field = meta.get_title_field()
+	answers: dict[str, frozenset[str]] = {}
+
+	def names_of(link) -> frozenset[str]:
+		if not isinstance(link, str) or not link:
+			return frozenset()
+		if link not in answers:
+			title = frappe.db.get_value(doctype, link, title_field) if title_field != "name" else None
+			answers[link] = frozenset(known for known in (link, title) if isinstance(known, str) and known)
+		return answers[link]
+
+	return names_of
+
+
+def _no_names(_link) -> frozenset[str]:
+	return frozenset()
+
+
 class _Composed(NamedTuple):
-	"""The composed fields of one name copy: the separator of each field, and the test for another record."""
+	"""The composed fields of one name copy: the separator of each field, and the test for another record.
+
+	`holder` has the names of the record that the value's own link points to, when that is known. A
+	composed value that starts with one of them and the separator belongs to that record (AJA-6786).
+	"""
 
 	separators: dict[str, str]
 	of_another: Callable[[str], bool]
+	names_of: Callable[[object], frozenset[str]] = _no_names
+	holder: frozenset[str] = frozenset()
+
+	def held_by(self, link) -> "_Composed":
+		"""The same fields for a value whose record links to `link`."""
+		return self._replace(holder=self.names_of(link))
 
 
 def _names_person(field: str, field_value, person: set[str], composed: _Composed | None = None) -> bool:
@@ -503,12 +542,19 @@ def _names_person(field: str, field_value, person: set[str], composed: _Composed
 	to the one called "A". A name shared with another record, also a deleted one, is known as that
 	record's name, so it is never cleaned. Nothing else matches: no free substring search and no other
 	letter case, because a loose match would clean a namesake's records.
+
+	The record that holds the value can link to another record (`composed.holder`). A composed value
+	that starts with that record's name and the separator is that record's value, and it stays
+	(AJA-6786). This comes first: the person can be called "A for B" while the value "A for B" is the
+	valid title of the record called "A".
 	"""
 	if not isinstance(field_value, str):
 		return False
+	separator = composed.separators.get(field) if composed else None
+	if separator and any(field_value.startswith(known + separator) for known in composed.holder - person):
+		return False
 	if field_value in person:
 		return True
-	separator = composed.separators.get(field) if composed else None
 	if not separator:
 		return False
 	candidates = []
@@ -533,13 +579,14 @@ def _redact_name_copies(
 	copies: list[tuple[str, str, dict, set[str], bool, dict[str, str]]],
 	person: set[str],
 	of_another: Callable[[str], bool],
+	names_of: Callable[[object], frozenset[str]],
 ) -> None:
 	# A link names the person by record name, or by title when the link showed its title at that time.
 	# The record name stays in a link, so only the `titles` are cleared there. A copied field is judged
 	# by all of `person`: the record name can be the person's own display name (AJA-6641).
 	titles = person - {name}
 	for doctype, link_field, values, history_fields, is_child, separators in copies:
-		composed = _Composed(separators, of_another)
+		composed = _Composed(separators, of_another, names_of)
 		if is_child:
 			_redact_child_name_copies(name, doctype, link_field, values, history_fields, person, composed)
 			continue
@@ -567,7 +614,9 @@ def _redact_name_copies(
 			composed,
 		)
 		holding = _holding_a_name(doctype, values, person, separators)
-		_redact_stale_copies(doctype, (earlier | holding) - set(records), values, person, composed)
+		_redact_stale_copies(
+			doctype, (earlier | holding) - set(records), link_field, values, person, composed
+		)
 
 
 def _holding_a_name(doctype: str, values: dict, person: set[str], separators: dict[str, str]) -> set[str]:
@@ -634,29 +683,45 @@ def _redact_child_name_copies(
 	# A row can also hold one of the person's names while no history shows the person (AJA-6717).
 	earlier_rows.update(_holding_a_name(doctype, values, person, composed.separators))
 	_redact_stale_copies(
-		doctype, earlier_rows - set(chain.from_iterable(rows.values())), values, person, composed
+		doctype,
+		earlier_rows - set(chain.from_iterable(rows.values())),
+		link_field,
+		values,
+		person,
+		composed,
 	)
 	for parenttype in sorted({parenttype for parenttype, _parent in rows}):
 		linked = {parent: row_names for (owner, parent), row_names in rows.items() if owner == parenttype}
 		_redact_child_link_history(
-			parenttype, linked, set(tables[parenttype]), link_field, name, person, history_fields, composed
+			parenttype,
+			linked,
+			set(tables[parenttype]),
+			doctype,
+			link_field,
+			name,
+			person,
+			history_fields,
+			composed,
 		)
 
 
 def _redact_stale_copies(
-	doctype: str, names: set[str], values: dict, person: set[str], composed: _Composed
+	doctype: str, names: set[str], link_field: str, values: dict, person: set[str], composed: _Composed
 ) -> None:
 	"""Records or child rows that linked to the person earlier and link elsewhere now.
 
 	The copied fields of such a record can still hold the person's name (AJA-6071). A field changes only
 	when its value names the person (`_names_person`), so the new link and the next person's name stay.
-	Rows that no longer exist are skipped.
+	A composed value of the record that the row links to now stays too (AJA-6786). Rows that no longer
+	exist are skipped.
 	"""
 	fields = list(values)
+	selected = [*fields, link_field]
 	for page in batched(sorted(names), PAGE_SIZE, strict=False):
-		for row in _rows(doctype, filters={"name": ("in", page)}, fields=fields, for_update=True):
+		for row in _rows(doctype, filters={"name": ("in", page)}, fields=selected, for_update=True):
+			held = composed.held_by(row[link_field])
 			stale = {
-				field: values[field] for field in fields if _names_person(field, row[field], person, composed)
+				field: values[field] for field in fields if _names_person(field, row[field], person, held)
 			}
 			if stale:
 				frappe.db.set_value(
@@ -696,7 +761,8 @@ def _histories_mentioning(
 	it. A malformed entry stops the deletion only when `strict` is set, that is when `name` is a record
 	name. A title can also stand in a note of an unrelated record, so a malformed entry found by a title
 	is skipped (AJA-6071). A record found by its link is read again in full, and there any malformed
-	entry stops the deletion.
+	entry stops the deletion. `_well_formed` tells what malformed is, so the entries that leave here need
+	no further shape check.
 	"""
 	doctypes = tuple(doctypes)
 	if not doctypes:
@@ -715,15 +781,61 @@ def _histories_mentioning(
 				history = json.loads(row.data)
 			except ValueError:
 				history = None
-			if not isinstance(history, dict):
+			if not _well_formed(history):
 				if not strict:
 					continue
-				frappe.throw(
-					_(
-						"Repair Version record {0} before account deletion.", context="platform_core.identity"
-					).format(row.name)
-				)
+				_stop_for_repair(row.name)
 			yield row, history
+
+
+def _stop_for_repair(version: str) -> None:
+	"""Stops the deletion and names the Version record that an administrator has to repair."""
+	message = _("Repair Version record {0} before account deletion.", context="platform_core.identity")
+	frappe.throw(message.format(version))
+
+
+def _field_change(change) -> bool:
+	return isinstance(change, list) and len(change) == 3 and isinstance(change[0], str)
+
+
+def _well_formed(history) -> bool:
+	"""Tells whether Version data has Frappe's shape. Every reader of a history gets checked data.
+
+	`changed` holds `[field, old, new]`. `added` and `removed` hold `[table, row]`. `row_changed` holds
+	`[table, index, row name, [[field, old, new], ...]]`. A field name and a table name are texts, a row
+	is a dictionary, and a row name is no list and no dictionary. A part can be missing. An old or new
+	value can be anything: a value that is not a text names nobody.
+
+	The two outcomes of a malformed entry are decided in two places only (AJA-6786). An entry found only
+	by a name is skipped (`_histories_mentioning`). An entry found by a record name or by a link stops
+	the deletion with the repair message (`_histories_mentioning` with `strict`, `_history_changes`).
+	"""
+	if not isinstance(history, dict):
+		return False
+	changed, row_changed = history.get("changed", []), history.get("row_changed", [])
+	rows = [history.get(key, []) for key in ("added", "removed")]
+	if not all(isinstance(part, list) for part in (changed, row_changed, *rows)):
+		return False
+	return (
+		all(_field_change(change) for change in changed)
+		and all(
+			isinstance(entry, list)
+			and len(entry) == 2
+			and isinstance(entry[0], str)
+			and isinstance(entry[1], dict)
+			and not isinstance(entry[1].get("name"), list | dict)
+			for entry in chain.from_iterable(rows)
+		)
+		and all(
+			isinstance(entry, list)
+			and len(entry) == 4
+			and isinstance(entry[0], str)
+			and not isinstance(entry[2], list | dict)
+			and isinstance(entry[3], list)
+			and all(_field_change(change) for change in entry[3])
+			for entry in row_changed
+		)
+	)
 
 
 def _changes_link(changes, link_field: str, name: str) -> bool:
@@ -827,11 +939,7 @@ def _redact_version_fields(
 		history, changes = _history_changes(row)
 		cleaned = _clean_child_history(history, child_fields) if child_fields else dict(history)
 		if cleaned is None:
-			frappe.throw(
-				_(
-					"Repair Version record {0} before account deletion.", context="platform_core.identity"
-				).format(row.name)
-			)
+			_stop_for_repair(row.name)
 		kept = [change for change in changes if change[0] not in fields]
 		if kept != changes:
 			cleaned["changed"] = kept
@@ -859,14 +967,29 @@ def _redact_link_history(
 	"""
 	for docname, rows in _histories_newest_first(doctype, names):
 		bound = docname in linked
+		# The link value after each entry. A value of another record's time is judged with that record
+		# (AJA-6786). The person's own time needs no lookup.
+		holder = None if bound else frappe.db.get_value(doctype, docname, link_field)
 		for row in rows:
 			history, changes = _history_changes(row)
 			bound_before, bound = _link_sides(changes, link_field, person, bound)
-			kept = _without_person(changes, link_field, fields, person, titles, bound_before, bound, composed)
+			holders = _link_holders(changes, link_field, holder)
+			kept = _without_person(
+				changes, link_field, fields, person, titles, bound_before, bound, composed, holders
+			)
 			if kept != changes:
 				history["changed"] = kept
 				frappe.db.set_value("Version", row.name, "data", json.dumps(history), update_modified=False)
-			bound = bound_before
+			bound, holder = bound_before, holders[0]
+
+
+def _link_holders(changes: list, link_field: str, holder) -> tuple:
+	"""The link value before and after an entry. `holder` is the value after it, as far as it is known."""
+	before = holder
+	for change in changes:
+		if change[0] == link_field:
+			before, holder = change[1], change[2]
+	return before, holder
 
 
 def _link_sides(changes: list, link_field: str, person: set[str], bound: bool) -> tuple[bool, bool]:
@@ -888,6 +1011,7 @@ def _without_person(
 	bound_before: bool,
 	bound: bool,
 	composed: _Composed,
+	holders: tuple = (None, None),
 ) -> list:
 	"""The changes of an entry without the person's values of `fields`.
 
@@ -901,11 +1025,15 @@ def _without_person(
 	but its old side can still hold the person's name. A side of a selected change that names the
 	person is cleared in any entry (`_names_person`). Here every name in `person` counts, also the
 	record name: it can be the person's own display name (AJA-6641).
+
+	`holders` has the link value before and after the entry. A composed value of the record that the
+	link points to at that time belongs to that record, so it stays (AJA-6786).
 	"""
+	held = [composed.held_by(holder) for holder in holders]
 	if not (bound_before or bound) and not any(
-		change[0] in fields and change[0] != link_field and _names_person(change[0], side, person, composed)
+		change[0] in fields and change[0] != link_field and _names_person(change[0], side, person, side_held)
 		for change in changes
-		for side in change[1:]
+		for side, side_held in zip(change[1:], held, strict=True)
 	):
 		return changes
 	kept = []
@@ -922,9 +1050,9 @@ def _without_person(
 				of_person
 				and (not is_link or link_field in fields or _names_person(change[0], side, titles, composed))
 			)
-			or (not is_link and _names_person(change[0], side, person, composed))
+			or (not is_link and _names_person(change[0], side, person, side_held))
 			else side
-			for side, of_person in zip(change[1:], (bound_before, bound), strict=True)
+			for side, of_person, side_held in zip(change[1:], (bound_before, bound), held, strict=True)
 		]
 		kept.append([change[0], *sides] if sides != change[1:] else change)
 	return kept
@@ -934,6 +1062,7 @@ def _redact_child_link_history(
 	parenttype: str,
 	linked: dict[str, set[str]],
 	tables: set[str],
+	child_doctype: str,
 	link_field: str,
 	name: str,
 	person: set[str],
@@ -946,15 +1075,24 @@ def _redact_child_link_history(
 	`_redact_link_history`, each parent's entries are read from the newest to the oldest. An added or
 	removed row is judged by the link it shows: it holds the record `name`, never a title. A row that
 	links elsewhere keeps its fields, but a selected field that holds one of the person's names is
-	cleared (AJA-6071). A malformed record stops the deletion.
+	cleared (AJA-6071). A composed value of the record that the row links to at that time stays
+	(AJA-6786). A malformed record stops the deletion.
 	"""
 	titles = person - {name}
 	child_fields = dict.fromkeys(tables, fields)
 	for parent, rows in _histories_newest_first(parenttype, sorted(linked)):
 		bound = dict.fromkeys(linked[parent], True)
+		# The link value of each row after each entry, as far as it is known.
+		holders = {
+			child["name"]: child[link_field]
+			for child in _rows(
+				child_doctype, filters={"parent": parent, "parenttype": parenttype}, fields=[link_field]
+			)
+		}
 		for row in rows:
 			history, _changes = _history_changes(row)
 			changed_rows = _person_rows_in_entry(history, tables, link_field, name, person, bound)
+			row_holders = _row_holders_in_entry(history, tables, link_field, holders)
 
 			def bound_row(_row_name, child):
 				# Changed rows are handled below: their link change stays without the person's side.
@@ -962,16 +1100,22 @@ def _redact_child_link_history(
 
 			cleaned = _clean_child_history(history, child_fields, bound_row)
 			if cleaned is None:
-				frappe.throw(
-					_(
-						"Repair Version record {0} before account deletion.", context="platform_core.identity"
-					).format(row.name)
-				)
+				_stop_for_repair(row.name)
 			for key in ("added", "removed"):
 				if key in cleaned:
 					# A row that links to another record can still hold the person's name (AJA-6071).
 					cleaned[key] = [
-						[entry[0], _without_names(entry[1], link_field, fields, person, titles, composed)]
+						[
+							entry[0],
+							_without_names(
+								entry[1],
+								link_field,
+								fields,
+								person,
+								titles,
+								composed.held_by(entry[1].get(link_field)),
+							),
+						]
 						if entry[0] in tables
 						else entry
 						for entry in cleaned[key]
@@ -989,6 +1133,7 @@ def _redact_child_link_history(
 							titles,
 							*changed_rows.get(entry[2], (False, False)),
 							composed,
+							row_holders.get(entry[2], (None, None)),
 						),
 					]
 					if entry[0] in tables
@@ -1015,6 +1160,23 @@ def _without_names(
 		else field_value
 		for field, field_value in row.items()
 	}
+
+
+def _row_holders_in_entry(history: dict, tables: set[str], link_field: str, holders: dict) -> dict:
+	"""The link value of each changed row before and after this entry.
+
+	`holders` has the link value of each row after the entry. It leaves with the values before the
+	entry: a removed row has the link it shows, and a changed link has its old side.
+	"""
+	for table, child in history.get("removed", []):
+		if table in tables:
+			holders[child.get("name")] = child.get(link_field)
+	changed_rows = {}
+	for table, _index, row_name, changes in history.get("row_changed", []):
+		if table in tables:
+			changed_rows[row_name] = _link_holders(changes, link_field, holders.get(row_name))
+			holders[row_name] = changed_rows[row_name][0]
+	return changed_rows
 
 
 def _person_rows_in_entry(
@@ -1069,22 +1231,17 @@ def _histories_newest_first(doctype: str, names: list[str]) -> Iterator[tuple[st
 
 
 def _history_changes(row) -> tuple[dict, list]:
-	"""The parsed history of a Version row and its `changed` list. A malformed record stops the deletion."""
+	"""The parsed history of a Version row and its `changed` list. A malformed record stops the deletion.
+
+	The whole entry is checked (`_well_formed`), also the parts that the caller does not read.
+	"""
 	try:
 		history = json.loads(row.data)
 	except ValueError:
 		history = None
-	changes = history.get("changed", []) if isinstance(history, dict) else None
-	if not isinstance(changes, list) or any(
-		not isinstance(change, list) or len(change) != 3 or not isinstance(change[0], str)
-		for change in changes
-	):
-		frappe.throw(
-			_("Repair Version record {0} before account deletion.", context="platform_core.identity").format(
-				row.name
-			)
-		)
-	return history, changes
+	if not _well_formed(history):
+		_stop_for_repair(row.name)
+	return history, history.get("changed", [])
 
 
 def _clean_child_history(
