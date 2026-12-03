@@ -629,18 +629,18 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/staff.py",
-          "line": 105,
+          "line": 106,
           "reason": "AJA-197 and O-80: after verified OIDC, exact issuer/subject prebinding and enabled System User checks, writes only that user or its HD Agent. Role profiles and System Manager are denied. The helper restores the original flag in finally. Independently reviewed in AJA-98 and moved in AJA-2370."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/staff.py",
-          "line": 107,
+          "line": 109,
           "reason": "AJA-197 and O-80: after verified OIDC, exact issuer/subject prebinding and enabled System User checks, writes only that user or its HD Agent. Role profiles and System Manager are denied. The helper restores the original flag in finally. Independently reviewed in AJA-98 and moved in AJA-2370."
         }
       ],
-      "sha256": "10339a5e7101be7f79fdc9c332ef6e3fdf0b9ef9fc75ecc80109e2b53cdee68e",
-      "reviewNote": "Added on 30 November 2026 (AJA-3485) when main was merged into PR 78. save_authorized in staff.py moved to lines 98 and 100, and later the same day to lines 105 and 107, after resolve_staff_user began to compare the stored link letter by letter. It still runs only after resolve_staff_user has checked the OIDC issuer and subject, the PLT Identity Link and an enabled System User, and it restores the flag in finally. A pinned Semgrep 1.186.0 scan of the merged tree found 64 findings. Every one matches an approved entry and no approved entry is unused. On 2 December 2026 (AJA-6039) main was merged into PR 78 again. sign_in.py now also refuses a sensitive re-authentication that was not made during the attempt (G-163) and asks a site administrator for acr=admin. staff.py did not change, so its two findings stay at lines 105 and 107. The operator decision is now O-79. The digest is the value --snapshot prints for the merged tree. On 3 December 2026 (AJA-7067) main was merged into PR 78 again. sign_in.py gained only an ignore-permissions reason comment above the create_link insert, which keeps its nosemgrep marker. staff.py did not change, so its two findings stay at lines 105 and 107. main gave O-79 to another decision, so the operator decision is now O-80. The digest is the value --snapshot prints for the merged tree."
+      "sha256": "92b5eaa363e3d8bdc3059933ef0296f5aba87c117113cc24981d26f585c320fd",
+      "reviewNote": "Added on 30 November 2026 (AJA-3485) when main was merged into PR 78. save_authorized in staff.py moved to lines 98 and 100, and later the same day to lines 105 and 107, after resolve_staff_user began to compare the stored link letter by letter. It still runs only after resolve_staff_user has checked the OIDC issuer and subject, the PLT Identity Link and an enabled System User, and it restores the flag in finally. A pinned Semgrep 1.186.0 scan of the merged tree found 64 findings. Every one matches an approved entry and no approved entry is unused. On 2 December 2026 (AJA-6039) main was merged into PR 78 again. sign_in.py now also refuses a sensitive re-authentication that was not made during the attempt (G-163) and asks a site administrator for acr=admin. staff.py did not change, so its two findings stay at lines 105 and 107. The operator decision is now O-79. The digest is the value --snapshot prints for the merged tree. On 3 December 2026 (AJA-7067) main was merged into PR 78 again. sign_in.py gained only an ignore-permissions reason comment above the create_link insert, which keeps its nosemgrep marker. main also brought the G-4 gate, which needs an ignore-permissions reason comment above each approved call. staff.py gained that comment above its insert and save calls in save_authorized, so the two findings moved from 105 to 106 and from 107 to 109. No call, flag restoration or permission check changed. main gave O-79 to another decision, so the operator decision is now O-80. The digest is the value --snapshot prints for the merged tree. SecOps review of this refresh is pending."
     }
   ]
 }

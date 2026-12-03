@@ -102,8 +102,10 @@ def save_authorized(doc, *, insert: bool = False) -> None:
 	previous = doc.flags.ignore_permissions
 	try:
 		if insert:
+			# ignore-permissions: caller verified OIDC, exact issuer/subject prebinding and an enabled System User; writes only that staff record.
 			doc.insert(ignore_permissions=True)
 		else:
+			# ignore-permissions: caller verified OIDC, exact issuer/subject prebinding and an enabled System User; writes only that staff record.
 			doc.save(ignore_permissions=True)
 	finally:
 		doc.flags.ignore_permissions = previous
