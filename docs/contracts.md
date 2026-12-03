@@ -341,10 +341,12 @@ Kiracı markası, kiracının logosu ve birincil rengidir. Kiracı, kendi sitesi
 - Kiracı markasını tanımlamadıysa iki değer de `null` olur. Yanıt hata vermez. Arayüz ürünün varsayılan logosunu ve rengini kullanır.
 - Marka “PLT Tenant Branding” kaydında durur. Her sitede tek kayıt vardır. Kaydı yalnız “System Manager” rolü değiştirir.
 - Kayıt başka sitenin adresini ve özel dosyayı kabul etmez. Kayıt geçersiz rengi de kabul etmez.
+- Kayıt adreste `%` işaretini kabul etmez. Tarayıcı `%2e%2e` parçasını `..` gibi okur. Böyle bir adres `/files/` klasörünün dışına çıkar.
 - Veritabanında güvensiz bir değer bulunabilir. Bu durumda sunucu o değer yerine `null` döner.
 - Her kiracının sitesi ayrı veritabanı kullanır. Önbellek anahtarı sitenin veritabanı adıyla başlar. Bu yüzden bir kiracı başka kiracının markasını göremez.
 - Açılış ucu kiracı seçen bir alan kabul etmez. Fazla alan gelirse uç isteği reddeder.
 - Yönetici markayı kaydedince sunucu eski açılış yanıtlarını geçersiz sayar. Sunucu bunun için `perm_version` değerini yeniler.
+- Önbellek anahtarı `v3` sürümünü taşır. Sunucu, `branding` alanı olmayan eski `v2` kayıtlarını okumaz.
 - Kısa açılış yanıtında da `branding` alanı kalır.
 - Arayüz rengi kullanmadan önce karşıtlığı denetler. Bu denetim arayüzün işidir (G-67).
 

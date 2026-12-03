@@ -742,8 +742,8 @@
           "null"
         ],
         "default": null,
-        "pattern": "^/files/(?!.*\\.\\.)[^\\x00-\\x1f\\x7f\\\\?#]+$",
-        "description": "Same-origin path of the tenant logo, a public file of this site. Never an absolute address or a private file. Null when no logo is defined."
+        "pattern": "^/files/(?!.*\\.\\.)[^\\x00-\\x1f\\x7f\\\\?#%]+$",
+        "description": "Same-origin path of the tenant logo, a public file of this site. Never an absolute address or a private file. Never contains a percent sign, so a percent-encoded parent folder cannot leave /files/. Null when no logo is defined."
       },
       "primary_color": {
         "type": [

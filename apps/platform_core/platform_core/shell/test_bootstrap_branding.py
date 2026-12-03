@@ -7,7 +7,6 @@ import frappe
 from frappe.client import save as save_through_the_client
 from frappe.tests import IntegrationTestCase
 
-from platform_core.identity.tests.helpers import ensure_user
 from platform_core.shell.bootstrap import compact_bootstrap, get_bootstrap
 from platform_core.shell.branding import DEFAULT_BRANDING, read_branding, safe_logo
 from platform_core.shell.cache import bump_permission_version
@@ -27,6 +26,23 @@ ENCODED_ADDRESSES = (
 	"/files/a%2f..%2fb.png",
 	"/files/logo%5c.png",
 )
+
+
+def ensure_user(email: str, role: str) -> None:
+	if frappe.db.exists("User", email):
+		return
+	user = frappe.new_doc("User")
+	user.update(
+		{
+			"email": email,
+			"first_name": email.split("@")[0],
+			"user_type": "System User",
+			"enabled": 1,
+			"send_welcome_email": 0,
+		}
+	)
+	user.append("roles", {"role": role})
+	user.insert(ignore_permissions=True)
 
 
 def save_branding(**values) -> None:
@@ -93,11 +109,8 @@ class TestBootstrapBranding(IntegrationTestCase):
 				# A direct database write skips the save checks.
 				frappe.db.set_single_value(DOCTYPE, "logo", logo)
 				self.assertIsNone(read_branding()["logo_url"])
-				self.assertFalse(
-					matches(
-						{"logo_url": logo, "primary_color": None}, self.components["Branding"], self.components
-					)
-				)
+				brand = {"logo_url": logo, "primary_color": None}
+				self.assertFalse(matches(brand, self.components["Branding"], self.components))
 
 	def test_response_cached_before_the_brand_existed_is_not_served(self):
 		user = frappe.session.user
@@ -145,8 +158,8 @@ class TestBootstrapBranding(IntegrationTestCase):
 			frappe.set_user("Administrator")
 
 	def test_system_manager_saves_the_brand_and_other_users_are_refused(self):
-		ensure_user(MANAGER, user_type="System User", roles=["System Manager"])
-		ensure_user(EMPLOYEE, user_type="System User", roles=["Desk User"])
+		ensure_user(MANAGER, "System Manager")
+		ensure_user(EMPLOYEE, "Desk User")
 		self.assertNotIn("System Manager", frappe.get_roles(EMPLOYEE))
 
 		self.save_as(MANAGER, logo=LOGO, primary_color=COLOR)

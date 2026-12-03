@@ -8,7 +8,8 @@ DOCTYPE = "PLT Tenant Branding"
 # Null means the tenant has not defined the value. The panel then keeps the product default.
 DEFAULT_BRANDING = {"logo_url": None, "primary_color": None}
 # Only a public file of this site. No host, query, fragment, backslash or control character.
-_LOGO = re.compile(r"/files/[^\x00-\x1f\x7f\\?#]+")
+# No percent sign either: the browser decodes %2e%2e to a parent folder before it resolves the path.
+_LOGO = re.compile(r"/files/[^\x00-\x1f\x7f\\?#%]+")
 _COLOR = re.compile(r"#[0-9a-f]{6}")
 
 
