@@ -1,7 +1,7 @@
 """Environment name, domains and mail sender come from settings (AJA-7096, plan AJA-6767 Ö-21).
 
 Plan sections 4 ("Sitelerin adı") and 17 ("Alan adı kayıtları"):
-  - corecore names live under BRAND_DOMAIN, idp pass names under IDENTITY_DOMAIN (H-10).
+  - platform names live under BRAND_DOMAIN, sign-in names under IDENTITY_DOMAIN (H-10).
   - every environment before the last has one site, the demo tenant (H-9).
   - each environment reads the mail sender address from a setting; no deploy file writes it out.
   - the deploy files do not write the environment names out, except the environment lists.
@@ -21,6 +21,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 DEPLOY = Path(__file__).resolve().parents[1]
 REPO = DEPLOY.parent
 sys.path.insert(0, str(DEPLOY))
@@ -33,6 +34,7 @@ from brand import load_brand  # noqa: E402
 EXAMPLES = DEPLOY / "environments" / "examples"
 EXAMPLE_ENVIRONMENTS = ("beta", "rc", "prod")
 EXCEPTIONS = DEPLOY / "env-name-exceptions.txt"
+EXCEPTIONS_REL = "deploy/env-name-exceptions.txt"
 SCANNED_NAMES = ("alpha", "beta", "rc")
 # A name stands alone: no letter, digit, "_" or "." touches it. "alpha-web" counts, "rclone" does not.
 NAME = re.compile(r"(?<![A-Za-z0-9_.])(?:" + "|".join(SCANNED_NAMES) + r")(?![A-Za-z0-9_])")
@@ -94,7 +96,7 @@ def name_hits(root, files, entries):
     """Lines that write an environment name, with the exceptions that matched."""
     hits, used = [], set()
     for rel in files:
-        if rel.startswith(SKIPPED_PREFIXES) or rel.endswith(".md"):
+        if rel.startswith(SKIPPED_PREFIXES) or rel.endswith(".md") or rel == EXCEPTIONS_REL:
             continue
         whole = [entry for entry in entries if not entry[1] and (
             rel == entry[0] or (entry[0].endswith("/") and rel.startswith(entry[0])))]
@@ -115,7 +117,7 @@ def name_hits(root, files, entries):
     return hits, used
 
 
-def value_hits(root, files, value, skipped=()):
+def value_hits(root, files, needle, skipped=()):
     hits = []
     for rel in files:
         if rel.startswith(skipped):
@@ -124,7 +126,7 @@ def value_hits(root, files, value, skipped=()):
         if text is None:
             continue
         for number, line in enumerate(text.splitlines(), 1):
-            if value.lower() in line.lower():
+            if needle.lower() in line.lower():
                 hits.append(f"{rel}:{number}")
     return hits
 
@@ -164,7 +166,7 @@ class Examples(unittest.TestCase):
     def test_unknown_or_secret_key_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
             values = release.read_environment_example(example("beta"))
-            body = "".join(f"{key}={value}\n" for key, value in values.items())
+            body = "".join(f"{key}={setting}\n" for key, setting in values.items())
             for extra in ("ATONOTA_SMTP_PASSWORD=x\n", "OTHER=x\n"):
                 path = write(Path(folder) / "beta.env.example", body + extra)
                 with self.assertRaises(release.ReleaseError):
@@ -181,7 +183,7 @@ class Examples(unittest.TestCase):
 class Names(unittest.TestCase):
     """Items 1, 2, 3 and 6: every name is built from the settings."""
 
-    def test_corecore_names_live_under_brand_domain(self):
+    def test_platform_names_live_under_brand_domain(self):
         # Item 1. Plan: demo.app.beta.<BRAND_DOMAIN>.
         brand = load_brand()
         names = release.example_names(example("beta"))
@@ -199,7 +201,7 @@ class Names(unittest.TestCase):
         self.assertEqual(prod["ATONOTA_ID_API_HOST"], f"api.{brand['IDENTITY_DOMAIN']}")
 
     def test_no_identity_name_under_brand_domain(self):
-        # Item 3, H-10: the number of idp pass names under BRAND_DOMAIN is 0.
+        # Item 3, H-10: the number of sign-in names under BRAND_DOMAIN is 0.
         brand = load_brand()
         built = [release.example_names(example(name)) for name in EXAMPLE_ENVIRONMENTS]
         built += list(release.load_environments().values())
@@ -209,7 +211,8 @@ class Names(unittest.TestCase):
         for settings_ in built:
             for key in PLATFORM_HOST_KEYS:
                 for host in settings_[key].split():
-                    self.assertTrue(host.endswith("." + brand["BRAND_DOMAIN"]), host)
+                    # The last environment carries no label, so its base host is the domain itself.
+                    self.assertTrue(host == brand["BRAND_DOMAIN"] or host.endswith("." + brand["BRAND_DOMAIN"]), host)
 
     def test_names_follow_another_domain(self):
         # Item 6: change the settings and every name and the sender change with them.
@@ -277,9 +280,9 @@ class TenantSites(unittest.TestCase):
 class Sender(unittest.TestCase):
     """Item 5: an empty or broken sender setting stops the deployment."""
 
-    def sender_problems(self, value):
+    def sender_problems(self, sender):
         with tempfile.TemporaryDirectory() as folder:
-            write(Path(folder) / "beta" / "keycloak.env", f"ATONOTA_SMTP_FROM={value}\n")
+            write(Path(folder) / "beta" / "keycloak.env", f"ATONOTA_SMTP_FROM={sender}\n")
             problems = settings.check_files("beta", DEPLOY / "settings", folder)
         return [problem for problem in problems if "ATONOTA_SMTP_FROM" in problem]
 
@@ -287,9 +290,9 @@ class Sender(unittest.TestCase):
         self.assertEqual(len(self.sender_problems("")), 1)
 
     def test_broken_sender_stops_the_server_check(self):
-        for value in ("gonderen", "gonderen@", "@mg.ornek.test", "a b@mg.ornek.test",
+        for sender in ("gonderen", "gonderen@", "@mg.ornek.test", "a b@mg.ornek.test",
                       "gonderen@mg.ornek.test,diger@mg.ornek.test", "<gönderen adresi>"):
-            self.assertEqual(len(self.sender_problems(value)), 1, value)
+            self.assertEqual(len(self.sender_problems(sender)), 1, sender)
 
     def test_good_sender_passes_the_server_check(self):
         self.assertEqual(self.sender_problems("gonderen@mg.ornek.test"), [])

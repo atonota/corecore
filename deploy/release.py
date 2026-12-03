@@ -17,9 +17,14 @@ from pathlib import Path
 DEPLOY = Path(__file__).resolve().parent
 # The command runs with -I. Import only this checkout's helper, never the working directory.
 sys.path.insert(0, str(DEPLOY))
-from brand import BRAND_FILE, LABEL, load_brand  # noqa: E402
+from brand import BRAND_FILE, LABEL, check_domain, load_brand  # noqa: E402
 
 ORDER = ("alpha", "beta", "rc", "prod")
+# The first environment is filled from main only. The last one serves the customers: its names
+# carry no environment label and it alone may hold more than one tenant site (plan AJA-6767, H-9).
+FIRST, LAST = ORDER[0], ORDER[-1]
+# The tenant of the one site of every environment before the last (plan AJA-6767, section 4).
+DEMO_TENANT = "demo"
 REQUIRED = {
     "backend": ("tenant", "keycloak", "identity-sync", "press"),
     "web": ("panel",),
@@ -54,6 +59,12 @@ OPTIONAL_ENV_KEYS = {
     "ATONOTA_EDGE_MODE": "public",
     "ATONOTA_EDGE_PORT": "",
 }
+# One settings example per environment (AJA-7096, plan AJA-6767 Ö-21). It shows where each value
+# comes from: the environment name from environments/<env>.env, both domains from brand.env and
+# the mail sender from the keycloak.env file of the environment on the server.
+EXAMPLE_KEYS = ("ATONOTA_ENV", "BRAND_DOMAIN", "IDENTITY_DOMAIN", "ATONOTA_SMTP_FROM")
+# One mail address: a plain local part, "@" and a DNS name. remote/settings.py has the same rule.
+MAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?=.{1,253}$)" + LABEL.pattern + r"(?:\." + LABEL.pattern + r")+")
 # The file for the proxy of the server. It is not part of a release (host_proxy_text).
 HOST_PROXY_TEMPLATE = DEPLOY / "host" / "edge-proxy.caddy.template"
 EDGE_MODES = ("public", "loopback")
@@ -111,24 +122,94 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
         if settings["ATONOTA_PRESS_ENABLED"] == "1" and name not in PRESS_ENVIRONMENTS:
             raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED=1 is refused; Press is not backed up there yet (E-2)")
         label = settings["ATONOTA_HOST_LABEL"]
-        if label != ("" if name == "prod" else name) or (label and not LABEL.fullmatch(label)):
+        if label != ("" if name == LAST else name) or (label and not LABEL.fullmatch(label)):
             raise ReleaseError(f"{name}.env: ATONOTA_HOST_LABEL must match the environment")
-        prefix = f"{label}." if label else ""
-        base = prefix + brand["BRAND_DOMAIN"]
-        # The identity product has its own domain; platform hosts keep BRAND_DOMAIN (AJA-4396).
-        id_base = prefix + brand["IDENTITY_DOMAIN"]
-        settings.update({
-            "ATONOTA_BASE_HOST": base,
-            "ATONOTA_ID_BASE_HOST": id_base,
-            "ATONOTA_ID_HOST": f"login.{id_base}",
-            "ATONOTA_ID_API_HOST": f"api.{id_base}",
-            "ATONOTA_PRESS_HOST": f"press.{base}",
-            "ATONOTA_TENANT_ZONE": f"app.{base}",
-            "ATONOTA_TENANT_SITES": f"demo.app.{base}",
-            "PRODUCT_NAME": brand["PRODUCT_NAME"],
-        })
+        settings.update(host_names(label, brand))
+        check_tenant_sites(name, settings["ATONOTA_TENANT_SITES"].split(), settings["ATONOTA_TENANT_ZONE"])
+        settings["PRODUCT_NAME"] = brand["PRODUCT_NAME"]
         environments[name] = settings
     return environments
+
+
+def host_names(label, brand):
+    """The names of one environment, built from its label and the two domains of brand.env.
+
+    Platform names live under BRAND_DOMAIN. Sign-in names live under IDENTITY_DOMAIN only (AJA-4396,
+    plan AJA-6767 H-10). No name is written out in the repository."""
+    prefix = f"{label}." if label else ""
+    base = prefix + brand["BRAND_DOMAIN"]
+    id_base = prefix + brand["IDENTITY_DOMAIN"]
+    return {
+        "ATONOTA_BASE_HOST": base,
+        "ATONOTA_ID_BASE_HOST": id_base,
+        "ATONOTA_ID_HOST": f"login.{id_base}",
+        "ATONOTA_ID_API_HOST": f"api.{id_base}",
+        "ATONOTA_PRESS_HOST": f"press.{base}",
+        "ATONOTA_TENANT_ZONE": f"app.{base}",
+        "ATONOTA_TENANT_SITES": f"{DEMO_TENANT}.app.{base}",
+    }
+
+
+def check_tenant_sites(name, sites, zone):
+    """Every environment before the last has one site, the demo tenant (plan AJA-6767, H-9).
+
+    No customer gets a site there. The last environment holds the customer sites of its zone."""
+    if name != LAST:
+        if list(sites) != [f"{DEMO_TENANT}.{zone}"]:
+            raise ReleaseError(f"{name} has one site, the {DEMO_TENANT} tenant; customer sites belong to {LAST}")
+        return
+    if not sites or any(not site.endswith(f".{zone}") or not LABEL.fullmatch(site[:-len(zone) - 1])
+                        for site in sites):
+        raise ReleaseError(f"{name}: every site is a tenant name under {zone}")
+
+
+def check_sender(sender, where):
+    """The mail sender is one address. An empty setting stops the deployment (AJA-7096)."""
+    if not MAIL_ADDRESS.fullmatch(sender or ""):
+        raise ReleaseError(f"{where}: ATONOTA_SMTP_FROM must be one mail address")
+    return sender
+
+
+def read_environment_example(path):
+    """Read a settings example of deploy/environments/examples (plan AJA-6767 Ö-21).
+
+    It holds the four keys of EXAMPLE_KEYS and nothing else, so no secret can stand in it."""
+    path = Path(path)
+    values = {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        key, separator, written = line.partition("=")
+        if not separator or key not in EXAMPLE_KEYS or key in values:
+            raise ReleaseError(f"{path}:{number}: unknown setting {key!r}")
+        values[key] = written.strip()
+    missing = set(EXAMPLE_KEYS) - values.keys()
+    if missing:
+        raise ReleaseError(f"{path}: missing {sorted(missing)}")
+    if path.name != f"{values['ATONOTA_ENV']}.env.example" or values["ATONOTA_ENV"] not in ORDER:
+        raise ReleaseError(f"{path}: ATONOTA_ENV must name the environment of the file")
+    try:
+        for key in ("BRAND_DOMAIN", "IDENTITY_DOMAIN"):
+            check_domain(path, key, values[key])
+    except ValueError as error:
+        raise ReleaseError(str(error)) from error
+    if values["IDENTITY_DOMAIN"].lower().endswith("." + values["BRAND_DOMAIN"].lower()):
+        raise ReleaseError(f"{path}: IDENTITY_DOMAIN must not be a name under BRAND_DOMAIN")
+    # The repository holds no real mail address (dev/tests/test_release_residue.py). An example
+    # writes the domain part as a mark that stands for a domain of the same example.
+    for key in ("BRAND_DOMAIN", "IDENTITY_DOMAIN"):
+        values["ATONOTA_SMTP_FROM"] = values["ATONOTA_SMTP_FROM"].replace(f"<{key}>", values[key])
+    check_sender(values["ATONOTA_SMTP_FROM"], path)
+    return values
+
+
+def example_names(path):
+    """The names and the mail sender that the settings of one example give."""
+    values = read_environment_example(path)
+    name = values["ATONOTA_ENV"]
+    names = host_names("" if name == LAST else name, values)
+    check_tenant_sites(name, names["ATONOTA_TENANT_SITES"].split(), names["ATONOTA_TENANT_ZONE"])
+    return {**names, "ATONOTA_ENV": name, "ATONOTA_SMTP_FROM": values["ATONOTA_SMTP_FROM"]}
 
 
 def check_edge_settings(name, settings):
@@ -259,8 +340,8 @@ def health_record(manifest, environment):
 
 def check_promotion(manifest, target, source_record):
     """Allow only the release that is current and healthy in the previous environment."""
-    if target not in ORDER or target == "alpha":
-        raise ReleaseError("alpha is filled from main only; promotion targets are beta, rc, prod")
+    if target not in ORDER or target == FIRST:
+        raise ReleaseError(f"{FIRST} is filled from main only; promotion targets are {', '.join(ORDER[1:])}")
     source = load_environments()[target]["ATONOTA_PREVIOUS_ENV"]
     if source_record.get("environment") != source:
         raise ReleaseError(f"{target} takes releases only from {source}")
@@ -476,7 +557,7 @@ def main(argv=None):
             if arguments.web_file:
                 components["panel"] = {"file": arguments.web_file, "sha256": arguments.web_sha256 or ""}
             manifest = new_manifest(arguments.kind, arguments.commit, arguments.build, components)
-            check_manifest(manifest, "alpha")
+            check_manifest(manifest, FIRST)
             write_json(manifest, arguments.out)
         elif arguments.command == "check":
             check_manifest(read_json(arguments.manifest), arguments.env)

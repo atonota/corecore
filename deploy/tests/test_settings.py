@@ -425,13 +425,17 @@ def write_env(path, values, mode=0o600):
     path.chmod(mode)
 
 
+# Keys whose value has a form the check reads. Every other key gets a plain fake value.
+FAKE_FORMS = {"ATONOTA_SMTP_FROM": "gonderen@mg.ornek.test"}
+
+
 def filled(name):
     """A complete file for one list: fixed values as listed, every other key a fake value."""
     values = {}
     for entry in settings.parse_list(SETTINGS / settings.LISTS[name].list_file):
         if entry.optional:
             continue
-        values[entry.key] = entry.value if entry.fixed else "fake-value-for-tests-0123456789abcdef"
+        values[entry.key] = entry.value if entry.fixed else FAKE_FORMS.get(entry.key, "fake-value-for-tests-0123456789abcdef")
     return values
 
 
