@@ -590,6 +590,24 @@
       "evidence": "Keycloak sends back-channel logout here."
     },
     {
+      "route": "/api/method/platform_core.api.list_view.get_saved_views",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "G-70 saved list views (contracts/platform_core-list-view.openapi.yaml). Session user's own views only. No call found in metafrappe/frontend main 7d90487 on 3 December 2026."
+    },
+    {
+      "route": "/api/method/platform_core.api.list_view.save_saved_view",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "G-70 saved list views (contracts/platform_core-list-view.openapi.yaml). Session user's own views only. No call found in metafrappe/frontend main 7d90487 on 3 December 2026."
+    },
+    {
       "route": "/api/method/platform_core.api.meta.get_doctype",
       "methods": [
         "GET"
