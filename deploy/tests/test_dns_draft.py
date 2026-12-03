@@ -64,8 +64,11 @@ class DnsDraftTests(unittest.TestCase):
     def test_identity_hosts_are_listed(self):
         names = {row[1].strip("`") for row in self.rows}
         domain = identity_domain()
-        self.assertIn(f"pass.{domain}", names)
-        self.assertIn(f"api.{domain}", names)
+        for environment in ("prod", "alpha", "beta", "rc"):
+            with self.subTest(environment=environment):
+                base = domain if environment == "prod" else f"{environment}.{domain}"
+                self.assertIn(f"pass.{base}", names)
+                self.assertIn(f"api.{base}", names)
 
     def test_unknown_values_are_left_to_the_devops_owner(self):
         # No target is decided yet, so every row must carry the placeholder.
