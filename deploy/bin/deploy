@@ -26,8 +26,9 @@ if [[ "$kind" == web ]]; then
     bundle="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["components"]["panel"]["file"])' "$manifest")"
     files+=("$folder/$bundle")
 else
-    files+=("$packed/compose/stack.yaml" "$packed/compose/edge.yaml"
-        "$packed/compose/Caddyfile" "$packed/compose/site.caddy.template"
+    files+=("$packed/compose/stack.yaml" "$packed/compose/stack.tenantless.yaml"
+        "$packed/compose/edge.yaml" "$packed/compose/Caddyfile"
+        "$packed/compose/site.caddy.template" "$packed/compose/site.tenantless.caddy.template"
         "$packed"/settings/*.production.env.example)
 fi
 files+=("$packed"/remote/*)

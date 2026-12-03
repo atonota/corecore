@@ -139,3 +139,7 @@
   code: plt_tour_progress
   doctype: PLT Tour Progress
   definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.
+- term_tr: Kayıtlı liste görünümü
+  code: plt_saved_list_view
+  doctype: PLT Saved List View
+  definition_tr: Bu kayıt bir kullanıcının bir belge listesi için kaydettiği görünümü saklar.

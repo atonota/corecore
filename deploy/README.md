@@ -54,6 +54,54 @@ Bu kaynaklarda yeni Python yazımı vardır.
 Compose denetimi kurulu komut aracını kullanır. Servis başlatmaz.
 Sunucu betiği testleri sahte komutlarla çalışır.
 
+## Kiracısız kip
+
+Kiracısız kip, Frappe sitesinin bu sunucuda çalışmadığı kiptir.
+Bu kipte site Press'te çalışır.
+Sunucuda yalnız dört parça çalışır: `keycloak`, `keycloak-db`, `identity-sync` ve ön vekil.
+
+Kipi ortam dosyasındaki `ATONOTA_TENANTLESS=1` satırı açar.
+Bugün yalnız `environments/alpha.env` dosyası bu satırı taşır.
+Satırı taşımayan ortam tam yığınla çalışır.
+
+Kipte şu dosyalar kullanılır:
+
+- `compose/stack.tenantless.yaml` üç servisi tanımlar.
+- `compose/site.tenantless.caddy.template` ön vekilin kurallarını tanımlar.
+
+Ön vekil kipte üç iş yapar:
+
+1. Kiracı adının `/panel/assets/<dosya>` isteğini sitedeki `/assets/platform_core/panel/assets/<dosya>` yoluna çevirir.
+2. Kiracı adına gelen öteki istekleri HTTPS ile Press'teki siteye iletir.
+3. Ortamın kök adını ilk kiracının `/panel` adresine yönlendirir.
+
+Ön vekil `/panel/assets/` altında yalnız düz bir dosya adını çevirir.
+Klasörün kendisi, alt klasör ve `..` içeren yol 404 alır.
+
+Sitenin Press'teki adı depoya yazılmaz.
+DevOps sahibi bu adı sunucudaki `/etc/atonota/<ortam>/site-upstream.env` dosyasına yazar.
+Dosyanın izni `0600` olur.
+Dosyada tek satır bulunur: `ATONOTA_SITE_UPSTREAM_HOST=<sitenin Press'teki adı>`.
+Değer yalnız addır. Başına `https://` yazılmaz.
+
+Kipte sunucuda `tenant.env`, `tenant-db.env` ve `press.env` dosyaları gerekmez.
+
+`identity-sync.env` dosyasındaki `IDENTITY_SYNC_TENANTS` değeri kipte denetlenir.
+Her `base_url` değeri `https://` ile başlar ve kiracı adını taşır.
+Örneğin alpha'da değer `https://demo.app.alpha.<BRAND_DOMAIN>` olur.
+Değer başka bir ad ya da `http://` taşırsa dağıtım hiçbir şeyi değiştirmeden durur.
+
+`ATONOTA_REGISTRATION_ALLOWED=false` satırı giriş ürününde kaydı kapatır.
+Giriş ürünü bu değeri yalnız realm ilk kez kurulurken okur.
+Satırı taşımayan ortamda kayıt açık kalır.
+
+Kipte `bin/build-release` yalnız `keycloak` ve `identity-sync` imajını derler.
+Jenkins işi bunun için betiğe `ATONOTA_TENANTLESS=1` değerini verir.
+
+Bir ortam bir kipten ötekine kendiliğinden geçmez.
+Çalışan sürümün kipi yeni sürümün kipinden farklıysa `remote/apply` durur.
+Bu durumda kararı bir kişi verir.
+
 ## Klasörler
 
 | Klasör | İçerik |
