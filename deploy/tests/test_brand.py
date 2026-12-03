@@ -386,7 +386,7 @@ elif name == "curl":
                             "FAKE_RELEASE_ID": manifest["release_id"],
                             "FAKE_URL_LOG": str(log),
                             "FAKE_HOST_ENV": str(packed / "environments/alpha.env"),
-                            "FAKE_ISSUER": "https://login.alpha.example.test/realms/platform",
+                            "FAKE_ISSUER": "https://pass.alpha.example.test/realms/platform",
                         },
                         capture_output=True,
                         text=True,
