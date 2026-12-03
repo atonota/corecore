@@ -215,7 +215,7 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(self.link("alpha", "backend-current"), f"releases/backend-{commit(1)[:12]}-b1")
         self.assertFalse((self.root / "alpha" / "backend-pending").is_symlink())
         site = (self.root / "edge" / "sites" / "alpha.caddy").read_text()
-        self.assertIn(f"\nlogin.alpha.{IDENTITY_DOMAIN} {{", site)
+        self.assertIn(f"\npass.alpha.{IDENTITY_DOMAIN} {{", site)
         self.assertIn(f"{SITE} {{", site)
         self.assertIn("reverse_proxy alpha-keycloak:8080", site)
         self.assertNotIn("__", site)

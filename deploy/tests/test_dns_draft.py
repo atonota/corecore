@@ -64,7 +64,7 @@ class DnsDraftTests(unittest.TestCase):
     def test_identity_hosts_are_listed(self):
         names = {row[1].strip("`") for row in self.rows}
         domain = identity_domain()
-        self.assertIn(f"login.{domain}", names)
+        self.assertIn(f"pass.{domain}", names)
         self.assertIn(f"api.{domain}", names)
 
     def test_unknown_values_are_left_to_the_devops_owner(self):
