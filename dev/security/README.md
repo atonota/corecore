@@ -126,8 +126,14 @@ Uygulama klasörü yoksa kapı hata verir.
 Kiracı sitesi, müşterinin kendi Frappe sitesidir.
 Envanter, kiracı sitesinin bütün `/api/method/*` uçlarını listeler.
 Envanter `tenant-endpoints.json` dosyasındadır.
-Dosyada `platform_core` ve `hrms_tr` uygulamalarının uçları vardır.
-`press_tr` Press tarafında çalışır. Bu yüzden listede yoktur.
+Dosyada kiracı imajının kurduğu üç uygulamanın uçları vardır.
+Bu uygulamalar `platform_core`, `hrms_tr` ve `tr_localization` uygulamalarıdır.
+Uygulama adları dosyanın `apps` listesindedir.
+Kiracı imajı `deploy/images/tenant.Dockerfile` ve `dev/Dockerfile.tenant` dosyalarıyla kurulur.
+Test, bu iki dosyadaki uygulamaları `apps` listesiyle karşılaştırır.
+İmaja yeni bir uygulama girerse test kırmızı olur.
+Listede olmayan uygulama `excluded_apps` bölümüne gerekçesiyle yazılır.
+Örneğin `press_tr` Press tarafında çalışır. Bu yüzden listede yoktur.
 
 Her satırda ucu çağıran istemci yazar.
 Bu bilgi `source` alanındadır.

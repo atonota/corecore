@@ -18,6 +18,8 @@ from pathlib import Path
 from endpoints import inventory
 
 INVENTORY = Path("dev/security/tenant-endpoints.json")
+TENANT_IMAGES = (Path("deploy/images/tenant.Dockerfile"), Path("dev/Dockerfile.tenant"))
+APP_SOURCE = re.compile(r"^apps/(\w+)/?$")
 UNCLASSIFIED = "unclassified"
 METHOD_PREFIX = "/api/method/"
 ENTRY = re.compile(r"^(?P<route>\S+) \[(?P<methods>[^\]]*)\] \[(?P<access>\w+)\]$")
@@ -50,6 +52,42 @@ def scan(backend: Path, apps: list[str]) -> tuple[dict[str, dict], list[str]]:
     return found, unreadable
 
 
+def image_apps(dockerfile: Path) -> set[str]:
+    """Return the repository apps that a tenant image copies in."""
+    apps = set()
+    for line in dockerfile.read_text(encoding="utf-8").splitlines():
+        words = line.split()
+        if not words or words[0] != "COPY":
+            continue
+        sources = [word for word in words[1:-1] if not word.startswith("--")]
+        apps.update(match[1] for match in map(APP_SOURCE.match, sources) if match)
+    return apps
+
+
+def check_apps(backend: Path, apps: list[str], excluded: dict[str, str]) -> list[str]:
+    """Compare the scanned apps with the tenant images and with the app folders."""
+    problems = []
+    for image in TENANT_IMAGES:
+        try:
+            installed = image_apps(backend / image)
+        except OSError:
+            problems.append(f"Could not read {image}.")
+            continue
+        for app in sorted(installed - set(apps)):
+            problems.append(f'{image} installs {app}. Add it to "apps" in {INVENTORY}.')
+        for app in sorted(set(apps) - installed):
+            problems.append(f'{app} is in "apps" but {image} does not install it.')
+    for app in sorted(set(apps) & excluded.keys()):
+        problems.append(f'{app} is in both "apps" and "excluded_apps".')
+    folders = {path.name for path in (backend / "apps").iterdir() if path.is_dir()}
+    for app in sorted(folders - set(apps)):
+        if app not in excluded:
+            problems.append(f'apps/{app} is not in "apps". List it or give a reason in "excluded_apps".')
+        elif not str(excluded[app]).strip():
+            problems.append(f'{app} in "excluded_apps" has no reason.')
+    return problems
+
+
 def hook_values(backend: Path, apps: list[str]) -> tuple[dict[str, str], list[str]]:
     """Read `override_whitelisted_methods` and `website_user_allowed_methods` of the tenant apps."""
     overrides: dict[str, str] = {}
@@ -75,6 +113,7 @@ def check(backend: Path) -> list[str]:
     apps = inventory["apps"]
     sources = inventory["sources"]
     found, problems = scan(backend, apps)
+    problems.extend(check_apps(backend, apps, inventory.get("excluded_apps", {})))
     overrides, allowed = hook_values(backend, apps)
     override_targets = set(overrides.values())
     listed = {row["route"]: row for row in inventory["endpoints"]}

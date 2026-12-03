@@ -26,7 +26,6 @@ class TenantInventoryIsCurrentTest(unittest.TestCase):
             "Run `python3.14 -B dev/security/tenant_endpoints.py --write .` and classify the new rows.",
         )
 
-
     def test_every_app_of_the_tenant_image_is_scanned(self):
         apps = set(json.loads((BACKEND / INVENTORY).read_text(encoding="utf-8"))["apps"])
         for image in TENANT_IMAGES:

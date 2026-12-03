@@ -1,9 +1,13 @@
 {
-  "about": "G-143: every /api/method endpoint of a tenant site and the client that calls it. Check: dev/security/tenant_endpoints.py. press_tr runs on the Press control plane and is not listed.",
+  "about": "G-143: every /api/method endpoint of a tenant site and the client that calls it. Check: dev/security/tenant_endpoints.py. The apps are the ones the tenant image installs.",
   "apps": [
     "platform_core",
-    "hrms_tr"
+    "hrms_tr",
+    "tr_localization"
   ],
+  "excluded_apps": {
+    "press_tr": "It runs on the Press control plane. The tenant image does not install it."
+  },
   "sources": {
     "spa": "The panel single page app calls it. Evidence names the file in metafrappe/frontend.",
     "mcp": "An MCP client or an AI agent calls it.",
@@ -1116,6 +1120,15 @@
       "access": "guest",
       "source": "override",
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
+    },
+    {
+      "route": "/api/method/tr_localization.api.exchange.import_rates",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "System Manager or Accounts Manager only (api/exchange.py). No panel or Desk caller found on 3 December 2026. docs/handoff/tr-localization.md has an operator call it by hand."
     }
   ],
   "desk": [
