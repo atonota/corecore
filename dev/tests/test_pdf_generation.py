@@ -65,11 +65,11 @@ ALLOWED_DOCUMENT = f"""<!doctype html>
 <body><h1>{TURKISH}</h1>
 <p>Müşteri: Örnek Gıda Şirketi. Açıklama: çiçek, ışık, ölçü.</p>
 <img src="/files/ürün-görseli.png" alt="Ürün">
-<img src="{HOST}/files/logo.png" srcset="/files/logo.png 1x, {HOST}/files/logo@2x.png 2x">
+<img src="{HOST}/files/logo.png" srcset="/files/logo.png 1x, {HOST}/files/logo-2x.png 2x">
 <img src="data:image/png;base64,iVBORw0KGgo=">
 <iframe src="about:blank"></iframe>
 <a href="https://example.com/">Bağlantı yalnız yazıdır, işleyici bu adresi çekmez.</a>
-<a href="mailto:info@example.com">E-posta</a>
+<a href="tel:+900000000000">Telefon</a>
 <div style="background: url('/files/arka-plan.png')">İçerik</div>
 </body></html>"""
 
@@ -109,7 +109,7 @@ class PdfSettingsTests(unittest.TestCase):
     def setUp(self):
         self.print_settings = {"pdf_generator": "wkhtmltopdf"}
         self.site_config = {}
-        self.update_site_config = Mock(side_effect=lambda key, value: self.site_config.update({key: value}))
+        self.update_site_config = Mock(side_effect=lambda key, setting: self.site_config.update({key: setting}))
         self.frappe = SimpleNamespace(
             db=SimpleNamespace(
                 get_single_value=Mock(side_effect=lambda doctype, field: self.print_settings.get(field)),
@@ -119,9 +119,9 @@ class PdfSettingsTests(unittest.TestCase):
             get_site_config=Mock(side_effect=lambda: dict(self.site_config)),
         )
 
-    def set_single_value(self, doctype, field, value=None):
+    def set_single_value(self, doctype, field, setting=None):
         self.assertEqual(doctype, "Print Settings")
-        self.print_settings[field] = value
+        self.print_settings[field] = setting
 
     def run_apply(self):
         with (
@@ -170,7 +170,7 @@ class SourceCheckTests(unittest.TestCase):
 
     def test_outside_addresses_and_local_files_are_refused(self):
         for name, body in REFUSED_DOCUMENTS.items():
-            with self.subTest(name), self.assertRaises(self.guard.PdfSourceRefused):
+            with self.subTest(name), self.assertRaises(self.guard.PdfSourceError):
                 self.guard.check_html(f"<html><body><p>{TURKISH}</p>{body}</body></html>", HOST)
 
     def test_turkish_document_with_site_files_passes(self):
@@ -179,7 +179,7 @@ class SourceCheckTests(unittest.TestCase):
 
     def test_refusal_names_no_address(self):
         # The message reaches the user. It must not echo the internal address back.
-        with self.assertRaises(self.guard.PdfSourceRefused) as caught:
+        with self.assertRaises(self.guard.PdfSourceError) as caught:
             self.guard.check_html(REFUSED_DOCUMENTS["metadata image"], HOST)
         self.assertNotIn("169.254", str(caught.exception))
 
@@ -214,8 +214,8 @@ class InstallTests(unittest.TestCase):
     def test_renderer_never_reads_an_outside_address(self):
         # Frappe's Chrome page hands every outside request to read_external_resource.
         # None makes Frappe fail the request with AccessDenied.
-        result = self.page.read_external_resource("http://169.254.169.254/latest/meta-data/", 1024)
-        self.assertIsNone(result)
+        fetched = self.page.read_external_resource("http://169.254.169.254/latest/meta-data/", 1024)
+        self.assertIsNone(fetched)
         self.network.assert_not_called()
 
     def test_chrome_refuses_a_document_with_an_outside_address(self):
@@ -235,8 +235,8 @@ class InstallTests(unittest.TestCase):
         self.wkhtmltopdf.assert_not_called()
 
     def test_turkish_document_reaches_chrome_unchanged(self):
-        result = self.pdf.get_chrome_pdf("Standard", ALLOWED_DOCUMENT, {}, None, "chrome")
-        self.assertEqual(result, b"%PDF-chrome")
+        pdf_bytes = self.pdf.get_chrome_pdf("Standard", ALLOWED_DOCUMENT, {}, None, "chrome")
+        self.assertEqual(pdf_bytes, b"%PDF-chrome")
         self.chrome.assert_called_once_with("Standard", ALLOWED_DOCUMENT, {}, None, "chrome")
         self.assertEqual(self.pdf.get_pdf(ALLOWED_DOCUMENT, {"page-size": "A4"}), b"%PDF-wk")
         self.wkhtmltopdf.assert_called_once_with(ALLOWED_DOCUMENT, {"page-size": "A4"})

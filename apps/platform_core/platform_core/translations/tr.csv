@@ -1131,3 +1131,5 @@ Sort Direction,Sıralama Yönü,PLT Saved List View
 "Ascending or descending order.","Artan ya da azalan sıra.",PLT Saved List View
 The saved list view is not valid.,Kayıtlı liste görünümü geçerli değil.,shell.list_view
 The saved list view was not found.,Kayıtlı liste görünümü bulunamadı.,shell.list_view
+"This document loads a file from an address that is not allowed, so the PDF was not created.","Bu belge izin verilmeyen bir adresten dosya yüklüyor. Bu yüzden PDF oluşturulmadı.",
+PDF not created,PDF oluşturulmadı,
