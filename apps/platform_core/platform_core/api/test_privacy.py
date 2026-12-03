@@ -5,15 +5,24 @@ account cannot create the record through `/api/resource`. The panel calls
 `platform_core.api.privacy.request_personal_data` instead. The person comes only from the session.
 A guest gets 403. A body that names a user is refused and creates no record.
 The expected results come from `contracts/platform_core-identity.openapi.yaml`.
+
+On a live site a background worker builds the JSON file outside any request, so Frappe skips the
+upload extension check (File.validate_file_extension). In tests Frappe builds it inside the request
+(`now=frappe.in_test`), where the tenant upload whitelist refuses JSON. The tests therefore hold the
+file step during the request and run it afterwards outside the request, as the worker does.
 """
 
 import json
 import secrets
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
+from frappe.website.doctype.personal_data_download_request.personal_data_download_request import (
+	PersonalDataDownloadRequest,
+)
 
 API = "/api/method/platform_core.api.privacy.request_personal_data"
 DOCTYPE = "Personal Data Download Request"
@@ -62,6 +71,7 @@ class TestPersonalDataRequest(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.delete_requests()
 		frappe.db.commit()
+		self.held_file_steps = []
 
 	def requests_of(self, user: str) -> list[str]:
 		return frappe.get_all(DOCTYPE, filters={"user": user}, pluck="name")
@@ -75,9 +85,26 @@ class TestPersonalDataRequest(IntegrationTestCase):
 		# Committed on purpose: the request uses another connection.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
 		try:
-			return make_request(client.open, args=(), kwargs=kwargs, site=frappe.local.site)
+			with patch.object(
+				PersonalDataDownloadRequest, "generate_file_and_send_mail", autospec=True
+			) as file_step:
+				response = make_request(client.open, args=(), kwargs=kwargs, site=frappe.local.site)
+			self.held_file_steps.extend(file_step.call_args_list)
+			return response
 		finally:
 			frappe.db.rollback()
+
+	def run_held_file_steps(self):
+		"""Run the held file steps outside any request, as the background worker does."""
+		request = getattr(frappe.local, "request", None)
+		frappe.local.request = None
+		try:
+			for step in self.held_file_steps:
+				(doc,) = step.args
+				doc.reload()
+				doc.generate_file_and_send_mail(**step.kwargs)
+		finally:
+			frappe.local.request = request
 
 	def login(self, user: str):
 		client = get_test_client(use_cookies=True)
@@ -102,11 +129,22 @@ class TestPersonalDataRequest(IntegrationTestCase):
 	def test_request_personal_data_creates_a_request_for_the_session_user(self):
 		response = self.send(self.login(OWNER), "POST", API, body={})
 
-		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.status_code, 200, response.get_data(as_text=True)[:500])
 		message = response.json["message"]
 		self.assertEqual(set(message), {"name"})
 		self.assertEqual(self.requests_of(OWNER), [message["name"]])
 		self.assertEqual(self.requests_of(OTHER), [])
+
+		self.assertEqual(len(self.held_file_steps), 1)
+		self.run_held_file_steps()
+		files = frappe.get_all(
+			"File",
+			filters={"attached_to_doctype": DOCTYPE, "attached_to_name": message["name"]},
+			fields=["owner", "is_private", "file_name"],
+		)
+		self.assertEqual(len(files), 1)
+		self.assertEqual((files[0].owner, files[0].is_private), (OWNER, 1))
+		self.assertTrue(files[0].file_name.endswith(".json"))
 
 	def test_request_personal_data_guest_denied(self):
 		response = self.send(self.anonymous(), "POST", API, body={})
@@ -130,7 +168,8 @@ class TestPersonalDataRequest(IntegrationTestCase):
 
 	def test_owner_reads_only_their_own_request(self):
 		"""The `All` role reads only its own record (if_owner). The other user sees nothing."""
-		self.assertEqual(self.send(self.login(OWNER), "POST", API, body={}).status_code, 200)
+		created = self.send(self.login(OWNER), "POST", API, body={})
+		self.assertEqual(created.status_code, 200, created.get_data(as_text=True)[:500])
 		name = self.requests_of(OWNER)[0]
 
 		response = self.send(self.login(OTHER), "GET", f"/api/resource/{DOCTYPE}/{name}")
