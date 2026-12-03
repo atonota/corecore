@@ -334,10 +334,6 @@ class TestLoadTrial(unittest.TestCase):
         self.assertIn('"server_timing_missing": 0', script_run.stdout)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestMeasurementDocs(unittest.TestCase):
     """The handoff note and the baseline report must match the code."""
 
@@ -365,3 +361,7 @@ class TestMeasurementDocs(unittest.TestCase):
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, text)
+
+
+if __name__ == "__main__":
+    unittest.main()
