@@ -56,7 +56,8 @@ class WorkflowBoundaryTests(unittest.TestCase):
         prefix, _ = inline_script()
         self.assertEqual(re.findall(r"^permissions:\n  (.*)$", prefix, re.M), ["contents: read"])
         self.assertEqual(len(re.findall(r"^ *permissions:", prefix, re.M)), 1)
-        self.assertEqual(re.findall(r"secrets\.[\w.]+", prefix), ["secrets.ENV_RELEASE_TOKEN"])
+        self.assertEqual([line for line in prefix.splitlines() if "secrets" in line],
+                         ["          RELEASE_TOKEN: ${{ secrets.ENV_RELEASE_TOKEN }}"])
 
     def test_actions_are_pinned(self):
         for action in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", workflow(), re.M):
@@ -102,16 +103,19 @@ class FakeGitHub:
         self.ancestor = True
 
     def __call__(self, path, payload=None, *, method=None):
-        if path.startswith("/compare/"):
-            if path.endswith("...main"):
-                return {"status": "ahead" if self.ancestor else "diverged"}
-            return {"commits": [{"sha": SHA}]}
-        if path.startswith("/commits/"):
-            return [
-                {"number": 42, "merged_at": "2026-12-02", "base": {"ref": "main"},
-                 "merge_commit_sha": SHA, "user": {"login": "example-user"}},
-                {"number": 43, "merged_at": None, "base": {"ref": "main"}},
-            ]
+        if path.startswith("/compare/") and path.endswith("...main"):
+            return {"status": "ahead" if self.ancestor else "diverged"}
+        if path == "/releases/generate-notes":
+            assert payload == {
+                "tag_name": f"beta/{DATE}.2",
+                "target_commitish": SHA,
+                "previous_tag_name": f"beta/{DATE}.1",
+            }
+            return {"body": (
+                "* A title by @example-user in https://github.com/atonota/corecore/pull/42\n"
+                "* Bad link in https://github.com/another/corecore/pull/43\n"
+                "* Extra text in https://github.com/atonota/corecore/pull/44 after\n"
+            )}
         if path.startswith("/git/matching-refs/tags/"):
             prefix = path.removeprefix("/git/matching-refs/tags/")
             return [
@@ -150,7 +154,7 @@ class ReleaseTests(unittest.TestCase):
 
     def run_release(self, **changes):
         args = dict(environment="beta", source_commit=SHA, request_id="101",
-                    kind="promote", manifest=json.dumps(MANIFEST))
+                    kind="promote", manifest=json.dumps(MANIFEST), repository="atonota/corecore")
         args.update(changes)
         self.publish(self.api, **args)
 
@@ -204,6 +208,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(release["make_latest"], "false")
         self.assertIn("#42", release["body"])
         self.assertNotIn("#43", release["body"])
+        self.assertNotIn("#44", release["body"])
         self.assertNotIn("example-user", release["body"])
 
     def test_rollback_points_to_old_commit_and_prod_is_latest(self):
@@ -237,3 +242,14 @@ class ReleaseTests(unittest.TestCase):
             self.run_release()
         self.assertTrue(self.api.releases[0]["draft"])
         self.assertEqual(self.api.writes, 1)
+
+    def test_pending_prod_release_blocks_later_request_in_same_environment(self):
+        self.api.fail_publish = True
+        with self.assertRaises(TimeoutError):
+            self.run_release(environment="prod")
+        self.api.fail_publish = False
+        with self.assertRaisesRegex(ValueError, "pending release"):
+            self.run_release(environment="prod", request_id="102")
+        self.assertEqual(self.api.writes, 1)
+        self.run_release(environment="prod")
+        self.assertEqual(self.api.releases[0]["make_latest"], "true")
