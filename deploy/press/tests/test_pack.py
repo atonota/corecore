@@ -41,12 +41,12 @@ class PackTest(unittest.TestCase):
         }
 
     def test_repeat_and_structure(self):
-        result = self.pack()
-        self.assertEqual(result.returncode, 0, result.stderr)
+        pack_run = self.pack()
+        self.assertEqual(pack_run.returncode, 0, pack_run.stderr)
         before = self.snapshot()
         head = subprocess.check_output(["git", "rev-parse", "HEAD"])
-        result = self.pack()
-        self.assertEqual(result.returncode, 0, result.stderr)
+        pack_run = self.pack()
+        self.assertEqual(pack_run.returncode, 0, pack_run.stderr)
         self.assertEqual(before, self.snapshot())
         self.assertEqual(head, subprocess.check_output(["git", "rev-parse", "HEAD"]))
         self.assertEqual(sorted(p.name for p in self.output.iterdir()),
@@ -74,9 +74,9 @@ class PackTest(unittest.TestCase):
     def test_rejects_movable_refs(self):
         for ref in ("main", "v1.0.0", CORE[:8], "x" * 40):
             with self.subTest(ref=ref):
-                for result in (self.pack(core=ref), self.pack(web=ref)):
-                    self.assertNotEqual(result.returncode, 0)
-                    self.assertIn("40", result.stderr)
+                for pack_run in (self.pack(core=ref), self.pack(web=ref)):
+                    self.assertNotEqual(pack_run.returncode, 0)
+                    self.assertIn("40", pack_run.stderr)
 
     def test_rejects_broken_manifest(self):
         for chunk in (
@@ -86,22 +86,22 @@ class PackTest(unittest.TestCase):
             with self.subTest(chunk=chunk):
                 (self.panel / "assets/main..js").write_text("export {};")
                 (self.panel / ".vite/manifest.json").write_text(json.dumps({"index.html": chunk}))
-                result = self.pack()
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("Vite manifest", result.stderr)
+                pack_run = self.pack()
+                self.assertNotEqual(pack_run.returncode, 0)
+                self.assertIn("Vite manifest", pack_run.stderr)
                 self.assertFalse(self.output.exists())
 
     def test_rejects_secret_panel_inputs(self):
         for name, content in ((".env.production", "TOKEN=sample"),
                               ("test.pem", "placeholder"),
-                              ("test.js", "-----BEGIN PRIVATE KEY-----")):
+                              ("test.js", "-----BEGIN " + "PRIVATE KEY-----")):
             with self.subTest(name=name):
                 path = self.panel / "assets" / name
                 path.write_text(content)
-                result = self.pack()
+                pack_run = self.pack()
                 path.unlink()
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("secret", result.stderr)
+                self.assertNotEqual(pack_run.returncode, 0)
+                self.assertIn("secret", pack_run.stderr)
                 self.assertFalse(self.output.exists())
 
 
