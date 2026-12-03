@@ -16,6 +16,23 @@ RESELLER_ASSISTANT = "Reseller Assistant"
 PLATFORM_OPERATOR = "Platform Operator"
 READERS = (RESELLER_ADMIN, RESELLER_ASSISTANT)
 MAX_NAME = 140
+# G-150: the list is paged on the server. The default page is also the largest page.
+MAX_PAGE_LENGTH = 100
+
+
+class InvalidInput(frappe.ValidationError):
+	http_status_code = 400
+
+
+def _whole(value: object, name: str, low: int, high: int | None) -> int:
+	"""A whole number from a query parameter, or 400."""
+	try:
+		number = int(value)
+	except (TypeError, ValueError):
+		number = None
+	if number is None or isinstance(value, bool) or number < low or (high is not None and number > high):
+		frappe.throw(_("{0} must be a whole number in range.").format(name), InvalidInput)
+	return number
 
 
 def reseller_tenant() -> str:
@@ -28,14 +45,22 @@ def require(roles: tuple[str, ...]) -> None:
 		frappe.throw(_("You are not permitted to do this."), frappe.PermissionError)
 
 
-def list_customers() -> list[dict]:
+def list_customers(start: object = 0, page_length: object = MAX_PAGE_LENGTH) -> list[dict]:
+	"""One page of linked customers, sorted by site name. A short page is the last page."""
 	require(READERS)
+	start = _whole(0 if start in (None, "") else start, "start", 0, None)
+	page_length = _whole(
+		MAX_PAGE_LENGTH if page_length in (None, "") else page_length, "page_length", 1, MAX_PAGE_LENGTH
+	)
 	# ignore-permissions: reseller roles have no DocType permission on Reseller Customer Link; query is scoped to the serving reseller tenant.
 	rows = frappe.get_all(
 		LINK,
 		filters={"reseller_tenant": reseller_tenant()},
 		fields=["customer_tenant", "customer_name", "site_status"],
+		# The index `reseller_tenant_customer_tenant_index` serves both the filter and the order.
 		order_by="customer_tenant asc",
+		limit_start=start,
+		limit_page_length=page_length,
 		ignore_permissions=True,
 	)
 	return [
