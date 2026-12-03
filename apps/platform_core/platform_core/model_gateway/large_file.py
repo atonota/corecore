@@ -249,13 +249,8 @@ def _commit():
 	frappe.db.commit()  # nosemgrep
 
 
-def _expire_stale():
-	"""Fail jobs and chunks that waited too long and remove their text.
-
-	There is no schedule. The entry functions call this first, and a System Manager
-	can call expire_stale_jobs by hand. One turn handles at most CLEANUP_BATCH jobs and
-	CLEANUP_BATCH chunks, oldest first. "more" is true when stale rows are left.
-	"""
+def _stale_before():
+	"""Return the time limit for planned jobs and for running chunks."""
 	now = now_datetime()
 	planned_before = add_to_date(
 		now, seconds=-_setting("model_gateway_file_planned_ttl", DEFAULT_PLANNED_TTL)
@@ -263,7 +258,21 @@ def _expire_stale():
 	running_before = add_to_date(
 		now, seconds=-_setting("model_gateway_file_running_ttl", DEFAULT_RUNNING_TTL)
 	)
+	return planned_before, running_before
+
+
+def _expire_stale():
+	"""Fail jobs and chunks that waited too long and remove their text.
+
+	There is no schedule. The entry functions call this first, and a System Manager
+	can call expire_stale_jobs by hand. One turn handles at most CLEANUP_BATCH jobs and
+	removes the text of at most CLEANUP_BATCH chunks in total, oldest first. A job keeps
+	the "planned" state until its last text is removed; start_job refuses it meanwhile.
+	"more" is true when stale rows are left.
+	"""
+	planned_before, running_before = _stale_before()
 	expired = 0
+	left = CLEANUP_BATCH
 	# One row more than the batch is read only to learn whether rows are left.
 	names = frappe.get_all(
 		JOB,
@@ -274,11 +283,30 @@ def _expire_stale():
 	)
 	more = len(names) > CLEANUP_BATCH
 	for name in names[:CLEANUP_BATCH]:
+		if not left:
+			more = True
+			break
 		row = gateway.lock_row(JOB, name, ("name", "status", "modified"))
-		if row.status == "planned" and row.modified < planned_before:
-			frappe.db.set_value(JOB, name, {"status": "failed", "failure_code": "expired"})
-			frappe.db.set_value(CHUNK, {"parenttype": JOB, "parent": name}, {"content": None})
-			expired += 1
+		if not (row.status == "planned" and row.modified < planned_before):
+			_commit()
+			continue
+		texts = frappe.get_all(
+			CHUNK,
+			filters={"parenttype": JOB, "parent": name, "content": ["is", "set"]},
+			pluck="name",
+			order_by="modified asc",
+			limit=left + 1,
+		)
+		for chunk in texts[:left]:
+			frappe.db.set_value(CHUNK, chunk, {"content": None})
+		if len(texts) > left:
+			left = 0
+			more = True
+			_commit()
+			break
+		left -= len(texts)
+		frappe.db.set_value(JOB, name, {"status": "failed", "failure_code": "expired"})
+		expired += 1
 		_commit()
 	lost = set()
 	chunks = frappe.get_all(
@@ -286,10 +314,10 @@ def _expire_stale():
 		filters={"parenttype": JOB, "status": "running", "modified": ["<", running_before]},
 		fields=["name", "parent"],
 		order_by="modified asc",
-		limit=CLEANUP_BATCH + 1,
+		limit=left + 1,
 	)
-	more = more or len(chunks) > CLEANUP_BATCH
-	for chunk in chunks[:CLEANUP_BATCH]:
+	more = more or len(chunks) > left
+	for chunk in chunks[:left]:
 		row = gateway.lock_row(CHUNK, chunk.name, ("name", "status", "modified"))
 		if row.status == "running" and row.modified < running_before:
 			values = {"status": "failed", "failure_code": "worker_lost", "content": None}
@@ -408,7 +436,8 @@ def start_job(file_job):
 	gateway._require_clean_transaction()
 	_expire_stale()
 	job = _job(file_job)
-	if job.status != "planned":
+	# A stale job whose text is not fully removed yet still says "planned".
+	if job.status != "planned" or job.modified < _stale_before()[0]:
 		raise Denied(409, "job_not_planned")
 	for chunk in job.chunks:
 		frappe.db.set_value(CHUNK, chunk.name, {"status": "queued"})
