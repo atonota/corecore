@@ -764,6 +764,23 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü önce O-76 oldu.
   - `main` dalı aynı gün O-76 ve O-77 numaralarını destek erişimi kararlarına verdi. Karar aynı gün O-78 oldu.
 
+- **O-79. Yapay zekâ aracı kimlik kullanımını açıkça ayırır.**
+  AJA-82 görevi, yerel araçla servis kullanımını ayrı tutar.
+  Mimarın AJA-170 incelemesi bu sınırı önerdi.
+  `own_user`, kullanıcının mevcut yerel aracıdır.
+  `service_account`, ayrı Press hesabıyla yalnız operasyon araçlarını kullanır.
+  `delegated`, kısa süreli Press kullanıcı iznini yalnız bellekte tutar.
+  Keycloak girişi, Press erişim izninin yerine geçmez.
+  Aracı izni tek hedef taşır. Her kullanımda hedef yeniden denetlenir.
+  Mevcut `fsat_` izni, rastgele üretilen ve sunucuda kaydı tutulan bir değerdir.
+  Bu düzeltme, `fsat_` iznini imzalı JWT olarak sunmaz.
+  İmzalı izin kanıtı, ortak doğrulama kitaplığının ayrı testlerinden gelir.
+  Destek onayı AJA-101 görevindedir. Bu dal destek kodunu değiştirmez.
+  Gerçek hesap, bağlantı sınırı ve OAuth kurulumu sunucu devrinde doğrulanır.
+  Yerel testler gerçek Press denemesi yerine geçmez.
+  - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-74 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
+  - `main` dalı O-75 ile O-78 arasındaki numaraları başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:
