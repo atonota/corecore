@@ -41,7 +41,7 @@ class CalendarDayTests(unittest.TestCase):
 			"2026-W13-7",
 			"20260329  ",
 			"2026-03-29\n",
-			"２０２６-03-29",
+			"２０２６-03-29",  # noqa: RUF001 - full-width digits are the rejected input
 		):
 			with self.subTest(raw=raw), self.assertRaises(ValueError):
 				CalendarDay.parse(raw)
@@ -89,7 +89,7 @@ class ClosingInstantTests(unittest.TestCase):
 			"2026-11-27T06:30:00+0300",
 			"2026-11-27T06:30:00z",
 			"2026-11-27T06:30:00+03:00\n",
-			"２０２６-11-27T06:30:00Z",
+			"２０２６-11-27T06:30:00Z",  # noqa: RUF001 - full-width digits are the rejected input
 		):
 			with self.subTest(raw=raw), self.assertRaises(ValueError):
 				parse_instant(raw)
@@ -144,7 +144,10 @@ class ClosingInstantTests(unittest.TestCase):
 		for zone in (NoOffset(), LondonLike()):
 			local = datetime(2026, 10, 25, 1, 30, tzinfo=zone)
 			for time_zone in (LONDON, "Asia/Tokyo"):
-				with self.subTest(zone=type(zone).__name__, time_zone=time_zone), self.assertRaises(ValueError):
+				with (
+					self.subTest(zone=type(zone).__name__, time_zone=time_zone),
+					self.assertRaises(ValueError),
+				):
 					closing_instant(local, time_zone)
 		with self.assertRaises(ValueError):
 			closing_payload(datetime(2026, 7, 1, 9, 30, tzinfo=NoOffset()), ISTANBUL)

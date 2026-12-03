@@ -59,11 +59,11 @@ SITE_NAME = re.compile(r"perf-[a-z0-9][a-z0-9-]*\.localhost")
 SITE_FLAG = "allow_performance_fixture"
 
 
-class NotAllowedHere(RuntimeError):
+class NotAllowedHere(RuntimeError):  # noqa: N818 - other code catches this name
 	"""The site is not a measuring site (O-35)."""
 
 
-class QueueNotEmpty(RuntimeError):
+class QueueNotEmpty(RuntimeError):  # noqa: N818 - other code catches this name
 	"""A background job is waiting. The measurement does not start and does not run it (O-35)."""
 
 

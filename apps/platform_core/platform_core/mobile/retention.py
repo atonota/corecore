@@ -78,7 +78,9 @@ def cleanup(dry_run=False):
 		for_update=not dry_run,
 	)
 	if revoked_sessions and not dry_run:
-		frappe.db.delete("PLT Mobile Revoked Session", {"name": ["in", [row.name for row in revoked_sessions]]})
+		frappe.db.delete(
+			"PLT Mobile Revoked Session", {"name": ["in", [row.name for row in revoked_sessions]]}
+		)
 
 	floor = frappe.db.get_value(SEQUENCE_DOCTYPE, SEQUENCE_NAME, "retention_floor", for_update=not dry_run)
 	if floor is None:

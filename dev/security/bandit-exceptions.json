@@ -2082,8 +2082,8 @@
   {
     "rule": "B105",
     "file": "apps/platform_core/platform_core/mobile/store.py",
-    "code": "\"PLT Mobile Installation\", {\"name\": [\"in\", updates]}, {\"revoked\": 1, \"notification_token\": None}",
-    "statementSha256": "874b1d71df35b85a185ce7269c094f577ce08ba56e9575822609f180d13e1bfa",
+    "code": "{\"revoked\": 1, \"notification_token\": None},",
+    "statementSha256": "125ca8aa9332a416ace9de8aa89d0c4abea6acfd8eba7d914eb7e9aaf33f043c",
     "owner": "platform-core-mobil",
     "reason": "Revocation clears a notification token by assigning None.",
     "ignoreUntil": "2027-02-22"
@@ -4936,5 +4936,77 @@
     "reason": "Test finds docker and git by name, as the other deploy tests do.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "run = subprocess.run(",
+    "statementSha256": "ebee58f123782dfa911a226b9c3522f5083cd67eaa65ccc0dc5f77ceaa6cbaa3",
+    "reason": "The test asks a Python found by a fixed name list for its version, as a list without a shell. The command text is fixed.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "run = subprocess.run(",
+    "statementSha256": "66cfeae7f0e7c9c0611b939acb71d05a47ab3d94cc178ff8d4bb258c890920c0",
+    "reason": "The test runs the repository's own dev/bin/module-boundaries as a list without a shell. A fake python3.14 from the test's temporary folder comes first on PATH.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "run = subprocess.run(",
+    "statementSha256": "333141be0f40a3c3ecfa927c05a68dcde4f03a8fbdc5044bcc3312c7b73df638",
+    "reason": "The test runs the repository's own dev/bin/module-boundaries as a list without a shell. MODULE_BOUNDARIES_PYTHON names a fixed missing program.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "run = subprocess.run(",
+    "statementSha256": "f10b9f32571dc952ef9e5e0b51f836e99b6cf95d20b84f32efd5c9fe99fb97e7",
+    "reason": "The test runs the repository's own dev/bin/module-boundaries as a list without a shell. MODULE_BOUNDARIES_PYTHON names a Python found by a fixed name list.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "return subprocess.run([str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)",
+    "statementSha256": "696020245f398e220c3d5a5f0fce23bb19b872e68528afd76fd921db222b4d6a",
+    "reason": "The test runs the repository's own dev/bin/ruff as a list without a shell. RUFF names a fake ruff script in the test's temporary folder.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "run = subprocess.run([str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)",
+    "statementSha256": "cb10da95771c11b151355704cd256dc15a7f0ed87aace9c43cd29c5fdcbb62cf",
+    "reason": "The test runs the repository's own dev/bin/ruff as a list without a shell. RUFF names a missing file in the test's temporary folder.",
+    "owner": "ci-gates",
+    "ignoreUntil": "2027-03-02"
   }
 ]

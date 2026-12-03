@@ -13,7 +13,7 @@ The design is in AJA-426:
 import ast
 import json
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -87,14 +87,30 @@ class KeyRemovalStateTest(unittest.TestCase):
 		attempt = {"removal_attempted_at": "2026-11-22 08:00:00", "completed_at": "2026-11-22 08:00:00"}
 		for before in ("Approved", "Removal Failed"):
 			with self.subTest(before=before), self.assertRaises(PermissionError):
-				self._save(before, "Completed", flag=True, changes=attempt, framework=_framework("customer@example.test"))
+				self._save(
+					before,
+					"Completed",
+					flag=True,
+					changes=attempt,
+					framework=_framework("customer@example.test"),
+				)
 
 	def test_removal_step_moves_an_approved_record_on(self):
 		attempt = {"removal_attempted_at": "2026-11-22 08:00:00"}
-		self._save("Approved", "Completed", flag=True, changes={**attempt, "completed_at": "2026-11-22 08:00:00"})
-		self._save("Approved", "Removal Failed", flag=True, changes={**attempt, "removal_error": "upstream_failed"})
+		self._save(
+			"Approved", "Completed", flag=True, changes={**attempt, "completed_at": "2026-11-22 08:00:00"}
+		)
+		self._save(
+			"Approved", "Removal Failed", flag=True, changes={**attempt, "removal_error": "upstream_failed"}
+		)
 		failed = {**attempt, "removal_error": "upstream_failed"}
-		self._save("Removal Failed", "Removal Failed", flag=True, removal_before=failed, changes={"removal_error": "unknown"})
+		self._save(
+			"Removal Failed",
+			"Removal Failed",
+			flag=True,
+			removal_before=failed,
+			changes={"removal_error": "unknown"},
+		)
 		self._save(
 			"Removal Failed",
 			"Completed",
@@ -149,7 +165,12 @@ class KeyRemovalStateTest(unittest.TestCase):
 			self._save("Completed", "Completed", flag=True, changes={"removal_error": "unknown"})
 
 	def test_removal_step_cannot_skip_the_decision(self):
-		for before, after in (("Open", "Completed"), ("Open", "Removal Failed"), ("Approved", "Rejected"), ("Approved", "Open")):
+		for before, after in (
+			("Open", "Completed"),
+			("Open", "Removal Failed"),
+			("Approved", "Rejected"),
+			("Approved", "Open"),
+		):
 			with self.subTest(before=before, after=after), self.assertRaises(PermissionError):
 				self._save(before, after, flag=True)
 
@@ -173,7 +194,13 @@ class KeyRemovalStateTest(unittest.TestCase):
 
 	def test_decision_still_needs_a_note_and_a_non_owner(self):
 		# The Open to Approved rule of AJA-354 stays as it was.
-		stored = {**REVIEW_FIELDS, **EMPTY_REMOVAL, "status": "Open", "reviewed_by": None, "reviewed_at": None}
+		stored = {
+			**REVIEW_FIELDS,
+			**EMPTY_REMOVAL,
+			"status": "Open",
+			"reviewed_by": None,
+			"reviewed_at": None,
+		}
 		previous = SimpleNamespace(**stored)
 		doc = SimpleNamespace(**stored, get_doc_before_save=lambda: previous)
 		doc.status = "Approved"
@@ -236,7 +263,7 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 
 		self.assertEqual(removal_outcome, {"status": "Completed"})
 		# The system time zone here is UTC. AJA-4375: the local time zone must not change the value.
-		approved_at = int(datetime(2026, 11, 21, 9, 0, 0, tzinfo=timezone.utc).timestamp())
+		approved_at = int(datetime(2026, 11, 21, 9, 0, 0, tzinfo=UTC).timestamp())
 		self.service.assert_called_once_with(self.link, "a1b2c3d4e5", approved_at)
 		self.framework.get_doc.assert_called_once_with("PTR Recovery Review", "a1b2c3d4e5", for_update=True)
 		self.assertEqual(doc.status, "Completed")
@@ -251,7 +278,9 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 		self.framework.utils.get_system_timezone.return_value = "Europe/Istanbul"
 		with patch.object(self.module, "frappe", self.framework):
 			seconds = self.module.approved_at_seconds(datetime(2026, 11, 21, 9, 0, 0))
-		self.assertEqual(seconds, int((datetime(2026, 11, 21, 6, 0, 0) - datetime(1970, 1, 1)).total_seconds()))
+		self.assertEqual(
+			seconds, int((datetime(2026, 11, 21, 6, 0, 0) - datetime(1970, 1, 1)).total_seconds())
+		)
 
 	def test_failed_removal_keeps_the_record_open_with_the_error(self):
 		from press_tr.press_identity.deletion import KeyRemovalFailed
@@ -270,7 +299,11 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 				doc.save.assert_called_once_with()
 
 	def test_failed_record_can_be_tried_again(self):
-		doc = self._doc("Removal Failed", removal_error="upstream_failed", removal_attempted_at=datetime(2026, 11, 21, 10, 0))
+		doc = self._doc(
+			"Removal Failed",
+			removal_error="upstream_failed",
+			removal_attempted_at=datetime(2026, 11, 21, 10, 0),
+		)
 
 		self.assertEqual(self._call(doc), {"status": "Completed"})
 		self.assertIsNone(doc.removal_error)
@@ -330,7 +363,9 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 		self.framework.has_permission.side_effect = [True, False]
 		with self.assertRaises(PermissionError):
 			self._call(self._doc("Approved"))
-		self.assertEqual(self.framework.has_permission.call_args.args, ("PTR Recovery Review", "write", "a1b2c3d4e5"))
+		self.assertEqual(
+			self.framework.has_permission.call_args.args, ("PTR Recovery Review", "write", "a1b2c3d4e5")
+		)
 		self.framework.get_doc.assert_not_called()
 		self.service.assert_not_called()
 
@@ -378,8 +413,12 @@ class RemoveRecoveredKeysTest(unittest.TestCase):
 			with self.subTest(missing=missing):
 				self.service.reset_mock()
 				self.link = SimpleNamespace(**{**vars(self.link), **missing})
-				self._assert_refused_before_the_service(self._doc("Approved"), "The identity link is missing.")
-				self.link = SimpleNamespace(issuer="https://login.example.test/realms/platform", subject="sub-1")
+				self._assert_refused_before_the_service(
+					self._doc("Approved"), "The identity link is missing."
+				)
+				self.link = SimpleNamespace(
+					issuer="https://login.example.test/realms/platform", subject="sub-1"
+				)
 
 	def test_review_name_must_be_text(self):
 		for review in ("", None, 5, ["a1b2c3d4e5"]):
@@ -464,7 +503,13 @@ class KeyRemovalRequestTest(unittest.TestCase):
 				self.assertEqual(self._code(), "upstream_failed")
 
 	def test_unclear_reply_is_an_upstream_failure(self):
-		for body in (b"not json", b"[]", b'{"status": "done"}', b'{"status": "x", "removed": 1}', b'{"status": "done", "removed": true}'):
+		for body in (
+			b"not json",
+			b"[]",
+			b'{"status": "done"}',
+			b'{"status": "x", "removed": 1}',
+			b'{"status": "done", "removed": true}',
+		):
 			with self.subTest(body=body):
 				self.setUp()
 				self.reply.raw.read.return_value = body
@@ -497,7 +542,9 @@ class KeyRemovalRouteTest(unittest.TestCase):
 	def _route(self):
 		tree = ast.parse((APP / "api/account.py").read_text(encoding="utf-8"))
 		return next(
-			node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "remove_recovered_keys"
+			node
+			for node in tree.body
+			if isinstance(node, ast.FunctionDef) and node.name == "remove_recovered_keys"
 		)
 
 	def test_route_is_a_post_for_signed_in_people_only(self):
@@ -537,7 +584,8 @@ class KeyRemovalRouteTest(unittest.TestCase):
 		doc = json.loads((DOCTYPE_DIR / "ptr_recovery_review.json").read_text(encoding="utf-8"))
 		fields = {field["fieldname"]: field for field in doc["fields"]}
 		self.assertEqual(
-			fields["status"]["options"].split("\n"), ["Open", "Approved", "Rejected", "Removal Failed", "Completed"]
+			fields["status"]["options"].split("\n"),
+			["Open", "Approved", "Rejected", "Removal Failed", "Completed"],
 		)
 		for name in ("removal_attempted_at", "removal_error", "completed_at"):
 			with self.subTest(field=name):

@@ -29,7 +29,9 @@ class TestLedger(IntegrationTestCase):
 				"currency": "USD",
 			}
 		).insert()
-		frappe.db.set_value("PLT AI Account", account.name, "monthly_budget", Decimal("100000000000.123456792"))
+		frappe.db.set_value(
+			"PLT AI Account", account.name, "monthly_budget", Decimal("100000000000.123456792")
+		)
 		api_name = str(uuid4())
 		model_name = str(uuid4())
 		for outcome, known, amount in (

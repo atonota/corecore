@@ -294,7 +294,9 @@ class MobileStore:
 				count += int(not row.revoked)
 		if updates:
 			frappe.db.set_value(
-				"PLT Mobile Installation", {"name": ["in", updates]}, {"revoked": 1, "notification_token": None}
+				"PLT Mobile Installation",
+				{"name": ["in", updates]},
+				{"revoked": 1, "notification_token": None},
 			)
 		revoke_after_commit(sessions, remote=remote)
 		return count

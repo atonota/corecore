@@ -97,9 +97,7 @@ class BackupKeyFormatTest(unittest.TestCase):
 		malformed = valid_key()[:-1]
 		with self.assertNoLogs(level="DEBUG"):
 			with self.assertRaises(ValidationFailed):
-				self.backup_keys.validate_site_keys(
-					site(("backup_encryption_key", malformed)), "validate"
-				)
+				self.backup_keys.validate_site_keys(site(("backup_encryption_key", malformed)), "validate")
 
 	def test_hook_runs_on_site_validate(self):
 		hooks = ast.literal_eval(

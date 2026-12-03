@@ -111,7 +111,9 @@ class TestTranslationRows(unittest.TestCase):
 				code += re.sub(r'"\s*\n\s*"', "", path.read_text(encoding="utf-8")).replace('\\"', '"')
 		with (app / "translations" / "tr.csv").open(newline="", encoding="utf-8") as handle:
 			rows = list(csv.reader(handle))
-		return [row for row in rows if (len(row) > 2 and row[2] == "PLT Access Rule") or f'"{row[0]}"' in code]
+		return [
+			row for row in rows if (len(row) > 2 and row[2] == "PLT Access Rule") or f'"{row[0]}"' in code
+		]
 
 	def test_turkish_text_uses_short_sentences(self):
 		rows = self.engine_rows()

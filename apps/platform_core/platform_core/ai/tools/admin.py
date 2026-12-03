@@ -220,7 +220,7 @@ def write_custom_field(prepared: dict) -> dict:
 # --- field property ---
 
 
-def _property_value(property: str, value: str | int | bool) -> str:
+def _property_value(property: str, value: str | int | bool) -> str:  # noqa: A002 - API parameter name
 	kind = PROPERTY_TYPES[property]
 	if kind == "Check":
 		if value not in (True, False, 0, 1):
@@ -239,7 +239,7 @@ def _property_value(property: str, value: str | int | bool) -> str:
 	return value
 
 
-def _property_state(doctype: str, fieldname: str, property: str, *, for_update: bool = False) -> list:
+def _property_state(doctype: str, fieldname: str, property: str, *, for_update: bool = False) -> list:  # noqa: A002 - API parameter name
 	"""The stored rows of one field property: its "Property Setter" rows and the field's own rows.
 
 	With `for_update` this is a locking read. It returns the latest committed rows and also locks
@@ -257,7 +257,7 @@ def _property_state(doctype: str, fieldname: str, property: str, *, for_update: 
 		) from None
 
 
-def preview_field_property(doctype: str, fieldname: str, property: str, value: str | int | bool) -> dict:
+def preview_field_property(doctype: str, fieldname: str, property: str, value: str | int | bool) -> dict:  # noqa: A002 - API parameter name
 	_admin_meta(doctype)
 	return _field_property_spec(
 		doctype, fieldname, property, value, _property_state(doctype, fieldname, property)
@@ -265,7 +265,11 @@ def preview_field_property(doctype: str, fieldname: str, property: str, value: s
 
 
 def _field_property_spec(
-	doctype: str, fieldname: str, property: str, value: str | int | bool, state: list
+	doctype: str,
+	fieldname: str,
+	property: str,  # noqa: A002 - API parameter name
+	value: str | int | bool,
+	state: list,
 ) -> dict:
 	"""Build the preview. `state` is the property's stored rows, which the version is made of."""
 	meta = _admin_meta(doctype)
@@ -291,7 +295,11 @@ def _field_property_spec(
 
 
 def prepare_field_property(
-	doctype: str, fieldname: str, property: str, value: str | int | bool, expected_version=_UNCHECKED
+	doctype: str,
+	fieldname: str,
+	property: str,  # noqa: A002 - API parameter name
+	value: str | int | bool,
+	expected_version=_UNCHECKED,
 ) -> dict:
 	"""Pre-check: read the current property under a lock, then compare it with the approved preview.
 

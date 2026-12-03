@@ -1,4 +1,4 @@
-# Backend CI: runs the nine backend gates on every pull request and on every push to main.
+# Backend CI: runs the ten backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
@@ -11,6 +11,7 @@
 #   8. contract           press-ai check-contract, the OpenAPI tests and the customization schema tests
 #                         that need no Frappe bench
 #   9. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
+#  10. ruff               dev/bin/ruff: lint and format of platform_core, hrms_tr and press_tr
 #
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
@@ -50,6 +51,22 @@ jobs:
           python-version: '3.14'
       - name: Module boundaries
         run: dev/bin/module-boundaries
+
+  # Ruff needs no Frappe bench. dev/bin/ruff checks the pinned version before it runs (AJA-6069).
+  ruff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - name: Install ruff
+        run: python3.14 -m pip install --require-hashes -r dev/requirements-ruff.txt
+      - name: Ruff
+        run: dev/bin/ruff
 
   # security-audit needs bandit, semgrep, the gitleaks image and the OSV database.
   # The runner downloads them first. The audit itself then runs offline.
@@ -268,6 +285,7 @@ jobs:
     if: always()
     needs:
       - module-boundaries
+      - ruff
       - security
       - ai-readiness
       - dev-tests

@@ -153,7 +153,9 @@ def check_decision(doc) -> None:
 	# Frappe applies read_only only in the desk form. This check also guards API writes.
 	previous = doc.get_doc_before_save()
 	if previous is None:
-		if doc.status != OPEN or any(_value(doc, field) for field in ("reviewed_by", "reviewed_at", *REMOVAL_FIELDS)):
+		if doc.status != OPEN or any(
+			_value(doc, field) for field in ("reviewed_by", "reviewed_at", *REMOVAL_FIELDS)
+		):
 			frappe.throw(_("A recovery review starts open.", context="press_tr"), frappe.PermissionError)
 		return
 	if previous.status != OPEN:

@@ -1,0 +1,3 @@
+# Ruff for dev/bin/ruff. dev/requirements-ruff.txt is the hashed lock of this file.
+# Keep the version equal to RUFF_VERSION in dev/bin/ruff and the pin in dev/Dockerfile.tenant.
+ruff==0.14.10

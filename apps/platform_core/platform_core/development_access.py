@@ -23,9 +23,7 @@ def guard_development_endpoints() -> None:
 			break
 	methods = [command for command in commands if isinstance(command, str)]
 
-	console = path in _CONSOLE_PATHS or any(
-		method.startswith(_CONSOLE_MODULE + ".") for method in methods
-	)
+	console = path in _CONSOLE_PATHS or any(method.startswith(_CONSOLE_MODULE + ".") for method in methods)
 	test_endpoint = any(_is_test_method(method) for method in methods)
 	if (console and frappe.conf.get("developer_mode") not in (1, "1")) or (
 		test_endpoint and frappe.conf.get("allow_tests") not in (1, "1")

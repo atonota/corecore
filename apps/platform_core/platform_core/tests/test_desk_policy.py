@@ -199,7 +199,17 @@ class TestDeskPolicy(IntegrationTestCase):
 	def test_desk_path_check_treats_dot_parts_as_desk(self):
 		from platform_core.config.desk_policy import is_desk_path
 
-		for path in ("/./desk", "/../www/desk", "/./desk.html", "/./app", "/x/../desk", "/panel/.", "/a/./b", "/ /api/../desk", "//api/../desk"):
+		for path in (
+			"/./desk",
+			"/../www/desk",
+			"/./desk.html",
+			"/./app",
+			"/x/../desk",
+			"/panel/.",
+			"/a/./b",
+			"/ /api/../desk",
+			"//api/../desk",
+		):
 			with self.subTest(path=path):
 				self.assertTrue(is_desk_path(path))
 		# The API handler of Frappe takes every /api/ path, so these never reach the Desk.
@@ -332,7 +342,9 @@ class TestDeskPolicy(IntegrationTestCase):
 				response = self.get(path, TENANT_ADMIN)
 				self.assertNotEqual(response.status_code, 500, path)
 				location = urlsplit(response.headers.get("Location") or "").path
-				self.assertFalse(response.status_code == 302 and location == PANEL_PATH and path != PANEL_PATH, path)
+				self.assertFalse(
+					response.status_code == 302 and location == PANEL_PATH and path != PANEL_PATH, path
+				)
 
 	def test_resolver_keeps_frappe_route_redirects(self):
 		# Frappe sends /app/x to /desk/x. The check then sends the Desk address to the panel.

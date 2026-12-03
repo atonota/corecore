@@ -156,7 +156,9 @@ class TeamMembershipTests:
 			with self.subTest(role=role):
 				status, _result = self.ensure_member(invited, organization_id, press_role=role)
 				self.assertEqual(status, 400)
-				self.assertFalse(self.change_site(lambda: frappe.db.exists("User", f"{invited}@example.test")))
+				self.assertFalse(
+					self.change_site(lambda: frappe.db.exists("User", f"{invited}@example.test"))
+				)
 		self.assertEqual(self.member_teams(f"{invited}@example.test"), set())
 
 	def test_child_team_member_sees_only_its_own_resources(self):

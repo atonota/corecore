@@ -63,7 +63,9 @@ class ServiceRevocationTest(IntegrationTestCase):
 		)
 		installation = str(uuid4())
 		MobileStore().install(identity, installation)
-		frappe.db.set_value("PLT Mobile Installation", installation, "notification_token", "synthetic-binding")
+		frappe.db.set_value(
+			"PLT Mobile Installation", installation, "notification_token", "synthetic-binding"
+		)
 		with patch("platform_core.api.mobile._linked_account", return_value=self.account):
 			result = revoke_user_installations()
 			self.assertEqual(result, {"revoked": 1})

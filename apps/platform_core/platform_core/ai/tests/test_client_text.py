@@ -20,7 +20,9 @@ LATEST = "2026-07-28"
 
 def stored_text() -> str:
 	frappe.db.rollback()
-	rows = frappe.get_all("PLT AI Action Log", fields=["*"]) + frappe.get_all("PLT AI Action Proposal", fields=["*"])
+	rows = frappe.get_all("PLT AI Action Log", fields=["*"]) + frappe.get_all(
+		"PLT AI Action Proposal", fields=["*"]
+	)
 	return json.dumps(rows, default=str)
 
 
@@ -45,7 +47,9 @@ class TestClientText(AiTestCase):
 		client = self.login(USER_A)
 		digest = hashlib.sha256(b"conversation-1").hexdigest()
 
-		self.call(client, "plt_search_doctypes", {}, conversation="conversation-1", name="client", version="1.0")
+		self.call(
+			client, "plt_search_doctypes", {}, conversation="conversation-1", name="client", version="1.0"
+		)
 		proposed = self.call(
 			client,
 			"plt_update_document",
@@ -63,7 +67,9 @@ class TestClientText(AiTestCase):
 	def test_fake_token_leaves_no_trace_in_records_or_responses(self):
 		client = self.login(USER_A)
 		responses = [
-			self.call(client, "plt_search_doctypes", {}, conversation=FAKE_TOKEN, name="client", version="1.0"),
+			self.call(
+				client, "plt_search_doctypes", {}, conversation=FAKE_TOKEN, name="client", version="1.0"
+			),
 			self.call(client, "plt_search_doctypes", {}, conversation="c", name="client", version=FAKE_TOKEN),
 			self.call(client, "plt_search_doctypes", {}, conversation="c", name=FAKE_TOKEN, version="1.0"),
 			self.call(
@@ -95,7 +101,9 @@ class TestClientText(AiTestCase):
 
 		for index, ((name, version), expected) in enumerate(cases.items()):
 			conversation = f"shape-{index}"
-			self.call(client, "plt_search_doctypes", {}, conversation=conversation, name=name, version=version)
+			self.call(
+				client, "plt_search_doctypes", {}, conversation=conversation, name=name, version=version
+			)
 			log = self.last_log(session_id=hashlib.sha256(conversation.encode()).hexdigest())
 			self.assertEqual(log.client_info, expected, (name, version))
 
@@ -129,10 +137,14 @@ class TestClientText(AiTestCase):
 
 	def new_logs(self) -> list[str]:
 		frappe.db.rollback()
-		return [name for name in frappe.get_all("PLT AI Action Log", pluck="name") if name not in self.known_logs]
+		return [
+			name for name in frappe.get_all("PLT AI Action Log", pluck="name") if name not in self.known_logs
+		]
 
 	def test_field_descriptions_say_what_is_stored(self):
 		for doctype in ("PLT AI Action Log", "PLT AI Action Proposal"):
 			self.assertIn("SHA-256", frappe.get_meta(doctype).get_field("session_id").description)
-		self.assertNotIn("Untrusted", frappe.get_meta("PLT AI Action Log").get_field("client_info").description)
+		self.assertNotIn(
+			"Untrusted", frappe.get_meta("PLT AI Action Log").get_field("client_info").description
+		)
 		self.assertTrue(MCP_PATH)
