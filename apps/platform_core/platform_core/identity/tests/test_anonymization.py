@@ -555,14 +555,19 @@ class TestAnonymizeUser(FrappeAPITestCase):
 			json.dumps({"changed": {"description": name}}),
 			'{"changed": [["description", "TEST-ONLY-EMP-10", ',
 		)
-		for data in (*longer, *whole):
-			with self.subTest(data=data):
+		for version_text in (*longer, *whole):
+			with self.subTest(version_text=version_text):
 				version = frappe.get_doc(
-					{"doctype": "Version", "ref_doctype": "ToDo", "docname": self.todo.name, "data": data}
+					{
+						"doctype": "Version",
+						"ref_doctype": "ToDo",
+						"docname": self.todo.name,
+						"data": version_text,
+					}
 				).insert(ignore_permissions=True)
 				search = anonymization_scope._histories_mentioning(("ToDo",), name, strict=True)
 				try:
-					if data in whole:
+					if version_text in whole:
 						with self.assertRaisesRegex(
 							frappe.ValidationError, f"Repair Version record {version.name}"
 						):

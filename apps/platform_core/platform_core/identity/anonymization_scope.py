@@ -790,13 +790,13 @@ def _histories_mentioning(
 			yield row, history
 
 
-def _holds_whole_name(data: str, history, name: str) -> bool:
+def _holds_whole_name(text: str, history, name: str) -> bool:
 	"""Tells whether malformed Version data holds `name` as a whole value, not inside a longer text.
 
 	Parsed data holds it as a text or a key anywhere. Data that is no JSON holds it in quotes, in either
 	JSON form, so an entry cut off after the name still counts.
 	"""
-	if history is not None or data.strip() == "null":
+	if history is not None or text.strip() == "null":
 		pending = [history]
 		while pending:
 			part = pending.pop()
@@ -808,7 +808,7 @@ def _holds_whole_name(data: str, history, name: str) -> bool:
 			elif isinstance(part, list):
 				pending.extend(part)
 		return False
-	return any(form in data for form in {json.dumps(name), json.dumps(name, ensure_ascii=False)})
+	return any(form in text for form in {json.dumps(name), json.dumps(name, ensure_ascii=False)})
 
 
 def _stop_for_repair(version: str) -> None:
