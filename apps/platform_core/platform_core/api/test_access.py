@@ -208,6 +208,43 @@ class TestRecordLinks(AccessRuleTestCase):
 				frappe.db.count("Activity Log", {"reference_name": link["id"], "subject": event}), 1
 			)
 
+	def remove_record(self, name):
+		frappe.set_user("Administrator")
+		frappe.delete_doc(DOCTYPE, name, force=True, ignore_missing=True)
+		frappe.db.commit()  # nosemgrep: frappe-request-commit
+
+	def test_private_link_does_not_follow_a_new_record_with_the_same_name(self):
+		"""A link names one record. A later record that reuses the name is a different record."""
+		frappe.set_user("Administrator")
+		name = self.insert_record(EMPLOYEE_2)
+		frappe.db.commit()  # nosemgrep: frappe-request-commit
+		self.addCleanup(self.remove_record, name)
+		self.addCleanup(self.clean_requests, name)
+		sharer = self.login(SHARER)
+		link = self.rpc(sharer, "create_record_link", doctype=DOCTYPE, name=name).json["message"]
+		self.addCleanup(self.clean_link, link["id"])
+		token = link["path"].split("#", 1)[1]
+		reader = self.login(EMPLOYEE_2)
+		self.assertEqual(self.rpc(reader, "open_record_link", token=token).status_code, 200)
+
+		frappe.set_user("Administrator")
+		replacement = frappe.copy_doc(frappe.get_doc(DOCTYPE, name))
+		frappe.delete_doc(DOCTYPE, name, force=True)
+		replacement.insert(set_name=name)
+		frappe.db.commit()  # nosemgrep: frappe-request-commit
+
+		# The reader may read the new record. The link was not made for the new record.
+		self.assertEqual(self.rest_get(reader, name).status_code, 200)
+		reopened = self.rpc(reader, "open_record_link", token=token)
+		self.assertEqual(reopened.status_code, 404)
+		self.assertEqual(reopened.json, {"message": {"status": "unavailable"}})
+		outsider = self.login(EMPLOYEE_1)
+		asked = self.rpc(outsider, "request_record_access", token=token)
+		self.assertEqual(asked.json, {"message": {"status": "received"}})
+		self.assertEqual(frappe.db.count(REQUEST, {"target_type": DOCTYPE, "target_name": name}), 0)
+		# The creator can still revoke the link.
+		self.assertEqual(self.rpc(sharer, "revoke_record_link", link_id=link["id"]).status_code, 200)
+
 	def test_request_record_access_foreign_data_denied(self):
 		name = self.records[EMPLOYEE_2]
 		self.addCleanup(self.clean_requests, name)
