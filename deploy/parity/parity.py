@@ -9,7 +9,8 @@ or changes a DNS record. Design and limits: README.md in this folder.
 Usage:
   parity.py build [--pin]     build the tenant image; --pin writes its digest into release.env
   parity.py up                open the environment (creates the site on the first run)
-  parity.py test              run tests/test_live.py against the open environment
+  parity.py test              run the tests of tests/ against the open environment
+  parity.py trial <name>      run one live trial of ../live against the open environment
   parity.py status            list the containers
   parity.py down [--volumes]  close the environment; --volumes also deletes its data
 
@@ -42,7 +43,9 @@ from brand import load_brand  # noqa: E402
 
 ENV = "parity"
 PROJECT = "fs-parity"
-LOCAL_TAG = "fs-parity-tenant:local"
+# Two checkouts that build under one tag take the pinned image from each other: the older image
+# loses its only name and Docker removes it (AJA-6575). PARITY_LOCAL_TAG gives a checkout its own tag.
+LOCAL_TAG = os.environ.get("PARITY_LOCAL_TAG") or "fs-parity-tenant:local"
 # Services of stack.yaml that run here. Press is off in alpha (environments/alpha.env), and the
 # identity services wait for their own work (README.md, "Eksikler").
 STACK_SERVICES = [
@@ -358,12 +361,24 @@ def test():
         env={**os.environ, "PARITY_LIVE": "1"}).returncode
 
 
+# Live trials of ../live: the steps that run in alpha after the first installation (AJA-6558).
+TRIALS = {"secret-files": "secret_files.py"}
+
+
+def trial(name):
+    """Run a live trial with the project and the secret folder of this environment."""
+    return subprocess.run(
+        [sys.executable, "-I", str(DEPLOY / "live" / TRIALS[name]), "--project", PROJECT,
+         "--secret-folder", str(STATE), "--docker", " ".join(docker_command())]).returncode
+
+
 def parser():
     root = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = root.add_subparsers(dest="command", required=True)
     commands.add_parser("build").add_argument("--pin", action="store_true")
     commands.add_parser("up")
     commands.add_parser("test")
+    commands.add_parser("trial").add_argument("name", choices=sorted(TRIALS))
     commands.add_parser("status")
     commands.add_parser("down").add_argument("--volumes", action="store_true")
     return root
@@ -373,7 +388,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     arguments = parser().parse_args(argv)
     try:
-        if arguments.command in ("build", "up", "test"):
+        if arguments.command in ("build", "up", "test", "trial"):
             locked = under_lock(argv)
             if locked is not None:
                 return locked
@@ -383,6 +398,8 @@ def main(argv=None):
             up()
         elif arguments.command == "test":
             return test()
+        elif arguments.command == "trial":
+            return trial(arguments.name)
         elif arguments.command == "status":
             ensure_state()
             compose("ps")

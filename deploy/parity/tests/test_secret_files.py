@@ -44,7 +44,7 @@ def trial(**options):
 
 
 def kinds(report):
-    return sorted({(finding["kind"], finding["secret"]) for finding in report["findings"]})
+    return sorted({(finding["kind"], finding["name"]) for finding in report["findings"]})
 
 
 @unittest.skipUnless(LIVE, "needs the open environment: deploy/parity/parity.py test")
@@ -69,7 +69,7 @@ class SecretFilesTest(unittest.TestCase):
         names = set(self.report["secrets"])
         self.assertLessEqual({f"{self.site}:{key}" for key in SITE_SECRETS}, names)
         self.assertLessEqual({"tenant-db.env:MARIADB_ROOT_PASSWORD", "site.env:ADMIN_PASSWORD"}, names)
-        self.assertLessEqual({"canary:password", "canary:token"}, names)
+        self.assertLessEqual({"canary:sign-in", "canary:api-header"}, names)
         self.assertEqual(self.report["short"], [])
 
     def test_secret_files_are_closed_to_other_accounts(self):
@@ -94,8 +94,8 @@ class SecretFilesTest(unittest.TestCase):
 
     def test_wrong_password_and_token_are_refused(self):
         requests = self.report["requests"][self.site]
-        self.assertEqual(requests["canary_password"], 401)
-        self.assertIn(requests["canary_token"], (401, 403))
+        self.assertEqual(requests["refused_sign_in"], 401)
+        self.assertIn(requests["refused_header"], (401, 403))
 
     def test_site_files_are_not_served(self):
         served = self.report["requests"][self.site]["served"]
@@ -119,7 +119,7 @@ class PlantedSecretTest(unittest.TestCase):
         for target in self.targets:
             parity.run_python("tenant-web", PLANT, self.site, target)
         report = trial()
-        found = {(finding["secret"], finding["where"]) for finding in report["findings"]
+        found = {(finding["name"], finding["where"]) for finding in report["findings"]
                  if finding["kind"] == "file"}
         for target in self.targets:
             self.assertIn((f"{self.site}:db_password", f"tenant-web:{target}"), found)

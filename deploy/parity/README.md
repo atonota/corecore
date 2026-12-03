@@ -15,6 +15,7 @@ Komutları depo kökünden çalıştırın.
 | Ortamı açar | `deploy/parity/parity.py up` |
 | Ortamı kapatır | `deploy/parity/parity.py down` |
 | Ortamı dener | `deploy/parity/parity.py test` |
+| Bir canlı denemeyi koşar | `deploy/parity/parity.py trial secret-files` |
 | Kapsayıcıları listeler | `deploy/parity/parity.py status` |
 | Kiracı imajını derler | `deploy/parity/parity.py build` |
 | İmaj özetini kayda yazar | `deploy/parity/parity.py build --pin` |
@@ -23,7 +24,7 @@ Komutları depo kökünden çalıştırın.
 `up` komutu ilk koşuda siteyi kurar. Sonraki koşular aynı siteyi açar.
 `down` komutu veriyi silmez. Veriyi yalnız `down --volumes` siler.
 
-`build`, `up` ve `test` komutları ortak ağır test kilidini alır.
+`build`, `up`, `test` ve `trial` komutları ortak ağır test kilidini alır.
 Kilidin iki yeri vardır. İki yer de doluysa komut "Test sırası bekleniyor" yazar ve bekler.
 
 Komut Docker bağlamı olarak `colima-factory` kullanır.
@@ -31,6 +32,19 @@ Başka bağlam için `PARITY_DOCKER_CONTEXT` değişkenini verin.
 `DOCKER_HOST` değişkeni doluysa komut o adresi kullanır.
 
 İşiniz bitince ortamı `down` komutuyla kapatın.
+
+### İmaj etiketi
+
+`build` komutu imajı `fs-parity-tenant:local` etiketiyle derler.
+İki çalışma klasörü aynı etiketi kullanırsa ikinci derleme etiketi taşır.
+O zaman ilk klasörün kayıtlı imajı adsız kalır ve Docker imajı siler.
+Bu yüzden kendi etiketinizi verin. Örnek:
+
+```sh
+PARITY_LOCAL_TAG=fs-parity-tenant:aja6575 deploy/parity/parity.py build --pin
+```
+
+İşiniz bitince kendi etiketinizi silin.
 
 ## Ortam neyi çalıştırır?
 
@@ -86,6 +100,21 @@ Bütün sırlar uydurmadır. `up` komutu sırları ilk koşuda rastgele üretir.
 Sırlar `.state/` klasöründe durur. Git bu klasörü yok sayar.
 Yönetici parolası `.state/site.env` dosyasındaki `ADMIN_PASSWORD` değeridir.
 Sırları depoya, iş kaydına ve commit mesajına yazmayın.
+
+## Canlı denemeler
+
+Canlı deneme, alpha ortamında koşacak adımları kod olarak yazan betiktir.
+Betikler `deploy/live/` klasöründedir. `trial` komutu betiği bu ortama karşı koşar.
+
+| Deneme | Betik | Bu ortamdaki testi |
+| --- | --- | --- |
+| `secret-files` (G-112) | `deploy/live/secret_files.py` | `tests/test_secret_files.py` |
+
+`secret-files` denemesi sırların yalnız kendi dosyasında durduğunu gösterir.
+Ayrıntı [gizli değerler belgesindedir](../../docs/dagitim/secrets.md).
+
+Site kurulurken Frappe veritabanı parolasını `database.log` dosyasına yazar.
+`site_setup.py` kurulumdan sonra parolayı bu dosyalardan çıkarır.
 
 ## E-posta yakalayıcı
 
