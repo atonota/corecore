@@ -132,7 +132,8 @@ class Setting(unittest.TestCase):
                 stripped = line.strip()
                 if not stripped or stripped.startswith("#") or stripped.startswith("networks:"):
                     continue
-                if "press" in stripped:
+                # Press has no network here, and the registration line has no default in this file.
+                if "press" in stripped or stripped.startswith("ATONOTA_REGISTRATION_ALLOWED:"):
                     continue
                 with self.subTest(service=name, line=stripped):
                     self.assertIn(stripped, lean[name])
@@ -428,15 +429,9 @@ class Jenkins(unittest.TestCase):
         self.assertIn("expression { env.TENANTLESS != '1' }", stage)
         self.assertIn("env.TENANTLESS = ", self.code)
 
-    def build(self, tenantless):
+    def build(self, **switch):
         folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
-        source = folder / "source"
-        shutil.copytree(DEPLOY, source / "deploy", symlinks=True)
-        shutil.copy(BACKEND / "brand.env", source / "brand.env")
-        alpha_file = source / "deploy" / "environments" / "alpha.env"
-        alpha_file.write_text(re.sub(r"(?m)^ATONOTA_TENANTLESS=.*$", f"ATONOTA_TENANTLESS={tenantless}",
-                                     alpha_file.read_text(encoding="utf-8")), encoding="utf-8")
         fake_bin = folder / "bin"
         fake_bin.mkdir()
         (fake_bin / "docker").write_text(
@@ -446,24 +441,29 @@ class Jenkins(unittest.TestCase):
             'printf \'%s@sha256:%064d\\n\' "${last%%:*}" 7; fi\n')
         (fake_bin / "docker").chmod(0o755)
         log = folder / "docker.log"
+        environment = {key: value for key, value in os.environ.items() if key != "ATONOTA_TENANTLESS"}
         result = subprocess.run(
-            [str(source / "deploy" / "bin" / "build-release"), str(folder / "out" / "release.json")],
-            env={**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "FAKE_LOG": str(log),
-                 "GIT_COMMIT": "a" * 40, "BUILD_NUMBER": "3"},
+            [str(DEPLOY / "bin" / "build-release"), str(folder / "out" / "release.json")],
+            env={**environment, "PATH": f"{fake_bin}:{os.environ['PATH']}", "FAKE_LOG": str(log),
+                 "GIT_COMMIT": "a" * 40, "BUILD_NUMBER": "3", **switch},
             capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         built = re.findall(r"(?m)^build .*--tag \S+/atonota-([a-z-]+):", log.read_text())
         return built, json.loads((folder / "out" / "release.json").read_text())
 
     def test_tenantless_build_holds_only_the_identity_images(self):
-        built, manifest = self.build("1")
+        built, manifest = self.build(ATONOTA_TENANTLESS="1")
         self.assertEqual(built, ["keycloak", "identity-sync"])
         self.assertEqual(sorted(manifest["components"]), ["identity-sync", "keycloak"])
 
     def test_full_build_still_holds_every_image(self):
-        built, manifest = self.build("0")
+        built, manifest = self.build()
         self.assertEqual(built, ["tenant", "keycloak", "identity-sync", "press"])
         self.assertEqual(sorted(manifest["components"]), ["identity-sync", "keycloak", "press", "tenant"])
+
+    def test_job_passes_the_switch_of_alpha_to_the_build(self):
+        self.assertIn("env-show alpha | sed -n 's/^ATONOTA_TENANTLESS=//p'", self.code)
+        self.assertIn('ATONOTA_TENANTLESS="$TENANTLESS" deploy/bin/build-release release/release.json', self.code)
 
 
 class DeployFromJenkins(unittest.TestCase):
@@ -510,10 +510,8 @@ elif name == "curl":
                 {"issuer": f"https://{self.hosts['ATONOTA_ID_HOST']}/realms/platform"}, separators=(",", ":")),
             "/admin/": "404",
             f"https://{self.hosts['ATONOTA_ID_API_HOST']}/": "404",
-            "/panel/assets/": "404",
             "/api/method/ping": '{"message":"pong"}',
             f"https://{self.site}/panel": "302 /login",
-            f"https://{self.hosts['ATONOTA_BASE_HOST']}/": f"302 https://{self.site}/panel",
         }
         answers.update(changes)
         return json.dumps(list(answers.items()))
@@ -539,28 +537,24 @@ elif name == "curl":
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"pass https://{self.site}/api/method/ping", result.stdout)
         self.assertIn(f"pass https://{self.site}/panel", result.stdout)
-        self.assertIn(f"pass https://{self.hosts['ATONOTA_BASE_HOST']}/", result.stdout)
-        self.assertIn("pass panel asset folder closed", result.stdout)
-        urls = [line.split("\t")[-1] for line in self.log.read_text().splitlines() if line.startswith("curl")]
-        self.assertTrue(urls)
-        self.assertTrue(all(url.startswith("https://") for url in urls), urls)
-        for line in self.log.read_text().splitlines():
-            if line.startswith("curl"):
-                self.assertNotIn("--insecure", line.split("\t"))
-                self.assertNotIn("-k", line.split("\t"))
+        self.assertIn("pass identity gateway closed", result.stdout)
+        self.assertIn(f"health record of {self.manifest['release_id']} stored in alpha", result.stdout)
+        calls = [line.split("\t") for line in self.log.read_text().splitlines() if line.startswith("curl")]
+        self.assertTrue(calls)
+        for call in calls:
+            self.assertTrue(call[-1].startswith("https://"), call)
+            self.assertNotIn("--insecure", call)
+            self.assertNotIn("-k", call)
+        # The site has no container on this server; the probe uses its public name.
+        self.assertFalse(any(UPSTREAM in call[-1] for call in calls))
 
     def test_health_fails_when_the_site_does_not_answer(self):
         result = self.run_script("health", **{"/api/method/ping": "Bad Gateway"})
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("/api/method/ping", result.stderr)
 
-    def test_health_fails_when_the_root_name_goes_elsewhere(self):
-        result = self.run_script(
-            "health", **{f"https://{self.hosts['ATONOTA_BASE_HOST']}/": "302 https://example.org/panel"})
-        self.assertNotEqual(result.returncode, 0)
-
-    def test_health_fails_when_the_asset_folder_lists_files(self):
-        result = self.run_script("health", **{"/panel/assets/": "200"})
+    def test_health_fails_when_the_panel_does_not_ask_for_sign_in(self):
+        result = self.run_script("health", **{f"https://{self.site}/panel": "200 "})
         self.assertNotEqual(result.returncode, 0)
 
 
