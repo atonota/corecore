@@ -1108,6 +1108,39 @@ class DetectorTest(unittest.TestCase):
             scan_source(in_function(global_write, "global previous")), [(5, "missing-finally")]
         )
 
+    def test_restore_counts_only_rebinds_that_run_before_it(self):
+        def finally_body(cleanup: str) -> str:
+            return (
+                "def write(doc, cond):\n"
+                "    previous = doc.flags.ignore_permissions\n"
+                "    try:\n"
+                "        doc.flags.ignore_permissions = True  # ignore-permissions: internal write.\n"
+                "    finally:\n" + cleanup
+            )
+
+        # Both writes run before the snapshot changes, so both restore the old value.
+        later_rebind = (
+            "        doc.flags.ignore_permissions = previous\n"
+            "        if cond:\n"
+            "            doc.flags.ignore_permissions = previous\n"
+            "        previous = None\n"
+        )
+        self.assertEqual(scan_source(finally_body(later_rebind)), [])
+        # A write after the snapshot changes no longer restores the old value.
+        earlier_rebind = (
+            "        doc.flags.ignore_permissions = previous\n"
+            "        previous = None\n"
+            "        doc.flags.ignore_permissions = previous\n"
+        )
+        self.assertEqual(scan_source(finally_body(earlier_rebind)), [(4, "missing-finally")])
+        # In a loop the later rebind runs before the next round of the write.
+        loop_rebind = (
+            "        for _ in range(2):\n"
+            "            doc.flags.ignore_permissions = previous\n"
+            "            previous = None\n"
+        )
+        self.assertEqual(scan_source(finally_body(loop_rebind)), [(4, "missing-finally")])
+
     def test_except_name_that_rebinds_the_saved_value_is_caught(self):
         # Python binds the exception to the name and deletes the name when the handler ends.
         source = (
