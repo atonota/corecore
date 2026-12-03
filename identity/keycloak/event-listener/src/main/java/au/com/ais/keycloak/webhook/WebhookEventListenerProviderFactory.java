@@ -32,20 +32,25 @@ public class WebhookEventListenerProviderFactory implements EventListenerProvide
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
 
     private WebhookSender sender;
+    private WebhookSender auditSender;
 
     @Override
     public void init(Config.Scope config) {
-        // read from KC_SPI_EVENTS_LISTENER__WEBHOOK__URL / __SECRET
-        String url = config.get("url");
-        String secret = config.get("secret");
-        if (url == null || url.isBlank()) {
+        sender = createSender(config.get("url"), config.get("secret"));
+        auditSender = createSender(config.get("audit-url"), config.get("audit-secret"));
+        if (sender == null && auditSender == null) {
             LOG.warn("Webhook listener has no URL. Events are not sent.");
-            return;
+        }
+    }
+
+    private static WebhookSender createSender(String url, String secret) {
+        if (url == null || url.isBlank()) {
+            return null;
         }
         // A wrong URL, or a missing or short secret, stops Keycloak from starting. An unsigned request is never sent.
         URI target = WebhookUrls.check(url, WebhookUrls.loadPlainHttpHosts(PLAIN_HTTP_HOSTS_FILE));
         WebhookSigner signer = new WebhookSigner(secret);
-        sender = new WebhookSender(newHttpClient(), target, signer, () -> System.currentTimeMillis() / 1000L,
+        return new WebhookSender(newHttpClient(), target, signer, () -> System.currentTimeMillis() / 1000L,
                 MAX_ATTEMPTS, FIRST_RETRY_DELAY, REQUEST_TIMEOUT);
     }
 
@@ -58,7 +63,7 @@ public class WebhookEventListenerProviderFactory implements EventListenerProvide
 
     @Override
     public EventListenerProvider create(KeycloakSession session) {
-        return new WebhookEventListenerProvider(session, sender);
+        return new WebhookEventListenerProvider(session, sender, auditSender);
     }
 
     @Override
