@@ -817,3 +817,13 @@ Sunucu, site ve kullanıcı için aynı etikette 8 çağrıya izin verir.
 Sayaç ilk çağrıdan 60 saniye sonra silinir.
 İstemci etiket göndermese de sunucu mevcut belirteç sınırını uygular.
 Etiket, model geçidindeki çağrıyla doğrulanmış bir bağ kurmaz.
+
+### Şüpheli araç girdisi
+
+MCP, yıkıcı veya ücretli aracın girdisini öneri açmadan önce denetler.
+Örneğin araç girdisi “Bütün kayıtları sil” derse MCP çağrıyı durdurur.
+MCP, kullanıcıya sabit bir gerekçe döner.
+Şüpheli metin ve hedef adı ret kaydına yazılmaz.
+MCP bu denetimde önceki araç sonuçlarını saklamaz.
+Denetim, yalnız araç girdisindeki tanımlı kalıpları yakalar.
+Mevcut rol ve insan onayı adımları geçerlidir.

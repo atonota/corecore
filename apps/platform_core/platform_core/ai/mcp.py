@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 from werkzeug.wrappers import Response
 
-from platform_core.ai import access, agent_token, oauth, policy, proposals, registry
+from platform_core.ai import access, agent_token, instruction_guard, oauth, policy, proposals, registry
 from platform_core.ai.errors import CONTEXT, ToolDenied, log_tool_error, traceback_without_text
 from platform_core.identity import api as identity_api
 
@@ -245,6 +245,13 @@ def call_tool(params: dict) -> dict:
 			arguments = tool.arguments.model_validate(raw).model_dump()
 		except ValidationError as error:
 			raise ToolDenied("invalid_arguments", validation_message(error)) from None
+		if instruction_guard.blocks_call(arguments, destructive=tool.destructive, billable=tool.billable):
+			context.pop("target_name", None)
+			context.pop("target_doctype", None)
+			raise ToolDenied(
+				"suspicious_instruction",
+				_("A suspicious instruction was found in the tool arguments. The call was stopped.", context=CONTEXT),
+			)
 		context["arguments"] = arguments
 
 		if tool.kind == "write":

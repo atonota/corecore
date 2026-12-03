@@ -93,6 +93,31 @@ class DispatchTests(unittest.TestCase):
 			self.assertEqual(failure.exception.code, "quota_exceeded")
 			begin.assert_not_called()
 
+	def test_provider_account_budget_counts_prior_usage_for_every_user(self):
+		account = SimpleNamespace(
+			name="account", enabled=1, has_monthly_budget=True, monthly_budget="3", currency="USD"
+		)
+		api = SimpleNamespace(name="api", account=account.name, modified="current", enabled=1)
+		model = SimpleNamespace(context_size=4096, prices_known=1, input_price=1, output_price=1)
+		target = SimpleNamespace(account=account, api=api, model=model, provider=Mock())
+		request = gateway.policy.Request([{"role": "user", "content": "test"}], [], None, 12)
+		prior = SimpleNamespace(result="success", currency="USD", cost_known=1, cost="3", user="other")
+		with (
+			patch.object(gateway.frappe, "db", Mock()),
+			patch.object(gateway.frappe, "session", SimpleNamespace(user="fixture")),
+			patch.object(gateway, "scoped_lock"),
+			patch.object(gateway, "lock_row", side_effect=[account, api, SimpleNamespace(enabled=1)]),
+			patch.object(ledger, "now_datetime", return_value=datetime(2026, 1, 1)),
+			patch.object(ledger, "_usage", return_value=[prior]) as usage,
+			patch.object(ledger, "begin") as begin,
+			self.assertRaises(gateway.Denied) as failure,
+		):
+			gateway._reserve(None, target, request)
+		self.assertEqual((failure.exception.status, failure.exception.code), (503, "provider_unavailable"))
+		self.assertEqual(usage.call_args.args[0]["account"], account.name)
+		self.assertNotIn("user", usage.call_args.args[0])
+		begin.assert_not_called()
+
 	def test_lost_reservation_is_settled_without_calling_the_provider(self):
 		target = Mock()
 		target.account.has_monthly_budget = True

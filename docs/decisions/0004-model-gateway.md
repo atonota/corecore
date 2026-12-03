@@ -246,3 +246,10 @@ Sağlayıcı tanımları `model_gateway/provider_catalog.json` dosyasındadır. 
 Canlı deneme model listesini okur. Bu istek token harcamaz. Bu yüzden deneme kullanım kaydına satır yazmaz. Sonuç `PLT AI API` kaydının `connection_status` alanına yazılır.
 
 Büyük dosya sağlayıcıya bütün olarak gönderilmez. Sunucu dosyayı metne çevirir ve parçalara böler. Sağlayıcının dosya API'si bu aşamada kullanılmaz. Neden şudur: İkili dosya örtülemez ve dosya tek hesaba bağlanır.
+
+### Mevcut kota kapsamı
+
+Geçit dakika başına istek sayısını kullanıcı için sınırlar.
+Geçit sağlayıcı bağlantısında dakika başına istek ve token sayısını sınırlar.
+Aylık sağlayıcı hesabı bütçesi kullanıcıların toplam harcamasını sayar.
+Takım oranı ve ürün planı için ayrı bir AI kotası yoktur.
