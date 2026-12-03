@@ -40,6 +40,9 @@ case "$*" in
 *" ps --all --format"*) printf '%b' "${FAKE_PS:-tenant-web running healthy\nkeycloak running healthy\nidentity-sync running \n}" ;;
 *"tar -C"*"-cf -"*) tar -cf - -T /dev/null ;;
 *"site-settings-probe"*) printf '%s\n' "$FAKE_SITE_KEYS" ;;
+# Addresses of a Docker network, for the edge behind the proxy of the server (AJA-6832).
+*"network inspect --format"*".Gateway"*) printf '%s\n' "${FAKE_GATEWAY-172.30.0.1}" ;;
+*"network inspect --format"*".Subnet"*) printf '%s\n' "${FAKE_SUBNET-172.31.0.0/24}" ;;
 *"pg_dump"*) printf 'dump\n' ;;
 *"cat /tmp/backup.sqlite3"*) printf 'sqlite\n' ;;
 esac
@@ -54,6 +57,12 @@ def gnu_tools():
 
 def commit(number):
     return f"{number:040x}"
+
+
+def public_edge(text):
+    """An environment file with the edge settings of every environment but alpha (AJA-6832)."""
+    text = re.sub(r"(?m)^ATONOTA_EDGE_MODE=.*$", "ATONOTA_EDGE_MODE=public", text)
+    return re.sub(r"(?m)^(ATONOTA_EDGE_(?:PORT|NETWORK))=.*$", r"\1=", text)
 
 
 @unittest.skipUnless(gnu_tools(), "needs GNU coreutils (Linux)")
@@ -128,6 +137,9 @@ class RemoteScripts(unittest.TestCase):
         mode_file = folder / f"{env}.env"
         mode_file.write_text(re.sub(r"(?m)^ATONOTA_TENANTLESS=.*$", f"ATONOTA_TENANTLESS={tenantless}",
                                     mode_file.read_text()))
+        # They also cover the public edge. alpha runs its edge behind the proxy of the server
+        # (test_edge_behind_host_proxy.py), so the release file of a test names the public mode.
+        mode_file.write_text(public_edge(mode_file.read_text()))
         if press_enabled is not None:
             # The environment file comes with the release; a test may turn its Press switch.
             env_file = folder / f"{env}.env"
