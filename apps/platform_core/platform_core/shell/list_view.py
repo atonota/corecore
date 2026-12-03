@@ -55,7 +55,7 @@ def _views(user: str, doctype: str, fields: ListFields) -> list[dict]:
 		filters={"user": user, "reference_doctype": doctype},
 		fields=["name", *COLUMNS],
 		order_by="label asc, creation asc",
-		limit_page_length=MAX_VIEWS,
+		limit=MAX_VIEWS,
 	)
 	return [
 		sanitize_view(
