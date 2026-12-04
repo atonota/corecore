@@ -44,13 +44,14 @@ Bu ayar açılınca uygulama il ve ilçe eşleşmesini denetler.
 
 Vergi ve kimlik numaraları yalnız uzunluk ve rakam biçimi bakımından denetlenir.
 Bu denetim kimlik doğrulaması yapmaz.
-Kimlik numarası isteğe bağlıdır. Alan, Address kaydının 1. izin düzeyini kullanır.
+Kimlik numarası isteğe bağlıdır. Alan, Address kaydının 2. izin düzeyini kullanır.
+ERPNext 1. izin düzeyini kendi "Is Your Company Address" alanı için kullanır. Kurulum 1. düzeye dokunmaz.
 "Accounts Manager" ve "System Manager" rolleri bu alanı okur ve yazar.
 "Sales User" rolü bu alanı göremez.
 Frappe'nin "Administrator" hesabı yerleşik tam yetkisini korur.
-Başka rolün 1. düzey okuma veya yazma izni varsa kurulum durur.
+Başka rolün 2. düzey okuma veya yazma izni varsa kurulum durur.
 Kurulum mevcut izinleri silmez. Yönetici önce çakışmayı çözer.
-Başka alan 1. izin düzeyini kullanıyorsa kurulum yine durur.
+Başka alan 2. izin düzeyini kullanıyorsa kurulum yine durur.
 Kurulum, rolün 0. düzey adres iznini genişletmez.
 Rolün 0. düzey adres kuralı hiç yoksa yalnız ilk kurulum okuma kuralı ekler.
 Migrate komutu eksik 0. düzey kuralını geri eklemez.
