@@ -21,6 +21,7 @@ PROJECTION_COMPONENTS = (
 	"Error",
 	"Formatting",
 	"Language",
+	"Branding",
 	"Locale",
 	"CalendarDate",
 	"Instant",
