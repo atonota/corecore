@@ -3,6 +3,8 @@
 # Usage: backup <env> <release folder>
 # Holds: every tenant site (database and files), the Keycloak database, the identity-sync database.
 # Needs running: tenant-web and keycloak-db. identity-sync may be stopped (remote/apply stops it first).
+# A tenantless release (common.sh) has no tenant site here: Press backs the site up. The backup
+# then holds only the Keycloak database and the identity-sync database.
 # With ATONOTA_REQUIRE_OFFSITE_BACKUP=1 the copy to the offsite store must succeed too.
 # This script runs only when a person or a deployment starts it. It is not scheduled.
 set -euo pipefail
@@ -18,7 +20,11 @@ stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 out="$ATONOTA_ROOT/$env/backups/$stamp"
 install -d -m 0700 "$out"
 {
-    for site in $ATONOTA_TENANT_SITES; do
+    sites="$ATONOTA_TENANT_SITES"
+    if tenantless "$folder"; then
+        sites=""
+    fi
+    for site in $sites; do
         inside="/home/frappe/frappe-bench/sites/deploy-backups/$stamp/$site"
         stack "$folder" exec -T tenant-web bench --site "$site" backup --with-files --backup-path "$inside"
         install -d -m 0700 "$out/tenant/$site"

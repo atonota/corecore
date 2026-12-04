@@ -22,23 +22,28 @@ public class WebhookEventListenerProvider implements EventListenerProvider {
     private final KeycloakSession session;
     private final WebhookSender sender;
 
-    public WebhookEventListenerProvider(KeycloakSession session, WebhookSender sender) {
+    private final WebhookSender auditSender;
+
+    public WebhookEventListenerProvider(KeycloakSession session, WebhookSender sender, WebhookSender auditSender) {
         this.session = session;
         this.sender = sender;
+        this.auditSender = auditSender;
     }
 
     @Override
     public void onEvent(Event event) {
-        send(EventPayloads.user(event));
+        send(sender, EventPayloads.user(event));
+        send(auditSender, EventPayloads.auditUser(event));
     }
 
     // The representation is never sent, so includeRepresentation is ignored.
     @Override
     public void onEvent(AdminEvent event, boolean includeRepresentation) {
-        send(EventPayloads.admin(event));
+        send(sender, EventPayloads.admin(event));
+        send(auditSender, Optional.of(EventPayloads.auditAdmin(event)));
     }
 
-    private void send(Optional<Map<String, Object>> body) {
+    private void send(WebhookSender sender, Optional<Map<String, Object>> body) {
         if (sender == null || body.isEmpty()) return; // not configured or not forwarded: do nothing
         byte[] json = toJson(body.get());
         // only fire once Keycloak's transaction has committed - never for rolled-back changes

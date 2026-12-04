@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { KC, screen, screens } from './helpers';
 
 // Yerleşim testleri bütün görünümlerde koşar: 320, 360, 375, 390, yatay telefon, tablet ve masaüstü.
@@ -104,17 +104,71 @@ test('@matrix recovery codes stay on one line and within their column', async ({
   expect(wrappedOrOverflowing).toEqual([]);
 });
 
+async function measureLayout(page: Page, percent: number) {
+  // The sign-in button can appear before WebKit finishes loading the new document.
+  await page.waitForLoadState('load');
+  const measurement = await page.waitForFunction((fontSize) => {
+    const root = document.documentElement;
+    root.style.setProperty('font-size', `${fontSize}%`, 'important');
+    // Flush layout after changing the root size so any newly needed fonts start loading.
+    const size = {
+      scroll: root.scrollWidth,
+      client: root.clientWidth,
+      root: Number.parseFloat(getComputedStyle(root).fontSize),
+    };
+    return document.fonts.status === 'loaded' && size;
+  }, percent);
+  const size = await measurement.jsonValue();
+  if (!size) throw new Error('The document did not settle before measuring its layout.');
+  return size;
+}
+
+test('kök yazı ölçümü sayfa yüklenince oluşan taşmayı görür', async ({ page }) => {
+  let releaseImage!: () => void;
+  const imageMayLoad = new Promise<void>((resolve) => { releaseImage = resolve; });
+  await page.route('https://layout.test/', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><img src="/pending">
+      <script>
+        addEventListener('load', () => { document.body.style.minWidth = '200vw'; });
+      </script>`,
+  }));
+  await page.route('https://layout.test/pending', async (route) => {
+    await imageMayLoad;
+    await route.fulfill({ status: 204 });
+  });
+
+  async function checkBeforeLoadAndReleaseImage() {
+    try {
+      // Keep the image pending through a paint so an eager measurement sees the unloaded layout.
+      const beforeLoad = await page.evaluate(async () => {
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        });
+        const root = document.documentElement;
+        return { scroll: root.scrollWidth, client: root.clientWidth };
+      });
+      expect(beforeLoad.scroll).toBeLessThanOrEqual(beforeLoad.client);
+    } finally {
+      releaseImage();
+    }
+  }
+
+  await page.goto('https://layout.test/', { waitUntil: 'domcontentloaded' });
+  const [size] = await Promise.all([
+    measureLayout(page, 125),
+    checkBeforeLoadAndReleaseImage(),
+  ]);
+  expect(size.root).toBe(20);
+  expect(size.scroll).toBeGreaterThan(size.client);
+});
+
 // Kullanıcı kök yazı boyutunu büyütebilir. Yerleşim taşmamalı ve kontroller görünür kalmalıdır.
 for (const percent of [125, 200]) {
   for (const name of ['sign-in', 'totp-setup', 'passkey-sign-in']) {
     test(`${name}: kök yazı %${percent} iken sayfa taşmaz`, async ({ page }) => {
       await screens.find((item) => item.name === name)!.open(page);
-      await page.addStyleTag({ content: `html { font-size: ${percent}% !important; }` });
-      const size = await page.evaluate(() => ({
-        scroll: document.documentElement.scrollWidth,
-        client: document.documentElement.clientWidth,
-        root: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
-      }));
+      const size = await measureLayout(page, percent);
       expect(size.root).toBe((16 * percent) / 100);
       expect(size.scroll, 'yatay taşma').toBeLessThanOrEqual(size.client);
       await expect(page.locator('.at-c-button.at-m-primary').first()).toBeVisible();
