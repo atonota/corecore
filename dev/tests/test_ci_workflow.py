@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the nine backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the ten backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -41,6 +41,8 @@ GATES = {
         'python3.14 -B dev/naming/check_new_names.py --base-ref "$BASE_SHA"',
     ),
     "deploy-tests": ("python3.14 -I -m unittest discover -s deploy/tests",),
+    # AJA-5641: the e2e Python tests use fake docker and curl scripts. They need no Docker daemon.
+    "e2e-tests": ("python3.14 -B -m unittest discover -s e2e/tests -v",),
     "press-ai": ("python3.14 -I -m unittest discover -s tools/press-ai/tests",),
     "contract": (
         "python3.14 -I tools/press-ai/server.py check-contract",
@@ -59,6 +61,7 @@ GATES = {
 }
 MANDATORY_JOBS = (
     "module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
+    "e2e-tests",
 )
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
