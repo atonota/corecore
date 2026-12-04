@@ -642,7 +642,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Her yazma ayrı önizleme ve insan onayı ister.
   - Panel, dar ekran ve klavye parçası kapsam dışı: atonota-web.
   - Devir notu `docs/handoff/ai-service-setup.md` dosyasındadır.
-  - Bu karar hedef sözleşmedir. G-88 uygulaması ortak test kilidini bekler.
+  - Sunucu kodu AJA-2660 işinde yazıldı. Kod `ai/page_context.py` dosyasındadır.
   - Ara teslim kanıtı `docs/handoff/ai-service-setup-status.md` dosyasındadır.
   - Bu karar önce O-56 numarasını taşıyordu. O-56 ile O-70 arasındaki numaralar başka kararlara verildi. Karar 28 Kasım 2026 Cumartesi günü AJA-2436 taşımasında O-71 oldu.
 

@@ -829,6 +829,8 @@ Send either a session cookie or a bearer token.,Oturum çerezi veya belirteç g�
 MCP call counters are internal.,MCP çağrı sayacını yalnız sistem değiştirebilir.,platform_core.ai
 Authentication required,Kimlik doğrulaması gerekli.,platform_core.ai
 MCP call allowance unavailable.,MCP çağrı sınırı denetlenemiyor.,platform_core.ai
+You may not read a record in the page context.,Sayfa bağlamındaki bir kaydı okuma izniniz yok.,platform_core.ai
+"The page context is invalid. Send doctype, and optionally name and up to {0} selected_names.",Sayfa bağlamı geçersiz. doctype gönderin. İsterseniz name ve en çok {0} selected_names ekleyin.,platform_core.ai
 No permission to read this document type.,Bu kayıt türünü okuma izniniz yok.,
 No permission to search this document type.,Bu kayıt türünde arama izniniz yok.,
 The collection summary parameters are invalid.,Koleksiyon özeti için girilen bilgiler geçersiz.,shell.collection
