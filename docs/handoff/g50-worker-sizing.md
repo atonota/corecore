@@ -93,6 +93,7 @@ python3 -I worker_sizing.py --common-site-config <bench>/sites/common_site_confi
 ### 5. Her yeni sitede zamanlayıcı açık
 
 - Her yeni sitede `System Settings.enable_scheduler` değeri 1 olmalıdır.
+- Yeni sitelerin adlarını Press kayıtlarından alın.
 - Her site için değeri şu komutla okuyun. Sonuçları tek bir dosyada toplayın.
 
 ```sh
@@ -102,10 +103,14 @@ bench --site <site> execute frappe.db.get_single_value --args "['System Settings
 Dosyanın biçimi `{"<site>": {"enable_scheduler": 1}}` olmalıdır.
 
 ```sh
-python3 -I worker_sizing.py --system-settings sites.json
+python3 -I worker_sizing.py --system-settings sites.json \
+  --expected-site site-a.example --expected-site site-b.example
 ```
 
-- Betik 0 koduyla çıkarsa adım kabul edilir. Betik, değeri 1 olmayan siteyi yazar.
+- Press listesindeki her site için `--expected-site` ekleyin.
+- Bir site dosyada yoksa betik hata verir.
+- Değer 1 değilse betik hata verir.
+- Betik 0 koduyla çıkarsa adım kabul edilir.
 
 ## Sonuç kaydı
 
