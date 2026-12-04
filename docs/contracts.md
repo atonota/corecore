@@ -31,6 +31,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
 
@@ -236,7 +237,7 @@ Adres biçimi `/api/method/<yol>` olur.
 | `platform_core.api.identity.provision` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da günceller. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `platform_core.api.identity.set_enabled` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da kapatır. |
 | `platform_core.api.identity.change_email` | POST | Servis belirteci, `azp=identity-sync` | E-postayı `rename_doc` ile değiştirir. |
-| `platform_core.api.shell.get_bootstrap` | GET | Oturum | Kullanıcıyı, rolleri, kurulu uygulamaları ve kenar çubuğunu döner. |
+| `platform_core.api.shell.get_bootstrap` | GET | Oturum | Kullanıcıyı, rolleri, kurulu uygulamaları ve kenar çubuğunu döner. Kiracı markasını da `branding` alanında döner. |
 | `platform_core.api.meta.get_doctype` | GET | Oturum | Kullanıcının görebildiği DocType tanımını döner. `ETag` başlığı taşır. |
 | `platform_core.api.mobile.revoke_user_installations` | POST | Servis belirteci, `azp=identity-sync` | Bir kullanıcının bütün telefon kurulumlarını iptal eder ve bildirim bağlarını siler (CK-7). Aynı istek iki kez gelirse aynı sonucu döner. Sahibi platform-core-mobil işidir. |
 | `platform_core.api.identity.anonymize_user` | POST | Servis belirteci, `azp=identity-sync` | Kiracıdaki kullanıcıyı kapatır ve kişiyi gösteren alanları anonim yapar. İş kayıtlarını silmez (Proje kaydı O-27). Frappe 16'nın hazır kişisel veri silme yolu uygunsa o kullanılır. Sahibi platform-core-kimlik işidir. |
@@ -330,6 +331,25 @@ Ayrı arayüz üretimde aynı kökende düz dosya olarak sunulur. Dosyalar kirac
 - `locale` değeri açık diller listesinde yoksa giriş ucu dili yazmaz. Kullanıcının seçtiği dil de değişmez.
 
 Yedek dil, kullanıcının dili bilinmeyince seçilen dildir. Yedek dil MVP'de iki tarafta farklıdır. Arayüzün yedek dili `tr` değeridir. Backend'in son yedeği `en` değeridir. Bu fark bilinçli bir MVP kararıdır. Açılış verisinde `user.language` her zaman doludur. Arayüz bu değeri kullanırsa iki taraf aynı dili gösterir. Varsayılan dil işi iki yedeği birlikte değiştirir.
+
+### Kiracı markası (G-63)
+
+Kiracı markası, kiracının logosu ve birincil rengidir. Kiracı, kendi sitesi olan müşteridir.
+
+- Açılış verisi markayı `branding` alanında döner. Alan her yanıtta bulunur.
+- `branding.logo_url` logonun adresidir. Adres sitenin herkese açık dosyasıdır ve `/files/` ile başlar.
+- `branding.primary_color` birincil renktir. Renk küçük harfli `#rrggbb` biçimindedir. Örnek: `#0a7d5a`.
+- Kiracı markasını tanımlamadıysa iki değer de `null` olur. Yanıt hata vermez. Arayüz ürünün varsayılan logosunu ve rengini kullanır.
+- Marka “PLT Tenant Branding” kaydında durur. Her sitede tek kayıt vardır. Kaydı yalnız “System Manager” rolü değiştirir.
+- Kayıt başka sitenin adresini ve özel dosyayı kabul etmez. Kayıt geçersiz rengi de kabul etmez.
+- Kayıt adreste `%` işaretini kabul etmez. Tarayıcı `%2e%2e` parçasını `..` gibi okur. Böyle bir adres `/files/` klasörünün dışına çıkar.
+- Veritabanında güvensiz bir değer bulunabilir. Bu durumda sunucu o değer yerine `null` döner.
+- Her kiracının sitesi ayrı veritabanı kullanır. Önbellek anahtarı sitenin veritabanı adıyla başlar. Bu yüzden bir kiracı başka kiracının markasını göremez.
+- Açılış ucu kiracı seçen bir alan kabul etmez. Fazla alan gelirse uç isteği reddeder.
+- Yönetici markayı kaydedince sunucu eski açılış yanıtlarını geçersiz sayar. Sunucu bunun için `perm_version` değerini yeniler.
+- Önbellek anahtarı `v3` sürümünü taşır. Sunucu, `branding` alanı olmayan eski `v2` kayıtlarını okumaz.
+- Kısa açılış yanıtında da `branding` alanı kalır.
+- Arayüz rengi kullanmadan önce karşıtlığı denetler. Bu denetim arayüzün işidir (G-67).
 
 ### Yerel ayar ve pazar
 
@@ -669,8 +689,8 @@ Aşağıdaki tablo, HRMS TR ve Press TR kayıtlarında kişisel verinin nasıl s
 
 | Kişisel veri | Silme yolu |
 | --- | --- |
-| HRMS TR çalışan kartı | `user_data_fields` kancası kartı `user_id` ile bulur. Adlar, e-posta, telefon, acil durum kişisi, yakınlık, adresler ve biyografi anonimleşir. Pasaport numarası ve düzenlenme yeri anonimleşir. Banka adı, hesap numarası, IBAN, sağlık notu, sigorta numarası ve aile bilgisi anonimleşir. Doğum tarihi, pasaport tarihleri, devam cihazı kimliği, kan grubu ve medeni durum alanları boşalır. Sistem fotoğraf alanını boşaltır ve bağlı dosya kaydını siler. Dosyanın diskten silinmesi ve yükleme bağlantısının temizlenmesi 7. bölümdeki kurallara uyar. Sistem, seçili kart alanlarının eski ve yeni değerlerini İK'nın yazdığı geçmişten de temizler. Eğitim ve önceki iş alt tabloları kalır (O-41). |
-| HRMS TR iş kayıtları | Hesap silme kayıtları korur. İzin, devam ve bordrodaki çalışan adı kopyaları değişmez (O-41). `hrms_tr.retention.purge` yalnız süresi dolan taslak ve iptal edilmiş izinleri siler (O-39). |
+| HRMS TR çalışan kartı | `user_data_fields` kancası kartı `user_id` ile bulur. Adlar, e-posta, telefon, acil durum kişisi, yakınlık, adresler ve biyografi anonimleşir. Pasaport numarası ve düzenlenme yeri anonimleşir. Banka adı, hesap numarası, IBAN, sağlık notu, sigorta numarası ve aile bilgisi anonimleşir. Doğum tarihi, pasaport tarihleri, devam cihazı kimliği, kan grubu ve medeni durum alanları boşalır. Sistem fotoğraf alanını boşaltır ve bağlı dosya kaydını siler. Dosyanın diskten silinmesi ve yükleme bağlantısının temizlenmesi 7. bölümdeki kurallara uyar. Sistem, seçili kart alanlarının eski ve yeni değerlerini İK'nın yazdığı geçmişten de temizler. Eğitim ve önceki iş satırları kalır, satırlardaki kişisel alanlar temizlenir. Şirket içi görev geçmişi değişmez (O-80). |
+| HRMS TR iş kayıtları | Hesap silme kayıtları korur. İzin, devam ve bordrodaki çalışan adı kopyaları temizlenir. Tarihler, tutarlar ve durumlar değişmez (O-80). `hrms_tr.retention.purge` yalnız süresi dolan taslak ve iptal edilmiş izinleri siler (O-39). |
 | Press TR kimlik bağı (`PTR Identity Link`) | `user_data_fields` kancası kaydı `user` alanıyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme kaydı silmez. Sistem ham `subject` değerini HMAC özetiyle değiştirir. Kullanıcı bağı anonim adrese geçer (G-52). |
 | Press TR kurtarma incelemesi (`PTR Recovery Review`) | Kanca kaydı `identity_link.user` yoluyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme yalnız `review_note` alanını boşaltır. Durum, inceleyen ve tarihler karar kaydı olarak kalır. Sistem geçmiş kayıtlarını silmez. Geçmişte yalnız not alanının eski ve yeni değeri boşalır (G-52). |
 | Press TR Keycloak oturumu (`PTR Keycloak Session`) | Kayıt kancada yoktur, çünkü canlı oturum kimliği taşır. İndirme dosyasına oturum kimliği girmez. Hesap silmenin ilk adımı bu kayıtları siler (G-52). |

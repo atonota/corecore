@@ -1,0 +1,158 @@
+{
+  "requirement": "G-151",
+  "note": "Support state comes from the published support table, not from the date of the last tag. Check every source once a month and update checked_on. A component with support_model latest-only has no published end date; only its newest release gets fixes.",
+  "warning_months": 6,
+  "components": [
+    {
+      "id": "erp-app",
+      "name": "ERPNext",
+      "version": "16",
+      "support_model": "dated",
+      "support_ends": "2029-12-31",
+      "source": "https://github.com/frappe/erpnext/wiki/Supported-Versions",
+      "checked_on": "2026-12-02",
+      "note": "Tablo 2029 sonunu planlı bitiş diye yazar. 15 sürümü 2027 sonunda biter. 14 sürümü 31 Ocak 2026 günü bitti."
+    },
+    {
+      "id": "app-framework",
+      "name": "Frappe Framework",
+      "version": "16",
+      "support_model": "dated",
+      "support_ends": "2029-12-31",
+      "source": "https://github.com/frappe/erpnext/wiki/Supported-Versions",
+      "checked_on": "2026-12-02",
+      "note": "Bu bileşenin kendi destek tablosu yoktur. ERPNext tablosu ve version-16 dalının etkinliği izlenir."
+    },
+    {
+      "id": "tenant-tool",
+      "name": "Press",
+      "version": "master tags",
+      "support_model": "latest-only",
+      "source": "https://github.com/frappe/press/tags",
+      "checked_on": "2026-12-02",
+      "note": "Destek tablosu yoktur. master dalının etiketleri izlenir."
+    },
+    {
+      "id": "identity-server",
+      "name": "Keycloak",
+      "version": "26.8",
+      "support_model": "latest-only",
+      "source": "https://endoflife.date/keycloak",
+      "checked_on": "2026-12-02",
+      "note": "Yalnız en yeni sürüm yama alır. Her küçük sürüm izlenir."
+    },
+    {
+      "id": "database",
+      "name": "MariaDB",
+      "version": "11.8",
+      "support_model": "dated",
+      "support_ends": "2028-06-04",
+      "source": "https://endoflife.date/mariadb",
+      "checked_on": "2026-12-02"
+    },
+    {
+      "id": "identity-database",
+      "name": "PostgreSQL",
+      "version": "17",
+      "support_model": "dated",
+      "support_ends": "2029-11-08",
+      "source": "https://endoflife.date/postgresql",
+      "checked_on": "2026-12-02"
+    },
+    {
+      "id": "cache",
+      "name": "Redis",
+      "version": "7.4",
+      "support_model": "dated",
+      "support_ends": "2029-12-01",
+      "source": "https://endoflife.date/redis",
+      "checked_on": "2026-12-02"
+    },
+    {
+      "id": "python-runtime",
+      "name": "Python",
+      "version": "3.14",
+      "support_model": "dated",
+      "support_ends": "2030-10-31",
+      "source": "https://endoflife.date/python",
+      "checked_on": "2026-12-02",
+      "note": "Hata düzeltmeleri 1 Ekim 2027 günü biter. Güvenlik yamaları bitiş tarihine kadar sürer."
+    },
+    {
+      "id": "node-runtime",
+      "name": "Node.js",
+      "version": "24",
+      "support_model": "dated",
+      "support_ends": "2028-04-30",
+      "source": "https://endoflife.date/nodejs",
+      "checked_on": "2026-12-02"
+    },
+    {
+      "id": "java-build-runtime",
+      "name": "Eclipse Temurin",
+      "version": "21",
+      "support_model": "dated",
+      "support_ends": "2031-09-30",
+      "source": "https://endoflife.date/eclipse-temurin",
+      "checked_on": "2026-12-02"
+    },
+    {
+      "id": "base-os-image",
+      "name": "Ubuntu",
+      "version": "22.04",
+      "support_model": "dated",
+      "support_ends": "2027-06-01",
+      "source": "https://endoflife.date/ubuntu",
+      "checked_on": "2026-12-02",
+      "note": "Bu tarih standart desteğin bitişidir. Ücretli uzatılmış destek 21 Nisan 2032 günü biter."
+    },
+    {
+      "id": "edge-proxy",
+      "name": "Caddy",
+      "version": "2",
+      "support_model": "latest-only",
+      "source": "https://endoflife.date/caddy",
+      "checked_on": "2026-12-02"
+    }
+  ],
+  "upgrade_schedule": [
+    {
+      "id": "core-minor",
+      "target": "Frappe Framework ve ERPNext küçük sürümü",
+      "cadence": "monthly",
+      "method": "Her ay bir kez yükseltilir.",
+      "evidence": "rc-e2e"
+    },
+    {
+      "id": "tenant-tool-tag",
+      "target": "Press etiketi",
+      "cadence": "monthly",
+      "method": "Her ay yeni etiket önce rc ortamında denenir.",
+      "evidence": "rc-e2e"
+    },
+    {
+      "id": "identity-minor",
+      "target": "Keycloak küçük sürümü",
+      "cadence": "every-minor-release",
+      "method": "Her küçük sürüm, o sürümün yükseltme kılavuzu (Upgrading Guide) okunarak yükseltilir.",
+      "evidence": "rc-e2e"
+    },
+    {
+      "id": "frontend-dependencies",
+      "target": "Ön yüz bağımlılıkları",
+      "cadence": "grouped",
+      "method": "Bağımlılıklar tek tek değil, grup hâlinde yükseltilir.",
+      "evidence": "rc-e2e"
+    }
+  ],
+  "rules": {
+    "emergency_security_patch": {
+      "waits_for_schedule": false,
+      "requirement": "G-142"
+    },
+    "next_version_canary": {
+      "environment": "alpha",
+      "cadence": "nightly"
+    }
+  }
+}
