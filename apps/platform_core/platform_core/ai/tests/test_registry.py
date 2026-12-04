@@ -199,11 +199,21 @@ class TestStaticRules(AiTestCase):
 			for path in python_files(APP_ROOT, tests=True)
 			if LAYER not in path.parents
 			# `api/ai.py` and its test file belong to this layer (see `path_owners` in the boundary file).
-			and path not in (APP_ROOT / "api" / "ai.py", APP_ROOT / "api" / "test_ai.py")
+			# The module manifest endpoint (G-103) lists the visible tools through `app_tool_references`,
+			# the layer's only export to it. Its test patches the layer's registry (AJA-7149).
+			and path
+			not in (
+				APP_ROOT / "api" / "ai.py",
+				APP_ROOT / "api" / "test_ai.py",
+				APP_ROOT / "api" / "app_modules.py",
+				APP_ROOT / "api" / "test_app_modules.py",
+			)
 			and re.search(r"platform_core\.ai|from platform_core import ai", path.read_text())
 			# The hooks file and the shell's test of it name this layer's hook paths as text.
-			# So does the app-level test of the retention delete, which joins this layer and the gateway.
-			and path.name not in ("hooks.py", "test_shell_hooks.py", "test_ai_retention_entries.py")
+			# So does the app-level test of the retention delete, which joins this layer and the gateway,
+			# and the guest probe test, which checks the order of the auth hooks.
+			and path.name
+			not in ("hooks.py", "test_shell_hooks.py", "test_ai_retention_entries.py", "test_guest_probe.py")
 		]
 
 		self.assertEqual(outward, set())
