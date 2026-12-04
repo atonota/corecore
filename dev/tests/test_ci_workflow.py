@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the nine backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the ten backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -49,6 +49,11 @@ GATES = {
         "python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py",
         TRANSLATION_CONTRACT_COMMAND,
     ),
+    "press-install": (
+        "python3.14 -B -I -m unittest discover -s deploy/press/tests",
+        '"$pip" --isolated install "$RUNNER_TEMP/press-trees/$app"',
+        '"$pip" --isolated freeze',
+    ),
     "theme-tests": (
         "npm ci --ignore-scripts",
         "npx --no-install playwright install --with-deps chromium webkit",
@@ -59,6 +64,7 @@ GATES = {
 }
 MANDATORY_JOBS = (
     "module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
+    "press-install",
 )
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
