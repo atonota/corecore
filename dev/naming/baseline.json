@@ -133,7 +133,6 @@
 {"path": "apps/platform_core/platform_core/config/desk_policy.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
 {"path": "apps/platform_core/platform_core/config/turkey_setup.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 2},
 {"path": "apps/platform_core/platform_core/identity/anonymization.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 1},
-{"path": "apps/platform_core/platform_core/identity/anonymization_scope.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 2},
 {"path": "apps/platform_core/platform_core/identity/anonymization_scope.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 2},
 {"path": "apps/platform_core/platform_core/identity/anonymization_scope.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 3},
 {"path": "apps/platform_core/platform_core/identity/api.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 3},
