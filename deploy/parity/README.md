@@ -158,4 +158,3 @@ Bu ortam şu noktalarda canlıdan ayrılır. Her eksik iş kaydında da yazılı
 5. **Panel dosyaları yok.** `panel-web` birimi boştur. `/panel` sayfası için web paketi gerekir.
 6. **Zamanlayıcı kapalı.** Geliştirme bilgisayarında zamanlanmış iş kurulmaz.
 7. **Gerçek e-posta gönderimi yok.** E-posta yalnız yakalayıcıya gider.
-8. **`tr_localization` kurulu değil.** Uygulama ERPNext kurulu siteye kurulamıyor. Kusurun işi AJA-6592 işidir. Liste `parity.py` içindeki `NOT_INSTALLED` listesidir.

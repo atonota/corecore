@@ -1,0 +1,1930 @@
+{
+  "sha256": "67b3908caaaad01ed010564b2904a6ef9efe59dafd9b20ea633c863e128f87ea",
+  "description": "Shared golden list for the safe condition subset (G-123). The backend projects each source into a structured condition. The panel evaluates the projection. Both repositories keep a byte-identical copy of this file. Expected truth values follow Frappe Desk, which evaluates the source as JavaScript.",
+  "canonical_copy": "atonota/corecore contracts/condition-golden.json",
+  "cases": [
+    {
+      "name": "bare field name is a truthy check",
+      "source": "half_day",
+      "readable": [
+        "half_day"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "half_day",
+        "op": "truthy"
+      },
+      "checks": [
+        {
+          "doc": {
+            "half_day": 1
+          },
+          "expected": true
+        },
+        {
+          "doc": {
+            "half_day": 0
+          },
+          "expected": false
+        },
+        {
+          "doc": {},
+          "expected": false
+        },
+        {
+          "doc": {
+            "half_day": "0"
+          },
+          "expected": true
+        }
+      ]
+    },
+    {
+      "name": "eval truthy",
+      "source": "eval:doc.half_day",
+      "readable": [
+        "half_day"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "half_day",
+        "op": "truthy"
+      },
+      "checks": [
+        {
+          "doc": {
+            "half_day": 1
+          },
+          "expected": true
+        },
+        {
+          "doc": {
+            "half_day": 0
+          },
+          "expected": false
+        },
+        {
+          "doc": {
+            "half_day": null
+          },
+          "expected": false
+        },
+        {
+          "doc": {
+            "half_day": ""
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "eval negation",
+      "source": "eval:!doc.half_day",
+      "readable": [
+        "half_day"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "half_day",
+        "op": "falsy"
+      },
+      "checks": [
+        {
+          "doc": {
+            "half_day": 1
+          },
+          "expected": false
+        },
+        {
+          "doc": {
+            "half_day": 0
+          },
+          "expected": true
+        },
+        {
+          "doc": {},
+          "expected": true
+        }
+      ]
+    },
+    {
+      "name": "strict equality with a single-quoted string",
+      "source": "eval:doc.status==='Open'",
+      "readable": [
+        "status"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "status",
+        "op": "eq",
+        "value": "Open"
+      },
+      "checks": [
+        {
+          "doc": {
+            "status": "Open"
+          },
+          "expected": true
+        },
+        {
+          "doc": {
+            "status": "Approved"
+          },
+          "expected": false
+        },
+        {
+          "doc": {},
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "strict inequality with spaces",
+      "source": "eval: doc.status !== 'Cancelled'",
+      "readable": [
+        "status"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "status",
+        "op": "ne",
+        "value": "Cancelled"
+      },
+      "checks": [
+        {
+          "doc": {
+            "status": "Cancelled"
+          },
+          "expected": false
+        },
+        {
+          "doc": {
+            "status": "Open"
+          },
+          "expected": true
+        }
+      ]
+    },
+    {
+      "name": "strict equality with a JSON number keeps the type",
+      "source": "eval:doc.half_day===1",
+      "readable": [
+        "half_day"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "half_day",
+        "op": "eq",
+        "value": 1
+      },
+      "checks": [
+        {
+          "doc": {
+            "half_day": 1
+          },
+          "expected": true
+        },
+        {
+          "doc": {
+            "half_day": "1"
+          },
+          "expected": false
+        },
+        {
+          "doc": {
+            "half_day": 0
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "strict equality with a double-quoted string",
+      "source": "eval:doc.leave_type===\"Casual Leave\"",
+      "readable": [
+        "leave_type"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "leave_type",
+        "op": "eq",
+        "value": "Casual Leave"
+      },
+      "checks": [
+        {
+          "doc": {
+            "leave_type": "Casual Leave"
+          },
+          "expected": true
+        },
+        {
+          "doc": {
+            "leave_type": "Sick Leave"
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "greater than a number",
+      "source": "eval:doc.total_leave_days > 1",
+      "readable": [
+        "total_leave_days"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "total_leave_days",
+        "op": "gt",
+        "value": 1
+      },
+      "checks": [
+        {
+          "doc": {
+            "total_leave_days": 2
+          },
+          "expected": true
+        },
+        {
+          "doc": {
+            "total_leave_days": 1
+          },
+          "expected": false
+        },
+        {
+          "doc": {
+            "total_leave_days": 0.5
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "greater than or equal to a number",
+      "source": "eval:doc.total_leave_days>=1",
+      "readable": [
+        "total_leave_days"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "total_leave_days",
+        "op": "gte",
+        "value": 1
+      },
+      "checks": [
+        {
+          "doc": {
+            "total_leave_days": 1
+          },
+          "expected": true
+        },
+        {
+          "doc": {
+            "total_leave_days": 0.5
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "less than a number",
+      "source": "eval:doc.leave_balance < 1",
+      "readable": [
+        "leave_balance"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "leave_balance",
+        "op": "lt",
+        "value": 1
+      },
+      "checks": [
+        {
+          "doc": {
+            "leave_balance": 0.5
+          },
+          "expected": true
+        },
+        {
+          "doc": {
+            "leave_balance": 3
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "less than or equal to a decimal",
+      "source": "eval:doc.total_leave_days <= 0.5",
+      "readable": [
+        "total_leave_days"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "total_leave_days",
+        "op": "lte",
+        "value": 0.5
+      },
+      "checks": [
+        {
+          "doc": {
+            "total_leave_days": 0.5
+          },
+          "expected": true
+        },
+        {
+          "doc": {
+            "total_leave_days": 1
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "date strings compare in text order",
+      "source": "eval:doc.from_date >= '2026-12-01'",
+      "readable": [
+        "from_date"
+      ],
+      "projection": {
+        "scope": "doc",
+        "field": "from_date",
+        "op": "gte",
+        "value": "2026-12-01"
+      },
+      "checks": [
+        {
+          "doc": {
+            "from_date": "2026-12-02"
+          },
+          "expected": true
+        },
+        {
+          "doc": {
+            "from_date": "2026-11-30"
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "parent scope",
+      "source": "eval:parent.company==='Example Company'",
+      "readable": [
+        "half_day"
+      ],
+      "parent_readable": [
+        "company"
+      ],
+      "projection": {
+        "scope": "parent",
+        "field": "company",
+        "op": "eq",
+        "value": "Example Company"
+      },
+      "checks": [
+        {
+          "doc": {},
+          "parent": {
+            "company": "Example Company"
+          },
+          "expected": true
+        },
+        {
+          "doc": {},
+          "parent": {
+            "company": "Other"
+          },
+          "expected": false
+        }
+      ]
+    },
+    {
+      "name": "Leave Application half day date rule is compound",
+      "source": "eval:doc.half_day && doc.from_date && doc.to_date && (doc.from_date != doc.to_date)",
+      "readable": [
+        "naming_series",
+        "employee",
+        "employee_name",
+        "leave_type",
+        "department",
+        "leave_balance",
+        "from_date",
+        "to_date",
+        "half_day",
+        "half_day_date",
+        "total_leave_days",
+        "description",
+        "leave_approver",
+        "leave_approver_name",
+        "status",
+        "posting_date",
+        "company",
+        "follow_via_email",
+        "salary_slip",
+        "letter_head",
+        "color",
+        "amended_from",
+        "sb_other_details"
+      ],
+      "projection": null
+    },
+    {
+      "name": "loose equality is not supported",
+      "source": "eval:doc.status=='Open'",
+      "readable": [
+        "status"
+      ],
+      "projection": null
+    },
+    {
+      "name": "unreadable field is not projected",
+      "source": "eval:doc.salary_slip==='SAL-0001'",
+      "readable": [
+        "status"
+      ],
+      "projection": null
+    },
+    {
+      "name": "parent field without parent permission",
+      "source": "eval:parent.company==='Example Company'",
+      "readable": [
+        "company"
+      ],
+      "projection": null
+    },
+    {
+      "name": "function calls are not supported",
+      "source": "eval:frappe.user.has_role('HR Manager')",
+      "readable": [
+        "naming_series",
+        "employee",
+        "employee_name",
+        "leave_type",
+        "department",
+        "leave_balance",
+        "from_date",
+        "to_date",
+        "half_day",
+        "half_day_date",
+        "total_leave_days",
+        "description",
+        "leave_approver",
+        "leave_approver_name",
+        "status",
+        "posting_date",
+        "company",
+        "follow_via_email",
+        "salary_slip",
+        "letter_head",
+        "color",
+        "amended_from",
+        "sb_other_details"
+      ],
+      "projection": null
+    },
+    {
+      "name": "array literal is not supported",
+      "source": "eval:doc.status===['Open']",
+      "readable": [
+        "status"
+      ],
+      "projection": null
+    },
+    {
+      "name": "negated comparison is not supported",
+      "source": "eval:!doc.status==='Open'",
+      "readable": [
+        "status"
+      ],
+      "projection": null
+    },
+    {
+      "name": "plain text that is not a readable field",
+      "source": "half_day",
+      "readable": [
+        "status"
+      ],
+      "projection": null
+    }
+  ],
+  "leave_application": {
+    "source": "frappe/hrms v16.54.1 hrms/hr/doctype/leave_application/leave_application.json; layout breaks are left out except the collapsible section",
+    "fields": [
+      {
+        "fieldname": "naming_series",
+        "fieldtype": "Select",
+        "label": "Series",
+        "options": "HR-LAP-.YYYY.-",
+        "reqd": 1,
+        "set_only_once": 1
+      },
+      {
+        "fieldname": "employee",
+        "fieldtype": "Link",
+        "label": "Employee",
+        "options": "Employee",
+        "reqd": 1
+      },
+      {
+        "fieldname": "employee_name",
+        "fieldtype": "Data",
+        "label": "Employee Name",
+        "read_only": 1
+      },
+      {
+        "fieldname": "leave_type",
+        "fieldtype": "Link",
+        "label": "Leave Type",
+        "options": "Leave Type",
+        "reqd": 1
+      },
+      {
+        "fieldname": "department",
+        "fieldtype": "Link",
+        "label": "Department",
+        "options": "Department",
+        "read_only": 1
+      },
+      {
+        "fieldname": "leave_balance",
+        "fieldtype": "Float",
+        "label": "Leave Balance Before Application",
+        "read_only": 1
+      },
+      {
+        "fieldname": "from_date",
+        "fieldtype": "Date",
+        "label": "From Date",
+        "reqd": 1
+      },
+      {
+        "fieldname": "to_date",
+        "fieldtype": "Date",
+        "label": "To Date",
+        "reqd": 1
+      },
+      {
+        "fieldname": "half_day",
+        "fieldtype": "Check",
+        "label": "Half Day"
+      },
+      {
+        "fieldname": "half_day_date",
+        "fieldtype": "Date",
+        "label": "Half Day Date",
+        "depends_on": "eval:doc.half_day && doc.from_date && doc.to_date && (doc.from_date != doc.to_date)"
+      },
+      {
+        "fieldname": "total_leave_days",
+        "fieldtype": "Float",
+        "label": "Total Leave Days",
+        "read_only": 1
+      },
+      {
+        "fieldname": "description",
+        "fieldtype": "Small Text",
+        "label": "Reason"
+      },
+      {
+        "fieldname": "leave_approver",
+        "fieldtype": "Link",
+        "label": "Leave Approver",
+        "options": "User"
+      },
+      {
+        "fieldname": "leave_approver_name",
+        "fieldtype": "Data",
+        "label": "Leave Approver Name",
+        "read_only": 1
+      },
+      {
+        "fieldname": "status",
+        "fieldtype": "Select",
+        "label": "Status",
+        "options": "Open\nApproved\nRejected\nCancelled",
+        "reqd": 1,
+        "permlevel": 1
+      },
+      {
+        "fieldname": "posting_date",
+        "fieldtype": "Date",
+        "label": "Posting Date",
+        "reqd": 1
+      },
+      {
+        "fieldname": "company",
+        "fieldtype": "Link",
+        "label": "Company",
+        "options": "Company",
+        "reqd": 1,
+        "read_only": 1
+      },
+      {
+        "fieldname": "follow_via_email",
+        "fieldtype": "Check",
+        "label": "Follow via Email"
+      },
+      {
+        "fieldname": "salary_slip",
+        "fieldtype": "Link",
+        "label": "Salary Slip",
+        "options": "Salary Slip"
+      },
+      {
+        "fieldname": "letter_head",
+        "fieldtype": "Link",
+        "label": "Letter Head",
+        "options": "Letter Head"
+      },
+      {
+        "fieldname": "color",
+        "fieldtype": "Color",
+        "label": "Color"
+      },
+      {
+        "fieldname": "amended_from",
+        "fieldtype": "Link",
+        "label": "Amended From",
+        "options": "Leave Application",
+        "read_only": 1
+      },
+      {
+        "fieldname": "sb_other_details",
+        "fieldtype": "Section Break",
+        "label": "Other Details",
+        "collapsible": 1
+      }
+    ],
+    "roles": {
+      "employee": {
+        "readable": [
+          "naming_series",
+          "employee",
+          "employee_name",
+          "leave_type",
+          "department",
+          "leave_balance",
+          "from_date",
+          "to_date",
+          "half_day",
+          "half_day_date",
+          "total_leave_days",
+          "description",
+          "leave_approver",
+          "leave_approver_name",
+          "status",
+          "posting_date",
+          "company",
+          "follow_via_email",
+          "salary_slip",
+          "letter_head",
+          "color",
+          "amended_from",
+          "sb_other_details"
+        ],
+        "writable": [
+          "naming_series",
+          "employee",
+          "employee_name",
+          "leave_type",
+          "department",
+          "leave_balance",
+          "from_date",
+          "to_date",
+          "half_day",
+          "half_day_date",
+          "total_leave_days",
+          "description",
+          "leave_approver",
+          "leave_approver_name",
+          "posting_date",
+          "company",
+          "follow_via_email",
+          "salary_slip",
+          "letter_head",
+          "color",
+          "amended_from",
+          "sb_other_details"
+        ],
+        "projected": [
+          {
+            "fieldname": "naming_series",
+            "fieldtype": "Select",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": true,
+            "collapsible": false
+          },
+          {
+            "fieldname": "employee",
+            "fieldtype": "Link",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "employee_name",
+            "fieldtype": "Data",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "leave_type",
+            "fieldtype": "Link",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "department",
+            "fieldtype": "Link",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "leave_balance",
+            "fieldtype": "Float",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "from_date",
+            "fieldtype": "Date",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "to_date",
+            "fieldtype": "Date",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "half_day",
+            "fieldtype": "Check",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "half_day_date",
+            "fieldtype": "Date",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false,
+            "unsupported_conditions": [
+              "depends_on"
+            ]
+          },
+          {
+            "fieldname": "total_leave_days",
+            "fieldtype": "Float",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "description",
+            "fieldtype": "Small Text",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "leave_approver",
+            "fieldtype": "Link",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "leave_approver_name",
+            "fieldtype": "Data",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "status",
+            "fieldtype": "Select",
+            "reqd": true,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "posting_date",
+            "fieldtype": "Date",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "company",
+            "fieldtype": "Link",
+            "reqd": true,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "follow_via_email",
+            "fieldtype": "Check",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "salary_slip",
+            "fieldtype": "Link",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "letter_head",
+            "fieldtype": "Link",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "color",
+            "fieldtype": "Color",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "amended_from",
+            "fieldtype": "Link",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "sb_other_details",
+            "fieldtype": "Section Break",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": true
+          }
+        ]
+      },
+      "leave_approver": {
+        "readable": [
+          "naming_series",
+          "employee",
+          "employee_name",
+          "leave_type",
+          "department",
+          "leave_balance",
+          "from_date",
+          "to_date",
+          "half_day",
+          "half_day_date",
+          "total_leave_days",
+          "description",
+          "leave_approver",
+          "leave_approver_name",
+          "status",
+          "posting_date",
+          "company",
+          "follow_via_email",
+          "salary_slip",
+          "letter_head",
+          "color",
+          "amended_from",
+          "sb_other_details"
+        ],
+        "writable": [
+          "naming_series",
+          "employee",
+          "employee_name",
+          "leave_type",
+          "department",
+          "leave_balance",
+          "from_date",
+          "to_date",
+          "half_day",
+          "half_day_date",
+          "total_leave_days",
+          "description",
+          "leave_approver",
+          "leave_approver_name",
+          "status",
+          "posting_date",
+          "company",
+          "follow_via_email",
+          "salary_slip",
+          "letter_head",
+          "color",
+          "amended_from",
+          "sb_other_details"
+        ],
+        "projected": [
+          {
+            "fieldname": "naming_series",
+            "fieldtype": "Select",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": true,
+            "collapsible": false
+          },
+          {
+            "fieldname": "employee",
+            "fieldtype": "Link",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "employee_name",
+            "fieldtype": "Data",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "leave_type",
+            "fieldtype": "Link",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "department",
+            "fieldtype": "Link",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "leave_balance",
+            "fieldtype": "Float",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "from_date",
+            "fieldtype": "Date",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "to_date",
+            "fieldtype": "Date",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "half_day",
+            "fieldtype": "Check",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "half_day_date",
+            "fieldtype": "Date",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false,
+            "unsupported_conditions": [
+              "depends_on"
+            ]
+          },
+          {
+            "fieldname": "total_leave_days",
+            "fieldtype": "Float",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "description",
+            "fieldtype": "Small Text",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "leave_approver",
+            "fieldtype": "Link",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "leave_approver_name",
+            "fieldtype": "Data",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "status",
+            "fieldtype": "Select",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "posting_date",
+            "fieldtype": "Date",
+            "reqd": true,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "company",
+            "fieldtype": "Link",
+            "reqd": true,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "follow_via_email",
+            "fieldtype": "Check",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "salary_slip",
+            "fieldtype": "Link",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "letter_head",
+            "fieldtype": "Link",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "color",
+            "fieldtype": "Color",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "amended_from",
+            "fieldtype": "Link",
+            "reqd": false,
+            "read_only": true,
+            "set_only_once": false,
+            "collapsible": false
+          },
+          {
+            "fieldname": "sb_other_details",
+            "fieldtype": "Section Break",
+            "reqd": false,
+            "read_only": false,
+            "set_only_once": false,
+            "collapsible": true
+          }
+        ]
+      }
+    },
+    "scenarios": [
+      {
+        "name": "employee opens a new application without half day: Frappe Desk hides the half day date, the panel keeps it visible and the server validates",
+        "role": "employee",
+        "doc": {
+          "naming_series": "HR-LAP-.YYYY.-",
+          "employee": "EMP-0001",
+          "leave_type": "Casual Leave",
+          "from_date": "2026-12-07",
+          "to_date": "2026-12-08",
+          "half_day": 0,
+          "status": "Open",
+          "posting_date": "2026-12-02",
+          "company": "Example Company"
+        },
+        "isExistingRecord": false,
+        "expected": {
+          "naming_series": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "employee": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "employee_name": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_type": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "department": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_balance": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "from_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "to_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "half_day": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "half_day_date": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "total_leave_days": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "description": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "leave_approver": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "leave_approver_name": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "status": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "posting_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "company": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "follow_via_email": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "salary_slip": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "letter_head": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "color": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "amended_from": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "sb_other_details": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": true
+          }
+        }
+      },
+      {
+        "name": "half day ticked on a two-day range: the date field stays visible because the rule is unsupported",
+        "role": "employee",
+        "doc": {
+          "naming_series": "HR-LAP-.YYYY.-",
+          "employee": "EMP-0001",
+          "leave_type": "Casual Leave",
+          "from_date": "2026-12-07",
+          "to_date": "2026-12-08",
+          "half_day": 1,
+          "status": "Open",
+          "posting_date": "2026-12-02",
+          "company": "Example Company"
+        },
+        "isExistingRecord": false,
+        "expected": {
+          "naming_series": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "employee": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "employee_name": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_type": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "department": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_balance": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "from_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "to_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "half_day": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "half_day_date": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "total_leave_days": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "description": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "leave_approver": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "leave_approver_name": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "status": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "posting_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "company": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "follow_via_email": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "salary_slip": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "letter_head": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "color": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "amended_from": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "sb_other_details": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": true
+          }
+        }
+      },
+      {
+        "name": "saved record: naming series is set only once",
+        "role": "employee",
+        "doc": {
+          "naming_series": "HR-LAP-.YYYY.-",
+          "employee": "EMP-0001",
+          "leave_type": "Casual Leave",
+          "from_date": "2026-12-07",
+          "to_date": "2026-12-08",
+          "half_day": 0,
+          "status": "Open",
+          "posting_date": "2026-12-02",
+          "company": "Example Company",
+          "name": "HR-LAP-2026-00001"
+        },
+        "isExistingRecord": true,
+        "baseValues": {
+          "naming_series": "HR-LAP-.YYYY.-"
+        },
+        "expected": {
+          "naming_series": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "employee": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "employee_name": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_type": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "department": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_balance": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "from_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "to_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "half_day": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "half_day_date": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "total_leave_days": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "description": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "leave_approver": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "leave_approver_name": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "status": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "posting_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "company": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "follow_via_email": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "salary_slip": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "letter_head": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "color": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "amended_from": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "sb_other_details": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": true
+          }
+        }
+      },
+      {
+        "name": "leave approver can change the status",
+        "role": "leave_approver",
+        "doc": {
+          "naming_series": "HR-LAP-.YYYY.-",
+          "employee": "EMP-0001",
+          "leave_type": "Casual Leave",
+          "from_date": "2026-12-07",
+          "to_date": "2026-12-08",
+          "half_day": 0,
+          "status": "Open",
+          "posting_date": "2026-12-02",
+          "company": "Example Company"
+        },
+        "isExistingRecord": false,
+        "expected": {
+          "naming_series": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "employee": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "employee_name": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_type": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "department": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_balance": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "from_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "to_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "half_day": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "half_day_date": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "total_leave_days": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "description": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "leave_approver": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "leave_approver_name": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "status": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "posting_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "company": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "follow_via_email": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "salary_slip": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "letter_head": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "color": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": false
+          },
+          "amended_from": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "sb_other_details": {
+            "visible": true,
+            "required": false,
+            "readOnly": false,
+            "collapsible": true
+          }
+        }
+      },
+      {
+        "name": "submitted record is read-only for every field",
+        "role": "leave_approver",
+        "doc": {
+          "naming_series": "HR-LAP-.YYYY.-",
+          "employee": "EMP-0001",
+          "leave_type": "Casual Leave",
+          "from_date": "2026-12-07",
+          "to_date": "2026-12-08",
+          "half_day": 0,
+          "status": "Approved",
+          "posting_date": "2026-12-02",
+          "company": "Example Company",
+          "docstatus": 1
+        },
+        "isExistingRecord": true,
+        "parentReadOnly": true,
+        "expected": {
+          "naming_series": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "employee": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "employee_name": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_type": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "department": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_balance": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "from_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "to_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "half_day": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "half_day_date": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "total_leave_days": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "description": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_approver": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "leave_approver_name": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "status": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "posting_date": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "company": {
+            "visible": true,
+            "required": true,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "follow_via_email": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "salary_slip": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "letter_head": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "color": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "amended_from": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": false
+          },
+          "sb_other_details": {
+            "visible": true,
+            "required": false,
+            "readOnly": true,
+            "collapsible": true
+          }
+        }
+      }
+    ]
+  }
+}
