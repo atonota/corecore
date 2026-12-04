@@ -58,7 +58,7 @@ APPS = ["frappe", "erpnext", "hrms", "tr_localization", "platform_core", "hrms_t
 NOT_INSTALLED = {"tr_localization": "AJA-6592"}
 LISTS = DEPLOY / "settings"
 # The live check runs with the rules of alpha: the live trials run there first.
-CHECK_ENV = "alpha"
+CHECK_ENV = settings.ENVIRONMENTS[0]
 LOCK_FOLDER = ".cache/frappesetup-test-kilidi"
 
 

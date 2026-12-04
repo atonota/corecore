@@ -58,6 +58,11 @@ LISTS = {
 TENANT_ONLY = ("tenant", "tenant-db")
 # A DNS host name with at least two labels, in lower case. The value goes into the Caddy file.
 HOST_NAME = re.compile(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,63}")
+# The mail sender of the sign-in product (AJA-7096): one address. release.py has the same rule.
+MAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+                          r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+")
+# The tenant of the one site of every environment before the last (plan AJA-6767, H-9).
+DEMO_TENANT = "demo"
 # Lists the deployment does not check yet, with the reason in docs/dagitim/ortamlar.md.
 NOT_CHECKED = ("press-site",)
 ENVIRONMENTS = ("alpha", "beta", "rc", "prod")
@@ -226,6 +231,9 @@ def check_files(env, lists, etc, press=False, offsite_required=False, tenantless
                 edge_mode="public"):
     known_environment(env)
     problems = []
+    # Only the last environment serves customers. The others have one site, the demo tenant.
+    if env != ENVIRONMENTS[-1] and (len(sites) > 1 or any(not site.startswith(f"{DEMO_TENANT}.") for site in sites)):
+        problems.append(f"{env} has one site, the {DEMO_TENANT} tenant; found {len(sites)} site names")
     for name, target in LISTS.items():
         if target.kind != "env":
             continue
@@ -252,6 +260,9 @@ def check_files(env, lists, etc, press=False, offsite_required=False, tenantless
             continue
         for problem in compare(parse_list(Path(lists) / target.list_file), present):
             problems.append(f"{path}: {problem}")
+        sender = present.get("ATONOTA_SMTP_FROM", "")
+        if name == "keycloak" and sender and not is_placeholder(sender) and not MAIL_ADDRESS.fullmatch(sender):
+            problems.append(f"{path}: ATONOTA_SMTP_FROM (must be one mail address)")
         if name == "keycloak" and "IDENTITY_BRAND_NAME" in present and not any(
                 entry.key == "IDENTITY_BRAND_NAME"
                 for entry in parse_list(Path(lists) / target.list_file)):
