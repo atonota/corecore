@@ -166,7 +166,9 @@ def request_access(token, doctype, name):
 			return _reply(202, status="received")
 	target = _link_target(link) if link else _target(doctype, name)
 	if target and not _allowed(target, "read", user):
-		key = json.dumps([user, target.doctype, target.name])
+		# A deleted record's name can be used again. The creation time keeps the next record's request apart.
+		created_at = get_datetime(target.creation).isoformat()
+		key = json.dumps([user, target.doctype, target.name, created_at])
 		request_id = sha256(key.encode("utf-8")).hexdigest()
 		# The primary key deduplicates this requester and target atomically across links.
 		with _without_messages(), savepoint(catch=frappe.DuplicateEntryError):
