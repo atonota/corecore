@@ -9,10 +9,9 @@ Later the measurement tests failed with `RuntimeError: object is not bound`, bec
 deleted `frappe.local.flags`. Patch the attributes below without `create=True`.
 """
 
-from pathlib import Path
 import ast
 import unittest
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps/platform_core/platform_core"
@@ -90,7 +89,9 @@ def deleting_patches(source):
         if not (is_frappe_local(target) and isinstance(name, ast.Constant)):
             continue
         creates = any(
-            keyword.arg == "create" and isinstance(keyword.value, ast.Constant) and keyword.value.value is True
+            keyword.arg == "create"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is True
             for keyword in node.keywords
         )
         if creates and name.value in INIT_ATTRIBUTES:
@@ -115,12 +116,7 @@ class FrappeLocalPatchTest(unittest.TestCase):
         self.assertEqual(deleting_patches(source), [(1, "response_headers")])
 
     def test_finds_a_call_that_spans_lines(self):
-        source = (
-            "with mock.patch.object(\n"
-            '\tfrappe.local, "flags", frappe._dict(), create=True\n'
-            "):\n"
-            "\tpass\n"
-        )
+        source = 'with mock.patch.object(\n\tfrappe.local, "flags", frappe._dict(), create=True\n):\n\tpass\n'
         self.assertEqual(deleting_patches(source), [(1, "flags")])
 
     def test_allows_patches_that_put_the_value_back(self):

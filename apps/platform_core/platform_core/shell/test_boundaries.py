@@ -2,7 +2,6 @@ import ast
 import unittest
 from pathlib import Path
 
-
 # The shell reads the open markets from the same single setting as the purchase gate (AJA-1932).
 # `market_gate` is an app-level module, not another layer, and imports no layer itself (AJA-7149).
 SHARED_MODULES = {"shell", "market_gate"}

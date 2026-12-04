@@ -44,7 +44,7 @@ class ServiceRevocationTest(IntegrationTestCase):
 		self.enterContext(
 			patch.object(frappe.local, "login_manager", SimpleNamespace(user="Guest"), create=True)
 		)
-		self.enterContext(patch.object(frappe.local, "response", {}, create=True))
+		self.enterContext(patch.object(frappe.local, "response", {}))
 		self.enterContext(patch.object(frappe.local, "response_headers", {}))
 		self.enterContext(
 			patch.object(

@@ -5,10 +5,9 @@ dev/Dockerfile.tenant copies. A test module that reads a missing contract at imp
 stops test discovery for the whole app (AJA-7149).
 """
 
-from pathlib import Path
 import ast
 import unittest
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCKERFILE = ROOT / "dev/Dockerfile.tenant"
