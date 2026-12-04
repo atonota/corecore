@@ -71,12 +71,12 @@ class IdentityHATest(unittest.TestCase):
                     program.chmod(0o700)
                 trace = root / "trace"
                 trace.touch()
-                result = subprocess.run(
+                backup_process = subprocess.run(
                     ["bash", str(script), "prod"],
                     env=dict(os.environ, PATH=f"{root}:{os.environ['PATH']}",
                              ATONOTA_ROOT=str(root), ATONOTA_ETC=str(root),
                              TRACE=str(trace), FAILURE=failure),
                     capture_output=True, text=True, timeout=10,
                 )
-                self.assertEqual(result.returncode == 0, not failure, result.stderr)
+                self.assertEqual(backup_process.returncode == 0, not failure, backup_process.stderr)
                 self.assertEqual(trace.read_text(), expected)
