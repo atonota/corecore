@@ -64,7 +64,7 @@ def _context_free_elsewhere():
 	This module still translates them with its own context and has its own row.
 	"""
 	own = set(_python_files())
-	result = set()
+	shared_messages = set()
 	for folder, _dirs, files in os.walk(APP):
 		if f"{os.sep}tests" in folder:
 			continue
@@ -81,8 +81,8 @@ def _context_free_elsewhere():
 					and isinstance(node.args[0], ast.Constant)
 					and not any(k.arg == "context" for k in node.keywords)
 				):
-					result.add(node.args[0].value)
-	return result
+					shared_messages.add(node.args[0].value)
+	return shared_messages
 
 
 def _template_calls():

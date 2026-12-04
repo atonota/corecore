@@ -28,7 +28,7 @@ IMPORT_TIME_CONTRACTS = {
 def copied_files():
     """Return the image paths that the COPY lines of the Dockerfile create."""
     text = DOCKERFILE.read_text(encoding="utf-8").replace("\\\n", " ")
-    result = set()
+    image_paths = set()
     for line in text.splitlines():
         parts = line.split()
         if not parts or parts[0] != "COPY":
@@ -37,10 +37,10 @@ def copied_files():
         *sources, target = args
         for source in sources:
             if target.endswith("/"):
-                result.add(target + Path(source).name)
+                image_paths.add(target + Path(source).name)
             else:
-                result.add(target)
-    return result
+                image_paths.add(target)
+    return image_paths
 
 
 class TenantImageContractsTest(unittest.TestCase):

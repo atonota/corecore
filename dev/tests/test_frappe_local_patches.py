@@ -18,13 +18,13 @@ PATCH = re.compile(r"patch\.object\(\s*frappe\.local,\s*\"(?P<name>\w+)\"(?P<res
 
 
 def offenders():
-    result = []
+    deleting_patches = []
     for path in sorted(APP.rglob("test_*.py")):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             match = PATCH.search(line)
             if match and match["name"] in INIT_ATTRIBUTES and "create=True" in match["rest"]:
-                result.append(f"{path.relative_to(ROOT)}:{number}")
-    return result
+                deleting_patches.append(f"{path.relative_to(ROOT)}:{number}")
+    return deleting_patches
 
 
 class FrappeLocalPatchTest(unittest.TestCase):
