@@ -1,0 +1,154 @@
+# Tenantless stack of one environment (AJA-6699): only the identity product.
+# remote/common.sh picks this file when the release's host.env says ATONOTA_TENANTLESS=1. The Frappe
+# site of such an environment runs on Press. The edge proxy (edge.yaml) sends the tenant name to it
+# (site.tenantless.caddy.template). This server then runs four parts: keycloak-db, keycloak,
+# identity-sync and the edge.
+#
+# The three services here keep the settings of stack.yaml (test_tenantless.py compares them). They
+# add the container rules of the plan (AJA-6688, security rules of the tenantless mode):
+#   - no Docker socket and no host path is mounted
+#   - a numeric user that is not root, no capability, no new privileges
+# The users are the ones the images already use: postgres 70 (alpine image), Keycloak 1000
+# (identity/keycloak/Dockerfile), identity-sync 10001 (identity/identity_sync/Dockerfile).
+#
+# Secrets: /etc/atonota/<env>/keycloak-db.env, keycloak.env and identity-sync.env. tenant.env,
+# tenant-db.env and press.env are not read in this mode.
+
+services:
+  keycloak-db:
+    image: &keycloak-postgres-image postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+    user: "70:70"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["postgres", "-c", "wal_level=replica", "-c", "max_wal_senders=4", "-c", "wal_keep_size=1GB"]
+    env_file: ["/etc/atonota/${ATONOTA_ENV:?}/keycloak-db.env"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes: [keycloak-db:/var/lib/postgresql/data]
+    networks: [internal]
+
+  keycloak-db-replica:
+    image: *keycloak-postgres-image
+    restart: unless-stopped
+    user: "70:70"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file: ["/etc/atonota/${ATONOTA_ENV:?}/keycloak-db-replica.env"]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        case "$$KEYCLOAK_REPLICATION_PASSWORD" in
+          ""|*[!a-fA-F0-9]*) echo "Replication password must be hexadecimal" >&2; exit 1 ;;
+        esac
+        export PGPASSFILE=/var/lib/postgresql/data/replication.pgpass
+        printf 'keycloak-db:5432:replication:keycloak_replica:%s\n' "$$KEYCLOAK_REPLICATION_PASSWORD" > "$$PGPASSFILE"
+        data=/var/lib/postgresql/data/standby
+        if [ ! -s "$$data/PG_VERSION" ]; then
+          if [ -e "$$data" ]; then
+            echo "Unexpected standby directory. Inspect it before reseeding." >&2
+            exit 1
+          fi
+          seed=$$(mktemp -d /var/lib/postgresql/data/seed.XXXXXX)
+          trap 'rm -rf "$$seed"' EXIT
+          pg_basebackup -d "host=keycloak-db user=keycloak_replica passfile=$$PGPASSFILE" -D "$$seed" -R -X stream
+          mv "$$seed" "$$data"
+        fi
+        test -f "$$data/standby.signal"
+        exec postgres -D "$$data" -c hot_standby=on
+    depends_on:
+      keycloak-db: {condition: service_healthy}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          psql -XAt -U keycloak -d keycloak
+          -c "SELECT pg_is_in_recovery() AND EXISTS (SELECT 1 FROM pg_stat_wal_receiver WHERE status = 'streaming')"
+          | grep -qx t
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    volumes: [keycloak-db-replica:/var/lib/postgresql/data]
+    networks: [internal]
+
+  keycloak: &keycloak-service
+    image: ${ATONOTA_IMAGE_KEYCLOAK:?release.env is missing}
+    restart: unless-stopped
+    user: "1000:0"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # The image has no kc.sh build step, so "start" builds at boot. "--import-realm" skips a realm
+    # that already exists, so later releases do not overwrite realm changes.
+    command: ["start", "--import-realm"]
+    env_file: ["/etc/atonota/${ATONOTA_ENV:?}/keycloak.env"]
+    environment:
+      IDENTITY_BRAND_NAME: ${PRODUCT_NAME:?host.env is missing PRODUCT_NAME}
+      KC_HOSTNAME: https://${ATONOTA_ID_HOST:?}
+      KC_HTTP_ENABLED: "true"
+      KC_SPI_EVENTS_LISTENER__WEBHOOK__AUDIT_REQUIRED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      # Proxy headers count only when the request comes from the edge network of this environment
+      # (AJA-6832). Its only other member is the edge proxy. remote/apply reads the subnet from the
+      # server and writes it to release.env. The option exists since major version 26.
+      KC_PROXY_TRUSTED_ADDRESSES: ${ATONOTA_KEYCLOAK_TRUSTED_PROXY:?release.env is missing ATONOTA_KEYCLOAK_TRUSTED_PROXY}
+      KC_HEALTH_ENABLED: "true"
+      KC_CACHE: ispn
+      KC_CACHE_STACK: jdbc-ping
+      KC_DB: postgres
+      KC_DB_URL_HOST: keycloak-db
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      # Self registration of the realm (platform-realm.json reads it at the first import). The
+      # environment file sets it; alpha closes it (AJA-6694, SB-11). The full stack has a default,
+      # this file has none: a release without the value must not open registration by accident.
+      ATONOTA_REGISTRATION_ALLOWED: ${ATONOTA_REGISTRATION_ALLOWED:?host.env is missing ATONOTA_REGISTRATION_ALLOWED}
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      keycloak-db: {condition: service_healthy}
+    networks:
+      internal: {}
+      edge: {aliases: ["${ATONOTA_ENV:?}-keycloak"]}
+
+  keycloak-peer:
+    <<: *keycloak-service
+    command: ["start"]
+    depends_on:
+      keycloak: {condition: service_healthy}
+    networks:
+      internal: {}
+      edge: {aliases: ["${ATONOTA_ENV:?}-keycloak-peer"]}
+
+  identity-sync:
+    image: ${ATONOTA_IMAGE_IDENTITY_SYNC:?release.env is missing}
+    restart: unless-stopped
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file: ["/etc/atonota/${ATONOTA_ENV:?}/identity-sync.env"]
+    volumes: [identity-sync:/data]
+    depends_on:
+      keycloak: {condition: service_healthy}
+    # The service is not published and does not join the edge network. It reaches Keycloak on
+    # "internal" and the site on Press over HTTPS through the gateway of this network.
+    # remote/settings.py checks the site address before a release (IDENTITY_SYNC_TENANTS).
+    networks: [internal]
+
+volumes:
+  keycloak-db-replica:
+  keycloak-db:
+  identity-sync:
+
+networks:
+  internal: {}
+  # One edge network per environment (remote/apply creates it); the edge proxy joins each one.
+  edge:
+    name: atonota-edge-${ATONOTA_ENV:?}
+    external: true

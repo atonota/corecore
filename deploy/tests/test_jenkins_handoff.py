@@ -93,6 +93,19 @@ class JenkinsJobSources(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, "atonota/corecore-web"):
                     self.assert_jenkins_job_sources(modified)
 
+    def test_source_row_with_extra_edge_pipe_is_rejected(self):
+        text = NOTE.read_text(encoding="utf-8")
+        row = (
+            "| `atonota-delivery/atonota-backend` | `atonota/corecore` | "
+            "`deploy/jenkins/backend.Jenkinsfile` |"
+        )
+        self.assertIn(row, text)
+        for shifted in ("|" + row, row + "|"):
+            with self.subTest(row=shifted):
+                modified = text.replace(row, shifted, 1)
+                with self.assertRaisesRegex(AssertionError, "4 != 3"):
+                    self.assert_jenkins_job_sources(modified)
+
     def assert_jenkins_job_sources(self, text):
         jenkinsfiles = sorted(DEPLOY.glob("jenkins/*Jenkinsfile"))
         self.assertTrue(jenkinsfiles, "no Jenkinsfiles found under deploy/jenkins")
@@ -106,7 +119,8 @@ class JenkinsJobSources(unittest.TestCase):
             line = line.strip()
             if not line:
                 break
-            cells = tuple(cell.strip().strip("`") for cell in line.strip("|").split("|"))
+            row = line.removeprefix("|").removesuffix("|")
+            cells = tuple(cell.strip().strip("`") for cell in row.split("|"))
             self.assertEqual(len(cells), 3, line)
             rows.append(cells)
 
