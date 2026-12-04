@@ -427,13 +427,17 @@ def write_env(path, values, mode=0o600):
     path.chmod(mode)
 
 
+# Keys whose value has a form the check reads. Every other key gets a plain fake value.
+FAKE_FORMS = {"ATONOTA_SMTP_FROM": "gonderen@mg.ornek.test"}
+
+
 def filled(name):
     """A complete file for one list: fixed values as listed, every other key a fake value."""
     values = {}
     for entry in settings.parse_list(SETTINGS / settings.LISTS[name].list_file):
         if entry.optional:
             continue
-        values[entry.key] = entry.value if entry.fixed else "fake-value-for-tests-0123456789abcdef"
+        values[entry.key] = entry.value if entry.fixed else FAKE_FORMS.get(entry.key, "fake-value-for-tests-0123456789abcdef")
     return values
 
 
@@ -611,6 +615,19 @@ class SiteCheck(unittest.TestCase):
         report = self.complete(differs=["developer_mode"])
         problems = settings.check_sites(SETTINGS, {self.SITE: report}, [self.SITE], "alpha")
         self.assertEqual(problems, [f"site {self.SITE}, site_config.json: developer_mode (must be 0)"])
+
+    def test_cross_origin_and_csrf_switches_stop_the_release(self):
+        # G-119: no Frappe site sets allow_cors, and CSRF stays on. A hand-added value on the server
+        # would give another origin credentialed access, so the release stops before it starts.
+        for key in ("allow_cors", "ignore_csrf"):
+            with self.subTest(key=key):
+                report = self.complete()
+                report["set"].append(key)
+                problems = settings.check_sites(SETTINGS, {self.SITE: report}, [self.SITE], "alpha")
+                self.assertEqual(problems, [f"site {self.SITE}, site_config.json: {key} is not allowed (G-119)"])
+
+    def test_cross_origin_switches_are_not_in_the_site_list(self):
+        self.assertFalse(set(settings.SITE_FORBIDDEN) & required("tenant-site"))
 
     def test_bad_probe_answer_is_refused(self):
         with self.assertRaises(settings.SettingsError):

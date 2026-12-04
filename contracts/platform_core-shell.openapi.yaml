@@ -193,6 +193,10 @@
                         "name": "Türkçe"
                       }
                     ],
+                    "branding": {
+                      "logo_url": "/files/tenant-logo.png",
+                      "primary_color": "#0a7d5a"
+                    },
                     "meta_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                     "perm_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
                   }
@@ -771,7 +775,7 @@
       },
       "Bootstrap": {
         "type": "object",
-        "description": "Initial, read-only shell data. Subscription, branding and frontend rendering are outside this checkpoint.",
+        "description": "Initial, read-only shell data, including the brand of this tenant site. Subscription and frontend rendering are outside this checkpoint.",
         "if": {
           "required": ["truncated"]
         },
@@ -791,7 +795,8 @@
           "meta_hash",
           "perm_version",
           "formatting",
-          "languages"
+          "languages",
+          "branding"
         ],
         "properties": {
           "user": {
@@ -839,6 +844,9 @@
             "items": {
               "$ref": "#/components/schemas/Language"
             }
+          },
+          "branding": {
+            "$ref": "#/components/schemas/Branding"
           },
           "truncated": {
             "type": "boolean",
@@ -1540,6 +1548,35 @@
               "Saturday"
             ],
             "description": "First day of the week for the response language. The Language record overrides System Settings."
+          }
+        }
+      },
+      "Branding": {
+        "type": "object",
+        "description": "Brand of the tenant site that serves this request, from its PLT Tenant Branding record. A site returns only its own brand. The request cannot name another tenant. Null values mean the tenant has not defined them and the panel keeps the product default. The short response keeps this object.",
+        "additionalProperties": false,
+        "required": [
+          "logo_url",
+          "primary_color"
+        ],
+        "properties": {
+          "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^/files/(?!.*\\.\\.)[^\\x00-\\x1f\\x7f\\\\?#%]+$",
+            "description": "Same-origin path of the tenant logo, a public file of this site. Never an absolute address or a private file. Never contains a percent sign, so a percent-encoded parent folder cannot leave /files/. Null when no logo is defined."
+          },
+          "primary_color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^#[0-9a-f]{6}$",
+            "description": "Primary color as lower-case #rrggbb. The panel checks its contrast before use. Null when no color is defined."
           }
         }
       },
