@@ -599,6 +599,29 @@ class SchemaTest(ServerCase):
             self.call("GET", "/v1/dead-letters", None, self.bearer(OPERATOR_TOKEN)), "GET", "/v1/dead-letters", 200
         )
 
+    def test_trial_signup(self) -> None:
+        from .test_server import PRESS_TOKEN
+
+        path = "/v1/trial-signups"
+        kc = self.stack.keycloak
+        kc.on("GET", f"{kc.admin}/users", (200, []))
+        kc.on("POST", f"{kc.admin}/users", (201, None, {"Location": f"{kc.url}{kc.admin}/users/yeni-kullanici"}))
+        kc.on("PUT", f"{kc.admin}/users/yeni-kullanici/execute-actions-email", (204, None))
+        request = {"email": "yeni@example.test", "request_id": "trial-1"}
+
+        self.assert_request(request, "POST", path)
+        self.assert_response(self.post_json(path, request, PREVIEW_TOKEN), "POST", path, 403)
+        self.assert_response(self.call("POST", path, b"{}"), "POST", path, 401)
+        for rejected in ({}, {"email": "yeni@example.test"}, {**request, "request_id": ".."}, {**request, "dry_run": True}):
+            with self.subTest(rejected=rejected):
+                self.assertNotEqual(schema_errors(rejected, request_schema("POST", path), CONTRACT), [])
+                self.assert_response(self.post_json(path, rejected, PRESS_TOKEN), "POST", path, 400)
+        created = self.assert_response(self.post_json(path, request, PRESS_TOKEN), "POST", path, 200)
+        self.assertEqual(created, {"status": "created", "request_id": "trial-1"})
+        kc.on("PUT", f"{kc.admin}/users/yeni-kullanici/execute-actions-email", (500, None))
+        retry = {**request, "request_id": "trial-2"}
+        self.assert_response(self.post_json(path, retry, PRESS_TOKEN), "POST", path, 502)
+
     def test_recovery_key_removal(self) -> None:
         from .test_server import NOW, PRESS_TOKEN
 

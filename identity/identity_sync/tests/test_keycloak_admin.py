@@ -295,6 +295,24 @@ class InviteTest(AdminCase):
         self.assertEqual(lookup.query["email"], ["davetli@example.test"])
         self.assertEqual(lookup.query["exact"], ["true"])
 
+    def test_invite_previews_of_an_existing_user_do_not_carry_the_keycloak_id(self) -> None:
+        # AJA-6408: the preview reaches the team admin. It must not name the Keycloak id.
+        self.kc.on("GET", f"{self.base}/users", (200, [keycloak_user(email="davetli@example.test")]))
+        self.kc.on("POST", f"{self.base}/organizations/{ORG_ID}/members", (201, None))
+        self.kc.on("PUT", f"{self.base}/users/{SUBJECT}/execute-actions-email", (204, None))
+
+        planned = self.admin.invite_user("davetli@example.test", "Deniz", "Örnek", ORG_ID, dry_run=True)
+        done = self.admin.invite_user("davetli@example.test", "Deniz", "Örnek", ORG_ID)
+
+        for invitation in (planned, done):
+            self.assertEqual(invitation.subject, SUBJECT)
+            for preview in invitation.previews:
+                self.assertNotIn(SUBJECT, preview.summary)
+                self.assertNotIn(SUBJECT, preview.target)
+            self.assertIn("existing user", " ".join(p.summary for p in invitation.previews))
+        # The write still goes to the real id.
+        self.assertEqual(len(self.kc.calls("PUT", f"{self.base}/users/{SUBJECT}/execute-actions-email")), 1)
+
     def test_invite_refuses_when_plan_differs_from_the_approved_one(self) -> None:
         # Approval showed a create-user plan. The user was created in the meantime. The plan has changed.
         from identity_sync.keycloak_admin import PlanChanged

@@ -1,0 +1,79 @@
+{
+  "doctype": "DocType",
+  "description": "Records a trial request of a person without a session (G-79). It keeps a keyed digest of the email, never the address.",
+  "name": "PTR Trial Signup",
+  "module": "Press Identity",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "track_changes": 0,
+  "field_order": [
+    "email_digest",
+    "product",
+    "status",
+    "link_status",
+    "expires_at"
+  ],
+  "fields": [
+    {
+      "fieldname": "email_digest",
+      "label": "Email Digest",
+      "fieldtype": "Data",
+      "description": "Keyed digest of the email address. Only the site key turns an address into this value.",
+      "reqd": 1,
+      "read_only": 1,
+      "set_only_once": 1,
+      "length": 64,
+      "search_index": 1
+    },
+    {
+      "fieldname": "product",
+      "label": "Product",
+      "fieldtype": "Link",
+      "description": "Trial product the person chose on the trial page.",
+      "reqd": 1,
+      "read_only": 1,
+      "set_only_once": 1,
+      "options": "Product Trial"
+    },
+    {
+      "fieldname": "status",
+      "label": "Status",
+      "fieldtype": "Select",
+      "description": "Pending until the trial starts. Started after a successful trial start. Expired after the expiry time.",
+      "reqd": 1,
+      "read_only": 1,
+      "options": "Pending\nStarted\nExpired",
+      "default": "Pending",
+      "in_list_view": 1,
+      "search_index": 1
+    },
+    {
+      "fieldname": "link_status",
+      "label": "Link Status",
+      "fieldtype": "Select",
+      "description": "Queued until the background job asks identity-sync. Sent when identity-sync accepted the request. Failed otherwise.",
+      "read_only": 1,
+      "options": "Queued\nSent\nFailed",
+      "default": "Queued",
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "expires_at",
+      "label": "Expires At",
+      "fieldtype": "Datetime",
+      "description": "After this time the request no longer leads the person to the trial start page.",
+      "reqd": 1,
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 0,
+      "create": 0,
+      "delete": 0,
+      "report": 1
+    }
+  ]
+}

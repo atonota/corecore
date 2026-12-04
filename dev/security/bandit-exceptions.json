@@ -2188,15 +2188,6 @@
     "ignoreUntil": "2027-02-22"
   },
   {
-    "rule": "B106",
-    "file": "identity/identity_sync/tests/fakes.py",
-    "code": "client_secret=\"test-client-secret\",",
-    "statementSha256": "cfaab6803fb3f1c23661d83f093d45256036ded04dd19479849b46a199a2cb13",
-    "owner": "identity-sync",
-    "reason": "The test supplies a fixed synthetic credential to its fixture.",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
     "rule": "B108",
     "file": "identity/identity_sync/tests/test_config_cli.py",
     "code": "ENV = environment(\"http://identity.localhost:6110/\", \"http://press.localhost:6113\", \"http://tenant1.localhost:6111\", \"/tmp/x.sqlite3\")",
@@ -4541,6 +4532,24 @@
     "ignoreUntil": "2027-02-27"
   },
   {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_trial_and_invite.py",
+    "code": "facade.session = SimpleNamespace(user=user, data={\"csrf_token\": \"token-1\"}, sid=\"sid-1\")",
+    "statementSha256": "5f50f5ec040cfe267b443937996d0be0c160c0b1c078a4cc49fd675b002e3b6f",
+    "reason": "Not a secret: a fixed sample CSRF token of the Frappe stand-in session in a unit test (AJA-2287, AJA-4063). The test compares it with the request header. No site and no network is used.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_trial_and_invite.py",
+    "code": "identity_sync_url=\"https://identity-sync.example.test\", press_service_client_secret=\"client-secret\"",
+    "statementSha256": "95d14e10ce5ebfbfbcac7ebb0f067ce4fd97a48ca3f68de32f2da8ef6073859c",
+    "reason": "Not a secret: a sample site config value of the Frappe stand-in in a unit test (AJA-2287, AJA-4063). The test patches service_token and requests.post, so the value reaches no service.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
     "rule": "B404",
     "file": "dev/comment_language/check_comments.py",
     "code": "import subprocess",
@@ -4575,6 +4584,96 @@
     "reason": "The gate test runs Git in a temporary repository with separate arguments and no shell.",
     "owner": "comment-language-gate",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B101",
+    "file": "identity/identity_sync/tests/test_trial_signups.py",
+    "code": "assert isinstance(body, dict)",
+    "statementSha256": "53d1d438e1f7a236390d14f7954e680d3372ff46474f647c39956dcf5de6f8cc",
+    "owner": "identity-sync",
+    "reason": "The fake Keycloak handler asserts the request body type inside the test.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_trial_pages.py",
+    "code": "for context in ({}, {\"product\": None, \"start_csrf_token\": \"t\"}):",
+    "statementSha256": "fb8078b1ed1879240801f9ea63e6829641a7c7c2116bd9087652a00ce19b5ba4",
+    "owner": "press-tr",
+    "reason": "The template test passes a fixed fake CSRF token to the page.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_trial_signup.py",
+    "code": "\"press_service_client_secret\": \"client-secret\",",
+    "statementSha256": "ac206cae59ce929064a2c8a355c233aa459a657ad5855128e5e3fb4d8443bfcc",
+    "owner": "press-tr",
+    "reason": "The test supplies a fixed synthetic credential to its fixture.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_trial_signup.py",
+    "code": "facade.session = SimpleNamespace(user=\"owner@example.test\", data={\"csrf_token\": \"t\"})",
+    "statementSha256": "df299c7c757f88950eb0bce4f65bddfda70fad44054481478404c4a214ea9cc0",
+    "owner": "press-tr",
+    "reason": "The mocked session holds a fixed fake CSRF token.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B105",
+    "file": "identity/identity_sync/tests/test_trial_signups.py",
+    "code": "{\"email\": NEW_EMAIL, \"request_id\": REQUEST_ID, \"password\": \"gizli\"},",
+    "statementSha256": "6628a82113a2d64aa2f728120702f440a60b1a6df0312ca7470c6013a9197e99",
+    "owner": "identity-sync",
+    "reason": "The test sends a forbidden password field and expects the request to be refused.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_trial_pages.py",
+    "code": "output = self.render(\"baslat.html\", product=\"erp\", product_title=\"ERP\", start_csrf_token='t\"><x')",
+    "statementSha256": "1977a543ae3fbcf0fbacfd594c3ac44b9ecad67769f32bb12a4e946030e97b3e",
+    "owner": "press-tr",
+    "reason": "The template test passes a fake CSRF token with markup to check that the page escapes it.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_trial_pages.py",
+    "code": "started = self.render(\"baslat.html\", product=\"erp\", start_csrf_token=\"t\")",
+    "statementSha256": "d36c86deda5bda73cf0f1259e2c721a8b046ec2af663894bfa8f7b050c4db5a8",
+    "owner": "press-tr",
+    "reason": "The template test passes a fixed fake CSRF token to the page.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B106",
+    "file": "identity/identity_sync/tests/fakes.py",
+    "code": "client_secret=\"test-client-secret\",",
+    "statementSha256": "aaa7455e77a43a7e8ea9e023cd1930601045e91f6f6ae8368c661081ed10a19d",
+    "owner": "identity-sync",
+    "reason": "The test supplies a fixed synthetic credential to its fixture.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B108",
+    "file": "identity/identity_sync/tests/test_trial_signups.py",
+    "code": "ENV = environment(\"http://identity.localhost:6110/\", \"http://press.localhost:6113\", \"http://tenant1.localhost:6111\", \"/tmp/x.sqlite3\")",
+    "statementSha256": "7827814091f9af574cd2ca649987c6405365d863fe00204b1f8ad6739cfa9581",
+    "owner": "identity-sync",
+    "reason": "The configuration test passes a fixed placeholder database path. No file is created there.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B701",
+    "file": "apps/press_tr/tests/test_trial_pages.py",
+    "code": "environment = Environment(",
+    "statementSha256": "3f38445d545bd564b57133fc39aaf2c6e69edf510b5bb7ec21fcce42f21ba67f",
+    "owner": "press-tr",
+    "reason": "The isolated template test deliberately disables default escaping to verify the application template escapes its values explicitly.",
+    "ignoreUntil": "2027-03-01"
   },
   {
     "rule": "B105",

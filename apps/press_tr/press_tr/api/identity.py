@@ -16,6 +16,8 @@ from press_tr.press_identity.oidc import issuer as configured_issuer
 from press_tr.press_identity.service import require_service
 
 IDENTITY_PAGE_SIZE = 500
+# identity-sync names the Organization of a self-registered person `t-<sub>` (G-79).
+PERSONAL_ORGANIZATION_PREFIX = "t-"
 # Press Role titles are Data fields.
 MAX_ROLE_TITLE = 140
 # MariaDB offsets support unsigned 64-bit integers.
@@ -103,6 +105,14 @@ def provision_team(
 	role = team_role(doc, press_role) if press_role is not None else None
 	link = bind_identity({"iss": issuer, "sub": subject, "email": email, "email_verified": email_verified})
 	if doc is None:
+		if title == f"{PERSONAL_ORGANIZATION_PREFIX}{subject}":
+			# G-79: identity-sync sets up the team of a self-registered person. The sign-in callback
+			# adds a personal team only as a fallback. Both lock the user row first, so one always
+			# sees the team of the other. This team takes over that personal team.
+			personal = open_personal_team(link.user)
+			if personal:
+				frappe.db.set_value("Team", personal, "custom_ptr_keycloak_org_id", organization_id)
+				return {"team": personal, "created": False}
 		return {"team": create_team(link.user, title, organization_id), "created": True}
 	owner_disabled = not frappe.db.get_value("User", doc.user, "enabled")
 	if not any(member.user == link.user for member in doc.team_members):
@@ -116,6 +126,23 @@ def provision_team(
 	if owner_disabled:
 		result["owner_disabled"] = True
 	return result
+
+
+def open_personal_team(user: str) -> str | None:
+	"""Return the team a personal organization may take over, or None."""
+	frappe.db.get_value("User", user, "name", for_update=True)
+	teams = frappe.db.get_values(
+		"Team",
+		{"user": user, "custom_ptr_keycloak_org_id": ("is", "not set")},
+		["name", "enabled"],
+		for_update=True,
+		as_dict=True,
+	)
+	# The lookup counts closed teams too. A closed team stays closed and unlinked.
+	# With more than one team the choice is not certain. Then the caller makes a new team.
+	if len(teams) == 1 and teams[0].enabled:
+		return teams[0].name
+	return None
 
 
 class InvalidTeamRole(frappe.ValidationError):

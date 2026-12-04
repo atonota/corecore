@@ -698,6 +698,7 @@ def make_settings(keycloak: FakeServer, press: FakeServer, tenant: FakeServer, d
         preview_azp=frozenset({"ai-agent"}),
         session_azp=frozenset(f"site-{item.name}-service" for item in tenants),
         deletion_azp=frozenset({"press-service"}),
+        trial_azp=frozenset({"press-service"}),
     )
 
 

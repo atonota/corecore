@@ -14,6 +14,7 @@ from werkzeug.exceptions import Conflict
 from press_tr.api import rate_limit_namespace
 from press_tr.press_identity.deletion import ACCOUNT_DELETION_PAGE, record_reauthentication
 from press_tr.press_identity.identity import bind_identity, ensure_personal_team, remember_press_session
+from press_tr.press_identity.trial_signup import pending_product
 from press_tr.press_identity.oidc import (
 	callback_url,
 	claim,
@@ -25,6 +26,8 @@ from press_tr.press_identity.oidc import (
 )
 
 STATE_TTL = 600
+# G-79: a pending trial request sends the person here after the first sign-in.
+TRIAL_START_PAGE = "/trial/baslat/"
 STATE_COOKIE = "press_tr_login"
 MAX_AUTHORIZATION_CODE_LENGTH = 2048
 
@@ -183,4 +186,7 @@ def keycloak_callback(state: str | None = None, code: str | None = None) -> None
 		frappe.local.cookie_manager.cookies.pop("sid", None)
 		raise
 	frappe.local.flags.commit = True
-	frappe.local.response.update(type="redirect", location=login["return_path"])
+	location = login["return_path"]
+	if location == "/dashboard" and pending_product(frappe.db.get_value("User", link.user, "email") or link.user):
+		location = TRIAL_START_PAGE
+	frappe.local.response.update(type="redirect", location=location)
