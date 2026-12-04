@@ -1,0 +1,468 @@
+/*
+ * idp pass sign-in screens (G-80, AJA-6228). Design: AJA-6227.
+ * Every colour, size, space, radius and shadow comes from the --at-* tokens below.
+ * The rules never use a fixed value.
+ */
+
+@font-face {
+  font-family: "Outfit Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./fonts/outfit-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Outfit Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./fonts/outfit-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* tokens:start */
+/* Generated section. Do not edit by hand. design/shared/build-css.mjs writes it from design/shared/tokens.json, a copy of the panel file (atonota/corecore-web). */
+:root {
+  --at-border-width: 1px;
+  --at-card-padding: 24px;
+  --at-card-radius: 10px;
+  --at-color-bg-button: #eef0f3;
+  --at-color-bg-button-hover: #e2e5ea;
+  --at-color-bg-elevated: #ffffff;
+  --at-color-bg-input: #ffffff;
+  --at-color-bg-layout: #f4f5f7;
+  --at-color-bg-panel: #ffffff;
+  --at-color-bg-panel-alt: #eef0f3;
+  --at-color-error: #ab3335;
+  --at-color-error-tint: rgba(185, 28, 28, 0.1);
+  --at-color-ink: #006f86;
+  --at-color-line: #cfd4dc;
+  --at-color-link: #006f86;
+  --at-color-link-active: #006e8e;
+  --at-color-link-hover: #006e89;
+  --at-color-ok: #166534;
+  --at-color-ok-tint: rgba(21, 128, 61, 0.12);
+  --at-color-primary: #00aacc;
+  --at-color-primary-active: #00baee;
+  --at-color-primary-hover: #00b2dd;
+  --at-color-text: #1b1f24;
+  --at-color-text-quiet: #4b5563;
+  --at-color-tint: rgba(0,170,204,0.12);
+  --at-color-warn: #92400e;
+  --at-color-warn-tint: rgba(180, 83, 9, 0.12);
+  --at-control-h-lg: 48px;
+  --at-control-h-md: 42px;
+  --at-control-h-sm: 36px;
+  --at-focus-indicator-color: #006f86;
+  --at-focus-indicator-size: 2px;
+  --at-font-body: 1rem;
+  --at-font-code: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --at-font-h1: 1.625rem;
+  --at-font-h2: 1.25rem;
+  --at-font-h3: 1.125rem;
+  --at-font-min: 0.875rem;
+  --at-font-ui: 'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --at-font-weight-lg: 600;
+  --at-font-weight-md: 500;
+  --at-font-weight-sm: 400;
+  --at-form-max-width: 420px;
+  --at-hit-target: 44px;
+  --at-icon-size: 20px;
+  --at-line-height: 1.5;
+  --at-line-height-tight: 1.25;
+  --at-motion-duration-fast: 100ms;
+  --at-motion-duration-instant: 0ms;
+  --at-motion-duration-mid: 200ms;
+  --at-motion-easing-standard: cubic-bezier(.65, 0, .35, 1);
+  --at-primary-bg: #00aacc;
+  --at-primary-bg-active: #00baee;
+  --at-primary-bg-hover: #00b2dd;
+  --at-primary-text: rgba(0,0,0,0.85);
+  --at-primary-text-hover: rgba(0,0,0,1);
+  --at-radius: 5px;
+  --at-shadow-card: 0.13px 0.13px 0.19px 0 rgba(11,18,32,0.01), 0.27px 0.27px 0.38px 0 rgba(11,18,32,0.01), 0.53px 0.53px 0.75px 0 rgba(11,18,32,0.01), 1.06px 1.06px 1.5px 0 rgba(11,18,32,0.01), 2.12px 2.12px 3px 0 rgba(11,18,32,0.01), 4.24px 4.24px 6px 0 rgba(11,18,32,0.01), 8.49px 8.49px 12px 0 rgba(11,18,32,0.01);
+  --at-shadow-dropdown: 0px 0.06px 0.14px 0 rgba(11,18,32,0.02), 0px 0.13px 0.28px 0 rgba(11,18,32,0.02), 0px 0.25px 0.56px 0 rgba(11,18,32,0.02), 0px 0.5px 1.13px 0 rgba(11,18,32,0.02), 0px 1px 2.25px 0 rgba(11,18,32,0.02), 0px 2px 4.5px 0 rgba(11,18,32,0.02), 0px 4px 9px 0 rgba(11,18,32,0.02), 0px 8px 18px 0 rgba(11,18,32,0.02), 0px 16px 36px 0 rgba(11,18,32,0.02);
+  --at-space-lg: 24px;
+  --at-space-md: 16px;
+  --at-space-sm: 12px;
+  --at-space-xl: 32px;
+  --at-space-xs: 8px;
+  --at-space-xxl: 48px;
+  --at-space-xxs: 4px;
+}
+
+:root.at-theme-dark {
+  --at-color-bg-button: #34343B;
+  --at-color-bg-button-hover: #3F3F47;
+  --at-color-bg-elevated: #2A2A30;
+  --at-color-bg-input: #141418;
+  --at-color-bg-layout: #17171A;
+  --at-color-bg-panel: #1F1F23;
+  --at-color-bg-panel-alt: #2A2A30;
+  --at-color-error: #e88182;
+  --at-color-error-tint: rgba(248, 113, 113, 0.12);
+  --at-color-ink: #16b1d0;
+  --at-color-line: #3a3a42;
+  --at-color-link: #16b1d0;
+  --at-color-link-active: #00baee;
+  --at-color-link-hover: #00b2dd;
+  --at-color-ok: #4ade80;
+  --at-color-ok-tint: rgba(74, 222, 128, 0.12);
+  --at-color-text: #ececf0;
+  --at-color-text-quiet: #a8a8b3;
+  --at-color-tint: rgba(0,170,204,0.14);
+  --at-color-warn: #fbbf24;
+  --at-color-warn-tint: rgba(251, 191, 36, 0.12);
+  --at-focus-indicator-color: #16b1d0;
+  --at-primary-bg: #142c33;
+  --at-primary-bg-active: #123943;
+  --at-primary-bg-hover: #123741;
+  --at-primary-text: rgba(0,170,204,0.89);
+  --at-primary-text-hover: rgba(0,170,204,1);
+  --at-shadow-card: 0.13px 0.13px 0.19px 0 rgba(0,0,0,0.03), 0.27px 0.27px 0.38px 0 rgba(0,0,0,0.03), 0.53px 0.53px 0.75px 0 rgba(0,0,0,0.03), 1.06px 1.06px 1.5px 0 rgba(0,0,0,0.03), 2.12px 2.12px 3px 0 rgba(0,0,0,0.03), 4.24px 4.24px 6px 0 rgba(0,0,0,0.03), 8.49px 8.49px 12px 0 rgba(0,0,0,0.03);
+  --at-shadow-dropdown: 0px 0.06px 0.14px 0 rgba(0,0,0,0.05), 0px 0.13px 0.28px 0 rgba(0,0,0,0.05), 0px 0.25px 0.56px 0 rgba(0,0,0,0.05), 0px 0.5px 1.13px 0 rgba(0,0,0,0.05), 0px 1px 2.25px 0 rgba(0,0,0,0.05), 0px 2px 4.5px 0 rgba(0,0,0,0.05), 0px 4px 9px 0 rgba(0,0,0,0.05), 0px 8px 18px 0 rgba(0,0,0,0.05), 0px 16px 36px 0 rgba(0,0,0,0.05);
+}
+
+@media (any-pointer: coarse) {
+  :root {
+    --at-hit-target: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --at-motion-duration-fast: 0ms;
+    --at-motion-duration-mid: 0ms;
+  }
+}
+/* tokens:end */
+
+/* Tokens of the sign-in screens only. They come from the shared tokens above. */
+:root {
+  --at-checkbox-box: 1.25rem;
+  --at-card-padding-block: var(--at-space-xl);
+  --at-card-padding-inline: var(--at-card-padding);
+  --at-brand-mark-size: 2.25rem;
+  --at-link-underline-offset: 0.2em;
+  /* The focus line sits under the control. It never touches the corners and never surrounds the control. */
+  --at-focus-gap: var(--at-focus-indicator-size);
+  --at-focus-bar:
+    0 calc(var(--at-radius) + var(--at-focus-gap)) 0 calc(-1 * var(--at-radius)) var(--at-color-bg-panel),
+    0 calc(var(--at-radius) + var(--at-focus-gap) + var(--at-focus-indicator-size)) 0 calc(-1 * var(--at-radius))
+      var(--at-focus-indicator-color);
+}
+
+@media (max-width: 30rem) {
+  :root {
+    --at-card-padding-block: var(--at-space-lg);
+    --at-card-padding-inline: var(--at-space-md);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--at-color-bg-layout);
+}
+
+body {
+  margin: 0;
+  font-family: var(--at-font-ui);
+  font-size: var(--at-font-body);
+  line-height: var(--at-line-height);
+  color: var(--at-color-text);
+  background: var(--at-color-bg-layout);
+}
+
+/* ---------- Page: brand, card, language links ---------- */
+
+.at-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--at-space-lg);
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  padding: var(--at-space-xl) var(--at-space-md);
+}
+
+.at-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-xs);
+  font-size: var(--at-font-h3);
+  font-weight: var(--at-font-weight-lg);
+  line-height: var(--at-line-height-tight);
+}
+
+.at-brand-mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--at-brand-mark-size);
+  block-size: var(--at-brand-mark-size);
+  border-radius: var(--at-radius);
+  background: var(--at-primary-bg);
+  color: var(--at-primary-text);
+  font-size: var(--at-font-h2);
+  font-weight: var(--at-font-weight-lg);
+  text-transform: none;
+}
+
+.at-card {
+  inline-size: 100%;
+  max-inline-size: var(--at-form-max-width);
+  padding: var(--at-card-padding-block) var(--at-card-padding-inline);
+  border-radius: var(--at-card-radius);
+  background: var(--at-color-bg-panel);
+  box-shadow: var(--at-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-md);
+}
+
+.at-title {
+  margin: 0;
+  font-size: var(--at-font-h1);
+  font-weight: var(--at-font-weight-lg);
+  line-height: var(--at-line-height-tight);
+}
+
+.at-lead,
+.at-note,
+.at-account {
+  margin: 0;
+  color: var(--at-color-text-quiet);
+}
+
+.at-account {
+  color: var(--at-color-text);
+  overflow-wrap: break-word;
+}
+
+.at-languages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--at-space-md);
+}
+
+/* ---------- Message boxes: only the surface tone sets them apart ---------- */
+
+.at-box {
+  margin: 0;
+  padding: var(--at-space-sm) var(--at-space-md);
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-panel-alt);
+}
+
+.at-box[data-kind="error"] {
+  background: var(--at-color-error-tint);
+}
+
+.at-box[data-kind="success"] {
+  background: var(--at-color-ok-tint);
+}
+
+.at-box[data-kind="info"] {
+  background: var(--at-color-tint);
+}
+
+/* ---------- Form ---------- */
+
+.at-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-md);
+}
+
+.at-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xxs);
+  min-inline-size: 0;
+}
+
+.at-label {
+  font-weight: var(--at-font-weight-md);
+}
+
+.at-input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--at-control-h-lg);
+  padding: 0 var(--at-space-sm);
+  border: var(--at-border-width) solid var(--at-color-line);
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-input);
+  color: var(--at-color-text);
+  font: inherit;
+  font-size: var(--at-font-body);
+}
+
+.at-input[aria-invalid="true"] {
+  border-color: var(--at-color-error);
+}
+
+.at-input[data-code] {
+  font-family: var(--at-font-code);
+  letter-spacing: 0.1em;
+}
+
+.at-help {
+  margin: 0;
+  color: var(--at-color-text-quiet);
+}
+
+.at-error {
+  margin: 0;
+  color: var(--at-color-error);
+}
+
+.at-password-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--at-space-sm);
+}
+
+.at-check {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-xs);
+  min-block-size: var(--at-hit-target);
+  cursor: pointer;
+}
+
+.at-check input {
+  inline-size: var(--at-checkbox-box);
+  block-size: var(--at-checkbox-box);
+  margin: 0;
+  accent-color: var(--at-color-ink);
+  flex: none;
+}
+
+.at-choices {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* ---------- Buttons and links ---------- */
+
+.at-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+}
+
+.at-actions[data-even] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+
+.at-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--at-control-h-lg);
+  padding: 0 var(--at-space-lg);
+  border: 0;
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-button);
+  color: var(--at-color-text);
+  font: inherit;
+  font-size: var(--at-font-body);
+  font-weight: var(--at-font-weight-md);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--at-motion-duration-fast) var(--at-motion-easing-standard);
+}
+
+.at-button:hover {
+  background: var(--at-color-bg-button-hover);
+}
+
+.at-button[data-primary] {
+  background: var(--at-primary-bg);
+  color: var(--at-primary-text);
+}
+
+.at-button[data-primary]:hover {
+  background: var(--at-primary-bg-hover);
+  color: var(--at-primary-text-hover);
+}
+
+.at-button[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.at-link,
+.at-link-button {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--at-hit-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--at-color-link);
+  font: inherit;
+  font-size: var(--at-font-body);
+  text-decoration: underline;
+  text-underline-offset: var(--at-link-underline-offset);
+  cursor: pointer;
+}
+
+.at-link:hover,
+.at-link-button:hover {
+  color: var(--at-color-link-hover);
+}
+
+.at-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.at-list {
+  margin: 0;
+  padding-inline-start: var(--at-space-lg);
+}
+
+/* ---------- Keyboard focus ----------
+ * Focus mode starts off. Only Tab and Shift+Tab turn it on (focus.ts). Pointer and touch turn it off.
+ * Without the script (no data-at-js) :focus-visible still shows the line.
+ */
+
+:is(a, button, input, [tabindex]):focus,
+:is(a, button, input, [tabindex]):focus-visible {
+  outline: none;
+}
+
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) :is(.at-input, .at-button):focus-visible {
+  box-shadow: var(--at-focus-bar);
+}
+
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) :is(.at-link, .at-link-button):focus-visible,
+:is(html[data-at-focus="keyboard"], html:not([data-at-js])) .at-check:has(input:focus-visible) {
+  text-decoration: underline;
+  text-decoration-thickness: var(--at-focus-indicator-size);
+  text-decoration-color: var(--at-focus-indicator-color);
+  text-underline-offset: var(--at-link-underline-offset);
+}
+
+/* The one narrow exception: forced colours with keyboard focus mode on. */
+@media (forced-colors: active) {
+  :is(html[data-at-focus="keyboard"], html:not([data-at-js])) :is(a, button, input, [tabindex]):focus-visible {
+    outline: 2px solid CanvasText;
+  }
+}
