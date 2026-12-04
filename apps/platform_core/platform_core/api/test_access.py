@@ -267,6 +267,40 @@ class TestRecordLinks(AccessRuleTestCase):
 		)
 		self.assertEqual(self.rest_get(reader, name).status_code, 403)
 
+	def test_request_record_access_counts_a_new_record_with_the_same_name(self):
+		"""A repeated request for one record is one row. A later record with the same name is new."""
+		frappe.set_user("Administrator")
+		name = self.insert_record(EMPLOYEE_2)
+		frappe.db.commit()  # nosemgrep: frappe-request-commit
+		self.addCleanup(self.remove_record, name)
+		self.addCleanup(self.clean_requests, name)
+		reader = self.login(EMPLOYEE_1)
+		filters = {"target_type": DOCTYPE, "target_name": name, "owner": EMPLOYEE_1}
+
+		for _attempt in range(2):
+			asked = self.rpc(reader, "request_record_access", doctype=DOCTYPE, name=name)
+			self.assertEqual(asked.status_code, 202)
+		self.assertEqual(frappe.db.count(REQUEST, filters), 1)
+
+		frappe.set_user("Administrator")
+		replacement = frappe.copy_doc(frappe.get_doc(DOCTYPE, name))
+		frappe.delete_doc(DOCTYPE, name, force=True)
+		replacement.insert(set_name=name)
+		frappe.db.commit()  # nosemgrep: frappe-request-commit
+
+		asked = self.rpc(reader, "request_record_access", doctype=DOCTYPE, name=name)
+		self.assertEqual(asked.status_code, 202)
+		self.assertEqual(asked.json, {"message": {"status": "received"}})
+		self.assertEqual(frappe.db.count(REQUEST, filters), 2)
+		requests = frappe.get_all(REQUEST, filters=filters, pluck="name")
+		for request_id in requests:
+			self.assertEqual(
+				frappe.db.count(
+					"Activity Log", {"reference_name": request_id, "subject": "Record access requested"}
+				),
+				1,
+			)
+
 	def test_guest_preview_depends_on_route_shape_only(self):
 		visitor = self.anonymous()
 		name = self.records[EMPLOYEE_2]
