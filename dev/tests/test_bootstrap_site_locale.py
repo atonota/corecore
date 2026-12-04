@@ -128,7 +128,8 @@ class NewTenantSiteLocaleTests(unittest.TestCase):
         # The full platform_core run creates more than 60 users in one minute (AJA-7149).
         self.run_in_sites()
         config = self.bench / "sites/test-locale.localhost/site_config.json"
-        self.assertEqual(json.loads(config.read_text())["throttle_user_limit"], self.bootstrap.TEST_USER_LIMIT)
+        limit = json.loads(config.read_text())["throttle_user_limit"]
+        self.assertEqual(limit, self.bootstrap.TEST_USER_LIMIT)
         self.run_in_sites(site="dev.localhost")
         config = self.bench / "sites/dev.localhost/site_config.json"
         self.assertNotIn("throttle_user_limit", json.loads(config.read_text()))

@@ -58,7 +58,8 @@ class TenantImageContractsTest(unittest.TestCase):
         clients = next(
             ast.literal_eval(node.value)
             for node in tree.body
-            if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "PINNED_IDENTITY_CLIENTS"
+            if isinstance(node, ast.Assign)
+            and getattr(node.targets[0], "id", "") == "PINNED_IDENTITY_CLIENTS"
         )
         image = copied_files()
         for _name, relative in clients:
