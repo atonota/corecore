@@ -233,5 +233,38 @@ class ContactChannel(unittest.TestCase):
         self.assertEqual(telegram_links("proje Telegram grubu"), [])
 
 
+class PromotionApprovers(unittest.TestCase):
+    # rc and prod share one server (HZ-42). The approver group comes from release.py,
+    # so the Jenkinsfile cannot drift from the environment files.
+    def test_promote_asks_release_py_for_the_approvers(self):
+        text = (JENKINS / "promote.Jenkinsfile").read_text()
+        self.assertIn("deploy/release.py approvers ${params.ENVIRONMENT}", text)
+        self.assertNotIn("params.ENVIRONMENT == 'prod' ? 'atonota-release-managers'", text)
+
+    def test_every_approval_uses_the_computed_group(self):
+        text = (JENKINS / "promote.Jenkinsfile").read_text()
+        submitters = re.findall(r"submitter (.+)", text)
+        self.assertEqual(len(re.findall(r"\binput \{", text)), len(submitters))
+        self.assertTrue(submitters)
+        self.assertEqual(set(submitters), {'"${env.APPROVERS}"'})
+
+    def test_the_group_is_set_in_the_first_stage_before_any_approval(self):
+        text = (JENKINS / "promote.Jenkinsfile").read_text()
+        first = text.index("stage('Check request')")
+        second = text.index("stage(", first + 1)
+        assigned = text.index("env.APPROVERS =")
+        self.assertLess(first, assigned)
+        self.assertLess(assigned, second)
+        self.assertLess(assigned, text.index("input {"))
+        self.assertNotIn("when", text[first:second])
+
+    def test_each_environment_uses_its_own_key(self):
+        text = (JENKINS / "promote.Jenkinsfile").read_text()
+        keys = set(re.findall(r'atonota-deploy-ssh-\$\{([^}]+)\}', text))
+        self.assertTrue(keys)
+        self.assertLessEqual(keys, {"params.ENVIRONMENT", "source"})
+
+
 if __name__ == "__main__":
     unittest.main()
+
