@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Daily Keycloak database backup. The local and remote artifacts are both encrypted.
+set -euo pipefail
+umask 077
+here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=common.sh
+. "$here/common.sh"
+
+env="${1:?usage: identity-backup <env>}"
+check_env_name "$env"
+base="$ATONOTA_ROOT/$env"
+current="$(cd -- "$base/backend-current" && pwd -P)"
+load_host_env "$current/host.env"
+load_host_env "$ATONOTA_ETC/$env/offsite.env"
+: "${ATONOTA_OFFSITE_REMOTE:?offsite storage is required}"
+: "${ATONOTA_IDENTITY_BACKUP_RECIPIENT:?GPG recipient fingerprint is required}"
+[[ "$ATONOTA_OFFSITE_REMOTE" =~ ^[a-zA-Z0-9_-]+: ]] || fail "offsite destination must be an rclone remote"
+[[ "$ATONOTA_IDENTITY_BACKUP_RECIPIENT" =~ ^[A-Fa-f0-9]{40}$ ]] || fail "invalid GPG fingerprint"
+
+out="$base/backups/identity"
+install -d -m 0700 "$out"
+pending="$(mktemp -d "$out/backup-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX")"
+trap 'rm -f -- "$pending/keycloak.dump.gpg"; rmdir -- "$pending"' EXIT
+stack "$current" exec -T keycloak-db pg_dump --username keycloak --format custom keycloak |
+    gpg --batch --trust-model always --recipient "$ATONOTA_IDENTITY_BACKUP_RECIPIENT" \
+        --output "$pending/keycloak.dump.gpg" --encrypt
+remote="${ATONOTA_OFFSITE_REMOTE%/}/$env/identity/${pending##*/}"
+rclone copy --immutable "$pending" "$remote"
+rclone check --download "$pending" "$remote"
+trap - EXIT
+printf '%s\n' "$pending"

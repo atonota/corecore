@@ -258,7 +258,7 @@ if [[ "$resume" == 0 ]]; then
     cp "$incoming"/{site.caddy.template,site.tenantless.caddy.template} "$folder/"
     cp "$incoming/$env.env" "$folder/host.env"
     install -d -m 0750 "$folder/bin"
-    cp "$here"/{common.sh,apply,backup,restore,status,rollback,settings.py,site-probe.py} "$folder/bin/"
+    cp "$here"/{common.sh,apply,backup,identity-backup,restore,status,rollback,settings.py,site-probe.py} "$folder/bin/"
     install -d -m 0750 "$folder/settings"
     cp "$incoming"/*.production.env.example "$folder/settings/"
 
@@ -317,10 +317,19 @@ PY
         fail "$env needs an offsite backup, but $ATONOTA_ETC/$env/offsite.env is missing"
     fi
 
+    # Older releases have one Keycloak writer. Stop the peer too when the current release has it.
+    identity_writers=(identity-sync keycloak)
+    if [[ -L "$current" ]]; then
+        current_services="$(stack "$current" config --services)"
+        if grep -Fxq keycloak-peer <<<"$current_services"; then
+            identity_writers+=(keycloak-peer)
+        fi
+    fi
+
     if [[ -L "$current" ]] && tenantless "$folder"; then
         # Stop every writer first, then back up: a write after the backup would be lost on restore.
         phase "$folder" stopping
-        stack "$current" stop identity-sync keycloak
+        stack "$current" stop "${identity_writers[@]}"
         say "back up $env before $id"
         phase "$folder" backing-up
         backup_dir="$("$folder/bin/backup" "$env" "$current")"
@@ -330,7 +339,7 @@ PY
         phase "$folder" stopping
         say "maintenance mode on"
         stack "$current" exec -T tenant-web bench --site all set-maintenance-mode on
-        stack "$current" stop tenant-frontend tenant-socket tenant-worker identity-sync keycloak
+        stack "$current" stop tenant-frontend tenant-socket tenant-worker "${identity_writers[@]}"
         stack "$current" stop tenant-scheduler 2>/dev/null || true
         say "back up $env before $id"
         phase "$folder" backing-up

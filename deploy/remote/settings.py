@@ -42,6 +42,8 @@ LISTS = {
     "tenant-db": Target("tenant-db.production.env.example", "env", "{etc}/{env}/tenant-db.env", "always"),
     "tenant-site": Target("tenant-site.production.env.example", "site", "sites/<site>/site_config.json", "always"),
     "keycloak": Target("keycloak.production.env.example", "env", "{etc}/{env}/keycloak.env", "always"),
+    "keycloak-db-replica": Target("keycloak-db-replica.production.env.example", "env",
+                                  "{etc}/{env}/keycloak-db-replica.env", "always"),
     "keycloak-db": Target("keycloak-db.production.env.example", "env", "{etc}/{env}/keycloak-db.env", "always"),
     "identity-sync": Target(
         "identity-sync.production.env.example", "env", "{etc}/{env}/identity-sync.env", "always"),

@@ -312,6 +312,7 @@ NEEDED = (
     "remote/apply",
     "remote/common.sh",
     "remote/backup",
+    "remote/identity-backup",
     "remote/restore",
     "remote/status",
     "remote/rollback",
