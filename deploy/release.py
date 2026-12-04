@@ -300,7 +300,7 @@ DEPLOY_PATTERNS = (
 # Production setting lists (blocker E-4). remote/apply checks the server against them.
 SETTING_LISTS = (
     "tenant", "tenant-db", "tenant-site", "keycloak", "keycloak-db", "identity-sync", "press",
-    "press-site", "offsite", "edge", "site-upstream",
+    "press-site", "offsite", "edge", "site-upstream", "keycloak-db-replica",
 )
 NEEDED = (
     "compose/stack.yaml",
@@ -312,6 +312,7 @@ NEEDED = (
     "remote/apply",
     "remote/common.sh",
     "remote/backup",
+    "remote/identity-backup",
     "remote/restore",
     "remote/status",
     "remote/rollback",
@@ -324,6 +325,8 @@ NEEDED = (
 # release built before them has none, and it must still go to the next environment and serve a
 # rollback. So check_deploy needs them only when an environment file of the release asks for
 # the edge behind the proxy of the server.
+IDENTITY_HA_FILES = ("remote/identity-backup", "settings/keycloak-db-replica.production.env.example")
+
 INNER_EDGE_FILES = (
     "compose/edge.loopback.yaml",
     "compose/Caddyfile.inner",
@@ -383,7 +386,7 @@ def check_deploy(release_folder):
         raise ReleaseError(f"the release has no deploy files ({listing_path}); build it again")
     listing = read_json(listing_path)
     files = listing.get("files", {})
-    missing = [name for name in NEEDED if name not in files]
+    missing = [name for name in NEEDED if name not in files and name not in IDENTITY_HA_FILES]
     if missing:
         raise ReleaseError(f"deploy files are not listed: {', '.join(missing)}")
     for name, digest in files.items():
@@ -404,6 +407,11 @@ def check_deploy(release_folder):
     if missing:
         raise ReleaseError(f"{', '.join(inner)} ask for the edge behind the proxy of the server; "
                            f"deploy files are not listed: {', '.join(missing)}")
+    if any("  keycloak-db-replica:" in (folder / name).read_text(encoding="utf-8")
+           for name in ("compose/stack.yaml", "compose/stack.tenantless.yaml")):
+        missing = [name for name in IDENTITY_HA_FILES if name not in files]
+        if missing:
+            raise ReleaseError(f"identity HA deploy files are not listed: {', '.join(missing)}")
     manifest = read_json(Path(release_folder) / "release.json")
     # A backend release and its deploy files come from one commit. A web release comes from the
     # atonota-web repository; its deploy files come from this repository at build time.

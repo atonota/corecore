@@ -42,6 +42,8 @@ LISTS = {
     "tenant-db": Target("tenant-db.production.env.example", "env", "{etc}/{env}/tenant-db.env", "always"),
     "tenant-site": Target("tenant-site.production.env.example", "site", "sites/<site>/site_config.json", "always"),
     "keycloak": Target("keycloak.production.env.example", "env", "{etc}/{env}/keycloak.env", "always"),
+    "keycloak-db-replica": Target("keycloak-db-replica.production.env.example", "env",
+                                  "{etc}/{env}/keycloak-db-replica.env", "always"),
     "keycloak-db": Target("keycloak-db.production.env.example", "env", "{etc}/{env}/keycloak-db.env", "always"),
     "identity-sync": Target(
         "identity-sync.production.env.example", "env", "{etc}/{env}/identity-sync.env", "always"),
@@ -85,7 +87,7 @@ def parse_list(path):
             optional = fixed = False
             continue
         if line.startswith("#"):
-            optional = optional or "[isteğe bağlı]" in line
+            optional = optional or "[optional]" in line or "[isteğe bağlı]" in line
             fixed = fixed or "[sabit]" in line
             continue
         key, separator, value = line.partition("=")
