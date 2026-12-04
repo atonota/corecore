@@ -237,7 +237,7 @@ Adres biçimi `/api/method/<yol>` olur.
 | `platform_core.api.identity.provision` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da günceller. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `platform_core.api.identity.set_enabled` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da kapatır. |
 | `platform_core.api.identity.change_email` | POST | Servis belirteci, `azp=identity-sync` | E-postayı `rename_doc` ile değiştirir. |
-| `platform_core.api.shell.get_bootstrap` | GET | Oturum | Kullanıcıyı, rolleri, kurulu uygulamaları ve kenar çubuğunu döner. |
+| `platform_core.api.shell.get_bootstrap` | GET | Oturum | Kullanıcıyı, rolleri, kurulu uygulamaları ve kenar çubuğunu döner. Kiracı markasını da `branding` alanında döner. |
 | `platform_core.api.meta.get_doctype` | GET | Oturum | Kullanıcının görebildiği DocType tanımını döner. `ETag` başlığı taşır. |
 | `platform_core.api.mobile.revoke_user_installations` | POST | Servis belirteci, `azp=identity-sync` | Bir kullanıcının bütün telefon kurulumlarını iptal eder ve bildirim bağlarını siler (CK-7). Aynı istek iki kez gelirse aynı sonucu döner. Sahibi platform-core-mobil işidir. |
 | `platform_core.api.identity.anonymize_user` | POST | Servis belirteci, `azp=identity-sync` | Kiracıdaki kullanıcıyı kapatır ve kişiyi gösteren alanları anonim yapar. İş kayıtlarını silmez (Proje kaydı O-27). Frappe 16'nın hazır kişisel veri silme yolu uygunsa o kullanılır. Sahibi platform-core-kimlik işidir. |
@@ -331,6 +331,25 @@ Ayrı arayüz üretimde aynı kökende düz dosya olarak sunulur. Dosyalar kirac
 - `locale` değeri açık diller listesinde yoksa giriş ucu dili yazmaz. Kullanıcının seçtiği dil de değişmez.
 
 Yedek dil, kullanıcının dili bilinmeyince seçilen dildir. Yedek dil MVP'de iki tarafta farklıdır. Arayüzün yedek dili `tr` değeridir. Backend'in son yedeği `en` değeridir. Bu fark bilinçli bir MVP kararıdır. Açılış verisinde `user.language` her zaman doludur. Arayüz bu değeri kullanırsa iki taraf aynı dili gösterir. Varsayılan dil işi iki yedeği birlikte değiştirir.
+
+### Kiracı markası (G-63)
+
+Kiracı markası, kiracının logosu ve birincil rengidir. Kiracı, kendi sitesi olan müşteridir.
+
+- Açılış verisi markayı `branding` alanında döner. Alan her yanıtta bulunur.
+- `branding.logo_url` logonun adresidir. Adres sitenin herkese açık dosyasıdır ve `/files/` ile başlar.
+- `branding.primary_color` birincil renktir. Renk küçük harfli `#rrggbb` biçimindedir. Örnek: `#0a7d5a`.
+- Kiracı markasını tanımlamadıysa iki değer de `null` olur. Yanıt hata vermez. Arayüz ürünün varsayılan logosunu ve rengini kullanır.
+- Marka “PLT Tenant Branding” kaydında durur. Her sitede tek kayıt vardır. Kaydı yalnız “System Manager” rolü değiştirir.
+- Kayıt başka sitenin adresini ve özel dosyayı kabul etmez. Kayıt geçersiz rengi de kabul etmez.
+- Kayıt adreste `%` işaretini kabul etmez. Tarayıcı `%2e%2e` parçasını `..` gibi okur. Böyle bir adres `/files/` klasörünün dışına çıkar.
+- Veritabanında güvensiz bir değer bulunabilir. Bu durumda sunucu o değer yerine `null` döner.
+- Her kiracının sitesi ayrı veritabanı kullanır. Önbellek anahtarı sitenin veritabanı adıyla başlar. Bu yüzden bir kiracı başka kiracının markasını göremez.
+- Açılış ucu kiracı seçen bir alan kabul etmez. Fazla alan gelirse uç isteği reddeder.
+- Yönetici markayı kaydedince sunucu eski açılış yanıtlarını geçersiz sayar. Sunucu bunun için `perm_version` değerini yeniler.
+- Önbellek anahtarı `v3` sürümünü taşır. Sunucu, `branding` alanı olmayan eski `v2` kayıtlarını okumaz.
+- Kısa açılış yanıtında da `branding` alanı kalır.
+- Arayüz rengi kullanmadan önce karşıtlığı denetler. Bu denetim arayüzün işidir (G-67).
 
 ### Yerel ayar ve pazar
 
