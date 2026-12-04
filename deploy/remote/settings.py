@@ -87,7 +87,7 @@ def parse_list(path):
             optional = fixed = False
             continue
         if line.startswith("#"):
-            optional = optional or "[isteğe bağlı]" in line
+            optional = optional or "[optional]" in line or "[isteğe bağlı]" in line
             fixed = fixed or "[sabit]" in line
             continue
         key, separator, value = line.partition("=")
