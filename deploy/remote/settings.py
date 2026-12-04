@@ -15,9 +15,11 @@ Usage:
   settings.py site-upstream <env> --etc <folder> [--sites "<site> ..."]   prints the Press host name
   settings.py check-sites <lists folder> <probe json> --env <env> [--first-install 0|1] <site>...
   settings.py site-fixed <lists folder> --env <env>   prints the fixed site values as JSON for site-probe.py
+  settings.py edge-trust loopback|subnet <address>...   prints the address a proxy may trust
 """
 
 import argparse
+import ipaddress
 import json
 import re
 import stat
@@ -32,20 +34,23 @@ Entry = namedtuple("Entry", "key value optional fixed")
 # merged with common_site_config.json. when: "always", "tenantless" (the environment file says
 # ATONOTA_TENANTLESS=1), "press" (Press is on: the release has a Press image
 # and ATONOTA_PRESS_ENABLED=1, see press_on in common.sh),
-# "offsite" (environment rule ATONOTA_REQUIRE_OFFSITE_BACKUP=1; a present file is checked anyway) or
+# "offsite" (environment rule ATONOTA_REQUIRE_OFFSITE_BACKUP=1; a present file is checked anyway),
+# "public-edge" (the edge holds ports 80 and 443 and gets the certificates; ATONOTA_EDGE_MODE=public) or
 # "press-image" (checked once a Press site is open in an environment, blocker E-2; not checked today).
 LISTS = {
     "tenant": Target("tenant.production.env.example", "env", "{etc}/{env}/tenant.env", "always"),
     "tenant-db": Target("tenant-db.production.env.example", "env", "{etc}/{env}/tenant-db.env", "always"),
     "tenant-site": Target("tenant-site.production.env.example", "site", "sites/<site>/site_config.json", "always"),
     "keycloak": Target("keycloak.production.env.example", "env", "{etc}/{env}/keycloak.env", "always"),
+    "keycloak-db-replica": Target("keycloak-db-replica.production.env.example", "env",
+                                  "{etc}/{env}/keycloak-db-replica.env", "always"),
     "keycloak-db": Target("keycloak-db.production.env.example", "env", "{etc}/{env}/keycloak-db.env", "always"),
     "identity-sync": Target(
         "identity-sync.production.env.example", "env", "{etc}/{env}/identity-sync.env", "always"),
     "press": Target("press.production.env.example", "env", "{etc}/{env}/press.env", "press"),
     "press-site": Target("press-site.production.env.example", "site", "sites/<site>/site_config.json", "press-image"),
     "offsite": Target("offsite.production.env.example", "env", "{etc}/{env}/offsite.env", "offsite"),
-    "edge": Target("edge.production.env.example", "env", "{etc}/edge.env", "always"),
+    "edge": Target("edge.production.env.example", "env", "{etc}/edge.env", "public-edge"),
     "site-upstream": Target(
         "site-upstream.production.env.example", "env", "{etc}/{env}/site-upstream.env", "tenantless"),
 }
@@ -53,6 +58,11 @@ LISTS = {
 TENANT_ONLY = ("tenant", "tenant-db")
 # A DNS host name with at least two labels, in lower case. The value goes into the Caddy file.
 HOST_NAME = re.compile(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,63}")
+# The mail sender of the sign-in product (AJA-7096): one address. release.py has the same rule.
+MAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+                          r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+")
+# The tenant of the one site of every environment before the last (plan AJA-6767, H-9).
+DEMO_TENANT = "demo"
 # Lists the deployment does not check yet, with the reason in docs/dagitim/ortamlar.md.
 NOT_CHECKED = ("press-site",)
 ENVIRONMENTS = ("alpha", "beta", "rc", "prod")
@@ -82,7 +92,7 @@ def parse_list(path):
             optional = fixed = False
             continue
         if line.startswith("#"):
-            optional = optional or "[isteğe bağlı]" in line
+            optional = optional or "[optional]" in line or "[isteğe bağlı]" in line
             fixed = fixed or "[sabit]" in line
             continue
         key, separator, value = line.partition("=")
@@ -159,6 +169,49 @@ def site_upstream(etc, env, sites=()):
     return str(host)
 
 
+def edge_trust(mode, words):
+    """The one source whose forwarded address is believed, for an edge behind the proxy of the server.
+
+    The words come from the environment file and from "docker network inspect" on the server
+    (remote/apply). The answer must stay narrow, so every form but the expected one is refused:
+      loopback  the proxy of the server reaches the published port from the server itself. The edge
+                sees the gateway address of its network. Exactly one single address passes.
+      subnet    for the identity service: the subnet of the edge network of the environment, whose
+                only other member is the edge. The edge has no fixed address there. A wide subnet
+                does not pass: at most 65536 addresses (IPv4 /16) or one IPv6 /64.
+    """
+    def single(word):
+        try:
+            address = ipaddress.ip_address(word)
+        except ValueError:
+            address = None
+        if address is None or address.is_unspecified or address.is_loopback or address.is_multicast:
+            raise SettingsError(f"{word!r} is not a single address a proxy can have")
+        return address
+
+    def small(word):
+        try:
+            network = ipaddress.ip_network(word, strict=True)
+        except ValueError:
+            network = None
+        if network is None or "/" not in word or network.prefixlen < (16 if network.version == 4 else 64):
+            raise SettingsError(f"{word!r} is not a small subnet")
+        return network
+
+    words = " ".join(words).split()
+    if mode == "loopback":
+        gateways = sorted({str(single(word)) for word in words})
+        if len(gateways) != 1:
+            raise SettingsError(f"the edge needs exactly one gateway address to trust, found {len(gateways)}")
+        return gateways[0]
+    if mode == "subnet":
+        subnets = list(dict.fromkeys(str(small(word)) for word in words))
+        if not subnets:
+            raise SettingsError("the edge network has no subnet")
+        return ",".join(subnets)
+    raise SettingsError(f"the edge mode {mode} trusts no address")
+
+
 def sync_target_problem(present, allowed):
     """identity-sync reaches a tenantless site over the internet: HTTPS and a known name only.
 
@@ -174,11 +227,18 @@ def sync_target_problem(present, allowed):
     return None
 
 
-def check_files(env, lists, etc, press=False, offsite_required=False, tenantless=False, sites=()):
+def check_files(env, lists, etc, press=False, offsite_required=False, tenantless=False, sites=(),
+                edge_mode="public"):
     known_environment(env)
     problems = []
+    # Only the last environment serves customers. The others have one site, the demo tenant.
+    if env != ENVIRONMENTS[-1] and (len(sites) > 1 or any(not site.startswith(f"{DEMO_TENANT}.") for site in sites)):
+        problems.append(f"{env} has one site, the {DEMO_TENANT} tenant; found {len(sites)} site names")
     for name, target in LISTS.items():
         if target.kind != "env":
+            continue
+        # The edge behind the proxy of the server gets no certificate and reads no mail address.
+        if target.when == "public-edge" and edge_mode != "public":
             continue
         if (target.when == "tenantless" and not tenantless) or (name in TENANT_ONLY and tenantless):
             continue
@@ -200,6 +260,9 @@ def check_files(env, lists, etc, press=False, offsite_required=False, tenantless
             continue
         for problem in compare(parse_list(Path(lists) / target.list_file), present):
             problems.append(f"{path}: {problem}")
+        sender = present.get("ATONOTA_SMTP_FROM", "")
+        if name == "keycloak" and sender and not is_placeholder(sender) and not MAIL_ADDRESS.fullmatch(sender):
+            problems.append(f"{path}: ATONOTA_SMTP_FROM (must be one mail address)")
         if name == "keycloak" and "IDENTITY_BRAND_NAME" in present and not any(
                 entry.key == "IDENTITY_BRAND_NAME"
                 for entry in parse_list(Path(lists) / target.list_file)):
@@ -232,6 +295,11 @@ def site_fixed_values(lists, env):
     return {**fixed, **ENV_SITE_FIXED.get(env, {})}
 
 
+# G-119: no Frappe site grants cross-origin access or turns CSRF off. allow_cors would reflect an
+# origin with credentials; ignore_csrf would accept writes without the session token.
+SITE_FORBIDDEN = ("allow_cors", "ignore_csrf")
+
+
 def check_sites(lists, probe, sites, env, first_install=False):
     """probe: {site: {"set": [non-empty keys], "differs": [fixed keys with another value]}}."""
     entries = parse_list(Path(lists) / LISTS["tenant-site"].list_file)
@@ -255,6 +323,9 @@ def check_sites(lists, probe, sites, env, first_install=False):
             problems.append(f"site {site}, site_config.json: {key} is missing (must be {required[key]} in {env})")
         for key in sorted(set(report["differs"]) & fixed.keys()):
             problems.append(f"site {site}, site_config.json: {key} (must be {fixed[key]})")
+        for key in SITE_FORBIDDEN:
+            if key in present:
+                problems.append(f"site {site}, site_config.json: {key} is not allowed (G-119)")
     return problems
 
 
@@ -269,6 +340,7 @@ def main(argv=None):
     files.add_argument("--offsite", choices=("0", "1"), required=True)
     files.add_argument("--tenantless", choices=("0", "1"), default="0")
     files.add_argument("--sites", default="", help="tenant site names, separated by spaces")
+    files.add_argument("--edge-mode", choices=("public", "loopback"), default="public")
     upstream = commands.add_parser("site-upstream", help="print the Press host name of a tenantless site")
     upstream.add_argument("env", choices=ENVIRONMENTS)
     upstream.add_argument("--etc", default="/etc/atonota")
@@ -282,6 +354,9 @@ def main(argv=None):
     fixed = commands.add_parser("site-fixed", help="print the fixed site values for site-probe.py")
     fixed.add_argument("lists")
     fixed.add_argument("--env", choices=ENVIRONMENTS, required=True)
+    trust = commands.add_parser("edge-trust", help="print the addresses the edge may trust")
+    trust.add_argument("mode", choices=("loopback", "subnet"))
+    trust.add_argument("words", nargs="*")
     host = commands.add_parser("host-env", help="read generated host values without shell evaluation")
     host.add_argument("path")
     arguments = parser.parse_args(argv)
@@ -300,13 +375,17 @@ def main(argv=None):
         if arguments.command == "site-upstream":
             print(site_upstream(arguments.etc, arguments.env, arguments.sites.split()))
             return 0
+        if arguments.command == "edge-trust":
+            print(edge_trust(arguments.mode, arguments.words))
+            return 0
         if arguments.command == "site-fixed":
             print(json.dumps(site_fixed_values(arguments.lists, arguments.env), sort_keys=True))
             return 0
         if arguments.command == "check-files":
             problems = check_files(arguments.env, arguments.lists, arguments.etc,
                                    press=arguments.press == "1", offsite_required=arguments.offsite == "1",
-                                   tenantless=arguments.tenantless == "1", sites=arguments.sites.split())
+                                   tenantless=arguments.tenantless == "1", sites=arguments.sites.split(),
+                                   edge_mode=arguments.edge_mode)
         else:
             probe = json.loads(Path(arguments.probe).read_text(encoding="utf-8"))
             if not isinstance(probe, dict):
