@@ -43,7 +43,7 @@ Dönüş adresi her ortamda değişir. Adres şu biçimdedir:
 https://pass.<kimlik tabanı>/realms/platform/broker/<platform>/endpoint
 ```
 
-Prod ortamında kimlik tabanı `idpass.dev` olur. Alpha ortamında `alpha.idpass.dev` olur. Bütün adresleri şu komut yazar:
+Kimlik tabanı `IDENTITY_DOMAIN` ayarından gelir. Prod ortamında kimlik tabanı `idpass.dev` olur. Alpha ortamında `alpha.idpass.dev` olur. Bütün adresleri şu komut yazar:
 
 ```bash
 backend/identity/atonota_login/bin/atonota-login redirects --env all
@@ -103,7 +103,7 @@ Her ortam için platform panelinde ayrı istemci açın. Böylece alpha'nın sı
 
 ## Alan adı işi
 
-Giriş adresinin DNS kaydını DevOps sorumlusu hazırlar. Alan adı sorumlusu kaydı `atonota.net` bölgesine yazar. Kayıtların listesi `docs/dagitim/ortamlar.md` dosyasındadır.
+Giriş adresinin DNS kaydını DevOps sorumlusu hazırlar. Alan adı sorumlusu kaydı `IDENTITY_DOMAIN` ayarının belirlediği DNS bölgesine yazar. Prod ortamında `login.idpass.dev` kaydını `idpass.dev` bölgesine yazar. Kayıtların listesi `docs/dagitim/ortamlar.md` dosyasındadır.
 
 ## Kabul
 

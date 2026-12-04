@@ -26,6 +26,8 @@ import release  # noqa: E402
 DOMAIN = release.load_brand()["BRAND_DOMAIN"]
 IDENTITY_DOMAIN = release.load_brand()["IDENTITY_DOMAIN"]
 SITE = f"demo.app.alpha.{DOMAIN}"
+# G-97: a failed job keeps the personal data in its arguments this many seconds at most.
+RQ_JOB_FAILURE_TTL_LIMIT = 60 * 60
 import test_settings  # noqa: E402
 
 FAKE_DOCKER = r"""#!/usr/bin/env bash
@@ -40,6 +42,9 @@ case "$*" in
 *" ps --all --format"*) printf '%b' "${FAKE_PS:-tenant-web running healthy\nkeycloak running healthy\nidentity-sync running \n}" ;;
 *"tar -C"*"-cf -"*) tar -cf - -T /dev/null ;;
 *"site-settings-probe"*) printf '%s\n' "$FAKE_SITE_KEYS" ;;
+# Addresses of a Docker network, for the edge behind the proxy of the server (AJA-6832).
+*"network inspect --format"*".Gateway"*) printf '%s\n' "${FAKE_GATEWAY-172.30.0.1}" ;;
+*"network inspect --format"*".Subnet"*) printf '%s\n' "${FAKE_SUBNET-172.31.0.0/24}" ;;
 *"pg_dump"*) printf 'dump\n' ;;
 *"cat /tmp/backup.sqlite3"*) printf 'sqlite\n' ;;
 esac
@@ -54,6 +59,12 @@ def gnu_tools():
 
 def commit(number):
     return f"{number:040x}"
+
+
+def public_edge(text):
+    """An environment file with the edge settings of every environment but alpha (AJA-6832)."""
+    text = re.sub(r"(?m)^ATONOTA_EDGE_MODE=.*$", "ATONOTA_EDGE_MODE=public", text)
+    return re.sub(r"(?m)^ATONOTA_EDGE_PORT=.*$", "ATONOTA_EDGE_PORT=", text)
 
 
 @unittest.skipUnless(gnu_tools(), "needs GNU coreutils (Linux)")
@@ -128,6 +139,9 @@ class RemoteScripts(unittest.TestCase):
         mode_file = folder / f"{env}.env"
         mode_file.write_text(re.sub(r"(?m)^ATONOTA_TENANTLESS=.*$", f"ATONOTA_TENANTLESS={tenantless}",
                                     mode_file.read_text()))
+        # They also cover the public edge. alpha runs its edge behind the proxy of the server
+        # (test_edge_behind_host_proxy.py), so the release file of a test names the public mode.
+        mode_file.write_text(public_edge(mode_file.read_text()))
         if press_enabled is not None:
             # The environment file comes with the release; a test may turn its Press switch.
             env_file = folder / f"{env}.env"
@@ -543,6 +557,20 @@ class RemoteScripts(unittest.TestCase):
         rolled = self.run_remote("prod", "rollback", "backend", "--failed", self.release_id(2))
         self.assertEqual(rolled.returncode, 0, rolled.stderr)
         self.assertEqual(self.calls(), [], "prod keeps running; no restart (finding K6)")
+
+    def test_failed_jobs_keep_their_arguments_one_hour_at_most(self):
+        # G-97: a personal data download job carries every record of the person as its argument.
+        # Frappe v16.55.0 keeps a failed job with its arguments in the queue Redis for
+        # rq_job_failure_ttl seconds, 7 days by default. The queue Redis writes to disk (AOF).
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        setting = self.index("rq_job_failure_ttl")
+        found = re.search(r"bench set-config -gp -- rq_job_failure_ttl (\d+)$", self.calls()[setting])
+        self.assertIsNotNone(found, self.calls()[setting])
+        self.assertGreater(int(found.group(1)), 0)
+        self.assertLessEqual(int(found.group(1)), RQ_JOB_FAILURE_TTL_LIMIT)
+        # The workers start after the setting, so every job they take sees it.
+        self.assertLess(setting, self.index("--remove-orphans"))
 
     def test_offsite_backup_loads_settings_before_writing_the_site_brand(self):
         test_settings.write_env(self.etc / "prod/offsite.env", test_settings.filled("offsite"))

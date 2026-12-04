@@ -4936,5 +4936,41 @@
     "reason": "Test finds docker and git by name, as the other deploy tests do.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the pinned edge image it checks.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "ready = subprocess.run([*docker, \"image\", \"inspect\", image], capture_output=True, timeout=60).returncode == 0",
+    "statementSha256": "67e5ca6874bee40bed60458b616cd7a420db736ba14ca1980215ff24d5864c09",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "ready = ready or subprocess.run([*docker, \"pull\", image], capture_output=True, timeout=300).returncode == 0",
+    "statementSha256": "ed852377c1bffd377dab41f9ba6436342f5607d2505a2e8571e821e8c45d70b6",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "run = subprocess.run(",
+    "statementSha256": "665d1a3a66f0b5ea4a4d9c7525d7e9c35bd888a57f063e6e60f1bf0da5ad18c0",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
   }
 ]

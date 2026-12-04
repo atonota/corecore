@@ -17,9 +17,14 @@ from pathlib import Path
 DEPLOY = Path(__file__).resolve().parent
 # The command runs with -I. Import only this checkout's helper, never the working directory.
 sys.path.insert(0, str(DEPLOY))
-from brand import BRAND_FILE, LABEL, load_brand  # noqa: E402
+from brand import BRAND_FILE, LABEL, check_domain, load_brand  # noqa: E402
 
 ORDER = ("alpha", "beta", "rc", "prod")
+# The first environment is filled from main only. The last one serves the customers: its names
+# carry no environment label and it alone may hold more than one tenant site (plan AJA-6767, H-9).
+FIRST, LAST = ORDER[0], ORDER[-1]
+# The tenant of the one site of every environment before the last (plan AJA-6767, section 4).
+DEMO_TENANT = "demo"
 REQUIRED = {
     "backend": ("tenant", "keycloak", "identity-sync", "press"),
     "web": ("panel",),
@@ -43,10 +48,29 @@ ENV_KEYS = {
 #   ATONOTA_TENANTLESS=1            the Frappe site runs on Press. The server runs only keycloak,
 #                                   keycloak-db, identity-sync and the edge (stack.tenantless.yaml).
 #   ATONOTA_REGISTRATION_ALLOWED    "false" closes self registration in the sign-in product.
+#   ATONOTA_EDGE_MODE               how the edge proxy is reached (AJA-6832):
+#                                   "public"    it holds ports 80 and 443 and gets the certificates
+#                                   "loopback"  another proxy of the server holds those ports; the
+#                                               edge listens on ATONOTA_EDGE_PORT of 127.0.0.1
+#   ATONOTA_EDGE_PORT               inner port of the edge in the mode "loopback"
 OPTIONAL_ENV_KEYS = {
     "ATONOTA_TENANTLESS": "0",
     "ATONOTA_REGISTRATION_ALLOWED": "true",
+    "ATONOTA_EDGE_MODE": "public",
+    "ATONOTA_EDGE_PORT": "",
 }
+# One settings example per environment (AJA-7096, plan AJA-6767 section 21). It shows where each value
+# comes from: the environment name from environments/<env>.env, both domains from brand.env and
+# the mail sender from the keycloak.env file of the environment on the server.
+EXAMPLE_KEYS = ("ATONOTA_ENV", "BRAND_DOMAIN", "IDENTITY_DOMAIN", "ATONOTA_SMTP_FROM")
+# One mail address: a plain local part, "@" and a DNS name. remote/settings.py has the same rule.
+MAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?=.{1,253}$)" + LABEL.pattern + r"(?:\." + LABEL.pattern + r")+")
+# The file for the proxy of the server. It is not part of a release (host_proxy_text).
+HOST_PROXY_TEMPLATE = DEPLOY / "host" / "edge-proxy.caddy.template"
+EDGE_MODES = ("public", "loopback")
+EDGE_PORT = re.compile(r"[1-9][0-9]{3,4}")
+# compose/Caddyfile.inner keeps the admin address of the edge on this port.
+EDGE_ADMIN_PORT = 2019
 # A tenantless backend release must carry these images. It may carry no other one that runs.
 TENANTLESS_COMPONENTS = ("keycloak", "identity-sync")
 SECRET_KEY = re.compile(r"(?:^|_)(?:SECRET|PASSWORD|TOKEN|KEY)(?:_|$)")
@@ -92,29 +116,139 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
             raise ReleaseError(f"{name}.env: ATONOTA_TENANTLESS=1 has no Press; ATONOTA_PRESS_ENABLED must be 0")
         if settings["ATONOTA_TENANTLESS"] == "1" and settings["ATONOTA_REQUIRE_ALL_COMPONENTS"] == "1":
             raise ReleaseError(f"{name}.env: ATONOTA_TENANTLESS=1 is refused where every component is required")
+        check_edge_settings(name, settings)
         if settings["ATONOTA_PRESS_ENABLED"] not in ("0", "1"):
             raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED must be 0 or 1")
         if settings["ATONOTA_PRESS_ENABLED"] == "1" and name not in PRESS_ENVIRONMENTS:
             raise ReleaseError(f"{name}.env: ATONOTA_PRESS_ENABLED=1 is refused; Press is not backed up there yet (E-2)")
         label = settings["ATONOTA_HOST_LABEL"]
-        if label != ("" if name == "prod" else name) or (label and not LABEL.fullmatch(label)):
+        if label != ("" if name == LAST else name) or (label and not LABEL.fullmatch(label)):
             raise ReleaseError(f"{name}.env: ATONOTA_HOST_LABEL must match the environment")
-        prefix = f"{label}." if label else ""
-        base = prefix + brand["BRAND_DOMAIN"]
-        # The identity product has its own domain; platform hosts keep BRAND_DOMAIN (AJA-4396).
-        id_base = prefix + brand["IDENTITY_DOMAIN"]
-        settings.update({
-            "ATONOTA_BASE_HOST": base,
-            "ATONOTA_ID_BASE_HOST": id_base,
-            "ATONOTA_ID_HOST": f"pass.{id_base}",
-            "ATONOTA_ID_API_HOST": f"api.{id_base}",
-            "ATONOTA_PRESS_HOST": f"press.{base}",
-            "ATONOTA_TENANT_ZONE": f"app.{base}",
-            "ATONOTA_TENANT_SITES": f"demo.app.{base}",
-            "PRODUCT_NAME": brand["PRODUCT_NAME"],
-        })
+        settings.update(host_names(label, brand))
+        check_tenant_sites(name, settings["ATONOTA_TENANT_SITES"].split(), settings["ATONOTA_TENANT_ZONE"])
+        settings["PRODUCT_NAME"] = brand["PRODUCT_NAME"]
         environments[name] = settings
     return environments
+
+
+def host_names(label, brand):
+    """The names of one environment, built from its label and the two domains of brand.env.
+
+    Platform names live under BRAND_DOMAIN. Sign-in names live under IDENTITY_DOMAIN only (AJA-4396,
+    plan AJA-6767 H-10). No name is written out in the repository."""
+    prefix = f"{label}." if label else ""
+    base = prefix + brand["BRAND_DOMAIN"]
+    id_base = prefix + brand["IDENTITY_DOMAIN"]
+    return {
+        "ATONOTA_BASE_HOST": base,
+        "ATONOTA_ID_BASE_HOST": id_base,
+        "ATONOTA_ID_HOST": f"pass.{id_base}",
+        "ATONOTA_ID_API_HOST": f"api.{id_base}",
+        "ATONOTA_PRESS_HOST": f"press.{base}",
+        "ATONOTA_TENANT_ZONE": f"app.{base}",
+        "ATONOTA_TENANT_SITES": f"{DEMO_TENANT}.app.{base}",
+    }
+
+
+def check_tenant_sites(name, sites, zone):
+    """Every environment before the last has one site, the demo tenant (plan AJA-6767, H-9).
+
+    No customer gets a site there. The last environment holds the customer sites of its zone."""
+    if name != LAST:
+        if list(sites) != [f"{DEMO_TENANT}.{zone}"]:
+            raise ReleaseError(f"{name} has one site, the {DEMO_TENANT} tenant; customer sites belong to {LAST}")
+        return
+    if not sites or any(not site.endswith(f".{zone}") or not LABEL.fullmatch(site[:-len(zone) - 1])
+                        for site in sites):
+        raise ReleaseError(f"{name}: every site is a tenant name under {zone}")
+
+
+def check_sender(sender, where):
+    """The mail sender is one address. An empty setting stops the deployment (AJA-7096)."""
+    if not MAIL_ADDRESS.fullmatch(sender or ""):
+        raise ReleaseError(f"{where}: ATONOTA_SMTP_FROM must be one mail address")
+    return sender
+
+
+def read_environment_example(path):
+    """Read a settings example of deploy/environments/examples (AJA-7096, plan AJA-6767 section 21).
+
+    It holds the four keys of EXAMPLE_KEYS and nothing else, so no secret can stand in it."""
+    path = Path(path)
+    values = {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        key, separator, written = line.partition("=")
+        if not separator or key not in EXAMPLE_KEYS or key in values:
+            raise ReleaseError(f"{path}:{number}: unknown setting {key!r}")
+        values[key] = written.strip()
+    missing = set(EXAMPLE_KEYS) - values.keys()
+    if missing:
+        raise ReleaseError(f"{path}: missing {sorted(missing)}")
+    if path.name != f"{values['ATONOTA_ENV']}.env.example" or values["ATONOTA_ENV"] not in ORDER:
+        raise ReleaseError(f"{path}: ATONOTA_ENV must name the environment of the file")
+    try:
+        for key in ("BRAND_DOMAIN", "IDENTITY_DOMAIN"):
+            check_domain(path, key, values[key])
+    except ValueError as error:
+        raise ReleaseError(str(error)) from error
+    if values["IDENTITY_DOMAIN"].lower().endswith("." + values["BRAND_DOMAIN"].lower()):
+        raise ReleaseError(f"{path}: IDENTITY_DOMAIN must not be a name under BRAND_DOMAIN")
+    # The repository holds no real mail address (dev/tests/test_release_residue.py). An example
+    # writes the domain part as a mark that stands for a domain of the same example.
+    for key in ("BRAND_DOMAIN", "IDENTITY_DOMAIN"):
+        values["ATONOTA_SMTP_FROM"] = values["ATONOTA_SMTP_FROM"].replace(f"<{key}>", values[key])
+    check_sender(values["ATONOTA_SMTP_FROM"], path)
+    return values
+
+
+def example_names(path):
+    """The names and the mail sender that the settings of one example give."""
+    values = read_environment_example(path)
+    name = values["ATONOTA_ENV"]
+    names = host_names("" if name == LAST else name, values)
+    check_tenant_sites(name, names["ATONOTA_TENANT_SITES"].split(), names["ATONOTA_TENANT_ZONE"])
+    return {**names, "ATONOTA_ENV": name, "ATONOTA_SMTP_FROM": values["ATONOTA_SMTP_FROM"]}
+
+
+def check_edge_settings(name, settings):
+    """The edge mode and the settings that belong to it (AJA-6832)."""
+    mode, port = settings["ATONOTA_EDGE_MODE"], settings["ATONOTA_EDGE_PORT"]
+    if mode not in EDGE_MODES:
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_MODE must be one of {', '.join(EDGE_MODES)}")
+    if mode == "public":
+        if port:
+            raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT belongs to the mode loopback; ATONOTA_EDGE_MODE is public")
+        return
+    # Ports below 1024 belong to the system. 80 and 443 are the ports this mode leaves alone.
+    if not EDGE_PORT.fullmatch(port) or not 1024 <= int(port) <= 65535:
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT must be a port number from 1024 to 65535")
+    if int(port) == EDGE_ADMIN_PORT:
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_PORT {port} is the admin port of the edge; choose another port")
+
+
+def host_proxy_text(name, folder=None):
+    """The site blocks for the proxy of the server of one environment (AJA-6832).
+
+    Only an environment whose edge stands behind another proxy has such a file. The names and
+    the inner target come from the settings, so the file never writes them out in the repository."""
+    settings = (load_environments(folder) if folder else load_environments())[name]
+    mode = settings["ATONOTA_EDGE_MODE"]
+    if mode == "public":
+        raise ReleaseError(f"{name}.env: ATONOTA_EDGE_MODE is public; the edge holds the ports itself")
+    filled = {
+        "__ENV__": name,
+        "__BASE_HOST__": settings["ATONOTA_BASE_HOST"],
+        "__TENANT_SITES__": ", ".join(settings["ATONOTA_TENANT_SITES"].split()),
+        "__ID_HOST__": settings["ATONOTA_ID_HOST"],
+        "__ID_API_HOST__": settings["ATONOTA_ID_API_HOST"],
+        "__EDGE_UPSTREAM__": f"127.0.0.1:{settings['ATONOTA_EDGE_PORT']}",
+    }
+    text = HOST_PROXY_TEMPLATE.read_text(encoding="utf-8")
+    for mark, written in filled.items():
+        text = text.replace(mark, written)
+    return text
 
 
 def environment_text(settings, quoted=True):
@@ -206,8 +340,8 @@ def health_record(manifest, environment):
 
 def check_promotion(manifest, target, source_record):
     """Allow only the release that is current and healthy in the previous environment."""
-    if target not in ORDER or target == "alpha":
-        raise ReleaseError("alpha is filled from main only; promotion targets are beta, rc, prod")
+    if target not in ORDER or target == FIRST:
+        raise ReleaseError(f"{FIRST} is filled from main only; promotion targets are {', '.join(ORDER[1:])}")
     source = load_environments()[target]["ATONOTA_PREVIOUS_ENV"]
     if source_record.get("environment") != source:
         raise ReleaseError(f"{target} takes releases only from {source}")
@@ -236,6 +370,8 @@ DEPLOY_PATTERNS = (
     "compose/stack.tenantless.yaml",
     "compose/edge.yaml",
     "compose/Caddyfile",
+    "compose/edge.loopback.yaml",
+    "compose/Caddyfile.inner",
     "compose/site.caddy.template",
     "compose/site.tenantless.caddy.template",
     "environments/*.env",
@@ -245,7 +381,7 @@ DEPLOY_PATTERNS = (
 # Production setting lists (blocker E-4). remote/apply checks the server against them.
 SETTING_LISTS = (
     "tenant", "tenant-db", "tenant-site", "keycloak", "keycloak-db", "identity-sync", "press",
-    "press-site", "offsite", "edge", "site-upstream",
+    "press-site", "offsite", "edge", "site-upstream", "keycloak-db-replica",
 )
 NEEDED = (
     "compose/stack.yaml",
@@ -257,6 +393,7 @@ NEEDED = (
     "remote/apply",
     "remote/common.sh",
     "remote/backup",
+    "remote/identity-backup",
     "remote/restore",
     "remote/status",
     "remote/rollback",
@@ -265,6 +402,17 @@ NEEDED = (
 ) + tuple(f"environments/{name}.env" for name in ORDER) + tuple(
     f"settings/{name}.production.env.example" for name in SETTING_LISTS
 )
+# The edge behind the proxy of the server (AJA-6832). Every new release carries these files. A
+# release built before them has none, and it must still go to the next environment and serve a
+# rollback. So check_deploy needs them only when an environment file of the release asks for
+# the edge behind the proxy of the server.
+IDENTITY_HA_FILES = ("remote/identity-backup", "settings/keycloak-db-replica.production.env.example")
+
+INNER_EDGE_FILES = (
+    "compose/edge.loopback.yaml",
+    "compose/Caddyfile.inner",
+)
+INNER_EDGE_MODE = re.compile(r"(?m)^ATONOTA_EDGE_MODE=(?!public$)\S")
 
 
 def sha256_of(path):
@@ -305,7 +453,7 @@ def pack_deploy(source, release_folder, commit):
         text = re.sub(r"(?m)^identity_brand_name=.*$", lambda _: f"# [sabit]\nidentity_brand_name={product}", text)
         tenant_list.write_text(text, encoding="utf-8")
         files["settings/tenant-site.production.env.example"] = sha256_of(tenant_list)
-    missing = [name for name in NEEDED if name not in files]
+    missing = [name for name in NEEDED + INNER_EDGE_FILES if name not in files]
     if missing:
         raise ReleaseError(f"deploy files missing in {source}: {', '.join(missing)}")
     write_json({"commit": commit, "files": files}, out / "files.json")
@@ -319,7 +467,7 @@ def check_deploy(release_folder):
         raise ReleaseError(f"the release has no deploy files ({listing_path}); build it again")
     listing = read_json(listing_path)
     files = listing.get("files", {})
-    missing = [name for name in NEEDED if name not in files]
+    missing = [name for name in NEEDED if name not in files and name not in IDENTITY_HA_FILES]
     if missing:
         raise ReleaseError(f"deploy files are not listed: {', '.join(missing)}")
     for name, digest in files.items():
@@ -334,6 +482,17 @@ def check_deploy(release_folder):
     extra = sorted(present - set(files))
     if extra:
         raise ReleaseError(f"extra deploy files: {', '.join(extra)}")
+    inner = [name for name in files if name.startswith("environments/")
+             and INNER_EDGE_MODE.search((folder / name).read_text(encoding="utf-8"))]
+    missing = [name for name in INNER_EDGE_FILES if inner and name not in files]
+    if missing:
+        raise ReleaseError(f"{', '.join(inner)} ask for the edge behind the proxy of the server; "
+                           f"deploy files are not listed: {', '.join(missing)}")
+    if any("  keycloak-db-replica:" in (folder / name).read_text(encoding="utf-8")
+           for name in ("compose/stack.yaml", "compose/stack.tenantless.yaml")):
+        missing = [name for name in IDENTITY_HA_FILES if name not in files]
+        if missing:
+            raise ReleaseError(f"identity HA deploy files are not listed: {', '.join(missing)}")
     manifest = read_json(Path(release_folder) / "release.json")
     # A backend release and its deploy files come from one commit. A web release comes from the
     # atonota-web repository; its deploy files come from this repository at build time.
@@ -392,6 +551,8 @@ def main(argv=None):
     pack.add_argument("--from", dest="source", default=str(DEPLOY))
     pack.add_argument("--commit", required=True)
     pack.add_argument("release_folder")
+    host_proxy = commands.add_parser("host-proxy", help="print the site blocks for the proxy of the server")
+    host_proxy.add_argument("env", choices=ORDER)
     check_files = commands.add_parser("check-deploy", help="refuse changed or missing deploy files")
     check_files.add_argument("release_folder")
     arguments = parser.parse_args(argv)
@@ -404,7 +565,7 @@ def main(argv=None):
             if arguments.web_file:
                 components["panel"] = {"file": arguments.web_file, "sha256": arguments.web_sha256 or ""}
             manifest = new_manifest(arguments.kind, arguments.commit, arguments.build, components)
-            check_manifest(manifest, "alpha")
+            check_manifest(manifest, FIRST)
             write_json(manifest, arguments.out)
         elif arguments.command == "check":
             check_manifest(read_json(arguments.manifest), arguments.env)
@@ -416,6 +577,8 @@ def main(argv=None):
             check_promotion(
                 read_json(arguments.manifest), arguments.target, read_json(arguments.source_record)
             )
+        elif arguments.command == "host-proxy":
+            sys.stdout.write(host_proxy_text(arguments.env))
         elif arguments.command == "same-release":
             check_same_release(read_json(arguments.archived), read_json(arguments.server))
         elif arguments.command == "field":

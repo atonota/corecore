@@ -32,7 +32,7 @@ def service_blocks(text):
     """Map each service of a compose file to the text of its block (two-space indent)."""
     body = re.search(r"(?ms)^services:\n(.*?)(?=^\S|\Z)", text).group(1)
     blocks = {}
-    for match in re.finditer(r"(?ms)^  ([a-z][a-z0-9-]*):\n(.*?)(?=^  [a-z#]|\Z)", body):
+    for match in re.finditer(r"(?ms)^  ([a-z][a-z0-9-]*):(?: &[-a-z]+)?\n(.*?)(?=^  [a-z#]|\Z)", body):
         blocks[match.group(1)] = match.group(2)
     return blocks
 
@@ -206,6 +206,10 @@ class SiteSettingsTest(unittest.TestCase):
         self.assertEqual(
             self.parity.installable_apps(),
             [app for app in self.parity.APPS if app not in self.parity.NOT_INSTALLED])
+
+    def test_turkish_localization_is_installed(self):
+        """AJA-6592: the app installs next to ERPNext, so the environment no longer leaves it out."""
+        self.assertIn("tr_localization", self.parity.installable_apps())
 
 
 class TextRecognitionTest(unittest.TestCase):

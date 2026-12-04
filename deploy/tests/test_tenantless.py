@@ -35,7 +35,7 @@ FULL_STACK = COMPOSE / "stack.yaml"
 TEMPLATE = COMPOSE / "site.tenantless.caddy.template"
 REALM = BACKEND / "identity" / "keycloak" / "realm" / "platform-realm.json"
 JENKINSFILE = DEPLOY / "jenkins" / "backend.Jenkinsfile"
-SERVICES = ("keycloak-db", "keycloak", "identity-sync")
+SERVICES = ("keycloak-db", "keycloak-db-replica", "keycloak", "keycloak-peer", "identity-sync")
 # The Press name of the site is a server setting. This name exists only in the tests.
 UPSTREAM = "corecore-alpha.press-root.example"
 RAW_PATH = r"vars_regexp \{http\.request\.orig_uri\.path\} (\S+)"
@@ -52,7 +52,7 @@ def service_blocks(path):
     body = text.split("\nservices:\n", 1)[1]
     body = re.split(r"(?m)^(?=volumes:|networks:)", body, maxsplit=1)[0]
     blocks = {}
-    for match in re.finditer(r"(?ms)^  ([a-z][a-z0-9-]*):\n(.*?)(?=^  [a-z]|\Z)", body):
+    for match in re.finditer(r"(?ms)^  ([a-z][a-z0-9-]*):(?: &[-a-z]+)?\n(.*?)(?=^  [a-z]|\Z)", body):
         blocks[match.group(1)] = match.group(2)
     return blocks
 
@@ -123,8 +123,8 @@ class Setting(unittest.TestCase):
                       for name in ("keycloak", "identity-sync")}
         release.check_manifest(release.new_manifest("backend", "a" * 40, 1, components), "alpha")
 
-    def test_tenantless_stack_holds_exactly_the_three_services(self):
-        # The fourth part, the edge proxy, has its own file (edge.yaml).
+    def test_tenantless_stack_holds_exactly_the_identity_services(self):
+        # The edge proxy has its own file (edge.yaml).
         self.assertEqual(set(service_blocks(STACK)), set(SERVICES))
         self.assertNotIn("${ATONOTA_IMAGE_TENANT", STACK.read_text(encoding="utf-8"))
 
@@ -159,6 +159,9 @@ class Rule2ContainerRights(unittest.TestCase):
     def test_every_identity_container_runs_without_root_and_without_capabilities(self):
         for name, block in service_blocks(STACK).items():
             with self.subTest(service=name):
+                if "    <<: *keycloak-service" in block:
+                    self.assertEqual(name, "keycloak-peer")
+                    block += "\n" + service_blocks(STACK)["keycloak"]
                 user = re.search(r'(?m)^    user: "(\d+):(\d+)"$', block)
                 self.assertIsNotNone(user, f"{name} names no numeric user")
                 self.assertNotEqual(user.group(1), "0", f"{name} runs as root")
@@ -595,6 +598,10 @@ class ServerScripts(unittest.TestCase):
 
     def apply(self, number, **extra):
         folder = self.incoming("alpha", self.release(number))
+        # These tests cover the mode with the public edge. The edge behind the proxy of the server
+        # has its own tests (test_edge_behind_host_proxy.py).
+        mode_file = folder / "alpha.env"
+        mode_file.write_text(test_remote.public_edge(mode_file.read_text()))
         return self.run_script(folder / "apply", "alpha", str(folder), **extra)
 
     def install(self):

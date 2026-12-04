@@ -213,7 +213,7 @@ def anonymize_step(issuer: str, subject: str) -> dict:
 		return _result(record.user)
 	user = record.user
 	anon = _anonymous_name(record.name)
-	anonymization_scope.anonymize(user, anon)
+	anonymization_scope.anonymize(user, anon, deletion=record.name)
 	if frappe.db.exists("User", user) and user != anon:
 		rename_doc("User", user, anon, force=True, show_alert=False)
 		# The Frappe rename writes an Edit comment that names the old address.
