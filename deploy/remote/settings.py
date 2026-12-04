@@ -295,6 +295,11 @@ def site_fixed_values(lists, env):
     return {**fixed, **ENV_SITE_FIXED.get(env, {})}
 
 
+# G-119: no Frappe site grants cross-origin access or turns CSRF off. allow_cors would reflect an
+# origin with credentials; ignore_csrf would accept writes without the session token.
+SITE_FORBIDDEN = ("allow_cors", "ignore_csrf")
+
+
 def check_sites(lists, probe, sites, env, first_install=False):
     """probe: {site: {"set": [non-empty keys], "differs": [fixed keys with another value]}}."""
     entries = parse_list(Path(lists) / LISTS["tenant-site"].list_file)
@@ -318,6 +323,9 @@ def check_sites(lists, probe, sites, env, first_install=False):
             problems.append(f"site {site}, site_config.json: {key} is missing (must be {required[key]} in {env})")
         for key in sorted(set(report["differs"]) & fixed.keys()):
             problems.append(f"site {site}, site_config.json: {key} (must be {fixed[key]})")
+        for key in SITE_FORBIDDEN:
+            if key in present:
+                problems.append(f"site {site}, site_config.json: {key} is not allowed (G-119)")
     return problems
 
 

@@ -616,6 +616,19 @@ class SiteCheck(unittest.TestCase):
         problems = settings.check_sites(SETTINGS, {self.SITE: report}, [self.SITE], "alpha")
         self.assertEqual(problems, [f"site {self.SITE}, site_config.json: developer_mode (must be 0)"])
 
+    def test_cross_origin_and_csrf_switches_stop_the_release(self):
+        # G-119: no Frappe site sets allow_cors, and CSRF stays on. A hand-added value on the server
+        # would give another origin credentialed access, so the release stops before it starts.
+        for key in ("allow_cors", "ignore_csrf"):
+            with self.subTest(key=key):
+                report = self.complete()
+                report["set"].append(key)
+                problems = settings.check_sites(SETTINGS, {self.SITE: report}, [self.SITE], "alpha")
+                self.assertEqual(problems, [f"site {self.SITE}, site_config.json: {key} is not allowed (G-119)"])
+
+    def test_cross_origin_switches_are_not_in_the_site_list(self):
+        self.assertFalse(set(settings.SITE_FORBIDDEN) & required("tenant-site"))
+
     def test_bad_probe_answer_is_refused(self):
         with self.assertRaises(settings.SettingsError):
             settings.check_sites(SETTINGS, {self.SITE: ["keycloak_public_url"]}, [self.SITE], "alpha")
