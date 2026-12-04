@@ -219,12 +219,16 @@ services:
       IDENTITY_BRAND_NAME: ${PRODUCT_NAME:?host.env is missing PRODUCT_NAME}
       KC_HOSTNAME: https://${ATONOTA_ID_HOST:?}
       KC_HTTP_ENABLED: "true"
+      KC_SPI_EVENTS_LISTENER__WEBHOOK__AUDIT_REQUIRED: "true"
       KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
       KC_DB: postgres
       KC_DB_URL_HOST: keycloak-db
       KC_DB_URL_DATABASE: keycloak
       KC_DB_USERNAME: keycloak
+      # Self registration of the realm (platform-realm.json reads it at the first import). The
+      # environment file may set it; without a value registration stays open, as before.
+      ATONOTA_REGISTRATION_ALLOWED: ${ATONOTA_REGISTRATION_ALLOWED:-true}
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
       interval: 10s
