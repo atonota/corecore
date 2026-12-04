@@ -286,7 +286,9 @@ class CodeScan(unittest.TestCase):
                 self.fail(f"{path.name} reads SPI settings of an unknown SPI type; extend this test")
             provider = re.search(r'String ID = "([a-z0-9-]+)"', text).group(1)
             for option in options:
-                found.add(f"KC_SPI_EVENTS_LISTENER__{provider.upper()}__{option.upper()}")
+                prefix = provider.upper().replace("-", "_")
+                suffix = option.upper().replace("-", "_")
+                found.add(f"KC_SPI_EVENTS_LISTENER__{prefix}__{suffix}")
         self.assertTrue(found)
         self.assertLessEqual(found, listed("keycloak"))
 
@@ -478,13 +480,17 @@ def write_env(path, values, mode=0o600):
     path.chmod(mode)
 
 
+# Keys whose value has a form the check reads. Every other key gets a plain fake value.
+FAKE_FORMS = {"ATONOTA_SMTP_FROM": "gonderen@mg.ornek.test"}
+
+
 def filled(name):
     """A complete file for one list: fixed values as listed, every other key a fake value."""
     values = {}
     for entry in settings.parse_list(SETTINGS / settings.LISTS[name].list_file):
         if entry.optional:
             continue
-        values[entry.key] = entry.value if entry.fixed else "fake-value-for-tests-0123456789abcdef"
+        values[entry.key] = entry.value if entry.fixed else FAKE_FORMS.get(entry.key, "fake-value-for-tests-0123456789abcdef")
     return values
 
 
@@ -544,6 +550,18 @@ class FileCheck(unittest.TestCase):
         write_env(self.etc / "alpha" / "keycloak.env", values)
         problems = self.check()
         self.assertTrue(any("ATONOTA_SSL_REQUIRED" in line and "all" in line for line in problems), problems)
+
+    def test_missing_keycloak_audit_receiver_stops_deployment(self):
+        keys = ("KC_SPI_EVENTS_LISTENER__WEBHOOK__AUDIT_URL",
+                "KC_SPI_EVENTS_LISTENER__WEBHOOK__AUDIT_SECRET")
+        for key in keys:
+            with self.subTest(key=key):
+                fill_server(self.etc, "prod")
+                values = filled("keycloak")
+                values.pop(key, None)
+                path = self.etc / "prod" / "keycloak.env"
+                write_env(path, values)
+                self.assertIn(f"{path}: {key} (missing)", self.check("prod"))
 
     def test_optional_key_may_be_absent(self):
         fill_server(self.etc, "alpha")
@@ -650,6 +668,19 @@ class SiteCheck(unittest.TestCase):
         report = self.complete(differs=["developer_mode"])
         problems = settings.check_sites(SETTINGS, {self.SITE: report}, [self.SITE], "alpha")
         self.assertEqual(problems, [f"site {self.SITE}, site_config.json: developer_mode (must be 0)"])
+
+    def test_cross_origin_and_csrf_switches_stop_the_release(self):
+        # G-119: no Frappe site sets allow_cors, and CSRF stays on. A hand-added value on the server
+        # would give another origin credentialed access, so the release stops before it starts.
+        for key in ("allow_cors", "ignore_csrf"):
+            with self.subTest(key=key):
+                report = self.complete()
+                report["set"].append(key)
+                problems = settings.check_sites(SETTINGS, {self.SITE: report}, [self.SITE], "alpha")
+                self.assertEqual(problems, [f"site {self.SITE}, site_config.json: {key} is not allowed (G-119)"])
+
+    def test_cross_origin_switches_are_not_in_the_site_list(self):
+        self.assertFalse(set(settings.SITE_FORBIDDEN) & required("tenant-site"))
 
     def test_bad_probe_answer_is_refused(self):
         with self.assertRaises(settings.SettingsError):
