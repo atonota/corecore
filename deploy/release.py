@@ -131,18 +131,6 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
     return environments
 
 
-def approver_group(environments, name):
-    """Return the Jenkins group that approves a change in this environment.
-
-    A deploy user is in the docker group, so it can reach every environment on its server.
-    An environment that shares the prod server therefore needs the prod approvers (HZ-42).
-    """
-    prod_host = environments["prod"]["ATONOTA_SSH_HOST"]
-    if name == "prod" or environments[name]["ATONOTA_SSH_HOST"] == prod_host:
-        return "atonota-release-managers"
-    return "atonota-deployers"
-
-
 def check_edge_settings(name, settings):
     """The edge mode and the settings that belong to it (AJA-6832)."""
     mode, port = settings["ATONOTA_EDGE_MODE"], settings["ATONOTA_EDGE_PORT"]
@@ -180,6 +168,18 @@ def host_proxy_text(name, folder=None):
     for mark, written in filled.items():
         text = text.replace(mark, written)
     return text
+
+
+def approver_group(environments, name):
+    """Return the Jenkins group that approves a change in this environment.
+
+    A deploy user is in the docker group, so it can reach every environment on its server.
+    An environment that shares the prod server therefore needs the prod approvers (HZ-42).
+    """
+    prod_host = environments["prod"]["ATONOTA_SSH_HOST"]
+    if name == "prod" or environments[name]["ATONOTA_SSH_HOST"] == prod_host:
+        return "atonota-release-managers"
+    return "atonota-deployers"
 
 
 def environment_text(settings, quoted=True):
