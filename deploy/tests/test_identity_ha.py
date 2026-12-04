@@ -1,14 +1,17 @@
 import os
 import pathlib
 import shutil
-import subprocess
 import tempfile
 import unittest
+
+import test_remote
 
 DEPLOY = pathlib.Path(__file__).resolve().parents[1]
 
 
 class IdentityHATest(unittest.TestCase):
+    run_script = test_remote.RemoteScripts.run_script
+
     def test_both_stacks_define_cluster_and_replica(self):
         for name in ("stack.yaml", "stack.tenantless.yaml"):
             with self.subTest(name=name):
@@ -38,7 +41,7 @@ class IdentityHATest(unittest.TestCase):
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory:
                 root = pathlib.Path(directory)
                 script = root / "identity-backup"
-                shutil.copyfile(DEPLOY / "remote" / script.name, script)
+                shutil.copy2(DEPLOY / "remote" / script.name, script)
                 (root / "common.sh").write_text(
                     'check_env_name() { test "$1" = prod; }\n'
                     'load_host_env() { . "$1"; }\n'
@@ -71,12 +74,10 @@ class IdentityHATest(unittest.TestCase):
                     program.chmod(0o700)
                 trace = root / "trace"
                 trace.touch()
-                backup_process = subprocess.run(
-                    ["bash", str(script), "prod"],
-                    env=dict(os.environ, PATH=f"{root}:{os.environ['PATH']}",
-                             ATONOTA_ROOT=str(root), ATONOTA_ETC=str(root),
-                             TRACE=str(trace), FAILURE=failure),
-                    capture_output=True, text=True, timeout=10,
+                self.environment = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}")
+                backup_process = self.run_script(
+                    script, "prod", ATONOTA_ROOT=str(root), ATONOTA_ETC=str(root),
+                    TRACE=str(trace), FAILURE=failure,
                 )
                 self.assertEqual(backup_process.returncode == 0, not failure, backup_process.stderr)
                 self.assertEqual(trace.read_text(), expected)
