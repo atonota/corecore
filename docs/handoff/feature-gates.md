@@ -33,7 +33,6 @@ Bu sayı, UTC ile 1 Ocak 1970'ten beri geçen saniyedir.
 - Kayıt olaylarında aynı kapıyı uygulamanın kayıt işleyicisine ekleyin.
 - Mevcut veriyi okuyan işlevde `operation="read"` kullanın.
 - Dışa aktarma işlevinde `operation="export"` kullanın.
-- Mevcut veriyi okuyan işlevde `operation="read"` kullanın.
 - Dışa aktarma işlevindeki kayıt izinlerini koruyun.
 
 ## Deneme sunucusunda doğrulama
