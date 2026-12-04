@@ -208,6 +208,7 @@ Queued until the background job asks identity-sync. Sent when identity-sync acce
 Expires At,Bitiş Zamanı,PTR Trial Signup
 After this time the request no longer leads the person to the trial start page.,Bu zamandan sonra istek kişiyi deneme başlatma sayfasına götürmez.,PTR Trial Signup
 Trial sign-up is not open yet.,Deneme kaydı şu an açık değil.,press_tr
+Email and product must be text.,E-posta adresi ve ürün metin olmalıdır.,press_tr
 Accept the privacy notice to continue.,Devam etmek için aydınlatma metnini onaylayın.,press_tr
 Configure a stable site key for trial requests.,Deneme istekleri için kalıcı bir site anahtarı ayarlayın.,press_tr
 Ask for a trial without a session.,Oturum açmadan deneme isteyin.,press_tr.openapi

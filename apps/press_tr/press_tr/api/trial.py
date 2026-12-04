@@ -4,6 +4,7 @@ from functools import wraps
 
 import frappe
 from frappe import _
+from frappe.exceptions import FrappeTypeError
 from frappe.rate_limiter import rate_limit
 from werkzeug.exceptions import HTTPException, ServiceUnavailable
 
@@ -41,16 +42,16 @@ def redact_email(endpoint):
 @redact_email
 @rate_limit_namespace("press_tr.api.trial.request_signup")
 @rate_limit(limit=5, seconds=3600)
-def request_signup(email: str, product: str, consent=None) -> dict[str, bool]:
+def request_signup(email: object, product: object, consent=None) -> dict[str, bool]:
 	# G-79: a person without a session asks for a trial. Keycloak registration stays closed.
 	# The answer is the same for every address. The account work runs later in a background job,
 	# so neither the answer nor its time shows whether an account exists.
-	if (
-		set(frappe.form_dict) - SIGNUP_FIELDS
-		or not isinstance(email, str)
-		or not isinstance(product, str)
-		or not 1 <= len(product) <= MAX_PRODUCT_LENGTH
-	):
+	# `object` keeps the whitelist type check away. That check runs before redact_email,
+	# so its error would put the address into the Error Log. The check below runs inside it.
+	if not isinstance(email, str) or not isinstance(product, str):
+		# The same 417 answer as the whitelist type check. The message names no value.
+		raise FrappeTypeError(_("Email and product must be text.", context="press_tr"))
+	if set(frappe.form_dict) - SIGNUP_FIELDS or not 1 <= len(product) <= MAX_PRODUCT_LENGTH:
 		_deny()
 	if not frappe.conf.press_trial_privacy_notice_url:
 		# Consent needs the privacy notice. Without its address the trial form is closed.
