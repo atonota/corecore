@@ -410,7 +410,10 @@ class TestKeycloakSignIn(FrappeAPITestCase):
 				self.client.post, "/api/method/platform_core.api.auth.get_login_url", json={}
 			)
 		self.assertEqual(response.status_code, 503, response.data[:300])
-		self.assertEqual(response.json.get("exc_type"), "KeycloakLoginNotConfigured")
+		# AJA-5431: a guest does not get an error type that names the identity product.
+		# The class name stays in the code; the client reads the 503 status.
+		self.assertNotIn("exc_type", response.json)
+		self.assertEqual(set(response.json), {"error"})
 
 	def test_lock_failure_after_login_closes_the_new_session(self):
 		lock_identity = anonymization.lock_identity
