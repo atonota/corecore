@@ -1024,6 +1024,12 @@ Support URL,Destek bağlantısı,PLT Help Topic
 Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,HTTPS adresini veya site içindeki yolu yazın. Bağlantı yoksa alanı boş bırakın.,PLT Help Topic
 Help links must use HTTPS or a same-site relative path.,Yardım bağlantılarında HTTPS adresi veya site içindeki yol kullanılmalıdır.,
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
+Sign in to continue.,Devam etmek için oturum açın.,platform_core.shell
+You are not allowed to do this.,Bu işlem için izniniz yok.,platform_core.shell
+The requested item was not found.,İstenen kayıt bulunamadı.,platform_core.shell
+Too many requests. Try again later.,Çok fazla istek gönderildi. Daha sonra yeniden deneyin.,platform_core.shell
+The server could not complete the request.,Sunucu isteği tamamlayamadı.,platform_core.shell
+The request could not be completed.,İstek tamamlanamadı.,platform_core.shell
 PLT Idempotency Key,İş Anahtarı,
 Something went wrong. Reload the page.,Bir sorun oldu. Sayfayı yenileyin.,platform_core.idempotency
 This action was sent with different details. Reload the page and try again.,Bu işlem başka bilgilerle gönderilmiş. Sayfayı yenileyin ve yeniden deneyin.,platform_core.idempotency
