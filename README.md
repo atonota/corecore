@@ -11,7 +11,7 @@ Uygulamanın adı corecore. Tanıtım sitesi `corecore.dev` adresinde.
 
 Kimlik ürününün adı idp pass. Ürün Keycloak üzerinde çalışır.
 Kimlik ürününün alan adı `idpass.dev`.
-Giriş ekranı `login.idpass.dev` adresinde.
+Giriş ekranı `pass.idpass.dev` adresinde.
 Program geçidi `api.idpass.dev` adresinde.
 
 ## Yerel geliştirme ortamı

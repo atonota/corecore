@@ -198,7 +198,7 @@ class Rule4ServedNames(unittest.TestCase):
         self.assertEqual(names, [
             ".".join(("alpha", "corecore", "dev")),
             ".".join(("demo", "app", "alpha", "corecore", "dev")),
-            ".".join(("login", "alpha", "idpass", "dev")),
+            ".".join(("pass", "alpha", "idpass", "dev")),
             ".".join(("api", "alpha", "idpass", "dev")),
         ])
 
