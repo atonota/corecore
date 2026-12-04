@@ -214,6 +214,11 @@ Realm dosyası sır taşımaz. Sır alanları `${ATONOTA_...}` yer tutucusudur. 
 
 ## Korunan veritabanında realm eşitleme
 
+Dağıtım, günlük alıcısının HTTPS adresini ve imza anahtarını zorunlu tutar.
+Keycloak açılışta realm dosyasındaki olay ayarlarını mevcut realm’e uygular.
+Bu adım olay türlerini, dinleyicileri ve saklama sınırını günceller.
+Bu adım geçmiş olayları doğrudan silmez. Saklama sınırı geçmiş olaylara da uygulanır.
+
 Keycloak `--import-realm` ile açılır. Realm veritabanında varsa Keycloak dosyayı yeniden içe almaz. Bu yüzden eski bir veritabanı eski istemci ayarlarını korur. Örneğin `mobile-app` istemcisi `mobile` ve `aud-site-tenant1` kapsamlarını almaz. Bu sorun MVP testi 2'de T-11 adıyla bulundu.
 
 `bin/sync-dev-realm.py` betiği bu açığı kapatır. Betik Keycloak yönetim API'sini kullanır. Betik realm dosyasındaki şu ayarları veritabanına uygular:

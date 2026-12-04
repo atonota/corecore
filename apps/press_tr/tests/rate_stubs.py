@@ -108,12 +108,17 @@ class FakeFrappe:
 		if role not in self.roles:
 			raise PermissionError(role)
 
-	def get_value(self, doctype, name, field):
+	def get_value(self, doctype, name, field, as_dict=False):
+		"""Read like ``frappe.db.get_value``: a field list gives a tuple unless ``as_dict`` is set."""
 		row = self.records.get(doctype, {}).get(name)
 		if row is None:
 			return None
 		if isinstance(field, (list, tuple)):
-			return SimpleNamespace(**{key: row.get(key) for key in field})
+			if as_dict:
+				return SimpleNamespace(**{key: row.get(key) for key in field})
+			return tuple(row.get(key) for key in field)
+		if as_dict:
+			return SimpleNamespace(**{field: row.get(field)})
 		return row.get(field)
 
 	def set_single_value(self, doctype, field, setting):

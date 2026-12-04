@@ -91,6 +91,7 @@ class TestRumCollectionPoint(IntegrationTestCase):
 			site=frappe.local.site,
 		)
 		self.assertEqual(response.status_code, 200)
+		self.assertNotIn("Server-Timing", response.headers)
 		return client
 
 	def anonymous(self):
@@ -113,6 +114,13 @@ class TestRumCollectionPoint(IntegrationTestCase):
 		self.assertEqual(response.status_code, 417)
 		self.assertEqual(self.stored_records(), [])
 
+	def test_invalid_navigation_types_are_refused_without_storing(self):
+		for navigation_type in ([], {}, 42):
+			with self.subTest(navigation_type=navigation_type):
+				response = self.send(self.anonymous(), self.beacon(OTHER_ROUTE, navigation_type=navigation_type))
+				self.assertEqual(response.status_code, 417)
+		self.store.assert_not_called()
+
 	def test_collect_rum_foreign_data_denied(self):
 		"""The answer never carries another person's beacon, and no beacon can name another person."""
 		owner_record = self.beacon(OWNER_ROUTE, metrics={"LCP": 4321})
@@ -124,6 +132,7 @@ class TestRumCollectionPoint(IntegrationTestCase):
 		# The other user gets the fixed answer only. Nothing of the owner's beacon comes back.
 		self.assertEqual(response.status_code, 200)
 		self.assertEqual(response.json, STORED)
+		self.assertRegex(response.headers.get("Server-Timing", ""), r"^app;dur=\d+\.\d$")
 		body = response.get_data(as_text=True)
 		for owner_value in (OWNER, "owner-only-page", "4321"):
 			self.assertNotIn(owner_value, body)
@@ -149,6 +158,7 @@ class TestRumCollectionPoint(IntegrationTestCase):
 	def test_guest_beacon_is_stored_without_a_person(self):
 		response = self.send(self.anonymous(), self.beacon(OTHER_ROUTE, navigation_type="navigate"))
 		self.assertEqual(response.status_code, 200)
+		self.assertNotIn("Server-Timing", response.headers)
 		self.assertEqual(response.json, STORED)
 		self.assertEqual(
 			self.stored_records(),

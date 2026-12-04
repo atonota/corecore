@@ -1,12 +1,19 @@
 // Backend delivery line of atonota/corecore. Design: docs/dagitim/ortamlar.md.
 //
-// A push to main builds one release (images pinned by digest), deploys it to alpha and checks
-// alpha. beta waits for a person to press the button and moves the same release. rc and prod are
-// not in this job: the job "atonota-release/atonota-promote" (promote.Jenkinsfile) moves them,
-// because the rc and prod keys live only in that Jenkins folder.
+// A person starts this job by hand ("Build Now"). The job has no trigger: no schedule, no poll and
+// no GitHub hook, so Jenkins needs no path from outside (AJA-6694, finding SB-2). It builds main
+// only and stops on any other branch.
+//
+// The job builds one release (images pinned by digest), deploys it to alpha and checks alpha.
+// alpha runs tenantless (deploy/environments/alpha.env, ATONOTA_TENANTLESS=1): the Frappe site
+// runs on Press, so the release holds only the sign-in product and the sync service, and the
+// stage "Move to beta" is skipped. Without that switch beta waits for a person to press the
+// button and moves the same release. rc and prod are not in this job: the job
+// "atonota-release/atonota-promote" (promote.Jenkinsfile) moves them, because the rc and prod
+// keys live only in that Jenkins folder.
 //
 // Jenkins setup (DevOps owner): Pipeline job "atonota-delivery/atonota-backend", SCM branch */main,
-// script path deploy/jenkins/backend.Jenkinsfile, "GitHub hook trigger" on, no shallow clone
+// script path deploy/jenkins/backend.Jenkinsfile, every build trigger off, no shallow clone
 // (the stage "Checkout" needs the base commit of the security audit). Plugins:
 // Pipeline, Git, GitHub, SSH Agent, Lockable Resources, Pipeline: Milestone Step, Credentials
 // Binding, Copy Artifact, Timestamper. Credentials of the folder "atonota-delivery":
@@ -68,9 +75,6 @@ pipeline {
         // The promotion jobs compare a server copy with this build's archived release.json.
         copyArtifactPermission('/atonota-delivery/atonota-promote,/atonota-release/atonota-promote')
     }
-    triggers {
-        githubPush()
-    }
     environment {
         ATONOTA_REGISTRY = 'ghcr.io/karacaismail'
     }
@@ -89,9 +93,15 @@ pipeline {
                             // the previous build, then the parent commit. A shallow clone has no
                             // base commit: update-ref fails and the build stops here.
                             env.AUDIT_BASE = scmVars.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: scmVars.GIT_PREVIOUS_COMMIT ?: ''
+                            // The job setting names main. This check still holds if that setting changes.
+                            if (!(scmVars.GIT_BRANCH in ['origin/main', 'main'])) {
+                                error('This job builds only the main branch.')
+                            }
+                            env.TENANTLESS = sh(returnStdout: true,
+                                script: "python3 -I deploy/release.py env-show alpha | sed -n 's/^ATONOTA_TENANTLESS=//p'").trim()
                         }
                         sh 'git update-ref refs/heads/backend "${AUDIT_BASE:-$(git rev-parse --verify HEAD^)}"'
-                        stash name: 'deploy', includes: 'deploy/**'
+                        stash name: 'deploy', includes: 'deploy/**,brand.env'
                     }
                 }
                 // security-audit scans the Press lock offline with the pinned OSV-Scanner and a
@@ -146,7 +156,7 @@ pipeline {
                                 usernameVariable: 'REGISTRY_USER', passwordVariable: 'REGISTRY_TOKEN')]) {
                             sh 'printf %s "$REGISTRY_TOKEN" | docker login ghcr.io --username "$REGISTRY_USER" --password-stdin'
                         }
-                        sh 'rm -rf release && GIT_COMMIT="$DEPLOY_COMMIT" deploy/bin/build-release release/release.json'
+                        sh 'rm -rf release && GIT_COMMIT="$DEPLOY_COMMIT" ATONOTA_TENANTLESS="$TENANTLESS" deploy/bin/build-release release/release.json'
                         script {
                             env.RELEASE_ID = sh(returnStdout: true,
                                 script: 'python3 -I deploy/release.py field release/release.json release_id').trim()
@@ -175,6 +185,11 @@ pipeline {
             }
         }
         stage('Move to beta') {
+            // A tenantless release has no tenant image, and beta runs the full stack.
+            when {
+                beforeInput true
+                expression { env.TENANTLESS != '1' }
+            }
             // The input directive waits before the agent is taken, so no agent sits idle.
             input {
                 message 'Move this release from alpha to beta?'

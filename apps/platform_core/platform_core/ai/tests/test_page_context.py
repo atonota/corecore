@@ -1,14 +1,10 @@
 """G-88: page hints cross the HTTP boundary without granting write permission."""
 
-import unittest
-
 import frappe
 
 from platform_core.ai.tests.base import DOCTYPE, USER_A, USER_B, AiTestCase
 
 
-# The G-88 server code is not written yet (AJA-85). Remove this skip in that change.
-@unittest.skip("G-88 page_context server code is not written yet")
 class TestPageContext(AiTestCase):
 	def contextual_call(self, client, tool, arguments, context):
 		response = self.rpc(
@@ -47,6 +43,26 @@ class TestPageContext(AiTestCase):
 		self.assertEqual(log.decision, "denied")
 		self.assertFalse(log.proposal)
 		self.assertNotIn("Private selection", str(tool_response))
+
+	def test_deleted_selection_is_not_found_and_logged_before_preview(self):
+		own = self.make_record(USER_A, title="Before")
+		deleted = self.make_record(USER_A, title="Deleted selection")
+		self.drop_record(deleted)
+		tool_response = self.contextual_call(
+			self.login(USER_A),
+			"plt_update_document",
+			{"doctype": DOCTYPE, "name": own, "data": {"title": "After"}},
+			{"doctype": DOCTYPE, "name": own, "selected_names": [deleted]},
+		)
+		self.assert_denied(tool_response, "not_found")
+		self.assertNotIn("_meta", tool_response)
+		self.assertNotIn(deleted, str(tool_response))
+		self.assertEqual(frappe.db.get_value(DOCTYPE, own, "title"), "Before")
+		log = self.last_log(tool="plt_update_document", target_name=own)
+		self.assertEqual(log.decision, "denied")
+		self.assertEqual(log.deny_reason, "not_found")
+		self.assertFalse(log.proposal)
+		self.assertFalse(frappe.db.exists("PLT AI Action Proposal", {"target_name": own}))
 
 	def test_foreign_open_record_is_denied(self):
 		own = self.make_record(USER_A)

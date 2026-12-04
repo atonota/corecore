@@ -30,7 +30,7 @@ PERSONAL_FIELDS = ("user", "email", "ip", "user_agent", "url", "session", "name"
 
 def fake_frappe():
     module = types.ModuleType("frappe")
-    module.local = types.SimpleNamespace()
+    module.local = types.SimpleNamespace(session=types.SimpleNamespace(user="reader@example.test"))
     module.ValidationError = type("ValidationError", (Exception,), {})
     module.throw = lambda message, exc=Exception: (_ for _ in ()).throw(exc(message))
     module._ = lambda text: text
@@ -88,6 +88,37 @@ class TestServerTiming(ObservabilityTestCase):
         values = response.headers.getlist("Server-Timing")
         self.assertEqual(values, ["app;dur=12.5"])
         self.assertRegex(values[0], SERVER_TIMING)
+
+    def test_guest_responses_do_not_carry_server_timing(self):
+        timing = self.load()
+        for user in ("Guest", "", None):
+            with self.subTest(user=user):
+                self.frappe.local.session.user = user
+                timing.start_request_timer()
+                response = FakeResponse()
+                timing.add_server_timing(response)
+                self.assertEqual(response.headers.getlist("Server-Timing"), [])
+
+    def test_sign_in_response_has_no_timing_even_if_it_creates_a_session(self):
+        timing = self.load()
+        for path in (
+            "/api/method/login",
+            "/api/v2/method/login",
+            "/api/method/platform_core.api.auth.keycloak_callback",
+        ):
+            with self.subTest(path=path):
+                timing.start_request_timer()
+                response = FakeResponse()
+                timing.add_server_timing(response, request=types.SimpleNamespace(path=path))
+                self.assertEqual(response.headers.getlist("Server-Timing"), [])
+
+    def test_form_login_response_does_not_carry_server_timing(self):
+        timing = self.load()
+        self.frappe.local.form_dict = {"cmd": "login"}
+        timing.start_request_timer()
+        response = FakeResponse()
+        timing.add_server_timing(response, request=types.SimpleNamespace(path="/"))
+        self.assertEqual(response.headers.getlist("Server-Timing"), [])
 
     def test_no_header_without_a_start_time(self):
         timing = self.load()
@@ -191,6 +222,10 @@ class TestRealUserMonitoring(ObservabilityTestCase):
             with self.subTest(changes=changes):
                 with self.assertRaises(self.frappe.ValidationError):
                     rum.clean_beacon(self.valid(**changes))
+        for invalid_type in ([], {}, 42, None, True):
+            with self.subTest(navigation_type=invalid_type):
+                with self.assertRaises(self.frappe.ValidationError):
+                    rum.clean_beacon(self.valid(navigation_type=invalid_type))
         record = rum.clean_beacon({"route": "/panel", "metrics": {"TTFB": 12}})
         self.assertEqual(record, {"route": "/panel", "metrics": {"TTFB": 12}, "sample_rate": 1.0})
 

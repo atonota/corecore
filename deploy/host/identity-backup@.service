@@ -1,0 +1,10 @@
+[Unit]
+Description=Encrypted Keycloak database backup for %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=2h
+ExecStart=/srv/atonota/%i/backend-current/bin/identity-backup %i

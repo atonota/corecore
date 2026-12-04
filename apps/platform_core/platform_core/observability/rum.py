@@ -53,9 +53,10 @@ def clean_beacon(beacon) -> dict:
 		refuse("The sample rate must be above 0 and at most 1.")
 	record = {"route": route, "metrics": dict(metrics), "sample_rate": float(sample_rate)}
 	if "navigation_type" in beacon:
-		if beacon["navigation_type"] not in NAVIGATION_TYPES:
+		navigation_type = beacon["navigation_type"]
+		if not isinstance(navigation_type, str) or navigation_type not in NAVIGATION_TYPES:
 			refuse("The navigation type is not known.")
-		record["navigation_type"] = beacon["navigation_type"]
+		record["navigation_type"] = navigation_type
 	return record
 
 

@@ -3,8 +3,9 @@ info:
   title: Platform Core observability API
   version: 0.1.0
   description: |
-    Measurement before performance work (G-149). Every tenant response carries a
-    `Server-Timing` header with one entry, `app;dur=<milliseconds>`. The entry has no
+    Measurement before performance work (G-149). Signed-in tenant responses carry a
+    `Server-Timing` header with one entry, `app;dur=<milliseconds>`. Guest and sign-in
+    responses omit the header, even when sign-in creates a session. The entry has no
     description text. The browser sends first-party real user monitoring (RUM) beacons to
     the collection point below. No third party receives the data.
     A beacon names no person. It has a route template, web-vitals values, the sample rate
@@ -63,7 +64,9 @@ paths:
                         type: boolean
                         const: true
         '417':
-          description: Frappe ValidationError. A field is not allowed or a value is out of range.
+          description: >-
+            Frappe ValidationError. A field or value is invalid. An unsupported navigation_type
+            value or a non-string value returns 417. No beacon is stored.
         '429':
           description: Too many beacons from one address.
 components:

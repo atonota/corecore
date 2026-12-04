@@ -72,7 +72,7 @@ pipeline {
                     env.APPROVERS = params.ENVIRONMENT == 'prod' ? 'atonota-release-managers' : 'atonota-deployers'
                     checkout scm
                 }
-                stash name: 'deploy', includes: 'deploy/**'
+                stash name: 'deploy', includes: 'deploy/**,brand.env'
             }
         }
         stage('Prepare promotion') {

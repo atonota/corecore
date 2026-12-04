@@ -110,10 +110,24 @@ def _flag_owner_expr(node: ast.Attribute | ast.Subscript) -> str:
     return ast.unparse(node.value)
 
 
-def _enabled_flag_targets(target: ast.expr, assigned: ast.expr | None) -> list[ast.Attribute | ast.Subscript]:
-    """Flag targets in `target` that get a truthy constant from `assigned`."""
+def _flag_stores(node: ast.AST) -> list[ast.Attribute | ast.Subscript]:
+    """Every flag that `node` writes, in any form."""
+    return [
+        part
+        for part in ast.walk(node)
+        if isinstance(part, (ast.Attribute, ast.Subscript))
+        and isinstance(part.ctx, ast.Store)
+        and _is_flags_ignore_permissions(part)
+    ]
+
+
+def _harmless_flag_targets(
+    target: ast.expr, assigned: ast.expr | None
+) -> list[ast.Attribute | ast.Subscript]:
+    """Flag targets in `target` that provably get something other than a truthy constant from `assigned`."""
     if isinstance(target, (ast.Tuple, ast.List)):
         # A multiple assignment gives each target the value at the same place.
+        # A starred part or a value of another shape cannot be paired, so nothing in it is proven.
         if (
             not isinstance(assigned, (ast.Tuple, ast.List))
             or len(target.elts) != len(assigned.elts)
@@ -123,19 +137,34 @@ def _enabled_flag_targets(target: ast.expr, assigned: ast.expr | None) -> list[a
         return [
             found
             for part, part_value in zip(target.elts, assigned.elts)
-            for found in _enabled_flag_targets(part, part_value)
+            for found in _harmless_flag_targets(part, part_value)
         ]
-    if _is_flags_ignore_permissions(target) and _is_truthy_constant(assigned):
+    if _is_flags_ignore_permissions(target) and not _is_truthy_constant(assigned):
         return [target]
     return []
 
 
 def _flag_assign_targets(stmt: ast.stmt) -> list[ast.Attribute | ast.Subscript]:
+    """Flag targets that `stmt` may enable.
+
+    The gate fails closed. Only a plain or evenly paired assignment can prove that a write does
+    not enable the flag. Every other write counts as enabling it: a starred or unevenly paired
+    assignment, a loop target, a with target or a comprehension target.
+    """
+    harmless: list[ast.Attribute | ast.Subscript] = []
     if isinstance(stmt, ast.Assign):
-        return [found for target in stmt.targets for found in _enabled_flag_targets(target, stmt.value)]
-    if isinstance(stmt, ast.AnnAssign):
-        return _enabled_flag_targets(stmt.target, stmt.value)
-    return []
+        harmless = [found for target in stmt.targets for found in _harmless_flag_targets(target, stmt.value)]
+    elif isinstance(stmt, (ast.AnnAssign, ast.AugAssign)):
+        # An annotation without a value assigns nothing.
+        # An augmented assignment has one target and one value, like a plain assignment.
+        harmless = _harmless_flag_targets(stmt.target, stmt.value)
+    proven = {id(target) for target in harmless}
+    return [
+        target
+        for expr in _iter_statement_exprs(stmt)
+        for target in _flag_stores(expr)
+        if id(target) not in proven
+    ]
 
 
 def _saved_flag_owner(snapshot_expr: ast.expr | None) -> str | None:
@@ -705,6 +734,44 @@ class DetectorTest(unittest.TestCase):
                 self.assertEqual(scan_source(source), [(1, "missing-finally"), (1, "missing-reason")])
         # The value paired with the flag decides. A truthy value for another name does not enable the flag.
         self.assertEqual(scan_source("doc.flags.ignore_permissions, doc.status = False, 'Open'\n"), [])
+
+    def test_flag_in_a_starred_assignment_is_caught(self):
+        source = (
+            "def enable(doc):\n"
+            "\tdoc.flags.ignore_permissions, *rest = True, 1, 2\n"
+        )
+        self.assertEqual(scan_source(source), [(2, "missing-finally"), (2, "missing-reason")])
+
+    def test_flag_written_in_an_unknown_form_is_caught(self):
+        # The gate cannot pair these writes with a value, so each one counts as enabling the flag.
+        for source in (
+            "*rest, doc.flags.ignore_permissions = 1, 2, True\n",
+            "doc.status, (doc.flags.ignore_permissions, *rest) = 'Open', (True, 1)\n",
+            "doc.flags.ignore_permissions, doc.status = load()\n",
+            "doc.status, (doc.flags.ignore_permissions, count) = 'Open', load()\n",
+            "doc.flags.ignore_permissions, doc.status = True, 'Open', 1\n",
+            "doc.flags['ignore_permissions'], *rest = True, 1, 2\n",
+            "doc.flags.ignore_permissions |= True\n",
+            "for doc.flags.ignore_permissions in (True,):\n\tdoc.save()\n",
+            "with grant() as doc.flags.ignore_permissions:\n\tdoc.save()\n",
+            "with grant() as (doc.flags.ignore_permissions, other):\n\tdoc.save()\n",
+            "names = [0 for doc.flags.ignore_permissions in (True,)]\n",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(scan_source(source), [(1, "missing-finally"), (1, "missing-reason")])
+
+    def test_flag_written_in_a_known_form_with_another_value_is_allowed(self):
+        for source in (
+            "doc.flags.ignore_permissions = previous\n",
+            "doc.flags.ignore_permissions = False\n",
+            "doc.flags.ignore_permissions: bool\n",
+            "doc.flags.ignore_permissions, doc.status = previous, 'Open'\n",
+            "doc.status, *rest = 'Open', True, 1\n",
+            "doc.flags.ignore_permissions |= previous\n",
+            "del doc.flags.ignore_permissions\n",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(scan_source(source), [])
 
     def test_flag_assignment_without_reason_is_caught(self):
         source = (

@@ -257,7 +257,9 @@ class RepositoryBrandTests(unittest.TestCase):
 
 # The values are built from parts. A literal would itself match the scan.
 EXPECTED_PRODUCT_NAME = " ".join(("idp", "pass"))
-EXPECTED_BRAND_DOMAIN = ".".join(("atonota", "net"))
+EXPECTED_BRAND_DOMAIN = ".".join(("corecore", "dev"))
+OLD_BRAND_DOMAIN = ".".join(("atonota", "net"))
+WRONG_LOGIN_HOST = ".".join(("api", "login", "corecore", "dev"))
 EXPECTED_IDENTITY_DOMAIN = ".".join(("idpass", "dev"))
 OLD_PRODUCT_NAME = " ".join(("AtonotA", "Login"))
 
@@ -274,8 +276,55 @@ class ProductNameDecisionTests(unittest.TestCase):
     def test_product_name_is_idp_pass(self):
         self.assertEqual(self.values["PRODUCT_NAME"], EXPECTED_PRODUCT_NAME)
 
-    def test_brand_domain_is_unchanged(self):
+    def test_brand_domain_is_corecore(self):
+        # The owner's domain decision for the application (AJA-4446, AJA-6699).
         self.assertEqual(self.values["BRAND_DOMAIN"], EXPECTED_BRAND_DOMAIN)
+
+    def test_generated_brand_output_holds_no_old_domain(self):
+        # Every address the deployment writes comes from brand.env. Historical records are not
+        # generated output; brand-exclusions.txt lists them.
+        import sys
+
+        sys.path.insert(0, str(BACKEND / "deploy"))
+        import release
+
+        for name, settings in release.load_environments().items():
+            with self.subTest(environment=name):
+                self.assertNotIn(OLD_BRAND_DOMAIN, release.environment_text(settings))
+        with tempfile.TemporaryDirectory() as folder:
+            release.pack_deploy(BACKEND / "deploy", folder, "a" * 40)
+            for path in sorted(Path(folder).rglob("*")):
+                if path.is_file():
+                    with self.subTest(file=path.relative_to(folder).as_posix()):
+                        self.assertNotIn(OLD_BRAND_DOMAIN, path.read_text(encoding="utf-8"))
+
+    def test_old_domain_stays_only_in_historical_records(self):
+        old = {key: OLD_BRAND_DOMAIN for key in KEYS}
+        hits = find_hits(self.root, self.files, old, self.entries)
+        self.assertEqual(hits, [], "Eski alan adı tarihsel kayıt dışında yazılı.")
+
+    def test_wrong_login_host_is_written_nowhere(self):
+        # The login host lives under IDENTITY_DOMAIN. The form under the application domain would
+        # appear if BRAND_DOMAIN changed before the identity domain was split off (AJA-4305).
+        import sys
+
+        sys.path.insert(0, str(BACKEND / "deploy"))
+        import release
+
+        for name in self.files:
+            path = self.root / name
+            if path.is_symlink() or not path.is_file():
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            with self.subTest(file=name):
+                self.assertNotIn(WRONG_LOGIN_HOST, text)
+        for name, settings in release.load_environments().items():
+            with self.subTest(environment=name):
+                self.assertNotIn(WRONG_LOGIN_HOST, release.environment_text(settings))
+                self.assertNotIn("api.login.", release.environment_text(settings))
 
     def test_identity_domain_is_idpass(self):
         # The owner's domain decision for the identity product (AJA-4305, AJA-4396).

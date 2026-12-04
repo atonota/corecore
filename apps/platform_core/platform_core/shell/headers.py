@@ -3,6 +3,8 @@
 import frappe
 from werkzeug.wrappers import Request, Response
 
+from platform_core.shell.error_response import hide_guest_error_details
+
 CSP_RESTRICTIONS = "object-src 'none'; base-uri 'self'; form-action 'self'"
 BASE_CSP = f"frame-ancestors 'self'; {CSP_RESTRICTIONS}"
 STRICT_CSP = f"default-src 'self'; script-src 'self'; frame-ancestors 'none'; {CSP_RESTRICTIONS}"
@@ -45,3 +47,6 @@ def add_security_headers(response: Response | None, request: Request | None = No
 	for name, header_value in headers.items():
 		if name not in pending:
 			response.headers.setdefault(name, header_value)
+	# A visitor without a session gets only a generic error text (AJA-5431).
+	session = getattr(frappe.local, "session", None)
+	hide_guest_error_details(response, getattr(session, "user", None), request.path if request else "")

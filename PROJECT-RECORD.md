@@ -220,7 +220,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Çalışan kendi hesabını açamaz. Çalışan yalnız davetle gelir.
   - Müşteri silme isteğini Press'te verir. Press kullanıcıyı önce Keycloak'ta yeniden doğrular. Keycloak'ın kendi hesap silme eylemi kapalıdır, çünkü bu eylem kullanıcıyı ilk adımda siler. Hesap ekranındaki bağlantı Press'teki silme sayfasına gider.
   - identity-sync isteği kaydeder. Sonra Keycloak kullanıcısını kapatır ve siler. Press kullanıcısını kapatır ve API anahtarlarını geçersiz kılar. Kiracı sitelerindeki kullanıcıyı kapatır. Telefon kurulumlarını ve bildirim bağlarını siler (CK-7).
-  - İş kayıtları silinmez. Çalışan kartındaki kişisel alanlar O-41 kapsamına göre anonim yapılır. İzin, devam ve bordro kayıtlarındaki ad kopyaları şimdilik kalır. Ad kopyalarının silinmesi hedeftir. Bu iş O-41 borcudur. Proje sahibi bu varsayılanı değiştirebilir.
+  - İş kayıtları silinmez. Çalışan kartındaki kişisel alanlar O-41 kapsamına göre anonim yapılır. Çalışana bağlı iş kayıtlarındaki çalışan adı kopyaları temizlenir (O-80). Kayıtların tarihleri, tutarları ve durumları değişmez. Proje sahibi bu varsayılanı değiştirebilir.
   - Fatura kayıtları değişmez. Fatura yasal kayıttır ve kesildiği hâliyle saklanır.
   - Silinen kimliğin ham değeri saklanmaz. Yeniden açmayı engellemek için yalnız kimliğin HMAC özeti tutulur.
   - Kullanıcı bir takımın tek üyesiyse takım kapatılır ve siteleri askıya alınır. Siteler silinmez.
@@ -304,8 +304,8 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Sistem fotoğraf alanını boşaltır ve bu alana bağlı dosya kaydını siler. Başka bir kayıt dosyayı kullanmıyorsa sistem dosyayı diskten de siler. Ortak küçük resim, ilgili son dosya kaydı silinene kadar kalır. Aynı kartta fotoğraf adresini kullanan başka dosya kaydı yoksa yükleme bağlantısı da silinir.
   - Sistem, seçili kart alanlarının eski ve yeni değerlerini değişiklik geçmişinden temizler. İK'nın yazdığı geçmiş de bu kapsamdadır. Diğer alanların geçmişi kalır. Geçmiş verisi bozuksa sistem hata verir ve mevcut geçmişi korur.
   - `clear_fields`, `redact_fields` içindeki zorunlu olmayan tek değerli alanları boşaltır. Listede zorunlu bir alan varsa sistem hata verir.
-  - Eğitim ve önceki iş alt tabloları bu kancayla temizlenmez. Bu tablolar açık teknik borçtur.
-  - İzin, devam ve bordro kayıtlarındaki çalışan adı kopyaları kalır. Bu kopyalar için `platform_core` tarafında ayrı bir kanca gerekir.
+  - Eğitim ve önceki iş alt tablolarının temizliği O-80 ile kapandı.
+  - Çalışana bağlı iş kayıtlarındaki çalışan adı kopyalarının temizliği de O-80 ile kapandı.
 
 - **O-42. Erişim Semgrep onayları dosya listesine bağlıdır.**
   - Özet, beş onayın geçtiği iki dosyayı ve yetki yardımcılarını kapsar.
@@ -592,6 +592,44 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - İstisnaların sahibi `mcp-oauth-client` işidir. Bitiş 22 Şubat 2027 Pazartesi günüdür.
   - Bu karar önce O-57 numarasını taşıyordu. O-57 ile O-63 arasındaki numaralar başka kararlara verildi. Karar 27 Kasım 2026 Cuma günü O-64 oldu.
 
+- **O-80. Hesap silme, çalışanın ad kopyalarını da temizler.** Karar 24 Kasım 2026 Salı günü AJA-51 ile alındı. Kapsamı SAFe System Architect AJA-127 görevinde belirledi. Bu karar O-41 borcunu kapatır.
+  - Alan listeleri HRMS TR kancasındadır. Platform Core içine HRMS belge adı yazılmaz. Platform Core yalnız iki genel anahtar okur: `child_tables` ve `linked_name_copies`.
+  - Eğitim ve önceki iş satırları silinmez. Satırdaki seçili alanlar temizlenir. Örneğin okul, bölüm, şirket adı ve önceki maaş temizlenir.
+  - Metin alanı “[REDACTED]” olur. Sayı alanı 0 olur. Seçim alanı boşalır.
+  - Zorunlu bir alan boşalacaksa sistem hata verir. Hata yalnız bir satır yazılacağı zaman çıkar. Çalışan kaydı olmayan kullanıcının silmesi bu yüzden durmaz.
+  - Benzersiz bir metin alanına sistem satırın adını da yazar. Örneğin değer “[REDACTED] HR-ATT-0001” olur. Böylece iki satır aynı değeri almaz.
+  - Şirket içi görev geçmişi korunur. Bu tablo şirketin kendi kaydıdır.
+  - Başka bir üst kayda bağlı satır değişmez. Sistem satırı üst belge türü, tablo adı ve üst kayıt adıyla bulur.
+  - Çalışan adının kopyasını tutan bütün kurulu kayıt türleri kapsamdadır. Kapsam 28 Kasım 2026 Cumartesi günü AJA-2682 ile genişledi. Önceki kapsam yalnız üç kayıt türüydü.
+  - Kanca 53 kayıt türünü sayar. Bunların 5'i alt tablodur. Örnekler `Leave Ledger Entry`, `Expense Claim` ve `Payroll Employee Detail` türleridir.
+  - Bu kayıtlarda yalnız çalışan adı değişir. Tarihler, tutarlar ve durumlar korunur. Taslak, gönderilmiş ve iptal edilmiş kayıtlar aynı kurala uyar.
+  - Bağlantı alanının adı her türde `employee` değildir. Örneğin `Employee Grievance` türünde bağlantı `raised_by` alanıdır. Ad alanı da değişebilir. Örneğin `Job Requisition` türünde ad `requested_by_name` alanındadır.
+  - `Activity Cost` kaydının başlığı da çalışan adını taşır. Sistem bu başlığı da temizler.
+  - Sistem alt tablo satırını çalışan bağlantısıyla bulur. Sistem üst kaydın geçmişinde yalnız bu çalışanın satırlarını temizler. Başka çalışanın satırı değişmez.
+  - `test_hook_covers_every_installed_employee_name_copy` testi kancayı kurulu siteyle karşılaştırır. Kancada olmayan bir ad kopyası türü bu testi düşürür.
+  - Kapsam dışı bırakılan tür yoktur. PO bir türü kapsam dışı bırakırsa tür testteki `NAME_COPY_EXCEPTIONS` listesine ve bu karara yazılır.
+  - Değişiklik geçmişi aynı kapsamla temizlenir. Bu kural eklenen, silinen ve değişen satırları kapsar. Geçmişi başka bir kullanıcı yazmış olabilir.
+  - Sistem geçmişi bugünkü bağlantıyla sınırlamaz. Örneğin çalışanı X'ten Y'ye geçen kaydın geçmişinde X'in adı temizlenir. Tablodan silinmiş satırın üst kaydı da temizlenir. Bu kural 29 Kasım 2026 Pazar günü AJA-3150 ile eklendi.
+  - Sistem satırları sayfa sayfa yazar. Bir sayfada 500 satır vardır. Değer satıra göre değişmiyorsa sayfa tek komutla yazılır.
+  - Çalışan bağlantısı başlığı gösteriyorsa iş kaydının geçmişindeki çalışan alanı da temizlenir. Başlık gösterilmiyorsa bu alan kalır.
+  - Kayıt bir çalışandan ötekine geçerken ad kopyası da değişir. Sistem bu satırda da yalnız silinen kişinin adına `[REDACTED]` yazar. Öteki çalışanın adı kalır.
+  - Başlık ayarı sonradan kapanmış olabilir. Sistem eski başlıkları ayar kapalıyken de arar ve temizler.
+  - Sistem çalışan alanının değişiklik satırını silmez. Sistem yalnız silinen kişinin tarafına `[REDACTED]` yazar. Öteki çalışanın tarafı kalır. Böylece sonraki bir hesap silme, kaydın eskiden kime bağlı olduğunu yine bulur. Bu kural 1 Aralık 2026 Salı günü AJA-4982 ile eklendi.
+  - Başlık gösterilirken geçmiş, çalışanın kayıt kimliğini değil görünen adını taşır. Sistem bu durumda geçmişi çalışanın bugünkü ve eski adlarıyla arar. Eski adlar çalışan kaydının kendi geçmişinden okunur. Bu kural 1 Aralık 2026 Salı günü AJA-4982 ile eklendi.
+  - İş kaydı başka çalışana geçtiyse sistem yalnız silinen kişinin dönemindeki ad değişikliklerini temizler. Örneğin kayıt X'ten Y'ye geçer ve Y'nin adı sonra düzeltilir. X silinince Y'nin ad düzeltmesi geçmişte kalır. Bu kural 1 Aralık 2026 Salı günü AJA-4982 ile eklendi.
+  - Aynı dönem kuralı alt tablo satırlarında da geçerlidir. Örneğin bordro satırı X'ten Y'ye geçer. X silinince Y'nin o satırdaki ad düzeltmesi geçmişte kalır.
+  - Bir eksik bilinir. İki çalışan aynı görünen adı taşıyabilir. Adaş çalışan bu adı eskiden taşımış da olabilir. Ad, başka çalışanın kayıt kimliğiyle de aynı olabilir. Silinen kişinin kayıt kimliği başka çalışanın adıyla da aynı olabilir. Geçmiş yalnız görünen adı taşıyorsa sistem bu adın kime ait olduğunu bilemez. Sistem bu durumda o adla arama yapmaz. Başka çalışana geçmiş kayıtta silinen kişinin adı kalabilir. Adaş çalışanın geçmişi ise korunur.
+  - Adaş çalışanın hesabı daha önce silinmiş olabilir. O silme, çalışan kartındaki adı da temizler. Bu yüzden silme kaydı ortak adın HMAC özetini tutar. Adın kendisi kaydedilmez. Sonraki silme bu özeti okur ve adı yine ortak sayar. Bu kural 2 Aralık 2026 Çarşamba günü AJA-6071 ile eklendi.
+  - Bağlantı ve ad kopyası ayrı geçmiş satırlarında değişebilir. Örneğin kayıt önce X'ten Y'ye geçer. Ad kopyası sonraki satırda düzeltilir. X silinince sistem bu satırdaki X adını da temizler. Sistem yalnız başka çalışanda olmayan adları böyle temizler. Bu kural 2 Aralık 2026 Çarşamba günü AJA-6071 ile eklendi.
+  - Silinen kişiye bağlı bir kaydın geçmiş verisi bozuksa hesap silme durur. Sistem bütün yazıları geri alır.
+  - Başka bir kaydın bozuk geçmişi hesap silmeyi durdurmaz. Örneğin kişinin adı başka kaydın bozuk notunda geçebilir. Sistem görünen adla bulduğu bozuk geçmişi atlar. Kayıt kimliğiyle bulunan bozuk geçmiş silmeyi yine durdurur. Bu kural 2 Aralık 2026 Çarşamba günü AJA-6071 ile eklendi.
+  - Kurulu olmayan belge türü ve alan atlanır. Örneğin bordro modülü yoksa bordro adımı çalışmaz.
+  - Testler `apps/hrms_tr/hrms_tr/test_api.py` dosyasındaki `EmployeeAnonymizationTest` sınıfındadır.
+  - İki eksik bilinir. HRMS'te “Employee Naming By” ayarı “Full Name” olabilir. Bu durumda çalışan kaydının adı kişinin adıdır. Sistem bu adı değiştirmez. İş kayıtlarındaki çalışan bağlantısı da bu adı taşır.
+  - Çalışan bağlantısı başlığı gösterebilir. Bu durumda Frappe başlığı başka belgelerin geçmişine de yazar. Sistem yalnız kancadaki kayıt türlerinin geçmişini temizler. Çalışan bağlantısı olan ama ad kopyası tutmayan türlerin geçmişi temizlenmez. Örnek `Vehicle Log` türüdür.
+  - Dinamik bağlantılı kayıtlar kapsam dışındadır. Örnek `Payment Entry` kaydıdır. Karşı taraf türü `Employee` olunca çalışanın adı `party_name` alanında kalır. Bu üçüncü eksiktir. Eksik `docs/gap-backlog.md` dosyasında da yazılıdır.
+  - Bu eksikler borç tablosundadır. Depo ad ayarını değiştirmez. Yerel test sitesinde değer “Naming Series” idi. Müşteri ayarı “Full Name” yaparsa ilk eksik ortaya çıkar.
+  - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 numarasını taşıdı. O-63 numarası `main` dalında başka bir karara verildi. Karar 29 Kasım 2026 Pazar günü O-65 oldu. O-65 numarası da `main` dalında başka bir karara verildi. Karar 1 Aralık 2026 Salı günü O-78 oldu. O-78 numarası da `main` dalında kimlik alan adı kararına verildi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu. O-79 numarası da `main` dalında yapay zekâ aracı kimliği kararına verildi. Karar 3 Aralık 2026 Perşembe günü O-80 oldu.
 - **O-67. AJA-72 mevcut yetki ve oturum davranışlarını sınar.** Kararı sistem mimarı AJA-163 görevinde doğruladı.
   - A Takımı bu test işinde yeni rol yönetimi kurmaz.
   - Aşağıdaki iki tespit eski kaynağa aittir. Eski kaynak `karacaismail/frappesetup` deposudur.
@@ -650,7 +688,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Her yazma ayrı önizleme ve insan onayı ister.
   - Panel, dar ekran ve klavye parçası kapsam dışı: atonota-web.
   - Devir notu `docs/handoff/ai-service-setup.md` dosyasındadır.
-  - Bu karar hedef sözleşmedir. G-88 uygulaması ortak test kilidini bekler.
+  - Sunucu kodu AJA-2660 işinde yazıldı. Kod `ai/page_context.py` dosyasındadır.
   - Ara teslim kanıtı `docs/handoff/ai-service-setup-status.md` dosyasındadır.
   - Bu karar önce O-56 numarasını taşıyordu. O-56 ile O-70 arasındaki numaralar başka kararlara verildi. Karar 28 Kasım 2026 Cumartesi günü AJA-2436 taşımasında O-71 oldu.
 
@@ -670,7 +708,8 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Sunucu her kullanıcı için ayrı bir panel sürümü tutar. Sürüm anahtarı 600 saniye sonra silinir.
   - Çıkış işlevi önce panel sürümünü değiştirir. Sonra kullanıcının panel kayıtlarını siler.
   - Panel isteği, hazırlıktan önce sürümü okur. Sunucu yanıtı bu sürümü içeren anahtara yazar.
-  - Sunucu yazımdan sonra sürümü Redis'ten tekrar okur. Sürüm değişmişse veya silinmişse sunucu yazdığı kaydı siler.
+  - Sunucu yazımdan sonra sürümü Redis'ten tekrar okur. Yerel kopyayı kullanmaz.
+  - Sürüm değişmişse veya silinmişse sunucu yazdığı kaydı siler. Bu davranış AJA-3697 kararını uygular.
   - Kullanıcının etkinlik anahtarı silinmez: `kimlik_activity:user:<kullanıcı>`. Kullanıcının başka cihazdaki oturumu bu anahtarı okur.
   - Silme işini tek bir işlev yapar: `session_policy.forget_session`. İşlevi beş yol çağırır.
   - Birinci yol kullanıcının kendi çıkışıdır: `sign_out.logout_current_session`.
@@ -734,6 +773,23 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - `main` dalı O-75 numarasını tema testi kararına verdi. Karar 1 Aralık 2026 Salı günü önce O-76 oldu.
   - `main` dalı aynı gün O-76 ve O-77 numaralarını destek erişimi kararlarına verdi. Karar aynı gün O-78 oldu.
 
+- **O-79. Yapay zekâ aracı kimlik kullanımını açıkça ayırır.**
+  AJA-82 görevi, yerel araçla servis kullanımını ayrı tutar.
+  Mimarın AJA-170 incelemesi bu sınırı önerdi.
+  `own_user`, kullanıcının mevcut yerel aracıdır.
+  `service_account`, ayrı Press hesabıyla yalnız operasyon araçlarını kullanır.
+  `delegated`, kısa süreli Press kullanıcı iznini yalnız bellekte tutar.
+  Keycloak girişi, Press erişim izninin yerine geçmez.
+  Aracı izni tek hedef taşır. Her kullanımda hedef yeniden denetlenir.
+  Mevcut `fsat_` izni, rastgele üretilen ve sunucuda kaydı tutulan bir değerdir.
+  Bu düzeltme, `fsat_` iznini imzalı JWT olarak sunmaz.
+  İmzalı izin kanıtı, ortak doğrulama kitaplığının ayrı testlerinden gelir.
+  Destek onayı AJA-101 görevindedir. Bu dal destek kodunu değiştirmez.
+  Gerçek hesap, bağlantı sınırı ve OAuth kurulumu sunucu devrinde doğrulanır.
+  Yerel testler gerçek Press denemesi yerine geçmez.
+  - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-74 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
+  - `main` dalı O-75 ile O-78 arasındaki numaraları başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:
@@ -773,7 +829,7 @@ Bu turda gerçek kişisel veri yoktur. Saklama süresi ve silme yolu MVP yayın�
 | identity-sync kayıt dosyası | Keycloak kullanıcı kimliği. E-posta ve ad tutulmaz | İş bitene kadar | İş bitince kimlik HMAC izine çevrilir (O-27) |
 | `PLT Organization Membership` kaydı | Kullanıcının e-postası (`user`), kuruluşun kimliği ve ekleyen kişinin e-postası (`added_by`) | Üyelik sürdükçe. Biten üyelik kaydı da durur. Bu kaydın saklama süresi yazılmadı. Bu madde teknik borçtur (G-15) | Silme yolu yazılmadı. Hiçbir rolün silme izni yoktur. `System Manager` rolü üyeliği yalnız `ended` yapar. Hesap silme akışı bu kaydı kapsamaz. Bu madde teknik borçtur (G-15) |
 | Kurumsal giriş rol dosyası (`export_realm_roles`) | Keycloak kullanıcı numarası (`subject`) ve kuruluşun Keycloak kimliği. E-posta ve ad tutulmaz | `apply` komutu bitene kadar. Dosya Git'e girmez ve 0600 izniyle yazılır | DevOps sorumlusu `apply` bitince dosyayı elle siler |
-| HRMS TR çalışan ve izin kayıtları | Ad, izin tarihleri, onaylayan kişi | İş ilişkisi sürdükçe. Yasal saklama süresini hukuk sorumlusu belirler. Bu madde teknik borçtur | Hesap silme, çalışan kartındaki alanları O-41 kapsamına göre anonim yapar. İş kayıtları ve ad kopyaları kalır (O-27). |
+| HRMS TR çalışan ve izin kayıtları | Ad, izin tarihleri, onaylayan kişi | İş ilişkisi sürdükçe. Yasal saklama süresini hukuk sorumlusu belirler. Bu madde teknik borçtur | Hesap silme, çalışan kartındaki alanları O-41 kapsamına göre anonim yapar. İş kayıtları kalır (O-27). Alt tablolardaki kişisel alanlar ve iş kayıtlarındaki ad kopyaları temizlenir (O-80). |
 
 Mesaj içeriği ve araç girdisi günlüğe yazılmaz. Günlük yalnız girdinin özetini tutar.
 
@@ -788,9 +844,9 @@ Kod dışı borç bu bölüme yazılır. Her satırda eksik, etki, sorumlu ve ka
 | `BORC(mvp)`: identity-sync canlı Keycloak, Press ve kiracı ile denenmedi | Sahte hedeflerin kaçırdığı uyumsuzluk üretimde çıkabilir | integration-e2e | Uçtan uca test gerçek servislerle geçer |
 | `BORC(mvp)`: identity-sync testleri CI'da koşmaz | Bozulma yalnız elle çalışan testte görülür | DevOps sorumlusu | CI bu klasörün testlerini her değişiklikte koşar |
 | `BORC(mvp)`: Bazı tema ekranları sınanmadı | Görünüm hatası fark edilmeyebilir | kimlik-tema | Sınanmamış ekranların listesi boşalır |
+| `BORC(mvp)`: Çalışan adı bazı yerlerde kalabilir (O-80) | “Employee Naming By” ayarı “Full Name” olursa çalışan kaydının adı ve bağlantılar kişinin adını taşır. Bağlantı başlığı açıksa ad kopyası tutmayan kayıt türlerinin geçmişinde başlık kalır. Örnek `Vehicle Log` türüdür. Dinamik bağlantılı kayıtlarda da ad kalır. Örnek `Payment Entry` kaydıdır | platform-core-kimlik ve ilk-dikey-dilim | Hesap silme bu ayarda çalışan kaydını anonim adla yeniden adlandırır ya da silmeyi durdurur. Başlık kopyası bütün çalışan bağlantılarının geçmişinden temizlenir. Dinamik bağlantılı kayıtlardaki ad da temizlenir |
 | `BORC(mvp)`: Performans ölçümü yalnız elle yapılır (O-31) | Canlı darboğaz görülmez | DevOps sorumlusu | P1'de Grafana ve gerçek kullanıcı ölçümü kurulur (G-149) |
 | `BORC(mvp)`: İzinlerin ve bağlı HR kayıtlarının yasal saklama süresi yok (O-39) | Silme zamanı belli değil | Hukuk sorumlusu | Hukuk sorumlusu süreleri proje kaydına yazar. İzin komutu yalnız taslak ve iptal edilmiş izinlerde site ayarındaki süreyi uygular. Bağlı HR kayıtları için silme yolu ayrıca belirlenir. |
-| `BORC(mvp)`: Çalışan kartının alt tabloları ve iş kayıtlarındaki ad kopyaları kalıyor (O-41) | Hesap silme bu alanları temizlemez | platform-core-kimlik ve ilk-dikey-dilim | `platform_core` hesap silme kancası alt tablolara ve kullanıcıya bağlı iş kayıtlarına güvenli erişim sağlar |
 | `BORC(mvp)`: Press'in sunucu kurma akışı Frappe 16'da çalışmıyor | Press üretime çıkamaz | press-tr işi ve DevOps sorumlusu | Sunucu kurma akışı Frappe 16 ile hazırlık ortamında çalışır |
 | `BORC(mvp)`: Press geliştirme yaması açık kaldı (O-18). Üretim imajı da beş yamayla derlenir (O-52) | M-4 ihlali sürüyor. Temiz v0.154.1 kaynağında `TypedDict`, telemetri ve çerez import'u başarısız. Üretim imajında bu üç engel ve Telegram engeli `deploy/images/press-patches/` yamalarıyla aşıldı. Bağımlılıklar kilitle kuruldu. `uv pip check` yalnız frappe-mcp'nin iki bilinen satırını bildiriyor. [Öneri ve test kanıtı](docs/press-python314-upstream.md) hazırlandı. Öneri henüz gönderilmedi. Gönderilmeyen öneri kabul edilmez. Üç kaynak engelinin yama dizisi ve PR metni `docs/upstream/press-python314/` klasöründe hazırdır (O-57). Sonraki adım önerileri Press deposuna göndermektir. Bu adımın sahibi proje sahibidir. Gönderim dış bir depoya yazar ve proje sahibinin hesabını ister. Öneri metnini press-tr işi yamalarla güncel tutar. [162 yeni etiketin iki dosyalık taraması](docs/press-python314-version-audit.md) ilk iki engeli kaldıramadı. | press-tr işi | Press, Python 3.14 ve Frappe 16 üzerinde yamasız açılır ya da düzeltmeler Press'e kabul edilir. Kabul edilen her düzeltmenin yaması silinir. Tam bağımlılık denetimi, kaynak bütünlüğü, site ve masa testleri geçer. |
 | `BORC(mvp)`: CI'da güvenlik kapısı yok (O-29) | Taramalar yalnız elle çalışır | DevOps sorumlusu | Devir notundaki işler CI'da koşar ve başarısız tarama birleştirmeyi durdurur |
@@ -814,6 +870,7 @@ Kod dışı borç bu bölüme yazılır. Her satırda eksik, etki, sorumlu ve ka
 - **Giriş sayfası ve panelin ayrı tasarım tokenları.** Bu işaret `apps/platform_core/platform_core/public/identity/login.css` dosyasındaydı. Giriş sayfası ve panel tek token dosyasını kullanır. Dosya `design/shared/tokens.json` dosyasıdır. Dosya panel deposundaki (`atonota/corecore-web`) dosyanın birebir kopyasıdır. `design/shared/build-css.mjs` betiği iki dosyanın token bölümünü bu kopyadan yazar. Giriş sayfası yazı tipini artık `public/panel/fonts/` klasöründen alır. `public/identity/fonts/` klasörü silindi. Kanıt `dev/tests/test_shared_design_tokens.py` testidir. Örnek test `test_every_token_section_is_generated_from_the_copy` testidir. İş AJA-4518 kaydıdır. Kayıt 30 Kasım 2026 Pazartesi günü yazıldı.
 
 - **Çalışan fotoğrafı ve kart geçmişi (O-41).** Hesap silme, fotoğraf alanına bağlı dosya kaydını siler. Paylaşılan dosya içeriği son kayıt silinene kadar diskte kalır. Sistem, seçili alanları ve kullanıcı bağını kartın geçmişinden temizler. Sistem, aynı karttaki alan bağı olmayan eki de eski dosya adresinden bulur. Başka bir dosya alanı adresi kullanıyorsa sistem eki korur.
+- **Çalışan kartının alt tabloları ve iş kayıtlarındaki ad kopyaları (O-41, O-80).** Hesap silme, eğitim ve önceki iş satırlarındaki kişisel alanları temizler. Çalışana bağlı bütün kurulu iş kayıtlarındaki çalışan adı kopyaları da temizlenir. İş kayıtlarının tarihleri, tutarları ve durumları korunur.
 
 - `list_identities` uçları tamamlandı. Kiracı ve Press uçları aynı sayfalama sözleşmesini kullanır.
 - Kiracı HTTP testleri ikinci sayfayı ve yetkisiz istek reddini doğruladı.

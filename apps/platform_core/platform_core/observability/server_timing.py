@@ -1,16 +1,19 @@
-"""G-149: the `Server-Timing` header on every tenant response.
+"""G-149: the `Server-Timing` header on signed-in tenant responses.
 
 The `before_request` hook starts the clock. The `after_request` hook adds `app;dur=<ms>`.
 The header carries only the metric name and the duration. It has no description text,
 so it cannot leak a route, a query or a name. Grafana and the load trial read the same value.
 """
 
+import re
 from time import perf_counter
 
 import frappe
 
 HEADER = "Server-Timing"
 START_KEY = "plt_request_started"
+SIGN_IN_PATH = re.compile(r"/api/(?:v[12]/)?method/(?:login|platform_core\.api\.auth\.keycloak_callback)/?")
+SIGN_IN_COMMANDS = ("login", "platform_core.api.auth.keycloak_callback")
 
 
 def format_server_timing(metrics: dict[str, float]) -> str:
@@ -25,8 +28,15 @@ def start_request_timer(clock=perf_counter) -> None:
 
 
 def add_server_timing(response, request=None, clock=perf_counter) -> None:
-	"""Add the app duration to the response. A request without a start time gets no header."""
+	"""Add the app duration after an authenticated request, excluding sign-in itself."""
 	started = getattr(frappe.local, START_KEY, None)
 	if response is None or started is None:
+		return
+	session = getattr(frappe.local, "session", None)
+	if getattr(session, "user", None) in (None, "", "Guest"):
+		return
+	# A successful sign-in can set an authenticated session before the response hook runs.
+	form_dict = getattr(frappe.local, "form_dict", None) or {}
+	if form_dict.get("cmd") in SIGN_IN_COMMANDS or (request and SIGN_IN_PATH.fullmatch(request.path)):
 		return
 	response.headers.add(HEADER, format_server_timing({"app": (clock() - started) * 1000}))

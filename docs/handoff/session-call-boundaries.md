@@ -31,6 +31,12 @@ Yazma isteğinde oturumun kayıtlı doğrulama anahtarı bulunur.
 İstek bu anahtarı taşımazsa test 400 bekler.
 Veritabanındaki oturum açılışı bu testin dışında kalır.
 
+Dağıtım betiği de kiracı sitelerinin ayarlarını okur.
+Bir sitede `allow_cors` ya da `ignore_csrf` varsa dağıtım durur.
+Ortak bench ayarındaki değer de sayılır.
+Denetim `deploy/remote/settings.py` dosyasındadır.
+Testi `deploy/tests/test_settings.py` dosyasındadır.
+
 G-143 için test, liste dışı çağrıda 403 bekler.
 Test eski çağrı yolunu ve iki API sürümünü kapsar.
 API, uygulamaların sunucuya çağrı yaptığı bağlantıdır.

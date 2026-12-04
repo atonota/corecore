@@ -10,6 +10,7 @@ from frappe.locale import get_date_format, get_first_day_of_the_week, get_time_f
 from frappe.translate import get_all_languages
 from frappe.utils import cint, get_system_timezone
 
+from platform_core.shell.branding import read_branding
 from platform_core.shell.cache import (
 	BOOTSTRAP_KEY_PREFIX,
 	bootstrap_generation,
@@ -189,6 +190,8 @@ def _build_bootstrap(user: str, version: str, language: str, roles: list[str], l
 		},
 		"locale": locale,
 		"languages": enabled_languages(),
+		# The brand of this site only. The record's save retires cached responses.
+		"branding": read_branding(),
 		"workspaces": [
 			{
 				"name": page["name"],
@@ -229,12 +232,13 @@ def workspace_target_allowed(page: dict, context) -> bool:
 
 
 def compact_bootstrap(payload: dict) -> dict:
-	"""Keep identity, formatting, locale and languages without returning a broken navigation tree."""
+	"""Keep identity, formatting, locale, languages and brand without returning a broken navigation tree."""
 	summary = {
 		"user": {**payload["user"], "roles": []},
 		"formatting": payload["formatting"],
 		"locale": payload["locale"],
 		"languages": payload["languages"],
+		"branding": payload["branding"],
 		"installed_apps": [],
 		"workspaces": [],
 		"sidebars": [],

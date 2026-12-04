@@ -35,6 +35,9 @@ DEFAULT_MAX_CHUNKS = 200
 DEFAULT_PLANNED_TTL = 24 * 60 * 60
 DEFAULT_RUNNING_TTL = 60 * 60
 CLEANUP_ROLE = "System Manager"
+# One cleanup turn handles at most this many jobs and at most this many chunks (P-1, P-3).
+# The answer says "more" when rows are left, and the next turn goes on with them.
+CLEANUP_BATCH = 100
 
 
 @dataclass(frozen=True)
@@ -246,12 +249,8 @@ def _commit():
 	frappe.db.commit()  # nosemgrep
 
 
-def _expire_stale():
-	"""Fail jobs and chunks that waited too long and remove their text.
-
-	There is no schedule. The entry functions call this first, and a System Manager
-	can call expire_stale_jobs by hand.
-	"""
+def _stale_before():
+	"""Return the time limit for planned jobs and for running chunks."""
 	now = now_datetime()
 	planned_before = add_to_date(
 		now, seconds=-_setting("model_gateway_file_planned_ttl", DEFAULT_PLANNED_TTL)
@@ -259,31 +258,97 @@ def _expire_stale():
 	running_before = add_to_date(
 		now, seconds=-_setting("model_gateway_file_running_ttl", DEFAULT_RUNNING_TTL)
 	)
-	expired = 0
-	for name in frappe.get_all(
-		JOB, filters={"status": "planned", "modified": ["<", planned_before]}, pluck="name"
-	):
-		row = gateway.lock_row(JOB, name, ("name", "status", "modified"))
-		if row.status == "planned" and row.modified < planned_before:
-			frappe.db.set_value(JOB, name, {"status": "failed", "failure_code": "expired"})
-			frappe.db.set_value(CHUNK, {"parenttype": JOB, "parent": name}, {"content": None})
-			expired += 1
+	return planned_before, running_before
+
+
+def _expire_planned(name, planned_before, left):
+	"""Remove the text of one stale planned job within the chunk budget.
+
+	Return (removed, done). done is true when the job failed as expired.
+	"""
+	row = gateway.lock_row(JOB, name, ("name", "status", "modified"))
+	if not (row.status == "planned" and row.modified < planned_before):
 		_commit()
-	lost = set()
-	for chunk in frappe.get_all(
+		return 0, False
+	texts = frappe.get_all(
+		CHUNK,
+		filters={"parenttype": JOB, "parent": name, "content": ["is", "set"]},
+		pluck="name",
+		order_by="modified asc",
+		limit=left + 1,
+	)
+	for chunk in texts[:left]:
+		frappe.db.set_value(CHUNK, chunk, {"content": None})
+	if len(texts) > left:
+		_commit()
+		return left, False
+	frappe.db.set_value(JOB, name, {"status": "failed", "failure_code": "expired"})
+	_commit()
+	return len(texts), True
+
+
+def _expire_lost(name, running_before):
+	"""Fail one chunk whose worker stopped. Return true when it failed."""
+	row = gateway.lock_row(CHUNK, name, ("name", "status", "modified"))
+	if not (row.status == "running" and row.modified < running_before):
+		_commit()
+		return False
+	values = {"status": "failed", "failure_code": "worker_lost", "content": None}
+	frappe.db.set_value(CHUNK, name, values)
+	_commit()
+	return True
+
+
+def _expire_stale():
+	"""Fail jobs and chunks that waited too long and remove their text.
+
+	There is no schedule. The entry functions call this first, and a System Manager
+	can call expire_stale_jobs by hand. One turn handles at most CLEANUP_BATCH jobs and
+	removes the text of at most CLEANUP_BATCH chunks in total. Stale planned jobs and
+	lost chunks share one queue, oldest first, so neither group waits behind the other.
+	A job keeps the "planned" state until its last text is removed; start_job refuses
+	it meanwhile. "more" is true when stale rows are left.
+	"""
+	planned_before, running_before = _stale_before()
+	# One row more than the batch is read only to learn whether rows are left.
+	jobs = frappe.get_all(
+		JOB,
+		filters={"status": "planned", "modified": ["<", planned_before]},
+		fields=["name", "modified"],
+		order_by="modified asc",
+		limit=CLEANUP_BATCH + 1,
+	)
+	chunks = frappe.get_all(
 		CHUNK,
 		filters={"parenttype": JOB, "status": "running", "modified": ["<", running_before]},
-		fields=["name", "parent"],
-	):
-		row = gateway.lock_row(CHUNK, chunk.name, ("name", "status", "modified"))
-		if row.status == "running" and row.modified < running_before:
-			values = {"status": "failed", "failure_code": "worker_lost", "content": None}
-			frappe.db.set_value(CHUNK, chunk.name, values)
-			lost.add((chunk.parent, chunk.name))
-		_commit()
+		fields=["name", "parent", "modified"],
+		order_by="modified asc",
+		limit=CLEANUP_BATCH + 1,
+	)
+	more = len(jobs) > CLEANUP_BATCH or len(chunks) > CLEANUP_BATCH
+	queue = [(job.modified, 0, job.name, None) for job in jobs[:CLEANUP_BATCH]]
+	queue += [(chunk.modified, 1, chunk.name, chunk.parent) for chunk in chunks[:CLEANUP_BATCH]]
+	queue.sort(key=lambda entry: entry[:3])
+	expired = 0
+	left = CLEANUP_BATCH
+	lost = set()
+	for _modified, kind, name, parent in queue:
+		if not left:
+			more = True
+			break
+		if kind == 0:
+			removed, done = _expire_planned(name, planned_before, left)
+			left -= removed
+			expired += done
+			if removed and not done:
+				more = True
+				break
+		elif _expire_lost(name, running_before):
+			lost.add((parent, name))
+			left -= 1
 	for parent in sorted({parent for parent, _name in lost}):
 		_settle(parent)
-	return {"expired_jobs": expired, "lost_chunks": len(lost)}
+	return {"expired_jobs": expired, "lost_chunks": len(lost), "more": more}
 
 
 def expire_stale_jobs():
@@ -393,7 +458,8 @@ def start_job(file_job):
 	gateway._require_clean_transaction()
 	_expire_stale()
 	job = _job(file_job)
-	if job.status != "planned":
+	# A stale job whose text is not fully removed yet still says "planned".
+	if job.status != "planned" or job.modified < _stale_before()[0]:
 		raise Denied(409, "job_not_planned")
 	for chunk in job.chunks:
 		frappe.db.set_value(CHUNK, chunk.name, {"status": "queued"})

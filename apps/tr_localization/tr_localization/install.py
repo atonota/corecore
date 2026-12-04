@@ -3,6 +3,10 @@
 import frappe
 from frappe import _
 
+# ERPNext keeps Address level one for its own "is_your_company_address" field, with its own
+# roles. The identity number therefore owns level two (PO decision, AJA-6592).
+IDENTITY_LEVEL = 2
+
 
 def configure_currency() -> None:
     currency = frappe.get_doc("Currency", "TRY")
@@ -50,7 +54,7 @@ def install_address_fields(first_install: bool = False) -> None:
                     "fieldtype": "Data",
                     "insert_after": "custom_trl_tax_id",
                     "description": "Optional eleven ASCII digits. Not an identity verification.",
-                    "permlevel": 1,
+                    "permlevel": IDENTITY_LEVEL,
                 },
             ]
         }
@@ -58,7 +62,9 @@ def install_address_fields(first_install: bool = False) -> None:
 
 
 def install_identity_permissions(first_install: bool = False) -> None:
-    """Reserve Address level one for the approved roles without replacing other permissions.
+    """Reserve the identity level of Address for the approved roles without replacing other permissions.
+
+    Other levels, for example level one of ERPNext, are neither checked nor changed.
 
     Only the first installation may add a missing level zero rule. A migration never restores
     a level zero rule that an administrator removed.
@@ -67,15 +73,23 @@ def install_identity_permissions(first_install: bool = False) -> None:
 
     roles = ("Accounts Manager", "System Manager")
     meta = frappe.get_meta("Address")
-    if any(f.permlevel == 1 and f.fieldname != "custom_trl_identity_number" for f in meta.fields):
-        frappe.throw(_("Address permission level one is already used by another field."))
+    if any(
+        f.permlevel == IDENTITY_LEVEL and f.fieldname != "custom_trl_identity_number" for f in meta.fields
+    ):
+        frappe.throw(
+            _("Address permission level {0} is already used by another field.").format(IDENTITY_LEVEL)
+        )
     permissions = meta.permissions
-    if any(p.permlevel == 1 and p.role not in roles and (p.read or p.write) for p in permissions):
-        frappe.throw(_("Address permission level one is already granted to another role."))
+    if any(
+        p.permlevel == IDENTITY_LEVEL and p.role not in roles and (p.read or p.write) for p in permissions
+    ):
+        frappe.throw(
+            _("Address permission level {0} is already granted to another role.").format(IDENTITY_LEVEL)
+        )
     missing = []
     custom_rules_ready = False
     for role in roles:
-        # Frappe requires the same role at level zero before allowing level one.
+        # Frappe requires the same role at level zero before allowing a higher level.
         # An existing level zero rule is the administrator's decision and is never widened.
         # Level zero is read from the merged metadata because it may still be a standard DocPerm.
         role_rules = [p for p in permissions if p.role == role and p.permlevel == 0]
@@ -92,13 +106,14 @@ def install_identity_permissions(first_install: bool = False) -> None:
             missing.append(role)
             continue
         if not custom_rules_ready:
-            # Level one rules are stored as Custom DocPerm records.
+            # Rules above level zero are stored as Custom DocPerm records.
             setup_custom_perms("Address")
             custom_rules_ready = True
-        if not any(p.role == role and p.permlevel == 1 and not p.if_owner for p in permissions):
-            add_permission("Address", role, permlevel=1)
+        if not any(p.role == role and p.permlevel == IDENTITY_LEVEL and not p.if_owner for p in permissions):
+            add_permission("Address", role, permlevel=IDENTITY_LEVEL)
         identity = frappe.get_doc(
-            "Custom DocPerm", {"parent": "Address", "role": role, "permlevel": 1, "if_owner": 0}
+            "Custom DocPerm",
+            {"parent": "Address", "role": role, "permlevel": IDENTITY_LEVEL, "if_owner": 0},
         )
         if not identity.read or not identity.write:
             identity.read = 1

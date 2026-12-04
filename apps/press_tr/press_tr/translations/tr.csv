@@ -160,6 +160,9 @@ Preview an invitation to your own team.,Kendi takımınıza yapılacak davetin �
 The digest of the invitation preview from Identity Sync. The answer has the same shape whether or not the address has an account.,Identity Sync servisinden gelen davet önizlemesinin özeti. Adresin hesabı olsa da olmasa da yanıt aynı biçimdedir.,press_tr.openapi
 The email address is invalid or disposable.,E-posta adresi geçersiz ya da geçici.,press_tr.openapi
 The invitation service or the Keycloak organization of the team is not configured.,Davet servisi ya da takımın Keycloak kuruluşu yapılandırılmamış.,press_tr.openapi
+Send the title of a role of this team.,Bu takımın bir rolünün adını gönderin.,press_tr
+"Title of a Press Role of the organization's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.",Kuruluşun takımındaki bir Press rolünün adı. Press bu rolü üyeye yalnız üyeyi eklerken verir. Ad gelmezse üye rol almaz.,press_tr.openapi
+The role is not a role of the organization's team. Press adds no user or member.,Bu rol kuruluşun takımına ait değil. Press kullanıcı ve üye eklemez.,press_tr.openapi
 "Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.",İnceleyici karar verene kadar istek açık kalır. Reddedildi kesin karardır. Onaydan sonra anahtar silme adımı durumu Silme Başarısız ya da Tamamlandı yapar. Tamamlandı kesin durumdur.,PTR Recovery Review
 Removal Attempted At,Son silme denemesi,PTR Recovery Review
 Time of the last attempt to remove the old keys.,Eski anahtarları silmek için yapılan son denemenin zamanı.,PTR Recovery Review

@@ -27,11 +27,15 @@ def _key(token: str, suffix: str = "") -> str:
 	return "yz_agent_token:" + hashlib.sha256(token.encode()).hexdigest() + suffix
 
 
+def _audience() -> str:
+	return frappe.conf.get("ai_agent_audience") or DEFAULT_AUDIENCE
+
+
 def issue() -> dict:
 	"""Issue a new token from a human session. The token is visible only in this response."""
 	access.require_human("auth", tool="issue_agent_token")
 	token = PREFIX + secrets.token_urlsafe(32)
-	audience = frappe.conf.get("ai_agent_audience") or DEFAULT_AUDIENCE
+	audience = _audience()
 	record = {"user": frappe.session.user, "sid": frappe.session.sid, "audience": audience}
 	frappe.cache.set_value(_key(token), record, expires_in_sec=TTL_SECONDS)
 	frappe.cache.set(frappe.cache.make_key(_key(token, ":calls")), MAX_CALLS, ex=TTL_SECONDS)
@@ -86,6 +90,10 @@ def authenticate_request() -> None:
 	record = frappe.cache.get_value(_key(token), use_local_cache=False)
 	if not record:
 		return
+	audience = _audience()
+	if not isinstance(record.get("audience"), str) or record["audience"] != audience:
+		_log_denied(record, "wrong_audience")
+		return
 	# If there is a `cmd` field, Frappe ignores the path and runs that function (`frappe/app.py`).
 	# So the token is not turned into an identity on a request that carries `cmd`.
 	if frappe.request.path != MCP_PATH or "cmd" in frappe.form_dict or "cmd" in frappe.request.args:
@@ -96,11 +104,17 @@ def authenticate_request() -> None:
 		raise frappe.PermissionError(
 			_("Send either a session cookie or an agent token, not both.", context=CONTEXT)
 		)
+	if not frappe.db.get_value("User", record["user"], "enabled"):
+		_log_denied(record, "user_disabled")
+		frappe.cache.delete_value(_key(token))
+		return
 	if not _session_alive(record["sid"], record["user"]):
 		_log_denied(record, "session_ended")
 		frappe.cache.delete_value(_key(token))
 		return
+	form_dict = frappe.local.form_dict
 	frappe.set_user(record["user"])
+	frappe.local.form_dict = form_dict
 	frappe.local.yz_agent = {"token": token, **record}
 
 

@@ -84,6 +84,21 @@ class TestBootstrapCache(IntegrationTestCase):
 		self.bootstrap_during(lambda: frappe.cache.delete_value(BOOTSTRAP_GENERATION_KEY, user=user))
 		self.assertEqual(self.real_bootstrap_keys(user), [])
 
+	def test_logout_preserves_another_users_bootstrap(self):
+		user = frappe.session.user
+		other_user = "bootstrap-cache-neighbour@example.test"
+		key = "platform_core:shell:bootstrap:v2:neighbour"
+		payload = {"user": other_user}
+		frappe.cache.set_value(key, payload, user=other_user, expires_in_sec=60)
+		self.addCleanup(frappe.cache.delete_value, key, user=other_user)
+
+		self.bootstrap_during(lambda: forget_user_bootstrap(user))
+
+		self.assertEqual(self.real_bootstrap_keys(user), [])
+		self.assertEqual(
+			frappe.cache.get_value(key, user=other_user, expires=True, use_local_cache=False), payload
+		)
+
 	def test_generation_initialization_preserves_existing_value(self):
 		user = frappe.session.user
 		frappe.cache.delete_value(BOOTSTRAP_GENERATION_KEY, user=user)
