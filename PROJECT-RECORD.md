@@ -662,7 +662,8 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Sunucu her kullanıcı için ayrı bir panel sürümü tutar. Sürüm anahtarı 600 saniye sonra silinir.
   - Çıkış işlevi önce panel sürümünü değiştirir. Sonra kullanıcının panel kayıtlarını siler.
   - Panel isteği, hazırlıktan önce sürümü okur. Sunucu yanıtı bu sürümü içeren anahtara yazar.
-  - Sunucu yazımdan sonra sürümü Redis'ten tekrar okur. Sürüm değişmişse veya silinmişse sunucu yazdığı kaydı siler.
+  - Sunucu yazımdan sonra sürümü Redis'ten tekrar okur. Yerel kopyayı kullanmaz.
+  - Sürüm değişmişse veya silinmişse sunucu yazdığı kaydı siler. Bu davranış AJA-3697 kararını uygular.
   - Kullanıcının etkinlik anahtarı silinmez: `kimlik_activity:user:<kullanıcı>`. Kullanıcının başka cihazdaki oturumu bu anahtarı okur.
   - Silme işini tek bir işlev yapar: `session_policy.forget_session`. İşlevi beş yol çağırır.
   - Birinci yol kullanıcının kendi çıkışıdır: `sign_out.logout_current_session`.
