@@ -1,0 +1,32 @@
+# Site blocks for the proxy of the server, environment __ENV__ (AJA-6832). That proxy holds ports
+# 80 and 443, gets the certificates of the names below and passes their requests to the edge.
+# The edge applies the rules (compose/site.tenantless.caddy.template).
+#
+# This file is not part of a release and no deploy script writes it. The server owner prints it
+# with "python3 deploy/release.py host-proxy __ENV__", places it by hand, owned by root, and
+# compares its checksum with the printed text of the release commit (deploy/README.md).
+#
+# Each block writes X-Forwarded-For itself, from the address of the connection. So the result
+# does not depend on the global settings of that proxy, and a value a client sent never passes.
+# tests/test_edge_behind_host_proxy.py holds the adapted form of this file against an allow list:
+# these names, this target and this header, and nothing else.
+__BASE_HOST__ {
+	reverse_proxy __EDGE_UPSTREAM__ {
+		header_up X-Forwarded-For {remote_host}
+	}
+}
+__TENANT_SITES__ {
+	reverse_proxy __EDGE_UPSTREAM__ {
+		header_up X-Forwarded-For {remote_host}
+	}
+}
+__ID_HOST__ {
+	reverse_proxy __EDGE_UPSTREAM__ {
+		header_up X-Forwarded-For {remote_host}
+	}
+}
+__ID_API_HOST__ {
+	reverse_proxy __EDGE_UPSTREAM__ {
+		header_up X-Forwarded-For {remote_host}
+	}
+}

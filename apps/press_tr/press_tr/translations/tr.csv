@@ -143,6 +143,9 @@ The request had extra fields.,İstekte fazladan alan vardı.,press_tr.openapi
 Recovery request limit reached.,Kurtarma isteği sınırına ulaşıldı.,press_tr.openapi
 Operator access is denied.,Personel erişimi reddedildi.,press_tr
 Financial changes require a billing operator.,Mali kayıtları yalnız fatura görevlisi değiştirebilir.,press_tr
+Send the title of a role of this team.,Bu takımın bir rolünün adını gönderin.,press_tr
+"Title of a Press Role of the organization's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.",Kuruluşun takımındaki bir Press rolünün adı. Press bu rolü üyeye yalnız üyeyi eklerken verir. Ad gelmezse üye rol almaz.,press_tr.openapi
+The role is not a role of the organization's team. Press adds no user or member.,Bu rol kuruluşun takımına ait değil. Press kullanıcı ve üye eklemez.,press_tr.openapi
 "Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.",İnceleyici karar verene kadar istek açık kalır. Reddedildi kesin karardır. Onaydan sonra anahtar silme adımı durumu Silme Başarısız ya da Tamamlandı yapar. Tamamlandı kesin durumdur.,PTR Recovery Review
 Removal Attempted At,Son silme denemesi,PTR Recovery Review
 Time of the last attempt to remove the old keys.,Eski anahtarları silmek için yapılan son denemenin zamanı.,PTR Recovery Review

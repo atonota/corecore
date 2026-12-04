@@ -542,6 +542,119 @@ class TestAnonymizeUser(FrappeAPITestCase):
 
 		self.assertEqual(frappe.db.get_value("Version", version.name, "data"), data)
 
+	def test_record_name_search_stops_only_for_a_malformed_history_with_the_whole_name(self):
+		# AJA-6948: the search for "EMP-10" also finds "EMP-100". A malformed history of that other record
+		# does not stop the deletion. A malformed history that holds the whole name still stops it.
+		name = "TEST-ONLY-EMP-10"
+		longer = (
+			json.dumps({"changed": {"description": f"{name}0"}}),
+			json.dumps({"changed": [["description", f"x {name} y", "z"]], "added": 1}),
+			'{"changed": [["description", "TEST-ONLY-EMP-100", ',
+		)
+		whole = (
+			json.dumps({"changed": {"description": name}}),
+			'{"changed": [["description", "TEST-ONLY-EMP-10", ',
+		)
+		for version_text in (*longer, *whole):
+			with self.subTest(version_text=version_text):
+				version = frappe.get_doc(
+					{
+						"doctype": "Version",
+						"ref_doctype": "ToDo",
+						"docname": self.todo.name,
+						"data": version_text,
+					}
+				).insert(ignore_permissions=True)
+				search = anonymization_scope._histories_mentioning(("ToDo",), name, strict=True)
+				try:
+					if version_text in whole:
+						with self.assertRaisesRegex(
+							frappe.ValidationError, f"Repair Version record {version.name}"
+						):
+							list(search)
+					else:
+						self.assertEqual([row.name for row, _history in search], [])
+				finally:
+					frappe.db.delete("Version", {"name": version.name})
+
+	def test_history_shape_check_tells_malformed_version_data_apart(self):
+		# AJA-6786: one check decides whether Version data has Frappe's shape. It never raises.
+		well_formed = (
+			{},
+			{"comment": "TEST-ONLY"},
+			{"changed": [], "added": [], "removed": [], "row_changed": []},
+			{"changed": [["description", None, 5], ["status", ["odd"], {"odd": 1}]]},
+			{"added": [["tags", {"name": "row", "label": ["odd"]}], ["tags", {"label": "No name"}]]},
+			{"removed": [["tags", {"name": 7}]]},
+			{"row_changed": [["tags", 0, "row", [["label", None, ["odd"]]]], ["tags", "1", 7, []]]},
+		)
+		malformed = (
+			None,
+			[],
+			"TEST-ONLY",
+			*(
+				{key: odd}
+				for key in ("changed", "added", "removed", "row_changed")
+				for odd in (1, "x", {}, None)
+			),
+			{"changed": ["x"]},
+			{"changed": [["description", "x"]]},
+			{"changed": [[[], "x", "y"]]},
+			{"changed": [[{}, "x", "y"]]},
+			{"added": ["x"]},
+			{"added": [["tags"]]},
+			{"added": [[[], {}]]},
+			{"added": [["tags", "x"]]},
+			{"added": [["tags", {"name": ["row"]}]]},
+			{"removed": [["tags", ["x"]]]},
+			{"removed": [["tags", {"name": {}}]]},
+			{"row_changed": ["x"]},
+			{"row_changed": [["tags", 0, "row"]]},
+			{"row_changed": [[{}, 0, "row", []]]},
+			{"row_changed": [["tags", 0, ["row"], []]]},
+			{"row_changed": [["tags", 0, "row", 1]]},
+			{"row_changed": [["tags", 0, "row", ["x"]]]},
+			{"row_changed": [["tags", 0, "row", [["label", "x"]]]]},
+			{"row_changed": [["tags", 0, "row", [[[], "x", "y"]]]]},
+		)
+		for history in well_formed:
+			with self.subTest(history=history):
+				self.assertIs(anonymization_scope._well_formed(history), True)
+		for history in malformed:
+			with self.subTest(history=history):
+				self.assertIs(anonymization_scope._well_formed(history), False)
+
+	def test_history_readers_take_unchecked_version_data_without_a_python_error(self):
+		# AJA-6786: the readers of a history found by a name also stand alone. Malformed data names nobody.
+		name = "TEST-ONLY-NAME"
+		composed = anonymization_scope._Composed({}, lambda _known: False)
+		malformed = (
+			{"changed": 1, "added": 1, "removed": 1, "row_changed": 1},
+			{"changed": [[[], name, "x"]]},
+			{"changed": [[{}, name, "x"]]},
+			{"added": 1},
+			{"added": [[[], {"label": name}]]},
+			{"added": [["tags", {"name": ["row"], "label": name}]]},
+			{"removed": [["tags", [name]]]},
+			{"row_changed": 1},
+			{"row_changed": [[{}, 0, "row", [["label", name, "x"]]]]},
+			{"row_changed": [["tags", 0, ["row"], [["label", name, "x"]]]]},
+			{"row_changed": [["tags", 0, "row", [[[], name, "x"]]]]},
+		)
+		for history in malformed:
+			with self.subTest(history=history):
+				changes = history.get("changed")
+				self.assertFalse(anonymization_scope._changes_link(changes, "label", name))
+				self.assertFalse(
+					anonymization_scope._changes_name_copy(changes, ("label",), {name}, composed)
+				)
+				self.assertEqual(
+					anonymization_scope._rows_linked_in_history(
+						history, {"tags"}, "label", name, ("label",), composed
+					),
+					set(),
+				)
+
 	def test_communication_redacts_only_the_deleted_sender(self):
 		body = "<p>Shared name and personal signature</p>"
 		phone = "+90 000 000 00 01"

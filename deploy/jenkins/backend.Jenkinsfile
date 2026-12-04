@@ -101,7 +101,7 @@ pipeline {
                                 script: "python3 -I deploy/release.py env-show alpha | sed -n 's/^ATONOTA_TENANTLESS=//p'").trim()
                         }
                         sh 'git update-ref refs/heads/backend "${AUDIT_BASE:-$(git rev-parse --verify HEAD^)}"'
-                        stash name: 'deploy', includes: 'deploy/**'
+                        stash name: 'deploy', includes: 'deploy/**,brand.env'
                     }
                 }
                 // security-audit scans the Press lock offline with the pinned OSV-Scanner and a
