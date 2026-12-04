@@ -118,4 +118,7 @@ class TestServiceToken(FrappeAPITestCase):
 		with h.jwks_unavailable_patch():
 			response = self.call(self.key.sign(h.access_payload()))
 		self.assertEqual(response.status_code, 503)
-		self.assertEqual(response.json.get("exc_type"), "KeycloakKeysUnavailable")
+		# AJA-5431: a guest does not get an error type that names the identity product.
+		# The class name stays in the code; the client reads the 503 status.
+		self.assertNotIn("exc_type", response.json)
+		self.assertEqual(set(response.json), {"error"})

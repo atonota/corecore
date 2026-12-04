@@ -42,6 +42,8 @@ LISTS = {
     "tenant-db": Target("tenant-db.production.env.example", "env", "{etc}/{env}/tenant-db.env", "always"),
     "tenant-site": Target("tenant-site.production.env.example", "site", "sites/<site>/site_config.json", "always"),
     "keycloak": Target("keycloak.production.env.example", "env", "{etc}/{env}/keycloak.env", "always"),
+    "keycloak-db-replica": Target("keycloak-db-replica.production.env.example", "env",
+                                  "{etc}/{env}/keycloak-db-replica.env", "always"),
     "keycloak-db": Target("keycloak-db.production.env.example", "env", "{etc}/{env}/keycloak-db.env", "always"),
     "identity-sync": Target(
         "identity-sync.production.env.example", "env", "{etc}/{env}/identity-sync.env", "always"),
@@ -56,6 +58,11 @@ LISTS = {
 TENANT_ONLY = ("tenant", "tenant-db")
 # A DNS host name with at least two labels, in lower case. The value goes into the Caddy file.
 HOST_NAME = re.compile(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,63}")
+# The mail sender of the sign-in product (AJA-7096): one address. release.py has the same rule.
+MAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+                          r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+")
+# The tenant of the one site of every environment before the last (plan AJA-6767, H-9).
+DEMO_TENANT = "demo"
 # Lists the deployment does not check yet, with the reason in docs/dagitim/ortamlar.md.
 NOT_CHECKED = ("press-site",)
 ENVIRONMENTS = ("alpha", "beta", "rc", "prod")
@@ -85,7 +92,7 @@ def parse_list(path):
             optional = fixed = False
             continue
         if line.startswith("#"):
-            optional = optional or "[isteğe bağlı]" in line
+            optional = optional or "[optional]" in line or "[isteğe bağlı]" in line
             fixed = fixed or "[sabit]" in line
             continue
         key, separator, value = line.partition("=")
@@ -224,6 +231,9 @@ def check_files(env, lists, etc, press=False, offsite_required=False, tenantless
                 edge_mode="public"):
     known_environment(env)
     problems = []
+    # Only the last environment serves customers. The others have one site, the demo tenant.
+    if env != ENVIRONMENTS[-1] and (len(sites) > 1 or any(not site.startswith(f"{DEMO_TENANT}.") for site in sites)):
+        problems.append(f"{env} has one site, the {DEMO_TENANT} tenant; found {len(sites)} site names")
     for name, target in LISTS.items():
         if target.kind != "env":
             continue
@@ -250,6 +260,9 @@ def check_files(env, lists, etc, press=False, offsite_required=False, tenantless
             continue
         for problem in compare(parse_list(Path(lists) / target.list_file), present):
             problems.append(f"{path}: {problem}")
+        sender = present.get("ATONOTA_SMTP_FROM", "")
+        if name == "keycloak" and sender and not is_placeholder(sender) and not MAIL_ADDRESS.fullmatch(sender):
+            problems.append(f"{path}: ATONOTA_SMTP_FROM (must be one mail address)")
         if name == "keycloak" and "IDENTITY_BRAND_NAME" in present and not any(
                 entry.key == "IDENTITY_BRAND_NAME"
                 for entry in parse_list(Path(lists) / target.list_file)):
@@ -282,6 +295,11 @@ def site_fixed_values(lists, env):
     return {**fixed, **ENV_SITE_FIXED.get(env, {})}
 
 
+# G-119: no Frappe site grants cross-origin access or turns CSRF off. allow_cors would reflect an
+# origin with credentials; ignore_csrf would accept writes without the session token.
+SITE_FORBIDDEN = ("allow_cors", "ignore_csrf")
+
+
 def check_sites(lists, probe, sites, env, first_install=False):
     """probe: {site: {"set": [non-empty keys], "differs": [fixed keys with another value]}}."""
     entries = parse_list(Path(lists) / LISTS["tenant-site"].list_file)
@@ -305,6 +323,9 @@ def check_sites(lists, probe, sites, env, first_install=False):
             problems.append(f"site {site}, site_config.json: {key} is missing (must be {required[key]} in {env})")
         for key in sorted(set(report["differs"]) & fixed.keys()):
             problems.append(f"site {site}, site_config.json: {key} (must be {fixed[key]})")
+        for key in SITE_FORBIDDEN:
+            if key in present:
+                problems.append(f"site {site}, site_config.json: {key} is not allowed (G-119)")
     return problems
 
 
