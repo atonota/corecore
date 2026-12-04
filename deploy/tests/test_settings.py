@@ -263,7 +263,9 @@ class CodeScan(unittest.TestCase):
                 self.fail(f"{path.name} reads SPI settings of an unknown SPI type; extend this test")
             provider = re.search(r'String ID = "([a-z0-9-]+)"', text).group(1)
             for option in options:
-                found.add(f"KC_SPI_EVENTS_LISTENER__{provider.upper()}__{option.upper()}")
+                prefix = provider.upper().replace("-", "_")
+                suffix = option.upper().replace("-", "_")
+                found.add(f"KC_SPI_EVENTS_LISTENER__{prefix}__{suffix}")
         self.assertTrue(found)
         self.assertLessEqual(found, listed("keycloak"))
 
@@ -491,6 +493,18 @@ class FileCheck(unittest.TestCase):
         write_env(self.etc / "alpha" / "keycloak.env", values)
         problems = self.check()
         self.assertTrue(any("ATONOTA_SSL_REQUIRED" in line and "all" in line for line in problems), problems)
+
+    def test_missing_keycloak_audit_receiver_stops_deployment(self):
+        keys = ("KC_SPI_EVENTS_LISTENER__WEBHOOK__AUDIT_URL",
+                "KC_SPI_EVENTS_LISTENER__WEBHOOK__AUDIT_SECRET")
+        for key in keys:
+            with self.subTest(key=key):
+                fill_server(self.etc, "prod")
+                values = filled("keycloak")
+                values.pop(key, None)
+                path = self.etc / "prod" / "keycloak.env"
+                write_env(path, values)
+                self.assertIn(f"{path}: {key} (missing)", self.check("prod"))
 
     def test_optional_key_may_be_absent(self):
         fill_server(self.etc, "alpha")
