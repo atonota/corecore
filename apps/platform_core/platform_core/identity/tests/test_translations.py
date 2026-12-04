@@ -57,6 +57,34 @@ def _calls():
 				yield path, node.lineno, message, context
 
 
+def _context_free_elsewhere():
+	"""Messages that code outside this module translates without a context (AJA-7149).
+
+	Their context-free row belongs to that code, for example "Not permitted" of the access module.
+	This module still translates them with its own context and has its own row.
+	"""
+	own = set(_python_files())
+	result = set()
+	for folder, _dirs, files in os.walk(APP):
+		if f"{os.sep}tests" in folder:
+			continue
+		for name in files:
+			path = os.path.join(folder, name)
+			if not name.endswith(".py") or path in own or name.startswith("test_"):
+				continue
+			for node in ast.walk(ast.parse(open(path, encoding="utf-8").read())):
+				if (
+					isinstance(node, ast.Call)
+					and isinstance(node.func, ast.Name)
+					and node.func.id == "_"
+					and node.args
+					and isinstance(node.args[0], ast.Constant)
+					and not any(k.arg == "context" for k in node.keywords)
+				):
+					result.add(node.args[0].value)
+	return result
+
+
 def _template_calls():
 	text = open(TEMPLATE, encoding="utf-8").read()
 	for match in re.finditer(r"_\((\"[^\"]*\"|'[^']*')\s*(,\s*context=(\"[^\"]*\"|'[^']*'))?\)", text):
@@ -92,10 +120,14 @@ class TestTranslations(IntegrationTestCase):
 		messages = {m for _p, _l, m, _c in list(_calls()) + list(_template_calls()) if m}
 		for doctype in DOCTYPES:
 			messages |= self._doctype_texts(doctype)
+		shared = _context_free_elsewhere()
+		self.assertIn("Not permitted", shared)
 		context_free = sorted(
 			row[0]
 			for row in _rows()
-			if row[0] in messages and (len(row) < 3 or not row[2]) and row[0] not in CONTEXT_FREE_ALLOWED
+			if row[0] in messages
+			and (len(row) < 3 or not row[2])
+			and row[0] not in CONTEXT_FREE_ALLOWED | shared
 		)
 		self.assertEqual(context_free, [])
 

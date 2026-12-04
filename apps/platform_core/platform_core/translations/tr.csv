@@ -917,7 +917,9 @@ Session ID,Konuşma kimliği,PLT AI Usage Log
 SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.,İstemcinin model çağrısıyla gönderdiği konuşma kimliğinin SHA-256 özeti. Kimliğin kendisi saklanmaz. Aynı konuşmanın işlem günlüğü satırları bu değeri paylaşır. İstemci kimlik göndermediyse alan boş kalır.,PLT AI Usage Log
 No permission to explain permissions.,İzinleri açıklama yetkiniz yok.,
 Not permitted,İzin verilmedi,
+Not permitted,İzin verilmedi,platform_core.identity
 Only a System Manager can give or change the System Manager and Administrator roles.,System Manager ve Administrator rollerini yalnız System Manager verebilir ve değiştirebilir.,
+Only a System Manager can give or change the System Manager and Administrator roles.,System Manager ve Administrator rollerini yalnız System Manager verebilir ve değiştirebilir.,platform_core.identity
 Only a System Manager can give a role desk access.,Bir role masa erişimini yalnız System Manager verebilir.,
 Only a System Manager can change the permissions of {0}.,{0} izinlerini yalnız System Manager değiştirebilir.,
 No permission to manage role permissions.,Rol izinlerini yönetme yetkiniz yok.,
@@ -927,21 +929,21 @@ permlevel must be from 0 to 9 and if_owner must be 0 or 1.,permlevel 0 ile 9 ara
 permissions must name only these rights: {0},permissions yalnız şu hakları içermelidir: {0},
 The role has no permission row at this level.,Rolün bu düzeyde izin satırı yok.,
 Only a System Manager can give or change the role {0}.,{0} rolünü yalnız System Manager verebilir ve değiştirebilir.,
-A run needs the preview_digest of its preview.,Yürütme isteği önizlemenin preview_digest değerini taşımalıdır.,
-No permission to manage users.,Kullanıcıları yönetme izniniz yok.,
-Only a System Manager can give the role {0}.,{0} rolünü yalnız System Manager verebilir.,
-Role profile {0} not found.,{0} rol profili bulunamadı.,
-The invitation changed after the preview. Preview it again.,Davet önizlemeden sonra değişti. Daveti yeniden önizleyin.,
-The invitation service is not available. Try again later.,Davet hizmeti şu an çalışmıyor. Daha sonra yeniden deneyin.,
-The invitation service refused the invitation fields.,Davet hizmeti davet alanlarını kabul etmedi.,
-This e-mail belongs to a desk user and cannot be invited.,Bu e-posta bir masaüstü kullanıcısına ait. Bu adrese davet gönderilemez.,
-This site cannot invite into this organization.,Bu site bu kuruluşa davet gönderemez.,
-This user is not a user of this tenant.,Bu kullanıcı bu kiracının kullanıcısı değil.,
-dry_run must be true or false.,dry_run değeri true ya da false olmalıdır.,
-email must be an e-mail address.,email alanı bir e-posta adresi olmalıdır.,
-role_profiles must be a list of role profile names.,role_profiles alanı rol profili adlarından oluşan bir liste olmalıdır.,
+A run needs the preview_digest of its preview.,Yürütme isteği önizlemenin preview_digest değerini taşımalıdır.,platform_core.identity
+No permission to manage users.,Kullanıcıları yönetme izniniz yok.,platform_core.identity
+Only a System Manager can give the role {0}.,{0} rolünü yalnız System Manager verebilir.,platform_core.identity
+Role profile {0} not found.,{0} rol profili bulunamadı.,platform_core.identity
+The invitation changed after the preview. Preview it again.,Davet önizlemeden sonra değişti. Daveti yeniden önizleyin.,platform_core.identity
+The invitation service is not available. Try again later.,Davet hizmeti şu an çalışmıyor. Daha sonra yeniden deneyin.,platform_core.identity
+The invitation service refused the invitation fields.,Davet hizmeti davet alanlarını kabul etmedi.,platform_core.identity
+This e-mail belongs to a desk user and cannot be invited.,Bu e-posta bir masaüstü kullanıcısına ait. Bu adrese davet gönderilemez.,platform_core.identity
+This site cannot invite into this organization.,Bu site bu kuruluşa davet gönderemez.,platform_core.identity
+This user is not a user of this tenant.,Bu kullanıcı bu kiracının kullanıcısı değil.,platform_core.identity
+dry_run must be true or false.,dry_run değeri true ya da false olmalıdır.,platform_core.identity
+email must be an e-mail address.,email alanı bir e-posta adresi olmalıdır.,platform_core.identity
+role_profiles must be a list of role profile names.,role_profiles alanı rol profili adlarından oluşan bir liste olmalıdır.,platform_core.identity
 {0} must be a name.,{0} alanı bir ad olmalıdır.,
-{0} must be a text of at most {1} characters.,{0} alanı en çok {1} karakterlik bir metin olmalıdır.,
+{0} must be a text of at most {1} characters.,{0} alanı en çok {1} karakterlik bir metin olmalıdır.,platform_core.identity
 {0} must be a whole number in range.,{0} alanı izin verilen aralıkta bir tam sayı olmalıdır.,
 Reseller Customer Link,Bayi Müşteri Bağı,
 Reseller Customer Request,Bayi Müşteri İsteği,
