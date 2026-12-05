@@ -596,6 +596,13 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(status.returncode, 0, status.stderr)
         self.assertEqual(status.stdout.strip(), f"backend-{commit(1)[:12]}-b1")
 
+    def test_status_fails_when_tenant_app_cannot_answer_ping(self):
+        self.first_install()
+        status = self.run_remote("alpha", "status", "backend", FAKE_FAIL="/api/method/ping")
+        self.assertNotEqual(status.returncode, 0, status.stdout)
+        self.assertIn("did not return pong", status.stderr)
+        self.assertEqual(status.stdout, "")
+
     def test_web_release_switches_links_and_rolls_back(self):
         first, first_bundle = self.web(1)
         second, second_bundle = self.web(2)

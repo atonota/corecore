@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Probe one environment from outside over HTTPS, then store the health record on the server.
+# Check the release on the server and over HTTPS, then store its health record.
 # Usage: health <env> <release folder>
 # A later promotion reads this record (fetch-current). Without it, nothing moves on.
 set -euo pipefail
@@ -57,6 +57,15 @@ probe() {
     printf 'pass %s\n' "$url"
 }
 
+guest_probe() {
+    local url="$1" response
+    # Do not use curl --fail here: the edge must return exactly 404 with no body.
+    response="$(curl --silent --show-error --max-time 15 --proto '=https' -o /dev/null \
+        -w '%{http_code} %{size_download}' "$url")" || fail "$url did not answer"
+    [[ "$response" == '404 0' ]] || fail "$url answered '$response', expected empty 404"
+    printf 'pass %s\n' "$url"
+}
+
 redirect() {
     local url="$1" expect="$2"
     local location
@@ -79,7 +88,7 @@ if [[ "$kind" == backend ]]; then
     # In tenantless mode (AJA-6699) the site runs on Press. These probes then pass through the edge
     # of this environment to Press: from outside, over HTTPS, on the public tenant name.
     for site in $ATONOTA_TENANT_SITES; do
-        probe "https://$site/api/method/ping" '"message":"pong"'
+        guest_probe "https://$site/api/method/ping"
         redirect "https://$site/panel" "/login"
     done
     if press_on "$ATONOTA_PRESS_ENABLED" "$manifest"; then
