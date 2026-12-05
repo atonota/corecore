@@ -62,6 +62,8 @@ override_whitelisted_methods = {
 	"frappe.desk.search.search_widget": "platform_core.access.link_search.search_widget",
 	# Link validation hands a search function from the request to the same search.
 	"frappe.client.validate_link_and_fetch": "platform_core.access.link_search.validate_link_and_fetch",
+	# The realtime room check. The list room is closed to a user whom an access rule narrows (G-121).
+	"frappe.realtime.has_permission": "platform_core.access.realtime.has_permission",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).
@@ -152,6 +154,7 @@ website_user_allowed_methods = [
 	"platform_core.api.auth.keycloak_callback",
 	"platform_core.api.auth.unlink_account",
 	"platform_core.api.shell.get_bootstrap",
+	"platform_core.subscription.feature_decision",
 	"platform_core.api.app_modules.get_manifest",
 	"platform_core.api.collection.group_summary",
 	"platform_core.api.collection.list_records",
@@ -238,7 +241,10 @@ ai_tools = [
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
-clear_cache = ["platform_core.shell.cache.clear_cache"]
+clear_cache = [
+	"platform_core.shell.cache.clear_cache",
+	"platform_core.subscription.subscription_update_hook",
+]
 
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
@@ -302,31 +308,46 @@ doc_events = {
 		],
 	},
 	"DocType": {
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
+		],
 		"on_trash": [
 			"platform_core.shell.cache.invalidate_permissions",
 			"platform_core.access.rules.clear_cache",
+			"platform_core.subscription.meta_changed",
 		],
-		"after_rename": ["platform_core.access.rules.clear_cache"],
+		"after_rename": [
+			"platform_core.access.rules.clear_cache",
+			"platform_core.subscription.meta_changed",
+		],
 	},
 	"Custom Field": {
 		# G-97: a tenant field stays on a business type, at level 0 and without code.
 		"before_insert": ["platform_core.access.tenant_admin.guard_custom_field"],
 		"validate": ["platform_core.access.tenant_admin.guard_custom_field"],
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
+		],
 		"on_trash": [
 			"platform_core.access.tenant_admin.guard_custom_field",
 			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
 		],
 	},
 	"Property Setter": {
 		# G-97: only the customization endpoints write the type.
 		"before_insert": ["platform_core.access.customization.guard_property_setter"],
 		"validate": ["platform_core.access.customization.guard_property_setter"],
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
+		],
 		"on_trash": [
 			"platform_core.access.customization.guard_property_setter",
 			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
 		],
 	},
 	# This DocType is installed with the access-rule module. Keep shell validators fresh after rule changes.
