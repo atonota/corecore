@@ -1,5 +1,6 @@
 """Tool registry: the `ai_tools` hook (G-105) and static checks of the code (B-10)."""
 
+import ast
 import re
 from pathlib import Path
 from unittest.mock import patch
@@ -35,6 +36,39 @@ def python_files(root: Path, *, tests: bool):
 	for path in sorted(root.rglob("*.py")):
 		if tests or "tests" not in path.relative_to(root).parts:
 			yield path
+
+
+def disallowed_manifest_ai_references(source_text: str) -> list[str]:
+	"""Return any AI reference in `api/app_modules.py` outside `app_tool_references`."""
+	offenders: list[str] = []
+	package_parts = ["platform_core", "api"]
+	for node in ast.walk(ast.parse(source_text)):
+		if isinstance(node, ast.Import):
+			for alias in node.names:
+				if alias.name == "platform_core.ai" or alias.name.startswith("platform_core.ai."):
+					offenders.append(alias.name)
+		elif isinstance(node, ast.ImportFrom):
+			module_name = node.module or ""
+			if node.level:
+				base_parts = package_parts[: max(0, len(package_parts) - node.level + 1)]
+				module_name = ".".join(base_parts + ([module_name] if module_name else []))
+			for alias in node.names:
+				imported = f"{module_name}.{alias.name}" if module_name else alias.name
+				if (
+					imported == "platform_core.ai" or imported.startswith("platform_core.ai.")
+				) and imported != "platform_core.ai.registry.app_tool_references":
+					offenders.append(imported)
+		elif (
+			isinstance(node, ast.Attribute)
+			and node.attr == "ai"
+			and isinstance(node.value, ast.Name)
+			and node.value.id == "platform_core"
+		):
+			offenders.append("platform_core.ai")
+		elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+			if "platform_core.ai" in node.value:
+				offenders.append(node.value)
+	return offenders
 
 
 class TestAiToolsHook(AiTestCase):
@@ -218,6 +252,10 @@ class TestStaticRules(AiTestCase):
 
 		self.assertEqual(outward, set())
 		self.assertEqual(inward, [])
+		self.assertEqual(
+			disallowed_manifest_ai_references((APP_ROOT / "api" / "app_modules.py").read_text()),
+			[],
+		)
 
 	def test_hooks_are_registered(self):
 		self.assertIn("platform_core.ai.agent_token.authenticate_request", frappe.get_hooks("auth_hooks"))
