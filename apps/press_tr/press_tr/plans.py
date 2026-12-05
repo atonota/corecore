@@ -31,6 +31,7 @@ import frappe
 
 from press_tr import exchange_rates
 
+QUOTA_FIELD = "ptr_outbound_email_daily"
 CURRENCY = "USD"
 TRIAL_DAYS = 14
 OPERATOR_ROLE = "System Manager"
@@ -67,8 +68,8 @@ BACKUP_SCHEDULE = (
 TENANT_ROLES = ("Tenant Admin", "Tenant Admin Assistant", "Reseller Admin", "Reseller Admin Assistant")
 
 
-def _plan(name, title, price_usd, gigabytes, *, self_service=True, trial=False):
-	return {
+def _plan(name, title, price_usd, gigabytes, *, self_service=True, trial=False, outbound_email_daily=None):
+	plan = {
 		"name": name,
 		"title": title,
 		"price_usd": price_usd,
@@ -85,15 +86,18 @@ def _plan(name, title, price_usd, gigabytes, *, self_service=True, trial=False):
 		# Apps have no limit. Only the Enterprise plan may install a custom app.
 		"custom_apps": not self_service,
 	}
+	if outbound_email_daily is not None:
+		plan[QUOTA_FIELD] = outbound_email_daily
+	return plan
 
 
 PLANS = (
 	# The titles are Turkish product names. The dotless i is correct here.
-	_plan("press-tr-starter", "Başlangıç", 400, 5),  # noqa: RUF001
-	_plan("press-tr-growth", "Büyüme", 750, 10),
+	_plan("press-tr-starter", "Başlangıç", 400, 5, outbound_email_daily=500),  # noqa: RUF001
+	_plan("press-tr-growth", "Büyüme", 750, 10, outbound_email_daily=2000),
 	# No price is written. The panel shows a contact message for this plan.
 	_plan("press-tr-enterprise", "Kurumsal", None, 20, self_service=False),
-	_plan("press-tr-trial", "Deneme", 0, 1, trial=True),
+	_plan("press-tr-trial", "Deneme", 0, 1, trial=True, outbound_email_daily=0),
 )
 
 
@@ -176,10 +180,34 @@ def _site_plan(plan):
 		# Press lists a plan only to the roles on it, so customers never see the Enterprise plan.
 		"roles": [{"role": role}],
 	}
+	if QUOTA_FIELD in plan:
+		values[QUOTA_FIELD] = plan[QUOTA_FIELD]
 	for field in LIMIT_FIELDS:
 		if plan["limits"][field] is not None:
 			values[field] = plan["limits"][field]
 	return values
+
+
+def sync_email_quota_fields():
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	create_custom_fields(
+		{
+			"Site Plan": [
+				{
+					"fieldname": QUOTA_FIELD,
+					"fieldtype": "Int",
+					"label": "Daily Outbound Email Quota",
+					"default": "0",
+					"read_only": 1,
+					"insert_after": "cpu_time_per_day",
+				}
+			],
+		}
+	)
+	for plan in PLANS:
+		if QUOTA_FIELD in plan and frappe.db.exists("Site Plan", plan["name"]):
+			frappe.db.set_value("Site Plan", plan["name"], QUOTA_FIELD, plan[QUOTA_FIELD])
 
 
 def sync_plans():

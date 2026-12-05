@@ -68,13 +68,14 @@ RUN set -eu; lock=/tmp/press-deps/press-requirements.lock.txt; \
     rm -rf /tmp/frappe-mcp /tmp/press-deps/wheels "/tmp/press-deps/lock.txt"
 
 COPY --chown=1000:0 libs/oidc_verify /tmp/oidc_verify
+COPY --chown=1000:0 libs/outbound_mail /tmp/outbound_mail
 COPY --chown=1000:0 apps/press_tr /home/frappe/frappe-bench/apps/press_tr
 # "uv pip check" must report exactly the lines in press-pip-check.allowed (each one is explained
 # there). Any other mismatch, and any missing line, stops the build.
 RUN set -eu; \
-    uv pip install --python env/bin/python --no-deps /tmp/oidc_verify; \
+    uv pip install --python env/bin/python --no-deps /tmp/oidc_verify /tmp/outbound_mail; \
     uv pip install --python env/bin/python --no-deps -e apps/press_tr; \
-    rm -rf /tmp/oidc_verify; \
+    rm -rf /tmp/oidc_verify /tmp/outbound_mail; \
     { uv pip check --python env/bin/python 2>&1 || true; } | grep '^The package' | sort > /tmp/press-deps/pip-check.txt; \
     grep -v '^#' /tmp/press-deps/press-pip-check.allowed | sort | diff -u - /tmp/press-deps/pip-check.txt; \
     rm -rf /tmp/press-deps; \

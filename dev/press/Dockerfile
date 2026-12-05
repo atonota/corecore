@@ -2,8 +2,11 @@ FROM frappe/bench@sha256:a822a0aedf309582c1d5e49e461a88b5b891b446063b74263c896da
 
 USER root
 COPY libs/oidc_verify/ /tmp/press-oidc-source/
+COPY libs/outbound_mail/ /tmp/press-mail-source/
 RUN /home/frappe/.local/bin/uv build --wheel --out-dir /opt/press-local/wheels /tmp/press-oidc-source \
 	&& rm -rf /tmp/press-oidc-source
+RUN /home/frappe/.local/bin/uv build --wheel --out-dir /opt/press-local/wheels /tmp/press-mail-source \
+	&& rm -rf /tmp/press-mail-source
 USER frappe
 
 FROM runtime AS runtime-check

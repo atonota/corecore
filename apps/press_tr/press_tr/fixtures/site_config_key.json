@@ -211,6 +211,13 @@
   },
   {
     "doctype": "Site Config Key",
+    "name": "outbound_email_policy",
+    "key": "outbound_email_policy",
+    "type": "JSON",
+    "internal": 1
+  },
+  {
+    "doctype": "Site Config Key",
     "name": "panel_manifest_path",
     "key": "panel_manifest_path",
     "type": "String",

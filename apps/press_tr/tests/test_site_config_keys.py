@@ -29,6 +29,7 @@ LOCKED_KEYS_BY_TYPE = {
 		"mcp_oauth_client_ids",
 		"mobile_disabled_commands",
 		"model_gateway_endpoints",
+		"outbound_email_policy",
 		"shell_mobile_doctypes",
 		"shell_navigation_hosts",
 		"shell_restricted_doctypes",
@@ -88,7 +89,7 @@ class SiteConfigKeysTest(unittest.TestCase):
 	def test_fixture_locks_the_tenant_identity_keys(self):
 		rows = json.loads(FIXTURE.read_text(encoding="utf-8"))
 		internal = {row["key"]: row["internal"] for row in rows}
-		self.assertEqual(len(LOCKED_KEYS), 32)
+		self.assertEqual(len(LOCKED_KEYS), 33)
 		for key in sorted(LOCKED_KEYS):
 			with self.subTest(key=key):
 				self.assertEqual(internal.get(key), 1)

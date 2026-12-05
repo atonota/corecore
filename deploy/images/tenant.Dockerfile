@@ -20,6 +20,7 @@ RUN git clone --depth 1 --branch v16.54.1 https://github.com/frappe/hrms.git app
     && uv pip check --python env/bin/python \
     && printf '\nhrms\n' >> sites/apps.txt
 COPY --chown=1000:0 libs/oidc_verify /tmp/oidc_verify
+COPY --chown=1000:0 libs/outbound_mail /tmp/outbound_mail
 # atonota_login decision code (G-161). Frappe imports the package; the code is not copied into the app.
 COPY --chown=1000:0 identity/atonota_login /tmp/atonota_login
 COPY --chown=1000:0 apps/platform_core /home/frappe/frappe-bench/apps/platform_core
@@ -29,10 +30,10 @@ COPY --chown=1000:0 contracts/platform_core-ai.openapi.yaml contracts/platform_c
 COPY --chown=1000:0 contracts/platform_core-model-gateway.openapi.yaml /home/frappe/frappe-bench/apps/platform_core/contracts/
 RUN uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
     && uv pip install --python env/bin/python --no-deps -e apps/platform_core \
-    && uv pip install --python env/bin/python --no-deps /tmp/oidc_verify \
+    && uv pip install --python env/bin/python --no-deps /tmp/oidc_verify /tmp/outbound_mail \
     && uv pip install --python env/bin/python --no-deps /tmp/atonota_login \
     && uv pip install --python env/bin/python --no-deps -e apps/hrms_tr \
     && uv pip check --python env/bin/python \
-    && rm -rf /tmp/oidc_verify /tmp/atonota_login \
+    && rm -rf /tmp/oidc_verify /tmp/outbound_mail /tmp/atonota_login \
     && printf '\ntr_localization\nplatform_core\nhrms_tr\n' >> sites/apps.txt \
     && bench build --apps hrms,platform_core,hrms_tr,tr_localization

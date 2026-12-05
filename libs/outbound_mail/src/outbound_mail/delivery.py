@@ -16,6 +16,7 @@ import ssl
 from email.parser import BytesHeaderParser
 from email.utils import getaddresses, parseaddr
 
+POLICY_KEY = "outbound_email_policy"
 QUOTA_FEATURE = "outbound_email_daily"
 SUBMISSION_PORT = 587
 DNS_CHECKS = ("spf", "dkim", "dmarc", "ptr")

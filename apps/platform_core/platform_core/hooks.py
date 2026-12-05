@@ -444,3 +444,6 @@ before_job = [
 	# G-146: webhooks and thumbnails also run in background jobs.
 	"platform_core.net.frappe_egress.install",
 ]
+
+# G-47: verify the tenant sender and reserve quota for each queued recipient.
+override_email_send = "platform_core.outbound_email.send_queued"

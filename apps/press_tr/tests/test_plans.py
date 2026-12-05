@@ -57,6 +57,18 @@ class PlanSetTest(unittest.TestCase):
 		trial = {name for name, row in self.site_plans().items() if row["is_trial_plan"]}
 		self.assertEqual(trial, {NAMES["trial"]})
 
+	def test_daily_outbound_email_quota_is_set_only_for_fixed_plans(self):
+		field = self.plans.QUOTA_FIELD
+		self.plans.sync_plans()
+		for key, limit in (("starter", 500), ("growth", 2000)):
+			with self.subTest(plan=key):
+				plan = next(plan for plan in self.plans.PLANS if plan["name"] == NAMES[key])
+				self.assertEqual(plan[field], limit)
+				self.assertEqual(self.site_plans()[NAMES[key]][field], limit)
+		enterprise = next(plan for plan in self.plans.PLANS if plan["name"] == NAMES["enterprise"])
+		self.assertNotIn(field, enterprise)
+		self.assertNotIn(field, self.site_plans()[NAMES["enterprise"]])
+
 	def test_new_plans_stay_closed_until_an_operator_opens_them(self):
 		# Migrate must not open a plan to customers on its own. An operator opens it.
 		self.plans.sync_plans()

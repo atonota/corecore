@@ -9,6 +9,8 @@
 !libs/
 !libs/oidc_verify/
 !libs/oidc_verify/**
+!libs/outbound_mail/
+!libs/outbound_mail/**
 !identity/
 !identity/atonota_login/
 !identity/atonota_login/**
