@@ -600,6 +600,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.collection.export_list",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/collection.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.customization.list_field_properties",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/customization.py",
