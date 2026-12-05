@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Platform Core collection API
   version: 0.1.0
-  description: Read-only collection summaries and list pages for the signed-in tenant user.
+  description: Read-only collection summaries, list pages and list exports for the signed-in tenant user.
 servers:
   - url: /api/method
     description: Frappe endpoint root of the tenant site
@@ -250,6 +250,133 @@ paths:
                 exc_type: InvalidListQuery
         '429':
           description: The account exceeded 120 requests per 60 seconds.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: RateLimitExceededError
+  /platform_core.api.collection.export_list:
+    get:
+      operationId: exportCollectionList
+      summary: Export the readable list rows as a CSV file
+      description: |
+        Returns a UTF-8 CSV file of the list rows the session user may read (G-70).
+        The server applies DocType rights, user permissions, record rules and the given
+        filters, exactly as in the panel list. A filter can only narrow the rows.
+        A DocType whose record check has no matching list condition answers 403.
+        Columns are the record id, the title field and the in_list_view fields unless
+        `fields` names them. Hidden, password, masked and higher permission level fields
+        are never exported. Naming such a field in fields, filters or sort answers 403.
+        The record id is treated the same way when it is built from such a field.
+        The first row holds the column labels. A text cell that starts with =, +, -, @,
+        tab or carriage return is prefixed with a single quote, so a spreadsheet does not
+        run it. Numbers stay numbers.
+        The file holds at most `limit` rows and stops before 8 MiB of cell text. The
+        X-Export-Truncated header is 1 when more rows matched. The request accepts the
+        current browser session cookie.
+      parameters:
+        - name: doctype
+          in: query
+          required: true
+          description: Exact DocType name. Child, single and virtual DocTypes are refused.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+          example: ToDo
+        - name: fields
+          in: query
+          description: |
+            URL-encoded JSON array of 1 to 50 exportable field names, in column order.
+            The standard columns name, creation and modified may also be named.
+          schema:
+            type: string
+            maxLength: 8192
+          example: '["name","status","description"]'
+        - name: filters
+          in: query
+          description: |
+            URL-encoded JSON in the same Frappe filter format as group_summary.
+            Filter fields must be exportable fields or standard columns.
+          schema:
+            type: string
+            maxLength: 8192
+          example: '{"status":"Open"}'
+        - name: sort
+          in: query
+          description: Exportable field or standard column to sort by. Ties sort by name.
+          schema:
+            $ref: '#/components/schemas/FieldName'
+            default: modified
+          example: modified
+        - name: direction
+          in: query
+          description: Sort direction.
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+          example: desc
+        - name: limit
+          in: query
+          description: Maximum number of exported rows.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5000
+            default: 5000
+          example: 1000
+      responses:
+        '200':
+          description: CSV file of the readable rows.
+          headers:
+            Content-Disposition:
+              description: Always attachment, with a file name built from the DocType name.
+              schema:
+                type: string
+              example: attachment; filename=ToDo.csv
+            X-Export-Truncated:
+              description: 1 when more rows matched than the file holds, otherwise 0.
+              schema:
+                type: string
+                enum: ['0', '1']
+          content:
+            text/csv:
+              schema:
+                type: string
+              example: |
+                "ID","Status","Description"
+                "a1b2c3","Open","Call the customer"
+        '400':
+          description: Invalid parameters, unknown fields, filters or unsupported DocType.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: InvalidSummaryQuery
+        '401':
+          description: The supplied session has expired or is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: SessionExpired
+                session_expired: 1
+        '403':
+          description: |
+            Browser session required, the DocType is not readable, or a field in fields,
+            filters or sort may not be exported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: PermissionError
+        '429':
+          description: The account exceeded 120 exports per 60 seconds.
           content:
             application/json:
               schema:
