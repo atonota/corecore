@@ -88,12 +88,14 @@ required_apps = ["press"]
 # G-10: the read-only Invoice fields keep the Turkish lira rate of the invoice day.
 after_install = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
+	"press_tr.press_identity.operators.install_permissions",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
 after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
+	"press_tr.press_identity.operators.install_permissions",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.localization.register_localization",
@@ -274,6 +276,8 @@ before_job = ["press_tr.ansible_bridge.activate"]
 auth_hooks = [
 	"press_tr.press_identity.service.authorize_identity_sync",
 	"press_tr.press_identity.request_policy.enforce_guest_allowlist",
+	"press_tr.press_identity.operators.guard_request",
+	"press_tr.press_identity.financial_policy.guard_request",
 ]
 
 before_login = "press_tr.press_identity.request_policy.block_native_login"
@@ -282,7 +286,10 @@ doc_events = {
 	"User": {
 		"on_update": "press_tr.press_identity.accounts.revoke_disabled_user_keys",
 		# AJA-421: only Administrator gives or takes the Recovery Reviewer role.
-		"validate": "press_tr.press_identity.accounts.guard_reviewer_role",
+		"validate": [
+			"press_tr.press_identity.accounts.guard_reviewer_role",
+			"press_tr.press_identity.operators.validate_user_roles",
+		],
 	},
 	"Support Access": {
 		"validate": "press_tr.support.service.validate_support_access",

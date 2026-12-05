@@ -1093,6 +1093,7 @@ The sample rate must be above 0 and at most 1.,Örnekleme oranı 0'dan büyük o
 The navigation type is not known.,Gezinme türü tanınmıyor.,
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
+Staff access is denied.,Personel erişimi reddedildi.,platform_core.identity
 Choose whether the billing party is a person or a company.,Faturanın kişiye mi şirkete mi kesileceğini seçin.,platform_core.billing_identity
 Enter the name or the company title.,Adı ya da şirket unvanını yazın.,platform_core.billing_identity
 Choose the billing country.,Fatura ülkesini seçin.,platform_core.billing_identity
