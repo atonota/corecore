@@ -15,12 +15,10 @@ ENDPOINTS = ("create_file_job", "file_job_status", "start_file_job", "retry_file
 class FileJobHttpTests(unittest.TestCase):
 	def setUp(self):
 		self.enterContext(patch.object(frappe.local, "request", object(), create=True))
-		self.enterContext(patch.object(frappe.local, "response", frappe._dict(), create=True))
-		self.enterContext(patch.object(frappe.local, "db", Mock(), create=True))
+		self.enterContext(patch.object(frappe.local, "response", frappe._dict()))
+		self.enterContext(patch.object(frappe.local, "db", Mock()))
 		self.enterContext(patch.object(model.policy, "require_session"))
-		self.enterContext(
-			patch.object(frappe.local, "session", frappe._dict(user="owner@example.test"), create=True)
-		)
+		self.enterContext(patch.object(frappe.local, "session", frappe._dict(user="owner@example.test")))
 
 	def test_every_file_job_command_is_a_post_only_endpoint(self):
 		for name in ENDPOINTS:
