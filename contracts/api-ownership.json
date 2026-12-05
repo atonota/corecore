@@ -1522,6 +1522,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.subscription.feature_decision",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/subscription.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.account.remove_recovered_keys",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/account.py",
