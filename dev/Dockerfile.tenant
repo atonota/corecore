@@ -11,6 +11,8 @@ RUN git clone --depth 1 --branch v16.54.1 https://github.com/frappe/hrms.git app
 COPY --chown=frappe:frappe apps/platform_core /home/frappe/frappe-bench/apps/platform_core
 COPY --chown=frappe:frappe apps/hrms_tr /home/frappe/frappe-bench/apps/hrms_tr
 COPY --chown=frappe:frappe apps/tr_localization /home/frappe/frappe-bench/apps/tr_localization
+# Source only, not installed: net/tests/test_identity_clients.py reads its pinned identity clients.
+COPY --chown=frappe:frappe apps/press_tr /home/frappe/frappe-bench/apps/press_tr
 COPY --chown=frappe:frappe dev /workspace/dev
 COPY --chown=frappe:frappe libs/oidc_verify /workspace/libs/oidc_verify
 COPY --chown=frappe:frappe libs/outbound_mail /workspace/libs/outbound_mail
@@ -18,7 +20,7 @@ COPY --chown=frappe:frappe libs/outbound_mail /workspace/libs/outbound_mail
 COPY --chown=frappe:frappe identity/atonota_login /workspace/identity/atonota_login
 # Colima cannot bind-mount this checkout. The shell tests read their contract from this copy.
 COPY --chown=frappe:frappe contracts/platform_core-shell.openapi.yaml /workspace/contracts/platform_core-shell.openapi.yaml
-COPY --chown=frappe:frappe contracts/platform_core-ai.openapi.yaml contracts/platform_core-identity.openapi.yaml contracts/platform_core-access.openapi.yaml contracts/platform_core-reseller.openapi.yaml contracts/platform_core-help.openapi.yaml /home/frappe/frappe-bench/contracts/
+COPY --chown=frappe:frappe contracts/platform_core-ai.openapi.yaml contracts/platform_core-identity.openapi.yaml contracts/platform_core-access.openapi.yaml contracts/platform_core-reseller.openapi.yaml contracts/platform_core-help.openapi.yaml contracts/tax_result.openapi.json /home/frappe/frappe-bench/contracts/
 COPY --chown=frappe:frappe contracts/platform_core-model-gateway.openapi.yaml contracts/billing_identity.schema.json contracts/terms_acceptance.schema.json contracts/locales.json /home/frappe/frappe-bench/apps/platform_core/contracts/
 # Ruff matches the version supplied by bench new-app. No Git hooks are installed.
 RUN uv pip install --python env/bin/python --no-deps -e apps/tr_localization \

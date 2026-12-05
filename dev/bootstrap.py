@@ -60,6 +60,10 @@ def configure() -> None:
     apps_path.write_text("\n".join(dict.fromkeys([a for a in apps if a] + ["platform_core"])) + "\n")
 
 
+# User creation limit per minute on throwaway test sites (AJA-7149).
+TEST_USER_LIMIT = 10000
+
+
 def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> None:
     check_time_zone(time_zone)
     import frappe
@@ -106,6 +110,9 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
         mute_emails=True,
         host_name=f"http://{site}:{os.environ['FS_TENANT_WEB_PORT']}",
     )
+    if site.startswith("test-"):
+        # A full test run creates more users per minute than Frappe's default limit of 60.
+        config["throttle_user_limit"] = TEST_USER_LIMIT
     path.write_text(json.dumps(config, indent=2) + "\n")
     path.chmod(0o600)
     os.chdir(BENCH)

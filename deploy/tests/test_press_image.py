@@ -76,7 +76,7 @@ def service_networks(text):
         anchors[match.group(1)] = networks(match.group(2), "  ")
     services = text.split("\nservices:\n", 1)[1].split("\nvolumes:\n", 1)[0] + "\n"
     result = {}
-    for match in re.finditer(r"^  ([a-z0-9-]+):\n((?:(?:    .*)?\n)*)", services, re.M):
+    for match in re.finditer(r"^  ([a-z0-9-]+):(?: &[-a-z]+)?\n((?:(?:    .*)?\n)*)", services, re.M):
         name, block = match.groups()
         own = networks(block, "    ")
         merged = re.search(r"^    <<: \*(\w+)$", block, re.M)
@@ -349,7 +349,7 @@ class StackServesPress(unittest.TestCase):
         self.assertEqual(networks["identity-sync"], {"internal", "press-identity", "identity-press"})
         self.assertNotIn("press-internal", networks["identity-sync"])
         edge = {name for name, nets in networks.items() if "edge" in nets}
-        self.assertEqual(edge, {"tenant-frontend", "keycloak", "press-frontend"})
+        self.assertEqual(edge, {"tenant-frontend", "keycloak", "keycloak-peer", "press-frontend"})
         for name in ("site.caddy.template", "Caddyfile", "edge.yaml"):
             with self.subTest(edge_file=name):
                 edge_text = (DEPLOY / "compose" / name).read_text()

@@ -5,9 +5,14 @@ Prices are stored and shown in US dollars. The Enterprise plan has no price: the
 contact message and an operator opens the tenant.
 
 The product owner gave the storage and database limits on 24 November 2026. Press keeps both in
-MiB, so one GB is written as 1024 MiB. CPU time (``cpu_time_per_day``) stays ``None`` until
-the DevOps owner approves it, so each plan still warns on every migrate. Empty limits are never
-written to Press.
+MiB, so one GB is written as 1024 MiB.
+
+CPU time (``cpu_time_per_day``) holds a trial value (`deneme değeri`) from 2 December 2026. The
+Business Owner chose the values for the MVP tests. They are not measured and they are not a sales
+promise. The real values are measured after the MVP, when the production servers join Press.
+Press reads the field in hours per day. A plan with an empty limit warns on every migrate, and an
+empty limit is never written to Press. The warning reads the stored Press plan, so a plan that an
+older release created without a limit also warns.
 
 The backup schedule, the four tenant roles and the custom app rule are plan data only. The backup
 copy job belongs to G-5, and the roles are created by G-62.
@@ -38,6 +43,15 @@ MIB_PER_GB = 1024
 # The warning counts these Press fields. Press pushes the size limits to a site only when
 # cpu_time_per_day is above zero (press.press.doctype.site_plan.site_plan.get_plan_config).
 LIMIT_FIELDS = ("max_database_usage", "max_storage_usage", "cpu_time_per_day")
+# Trial value (`deneme değeri`): CPU hours per day for each plan, doubling with the plan size.
+# Press multiplies the field by 3600 to get seconds in a day (get_plan_config, Press 7a4384d5).
+# These values are not measured. Replace them after the MVP with measured values.
+CPU_HOURS_PER_DAY = {
+	"press-tr-trial": 2,
+	"press-tr-starter": 4,
+	"press-tr-growth": 8,
+	"press-tr-enterprise": 16,
+}
 
 # Same schedule on every plan. Each kind keeps its last backup, the twice weekly kind keeps two.
 BACKUP_SCHEDULE = (
@@ -64,7 +78,8 @@ def _plan(name, title, price_usd, gigabytes, *, self_service=True, trial=False, 
 		"limits": {
 			"max_database_usage": gigabytes * MIB_PER_GB,
 			"max_storage_usage": gigabytes * MIB_PER_GB,
-			"cpu_time_per_day": None,
+			# Trial value (`deneme değeri`). See CPU_HOURS_PER_DAY.
+			"cpu_time_per_day": CPU_HOURS_PER_DAY[name],
 		},
 		"backups": BACKUP_SCHEDULE,
 		"tenant_roles": TENANT_ROLES,
@@ -128,10 +143,22 @@ def missing_limits(plan):
 	return [field for field in LIMIT_FIELDS if plan["limits"].get(field) is None]
 
 
+def stored_missing_limits(plan):
+	"""Missing limits on the stored Press plan, or on the plan data when Press has no record.
+
+	``sync_plans`` never edits an existing record, so a plan created by an older release keeps
+	its old values. Press stores an empty Int field as 0, and 0 sends no limit to the site.
+	"""
+	if not frappe.db.exists("Site Plan", plan["name"]):
+		return missing_limits(plan)
+	stored = frappe.db.get_value("Site Plan", plan["name"], list(LIMIT_FIELDS), as_dict=True)
+	return [field for field in LIMIT_FIELDS if not getattr(stored, field, None)]
+
+
 def limit_warnings():
 	warnings = []
 	for plan in PLANS:
-		missing = missing_limits(plan)
+		missing = stored_missing_limits(plan)
 		if missing:
 			message = frappe._("The {0} plan has missing limits: {1}.", context="press_tr")
 			warnings.append(message.format(plan["title"], ", ".join(missing)))

@@ -6,6 +6,8 @@
 !apps/hrms_tr/**
 !apps/tr_localization/
 !apps/tr_localization/**
+!apps/press_tr/
+!apps/press_tr/**
 !dev/
 !dev/**
 !libs/
@@ -25,6 +27,9 @@
 !contracts/platform_core-model-gateway.openapi.yaml
 !contracts/platform_core-reseller.openapi.yaml
 !contracts/platform_core-shell.openapi.yaml
+!contracts/platform_core-access.openapi.yaml
+!contracts/platform_core-help.openapi.yaml
+!contracts/tax_result.openapi.json
 **/.git
 **/.env*
 **/__pycache__
