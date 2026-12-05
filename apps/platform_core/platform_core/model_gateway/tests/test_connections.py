@@ -170,8 +170,9 @@ class CatalogTests(unittest.TestCase):
 				connections.validate_catalog(broken(change))
 
 
-class FieldTests(unittest.TestCase):
+class FieldCase:
 	def setUp(self):
+		super().setUp()
 		self.openai = connections.provider_definition("openai")
 		self.ollama = connections.provider_definition("ollama")
 
@@ -181,6 +182,8 @@ class FieldTests(unittest.TestCase):
 		self.assertEqual((failure.exception.status, failure.exception.code), (400, "invalid_fields"))
 		self.assertEqual(failure.exception.fields, expected)
 
+
+class FieldTests(FieldCase, unittest.TestCase):
 	def test_unknown_provider_is_rejected(self):
 		for provider in ("missing", "", None, 5, "OpenAI"):
 			with self.subTest(provider=provider), self.assertRaises(Denied) as failure:
@@ -231,18 +234,6 @@ class FieldTests(unittest.TestCase):
 					["organization_id", "project_id"],
 				)
 
-	def test_url_validation_keeps_earlier_messages(self):
-		frappe.clear_messages()
-		frappe.msgprint("Earlier fixture message")
-		try:
-			self.assert_field_error(self.ollama, {"base_url": "ftp://fixture.example"}, ["base_url"])
-			connections.parse_fields(self.ollama, {"base_url": "http://fixture.example"}, new_account=True)
-			self.assertEqual(
-				[message.message for message in frappe.local.message_log], ["Earlier fixture message"]
-			)
-		finally:
-			frappe.clear_messages()
-
 	def test_account_fields_need_a_new_account(self):
 		self.assert_field_error(
 			self.openai,
@@ -267,6 +258,22 @@ class FieldTests(unittest.TestCase):
 		for code, status in expected.items():
 			with self.subTest(code=code):
 				self.assertEqual(connections.check_status(code), status)
+
+
+class FieldMessageTests(FieldCase, IntegrationTestCase):
+	"""Reads frappe.local.message_log, so it needs the bound site of an integration test (AJA-7149)."""
+
+	def test_url_validation_keeps_earlier_messages(self):
+		frappe.clear_messages()
+		frappe.msgprint("Earlier fixture message")
+		try:
+			self.assert_field_error(self.ollama, {"base_url": "ftp://fixture.example"}, ["base_url"])
+			connections.parse_fields(self.ollama, {"base_url": "http://fixture.example"}, new_account=True)
+			self.assertEqual(
+				[message.message for message in frappe.local.message_log], ["Earlier fixture message"]
+			)
+		finally:
+			frappe.clear_messages()
 
 
 class ModelListTests(unittest.TestCase):
