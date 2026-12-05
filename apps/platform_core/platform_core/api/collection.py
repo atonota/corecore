@@ -5,6 +5,8 @@ from frappe.rate_limiter import rate_limit
 
 from platform_core.shell.collection import read_list, read_list_query, read_query, read_summary
 from platform_core.shell.http import require_session
+from platform_core.shell.list_export import export_list as write_export
+from platform_core.shell.list_export import read_query as read_export_query
 
 
 # read_summary applies DocType and field permissions before the permission-aware list query.
@@ -23,3 +25,12 @@ def list_records() -> list[dict]:
 	"""Return one page of at most 20 readable rows."""
 	user = require_session()
 	return read_list(read_list_query(), user)
+
+
+# G-70: get_doctype checks the DocType right, and frappe.get_list applies record rules and filters.
+@frappe.whitelist(methods=["GET"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def export_list() -> None:
+	"""Answer a CSV file of the visible list rows. Hidden and password fields never enter it."""
+	user = require_session()
+	write_export(read_export_query(), user)
