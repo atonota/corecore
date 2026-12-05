@@ -162,6 +162,8 @@ website_user_allowed_methods = [
 	"platform_core.api.shell.get_bootstrap",
 	"platform_core.api.app_modules.get_manifest",
 	"platform_core.api.collection.group_summary",
+	# G-70: the list export keeps record rules and never writes hidden or password fields.
+	"platform_core.api.collection.export_list",
 	"platform_core.api.meta.get_doctype",
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
