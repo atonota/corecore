@@ -30,12 +30,16 @@ def directives(policy: str) -> dict[str, list[str]]:
 class FakeResponse:
 	def __init__(self):
 		self.headers = {}
+		# A success status: the guest error rule in headers.py leaves the body alone.
+		self.status_code = 200
 
 
 class TestNoUnsafeEval(unittest.TestCase):
 	def load_headers(self):
 		frappe = types.ModuleType("frappe")
 		frappe.local = types.SimpleNamespace(response_headers={}, path=None)
+		# headers.py imports the guest error rule, which imports the translation function.
+		frappe._ = lambda text, context=None: text
 		werkzeug = types.ModuleType("werkzeug")
 		wrappers = types.ModuleType("werkzeug.wrappers")
 		wrappers.Request = wrappers.Response = object
