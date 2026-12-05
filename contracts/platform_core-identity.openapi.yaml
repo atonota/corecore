@@ -1059,6 +1059,59 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
 
+  /platform_core.api.privacy.request_personal_data:
+    post:
+      tags: [login]
+      operationId: requestPersonalData
+      summary: Asks for a copy of the signed-in user's personal data (KVKK).
+      description: |
+        The source is requirement G-97 and the work item AJA-2493. The panel's data transfer page calls it.
+        Frappe gives the `All` role only read access to `Personal Data Download Request`, so the panel cannot use `/api/resource`.
+        The method needs a signed-in session and the CSRF token. A guest gets 403.
+        The person comes only from the session. The body is empty. A `user` or any other value returns 400 and `InvalidInput`.
+        The method creates one `Personal Data Download Request` record for the session user.
+        Frappe then builds the file and mails a signed download link to the user's own address.
+        The user reads only their own request. The reply carries only the record name.
+        The reply carries `Cache-Control: private, no-store`. The limit is 10 requests per hour per signed-in user.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The request is saved. Frappe mails the link to the user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [name]
+                    additionalProperties: false
+                    properties:
+                      name: {type: string, minLength: 1}
+        "400":
+          description: The body names a parameter. The `exc_type` value is `InvalidInput`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "403":
+          description: The request has no session. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "401":
+          $ref: "#/components/responses/OturumBitti"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+
   /platform_core.api.auth.setup_keycloak_login:
     post:
       tags: [setup]
