@@ -1033,6 +1033,10 @@ Help links must use HTTPS or a same-site relative path.,Yardım bağlantıların
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
 Record,Kayıt,shell.record_preview
 Sign in to open this record.,Kaydı açmak için giriş yapın.,shell.record_preview
+This feature is unavailable for this action.,Bu işlem için özellik kapalı.,
+Log in to check feature access.,Bu işlem için giriş yapın.,
+Feature status is unavailable for this app.,Bu uygulamanın özellik bilgisi kapalı.,
+You cannot read this app's records.,Bu uygulamayı okuma izniniz yok.,
 Sign in to continue.,Devam etmek için oturum açın.,platform_core.shell
 You are not allowed to do this.,Bu işlem için izniniz yok.,platform_core.shell
 The requested item was not found.,İstenen kayıt bulunamadı.,platform_core.shell
