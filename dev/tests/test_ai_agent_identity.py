@@ -43,8 +43,11 @@ class AgentIdentityTests(unittest.TestCase):
         access = types.ModuleType("platform_core.ai.access")
         access.AGENT = "agent_token"
         access.record_denial = Mock()
+        store = types.ModuleType("platform_core.ai.store")
+        store.user_enabled = lambda user: bool(self.frappe.db.get_value("User", user, "enabled"))
         ai = types.ModuleType("platform_core.ai")
         ai.access = access
+        ai.store = store
         errors = types.ModuleType("platform_core.ai.errors")
         errors.CONTEXT = "platform_core.ai"
         modules = {
@@ -55,6 +58,7 @@ class AgentIdentityTests(unittest.TestCase):
             "platform_core.ai": ai,
             "platform_core.ai.access": access,
             "platform_core.ai.errors": errors,
+            "platform_core.ai.store": store,
         }
         self.modules = patch.dict(sys.modules, modules)
         self.modules.start()
