@@ -15,13 +15,14 @@ G-152 kuralı iki şey ister:
 1. Özel SPI yazılmaz. Tek istisna identity-sync olay köprüsüdür.
 2. Realm ayarları Git'ten gelir. Elle yapılan değişiklik fark raporunda görünür.
 
-Depo bu kurala uymuyor. İmajda olay köprüsünden başka altı eklenti var. Ayrıca üretim Keycloak'ı `--import-realm` ile açılır (`deploy/compose/stack.yaml`). Bu ayar var olan realm'i atlar. Bu yüzden Git'teki değişiklik üretime ulaşmaz. Elle yapılan değişiklik de hiçbir yerde görünmez.
+Depo bu kurala uymuyor. İmajda olay köprüsünden başka yedi eklenti var. Ayrıca üretim Keycloak'ı `--import-realm` ile açılır (`deploy/compose/stack.yaml`). Bu ayar var olan realm'i atlar. Bu yüzden Git'teki değişiklik üretime ulaşmaz. Elle yapılan değişiklik de hiçbir yerde görünmez.
 
 ## Öneri özeti
 
 | Eklenti | Öneri | Kısa gerekçe |
 | --- | --- | --- |
 | identity-sync olay köprüsü | Kalsın. G-152'nin tek istisnasıdır. | Kural bu köprüye açıkça izin verir. |
+| IP adresi ayıklayan olay deposu | Geçici istisna olsun. | G-76, olay kaydına IP adresi yazılmasını yasaklar. |
 | Hesap ekranı kapsam kancası | Kaldırılsın. | Realm verisini Java ile değiştirir. Bu iş realm dosyasının işidir. |
 | Güvenlik başlığı sağlayıcısı | Kaldırılsın. | Aynı sonuç realm ayarıyla alınabilir. Güvenlik incelemesi gerekir. |
 | MCP kaynak ve dönüş denetimi | Geçici istisna olsun. | Belirteç güvenliğini sağlar. Ayarla yapılan bir yol bulunamadı. |
@@ -52,6 +53,17 @@ Her eklentinin ayrıntısı aşağıdaki listededir. `dev/tests/test_keycloak_sp
         "reason": "G-152 allows exactly this bridge. It signs user and admin events for the identity-sync service.",
         "contract_test": "identity/keycloak/event-listener JUnit tests and identity/keycloak/tests/test_event_listener.py",
         "exit": "If the bridge breaks on a Keycloak minor upgrade, replace it with a manually started sync command."
+      },
+      {
+        "id": "private-event-store",
+        "spi": "org.keycloak.events.EventStoreProviderFactory",
+        "provides": ["net.atonota.keycloak.events.PrivateEventStoreFactory"],
+        "source": "repository",
+        "jar": "keycloak-webhook-listener-identity-sync.jar",
+        "recommendation": "temporary_exception",
+        "reason": "G-76 requires address-free event records and the built-in store writes source addresses.",
+        "contract_test": "identity/keycloak/event-listener JUnit tests and identity/keycloak/tests/test_event_listener.py",
+        "exit": "Remove the override when the built-in store can omit IP addresses from both event types."
       },
       {
         "id": "account-console-scope-hook",

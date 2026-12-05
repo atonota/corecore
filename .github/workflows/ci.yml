@@ -1,4 +1,4 @@
-# Backend CI: runs the ten backend gates on every pull request and on every push to main.
+# Backend CI: runs the eleven backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
@@ -12,6 +12,7 @@
 #                         that need no Frappe bench
 #   9. keycloak-theme     Keycloakify theme archive build, Java class test and Keycloak image build (AJA-4522)
 #  10. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
+#  11. e2e-tests          e2e/tests Python tests (AJA-5641)
 #
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
@@ -168,6 +169,23 @@ jobs:
       - name: Deploy tests
         run: python3.14 -I -m unittest discover -s deploy/tests
 
+  # e2e/tests Python tests (AJA-5641). They replace docker and curl with fake scripts, so they need
+  # no Docker daemon. Two kinds skip by design and print "skipped" in the verbose log:
+  # test_login_providers_http needs FS_TENANT_URL of a running tenant site, and
+  # test_request_isolation runs only in the pinned tenant image.
+  e2e-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - name: e2e Python tests
+        run: python3.14 -B -m unittest discover -s e2e/tests -v
+
   # tools/press-ai uses the standard library only.
   press-ai:
     runs-on: ubuntu-24.04
@@ -294,6 +312,7 @@ jobs:
       - dev-tests
       - naming
       - deploy-tests
+      - e2e-tests
       - press-ai
       - contract
       - keycloak-theme

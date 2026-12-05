@@ -111,6 +111,30 @@ frappe.destroy()
 """
 
 
+IDENTITY_PROBE = r"""
+import json, os, sys
+from unittest.mock import patch
+import frappe
+from frappe.model import get_permitted_fields
+site = sys.argv[1]
+os.chdir("/home/frappe/frappe-bench/sites")
+frappe.init(site)
+frappe.connect()
+meta = frappe.get_meta("Address")
+levels = {field.fieldname: field.permlevel for field in meta.fields if field.permlevel}
+access = {}
+for role in ("Accounts Manager", "System Manager", "Sales User", "Accounts User"):
+    # A person with this single role; no user record is written to the site.
+    with patch.object(frappe, "get_roles", return_value=[role, "All"]):
+        # A level above zero counts only when the role holds the same right at level zero.
+        access[role] = [kind for kind in ("read", "write") if "custom_trl_identity_number" in
+                        get_permitted_fields("Address", user="okur@example.test", permission_type=kind)
+                        and 0 in meta.get_permlevel_access(kind, user="okur@example.test")]
+print(json.dumps({"levels": levels, "access": access}))
+frappe.destroy()
+"""
+
+
 @unittest.skipUnless(LIVE, "needs the open environment: deploy/parity/parity.py test")
 class LiveCase(unittest.TestCase):
     @classmethod
@@ -165,7 +189,7 @@ class VersionTest(LiveCase):
     def test_app_list_is_the_list_of_the_image(self):
         """Condition 3, second half."""
         self.assertEqual(self.report["apps_txt"], parity.APPS)
-        # parity.NOT_INSTALLED names each missing app with its issue; today: tr_localization.
+        # parity.NOT_INSTALLED names each missing app with its issue; today the list is empty.
         self.assertEqual(self.report["installed"], parity.installable_apps())
 
     def test_site_holds_only_listed_keys(self):
@@ -220,6 +244,27 @@ class TlsTest(LiveCase):
     def test_plain_http_goes_to_https(self):
         self.assertEqual(self.report["plain"]["status"], 308)
         self.assertEqual(self.report["plain"]["location"], f"https://{self.site}/api/method/ping")
+
+
+class LocalizationTest(LiveCase):
+    """AJA-6592: tr_localization lives next to ERPNext, which keeps Address level one."""
+
+    def test_identity_number_uses_its_own_level_and_only_approved_roles_see_it(self):
+        report = json.loads(parity.run_python("tenant-web", IDENTITY_PROBE, self.site))
+        self.assertEqual(
+            report["levels"], {"is_your_company_address": 1, "custom_trl_identity_number": 2})
+        # Accounts Manager writes only its own addresses: ERPNext gives the role read at level
+        # zero, the write comes from the owner rule of "All". The installer never widens level zero.
+        self.assertEqual(report["access"], {
+            "Accounts Manager": ["read", "write"], "System Manager": ["read", "write"],
+            "Sales User": [], "Accounts User": []})
+
+    def test_migration_passes_with_every_app_installed(self):
+        """The installer checks the levels again after each migration (after_migrate)."""
+        self.assertIn("tr_localization", parity.installable_apps())
+        migrated = parity.compose(
+            "exec", "-T", "tenant-web", "bench", "--site", self.site, "migrate", check=False, capture=True)
+        self.assertEqual(migrated.returncode, 0, (migrated.stdout + migrated.stderr)[-2000:])
 
 
 class MailTest(LiveCase):
