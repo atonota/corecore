@@ -21,14 +21,29 @@ check_release_id "$id"
 # settings above come from this checkout (review 2, finding Ö8).
 release_py check-deploy "$folder" || fail "deploy files of the release are not valid"
 packed="$folder/deploy"
+# The edge mode of the release must be the one of the environment. The apply script of a release
+# built before AJA-6832 knows no mode: on an environment whose edge stands behind the proxy of the
+# server it would put the public edge back (second review of PR 263, finding 1).
+if [[ "$kind" != web ]]; then
+    packed_mode="$(sed -n 's/^ATONOTA_EDGE_MODE=//p' "$packed/environments/$env.env")"
+    [[ "${packed_mode:-public}" == "${ATONOTA_EDGE_MODE:-public}" ]] ||
+        fail "release $id has ATONOTA_EDGE_MODE=${packed_mode:-public} and $env has" \
+            "ATONOTA_EDGE_MODE=${ATONOTA_EDGE_MODE:-public}; a person decides (deploy/README.md)"
+fi
 files=("$manifest" "$packed/environments/$env.env")
 if [[ "$kind" == web ]]; then
     bundle="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["components"]["panel"]["file"])' "$manifest")"
     files+=("$folder/$bundle")
 else
-    files+=("$packed/compose/stack.yaml" "$packed/compose/edge.yaml"
-        "$packed/compose/Caddyfile" "$packed/compose/site.caddy.template"
+    files+=("$packed/compose/stack.yaml" "$packed/compose/stack.tenantless.yaml"
+        "$packed/compose/edge.yaml" "$packed/compose/Caddyfile"
+        "$packed/compose/site.caddy.template" "$packed/compose/site.tenantless.caddy.template"
         "$packed"/settings/*.production.env.example)
+    # The edge behind the proxy of the server (AJA-6832). A release built before it has no such
+    # files; check-deploy above needs them only when the release asks for that edge.
+    for name in edge.loopback.yaml Caddyfile.inner; do
+        [[ ! -f "$packed/compose/$name" ]] || files+=("$packed/compose/$name")
+    done
 fi
 files+=("$packed"/remote/*)
 
