@@ -218,8 +218,17 @@ class TestDeskPolicy(IntegrationTestCase):
 				self.assertFalse(is_desk_path(path))
 
 	def test_auth_hook_runs_after_the_credential_hooks(self):
-		self.assertIn(AUTH_HOOK, hooks.auth_hooks)
-		self.assertEqual(hooks.auth_hooks[-1], AUTH_HOOK)
+		# Hooks that name no user may follow, such as the guest probe (AJA-5427, AJA-7149).
+		credential_hooks = [
+			name
+			for name in hooks.auth_hooks
+			if name.endswith((".validate", ".authenticate_request", ".check_request"))
+		]
+		self.assertGreaterEqual(len(credential_hooks), 4)
+		self.assertEqual(hooks.auth_hooks.count(AUTH_HOOK), 1)
+		for name in credential_hooks:
+			with self.subTest(hook=name):
+				self.assertLess(hooks.auth_hooks.index(name), hooks.auth_hooks.index(AUTH_HOOK))
 
 	def test_api_key_request_to_the_desk_is_redirected(self):
 		for path in ("/desk", "/app/user", "/desk.html"):
