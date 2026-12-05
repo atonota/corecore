@@ -152,8 +152,11 @@ website_user_allowed_methods = [
 	"platform_core.api.auth.keycloak_callback",
 	"platform_core.api.auth.unlink_account",
 	"platform_core.api.shell.get_bootstrap",
+	"platform_core.subscription.feature_decision",
 	"platform_core.api.app_modules.get_manifest",
 	"platform_core.api.collection.group_summary",
+	# G-70: the list export keeps record rules and never writes hidden or password fields.
+	"platform_core.api.collection.export_list",
 	"platform_core.api.meta.get_doctype",
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
@@ -235,7 +238,10 @@ ai_tools = [
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
-clear_cache = ["platform_core.shell.cache.clear_cache"]
+clear_cache = [
+	"platform_core.shell.cache.clear_cache",
+	"platform_core.subscription.subscription_update_hook",
+]
 
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
@@ -299,31 +305,46 @@ doc_events = {
 		],
 	},
 	"DocType": {
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
+		],
 		"on_trash": [
 			"platform_core.shell.cache.invalidate_permissions",
 			"platform_core.access.rules.clear_cache",
+			"platform_core.subscription.meta_changed",
 		],
-		"after_rename": ["platform_core.access.rules.clear_cache"],
+		"after_rename": [
+			"platform_core.access.rules.clear_cache",
+			"platform_core.subscription.meta_changed",
+		],
 	},
 	"Custom Field": {
 		# G-97: a tenant field stays on a business type, at level 0 and without code.
 		"before_insert": ["platform_core.access.tenant_admin.guard_custom_field"],
 		"validate": ["platform_core.access.tenant_admin.guard_custom_field"],
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
+		],
 		"on_trash": [
 			"platform_core.access.tenant_admin.guard_custom_field",
 			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
 		],
 	},
 	"Property Setter": {
 		# G-97: only the customization endpoints write the type.
 		"before_insert": ["platform_core.access.customization.guard_property_setter"],
 		"validate": ["platform_core.access.customization.guard_property_setter"],
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
+		],
 		"on_trash": [
 			"platform_core.access.customization.guard_property_setter",
 			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
 		],
 	},
 	# This DocType is installed with the access-rule module. Keep shell validators fresh after rule changes.
