@@ -43,7 +43,9 @@
     "platform_core.observability": []
   },
   "public_paths": {
-    "press_tr.support": ["press_tr.support.service"],
+    "press_tr.support": [
+      "press_tr.support.service"
+    ],
     "platform_core.identity": [
       "platform_core.identity.api",
       "platform_core.identity.service_client",
@@ -126,5 +128,12 @@
     "mistralai",
     "cohere",
     "ollama"
-  ]
+  ],
+  "scoped_imports": {
+    "platform_core.api.app_modules": [
+      "platform_core.ai.registry.app_tool_references",
+      "platform_core.shell.app_modules.read_manifest",
+      "platform_core.shell.http.require_session"
+    ]
+  }
 }
