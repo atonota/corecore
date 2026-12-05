@@ -4678,6 +4678,24 @@
   },
   {
     "rule": "B404",
+    "file": "identity/keycloak/tests/test_theme_image.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no subprocess; call sites are reviewed separately.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B603",
+    "file": "identity/keycloak/tests/test_theme_image.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "4d4bebebf31dda6fdc132e06eb0fe91b0b128dbc65fdc46061ef4c4c17c135e5",
+    "reason": "The test runs the repository check script with no shell, against fake docker and unzip commands. The only argument is an image tag that a test writes as a constant.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B404",
     "file": "dev/tests/test_shared_design_tokens.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
