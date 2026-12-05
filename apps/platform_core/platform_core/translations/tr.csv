@@ -1031,6 +1031,8 @@ Support URL,Destek bağlantısı,PLT Help Topic
 Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,HTTPS adresini veya site içindeki yolu yazın. Bağlantı yoksa alanı boş bırakın.,PLT Help Topic
 Help links must use HTTPS or a same-site relative path.,Yardım bağlantılarında HTTPS adresi veya site içindeki yol kullanılmalıdır.,
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
+Record,Kayıt,shell.record_preview
+Sign in to open this record.,Kaydı açmak için giriş yapın.,shell.record_preview
 This feature is unavailable for this action.,Bu işlem için özellik kapalı.,
 Log in to check feature access.,Bu işlem için giriş yapın.,
 Feature status is unavailable for this app.,Bu uygulamanın özellik bilgisi kapalı.,
@@ -1128,6 +1130,28 @@ Seen Steps,Görülen Adımlar,PLT Tour Progress
 "Step identifier to resume the tour from. Empty when there is none.","Turun sürdüreceği adımın kimliği. Böyle bir adım yoksa alan boş kalır.",PLT Tour Progress
 "JSON list of step identifiers the user has seen, in first-seen order.","Kullanıcının gördüğü adımların kimlik listesi. Liste JSON biçimindedir. Sıra ilk görülme sırasıdır.",PLT Tour Progress
 The tour progress is not valid.,Tur ilerlemesi geçerli değil.,shell.tour
+PLT Record Link,Kayıt bağlantısı,PLT Record Link
+A private link to a record. The recipient needs their own read permission.,Bir kayda giden özel bağlantı. Bağlantıyı alan kişinin kendi okuma izni olmalıdır.,PLT Record Link
+Token hash,Bağlantı anahtarının özeti,PLT Record Link
+SHA-256 hash of the private link token.,Özel bağlantı anahtarının SHA-256 özeti.,PLT Record Link
+Target type,Hedef kayıt türü,PLT Record Link
+Document type of the linked record.,Bağlantının gösterdiği kaydın türü.,PLT Record Link
+Target name,Hedef kayıt adı,PLT Record Link
+Name of the linked record.,Bağlantının gösterdiği kaydın adı.,PLT Record Link
+Target created at,Hedef kaydın oluşturulma zamanı,PLT Record Link
+"Creation time of the linked record. A later record with the same name does not match.","Bağlantının gösterdiği kaydın oluşturulma zamanı. Aynı adla sonradan açılan kayıt bu bağlantıyla eşleşmez.",PLT Record Link
+Expires at,Bitiş zamanı,PLT Record Link
+Date and time when the link expires.,Bağlantının süresinin bittiği tarih ve saat.,PLT Record Link
+Revoked at,Kapatılma zamanı,PLT Record Link
+Date and time when the link was revoked. Empty while it has not been revoked.,Bağlantının kapatıldığı tarih ve saat. Bağlantı kapatılmadıysa alan boş kalır.,PLT Record Link
+PLT Record Access Request,Kayıt erişim isteği,PLT Record Access Request
+A private request to read a record. The request grants no access.,Bir kaydı okumak için gönderilen özel istek. İstek tek başına erişim vermez.,PLT Record Access Request
+Record link,Kayıt bağlantısı,PLT Record Access Request
+Private link used to request access. Empty for a direct request.,İsteğin gönderildiği özel bağlantı. İstek doğrudan gönderildiyse alan boş kalır.,PLT Record Access Request
+Target type,Hedef kayıt türü,PLT Record Access Request
+Document type of the requested record.,İstenen kaydın türü.,PLT Record Access Request
+Target name,Hedef kayıt adı,PLT Record Access Request
+Name of the requested record.,İstenen kaydın adı.,PLT Record Access Request
 The list export parameters are invalid.,Liste dışa aktarımı için girilen bilgiler geçersiz.,shell.list_export
 ID,Kimlik,shell.list_export
 PLT Tenant Branding,Kiracı Markası,PLT Tenant Branding
