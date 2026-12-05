@@ -1124,6 +1124,8 @@ Seen Steps,Görülen Adımlar,PLT Tour Progress
 "Step identifier to resume the tour from. Empty when there is none.","Turun sürdüreceği adımın kimliği. Böyle bir adım yoksa alan boş kalır.",PLT Tour Progress
 "JSON list of step identifiers the user has seen, in first-seen order.","Kullanıcının gördüğü adımların kimlik listesi. Liste JSON biçimindedir. Sıra ilk görülme sırasıdır.",PLT Tour Progress
 The tour progress is not valid.,Tur ilerlemesi geçerli değil.,shell.tour
+The list export parameters are invalid.,Liste dışa aktarımı için girilen bilgiler geçersiz.,shell.list_export
+ID,Kimlik,shell.list_export
 PLT Tenant Branding,Kiracı Markası,PLT Tenant Branding
 "Brand of this tenant site: its logo and primary color. The panel reads it from the shell bootstrap and applies it over the product theme. Empty values mean the product default.","Bu kiracı sitesinin markası. Marka, logodan ve birincil renkten oluşur. Panel markayı açılış verisinden okur. Panel markayı ürün temasının üzerine uygular. Boş değer ürünün varsayılanını gösterir.",PLT Tenant Branding
 Logo,Logo,PLT Tenant Branding
