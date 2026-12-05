@@ -124,6 +124,16 @@ class NewTenantSiteLocaleTests(unittest.TestCase):
         config = self.bench / "sites/test-locale.localhost/site_config.json"
         self.assertTrue(json.loads(config.read_text())["allow_tests"])
 
+    def test_only_test_sites_lift_the_user_creation_throttle(self):
+        # The full platform_core run creates more than 60 users in one minute (AJA-7149).
+        self.run_in_sites()
+        config = self.bench / "sites/test-locale.localhost/site_config.json"
+        limit = json.loads(config.read_text())["throttle_user_limit"]
+        self.assertEqual(limit, self.bootstrap.TEST_USER_LIMIT)
+        self.run_in_sites(site="dev.localhost")
+        config = self.bench / "sites/dev.localhost/site_config.json"
+        self.assertNotIn("throttle_user_limit", json.loads(config.read_text()))
+
     def test_interrupted_setup_resumes_at_the_locale_step(self):
         self.frappe.connect.side_effect = [ConnectionError("database went away"), None]
         with self.assertRaises(ConnectionError):
