@@ -314,3 +314,4 @@ List the panel site plans with Turkish lira prices by POST.,Paneldeki site planl
 Same response as the GET operation. Press clients may call the original address by POST.,Yanıt GET isteğiyle aynıdır. Press istemcileri asıl adresi POST isteğiyle çağırabilir.,press_tr.openapi
 The Press plan list with Turkish lira prices. The shape is the same as the GET response.,Türk lirası fiyatlı Press plan listesi. Yapısı GET yanıtıyla aynıdır.,press_tr.openapi
 The caller is not signed in to Press.,İstek sahibi Press'e giriş yapmamış.,press_tr.openapi
+You do not have permission to write panel settings.,Panel ayarlarını değiştirme izniniz yok.,press_tr

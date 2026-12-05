@@ -7,11 +7,13 @@ rules, so a person never exports a record or a field they cannot read in the lis
 import csv
 import io
 import json
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 import frappe
 
 from platform_core.shell import list_export
+from platform_core.shell.collection import InvalidSummaryQuery, invalid_query
 from platform_core.tests.shell_http_fixture import (
 	CHILD_DOCTYPE,
 	PRIVILEGED,
@@ -22,6 +24,7 @@ from platform_core.tests.shell_http_fixture import (
 
 SUMMARY_DOCTYPE = "Shell Summary Test"
 SUMMARY_PATH = "/api/method/platform_core.api.collection.group_summary"
+LIST_PATH = "/api/method/platform_core.api.collection.list_records"
 EXPORT_DOCTYPE = "Shell Export Test"
 ORGANIZATION_DOCTYPE = "Shell Export Org"
 EXPORT_PATH = "/api/method/platform_core.api.collection.export_list"
@@ -123,6 +126,27 @@ class TestCollectionSummary(ShellHTTPFixture):
 		self.assertEqual(status, 200)
 		self.assertEqual(response["message"]["groups"], [{"value": "A", "count": 1, "aggregate": 900}])
 
+	def test_collection_error_uses_turkish_catalog_and_accepts_a_longer_message(self):
+		source = "The collection summary parameters are invalid."
+		context = "shell.collection"
+		with patch.object(frappe.local, "lang", "tr"):
+			with self.assertRaises(InvalidSummaryQuery) as caught:
+				invalid_query()
+		translated = "Koleksiyon özeti için girilen bilgiler geçersiz."
+		self.assertEqual(str(caught.exception), translated)
+
+		long_message = translated + " " + "ş" * ((len(translated) * 2 + 4) // 5)
+		with patch("frappe._", return_value=long_message) as translate:
+			with self.assertRaises(InvalidSummaryQuery) as caught:
+				invalid_query()
+		translate.assert_called_once_with(source, context=context)
+		self.assertEqual(str(caught.exception), long_message)
+
+	def test_collection_keeps_change_tracking_enabled(self):
+		for doctype in ("PLT Access Rule", "PLT Identity Link"):
+			with self.subTest(doctype=doctype):
+				self.assertTrue(frappe.get_meta(doctype).track_changes)
+
 	def test_collection_rate_limit_is_per_account(self):
 		key = frappe.cache.make_key(f"rl:platform_core.api.collection.group_summary:{READER}") + b":60"
 		frappe.cache.setex(key, 60, 119)
@@ -173,6 +197,17 @@ class TestCollectionSummary(ShellHTTPFixture):
 
 	def test_group_summary_guest_denied(self):
 		status, _unused_response = self.summary_request(None)
+		self.assertEqual(status, 403)
+
+	def test_list_records_guest_denied(self):
+		query = urlencode({"doctype": SUMMARY_DOCTYPE, "fields": json.dumps(["bucket"])})
+		status, _unused_headers, _unused_body = self.request(f"{LIST_PATH}?{query}")
+		self.assertEqual(status, 403)
+
+	def test_list_records_foreign_data_denied(self):
+		# The reader has no role on the protected DocType, so its rows stay hidden.
+		query = urlencode({"doctype": PROTECTED_DOCTYPE, "fields": json.dumps(["title"])})
+		status, _unused_headers, _unused_body = self.request(f"{LIST_PATH}?{query}", self.reader_sid)
 		self.assertEqual(status, 403)
 
 

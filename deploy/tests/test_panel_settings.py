@@ -49,7 +49,10 @@ class PanelSettingsTest(unittest.TestCase):
 		self.values = {"domain": "existing.invalid", "bench_configuration": "{}"}
 		self.doc.get.side_effect = self.values.get
 		self.doc.set.side_effect = self.values.__setitem__
-		self.frappe = Mock(spec=["get_single", "whitelist", "only_for", "conf", "has_permission", "throw", "PermissionError"])
+		self.frappe = Mock(
+			spec=["get_single", "whitelist", "only_for", "conf", "has_permission", "throw", "PermissionError", "_"]
+		)
+		self.frappe._.side_effect = lambda message, **options: message
 		self.frappe.whitelist.side_effect = lambda **options: lambda method: method
 		self.frappe.conf = {}
 		self.frappe.PermissionError = PermissionError
@@ -154,4 +157,7 @@ class PanelSettingsTest(unittest.TestCase):
 		with self.assertRaises(PermissionError):
 			endpoint()
 		self.frappe.has_permission.assert_called_once_with("Press Settings", "write")
+		self.frappe._.assert_called_once_with(
+			"You do not have permission to write panel settings.", context="press_tr"
+		)
 		self.frappe.get_single.assert_not_called()
