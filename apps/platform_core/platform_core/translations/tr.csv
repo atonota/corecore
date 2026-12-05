@@ -491,6 +491,7 @@ Identity Hash,Kimlik özeti,Platform Identity Deletion
 State,Durum,Platform Identity Deletion
 User,Kullanıcı,Platform Identity Deletion
 Deleted At,Silinme zamanı,Platform Identity Deletion
+Shared Titles,Paylaşılan başlıklar,Platform Identity Deletion
 Disabled,Kapatıldı,Platform Identity Deletion
 Anonymized,Anonim yapıldı,Platform Identity Deletion
 "Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Bir kimliğin silindiğini kaydeder (Proje kaydı O-27). Ham kimliği tutmaz. Yalnız veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özetini tutar. Hesap açma, açıp kapama ve e-posta değiştirme önce bu kaydı denetler. Böylece silinen kimlik geri gelemez.",Platform Identity Deletion
@@ -498,6 +499,7 @@ Anonymized,Anonim yapıldı,Platform Identity Deletion
 "Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Kapatıldı durumunda 1. adım hesabı, oturumları ve API anahtarlarını kapattı. Anonim yapıldı durumunda 2. adım kişisel veriyi kaldırdı.",Platform Identity Deletion
 Current name of the Frappe user. It is the anonymous name after step 2.,Frappe kullanıcısının şimdiki adı. 2. adımdan sonra anonim addır.,Platform Identity Deletion
 When step 1 recorded the deletion.,1. adımın silmeyi kaydettiği zaman.,Platform Identity Deletion
+"HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","Silinen kişinin başka bir kayıtla paylaştığı başlıkların satır başına birer HMAC-SHA256 özeti. Başlığın kendisi saklanmaz. Öteki kaydın daha sonraki silinmesi de bu başlıkları paylaşılan sayar (AJA-6071).",Platform Identity Deletion
 Unknown field: {0},Bilinmeyen alan: {0},platform_core.identity
 The identity endpoint failed.,Kimlik ucu başarısız oldu.,platform_core.identity
 The requested method could not be resolved.,İstenen yöntem bulunamadı.,shell.request
