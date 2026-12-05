@@ -132,6 +132,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.access.realtime.has_permission",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/access/realtime.py",
+      "owner_team": "erisim-kurali",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
+    },
+    {
       "endpoint": "platform_core.api.access.explain_permission",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/access.py",
@@ -1937,6 +1949,14 @@
       "target": "platform_core.identity.login_policy.login_via_salesforce",
       "app": "platform_core",
       "owner_team": "platform-core-kimlik",
+      "status": "upstream-patch",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "frappe.realtime.has_permission",
+      "target": "platform_core.access.realtime.has_permission",
+      "app": "platform_core",
+      "owner_team": "erisim-kurali",
       "status": "upstream-patch",
       "version": "0.1.0"
     },
