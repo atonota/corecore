@@ -1,16 +1,18 @@
-# Backend CI: runs the nine backend gates on every pull request and on every push to main.
+# Backend CI: runs the ten backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
 #   2. security           dev/bin/security-audit and the security tool tests
 #   3. ai-readiness       dev/bin/ai-readiness
-#   4. dev-tests          dev/tests and the G-38 bench config check (dev/bin/verify-config-layers)
+#   4. dev-tests          dev/tests, dev/api_ownership and the G-38 bench config check
+#                         (dev/bin/verify-config-layers)
 #   5. naming             dev/naming/tests and check_names.py against the reviewed baseline
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
-#   8. contract           press-ai check-contract, the OpenAPI tests and the customization schema tests
-#                         that need no Frappe bench
+#   8. contract           press-ai check-contract, the OpenAPI tests, the customization schema tests
+#                         that need no Frappe bench, and the command list rules of deploy/jenkins
 #   9. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
+#  10. e2e-tests          e2e/tests Python tests (AJA-5641)
 #
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
@@ -131,6 +133,9 @@ jobs:
         run: docker context create colima-factory --docker host=unix:///var/run/docker.sock
       - name: Development tests
         run: python3.14 -B -m unittest discover -s dev/tests
+      # dev/tests runs the registry check. These tests guard the check itself (AJA-6753).
+      - name: API ownership tests
+        run: python3.14 -B -m unittest discover -s dev/api_ownership
       # G-38 acceptance: two existing sites show the new shared value through `bench show-config`.
       # The script runs the pinned tenant base image with "--pull never", so the runner pulls it first.
       - name: Bench config layers (G-38)
@@ -172,6 +177,23 @@ jobs:
           python-version: '3.14'
       - name: Deploy tests
         run: python3.14 -I -m unittest discover -s deploy/tests
+
+  # e2e/tests Python tests (AJA-5641). They replace docker and curl with fake scripts, so they need
+  # no Docker daemon. Two kinds skip by design and print "skipped" in the verbose log:
+  # test_login_providers_http needs FS_TENANT_URL of a running tenant site, and
+  # test_request_isolation runs only in the pinned tenant image.
+  e2e-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - name: e2e Python tests
+        run: python3.14 -B -m unittest discover -s e2e/tests -v
 
   # tools/press-ai uses the standard library only.
   press-ai:
@@ -218,6 +240,10 @@ jobs:
         run: python3.14 -B -m unittest discover -s dev/tests -p test_customization_contract.py -v
       - name: press-ai contract check
         run: python3.14 -I tools/press-ai/server.py check-contract
+      # The command list of the operations bot is YAML with a JSON schema, so its rule tests need the
+      # validators installed above (AJA-6802).
+      - name: Command list rules
+        run: python3.14 -B -m unittest discover -s deploy/jenkins/tests -v
 
   # The login theme runs in its own Keycloak test image (identity/keycloak/themes/identity/test).
   # Chromium and WebKit only. Firefox is not tested (permanent project rule).
@@ -279,6 +305,7 @@ jobs:
       - dev-tests
       - naming
       - deploy-tests
+      - e2e-tests
       - press-ai
       - contract
       - theme-tests

@@ -72,7 +72,7 @@ pipeline {
                             def scmVars = checkout scm
                             env.DEPLOY_COMMIT = scmVars.GIT_COMMIT
                         }
-                        stash name: 'deploy', includes: 'deploy/**'
+                        stash name: 'deploy', includes: 'deploy/**,brand.env'
                         dir('web') {
                             git url: 'https://github.com/atonota/corecore-web.git', branch: 'main'
                         }

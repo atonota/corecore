@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the nine backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the ten backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -42,6 +42,7 @@ GATES = {
     ),
     "dev-tests": (
         "python3.14 -B -m unittest discover -s dev/tests",
+        "python3.14 -B -m unittest discover -s dev/api_ownership",
         BENCH_PULL_COMMAND,
         BENCH_CONFIG_COMMAND,
     ),
@@ -50,6 +51,8 @@ GATES = {
         'python3.14 -B dev/naming/check_new_names.py --base-ref "$BASE_SHA"',
     ),
     "deploy-tests": ("python3.14 -I -m unittest discover -s deploy/tests",),
+    # AJA-5641: the e2e Python tests use fake docker and curl scripts. They need no Docker daemon.
+    "e2e-tests": ("python3.14 -B -m unittest discover -s e2e/tests -v",),
     "press-ai": ("python3.14 -I -m unittest discover -s tools/press-ai/tests",),
     "contract": (
         "python3.14 -I tools/press-ai/server.py check-contract",
@@ -68,6 +71,7 @@ GATES = {
 }
 MANDATORY_JOBS = (
     "module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
+    "e2e-tests",
 )
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
@@ -429,6 +433,15 @@ class WorkflowTests(unittest.TestCase):
                 step["run"], repo_dir, extra_env={**env, "FAKE_PYTHON_EXIT": "1"}
             )
             self.assertEqual(failing_run.returncode, 1)
+
+    def test_api_ownership_tests_run_in_dev_tests_without_skip_path(self):
+        # dev/tests only runs the registry check itself. These tests guard the check (AJA-6753).
+        step = find_step(self.jobs["dev-tests"], "API ownership tests")
+        self.assertNotIn("if", step)
+        self.assertFalse(step.get("continue-on-error"))
+        self.assertEqual(
+            run_lines(step), ["python3.14 -B -m unittest discover -s dev/api_ownership"]
+        )
 
     def test_deploy_tests_gate_has_no_skip_path(self):
         step = find_step(self.jobs["deploy-tests"], "Deploy tests")
