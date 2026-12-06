@@ -81,7 +81,7 @@ Yükseltmeler `0005` yamasıyla Press'in `pyproject.toml` dosyasına da yazıld�
 
 5 Aralık 2026 Cumartesi günü açık veritabanı yenilendi. Tarama `filelock` 4.2.10 paketinde 30 açık buldu. Paket değişmedi.
 
-`filelock` temel imajdan gelir. Paketi Frappe ister. Frappe 16 yalnız 4.2 sürümlerine izin verir. Şart `filelock~=4.2.4` şeklindedir. Açıkları kapatan sürüm 4.3.0 sürümüdür. Bu sürüm Frappe'nin şartına uymaz. Bu yüzden paket yükseltilmedi.
+`filelock` temel imajdan gelir. Paketi Frappe ister. Frappe 16 yalnız 4.2 sürümlerine izin verir. Şart `filelock~=4.2.4` şeklindedir. Açıkları kapatan sürüm 4.3.0 sürümüdür. Bu sürüm Frappe'nin şartına uymaz. Bu yüzden paket yükseltilmedi. Frappe `develop` dalı 6 Aralık 2026 Pazar günü `frappe/frappe` `75c6bf125` commit'iyle `filelock~=4.3.3` şartına geçti.
 
 30 açık istisna kaydına yazıldı. Karar 6 Aralık 2026 Pazar günü alındı. Gerekçe şudur:
 

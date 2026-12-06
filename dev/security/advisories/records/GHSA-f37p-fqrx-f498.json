@@ -11,7 +11,7 @@
   "decision": "not_applicable",
   "rationale": "The advisory needs Windows. The Press image is built from a Linux base image and runs on Linux servers.",
   "evidence": {
-    "version": "Base image frappe/erpnext:v16.55.0 (digest in deploy/images/press.Dockerfile): 'uv pip show --python env/bin/python filelock' prints Version 4.2.10 and Required-by frappe. The Frappe 16.56.0 metadata says 'Requires-Dist: filelock~=4.2.4'. Frappe v16.63.1, version-16 and develop had the same pin on 2026-12-06.",
+    "version": "Base image frappe/erpnext:v16.55.0 (digest in deploy/images/press.Dockerfile): 'uv pip show --python env/bin/python filelock' prints Version 4.2.10 and Required-by frappe. The Frappe 16.56.0 metadata says 'Requires-Dist: filelock~=4.2.4'. Frappe v16.63.1, version-16 and version-16-hotfix still require filelock~=4.2.4 on 2026-12-06, while develop moved to filelock~=4.3.3 on 2026-12-06 in frappe/frappe commit 75c6bf125.",
     "configuration": "deploy/images/press.Dockerfile starts FROM the Linux image frappe/erpnext; bin/build-release builds linux/amd64 only."
   },
   "decided_by": "DevOps",
