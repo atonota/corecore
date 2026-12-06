@@ -177,13 +177,13 @@ class SecurityScanTests(unittest.TestCase):
 
         press = tomllib.loads((scans.ROOT / scans.PRESS_OSV_CONFIG).read_text())
         locked = re.search(r"(?m)^filelock==(\S+)", (scans.ROOT / scans.PRESS_LOCK).read_text())[1]
-        items = [item for item in press["IgnoredVulns"] if "filelock" in item["reason"]]
-        self.assertEqual(len(items), 30)
+        ignored = [entry for entry in press["IgnoredVulns"] if "filelock" in entry["reason"]]
+        self.assertEqual(len(ignored), 30)
         records = scans.ROOT / "dev/security/advisories/records"
-        for item in items:
-            with self.subTest(item["id"]):
-                self.assertIn(f"filelock {locked} ", item["reason"])
-                record = json.loads((records / f"{item['id']}.json").read_text())
+        for entry in ignored:
+            with self.subTest(entry["id"]):
+                self.assertIn(f"filelock {locked} ", entry["reason"])
+                record = json.loads((records / f"{entry['id']}.json").read_text())
                 self.assertIn(record["decision"], ("schedule", "not_applicable"))
                 self.assertEqual(record["deployed_version"], f"filelock {locked}")
 
