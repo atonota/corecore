@@ -15,6 +15,7 @@
   "mariadb_system_variables": {
     "tmp_table_size": "67108864",
     "max_heap_table_size": "67108864",
-    "server_audit_events": "QUERY_DDL,QUERY_DML_NO_SELECT"
+    "server_audit_events": "QUERY_DDL,QUERY_DML_NO_SELECT",
+    "long_query_time": "1"
   }
 }

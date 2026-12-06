@@ -464,6 +464,7 @@ Field {0} is longer than {1} characters.,{0} alanı {1} karakterden uzun.,platfo
 Field {0} must be text.,{0} alanı metin olmalıdır.,platform_core.identity
 This account cannot be anonymized.,Bu hesap anonim yapılamaz.,platform_core.identity
 Remove required field {0} from clear_fields.,Zorunlu {0} alanını clear_fields listesinden çıkarın.,platform_core.identity
+Remove required field {0} from the account deletion scope.,Zorunlu {0} alanını hesap silme kapsamından çıkarın.,platform_core.identity
 Repair Version record {0} before account deletion.,Hesap silmeden önce {0} adlı Version kaydını düzeltin.,platform_core.identity
 Mobile token rejected: {0},Telefon belirteci reddedildi: {0},platform_core.identity
 Request body is too large.,İstek gövdesi çok büyük.,platform_core.identity
@@ -490,6 +491,7 @@ Identity Hash,Kimlik özeti,Platform Identity Deletion
 State,Durum,Platform Identity Deletion
 User,Kullanıcı,Platform Identity Deletion
 Deleted At,Silinme zamanı,Platform Identity Deletion
+Shared Titles,Paylaşılan başlıklar,Platform Identity Deletion
 Disabled,Kapatıldı,Platform Identity Deletion
 Anonymized,Anonim yapıldı,Platform Identity Deletion
 "Records that an identity was deleted (project record O-27). It keeps no raw identity: only the HMAC-SHA256 digest of the issuer and subject pair. Provisioning, enabling and e-mail changes check this record first, so a deleted identity cannot come back.","Bir kimliğin silindiğini kaydeder (Proje kaydı O-27). Ham kimliği tutmaz. Yalnız veren ve kullanıcı kimliği çiftinin HMAC-SHA256 özetini tutar. Hesap açma, açıp kapama ve e-posta değiştirme önce bu kaydı denetler. Böylece silinen kimlik geri gelemez.",Platform Identity Deletion
@@ -497,6 +499,7 @@ Anonymized,Anonim yapıldı,Platform Identity Deletion
 "Disabled: step 1 closed the account, its sessions and API keys. Anonymized: step 2 removed the personal data.","Kapatıldı durumunda 1. adım hesabı, oturumları ve API anahtarlarını kapattı. Anonim yapıldı durumunda 2. adım kişisel veriyi kaldırdı.",Platform Identity Deletion
 Current name of the Frappe user. It is the anonymous name after step 2.,Frappe kullanıcısının şimdiki adı. 2. adımdan sonra anonim addır.,Platform Identity Deletion
 When step 1 recorded the deletion.,1. adımın silmeyi kaydettiği zaman.,Platform Identity Deletion
+"HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).","Sistem, silinen kişinin başka kayıtla paylaştığı başlıkların HMAC-SHA256 özetlerini saklar. Her satırda bir özet bulunur. Sistem başlığın kendisini saklamaz. Diğer kayıt daha sonra silinse de sistem bu başlıkları paylaşılmış sayar (AJA-6071).",Platform Identity Deletion
 Unknown field: {0},Bilinmeyen alan: {0},platform_core.identity
 The identity endpoint failed.,Kimlik ucu başarısız oldu.,platform_core.identity
 The requested method could not be resolved.,İstenen yöntem bulunamadı.,shell.request
@@ -701,6 +704,8 @@ Rows cannot carry their own tables.,Satırlar kendi alt tablolarını taşıyama
 You may not create {0}.,{0} oluşturma izniniz yok.,platform_core.ai
 Field {0} cannot be set.,{0} alanına değer verilemez.,platform_core.ai
 Field {0} is secret. A human enters it.,{0} alanı gizlidir. Bu değeri bir insan girer.,platform_core.ai
+Field {0} holds personal data. It cannot filter or sort.,{0} alanında kişisel veri vardır. Bu alanla süzme ve sıralama yapılmaz.,platform_core.ai
+Field {0} shows a masked value. Send the real value or leave the field out.,{0} alanı gizlenmiş değeri gösterir. Gerçek değeri gönderin ya da alanı göndermeyin.,platform_core.ai
 You may not write field {0}.,{0} alanına yazma izniniz yok.,platform_core.ai
 A row name must be an existing row of this document. New rows carry no name.,Satır adı bu kaydın var olan bir satırı olmalı. Yeni satır ad taşımaz.,platform_core.ai
 Row field {0} cannot be set.,Satırdaki {0} alanına değer verilemez.,platform_core.ai
@@ -829,6 +834,8 @@ Send either a session cookie or a bearer token.,Oturum çerezi veya belirteç g�
 MCP call counters are internal.,MCP çağrı sayacını yalnız sistem değiştirebilir.,platform_core.ai
 Authentication required,Kimlik doğrulaması gerekli.,platform_core.ai
 MCP call allowance unavailable.,MCP çağrı sınırı denetlenemiyor.,platform_core.ai
+You may not read a record in the page context.,Sayfa bağlamındaki bir kaydı okuma izniniz yok.,platform_core.ai
+"The page context is invalid. Send doctype, and optionally name and up to {0} selected_names.",Sayfa bağlamı geçersiz. doctype gönderin. İsterseniz name ve en çok {0} selected_names ekleyin.,platform_core.ai
 No permission to read this document type.,Bu kayıt türünü okuma izniniz yok.,
 No permission to search this document type.,Bu kayıt türünde arama izniniz yok.,
 The collection summary parameters are invalid.,Koleksiyon özeti için girilen bilgiler geçersiz.,shell.collection
@@ -917,7 +924,9 @@ Session ID,Konuşma kimliği,PLT AI Usage Log
 SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.,İstemcinin model çağrısıyla gönderdiği konuşma kimliğinin SHA-256 özeti. Kimliğin kendisi saklanmaz. Aynı konuşmanın işlem günlüğü satırları bu değeri paylaşır. İstemci kimlik göndermediyse alan boş kalır.,PLT AI Usage Log
 No permission to explain permissions.,İzinleri açıklama yetkiniz yok.,
 Not permitted,İzin verilmedi,
+Not permitted,İzin verilmedi,platform_core.identity
 Only a System Manager can give or change the System Manager and Administrator roles.,System Manager ve Administrator rollerini yalnız System Manager verebilir ve değiştirebilir.,
+Only a System Manager can give or change the System Manager and Administrator roles.,System Manager ve Administrator rollerini yalnız System Manager verebilir ve değiştirebilir.,platform_core.identity
 Only a System Manager can give a role desk access.,Bir role masa erişimini yalnız System Manager verebilir.,
 Only a System Manager can change the permissions of {0}.,{0} izinlerini yalnız System Manager değiştirebilir.,
 No permission to manage role permissions.,Rol izinlerini yönetme yetkiniz yok.,
@@ -927,21 +936,21 @@ permlevel must be from 0 to 9 and if_owner must be 0 or 1.,permlevel 0 ile 9 ara
 permissions must name only these rights: {0},permissions yalnız şu hakları içermelidir: {0},
 The role has no permission row at this level.,Rolün bu düzeyde izin satırı yok.,
 Only a System Manager can give or change the role {0}.,{0} rolünü yalnız System Manager verebilir ve değiştirebilir.,
-A run needs the preview_digest of its preview.,Yürütme isteği önizlemenin preview_digest değerini taşımalıdır.,
-No permission to manage users.,Kullanıcıları yönetme izniniz yok.,
-Only a System Manager can give the role {0}.,{0} rolünü yalnız System Manager verebilir.,
-Role profile {0} not found.,{0} rol profili bulunamadı.,
-The invitation changed after the preview. Preview it again.,Davet önizlemeden sonra değişti. Daveti yeniden önizleyin.,
-The invitation service is not available. Try again later.,Davet hizmeti şu an çalışmıyor. Daha sonra yeniden deneyin.,
-The invitation service refused the invitation fields.,Davet hizmeti davet alanlarını kabul etmedi.,
-This e-mail belongs to a desk user and cannot be invited.,Bu e-posta bir masaüstü kullanıcısına ait. Bu adrese davet gönderilemez.,
-This site cannot invite into this organization.,Bu site bu kuruluşa davet gönderemez.,
-This user is not a user of this tenant.,Bu kullanıcı bu kiracının kullanıcısı değil.,
-dry_run must be true or false.,dry_run değeri true ya da false olmalıdır.,
-email must be an e-mail address.,email alanı bir e-posta adresi olmalıdır.,
-role_profiles must be a list of role profile names.,role_profiles alanı rol profili adlarından oluşan bir liste olmalıdır.,
+A run needs the preview_digest of its preview.,Yürütme isteği önizlemenin preview_digest değerini taşımalıdır.,platform_core.identity
+No permission to manage users.,Kullanıcıları yönetme izniniz yok.,platform_core.identity
+Only a System Manager can give the role {0}.,{0} rolünü yalnız System Manager verebilir.,platform_core.identity
+Role profile {0} not found.,{0} rol profili bulunamadı.,platform_core.identity
+The invitation changed after the preview. Preview it again.,Davet önizlemeden sonra değişti. Daveti yeniden önizleyin.,platform_core.identity
+The invitation service is not available. Try again later.,Davet hizmeti şu an çalışmıyor. Daha sonra yeniden deneyin.,platform_core.identity
+The invitation service refused the invitation fields.,Davet hizmeti davet alanlarını kabul etmedi.,platform_core.identity
+This e-mail belongs to a desk user and cannot be invited.,Bu e-posta bir masaüstü kullanıcısına ait. Bu adrese davet gönderilemez.,platform_core.identity
+This site cannot invite into this organization.,Bu site bu kuruluşa davet gönderemez.,platform_core.identity
+This user is not a user of this tenant.,Bu kullanıcı bu kiracının kullanıcısı değil.,platform_core.identity
+dry_run must be true or false.,dry_run değeri true ya da false olmalıdır.,platform_core.identity
+email must be an e-mail address.,email alanı bir e-posta adresi olmalıdır.,platform_core.identity
+role_profiles must be a list of role profile names.,role_profiles alanı rol profili adlarından oluşan bir liste olmalıdır.,platform_core.identity
 {0} must be a name.,{0} alanı bir ad olmalıdır.,
-{0} must be a text of at most {1} characters.,{0} alanı en çok {1} karakterlik bir metin olmalıdır.,
+{0} must be a text of at most {1} characters.,{0} alanı en çok {1} karakterlik bir metin olmalıdır.,platform_core.identity
 {0} must be a whole number in range.,{0} alanı izin verilen aralıkta bir tam sayı olmalıdır.,
 Reseller Customer Link,Bayi Müşteri Bağı,
 Reseller Customer Request,Bayi Müşteri İsteği,
@@ -1024,6 +1033,16 @@ Support URL,Destek bağlantısı,PLT Help Topic
 Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,HTTPS adresini veya site içindeki yolu yazın. Bağlantı yoksa alanı boş bırakın.,PLT Help Topic
 Help links must use HTTPS or a same-site relative path.,Yardım bağlantılarında HTTPS adresi veya site içindeki yol kullanılmalıdır.,
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
+This feature is unavailable for this action.,Bu işlem için özellik kapalı.,
+Log in to check feature access.,Bu işlem için giriş yapın.,
+Feature status is unavailable for this app.,Bu uygulamanın özellik bilgisi kapalı.,
+You cannot read this app's records.,Bu uygulamayı okuma izniniz yok.,
+Sign in to continue.,Devam etmek için oturum açın.,platform_core.shell
+You are not allowed to do this.,Bu işlem için izniniz yok.,platform_core.shell
+The requested item was not found.,İstenen kayıt bulunamadı.,platform_core.shell
+Too many requests. Try again later.,Çok fazla istek gönderildi. Daha sonra yeniden deneyin.,platform_core.shell
+The server could not complete the request.,Sunucu isteği tamamlayamadı.,platform_core.shell
+The request could not be completed.,İstek tamamlanamadı.,platform_core.shell
 PLT Idempotency Key,İş Anahtarı,
 Something went wrong. Reload the page.,Bir sorun oldu. Sayfayı yenileyin.,platform_core.idempotency
 This action was sent with different details. Reload the page and try again.,Bu işlem başka bilgilerle gönderilmiş. Sayfayı yenileyin ve yeniden deneyin.,platform_core.idempotency
@@ -1115,6 +1134,16 @@ Seen Steps,Görülen Adımlar,PLT Tour Progress
 "Step identifier to resume the tour from. Empty when there is none.","Turun sürdüreceği adımın kimliği. Böyle bir adım yoksa alan boş kalır.",PLT Tour Progress
 "JSON list of step identifiers the user has seen, in first-seen order.","Kullanıcının gördüğü adımların kimlik listesi. Liste JSON biçimindedir. Sıra ilk görülme sırasıdır.",PLT Tour Progress
 The tour progress is not valid.,Tur ilerlemesi geçerli değil.,shell.tour
+The list export parameters are invalid.,Liste dışa aktarımı için girilen bilgiler geçersiz.,shell.list_export
+ID,Kimlik,shell.list_export
+PLT Tenant Branding,Kiracı Markası,PLT Tenant Branding
+"Brand of this tenant site: its logo and primary color. The panel reads it from the shell bootstrap and applies it over the product theme. Empty values mean the product default.","Bu kiracı sitesinin markası. Marka, logodan ve birincil renkten oluşur. Panel markayı açılış verisinden okur. Panel markayı ürün temasının üzerine uygular. Boş değer ürünün varsayılanını gösterir.",PLT Tenant Branding
+Logo,Logo,PLT Tenant Branding
+Public image file of this site shown as the tenant logo. The address starts with /files/. Private files and addresses of other sites are refused. Empty means the product logo.,Kiracının logosu olarak görünen görsel. Görsel bu sitenin herkese açık dosyasıdır. Adres /files/ ile başlar. Özel dosya ve başka sitenin adresi kabul edilmez. Alan boşsa ürün logosu görünür.,PLT Tenant Branding
+Primary Color,Birincil Renk,PLT Tenant Branding
+"Primary color of the tenant as six hexadecimal digits, for example #0a7d5a. The panel checks its contrast before use. Empty means the product color.","Kiracının birincil rengi. Renk altı haneli onaltılık sayıyla yazılır. Örnek: #0a7d5a. Panel rengi kullanmadan önce karşıtlığını denetler. Alan boşsa ürün rengi kullanılır.",PLT Tenant Branding
+Use a public image file of this site as the logo.,Logo için bu sitenin herkese açık bir görsel dosyasını seçin.,shell.branding
+"Enter the primary color as six hexadecimal digits, for example #0a7d5a.","Birincil rengi altı haneli onaltılık sayıyla yazın. Örnek: #0a7d5a.",shell.branding
 PLT Saved List View,Kayıtlı Liste Görünümü,PLT Saved List View
 User,Kullanıcı,PLT Saved List View
 Label,Ad,PLT Saved List View

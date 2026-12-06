@@ -26,6 +26,8 @@ import release  # noqa: E402
 DOMAIN = release.load_brand()["BRAND_DOMAIN"]
 IDENTITY_DOMAIN = release.load_brand()["IDENTITY_DOMAIN"]
 SITE = f"demo.app.alpha.{DOMAIN}"
+# G-97: a failed job keeps the personal data in its arguments this many seconds at most.
+RQ_JOB_FAILURE_TTL_LIMIT = 60 * 60
 import test_settings  # noqa: E402
 
 FAKE_DOCKER = r"""#!/usr/bin/env bash
@@ -555,6 +557,20 @@ class RemoteScripts(unittest.TestCase):
         rolled = self.run_remote("prod", "rollback", "backend", "--failed", self.release_id(2))
         self.assertEqual(rolled.returncode, 0, rolled.stderr)
         self.assertEqual(self.calls(), [], "prod keeps running; no restart (finding K6)")
+
+    def test_failed_jobs_keep_their_arguments_one_hour_at_most(self):
+        # G-97: a personal data download job carries every record of the person as its argument.
+        # Frappe v16.55.0 keeps a failed job with its arguments in the queue Redis for
+        # rq_job_failure_ttl seconds, 7 days by default. The queue Redis writes to disk (AOF).
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        setting = self.index("rq_job_failure_ttl")
+        found = re.search(r"bench set-config -gp -- rq_job_failure_ttl (\d+)$", self.calls()[setting])
+        self.assertIsNotNone(found, self.calls()[setting])
+        self.assertGreater(int(found.group(1)), 0)
+        self.assertLessEqual(int(found.group(1)), RQ_JOB_FAILURE_TTL_LIMIT)
+        # The workers start after the setting, so every job they take sees it.
+        self.assertLess(setting, self.index("--remove-orphans"))
 
     def test_offsite_backup_loads_settings_before_writing_the_site_brand(self):
         test_settings.write_env(self.etc / "prod/offsite.env", test_settings.filled("offsite"))
