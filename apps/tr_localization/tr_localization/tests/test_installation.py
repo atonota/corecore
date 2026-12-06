@@ -30,7 +30,7 @@ class TestTurkeyInstallation(IntegrationTestCase):
                     fields = get_permitted_fields("Address", user=user.name, permission_type=permission_type)
                     self.assertEqual("custom_trl_identity_number" in fields, role != "Sales User")
                     levels = frappe.get_meta("Address").get_permlevel_access(permission_type, user=user.name)
-                    self.assertEqual(1 in levels, role != "Sales User")
+                    self.assertEqual(2 in levels, role != "Sales User")
 
     def test_native_company_creates_chart_and_taxes(self):
         company = frappe.get_doc(

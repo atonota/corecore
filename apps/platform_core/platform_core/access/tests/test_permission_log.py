@@ -53,6 +53,7 @@ class TestPermissionLog(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.site = frappe.local.site
+		cls.created_profiles: list[str] = []
 		frappe.set_user("Administrator")
 		panel_roles.ensure()
 		tenant_admin.ensure_permissions()
@@ -69,10 +70,17 @@ class TestPermissionLog(IntegrationTestCase):
 		frappe.db.commit()  # nosemgrep: frappe-test-commit
 		super().tearDownClass()
 
-	@staticmethod
-	def clean():
-		if frappe.db.exists("Role Profile", PROFILE):
-			frappe.delete_doc("Role Profile", PROFILE, ignore_permissions=True, force=True)
+	@classmethod
+	def clean(cls):
+		for profile_name in [PROFILE, *getattr(cls, "created_profiles", [])]:
+			if frappe.db.exists("Role Profile", profile_name):
+				frappe.delete_doc("Role Profile", profile_name, ignore_permissions=True, force=True)
+		cls.created_profiles = []
+
+	def new_profile_name(self) -> str:
+		profile_name = f"{PROFILE} {frappe.generate_hash(length=8)}"
+		self.created_profiles.append(profile_name)
+		return profile_name
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -107,14 +115,15 @@ class TestPermissionLog(IntegrationTestCase):
 
 	def test_holder_reads_the_log_row_of_its_own_change(self):
 		client = self.login()
+		profile_name = self.new_profile_name()
 		made = self.send(
 			client,
 			"POST",
 			"/api/resource/" + quote("Role Profile"),
-			body={"role_profile": PROFILE, "roles": [{"role": PLAIN_ROLE}]},
+			body={"role_profile": profile_name, "roles": [{"role": PLAIN_ROLE}]},
 		)
 		self.assertEqual(made.status_code, 200, made.data[:500])
-		response = self.logs(client, for_doctype="Role Profile", for_document=PROFILE)
+		response = self.logs(client, for_doctype="Role Profile", for_document=profile_name)
 		self.assertEqual(response.status_code, 200, response.data[:500])
 		message = response.json["message"]
 		self.assertEqual(len(message["logs"]), 1, message)

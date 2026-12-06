@@ -2047,7 +2047,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/hooks.py",
     "code": "\"frappe.core.doctype.user.user.reset_password\": \"platform_core.identity.login_policy.reset_password\",",
-    "statementSha256": "3b643a2d6e2ef91f0640a3a4b86289344db01f8d1adecab77a6edefa266a7b90",
+    "statementSha256": "2c86c3634252a0b111e65bfbdfee090147a64c7fc2b0e746714c489d1d5614f2",
     "owner": "platform-core-kimlik",
     "reason": "This hook maps dotted method names and stores no credential.",
     "ignoreUntil": "2027-02-22"
@@ -2056,7 +2056,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/hooks.py",
     "code": "\"frappe.core.doctype.user.user.update_password\": \"platform_core.identity.login_policy.update_password\",",
-    "statementSha256": "3b643a2d6e2ef91f0640a3a4b86289344db01f8d1adecab77a6edefa266a7b90",
+    "statementSha256": "2c86c3634252a0b111e65bfbdfee090147a64c7fc2b0e746714c489d1d5614f2",
     "owner": "platform-core-kimlik",
     "reason": "This hook maps dotted method names and stores no credential.",
     "ignoreUntil": "2027-02-22"
@@ -2065,7 +2065,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/hooks.py",
     "code": "\"frappe.www.login.login_via_token\": \"platform_core.identity.login_policy.login_via_token\",",
-    "statementSha256": "3b643a2d6e2ef91f0640a3a4b86289344db01f8d1adecab77a6edefa266a7b90",
+    "statementSha256": "2c86c3634252a0b111e65bfbdfee090147a64c7fc2b0e746714c489d1d5614f2",
     "owner": "platform-core-kimlik",
     "reason": "This hook maps dotted method names and stores no credential.",
     "ignoreUntil": "2027-02-22"
@@ -4199,6 +4199,24 @@
     "ignoreUntil": "2027-02-27"
   },
   {
+    "rule": "B404",
+    "file": "dev/tests/test_gitignore.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_gitignore.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "a3a79c480aec7fbd7f5e4adb08e0afe1d7917e2e4eac8beee8bb19ec7ce17d71",
+    "reason": "Runs the git executable found by shutil.which with a fixed argument list and constant test paths, without a shell and without GIT_* variables (AJA-1649).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
     "rule": "B105",
     "file": "apps/platform_core/platform_core/identity/session_policy.py",
     "code": "\"enable_password_policy\": 1,",
@@ -4936,6 +4954,42 @@
     "reason": "Test finds docker and git by name, as the other deploy tests do.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the pinned edge image it checks.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "ready = subprocess.run([*docker, \"image\", \"inspect\", image], capture_output=True, timeout=60).returncode == 0",
+    "statementSha256": "67e5ca6874bee40bed60458b616cd7a420db736ba14ca1980215ff24d5864c09",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "ready = ready or subprocess.run([*docker, \"pull\", image], capture_output=True, timeout=300).returncode == 0",
+    "statementSha256": "ed852377c1bffd377dab41f9ba6436342f5607d2505a2e8571e821e8c45d70b6",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "run = subprocess.run(",
+    "statementSha256": "665d1a3a66f0b5ea4a4d9c7525d7e9c35bd888a57f063e6e60f1bf0da5ad18c0",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
   },
   {
     "rule": "B404",
