@@ -83,25 +83,25 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 51,
+      "line": 50,
       "reason": "Validates the Identity Sync service identity and issuer before provisioning."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 173,
+      "line": 172,
       "reason": "Validates the Identity Sync service identity and issuer before membership removal."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 250,
+      "line": 249,
       "reason": "Validates the Identity Sync service identity and issuer before anonymization."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 276,
+      "line": 275,
       "reason": "Validates the Identity Sync service identity and issuer before identity inventory."
     },
     {
