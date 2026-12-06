@@ -23,6 +23,7 @@ if importlib.util.find_spec("frappe") is None:
 import frappe
 
 from platform_core.model_gateway import policy
+from platform_core.privacy import masking
 
 EXTERNAL = "https://provider.example.test"
 REDACTED = "[REDACTED]"
@@ -81,6 +82,10 @@ class TestGoldenMasking(unittest.TestCase):
 			with self.subTest(label=label):
 				sent = outbound(message_request(f"Customer value: {raw}.")).messages[0]["content"]
 				self.assertEqual(sent, f"Customer value: {REDACTED}.")
+
+	def test_gateway_masks_text_with_the_shared_dictionary(self):
+		# SA-36: the gateway and the AI tools read one dictionary. The gateway keeps no copy.
+		self.assertIs(policy.mask_text, masking.mask_text)
 
 	def test_values_that_are_not_personal_data_are_kept(self):
 		for label, text in GOLDEN_KEPT.items():

@@ -12,11 +12,13 @@
       "platform_core.model_gateway",
       "platform_core.access",
       "platform_core.mobile",
-      "platform_core.conversation"
+      "platform_core.conversation",
+      "platform_core.privacy"
     ],
     "platform_core.model_gateway": [
       "platform_core.conversation",
-      "platform_core.identity"
+      "platform_core.identity",
+      "platform_core.privacy"
     ],
     "platform_core.access": [
       "platform_core.identity"
@@ -40,7 +42,8 @@
     "platform_core.conversation": [],
     "tr_localization": [],
     "press_tr.localization": [],
-    "platform_core.observability": []
+    "platform_core.observability": [],
+    "platform_core.privacy": []
   },
   "public_paths": {
     "press_tr.support": [
@@ -97,6 +100,9 @@
     ],
     "platform_core.conversation": [
       "platform_core.conversation"
+    ],
+    "platform_core.privacy": [
+      "platform_core.privacy.masking"
     ]
   },
   "path_owners": {
