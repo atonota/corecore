@@ -28,29 +28,33 @@ INCOME_TAX_TIERS = (("0", "0.10"), ("10000", "0.20"))
 
 def parameter_set(*, unverified=(), without=()):
 	rows = [
-		Parameter(key, D(value), verified=key not in unverified)
-		for key, value in SCALARS.items()
+		Parameter(key, D(number), verified=key not in unverified)
+		for key, number in SCALARS.items()
 		if key not in without
 	]
 	rows += [
-		Parameter("income_tax_rate", D(rate), verified="income_tax_rate" not in unverified, threshold=D(start))
+		Parameter(
+			"income_tax_rate", D(rate), verified="income_tax_rate" not in unverified, threshold=D(start)
+		)
 		for start, rate in INCOME_TAX_TIERS
 	]
 	# The payroll calculation does not read this value.
-	rows.append(Parameter("severance_pay_ceiling", D("4000"), verified="severance_pay_ceiling" not in unverified))
+	rows.append(
+		Parameter("severance_pay_ceiling", D("4000"), verified="severance_pay_ceiling" not in unverified)
+	)
 	return ParameterSet(rows)
 
 
-def amounts(result, *names):
-	return {name: str(getattr(result, name)) for name in names}
+def amounts(payslip, *names):
+	return {name: str(getattr(payslip, name)) for name in names}
 
 
 class MonthlyPayrollScenarioTest(TestCase):
 	def test_wage_between_floor_and_ceiling(self):
-		result = calculate(PayrollInput(gross=D("3000")), parameter_set())
+		payslip = calculate(PayrollInput(gross=D("3000")), parameter_set())
 		self.assertEqual(
 			amounts(
-				result,
+				payslip,
 				"social_security_base",
 				"social_security_employee",
 				"unemployment_employee",
@@ -85,13 +89,17 @@ class MonthlyPayrollScenarioTest(TestCase):
 		)
 
 	def test_wage_above_the_ceiling_pays_premium_on_the_ceiling(self):
-		result = calculate(PayrollInput(gross=D("8000")), parameter_set())
+		payslip = calculate(PayrollInput(gross=D("8000")), parameter_set())
 		self.assertEqual(
-			amounts(result, "social_security_base", "social_security_employee", "unemployment_employee"),
-			{"social_security_base": "5000.00", "social_security_employee": "500.00", "unemployment_employee": "100.00"},
+			amounts(payslip, "social_security_base", "social_security_employee", "unemployment_employee"),
+			{
+				"social_security_base": "5000.00",
+				"social_security_employee": "500.00",
+				"unemployment_employee": "100.00",
+			},
 		)
 		self.assertEqual(
-			amounts(result, "income_tax_base", "income_tax", "stamp_duty", "net", "employer_cost"),
+			amounts(payslip, "income_tax_base", "income_tax", "stamp_duty", "net", "employer_cost"),
 			{
 				"income_tax_base": "7400.00",
 				"income_tax": "652.00",
@@ -102,7 +110,7 @@ class MonthlyPayrollScenarioTest(TestCase):
 		)
 
 	def test_cumulative_base_crosses_into_the_next_tax_bracket(self):
-		result = calculate(
+		payslip = calculate(
 			PayrollInput(
 				gross=D("3000"),
 				cumulative_tax_base=D("9000"),
@@ -111,7 +119,7 @@ class MonthlyPayrollScenarioTest(TestCase):
 			parameter_set(),
 		)
 		self.assertEqual(
-			amounts(result, "income_tax_before_exemption", "income_tax_exemption", "income_tax", "net"),
+			amounts(payslip, "income_tax_before_exemption", "income_tax_exemption", "income_tax", "net"),
 			{
 				"income_tax_before_exemption": "428.00",
 				"income_tax_exemption": "88.00",
@@ -121,7 +129,7 @@ class MonthlyPayrollScenarioTest(TestCase):
 		)
 
 	def test_minimum_wage_exemption_also_crosses_the_bracket(self):
-		result = calculate(
+		payslip = calculate(
 			PayrollInput(
 				gross=D("3000"),
 				cumulative_tax_base=D("12000"),
@@ -130,22 +138,26 @@ class MonthlyPayrollScenarioTest(TestCase):
 			parameter_set(),
 		)
 		self.assertEqual(
-			amounts(result, "income_tax_before_exemption", "income_tax_exemption", "income_tax"),
-			{"income_tax_before_exemption": "528.00", "income_tax_exemption": "126.00", "income_tax": "402.00"},
+			amounts(payslip, "income_tax_before_exemption", "income_tax_exemption", "income_tax"),
+			{
+				"income_tax_before_exemption": "528.00",
+				"income_tax_exemption": "126.00",
+				"income_tax": "402.00",
+			},
 		)
 
 	def test_minimum_wage_earner_pays_no_income_tax_or_stamp_duty(self):
-		result = calculate(PayrollInput(gross=D("1000")), parameter_set())
+		payslip = calculate(PayrollInput(gross=D("1000")), parameter_set())
 		self.assertEqual(
-			amounts(result, "income_tax", "stamp_duty", "net"),
+			amounts(payslip, "income_tax", "stamp_duty", "net"),
 			{"income_tax": "0.00", "stamp_duty": "0.00", "net": "880.00"},
 		)
 
 	def test_each_amount_is_rounded_half_up_to_two_places(self):
-		result = calculate(PayrollInput(gross=D("1234.56")), parameter_set())
+		payslip = calculate(PayrollInput(gross=D("1234.56")), parameter_set())
 		self.assertEqual(
 			amounts(
-				result,
+				payslip,
 				"social_security_employee",
 				"unemployment_employee",
 				"income_tax_base",
@@ -182,39 +194,41 @@ class MonthlyPayrollScenarioTest(TestCase):
 
 class PayrollStatusTest(TestCase):
 	def test_payroll_is_final_only_when_every_used_value_is_verified(self):
-		result = calculate(PayrollInput(gross=D("3000")), parameter_set())
-		self.assertEqual(result.status, FINAL)
-		self.assertEqual(result.unverified_parameters, ())
+		payslip = calculate(PayrollInput(gross=D("3000")), parameter_set())
+		self.assertEqual(payslip.status, FINAL)
+		self.assertEqual(payslip.unverified_parameters, ())
 
 	def test_one_unverified_value_keeps_the_payroll_provisional(self):
 		for key in (*SCALARS, "income_tax_rate"):
 			with self.subTest(key=key):
-				result = calculate(PayrollInput(gross=D("3000")), parameter_set(unverified={key}))
-				self.assertEqual(result.status, PROVISIONAL)
-				self.assertNotEqual(result.status, FINAL)
-				self.assertEqual(result.unverified_parameters, (key,))
+				payslip = calculate(PayrollInput(gross=D("3000")), parameter_set(unverified={key}))
+				self.assertEqual(payslip.status, PROVISIONAL)
+				self.assertNotEqual(payslip.status, FINAL)
+				self.assertEqual(payslip.unverified_parameters, (key,))
 
 	def test_unverified_values_are_listed_in_order(self):
-		result = calculate(
+		payslip = calculate(
 			PayrollInput(gross=D("3000")),
 			parameter_set(unverified={"stamp_duty_rate", "income_tax_rate", "minimum_wage_gross"}),
 		)
-		self.assertEqual(result.status, PROVISIONAL)
+		self.assertEqual(payslip.status, PROVISIONAL)
 		self.assertEqual(
-			result.unverified_parameters, ("income_tax_rate", "minimum_wage_gross", "stamp_duty_rate")
+			payslip.unverified_parameters, ("income_tax_rate", "minimum_wage_gross", "stamp_duty_rate")
 		)
 
 	def test_unverified_value_of_another_calculation_does_not_change_the_status(self):
-		result = calculate(PayrollInput(gross=D("3000")), parameter_set(unverified={"severance_pay_ceiling"}))
-		self.assertEqual(result.status, FINAL)
+		payslip = calculate(
+			PayrollInput(gross=D("3000")), parameter_set(unverified={"severance_pay_ceiling"})
+		)
+		self.assertEqual(payslip.status, FINAL)
 
 	def test_one_unverified_bracket_marks_the_whole_tax_table(self):
-		rows = [Parameter(key, D(value), verified=True) for key, value in SCALARS.items()]
+		rows = [Parameter(key, D(number), verified=True) for key, number in SCALARS.items()]
 		rows.append(Parameter("income_tax_rate", D("0.10"), verified=True, threshold=D("0")))
 		rows.append(Parameter("income_tax_rate", D("0.20"), verified=False, threshold=D("10000")))
-		result = calculate(PayrollInput(gross=D("3000")), ParameterSet(rows))
-		self.assertEqual(result.status, PROVISIONAL)
-		self.assertEqual(result.unverified_parameters, ("income_tax_rate",))
+		payslip = calculate(PayrollInput(gross=D("3000")), ParameterSet(rows))
+		self.assertEqual(payslip.status, PROVISIONAL)
+		self.assertEqual(payslip.unverified_parameters, ("income_tax_rate",))
 
 	def test_missing_value_stops_the_calculation(self):
 		for key in SCALARS:
@@ -223,7 +237,7 @@ class PayrollStatusTest(TestCase):
 			self.assertIn(key, str(raised.exception))
 
 	def test_tax_table_must_start_at_zero(self):
-		rows = [Parameter(key, D(value), verified=True) for key, value in SCALARS.items()]
+		rows = [Parameter(key, D(number), verified=True) for key, number in SCALARS.items()]
 		rows.append(Parameter("income_tax_rate", D("0.20"), verified=True, threshold=D("10000")))
 		with self.assertRaises(ValueError):
 			calculate(PayrollInput(gross=D("3000")), ParameterSet(rows))

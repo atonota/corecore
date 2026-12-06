@@ -1,6 +1,7 @@
 """Run the HRMS TR payroll scenarios and the parameter record checks without a site (AJA-7176)."""
 
 import importlib
+import importlib.util
 import json
 import sys
 import unittest
@@ -21,7 +22,13 @@ def load_tests(loader, tests, pattern):
     if str(APP) not in sys.path:
         sys.path.insert(0, str(APP))
     for name in SCENARIO_FILES:
-        scenarios = loader.discover(str(APP / "hrms_tr" / "tests"), pattern=name, top_level_dir=str(APP))
+        # The tests folder of the application is not a package, so the file is loaded by its path.
+        spec = importlib.util.spec_from_file_location(
+            f"hrms_tr_scenarios_{name[:-3]}", APP / "hrms_tr" / "tests" / name
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        scenarios = loader.loadTestsFromModule(module)
         if not scenarios.countTestCases():
             raise AssertionError(f"{name} holds no test.")
         tests.addTests(scenarios)
@@ -54,15 +61,19 @@ def settings_module(framework):
     return module
 
 
-def row(key, value, *, status="Unverified", threshold=0, source=None):
+def row(key, number, *, status="Unverified", threshold=0, source=None):
     return SimpleNamespace(
-        parameter_key=key, value=value, threshold=threshold, verification_status=status, source=source, idx=1
+        parameter_key=key, value=number, threshold=threshold, verification_status=status, source=source, idx=1
     )
 
 
 def parameter_document(rows, *, valid_from=date(2026, 1, 1), valid_to=None):
     return SimpleNamespace(
-        name="Test set", valid_from=valid_from, valid_to=valid_to, parameters=rows, check_permission=lambda kind: None
+        name="Test set",
+        valid_from=valid_from,
+        valid_to=valid_to,
+        parameters=rows,
+        check_permission=lambda kind: None,
     )
 
 
@@ -75,7 +86,9 @@ class ParameterRecordDefinitionTest(unittest.TestCase):
         from hrms_tr.payroll_parameters import SCALAR_KEYS, TIERED_KEYS
 
         fields = {field["fieldname"]: field for field in self.definition("hrt_payroll_parameter")["fields"]}
-        self.assertEqual(sorted(fields["parameter_key"]["options"].split("\n")), sorted(SCALAR_KEYS | TIERED_KEYS))
+        self.assertEqual(
+            sorted(fields["parameter_key"]["options"].split("\n")), sorted(SCALAR_KEYS | TIERED_KEYS)
+        )
 
     def test_new_row_starts_unverified(self):
         fields = {field["fieldname"]: field for field in self.definition("hrt_payroll_parameter")["fields"]}
@@ -163,12 +176,12 @@ class ParameterRecordLoadTest(unittest.TestCase):
             return document
 
         settings = settings_module(fake_frappe(get_list=get_list, get_doc=get_doc))
-        result = settings.load(on_date)
+        loaded = settings.load(on_date)
         self.assertEqual(calls[0][0], SET_DOCTYPE)
         self.assertEqual(calls[0][1]["filters"], {"valid_from": ("<=", on_date)})
         self.assertEqual(calls[0][1]["order_by"], "valid_from desc")
         self.assertEqual(checked, ["read"])
-        return result
+        return loaded
 
     def test_rows_become_decimal_parameters_with_their_status(self):
         records = {
@@ -182,21 +195,33 @@ class ParameterRecordLoadTest(unittest.TestCase):
         }
         reader = self.load(records, date(2026, 3, 1)).reader()
         self.assertEqual(reader.scalar("stamp_duty_rate"), Decimal("0.01"))
-        self.assertEqual(reader.tiers("income_tax_rate"), ((Decimal("0"), Decimal("0.1")), (Decimal("100.5"), Decimal("0.2"))))
+        self.assertEqual(
+            reader.tiers("income_tax_rate"),
+            ((Decimal("0"), Decimal("0.1")), (Decimal("100.5"), Decimal("0.2"))),
+        )
         self.assertEqual(reader.unverified, ("income_tax_rate",))
 
     def test_newest_record_that_covers_the_date_wins(self):
         records = {
-            "2026 second half": parameter_document([row("stamp_duty_rate", 0.03)], valid_from=date(2026, 7, 1)),
+            "2026 second half": parameter_document(
+                [row("stamp_duty_rate", 0.03)], valid_from=date(2026, 7, 1)
+            ),
             "2026 closed": parameter_document(
                 [row("stamp_duty_rate", 0.02)], valid_from=date(2026, 2, 1), valid_to=date(2026, 2, 28)
             ),
             "2026": parameter_document([row("stamp_duty_rate", 0.01)]),
         }
-        cases = ((date(2026, 1, 15), "0.01"), (date(2026, 2, 15), "0.02"), (date(2026, 3, 15), "0.01"), (date(2026, 7, 1), "0.03"))
+        cases = (
+            (date(2026, 1, 15), "0.01"),
+            (date(2026, 2, 15), "0.02"),
+            (date(2026, 3, 15), "0.01"),
+            (date(2026, 7, 1), "0.03"),
+        )
         for on_date, expected in cases:
             with self.subTest(on_date=on_date):
-                self.assertEqual(self.load(records, on_date).reader().scalar("stamp_duty_rate"), Decimal(expected))
+                self.assertEqual(
+                    self.load(records, on_date).reader().scalar("stamp_duty_rate"), Decimal(expected)
+                )
 
     def test_date_without_a_record_stops_the_calculation(self):
         settings = settings_module(fake_frappe(get_list=lambda doctype, **arguments: []))
