@@ -35,7 +35,10 @@ GATES = {
         "dev/bin/ai-readiness --self-test",
         "dev/bin/ai-readiness",
     ),
-    "dev-tests": ("python3.14 -B -m unittest discover -s dev/tests",),
+    "dev-tests": (
+        "python3.14 -B -m unittest discover -s dev/tests",
+        "python3.14 -B -m unittest discover -s dev/api_ownership",
+    ),
     "naming": (
         "python3.14 -B -m unittest discover -s dev/naming/tests",
         'python3.14 -B dev/naming/check_new_names.py --base-ref "$BASE_SHA"',
@@ -404,6 +407,15 @@ class WorkflowTests(unittest.TestCase):
                 step["run"], repo_dir, extra_env={**env, "FAKE_PYTHON_EXIT": "1"}
             )
             self.assertEqual(failing_run.returncode, 1)
+
+    def test_api_ownership_tests_run_in_dev_tests_without_skip_path(self):
+        # dev/tests only runs the registry check itself. These tests guard the check (AJA-6753).
+        step = find_step(self.jobs["dev-tests"], "API ownership tests")
+        self.assertNotIn("if", step)
+        self.assertFalse(step.get("continue-on-error"))
+        self.assertEqual(
+            run_lines(step), ["python3.14 -B -m unittest discover -s dev/api_ownership"]
+        )
 
     def test_deploy_tests_gate_has_no_skip_path(self):
         step = find_step(self.jobs["deploy-tests"], "Deploy tests")
