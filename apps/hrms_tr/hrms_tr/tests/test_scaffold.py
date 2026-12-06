@@ -28,10 +28,10 @@ TENANT_SETTER = "Leave Application-description-hidden"
 
 
 def declared_fixtures():
-	# Imported here: a missing module must fail the test, not skip it.
-	from hrms_tr.fixture_filters import FIXTURES
+	# Imported here: a missing hook must fail the test, not skip it.
+	from hrms_tr import hooks
 
-	return FIXTURES
+	return hooks.fixtures
 
 
 def shipped_names(entry):
@@ -40,17 +40,21 @@ def shipped_names(entry):
 
 
 def owned_records():
-	"""Every record the app brings to a site, with its last change."""
+	"""Every record the app brings to a site, without the time stamps of its last write."""
 	state = {}
 	for entry in declared_fixtures():
-		rows = frappe.get_all(
+		names = frappe.get_all(
 			entry["dt"],
 			filters=entry.get("filters"),
 			or_filters=entry.get("or_filters"),
-			fields=["name", "modified"],
+			pluck="name",
+			order_by="name asc",
 			limit_page_length=0,
 		)
-		state[entry["dt"]] = sorted((row.name, str(row.modified)) for row in rows)
+		# A fixture import writes the record again. The content must stay the same.
+		state[entry["dt"]] = {
+			name: frappe.get_doc(entry["dt"], name).as_dict(no_default_fields=True) for name in names
+		}
 	for doctype, filters in (
 		("Sidebar", {"module": MODULE}),
 		("Notification", {"module": MODULE}),
@@ -129,10 +133,10 @@ class ScaffoldSiteTest(IntegrationTestCase):
 		sidebar = frappe.get_doc("Sidebar", SIDEBAR)
 		self.assertEqual((sidebar.standard, sidebar.app, sidebar.module), (1, "hrms_tr", MODULE))
 		self.assertTrue(sidebar.is_exported())
-		for item in sidebar.items:
-			if item.type == "Link":
-				with self.subTest(item=item.label):
-					self.assertTrue(frappe.db.exists(item.link_type, item.link_to))
+		for link in sidebar.items:
+			if link.type == "Link":
+				with self.subTest(link=link.label):
+					self.assertTrue(frappe.db.exists(link.link_type, link.link_to))
 
 		alert = frappe.get_doc("Notification", NOTIFICATION)
 		self.assertEqual((alert.is_standard, alert.enabled, alert.module), (1, 1, MODULE))

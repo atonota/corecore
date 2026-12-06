@@ -4,13 +4,15 @@ Written before the files. These checks read the source only, so GitHub CI runs t
 without a Frappe bench. The running-site checks are in `hrms_tr/tests/test_scaffold.py`.
 """
 
+import ast
 import csv
 import importlib.util
 import json
 import re
-import tomllib
 import unittest
 from pathlib import Path
+
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps/hrms_tr"
@@ -65,8 +67,8 @@ def catalogue(path):
         elif line.startswith('"'):
             entry[key] += unquote(line)
         elif not line.startswith("#"):
-            key, _, value = line.partition(" ")
-            entry[key] = unquote(value)
+            key, _, quoted = line.partition(" ")
+            entry[key] = unquote(quoted)
     return entries
 
 
@@ -75,22 +77,34 @@ def csv_rows():
         return [row for row in csv.reader(source) if row]
 
 
+def hook(name):
+    """Read one literal of hooks.py. The gate forbids imports there, so the file is not executed."""
+    tree = ast.parse((PACKAGE / "hooks.py").read_text(encoding="utf-8"))
+    return next(
+        ast.literal_eval(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign) and node.targets[0].id == name
+    )
+
+
 def declared_fixtures():
-    return load(PACKAGE / "fixture_filters.py").FIXTURES
+    return hook("fixtures")
 
 
 def matches(row, entry):
     """Apply the name conditions of a fixture declaration to one record."""
 
     def one(condition):
-        field, operator, value = condition
+        field, operator, expected = condition
         actual = row.get(field)
         if operator == "like":
-            return value.endswith("%") and "%" not in value[:-1] and str(actual).startswith(value[:-1])
+            return (
+                expected.endswith("%") and "%" not in expected[:-1] and str(actual).startswith(expected[:-1])
+            )
         if operator == "in":
-            return actual in value
+            return actual in expected
         if operator == "=":
-            return actual == value
+            return actual == expected
         raise AssertionError(f"Unsupported operator in a fixture filter: {operator}")
 
     filters = entry.get("filters") or []
@@ -99,7 +113,9 @@ def matches(row, entry):
 
 
 def module_records(folder):
-    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted((MODULE / folder).glob("*/*.json"))]
+    return [
+        json.loads(path.read_text(encoding="utf-8")) for path in sorted((MODULE / folder).glob("*/*.json"))
+    ]
 
 
 class ScaffoldFilesTest(unittest.TestCase):
@@ -110,7 +126,7 @@ class ScaffoldFilesTest(unittest.TestCase):
         for app, bound in bounds.items():
             with self.subTest(app=app):
                 self.assertRegex(bound, r"^>=16\.\d+\.\d+,<17\.0\.0$")
-        self.assertEqual(load(PACKAGE / "hooks.py").required_apps, ["hrms", "platform_core"])
+        self.assertEqual(hook("required_apps"), ["hrms", "platform_core"])
 
     def test_po_catalogue_carries_every_csv_row(self):
         entries = catalogue(PACKAGE / "locale/tr.po")
@@ -147,9 +163,9 @@ class ScaffoldFilesTest(unittest.TestCase):
 
 
 class FixtureFilterTest(unittest.TestCase):
-    def test_hooks_use_the_declared_fixtures(self):
-        source = (PACKAGE / "hooks.py").read_text(encoding="utf-8")
-        self.assertIn("from hrms_tr.fixture_filters import FIXTURES as fixtures", source)
+    def test_hooks_import_nothing(self):
+        tree = ast.parse((PACKAGE / "hooks.py").read_text(encoding="utf-8"))
+        self.assertFalse([node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))])
 
     def test_every_fixture_has_a_filter_and_a_file_prefix(self):
         fixtures = declared_fixtures()
@@ -221,7 +237,7 @@ class ModuleRecordTest(unittest.TestCase):
                 if path.suffix == ".json":
                     record = json.loads(path.read_text(encoding="utf-8"))
                     text = f"{record.get('subject', '')}\n{record.get('message', '')}"
-                elif path.suffix in {".md", ".html"}:
+                elif path.suffix in {".md", ".html", ".py"}:
                     text = path.read_text(encoding="utf-8")
                 else:
                     continue
