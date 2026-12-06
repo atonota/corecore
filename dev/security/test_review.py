@@ -192,6 +192,8 @@ class ReviewTests(unittest.TestCase):
                 f"{py} dev/security/scans.py bandit",
                 # The gate also scans the Press lock offline (review 1, finding 3).
                 f"{py} dev/security/scans.py press-lock",
+                # Every OSV exception needs a decision record (G-142, AJA-6891).
+                f"{py} dev/security/advisory_records.py",
                 f"{py} dev/security/semgrep_exceptions.py --snapshot",
                 f"{py} dev/security/semgrep_exceptions.py  0 ",
                 f"{py} -m unittest discover -s dev/security -p test_semgrep_exceptions.py",
