@@ -19,7 +19,7 @@ FIELD_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]*$"
 FIELD_NAME = Annotated[str, StringConstraints(pattern=FIELD_PATTERN, max_length=140)]
 FILTER_OPERATORS = {"=", "!=", ">", ">=", "<", "<=", "like", "not like", "in", "not in", "between", "is"}
 MAX_GROUPS = 100
-# O-80: one list page holds at most this many rows, whatever the request asks for.
+# O-81: one list page holds at most this many rows, whatever the request asks for.
 MAX_PAGE_LENGTH = 20
 ORDER_PATTERN = r"^([A-Za-z_][A-Za-z0-9_]*)(?: (asc|desc))?$"
 CHILD_SCOPE = ("parent", "parenttype", "parentfield")
@@ -174,7 +174,7 @@ def check_readable(meta, user: str, fieldnames: list, invalid, parenttype: str |
 
 
 def check_fields(meta, user: str, query: SummaryQuery, conditions: list[tuple]) -> None:
-	requested_fields = [query.group_by, *(condition[0] for condition in conditions)]
+	requested_fields = [query.group_by, *(item[0] for item in conditions)]
 	if query.aggregate_field:
 		requested_fields.append(query.aggregate_field)
 	check_readable(meta, user, requested_fields, invalid_query)

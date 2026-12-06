@@ -782,7 +782,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-74 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
   - `main` dalı O-75 ile O-78 arasındaki numaraları başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
 
-- **O-80. Liste ucu bir sayfada en çok 20 satır döndürür (G-150).** Karar 25 Kasım 2026 Çarşamba günü alındı.
+- **O-81. Liste ucu bir sayfada en çok 20 satır döndürür (G-150).** Karar 25 Kasım 2026 Çarşamba günü alındı.
   - Uç `platform_core.api.collection.list_records` adını taşır.
   - İstek daha büyük sayfa isterse sunucu sayfayı 20 satırda keser. İstek hata almaz.
   - Frappe kendi başına üst sınır koymaz. Team B Architect bunu AJA-168 görevinde gösterdi.
@@ -797,6 +797,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - O-73 numarası `main` dalında çıkış kararına verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu (AJA-3715).
   - O-75 numarası `main` dalında tema kararına verildi. O-76 numarası açık bir PR'da kullanılıyor. Karar 1 Aralık 2026 Salı günü O-77 oldu (AJA-3715).
   - `main` dalı O-77 ve O-78 numaralarını başka kararlara verdi. Açık PR 126 O-79 numarasını kullanıyor. Karar 2 Aralık 2026 Çarşamba günü O-80 oldu (AJA-3715).
+  - O-80 numarası `main` dalında hesap silme kararına verildi. Karar 6 Aralık 2026 Pazar günü O-81 oldu.
 
 ## Karar sitesine işlenecek farklar
 
