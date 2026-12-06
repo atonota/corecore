@@ -6,7 +6,7 @@ Panel işi kapsam dışı: atonota-web.
 ## Yapılanlar
 
 1. Liste ucu `platform_core.api.collection.list_records` adını taşır.
-2. Uç bir sayfada en çok 20 satır döndürür. Kararın numarası O-81'dir.
+2. Uç bir sayfada en çok 20 satır döndürür. `limit_start` en çok 10000 satır atlar. Kararın numarası O-82'dir.
 3. Alt tablo yalnız tek üst kaydın içinde okunur.
 4. Sabit metin denetimi `dev/check_translations.py` dosyasındadır.
 5. Denetimin testi `dev/tests/test_translation_guard.py` dosyasındadır. Bu test 4. dal kapısında koşar.
@@ -25,12 +25,13 @@ Denetimi tek başına şu komut koşar:
 ~/.local/bin/python3.14 -B dev/check_translations.py
 ```
 
-## Güvenlik incelemesi gerekir
+## Güvenlik incelemesi
 
 Okuyucu kullanıcı Website User türündedir.
 Bu yüzden yeni uç `hooks.py` içindeki `website_user_allowed_methods` listesine eklendi.
 Yeni uç dışarıya açık bir okuma yoludur.
-Bu yüzden SecOps ucu birleşmeden önce incelemelidir.
+SecOps ucu `13f573ee6d7d4b8f5bdb11669d48c7802310a2fe` commit'inde inceledi ve onayladı.
+İnceleme notu üzerine `limit_start` için 10000 satırlık üst sınır eklendi.
 
 ## Alt tablo alan izni
 

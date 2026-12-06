@@ -19,8 +19,9 @@ FIELD_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]*$"
 FIELD_NAME = Annotated[str, StringConstraints(pattern=FIELD_PATTERN, max_length=140)]
 FILTER_OPERATORS = {"=", "!=", ">", ">=", "<", "<=", "like", "not like", "in", "not in", "between", "is"}
 MAX_GROUPS = 100
-# O-81: one list page holds at most this many rows, whatever the request asks for.
+# O-82: one list page holds at most this many rows, whatever the request asks for.
 MAX_PAGE_LENGTH = 20
+MAX_LIMIT_START = 10_000
 ORDER_PATTERN = r"^([A-Za-z_][A-Za-z0-9_]*)(?: (asc|desc))?$"
 CHILD_SCOPE = ("parent", "parenttype", "parentfield")
 TABLE_FIELDTYPES = {"Table", "Table MultiSelect"}
@@ -62,7 +63,7 @@ class ListQuery(BaseModel):
 	fields: Annotated[str, StringConstraints(max_length=8192)] | None = None
 	filters: Annotated[str, StringConstraints(max_length=8192)] | None = None
 	order_by: Annotated[str, StringConstraints(max_length=1000)] | None = None
-	limit_start: int = Field(default=0, ge=0)
+	limit_start: int = Field(default=0, ge=0, le=MAX_LIMIT_START)
 	limit_page_length: int = Field(default=MAX_PAGE_LENGTH, ge=1)
 
 

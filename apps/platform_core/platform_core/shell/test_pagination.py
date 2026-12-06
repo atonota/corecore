@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import frappe
 
+from platform_core.shell.collection import MAX_LIMIT_START
 from platform_core.tests.shell_http_fixture import (
 	CHILD_DOCTYPE,
 	DOCTYPE,
@@ -107,6 +108,24 @@ class TestServerPagination(ShellHTTPFixture):
 
 		self.assertEqual(status, 200)
 		self.assertEqual([row["title"] for row in body["message"]], titles[PAGE_SIZE : 2 * PAGE_SIZE])
+
+	def test_collection_refuses_an_oversized_offset(self):
+		status, body = self.request_collection(
+			DOCTYPE,
+			{},
+			["title"],
+			limit_start=MAX_LIMIT_START,
+		)
+		self.assertEqual(status, 200)
+		self.assertEqual(body["message"], [])
+
+		status, _body = self.request_collection(
+			DOCTYPE,
+			{},
+			["title"],
+			limit_start=MAX_LIMIT_START + 1,
+		)
+		self.assertEqual(status, 417)
 
 	def test_collection_denies_a_protected_parent_type(self):
 		record = frappe.get_doc(doctype=PROTECTED_DOCTYPE, title="Protected paging parent").insert()
