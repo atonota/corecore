@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Live trial of G-112: a secret stays in its own file (AJA-6575, decision of AJA-6558).
 
-The trial runs on the server of an environment, first in alpha. It reads and asks; it changes
+The trial runs on the server of an environment. It reads and asks; it changes
 no setting. It writes only two refused sign-in attempts with made-up words into the site.
 The same steps run against the live-like local environment (deploy/parity/README.md).
 
 Usage:
-  secret_files.py --project atonota-alpha --secret-folder /etc/atonota/alpha
+  secret_files.py --project atonota-<environment> --secret-folder /etc/atonota/<environment>
   secret_files.py --project fs-parity --secret-folder deploy/parity/.state --docker "docker --context colima-factory"
 
 Steps:
@@ -439,8 +439,8 @@ def lines(report):
 
 def main(argv=None):
     root = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    root.add_argument("--project", required=True, help="compose project, for example atonota-alpha")
-    root.add_argument("--secret-folder", required=True, help="folder of the env files, for example /etc/atonota/alpha")
+    root.add_argument("--project", required=True, help="compose project, for example atonota-<environment>")
+    root.add_argument("--secret-folder", required=True, help="folder of the env files, for example /etc/atonota/<environment>")
     root.add_argument("--docker", default="docker", help='docker command, for example "docker --context colima-factory"')
     arguments = root.parse_args(argv)
     try:
