@@ -69,11 +69,11 @@ class TestAppModules(TestCase):
 		guest = frappe._dict(user="Guest", sid="Guest")
 		request = SimpleNamespace(cookies={})
 		with (
-			patch.object(frappe.local, "session", guest, create=True),
+			patch.object(frappe.local, "session", guest),
 			patch.object(frappe.local, "session_obj", guest, create=True),
 			patch.object(frappe.local, "request", request, create=True),
-			patch.object(frappe.local, "response_headers", {}, create=True),
-			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True), create=True),
+			patch.object(frappe.local, "response_headers", {}),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
 			patch.object(frappe, "_", lambda message, **kwargs: message),
 			patch("platform_core.api.app_modules.read_manifest") as read_manifest,
 			patch("platform_core.api.app_modules.app_tool_references") as tool_references,
@@ -100,7 +100,7 @@ class TestAppModules(TestCase):
 			SimpleNamespace(app="own_app", name="own_admin", visible=lambda: False),
 		]
 		with (
-			patch.object(frappe.local, "site", "tenant-a.localhost", create=True),
+			patch.object(frappe.local, "site", "tenant-a.localhost"),
 			patch("platform_core.api.app_modules.require_session"),
 			patch(
 				"platform_core.shell.app_modules.frappe.get_installed_apps",

@@ -31,7 +31,7 @@ class TestRouteTargetIndexHook(unittest.TestCase):
 			("unique_route_target_old_db", position, field, None)
 			for position, field in reversed(list(enumerate(("parent", "model", "api"), start=1)))
 		]
-		with patch.object(frappe.local, "db", db, create=True):
+		with patch.object(frappe.local, "db", db):
 			plt_ai_route_target.on_doctype_update()
 		db.add_unique.assert_not_called()
 
@@ -39,7 +39,7 @@ class TestRouteTargetIndexHook(unittest.TestCase):
 		names = []
 		for database in ("tenant_one", "tenant_two", "tenant_one"):
 			db = Mock(cur_db_name=database)
-			with patch.object(frappe.local, "db", db, create=True):
+			with patch.object(frappe.local, "db", db):
 				plt_ai_route_target.on_doctype_update()
 			args, kwargs = db.add_unique.call_args
 			self.assertEqual(args, ("PLT AI Route Target", ["parent", "model", "api"]))
@@ -51,7 +51,7 @@ class TestRouteTargetIndexHook(unittest.TestCase):
 	def test_index_failure_surfaces_without_writing_target_rows(self):
 		db = Mock(cur_db_name="tenant_one")
 		db.add_unique.side_effect = RuntimeError("Duplicate existing route target")
-		with patch.object(frappe.local, "db", db, create=True):
+		with patch.object(frappe.local, "db", db):
 			with self.assertRaisesRegex(RuntimeError, "Duplicate existing route target"):
 				plt_ai_route_target.on_doctype_update()
 		self.assertEqual(len(db.mock_calls), 1)

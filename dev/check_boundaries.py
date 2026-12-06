@@ -83,6 +83,13 @@ class SourceCheck(ast.NodeVisitor):
         if any(matches(name, p) for p in self.policy["forbidden_imports"]):
             self.error(node, "PROVIDER", f"Provider library is forbidden: {name}")
         target = owner(name, self.policy)
+        scoped = self.policy.get("scoped_imports", {}).get(self.module)
+        if scoped is not None:
+            if not target:
+                return
+            if isinstance(node, ast.Import) or name not in scoped:
+                self.error(node, "PUBLIC", f"Use an allowed export for {self.module}: {name}")
+            return
         if not self.source or not target or target == self.source:
             return
         self.graph[self.source].add(target)
@@ -156,8 +163,11 @@ class SourceCheck(ast.NodeVisitor):
 
     def foreign_write(self, node: ast.Call, doctype: str | None) -> None:
         target = self.doctypes.get(doctype)
-        if target and self.source and target != self.source:
-            self.error(node, "WRITE", f"{self.source} cannot write {doctype} owned by {target}")
+        caller = self.source or (
+            self.module if self.module in self.policy.get("scoped_imports", {}) else None
+        )
+        if target and caller and target != self.source:
+            self.error(node, "WRITE", f"{caller} cannot write {doctype} owned by {target}")
 
     def visit_Call(self, node: ast.Call) -> None:
         name = self.resolve(node.func)
@@ -200,6 +210,11 @@ class SourceCheck(ast.NodeVisitor):
         self.aliases, self.documents = aliases, documents
 
     visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        if self.module in self.policy.get("scoped_imports", {}):
+            self.dependency(self.resolve(node), node)
+        self.generic_visit(node)
 
 
 def cycles(graph: dict) -> list[str]:

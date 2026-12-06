@@ -20,7 +20,7 @@ class TestShellPermissionHooks(IntegrationTestCase):
 
 		response = Response(headers={"X-Frame-Options": "DENY"})
 		pending = Headers({"Referrer-Policy": "no-referrer"})
-		with patch.object(frappe.local, "response_headers", pending, create=True):
+		with patch.object(frappe.local, "response_headers", pending):
 			add_security_headers(response)
 		self.assertEqual(response.headers.getlist("X-Frame-Options"), ["DENY"])
 		self.assertEqual(response.headers.getlist("X-Content-Type-Options"), ["nosniff"])
@@ -33,7 +33,7 @@ class TestShellPermissionHooks(IntegrationTestCase):
 		for request in (None, Request.from_values(path="/login")):
 			with self.subTest(request=request):
 				response = Response()
-				with patch.object(frappe.local, "response_headers", Headers(), create=True):
+				with patch.object(frappe.local, "response_headers", Headers()):
 					add_security_headers(response, request=request)
 				values = response.headers.getlist("Permissions-Policy")
 				self.assertEqual(len(values), 1)
@@ -47,7 +47,7 @@ class TestShellPermissionHooks(IntegrationTestCase):
 		from platform_core.shell.headers import add_security_headers
 
 		response = Response(headers={"Permissions-Policy": "camera=(self)"})
-		with patch.object(frappe.local, "response_headers", Headers(), create=True):
+		with patch.object(frappe.local, "response_headers", Headers()):
 			add_security_headers(response)
 		self.assertEqual(response.headers.getlist("Permissions-Policy"), ["camera=(self)"])
 
@@ -64,7 +64,7 @@ class TestShellPermissionHooks(IntegrationTestCase):
 						if apply_pending
 						else {}
 					)
-					with patch.object(frappe.local, "response_headers", pending, create=True):
+					with patch.object(frappe.local, "response_headers", pending):
 						add_security_headers(response, request=request)
 					for name, header_value in existing_headers.items():
 						with self.subTest(header=name):

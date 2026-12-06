@@ -13,7 +13,7 @@ from frappe import _
 from frappe.sessions import get_expired_threshold, get_expiry_in_seconds
 from frappe.utils import now, time_diff_in_seconds
 
-from platform_core.ai import access
+from platform_core.ai import access, store
 from platform_core.ai.errors import CONTEXT
 
 PREFIX = "fsat_"
@@ -104,7 +104,7 @@ def authenticate_request() -> None:
 		raise frappe.PermissionError(
 			_("Send either a session cookie or an agent token, not both.", context=CONTEXT)
 		)
-	if not frappe.db.get_value("User", record["user"], "enabled"):
+	if not store.user_enabled(record["user"]):
 		_log_denied(record, "user_disabled")
 		frappe.cache.delete_value(_key(token))
 		return

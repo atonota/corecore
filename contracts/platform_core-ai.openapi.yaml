@@ -665,6 +665,7 @@ components:
         - token_call_limit
         - token_call_state_lost
         - token_expired
+        - user_disabled
         - wrong_audience
         - unknown_tool
         - preview_required

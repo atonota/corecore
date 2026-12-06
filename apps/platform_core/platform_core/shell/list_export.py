@@ -1,0 +1,210 @@
+"""G-70: export the panel list as a CSV file.
+
+The export reads rows with `frappe.get_list`, so DocType rights, user permissions, permission
+query conditions (PLT Access Rule) and the list filter apply exactly as in the panel list.
+Columns come from the visible schema of `shell.metadata.get_doctype`. Hidden, password and
+restricted fields are never exported, and a filter or sort on them is refused too, so a person
+cannot learn their values from the row order or the row count.
+Contract: `contracts/platform_core-collection.openapi.yaml`.
+"""
+
+import json
+import re
+from typing import Annotated, Literal
+
+import frappe
+from frappe.model import NO_VALUE_FIELDS
+from frappe.utils import cstr
+from frappe.utils.csvutils import build_csv_response
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import ValidationError as QueryValidationError
+
+from platform_core.shell.collection import FIELD_PATTERN, InvalidSummaryQuery, filter_rows
+from platform_core.shell.metadata import TABLE_FIELD_TYPES, get_doctype
+from platform_core.shell.request_policy import FRAMEWORK_PARAMETERS
+
+MAX_ROWS = 5000
+MAX_FIELDS = 50
+# The file stops before this many bytes of cell text, so long text fields cannot fill the memory.
+MAX_TEXT_BYTES = 8 * 1024 * 1024
+NAME_PART = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+# Standard columns that every readable record has. They hold no field value of the DocType.
+STANDARD_COLUMNS = ("name", "creation", "modified")
+
+
+class ExportQuery(BaseModel):
+	model_config = ConfigDict(extra="forbid")
+
+	doctype: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=140)]
+	fields: Annotated[str, StringConstraints(max_length=8192)] | None = None
+	filters: Annotated[str, StringConstraints(max_length=8192)] | None = None
+	sort: Annotated[str, StringConstraints(pattern=FIELD_PATTERN, max_length=140)] = "modified"
+	direction: Literal["asc", "desc"] = "desc"
+	limit: int = Field(default=MAX_ROWS, ge=1, le=MAX_ROWS)
+
+
+def invalid_query() -> None:
+	frappe.throw(
+		frappe._("The list export parameters are invalid.", context="shell.list_export"),
+		InvalidSummaryQuery,
+	)
+
+
+def read_query() -> ExportQuery:
+	params = {key: argument for key, argument in frappe.form_dict.items() if key not in FRAMEWORK_PARAMETERS}
+	try:
+		return ExportQuery.model_validate(params)
+	except QueryValidationError:
+		invalid_query()
+
+
+def exportable_fields(schema: dict) -> dict[str, dict]:
+	"""Return the value fields a person may see in the list, keyed by field name."""
+	fields = {}
+	for field in schema["fields"]:
+		if (
+			field.get("hidden")
+			or field.get("sensitivity") != "standard"
+			or field["fieldtype"] == "Password"
+			or field["fieldtype"] in NO_VALUE_FIELDS
+			or field["fieldtype"] in TABLE_FIELD_TYPES
+		):
+			continue
+		fields[field["fieldname"]] = field
+	return fields
+
+
+def list_rules_cover_record_rules(doctype: str, checks: dict, conditions: dict) -> bool:
+	"""frappe.get_list runs list conditions but not has_permission hooks.
+
+	A DocType whose record check has no list condition could leak rows, so it is not exported.
+	`checks` and `conditions` are the has_permission and permission_query_conditions hooks.
+	"""
+	return all(not checks.get(key) or conditions.get(key) for key in (doctype, "*"))
+
+
+def name_is_exportable(autoname: str | None, fields: dict[str, dict]) -> bool:
+	"""The record id is not exported when it is built from a field the person may not export."""
+	rule = (autoname or "").strip()
+	if rule.startswith("field:"):
+		parts = [rule.removeprefix("field:").strip()]
+	elif rule.startswith("format:"):
+		parts = NAME_PART.findall(rule)
+	else:
+		parts = []
+	return all(part in fields for part in parts)
+
+
+def default_columns(schema: dict, fields: dict[str, dict], with_name: bool) -> list[str]:
+	"""The panel list columns: the record id, the title field and the in_list_view fields."""
+	columns = ["name"] if with_name else []
+	title = schema.get("title_field")
+	if title in fields:
+		columns.append(title)
+	columns.extend(name for name, field in fields.items() if field.get("in_list_view"))
+	return list(dict.fromkeys(columns))[:MAX_FIELDS]
+
+
+def requested_columns(raw: str, schema_fields: set[str], allowed: set[str]) -> list[str]:
+	try:
+		columns = json.loads(raw)
+	except ValueError:
+		invalid_query()
+	if (
+		not isinstance(columns, list)
+		or not columns
+		or len(columns) > MAX_FIELDS
+		or not all(isinstance(name, str) and re.fullmatch(FIELD_PATTERN, name) for name in columns)
+	):
+		invalid_query()
+	check_fields(columns, schema_fields, allowed)
+	return list(dict.fromkeys(columns))
+
+
+def check_fields(names, schema_fields: set[str], allowed: set[str]) -> None:
+	"""An unknown field is a bad request. A known field the person may not export is refused."""
+	for name in names:
+		if not isinstance(name, str) or not re.fullmatch(FIELD_PATTERN, name):
+			invalid_query()
+		if name in allowed:
+			continue
+		if name in schema_fields:
+			raise frappe.PermissionError
+		invalid_query()
+
+
+def cell(stored):
+	if stored is None:
+		return ""
+	if isinstance(stored, bool):
+		return int(stored)
+	if isinstance(stored, (int, float)):
+		return stored
+	return cstr(stored)
+
+
+def export_list(query: ExportQuery, user: str) -> None:
+	"""Put the CSV file of the readable rows into the Frappe response."""
+	schema = get_doctype(query.doctype, user)["schema"]
+	doctype = schema["name"]
+	meta = frappe.get_meta(doctype)
+	if meta.issingle or meta.is_virtual:
+		invalid_query()
+	if not list_rules_cover_record_rules(
+		doctype,
+		frappe.get_hooks("has_permission") or {},
+		frappe.get_hooks("permission_query_conditions") or {},
+	):
+		raise frappe.PermissionError
+	fields = exportable_fields(schema)
+	allowed = set(fields) | set(STANDARD_COLUMNS)
+	with_name = name_is_exportable(meta.autoname, fields)
+	if not with_name:
+		allowed.discard("name")
+	known = {field.fieldname for field in meta.fields} | set(STANDARD_COLUMNS)
+
+	columns = (
+		requested_columns(query.fields, known, allowed)
+		if query.fields is not None
+		else default_columns(schema, fields, with_name)
+	)
+	if not columns:
+		invalid_query()
+	conditions = filter_rows(query.filters, doctype)
+	check_fields([condition[0] for condition in conditions], known, allowed)
+	check_fields([query.sort], known, allowed)
+
+	tie_break = "name" if with_name else "creation"
+	rows = frappe.get_list(
+		doctype,
+		fields=columns,
+		filters=conditions,
+		# The tie-break column is "name" only when the id itself may be exported.
+		order_by=f"`tab{doctype}`.`{query.sort}` {query.direction}, `tab{doctype}`.`{tie_break}` asc",
+		limit_page_length=query.limit + 1,
+		user=user,
+		as_list=True,
+	)
+	truncated = len(rows) > query.limit
+	rows = rows[: query.limit]
+	text_bytes = 0
+	for count, row in enumerate(rows):
+		text_bytes += sum(len(cstr(stored).encode()) for stored in row)
+		if text_bytes > MAX_TEXT_BYTES:
+			rows, truncated = rows[:count], True
+			break
+	labels = [
+		frappe._("ID", context="shell.list_export")
+		if name == "name"
+		else (fields[name].get("label") if name in fields else None) or name
+		for name in columns
+	]
+	table = [labels, *([cell(stored) for stored in row] for row in rows)]
+	filename = re.sub(r"[^A-Za-z0-9_-]+", "-", doctype).strip("-") or "export"
+	build_csv_response(table, filename)
+	frappe.local.response_headers.update(
+		{
+			"X-Export-Truncated": "1" if truncated else "0",
+			"X-Content-Type-Options": "nosniff",
+		}
+	)

@@ -705,6 +705,8 @@ Beklenen sonuçlar bu nottan, sözleşmeden ve karar sitesinden gelir (D-1).
 | `test_hiyerarsi.py` | Yönetici ekibini görür. Başka ekibi görmez. | G-60, G-104 |
 | `test_alan_duzeyi.py` | Kısıtlı alan dönmez ve yazılamaz. | G-61 |
 | `test_yuzeyler.py` | Liste, kayıt, liste raporu ve dışa aktarma aynı kümeyi verir. | G-121 |
+| `tests/test_surface_matrix.py`, `test_realtime.py` | Anlık olay odası, yazdırma, genel arama, dosya ve ekler, içe aktarma ekranından dışa aktarma, yapay zekâ araçları ve izin seviyeli alan. Matris `docs/access-surface-matrix.md` belgesindedir. | G-121 |
+| `tests/test_pdf_surface.py`, `tests/test_background_job_surface.py` | PDF indirme ve arka plan işi kural dışı kaydı reddeder. | G-121 |
 | `test_paylasim.py` | Paylaşılan kayıt iki yüzeyde de görünür. | G-12 |
 | `test_kural_degisimi.py` | Kural değişince sonuç sonraki istekte değişir. | Görev belgesi |
 | `test_uclar.py` | Dört ucun izni, girdisi ve çıktısı. | Sözleşme |
@@ -850,7 +852,6 @@ Bu bölüm bilerek bırakılan eksikleri sayar (O-3). Orkestratör bu tabloyu pr
 | Rol ve rol izni yönetim uçları | Rol izni yönetim ekranından verilir. | Bu işin sahibi belli değil. | G-62 için sahip atanır ve uçlar yazılır. |
 | Süzgeçte `>`, `<` ve `like` işleçleri | Kural aralık koşulu yazamaz. | Şimdilik ihtiyaç yok (A-5). | İlk gerçek ihtiyaç doğar ve işleç testiyle eklenir. |
 | Kiracı yöneticisi rolü (“Tenant Admin”) | Yönetim uçları “System Manager” ister. | Rol henüz tanımlı değil. | G-62 rolü tanımlar ve uçlar o rolü kabul eder. |
-| Dosya, arka plan işi, anlık bildirim ve genel arama yüzeyleri | Bu yüzeylerde kuralın etkisi sınanmadı. | Bu tur liste, kayıt, rapor ve dışa aktarmayı kapsar. | G-121 her yüzey için gerçek istekli test ekler. |
 | “Address” türünde `address_query` yolundaki arama | Özel arama işlevi kapıdan geçmeden çalışabilir. Yol yalnız türe kural ve `standard_queries` işlevi birlikte yazılırsa açılır. | Bugün ikisi de yok. Kodda `BORC(scale)` ile işaretli. | “Address” türüne ilk kural yazılmadan önce uç sarılır. |
 | Seçenek değerlerinin Türkçesi (`own`, `team` gibi) | Yönetim ekranında beş seçenek İngilizce görünebilir. | Çeviri dosyası ortaktır. Bağlamsız `all` satırı bütün uygulamayı etkiler. | Çeviri sahibi bağlamlı satır yolunu belirler. |
 | Kanban panosunun sütun sayısı | Kural dışı kayıtların sayısı görünebilir. | Frappe'nin davranışıdır ve bu tur sınamadı. | Bir test davranışı doğrular. Doğruysa pano kurallı türde kapatılır. |
