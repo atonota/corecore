@@ -154,6 +154,15 @@ class ParameterRecordValidationTest(unittest.TestCase):
                 parameter_document([], valid_from=date(2026, 6, 1), valid_to=date(2026, 5, 31))
             )
 
+    def test_text_dates_from_a_request_are_compared_as_dates(self):
+        self.settings.validate_parameter_set(
+            parameter_document([], valid_from="2026-06-01", valid_to=date(2026, 6, 1))
+        )
+        with self.assertRaises(ValidationError):
+            self.settings.validate_parameter_set(
+                parameter_document([], valid_from=date(2026, 6, 1), valid_to="2026-05-31")
+            )
+
 
 class ParameterRecordLoadTest(unittest.TestCase):
     def load(self, records, on_date):

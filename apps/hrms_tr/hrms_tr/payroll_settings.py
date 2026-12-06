@@ -18,6 +18,11 @@ def to_decimal(raw) -> Decimal:
 	return Decimal(str(raw or 0))
 
 
+def to_date(day) -> date:
+	"""A request sends a date as text. A loaded record holds a date."""
+	return day if isinstance(day, date) else date.fromisoformat(str(day))
+
+
 def parameters_of(doc) -> ParameterSet:
 	return ParameterSet(
 		Parameter(
@@ -41,7 +46,7 @@ def row_message(code: str) -> str:
 
 
 def validate_parameter_set(doc, method=None):
-	if doc.valid_to and doc.valid_to < doc.valid_from:
+	if doc.valid_to and to_date(doc.valid_to) < to_date(doc.valid_from):
 		frappe.throw(_("The last valid day cannot be before the first valid day.", context="hrms_tr"))
 	for row in doc.parameters:
 		if row.verification_status not in STATUSES:

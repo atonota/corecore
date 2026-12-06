@@ -60,4 +60,4 @@ Testlerdeki sayılar uydurma deneme verisidir. Bu sayılar yasal değer değildi
 python3.14 -B -m unittest discover -s dev/tests -p test_hrms_tr_payroll.py
 ```
 
-Bu komut 48 testi site olmadan çalıştırır. GitHub CI aynı testleri `dev-tests` işinde çalıştırır.
+Bu komut 49 testi site olmadan çalıştırır. GitHub CI aynı testleri `dev-tests` işinde çalıştırır.
