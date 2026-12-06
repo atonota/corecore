@@ -509,12 +509,12 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 				names.append(doc.name)
 			frappe.set_user(self.users["manager"])
 			with patch.object(frappe, "get_list", wraps=frappe.get_list) as listed:
-				data = home_summary.get_summary()
-			self.assertEqual(data["counts"]["pending_approvals"], added + 3)
-			self.assertEqual(data["counts"]["opened_this_month"], added + 5)
-			self.assertEqual(data["counts"]["problems"], added * (added - 1) // 2 + 1)
-			self.assertEqual(len(data["pending_approvals"]), home_summary.LIST_LIMIT)
-			self.assertEqual(len(data["problems"]), home_summary.LIST_LIMIT)
+				summary = home_summary.get_summary()
+			self.assertEqual(summary["counts"]["pending_approvals"], added + 3)
+			self.assertEqual(summary["counts"]["opened_this_month"], added + 5)
+			self.assertEqual(summary["counts"]["problems"], added * (added - 1) // 2 + 1)
+			self.assertEqual(len(summary["pending_approvals"]), home_summary.LIST_LIMIT)
+			self.assertEqual(len(summary["problems"]), home_summary.LIST_LIMIT)
 			for call in listed.call_args_list:
 				if call.args[0] not in (DOCTYPE, "Employee"):
 					continue
@@ -546,10 +546,10 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 					leaves.append(doc.name)
 			frappe.set_user(self.users["admin"])
 			with patch.object(frappe, "get_list", wraps=frappe.get_list) as listed:
-				data = home_summary.get_summary()
-			self.assertEqual(data["counts"]["on_leave_today"], added + 1)
-			self.assertEqual(data["counts"]["problems"], added + 2)
-			self.assertEqual(len(data["problems"]), home_summary.LIST_LIMIT)
+				summary = home_summary.get_summary()
+			self.assertEqual(summary["counts"]["on_leave_today"], added + 1)
+			self.assertEqual(summary["counts"]["problems"], added + 2)
+			self.assertEqual(len(summary["problems"]), home_summary.LIST_LIMIT)
 			for call in listed.call_args_list:
 				if call.args[0] not in (DOCTYPE, "Employee"):
 					continue
@@ -578,9 +578,9 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 				doc.db_insert()
 				names.append(doc.name)
 			frappe.set_user(self.users["manager"])
-			data = home_summary.get_summary()
-			self.assertEqual(data["counts"]["problems"], 3)
-			pairs = {frozenset(leave["name"] for leave in item["leaves"]) for item in data["problems"]}
+			summary = home_summary.get_summary()
+			self.assertEqual(summary["counts"]["problems"], 3)
+			pairs = {frozenset(leave["name"] for leave in problem["leaves"]) for problem in summary["problems"]}
 			self.assertEqual(
 				pairs,
 				{
@@ -590,9 +590,9 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 				},
 			)
 			ordered_pairs = {
-				tuple(leave["name"] for leave in item["leaves"])
-				for item in data["problems"]
-				if any(leave["name"] in names for leave in item["leaves"])
+				tuple(leave["name"] for leave in problem["leaves"])
+				for problem in summary["problems"]
+				if any(leave["name"] in names for leave in problem["leaves"])
 			}
 			self.assertEqual(ordered_pairs, {(names[0], names[1]), (names[0], names[2])})
 		finally:
@@ -609,12 +609,12 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 				doc.db_insert()
 				names.append(doc.name)
 			frappe.set_user(self.users["manager"])
-			data = home_summary.get_summary()
-			self.assertEqual(data["counts"]["problems"], 4)
+			summary = home_summary.get_summary()
+			self.assertEqual(summary["counts"]["problems"], 4)
 			pairs = [
-				tuple(leave["name"] for leave in item["leaves"])
-				for item in data["problems"]
-				if any(leave["name"] in names for leave in item["leaves"])
+				tuple(leave["name"] for leave in problem["leaves"])
+				for problem in summary["problems"]
+				if any(leave["name"] in names for leave in problem["leaves"])
 			]
 			self.assertEqual(pairs, [(names[2], names[1]), (names[2], names[0]), (names[1], names[0])])
 		finally:

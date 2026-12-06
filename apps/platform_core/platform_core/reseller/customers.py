@@ -37,18 +37,18 @@ def list_customers(offset: int | str = 0, page_size: int | str = DEFAULT_PAGE_SI
 	require(READERS)
 	# HTTP arguments arrive as strings; direct callers must obey the same integer contract.
 	values = []
-	for value, minimum in ((offset, 0), (page_size, 1)):
-		if isinstance(value, bool) or not isinstance(value, (str, int)):
+	for given, minimum in ((offset, 0), (page_size, 1)):
+		if isinstance(given, bool) or not isinstance(given, (str, int)):
 			frappe.throw(_("Enter a valid page offset and page size."))
-		if isinstance(value, str) and re.fullmatch(r"^\d+$", value) is None:
+		if isinstance(given, str) and re.fullmatch(r"^\d+$", given) is None:
 			frappe.throw(_("Enter a valid page offset and page size."))
 		try:
-			value = int(value)
+			number = int(given)
 		except (ValueError, TypeError):
 			frappe.throw(_("Enter a valid page offset and page size."))
-		if value < minimum:
+		if number < minimum:
 			frappe.throw(_("Enter a valid page offset and page size."))
-		values.append(value)
+		values.append(number)
 	offset, page_size = values[0], min(values[1], MAX_PAGE_SIZE)
 	if offset > MAX_OFFSET:
 		frappe.throw(_("Enter a valid page offset and page size."))
