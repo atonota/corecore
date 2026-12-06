@@ -174,7 +174,7 @@ def check_readable(meta, user: str, fieldnames: list, invalid, parenttype: str |
 
 
 def check_fields(meta, user: str, query: SummaryQuery, conditions: list[tuple]) -> None:
-	requested_fields = [query.group_by, *(item[0] for item in conditions)]
+	requested_fields = [query.group_by, *(condition[0] for condition in conditions)]
 	if query.aggregate_field:
 		requested_fields.append(query.aggregate_field)
 	check_readable(meta, user, requested_fields, invalid_query)
