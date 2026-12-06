@@ -3744,11 +3744,20 @@ components:
         The general Frappe values can be `PermissionError`, `AuthenticationError`, `CSRFTokenError`,
         `DataError`, `RateLimitExceededError` and `ValidationError`.
         The `start_login` and `keycloak_callback` endpoints do not return this body. These two endpoints return an HTML page.
-      required: [exc_type]
+
+        A request without a signed-in user gets a shorter body (AJA-5431). The HTTP status stays the same.
+        The body keeps `exc_type` only when the value is a public type of the platform.
+        A type that names a vendor product is left out. Then the client reads the HTTP status.
+        `exception`, `exc`, `message` and the keys that start with `_` are removed.
+        The `error` field carries a short generic text for the status.
+        Signed-in users get the full body.
       properties:
         exc_type:
           type: string
           description: Name of the error class.
+        error:
+          type: string
+          description: Generic text for the HTTP status. Only a request without a signed-in user gets this field.
         exception:
           type: string
           description: Full path of the error class and a short message. It does not carry tokens or secrets.

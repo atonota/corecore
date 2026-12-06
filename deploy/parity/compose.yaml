@@ -51,6 +51,14 @@ services:
     profiles: [identity]
     env_file: !reset []
 
+  keycloak-db-replica:
+    profiles: [identity]
+    env_file: !reset []
+
+  keycloak-peer:
+    profiles: [identity]
+    env_file: !reset []
+
   keycloak:
     profiles: [identity]
     env_file: !reset []
