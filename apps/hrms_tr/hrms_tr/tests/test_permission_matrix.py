@@ -530,8 +530,8 @@ class PermissionMatrixIntegrationTest(MatrixSite):
 						with self.assertRaises(frappe.PermissionError):
 							client_get(EMPLOYEE_DOCTYPE, target)
 						continue
-					data = client_get(EMPLOYEE_DOCTYPE, self.employees["employee"])
-					self.assertEqual(bool(data.get(SALARY_FIELD)), expected["personal"])
+					employee = client_get(EMPLOYEE_DOCTYPE, self.employees["employee"])
+					self.assertEqual(bool(employee.get(SALARY_FIELD)), expected["personal"])
 		finally:
 			frappe.set_user("Administrator")
 			frappe.db.rollback(save_point="before_salary_value")

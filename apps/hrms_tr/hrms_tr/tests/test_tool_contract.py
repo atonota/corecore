@@ -178,8 +178,8 @@ class ToolGoldenTest(ToolSite):
 		# The record of the table is written directly and has no leave type. The submit checks of
 		# HRMS are not the subject here, so the test stops at the call of `submit`.
 		with patch.object(frappe.model.document.Document, "submit", autospec=True) as submit:
-			result = tool.handler(**arguments)
-		self.assertEqual(result, fill(golden["result"], leave, version))
+			answer = tool.handler(**arguments)
+		self.assertEqual(answer, fill(golden["result"], leave, version))
 		(call,) = submit.call_args_list
 		(doc,) = call.args
 		self.assertEqual((doc.doctype, doc.name, doc.status), ("Leave Application", leave, "Approved"))
