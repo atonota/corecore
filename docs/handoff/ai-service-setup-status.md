@@ -6,6 +6,8 @@ G-83 ve G-88 kapanmadı.
 
 Bu kayıt 28 Kasım 2026 Cumartesi günü bu depoya taşındı. Taşıma işi AJA-2436 oldu.
 Taşımada G-88 uygulama kodu yoktu. `test_page_context.py` bu kod yazılınca geçer.
+G-88 sunucu kodu 30 Kasım 2026 Pazartesi günü AJA-2660 işinde yazıldı.
+`test_page_context.py` dosyasındaki 6 test artık atlanmadan geçer.
 
 ## Yapılan iş
 

@@ -12,6 +12,8 @@ from unittest.mock import patch
 SUITE = Path(__file__).resolve().parents[1]
 COMMAND = SUITE / "bin" / "merge-preview"
 PLAYWRIGHT_VERSION = "1.64.0"
+# The panel tests of platform_core also use the axe package (test_platform_playwright.py).
+PACKAGES = {"@axe-core/playwright": "4.13.0", "@playwright/test": PLAYWRIGHT_VERSION}
 
 
 def load_preview(bash_path):
@@ -84,10 +86,10 @@ class PackageManifestTest(unittest.TestCase):
         self.assertIs(manifest.get("private"), True)
         packages = {**manifest.get("dependencies", {}), **manifest.get("devDependencies", {})}
         # An exact version has no range sign such as ^ or ~ in front of it.
-        self.assertEqual(packages, {"@playwright/test": PLAYWRIGHT_VERSION})
+        self.assertEqual(packages, PACKAGES)
         lock = json.loads((SUITE / "package-lock.json").read_text(encoding="utf-8"))
         root = lock["packages"][""]
         locked = {**root.get("dependencies", {}), **root.get("devDependencies", {})}
-        self.assertEqual(locked, {"@playwright/test": PLAYWRIGHT_VERSION})
+        self.assertEqual(locked, PACKAGES)
         for name in ("@playwright/test", "playwright", "playwright-core"):
             self.assertEqual(lock["packages"][f"node_modules/{name}"]["version"], PLAYWRIGHT_VERSION)

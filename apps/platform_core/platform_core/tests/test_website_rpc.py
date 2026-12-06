@@ -21,8 +21,8 @@ class TestWebsiteRPC(IntegrationTestCase):
 		request = Request.from_values(path="/api/method/shell_test_method")
 		with (
 			patch.object(frappe.local, "request", request, create=True),
-			patch.object(frappe.local, "form_dict", frappe._dict(), create=True),
-			patch.object(frappe.local, "lang", "tr", create=True),
+			patch.object(frappe.local, "form_dict", frappe._dict()),
+			patch.object(frappe.local, "lang", "tr"),
 			patch.dict(frappe.session, {"user": "website-user@example.test"}),
 			patch("platform_core.shell.native_metadata.is_system_user", return_value=False),
 			patch("platform_core.shell.native_metadata.resolve_request_target", return_value=object()),
@@ -66,7 +66,7 @@ class TestWebsiteRPC(IntegrationTestCase):
 		request = Request.from_values(path="/api/method/xyz")
 		with (
 			patch.object(frappe.local, "request", request, create=True),
-			patch.object(frappe.local, "form_dict", frappe._dict(), create=True),
+			patch.object(frappe.local, "form_dict", frappe._dict()),
 			patch("platform_core.shell.native_metadata.resolve_request_target") as resolve,
 		):
 			guard_native_metadata()
@@ -79,7 +79,7 @@ class TestWebsiteRPC(IntegrationTestCase):
 
 	def test_unresolved_rpc_message_has_turkish_translation(self):
 		request = Request.from_values(path="/api/method/xyz")
-		with patch.object(frappe.local, "lang", "tr", create=True):
+		with patch.object(frappe.local, "lang", "tr"):
 			with self.assertRaises(frappe.ValidationError) as unresolved:
 				resolve_request_target(request, None)
 		self.assertEqual(str(unresolved.exception), "\u0130stenen yöntem bulunamad\u0131.")
