@@ -43,7 +43,9 @@ except ImportError:  # Outside a bench only the file checks run.
 
 
 def golden_files():
-	return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(GOLDEN_DIR.glob("*.json"))}
+	return {
+		path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(GOLDEN_DIR.glob("*.json"))
+	}
 
 
 def fill(sample, name, version):

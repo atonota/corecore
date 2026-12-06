@@ -411,7 +411,6 @@ class MatrixSite(IntegrationTestCase):
 			cache.clear()
 
 
-
 @unittest.skipIf(frappe is None, "Needs a Frappe test site with HRMS TR installed.")
 class PermissionMatrixIntegrationTest(MatrixSite):
 	"""Each person signs in and Frappe's answers are compared with the table."""
@@ -547,7 +546,12 @@ class PermissionMatrixIntegrationTest(MatrixSite):
 		)
 		self.assertEqual(blocked, BLOCKED_MODULES)
 		apps = dict(
-			frappe.get_all("Module Def", filters={"name": ["in", sorted(blocked)]}, fields=["name", "app_name"], as_list=True)
+			frappe.get_all(
+				"Module Def",
+				filters={"name": ["in", sorted(blocked)]},
+				fields=["name", "app_name"],
+				as_list=True,
+			)
 		)
 		# Every hidden name is a module of ERPNext on this site. A typo would hide nothing.
 		self.assertEqual(apps, dict.fromkeys(blocked, "erpnext"))

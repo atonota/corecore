@@ -57,7 +57,9 @@ except ImportError:  # pragma: no cover - the integration tests need a Frappe si
 
 
 def blocked_modules(parenttype, parent):
-	return set(frappe.get_all("Block Module", filters={"parenttype": parenttype, "parent": parent}, pluck="module"))
+	return set(
+		frappe.get_all("Block Module", filters={"parenttype": parenttype, "parent": parent}, pluck="module")
+	)
 
 
 @unittest.skipIf(frappe is None, "Frappe is not installed")
