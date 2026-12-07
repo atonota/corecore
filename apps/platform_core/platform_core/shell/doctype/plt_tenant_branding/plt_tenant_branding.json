@@ -5,18 +5,11 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "logo_section",
   "logo",
-  "colors_section",
   "primary_color",
   "accent_color"
  ],
  "fields": [
-  {
-   "fieldname": "logo_section",
-   "fieldtype": "Section Break",
-   "label": "Logo"
-  },
   {
    "description": "Uploaded raster logo image path for this tenant site.",
    "fieldname": "logo",
@@ -24,20 +17,12 @@
    "label": "Logo"
   },
   {
-   "fieldname": "colors_section",
-   "fieldtype": "Section Break",
-   "label": "Colors"
-  },
-  {
-   "default": "#1F6F5C",
    "description": "Primary brand color as a six-digit hex code such as #1F6F5C.",
    "fieldname": "primary_color",
    "fieldtype": "Color",
-   "label": "Primary Color",
-   "reqd": 1
+   "label": "Primary Color"
   },
   {
-   "default": "#B35C1E",
    "description": "Optional accent brand color as a six-digit hex code such as #B35C1E.",
    "fieldname": "accent_color",
    "fieldtype": "Color",
@@ -47,12 +32,15 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-28 08:00:00.000000",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Shell",
  "name": "PLT Tenant Branding",
  "owner": "Administrator",
  "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
  "states": [],
  "track_changes": 1
 }

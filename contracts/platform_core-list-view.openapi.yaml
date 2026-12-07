@@ -1,0 +1,269 @@
+openapi: 3.1.0
+info:
+  title: Platform Core saved list view API
+  version: 0.1.0
+  description: |
+    Per-user saved views of a DocType list in the panel (G-70).
+    A saved view carries an id, a label, a search text, one filter field and value,
+    a sort field and a sort direction. The shape matches the panel's SavedView type.
+    The server takes the user only from the session. A body that names a user is refused.
+    A user reads and changes only their own views. Another user's view answers 404.
+    The user must be able to read the DocType. Otherwise the answer is 403.
+    Filter and sort fields must be list fields of the DocType, as the panel builds its columns:
+    "name", the title field and the fields with in_list_view that the user may read.
+    Hidden and Password fields are never list fields. A filter field also needs in_standard_filter.
+    A Select filter value must be one of the field's options.
+    A stored view whose field left the list is returned with that part reset to the default.
+    A user who can no longer read the DocType gets 403 for its views, also for a delete.
+    Views are "PLT Saved List View" documents. They are deleted with their user.
+    The account deletion flow renames the user instead. It clears the search text and the
+    filter value and replaces the label (user_data_fields hook).
+servers:
+  - url: /api/method
+    description: Frappe endpoint root of the tenant site
+security:
+  - session: []
+paths:
+  /platform_core.api.list_view.get_saved_views:
+    get:
+      operationId: getSavedViews
+      summary: Read the current user's saved views of one DocType
+      description: Returns the views sorted by label. Changes no record.
+      parameters:
+        - name: doctype
+          in: query
+          required: true
+          description: Name of the DocType whose list the views belong to.
+          schema:
+            $ref: '#/components/schemas/DocTypeName'
+          example: ToDo
+      responses:
+        '200':
+          description: The user's views of this DocType. An empty list when there is none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedViewsMessage'
+              example:
+                message:
+                  views:
+                    - id: 3f2a9c1b7e
+                      label: Open tickets
+                      query:
+                        search: ''
+                        sort: modified
+                        direction: desc
+                        filter: status
+                        value: Open
+        '401':
+          $ref: '#/components/responses/SessionExpired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '417':
+          $ref: '#/components/responses/Invalid'
+  /platform_core.api.list_view.save_saved_view:
+    post:
+      operationId: saveSavedView
+      summary: Create, change or delete one of the current user's saved views
+      description: |
+        Send either view or delete, never both. An explicit null counts as sent and gets 417.
+        A view without id creates a new view. A view with id replaces that view.
+        delete removes the view with that id.
+        The answer is the user's views of the DocType after the change.
+        A user keeps at most 50 views per DocType. A new view over this limit gets 417.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedViewChange'
+            examples:
+              create:
+                value:
+                  doctype: ToDo
+                  view:
+                    label: Open tickets
+                    query:
+                      filter: status
+                      value: Open
+              delete:
+                value:
+                  doctype: ToDo
+                  delete: 3f2a9c1b7e
+      responses:
+        '200':
+          description: The user's views of this DocType after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedViewsMessage'
+        '401':
+          $ref: '#/components/responses/SessionExpired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The view does not exist or belongs to another user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: DoesNotExistError
+        '417':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          description: Too many changes in a short time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Host-bound Frappe browser session cookie.
+  responses:
+    SessionExpired:
+      description: The supplied session has expired or is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Browser session required, or the user cannot read the DocType.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            exc_type: PermissionError
+    Invalid:
+      description: A field is missing, unknown, too long, not a list field or not supported.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            exc_type: ValidationError
+  schemas:
+    DocTypeName:
+      type: string
+      minLength: 1
+      maxLength: 140
+    ViewId:
+      type: string
+      pattern: '^[A-Za-z0-9]{1,140}$'
+      description: Server-made identifier of the view.
+    FieldName:
+      type: string
+      pattern: '^[A-Za-z_][A-Za-z0-9_]{0,139}$'
+    ViewQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        search:
+          type: string
+          maxLength: 200
+          default: ''
+          description: Text searched in the title field.
+        sort:
+          allOf:
+            - $ref: '#/components/schemas/FieldName'
+          default: name
+          description: List field the rows are sorted by.
+        direction:
+          type: string
+          enum: [asc, desc]
+          default: asc
+        filter:
+          type: string
+          pattern: '^([A-Za-z_][A-Za-z0-9_]{0,139})?$'
+          default: ''
+          description: List field with in_standard_filter. Empty when the view has no filter.
+        value:
+          type: string
+          maxLength: 200
+          default: ''
+          description: Value the filter field must equal. Must be empty when filter is empty.
+    StoredViewQuery:
+      description: ViewQuery with every part present.
+      allOf:
+        - $ref: '#/components/schemas/ViewQuery'
+        - type: object
+          required: [search, sort, direction, filter, value]
+    SavedView:
+      type: object
+      required: [id, label, query]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/ViewId'
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        query:
+          $ref: '#/components/schemas/StoredViewQuery'
+    ViewInput:
+      type: object
+      required: [label, query]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/ViewId'
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: |
+            Leading and trailing spaces are removed. A blank label is refused.
+            The server measures the length after trimming. Send at most 80 characters.
+        query:
+          $ref: '#/components/schemas/ViewQuery'
+    SavedViewChange:
+      type: object
+      required: [doctype]
+      additionalProperties: false
+      properties:
+        doctype:
+          $ref: '#/components/schemas/DocTypeName'
+        view:
+          $ref: '#/components/schemas/ViewInput'
+        delete:
+          $ref: '#/components/schemas/ViewId'
+      oneOf:
+        - required: [view]
+          not:
+            required: [delete]
+        - required: [delete]
+          not:
+            required: [view]
+    SavedViewsMessage:
+      type: object
+      required: [message]
+      additionalProperties: false
+      properties:
+        message:
+          type: object
+          required: [views]
+          additionalProperties: false
+          properties:
+            views:
+              type: array
+              maxItems: 50
+              items:
+                $ref: '#/components/schemas/SavedView'
+    Error:
+      type: object
+      description: Native Frappe error envelope. Developer mode may add diagnostics.
+      properties:
+        exc_type:
+          type: string
+        _server_messages:
+          type: string
+        session_expired:
+          type: integer
+          const: 1
+      additionalProperties: true

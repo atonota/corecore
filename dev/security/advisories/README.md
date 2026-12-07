@@ -83,5 +83,8 @@ Kayıtların testi şu komutla koşar:
 python3 -I -m unittest discover -s dev/security -p test_advisories.py
 ```
 
+Her OSV istisnası için bir karar kaydı gerekir. İstisna dosyaları `osv-exceptions.toml` ve `osv-exceptions-press.toml` dosyalarıdır.
+Kaydı olmayan istisna ya da kararı `apply_now` olan istisna denetimi düşürür.
+
 Boş zorunlu alan, bilinmeyen karar ve listede olmayan bileşen testi düşürür.
 Aynı danışmanlık için iki kayıt da testi düşürür.
