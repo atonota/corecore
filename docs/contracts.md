@@ -567,7 +567,7 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - Kullanıcı Keycloak'ta kapatılınca ya da silinince Press kullanıcıyı da kapatır. Kullanıcının Press API anahtarları geçersiz olur.
 - Misafir istek sınırı istemcinin gerçek adresine bağlıdır. Üretimdeki ara sunucu `X-Forwarded-For` başlığının üzerine yazar. Ara sunucu ayarı depoda durur.
 
-### Operatör ve personel girişi (O-80)
+### Operatör ve personel girişi (O-81)
 
 SA-1, SA-2 ve SA-3 için mevcut Keycloak dönüş uçları kullanılır.
 Yeni hesap açılmaz. Önceden bağlı kimlik gerekir.

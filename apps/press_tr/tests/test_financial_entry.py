@@ -411,7 +411,9 @@ class FinancialEntryTest(TestCase):
 		]
 		for module, name in reads:
 			with self.subTest(module=module, name=name):
-				self.route(module, name, {"doctype": "Invoice"}, {"doctype": "Invoice", "name": "fixture-invoice"})
+				self.route(
+					module, name, {"doctype": "Invoice"}, {"doctype": "Invoice", "name": "fixture-invoice"}
+				)
 				self.policy.guard_request()
 		self.framework.throw.assert_not_called()
 
