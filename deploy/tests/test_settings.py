@@ -66,6 +66,27 @@ def _strings(node, scope):
     return None
 
 
+def _key_family(node):
+    """A key family such as sk_<app>: a literal prefix and one trailing variable, else None."""
+    if len(node.values) != 2:
+        return None
+    prefix, variable = node.values
+    if not (isinstance(prefix, ast.Constant) and isinstance(prefix.value, str) and prefix.value
+            and isinstance(variable, ast.FormattedValue) and isinstance(variable.value, ast.Name)
+            and variable.conversion == -1 and variable.format_spec is None):
+        return None
+    return {f"{prefix.value}<{variable.value.id}>"}
+
+
+def documented_families(path):
+    """Key families (sk_<app>) named in the comment lines of a settings list."""
+    families = set()
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            families.update(re.findall(r"\b[a-z][a-z0-9_]*<[a-z_]+>", line))
+    return families
+
+
 def _loop_values(target, source, name, scope):
     """Values that loop variable `name` takes in `for target in source` (tuples unpack by position)."""
     if isinstance(source, ast.Name) and source.id in scope:
@@ -162,6 +183,8 @@ def site_reads(app_folder):
         def add(argument, parents):
             if isinstance(argument, ast.Name):
                 found = _resolve(argument, parents, tree, scope)
+            elif isinstance(argument, ast.JoinedStr):
+                found = _key_family(argument)
             else:
                 found = _strings(argument, scope)
             if found:
@@ -301,9 +324,14 @@ class CodeScan(unittest.TestCase):
             unresolved += missing
         self.assertEqual(unresolved, [], "the scan cannot tell which key these reads use; name the key")
         self.assertTrue(keys)
+        families = documented_families(SETTINGS / settings.LISTS[list_name].list_file)
         for key in sorted(keys):
             with self.subTest(key=key):
-                self.assertIn(key, listed(list_name))
+                if "<" in key:
+                    # Another service writes one key per app; the list documents the family in a comment.
+                    self.assertIn(key, families)
+                else:
+                    self.assertIn(key, listed(list_name))
 
     def test_scan_finds_every_read_form(self):
         # A read the scan misses would leave a setting out of the lists (review 1, finding 4).
@@ -355,6 +383,31 @@ class CodeScan(unittest.TestCase):
             keys, unresolved = site_reads(app)
         self.assertEqual(unresolved, [])
         self.assertEqual(keys, {"from_import_alias", "from_site_config_variable", "from_get_conf_variable"})
+
+    def test_scan_names_a_key_family_from_an_fstring_prefix(self):
+        # Press writes one key per Marketplace app (sk_<app>), so the code builds the key name.
+        # A literal prefix with one trailing variable names the family; any other f-string stays unresolved.
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)
+            (app / "module.py").write_text(
+                "import frappe\n"
+                "def secret(app):\n"
+                "    return frappe.conf.get(f'sk_{app}')\n"
+                "def bare(name):\n"
+                "    return frappe.conf.get(f'{name}')\n"
+                "def middle(app):\n"
+                "    return frappe.conf.get(f'sk_{app}_key')\n")
+            keys, unresolved = site_reads(app)
+        self.assertEqual(keys, {"sk_<app>"})
+        self.assertEqual(unresolved, [("module.py", 5), ("module.py", 7)])
+
+    def test_key_family_is_documented_in_a_comment(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "list.env.example"
+            path.write_text("# Press writes sk_<app> for each app.\nhost_name=<adres>\n")
+            self.assertEqual(documented_families(path), {"sk_<app>"})
+            path.write_text("host_name=<sk_<app>>\n")
+            self.assertEqual(documented_families(path), set())
 
     def test_unresolved_read_fails(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -427,13 +480,17 @@ def write_env(path, values, mode=0o600):
     path.chmod(mode)
 
 
+# Keys whose value has a form the check reads. Every other key gets a plain fake value.
+FAKE_FORMS = {"ATONOTA_SMTP_FROM": "gonderen@mg.ornek.test"}
+
+
 def filled(name):
     """A complete file for one list: fixed values as listed, every other key a fake value."""
     values = {}
     for entry in settings.parse_list(SETTINGS / settings.LISTS[name].list_file):
         if entry.optional:
             continue
-        values[entry.key] = entry.value if entry.fixed else "fake-value-for-tests-0123456789abcdef"
+        values[entry.key] = entry.value if entry.fixed else FAKE_FORMS.get(entry.key, "fake-value-for-tests-0123456789abcdef")
     return values
 
 
@@ -611,6 +668,19 @@ class SiteCheck(unittest.TestCase):
         report = self.complete(differs=["developer_mode"])
         problems = settings.check_sites(SETTINGS, {self.SITE: report}, [self.SITE], "alpha")
         self.assertEqual(problems, [f"site {self.SITE}, site_config.json: developer_mode (must be 0)"])
+
+    def test_cross_origin_and_csrf_switches_stop_the_release(self):
+        # G-119: no Frappe site sets allow_cors, and CSRF stays on. A hand-added value on the server
+        # would give another origin credentialed access, so the release stops before it starts.
+        for key in ("allow_cors", "ignore_csrf"):
+            with self.subTest(key=key):
+                report = self.complete()
+                report["set"].append(key)
+                problems = settings.check_sites(SETTINGS, {self.SITE: report}, [self.SITE], "alpha")
+                self.assertEqual(problems, [f"site {self.SITE}, site_config.json: {key} is not allowed (G-119)"])
+
+    def test_cross_origin_switches_are_not_in_the_site_list(self):
+        self.assertFalse(set(settings.SITE_FORBIDDEN) & required("tenant-site"))
 
     def test_bad_probe_answer_is_refused(self):
         with self.assertRaises(settings.SettingsError):

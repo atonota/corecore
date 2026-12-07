@@ -77,7 +77,7 @@ pipeline {
                     env.APPROVERS = sh(returnStdout: true,
                         script: "python3 -I deploy/release.py approvers ${params.ENVIRONMENT}").trim()
                 }
-                stash name: 'deploy', includes: 'deploy/**'
+                stash name: 'deploy', includes: 'deploy/**,brand.env'
             }
         }
         stage('Prepare promotion') {

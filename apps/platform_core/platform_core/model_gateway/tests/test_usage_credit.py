@@ -15,17 +15,17 @@ class OutboundPrivacyTests(unittest.TestCase):
 			for prefix in ("123", "12345678901", "4111 1111 1111 1111"):
 				for suffix in ("123", "12345678901"):
 					with self.subTest(card=card, prefix=prefix, suffix=suffix):
-						masked = policy._mask(f"{prefix} {card} {suffix}")
+						masked = policy.mask_text(f"{prefix} {card} {suffix}")
 						self.assertNotIn("4111", masked)
 						self.assertNotIn("1111", masked)
 
 	def test_card_followed_by_another_number_is_masked(self):
-		masked = policy._mask("4111 1111 1111 1111 12345678901")
+		masked = policy.mask_text("4111 1111 1111 1111 12345678901")
 		# Overlapping sensitive spans may share a marker. The contract forbids raw
 		# values and card fragments; it does not specify the number of markers.
 		for fragment in ("4111", "1111", "12345678901"):
 			self.assertNotIn(fragment, masked)
-		self.assertEqual(policy._mask("4111 1111 1111 1111 123"), "[REDACTED] 123")
+		self.assertEqual(policy.mask_text("4111 1111 1111 1111 123"), "[REDACTED] 123")
 
 	def test_numeric_personal_data_is_rejected_before_reservation_or_dispatch(self):
 		for number in (12345678901, 12345678901.0):
