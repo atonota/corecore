@@ -1,4 +1,4 @@
-// AJA-6228: idp pass sign-in screens (G-80). Written before the screens.
+// AJA-6228: sign-in screens of the identity product (G-80). Written before the screens.
 // Design: AJA-6227 "tasarim" document. Each screen has four states: empty, error, loading and success.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -25,7 +25,8 @@ function expectNoInfraTrace() {
     expect(html).not.toMatch(/keycloak/i);
     expect(html).not.toMatch(/patternfly/i);
     expect(html).not.toMatch(/class="[^"]*\b(pf-|kc[A-Z])/);
-    expect(document.title).toMatch(/^.*idp pass$/);
+    // The product name comes from the realm display name, never from the theme (brand.env is the one source).
+    expect(document.title).toMatch(/ - Sample Brand$/);
 }
 
 /** An error text is tied to its field and the field is marked invalid. */
@@ -116,8 +117,8 @@ describe("Ekran 1: Giriş", () => {
     });
 
     test("Hesap açın bağlantısı deneme sayfasına gider", () => {
-        render(<KcPage kcContext={mock("login.ftl", { properties: { IDPASS_TRIAL_URL: "https://idpass.dev/deneme/" } })} />);
-        expect(screen.getByRole("link", { name: "Hesap açın" }).getAttribute("href")).toBe("https://idpass.dev/deneme/");
+        render(<KcPage kcContext={mock("login.ftl", { properties: { IDPASS_TRIAL_URL: "https://trial.example.test/deneme/" } })} />);
+        expect(screen.getByRole("link", { name: "Hesap açın" }).getAttribute("href")).toBe("https://trial.example.test/deneme/");
     });
 
     test("İngilizce metinler tasarımdaki gibidir", () => {
@@ -342,12 +343,24 @@ describe("Ekran 6: Yeniden giriş (hassas iş kuralı, 2 Aralık 2026)", () => {
 });
 
 describe("Ortak düzen", () => {
-    test("marka küçük i harfiyle ve idp pass adıyla görünür, dil bağlantısı vardır", () => {
+    test("marka küçük i harfiyle ve realm'in görünen adıyla görünür, dil bağlantısı vardır", () => {
         render(<KcPage kcContext={mock("login.ftl")} />);
         expect(document.querySelector("[data-at-brand-mark]")?.textContent).toBe("i");
-        expect(screen.getByText("idp pass")).toBeTruthy();
+        expect(screen.getByText("Sample Brand")).toBeTruthy();
         expect(screen.getByRole("link", { name: "English" }).getAttribute("hreflang")).toBe("en");
         expect(document.documentElement.lang).toBe("tr");
         expect(screen.getByRole("main")).toBeTruthy();
+    });
+
+    test("marka adı realm'in görünen adından gelir", () => {
+        render(<KcPage kcContext={mock("login.ftl", { realm: { displayName: "Other Name" } })} />);
+        expect(screen.getByText("Other Name")).toBeTruthy();
+        expect(document.title).toBe("Giriş yapın - Other Name");
+    });
+
+    test("görünen ad boşsa başlık yalnız ekran adını yazar", () => {
+        render(<KcPage kcContext={mock("login.ftl", { realm: { displayName: "" } })} />);
+        expect(document.title).toBe("Giriş yapın");
+        expect(document.querySelector(".at-brand")?.textContent).toBe("i");
     });
 });

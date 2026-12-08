@@ -1,11 +1,12 @@
-// AJA-6228: Keycloak context mocks for the idp pass screen tests.
+// AJA-6228: Keycloak context mocks for the sign-in screen tests.
 import { createGetKcContextMock } from "keycloakify/login/KcContext";
 import type { KcContext } from "../src/login/KcContext";
 
 const { getKcContextMock } = createGetKcContextMock({
     kcContextExtension: { themeName: "atonota", properties: { IDPASS_TRIAL_URL: "" } },
-    // Same values as the platform realm (realm/platform-realm.json).
-    overrides: { realm: { registrationEmailAsUsername: true, internationalizationEnabled: true } },
+    // Sign-up and language values match the platform realm (realm/platform-realm.json).
+    // The display name is a sample on purpose: a product name written into the theme shows up in the tests at once.
+    overrides: { realm: { displayName: "Sample Brand", registrationEmailAsUsername: true, internationalizationEnabled: true } },
     kcContextExtensionPerPage: {}
 });
 

@@ -9,7 +9,7 @@ import Register from "./pages/Register";
 import ResetPassword from "./pages/ResetPassword";
 import UpdatePassword from "./pages/UpdatePassword";
 
-// idp pass sign-in screens (G-80, AJA-6228). Design: AJA-6227.
+// Sign-in screens of the identity product (G-80, AJA-6228). Design: AJA-6227.
 // Other pages come in the next parts of decision note 0021 (P4 to P6). Until then they render nothing,
 // as in the skeleton. The current FTL theme stays the live theme until the switch (P8).
 export default function KcPage({ kcContext }: { kcContext: KcContext }): ReactNode {

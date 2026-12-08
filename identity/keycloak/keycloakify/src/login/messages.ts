@@ -1,8 +1,7 @@
-// Texts of the idp pass sign-in screens. Source: AJA-6227 design document, text tables.
+// Texts of the sign-in screens. Source: AJA-6227 design document, text tables.
 // Turkish is the first language. Keys start with "at" as the design asks.
 
 const tr = {
-    atProductName: "idp pass",
     atLanguages: "Dil",
     atLanguageTr: "Türkçe",
     atLanguageEn: "English",
@@ -126,7 +125,6 @@ const tr = {
 export type MessageKey = keyof typeof tr;
 
 const en: Record<MessageKey, string> = {
-    atProductName: "idp pass",
     atLanguages: "Language",
     atLanguageTr: "Türkçe",
     atLanguageEn: "English",

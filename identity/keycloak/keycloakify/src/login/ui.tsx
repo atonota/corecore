@@ -1,4 +1,4 @@
-// Shared parts of the idp pass sign-in screens (AJA-6228).
+// Shared parts of the sign-in screens (AJA-6228).
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { KcContext } from "./KcContext";
 import { pickLang, translator, type Lang, type Translate } from "./messages";
@@ -16,11 +16,15 @@ export function useTranslate(kcContext: KcContext): { t: Translate; lang: Lang }
 export function Layout(props: { kcContext: KcContext; t: Translate; lang: Lang; title: string; children: ReactNode }) {
     const { kcContext, t, lang, title, children } = props;
 
+    // The product name is never written into the theme. It is the realm display name, which the realm
+    // file reads from IDENTITY_BRAND_NAME (brand.env, PRODUCT_NAME). The old theme reads it the same way.
+    const brand = (kcContext.realm.displayName ?? "").trim();
+
     useEffect(() => {
         document.documentElement.lang = lang;
-        document.title = `${title} - ${t("atProductName")}`;
+        document.title = brand ? `${title} - ${brand}` : title;
         startFocusMode();
-    }, [lang, title, t]);
+    }, [lang, title, brand]);
 
     const others = (kcContext.locale?.supported ?? []).filter((l) => pickLang(l.languageTag) !== lang);
 
@@ -31,7 +35,7 @@ export function Layout(props: { kcContext: KcContext; t: Translate; lang: Lang; 
                 <span className="at-brand-mark" data-at-brand-mark aria-hidden="true">
                     i
                 </span>
-                <span>{t("atProductName")}</span>
+                {brand && <span>{brand}</span>}
             </div>
             <main className="at-card">
                 <h1 className="at-title">{title}</h1>

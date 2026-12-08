@@ -2,7 +2,7 @@
 
 Bu klasör giriş temasının Keycloakify iskeletidir. Bu işi Keycloakify karar notu (D-17) anlatır.
 
-idp pass giriş ekranlarından altısı yazıldı (G-80, AJA-6228). Tasarım AJA-6227 işindedir. Öteki sayfalar henüz boş döner. Canlı tema bugün de eski FTL temasıdır. Geçiş karar notunun P8 parçasıdır.
+Giriş ekranlarından altısı yazıldı (G-80, AJA-6228). Tasarım AJA-6227 işindedir. Öteki sayfalar henüz boş döner. Canlı tema bugün de eski FTL temasıdır. Geçiş karar notunun P8 parçasıdır.
 
 Karar notu `frappesetup` deposundadır: [0021-keycloakify-login-screens.md](https://github.com/karacaismail/frappesetup/blob/main/backend/docs/decisions/0021-keycloakify-login-screens.md). Bu depodaki `docs/decisions/0021-g43-settings-floor.md` dosyası başka bir karardır.
 
@@ -50,5 +50,7 @@ Hassas işten önce kişi parolasını yeniden girer. Bu, proje sahibinin 2 Aral
 Ekran adımı atlatan bir bağlantı göstermez. Adımı zorunlu kılan sunucudur. Ekran bu kuralı tek başına sağlamaz.
 
 ### Deneme sayfası
+
+Ürün adı temaya yazılmaz. Ekran adı realm'in görünen adından (`displayName`) okur. Realm dosyası bu adı `IDENTITY_BRAND_NAME` değişkeninden alır. Değişkenin değeri `brand.env` dosyasındaki `PRODUCT_NAME` satırıdır. Testler adı bilerek "Sample Brand" yapar. Görünen ad boşsa ekran yalnız marka işaretini gösterir.
 
 "Hesap açın" bağlantısı `IDPASS_TRIAL_URL` tema değişkenine gider. Değişken boşsa bağlantı realm kayıt sayfasına gider. Kayıt kapalıysa bağlantı görünmez.
