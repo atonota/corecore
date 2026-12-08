@@ -96,7 +96,7 @@ class RoleFixtureTest(unittest.TestCase):
 			{"HRT Admin", "System Manager", "HR Manager"},
 		)
 		self.assertEqual({row["role"] for row in perms if row.get("amend")}, {"HRT Admin"})
-		rules = fixture("03_access_rule.json")
+		rules = fixture("03_plt_access_rule.json")
 		self.assertEqual(
 			{row["role"] for row in rules if row.get("allow_cancel")},
 			{"HRT Admin", "System Manager", "HR Manager"},
@@ -297,7 +297,7 @@ class FixtureLifecycleTest(unittest.TestCase):
 class OperationsRoleTest(unittest.TestCase):
 	def test_operations_roles_have_native_permissions_and_matching_access_rules(self):
 		permissions = fixture("05_custom_docperm.json")
-		rules = fixture("03_access_rule.json")
+		rules = fixture("03_plt_access_rule.json")
 		for role in ("System Manager", "HR Manager"):
 			with self.subTest(role=role):
 				native = {

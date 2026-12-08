@@ -10,7 +10,7 @@ from frappe.permissions import setup_custom_perms
 from hrms_tr.access import DOCTYPE, RULE_DOCTYPE, engine_available
 from hrms_tr.users import APPROVER_PROFILES, EMPLOYEE_ROLE, HRMS_TR_ROLES, NATIVE_LEAVE_APPROVER
 
-RULE_FIXTURE = "03_access_rule.json"
+RULE_FIXTURE = "03_plt_access_rule.json"
 OWNED_POLICY_FIXTURES = (RULE_FIXTURE, "04_property_setter.json", "05_custom_docperm.json")
 USER_BATCH_SIZE = 100
 # G-64: the change tracking setters of HRMS TR belong to its module (AJA-3164).
