@@ -53,5 +53,5 @@ def verify(key, record, tag_name, tag_commit):
     if tag_commit != record["source_commit"]:
         raise ValueError("Protected tag points to another commit")
     signature = record["manifest"].get("signature")
-    if not isinstance(signature, str) or not hmac.compare_digest(expected, signature):
+    if not isinstance(signature, str) or not hmac.compare_digest(expected.encode(), signature.encode()):
         raise ValueError("Release record signature does not match")

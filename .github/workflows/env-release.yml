@@ -120,6 +120,11 @@ jobs:
               raise ValueError("GitHub response exceeded the pagination limit")
 
 
+          def matching_tags(api, prefix):
+              # This endpoint ignores `page` and `per_page`: one call returns every match.
+              return api(f"/git/matching-refs/tags/{prefix}")
+
+
           def merged_prs(api, repository, previous, tag, source_commit):
               if previous is None:
                   return []
@@ -135,7 +140,7 @@ jobs:
 
           def record_release(api, release, source_commit, environment):
               tag = release["tag_name"]
-              refs = list_items(api, f"/git/matching-refs/tags/{tag}")
+              refs = matching_tags(api, tag)
               existing = next((ref["object"] for ref in refs if ref["ref"] == f"refs/tags/{tag}"), None)
               if existing is None:
                   api("/git/refs", {"ref": f"refs/tags/{tag}", "sha": source_commit})
@@ -189,7 +194,7 @@ jobs:
                   raise ValueError(PENDING)
               used = {release["tag_name"] for release in releases}
               used.update(ref["ref"].removeprefix("refs/tags/")
-                          for ref in list_items(api, f"/git/matching-refs/tags/{environment}/"))
+                          for ref in matching_tags(api, f"{environment}/"))
               sequence = max((int(match[2]) for tag in used
                               if (match := tag_format.fullmatch(tag)) and match[1] == day), default=0)
               tag = f"{environment}/{day}.{sequence + 1}"
