@@ -4976,12 +4976,12 @@
   {
     "rule": "B108",
     "file": "deploy/live/secret_files.py",
-    "code": "SEARCHED_FOLDERS = [\"/home/frappe\", \"/tmp\", \"/var/tmp\", \"/var/log\", \"/run\"]",
-    "statementSha256": "f2d84aa0d15748b8f9622afedec85346edca5b537d81b2ee1b942219de33047f",
-    "reason": "The trial only reads the temporary folders of a tenant container to search them for secrets; it creates no file there.",
+    "code": "SEARCHED_FOLDERS = [\"/home/frappe\", \"/tmp\", \"/var/tmp\", \"/var/log\", \"/run\", \"/dev/shm\"]",
+    "statementSha256": "d9ce299f9df69ca1dbf1f99aaeabc2ffdd8023db4bbaf3e14a6e5ac74b4adb49",
+    "reason": "The trial only reads the temporary and shared memory folders of a tenant container to search them for secrets; it creates no file there.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27",
-    "occurrences": 2
+    "occurrences": 3
   },
   {
     "rule": "B404",
@@ -5050,8 +5050,26 @@
     "rule": "B108",
     "file": "deploy/parity/tests/test_secret_files.py",
     "code": "f\"/tmp/env/planted-{mark}.log\",",
-    "statementSha256": "37b83424a7c52def86af74f5863f23bcbdb8b35a8083c34f5bf9f11f85f7323c",
+    "statementSha256": "c0e6f49073c32148f51b5ef4562e870b68ee909b4ea1988e2eb11e01e4e21da4",
     "reason": "The test plants a made-up file in the temporary folder of the disposable tenant container to prove that the trial reads it; the host never opens this path.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B108",
+    "file": "deploy/parity/tests/test_secret_files.py",
+    "code": "f\"/dev/shm/planted-{mark}.txt\"]",
+    "statementSha256": "c0e6f49073c32148f51b5ef4562e870b68ee909b4ea1988e2eb11e01e4e21da4",
+    "reason": "The test plants a made-up file in the shared memory folder of the disposable tenant container to prove that the trial reads it; the host never opens this path.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B108",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "self.assertIn(\"/dev/shm\", secret_files.SEARCHED_FOLDERS)",
+    "statementSha256": "4f552bff40a46524ebac835ab31b9e7dae9730da17f22e1a76d3eee9abd9fc14",
+    "reason": "The test only checks that the list of searched folders names the shared memory folder; it opens no path.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
   },

@@ -132,6 +132,8 @@ class FileProbeTest(unittest.TestCase):
         code = self.plant(self.bench / "apps" / "frappe" / "frappe" / "planted.py")
         (self.bench / "assets").mkdir()
         (self.bench / "assets" / "frappe").symlink_to(public)
+        # A link back to the folder itself must not send the search round and round.
+        (public / "again").symlink_to(public)
         (self.bench / "sites" / "assets").symlink_to(self.bench / "assets")
         report = self.probe([self.bench / "apps", self.bench / "env"])
         found = {finding["where"] for finding in report["findings"] if finding["kind"] == "file"}
