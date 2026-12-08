@@ -26,6 +26,86 @@ after_migrate = ["hrms_tr.role_profiles.ensure", "hrms_tr.setup.after_migrate"]
 before_uninstall = "hrms_tr.setup.before_uninstall"
 after_uninstall = "hrms_tr.setup.after_uninstall"
 
+# G-107: `bench export-fixtures` writes these records to `fixtures/`. Every entry carries a filter:
+# an export without one would copy the customizations of the tenant site into the app. `prefix`
+# gives the file its place in the import order. The sidebar and the notification are module files
+# under `hrms_tr/hrms_tr/`, and `hrms_tr.role_profiles` opens the Role Profiles (AJA-934).
+fixtures = [
+	{"dt": "Role", "filters": [["name", "like", "HRT %"]], "prefix": "01"},
+	{
+		"dt": "PLT Access Rule",
+		"or_filters": [["name", "like", "HRT %"], ["name", "like", "HRMS TR %"]],
+		"prefix": "03",
+	},
+	{
+		"dt": "Property Setter",
+		# The Property Setter names of Frappe carry no app prefix. The app owns exactly these.
+		"filters": [
+			[
+				"name",
+				"in",
+				[
+					"Leave Application-leave_balance-permlevel",
+					"Leave Application-leave_balance-description",
+					"Employee-personal_email-permlevel",
+					"Employee-cell_number-permlevel",
+					"Employee-date_of_birth-permlevel",
+					"Employee-date_of_retirement-permlevel",
+					"Employee-image-permlevel",
+					"Employee-current_address-permlevel",
+					"Employee-current_accommodation_type-permlevel",
+					"Employee-permanent_address-permlevel",
+					"Employee-permanent_accommodation_type-permlevel",
+					"Employee-person_to_be_contacted-permlevel",
+					"Employee-emergency_phone_number-permlevel",
+					"Employee-relation-permlevel",
+					"Employee-ctc-permlevel",
+					"Employee-salary_currency-permlevel",
+					"Employee-salary_mode-permlevel",
+					"Employee-bank_name-permlevel",
+					"Employee-bank_ac_no-permlevel",
+					"Employee-iban-permlevel",
+					"Employee-marital_status-permlevel",
+					"Employee-family_background-permlevel",
+					"Employee-blood_group-permlevel",
+					"Employee-health_details-permlevel",
+					"Employee-health_insurance_provider-permlevel",
+					"Employee-health_insurance_no-permlevel",
+					"Employee-passport_number-permlevel",
+					"Employee-valid_upto-permlevel",
+					"Employee-date_of_issue-permlevel",
+					"Employee-place_of_issue-permlevel",
+					"Employee-bio-permlevel",
+					"Employee-education-permlevel",
+					"Employee-external_work_history-permlevel",
+					"Employee-reason_for_leaving-permlevel",
+					"Employee-feedback-permlevel",
+					"Employee-prefered_email-permlevel",
+					"Employee-new_workplace-permlevel",
+					"Employee-held_on-permlevel",
+					"Employee-resignation_letter_date-permlevel",
+					"Employee-leave_encashed-permlevel",
+					"Employee-encashment_date-permlevel",
+					"Employee Education-school_univ-permlevel",
+					"Employee Education-qualification-permlevel",
+					"Employee Education-level-permlevel",
+					"Employee Education-year_of_passing-permlevel",
+					"Employee Education-class_per-permlevel",
+					"Employee Education-maj_opt_subj-permlevel",
+					"Employee External Work History-company_name-permlevel",
+					"Employee External Work History-designation-permlevel",
+					"Employee External Work History-salary-permlevel",
+					"Employee External Work History-address-permlevel",
+					"Employee External Work History-contact-permlevel",
+					"Employee External Work History-total_experience-permlevel",
+				],
+			]
+		],
+		"prefix": "04",
+	},
+	{"dt": "Custom DocPerm", "filters": [["name", "like", "hrms_tr-%"]], "prefix": "05"},
+]
+
 # G-64: platform_core turns on change tracking for these sold types after migrate (AJA-3164).
 audited_doctypes = ["Leave Application", "Employee", "Leave Type", "Leave Allocation", "Attendance Request"]
 
@@ -101,6 +181,106 @@ user_data_fields = [
 			"image",
 			"attendance_device_id",
 			"health_insurance_no",
+		],
+		# O-80: the person's education and earlier jobs. Rows stay; internal_work_history is company data.
+		"child_tables": {
+			"education": ["school_univ", "qualification", "level", "year_of_passing", "class_per", "maj_opt_subj"],
+			"external_work_history": [
+				"company_name",
+				"designation",
+				"salary",
+				"address",
+				"contact",
+				"total_experience",
+			],
+		},
+		# O-80: work records keep dates, amounts and states. Only the copied employee name changes.
+		# The list holds every record type of ERPNext 16 and HRMS 16 that copies the employee name through
+		# a Link to Employee. `test_hook_covers_every_installed_employee_name_copy` compares it with the site.
+		"linked_name_copies": [
+			# ERPNext writes "<employee name> for <activity type>" into the title.
+			# `composed_fields` gives the separator between the name and the rest (AJA-6587).
+			{
+				"doctype": "Activity Cost",
+				"link_field": "employee",
+				"fields": ["employee_name", "title"],
+				"composed_fields": {"title": " for "},
+			},
+			{"doctype": "Additional Salary", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Appraisal", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Arrear", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Attendance", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Attendance Request", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Compensatory Leave Request", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Employee Advance", "link_field": "employee", "fields": ["employee_name"]},
+			{
+				"doctype": "Employee Benefit Application",
+				"link_field": "employee",
+				"fields": ["employee_name"],
+			},
+			{"doctype": "Employee Benefit Claim", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Employee Benefit Ledger", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Employee Checkin", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Employee Incentive", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Employee Onboarding", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Employee Other Income", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Employee Promotion", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Employee Separation", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Employee Skill Map", "link_field": "employee", "fields": ["employee_name"]},
+			{
+				"doctype": "Employee Tax Exemption Declaration",
+				"link_field": "employee",
+				"fields": ["employee_name"],
+			},
+			{
+				"doctype": "Employee Tax Exemption Proof Submission",
+				"link_field": "employee",
+				"fields": ["employee_name"],
+			},
+			{"doctype": "Employee Transfer", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Exit Interview", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Expense Claim", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Full and Final Statement", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Goal", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Gratuity", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Leave Adjustment", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Leave Allocation", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Leave Application", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Leave Encashment", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Leave Ledger Entry", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Leave Policy Assignment", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Overtime Slip", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Payroll Correction", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Retention Bonus", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Salary Slip", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Salary Structure Assignment", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Salary Withholding", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Shift Assignment", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Shift Request", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Shift Schedule Assignment", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Timesheet", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Training Feedback", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Travel Request", "link_field": "employee", "fields": ["employee_name"]},
+			# The link or the name field has another name in these record types.
+			{"doctype": "Employee Grievance", "link_field": "raised_by", "fields": ["employee_name"]},
+			{
+				"doctype": "Employee Performance Feedback",
+				"link_field": "employee",
+				"fields": ["employee_name"],
+			},
+			{
+				"doctype": "Employee Performance Feedback",
+				"link_field": "reviewer",
+				"fields": ["reviewer_name"],
+			},
+			{"doctype": "Employee Referral", "link_field": "referrer", "fields": ["referrer_name"]},
+			{"doctype": "Job Requisition", "link_field": "requested_by", "fields": ["requested_by_name"]},
+			# Child tables. The rows are found by the link, not by the parent record.
+			{"doctype": "Appraisee", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Employee Group Table", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Payroll Employee Detail", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Training Event Employee", "link_field": "employee", "fields": ["employee_name"]},
+			{"doctype": "Training Result Employee", "link_field": "employee", "fields": ["employee_name"]},
 		],
 	},
 ]

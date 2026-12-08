@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-fff3-xpx8-wvvv",
+  "component": "frappe",
+  "severity": "low",
+  "known_exploited": false,
+  "deployed_version": "filelock 4.2.10",
+  "affected_range": "filelock < 4.3.0",
+  "feature_enabled": "no",
+  "attack_precondition": "Code must use SoftReadWriteLock, and another local account must be able to write in the lock directory.",
+  "fixed_version": "filelock 4.3.0",
+  "decision": "schedule",
+  "rationale": "The advisory affects SoftReadWriteLock. The checked code in the image uses only the native FileLock, and no second account can write in the lock folders. The fix needs filelock 4.3.0, which Frappe 16 does not allow (filelock~=4.2.4). The upgrade waits for a Frappe release that allows filelock 4.3.",
+  "evidence": {
+    "version": "Base image frappe/erpnext:v16.55.0 (digest in deploy/images/press.Dockerfile): 'uv pip show --python env/bin/python filelock' prints Version 4.2.10 and Required-by frappe. The Frappe 16.56.0 metadata says 'Requires-Dist: filelock~=4.2.4'. Frappe v16.63.1, version-16 and develop had the same pin on 2026-12-06.",
+    "configuration": "Import check on 2026-12-06: frappe/utils/synchronization.py and frappe/utils/scheduler.py import FileLock and Timeout; tldextract 3.4.4 (the only locked package that requires filelock) imports FileLock in cache.py; the pip vendored cache imports FileLock. None of them uses SoftReadWriteLock. The container runs as the single account frappe (uid 1000). Frappe keeps its lock files in sites/<site>/locks and config, which only that account writes."
+  },
+  "decided_by": "DevOps",
+  "decided_on": "2026-12-06"
+}
