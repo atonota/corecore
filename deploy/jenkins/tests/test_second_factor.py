@@ -97,6 +97,7 @@ class Verify(unittest.TestCase):
 
     def test_a_number_that_is_not_six_digits_is_refused(self):
         for code in ("05924", "0005924", "00592a", " 005924", "005924\n", 5924, ["005924"]):
+            self.state.unlink(missing_ok=True)
             self.assertEqual(self.refused(code), "wrong", repr(code))
 
     def test_an_accepted_slice_is_not_accepted_again(self):

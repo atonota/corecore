@@ -257,8 +257,6 @@ class CommandLine(unittest.TestCase):
     def test_the_plan_the_list_and_the_commit_are_written(self):
         self.repository("promote", "rollback")
         done = self.run_plan(JENKINS / "commands.yaml")
-        if "PyYAML" in done.stderr:
-            self.skipTest("this interpreter has no PyYAML without site packages")
         self.assertEqual(done.returncode, 0, done.stderr)
         planned = json.loads((self.out / "seed-plan.json").read_text(encoding="utf-8"))
         self.assertEqual(planned["commit"], COMMIT)
@@ -318,7 +316,7 @@ class JobFiles(unittest.TestCase):
             # A shell step is one single quoted text, so Groovy fills nothing into it.
             self.assertNotRegex(code, r'\bsh\s*\(?\s*"', path.name)
             self.assertNotRegex(code, r'\bscript\s*:\s*"', path.name)
-            self.assertNotRegex(code, r"\bsh\s*\(?\s*[A-Za-z_]", path.name)
+            self.assertNotRegex(code, r"(?<![\w-])sh\s*\(?\s*[A-Za-z_]", path.name)
             for step in re.findall(r"\bsh\s*\(?\s*'''(.*?)'''", code, re.S) + re.findall(
                 r"\bsh\s*\(?\s*'((?:[^'\\\n]|\\.)*)'", code
             ):
@@ -333,7 +331,7 @@ class JobFiles(unittest.TestCase):
         first_stage = code.index("stage(")
         check = code.index("seed.py request")
         self.assertLess(first_stage, check)
-        for later in ("check-runs", "seed.py plan", "jobDsl"):
+        for later in ("api.github.com", "seed.py plan", "jobDsl"):
             self.assertLess(check, code.index(later), later)
         self.assertEqual(code.count("stage("), len(re.findall(r"stage\('[^']+'\)", code)))
         self.assertLess(code.index("stage("), code.index("withCredentials"))

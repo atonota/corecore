@@ -31,6 +31,7 @@ import request_check  # noqa: E402
 import second_factor  # noqa: E402
 
 NOW = 1234567890
+SIGNED = object()
 SIGNING_KEY = bytes(range(32))
 RFC_SEED = b"1234567890" * 2
 DIGEST = hashlib.sha256(b"release list").hexdigest()
@@ -82,7 +83,7 @@ class Case(unittest.TestCase):
         self.folder = Path(folder.name)
 
     def check(self, body, *, name="promote", job=None, job_params=None, mode=None, now=NOW,
-              key=SIGNING_KEY, secret=RFC_SEED, text=None, listed=None, read_only=False):
+              key=SIGNING_KEY, secret=RFC_SEED, text=SIGNED, listed=None, read_only=False):
         entry = copy.deepcopy(listed or command(name))
         params = body.get("params", {}) if isinstance(body, dict) else {}
         if job_params is None:
@@ -92,7 +93,7 @@ class Case(unittest.TestCase):
                     job_params.setdefault(param_name, param["default"])
         if job is None:
             job = entry["job"].format(**job_params)
-        if text is None:
+        if text is SIGNED:
             text = request_check.encode_request(body, SIGNING_KEY)
         return request_check.check(
             text,
