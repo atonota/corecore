@@ -12,6 +12,29 @@ G-35, G-106 ve G-127 bu çalışmanın kapsamındadır.
 6. Press plan adını `plans` altında anahtar olarak kullanın.
 7. Planın özelliklerini `features` listesine yazın.
 8. Yazmayı kapatan planlarda `read_only` alanını `true` yapın.
+9. Uygulamanın kayıt türlerini `doctypes` alanına yazın. Her kayıt türünün karşısına özelliğin adını yazın.
+
+Örnek ayar şöyledir:
+
+```json
+{
+  "platform_subscriptions": {
+    "hrms_tr": {
+      "enabled": true,
+      "permission_doctype": "Leave Application",
+      "trial_plan": "deneme",
+      "doctypes": {"Leave Application": "leave"},
+      "plans": {
+        "deneme": {"features": ["leave"]},
+        "standart": {"features": ["leave"]},
+        "ucretsiz": {"features": ["leave"], "read_only": true}
+      }
+    }
+  }
+}
+```
+
+Plan adları örnektir. Gerçek plan adlarını Press kaydından alın.
 
 Press, ön ödemeli denemenin bitişini `subscription.expiry` alanına yazar.
 Saat dilimi yoksa kod, kiracı sitesinin saat dilimini kullanır.
@@ -30,7 +53,27 @@ Bu sayı, UTC ile 1 Ocak 1970'ten beri geçen saniyedir.
 - Sunucu, bu çağrıda seçilen kayıt türünün okuma iznini denetler.
 - Sunucu işlemi, `require_feature(app, feature)` kapısını çağırır.
 - Frappe API işlevinde `@frappe.whitelist` satırını kapının üstüne koyun.
-- Kayıt olaylarında aynı kapıyı uygulamanın kayıt işleyicisine ekleyin.
+- Kayıt olaylarında kapı kendiliğinden çalışır. Kapının adı `guard_document` işlevidir.
+- Kapı, `doctypes` ayarındaki kayıt türlerinde ekleme, kaydetme, onay, iptal ve yeniden adlandırma işlemini denetler.
+- Kapı silmeyi denetlemez. Saklama süresi işi ve kişisel veri silme hakkı salt okunur uygulamada da çalışır.
+- Kapı `bench migrate`, kurulum ve yama sırasında çalışmaz.
+- `doctypes` ayarı olmayan uygulamada kayıt kapısı çalışmaz. Ayar site ayar dosyasındadır. Kiracı bu ayarı değiştiremez.
+
+## Salt okunur durum
+
+Uygulama üç durumda salt okunur olur:
+
+1. Deneme süresi biter. Yanıttaki `read_only_reason` değeri `trial_ended` olur.
+2. Plan, `read_only` işaretli bir plana düşer. Değer `plan` olur.
+3. Abonelik askıya alınır. Değer `suspended` olur.
+
+Salt okunur uygulamada okuma ve dışa aktarma açık kalır. Yazma isteği 403 döner.
+
+Press, askıdaki aboneliğin planını söylemez. Kod bu durumda son bilinen planı kullanır.
+Son bilinen plan yoksa okuma da kapalı kalır. Dışa aktarma yine açıktır.
+
+Arayüz tek çağrıda `operations` alanını okur. Alan okuma, yazma ve dışa aktarma kararını birlikte verir.
+`operations.read` açık ve `operations.write` kapalıysa arayüz yükseltme çağrısını gösterir.
 - Mevcut veriyi okuyan işlevde `operation="read"` kullanın.
 - Dışa aktarma işlevinde `operation="export"` kullanın.
 - Dışa aktarma işlevindeki kayıt izinlerini koruyun.
@@ -41,9 +84,9 @@ Bu sayı, UTC ile 1 Ocak 1970'ten beri geçen saniyedir.
 2. Her sitede dönen planı Press kaydıyla karşılaştırın.
 3. Press'te üst plandan alt plana geçin.
 4. 60 saniye sonra özellik kararını yeniden okuyun.
-5. Deneme süresini bitirin ve özelliğin kapandığını doğrulayın.
+5. Deneme süresini bitirin ve yazmanın kapandığını doğrulayın. Okuma açık kalmalıdır.
 6. Aboneliği askıya alın ve yazma isteği gönderin.
-7. Sunucunun 403 döndürdüğünü doğrulayın.
+7. Sunucunun 403 döndürdüğünü doğrulayın. Aynı kaydı okuyabildiğinizi de doğrulayın.
 8. Yetkili hesapla veri dışa aktarın.
 9. Yetkisiz hesabın aynı veriyi alamadığını doğrulayın.
 

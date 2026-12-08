@@ -24,7 +24,13 @@ before_request = [
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
 # Keep the idle clock across site cache clears. Frappe matches prefixes.
-persistent_cache_keys = ["kimlik_activity:", "kimlik_kc_check:", "kimlik_kc_refresh:"]
+# G-106: a suspended application reads with its last known plan, also after a cache clear.
+persistent_cache_keys = [
+	"kimlik_activity:",
+	"kimlik_kc_check:",
+	"kimlik_kc_refresh:",
+	"platform_core:subscription:last_plan:",
+]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [
 	"platform_core.identity.service_token.validate",
@@ -255,9 +261,16 @@ clear_cache = [
 
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
+	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	"*": {
+		"before_validate": ["platform_core.subscription.guard_document"],
 		"validate": ["platform_core.html_sanitize.sanitize_rich_text"],
-		"before_update_after_submit": ["platform_core.html_sanitize.sanitize_rich_text_after_submit"],
+		"before_cancel": ["platform_core.subscription.guard_document"],
+		"before_update_after_submit": [
+			"platform_core.subscription.guard_document",
+			"platform_core.html_sanitize.sanitize_rich_text_after_submit",
+		],
+		"before_rename": ["platform_core.subscription.guard_document"],
 	},
 	"User": {
 		# G-62: only a System Manager gives or takes the two protected roles.
