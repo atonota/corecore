@@ -11,6 +11,7 @@ also runs outside the Press container. All names and addresses are made-up examp
 """
 
 import ast
+import datetime
 import json
 import sys
 import unittest
@@ -126,6 +127,14 @@ def fake_modules():
 		get_value=Mock(return_value=None),
 	)
 
+	class Document:
+		def __init__(self, new=True):
+			self.is_new = lambda: new
+
+	frappe.model = ModuleType("frappe.model")
+	frappe.model.document = ModuleType("frappe.model.document")
+	frappe.model.document.Document = Document
+
 	frappe_mcp = ModuleType("frappe_mcp")
 	frappe_mcp.MCP = FakeMCP
 	werkzeug = ModuleType("werkzeug")
@@ -137,11 +146,20 @@ class McpServerTest(unittest.TestCase):
 	def setUp(self):
 		self.frappe, frappe_mcp, werkzeug = fake_modules()
 		patcher = patch.dict(
-			sys.modules, {"frappe": self.frappe, "frappe_mcp": frappe_mcp, "werkzeug": werkzeug}
+			sys.modules,
+			{
+				"frappe": self.frappe,
+				"frappe.model": self.frappe.model,
+				"frappe.model.document": self.frappe.model.document,
+				"frappe_mcp": frappe_mcp,
+				"werkzeug": werkzeug,
+			},
 		)
 		patcher.start()
 		self.addCleanup(patcher.stop)
-		for name in [name for name in sys.modules if name.startswith("press_tr.mcp")]:
+		for name in [
+			name for name in sys.modules if name.startswith(("press_tr.mcp", "press_tr.press_tr_mcp"))
+		]:
 			sys.modules.pop(name)
 		import press_tr.mcp as server
 
@@ -154,13 +172,16 @@ class McpServerTest(unittest.TestCase):
 			document_type="Marketplace App",
 			document_name="crm_tr",
 			plan="crm-free",
+			enabled=1,
 			save=Mock(),
 		)
 		self.frappe.docs[("Site", "demo.example.test")] = self.site
 		self.frappe.docs[("Team", "team-a")] = self.team
 		self.frappe.docs[("Subscription", "sub-1")] = self.subscription
-		self.frappe.docs[("Marketplace App", "crm_tr")] = SimpleNamespace(name="crm_tr")
-		self.frappe.docs[("Marketplace App Plan", "crm-pro")] = SimpleNamespace(name="crm-pro", app="crm_tr")
+		self.frappe.docs[("Marketplace App", "crm_tr")] = SimpleNamespace(name="crm_tr", status="Published")
+		self.frappe.docs[("Marketplace App Plan", "crm-pro")] = SimpleNamespace(
+			name="crm-pro", app="crm_tr", enabled=1
+		)
 		self.frappe.docs[("Site Plan", "business")] = SimpleNamespace(name="business")
 
 	def tools(self):
@@ -262,6 +283,124 @@ class McpServerTest(unittest.TestCase):
 		self.assertEqual(self.frappe.logs[-1]["status"], "Refused")
 		self.assertEqual(self.frappe.logs[-1]["request_ip"], "203.0.113.9")
 		self.frappe.db.commit.assert_called()
+
+	def test_a_refused_customer_leaves_no_identity_or_address_in_the_history(self):
+		# A signed-in customer can reach the route. The history is not a store of customer data.
+		self.frappe.session.user = "member@example.test"
+		self.frappe.local.request_ip = "203.0.113.9"
+		with self.assertRaises(Refused):
+			self.server.serve_request()
+		row = self.frappe.logs[-1]
+		self.assertEqual(row["status"], "Refused")
+		self.assertEqual(row["user"], "")
+		self.assertEqual(row["request_ip"], "")
+		self.assertNotIn("member@example.test", json.dumps(row))
+		self.assertNotIn("203.0.113.9", json.dumps(row))
+
+	def test_a_refused_staff_account_is_written_with_identity_and_address(self):
+		self.frappe.session.user = "Administrator"
+		with self.assertRaises(Refused):
+			self.server.serve_request()
+		self.assertEqual(self.frappe.logs[-1]["user"], "Administrator")
+		self.assertEqual(self.frappe.logs[-1]["request_ip"], "10.20.0.5")
+
+	def test_history_rows_cannot_be_edited_or_deleted(self):
+		from press_tr.press_tr_mcp.doctype.ptr_mcp_call.ptr_mcp_call import PTRMCPCall
+
+		PTRMCPCall(new=True).validate()
+		with self.assertRaises(Refused):
+			PTRMCPCall(new=False).validate()
+		with self.assertRaises(Refused):
+			PTRMCPCall(new=False).on_trash()
+
+	# Tool results
+
+	def test_install_app_reports_the_agent_job_or_that_the_app_is_already_installed(self):
+		tools = self.tools()
+		self.site.install_app.return_value = "job-42"
+		started = tools["install_app"](site="demo.example.test", app="crm_tr", confirm=True)
+		self.assertEqual((started["status"], started["job"]), ("triggered", "job-42"))
+		# Press starts no job and returns None when the app is already on the site.
+		self.site.install_app.return_value = None
+		skipped = tools["install_app"](site="demo.example.test", app="crm_tr", confirm=True)
+		self.assertEqual((skipped["status"], skipped["job"]), ("already_installed", None))
+
+	def test_install_app_runs_in_the_team_of_the_site(self):
+		# Press reads the buying team from frappe.local.team(). The service account has no team.
+		tools = self.tools()
+		seen = []
+		self.site.install_app.side_effect = lambda app, plan: seen.append(self.frappe.local.team().name)
+		tools["install_app"](site="demo.example.test", app="crm_tr", plan="crm-pro", confirm=True)
+		self.assertEqual(seen, ["team-a"])
+		self.assertFalse(hasattr(self.frappe.local, "team"))
+
+	def test_install_app_needs_a_published_app(self):
+		tools = self.tools()
+		for status in ("Draft", "In Review", "Rejected", "Disabled"):
+			with self.subTest(status=status):
+				self.frappe.docs[("Marketplace App", "crm_tr")].status = status
+				for confirm in (False, True):
+					with self.assertRaises(Invalid):
+						tools["install_app"](site="demo.example.test", app="crm_tr", confirm=confirm)
+		self.site.install_app.assert_not_called()
+
+	def test_a_disabled_app_plan_is_refused(self):
+		tools = self.tools()
+		self.frappe.docs[("Marketplace App Plan", "crm-pro")].enabled = 0
+		for confirm in (False, True):
+			with self.subTest(confirm=confirm):
+				with self.assertRaises(Invalid):
+					tools["install_app"](
+						site="demo.example.test", app="crm_tr", plan="crm-pro", confirm=confirm
+					)
+				with self.assertRaises(Invalid):
+					tools["change_app_plan"](subscription="sub-1", new_plan="crm-pro", confirm=confirm)
+		self.site.install_app.assert_not_called()
+		self.subscription.save.assert_not_called()
+
+	def test_change_app_plan_does_not_turn_a_disabled_subscription_on(self):
+		tools = self.tools()
+		self.subscription.enabled = 0
+		for confirm in (False, True):
+			with self.subTest(confirm=confirm), self.assertRaises(Invalid):
+				tools["change_app_plan"](subscription="sub-1", new_plan="crm-pro", confirm=confirm)
+		self.assertEqual(self.subscription.enabled, 0)
+		self.assertEqual(self.subscription.plan, "crm-free")
+		self.subscription.save.assert_not_called()
+
+	def test_change_app_plan_leaves_the_enabled_flag_alone(self):
+		tools = self.tools()
+		self.subscription.enabled = True
+		tools["change_app_plan"](subscription="sub-1", new_plan="crm-pro", confirm=True)
+		self.assertIs(self.subscription.enabled, True)
+
+	def test_read_tools_return_dates_as_json_text(self):
+		# frappe_mcp calls json.dumps without default=str. A date object would break the result.
+		tools = self.tools()
+		self.frappe.records["Invoice"] = [
+			{
+				"name": "INV-001",
+				"total": 1200.5,
+				"period_start": datetime.date(2026, 12, 1),
+				"period_end": datetime.date(2026, 12, 31),
+				"due_date": None,
+			}
+		]
+		invoices = tools["get_invoices"](team="team-a")
+		self.assertEqual(json.loads(json.dumps(invoices)), invoices)
+		self.assertEqual(invoices[0]["period_start"], "2026-12-01")
+		self.assertEqual(invoices[0]["total"], 1200.5)
+		self.assertIsNone(invoices[0]["due_date"])
+		self.frappe.db.get_value.return_value = {
+			"name": "job-1",
+			"status": "Success",
+			"start": datetime.datetime(2026, 12, 8, 9, 30, 0),
+			"end": None,
+		}
+		job = tools["get_agent_job_status"](job="job-1")
+		self.assertEqual(json.loads(json.dumps(job)), job)
+		self.assertEqual(job["start"], "2026-12-08 09:30:00")
+		self.assertIsNone(job["end"])
 
 	# Preview without confirm
 
