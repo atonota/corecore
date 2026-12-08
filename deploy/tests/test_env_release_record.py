@@ -25,7 +25,7 @@ SIGNATURE = "b2bbb94127ab2dd2a3542ad2f7aba1249e8252be626865d2f4d2cc3466ec24cd"
 
 def record(**changes):
     apps = ("frappe", "erpnext", "hrms", "platform_core", "hrms_tr", "tr_localization")
-    result = {
+    release_record = {
         "environment": "beta",
         "source_commit": SHA,
         "kind": "promote",
@@ -40,8 +40,8 @@ def record(**changes):
             "signature": SIGNATURE,
         },
     }
-    result.update(changes)
-    return result
+    release_record.update(changes)
+    return release_record
 
 
 class SignatureTests(unittest.TestCase):
@@ -64,9 +64,9 @@ class SignatureTests(unittest.TestCase):
             "kind": ("rollback", TAG, SHA),
             "request_id": ("102", TAG, SHA),
         }
-        for field, (value, tag, commit) in changes.items():
+        for field, (changed, tag, commit) in changes.items():
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "signature"):
-                env_release_record.verify(KEY, record(**{field: value}), tag, commit)
+                env_release_record.verify(KEY, record(**{field: changed}), tag, commit)
 
     def test_reject_changed_manifest(self):
         changed = record()

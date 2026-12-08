@@ -34,7 +34,7 @@ def _signed_bytes(key, record):
             or not isinstance(record["manifest"], dict)
             or any(not isinstance(record[field], str) for field in FIELDS)):
         raise ValueError("Unexpected release record shape")
-    manifest = {name: value for name, value in record["manifest"].items() if name != "signature"}
+    manifest = {name: entry for name, entry in record["manifest"].items() if name != "signature"}
     return json.dumps({**record, "manifest": manifest}, sort_keys=True,
                       separators=(",", ":")).encode()
 
