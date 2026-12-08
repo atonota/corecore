@@ -15,17 +15,17 @@ A document passes in one of two ways:
 The old domain is built from parts so this file never writes it out.
 """
 
+import importlib.util
 import re
-import sys
 import unittest
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(BACKEND / "deploy"))
+spec = importlib.util.spec_from_file_location("brand", BACKEND / "deploy" / "brand.py")
+brand_module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(brand_module)
 
-from brand import load_brand  # noqa: E402
-
-BRAND = load_brand()
+BRAND = brand_module.load_brand()
 HANDOFF_DOCS = (
     "docs/handoff/canli-deneme-listesi.md",
     "docs/handoff/atonota-login-platforms.md",
