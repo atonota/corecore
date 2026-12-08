@@ -8,6 +8,7 @@ made up.
 """
 
 import json
+from unittest.mock import patch
 from urllib.parse import quote
 
 import frappe
@@ -16,7 +17,8 @@ from frappe.tests.test_api import make_request
 from frappe.utils import get_test_client
 from frappe.utils.password import update_password
 
-from platform_core.access import tenant_admin
+from platform_core.access import ai_action_log, tenant_admin
+from platform_core.access.permission_log import InvalidInput
 from platform_core.access.tests.base import PASSWORD
 from platform_core.setup import panel_roles
 
@@ -26,6 +28,7 @@ PLAIN = "aal.uye@example.test"
 PLAIN_ROLE = "AAL Deneme Rol"
 LOG = "PLT AI Action Log"
 TARGET = "AAL Deneme Kayit"
+TODO_TEXT = "AAL deneme"
 FIELDS = {
 	"name",
 	"created_at",
@@ -102,6 +105,10 @@ class TestAIActionLogView(IntegrationTestCase):
 	@staticmethod
 	def clean():
 		frappe.db.delete(LOG, {"target_name": ["like", "AAL %"]})
+		todos = frappe.get_all("ToDo", filters={"description": ["like", TODO_TEXT + "%"]}, pluck="name")
+		if todos:
+			frappe.db.delete("Version", {"ref_doctype": "ToDo", "docname": ["in", todos]})
+			frappe.db.delete("ToDo", {"name": ["in", todos]})
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -149,9 +156,12 @@ class TestAIActionLogView(IntegrationTestCase):
 		self.assertIs(message["has_more"], False)
 
 	def test_the_row_names_its_version_record(self):
-		todo = frappe.get_doc(doctype="ToDo", description="AAL deneme").insert(ignore_permissions=True)
-		todo.description = "AAL deneme, değişti"
-		todo.save(ignore_permissions=True)
+		todo = frappe.get_doc(doctype="ToDo", description=TODO_TEXT).insert(ignore_permissions=True)
+		todo.description = TODO_TEXT + ", değişti"
+		# Frappe does not write a "Version" record in test mode (`Document._save`). To see the
+		# production behaviour, test mode is turned off for this single save.
+		with patch.object(frappe, "in_test", False):
+			todo.save(ignore_permissions=True)
 		version = frappe.db.get_value("Version", {"ref_doctype": "ToDo", "docname": todo.name})
 		self.assertTrue(version)
 		_log(target_name="AAL " + todo.name, version=version)
@@ -196,6 +206,22 @@ class TestAIActionLogView(IntegrationTestCase):
 		):
 			self.assertEqual(self.logs(client, **bad).status_code, 400, bad)
 
+	def test_a_decision_that_is_not_text_is_refused(self):
+		frappe.set_user(HOLDER)
+		for bad in (["allowed"], {"allowed": 1}, 1):
+			with self.assertRaises(InvalidInput, msg=repr(bad)):
+				ai_action_log.list_ai_action_logs(decision=bad)
+
+	def test_the_clean_step_removes_the_record_and_its_version(self):
+		todo = frappe.get_doc(doctype="ToDo", description=TODO_TEXT).insert(ignore_permissions=True)
+		todo.description = TODO_TEXT + ", değişti"
+		with patch.object(frappe, "in_test", False):
+			todo.save(ignore_permissions=True)
+		self.assertTrue(frappe.db.exists("Version", {"ref_doctype": "ToDo", "docname": todo.name}))
+		self.clean()
+		self.assertFalse(frappe.db.exists("ToDo", todo.name))
+		self.assertFalse(frappe.db.exists("Version", {"ref_doctype": "ToDo", "docname": todo.name}))
+
 	def test_unknown_query_field_is_refused(self):
 		client = self.login()
 		self.assertEqual(self.logs(client, session_id="x").status_code, 400)
@@ -203,6 +229,13 @@ class TestAIActionLogView(IntegrationTestCase):
 	def test_plain_user_cannot_read_the_log(self):
 		client = self.login(PLAIN)
 		self.assertEqual(self.logs(client).status_code, 403)
+		response = self.send(client, "GET", "/api/resource/" + quote(LOG))
+		self.assertEqual(response.status_code, 403)
+
+	def test_holder_cannot_read_the_type_through_the_document_path(self):
+		# The contract keeps the document path of the type closed to the “Tenant Admin” role (D-6).
+		_log()
+		client = self.login()
 		response = self.send(client, "GET", "/api/resource/" + quote(LOG))
 		self.assertEqual(response.status_code, 403)
 
