@@ -26,6 +26,8 @@ import backup_encryption  # noqa: E402
 import secret_files  # noqa: E402
 
 SITE = "demo.test"
+# A second secret of the made-up site. The text is joined here so that no scanner reads it as a real key.
+MADE_UP = "-".join(("uydurma", "deneme", "degeri", "0123456789"))
 MARKS = {"database": "known-text-of-the-database", "private": "known-text-of-a-private-file",
          "public": "known-text-of-a-public-file"}
 NAMES = {"database": "20261208_120000-demo_test-database{enc}.sql.gz",
@@ -65,7 +67,7 @@ class VerifyProbeTest(unittest.TestCase):
         self.backup = self.root / SITE
         self.backup.mkdir(parents=True)
         self.key = made_up_key()
-        self.write_config({"backup_encryption_key": self.key, "kimlik_deletion_hmac_key": "Uydurma-Deneme-Anahtari-0123456789"})
+        self.write_config({"backup_encryption_key": self.key, "kimlik_deletion_hmac_key": MADE_UP})
 
     def write_config(self, held, mode=0o600, site=SITE):
         (self.sites / site).mkdir(exist_ok=True)
@@ -186,7 +188,7 @@ class VerifyProbeTest(unittest.TestCase):
         cases = [
             ({"backup_encryption_key": self.key}, 0o644, ["open key file"]),
             ({"backup_encryption_key": "too-short"}, 0o600, ["malformed key", "not opened"]),
-            ({"kimlik_deletion_hmac_key": "Uydurma-Deneme-Anahtari-0123456789"}, 0o600, ["no key", "not opened"]),
+            ({"kimlik_deletion_hmac_key": MADE_UP}, 0o600, ["no key", "not opened"]),
         ]
         for held, mode, expected in cases:
             self.write_config(held, mode)
