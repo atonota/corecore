@@ -161,7 +161,7 @@ class LinkSearchPermissionTest(unittest.TestCase):
 		for row in rows:
 			with self.subTest(role=row["role"]):
 				self.assertEqual(row["permlevel"], 0)
-				self.assertEqual({key for key, value in row.items() if value == 1}, {"select"})
+				self.assertEqual({right for right, granted in row.items() if granted == 1}, {"select"})
 
 	def test_no_role_gets_a_row_on_a_personal_data_link_target(self):
 		# AJA-466: these link targets of a leave application list personal data by name.
