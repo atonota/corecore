@@ -1,5 +1,15 @@
 # AtonotA Login giriş platformlarının dış işi
 
+> **Bu belge geçersiz.** Belge eski alan adını yazar. Bu belgedeki adresleri kullanmayın.
+>
+> Proje sahibi yeni alan adlarını 30 Kasım 2026 Pazartesi günü seçti (AJA-4446). Yeni adresler şunlardır:
+>
+> - Uygulamanın adresi `corecore.dev` olur.
+> - Giriş ekranının adresi `login.idpass.dev` olur.
+> - Program geçidinin adresi `api.idpass.dev` olur.
+>
+> Ortam adlarının kuralı [ortamlar belgesindedir](../dagitim/ortamlar.md). Kod bugün hâlâ eski giriş adresi kuralını kullanır. Kod değişmeden canlı denemeye başlamayın.
+
 Bu not DevOps sorumlusu içindir. Not 23 Kasım 2026 Pazartesi günü yazıldı. Not her platformun kendi panelinde yapılacak işi anlatır.
 
 Platform, kullanıcının oturum açtığı dış hizmettir. Örneğin Google bir platformdur. Platformun paneli, o hizmetin geliştirici ekranıdır.

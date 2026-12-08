@@ -14,14 +14,12 @@ from platform_core.api import model
 class ModelHttpTypesTests(unittest.TestCase):
 	def setUp(self):
 		self.enterContext(patch.object(frappe.local, "request", object(), create=True))
-		self.enterContext(patch.object(frappe.local, "response", frappe._dict(), create=True))
-		self.enterContext(patch.object(frappe.local, "db", Mock(), create=True))
+		self.enterContext(patch.object(frappe.local, "response", frappe._dict()))
+		self.enterContext(patch.object(frappe.local, "db", Mock()))
 		self.enterContext(patch.object(model.step_up, "require"))
 		self.enterContext(patch.object(model.policy, "require_session"))
 		self.enterContext(patch.object(model.policy, "require_user"))
-		self.enterContext(
-			patch.object(frappe.local, "session", frappe._dict(user="Administrator"), create=True)
-		)
+		self.enterContext(patch.object(frappe.local, "session", frappe._dict(user="Administrator")))
 		self.enterContext(patch.object(frappe, "get_roles", return_value=["System Manager"]))
 		self.enterContext(patch.object(model.gateway, "_require_clean_transaction"))
 

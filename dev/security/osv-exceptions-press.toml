@@ -11,3 +11,218 @@ id = "GHSA-53pm-wgxf-c6qf"
 reason = "Owner: press-tr. semgrep 1.79.0 pins wcmatch~=8.3; Press uses semgrep only for the Marketplace app audit, which stays off. Remove when Press moves to a semgrep that resolves with Frappe 16 (patch 0005, O-52)."
 ignoreUntil = 2027-02-23
 effectiveUntil = 2027-02-23
+
+# filelock 4.2.10 (AJA-7174, 2026-12-06). The package comes from the base image: Frappe 16 pins
+# filelock~=4.2.4, and every 4.2 release has open advisories. The fix is 4.3.0. The lock keeps the
+# base version, so these 30 advisories are listed until the base image allows filelock 4.3.
+# Each one has a decision record in advisories/records/. test_scans.py ties them to the lock.
+
+[[IgnoredVulns]]
+# filelock 4.2.10: ReadWriteLock can overwrite victim-owned files through a directory swap
+id = "GHSA-22wc-j8c9-7gxg"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs ReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-22wc-j8c9-7gxg.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: FileLock on Unix lets two processes hold one lock after another user removes the lock file
+id = "GHSA-386w-3w6q-9c53"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.2.12. Needs a second local account that owns the lock file in a shared sticky folder; the container has one account and private lock folders. Record: dev/security/advisories/records/GHSA-386w-3w6q-9c53.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Read-handle oplock stalls unrelated async tasks on Windows
+id = "GHSA-57mc-wxv7-332q"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Windows only; the image is Linux. Record: dev/security/advisories/records/GHSA-57mc-wxv7-332q.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Shared-directory entries delay read-write locks beyond timeout
+id = "GHSA-5qxg-3g64-7g62"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs ReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-5qxg-3g64-7g62.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: SoftFileLock recovery can admit two holders through a foreign-owned record
+id = "GHSA-69rv-9gxw-r2jh"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs SoftFileLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-69rv-9gxw-r2jh.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Windows read-handle oplock holds stale soft-lock recovery past timeout
+id = "GHSA-6hxh-7x44-pwfg"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Windows only; the image is Linux. Record: dev/security/advisories/records/GHSA-6hxh-7x44-pwfg.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Mixed strict and soft locks can overlap after foreign sentinel removal
+id = "GHSA-6w8w-m5rc-xhvp"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs StrictSoftFileLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-6w8w-m5rc-xhvp.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Linux overflow UID can admit attacker-owned lock trees
+id = "GHSA-7mx6-8qvh-pvc4"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs SoftReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-7mx6-8qvh-pvc4.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Temporary-directory exhaustion can expose files through strict lock publication
+id = "GHSA-8f2v-28m2-26xx"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs StrictSoftFileLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-8f2v-28m2-26xx.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Failed async release can unlock under a later holder
+id = "GHSA-8gxc-gmm5-cjc4"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs an async lock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-8gxc-gmm5-cjc4.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Untrusted lock waits can stall release of private async locks
+id = "GHSA-c7vg-7rqj-fjhq"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs AsyncSoftReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-c7vg-7rqj-fjhq.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Failed async lock construction disables fork resets for other locks
+id = "GHSA-cx2x-xp53-fq3w"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs AsyncReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-cx2x-xp53-fq3w.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Read-only oplock can hold strict lock acquisition past its timeout
+id = "GHSA-f37p-fqrx-f498"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Windows only; the image is Linux. Record: dev/security/advisories/records/GHSA-f37p-fqrx-f498.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Planted claims delay bounded StrictSoftFileLock acquires
+id = "GHSA-f65c-c2qh-wf3m"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs StrictSoftFileLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-f65c-c2qh-wf3m.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: SoftReadWriteLock admits overlapping writers after directory inode reuse
+id = "GHSA-fff3-xpx8-wvvv"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs SoftReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-fff3-xpx8-wvvv.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Planted Windows path prevents private soft-lock recovery
+id = "GHSA-fmp2-7mgr-gp5h"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Windows only; the image is Linux. Record: dev/security/advisories/records/GHSA-fmp2-7mgr-gp5h.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Strict soft lock can chmod unrelated directory
+id = "GHSA-gqj6-5294-r46r"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs StrictSoftFileLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-gqj6-5294-r46r.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: SoftFileLock recovery can admit two holders through a live break name
+id = "GHSA-gvhc-qmqx-22pq"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs SoftFileLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-gvhc-qmqx-22pq.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Soft locks admit overlapping holders with a foreign procfs mount
+id = "GHSA-h4mc-mqxc-5vrm"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs a soft lock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-h4mc-mqxc-5vrm.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: ReadWriteLock can delete a private file from a leftover SQLite journal
+id = "GHSA-hjx8-83j4-9x3q"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs ReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-hjx8-83j4-9x3q.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: SoftReadWriteLock timeout overrun on growing generation log
+id = "GHSA-j77v-qg7h-37qr"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs SoftReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-j77v-qg7h-37qr.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: ReadWriteLock can remove unrelated empty directories
+id = "GHSA-jcf5-mpj4-xfg8"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs ReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-jcf5-mpj4-xfg8.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Read-only local account can stall strict lock acquisition on Windows
+id = "GHSA-jcqr-c9r9-vgjh"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Windows only; the image is Linux. Record: dev/security/advisories/records/GHSA-jcqr-c9r9-vgjh.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: SoftReadWriteLock admits overlapping writers through a moved writable tree
+id = "GHSA-jw9g-h6rh-jp8v"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs SoftReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-jw9g-h6rh-jp8v.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Writable strict sentinel can admit a soft lock beside its holder
+id = "GHSA-q5j8-xrw5-8mhf"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs StrictSoftFileLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-q5j8-xrw5-8mhf.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Crafted lock database delays free ReadWriteLock acquisition
+id = "GHSA-qg3h-xpfc-449f"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs ReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-qg3h-xpfc-449f.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: Read-only handles can strand strict lock claims on Windows
+id = "GHSA-qhq2-c99f-cqjv"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Windows only; the image is Linux. Record: dev/security/advisories/records/GHSA-qhq2-c99f-cqjv.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: ReadWriteLock write holds overlap on read-only SQLite header
+id = "GHSA-v72p-9mx4-gh3c"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs ReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-v72p-9mx4-gh3c.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: ReadWriteLock write holds overlap after WAL header race
+id = "GHSA-vggp-mrgc-7g8j"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs ReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-vggp-mrgc-7g8j.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
+
+[[IgnoredVulns]]
+# filelock 4.2.10: SoftReadWriteLock heartbeat overwrites victim-owned files after inode reuse
+id = "GHSA-x3f4-g3q6-f985"
+reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs SoftReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-x3f4-g3q6-f985.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
+ignoreUntil = 2027-01-05
+effectiveUntil = 2027-01-05
