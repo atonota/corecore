@@ -1,15 +1,29 @@
+import contextlib
 import hashlib
+import importlib.machinery
+import importlib.util
+import io
 import json
-import subprocess
-import sys
 import tempfile
 import tomllib
+import types
 import unittest
 from pathlib import Path
 
 PACK = Path(__file__).resolve().parents[1] / "pack"
 CORE = "a652520b3cca1687eac4882176ab601694c970d7"
 WEB = "fb024120bd2272e4374e11ff1adb7ef417dcf621"
+
+
+def load_packer():
+    """Load the extensionless script in this process, so the test starts no child process."""
+    loader = importlib.machinery.SourceFileLoader("press_pack", str(PACK))
+    packer = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(packer)
+    return packer
+
+
+PACKER = load_packer()
 
 
 class PackTest(unittest.TestCase):
@@ -27,11 +41,15 @@ class PackTest(unittest.TestCase):
         self.output = self.root / "output"
 
     def pack(self, core=CORE, web=WEB):
-        return subprocess.run(
-            [sys.executable, PACK, "--core-commit", core, "--web-commit", web,
-             "--panel-dist", self.panel, "--output", self.output],
-            capture_output=True, text=True, check=False,
-        )
+        stderr = io.StringIO()
+        returncode = 0
+        with contextlib.redirect_stderr(stderr):
+            try:
+                PACKER.main(["--core-commit", core, "--web-commit", web,
+                             "--panel-dist", str(self.panel), "--output", str(self.output)])
+            except SystemExit as stop:
+                returncode = stop.code
+        return types.SimpleNamespace(returncode=returncode, stderr=stderr.getvalue())
 
     def snapshot(self):
         return {
@@ -44,11 +62,11 @@ class PackTest(unittest.TestCase):
         pack_run = self.pack()
         self.assertEqual(pack_run.returncode, 0, pack_run.stderr)
         before = self.snapshot()
-        head = subprocess.check_output(["git", "rev-parse", "HEAD"])
+        head = PACKER.git("rev-parse", "HEAD")
         pack_run = self.pack()
         self.assertEqual(pack_run.returncode, 0, pack_run.stderr)
         self.assertEqual(before, self.snapshot())
-        self.assertEqual(head, subprocess.check_output(["git", "rev-parse", "HEAD"]))
+        self.assertEqual(head, PACKER.git("rev-parse", "HEAD"))
         self.assertEqual(sorted(p.name for p in self.output.iterdir()),
                          ["hrms_tr", "platform_core", "tr_localization"])
         for app in self.output.iterdir():

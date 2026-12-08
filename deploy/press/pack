@@ -17,6 +17,7 @@ APPS = ("tr_localization", "platform_core", "hrms_tr")
 CONTRACTS = ("ai", "identity", "access", "model-gateway")
 APT = ["tesseract-ocr", "tesseract-ocr-tur", "tesseract-ocr-eng"]
 REPO = "git+https://github.com/atonota/corecore"
+GIT = shutil.which("git")
 SECRET = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}")
 
 
@@ -27,7 +28,9 @@ def full_commit(value):
 
 
 def git(*args):
-    return subprocess.check_output(["git", "-C", ROOT, *args])
+    if GIT is None:
+        raise OSError("git executable not found")
+    return subprocess.check_output([GIT, "-C", ROOT, *args])
 
 
 def extract(commit, subtree, destination):
@@ -130,13 +133,13 @@ def pack(args):
         tree.rename(output)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core-commit", required=True, type=full_commit)
     parser.add_argument("--web-commit", required=True, type=full_commit)
     parser.add_argument("--panel-dist", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         pack(args)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
