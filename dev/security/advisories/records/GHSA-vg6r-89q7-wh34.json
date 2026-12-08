@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-vg6r-89q7-wh34",
+  "component": "erpnext",
+  "severity": "high",
+  "known_exploited": false,
+  "deployed_version": "16.55.0",
+  "affected_range": "< 15.121.0 | < 16.34.0",
+  "feature_enabled": "yes",
+  "attack_precondition": "GitHub danışmanlık özeti: Unauthorised record creation due to missing validation. Ayrıntılı koşul: https://github.com/frappe/erpnext/security/advisories/GHSA-vg6r-89q7-wh34",
+  "fixed_version": "15.121.0, 16.34.0",
+  "decision": "not_applicable",
+  "rationale": "Sabit sürüm 16.55.0 etkilenen aralıkların hiçbirinde değildir. Aralıklar: < 15.121.0 | < 16.34.0. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "deploy/parity/release.env: PARITY_ERPNEXT_VERSION=16.55.0. deploy/images/tenant.Dockerfile satır 7: FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84.",
+    "configuration": "ERPNext taban imajda kuruludur. Tenant imajı ERPNext'i kaldırmaz."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}
