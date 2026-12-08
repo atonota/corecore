@@ -4,12 +4,12 @@
 #   1. module-boundaries  dev/bin/module-boundaries
 #   2. security           dev/bin/security-audit and the security tool tests
 #   3. ai-readiness       dev/bin/ai-readiness
-#   4. dev-tests          dev/tests
+#   4. dev-tests          dev/tests and dev/api_ownership
 #   5. naming             dev/naming/tests and check_names.py against the reviewed baseline
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
-#   8. contract           press-ai check-contract, the OpenAPI tests and the customization schema tests
-#                         that need no Frappe bench
+#   8. contract           press-ai check-contract, the OpenAPI tests, the customization schema tests
+#                         that need no Frappe bench, and the command list rules of deploy/jenkins
 #   9. keycloak-theme     Keycloakify theme archive build, Java class test and Keycloak image build (AJA-4522)
 #  10. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
 #  11. e2e-tests          e2e/tests Python tests (AJA-5641)
@@ -133,6 +133,9 @@ jobs:
         run: docker context create colima-factory --docker host=unix:///var/run/docker.sock
       - name: Development tests
         run: python3.14 -B -m unittest discover -s dev/tests
+      # dev/tests runs the registry check. These tests guard the check itself (AJA-6753).
+      - name: API ownership tests
+        run: python3.14 -B -m unittest discover -s dev/api_ownership
 
   # check_names.py still reports 1585 old findings (AJA-1588). dev/naming/baseline.json lists the
   # reviewed old findings. The gate fails for a finding that is not in that list. It also fails if
@@ -231,6 +234,10 @@ jobs:
         run: python3.14 -B -m unittest discover -s dev/tests -p test_customization_contract.py -v
       - name: press-ai contract check
         run: python3.14 -I tools/press-ai/server.py check-contract
+      # The command list of the operations bot is YAML with a JSON schema, so its rule tests need the
+      # validators installed above (AJA-6802).
+      - name: Command list rules
+        run: python3.14 -B -m unittest discover -s deploy/jenkins/tests -v
 
   # Decision 0021, P2: Node, Maven and JDK 21 run only inside the "theme-build" stage of the Keycloak
   # Dockerfile. Base images are pinned by digest there. The script builds the "prod" target, which runs

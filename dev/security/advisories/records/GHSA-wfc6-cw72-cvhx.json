@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-wfc6-cw72-cvhx",
+  "component": "hrms",
+  "severity": "high",
+  "known_exploited": false,
+  "deployed_version": "16.54.1 (commit a01032350ba1b799345b862cb122fa408bf6780e)",
+  "affected_range": "< 15.58.3 | < 16.4.3",
+  "feature_enabled": "yes",
+  "attack_precondition": "GitHub danışmanlık özeti: Missing Authorization on PWA API Endpoints enables Cross-Employee Data access in HRMS. Ayrıntılı koşul: https://github.com/frappe/hrms/security/advisories/GHSA-wfc6-cw72-cvhx",
+  "fixed_version": "15.58.3, 16.4.3",
+  "decision": "not_applicable",
+  "rationale": "Sabit sürüm 16.54.1 (commit a01032350ba1b799345b862cb122fa408bf6780e) etkilenen aralıkların hiçbirinde değildir. Aralıklar: < 15.58.3 | < 16.4.3. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "deploy/images/tenant.Dockerfile satır 15-16: git clone --branch v16.54.1, commit a01032350ba1b799345b862cb122fa408bf6780e denetlenir.",
+    "configuration": "deploy/images/tenant.Dockerfile satır 21: hrms, sites/apps.txt listesine eklenir."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}
