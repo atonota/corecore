@@ -159,11 +159,12 @@ class FakeGitHub:
                 "* Extra text in https://github.com/atonota/corecore/pull/44 after\n"
             )}
         if path.startswith("/git/matching-refs/tags/"):
-            prefix, _, query = path.removeprefix("/git/matching-refs/tags/").partition("?")
-            return self.page([
+            # GitHub ignores `page` and `per_page` here and returns every matching ref at once.
+            prefix = path.removeprefix("/git/matching-refs/tags/").partition("?")[0]
+            return [
                 {"ref": f"refs/tags/{tag}", "object": {"type": "commit", "sha": sha}}
                 for tag, sha in sorted(self.tags.items()) if tag.startswith(prefix)
-            ], query)
+            ]
         if path == "/git/refs":
             tag = payload["ref"].removeprefix("refs/tags/")
             if tag in self.tags:
@@ -251,12 +252,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(self.api.writes, 1)
         self.assertEqual(self.api.tags, {f"beta/{DATE}.1": SHA})
 
-    def test_tag_sequence_reads_every_page(self):
+    def test_tag_sequence_reads_every_tag_in_one_call(self):
         # Tags whose release records were deleted still reserve their numbers.
         self.api.tags = {f"beta/{DATE}.{number}": OLD_SHA for number in range(1, 131)}
         self.run_release()
         self.assertEqual(self.api.tags[f"beta/{DATE}.131"], SHA)
         self.assertEqual(self.api.releases[0]["tag_name"], f"beta/{DATE}.131")
+        # One call lists the environment tags and one call looks for the new tag.
+        self.assertEqual([path for path in self.api.paths if path.startswith("/git/matching-refs/")],
+                         ["/git/matching-refs/tags/beta/",
+                          f"/git/matching-refs/tags/beta/{DATE}.131"])
 
     def test_tag_listing_asks_only_for_this_environment(self):
         self.api.tags = {f"beta-x/{DATE}.7": OLD_SHA, f"beta/{DATE}.1": OLD_SHA}

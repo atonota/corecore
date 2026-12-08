@@ -78,6 +78,12 @@ class SignatureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "signature"):
             env_release_record.verify(b"x" * 32, record(), TAG, SHA)
 
+    def test_reject_non_ascii_signature_as_value_error(self):
+        changed = record()
+        changed["manifest"]["signature"] = "ş" * 64
+        with self.assertRaisesRegex(ValueError, "signature"):
+            env_release_record.verify(KEY, changed, TAG, SHA)
+
     def test_reject_short_key(self):
         for call in (lambda: env_release_record.sign(b"k" * 31, record()),
                      lambda: env_release_record.verify(b"k" * 31, record(), TAG, SHA),
