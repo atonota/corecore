@@ -66,6 +66,8 @@ jobs:
           APPS = {"frappe", "erpnext", "hrms", "platform_core", "hrms_tr", "tr_localization"}
           SHA = r"[0-9a-f]{40}"
           NUMBER = r"[1-9][0-9]{0,18}"
+          PENDING = "Complete the pending release in this environment first"
+          OTHER_CONTENT = "Request number was already recorded with other content"
           MANIFEST_FIELDS = {
               "source_environment", "completed_at", "apps", "frontend_commit",
               "identity_version", "jenkins_build", "signature",
@@ -133,7 +135,7 @@ jobs:
 
           def record_release(api, release, source_commit, environment):
               tag = release["tag_name"]
-              refs = api(f"/git/matching-refs/tags/{tag}")
+              refs = list_items(api, f"/git/matching-refs/tags/{tag}")
               existing = next((ref["object"] for ref in refs if ref["ref"] == f"refs/tags/{tag}"), None)
               if existing is None:
                   api("/git/refs", {"ref": f"refs/tags/{tag}", "sha": source_commit})
@@ -173,10 +175,10 @@ jobs:
                   body = release.get("body") or ""
                   if not body.startswith(f"{marker}\n"):
                       continue
+                  if not body.startswith(header):
+                      raise ValueError(OTHER_CONTENT)
                   if release["draft"]:
-                      if not body.startswith(header) or not re.fullmatch(
-                          rf"{environment}/{day}\.[1-9][0-9]*", release["tag_name"]
-                      ):
+                      if not re.fullmatch(rf"{environment}/{day}\.[1-9][0-9]*", release["tag_name"]):
                           raise ValueError("Pending release does not match this request")
                       record_release(api, release, source_commit, environment)
                   return
@@ -184,10 +186,10 @@ jobs:
               tag_format = re.compile(rf"{environment}/([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})\.([1-9][0-9]*)")
               if any(release["draft"] and tag_format.fullmatch(release["tag_name"])
                      for release in releases):
-                  raise ValueError("Complete the pending release in this environment first")
+                  raise ValueError(PENDING)
               used = {release["tag_name"] for release in releases}
               used.update(ref["ref"].removeprefix("refs/tags/")
-                          for ref in api(f"/git/matching-refs/tags/{environment}"))
+                          for ref in list_items(api, f"/git/matching-refs/tags/{environment}/"))
               sequence = max((int(match[2]) for tag in used
                               if (match := tag_format.fullmatch(tag)) and match[1] == day), default=0)
               tag = f"{environment}/{day}.{sequence + 1}"
@@ -244,7 +246,7 @@ jobs:
               except HTTPError as error:
                   raise SystemExit(f"GitHub API returned HTTP {error.code}") from None
               except ValueError as error:
-                  if str(error) == "Complete the pending release in this environment first":
+                  if str(error) in (PENDING, OTHER_CONTENT):
                       raise SystemExit(str(error)) from None
                   raise SystemExit("Environment release failed validation") from None
               except (KeyError, URLError, TimeoutError):

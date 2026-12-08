@@ -37,8 +37,17 @@ def inline_script(text=None):
 
 
 def credential_lines(prefix):
-    """Return every workflow line that reads a credential."""
-    return [line for line in prefix.splitlines() if "secrets" in line.lower()]
+    """Return every workflow line that reads a credential.
+
+    The workflow token hides behind many spellings, for example `github.token`,
+    `github['token']` and `toJSON(github)`. So every expression counts unless it only
+    reads one dispatch input.
+    """
+    expression = re.compile(r"\$\{\{(.*?)\}\}")
+    return [line for line in prefix.splitlines()
+            if "secrets" in line.lower() or "github_token" in line.lower()
+            or any(re.fullmatch(r" inputs\.\w+ ", inner) is None
+                   for inner in expression.findall(line))]
 
 
 class WorkflowBoundaryTests(unittest.TestCase):
