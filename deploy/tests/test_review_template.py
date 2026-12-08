@@ -136,7 +136,7 @@ class ReviewRoundRuleTests(unittest.TestCase):
 
 
 STANDARDS = ROOT / "docs" / "standards"
-LINK =re.compile(r"\]\(([^)\s]+)\)")
+LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 
 class StandardsAccuracyTests(unittest.TestCase):
