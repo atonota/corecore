@@ -189,14 +189,14 @@ class EncryptedBackupTest(PreparedSite):
         """Frappe copies site_config.json, with the backup key, beside every backup it takes."""
         self.assertEqual(self.checked["others"], [])
 
-    def test_trial_removes_its_backup(self):
+    def test_trial_removes_the_files_it_made(self):
         self.assertFalse(self.report["left"])
 
     def test_report_names_the_key_but_never_holds_it(self):
         self.assertNotIn(self.key, json.dumps(self.report))
         self.assertNotIn(self.key, self.text)
 
-    def test_no_secret_is_outside_its_own_file_after_the_backup(self):
+    def test_backup_leaves_no_secret_outside_its_own_file(self):
         """G-49 uses the result of G-112: the backup key is a secret of the site like any other."""
         after = secret_files.run_trial(
             secret_files.Docker(parity.docker_command()), parity.PROJECT, parity.STATE)
@@ -222,7 +222,7 @@ class SwitchOffTest(PreparedSite):
         for part in ("private", "public"):
             self.assertEqual(self.checked["parts"][part]["plain"], [self.marks[part]], part)
 
-    def test_trial_removes_its_backup(self):
+    def test_trial_removes_the_files_it_made(self):
         self.assertFalse(self.report["left"])
 
 

@@ -40,7 +40,9 @@ def made_up_key(first="k"):
 def plain_part(part):
     """The bytes Frappe stores for a part before it encrypts them."""
     if part == "database":
-        return gzip.compress(f"CREATE TABLE `tabNote` (x int);\nINSERT INTO `tabNote` VALUES ('{MARKS[part]}');\n".encode())
+        # Frappe writes the dump as several gzip members; the text of the site is not in the first.
+        return (gzip.compress(b"-- MariaDB dump\n") + gzip.compress(b"CREATE TABLE `tabNote` (x int);\n")
+                + gzip.compress(f"-- row of tabNote: {MARKS[part]}\n".encode()))
     stream = io.BytesIO()
     with tarfile.open(fileobj=stream, mode="w") as archive:
         text = (MARKS[part] + "\n").encode()
@@ -63,7 +65,7 @@ class VerifyProbeTest(unittest.TestCase):
         self.backup = self.root / SITE
         self.backup.mkdir(parents=True)
         self.key = made_up_key()
-        self.write_config({"backup_encryption_key": self.key, "db_password": "Uydurma-Veritabani-Parolasi-01"})
+        self.write_config({"backup_encryption_key": self.key, "kimlik_deletion_hmac_key": "Uydurma-Deneme-Anahtari-0123456789"})
 
     def write_config(self, held, mode=0o600, site=SITE):
         (self.sites / site).mkdir(exist_ok=True)
@@ -77,10 +79,15 @@ class VerifyProbeTest(unittest.TestCase):
         path.write_bytes(plain_part(part))
         if key is not None:
             with tempfile.TemporaryDirectory() as home:
-                subprocess.run(
-                    ["gpg", "--no-options", "--homedir", home, "--batch", "--yes", "--pinentry-mode", "loopback",
-                     "--passphrase-fd", "0", "--output", str(path) + ".gpg", "--symmetric", str(path)],
-                    input=key.encode() + b"\n", check=True, capture_output=True)
+                # Without gpg-agent, gpg 2.4 writes the whole message and then ends with 2, so the
+                # exit code is not checked here. The tenant image has no agent, and Frappe does not
+                # read the code either.
+                finished = subprocess.run(
+                    ["gpg", "--no-options", "--no-autostart", "--no-symkey-cache", "--homedir", home, "--batch", "--yes",
+                     "--pinentry-mode", "loopback", "--passphrase-fd", "0", "--output", str(path) + ".gpg",
+                     "--symmetric", str(path)],
+                    input=key.encode() + b"\n", check=False, capture_output=True)
+            self.assertTrue(os.path.isfile(str(path) + ".gpg"), finished.stderr)
             os.replace(str(path) + ".gpg", path)
         return path
 
@@ -167,7 +174,7 @@ class VerifyProbeTest(unittest.TestCase):
         copy.chmod(0o644)
         verified = self.probe()
         self.assertEqual(verified["sites"][SITE]["others"], [
-            {"file": copy.name, "mode": "0o644", "holds": ["backup_encryption_key", "db_password"]}])
+            {"file": copy.name, "mode": "0o644", "holds": ["backup_encryption_key", "kimlik_deletion_hmac_key"]}])
         report = self.report(verified)
         self.assertEqual(self.kinds(report), ["secret beside the backup"])
         self.assertNotIn(self.key, "\n".join(backup_encryption.lines(report)))
@@ -179,7 +186,7 @@ class VerifyProbeTest(unittest.TestCase):
         cases = [
             ({"backup_encryption_key": self.key}, 0o644, ["open key file"]),
             ({"backup_encryption_key": "too-short"}, 0o600, ["malformed key", "not opened"]),
-            ({"db_password": "Uydurma-Veritabani-Parolasi-01"}, 0o600, ["no key", "not opened"]),
+            ({"kimlik_deletion_hmac_key": "Uydurma-Deneme-Anahtari-0123456789"}, 0o600, ["no key", "not opened"]),
         ]
         for held, mode, expected in cases:
             self.write_config(held, mode)
@@ -231,7 +238,7 @@ class BackupCommandTest(unittest.TestCase):
                          ["bench", "--site", "a.test", "backup", *backup_encryption.BACKUP_OPTIONS,
                           "--backup-path", "/folder"])
 
-    def test_no_copy_of_the_site_file_goes_into_a_backup(self):
+    def test_backup_holds_no_copy_of_the_site_file(self):
         """The copy holds the backup key and every other secret of the site in plain text."""
         options = backup_encryption.BACKUP_OPTIONS
         self.assertEqual(options[options.index("--backup-path-conf") + 1], "/dev/null")
@@ -253,11 +260,11 @@ class FindingsTest(unittest.TestCase):
                 "key": {"present": True, "valid": True, "dash": False, "mode": "0o600", "common": False, "shared": []},
                 "parts": {name: json.loads(json.dumps(part)) for name in backup_encryption.PARTS}}
         report = {"project": "made-up", "gpg": True, "marks": {}, "left": False, "sites": {SITE: site}}
-        for path, value in changes.items():
+        for path, setting in changes.items():
             target, names = report, path.split("__")
             for name in names[:-1]:
                 target = target[SITE] if name == "site" else target[name]
-            target[names[-1]] = value
+            target[names[-1]] = setting
         return report
 
     def kinds(self, **changes):

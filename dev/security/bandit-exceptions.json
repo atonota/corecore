@@ -5014,8 +5014,8 @@
     "rule": "B603",
     "file": "deploy/parity/parity.py",
     "code": "return subprocess.run(",
-    "statementSha256": "8bd6f33b5cffe37c8d4865125f76595a2bc120cd101ea3bb7da138eeeaf06dc9",
-    "reason": "Runs this repository's live trial script with an argument list and no shell; the trial name comes from a fixed list.",
+    "statementSha256": "a2a2125ff152df1bcf62c274f1c3a83cf72143ae14faf625ab8d7670ee66d1b9",
+    "reason": "Runs this repository's live trial scripts with an argument list and no shell; the trial name comes from a fixed list.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
   },
@@ -5090,5 +5090,59 @@
     "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
     "owner": "canli-dagitim",
     "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The test starts gpg and this repository's own scripts with argument lists and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "ab5d9ebb30082480b3e1f10ff0adf084edebfa57426bce2ac3773e1966c63d4c",
+    "reason": "Runs the reading step of the live trial with the test interpreter, fixed arguments and no shell, on a made-up bench in a temporary folder.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "ded5b293274c8ca890a58a64cf3a463351d45c5489d02eeb7a101df828f56b67",
+    "reason": "Synthetic local GnuPG test invokes the installed executable with fixed options and passes the test-only key on stdin.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "finished = subprocess.run([sys.executable, \"-I\", \"-B\", str(DEPLOY / \"live\" / script), \"--help\"],",
+    "statementSha256": "c3777f92ab1b70229f526567ac5b26847f0714a67c67b698181ffcb96c43ab94",
+    "reason": "Runs this repository's live trial script with a fixed argument and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "script = subprocess.run([sys.executable, \"-I\", \"-B\", \"-c\", code, str(DEPLOY / \"parity\")],",
+    "statementSha256": "44691295bcdd617067c7a25976a405a4daa7a28ee8737a75913a151515597c0f",
+    "reason": "Runs the test interpreter with fixed code and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "ded5b293274c8ca890a58a64cf3a463351d45c5489d02eeb7a101df828f56b67",
+    "reason": "The test finds gpg by name, as deploy/tests/test_backup_export_gpg.py does; the test is skipped when gpg is missing.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
   }
 ]
