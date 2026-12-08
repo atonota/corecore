@@ -58,7 +58,7 @@ def list_ai_action_logs(
 			frappe.throw(_("{0} must be a name.").format(field), InvalidInput)
 		filters[field] = target_filter
 	if decision not in (None, ""):
-		if decision not in DECISIONS:
+		if not isinstance(decision, str) or decision not in DECISIONS:
 			frappe.throw(_("{0} must be a name.").format("decision"), InvalidInput)
 		filters["decision"] = decision
 	# The caller's right was checked by `require_manager` (exception to G-3).
