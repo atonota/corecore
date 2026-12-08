@@ -1,5 +1,6 @@
 """Check the security headers on actual Frappe HTTP responses."""
 
+import json
 from http.cookies import SimpleCookie
 
 import frappe
@@ -13,9 +14,14 @@ LOGIN_POLICY = (
 	"default-src 'self'; script-src 'self'; frame-ancestors 'none'; "
 	"object-src 'none'; base-uri 'self'; form-action 'self'"
 )
+PERMISSIONS_POLICY = (
+	"accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), "
+	"magnetometer=(), microphone=(), payment=(), usb=(), web-share=(self)"
+)
 EXPECTED_HEADERS = {
 	"X-Content-Type-Options": "nosniff",
 	"Referrer-Policy": "strict-origin-when-cross-origin",
+	"Permissions-Policy": PERMISSIONS_POLICY,
 }
 
 
@@ -48,6 +54,22 @@ class TestShellResponseHeaders(ShellHTTPFixture):
 					self.assert_security_headers(headers, LOGIN_POLICY, "DENY")
 				else:
 					self.assert_security_headers(headers)
+
+	def test_guest_error_body_is_generic_and_signed_in_body_is_kept(self):
+		# AJA-5431: a guest sees only a generic text; the status code stays.
+		missing = "/api/method/platform_core.api.shell.no_such_method"
+		for path, expected, exc_type in (
+			(BOOTSTRAP, 403, "PermissionError"),
+			(missing, 417, "ValidationError"),
+		):
+			with self.subTest(path=path):
+				status, _unused_headers, body = self.request(path)
+				self.assertEqual(status, expected)
+				self.assertEqual(set(json.loads(body)), {"exc_type", "error"})
+				self.assertEqual(json.loads(body)["exc_type"], exc_type)
+		status, _unused_headers, body = self.request(missing, self.reader_sid)
+		self.assertEqual(status, 417)
+		self.assertIn("exc_type", json.loads(body))
 
 	def test_login_aliases_have_strict_headers(self):
 		for path in ("/login.html", "//login", "/login%20"):

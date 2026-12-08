@@ -23,6 +23,8 @@ HOOKS = PACKAGE / "hooks.py"
 API = PACKAGE / "api" / "observability.py"
 CONTRACT = ROOT / "contracts" / "platform_core-observability.openapi.yaml"
 LOAD_TRIAL = ROOT / "dev" / "load" / "load_trial.py"
+HANDOFF = ROOT / "docs" / "handoff" / "g149-measurement.md"
+BASELINE = ROOT / "docs" / "handoff" / "g149-baseline.md"
 SERVER_TIMING = re.compile(r"app;dur=\d+(\.\d)?")
 # Fields that would name or track a person. None of them may reach the RUM record.
 PERSONAL_FIELDS = ("user", "email", "ip", "user_agent", "url", "session", "name", "full_name")
@@ -30,7 +32,7 @@ PERSONAL_FIELDS = ("user", "email", "ip", "user_agent", "url", "session", "name"
 
 def fake_frappe():
     module = types.ModuleType("frappe")
-    module.local = types.SimpleNamespace()
+    module.local = types.SimpleNamespace(session=types.SimpleNamespace(user="reader@example.test"))
     module.ValidationError = type("ValidationError", (Exception,), {})
     module.throw = lambda message, exc=Exception: (_ for _ in ()).throw(exc(message))
     module._ = lambda text: text
@@ -88,6 +90,37 @@ class TestServerTiming(ObservabilityTestCase):
         values = response.headers.getlist("Server-Timing")
         self.assertEqual(values, ["app;dur=12.5"])
         self.assertRegex(values[0], SERVER_TIMING)
+
+    def test_guest_responses_do_not_carry_server_timing(self):
+        timing = self.load()
+        for user in ("Guest", "", None):
+            with self.subTest(user=user):
+                self.frappe.local.session.user = user
+                timing.start_request_timer()
+                response = FakeResponse()
+                timing.add_server_timing(response)
+                self.assertEqual(response.headers.getlist("Server-Timing"), [])
+
+    def test_sign_in_response_has_no_timing_even_if_it_creates_a_session(self):
+        timing = self.load()
+        for path in (
+            "/api/method/login",
+            "/api/v2/method/login",
+            "/api/method/platform_core.api.auth.keycloak_callback",
+        ):
+            with self.subTest(path=path):
+                timing.start_request_timer()
+                response = FakeResponse()
+                timing.add_server_timing(response, request=types.SimpleNamespace(path=path))
+                self.assertEqual(response.headers.getlist("Server-Timing"), [])
+
+    def test_form_login_response_does_not_carry_server_timing(self):
+        timing = self.load()
+        self.frappe.local.form_dict = {"cmd": "login"}
+        timing.start_request_timer()
+        response = FakeResponse()
+        timing.add_server_timing(response, request=types.SimpleNamespace(path="/"))
+        self.assertEqual(response.headers.getlist("Server-Timing"), [])
 
     def test_no_header_without_a_start_time(self):
         timing = self.load()
@@ -191,6 +224,10 @@ class TestRealUserMonitoring(ObservabilityTestCase):
             with self.subTest(changes=changes):
                 with self.assertRaises(self.frappe.ValidationError):
                     rum.clean_beacon(self.valid(**changes))
+        for invalid_type in ([], {}, 42, None, True):
+            with self.subTest(navigation_type=invalid_type):
+                with self.assertRaises(self.frappe.ValidationError):
+                    rum.clean_beacon(self.valid(navigation_type=invalid_type))
         record = rum.clean_beacon({"route": "/panel", "metrics": {"TTFB": 12}})
         self.assertEqual(record, {"route": "/panel", "metrics": {"TTFB": 12}, "sample_rate": 1.0})
 
@@ -295,6 +332,35 @@ class TestLoadTrial(unittest.TestCase):
         self.assertEqual(script_run.returncode, 0, script_run.stderr)
         self.assertIn('"p95_ms"', script_run.stdout)
         self.assertIn('"server_timing_missing": 0', script_run.stdout)
+
+
+class TestMeasurementDocs(unittest.TestCase):
+    """The handoff note and the baseline report must match the code."""
+
+    def test_handoff_names_the_responses_without_the_header(self):
+        text = HANDOFF.read_text(encoding="utf-8")
+        self.assertNotIn("Her sunucu yanıtı `Server-Timing` başlığını taşır", text)
+        self.assertIn("Misafir yanıtı", text)
+        self.assertIn("AJA-5942", text)
+
+    def test_handoff_points_to_job_and_queue_wait_times(self):
+        text = HANDOFF.read_text(encoding="utf-8")
+        self.assertNotIn("RQ kuyruk bekleme süresi bu işte yoktur", text)
+        for marker in ("monitor.json.log", "job.wait", "long_query_time"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, text)
+
+    def test_baseline_report_has_the_trial_table_and_open_steps(self):
+        text = BASELINE.read_text(encoding="utf-8")
+        for marker in (
+            "| Yol | İstek | Hata | İstemci p95 | Sunucu p95 |",
+            "`/api/method/ping`",
+            "`/login`",
+            "not_run",
+            "ölçülmüş kapasite",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, text)
 
 
 if __name__ == "__main__":

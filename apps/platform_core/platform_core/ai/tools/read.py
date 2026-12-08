@@ -13,6 +13,7 @@ from platform_core.ai import fields as field_rules
 from platform_core.ai import policy
 from platform_core.ai.errors import CONTEXT, ToolDenied
 from platform_core.ai.tools import envelope
+from platform_core.privacy import masking
 
 # The limits live in `envelope`. They are named here so that a test can lower them for this module.
 MAX_CHILD_ROWS = envelope.MAX_CHILD_ROWS
@@ -77,7 +78,7 @@ def list_documents(
 
 	query_filters = {}
 	for fieldname, condition in (filters or {}).items():
-		field_rules.check_readable(meta, fieldname)
+		field_rules.check_filterable(meta, fieldname)
 		query_filters[fieldname] = _condition(condition)
 
 	order = DEFAULT_ORDER
@@ -87,7 +88,7 @@ def list_documents(
 			raise ToolDenied(
 				"invalid_arguments", _("order_by takes a field name and asc or desc.", context=CONTEXT)
 			)
-		field_rules.check_readable(meta, match.group(1))
+		field_rules.check_filterable(meta, match.group(1))
 		field, direction = match.group(1), (match.group(2) or "asc").lower()
 		# The name breaks ties. Without it rows with equal values can repeat or drop out between pages.
 		order = f"{field} {direction}" if field == "name" else f"{field} {direction}, name {direction}"
@@ -101,7 +102,7 @@ def list_documents(
 		limit_start=start,
 		limit_page_length=limit + 1,
 	)
-	page = rows[:limit]
+	page = [field_rules.mask_row(row, meta) for row in rows[:limit]]
 	documents, cut = envelope.fit_rows(page, MAX_RESULT_BYTES)
 	if cut and not documents:
 		# The first document alone is over the byte limit. It is returned cut, so that the
@@ -158,7 +159,7 @@ def run_report(report: str, filters: dict[str, Any] | None = None, limit: int = 
 	for index, column in enumerate(data.get("columns") or []):
 		fieldname, fieldtype, label = _column(column)
 		if not _secret_column(source, fieldname, fieldtype, label):
-			keep.append((index, fieldname))
+			keep.append((index, fieldname, personal_column(source, fieldname, fieldtype)))
 			columns.append(column)
 
 	# Only `limit` rows are read and copied. One more row is read to learn whether more exist.
@@ -168,9 +169,11 @@ def run_report(report: str, filters: dict[str, Any] | None = None, limit: int = 
 			truncated = True
 			break
 		if isinstance(row, dict):
-			rows.append({name: row.get(name) for _index, name in keep if name in row})
+			rows.append(
+				{name: _cell(row.get(name), personal) for _index, name, personal in keep if name in row}
+			)
 		elif isinstance(row, list | tuple):
-			rows.append([row[index] for index, _name in keep if index < len(row)])
+			rows.append([_cell(row[index], personal) for index, _name, personal in keep if index < len(row)])
 	# The limit covers columns and rows together. Rows without their columns would be useless,
 	# so columns that do not fit leave the result empty.
 	budget = MAX_RESULT_BYTES - envelope.size(columns) - REPORT_ENVELOPE_BYTES
@@ -204,6 +207,22 @@ def _column(column: Any) -> tuple[str, str, str]:
 	parts = str(column).split(":")
 	fieldtype = parts[1].split("/")[0] if len(parts) > 1 else ""
 	return frappe.scrub(parts[0]), fieldtype, parts[0]
+
+
+def personal_column(source, fieldname: str, fieldtype: str) -> bool:
+	"""Whether a report column holds personal data by the shared dictionary (G-90).
+
+	The field with the same name in the source DocType decides. A column of another source is
+	judged by its own name and type.
+	"""
+	field = source.get_field(fieldname)
+	if field is not None and field_rules.is_personal(field):
+		return True
+	return masking.is_personal_field(frappe.scrub(fieldname), fieldtype.strip(), None)
+
+
+def _cell(cell: Any, personal: bool) -> Any:
+	return masking.mask_value(cell) if personal else cell
 
 
 def _secret_column(source, fieldname: str, fieldtype: str, label: str) -> bool:
