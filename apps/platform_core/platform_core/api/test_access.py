@@ -141,3 +141,27 @@ class TestAccessEndpoints(AccessRuleTestCase):
 
 				self.assertEqual(response.status_code, 403)
 				self.assertNotIn("message", response.json)
+
+	# --- G-64: the AI Action Log page. The holder's own tests are in `access/tests/test_ai_action_log.py`. ---
+
+	def test_list_ai_action_logs_guest_denied(self):
+		response = self.api(self.anonymous(), "GET", "list_ai_action_logs", query={"target_doctype": DOCTYPE})
+
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("message", response.json)
+
+	def test_list_ai_action_logs_foreign_data_denied(self):
+		"""An employee reads no AI log row, not even the rows about its own record."""
+		client = self.login(EMPLOYEE_1)
+
+		for query in (
+			{},
+			{"target_doctype": DOCTYPE},
+			{"target_doctype": DOCTYPE, "target_name": self.records[EMPLOYEE_1]},
+			{"target_doctype": DOCTYPE, "target_name": self.records[EMPLOYEE_2]},
+		):
+			with self.subTest(query=query):
+				response = self.api(client, "GET", "list_ai_action_logs", query=query)
+
+				self.assertEqual(response.status_code, 403)
+				self.assertNotIn("message", response.json)

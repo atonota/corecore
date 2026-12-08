@@ -51,12 +51,12 @@ def list_ai_action_logs(
 		DEFAULT_PAGE_LENGTH if page_length in (None, "") else page_length, "page_length", 1, MAX_PAGE_LENGTH
 	)
 	filters = {}
-	for field, value in (("target_doctype", target_doctype), ("target_name", target_name)):
-		if value in (None, ""):
+	for field, target_filter in (("target_doctype", target_doctype), ("target_name", target_name)):
+		if target_filter in (None, ""):
 			continue
-		if not isinstance(value, str) or len(value) > MAX_NAME:
+		if not isinstance(target_filter, str) or len(target_filter) > MAX_NAME:
 			frappe.throw(_("{0} must be a name.").format(field), InvalidInput)
-		filters[field] = value
+		filters[field] = target_filter
 	if decision not in (None, ""):
 		if decision not in DECISIONS:
 			frappe.throw(_("{0} must be a name.").format("decision"), InvalidInput)
