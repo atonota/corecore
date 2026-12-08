@@ -182,6 +182,9 @@ EXPECTED = {
     # G-139 tour progress. A signed-in panel account reads and writes only its own progress.
     "platform_core.api.tour.get_tour_progress": PANEL,
     "platform_core.api.tour.save_tour_progress": PANEL,
+    # G-70 saved list views. A signed-in panel account reads and changes only its own views.
+    "platform_core.api.list_view.get_saved_views": PANEL,
+    "platform_core.api.list_view.save_saved_view": PANEL,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.
