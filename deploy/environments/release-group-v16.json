@@ -1,0 +1,40 @@
+{
+  "press": {
+    "tag": "v0.154.1",
+    "commit": "7a4384d5eec9f0f0dce4124e9dd48b106e51222f"
+  },
+  "release_group": {
+    "frappe_version": {
+      "name": "Version 16",
+      "default": 1
+    },
+    "bench_dependency_version": {
+      "name": "Version 16",
+      "PYTHON_VERSION": "3.14",
+      "NODE_VERSION": "24.12.0",
+      "WKHTMLTOPDF_VERSION": "0.12.6",
+      "BENCH_VERSION": "5.31.0",
+      "PIP": "25.3",
+      "NVM": "0.39.x"
+    },
+    "app_branches": {
+      "frappe": "version-16",
+      "erpnext": "version-16",
+      "hrms": "version-16",
+      "payments": "version-16",
+      "webshop": "version-16",
+      "frappe/crm": "main"
+    },
+    "environment_variables": {
+      "TZ": "Europe/Istanbul",
+      "LANG": "tr_TR.UTF-8"
+    },
+    "use_app_cache": 1,
+    "use_delta_builds": 1
+  },
+  "site_policy": {
+    "skip_auto_updates": 1,
+    "initial_months": 6,
+    "manual_deploy_window": "weekly"
+  }
+}
