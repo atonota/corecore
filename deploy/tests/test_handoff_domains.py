@@ -1,8 +1,8 @@
 """Two handoff documents must not send people to the old addresses (AJA-4473).
 
 The project owner chose new domains on 30 November 2026 (AJA-4446):
-the application lives on corecore.dev, the sign-in page on login.idpass.dev
-and the API gateway on api.idpass.dev.
+the application lives on BRAND_DOMAIN, the sign-in page on login.IDENTITY_DOMAIN
+and the API gateway on api.IDENTITY_DOMAIN. brand.env holds both values.
 
 docs/handoff/ is outside the brand scan (brand-exclusions.txt), so the brand
 test does not see these two documents. This test reads them directly.
@@ -15,11 +15,17 @@ A document passes in one of two ways:
 The old domain is built from parts so this file never writes it out.
 """
 
+import importlib.util
 import re
 import unittest
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("brand", BACKEND / "deploy" / "brand.py")
+brand_module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(brand_module)
+
+BRAND = brand_module.load_brand()
 HANDOFF_DOCS = (
     "docs/handoff/canli-deneme-listesi.md",
     "docs/handoff/atonota-login-platforms.md",
@@ -64,7 +70,8 @@ class StaleLinesTests(unittest.TestCase):
         self.assertEqual(len(stale_lines(text)), 1)
 
     def test_new_addresses_pass(self):
-        text = "# Başlık\n\nGiriş `login.idpass.dev`. Geçit `api.idpass.dev`. Uygulama `corecore.dev`.\n"
+        identity, brand = BRAND["IDENTITY_DOMAIN"], BRAND["BRAND_DOMAIN"]
+        text = f"# Başlık\n\nGiriş `login.{identity}`. Geçit `api.{identity}`. Uygulama `{brand}`.\n"
         self.assertEqual(stale_lines(text), [])
 
     def test_warning_in_preamble_is_accepted(self):
