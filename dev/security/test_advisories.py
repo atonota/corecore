@@ -161,6 +161,54 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(advisories.check_folder(FOLDER / "records"), [])
 
 
+EXCEPTION = """[[IgnoredVulns]]
+id = "GHSA-aaaa-bbbb-cccc"
+reason = "Owner: devops. Test exception."
+ignoreUntil = 2027-01-01
+effectiveUntil = 2027-01-01
+"""
+
+
+class ExceptionRecordTests(unittest.TestCase):
+    """Every OSV exception needs a decision record, and that record may not say apply_now."""
+
+    def check(self, records):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            exceptions = folder / "osv-exceptions.toml"
+            exceptions.write_text(EXCEPTION)
+            (folder / "records").mkdir()
+            for name, record in records.items():
+                (folder / "records" / name).write_text(json.dumps(record))
+            return advisories.check_exceptions(folder / "records", [exceptions])
+
+    def test_exception_without_record_fails(self):
+        problems = self.check({})
+        self.assertTrue(problems)
+        self.assertIn("GHSA-aaaa-bbbb-cccc", "\n".join(problems))
+
+    def test_exception_with_apply_now_record_fails(self):
+        record = valid_record(advisory_id="GHSA-aaaa-bbbb-cccc", decision="apply_now")
+        problems = self.check({"GHSA-aaaa-bbbb-cccc.json": record})
+        self.assertTrue(problems)
+        self.assertIn("apply_now", "\n".join(problems))
+
+    def test_exception_with_schedule_record_passes(self):
+        record = valid_record(advisory_id="GHSA-aaaa-bbbb-cccc", decision="schedule")
+        self.assertEqual(self.check({"GHSA-aaaa-bbbb-cccc.json": record}), [])
+
+    def test_both_exception_files_are_read(self):
+        names = {path.name for path in advisories.EXCEPTION_FILES}
+        self.assertEqual(names, {"osv-exceptions.toml", "osv-exceptions-press.toml"})
+
+    def test_repository_exceptions_have_records(self):
+        self.assertEqual(advisories.check_exceptions(FOLDER / "records"), [])
+
+    def test_security_audit_runs_the_record_check(self):
+        script = (HERE.parent / "bin" / "security-audit").read_text()
+        self.assertIn("dev/security/advisory_records.py", script)
+
+
 class GuideTests(unittest.TestCase):
     def test_emergency_guide_exists_and_links_k26(self):
         guide = (FOLDER / "emergency-patch.md").read_text()
