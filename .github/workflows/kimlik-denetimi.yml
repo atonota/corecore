@@ -1,4 +1,4 @@
-# Shared identity audit (rules K-07 and K-08). The rule code lives in karacaismail/metaops,
+# Shared identity audit (rules K-07 and K-08). The rule code lives in atonota/metaops,
 # in birlestirme/pr_karar.py. This file does not write the rule, it only calls the audit.
 #
 # The call names one full metaops commit SHA. The same SHA is passed as `metaops-ref`, so the
@@ -25,6 +25,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: karacaismail/metaops/.github/workflows/kimlik-denetimi.yml@9a1d603453832ce1eb3d431198673b19ad494628
+    uses: atonota/metaops/.github/workflows/kimlik-denetimi.yml@9a1d603453832ce1eb3d431198673b19ad494628
     with:
       metaops-ref: 9a1d603453832ce1eb3d431198673b19ad494628
