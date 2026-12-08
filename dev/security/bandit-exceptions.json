@@ -4199,6 +4199,24 @@
     "ignoreUntil": "2027-02-27"
   },
   {
+    "rule": "B404",
+    "file": "dev/tests/test_gitignore.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_gitignore.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "a3a79c480aec7fbd7f5e4adb08e0afe1d7917e2e4eac8beee8bb19ec7ce17d71",
+    "reason": "Runs the git executable found by shutil.which with a fixed argument list and constant test paths, without a shell and without GIT_* variables (AJA-1649).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
     "rule": "B105",
     "file": "apps/platform_core/platform_core/identity/session_policy.py",
     "code": "\"enable_password_policy\": 1,",
@@ -4675,6 +4693,24 @@
     "reason": "A wrong fake secret that the signature test must refuse. It is not an iyzico key.",
     "owner": "press-tr-odeme",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "identity/keycloak/tests/test_theme_image.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no subprocess; call sites are reviewed separately.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B603",
+    "file": "identity/keycloak/tests/test_theme_image.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "4d4bebebf31dda6fdc132e06eb0fe91b0b128dbc65fdc46061ef4c4c17c135e5",
+    "reason": "The test runs the repository check script with no shell, against fake docker and unzip commands. The only argument is an image tag that a test writes as a constant.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-24"
   },
   {
     "rule": "B404",
