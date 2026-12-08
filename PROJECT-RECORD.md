@@ -782,6 +782,23 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-74 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
   - `main` dalı O-75 ile O-78 arasındaki numaraları başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
 
+- **O-81. Liste ucu bir sayfada en çok 20 satır döndürür (G-150).** Karar 25 Kasım 2026 Çarşamba günü alındı.
+  - Uç `platform_core.api.collection.list_records` adını taşır.
+  - İstek daha büyük sayfa isterse sunucu sayfayı 20 satırda keser. İstek hata almaz.
+  - Frappe kendi başına üst sınır koymaz. Team B Architect bunu AJA-168 görevinde gösterdi.
+  - 20 sayısı Frappe liste görünümünün varsayılan sayfa boyutudur. Panel de bu boyutla ister. Bu yüzden normal istek değişmez.
+  - Uç izinler için `frappe.get_list` kullanır. Uç istenen, süzülen ve sıralanan her alanın okuma iznini ayrıca denetler.
+  - Alt tablo yalnız tek üst kaydın içinde okunur. İstek `parent`, `parenttype` ve `parentfield` süzgecini vermelidir. Eksik süzgeç 417 alır.
+  - Kullanıcı üst türü, üst kaydı ve tablo alanını okuyamıyorsa istek 403 alır.
+  - Dil ve sayfalama testleri mevcut Frappe yollarını kullanır. Tarih biçimi için dil ayarı önceliklidir. Dil ayarı boşsa site ayarı geçerlidir. Sayı biçimini site ayarı belirler.
+  - Kullanıcıya gösterilen ileti `_()` içinden geçer. `dev/check_translations.py` bu kuralı denetler (G-73).
+  - Yerel sorgu planı henüz alınmadı. Adımlar [devir notundadır](docs/handoff/locale-pagination.md).
+  - Bu karar eski depoda O-64 numarasını taşıyordu. O-63 ile O-72 arasındaki numaralar başka kararlara verildi. Karar 28 Kasım 2026 Cumartesi günü taşınırken O-73 oldu (AJA-2447).
+  - O-73 numarası `main` dalında çıkış kararına verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu (AJA-3715).
+  - O-75 numarası `main` dalında tema kararına verildi. O-76 numarası açık bir PR'da kullanılıyor. Karar 1 Aralık 2026 Salı günü O-77 oldu (AJA-3715).
+  - `main` dalı O-77 ve O-78 numaralarını başka kararlara verdi. Açık PR 126 O-79 numarasını kullanıyor. Karar 2 Aralık 2026 Çarşamba günü O-80 oldu (AJA-3715).
+  - O-80 numarası `main` dalında hesap silme kararına verildi. Karar 6 Aralık 2026 Pazar günü O-81 oldu.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:

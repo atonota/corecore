@@ -157,6 +157,7 @@ website_user_allowed_methods = [
 	"platform_core.subscription.feature_decision",
 	"platform_core.api.app_modules.get_manifest",
 	"platform_core.api.collection.group_summary",
+	"platform_core.api.collection.list_records",
 	# G-70: the list export keeps record rules and never writes hidden or password fields.
 	"platform_core.api.collection.export_list",
 	"platform_core.api.meta.get_doctype",
