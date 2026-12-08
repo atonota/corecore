@@ -290,15 +290,20 @@ Enter a valid record name.,Geçerli bir kayıt adı yazın.,press_tr
 {0} {1} was not found.,{0} {1} bulunamadı.,press_tr
 The plan does not belong to this app.,Bu plan bu uygulamaya ait değil.,press_tr
 The subscription is not for a Marketplace app.,Bu abonelik bir Marketplace uygulaması için değil.,press_tr
+The plan is disabled.,Bu plan kapalı.,press_tr
+The app is not published.,Bu uygulama yayında değil.,press_tr
+The subscription is disabled.,Bu abonelik kapalı.,press_tr
+MCP call history rows cannot be edited.,MCP çağrı geçmişindeki satırlar düzenlenemez.,press_tr
+MCP call history rows cannot be deleted.,MCP çağrı geçmişindeki satırlar silinemez.,press_tr
 History of calls to the press_tr MCP server. Each tool call and each refused request adds one row. Rows are never edited.,press_tr MCP sunucusuna gelen çağrıların geçmişi. Her araç çağrısı bir satır ekler. Reddedilen her istek de bir satır ekler. Satırlar hiç düzenlenmez.,PTR MCP Call
 Tool,Araç,PTR MCP Call
 Name of the MCP tool. A refused request is written as handler.,MCP aracının adı. Reddedilen istek “handler” adıyla yazılır.,PTR MCP Call
 Status,Durum,PTR MCP Call
 Preview: nothing changed. Done: the tool ran. Failed: the tool raised an error. Refused: the request was not allowed.,“Preview” durumunda hiçbir şey değişmedi. “Done” durumunda araç çalıştı. “Failed” durumunda araç hata verdi. “Refused” durumunda isteğe izin verilmedi.,PTR MCP Call
 User,Kullanıcı,PTR MCP Call
-Account that sent the request.,İsteği gönderen hesap.,PTR MCP Call
+Account that sent the request. Empty when a customer account was refused.,İsteği gönderen hesap. Reddedilen hesap müşteri hesabıysa alan boştur.,PTR MCP Call
 Request IP,İstek IP adresi,PTR MCP Call
-Address the request came from.,İsteğin geldiği adres.,PTR MCP Call
+Address the request came from. Empty when a customer account was refused.,İsteğin geldiği adres. Reddedilen hesap müşteri hesabıysa alan boştur.,PTR MCP Call
 Arguments,Bağımsız değişkenler,PTR MCP Call
 "Tool arguments as JSON, cut at 2000 characters.",Aracın bağımsız değişkenleri JSON biçimindedir. Metin 2000 karakterde kesilir.,PTR MCP Call
 Error,Hata,PTR MCP Call

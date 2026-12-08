@@ -4,6 +4,9 @@ A tool that changes billing or a site takes `confirm`. Without `confirm=True` it
 and returns only a preview. Every call goes through `history.recorded`.
 """
 
+import contextlib
+import json
+
 import frappe
 from frappe import _
 
@@ -43,11 +46,42 @@ def _require(doctype: str, name: str) -> str:
 	return cleaned_name
 
 
+def _is_on(flag) -> bool:
+	return flag in {1, "1"}
+
+
 def _check_app_plan(app: str, plan: str) -> str:
 	cleaned_plan = _require("Marketplace App Plan", plan)
-	if frappe.get_doc("Marketplace App Plan", cleaned_plan).app != app:
+	doc = frappe.get_doc("Marketplace App Plan", cleaned_plan)
+	if doc.app != app:
 		frappe.throw(_("The plan does not belong to this app.", context="press_tr"))
+	if not _is_on(doc.enabled):
+		frappe.throw(_("The plan is disabled.", context="press_tr"))
 	return cleaned_plan
+
+
+def _json_safe(payload):
+	"""Turn dates and other non-JSON values into text. frappe_mcp serializes without `default=str`."""
+	return json.loads(json.dumps(payload, default=str))
+
+
+@contextlib.contextmanager
+def _acting_team(team: str):
+	"""Make `frappe.local.team()` return the team that owns the site.
+
+	Press checks whether the team may install a paid app with `frappe.local.team()`. The service
+	account has no team of its own, so without this the check fails or reads the wrong team.
+	"""
+	missing = object()
+	previous = getattr(frappe.local, "team", missing)
+	frappe.local.team = lambda: frappe.get_doc("Team", team)
+	try:
+		yield
+	finally:
+		if previous is missing:
+			del frappe.local.team
+		else:
+			frappe.local.team = previous
 
 
 def _preview(action: str, **details) -> dict:
@@ -96,6 +130,8 @@ def install_app(site: str, app: str, plan: str | None = None, confirm: bool = Fa
 	"""
 	cleaned_site = _require("Site", site)
 	cleaned_app = _require("Marketplace App", app)
+	if frappe.get_doc("Marketplace App", cleaned_app).status != "Published":
+		frappe.throw(_("The app is not published.", context="press_tr"))
 	cleaned_plan = None
 	if plan is not None:
 		if not isinstance(plan, str):
@@ -104,27 +140,34 @@ def install_app(site: str, app: str, plan: str | None = None, confirm: bool = Fa
 			cleaned_plan = _check_app_plan(cleaned_app, plan)
 	if confirm is not True:
 		return _preview("install_app", site=cleaned_site, app=cleaned_app, plan=cleaned_plan)
-	frappe.get_doc("Site", cleaned_site).install_app(cleaned_app, cleaned_plan)
+	site_doc = frappe.get_doc("Site", cleaned_site)
+	with _acting_team(site_doc.team):
+		# Press returns the Agent Job name, or None when the app is already on the site.
+		job = site_doc.install_app(cleaned_app, cleaned_plan)
 	return {
 		"action": "install_app",
 		"site": cleaned_site,
 		"app": cleaned_app,
 		"plan": cleaned_plan,
-		"status": "triggered",
+		"status": "triggered" if job else "already_installed",
+		"job": job or None,
 	}
 
 
 @mcp.tool()
 @recorded
 def change_app_plan(subscription: str, new_plan: str, confirm: bool = False) -> dict:
-	"""Move a Marketplace app subscription to another plan of the same app.
+	"""Move an enabled Marketplace app subscription to another plan of the same app.
 
+	A disabled subscription is refused: this tool never turns a subscription on.
 	Without confirm=true this returns a preview and changes nothing.
 	"""
 	cleaned_subscription = _require("Subscription", subscription)
 	doc = frappe.get_doc("Subscription", cleaned_subscription)
 	if doc.document_type != "Marketplace App":
 		frappe.throw(_("The subscription is not for a Marketplace app.", context="press_tr"))
+	if not _is_on(doc.enabled):
+		frappe.throw(_("The subscription is disabled.", context="press_tr"))
 	cleaned_plan = _check_app_plan(doc.document_name, new_plan)
 	if confirm is not True:
 		return _preview(
@@ -133,7 +176,6 @@ def change_app_plan(subscription: str, new_plan: str, confirm: bool = False) -> 
 			current_plan=doc.plan,
 			new_plan=cleaned_plan,
 		)
-	doc.enabled = 1
 	doc.plan = cleaned_plan
 	doc.save()
 	return {
@@ -165,7 +207,7 @@ def change_site_plan(site: str, plan: str, confirm: bool = False) -> dict:
 def get_invoices(team: str, limit: int = DEFAULT_LIMIT) -> list:
 	"""List the latest invoices of a team. Read only."""
 	cleaned_team = _clean_name(team)
-	return frappe.get_all(
+	rows = frappe.get_all(
 		"Invoice",
 		filters={"team": cleaned_team},
 		fields=[
@@ -182,6 +224,7 @@ def get_invoices(team: str, limit: int = DEFAULT_LIMIT) -> list:
 		order_by="creation desc, name desc",
 		limit_page_length=_limit(limit),
 	)
+	return _json_safe(rows)
 
 
 @mcp.tool()
@@ -217,4 +260,4 @@ def get_agent_job_status(job: str) -> dict:
 			_("{0} {1} was not found.", context="press_tr").format("Agent Job", cleaned_job),
 			frappe.DoesNotExistError,
 		)
-	return row
+	return _json_safe(row)

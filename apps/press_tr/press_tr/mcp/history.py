@@ -32,14 +32,27 @@ def _text(payload) -> str:
 	return json.dumps(_redact(payload), default=str, sort_keys=True)[:MAX_TEXT]
 
 
+def _caller() -> tuple[str, str]:
+	"""Return the account and address to write. A customer account leaves neither.
+
+	A signed-in customer can reach the route and is refused. The history is a staff and
+	service-account log, so it must not keep a customer's e-mail address or IP address.
+	"""
+	user = frappe.session.user
+	if frappe.get_cached_value("User", user, "user_type") != "System User":
+		return "", ""
+	return user, getattr(frappe.local, "request_ip", None) or ""
+
+
 def _write(tool: str, status: str, arguments: dict, error: str = "", commit: bool = False) -> None:
+	user, request_ip = _caller()
 	doc = frappe.get_doc(
 		{
 			"doctype": DOCTYPE,
 			"tool": tool,
 			"status": status,
-			"user": frappe.session.user,
-			"request_ip": getattr(frappe.local, "request_ip", None) or "",
+			"user": user,
+			"request_ip": request_ip,
 			"arguments": _text(arguments),
 			"error": error[:MAX_TEXT],
 		}

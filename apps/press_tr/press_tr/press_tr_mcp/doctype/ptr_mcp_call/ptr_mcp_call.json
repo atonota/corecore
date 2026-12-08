@@ -40,7 +40,7 @@
       "fieldname": "user",
       "label": "User",
       "fieldtype": "Link",
-      "description": "Account that sent the request.",
+      "description": "Account that sent the request. Empty when a customer account was refused.",
       "options": "User",
       "read_only": 1
     },
@@ -48,7 +48,7 @@
       "fieldname": "request_ip",
       "label": "Request IP",
       "fieldtype": "Data",
-      "description": "Address the request came from.",
+      "description": "Address the request came from. Empty when a customer account was refused.",
       "read_only": 1
     },
     {

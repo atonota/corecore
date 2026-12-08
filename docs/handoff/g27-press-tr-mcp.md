@@ -29,6 +29,20 @@ Sunucu isteği yalnız üç koşul birlikte sağlanırsa kabul eder:
 
 Sunucu reddedilen isteği de geçmişe yazar. Geçmiş, “PTR MCP Call” listesidir.
 
+Geçmiş için üç kural vardır:
+
+- Geçmişteki satır düzenlenemez ve silinemez.
+- Sunucu müşteri hesabının adını ve IP adresini geçmişe yazmaz. Reddedilen müşteri isteğinin satırında bu iki alan boştur.
+- Sunucu servis hesabının ve diğer “System User” hesaplarının adını ve IP adresini geçmişe yazar.
+
+## Araç yanıtları
+
+- `install_app` aracı kurulumu başlatırsa yanıtta `"status": "triggered"` ve `job` alanı bulunur. `job` alanı agent işinin adıdır. Bu adı `get_agent_job_status` aracına verin.
+- Uygulama sitede zaten kuruluysa `install_app` aracı `"status": "already_installed"` döndürür. Bu durumda `job` alanı boştur.
+- `install_app` aracı yalnız “Published” durumundaki uygulamayı kurar.
+- `install_app` ve `change_app_plan` araçları kapalı planı kabul etmez.
+- `change_app_plan` aracı kapalı aboneliği açmaz. Abonelik kapalıysa araç hata verir.
+
 ## Ön koşul
 
 - press_tr uygulamasının bu sürümü sitede kuruludur.
