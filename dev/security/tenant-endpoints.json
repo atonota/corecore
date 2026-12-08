@@ -446,6 +446,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/group-summary.ts"
     },
     {
+      "route": "/api/method/platform_core.api.collection.list_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods; no frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.customization.list_field_properties",
       "methods": [
         "GET"
