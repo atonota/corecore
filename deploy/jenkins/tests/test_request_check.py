@@ -529,21 +529,23 @@ class CommandLine(Case):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("request_invalid", done.stderr)
 
+    def run_digest(self, request, release_list):
+        return subprocess.run(
+            [sys.executable, "-I", str(JENKINS / "request_check.py"), "digest"],
+            env={"PATH": os.environ.get("PATH", ""), "REQUEST": request,
+                 "OPS_REQUEST_KEY_FILE": str(self.key_file),
+                 "OPS_RELEASE_LIST": str(release_list)},
+            capture_output=True, text=True, timeout=60, check=False,
+        )
+
     def test_the_digest_step_compares_the_release_list(self):
         release_list = self.folder / "release-list.json"
         release_list.write_bytes(b"release list")
         request = request_check.encode_request(prod_payload(), SIGNING_KEY)
-        command_line = [sys.executable, "-I", str(JENKINS / "request_check.py"), "digest"]
-        environment = {
-            "PATH": os.environ.get("PATH", ""), "REQUEST": request,
-            "OPS_REQUEST_KEY_FILE": str(self.key_file), "OPS_RELEASE_LIST": str(release_list),
-        }
-        done = subprocess.run(command_line, env=environment, capture_output=True, text=True,
-                              timeout=60, check=False)
+        done = self.run_digest(request, release_list)
         self.assertEqual(done.returncode, 0, done.stderr)
         release_list.write_bytes(b"another release list")
-        done = subprocess.run(command_line, env=environment, capture_output=True, text=True,
-                              timeout=60, check=False)
+        done = self.run_digest(request, release_list)
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("preview_changed", done.stderr)
 
