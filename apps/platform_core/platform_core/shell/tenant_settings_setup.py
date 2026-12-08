@@ -33,10 +33,12 @@ DEFAULT_SETTINGS = {
 	"number_format": "#.###,##",
 	"session_expiry": DEFAULT_SESSION_EXPIRY,
 }
+# G-63: an empty value means the product default. The seeded record carries no logo and no color,
+# so the shell bootstrap keeps returning null until the tenant saves a brand.
 DEFAULT_BRANDING = {
 	"logo": "",
-	"primary_color": "#1F6F5C",
-	"accent_color": "#B35C1E",
+	"primary_color": "",
+	"accent_color": "",
 }
 
 
