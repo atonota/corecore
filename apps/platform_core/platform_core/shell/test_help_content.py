@@ -216,10 +216,6 @@ class CoverageReportTest(unittest.TestCase):
 		self.assertIsNone(report["topic_ratio"])
 
 
-if __name__ == "__main__":
-	unittest.main()
-
-
 class EditBoundaryTest(unittest.TestCase):
 	"""G-138 ownership: the tenant administrator edits tenant content only (AJA-6425)."""
 
@@ -260,3 +256,7 @@ class PublishRuleTest(unittest.TestCase):
 			for stored in (None, "Draft", "In Review", "Published", "Archived"):
 				with self.subTest(status=status, stored=stored):
 					self.assertEqual(publish_errors(status, stored), [])
+
+
+if __name__ == "__main__":
+	unittest.main()
