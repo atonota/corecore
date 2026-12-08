@@ -24,6 +24,26 @@ Her ortamın anahtarı ayrıdır. Bir anahtar yalnız kendi ortamını açar.
 rc ve prod anahtarlarını `atonota-delivery` klasörüne koymayın.
 Bu klasördeki işler `main` dalına her push ile kendiliğinden başlar.
 
+## İşlem klasörünün kaydı
+
+Bu bölüm `corecore-ops` klasörü içindir. Klasörü ve `seed` işini orkestratör elle kurar.
+`seed` işinin dosyası `deploy/jenkins/ops/seed.Jenkinsfile` dosyasıdır.
+
+`seed` işi tek bir kimlik kaydı okur:
+
+- Kaydın adı `corecore-ops-request-key` adıdır.
+- Kaydın türü "Secret file" türüdür.
+- Kaydı `corecore-ops` klasörüne girin.
+- Dosyanın içeriği istek imza anahtarıdır. Anahtar en az 32 bayt rastgele değerdir.
+- Dosyaya anahtarın base64 yazımını tek satır olarak yazın.
+- Bot aynı anahtarla isteği imzalar. Jenkins aynı anahtarla imzayı denetler.
+
+`seed` işi iki şey daha bekler:
+
+- İş `corecore-ops` etiketli Jenkins ajanında koşar. Ajanda Python 3, `uv`, `git` ve `curl` bulunur.
+- Ajanda `/var/lib/corecore-ops/state` klasörü bulunur. Klasöre yalnız Jenkins kullanıcısı yazar.
+- Bu klasör kullanılan istek numaralarını tutar. Klasörü silmeyin.
+
 ## Yazışma kanalı
 
 Bu işle ilgili yazışmalar proje Telegram grubunda yapılır.
