@@ -633,6 +633,8 @@ paths:
           description: The JSON-RPC result of the MCP request.
         "401":
           description: Press MCP is off, the caller is not the service account, or the network is not allowed.
+        "403":
+          description: Guest access is denied.
 components:
   securitySchemes:
     mcpServiceToken:

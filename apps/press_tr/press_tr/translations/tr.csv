@@ -282,9 +282,11 @@ Whether any managed settings changed.,Yönetilen ayarlardan birinin değişip de
 The caller does not have permission to apply panel settings.,Bu kişinin panel ayarlarını uygulama izni yok.,press_tr.openapi
 Press MCP is not enabled.,Press MCP açık değil.,press_tr
 Only the MCP service account may use this server.,Bu sunucuyu yalnız MCP servis hesabı kullanabilir.,press_tr
+The MCP service account is disabled.,MCP servis hesabı devre dışı.,press_tr
 The MCP service account must be a System User.,MCP servis hesabının türü “System User” olmalıdır.,press_tr
 The MCP service account needs the System Manager role.,MCP servis hesabının “System Manager” rolü olmalıdır.,press_tr
 This network may not use the MCP server.,Bu ağ MCP sunucusunu kullanamaz.,press_tr
+Enter a valid record name.,Geçerli bir kayıt adı yazın.,press_tr
 {0} {1} was not found.,{0} {1} bulunamadı.,press_tr
 The plan does not belong to this app.,Bu plan bu uygulamaya ait değil.,press_tr
 The subscription is not for a Marketplace app.,Bu abonelik bir Marketplace uygulaması için değil.,press_tr
@@ -306,6 +308,7 @@ Commercial MCP server of press_tr.,press_tr'nin ticari MCP sunucusu.,press_tr.op
 A JSON-RPC 2.0 MCP request.,Bir JSON-RPC 2.0 MCP isteği.,press_tr.openapi
 The JSON-RPC result of the MCP request.,MCP isteğinin JSON-RPC sonucu.,press_tr.openapi
 "Press MCP is off, the caller is not the service account, or the network is not allowed.","Press MCP kapalı, çağıran servis hesabı değil ya da ağa izin yok.",press_tr.openapi
+Guest access is denied.,Misafirler bu işlemi yapamaz.,press_tr.openapi
 "The API key and secret of the separate MCP service account, sent as a Frappe token.",Ayrı MCP servis hesabının API anahtarı ve gizli değeri. İkisi Frappe token biçiminde gönderilir.,press_tr.openapi
 Enter a price with at most two decimal places.,En çok iki ondalık basamağı olan bir fiyat yazın.,press_tr
 Create a new plan to change its price.,Fiyatı değiştirmek için yeni bir plan açın.,press_tr

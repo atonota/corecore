@@ -1726,6 +1726,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.mcp.serve_request",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/mcp/__init__.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.panel_settings.apply_panel_settings",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/panel_settings.py",

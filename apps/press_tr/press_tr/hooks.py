@@ -241,6 +241,7 @@ after_migrate = [
 # G-52: personal data download (Frappe) reads these records.
 # press_identity/anonymization.py cleans them with its own steps.
 # PTR Keycloak Session is left out: it holds live session ids, and anonymization deletes it.
+# PTR MCP Call is left out: it is the service-account MCP audit log, not customer data.
 user_data_fields = [
 	{"doctype": "PTR Identity Link", "filter_by": "user"},
 	{"doctype": "PTR Recovery Review", "filter_by": "identity_link.user", "redact_fields": ["review_note"]},
@@ -321,6 +322,7 @@ ai_write_closed_doctypes = [
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
+	"PTR MCP Call",
 ]
 
 fixtures = [

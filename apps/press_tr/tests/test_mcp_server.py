@@ -91,9 +91,9 @@ def fake_modules():
 		"press_tr_mcp_allowed_networks": ["10.20.0.0/24"],
 	}
 	frappe.users = {
-		SERVICE_USER: {"user_type": "System User", "roles": ["System Manager"]},
-		"Administrator": {"user_type": "System User", "roles": ["System Manager"]},
-		"member@example.test": {"user_type": "Website User", "roles": []},
+		SERVICE_USER: {"enabled": 1, "user_type": "System User", "roles": ["System Manager"]},
+		"Administrator": {"enabled": 1, "user_type": "System User", "roles": ["System Manager"]},
+		"member@example.test": {"enabled": 1, "user_type": "Website User", "roles": []},
 	}
 	frappe.settings = {"enable_mcp": 1}
 	frappe.get_cached_value = lambda doctype, name, field: frappe.users.get(name, {}).get(field)
@@ -106,14 +106,23 @@ def fake_modules():
 	def get_doc(doctype, name=None):
 		if isinstance(doctype, dict):
 			record = dict(doctype)
-			return SimpleNamespace(insert=lambda ignore_permissions=False: frappe.logs.append(record))
+			doc = SimpleNamespace(flags=SimpleNamespace(ignore_permissions=False))
+
+			def insert(ignore_permissions=False):
+				doc.flags.ignore_permissions = ignore_permissions
+				frappe.logs.append(record)
+
+			doc.insert = insert
+			frappe.last_inserted_doc = doc
+			return doc
 		return frappe.docs[(doctype, name)]
 
 	frappe.get_doc = get_doc
 	frappe.get_all = Mock(side_effect=lambda doctype, **kwargs: frappe.records.get(doctype, []))
 	frappe.db = SimpleNamespace(
 		commit=Mock(),
-		exists=lambda doctype, name: (doctype, name) in frappe.docs,
+		rollback=Mock(),
+		exists=lambda doctype, name: isinstance(name, str) and (doctype, name) in frappe.docs,
 		get_value=Mock(return_value=None),
 	)
 
@@ -137,7 +146,8 @@ class McpServerTest(unittest.TestCase):
 		import press_tr.mcp as server
 
 		self.server = server
-		self.site = SimpleNamespace(install_app=Mock(), set_plan=Mock(), team="team-a", plan="old")
+		self.site = SimpleNamespace(install_app=Mock(), change_plan=Mock(), team="team-a", plan="old")
+		self.team = SimpleNamespace(name="team-a", get_upcoming_invoice=Mock(return_value=None))
 		self.subscription = SimpleNamespace(
 			name="sub-1",
 			team="team-a",
@@ -147,6 +157,7 @@ class McpServerTest(unittest.TestCase):
 			save=Mock(),
 		)
 		self.frappe.docs[("Site", "demo.example.test")] = self.site
+		self.frappe.docs[("Team", "team-a")] = self.team
 		self.frappe.docs[("Subscription", "sub-1")] = self.subscription
 		self.frappe.docs[("Marketplace App", "crm_tr")] = SimpleNamespace(name="crm_tr")
 		self.frappe.docs[("Marketplace App Plan", "crm-pro")] = SimpleNamespace(name="crm-pro", app="crm_tr")
@@ -187,15 +198,28 @@ class McpServerTest(unittest.TestCase):
 				with self.assertRaises(Refused):
 					self.server.serve_request()
 
+	def test_built_in_accounts_cannot_be_configured_as_the_service_account(self):
+		for built_in in ("Administrator", "Guest"):
+			with self.subTest(user=built_in):
+				self.frappe.conf["press_tr_mcp_service_user"] = built_in
+				self.frappe.session.user = built_in
+				with self.assertRaises(Refused):
+					self.server.serve_request()
+
 	def test_handler_refuses_when_no_service_account_is_configured(self):
 		del self.frappe.conf["press_tr_mcp_service_user"]
 		with self.assertRaises(Refused):
 			self.server.serve_request()
 
-	def test_service_account_must_be_a_system_manager_system_user(self):
-		for change in ({"user_type": "Website User"}, {"roles": ["Press Member"]}):
+	def test_service_account_must_be_an_enabled_system_manager_system_user(self):
+		for change in (
+			{"enabled": 0},
+			{"user_type": "Website User"},
+			{"roles": ["Press Member"]},
+		):
 			with self.subTest(change=change):
 				self.frappe.users[SERVICE_USER] = {
+					"enabled": 1,
 					"user_type": "System User",
 					"roles": ["System Manager"],
 					**change,
@@ -217,10 +241,12 @@ class McpServerTest(unittest.TestCase):
 				with self.assertRaises(Refused):
 					self.server.serve_request()
 
-	def test_an_empty_allowlist_refuses_every_request(self):
-		self.frappe.conf["press_tr_mcp_allowed_networks"] = []
-		with self.assertRaises(Refused):
-			self.server.serve_request()
+	def test_an_empty_or_malformed_allowlist_refuses_every_request(self):
+		for configured in ([], "", 123, True, {"10.20.0.0/24": 1}, [123, None]):
+			with self.subTest(configured=configured):
+				self.frappe.conf["press_tr_mcp_allowed_networks"] = configured
+				with self.assertRaises(Refused):
+					self.server.serve_request()
 
 	def test_an_allowlist_given_as_text_is_read_as_a_list(self):
 		self.frappe.conf["press_tr_mcp_allowed_networks"] = "192.0.2.0/28, 10.20.0.5"
@@ -253,7 +279,7 @@ class McpServerTest(unittest.TestCase):
 				self.assertTrue(preview["requires_confirm"])
 				self.assertEqual(preview["action"], name)
 		self.site.install_app.assert_not_called()
-		self.site.set_plan.assert_not_called()
+		self.site.change_plan.assert_not_called()
 		self.subscription.save.assert_not_called()
 		self.assertEqual(self.subscription.plan, "crm-free")
 
@@ -264,10 +290,10 @@ class McpServerTest(unittest.TestCase):
 		tools["install_app"](site="demo.example.test", app="crm_tr", plan="crm-pro", confirm=True)
 		self.site.install_app.assert_called_once_with("crm_tr", "crm-pro")
 		tools["change_site_plan"](site="demo.example.test", plan="business", confirm=True)
-		self.site.set_plan.assert_called_once_with("business")
+		self.site.change_plan.assert_called_once_with("business")
 		tools["change_app_plan"](subscription="sub-1", new_plan="crm-pro", confirm=True)
 		self.assertEqual(self.subscription.plan, "crm-pro")
-		self.subscription.save.assert_called_once_with(ignore_permissions=True)
+		self.subscription.save.assert_called_once_with()
 
 	def test_app_plan_must_belong_to_the_app(self):
 		tools = self.tools()
@@ -278,6 +304,50 @@ class McpServerTest(unittest.TestCase):
 			tools["change_app_plan"](subscription="sub-1", new_plan="crm-pro", confirm=True)
 		self.site.install_app.assert_not_called()
 		self.subscription.save.assert_not_called()
+
+	def test_tools_reject_filter_expressions_and_invalid_names(self):
+		tools = self.tools()
+		bad_inputs = (
+			("get_app_plans", {"app": ["like", "%"]}),
+			("get_app_plans", {"app": ""}),
+			("get_invoices", {"team": ["!=", ""]}),
+			("get_invoices", {"team": "   "}),
+			("get_upcoming_invoice", {"team": {"name": "team-a"}}),
+			("get_agent_job_status", {"job": {"status": "Success"}}),
+			("install_app", {"site": ["in", ["demo.example.test"]], "app": "crm_tr"}),
+			("install_app", {"site": "demo.example.test", "app": "crm_tr", "plan": ["!=", ""]}),
+			("change_site_plan", {"site": "demo.example.test", "plan": "x" * 141}),
+		)
+		for tool_name, kwargs in bad_inputs:
+			with self.subTest(tool=tool_name, kwargs=kwargs), self.assertRaises(Invalid):
+				tools[tool_name](**kwargs)
+
+	def test_read_tools_bound_limits_and_format_upcoming_invoice(self):
+		tools = self.tools()
+		tools["list_marketplace_apps"](limit=0)
+		self.assertEqual(self.frappe.get_all.call_args.kwargs["limit_page_length"], 1)
+		tools["list_marketplace_apps"](limit=True)
+		self.assertEqual(self.frappe.get_all.call_args.kwargs["limit_page_length"], 20)
+		tools["get_app_plans"](app="crm_tr")
+		self.assertEqual(self.frappe.get_all.call_args.kwargs["limit_page_length"], 20)
+		self.assertIsNone(tools["get_upcoming_invoice"](team="team-a"))
+		self.team.get_upcoming_invoice.return_value = SimpleNamespace(
+			name="INV-001",
+			currency="TRY",
+			total=1200,
+			period_start="2026-12-01",
+			period_end=None,
+		)
+		self.assertEqual(
+			tools["get_upcoming_invoice"](team="team-a"),
+			{
+				"name": "INV-001",
+				"currency": "TRY",
+				"total": 1200,
+				"period_start": "2026-12-01",
+				"period_end": None,
+			},
+		)
 
 	# History
 
@@ -292,8 +362,10 @@ class McpServerTest(unittest.TestCase):
 			("change_app_plan", {"subscription": "sub-1", "new_plan": "crm-pro", "confirm": True}),
 			("change_site_plan", {"site": "demo.example.test", "plan": "business"}),
 			("get_invoices", {"team": "team-a"}),
+			("get_upcoming_invoice", {"team": "team-a"}),
 			("get_agent_job_status", {"job": "job-1"}),
 		]
+		self.assertEqual({name for name, _arguments in calls}, ALL_TOOLS)
 		for name, arguments in calls:
 			tools[name](**arguments)
 		self.assertEqual([log["tool"] for log in self.frappe.logs], [name for name, _arguments in calls])
@@ -307,17 +379,28 @@ class McpServerTest(unittest.TestCase):
 		self.assertEqual(statuses["install_app"], "Preview")
 		self.assertEqual(statuses["change_app_plan"], "Done")
 		self.assertEqual(statuses["list_marketplace_apps"], "Done")
+		self.assertFalse(self.frappe.last_inserted_doc.flags.ignore_permissions)
 
-	def test_a_failed_tool_call_is_committed_to_the_history_before_the_error(self):
+	def test_a_failed_tool_call_rolls_back_and_redacts_secrets_before_committing_history(self):
 		tools = self.tools()
 		self.site.install_app.side_effect = Invalid("install failed")
 		with self.assertRaises(Invalid):
 			tools["install_app"](site="demo.example.test", app="crm_tr", plan="crm-pro", confirm=True)
+		self.frappe.db.rollback.assert_called_once()
 		self.assertEqual(self.frappe.logs[-1]["status"], "Failed")
 		self.assertIn("Invalid", self.frappe.logs[-1]["error"])
 		self.frappe.db.commit.assert_called()
+		with self.assertRaises(TypeError):
+			tools["list_marketplace_apps"](api_secret="top-secret-fixture", authorization="token a:b")
+		recorded_args = json.loads(self.frappe.logs[-1]["arguments"])
+		self.assertNotIn("top-secret-fixture", self.frappe.logs[-1]["arguments"])
+		self.assertNotIn("token a:b", self.frappe.logs[-1]["arguments"])
+		self.assertEqual(recorded_args["api_secret"], "[REDACTED]")
+		self.assertEqual(recorded_args["authorization"], "[REDACTED]")
 
-	def test_history_doctype_is_described_and_closed_to_edits(self):
+	def test_history_doctype_is_described_and_closed_to_edits_and_ai_writes(self):
+		from press_tr import hooks
+
 		path = APP / "press_tr/press_tr_mcp/doctype/ptr_mcp_call/ptr_mcp_call.json"
 		doc = json.loads(path.read_text())
 		self.assertEqual(doc["name"], "PTR MCP Call")
@@ -328,6 +411,7 @@ class McpServerTest(unittest.TestCase):
 					permission.get("write") or permission.get("delete") or permission.get("create")
 				)
 		self.assertIn("Press TR MCP", (APP / "press_tr/modules.txt").read_text().splitlines())
+		self.assertIn("PTR MCP Call", hooks.ai_write_closed_doctypes)
 
 	def test_contract_names_the_registered_route(self):
 		path = APP.parents[1] / "contracts/press_tr.openapi.yaml"
