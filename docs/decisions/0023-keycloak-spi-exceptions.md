@@ -15,19 +15,21 @@ G-152 kuralı iki şey ister:
 1. Özel SPI yazılmaz. Tek istisna identity-sync olay köprüsüdür.
 2. Realm ayarları Git'ten gelir. Elle yapılan değişiklik fark raporunda görünür.
 
-Depo bu kurala uymuyor. İmajda olay köprüsünden başka altı eklenti var. Ayrıca üretim Keycloak'ı `--import-realm` ile açılır (`deploy/compose/stack.yaml`). Bu ayar var olan realm'i atlar. Bu yüzden Git'teki değişiklik üretime ulaşmaz. Elle yapılan değişiklik de hiçbir yerde görünmez.
+Depo bu kurala uymuyor. İmajda olay köprüsünden başka yedi eklenti var. Ayrıca üretim Keycloak'ı `--import-realm` ile açılır (`deploy/compose/stack.yaml`). Bu ayar var olan realm'i atlar. Bu yüzden Git'teki değişiklik üretime ulaşmaz. Elle yapılan değişiklik de hiçbir yerde görünmez.
 
 ## Öneri özeti
 
 | Eklenti | Öneri | Kısa gerekçe |
 | --- | --- | --- |
 | identity-sync olay köprüsü | Kalsın. G-152'nin tek istisnasıdır. | Kural bu köprüye açıkça izin verir. |
+| IP adresi ayıklayan olay deposu | Geçici istisna olsun. | G-76, olay kaydına IP adresi yazılmasını yasaklar. |
 | Hesap ekranı kapsam kancası | Kaldırılsın. | Realm verisini Java ile değiştirir. Bu iş realm dosyasının işidir. |
 | Güvenlik başlığı sağlayıcısı | Kaldırılsın. | Aynı sonuç realm ayarıyla alınabilir. Güvenlik incelemesi gerekir. |
 | MCP kaynak ve dönüş denetimi | Geçici istisna olsun. | Belirteç güvenliğini sağlar. Ayarla yapılan bir yol bulunamadı. |
 | Sihirli bağlantı | Geçici istisna olsun. | Şifresiz giriş ürün özelliğidir. Hazır yayın yoktur. |
 | Hesap silme bağlantısı | Geçici istisna olsun. | G-152 temayı Keycloakify ile ister. O tema henüz yok. |
 | Apple ile giriş | Geçici istisna olsun. | Keycloak'ta yerleşik Apple sağlayıcısı yoktur. Kodu biz yazmadık. |
+| Giriş teması arşivi | Kalsın. Java eklentisi değildir. | G-152 bu temayı ister. Arşivde Java sınıfı yoktur. |
 
 Her eklentinin ayrıntısı aşağıdaki listededir. `dev/tests/test_keycloak_spi_decision.py` bu listeyi denetler. Test imajdaki her jar dosyasını arar. Depodaki her `META-INF/services` kaydını da arar. Listede olmayan yeni bir eklenti testi düşürür.
 
@@ -51,6 +53,17 @@ Her eklentinin ayrıntısı aşağıdaki listededir. `dev/tests/test_keycloak_sp
         "reason": "G-152 allows exactly this bridge. It signs user and admin events for the identity-sync service.",
         "contract_test": "identity/keycloak/event-listener JUnit tests and identity/keycloak/tests/test_event_listener.py",
         "exit": "If the bridge breaks on a Keycloak minor upgrade, replace it with a manually started sync command."
+      },
+      {
+        "id": "private-event-store",
+        "spi": "org.keycloak.events.EventStoreProviderFactory",
+        "provides": ["net.atonota.keycloak.events.PrivateEventStoreFactory"],
+        "source": "repository",
+        "jar": "keycloak-webhook-listener-identity-sync.jar",
+        "recommendation": "temporary_exception",
+        "reason": "G-76 requires address-free event records and the built-in store writes source addresses.",
+        "contract_test": "identity/keycloak/event-listener JUnit tests and identity/keycloak/tests/test_event_listener.py",
+        "exit": "Remove the override when the built-in store can omit IP addresses from both event types."
       },
       {
         "id": "account-console-scope-hook",
@@ -121,6 +134,17 @@ Her eklentinin ayrıntısı aşağıdaki listededir. `dev/tests/test_keycloak_sp
         "reason": "Keycloak has no built-in Apple provider. We use a pinned release jar and write no code for it.",
         "contract_test": "identity/keycloak/tests/test_extensions.py provider registration check",
         "exit": "Remove when Keycloak ships a built-in Apple provider."
+      },
+      {
+        "id": "login-theme-archive",
+        "spi": "none: theme files only, no Java class",
+        "provides": [],
+        "source": "repository",
+        "jar": "keycloak-theme-atonota.jar",
+        "recommendation": "keep_exception",
+        "reason": "This archive is the theme G-152 asks for, not a Java extension. The image check fails if it holds any class file.",
+        "contract_test": "identity/keycloak/bin/check-theme-image.sh, identity/keycloak/tests/test_theme_image.py and the Java class test in identity/keycloak/keycloakify",
+        "exit": "None needed. The archive stays while the login screens come from this theme."
       }
     ]
   }
@@ -172,6 +196,14 @@ Bu sağlayıcı geçici istisna olsun. Keycloakify teması gelince bağlantı te
 Keycloak'ta yerleşik Apple sağlayıcısı yok. Hazır bir yayın kullanılır. Sürüm ve SHA-256 özeti Dockerfile'da sabittir. Bu eklentinin kodunu biz yazmadık. Ama imajda bir SPI olduğu için listededir.
 
 Bu eklenti de geçici istisna olsun.
+
+### Giriş teması arşivi
+
+Bu arşiv idp pass giriş ekranlarının temasıdır. Arşiv Keycloakify ile derlenir. Arşivde yalnız tema dosyaları vardır. Java sınıfı yoktur. Bu yüzden arşiv bir SPI değildir.
+
+Arşiv imajın sağlayıcı klasörüne girer. Bu yüzden listede yer alır. G-152 bu temayı ister. Bu yüzden arşiv kalsın.
+
+İmaj denetimi arşivde Java sınıfı arar. Sınıf bulursa denetim hata verir (AJA-4522).
 
 ## Realm fark raporu
 

@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://docs.propr.dev/schemas/repository-workflow.schema.json
-# Biçim kaynağı: ProPR 0.9.3 belgesi, features/repository-workflow.md, "Auto-merge policy".
-# ProPR auto-merge etiketli PR'da GitHub'ın otomatik birleştirmesini kurar.
-# Aşağıdaki yolları değiştiren PR'ı insan birleştirir.
+# Format source: ProPR 0.9.3 documentation, features/repository-workflow.md, "Auto-merge policy".
+# ProPR does not set up auto-merge. The Committer merges with the decision script.
+# The protected paths stay listed. SecOps reviews a pull request that changes them first.
 auto_merge:
-  enabled: true
+  enabled: false
   protected_paths:
     - ".github/**"
     - ".propr/**"

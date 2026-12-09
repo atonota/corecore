@@ -24,6 +24,7 @@ def capture(tool: registry.AiTool, prepared: Any) -> dict | None:
 
 	Only fields the user may read are kept. A revert preview shows the old value as its new
 	value, so an unreadable field would leak through it. Such an update gets no revert values.
+	A personal field is masked for the client (G-90), so its update gets none either.
 	A child table is replaced as a whole and its rows carry their own names, so an update of a
 	table gets none either.
 	"""
@@ -31,7 +32,12 @@ def capture(tool: registry.AiTool, prepared: Any) -> dict | None:
 		return None
 	doc, data = prepared
 	readable = fields.readable(doc.meta)
-	if any(key not in readable or doc.meta.get_field(key).fieldtype in table_fields for key in data):
+	if any(
+		key not in readable
+		or doc.meta.get_field(key).fieldtype in table_fields
+		or fields.is_personal(doc.meta.get_field(key))
+		for key in data
+	):
 		return None
 	return {key: doc.get(key) for key in data}
 
@@ -56,6 +62,13 @@ def _refusal(source) -> str | None:
 	if source.status != "consumed" or source.result != "succeeded":
 		return "not_applied"
 	if source.tool not in REVERTABLE_TOOLS or not source.revert_json or not source.applied_version:
+		return "not_revertable"
+	meta = frappe.get_meta(source.target_doctype)
+	if any(
+		(field := meta.get_field(key)) is not None and fields.is_personal(field)
+		for key in json.loads(source.revert_json)
+	):
+		# Revert data stored before G-90 can hold a personal value. The preview would show it.
 		return "not_revertable"
 	if store.row_stamp(source.target_doctype, source.target_name) != source.applied_version:
 		return "record_changed"
