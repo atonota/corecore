@@ -31,10 +31,10 @@ class CheckPullRequestBodyTest(unittest.TestCase):
     def test_rejects_missing_or_malformed_line(self):
         for body in ("", "Özet", "Örnek: Gereksinim: G-178", "Gereksinim: G-178 ek"):
             with self.subTest(body=body):
-                result = self.run_check(body)
-                self.assertEqual(result.returncode, 1)
-                self.assertIn("Gereksinim: G-178", result.stderr)
-                self.assertIn("Gereksinim: yok, bağımlılık güncellemesi", result.stderr)
+                check_run = self.run_check(body)
+                self.assertEqual(check_run.returncode, 1)
+                self.assertIn("Gereksinim: G-178", check_run.stderr)
+                self.assertIn("Gereksinim: yok, bağımlılık güncellemesi", check_run.stderr)
 
     def test_rejects_exception_without_reason(self):
         for body in ("Gereksinim: yok", "Gereksinim: yok,   ", "Gereksinim: yok,\nÖzet"):
