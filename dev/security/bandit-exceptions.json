@@ -2065,7 +2065,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/hooks.py",
     "code": "\"frappe.core.doctype.user.user.reset_password\": \"platform_core.identity.login_policy.reset_password\",",
-    "statementSha256": "3b643a2d6e2ef91f0640a3a4b86289344db01f8d1adecab77a6edefa266a7b90",
+    "statementSha256": "2c86c3634252a0b111e65bfbdfee090147a64c7fc2b0e746714c489d1d5614f2",
     "owner": "platform-core-kimlik",
     "reason": "This hook maps dotted method names and stores no credential.",
     "ignoreUntil": "2027-02-22"
@@ -2074,7 +2074,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/hooks.py",
     "code": "\"frappe.core.doctype.user.user.update_password\": \"platform_core.identity.login_policy.update_password\",",
-    "statementSha256": "3b643a2d6e2ef91f0640a3a4b86289344db01f8d1adecab77a6edefa266a7b90",
+    "statementSha256": "2c86c3634252a0b111e65bfbdfee090147a64c7fc2b0e746714c489d1d5614f2",
     "owner": "platform-core-kimlik",
     "reason": "This hook maps dotted method names and stores no credential.",
     "ignoreUntil": "2027-02-22"
@@ -2083,7 +2083,7 @@
     "rule": "B105",
     "file": "apps/platform_core/platform_core/hooks.py",
     "code": "\"frappe.www.login.login_via_token\": \"platform_core.identity.login_policy.login_via_token\",",
-    "statementSha256": "3b643a2d6e2ef91f0640a3a4b86289344db01f8d1adecab77a6edefa266a7b90",
+    "statementSha256": "2c86c3634252a0b111e65bfbdfee090147a64c7fc2b0e746714c489d1d5614f2",
     "owner": "platform-core-kimlik",
     "reason": "This hook maps dotted method names and stores no credential.",
     "ignoreUntil": "2027-02-22"
@@ -4217,6 +4217,24 @@
     "ignoreUntil": "2027-02-27"
   },
   {
+    "rule": "B404",
+    "file": "dev/tests/test_gitignore.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_gitignore.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "a3a79c480aec7fbd7f5e4adb08e0afe1d7917e2e4eac8beee8bb19ec7ce17d71",
+    "reason": "Runs the git executable found by shutil.which with a fixed argument list and constant test paths, without a shell and without GIT_* variables (AJA-1649).",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
     "rule": "B105",
     "file": "apps/platform_core/platform_core/identity/session_policy.py",
     "code": "\"enable_password_policy\": 1,",
@@ -4696,6 +4714,24 @@
   },
   {
     "rule": "B404",
+    "file": "identity/keycloak/tests/test_theme_image.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no subprocess; call sites are reviewed separately.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B603",
+    "file": "identity/keycloak/tests/test_theme_image.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "4d4bebebf31dda6fdc132e06eb0fe91b0b128dbc65fdc46061ef4c4c17c135e5",
+    "reason": "The test runs the repository check script with no shell, against fake docker and unzip commands. The only argument is an image tag that a test writes as a constant.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B404",
     "file": "dev/tests/test_shared_design_tokens.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
@@ -4954,5 +4990,123 @@
     "reason": "Test finds docker and git by name, as the other deploy tests do.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B108",
+    "file": "deploy/live/secret_files.py",
+    "code": "SEARCHED_FOLDERS = [\"/home/frappe\", \"/tmp\", \"/var/tmp\", \"/var/log\", \"/run\"]",
+    "statementSha256": "f2d84aa0d15748b8f9622afedec85346edca5b537d81b2ee1b942219de33047f",
+    "reason": "The trial only reads the temporary folders of a tenant container to search them for secrets; it creates no file there.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27",
+    "occurrences": 2
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/live/secret_files.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The live trial runs docker with argument lists and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The test starts this repository's own scripts with argument lists and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/live/secret_files.py",
+    "code": "finished = subprocess.run([*self.command, *arguments], capture_output=True, text=True,",
+    "statementSha256": "9721c5a6fcf30a7527fa97bf7564811ca68caa3307ebd943a5c9f51165d46ab3",
+    "reason": "Runs docker with an argument list and no shell; the arguments come from the operator's command line and from docker itself, never from a request.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/parity/parity.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "8bd6f33b5cffe37c8d4865125f76595a2bc120cd101ea3bb7da138eeeaf06dc9",
+    "reason": "Runs this repository's live trial script with an argument list and no shell; the trial name comes from a fixed list.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "2abd90a8f3ab1e213eb02175fc8cde9e6347521c9ec6843f6d695d76a6273c89",
+    "reason": "Runs this repository's live trial script with fixed arguments and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "return subprocess.run([sys.executable, \"-I\", \"-B\", \"-c\", code, str(DEPLOY / \"parity\")],",
+    "statementSha256": "8d69ebf48a9538ea86f4d80786e8538587d9dcea13e37f0d736f49dc3ad8f322",
+    "reason": "Runs the test interpreter with fixed code and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "be3aeaa1d91ea55b4f9d44578dace55c66f3a30139ab89450716a71cce5f197f",
+    "reason": "Runs the file search of the live trial with the test interpreter, fixed arguments and no shell, on a made-up bench in a temporary folder.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B108",
+    "file": "deploy/parity/tests/test_secret_files.py",
+    "code": "f\"/tmp/env/planted-{mark}.log\",",
+    "statementSha256": "37b83424a7c52def86af74f5863f23bcbdb8b35a8083c34f5bf9f11f85f7323c",
+    "reason": "The test plants a made-up file in the temporary folder of the disposable tenant container to prove that the trial reads it; the host never opens this path.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the pinned edge image it checks.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "ready = subprocess.run([*docker, \"image\", \"inspect\", image], capture_output=True, timeout=60).returncode == 0",
+    "statementSha256": "67e5ca6874bee40bed60458b616cd7a420db736ba14ca1980215ff24d5864c09",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "ready = ready or subprocess.run([*docker, \"pull\", image], capture_output=True, timeout=300).returncode == 0",
+    "statementSha256": "ed852377c1bffd377dab41f9ba6436342f5607d2505a2e8571e821e8c45d70b6",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_edge_headers.py",
+    "code": "run = subprocess.run(",
+    "statementSha256": "665d1a3a66f0b5ea4a4d9c7525d7e9c35bd888a57f063e6e60f1bf0da5ad18c0",
+    "reason": "Test runs the pinned edge image with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
   }
 ]

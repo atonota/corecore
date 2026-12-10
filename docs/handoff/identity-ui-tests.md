@@ -32,6 +32,26 @@ Backend testi gerçek adres kurucularını çağırır.
 Önbellek, oturum, ayarlar ve belirteç doğrulaması testte taklit edilir.
 Bu test gerçek HTTP yetkilendirmesini veya belirteç doğrulamasını kanıtlamaz.
 
+## ProPR bulgularının düzeltmesi (AJA-2918)
+
+ProPR, PR #62 incelemesinde altı küçük bulgu yazdı.
+Altı bulgu 3 Aralık 2026 Perşembe günü düzeldi.
+
+1. Telefon deseni artık `state`, `nonce` ve `code_challenge` değerlerine bakmaz. Sunucu bu değerleri rastgele üretir. Kişisel değer ve `@` denetimi adresin tamamında sürer. Yeni bir test bu sınırı ayrıca sınar.
+2. Tarayıcı testi gönderimden sonraki adresleri `expectPrivateAddresses` ile denetler. Gezinme sayısı denetimi de yalnız bu adresleri sayar.
+3. Çıkış testi oturumu gerçek kodla kurar. Test, giriş dönüşünün çağırdığı yazma işlevlerini kullanır. Çıkıştan sonra Keycloak oturum dizini, Keycloak durum kaydı ve etkinlik kaydı boş kalmalıdır.
+4. `IDENTITY_BRAND_NAME` boşsa marka denetimi açıkça başarısız olur.
+5. Kaçış kanıtı yalnız yanıttaki kullanıcı adı alanına bakar. Kişisel değer yanıtta yalnız bu alanda geçer.
+6. Projelerin durumu aşağıdaki "Kalan doğrulama" tablosunda adıyla yazar.
+
+Çıkış testinin sınırı şudur:
+Önbellek bellekte taklit edilir. Gerçek Redis ve gerçek Frappe oturum tablosu denenmedi.
+
+3. maddenin testi önce kırmızı koştu. `main` dalında çıkış testi hata veriyordu. G-163 işi çıkışa `keycloak_session.forget` çağrısını eklemişti. Testin sahte önbelleği bu çağrıyı karşılamıyordu.
+Yeni test sızıntıyı yakalar. Bu, şöyle denendi: `keycloak_session.forget` satırı geçici olarak silindi. Test bu durumda başarısız oldu. Satır sonra geri geldi.
+
+Öteki maddeler yalnız test kodunu değiştirir. Uygulama kodu değişmedi.
+
 ## Backend testini çalıştırma
 
 Test site ve veri tabanı istemez. Test, hazır Frappe imajında ağsız bir kapta koşar.
@@ -55,7 +75,9 @@ Komutu ortak test kilidiyle çalıştırın:
 
 Tema testi Keycloak ve Mailpit kaplarını ister.
 Adımlar tema belgesinin "Testler" bölümündedir: `identity/keycloak/themes/identity/README.md`.
-Testi yalnız şu iki projede koşun: `chromium-320` ve `webkit-desktop`.
+Ayar dosyası bu testi altı projede koşar.
+Projeler `chromium-320`, `chromium-desktop`, `chromium-1366`, `webkit-320`, `webkit-desktop` ve `webkit-1366` adını taşır.
+Yerelde testi yalnız şu iki projede koşun: `chromium-320` ve `webkit-desktop`.
 Firefox testi koşulmaz.
 Koşudan sonra `theme-dev.sh down` ile ortamı kapatın.
 
@@ -70,22 +92,29 @@ Testler 29 Kasım 2026 Pazar günü koştu. Kayıt AJA-2913 işindedir.
 
 | Kontrol | Durum | Ortam |
 | --- | --- | --- |
-| `test_url_privacy` | `pass`, 4 test | `fs-tenant-dev:42867` imajı, ağsız kap. Test depodaki `oidc_verify` paketini kullandı. |
+| `test_url_privacy` | `pass`, 5 test | `fs-tenant-dev:51300` imajı, ağsız kap. Test depodaki `oidc_verify` paketini kullandı. |
 | `identity-safety.spec.ts`, `chromium-320` | `pass`, 10 test | macOS arm64, Playwright 1.64.0, 320x568 görünüm, klavye ve fare girişi. |
 | `identity-safety.spec.ts`, `webkit-desktop` | `pass`, 10 test | macOS arm64, Playwright 1.64.0, 1280x800 görünüm, klavye ve fare girişi. |
 
+Testler 3 Aralık 2026 Perşembe günü yeniden koştu. Kayıt AJA-2918 işindedir.
+`test_url_privacy` artık 5 test sayar. Beşinci test telefon deseninin sınırını sınar.
+
 Tema testi Keycloak `26.8.2` imajıyla koştu. Ortam `colima` profilinde açıldı.
-Koşudan önce `theme-dev.sh sync` komutu dalın tema dosyalarını kaba kopyaladı.
+İmaj bu dalın `test/Dockerfile` dosyasından ayrı bir etiketle derlendi.
 Yerel geçiş CI geçişi değildir.
 
 ## Kalan doğrulama
 
 | Kontrol | Durum | Neden |
 | --- | --- | --- |
-| `identity-safety.spec.ts`, öteki görünümler | `not_run` | Kural yerelde yalnız iki projeye izin verir. |
+| `identity-safety.spec.ts`, `chromium-desktop` | `not_run` | Kural yerelde yalnız iki projeye izin verir. CI bu testi koşmaz. |
+| `identity-safety.spec.ts`, `webkit-320` | `not_run` | Kural yerelde yalnız iki projeye izin verir. CI bu testi koşmaz. |
+| `identity-safety.spec.ts`, `chromium-1366` | `not_run` | Kural yerelde yalnız iki projeye izin verir. CI bu testi koşmaz. |
+| `identity-safety.spec.ts`, `webkit-1366` | `not_run` | Kural yerelde yalnız iki projeye izin verir. CI bu testi koşmaz. |
 | Keycloak sürüm yükseltmesi | `not_run` | İkinci sürüm tanımlı değildir. |
 | Gerçek Safari ve gerçek telefon | `not_run` | WebKit denemesi gerçek cihaz denemesi değildir. |
 | Firefox | `not_applicable` | Kullanıcı bu testleri yasakladı. |
+| Tema testlerinin tür denetimi (`tsc`) | `not_run` | Bu bilgisayarda `tsc` kurulu değildir. Playwright koşusu dosyayı derledi. |
 
 ## CI
 

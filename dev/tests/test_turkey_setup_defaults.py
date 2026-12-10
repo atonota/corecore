@@ -20,6 +20,18 @@ SYSTEM_SETTINGS = {
     "currency_precision": "2",
     "rounding_method": "Commercial Rounding",
 }
+# G-48: upload security values from src/data/requirements.json.
+UPLOAD_SECURITY = {
+    "max_file_size": 25,
+    "strip_exif_metadata_from_uploaded_images": 1,
+    "allow_guests_to_upload_files": 0,
+    "only_allow_system_managers_to_upload_public_files": 1,
+}
+ALLOWED_EXTENSIONS = (
+    "pdf", "jpg", "jpeg", "png", "webp", "gif", "heic", "csv", "txt",
+    "xlsx", "xls", "ods", "docx", "doc", "odt", "pptx", "xml", "zip",
+)  # fmt: skip
+WHITELIST = {"allowed_file_extensions": "\n".join(ext.upper() for ext in ALLOWED_EXTENSIONS)}
 BRAND = "Atonota"
 # Decision 44 (AJA-3656): the site language stays as the site was created; the hook never writes it.
 SITE_LANGUAGE = "en-GB"
@@ -64,16 +76,19 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
     def set_single_value(self, doctype, values):
         self.documents[doctype].update(values)
 
-    def run_hook(self, event, *args):
-        with patch.object(sys, "path", [str(APP), *sys.path]), patch.dict(
-            sys.modules,
-            {
-                "frappe": self.frappe,
-                "frappe.core.doctype.system_settings.system_settings": SimpleNamespace(
-                    clear_system_settings_cache=self.clear_settings_cache,
-                ),
-                "frappe.translate": SimpleNamespace(set_default_language=self.set_language),
-            },
+    def run_hook(self, event, *args, extensions=None):
+        with (
+            patch.object(sys, "path", [str(APP), *sys.path]),
+            patch.dict(
+                sys.modules,
+                {
+                    "frappe": self.frappe,
+                    "frappe.core.doctype.system_settings.system_settings": SimpleNamespace(
+                        clear_system_settings_cache=self.clear_settings_cache,
+                    ),
+                    "frappe.translate": SimpleNamespace(set_default_language=self.set_language),
+                },
+            ),
         ):
             hooks = importlib.import_module("platform_core.hooks")
             methods = [
@@ -83,7 +98,11 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
             ]
             self.assertEqual(len(methods), 1, event)
             module, name = methods[0].rsplit(".", 1)
-            getattr(importlib.import_module(module), name)(*args)
+            loaded = importlib.import_module(module)
+            if extensions is not None:
+                # Some tests replace the decided list (G-48, AJA-701) with their own.
+                loaded.ALLOWED_FILE_EXTENSIONS = extensions
+            getattr(loaded, name)(*args)
 
     def assert_defaults(self):
         self.assertEqual(self.system, self.expected_system())
@@ -98,7 +117,7 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
             doc.save.assert_not_called()
 
     def expected_system(self):
-        return SYSTEM_SETTINGS | {"app_name": BRAND, "language": SITE_LANGUAGE}
+        return SYSTEM_SETTINGS | UPLOAD_SECURITY | WHITELIST | {"app_name": BRAND, "language": SITE_LANGUAGE}
 
     def assert_erpnext_settings_untouched(self):
         # Accounts, Selling and Buying keep the ERPNext defaults.
@@ -127,7 +146,7 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
             write.assert_not_called()
 
     def test_migrate_repairs_stale_global_currency(self):
-        self.system.update(SYSTEM_SETTINGS | {"app_name": BRAND})
+        self.system.update(SYSTEM_SETTINGS | UPLOAD_SECURITY | WHITELIST | {"app_name": BRAND})
         self.global_defaults.update(country="Türkiye", default_currency="TRY")
         self.currency["enabled"] = 1
         self.defaults.update(SYSTEM_SETTINGS | {"currency": "USD"})
@@ -142,7 +161,7 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
         self.run_hook("after_migrate")
         self.assertEqual(self.system, self.expected_system())
         self.frappe.db.set_single_value.assert_called_once_with(
-            "System Settings", SYSTEM_SETTINGS | {"app_name": BRAND}
+            "System Settings", SYSTEM_SETTINGS | UPLOAD_SECURITY | WHITELIST | {"app_name": BRAND}
         )
         self.frappe.db.get_value.assert_not_called()
 
@@ -162,6 +181,77 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
                 self.frappe.conf = conf
                 self.run_hook("after_migrate")
                 self.assertNotIn("app_name", self.system)
+
+    # G-48: upload security settings. One test per setting.
+
+    def test_max_file_size_is_25_mb(self):
+        self.system["max_file_size"] = 100
+        self.run_hook("after_migrate")
+        self.assertEqual(self.system["max_file_size"], 25)
+
+    def test_exif_metadata_is_stripped(self):
+        self.system["strip_exif_metadata_from_uploaded_images"] = 0
+        self.run_hook("after_migrate")
+        self.assertEqual(self.system["strip_exif_metadata_from_uploaded_images"], 1)
+
+    def test_guests_cannot_upload(self):
+        self.system["allow_guests_to_upload_files"] = 1
+        self.run_hook("setup_wizard_complete", {"country": "Türkiye"})
+        self.assertEqual(self.system["allow_guests_to_upload_files"], 0)
+
+    def test_only_system_managers_upload_public_files(self):
+        self.system["only_allow_system_managers_to_upload_public_files"] = 0
+        self.run_hook("after_migrate")
+        self.assertEqual(self.system["only_allow_system_managers_to_upload_public_files"], 1)
+
+    def test_allowed_extensions_are_written_as_upper_case_lines(self):
+        self.system["allowed_file_extensions"] = ""
+        self.run_hook("after_migrate", extensions=(" pdf", "Jpg ", "png"))
+        # Frappe compares the upper-case extension with each line of this field.
+        self.assertEqual(self.system["allowed_file_extensions"], "PDF\nJPG\nPNG")
+
+    def test_allowed_extensions_second_run_is_a_no_op(self):
+        self.run_hook("after_migrate", extensions=("pdf",))
+        self.frappe.db.set_single_value.reset_mock()
+        self.run_hook("after_migrate", extensions=("pdf",))
+        self.frappe.db.set_single_value.assert_not_called()
+
+    def test_empty_whitelist_leaves_field_alone(self):
+        # An empty list never clears a site value.
+        self.system["allowed_file_extensions"] = "CSV"
+        self.run_hook("after_migrate", extensions=())
+        self.assertEqual(self.system["allowed_file_extensions"], "CSV")
+
+    def test_shipped_whitelist_matches_the_decision(self):
+        # Orchestrator decision on 25 November 2026 (AJA-701). The decision may change later.
+        with (
+            patch.object(sys, "path", [str(APP), *sys.path]),
+            patch.dict(
+                sys.modules,
+                {
+                    "frappe": self.frappe,
+                    "frappe.core.doctype.system_settings.system_settings": SimpleNamespace(
+                        clear_system_settings_cache=self.clear_settings_cache,
+                    ),
+                    "frappe.translate": SimpleNamespace(set_default_language=self.set_language),
+                },
+            ),
+        ):
+            module = importlib.import_module("platform_core.config.turkey_setup")
+            self.assertEqual(module.ALLOWED_FILE_EXTENSIONS, ALLOWED_EXTENSIONS)
+
+    def test_migrate_writes_the_decided_whitelist(self):
+        self.run_hook("after_migrate")
+        lines = self.system["allowed_file_extensions"].splitlines()
+        self.assertEqual(lines, [ext.upper() for ext in ALLOWED_EXTENSIONS])
+        self.assertIn("XML", lines)  # e-invoice and e-archive files
+
+    def test_script_capable_extensions_are_not_allowed(self):
+        self.run_hook("after_migrate")
+        lines = self.system["allowed_file_extensions"].splitlines()
+        for ext in ("SVG", "HTML", "HTM", "JS", "EXE", "SH", "BAT", "PHP"):
+            with self.subTest(ext=ext):
+                self.assertNotIn(ext, lines)
 
     def test_new_site_keeps_en_gb_after_the_wizard(self):
         self.run_hook("setup_wizard_complete", {"country": "Türkiye", "language": "English (United Kingdom)"})
