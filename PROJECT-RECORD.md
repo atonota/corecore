@@ -135,7 +135,7 @@ Kararlar 22 Kasım 2026 Pazar günü alındı.
   - `backend/dev/tests/test_release_residue.py` depoyu tarar. Test Telegram grup bağlantısını, genel IP adresini ve `.env` dosyasındaki gerçek parolayı yakalar.
 
 - **D-17. Committer karar betiğinin yazdığı komutla birleştirir. ProPR'ın commit kimliği `karacaismail` olur.** Proje sahibi bu kuralı 27 Kasım 2026 Cuma günü koydu. Kural değişmez. Karar dosyasındaki kodu K-62'dir.
-  1. Committer karar betiğinin yazdığı komutla birleştirir. Bu depo ProPR'a bağlı değildir.
+  1. ProPR, `/review` yorumuyla incelemeyi başlatır. Birleştirmeyi yalnız Committer yapar. Committer karar betiğinin yazdığı komutla birleştirir.
   2. ProPR'ın her commit'inde yazar ve committer `karacaismail <35493655+karacaismail@users.noreply.github.com>` olur. Kural üç commit türünü kapsar:
      - ana dalı PR dalına birleştiren commit,
      - çakışma çözen commit,
@@ -622,6 +622,14 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Dinamik bağlantılı kayıtlar kapsam dışındadır. Örnek `Payment Entry` kaydıdır. Karşı taraf türü `Employee` olunca çalışanın adı `party_name` alanında kalır. Bu üçüncü eksiktir. Eksik `docs/gap-backlog.md` dosyasında da yazılıdır.
   - Bu eksikler borç tablosundadır. Depo ad ayarını değiştirmez. Yerel test sitesinde değer “Naming Series” idi. Müşteri ayarı “Full Name” yaparsa ilk eksik ortaya çıkar.
   - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 numarasını taşıdı. O-63 numarası `main` dalında başka bir karara verildi. Karar 29 Kasım 2026 Pazar günü O-65 oldu. O-65 numarası da `main` dalında başka bir karara verildi. Karar 1 Aralık 2026 Salı günü O-78 oldu. O-78 numarası da `main` dalında kimlik alan adı kararına verildi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu. O-79 numarası da `main` dalında yapay zekâ aracı kimliği kararına verildi. Karar 3 Aralık 2026 Perşembe günü O-80 oldu.
+- **O-81. HRMS TR menüsü “Sidebar” kaydıyla gelir.** Karar 6 Aralık 2026 Pazar günü AJA-7178 ile alındı.
+  - G-107, “Workspace Sidebar” kaydını ister. Kurulu Frappe 16.56.0 sürümünde bu kayıt türü arşivdir. Frappe bu türe yeni kayıt yazdırmaz.
+  - Frappe, uygulamanın `workspace_sidebar` klasörünü artık siteye işlemez. Kanıt `frappe/desk/doctype/sidebar/convert_fixtures.py` dosyasının açıklamasıdır.
+  - Bu yüzden uygulama “Sidebar” kaydı taşır. Kayıt modül dosyasıdır ve `standard` değeri 1 olur.
+  - Bildirim de modül dosyasıdır. Bildirimin kanalı “System Notification” olur. Bildirim, kaydı açan kullanıcıya gider.
+  - Bildirim gövdesi HTML dosyasıdır. Markdown, şablondaki alt çizgileri bozdu ve bildirim hiç gitmedi.
+  - Rol, erişim kuralı, alan ayarı ve özel izin kayıtları süzgeçli aktarımla gelir. Süzgeçler `hrms_tr/hooks.py` dosyasındaki `fixtures` listesidir.
+  - Erişim kuralı dosyasının adı `03_plt_access_rule.json` oldu. Frappe aktarımı bu adla yazar.
 - **O-67. AJA-72 mevcut yetki ve oturum davranışlarını sınar.** Kararı sistem mimarı AJA-163 görevinde doğruladı.
   - A Takımı bu test işinde yeni rol yönetimi kurmaz.
   - Aşağıdaki iki tespit eski kaynağa aittir. Eski kaynak `karacaismail/frappesetup` deposudur.

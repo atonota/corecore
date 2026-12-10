@@ -7,6 +7,7 @@ from frappe import _
 
 from platform_core.ai import policy
 from platform_core.ai.errors import CONTEXT, ToolDenied
+from platform_core.privacy import masking
 
 if TYPE_CHECKING:
 	from frappe.model.meta import Meta
@@ -73,11 +74,52 @@ def check_readable(meta: "Meta", fieldname: str) -> None:
 		)
 
 
+def is_personal(field) -> bool:
+	"""Whether the field holds personal data by the shared masking dictionary (G-90)."""
+	return masking.is_personal_field(field.fieldname, field.fieldtype, field.options)
+
+
+def check_filterable(meta: "Meta", fieldname: str) -> None:
+	"""Refuse a filter or sort on a field that cannot be read or that is masked.
+
+	A filter on a masked field would still tell the client its raw value, one guess at a time.
+	"""
+	check_readable(meta, fieldname)
+	field = meta.get_field(fieldname)
+	if field is not None and is_personal(field):
+		raise ToolDenied(
+			"field_not_permitted",
+			_("Field {0} holds personal data. It cannot filter or sort.", context=CONTEXT).format(fieldname),
+		)
+
+
+def check_not_masked(field, submitted: Any) -> None:
+	"""Refuse to write the mask marker into a personal field. The client read only the marker."""
+	if is_personal(field) and submitted == masking.REDACTED:
+		raise ToolDenied(
+			"invalid_arguments",
+			_(
+				"Field {0} shows a masked value. Send the real value or leave the field out.", context=CONTEXT
+			).format(field.fieldname),
+		)
+
+
+def mask_row(row: dict[str, Any], meta: "Meta") -> dict[str, Any]:
+	"""Mask the personal fields of a list row. Other values stay as they are."""
+	return {
+		key: masking.mask_value(cell)
+		if (field := meta.get_field(key)) is not None and is_personal(field)
+		else cell
+		for key, cell in row.items()
+	}
+
+
 def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> dict[str, Any]:
 	"""Keep only the readable fields in a record dict. Child tables are cleaned too.
 
 	Frappe empties the value of a field with a high permission level but leaves the key.
 	Here the key is removed too. Secret fields and internal keys are removed too.
+	A personal field keeps its key and loses its value to the mask marker (G-90).
 	"""
 	allowed = readable(meta, parenttype)
 	result = {}
@@ -96,5 +138,5 @@ def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> 
 				continue
 			child_meta = frappe.get_meta(field.options)
 			value = [clean(row, child_meta, meta.name) if isinstance(row, dict) else row for row in value]
-		result[key] = value
+		result[key] = masking.mask_value(value) if field is not None and is_personal(field) else value
 	return result

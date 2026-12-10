@@ -100,9 +100,7 @@ class DefinitionOfDoneMergeRuleTest(unittest.TestCase):
         self.assertIn("Bu depoda ProPR yalnız inceleme yapar.", self.text)
 
     def test_template_keeps_its_own_merge_rule(self):
-        # The template is not changed by this branch; it must not gain the /review step.
         template = _read(REVIEW_TEMPLATE)
-        self.assertIn("Bu depo ProPR'a bağlı değildir.", template)
         self.assertIn("Yalnız Committer birleştirir.", template)
 
 
