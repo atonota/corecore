@@ -77,6 +77,22 @@ Tarama ağsız çalışır. Yalnız yerel dosyaları okur. Aracı ve veritabanı
 
 Yükseltmeler `0005` yamasıyla Press'in `pyproject.toml` dosyasına da yazıldı. Böylece `uv pip check` yine yalnız izinli iki satırı bildirir.
 
+#### `filelock` 4.2.10 istisnası
+
+5 Aralık 2026 Cumartesi günü açık veritabanı yenilendi. Tarama `filelock` 4.2.10 paketinde 30 açık buldu. Paket değişmedi.
+
+`filelock` temel imajdan gelir. Paketi Frappe ister. Frappe 16 yalnız 4.2 sürümlerine izin verir. Şart `filelock~=4.2.4` şeklindedir. Açıkları kapatan sürüm 4.3.0 sürümüdür. Bu sürüm Frappe'nin şartına uymaz. Bu yüzden paket yükseltilmedi.
+
+30 açık istisna kaydına yazıldı. Karar 6 Aralık 2026 Pazar günü alındı. Gerekçe şudur:
+
+- 6 açık yalnız Windows'ta çalışır. İmaj Linux'tur.
+- 23 açık, imajdaki kodun kullanmadığı kilit türlerindedir. İmajdaki kod yalnız `FileLock` türünü kullanır.
+- 1 açık `FileLock` türündedir. Kimliği GHSA-386w-3w6q-9c53 olur. Saldırı için ikinci bir yerel hesap gerekir. Kapsayıcıda tek hesap vardır.
+
+İstisnalar `backend/dev/security/osv-exceptions-press.toml` dosyasındadır. Her açığın karar kaydı `backend/dev/security/advisories/records/` klasöründedir. İstisnaların bitiş tarihi 5 Ocak 2027 Salı günüdür. O gün kapı yeniden düşer.
+
+Frappe `filelock` 4.3 sürümüne izin verince DevOps sorumlusu temel imajı yükseltir. Sonra 30 istisnayı ve kilitteki eski sürümü kaldırır. `test_scans.py` içindeki test, kilitteki sürüm değişince eski istisnaları yakalar.
+
 ### Bağımlılık denetimi
 
 Derleme `uv pip check` komutunu çalıştırır. Komut yalnız iki satır bildirebilir. Satırlar `press-pip-check.allowed` dosyasındadır. Başka her satır derlemeyi durdurur. Eksik bir satır da derlemeyi durdurur.

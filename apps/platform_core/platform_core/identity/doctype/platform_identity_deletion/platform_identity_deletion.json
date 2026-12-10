@@ -9,7 +9,8 @@
   "identity_hash",
   "state",
   "user",
-  "deleted_at"
+  "deleted_at",
+  "shared_titles"
  ],
  "fields": [
   {
@@ -48,12 +49,20 @@
    "fieldtype": "Datetime",
    "label": "Deleted At",
    "read_only": 1
+  },
+  {
+   "description": "HMAC-SHA256 digests of titles that the deleted person shared with another record, one per line. The title itself is not stored. A later deletion of the other record still treats these titles as shared (AJA-6071).",
+   "fieldname": "shared_titles",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Shared Titles",
+   "read_only": 1
   }
  ],
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-22 11:00:00.000000",
+ "modified": "2026-12-02 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Identity",
  "name": "Platform Identity Deletion",

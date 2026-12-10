@@ -1,16 +1,20 @@
-# Backend CI: runs the nine backend gates on every pull request and on every push to main.
+# Backend CI: runs the twelve backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
 #   2. security           dev/bin/security-audit and the security tool tests
 #   3. ai-readiness       dev/bin/ai-readiness
-#   4. dev-tests          dev/tests
+#   4. dev-tests          dev/tests, dev/api_ownership and the G-38 bench config check
+#                         (dev/bin/verify-config-layers)
 #   5. naming             dev/naming/tests and check_names.py against the reviewed baseline
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
-#   8. contract           press-ai check-contract, the OpenAPI tests and the customization schema tests
-#                         that need no Frappe bench
-#   9. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
+#   8. contract           press-ai check-contract, the OpenAPI tests, the customization schema tests
+#                         that need no Frappe bench, and the command list rules of deploy/jenkins
+#   9. keycloak-theme     Keycloakify theme archive build, Java class test and Keycloak image build (AJA-4522)
+#  10. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
+#  11. e2e-tests          e2e/tests Python tests (AJA-5641)
+#  12. login-screens      unit, archive and browser tests of the new sign-in screens (AJA-6228)
 #
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
@@ -131,6 +135,15 @@ jobs:
         run: docker context create colima-factory --docker host=unix:///var/run/docker.sock
       - name: Development tests
         run: python3.14 -B -m unittest discover -s dev/tests
+      # dev/tests runs the registry check. These tests guard the check itself (AJA-6753).
+      - name: API ownership tests
+        run: python3.14 -B -m unittest discover -s dev/api_ownership
+      # G-38 acceptance: two existing sites show the new shared value through `bench show-config`.
+      # The script runs the pinned tenant base image with "--pull never", so the runner pulls it first.
+      - name: Bench config layers (G-38)
+        run: |
+          docker pull "$(awk '$1 == "FROM" {print $2; exit}' dev/Dockerfile.tenant)"
+          dev/bin/verify-config-layers
 
   # check_names.py still reports 1585 old findings (AJA-1588). dev/naming/baseline.json lists the
   # reviewed old findings. The gate fails for a finding that is not in that list. It also fails if
@@ -166,6 +179,23 @@ jobs:
           python-version: '3.14'
       - name: Deploy tests
         run: python3.14 -I -m unittest discover -s deploy/tests
+
+  # e2e/tests Python tests (AJA-5641). They replace docker and curl with fake scripts, so they need
+  # no Docker daemon. Two kinds skip by design and print "skipped" in the verbose log:
+  # test_login_providers_http needs FS_TENANT_URL of a running tenant site, and
+  # test_request_isolation runs only in the pinned tenant image.
+  e2e-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - name: e2e Python tests
+        run: python3.14 -B -m unittest discover -s e2e/tests -v
 
   # tools/press-ai uses the standard library only.
   press-ai:
@@ -212,6 +242,30 @@ jobs:
         run: python3.14 -B -m unittest discover -s dev/tests -p test_customization_contract.py -v
       - name: press-ai contract check
         run: python3.14 -I tools/press-ai/server.py check-contract
+      # The command list of the operations bot is YAML with a JSON schema, so its rule tests need the
+      # validators installed above (AJA-6802).
+      - name: Command list rules
+        run: python3.14 -B -m unittest discover -s deploy/jenkins/tests -v
+
+  # Decision 0021, P2: Node, Maven and JDK 21 run only inside the "theme-build" stage of the Keycloak
+  # Dockerfile. Base images are pinned by digest there. The script builds the "prod" target, which runs
+  # the theme tests (archive exists, no Java class), then checks that the final image has no build tool.
+  keycloak-theme:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - name: Theme image file tests
+        run: python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_image.py
+      - name: Keycloak documentation test
+        run: python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_standards_audit.py -k test_files_and_extensions_are_documented
+      - name: Build theme archive and Keycloak image
+        run: identity/keycloak/bin/check-theme-image.sh
 
   # The login theme runs in its own Keycloak test image (identity/keycloak/themes/identity/test).
   # Chromium and WebKit only. Firefox is not tested (permanent project rule).
@@ -263,6 +317,43 @@ jobs:
         if: always()
         run: bin/theme-dev.sh down
 
+  # The new sign-in screens (identity/keycloak/keycloakify, AJA-6228). The screens run with mock
+  # contexts in a dev server. Chromium and WebKit only. Firefox is not tested (permanent project rule).
+  # The archive needs JDK 21 and Maven. Both are on the runner image.
+  login-screens:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: identity/keycloak/keycloakify
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install packages
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium webkit
+      - name: Build the theme archive
+        # JAVA_HOME_21_X64 is a shell variable of the runner image, not part of the env context.
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          npm run build-keycloak-theme
+      - name: Unit tests
+        run: npm test
+      - name: Screen tests
+        run: npx --no-install playwright test --project=chromium --project=webkit
+      - name: Upload screen test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: login-screens
+          path: identity/keycloak/keycloakify/playwright-report/
+          retention-days: 14
+
   build-and-test:
     name: build-and-test
     if: always()
@@ -273,9 +364,12 @@ jobs:
       - dev-tests
       - naming
       - deploy-tests
+      - e2e-tests
       - press-ai
       - contract
+      - keycloak-theme
       - theme-tests
+      - login-screens
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
