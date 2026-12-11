@@ -132,9 +132,17 @@ ai_write_closed_doctypes = [
 	# AJA-2633: the site's layer of a standard workspace changes only through the layout endpoints.
 	"Custom Workspace",
 ]
-# Personal data of a user: the download file and the account deletion flow (identity/anonymization_scope.py).
+# Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
+# identity/anonymization_scope.py).
+# G-56: the AI action log keeps its decision record; the network address and client text of the person are cleared.
 # G-70: a saved list view keeps the label, search text and filter value the user typed.
 user_data_fields = [
+	{
+		"doctype": "PLT AI Action Log",
+		"filter_by": "user",
+		"redact_fields": ["ip", "client_info"],
+		"clear_fields": ["ip", "client_info"],
+	},
 	{
 		"doctype": "PLT Saved List View",
 		"filter_by": "user",
@@ -149,7 +157,6 @@ user_data_fields = [
 	{"doctype": "PLT Organization Membership", "filter_by": "user"},
 	{"doctype": "PLT Identity Link", "filter_by": "user"},
 	{"doctype": "PLT Mobile Account State", "filter_by": "account"},
-	{"doctype": "PLT AI Action Log", "filter_by": "user"},
 	{"doctype": "PLT AI Usage Log", "filter_by": "user"},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.

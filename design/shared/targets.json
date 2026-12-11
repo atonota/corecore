@@ -9,6 +9,14 @@
       "rem": ["font-min", "font-body", "font-h1", "font-h2", "font-h3"]
     },
     {
+      "file": "identity/keycloak/keycloakify/src/login/idpass.css",
+      "indent": "  ",
+      "prefix": "at-",
+      "root": ":root",
+      "dark": { "selector": ":root.at-theme-dark" },
+      "rem": ["font-min", "font-body", "font-h1", "font-h2", "font-h3"]
+    },
+    {
       "file": "identity/keycloak/themes/identity/account/resources/css/identity-account.css",
       "indent": "  ",
       "prefix": "at-",

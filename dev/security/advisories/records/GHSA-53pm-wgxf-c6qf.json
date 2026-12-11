@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-53pm-wgxf-c6qf",
+  "component": "press",
+  "severity": "medium",
+  "known_exploited": false,
+  "deployed_version": "wcmatch 8.5.2 in the Press image (dependency of semgrep 1.79.0)",
+  "affected_range": "wcmatch <11.2",
+  "feature_enabled": "no",
+  "attack_precondition": "An attacker must get untrusted names matched against multi-star wcmatch patterns. In Press only the Marketplace app audit runs semgrep, and that audit stays off.",
+  "fixed_version": "wcmatch 11.2. semgrep 1.79.0 pins wcmatch~=8.3, so the fix needs a newer semgrep that resolves with Frappe 16.",
+  "decision": "schedule",
+  "rationale": "Owner: press-tr. semgrep 1.79.0 pins wcmatch~=8.3; Press uses semgrep only for the Marketplace app audit, which stays off. Remove when Press moves to a semgrep that resolves with Frappe 16 (patch 0005, O-52). The OSV exception ends on 2027-02-23.",
+  "evidence": {
+    "version": "deploy/images/press-requirements.lock.txt: wcmatch==8.5.2 and semgrep==1.79.0; deploy/images/press-requirements.in: semgrep==1.79.0",
+    "configuration": "deploy/images/press-patches/0005-dependency-pins.patch pins semgrep 1.79.0 and notes the Marketplace audit is not tested; docs/dagitim/press-imaji.md lists the Marketplace audit as not_run. dev/security/osv-exceptions-press.toml holds the exception for the Press lock only."
+  },
+  "decided_by": "press-tr owner",
+  "decided_on": "2026-12-03"
+}

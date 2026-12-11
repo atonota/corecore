@@ -353,6 +353,7 @@ npx playwright test
 | `tests/dev-script.spec.ts` | Deneme betiği rastgele değerleri güvenle yazar. Üretim başarısızsa dolu ayar dosyası değişmez. |
 | `tests/features-realm.spec.ts` | İkinci deneme realm'inin kurulumu, aynı anda başlayan dört çağrıda hata vermez. Test kendi geçici realm'ini kurar ve sonunda siler. |
 | `tests/realm-settings.spec.ts` | Keycloak'ın silme eylemi yanlışlıkla açılsa da konsol onu sunmaz. Test bu yanlış ayarı ayrı bir realm'de kurar. Adı `theme-test-delete-action-on` olur. Asıl deneme realm'inin ayarını hiçbir test değiştirmez. |
+| `tests/identity-safety.spec.ts` | Türkçe kurtarma ekranı ve klavye, kişisel verinin adreslere taşınmaması ve başarısız girişte zararlı içeriğin kaçışı |
 | `tests/security.spec.ts` | Güvenlik başlıkları, XSS denemeleri, tarayıcı deposu ve kaynak denetimi |
 | `tests/brand.spec.ts` | Marka adı değişkenden gelir: giriş, e-posta, hesap konsolu ve kaynak denetimi |
 | `tests/password-autocomplete.spec.ts` | Parola formlarında kullanıcı adı alanı ve `autocomplete` değerleri |

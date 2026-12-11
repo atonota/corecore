@@ -1,8 +1,7 @@
 {
   "note": "Turkish code comments allowed per file (Decision 44). The numbers may only go down. Translate a comment, then run: python3 dev/comment_language/check_comments.py --update-baseline",
-  "total": 573,
+  "total": 570,
   "files": {
-    ".propr/workflow.yml": 3,
     "apps/hrms_tr/hrms_tr/tests/test_panel_roles.py": 1,
     "apps/platform_core/platform_core/access/tests/test_role_reseller_assistant.py": 2,
     "apps/platform_core/platform_core/access/tests/test_role_tenant_admin.py": 1,

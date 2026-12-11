@@ -685,7 +685,7 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 
 ### Kişisel veri silme yolları
 
-Aşağıdaki tablo, HRMS TR, Press TR ve platform kayıtlarında kişisel verinin nasıl silindiğini gösterir.
+Aşağıdaki tablo, HRMS TR, Press TR ve Platform Core kayıtlarında kişisel verinin nasıl silindiğini gösterir.
 
 | Kişisel veri | Silme yolu |
 | --- | --- |
@@ -694,7 +694,8 @@ Aşağıdaki tablo, HRMS TR, Press TR ve platform kayıtlarında kişisel verini
 | Press TR kimlik bağı (`PTR Identity Link`) | `user_data_fields` kancası kaydı `user` alanıyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme kaydı silmez. Sistem ham `subject` değerini HMAC özetiyle değiştirir. Kullanıcı bağı anonim adrese geçer (G-52). |
 | Press TR kurtarma incelemesi (`PTR Recovery Review`) | Kanca kaydı `identity_link.user` yoluyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme yalnız `review_note` alanını boşaltır. Durum, inceleyen ve tarihler karar kaydı olarak kalır. Sistem geçmiş kayıtlarını silmez. Geçmişte yalnız not alanının eski ve yeni değeri boşalır (G-52). |
 | Press TR Keycloak oturumu (`PTR Keycloak Session`) | Kayıt kancada yoktur, çünkü canlı oturum kimliği taşır. İndirme dosyasına oturum kimliği girmez. Hesap silmenin ilk adımı bu kayıtları siler (G-52). |
-| Platform kayıtları (`PLT Tour Progress`, `PLT Terms Acceptance`, `PLT Organization Membership`, `PLT Identity Link`, `PLT Mobile Account State`, `PLT AI Action Log`, `PLT AI Usage Log`) | `user_data_fields` kancası kaydı kişinin alanıyla bulur. Kişisel veri indirme dosyası bu kayıtları gösterir. Hesap silme kaydı silmez. Sistem kayıttaki e-posta ve adı anonim değerle değiştirir (G-97). |
+| Platform Core yapay zekâ işlem kaydı (`PLT AI Action Log`) | `user_data_fields` kancası kaydı `user` alanıyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme kaydı silmez. Sistem IP adresini ve istemci bilgisini boşaltır. Karar, araç ve sonuç alanları denetim kaydı olarak kalır (G-56). |
+| Platform kayıtları (`PLT Tour Progress`, `PLT Terms Acceptance`, `PLT Organization Membership`, `PLT Identity Link`, `PLT Mobile Account State`, `PLT AI Usage Log`) | `user_data_fields` kancası kaydı kişinin alanıyla bulur. Kişisel veri indirme dosyası bu kayıtları gösterir. Hesap silme kaydı silmez. Sistem kayıttaki e-posta ve adı anonim değerle değiştirir (G-97). |
 | Dışarıda kalan platform kayıtları | Yapay zekâ işlem önerisi, kurumsal giriş istisnası, yardım konusu, mobil kurulum ve bayi müşteri isteği kancada yoktur. Nedenleri `dev/tests/test_platform_user_data_fields.py` dosyasında yazılıdır. Örneğin mobil kurulum canlı oturum kimliği taşır (G-97). |
 
 ## 9. Geliştirme ortamı

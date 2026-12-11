@@ -37,6 +37,12 @@ SECRET_FIELDS = {"notification_token", "session_key"}
 
 EXPECTED = [
     {
+        "doctype": "PLT AI Action Log",
+        "filter_by": "user",
+        "redact_fields": ["ip", "client_info"],
+        "clear_fields": ["ip", "client_info"],
+    },
+    {
         "doctype": "PLT Saved List View",
         "filter_by": "user",
         "redact_fields": ["label", "search", "filter_value"],
@@ -47,7 +53,6 @@ EXPECTED = [
     {"doctype": "PLT Organization Membership", "filter_by": "user"},
     {"doctype": "PLT Identity Link", "filter_by": "user"},
     {"doctype": "PLT Mobile Account State", "filter_by": "account"},
-    {"doctype": "PLT AI Action Log", "filter_by": "user"},
     {"doctype": "PLT AI Usage Log", "filter_by": "user"},
 ]
 
