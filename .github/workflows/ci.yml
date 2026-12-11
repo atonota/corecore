@@ -1,4 +1,4 @@
-# Backend CI: runs the twelve backend gates on every pull request and on every push to main.
+# Backend CI: runs the thirteen backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
@@ -15,6 +15,7 @@
 #  10. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
 #  11. e2e-tests          e2e/tests Python tests (AJA-5641)
 #  12. login-screens      unit, archive and browser tests of the new sign-in screens (AJA-6228)
+#  13. press-install      package and install the three Press app trees
 #
 # "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
 # dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
@@ -354,6 +355,51 @@ jobs:
           path: identity/keycloak/keycloakify/playwright-report/
           retention-days: 14
 
+  press-install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CORE_SOURCE: a652520b3cca1687eac4882176ab601694c970d7
+      WEB_SOURCE: fb024120bd2272e4374e11ff1adb7ef417dcf621
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          repository: atonota/corecore-web
+          ref: ${{ env.WEB_SOURCE }}
+          path: press-web
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Test Press packer
+        run: python3.14 -B -I -m unittest discover -s deploy/press/tests
+      - name: Build pinned panel
+        working-directory: press-web
+        env:
+          ATONOTA_BASE: /panel/
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+      - name: Pack and install Press apps
+        run: |
+          deploy/press/pack --core-commit "$CORE_SOURCE" --web-commit "$WEB_SOURCE" \
+            --panel-dist press-web/dist --output "$RUNNER_TEMP/press-trees"
+          for app in tr_localization platform_core hrms_tr; do
+            echo "Installing $app"
+            python3.14 -m venv "$RUNNER_TEMP/press-$app"
+            pip="$RUNNER_TEMP/press-$app/bin/pip"
+            "$pip" --isolated install "$RUNNER_TEMP/press-trees/$app"
+            "$pip" --isolated check
+            "$pip" --isolated freeze
+          done
+
   build-and-test:
     name: build-and-test
     if: always()
@@ -370,6 +416,7 @@ jobs:
       - keycloak-theme
       - theme-tests
       - login-screens
+      - press-install
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
