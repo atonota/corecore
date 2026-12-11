@@ -74,6 +74,9 @@ You cannot reject your own leave.,Kendi izin talebinizi reddedemezsiniz.,hrms_tr
 The leave application changed. Open it again before rejecting.,İzin talebi değişti. Reddetmeden önce talebi yeniden açın.,hrms_tr
 Only open draft leave applications can be rejected.,Yalnız açık izin taslaklarını reddedebilirsiniz.,hrms_tr
 Read the leave application version before rejecting.,Reddetmeden önce izin talebinin güncel kaydını açın.,hrms_tr
+Your leave request was approved.,İzin talebiniz onaylandı.,hrms_tr
+Your leave request was rejected.,İzin talebiniz reddedildi.,hrms_tr
+Leave dates,İzin tarihleri,hrms_tr
 Parameter {0} has two rows with the same threshold.,{0} parametresinde aynı eşikle iki satır var.,hrms_tr
 Parameter {0} holds a single value. Leave its threshold empty.,{0} parametresi tek değer tutar. Eşik alanını boş bırakın.,hrms_tr
 Parameter {0} cannot have a negative value or threshold.,{0} parametresinin değeri ve eşiği eksi olamaz.,hrms_tr
@@ -82,6 +85,3 @@ The last valid day cannot be before the first valid day.,Son geçerlilik günü 
 Parameter {0} has an unknown verification status.,{0} parametresinin doğrulama durumu bilinmiyor.,hrms_tr
 Parameter {0} is verified. Enter the source of its value.,{0} parametresi doğrulandı. Değerin kaynağını yazın.,hrms_tr
 No payroll parameter set covers {0}.,{0} tarihini kapsayan bordro parametre kaydı yok.,hrms_tr
-Your leave request was approved.,İzin talebiniz onaylandı.,hrms_tr
-Your leave request was rejected.,İzin talebiniz reddedildi.,hrms_tr
-Leave dates,İzin tarihleri,hrms_tr

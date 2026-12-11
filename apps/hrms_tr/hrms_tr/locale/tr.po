@@ -1,0 +1,312 @@
+msgid ""
+msgstr ""
+"Language: tr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "hrms_tr"
+msgid "You do not have permission to approve leave."
+msgstr "İzin talebini onaylama yetkiniz yok."
+
+msgctxt "hrms_tr"
+msgid "You cannot approve your own leave."
+msgstr "Kendi izin talebinizi onaylayamazsınız."
+
+msgctxt "hrms_tr"
+msgid "The selected approver cannot submit this leave application."
+msgstr "Seçtiğiniz kişi bu talebi onaya gönderemez."
+
+msgctxt "hrms_tr"
+msgid "Only open draft leave applications can be approved."
+msgstr "Yalnız açık izin taslaklarını onaylayabilirsiniz."
+
+msgctxt "hrms_tr"
+msgid "The leave application changed. Open it again before approving."
+msgstr "İzin talebi değişti. Onaylamadan önce talebi yeniden açın."
+
+msgctxt "hrms_tr"
+msgid "Leave applications cannot be shared."
+msgstr "İzin taleplerini paylaşamazsınız."
+
+msgctxt "hrms_tr"
+msgid "Install Platform Core with Access Rule before syncing HRMS TR."
+msgstr "HRMS TR verisini eşitlemeden önce “Access Rule” içeren Platform Core sürümünü kurun."
+
+msgctxt "hrms_tr"
+msgid "Resolve existing Leave Application shares before syncing HRMS TR."
+msgstr "HRMS TR verisini eşitlemeden önce mevcut izin talebi paylaşımlarını giderin."
+
+msgctxt "hrms_tr"
+msgid "Resolve existing level 2 Leave Application permissions before installing HRMS TR."
+msgstr "HRMS TR kurulumundan önce izin taleplerindeki 2. seviye izinleri gözden geçirin."
+
+msgctxt "hrms_tr"
+msgid "Resolve existing leave balance field settings before installing HRMS TR."
+msgstr "HRMS TR kurulumundan önce mevcut izin bakiyesi ayarlarını gözden geçirin."
+
+msgctxt "hrms_tr"
+msgid "Only HRMS TR Admin can amend leave applications."
+msgstr "Yalnız HRMS TR İK rolü düzeltme kopyası açabilir."
+
+msgctxt "hrms_tr"
+msgid "The employee cannot change on a saved leave application."
+msgstr "Kaydedilmiş izin talebindeki çalışanı değiştiremezsiniz."
+
+msgctxt "hrms_tr"
+msgid "The employee cannot change on an amended leave application."
+msgstr "Düzeltme kopyasındaki çalışanı değiştiremezsiniz."
+
+msgctxt "hrms_tr"
+msgid "Read leave information through an authorized leave application."
+msgstr "İzin bilgilerini erişim izniniz olan izin talebinden okuyun."
+
+msgctxt "hrms_tr"
+msgid "HRMS TR users cannot be assigned Desk roles."
+msgstr "HRMS TR kullanıcılarına masaüstü erişimi veren rol atayamazsınız."
+
+msgid "Propose approving and submitting an open leave application."
+msgstr "Açık izin talebini onaylamak ve göndermek için öneri oluşturun."
+
+msgctxt "hrms_tr"
+msgid "Approve and submit leave application {0}."
+msgstr "{0} adlı izin talebini onaylayın ve gönderin."
+
+msgid "Document name of the leave application."
+msgstr "İzin talebinin kayıt adı."
+
+msgid "Modified value of the reviewed draft."
+msgstr "İncelenen taslağın son değişiklik değeri."
+
+msgid "Leave balance before the application."
+msgstr "Talep öncesindeki izin bakiyesi."
+
+msgctxt "hrms_tr"
+msgid "You do not have permission to cancel leave."
+msgstr "İzin talebini iptal etme yetkiniz yok."
+
+msgid "HRMS TR Leave Applications"
+msgstr "HRMS TR izin talebi"
+
+msgid "List leave applications the user can read."
+msgstr "Kullanıcının okuyabildiği izin taleplerini listeler."
+
+msgid "Uses Frappe's standard resource endpoint. Frappe enforces document and field permissions.\\nThis contract defines the fields and filter format the application uses."
+msgstr "Frappe'nin genel kayıt ucunu kullanır. Frappe, kayıt ve alan izinlerini uygular.\\nBu sözleşme, uygulamanın kullandığı alan ve süzgeç biçimini tanımlar."
+
+msgid "URL-encoded JSON array. If omitted, Frappe returns only name.\\nFrappe returns only the fields the user can read."
+msgstr "URL kodlu JSON dizisi. Alanı vermezseniz Frappe yalnız name döndürür.\\nFrappe, yalnız kullanıcının okuma izni olan alanları döndürür."
+
+msgid "URL-encoded JSON object. Frappe applies all equality conditions in the object together."
+msgstr "URL kodlu JSON nesnesi. Frappe, nesnedeki eşitlik koşullarını birlikte uygular."
+
+msgid "Number of records to skip. The first record is at offset 0."
+msgstr "Atlanacak kayıt sayısı. İlk kayıt 0 değerinden başlar."
+
+msgid "Maximum number of records requested per page."
+msgstr "Bir sayfada istenen en çok kayıt sayısı."
+
+msgid "The user's own applications, their team's applications, or all applications on the site."
+msgstr "Kendi talepleri, bağlı ekip veya tüm site kayıtları."
+
+msgid "Leave application record name."
+msgstr "İzin talebinin kayıt adı."
+
+msgid "Read a leave application."
+msgstr "İzin talebini açar."
+
+msgid "Returns the fields the user can read. The balance field requires its own read permission."
+msgstr "Kullanıcıya açık alanları döndürür. Bakiye alanı okuma izni gerektirir."
+
+msgid "Approve and submit an open leave application."
+msgstr "Açık izin talebini onaylar ve gönderir."
+
+msgid "Managers approve applications from their team. HR can approve applications across the site.\\nAuthorized operations roles can approve applications across the site.\\nSend the modified value from the application response in the version field."
+msgstr "Yönetici bağlı ekipteki talebi onaylar. İK sitedeki talepleri onaylar.\\nYetkili işletim rolleri sitedeki talepleri onaylar.\\nTalebi okurken gelen modified değerini version alanında gönderin."
+
+msgid "Frappe requires this header for a write request if the session has a CSRF token."
+msgstr "Frappe, oturuma bağlı CSRF belirteci varsa yazma isteğinde bu başlığı ister."
+
+msgid "Name of the approved record."
+msgstr "Onaylanan kaydın adı."
+
+msgid "The application version changed, the application is not an open draft, or HRMS validation failed."
+msgstr "Talebin sürümü değişti, talep açık bir taslak değil veya HRMS doğrulaması başarısız."
+
+msgid "The modified value of the open draft."
+msgstr "Açık taslağın modified değeri."
+
+msgid "The tool creates a proposal. The leave application changes only after human approval."
+msgstr "Araç öneri oluşturur. İnsan onayından önce izin talebi değişmez."
+
+msgid "Frappe session cookie."
+msgstr "Frappe oturum çerezi."
+
+msgid "Frappe API key and secret. Header value: token <api_key>:<api_secret>"
+msgstr "Frappe API anahtarı ve sırrı. Başlık değeri: token <api_key>:<api_secret>"
+
+msgid "Frappe rejected the supplied credentials."
+msgstr "Frappe, verilen kimlik bilgisini kabul etmedi."
+
+msgid "Access denied. The session or a required permission may be missing."
+msgstr "Erişim reddedildi. Oturum veya gerekli izin eksik olabilir."
+
+msgid "Leave application not found."
+msgstr "İzin talebi bulunamadı."
+
+msgid "The modified value returned when reading the leave application."
+msgstr "İzin talebini okurken gelen modified değeri."
+
+msgid "Record version sent as version in the approval request."
+msgstr "Onay isteğinde version olarak gönderilen kayıt sürümü."
+
+msgid "Frappe returns this field only when the user has read permission."
+msgstr "Frappe bu alanı yalnız okuma izni varsa döndürür."
+
+msgid "HRMS TR Employee Leave Application"
+msgstr "HRMS TR çalışanının izin talebi"
+
+msgid "HRMS TR Manager Leave Application"
+msgstr "HRMS TR yöneticisinin ekip izin talepleri"
+
+msgid "HRMS TR Admin Leave Application"
+msgstr "HRMS TR insan kaynaklarının izin talepleri"
+
+msgid "HRMS TR System Manager Leave Application"
+msgstr "HRMS TR sistem yöneticisinin izin talepleri"
+
+msgid "HRMS TR HR Manager Leave Application"
+msgstr "HRMS TR insan kaynakları yöneticisinin izin talepleri"
+
+msgid "Read and edit own leave drafts."
+msgstr "Kendi izin taslaklarınızı okuyun ve düzenleyin."
+
+msgid "Read and approve leave for the reporting team."
+msgstr "Ekibinizin izin taleplerini okuyun ve onaylayın."
+
+msgid "Manage leave applications in this site."
+msgstr "Bu sitedeki izin taleplerini yönetin."
+
+msgid "Preserve operations access to leave applications on this site."
+msgstr "Bu sitede işletim rollerinin izin taleplerine erişimini korur."
+
+msgctxt "hrms_tr"
+msgid "Use the tenant portal to access HRMS TR."
+msgstr "HRMS TR için kiracı panelini kullanın."
+
+msgid "Use this order for stable paging when modification timestamps match."
+msgstr "Bu sırayı kullanırsanız değişiklik saati eşit kayıtlar sayfalar arasında yer değiştirmez."
+
+msgid "The authenticated user exceeded the approval request limit."
+msgstr "Kullanıcının onay isteği sayısı sınırı aştı."
+
+msgctxt "hrms_tr"
+msgid "Read the leave application version before approving."
+msgstr "Onaylamadan önce izin talebinin güncel kaydını açın."
+
+msgctxt "hrms_tr"
+msgid "Read the leave application version before cancelling."
+msgstr "İptal etmeden önce izin talebinin güncel kaydını açın."
+
+msgctxt "hrms_tr"
+msgid "The leave application changed. Open it again before cancelling."
+msgstr "İzin talebi değişti. İptal etmeden önce talebi yeniden açın."
+
+msgctxt "hrms_tr"
+msgid "Only submitted leave applications can be cancelled."
+msgstr "Yalnız gönderilen izin taleplerini iptal edebilirsiniz."
+
+msgctxt "hrms_tr"
+msgid "Select a leave application."
+msgstr "Bir izin talebi seçin."
+
+msgctxt "hrms_tr"
+msgid "Select an employee."
+msgstr "Bir çalışan seçin."
+
+msgctxt "hrms_tr"
+msgid "The leave application could not be approved."
+msgstr "İzin talebi onaylanamadı."
+
+msgctxt "hrms_tr"
+msgid "Managers can only change the status of a team leave application."
+msgstr "Yöneticiler ekip izin taleplerinde yalnız durumu değiştirebilir."
+
+msgctxt "hrms_tr"
+msgid "Use a boolean for dry_run."
+msgstr "dry_run için True veya False kullanın."
+
+msgctxt "hrms_tr"
+msgid "Use a positive integer for limit."
+msgstr "limit için sıfırdan büyük bir tam sayı girin."
+
+msgctxt "hrms_tr"
+msgid "Set a valid hrms_tr_retention_days site value."
+msgstr "Site ayarında geçerli bir hrms_tr_retention_days değeri girin."
+
+msgctxt "hrms_tr"
+msgid "The configured retention period exceeds the supported date range."
+msgstr "Saklama süresi desteklenen tarih aralığını aşıyor."
+
+msgctxt "hrms_tr"
+msgid "You do not have permission to reject leave."
+msgstr "İzin talebini reddetme yetkiniz yok."
+
+msgctxt "hrms_tr"
+msgid "You cannot reject your own leave."
+msgstr "Kendi izin talebinizi reddedemezsiniz."
+
+msgctxt "hrms_tr"
+msgid "The leave application changed. Open it again before rejecting."
+msgstr "İzin talebi değişti. Reddetmeden önce talebi yeniden açın."
+
+msgctxt "hrms_tr"
+msgid "Only open draft leave applications can be rejected."
+msgstr "Yalnız açık izin taslaklarını reddedebilirsiniz."
+
+msgctxt "hrms_tr"
+msgid "Read the leave application version before rejecting."
+msgstr "Reddetmeden önce izin talebinin güncel kaydını açın."
+
+msgctxt "hrms_tr"
+msgid "Your leave request was approved."
+msgstr "İzin talebiniz onaylandı."
+
+msgctxt "hrms_tr"
+msgid "Your leave request was rejected."
+msgstr "İzin talebiniz reddedildi."
+
+msgctxt "hrms_tr"
+msgid "Leave dates"
+msgstr "İzin tarihleri"
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} has two rows with the same threshold."
+msgstr "{0} parametresinde aynı eşikle iki satır var."
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} holds a single value. Leave its threshold empty."
+msgstr "{0} parametresi tek değer tutar. Eşik alanını boş bırakın."
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} cannot have a negative value or threshold."
+msgstr "{0} parametresinin değeri ve eşiği eksi olamaz."
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} is not a known payroll parameter."
+msgstr "{0} bilinen bir bordro parametresi değil."
+
+msgctxt "hrms_tr"
+msgid "The last valid day cannot be before the first valid day."
+msgstr "Son geçerlilik günü ilk geçerlilik gününden önce olamaz."
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} has an unknown verification status."
+msgstr "{0} parametresinin doğrulama durumu bilinmiyor."
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} is verified. Enter the source of its value."
+msgstr "{0} parametresi doğrulandı. Değerin kaynağını yazın."
+
+msgctxt "hrms_tr"
+msgid "No payroll parameter set covers {0}."
+msgstr "{0} tarihini kapsayan bordro parametre kaydı yok."
