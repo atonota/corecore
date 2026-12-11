@@ -2,11 +2,12 @@
 
 Bu belge G-112 gereksinimini anlatır. Parola, API anahtarı ve belirteç birer gizli değerdir. Gizli değerler depoya girmez. Sunucunun ortam dosyası şifreli saklanır.
 
-Belgede üç konu var:
+Belgede dört konu var:
 
 1. Commit öncesi tarama
 2. sops ve age ile şifreli ortam dosyası
 3. 90 günde bir anahtar yenileme
+4. Sır yalnız kendi dosyasında durur: canlı deneme
 
 Testler `dev/tests/test_secret_hygiene.py` dosyasındadır. Testi şu komut koşar:
 
@@ -130,3 +131,76 @@ age anahtarı sızdıysa şu adımları izleyin:
 2. `.sops.yaml` dosyasındaki açık yarıyı değiştirin.
 3. `sops updatekeys <ortam>.sops.env` komutunu çalıştırın.
 4. Dosyadaki bütün anahtarları da yenileyin. Eski age anahtarı dosyanın eski kopyalarını açabilir.
+
+## 4. Sır yalnız kendi dosyasında durur: canlı deneme
+
+Çalışan ortamda her sırrın tek bir yeri vardır:
+
+- Site sırları sitenin `site_config.json` dosyasında durur. Dosya izni `0600` olur.
+- Servis sırları `/etc/atonota/<ortam>/<servis>.env` dosyasında durur. Dosya izni `0600` olur.
+
+Sır başka hiçbir dosyada bulunmaz. Örneğin log dosyasında sır değeri bulunmaz.
+
+### Deneme betiği
+
+Betik `deploy/live/secret_files.py` dosyasıdır. Betik hiçbir ayarı değiştirmez.
+Betik siteye yalnız iki uydurma giriş isteği gönderir. Site bu iki isteği reddeder.
+
+DevOps sorumlusu betiği alpha sunucusunda şu komutla koşar:
+
+```bash
+python3 -I deploy/live/secret_files.py --project atonota-alpha --secret-folder /etc/atonota/alpha
+```
+
+Betik altı adım koşar:
+
+1. Betik ortamın çalışan kapsayıcılarını bulur.
+2. Betik sır dosyalarını okur. Her dosyanın izni `0600` olmalıdır.
+3. Betik siteye uydurma bir parola ve uydurma bir belirteç gönderir. Betik site dosyalarını tarayıcı gibi ister. Site bu dosyaları vermemelidir.
+4. Betik kiracı kapsayıcılarındaki dosyaları okur. Site, log, ev ve geçici klasörler okunur.
+5. Betik çalışan programların argümanlarını ve ortam değişkenlerini okur.
+6. Betik her kapsayıcının çıktısını ve ayarını okur.
+
+Betik 4. adımda yalnız iki klasörü okumaz:
+
+- `/home/frappe/frappe-bench/apps` klasörü uygulama kodunu tutar.
+- `/home/frappe/frappe-bench/env` klasörü Python ortamını tutar.
+
+Betik klasörü tam yoluyla atlar. Betik klasörü adına bakarak atlamaz.
+Örneğin betik `sites/<site>/public/files/assets` klasörünü okur.
+Bir bağ aranan klasörlerin dışını gösterebilir. Betik o zaman bağın gösterdiği yeri de okur.
+Betik okumadığı her klasörü çıktıda `not read` satırıyla yazar.
+
+Betik yalnız sırrın adını ve yerini yazar. Betik sır değerini hiç yazmaz.
+Sonuç `PASS` ise betik 0 ile biter. Sonuç `FAIL` ise betik 1 ile biter.
+
+### Canlıya eş ortamdaki test
+
+Aynı adımlar canlıya eş yerel ortamda testle koşar. Test `deploy/parity/tests/test_secret_files.py` dosyasıdır.
+Test gerçek yönetici parolasıyla giriş yapar. Sonra dosyaları okur.
+Test bir de sırrı bilerek bir log dosyasına yazar. Betik bu sırrı bulmalıdır.
+
+Komutlar şunlardır:
+
+```bash
+deploy/parity/parity.py up
+deploy/parity/parity.py test
+deploy/parity/parity.py trial secret-files
+deploy/parity/parity.py down
+```
+
+### Bilinen iki sızıntı yolu
+
+Test iki yol buldu. Site kuran kişi bu iki yola dikkat eder.
+
+1. **Frappe veritabanı parolasını loga yazar.** `bench new-site` komutu `CREATE USER` satırını `database.log` dosyasına yazar. Satırda sitenin veritabanı parolası vardır. Site kurulunca parolayı `logs/database.log*` ve `sites/<site>/logs/database.log*` dosyalarından çıkarın. Canlıya eş ortamda bunu `deploy/parity/site_setup.py` yapar.
+2. **bench her komutu loga yazar.** `bench` komutu bütün argümanlarını `logs/bench.log` dosyasına yazar. Sırrı `bench` komutuna argüman olarak vermeyin. Örneğin `bench set-config keycloak_client_secret <değer>` komutu sırrı loga yazar. Sırrı `site_config.json` dosyasına doğrudan yazın. `bench new-site` komutuna parolayı da argüman olarak vermeyin.
+
+Betik alpha ortamında bu iki sızıntıyı da yakalar.
+
+### Bu denemenin dışında kalanlar
+
+- Betik veritabanının içini okumaz. Frappe parola alanlarını veritabanında şifreli tutar.
+- Betik yalnız kiracı kapsayıcılarının dosyalarını okur. Öteki kapsayıcıların yalnız çıktısı ve ayarı okunur.
+- Betik yedek dosyalarını da okur. Şifresiz bir yedekte sır bulunursa betik `FAIL` verir. Yedek şifrelemesi G-49 işidir.
+- Betik sops ile age kurulumunu denemez. Bu kurulum sunucuda yapılır.
