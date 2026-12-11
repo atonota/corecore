@@ -177,7 +177,7 @@ class MatrixFixtureTest(unittest.TestCase):
 
 	def test_rule_scopes_follow_the_reporting_relation(self):
 		rules = {
-			row["role"]: row for row in fixture("03_access_rule.json") if row["document_type"] == DOCTYPE
+			row["role"]: row for row in fixture("03_plt_access_rule.json") if row["document_type"] == DOCTYPE
 		}
 		for role, scope in RULE_SCOPE.items():
 			with self.subTest(role=role):
@@ -189,7 +189,7 @@ class MatrixFixtureTest(unittest.TestCase):
 
 	def test_rule_flags_match_the_widest_action_of_each_role(self):
 		rules = {
-			row["role"]: row for row in fixture("03_access_rule.json") if row["document_type"] == DOCTYPE
+			row["role"]: row for row in fixture("03_plt_access_rule.json") if row["document_type"] == DOCTYPE
 		}
 		widest = {
 			"HRT Employee": "own",
