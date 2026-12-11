@@ -226,7 +226,7 @@ paths:
                 exc_type: SessionExpired
                 session_expired: 1
         '403':
-          description: Permission denied for the DocType, the parent record or a field.
+          description: Permission denied for the DocType, the parent record or a field, or the parent record does not exist.
           content:
             application/json:
               schema:
@@ -234,7 +234,7 @@ paths:
               example:
                 exc_type: PermissionError
         '404':
-          description: The requested DocType or parent record does not exist.
+          description: The requested DocType does not exist.
           content:
             application/json:
               schema:

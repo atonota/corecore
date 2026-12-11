@@ -32,6 +32,8 @@ Bu yüzden yeni uç `hooks.py` içindeki `website_user_allowed_methods` listesin
 Yeni uç dışarıya açık bir okuma yoludur.
 SecOps ucu `13f573ee6d7d4b8f5bdb11669d48c7802310a2fe` commit'inde inceledi ve onayladı.
 İnceleme notu üzerine `limit_start` için 10000 satırlık üst sınır eklendi.
+SecOps ucu `7824d8e662061901aa7746fd140c384278e73818` commit'inde yeniden inceledi ve onayladı (K-09).
+P3 notu üzerine, olmayan üst kayıt ile okunamayan üst kayıt aynı 403 yanıtını döner.
 
 ## Alt tablo alan izni
 

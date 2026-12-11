@@ -800,7 +800,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - 20 sayısı Frappe liste görünümünün varsayılan sayfa boyutudur. Panel de bu boyutla ister. Bu yüzden normal istek değişmez.
   - Uç izinler için `frappe.get_list` kullanır. Uç istenen, süzülen ve sıralanan her alanın okuma iznini ayrıca denetler.
   - Alt tablo yalnız tek üst kaydın içinde okunur. İstek `parent`, `parenttype` ve `parentfield` süzgecini vermelidir. Eksik süzgeç 417 alır.
-  - Kullanıcı üst türü, üst kaydı ve tablo alanını okuyamıyorsa istek 403 alır.
+  - Kullanıcı üst türü, üst kaydı ve tablo alanını okuyamıyorsa ya da üst kayıt yoksa istek 403 alır. Böylece göremediği bir üst kaydın var olup olmadığı anlaşılmaz.
   - Yerel sorgu planı henüz alınmadı. Kalan adımlar [devir notundadır](docs/handoff/locale-pagination.md).
   - Bu karar eski depoda O-64 numarasını taşıyordu. Bu depoda O-64 başka bir karardadır. Karar 2 Aralık 2026 Çarşamba günü AJA-97 taşımasında O-80 oldu. `main` dalı O-79 numarasını başka karara verdi. Karar 3 Aralık 2026 Perşembe günü O-81 oldu. `main` dalı O-80 numarasını da başka karara verdi. Karar 6 Aralık 2026 Pazar günü O-82 oldu.
 

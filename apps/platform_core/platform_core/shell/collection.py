@@ -281,9 +281,10 @@ def child_scope(query: ListQuery, conditions: list[tuple], user: str) -> str:
 		invalid_list()
 	frappe.has_permission(parent, "read", user=user, throw=True)
 	check_readable(parent_meta, user, [parentfield], invalid_list)
-	if not frappe.db.exists(parent, parent_name):
-		raise frappe.DoesNotExistError
-	frappe.has_permission(parent, "read", doc=parent_name, user=user, throw=True)
+	if not frappe.db.exists(parent, parent_name) or not frappe.has_permission(
+		parent, "read", doc=parent_name, user=user, print_logs=False
+	):
+		raise frappe.PermissionError
 	return parent
 
 

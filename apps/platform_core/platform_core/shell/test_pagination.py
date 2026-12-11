@@ -11,6 +11,7 @@ from platform_core.tests.shell_http_fixture import (
 	CHILD_DOCTYPE,
 	DOCTYPE,
 	PROTECTED_DOCTYPE,
+	READER,
 	ShellHTTPFixture,
 )
 
@@ -144,6 +145,55 @@ class TestServerPagination(ShellHTTPFixture):
 	def remove_protected_record(name):
 		frappe.delete_doc(PROTECTED_DOCTYPE, name, force=True)
 		frappe.db.commit()
+
+	@staticmethod
+	def remove_user_permission(name):
+		frappe.delete_doc("User Permission", name, force=True)
+		frappe.clear_cache(user=READER)
+		frappe.db.commit()
+
+	def test_collection_hides_whether_an_unreadable_parent_record_exists(self):
+		own_record = self.make_record("Own paging parent", [{"entry": "Own"}])
+		foreign_record = self.make_record("Foreign paging parent", [{"entry": "Hidden"}])
+		permission = frappe.get_doc(
+			doctype="User Permission",
+			user=READER,
+			allow=DOCTYPE,
+			for_value=own_record.name,
+			apply_to_all_doctypes=1,
+		).insert()
+		self.addCleanup(self.remove_user_permission, permission.name)
+		frappe.db.commit()
+		frappe.clear_cache(user=READER)
+		frappe.db.commit()
+
+		own_status, own_body = self.request_collection(
+			CHILD_DOCTYPE,
+			{"parent": own_record.name, "parenttype": DOCTYPE, "parentfield": "test_entries"},
+			["entry"],
+			parent=DOCTYPE,
+		)
+		self.assertEqual(own_status, 200)
+		self.assertEqual(own_body["message"], [{"entry": "Own"}])
+
+		foreign_status, foreign_body = self.request_collection(
+			CHILD_DOCTYPE,
+			{"parent": foreign_record.name, "parenttype": DOCTYPE, "parentfield": "test_entries"},
+			["entry"],
+			parent=DOCTYPE,
+		)
+		missing_status, missing_body = self.request_collection(
+			CHILD_DOCTYPE,
+			{"parent": f"missing-{uuid4().hex}", "parenttype": DOCTYPE, "parentfield": "test_entries"},
+			["entry"],
+			parent=DOCTYPE,
+		)
+		self.assertEqual(foreign_status, 403)
+		self.assertEqual(missing_status, 403)
+		self.assertEqual(foreign_body.get("exc_type"), "PermissionError")
+		self.assertEqual(missing_body.get("exc_type"), "PermissionError")
+		self.assertNotIn("_server_messages", foreign_body)
+		self.assertNotIn("_server_messages", missing_body)
 
 	def test_collection_denies_a_private_child_field(self):
 		record = self.make_record("Paging parent", [{"entry": "Public", "private_entry": "Private"}])
