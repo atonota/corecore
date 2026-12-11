@@ -5,7 +5,8 @@ Adımlar önce yetkili deneme ortamında denenir. Canlı sunucuda deneme ayrı o
 
 ## Depoda ne var
 
-- Her sunucu yanıtı `Server-Timing` başlığını taşır. Başlığın değeri `app;dur=<milisaniye>` biçimindedir.
+- Giriş yapmış kullanıcının yanıtı `Server-Timing` başlığını taşır. Başlığın değeri `app;dur=<milisaniye>` biçimindedir.
+- Misafir yanıtı başlığı almaz. Giriş isteğinin yanıtı da başlığı almaz. Bu kural AJA-5942 kararıdır. Misafir süre farkıyla kayıtlı e-postayı ayırmaya çalışabilir.
 - Başlıkta yalnız ölçü adı ve süre vardır. Başlık sayfa adresini ya da kişi adını taşımaz.
 - Kod `apps/platform_core/platform_core/observability/server_timing.py` dosyasındadır.
 - Tarayıcı ölçümleri tek bir uca gelir. Uç `platform_core.api.observability.collect_rum` adını taşır.
@@ -15,6 +16,18 @@ Adımlar önce yetkili deneme ortamında denenir. Canlı sunucuda deneme ayrı o
 - Uç her kaydı sitenin `logs/platform_core.rum.log` dosyasına bir JSON satırı olarak yazar.
 - Uç sözleşmesi `contracts/platform_core-observability.openapi.yaml` dosyasındadır.
 - Yük deneyi betiği `dev/load/load_trial.py` dosyasıdır. Betik yalnız Python'un kendi parçalarını kullanır.
+- Temel ölçüm raporu `docs/handoff/g149-baseline.md` dosyasıdır.
+
+## Press ve Frappe ne ölçer
+
+Bu ölçümler için platform_core içinde kod yoktur. Ölçümleri Press ve Frappe kendisi yapar.
+
+- Press her bench için `common_site_config.json` dosyasına `monitor: true` yazar. Kanıt Press `7a4384d5` sürümündeki `bench.py` dosyasıdır.
+- Bu ayar açıkken Frappe her isteği ve her arka plan işini kaydeder. Kayıt bench'in `logs/monitor.json.log` dosyasına gider.
+- İstek kaydında `duration` alanı vardır. Birim mikrosaniyedir.
+- İş kaydında `duration` ve `job.wait` alanları vardır. `job.wait`, işin kuyrukta beklediği süredir. Birim mikrosaniyedir. Kanıt Frappe 16.50.0 sürümündeki `monitor.py` dosyasıdır.
+- Press MariaDB sunucusunda yavaş sorgu günlüğünü açar. Günlük `/var/lib/mysql/mysql-slow.log` dosyasıdır.
+- Yavaş sorgu eşiği `long_query_time` değişkenidir. G-55 ayar dosyası bu değeri 1 saniye yapar. MariaDB varsayılanı 10 saniyedir.
 
 ## Yük deneyi betiği
 
@@ -50,11 +63,13 @@ Her yanıtta `Server-Timing` başlığı vardı. Bu sonuç yalnız betiğin çal
 2. Yanıtta `Server-Timing` satırını arayın.
 3. Satır yoksa vekil sunucu başlığı siliyor olabilir. Bu durumda vekil sunucunun ayarını düzeltin.
 
-### 2. RUM günlüğünü Grafana'ya bağlayın
+### 2. Günlükleri Grafana'ya bağlayın
 
 1. Her sitenin `logs/platform_core.rum.log` dosyasını günlük toplayıcıya ekleyin.
-2. Grafana'da p75 ve p95 panellerini sayfa yolu şablonuna göre kurun.
-3. Günlük dosyası en çok 100.000 bayt büyür. Frappe dosyayı sonra döndürür ve 20 eski dosya tutar.
+2. Her bench'in `logs/monitor.json.log` dosyasını da ekleyin. İstek süresi ve kuyruk bekleme süresi bu dosyadan gelir.
+3. Veritabanı sunucusunun `mysql-slow.log` dosyasını da ekleyin.
+4. Grafana'da p75 ve p95 panellerini kurun. RUM panelini sayfa yolu şablonuna göre ayırın. İş panelini iş adına göre ayırın.
+5. RUM günlük dosyası en çok 100.000 bayt büyür. Frappe dosyayı sonra döndürür ve 20 eski dosya tutar.
 
 ### 3. Canlıda yük deneyi
 
@@ -71,4 +86,4 @@ G-149 bu iş için k6 aracını anar. k6 bu Mac'te kurulu değildir.
 
 - Panel ve giriş sayfası henüz ölçüm göndermiyor. Tarayıcı tarafı ayrı bir ön yüz işidir.
 - Tarayıcı oturum açıksa `X-Frappe-CSRF-Token` başlığını gönderir. Bu yüzden `fetch` ile `keepalive: true` kullanılır. `navigator.sendBeacon` başlık gönderemez.
-- MariaDB yavaş sorgu günlüğü ve RQ kuyruk bekleme süresi bu işte yoktur. Bu ölçümler sunucu ayarıdır.
+- k6 yük senaryosu yoktur. Senaryo deneme sitesi ve onay ister.

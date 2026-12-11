@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-wqrv-q8m5-qr77",
+  "component": "crm",
+  "severity": "high",
+  "known_exploited": false,
+  "deployed_version": "Kurulu değil, sürüm sabitlenmedi.",
+  "affected_range": "<v1.72.1",
+  "feature_enabled": "not_installed",
+  "attack_precondition": "GitHub danışmanlık özeti: Authentication Bypass via Logged Invitation Keys in crm/api. Ayrıntılı koşul: https://github.com/frappe/crm/security/advisories/GHSA-wqrv-q8m5-qr77",
+  "fixed_version": "v1.73.0",
+  "decision": "not_applicable",
+  "rationale": "Bileşen kurulu değildir. Açık bizi etkilemez. Bileşen kurulursa bu kayıt yeniden değerlendirilir. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "Depoda CRM sürümü yok. git grep -i 'frappe/crm' yalnız dev/security/advisories/sources.json dosyasını bulur.",
+    "configuration": "deploy/images/tenant.Dockerfile satır 21 ve 37: sites/apps.txt listesine yalnız hrms, tr_localization, platform_core ve hrms_tr eklenir. CRM yoktur."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}
