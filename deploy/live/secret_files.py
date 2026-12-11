@@ -14,12 +14,15 @@ Steps:
   2. Read the secret files of the folder. Each file must be closed to other accounts (mode 0600).
   3. Ask every site for a sign-in with a made-up password and a made-up token. Both are
      secrets from then on. Ask for the files of the site over HTTP; none may be served.
-  4. Read the files of every tenant container: sites, logs, home and temporary folders.
-     A secret may be only in its own file: site_config.json of its site, closed to others.
+  4. Read the files of every tenant container: sites, logs, home, temporary and shared memory
+     folders. A secret may be only in its own file: site_config.json of its site, closed to others.
      Only two whole paths are left out: the code and the Python of the bench (SKIPPED_FOLDERS).
      A folder name alone leaves nothing out; the record names each folder that was not read.
+     A link opens its target to the search, also inside those two paths: sites/assets/<app> is
+     a link to the public folder of an app, and the site serves that folder to anybody.
      A file that the bench account cannot read counts as a finding when the account can write
-     its folder.
+     its folder. A folder that the account cannot read counts as a finding when the account can
+     write the folder above it; the record names every folder that was closed.
   5. Read the arguments and the environment of the running programs of those containers.
   6. Read the output and the configuration of every container of the project.
 
@@ -44,7 +47,8 @@ NAME_RULE = r"password|passwd|secret|token|hmac|credential|(^|_)key($|_)|_x_clie
 # A shorter text would also match ordinary words of a log.
 SHORTEST = 8
 # Folders of a tenant container that the trial reads; it writes nothing into them.
-SEARCHED_FOLDERS = ["/home/frappe", "/tmp", "/var/tmp", "/var/log", "/run"]
+# /dev/shm is memory that every account can write (QA of AJA-6575, AJA-6761).
+SEARCHED_FOLDERS = ["/home/frappe", "/tmp", "/var/tmp", "/var/log", "/run", "/dev/shm"]
 # Whole paths the search leaves out: the application code and the Python of the bench. Both come
 # with the image. A folder with the same name anywhere else is read (QA of AJA-6575: a secret
 # under sites/<site>/public/files/assets was served to anybody while the trial said PASS).
@@ -113,11 +117,34 @@ def inside(path, folders):
     return any(path == folder or path.startswith(folder.rstrip("/") + "/") for folder in folders)
 
 # The walk does not enter a link. A link to a place outside the searched folders would hide that
-# place, so its target joins the roots. The kernel folders hold no file of the site.
-files, unreadable, logs, skipped = 0, [], [], []
+# place, so its target joins the roots. That holds for a target inside a left-out path too: the
+# site serves apps/<app>/<app>/public through the link sites/assets/<app> (AJA-6761).
+# The kernel folders hold no file of the site; /dev/shm is a root of its own.
+kernel = ["/proc", "/sys", "/dev"]
+files, unreadable, logs, skipped, closed = 0, [], [], [], []
 roots = [os.path.realpath(root) for root in task["roots"]]
+# Targets of links inside a left-out path; the walk reads them although it leaves the path out.
+opened = []
+
+def walked(target):
+    return inside(target, opened) or (inside(target, roots) and not inside(target, skipped_paths))
+
+def closed_folder(error):
+    # A folder of the image that the bench account can neither read nor replace is no place for
+    # a secret of this site. A closed folder in a folder it can write is. A missing root is neither.
+    if not isinstance(error, PermissionError):
+        return
+    path = error.filename
+    closed.append(path)
+    if os.access(os.path.dirname(path), os.W_OK):
+        try:
+            mode = mode_of(path)
+        except OSError:
+            mode = ""
+        findings.append({"kind": "unreadable folder", "name": "-", "where": path, "mode": mode})
+
 for root in roots:
-    for folder, folders, names in os.walk(root):
+    for folder, folders, names in os.walk(root, onerror=closed_folder):
         left_out = [name for name in folders if os.path.normpath(os.path.join(folder, name)) in skipped_paths]
         skipped += [os.path.normpath(os.path.join(folder, name)) for name in left_out]
         folders[:] = [name for name in folders if name not in left_out]
@@ -125,17 +152,17 @@ for root in roots:
             path = os.path.join(folder, name)
             if os.path.islink(path):
                 target = os.path.realpath(path)
-                if (os.path.isdir(target) and not inside(target, roots) and not inside(target, skipped_paths)
-                        and not inside(target, ["/proc", "/sys", "/dev"])):
+                if os.path.isdir(target) and not walked(target) and not inside(target, kernel):
                     roots.append(target)
+                    if inside(target, skipped_paths):
+                        opened.append(target)
         for name in names:
             path = os.path.join(folder, name)
             try:
                 if os.path.islink(path):
                     # A link to a file that the walk reads at its own place is not read twice.
                     target = os.path.realpath(path)
-                    if (inside(target, roots) or inside(target, skipped_paths)
-                            or inside(target, ["/proc", "/sys", "/dev"])):
+                    if walked(target) or inside(target, kernel):
                         continue
                 if not stat.S_ISREG(os.stat(path).st_mode):
                     continue
@@ -180,7 +207,7 @@ for entry in sorted(os.listdir("/proc") if os.path.isdir("/proc") else []):
                                  "name": name, "where": f"{command} (pid {entry})", "mode": ""})
 print(json.dumps({"sites": sites, "homes": homes, "findings": findings, "site_secrets": site_secrets,
                   "short": short, "files": files, "unreadable": len(unreadable), "logs": sorted(logs),
-                  "processes": programs, "skipped": sorted(skipped)}))
+                  "processes": programs, "skipped": sorted(skipped), "closed": sorted(closed)}))
 """
 
 # Runs inside tenant-frontend; asks the web server of the container as a browser behind the edge would.
@@ -422,6 +449,8 @@ def lines(report):
         yield f"      own file {home['path']} mode {home['mode']} holds {len(home['secrets'])} secrets"
     for path in sorted({path for check in checks.values() for path in check["skipped"]}):
         yield f"      not read {path}"
+    for path in sorted({path for check in checks.values() for path in check["closed"]}):
+        yield f"      closed to the bench account {path}"
     for path in sorted({path for check in checks.values() for path in check["logs"]}):
         yield f"      log read {path}"
     yield f"5/6 programs: {sum(check['processes'] for check in checks.values())} running programs read"

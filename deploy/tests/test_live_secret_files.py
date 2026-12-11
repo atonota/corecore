@@ -122,7 +122,55 @@ class FileProbeTest(unittest.TestCase):
         self.assertIn(in_folder, found)
         self.assertIn(str(searched / "logs" / "linked.log"), found)
         self.assertNotIn(in_file, found)
-        self.assertNotIn(in_code, found)
+        # A link into the code opens that folder to the search (QA of AJA-6575, AJA-6761).
+        self.assertIn(in_code, found)
+
+    def test_public_folder_behind_a_link_of_sites_assets_is_read(self):
+        """QA of AJA-6575: the site served apps/frappe/frappe/public/<file> as /assets/frappe/<file>."""
+        public = self.bench / "apps" / "frappe" / "frappe" / "public"
+        served = self.plant(public / "deep" / "planted.txt")
+        code = self.plant(self.bench / "apps" / "frappe" / "frappe" / "planted.py")
+        (self.bench / "assets").mkdir()
+        (self.bench / "assets" / "frappe").symlink_to(public)
+        # A link back to the folder itself must not send the search round and round.
+        (public / "again").symlink_to(public)
+        (self.bench / "sites" / "assets").symlink_to(self.bench / "assets")
+        report = self.probe([self.bench / "apps", self.bench / "env"])
+        found = {finding["where"] for finding in report["findings"] if finding["kind"] == "file"}
+        self.assertIn(served, found)
+        # The rest of the code stays left out, and the report still says so.
+        self.assertNotIn(code, found)
+        self.assertEqual(report["skipped"], [str(self.bench / "apps")])
+
+    def test_file_link_into_a_left_out_folder_is_read(self):
+        """The walk never reads the target at its own place, so the link must not hide it."""
+        self.plant(self.bench / "apps" / "frappe" / "single.txt")
+        link = self.site / "public" / "files" / "linked.txt"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(self.bench / "apps" / "frappe" / "single.txt")
+        report = self.probe([self.bench / "apps"])
+        self.assertIn(str(link), {finding["where"] for finding in report["findings"] if finding["kind"] == "file"})
+
+    def test_trial_reads_the_shared_memory_folder(self):
+        """QA of AJA-6575: any account can write /dev/shm and the trial did not read it."""
+        self.assertIn("/dev/shm", secret_files.SEARCHED_FOLDERS)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a closed folder")
+    def test_closed_folder_is_a_finding_when_the_account_can_write_its_parent(self):
+        """QA of AJA-6575: a secret lay in a folder with mode 000 and the trial did not name it."""
+        hidden = self.bench / "logs" / "closed"
+        self.plant(hidden / "planted.log")
+        image = self.root / "image"
+        (image / "closed").mkdir(parents=True)
+        for folder, mode in ((hidden, 0), (image / "closed", 0), (image, 0o555)):
+            folder.chmod(mode)
+            self.addCleanup(folder.chmod, 0o755)
+        report = self.probe([self.bench / "apps"])
+        closed = [(finding["where"], finding["name"]) for finding in report["findings"]
+                  if finding["kind"] == "unreadable folder"]
+        # A closed folder of the image, in a folder the account cannot write, is only named.
+        self.assertEqual(closed, [(str(hidden), "-")])
+        self.assertEqual(report["closed"], sorted([str(hidden), str(image / "closed")]))
 
     def test_trial_leaves_out_only_the_code_and_the_python_of_the_bench(self):
         self.assertEqual(secret_files.SKIPPED_FOLDERS,
@@ -184,7 +232,7 @@ class ReportTest(unittest.TestCase):
         return {
             "project": "fs-parity", "sites": ["demo.test"], "containers": {"tenant-web": {"log_lines": 3}},
             "file_checks": {"tenant-web": {"files": 5, "unreadable": 0, "logs": ["/x/bench.log"], "processes": 2,
-                                           "skipped": ["/x/apps"]}},
+                                           "skipped": ["/x/apps"], "closed": ["/x/closed"]}},
             "secret_files": [{"name": "tenant-db.env", "mode": "0o600", "secrets": ["MARIADB_ROOT_PASSWORD"]}],
             "homes": [{"path": "/x/site_config.json", "mode": "0o600", "secrets": ["db_password"]}],
             "requests": {"demo.test": {"refused_sign_in": 401, "refused_header": 401,
@@ -201,6 +249,9 @@ class ReportTest(unittest.TestCase):
 
     def test_report_names_the_folders_that_were_not_read(self):
         self.assertIn("      not read /x/apps", list(secret_files.lines(self.report([]))))
+
+    def test_report_names_the_folders_that_the_bench_account_cannot_read(self):
+        self.assertIn("      closed to the bench account /x/closed", list(secret_files.lines(self.report([]))))
 
 
 class ScriptTest(unittest.TestCase):
