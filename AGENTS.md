@@ -211,10 +211,11 @@ Her geliştirme işi şu sırayla yürür:
 5. İnceleme ve düzeltme aynı PR'da yapılır. İnceleme için ayrı iş açılmaz.
 6. Hiçbir ajan `main` dalına doğrudan push etmez. Hiçbir ajan PR'ı kendisi birleştirmez.
 7. Hiçbir ajan yeni iş kaydı açmaz.
-8. ProPR'ın birleştirme erişimi bağlanana kadar Committer, karar betiğinin yazdığı `gh` komutunu çalıştırır. Bu geçici yoldur. Başka hiçbir ajan `gh pr merge` komutunu kullanmaz. Bu madde bu değişiklikte aynı kaldı.
+8. ProPR, testi geçen ve güncel olan PR'ı kendisi birleştirir. Korunan dosyayı değiştiren PR'ı proje sahibi birleştirir. Hiçbir ajan `gh pr merge` komutunu kullanmaz.
 
 ProPR için şu kurallar da geçerlidir:
 
+- Korunan dosyaların listesi `.propr/workflow.yml` dosyasındadır. Örneğin `.github/` klasörü korunur.
 - Ayrıntılı hat kuralları `.propr/instructions.md` dosyasındadır. ProPR bu dosyayı her işe ekler.
 - ProPR'ın commit kimliği `karacaismail` olur (AJA-1489).
 
