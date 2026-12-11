@@ -82,3 +82,6 @@ The last valid day cannot be before the first valid day.,Son geçerlilik günü 
 Parameter {0} has an unknown verification status.,{0} parametresinin doğrulama durumu bilinmiyor.,hrms_tr
 Parameter {0} is verified. Enter the source of its value.,{0} parametresi doğrulandı. Değerin kaynağını yazın.,hrms_tr
 No payroll parameter set covers {0}.,{0} tarihini kapsayan bordro parametre kaydı yok.,hrms_tr
+Your leave request was approved.,İzin talebiniz onaylandı.,hrms_tr
+Your leave request was rejected.,İzin talebiniz reddedildi.,hrms_tr
+Leave dates,İzin tarihleri,hrms_tr
