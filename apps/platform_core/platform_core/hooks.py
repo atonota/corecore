@@ -125,6 +125,9 @@ ai_write_closed_doctypes = [
 	# G-169: only the Platform Operator changes reseller links, never a generic AI write.
 	"Reseller Customer Link",
 	"Reseller Customer Request",
+	# G-131: record links and access requests change only through the access service.
+	"PLT Record Link",
+	"PLT Record Access Request",
 	# G-97: the customization types change only through the panel's guarded paths.
 	"Custom Field",
 	"Property Setter",
@@ -162,6 +165,12 @@ website_user_allowed_methods = [
 	"platform_core.api.auth.keycloak_callback",
 	"platform_core.api.auth.unlink_account",
 	"platform_core.api.shell.get_bootstrap",
+	# G-130 and G-131: the services check the session user against the target record.
+	"platform_core.api.shell.record_preview_image",
+	"platform_core.api.access.create_record_link",
+	"platform_core.api.access.open_record_link",
+	"platform_core.api.access.revoke_record_link",
+	"platform_core.api.access.request_record_access",
 	"platform_core.subscription.feature_decision",
 	"platform_core.api.app_modules.get_manifest",
 	"platform_core.api.collection.group_summary",

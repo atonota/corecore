@@ -123,6 +123,14 @@
   code: plt_organization_sign_in_policy
   doctype: PLT Organization Sign-in Policy
   definition_tr: Bu kayıt bir kuruluşun giriş kuralını saklar.
+- term_tr: Kayıt bağlantısı
+  code: plt_record_link
+  doctype: PLT Record Link
+  definition_tr: Bu kayıt bir kaydı paylaşmak için üretilen bağlantıyı saklar.
+- term_tr: Kayıt erişim isteği
+  code: plt_record_access_request
+  doctype: PLT Record Access Request
+  definition_tr: Bu kayıt bir kullanıcının bir kayda erişim isteğini saklar.
 - term_tr: Koşul sürümü
   code: plt_terms_version
   doctype: PLT Terms Version
