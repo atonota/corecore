@@ -23,6 +23,8 @@ def declarations() -> list[dict]:
 			"arguments": "hrms_tr.ai_tools.ApprovalArguments",
 			"kind": "write",
 			"destructive": True,
+			# Approving a leave uses no paid service.
+			"billable": False,
 			"versioned": True,
 			"roles": list(leave.TOOL_APPROVER_ROLES),
 			"handler": "hrms_tr.ai_tools.execute_approval",

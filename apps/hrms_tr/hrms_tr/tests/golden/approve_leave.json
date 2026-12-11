@@ -1,0 +1,41 @@
+{
+  "declaration": {
+    "name": "approve_leave",
+    "description": "Propose approving and submitting an open leave application.",
+    "arguments": "hrms_tr.ai_tools.ApprovalArguments",
+    "kind": "write",
+    "destructive": true,
+    "billable": false,
+    "versioned": true,
+    "roles": ["HRT Manager", "HRT Admin"],
+    "handler": "hrms_tr.ai_tools.execute_approval",
+    "preview": "hrms_tr.ai_tools.preview_approval"
+  },
+  "registered_name": "hrt_approve_leave",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "description": "Document name of the leave application.",
+        "maxLength": 140,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": ["name"],
+    "additionalProperties": false
+  },
+  "annotations": {"readOnlyHint": false, "destructiveHint": true},
+  "preview": {
+    "summary": "Approve and submit leave application <name>.",
+    "target_doctype": "Leave Application",
+    "target_name": "<name>",
+    "target_version": "<version>",
+    "changes": [
+      {"fieldname": "status", "label": "Status", "old": "Open", "new": "Approved"},
+      {"fieldname": "docstatus", "label": "Document Status", "old": 0, "new": 1}
+    ],
+    "details": {"name": "<name>"}
+  },
+  "result": {"name": "<name>"}
+}

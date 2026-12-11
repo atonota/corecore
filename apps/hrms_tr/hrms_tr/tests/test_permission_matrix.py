@@ -5,7 +5,7 @@ leave applications a person sees, what the person may do with them and which fie
 the person reads and writes. Two checks hold it in place:
 
 - `MatrixFixtureTest` compares the table with the shipped fixtures (roles, role profiles,
-  access rules, custom permissions and the leave balance field level).
+  access rules, custom permissions, the field levels and the module profile).
 - `PermissionMatrixIntegrationTest` signs in as each person on a test site and compares what
   Frappe returns with the same table. It uses the real permission hooks of Frappe, the access
   engine of platform_core and the installed HRMS TR fixtures.
@@ -114,6 +114,49 @@ LEVELS = {
 # added. This standard row is the one the HRMS TR roles share: every user reads level 1.
 INHERITED_ROWS = ({"role": "All", "permlevel": 1, "read": 1, "write": 0},)
 
+# Who reads an employee record, and who reads its personal level. The salary field `ctc` sits
+# on that level. A profile without a row here gets no employee record at all, its own included.
+EMPLOYEE_DOCTYPE = "Employee"
+SALARY_FIELD = "ctc"
+EMPLOYEE_PERSONAL_LEVEL = 1
+EMPLOYEE_RECORD = {
+	"HRT Employee": {"read": False, "personal": False},
+	"HRT Manager": {"read": False, "personal": False},
+	"HRT Admin": {"read": True, "personal": True},
+	"Tenant Admin": {"read": True, "personal": False},
+	"Tenant Admin Assistant": {"read": True, "personal": False},
+	None: {"read": False, "personal": False},
+}
+
+# The module profile of HRMS TR hides the ERPNext modules the app does not sell (G-104).
+# "Setup" stays open: it holds Employee, Company and Department. No HRMS module is hidden.
+MODULE_PROFILE = "HRT Modules"
+BLOCKED_MODULES = frozenset(
+	{
+		"Accounts",
+		"Assets",
+		"Bulk Transaction",
+		"Buying",
+		"CRM",
+		"Communication",
+		"EDI",
+		"ERPNext Integrations",
+		"Maintenance",
+		"Manufacturing",
+		"Portal",
+		"Projects",
+		"Quality Management",
+		"Regional",
+		"Selling",
+		"Stock",
+		"Subcontracting",
+		"Support",
+		"Telephony",
+		"Utilities",
+	}
+)
+OPEN_MODULES = frozenset({"Setup", "HR", "Leaves"})
+
 RULE_SCOPE = {
 	"HRT Employee": "own",
 	"HRT Manager": "team",
@@ -144,6 +187,11 @@ def profile_roles(profile):
 		if row["name"] == profile:
 			return {role["role"] for role in row["roles"]}
 	raise AssertionError(f"Missing role profile {profile}")
+
+
+def module_profiles():
+	# The Module Profile is not a fixture either. `hrms_tr.module_profiles` opens it from this file.
+	return json.loads((FIXTURES.parent / "module_profile.json").read_text(encoding="utf-8"))
 
 
 def relation(person, owner):
@@ -230,6 +278,31 @@ class MatrixFixtureTest(unittest.TestCase):
 			(row["field_name"], row["property"], row["value"]), (BALANCE_FIELD, "permlevel", "2")
 		)
 
+	def test_salary_field_is_on_the_personal_employee_level(self):
+		setter = {row["name"]: row for row in fixture("04_property_setter.json")}
+		row = setter[f"{EMPLOYEE_DOCTYPE}-{SALARY_FIELD}-permlevel"]
+		self.assertEqual(
+			(row["field_name"], row["property"], row["value"]),
+			(SALARY_FIELD, "permlevel", str(EMPLOYEE_PERSONAL_LEVEL)),
+		)
+
+	def test_employee_record_rows_match_the_table(self):
+		rows = [row for row in fixture("05_custom_docperm.json") if row["parent"] == EMPLOYEE_DOCTYPE]
+		for profile, expected in EMPLOYEE_RECORD.items():
+			roles = profile_roles(profile) if profile else set()
+			with self.subTest(profile=profile):
+				levels = {row["permlevel"] for row in rows if row["role"] in roles and row["read"]}
+				self.assertEqual(0 in levels, expected["read"])
+				self.assertEqual(EMPLOYEE_PERSONAL_LEVEL in levels, expected["personal"])
+
+	def test_module_profile_hides_the_modules_of_the_table(self):
+		(profile,) = module_profiles()
+		self.assertEqual(profile["module_profile_name"], MODULE_PROFILE)
+		blocked = [row["module"] for row in profile["block_modules"]]
+		self.assertEqual(len(blocked), len(set(blocked)))
+		self.assertEqual(set(blocked), BLOCKED_MODULES)
+		self.assertFalse(BLOCKED_MODULES & OPEN_MODULES)
+
 	def test_relation_helper_follows_the_tree(self):
 		self.assertEqual(relation("manager", "indirect"), "report")
 		self.assertEqual(relation("employee", "indirect"), "report")
@@ -246,8 +319,11 @@ except ImportError:  # Outside a bench the static checks above still run.
 
 
 @unittest.skipIf(frappe is None, "Needs a Frappe test site with HRMS TR installed.")
-class PermissionMatrixIntegrationTest(IntegrationTestCase):
-	"""Each person signs in and Frappe's answers are compared with the table."""
+class MatrixSite(IntegrationTestCase):
+	"""The people, employee tree and leave applications of the table on a test site.
+
+	It holds no test. The matrix test below and the AI tool test (`test_tool_contract`) share it.
+	"""
 
 	COMPANY = "HRT Matrix Company"
 
@@ -333,6 +409,11 @@ class PermissionMatrixIntegrationTest(IntegrationTestCase):
 		cache = getattr(frappe.local, "request_cache", None)
 		if cache is not None:
 			cache.clear()
+
+
+@unittest.skipIf(frappe is None, "Needs a Frappe test site with HRMS TR installed.")
+class PermissionMatrixIntegrationTest(MatrixSite):
+	"""Each person signs in and Frappe's answers are compared with the table."""
 
 	def test_inherited_level_1_row_is_on_the_site(self):
 		for row in INHERITED_ROWS:
@@ -426,6 +507,56 @@ class PermissionMatrixIntegrationTest(IntegrationTestCase):
 		finally:
 			frappe.set_user("Administrator")
 			frappe.db.rollback(save_point="before_personal_values")
+
+	def test_employee_record_and_salary_follow_the_table(self):
+		"""An employee gets no employee record, so no salary. Only HRT Admin reads the salary."""
+		from frappe.client import get as client_get
+
+		frappe.db.savepoint("before_salary_value")
+		try:
+			frappe.db.set_value(
+				EMPLOYEE_DOCTYPE, self.employees["employee"], SALARY_FIELD, 54321, update_modified=False
+			)
+			for person, profile in PROFILES.items():
+				expected = EMPLOYEE_RECORD[profile]
+				# Each person asks for an own record where there is one, else for the employee's.
+				target = self.employees.get(person, self.employees["employee"])
+				with self.subTest(person=person):
+					self.sign_in(person)
+					self.assertEqual(
+						bool(frappe.has_permission(EMPLOYEE_DOCTYPE, "read", doc=target)), expected["read"]
+					)
+					if not expected["read"]:
+						with self.assertRaises(frappe.PermissionError):
+							client_get(EMPLOYEE_DOCTYPE, target)
+						continue
+					data = client_get(EMPLOYEE_DOCTYPE, self.employees["employee"])
+					self.assertEqual(bool(data.get(SALARY_FIELD)), expected["personal"])
+		finally:
+			frappe.set_user("Administrator")
+			frappe.db.rollback(save_point="before_salary_value")
+
+	def test_module_profile_on_the_site_hides_the_modules_of_the_table(self):
+		blocked = set(
+			frappe.get_all(
+				"Block Module",
+				filters={"parenttype": "Module Profile", "parent": MODULE_PROFILE},
+				pluck="module",
+			)
+		)
+		self.assertEqual(blocked, BLOCKED_MODULES)
+		apps = dict(
+			frappe.get_all(
+				"Module Def",
+				filters={"name": ["in", sorted(blocked)]},
+				fields=["name", "app_name"],
+				as_list=True,
+			)
+		)
+		# Every hidden name is a module of ERPNext on this site. A typo would hide nothing.
+		self.assertEqual(apps, dict.fromkeys(blocked, "erpnext"))
+		for module in OPEN_MODULES:
+			self.assertTrue(frappe.db.exists("Module Def", module), module)
 
 	def test_reporting_change_moves_the_record_to_the_new_manager(self):
 		frappe.db.savepoint("before_reports_to_change")

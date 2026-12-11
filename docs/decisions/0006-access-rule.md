@@ -847,7 +847,7 @@ Bu bölüm bilerek bırakılan eksikleri sayar (O-3). Orkestratör bu tabloyu pr
 
 | İş | Etki | Neden ertelendi | Kapanma koşulu |
 | --- | --- | --- | --- |
-| Uygulamaya özel kural şablonları ve `app` alanı | Her kiracı kuralları elle yazar. | Görev belgesi kapsam dışı sayar. | Sonraki turda G-104 yapılır. |
+| Erişim kuralı kaydındaki `app` alanı | Kural hangi uygulamadan geldiğini söylemez. | Alan bu motorun kayıt türündedir. HRMS TR kendi kurallarını kurulum dosyasındaki adlarıyla bulur. Bu yüzden G-104 işi alanı eklemedi (AJA-7177). | İkinci bir uygulama kural şablonu getirir ve alan testiyle eklenir. |
 | Paylaşım, takım ve proje üyeliği ilişkileri | Kural yalnız sahip, ekip, bölüm ve şirket kapsamını bilir. | Karar sitesi P5 fazına koyar. | G-122 yapılır. |
 | Rol ve rol izni yönetim uçları | Rol izni yönetim ekranından verilir. | Bu işin sahibi belli değil. | G-62 için sahip atanır ve uçlar yazılır. |
 | Süzgeçte `>`, `<` ve `like` işleçleri | Kural aralık koşulu yazamaz. | Şimdilik ihtiyaç yok (A-5). | İlk gerçek ihtiyaç doğar ve işleç testiyle eklenir. |
@@ -858,6 +858,8 @@ Bu bölüm bilerek bırakılan eksikleri sayar (O-3). Orkestratör bu tabloyu pr
 | `frappe.client.get` ucunun iki ayrı hatası | Fark bir alanın değerini sınamaya yarayabilir. | Frappe'nin davranışıdır ve bu tur sınamadı. | Bir test davranışı doğrular. Doğruysa uç tek hata dönecek biçimde sarılır. |
 | Semantik ad düzeltmesi: `erisim` klasörü ve test dosyalarının Türkçe adları | Kod adları İngilizce kuralına uymaz (H-10). | Var olan adları ortak betik değiştirir. | naming-history-fix betiği bu dalda çalıştırılır. |
 | Eşzamanlı yük altında performans | Ölçüm tek istekle yapıldı (O-31). | Araç P1 işidir. | G-149 kurulur ve ölçüm yük altında yinelenir. |
+
+Tablodaki eski “Uygulamaya özel kural şablonları” işinin bir parçası kapandı. HRMS TR kural şablonlarını `apps/hrms_tr/hrms_tr/fixtures/03_access_rule.json` dosyasıyla kurar. Yetki tablosu testi bu şablonları denetler (G-104, AJA-7177). Kalan parça tablodaki `app` alanıdır.
 
 ## 19. Geri dönüş
 
