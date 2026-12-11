@@ -103,7 +103,7 @@ Her ortam için platform panelinde ayrı istemci açın. Böylece alpha'nın sı
 
 ## Alan adı işi
 
-Giriş adresinin DNS kaydını DevOps sorumlusu hazırlar. Alan adı sorumlusu kaydı `IDENTITY_DOMAIN` ayarının belirlediği DNS bölgesine yazar. Prod ortamında `login.idpass.dev` kaydını `idpass.dev` bölgesine yazar. Kayıtların listesi `docs/dagitim/ortamlar.md` dosyasındadır.
+Giriş adresinin DNS kaydını DevOps sorumlusu hazırlar. Alan adı sorumlusu kaydı `IDENTITY_DOMAIN` ayarının belirlediği DNS bölgesine yazar. Prod ortamında `pass.idpass.dev` kaydını `idpass.dev` bölgesine yazar. Kayıtların listesi `docs/dagitim/ortamlar.md` dosyasındadır.
 
 ## Kabul
 
