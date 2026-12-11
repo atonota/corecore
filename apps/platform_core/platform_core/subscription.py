@@ -13,6 +13,9 @@ import requests
 CACHE_SECONDS = 60
 _CACHE_PREFIX = "platform_core:subscription"
 _GENERATION_KEY = f"{_CACHE_PREFIX}:generation"
+_LAST_PLAN_PREFIX = f"{_CACHE_PREFIX}:last_plan"
+# Frappe skips validation hooks for these site maintenance steps only.
+_MAINTENANCE_FLAGS = ("in_migrate", "in_install", "in_patch")
 _PRESS_METHOD = "/api/method/press.api.developer.marketplace.get_subscription_info"
 
 
@@ -94,8 +97,15 @@ def _plan_snapshot(app: str) -> tuple[str | None, bool, bool]:
 			# A fetch crossing an invalidation cannot grant access.
 			return None, False, False
 		ttl = CACHE_SECONDS if snapshot is not None else 5
-		snapshot = snapshot or (None, False, False)
+		plan, subscribed, suspended = snapshot or (None, False, False)
+		last_plan_key = f"{_LAST_PLAN_PREFIX}:{app}"
+		if suspended and plan is None:
+			# Press hides the plan of a disabled subscription. Reading follows the last known plan.
+			plan = frappe.cache.get_value(last_plan_key, use_local_cache=False)
+		snapshot = (plan, subscribed, suspended)
 		frappe.cache.set_value(key, snapshot, expires_in_sec=ttl)
+		if subscribed:
+			frappe.cache.set_value(last_plan_key, plan)
 	return snapshot
 
 
@@ -132,17 +142,29 @@ def _decision(app: str, feature: str, operation: str) -> dict:
 	plan_rules = settings.get("plans", {}).get(plan)
 	trial_ended = managed and _trial_ended(app, settings, plan)
 	read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
-	entitled = bool(enabled and subscribed and plan_rules and feature in plan_rules.get("features", ()))
+	# A suspended application stays readable, so the user can see the data and the upgrade call.
+	entitled = bool(
+		enabled and (subscribed or suspended) and plan_rules and feature in plan_rules.get("features", ())
+	)
 
 	# Export still needs the application's ordinary session and record checks.
-	allowed = {
+	operations = {
 		"read": entitled,
-		"write": entitled and not read_only,
+		"write": entitled and subscribed and not read_only,
 		"export": managed,
-	}.get(operation, False)
+	}
+	read_only_reason = None
+	if managed and suspended:
+		read_only_reason = "suspended"
+	elif trial_ended:
+		read_only_reason = "trial_ended"
+	elif read_only:
+		read_only_reason = "plan"
 
 	return {
-		"allowed": allowed,
+		"allowed": operations.get(operation, False),
+		"operations": operations,
+		"read_only_reason": read_only_reason,
 		"plan": plan,
 		"state": {
 			"installed": installed,
@@ -172,6 +194,22 @@ def require_feature(app: str, feature: str, *, operation: str = "write"):
 		return guarded
 
 	return decorate
+
+
+def guard_document(doc, method=None, *args, **kwargs) -> None:
+	"""Refuse a record write while the record type's application is not writable.
+
+	`platform_subscriptions.<app>.doctypes` maps a record type to its feature. Deletion is not
+	gated: retention jobs and personal data erasure must work in a read-only application.
+	"""
+	if any(getattr(frappe.flags, flag, False) for flag in _MAINTENANCE_FLAGS):
+		return
+	for app, settings in _settings().items():
+		feature = (settings.get("doctypes") or {}).get(doc.doctype)
+		if feature and not has_feature(app, feature):
+			raise frappe.PermissionError(
+				frappe._("This application is read-only. Upgrade the plan to change records.")
+			)
 
 
 # Only the current site's plan and application flags are exposed.

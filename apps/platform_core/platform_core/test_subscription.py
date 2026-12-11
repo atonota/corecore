@@ -343,3 +343,154 @@ class AppStateModelTest(unittest.TestCase):
 		self.gate.subscription_update_hook()
 		self.assertFalse(self.gate.has_feature("example", "export_report"))
 		self.assertEqual(self.post.call_count, 2)
+
+
+class FeatureGateWiringTest(unittest.TestCase):
+	"""Acceptance checks for G-106 (AJA-2488): one decision for server actions, record events and UI."""
+
+	raise_permission = SubscriptionTest.raise_permission
+	cache_get = SubscriptionTest.cache_get
+	cache_set = SubscriptionTest.cache_set
+
+	def setUp(self):
+		SubscriptionTest.setUp(self)
+		self.settings = self.config["platform_subscriptions"]["example"]
+		self.settings["doctypes"] = {"Example Record": "export_report"}
+		self.frappe.flags = SimpleNamespace(in_migrate=False, in_install=False, in_patch=False)
+		self.record = SimpleNamespace(doctype="Example Record")
+
+	def decision(self, feature="export_report"):
+		return self.gate.feature_decision("example", feature)
+
+	def end_trial(self):
+		self.clock = 1060
+
+	def downgrade_plan(self):
+		self.response["plan"] = "basic"
+		self.settings["plans"]["basic"]["features"].append("export_report")
+		self.gate.subscription_update_hook()
+
+	def suspend(self):
+		self.post.return_value.status_code = 401
+		self.gate.subscription_update_hook()
+
+	def assert_record_write_forbidden(self, event="before_validate"):
+		with self.assertRaises(PermissionDeniedError) as denied:
+			self.gate.guard_document(self.record, event)
+		self.assertEqual(denied.exception.http_status_code, 403)
+
+	def assert_read_only(self, reason):
+		decision = self.decision()
+		self.assertEqual(decision["operations"], {"read": True, "write": False, "export": True})
+		self.assertEqual(decision["read_only_reason"], reason)
+		# The UI flag and both server gates read the same decision.
+		self.assertFalse(self.gate.has_feature("example", "export_report"))
+		self.assertTrue(self.gate.has_feature("example", "export_report", operation="read"))
+		self.assert_record_write_forbidden()
+
+	# One response tells the UI what the server allows.
+
+	def test_active_app_reports_every_operation_and_no_reason(self):
+		decision = self.decision()
+		self.assertEqual(decision["operations"], {"read": True, "write": True, "export": True})
+		self.assertIsNone(decision["read_only_reason"])
+		self.assertIsNone(self.gate.guard_document(self.record, "before_validate"))
+
+	def test_feature_outside_the_plan_is_closed_without_a_read_only_reason(self):
+		decision = self.decision("overview")
+		self.assertEqual(decision["operations"], {"read": False, "write": False, "export": True})
+		self.assertIsNone(decision["read_only_reason"])
+
+	# Trial end, plan downgrade and suspension make the application read-only.
+
+	def test_trial_end_makes_the_app_read_only(self):
+		self.end_trial()
+		self.assert_read_only("trial_ended")
+
+	def test_plan_downgrade_makes_the_app_read_only(self):
+		self.decision()
+		self.downgrade_plan()
+		self.assert_read_only("plan")
+
+	def test_suspension_makes_the_app_read_only_with_the_last_plan(self):
+		self.decision()
+		self.suspend()
+		self.assert_read_only("suspended")
+		self.assertTrue(self.decision()["state"]["suspended"])
+		# Suspension does not open a feature the last plan never had.
+		self.assertFalse(self.gate.has_feature("example", "overview", operation="read"))
+
+	def test_press_reply_with_disabled_subscription_makes_the_app_read_only(self):
+		self.response["enabled"] = 0
+		self.assert_read_only("suspended")
+
+	def test_suspension_without_a_known_plan_keeps_reading_closed(self):
+		self.suspend()
+		decision = self.decision()
+		self.assertEqual(decision["operations"], {"read": False, "write": False, "export": True})
+		self.assertEqual(decision["read_only_reason"], "suspended")
+		self.assert_record_write_forbidden()
+
+	def test_last_plan_stays_on_its_own_site(self):
+		self.decision()
+		self.frappe.local.site = "another.example.test"
+		self.post.return_value.status_code = 401
+		self.assertFalse(self.gate.has_feature("example", "export_report", operation="read"))
+
+	def test_reactivated_app_is_writable_again(self):
+		self.decision()
+		self.suspend()
+		self.assert_record_write_forbidden()
+		self.post.return_value.status_code = 200
+		self.gate.subscription_update_hook()
+		self.assertIsNone(self.gate.guard_document(self.record, "before_validate"))
+		self.assertIsNone(self.decision()["read_only_reason"])
+
+	# Record events use the same gate.
+
+	def test_record_gate_covers_every_write_event(self):
+		self.end_trial()
+		for event in ("before_validate", "before_cancel", "before_update_after_submit"):
+			with self.subTest(event=event):
+				self.assert_record_write_forbidden(event)
+		with self.assertRaises(PermissionDeniedError):
+			self.gate.guard_document(self.record, "before_rename", "old", "new", False)
+
+	def test_record_gate_ignores_other_record_types(self):
+		self.end_trial()
+		other = SimpleNamespace(doctype="Unrelated Record")
+		self.assertIsNone(self.gate.guard_document(other, "before_validate"))
+		self.post.assert_not_called()
+
+	def test_record_gate_is_closed_for_a_disabled_app(self):
+		self.settings["enabled"] = False
+		self.assert_record_write_forbidden()
+
+	def test_record_gate_lets_site_maintenance_through(self):
+		self.end_trial()
+		for flag in ("in_migrate", "in_install", "in_patch"):
+			with self.subTest(flag=flag):
+				setattr(self.frappe.flags, flag, True)
+				self.assertIsNone(self.gate.guard_document(self.record, "before_validate"))
+				setattr(self.frappe.flags, flag, False)
+		self.assert_record_write_forbidden()
+
+	def test_hooks_run_the_record_gate_on_every_record_type(self):
+		import ast
+
+		tree = ast.parse(Path(__file__).with_name("hooks.py").read_text())
+		values = {
+			node.targets[0].id: node.value
+			for node in tree.body
+			if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+		}
+		every_type = ast.literal_eval(values["doc_events"])["*"]
+		# Frappe runs before_validate on insert, save and submit, even with ignore_validate.
+		for event in ("before_validate", "before_cancel", "before_update_after_submit", "before_rename"):
+			with self.subTest(event=event):
+				self.assertIn("platform_core.subscription.guard_document", every_type.get(event, []))
+		# Retention and erasure must stay possible in a read-only application.
+		self.assertNotIn("platform_core.subscription.guard_document", every_type.get("on_trash", []))
+		self.assertIn(
+			"platform_core:subscription:last_plan:", ast.literal_eval(values["persistent_cache_keys"])
+		)
