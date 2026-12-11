@@ -314,10 +314,11 @@ elif name == "curl":
     with open(os.environ["FAKE_URL_LOG"],"a") as log: log.write(url+"\\n")
     if "openid-configuration" in url:
         issuer = url.split("/.well-known")[0]
-        if not os.environ.get("FAKE_GUEST_RESULT"): issuer = os.environ.get("FAKE_ISSUER") or issuer
+        if not os.environ.get("FAKE_GUEST_RESULT") and not os.environ.get("FAKE_PANEL_RESULT"):
+            issuer = os.environ.get("FAKE_ISSUER") or issuer
         print(json.dumps({"issuer":issuer},separators=(",",":")))
     elif url.endswith("/admin/") or "://api." in url: print("404")
-    elif url.endswith("/panel"): print("302 /login")
+    elif url.endswith("/panel"): print(os.environ.get("FAKE_PANEL_RESULT") or "302 /login")
     elif url.endswith("/api/method/ping") and not url.startswith("https://press."):
         print(os.environ.get("FAKE_GUEST_RESULT") or "404 0")
     else: print('{"message":"pong"}')
@@ -384,12 +385,24 @@ elif name == "curl":
                         result.stdout,
                     )
                     self.assertIn("pass identity gateway closed", result.stdout)
+                    self.assertIn(
+                        "pass https://demo.app.alpha.example.test/api/method/ping",
+                        result.stdout,
+                    )
+                    self.assertIn(
+                        "pass https://demo.app.alpha.example.test/panel",
+                        result.stdout,
+                    )
             if kind != "backend":
                 continue
-            for guest_response, error in (("", "issuer"), ("404 1", "empty 404"), ("502 0", "empty 404")):
-                with self.subTest(guest_response=guest_response), patch.dict(
-                    os.environ, {"FAKE_GUEST_RESULT": guest_response}
-                ):
+            for overrides, error in (
+                ({}, "issuer"),
+                ({"FAKE_GUEST_RESULT": '{"message":"pong"}'}, "empty 404"),
+                ({"FAKE_GUEST_RESULT": "404 1"}, "empty 404"),
+                ({"FAKE_GUEST_RESULT": "502 0"}, "empty 404"),
+                ({"FAKE_PANEL_RESULT": "200 "}, "expected 302 to /login"),
+            ):
+                with self.subTest(overrides=overrides), patch.dict(os.environ, overrides):
                     wrong = subprocess.run(
                         [str(self.source / "bin/health"), "alpha", str(folder)],
                         env={

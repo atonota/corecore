@@ -28,8 +28,10 @@ backend)
             fail "$service is $state $health"
     done
     # Probe each site directly in tenant-web. The public edge intentionally hides ping.
-    for site in ${ATONOTA_TENANT_SITES:?}; do
-        stack "$current" exec -T tenant-web /home/frappe/frappe-bench/env/bin/python -I -c '
+    # A tenantless release runs no tenant container on this server; Press holds the site.
+    if ! tenantless "$current"; then
+        for site in ${ATONOTA_TENANT_SITES:?}; do
+            stack "$current" exec -T tenant-web /home/frappe/frappe-bench/env/bin/python -I -c '
 import json
 import sys
 import urllib.request
@@ -38,9 +40,11 @@ request = urllib.request.Request(
     "http://127.0.0.1:8000/api/method/ping", headers={"Host": sys.argv[1]}
 )
 with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=4) as response:
-    sys.exit(response.status != 200 or json.load(response).get("message") != "pong")
+    body = json.load(response)
+    sys.exit(0 if response.status == 200 and isinstance(body, dict) and body.get("message") == "pong" else 1)
 ' "$site" || fail "$site did not return pong inside tenant-web"
-    done
+        done
+    fi
     json_field "$current/release.json" release_id
     ;;
 web)

@@ -915,7 +915,7 @@ Arka uç için şu denetimler geçmelidir:
 1. Sunucu bu paketi "şu anki sürüm" olarak bildirir. Bütün konteynerler sağlıklıdır.
 2. `https://<Keycloak>/realms/platform/.well-known/openid-configuration` yanıt verir. Yanıttaki `issuer` değeri ortamın Keycloak adresidir.
 3. `https://<Keycloak>/admin/` adresi 404 döner.
-4. Betik, her kiracı için kapsayıcı içinden `/api/method/ping` isteği yapar. Yanıt 200 ve `pong` olmalıdır. Ön vekil üzerinden gelen misafir isteği ise boş gövdeli 404 almalıdır.
+4. Kiracı kapsayıcısı çalışan ortamda betik, her kiracı için kapsayıcı içinden `/api/method/ping` isteği yapar. Yanıt 200 ve `pong` olmalıdır. Ön vekil üzerinden gelen misafir isteği her ortamda boş gövdeli 404 almalıdır.
 5. Her kiracıda oturumsuz `/panel` isteği `/login` sayfasına yönlenir.
 6. Pakette Press imajı varsa ve `ATONOTA_PRESS_ENABLED=1` ise `https://<Press>/api/method/ping` adresi `pong` döner. Öteki durumda denetim `not_run` yazar.
 7. Sertifika geçerlidir. `curl` geçersiz sertifikada hata verir.
