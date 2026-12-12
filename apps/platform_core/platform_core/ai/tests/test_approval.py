@@ -29,6 +29,37 @@ class TestApproval(AiTestCase):
 		self.assertEqual((log.decision, log.stage, log.approval_state), ("allowed", "preview", "pending"))
 		self.assertEqual(log.proposal, proposal["proposal_id"])
 
+	def test_approval_preserves_masked_text_and_serialized_records(self):
+		client = self.login(USER_A)
+		for stored in ("Contact example@example.test", '{"passport_number":"SAMPLE","count":3}'):
+			with self.subTest(stored=stored):
+				name = self.make_record(USER_A, title=stored)
+				reply = self.call_tool(client, "plt_get_document", {"doctype": DOCTYPE, "name": name})
+				shown = reply["structuredContent"]["document"]["title"]
+				self.assertIn("[REDACTED]", shown)
+				ambiguous = self.call_tool(
+					client,
+					"plt_update_document",
+					{"doctype": DOCTYPE, "name": name, "data": {"title": shown + " revised"}},
+				)
+				self.assert_denied(ambiguous, "invalid_arguments")
+				proposal = self.propose_update(client, name, title=shown)
+				response = self.approve(client, proposal["proposal_id"])
+				self.assertTrue(response.json["message"]["executed"])
+				self.assertEqual(self.value(name), stored)
+
+	def test_approval_restores_masked_text_in_a_named_child_row(self):
+		stored = "Contact row@example.test"
+		name = self.make_record(USER_A, rows=[{"item": stored}])
+		client = self.login(USER_A)
+		reply = self.call_tool(client, "plt_get_document", {"doctype": DOCTYPE, "name": name})
+		row = reply["structuredContent"]["document"]["rows"][0]
+		self.assertEqual(row["item"], "Contact [REDACTED]")
+		proposal = self.propose_update(client, name, rows=[{"name": row["name"], "item": row["item"]}])
+		response = self.approve(client, proposal["proposal_id"])
+		self.assertTrue(response.json["message"]["executed"])
+		self.assertEqual(frappe.get_doc(DOCTYPE, name).rows[0].item, stored)
+
 	def race(self, calls: list[tuple]) -> list[dict]:
 		"""Sends the approval requests at the same time and returns the responses."""
 		frappe.db.commit()  # nosemgrep: frappe-request-commit -- test setup, the request reads on another connection

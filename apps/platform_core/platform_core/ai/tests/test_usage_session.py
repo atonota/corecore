@@ -128,7 +128,11 @@ class SharedConversationTests(unittest.TestCase):
 						self.assertEqual(database.get(prefix + reference), "pending")
 					frappe.db.commit()
 
-					operator, matches = gateway_api.session_filter(digest)
+					with gateway_api.audit_references(digest) as ((operator, legacy), pages):
+						matches = list(legacy)
+						for kind in ("usage", "action", "proposal"):
+							for page, _ in pages(kind, 2):
+								matches.extend(page)
 					self.assertEqual(operator, "in")
 					self.assertCountEqual(matches, [digest, model_ref, action_ref, proposal.session_id])
 					for reference, kind in ((action_ref, "action"), (proposal.session_id, "proposal")):

@@ -4,8 +4,8 @@ from platform_core import conversation
 from platform_core.model_gateway import gateway, large_file, policy
 from platform_core.model_gateway.maintenance import clear_usage_sessions as clear_usage_sessions
 from platform_core.model_gateway.maintenance import purge_usage_logs as purge_usage_logs
+from platform_core.model_gateway.trace_storage import audit_references as audit_references
 from platform_core.model_gateway.trace_storage import register_event as register_event
-from platform_core.model_gateway.trace_storage import session_filter as session_filter
 from platform_core.model_gateway.trace_storage import store_reference as store_reference
 
 # The AI layer writes the same digest to its action log. The helper lives only in

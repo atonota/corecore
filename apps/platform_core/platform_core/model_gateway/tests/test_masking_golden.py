@@ -135,6 +135,14 @@ class TestGoldenMasking(unittest.TestCase):
 		):
 			self.assertEqual(json.loads(content), [{"salary": REDACTED, "count": 2}])
 
+	def test_records_embedded_in_structural_names_do_not_reach_provider(self):
+		name = 'sample {"passport_number":"PASSPORT-FIXTURE"}'
+		request = message_request("Classify", schema={"properties": {name: {"type": "string"}}})
+		with self.assertRaises(policy.Denied):
+			outbound(request)
+		sent = outbound(message_request(json.dumps({name: "value", "count": 3})))
+		self.assertEqual(json.loads(sent.messages[0]["content"]), {"count": 3})
+
 	def test_schema_examples_mask_personal_values_by_field_class(self):
 		raw = "PASSPORT-FIXTURE"
 		schema = {
@@ -216,11 +224,38 @@ class TestGoldenMasking(unittest.TestCase):
 				with self.subTest(branch=branch, tool=bool(request.tools)), self.assertRaises(policy.Denied):
 					outbound(request)
 
+	def test_value_bounds_require_a_known_nonpersonal_field(self):
+		for keyword in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"):
+			constraint = {keyword: 17}
+			for schema in (
+				{"properties": {"salary": constraint}},
+				{"properties": {"access_token": constraint}},
+				{"additionalProperties": constraint},
+				{"unevaluatedProperties": constraint},
+				{"patternProperties": {"^count_[a-z]+$": constraint}},
+			):
+				for request in (
+					message_request("Classify", schema=schema),
+					message_request("Classify", tools=[{"name": "lookup", "parameters": schema}]),
+				):
+					with self.subTest(schema=schema, tool=bool(request.tools)):
+						with self.assertRaises(policy.Denied) as failure:
+							outbound(request)
+						self.assertEqual(failure.exception.status, 403)
+						self.assertEqual(failure.exception.code, "data_policy_denied")
+
+	def test_structural_limits_and_known_count_bounds_are_preserved(self):
+		schema = {
+			"properties": {"passport_number": {"maxLength": 17}, "count": {"maximum": 17}},
+			"additionalProperties": {"maxItems": 17},
+		}
+		tool = {"name": "lookup", "parameters": schema}
+		sent = outbound(message_request("Classify", [tool], schema))
+		self.assertEqual(sent.schema, schema)
+		self.assertEqual(sent.tools[0]["parameters"], schema)
+
 	def test_nonpersonal_maps_keep_primitive_value_types(self):
 		maps = (
-			{"additionalProperties": {"type": "integer", "minimum": 0}},
-			{"patternProperties": {"^count_[a-z]+$": {"type": "integer", "minimum": 0}}},
-			{"unevaluatedProperties": {"type": "integer", "minimum": 0}},
 			{"additionalProperties": {"type": "integer"}},
 			{"patternProperties": {"^count_[a-z]+$": {"type": "integer"}}},
 			{"unevaluatedProperties": {"type": ["integer", "null"]}},

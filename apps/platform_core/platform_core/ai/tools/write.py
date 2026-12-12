@@ -88,8 +88,16 @@ def check_data(meta, data: dict[str, Any], *, doc=None, allow_name: bool = False
 			raise ToolDenied(
 				"field_not_permitted", _("You may not write field {0}.", context=CONTEXT).format(key)
 			)
-		fields.check_not_masked(field, value)
+		if doc is None:
+			fields.check_not_masked(field, value)
 		if field.fieldtype in ("Table", "Table MultiSelect"):
+			if (
+				doc is not None
+				and fields.is_personal(field)
+				and value == masking.REDACTED
+				and isinstance(doc.get(key), list)
+			):
+				continue
 			_check_rows(meta, field, value, doc)
 
 
@@ -140,7 +148,7 @@ def _check_rows(meta, field, rows: Any, doc) -> None:
 				)
 			if "name" not in row:
 				# A new row has no stored value to keep. The marker would be written as data.
-				fields.check_not_masked(child_field, row[key])
+				fields.check_not_masked(child_field, row[key], updating=doc is not None)
 			if child_field.fieldtype in ("Table", "Table MultiSelect"):
 				raise ToolDenied(
 					"invalid_arguments", _("Rows cannot carry their own tables.", context=CONTEXT)
@@ -210,31 +218,29 @@ def write_create(prepared: tuple) -> dict:
 
 
 def restore_masked(meta, doc, submitted: dict[str, Any]) -> dict[str, Any]:
-	"""Keep the stored personal values of the existing rows that the client sends back (G-90).
-
-	The client read those values only as the mask marker. The submitted list replaces the whole
-	table, so a row that carries the marker or leaves the field out would erase the value.
-	The caller's dict is not changed.
-	"""
-	restored = dict(submitted)
-	for key, rows in submitted.items():
+	"""Restore unchanged masked displays after validating field permissions and row ownership."""
+	restored = {}
+	for key, value in submitted.items():
 		field = meta.get_field(key)
-		if (
-			field is None
-			or field.fieldtype not in ("Table", "Table MultiSelect")
-			or not isinstance(rows, list)
-		):
+		if field.fieldtype not in ("Table", "Table MultiSelect"):
+			restored[key] = fields.restore_value(field, value, doc.get(key))
+			continue
+		stored = {row.name: row for row in (doc.get(key) or [])}
+		if fields.is_personal(field) and value == masking.REDACTED:
+			restored[key] = [row.as_dict() for row in stored.values()]
 			continue
 		child_meta = frappe.get_meta(field.options)
-		personal = [child.fieldname for child in child_meta.fields if fields.is_personal(child)]
-		stored = {row.name: row for row in (doc.get(key) or [])}
 		kept_rows = []
-		for row in rows:
-			if personal and isinstance(row, dict) and row.get("name") in stored:
+		for row in value:
+			original = stored.get(row.get("name"))
+			if original is not None:
 				row = dict(row)
-				for fieldname in personal:
-					if row.get(fieldname, masking.REDACTED) == masking.REDACTED:
-						row[fieldname] = stored[row["name"]].get(fieldname)
+				for child in child_meta.fields:
+					fieldname = child.fieldname
+					if fieldname in row:
+						row[fieldname] = fields.restore_value(child, row[fieldname], original.get(fieldname))
+					elif fields.is_personal(child):
+						row[fieldname] = original.get(fieldname)
 			kept_rows.append(row)
 		restored[key] = kept_rows
 	return restored

@@ -85,7 +85,9 @@ paths:
         and the route data policy before dispatch.
         Production conversation traces are stored in the Hetzner agent database configured by ai_trace_redis_url.
         The selected provider processes the request. External dispatch is a cross-border transfer
-        and requires local masking before the first call. EU hosting alone does not satisfy the transfer requirements.
+        and requires local masking before the first call, including records embedded in prose.
+        Tool and response schemas with numeric value bounds on personal or unclassified map fields are refused.
+        EU hosting alone does not satisfy the transfer requirements.
         Under G-116, legal must determine the transfer mechanism for storage and processing outside Türkiye.
         Each external provider's retention and exclusion from training require contractual confirmation. Attempts may incur provider charges.
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.

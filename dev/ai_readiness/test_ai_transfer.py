@@ -48,7 +48,7 @@ class OutboundPaths(unittest.TestCase):
 
         contact = "sample@example.test"
         record = {"passport_number": "SAMPLE-PASSPORT", "count": 3, "api_secret": "SAMPLE-SECRET"}
-        document = {"title": json.dumps(record), "owner": contact}
+        document = {"title": f"Attached sample: {json.dumps(record)}", "owner": contact}
         schema = {"examples": [record]}
         requests = {
             "plain_message": message_request(contact),
@@ -56,13 +56,13 @@ class OutboundPaths(unittest.TestCase):
             "document_tool": message_request(json.dumps({"document": fields.clean(document, PARENT)})),
             "list_tool": message_request(json.dumps({"documents": [fields.mask_row(document, PARENT)]})),
             "tool_parameters": message_request("lookup", [{"name": "lookup", "parameters": schema}]),
-            "classification": message_request(json.dumps(record), schema=schema),
+            "classification": message_request(f"Classify this record: {json.dumps(record)}", schema=schema),
             "file_chunk": policy.parse(
                 [{"role": "system", "content": contact}, {"role": "user", "content": json.dumps(record)}],
                 [], None, 32,
             ),
             "tool_description": message_request("lookup", [
-                {"name": "lookup", "parameters": {}, "description": json.dumps(record)}
+                {"name": "lookup", "parameters": {}, "description": f"Look up this record: {json.dumps(record)}"}
             ]),
             "encoded_numeric_identifier": message_request("[1.234567890123456785e18, 3]"),
             "malformed_record": message_request('{"passport_number": "SAMPLE-PASSPORT"'),

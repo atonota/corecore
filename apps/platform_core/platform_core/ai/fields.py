@@ -93,15 +93,34 @@ def check_filterable(meta: "Meta", fieldname: str) -> None:
 		)
 
 
-def check_not_masked(field, submitted: Any) -> None:
-	"""Refuse to write the mask marker into a personal field. The client read only the marker."""
-	if is_personal(field) and submitted == masking.REDACTED:
+def _contains_marker(value: Any) -> bool:
+	if isinstance(value, str):
+		return masking.REDACTED in value
+	if isinstance(value, dict):
+		return any(_contains_marker(key) or _contains_marker(member) for key, member in value.items())
+	if isinstance(value, (list, tuple)):
+		return any(_contains_marker(member) for member in value)
+	return False
+
+
+def check_not_masked(field, submitted: Any, *, updating: bool = False) -> None:
+	"""Reject a placeholder when there is no matching stored display to restore."""
+	if (updating and _contains_marker(submitted)) or (is_personal(field) and submitted == masking.REDACTED):
 		raise ToolDenied(
 			"invalid_arguments",
 			_(
 				"Field {0} shows a masked value. Send the real value or leave the field out.", context=CONTEXT
 			).format(field.fieldname),
 		)
+
+
+def restore_value(field, submitted: Any, stored: Any) -> Any:
+	"""An unchanged masked display represents the entire original field."""
+	display = mask_field(field.fieldname, stored, field)
+	if submitted == display and (display != stored or _contains_marker(submitted)):
+		return stored
+	check_not_masked(field, submitted, updating=True)
+	return submitted
 
 
 def _visible_key(fieldname, field=None) -> bool:

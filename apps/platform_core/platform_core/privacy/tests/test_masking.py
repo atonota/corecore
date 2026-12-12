@@ -30,6 +30,14 @@ class TestSharedDictionary(unittest.TestCase):
 		self.assertEqual(masking.mask_text("TCKN 10000000146."), f"TCKN {REDACTED}.")
 		self.assertEqual(masking.REDACTED, REDACTED)
 
+	def test_prose_with_multiple_embedded_records(self):
+		text = '[Draft] Classify {"salary": 17}. Compare [{"passport_number": "SAMPLE"}].'
+		expected = '[Draft] Classify {"salary": "[REDACTED]"}. Compare [{"passport_number": "[REDACTED]"}].'
+		self.assertEqual(masking.mask_content(text), expected)
+
+	def test_malformed_record_after_prose_is_withheld(self):
+		self.assertEqual(masking.mask_content('Classify {"passport_number": "SAMPLE"'), REDACTED)
+
 	def test_personal_field_classes(self):
 		for fieldname in PERSONAL_FIELDNAMES:
 			with self.subTest(fieldname=fieldname):

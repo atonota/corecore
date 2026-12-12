@@ -7,7 +7,8 @@ The usage log period is tested with the gateway (`test_audit_maintenance`).
 """
 
 import unittest
-from datetime import datetime
+from contextlib import nullcontext
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -175,6 +176,42 @@ class ConversationTrailTests(unittest.TestCase):
 
 		self.assertEqual(trail["truncated"], [audit_trail.USAGE_LOG])
 		self.assertEqual(sum(1 for event in trail["events"] if event["kind"] == "cost"), audit_trail.MAX_ROWS)
+
+	def test_pages_merge_legacy_rows_and_equal_times_and_stop_after_the_limit(self):
+		at = LOGS[0].creation
+		later = at + timedelta(seconds=1)
+		visits = []
+
+		def pages(kind, size):
+			if kind == "action":
+				self.assertEqual(size, 3)
+				yield ["b", "z"], at
+				yield ["a", "late"], later
+				self.fail("The audit fetched a page after proving truncation")
+
+		def get_list(doctype, **options):
+			if doctype != audit_trail.LOG:
+				return []
+			refs = options["filters"]["session_id"][1]
+			self.assertIn("creation", options["filters"])
+			self.assertEqual(options["order_by"], "creation asc, name asc")
+			self.assertEqual(options["limit_page_length"], 3)
+			visits.append(refs)
+			return [
+				row(**{**LOGS[0], "name": name, "creation": later if name == "late" else at})
+				for name in refs if name != SESSION
+			]
+
+		with (
+			patch.object(audit_trail, "MAX_ROWS", 2),
+			patch.object(audit_trail, "audit_references", return_value=nullcontext((["in", [SESSION, "c"]], pages))),
+			patch.object(audit_trail.frappe, "only_for"),
+			patch.object(audit_trail.frappe, "get_list", side_effect=get_list),
+		):
+			trail = audit_trail.conversation_trail(SESSION)
+		self.assertEqual([event["name"] for event in trail["events"]], ["a", "b"])
+		self.assertEqual(trail["truncated"], [audit_trail.LOG])
+		self.assertEqual(visits, [[SESSION, "c"], ["b", "z"], ["a", "late"]])
 
 	def test_role_is_checked_before_any_read(self):
 		with (

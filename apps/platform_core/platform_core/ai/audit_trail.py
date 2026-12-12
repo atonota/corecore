@@ -17,7 +17,7 @@ import frappe
 from frappe.utils import add_days, now_datetime
 
 from platform_core.ai.retention import SESSION_DAYS
-from platform_core.model_gateway.api import session_filter
+from platform_core.model_gateway.api import audit_references
 
 LOG = "PLT AI Action Log"
 PROPOSAL = "PLT AI Action Proposal"
@@ -76,34 +76,47 @@ def conversation_trail(session_id: str) -> dict:
 	frappe.only_for("System Manager")
 	if not isinstance(session_id, str) or not DIGEST.fullmatch(session_id):
 		raise frappe.ValidationError("session_id")
-	trace_filter = session_filter(session_id)
 	truncated = []
-
-	def read(doctype: str, fields: list[str], time_field: str) -> list:
-		filters = {"session_id": trace_filter}
-		if isinstance(trace_filter, list):
-			filters[time_field] = [">=", add_days(now_datetime(), -SESSION_DAYS)]
-		rows = frappe.get_list(
-			doctype,
-			filters=filters,
-			fields=fields,
-			order_by=f"{time_field} asc, name asc",
-			limit_page_length=MAX_ROWS + 1,
-		)
-		if len(rows) > MAX_ROWS:
-			truncated.append(doctype)
-		return rows[:MAX_ROWS]
-
 	events = []
-	for row in read(LOG, LOG_FIELDS, "creation"):
-		kind = "approval" if row.stage in APPROVAL_STAGES else "tool"
-		events.append(_event(kind, LOG, row.creation, row))
-	for row in read(PROPOSAL, PROPOSAL_FIELDS, "creation"):
-		events.append(_event("approval", PROPOSAL, row.creation, row))
-	for row in read(USAGE_LOG, USAGE_FIELDS, "attempted_at"):
-		events.append(_event("cost", USAGE_LOG, row.attempted_at, _usage(row)))
+	with audit_references(session_id) as (legacy, pages):
+		for kind, doctype, fields, time_field in (
+			("action", LOG, LOG_FIELDS, "creation"),
+			("proposal", PROPOSAL, PROPOSAL_FIELDS, "creation"),
+			("usage", USAGE_LOG, USAGE_FIELDS, "attempted_at"),
+		):
+			cutoff = add_days(now_datetime(), -SESSION_DAYS) if isinstance(legacy, list) else None
+			rows = _read(doctype, fields, time_field, legacy, cutoff)
+			for refs, last_at in pages(kind, MAX_ROWS + 1):
+				page = _read(doctype, fields, time_field, ["in", refs], cutoff)
+				rows.extend(page)
+				rows.sort(key=lambda row: (row[time_field], row.name))
+				del rows[MAX_ROWS + 1 :]
+				# Later pages may still contain earlier names at the same instant.
+				if len(rows) > MAX_ROWS and rows[MAX_ROWS - 1][time_field] < last_at:
+					break
+			if len(rows) > MAX_ROWS:
+				truncated.append(doctype)
+			for row in rows[:MAX_ROWS]:
+				if kind == "usage":
+					events.append(_event("cost", doctype, row.attempted_at, _usage(row)))
+				else:
+					event_kind = "tool" if kind == "action" and row.stage not in APPROVAL_STAGES else "approval"
+					events.append(_event(event_kind, doctype, row.creation, row))
 	events.sort(key=lambda event: (event["at"], event["source"], event["name"]))
 	return {"session_id": session_id, "events": events, "truncated": truncated}
+
+
+def _read(doctype, fields, time_field, trace_filter, cutoff):
+	filters = {"session_id": trace_filter}
+	if cutoff is not None:
+		filters[time_field] = [">=", cutoff]
+	return frappe.get_list(
+		doctype,
+		filters=filters,
+		fields=fields,
+		order_by=f"{time_field} asc, name asc",
+		limit_page_length=MAX_ROWS + 1,
+	)
 
 
 def _event(kind: str, source: str, at: datetime, row: dict) -> dict:

@@ -944,7 +944,9 @@ x-mcp-tools:
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
-    description: Propose changes to a document. Nothing is written until a human approves the proposal.
+    description: >-
+      Propose changes to a document. Returning an unchanged masked field preserves its stored value.
+      An edit containing an ambiguous redaction marker is refused. A human must approve the proposal.
     inputSchema:
       type: object
       additionalProperties: false

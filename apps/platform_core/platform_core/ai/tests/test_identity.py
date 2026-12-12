@@ -9,7 +9,7 @@ import frappe
 from frappe.core.doctype.user.user import generate_keys
 
 from platform_core.ai.tests.base import API, DOCTYPE, MANAGER, MCP_PATH, USER_A, AiTestCase
-from platform_core.model_gateway.api import session_filter
+from platform_core.model_gateway.api import audit_references
 
 LATEST = "2026-07-28"
 
@@ -295,7 +295,11 @@ class TestIdentity(AiTestCase):
 		self.assertNotIn(frappe.db.get_value("User", USER_A, "full_name"), str(discover.json["result"]))
 		self.assertIn("authenticated user's permissions", discover.json["result"]["instructions"])
 		digest = hashlib.sha256(conversation_id.encode()).hexdigest()
-		log = self.last_log(tool="plt_search_doctypes", session_id=session_filter(digest))
+		with audit_references(digest) as (legacy, pages):
+			refs = [legacy] if isinstance(legacy, str) else list(legacy[1])
+			for page, _ in pages("action", 2):
+				refs.extend(page)
+			log = self.last_log(tool="plt_search_doctypes", session_id=["in", refs])
 		# An unknown client is stored under one common name, not under its own text.
 		self.assertEqual(log.client_info, "other")
 

@@ -239,6 +239,21 @@ class TestToolFieldMasking(unittest.TestCase):
 		self.assertEqual(failure.exception.code, "field_not_permitted")
 		fields.check_filterable(PARENT, "title")
 
+	def test_masked_display_round_trips_and_ambiguous_edits_are_denied(self):
+		for stored, shown in (
+			("Contact example@example.test", "Contact [REDACTED]"),
+			('{"passport_number":"SAMPLE","count":3}', '{"passport_number": "[REDACTED]", "count": 3}'),
+			({"salary": 17, "count": 3}, {"salary": REDACTED, "count": 3}),
+			('{"password":"sample","count":3}', '{"count": 3}'),
+		):
+			with self.subTest(stored=stored):
+				field = PARENT.get_field("title")
+				self.assertEqual(fields.restore_value(field, shown, stored), stored)
+				self.assertEqual(fields.restore_value(field, "New text", stored), "New text")
+				with self.assertRaises(ToolDenied) as failure:
+					fields.restore_value(field, "Changed [REDACTED]", stored)
+				self.assertEqual(failure.exception.code, "invalid_arguments")
+
 	def test_masked_marker_is_not_written_back(self):
 		# A client that read the masked value must not store the marker over the real value.
 		with self.assertRaises(ToolDenied) as failure:

@@ -112,12 +112,18 @@ def is_secret_fieldname(fieldname: str) -> bool:
 	return bool(SECRET_NAME.search(fieldname or ""))
 
 
+def safe_structural_text(text):
+	# Identifiers and schema patterns cannot be rewritten. Withhold record-like
+	# literals while preserving normal pattern syntax such as [A-Z]{2,4}.
+	return mask_text(text) == text and not re.search(r'[\[{]\s*"', text)
+
+
 def visible_key(fieldname):
 	return (
 		isinstance(fieldname, str)
 		and not fieldname.startswith("_")
 		and not is_secret_fieldname(fieldname)
-		and mask_text(fieldname) == fieldname
+		and safe_structural_text(fieldname)
 	)
 
 
@@ -137,6 +143,32 @@ def _json_float(token: str):
 	return float(token)
 
 
+_DECODER = json.JSONDecoder(parse_float=_json_float)
+_RECORD_START = re.compile(r"[\[{]")
+_PROSE_LABEL = re.compile(r"\[[A-Za-z ]+\]")
+
+
+def _mask_embedded_records(text):
+	parts = []
+	cursor = 0
+	while match := _RECORD_START.search(text, cursor):
+		start = match.start()
+		parts.append(mask_text(text[cursor:start]))
+		try:
+			record, cursor = _DECODER.raw_decode(text, start)
+		except json.JSONDecodeError:
+			# Keep bracketed prose such as "[Draft]", then check the rest of the text.
+			label = _PROSE_LABEL.match(text, start)
+			if label is None:
+				return REDACTED
+			parts.append(label.group())
+			cursor = label.end()
+		else:
+			parts.append(json.dumps(mask_content(record), ensure_ascii=False, allow_nan=False))
+	parts.append(mask_text(text[cursor:]))
+	return "".join(parts)
+
+
 def mask_content(content, *, personal=False, typed_json=False):
 	"""Mask a model-bound literal, including records encoded inside text fields."""
 	if personal:
@@ -150,18 +182,13 @@ def mask_content(content, *, personal=False, typed_json=False):
 	if isinstance(content, (list, tuple)):
 		return [mask_content(member) for member in content]
 	if isinstance(content, str):
-		stripped = content.lstrip()
-		if typed_json or stripped.startswith(("{", "[")):
-			try:
+		try:
+			if typed_json:
 				decoded = json.loads(content, parse_float=_json_float)
 				return json.dumps(mask_content(decoded), ensure_ascii=False, allow_nan=False)
-			except json.JSONDecodeError:
-				# Bracketed prose such as "[Draft] Example" is ordinary text.
-				if typed_json or not re.match(r"^\[[A-Za-z ]+\](?:\s|$)", stripped):
-					return REDACTED
-			except (InvalidOperation, ValueError, RecursionError):
-				return REDACTED
-		return mask_text(content)
+			return _mask_embedded_records(content)
+		except (InvalidOperation, ValueError, RecursionError):
+			return REDACTED
 	if isinstance(content, (int, float, Decimal)) and not isinstance(content, bool):
 		return _mask_number(content)
 	return content

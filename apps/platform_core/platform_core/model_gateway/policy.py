@@ -7,7 +7,13 @@ from urllib.parse import urlsplit
 
 import frappe
 
-from platform_core.privacy.masking import is_personal_field, is_secret_fieldname, mask_content, mask_text
+from platform_core.privacy.masking import (
+	is_personal_field,
+	is_secret_fieldname,
+	mask_content,
+	mask_text,
+	safe_structural_text,
+)
 
 MAX_BYTES = 256 * 1024
 MAX_OUTPUT = 16_384
@@ -19,8 +25,13 @@ TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
 LITERAL_KEYWORDS = frozenset({"default", "examples", "enum", "const"})
 SCHEMA_TYPES = frozenset({"null", "boolean", "object", "array", "number", "integer", "string"})
 MAP_PATTERN = re.compile(r"\^?(?:count_)?(?:\[a-z\]|\[A-Z\]|\[0-9\]|\.)(?:[+*])?\$?")
-NUMERIC_CONSTRAINTS = frozenset({
+# A named nonpersonal child of a runtime map can have numeric bounds. Its map
+# ancestry still requires the existing restrictions on literals and references.
+NAMED_MAP_PROPERTY = object()
+VALUE_BOUNDS = frozenset({
 	"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+})
+STRUCTURAL_LIMITS = frozenset({
 	"minLength", "maxLength", "minItems", "maxItems", "minProperties", "maxProperties",
 	"minContains", "maxContains",
 })
@@ -49,7 +60,7 @@ def _unique_enum(members):
 
 
 def _structural_name(name):
-	if not isinstance(name, str) or mask_text(name) != name:
+	if not isinstance(name, str) or not safe_structural_text(name):
 		raise Denied(403, "data_policy_denied")
 	return name
 
@@ -72,7 +83,7 @@ def _checked_number(number):
 
 
 def _mask_literal(literal, personal):
-	if personal is None:
+	if personal is None or personal is NAMED_MAP_PROPERTY:
 		# A map key is chosen at runtime and can name a personal field.
 		raise Denied(403, "data_policy_denied")
 	return mask_content(literal, personal=personal)
@@ -104,8 +115,11 @@ def _schema_keyword(keyword, constraint, personal):
 		for name, child in constraint.items():
 			_structural_name(name)
 			child_class = personal
-			if keyword == "properties" and (is_personal_field(name) or is_secret_fieldname(name)):
-				child_class = True
+			if keyword == "properties":
+				if is_personal_field(name) or is_secret_fieldname(name):
+					child_class = True
+				elif personal is None:
+					child_class = NAMED_MAP_PROPERTY
 			if keyword == "patternProperties":
 				if not MAP_PATTERN.fullmatch(name):
 					raise Denied(403, "data_policy_denied")
@@ -139,7 +153,11 @@ def _schema_keyword(keyword, constraint, personal):
 		types = constraint if isinstance(constraint, list) else [constraint]
 		if types and all(isinstance(name, str) and name in SCHEMA_TYPES for name in types):
 			return constraint
-	elif keyword in NUMERIC_CONSTRAINTS and type(constraint) in (int, float):
+	elif keyword in VALUE_BOUNDS and type(constraint) in (int, float):
+		if personal is not False and personal is not NAMED_MAP_PROPERTY:
+			raise Denied(403, "data_policy_denied")
+		return _checked_number(constraint)
+	elif keyword in STRUCTURAL_LIMITS and type(constraint) in (int, float):
 		return _checked_number(constraint)
 	elif keyword in {"readOnly", "writeOnly", "deprecated", "uniqueItems"} and isinstance(constraint, bool):
 		return constraint
