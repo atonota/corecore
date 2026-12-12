@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { BRAND, openLogin } from './helpers';
 
 const read = (locale: string) => {
-  const path = fileURLToPath(new URL(`../../login/messages/messages_${locale}.properties`, import.meta.url));
+  const path = fileURLToPath(new URL(`../../login/messages/messages_${locale}.properties`, pathToFileURL(__filename)));
   const entries = new Map<string, string>();
   for (const line of readFileSync(path, 'utf8').split('\n')) {
     if (!line.trim() || line.startsWith('#') || !line.includes('=')) continue;

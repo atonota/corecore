@@ -7,7 +7,9 @@ Bu klasör platformun sunucu kodunu tutar. Karar sitesi deponun kökündedir. Ba
 - Bileşenlerin ortak adları [sözleşmeler](docs/sozlesmeler.md) dosyasındadır.
 - Bu depo [MIT lisansı](LICENSE) ile paylaşılır.
 
-Uygulamanın adı corecore. Tanıtım sitesi `corecore.dev` adresinde.
+Uygulamanın adı corecore.
+Ürünün ve teknik web sitesinin adresi `corecore.dev`.
+Müşteriye dönük tanıtım sitesinin adresi `corecore.app`. Bu site MVP işi değildir.
 
 Kimlik ürününün adı idp pass. Ürün Keycloak üzerinde çalışır.
 Kimlik ürününün alan adı `idpass.dev`.

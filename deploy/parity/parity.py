@@ -361,14 +361,17 @@ def test():
 
 
 # Live trials of ../live: the steps that run in alpha after the first installation (AJA-6558).
-TRIALS = {"secret-files": "secret_files.py"}
+TRIALS = {"backup-encryption": "backup_encryption.py", "secret-files": "secret_files.py"}
+# Trials that read the env files of the environment.
+NEEDS_SECRET_FOLDER = {"secret-files"}
 
 
 def trial(name):
-    """Run a live trial with the project and the secret folder of this environment."""
+    """Run a live trial with the project of this environment."""
+    folder = ["--secret-folder", str(STATE)] if name in NEEDS_SECRET_FOLDER else []
     return subprocess.run(
-        [sys.executable, "-I", str(DEPLOY / "live" / TRIALS[name]), "--project", PROJECT,
-         "--secret-folder", str(STATE), "--docker", " ".join(docker_command())]).returncode
+        [sys.executable, "-I", str(DEPLOY / "live" / TRIALS[name]), "--project", PROJECT, *folder,
+         "--docker", " ".join(docker_command())]).returncode
 
 
 def parser():

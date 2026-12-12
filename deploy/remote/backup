@@ -26,7 +26,10 @@ install -d -m 0700 "$out"
     fi
     for site in $sites; do
         inside="/home/frappe/frappe-bench/sites/deploy-backups/$stamp/$site"
-        stack "$folder" exec -T tenant-web bench --site "$site" backup --with-files --backup-path "$inside"
+        # Frappe copies site_config.json beside every backup. The copy holds the backup key and
+        # every other secret of the site in plain text, and it would go offsite with the backup.
+        # The null device as its place keeps the copy from being written (G-49, AJA-6576).
+        stack "$folder" exec -T tenant-web bench --site "$site" backup --with-files --backup-path-conf /dev/null --backup-path "$inside"
         install -d -m 0700 "$out/tenant/$site"
         stack "$folder" exec -T tenant-web tar -C "$inside" -cf - . | tar -xf - -C "$out/tenant/$site"
         stack "$folder" exec -T tenant-web rm -rf "$inside"
