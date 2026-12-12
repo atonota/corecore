@@ -270,7 +270,8 @@ class TestStaticRules(AiTestCase):
 		imports = re.compile(r"^\s*(?:from|import)\s+platform_core\.(\w+)", re.MULTILINE)
 		# `api` holds public endpoint modules. The gap analysis test checks which of them are used.
 		# The shared boundary gate also checks that callers use only identity's public API.
-		allowed = {"ai", "model_gateway", "access", "api", "identity"}
+		# This set must stay aligned with `platform_core.ai` dependencies in `dev/module-boundaries.json`.
+		allowed = {"ai", "model_gateway", "access", "api", "identity", "privacy"}
 		outward = {
 			f"{path.name}: {module}"
 			for path in [*python_files(LAYER, tests=True), APP_ROOT / "api" / "ai.py"]
