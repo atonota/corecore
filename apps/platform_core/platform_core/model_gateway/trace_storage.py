@@ -68,8 +68,16 @@ def register_event(digest, reference, doctype, record_name):
 
 	def after_commit():
 		try:
+			committed = _site().db.exists(doctype, {"name": record_name, "session_id": reference}, cache=False)
+		except Exception as error:
+			# Keep the pending field when the tenant cannot confirm the committed row.
+			logging.getLogger(__name__).warning(
+				"Conversation trace publication deferred (%s)", type(error).__name__
+			)
+			return
+		try:
 			with connect_agent_database(url) as database, database.pipeline() as batch:
-				if _site().db.exists(doctype, {"name": record_name, "session_id": reference}, cache=False):
+				if committed:
 					batch.hset(key, reference, "1")
 					batch.hexpireat(key, deadline, reference)
 				batch.hdel(pending, reference)

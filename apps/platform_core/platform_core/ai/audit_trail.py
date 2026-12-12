@@ -77,15 +77,17 @@ def conversation_trail(session_id: str) -> dict:
 
 	def read(doctype: str, fields: list[str], time_field: str) -> list:
 		references = audit_references(session_id, doctype)
-		if not references:
-			return []
-		rows = frappe.get_list(
-			doctype,
-			filters={"session_id": ["in", references]},
-			fields=fields,
-			order_by=f"{time_field} asc, name asc",
-			limit_page_length=MAX_ROWS + 1,
-		)
+		limit = MAX_ROWS + 1
+		rows = []
+		for offset in range(0, len(references), limit):
+			batch = frappe.get_list(
+				doctype,
+				filters={"session_id": ["in", references[offset : offset + limit]]},
+				fields=fields,
+				order_by=f"{time_field} asc, name asc",
+				limit_page_length=limit,
+			)
+			rows = sorted(rows + batch, key=lambda record: (record[time_field], record["name"]))[:limit]
 		if len(rows) > MAX_ROWS:
 			truncated.append(doctype)
 		return rows[:MAX_ROWS]

@@ -188,6 +188,31 @@ class ConversationTrailTests(unittest.TestCase):
 		self.assertEqual(trail["truncated"], [audit_trail.USAGE_LOG])
 		self.assertEqual(sum(1 for event in trail["events"] if event["kind"] == "cost"), audit_trail.MAX_ROWS)
 
+	def test_oldest_permitted_row_can_come_from_a_later_batch(self):
+		references = ["hidden", "later", "tie-b", "oldest", "tie-a"]
+		visible = {
+			name: row(**{**LOGS[0], "name": name, "creation": when})
+			for name, when in [("later", 3), ("tie-b", 2), ("oldest", 1), ("tie-a", 2)]
+		}
+
+		def permitted_rows(doctype, *, filters, fields, order_by, limit_page_length):
+			batch = filters["session_id"][1]
+			self.assertLessEqual(len(batch), audit_trail.MAX_ROWS + 1)
+			return sorted(
+				(visible[ref] for ref in batch if ref in visible),
+				key=lambda record: (record.creation, record.name),
+			)[:limit_page_length]
+
+		with (
+			patch.object(audit_trail, "MAX_ROWS", 2),
+			patch.object(audit_trail, "audit_references", side_effect=[references, [], []]),
+			patch.object(frappe, "only_for"),
+			patch.object(frappe, "get_list", side_effect=permitted_rows),
+		):
+			trail = audit_trail.conversation_trail(SESSION)
+		self.assertEqual([event["name"] for event in trail["events"]], ["oldest", "tie-a"])
+		self.assertEqual(trail["truncated"], [audit_trail.LOG])
+
 	def test_role_is_checked_before_any_read(self):
 		with (
 			patch.object(audit_trail.frappe, "only_for", side_effect=frappe.PermissionError),

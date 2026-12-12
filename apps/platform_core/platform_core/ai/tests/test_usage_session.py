@@ -49,7 +49,7 @@ class SharedConversationTests(unittest.TestCase):
 		fields = defaultdict(dict)
 		self.database = MagicMock()
 		self.database.pipeline.return_value = nullcontext(self.database)
-		self.database.hset.side_effect = lambda key, ref, value: fields[key].update({ref: value})
+		self.database.hset.side_effect = lambda key, ref, marker: fields[key].update({ref: marker})
 		self.database.hdel.side_effect = lambda key, ref: fields[key].pop(ref, None)
 		self.database.hkeys.side_effect = lambda key: list(fields[key])
 		self.database.hgetall.side_effect = lambda key: fields[key].copy()
@@ -145,6 +145,15 @@ class SharedConversationTests(unittest.TestCase):
 		frappe.db.commit.side_effect = commit_with_outage
 		with self.assertLogs("platform_core.model_gateway.trace_storage", level="WARNING"):
 			row = self.model_row(RAW)
+		self.assertEqual(self.references(RAW, "PLT AI Usage Log"), [row["session_id"]])
+
+	def test_model_reservation_returns_when_tenant_lookup_disconnects(self):
+		with (
+			patch.object(frappe.db, "exists", side_effect=ConnectionError),
+			self.assertLogs("platform_core.model_gateway.trace_storage", level="WARNING"),
+		):
+			row = self.model_row(RAW)
+		self.database.hdel.assert_not_called()
 		self.assertEqual(self.references(RAW, "PLT AI Usage Log"), [row["session_id"]])
 
 	def test_model_call_without_the_header_leaves_the_field_empty(self):
