@@ -41,13 +41,18 @@ def python_names(path):
     with path.open("rb") as stream:
         manifest = tomllib.load(stream)
     requirements = manifest.get("project", {}).get("dependencies", [])
-    if not isinstance(requirements, list):
+    # A requirement that is not text is a file error.
+    if not isinstance(requirements, list) or not all(isinstance(line, str) for line in requirements):
         raise ValueError("dependencies")
+    frappe_specs = manifest.get("tool", {}).get("bench", {}).get("frappe-dependencies", {})
+    # The version text is not interpreted. A version that is not text is a file error.
+    if not all(isinstance(spec, str) for spec in frappe_specs.values()):
+        raise ValueError("frappe-dependencies")
     names = set()
     for requirement in requirements:
         # Only the full name part counts. A variable in the version or address part is ignored.
         names.add(re.match(r"\s*([^\s\[;@<>=!~(]*)", requirement)[1])
-    names.update(manifest.get("tool", {}).get("bench", {}).get("frappe-dependencies", {}).keys())
+    names.update(frappe_specs.keys())
     # A variable name keeps its written form so the problem line shows it unchanged.
     return {name if "${" in name else re.sub(r"[-_.]+", "-", name).lower() for name in names}
 
@@ -149,7 +154,7 @@ def read_decisions(path):
 
 
 READ_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError,
-               expat.ExpatError)
+               LookupError, expat.ExpatError)
 
 
 def load(root, path, parse, problems, absent=None):

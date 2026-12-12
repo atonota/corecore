@@ -269,6 +269,27 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         problems, _ = self.check()
         self.assertEqual(problems, ["apps/platform_core/package.json: unreadable or invalid"])
 
+    def test_maven_unknown_encoding_is_one_problem_and_check_continues(self):
+        self.manifest("pom.xml", '<?xml version="1.0" encoding="x-unknown-fixture"?><project/>')
+        self.manifest("pyproject.toml", '[project]\ndependencies=["absent"]')
+        problems, _ = self.check()
+        self.assertEqual(sorted(problems), sorted([
+            f"{self.part}/pom.xml: unreadable or invalid",
+            f"{self.part}: absent: missing registry entry",
+        ]))
+
+    def test_frappe_dependency_that_is_not_text_is_one_problem(self):
+        self.manifest("pyproject.toml", '[tool.bench.frappe-dependencies]\nframework = true')
+        self.registry(framework="MIT")
+        problems, _ = self.check()
+        self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
+
+    def test_python_dependency_that_is_not_text_is_one_problem(self):
+        self.manifest("pyproject.toml", '[project]\ndependencies=["lib", true]')
+        self.registry(lib="MIT")
+        problems, _ = self.check()
+        self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
+
     def test_parts_module_loads_without_bytecode(self):
         flags = []
         original = SourceFileLoader.get_code
