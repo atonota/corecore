@@ -25,46 +25,6 @@
     "source": "libs/oidc_verify/pyproject.toml"
   },
   {
-    "package": "org.jboss.logging:jboss-logging",
-    "license": "Apache-2.0",
-    "source": "https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.6.1.Final/jboss-logging-3.6.1.Final.pom"
-  },
-  {
-    "package": "org.junit.jupiter:junit-jupiter",
-    "license": "EPL-2.0",
-    "source": "https://repo.maven.apache.org/maven2/org/junit/jupiter/junit-jupiter/5.11.4/junit-jupiter-5.11.4.pom"
-  },
-  {
-    "package": "org.keycloak:keycloak-common",
-    "license": "Apache-2.0",
-    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
-  },
-  {
-    "package": "org.keycloak:keycloak-core",
-    "license": "Apache-2.0",
-    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
-  },
-  {
-    "package": "org.keycloak:keycloak-model-jpa",
-    "license": "Apache-2.0",
-    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
-  },
-  {
-    "package": "org.keycloak:keycloak-server-spi",
-    "license": "Apache-2.0",
-    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
-  },
-  {
-    "package": "org.keycloak:keycloak-server-spi-private",
-    "license": "Apache-2.0",
-    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
-  },
-  {
-    "package": "org.keycloak:keycloak-services",
-    "license": "Apache-2.0",
-    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
-  },
-  {
     "package": "packaging",
     "license": "Apache-2.0 OR BSD-2-Clause",
     "source": "https://raw.githubusercontent.com/pypa/packaging/24.0/LICENSE"

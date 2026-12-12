@@ -8,7 +8,6 @@ import re
 import sys
 import tomllib
 from pathlib import Path
-from xml.parsers import expat
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("license_files", ROOT / "dev/tests/test_license_files.py")
@@ -69,78 +68,6 @@ def python_names(path):
     return {name if "${" in name else re.sub(r"[-_.]+", "-", name).lower() for name in names}
 
 
-MAVEN_DEPENDENCY_PATHS = {
-    ("project", "dependencies", "dependency"),
-    ("project", "profiles", "profile", "dependencies", "dependency"),
-}
-
-
-def refuse_declaration(*_args):
-    raise ValueError("Maven file declares a DOCTYPE or an entity")
-
-
-def maven_names(path):
-    """Read direct Maven coordinates with expat. A DOCTYPE or an entity is refused."""
-    parser = expat.ParserCreate(namespace_separator="}")
-    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
-    parser.StartDoctypeDeclHandler = refuse_declaration
-    parser.EntityDeclHandler = refuse_declaration
-    parser.UnparsedEntityDeclHandler = refuse_declaration
-    parser.ExternalEntityRefHandler = refuse_declaration
-    stack = []
-    project_namespace = []
-    coordinates = {}
-    names = set()
-
-    def in_coordinate():
-        return tuple(stack[:-1]) in MAVEN_DEPENDENCY_PATHS and stack[-1] in ("groupId", "artifactId")
-
-    def refuse_in_coordinate(*_args):
-        # Markup inside a coordinate would silently split or hide its text.
-        if in_coordinate():
-            raise ValueError("unexpected structure in dependency coordinate")
-
-    def start(name, attributes):
-        refuse_in_coordinate()
-        namespace, _, local = name.rpartition("}")
-        if not stack:
-            if local != "project":
-                raise ValueError("expected Maven project")
-            project_namespace.append(namespace)
-        # An element from another namespace never matches a Maven path.
-        stack.append(local if namespace == project_namespace[0] else None)
-        if tuple(stack[:-1]) in MAVEN_DEPENDENCY_PATHS and stack[-1] is None:
-            raise ValueError("foreign element inside dependency")
-        if tuple(stack) in MAVEN_DEPENDENCY_PATHS:
-            coordinates.clear()
-        elif in_coordinate():
-            # A repeated coordinate would silently join two names. Text chunks still join.
-            if stack[-1] in coordinates or attributes:
-                raise ValueError("repeated dependency coordinate or coordinate attribute")
-            coordinates[stack[-1]] = ""
-
-    def end(_name):
-        if tuple(stack) in MAVEN_DEPENDENCY_PATHS:
-            group = coordinates.get("groupId", "").strip()
-            artifact = coordinates.get("artifactId", "").strip()
-            if not group or not artifact:
-                raise ValueError("dependency coordinates")
-            names.add(f"{group}:{artifact}")
-        stack.pop()
-
-    def characters(chunk):
-        if in_coordinate():
-            coordinates[stack[-1]] += chunk
-
-    parser.StartElementHandler = start
-    parser.EndElementHandler = end
-    parser.CharacterDataHandler = characters
-    parser.CommentHandler = refuse_in_coordinate
-    parser.ProcessingInstructionHandler = refuse_in_coordinate
-    parser.Parse(path.read_bytes(), True)
-    return names
-
-
 def npm_names(path):
     manifest = read_json(path)
     names = set()
@@ -189,7 +116,7 @@ def read_decisions(path):
 
 
 READ_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError,
-               LookupError, expat.ExpatError)
+               LookupError)
 
 
 def load(root, path, parse, problems, absent=None):
@@ -210,19 +137,15 @@ def load(root, path, parse, problems, absent=None):
 def check(root):
     records = root / "dev/licenses"
     problems = []
+    # An unreadable record file skips only the comparisons that need it.
     registry = load(root, records / "dependency-licenses.json", read_registry, problems)
-    if registry is None:
-        return problems, 0
     decisions = load(root, records / "dependency-decisions.json", read_decisions, problems)
-    if decisions is None:
-        return problems, 0
 
     pending = set()
     used = set()
     registry_scan_complete = True
     for part, (_, part_license, _, _) in PARTS.items():
-        for filename, reader in (("pyproject.toml", python_names), ("pom.xml", maven_names),
-                                 ("package.json", npm_names)):
+        for filename, reader in (("pyproject.toml", python_names), ("package.json", npm_names)):
             path = root / part / filename
             # Every manifest is optional. A missing lock file stays a problem.
             names = load(root, path, reader, problems, absent=set())
@@ -247,18 +170,20 @@ def check(root):
                     spdx = licenses[name]
                 else:
                     used.add(name)
+                    if registry is None:
+                        continue
                     if name not in registry:
                         problems.append(f"{part}: {name}: missing registry entry")
                         continue
                     spdx = registry[name]
-                if spdx not in ALLOWED[part_license]:
+                if spdx not in ALLOWED[part_license] and decisions is not None:
                     key = (part, name, spdx)
                     if key in decisions:
                         pending.add(key)
                     else:
                         problems.append(f"{part}: {name}: {spdx}: decision required")
 
-    if registry_scan_complete:
+    if registry is not None and registry_scan_complete:
         problems.extend(f"{name}: unused registry entry" for name in sorted(registry.keys() - used))
     return problems, len(pending)
 
