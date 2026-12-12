@@ -21,6 +21,7 @@ from werkzeug.wrappers import Response
 
 from platform_core.ai import access, agent_token, oauth, page_context, policy, proposals, registry
 from platform_core.ai.errors import CONTEXT, ToolDenied, log_tool_error, traceback_without_text
+from platform_core.ai.switch import require_enabled
 from platform_core.identity import api as identity_api
 
 LIST_TTL_MS = 60000
@@ -163,6 +164,12 @@ def _server_configuration() -> dict:
 
 def call_tool(params: dict) -> dict:
 	"""Run the tool. Every result and every denial is written to an "AI Action Log" record."""
+	try:
+		require_enabled()
+	except frappe.PermissionError as denial:
+		error = McpError(protocol.INVALID_REQUEST, str(denial), status=403)
+		error.deny_reason = "ai_disabled"
+		raise error from denial
 	started = time.monotonic()
 	name = params.get("name")
 	# A call is spent before the tool is looked up. An unknown tool name spends one too.

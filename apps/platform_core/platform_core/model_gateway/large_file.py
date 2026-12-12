@@ -14,6 +14,7 @@ import frappe
 from frappe.utils import add_to_date, now_datetime
 from pypdf import PdfReader
 
+from platform_core.ai.switch import require_enabled
 from platform_core.model_gateway import gateway, ledger, policy
 from platform_core.model_gateway.policy import Denied
 
@@ -362,6 +363,7 @@ def expire_stale_jobs():
 
 def create_job(route, file, instruction, limit=1024):
 	"""Record a file job and queue its text extraction. No provider is called."""
+	require_enabled()
 	policy.require_user()
 	gateway._require_clean_transaction()
 	_expire_stale()

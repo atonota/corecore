@@ -15,6 +15,7 @@ from frappe.utils import now, time_diff_in_seconds
 
 from platform_core.ai import access, store
 from platform_core.ai.errors import CONTEXT
+from platform_core.ai.switch import require_enabled
 
 PREFIX = "fsat_"
 TTL_SECONDS = 300
@@ -33,6 +34,7 @@ def _audience() -> str:
 
 def issue() -> dict:
 	"""Issue a new token from a human session. The token is visible only in this response."""
+	require_enabled()
 	access.require_human("auth", tool="issue_agent_token")
 	token = PREFIX + secrets.token_urlsafe(32)
 	audience = _audience()
