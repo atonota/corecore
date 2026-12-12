@@ -52,6 +52,9 @@ GRANTS = {
 	# AJA-2633: read only. Frappe lets only a “Workspace Manager” write a shared workspace, and
 	# the role does not get that role. `guard_workspace` stays as the second line.
 	"Workspace": ("read",),
+	# G-138 (AJA-6425): the admin owns the tenant help content. The “PLT Help Topic” controller
+	# refuses the application layer to every user without the System Manager role.
+	"PLT Help Topic": ("read", "write", "create", "delete"),
 }
 # Higher level permissions. The role list of a profile is at level 1.
 # The credential of an API is at level 1. The admin writes it and never reads it back.
