@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.permissions import is_system_user
 
-from platform_core.access import explain, field_level, permission_log, tenant_admin
+from platform_core.access import ai_action_log, explain, field_level, permission_log, tenant_admin
 from platform_core.identity import step_up
 
 
@@ -90,3 +90,25 @@ def list_permission_logs(
 			permission_log.InvalidInput,
 		)
 	return permission_log.list_permission_logs(for_doctype, for_document, start, page_length)
+
+
+@frappe.whitelist(methods=["GET"])
+def list_ai_action_logs(
+	target_doctype: object = None,
+	target_name: object = None,
+	decision: object = None,
+	start: object = 0,
+	page_length: object = None,
+) -> dict:
+	"""A page of AI Action Log rows, the newest first (G-64).
+
+	“System Manager” and “Tenant Admin” only. Unknown query fields are refused.
+	"""
+	known = {"target_doctype", "target_name", "decision", "start", "page_length", "cmd"}
+	unknown = sorted(set(frappe.form_dict) - known)
+	if unknown:
+		frappe.throw(
+			_("Unknown field: {0}", context="platform_core.access").format(", ".join(unknown)),
+			permission_log.InvalidInput,
+		)
+	return ai_action_log.list_ai_action_logs(target_doctype, target_name, decision, start, page_length)

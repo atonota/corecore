@@ -217,6 +217,8 @@ website_user_allowed_methods = [
 	"platform_core.api.access.remove_role_permission",
 	# G-98: the panel's user management. The endpoints refuse everyone but the two manager roles.
 	"platform_core.api.access.list_permission_logs",
+	# G-64: the panel's AI action log. The endpoint refuses everyone but the two manager roles.
+	"platform_core.api.access.list_ai_action_logs",
 	"platform_core.api.identity.set_user_role_profiles",
 	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
