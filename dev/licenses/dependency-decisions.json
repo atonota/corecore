@@ -1,0 +1,26 @@
+[
+  {
+    "part": "apps/tr_localization",
+    "package": "erpnext",
+    "license": "GPL-3.0",
+    "status": "karar bekliyor"
+  },
+  {
+    "part": "e2e",
+    "package": "@axe-core/playwright",
+    "license": "MPL-2.0",
+    "status": "karar bekliyor"
+  },
+  {
+    "part": "identity/keycloak/event-listener",
+    "package": "org.junit.jupiter:junit-jupiter",
+    "license": "EPL-2.0",
+    "status": "karar bekliyor"
+  },
+  {
+    "part": "identity/keycloak/themes/identity/test",
+    "package": "@axe-core/playwright",
+    "license": "MPL-2.0",
+    "status": "karar bekliyor"
+  }
+]

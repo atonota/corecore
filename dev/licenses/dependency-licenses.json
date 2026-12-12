@@ -1,0 +1,117 @@
+[
+  {
+    "package": "cryptography",
+    "license": "Apache-2.0 OR BSD-3-Clause",
+    "source": "https://pypi.org/pypi/cryptography/50.0.2/json"
+  },
+  {
+    "package": "erpnext",
+    "license": "GPL-3.0",
+    "source": "docs/evidence/site-ledger-e78ba766.md"
+  },
+  {
+    "package": "frappe",
+    "license": "MIT",
+    "source": "docs/evidence/site-ledger-e78ba766.md"
+  },
+  {
+    "package": "hrms",
+    "license": "GPL-3.0",
+    "source": "docs/evidence/site-ledger-e78ba766.md"
+  },
+  {
+    "package": "oidc-verify",
+    "license": "MIT",
+    "source": "libs/oidc_verify/pyproject.toml"
+  },
+  {
+    "package": "org.jboss.logging:jboss-logging",
+    "license": "Apache-2.0",
+    "source": "https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.6.1.Final/jboss-logging-3.6.1.Final.pom"
+  },
+  {
+    "package": "org.junit.jupiter:junit-jupiter",
+    "license": "EPL-2.0",
+    "source": "https://repo.maven.apache.org/maven2/org/junit/jupiter/junit-jupiter/5.11.4/junit-jupiter-5.11.4.pom"
+  },
+  {
+    "package": "org.keycloak:keycloak-common",
+    "license": "Apache-2.0",
+    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
+  },
+  {
+    "package": "org.keycloak:keycloak-core",
+    "license": "Apache-2.0",
+    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
+  },
+  {
+    "package": "org.keycloak:keycloak-model-jpa",
+    "license": "Apache-2.0",
+    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
+  },
+  {
+    "package": "org.keycloak:keycloak-server-spi",
+    "license": "Apache-2.0",
+    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
+  },
+  {
+    "package": "org.keycloak:keycloak-server-spi-private",
+    "license": "Apache-2.0",
+    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
+  },
+  {
+    "package": "org.keycloak:keycloak-services",
+    "license": "Apache-2.0",
+    "source": "https://raw.githubusercontent.com/keycloak/keycloak/26.8.2/LICENSE.txt"
+  },
+  {
+    "package": "packaging",
+    "license": "Apache-2.0 OR BSD-2-Clause",
+    "source": "https://raw.githubusercontent.com/pypa/packaging/24.0/LICENSE"
+  },
+  {
+    "package": "pydantic",
+    "license": "MIT",
+    "source": "https://pypi.org/pypi/pydantic/2.12.5/json"
+  },
+  {
+    "package": "pyjwt",
+    "license": "MIT",
+    "source": "https://pypi.org/pypi/pyjwt/2.15.1/json"
+  },
+  {
+    "package": "pypdf",
+    "license": "BSD-3-Clause",
+    "source": "https://pypi.org/pypi/pypdf/6.21.4/json"
+  },
+  {
+    "package": "pypika",
+    "license": "Apache-2.0",
+    "source": "https://raw.githubusercontent.com/frappe/pypika/7ef6e40215d46cd531e8c4e58650b84c11abbd04/LICENSE.txt"
+  },
+  {
+    "package": "redis",
+    "license": "MIT",
+    "source": "https://pypi.org/pypi/redis/7.1.0/json"
+  },
+  {
+    "package": "requests",
+    "license": "Apache-2.0",
+    "source": "https://pypi.org/pypi/requests/2.33.0/json"
+  },
+  {
+    "package": "urllib3",
+    "license": "MIT",
+    "source": "https://pypi.org/pypi/urllib3/2.2.0/json"
+  },
+  {
+    "package": "werkzeug",
+    "license": "BSD-3-Clause",
+    "source": "https://pypi.org/pypi/werkzeug/3.1.9/json"
+  },
+  {
+    "package": "wrapt",
+    "license": "BSD-2-Clause",
+    "source": "https://raw.githubusercontent.com/GrahamDumpleton/wrapt/1.15.0/LICENSE"
+  }
+]
