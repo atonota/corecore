@@ -579,8 +579,8 @@ class RemoteScripts(unittest.TestCase):
     def test_g50_upgrade_of_existing_site_skips_scheduler_check(self):
         # G-50 checks enable_scheduler on each new site only. An upgrade keeps the site's setting.
         self.first_install()
-        result = self.apply("alpha", self.backend(2), FAKE_SCHEDULER="0")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        upgrade_process = self.apply("alpha", self.backend(2), FAKE_SCHEDULER="0")
+        self.assertEqual(upgrade_process.returncode, 0, upgrade_process.stderr)
         self.assertFalse(any("execute frappe.db.get_single_value" in line for line in self.calls()))
         self.assertEqual(self.link("alpha", "backend-current"), self.release_link(2))
 
