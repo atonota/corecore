@@ -258,6 +258,17 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         problems, _ = self.check()
         self.assertEqual(problems, ["apps/platform_core/package-lock.json: unreadable or invalid"])
 
+    def test_deeply_nested_json_is_one_problem(self):
+        self.manifest("package.json", "[" * 200000 + "]" * 200000)
+        problems, _ = self.check()
+        self.assertEqual(problems, ["apps/platform_core/package.json: unreadable or invalid"])
+
+    def test_npm_dependency_that_is_not_text_is_one_problem(self):
+        self.manifest("package.json", '{"dependencies":{"lib":1}}')
+        self.manifest("package-lock.json", json.dumps({"packages": {"node_modules/lib": {"license": "MIT"}}}))
+        problems, _ = self.check()
+        self.assertEqual(problems, ["apps/platform_core/package.json: unreadable or invalid"])
+
     def test_parts_module_loads_without_bytecode(self):
         flags = []
         original = SourceFileLoader.get_code

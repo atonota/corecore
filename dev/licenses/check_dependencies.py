@@ -103,7 +103,25 @@ def maven_names(path):
 
 def npm_names(path):
     manifest = read_json(path)
-    return manifest.get("dependencies", {}).keys() | manifest.get("devDependencies", {}).keys()
+    names = set()
+    for section in ("dependencies", "devDependencies"):
+        specs = manifest.get(section, {})
+        # The version text is not interpreted. A version that is not text is a file error.
+        if not all(isinstance(spec, str) for spec in specs.values()):
+            raise ValueError(section)
+        names.update(specs.keys())
+    return names
+
+
+def npm_licenses(path, names):
+    """Read the lock license of each direct npm dependency."""
+    packages = read_json(path)["packages"]
+    # A missing license field stays unverified. A field that is not text is a file error.
+    licenses = {name: packages.get(f"node_modules/{name}", {}).get("license", "unverified")
+                for name in names}
+    if not all(isinstance(spdx, str) for spdx in licenses.values()):
+        raise ValueError("license")
+    return {name: spdx or "unverified" for name, spdx in licenses.items()}
 
 
 def read_rows(path, fields):
@@ -116,25 +134,49 @@ def read_rows(path, fields):
     return rows
 
 
-READ_ERRORS = (OSError, ValueError, TypeError, AttributeError, expat.ExpatError, LookupError)
+def read_registry(path):
+    rows = read_rows(path, ("package", "license", "source"))
+    registry = {row["package"]: row["license"] for row in rows}
+    if len(registry) != len(rows):
+        raise ValueError("duplicate package")
+    return registry
+
+
+def read_decisions(path):
+    return {(row["part"], row["package"], row["license"])
+            for row in read_rows(path, ("part", "package", "license", "status"))
+            if row["status"] == "karar bekliyor"}
+
+
+READ_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError,
+               expat.ExpatError)
+
+
+def load(root, path, parse, problems, absent=None):
+    """Read every manifest, lock and registry file through this single path.
+
+    Any read or parse error adds one problem line for the file and returns None.
+    When absent is given, a missing file returns it instead of a problem line.
+    """
+    try:
+        return parse(path)
+    except READ_ERRORS as error:
+        if absent is not None and isinstance(error, FileNotFoundError):
+            return absent
+        problems.append(f"{path.relative_to(root)}: unreadable or invalid")
+        return None
 
 
 def check(root):
     records = root / "dev/licenses"
-    path = records / "dependency-licenses.json"
-    try:
-        rows = read_rows(path, ("package", "license", "source"))
-        registry = {row["package"]: row["license"] for row in rows}
-        if len(registry) != len(rows):
-            raise ValueError("duplicate package")
-        path = records / "dependency-decisions.json"
-        decisions = {(row["part"], row["package"], row["license"])
-                     for row in read_rows(path, ("part", "package", "license", "status"))
-                     if row["status"] == "karar bekliyor"}
-    except READ_ERRORS:
-        return [f"{path.relative_to(root)}: unreadable or invalid"], 0
-
     problems = []
+    registry = load(root, records / "dependency-licenses.json", read_registry, problems)
+    if registry is None:
+        return problems, 0
+    decisions = load(root, records / "dependency-decisions.json", read_decisions, problems)
+    if decisions is None:
+        return problems, 0
+
     pending = set()
     used = set()
     registry_scan_complete = True
@@ -142,33 +184,23 @@ def check(root):
         for filename, reader in (("pyproject.toml", python_names), ("pom.xml", maven_names),
                                  ("package.json", npm_names)):
             path = root / part / filename
-            try:
-                names = reader(path)
-                # Variables are not resolved, so they are reported before any lock file is read.
-                # A registry row written the same way still counts as used.
-                variables = {name for name in names if "${" in name}
-                used.update(variables)
-                problems.extend(f"{part}: {name}: unresolved variable" for name in sorted(variables))
-                names = names - variables
-                if reader is npm_names and names:
-                    path = path.with_name("package-lock.json")
-                    packages = read_json(path)["packages"]
-                    # A missing license field stays unverified. A field that is not text is a file error.
-                    licenses = {name: packages.get(f"node_modules/{name}", {}).get("license", "unverified")
-                                for name in names}
-                    if not all(isinstance(spdx, str) for spdx in licenses.values()):
-                        raise ValueError("license")
-                    licenses = {name: spdx or "unverified" for name, spdx in licenses.items()}
-                else:
-                    licenses = {}
-            except READ_ERRORS as error:
-                # Every manifest is optional. A missing lock file stays a problem.
-                if isinstance(error, FileNotFoundError) and path.name == filename:
-                    continue
-                problems.append(f"{path.relative_to(root)}: unreadable or invalid")
+            # Every manifest is optional. A missing lock file stays a problem.
+            names = load(root, path, reader, problems, absent=set())
+            if names is None:
                 if reader is not npm_names:
                     registry_scan_complete = False
                 continue
+            # Variables are not resolved, so they are reported before any lock file is read.
+            # A registry row written the same way still counts as used.
+            variables = {name for name in names if "${" in name}
+            used.update(variables)
+            problems.extend(f"{part}: {name}: unresolved variable" for name in sorted(variables))
+            names = names - variables
+            if reader is npm_names and names:
+                licenses = load(root, path.with_name("package-lock.json"),
+                                lambda lock: npm_licenses(lock, names), problems)
+                if licenses is None:
+                    continue
 
             for name in sorted(names):
                 if reader is npm_names:
