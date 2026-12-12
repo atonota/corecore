@@ -55,6 +55,16 @@ def _personal_schema(definition):
 	return safe
 
 
+def _primitive_constraint(schema):
+	if not isinstance(schema, dict) or set(schema) != {"type"}:
+		return False
+	types = schema["type"]
+	types = types if isinstance(types, list) else [types]
+	return bool(types) and all(
+		isinstance(item, str) and item in SCHEMA_TYPES - {"object", "array"} for item in types
+	)
+
+
 def _mask_entry(key, entry, context):
 	if context == "properties":
 		return _personal_schema(entry) if is_personal_field(key) else _mask_metadata(entry)
@@ -68,7 +78,17 @@ def _mask_entry(key, entry, context):
 		and isinstance(entry, dict)
 		and entry
 	):
-		raise Denied(403, "data_policy_denied")
+		if key == "patternProperties":
+			# Accept structural key patterns. Arbitrary literal prefixes can carry personal data.
+			for pattern, constraint in entry.items():
+				if not (
+					isinstance(pattern, str)
+					and re.fullmatch(r"\^?(?:count_)?(?:\[a-z\]|\[A-Z\]|\[0-9\]|\.)(?:[+*])?\$?", pattern)
+					and _primitive_constraint(constraint)
+				):
+					raise Denied(403, "data_policy_denied")
+		elif not _primitive_constraint(entry):
+			raise Denied(403, "data_policy_denied")
 	return _mask_metadata(entry, context=key)
 
 
@@ -157,6 +177,22 @@ def _team_key():
 	if organization:
 		return f"ai-team:{organization}:disabled"
 	return None
+
+
+def seed_team_decision():
+	key = _team_key()
+	if key is None:
+		return
+	try:
+		url = trace_url()
+		if not url:
+			return
+		local = frappe.db.get_single_value("PLT AI Team Settings", "disable_ai")
+		value = "0" if local in (None, 0, "0") else "1"
+		with connect_agent_database(url) as database:
+			database.set(key, value, nx=True)
+	except Exception:
+		raise RuntimeError("Could not initialize the shared AI team setting") from None
 
 
 def shared_team_setting():

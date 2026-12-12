@@ -16,18 +16,19 @@ class PLTAITeamSettings(Document):
 		return loaded
 
 	def on_update(self):
-		if self.disable_ai:
-			frappe.db.before_commit.add(policy.disable_team_ai)
-			return
-
 		version = str(self.modified)
-		token = uuid4().hex
+		decision = str(self.disable_ai)
 
-		def reserve():
+		def publish():
 			# Savepoint rollback can leave a callback for a discarded document version.
 			row = frappe.db.get_singles_dict("PLT AI Team Settings")
-			if str(row.get("modified")) == version and str(row.get("disable_ai")) == "0":
+			if str(row.get("modified")) != version or str(row.get("disable_ai")) != decision:
+				return
+			if decision == "1":
+				policy.disable_team_ai()
+			elif decision == "0":
+				token = uuid4().hex
 				policy.reserve_team_enable(token)
 				frappe.db.after_commit.add(partial(policy.finish_team_enable, token))
 
-		frappe.db.before_commit.add(reserve)
+		frappe.db.before_commit.add(publish)

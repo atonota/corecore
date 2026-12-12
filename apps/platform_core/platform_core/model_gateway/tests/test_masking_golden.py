@@ -155,8 +155,10 @@ class TestGoldenMasking(unittest.TestCase):
 		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
 			settings = runpy.run_module(module)["PLTAITeamSettings"]()
 		settings.disable_ai = 1
+		settings.modified = "test-version"
 		pending = []
 		db = Mock()
+		db.get_singles_dict.return_value = {"disable_ai": "1", "modified": settings.modified}
 		db.before_commit.add.side_effect = pending.append
 		with (
 			patch.object(frappe, "db", db, create=True),
@@ -169,6 +171,114 @@ class TestGoldenMasking(unittest.TestCase):
 				pending.pop()()
 			publish.assert_called_once_with()
 		db.after_commit.add.assert_not_called()
+
+	def test_rolled_back_disable_is_not_published(self):
+		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
+		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
+			settings = runpy.run_module(module)["PLTAITeamSettings"]()
+		settings.disable_ai = 1
+		settings.modified = "test-version"
+		db = Mock()
+		with (
+			patch.object(frappe, "db", db, create=True),
+			patch.object(policy, "disable_team_ai") as publish,
+		):
+			settings.on_update()
+			publish_on_commit = db.before_commit.add.call_args.args[0]
+			# A savepoint rollback restores the earlier enabled row, then the outer work commits.
+			for row in (
+				{"disable_ai": "0", "modified": "previous-version"},
+				{"disable_ai": "0", "modified": settings.modified},
+				{"disable_ai": "1", "modified": "previous-version"},
+			):
+				with self.subTest(row=row):
+					db.get_singles_dict.return_value = row
+					publish_on_commit()
+					publish.assert_not_called()
+			db.get_singles_dict.return_value = {"disable_ai": "1", "modified": settings.modified}
+			publish_on_commit()
+			publish.assert_called_once_with()
+
+	def test_rollout_seeds_an_absent_decision_without_replacing_a_disable(self):
+		from platform_core.model_gateway.patches import seed_team_ai_decision
+
+		config = {"ai_trace_redis_url": "redis://agent.example.test/3", "keycloak_organization_id": "sample"}
+		key = "ai-team:sample:disabled"
+		for stored, local, expected in (
+			(None, 0, False),
+			(None, 1, True),
+			("1", 0, True),
+			("pending-enable", 0, True),
+			(None, None, False),
+			("0", 1, False),
+		):
+			records = {} if stored is None else {key: stored}
+			db = Mock()
+			db.get_single_value.return_value = local
+
+			def write(name, value, nx=False):
+				if nx and name in records:
+					return None
+				records[name] = value
+				return True
+
+			with (
+				self.subTest(stored=stored, local=local),
+				site_config(config),
+				patch.object(frappe, "db", db, create=True),
+				patch.object(policy, "connect_agent_database") as connect,
+			):
+				database = connect.return_value.__enter__.return_value
+				database.get.side_effect = records.get
+				database.set.side_effect = write
+				# Only an explicit enable permits access before the deployment step.
+				self.assertEqual(policy.team_ai_disabled(), stored != "0")
+				seed_team_ai_decision.execute()
+				self.assertEqual(policy.team_ai_disabled(), expected)
+				seed_team_ai_decision.execute()
+				self.assertEqual(policy.team_ai_disabled(), expected)
+				if stored is not None:
+					self.assertEqual(records[key], stored)
+
+	def test_rollout_fails_loudly_and_runtime_stays_closed_when_backend_fails(self):
+		from platform_core.model_gateway.patches import seed_team_ai_decision
+
+		config = {"ai_trace_redis_url": "redis://user:secret@agent.example.test/3", "keycloak_organization_id": "sample"}
+		db = Mock()
+		db.get_single_value.return_value = 0
+		with (
+			site_config(config),
+			patch.object(frappe, "db", db, create=True),
+			patch.object(policy, "connect_agent_database") as connect,
+		):
+			database = connect.return_value.__enter__.return_value
+			database.set.side_effect = OSError("redis://user:secret@agent.example.test/3 offline")
+			database.get.side_effect = OSError("offline")
+			with self.assertRaises(RuntimeError) as failure:
+				seed_team_ai_decision.execute()
+			self.assertNotIn("secret", str(failure.exception))
+			self.assertIsNone(failure.exception.__cause__)
+			self.assertTrue(policy.team_ai_disabled())
+
+	def test_rollout_skips_sites_without_a_shared_decision(self):
+		from platform_core.model_gateway.patches import seed_team_ai_decision
+
+		for config in ({}, {"keycloak_organization_id": "sample"}, {"ai_trace_redis_url": "redis://agent.test"}):
+			with (
+				self.subTest(config=config),
+				site_config(config),
+				patch.object(frappe, "db", Mock(), create=True),
+				patch.object(policy, "connect_agent_database") as connect,
+			):
+				seed_team_ai_decision.execute()
+				connect.assert_not_called()
+
+	def test_rollout_runs_after_the_settings_doctype_exists(self):
+		from pathlib import Path
+
+		patches = (Path(__file__).resolve().parents[2] / "patches.txt").read_text(encoding="utf-8")
+		post_sync = patches.split("[post_model_sync]", 1)[1].splitlines()
+		self.assertIn("platform_core.model_gateway.patches.seed_team_ai_decision", post_sync)
 
 	def test_enable_is_reserved_until_commit_and_superseded_by_disable(self):
 		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
@@ -327,6 +437,65 @@ class TestGoldenMasking(unittest.TestCase):
 			):
 				with self.subTest(branch=branch, tool=bool(request.tools)), self.assertRaises(policy.Denied):
 					outbound(request)
+
+	def test_nonpersonal_maps_keep_primitive_value_types(self):
+		maps = (
+			{"additionalProperties": {"type": "integer"}},
+			{"patternProperties": {"^count_[a-z]+$": {"type": "integer"}}},
+			{"unevaluatedProperties": {"type": ["integer", "null"]}},
+			{"additionalProperties": False},
+		)
+		for branch in maps:
+			for nested in (False, True):
+				schema = {"type": "object", **branch}
+				if nested:
+					schema = {
+						"type": "object",
+						"properties": {"passport_number": {"type": "string"}, "counts": schema},
+					}
+				for request in (
+					message_request("Count", schema=schema),
+					message_request("Count", tools=[{"name": "lookup", "parameters": schema}]),
+				):
+					with self.subTest(branch=branch, nested=nested, tool=bool(request.tools)):
+						sent = outbound(request)
+						sent = sent.tools[0]["parameters"] if request.tools else sent.schema
+						self.assertEqual(sent, schema)
+
+	def test_map_constraints_that_can_carry_literals_are_refused(self):
+		for constraint in (
+			{"type": "string", "pattern": "^PASSPORT-FIXTURE$"},
+			{"type": "string", "enum": ["PASSPORT-FIXTURE"]},
+			{"type": "object"},
+			{"type": "integer", "description": "PASSPORT-FIXTURE"},
+			{"type": "text"},
+		):
+			for branch in (
+				{"additionalProperties": constraint},
+				{"patternProperties": {"^passport": constraint}},
+				{"unevaluatedProperties": constraint},
+			):
+				schema = {"type": "object", **branch}
+				for request in (
+					message_request("Count", schema=schema),
+					message_request("Count", tools=[{"name": "lookup", "parameters": schema}]),
+				):
+					with (
+						self.subTest(branch=branch, tool=bool(request.tools)),
+						self.assertRaises(policy.Denied) as failure,
+					):
+						outbound(request)
+					self.assertEqual(failure.exception.code, "data_policy_denied")
+
+	def test_map_pattern_cannot_carry_a_personal_literal(self):
+		schema = {"patternProperties": {"^PASSPORT-FIXTURE$": {"type": "integer"}}}
+		for request in (
+			message_request("Count", schema=schema),
+			message_request("Count", tools=[{"name": "lookup", "parameters": schema}]),
+		):
+			with self.subTest(tool=bool(request.tools)), self.assertRaises(policy.Denied) as failure:
+				outbound(request)
+			self.assertEqual(failure.exception.code, "data_policy_denied")
 
 	def test_reference_to_personal_constraint_is_refused(self):
 		schema = {
