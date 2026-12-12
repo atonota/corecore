@@ -50,7 +50,10 @@ class AgentIdentityTests(unittest.TestCase):
         ai.store = store
         errors = types.ModuleType("platform_core.ai.errors")
         errors.CONTEXT = "platform_core.ai"
+        gateway_api = types.ModuleType("platform_core.model_gateway.api")
+        gateway_api.require_enabled = lambda: None
         modules = {
+            "platform_core.model_gateway.api": gateway_api,
             "frappe": self.frappe,
             "frappe.sessions": sessions,
             "frappe.utils": frappe_utils,
@@ -85,6 +88,16 @@ class AgentIdentityTests(unittest.TestCase):
         self.assertEqual(self.frappe.session.user, self.user)
         self.assertEqual(self.frappe.local.yz_agent["user"], self.user)
         self.assertIs(self.frappe.local.form_dict, self.arguments)
+
+    def test_disabled_site_rejects_nonhuman_token_issuer_with_identity_error(self):
+        self.module.access.require_human = Mock(
+            side_effect=PermissionError("This action needs a human session.")
+        )
+        with patch.object(
+            self.module, "require_enabled", side_effect=PermissionError("AI is disabled on this site.")
+        ):
+            with self.assertRaisesRegex(PermissionError, "This action needs a human session"):
+                self.module.issue()
 
     def test_wrong_or_multiple_audiences_are_rejected(self):
         for audience in ("press", ["agent-service", "press"], ["agent-service"], None, ""):

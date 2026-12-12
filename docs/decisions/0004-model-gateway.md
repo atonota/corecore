@@ -40,6 +40,7 @@ Alt tablo erişimini bağlı olduğu üst kayıttan alır.
 | `PLT AI Model` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
 | `PLT AI Provider` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
 | `PLT AI Route` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
+| `PLT AI Settings` | 0 | System Manager | create, read, write |
 | `PLT AI Usage Log` | 0 | PLT AI Manager, System Manager | read |
 | `PLT AI File Job` | 0 | PLT AI Manager, System Manager | read |
 | `PLT AI Route Target` | 0 | Yok | Yok |

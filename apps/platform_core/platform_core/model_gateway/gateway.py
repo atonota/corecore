@@ -15,6 +15,7 @@ from redis.exceptions import LockError, RedisError
 from platform_core import conversation
 from platform_core.model_gateway import adapters, ledger, policy, routing
 from platform_core.model_gateway.policy import Denied
+from platform_core.model_gateway.switch import require_enabled
 
 COOLDOWN = 60
 MAX_ROUTE_SECONDS = 60
@@ -445,6 +446,7 @@ def route_targets(route):
 def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None):
 	deadline = monotonic() + MAX_ROUTE_SECONDS
 	policy.require_user()
+	require_enabled()
 	_require_clean_transaction()
 	request = policy.parse(messages, tools, schema, limit)
 	route, targets = route_targets(route)
@@ -464,6 +466,7 @@ def complete_chunk(route, tag, messages, limit):
 def test_api(api, model):
 	deadline = monotonic() + MAX_ROUTE_SECONDS
 	policy.require_user(managers_only=True)
+	require_enabled()
 	_require_clean_transaction()
 	target = _target(api, model)
 	request = policy.Request([{"role": "user", "content": "Reply with OK."}], [], None, 8)

@@ -81,6 +81,7 @@ paths:
     post:
       summary: Generate a model response
       description: >
+        Returns 403 when AI is disabled on this site.
         Selects an eligible API for the active tenant and route. Checks permissions, quota,
         and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges.
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
@@ -592,6 +593,7 @@ paths:
     post:
       summary: Record a large PDF job
       description: >
+        Returns 403 when AI is disabled on this site.
         Requires a signed-in session, access to the route and read access to the File record.
         Records the job and queues the page text step. No provider is called and nothing is charged.
         Read the chunk count and the cost estimate with file_job_status before the start (G-156).

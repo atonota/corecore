@@ -22,6 +22,7 @@ from werkzeug.wrappers import Response
 from platform_core.ai import access, agent_token, oauth, page_context, policy, proposals, registry
 from platform_core.ai.errors import CONTEXT, ToolDenied, log_tool_error, traceback_without_text
 from platform_core.identity import api as identity_api
+from platform_core.model_gateway.api import require_enabled
 
 LIST_TTL_MS = 60000
 
@@ -195,6 +196,12 @@ def call_tool(params: dict) -> dict:
 			raise ToolDenied(
 				"role_required", _("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name)
 			)
+		# The site switch is checked after the call is spent and before any tool or proposal runs.
+		try:
+			require_enabled()
+		except frappe.PermissionError as denial:
+			access.record_denial("call", "ai_disabled", tool=known_name, started=started)
+			raise _logged(McpError(protocol.INVALID_REQUEST, str(denial), status=403)) from denial
 		try:
 			arguments = tool.arguments.model_validate(raw).model_dump()
 		except ValidationError as error:

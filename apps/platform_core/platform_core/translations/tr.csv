@@ -1165,3 +1165,8 @@ Send the help topic to review before you publish it.,Yardım konusunu yayımlama
 Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ajan veritabanı bu kayıt bağlantısını konuşmanın SHA-256 özeti altında 90 gün saklar.,PLT AI Action Log
 Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ajan veritabanı bu kayıt bağlantısını konuşmanın SHA-256 özeti altında 90 gün saklar.,PLT AI Action Proposal
 Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ajan veritabanı bu kayıt bağlantısını konuşmanın SHA-256 özeti altında 90 gün saklar.,PLT AI Usage Log
+PLT AI Settings,Yapay Zekâ Ayarları,
+AI availability for this site.,Bu sitenin yapay zekâ kullanım ayarı.,PLT AI Settings
+Disable AI,Yapay zekâyı kapat,PLT AI Settings
+Block new AI calls on this site.,Bu sitede yeni yapay zekâ çağrılarını engeller.,PLT AI Settings
+AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,platform_core.model_gateway

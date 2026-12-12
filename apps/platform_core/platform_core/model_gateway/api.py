@@ -2,6 +2,7 @@
 
 from platform_core import conversation
 from platform_core.model_gateway import gateway, large_file, policy
+from platform_core.model_gateway.switch import require_enabled as require_enabled
 from platform_core.model_gateway.trace_storage import audit_references as audit_references
 from platform_core.model_gateway.trace_storage import register_event as register_event
 from platform_core.model_gateway.trace_storage import store_reference as store_reference
@@ -21,6 +22,7 @@ def complete(route, messages, tools=None, schema=None, limit=1024):
 
 def create_file_job(route, file, instruction, limit=1024):
 	"""Record a large PDF job and queue its page text step. No provider is called (G-156)."""
+	require_enabled()
 	return large_file.create_job(route, file, instruction, limit)
 
 
@@ -31,11 +33,13 @@ def file_job_status(file_job):
 
 def start_file_job(file_job):
 	"""Queue every planned chunk after the user has seen the count and the estimate."""
+	require_enabled()
 	return large_file.start_job(file_job)
 
 
 def retry_file_chunk(file_job, chunk_index):
 	"""Queue one failed chunk again. Finished chunks are not sent again."""
+	require_enabled()
 	return large_file.retry_chunk(file_job, chunk_index)
 
 
