@@ -1,0 +1,70 @@
+{
+ "actions": [],
+ "autoname": "field:title",
+ "creation": "2026-12-06 12:00:00.000000",
+ "description": "The legal values of a payroll period, such as rates, ceilings and leave tiers. Payroll, severance and leave entitlement calculations read them from here. Values start unverified until the accountant confirms them.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "valid_from",
+  "valid_to",
+  "parameters"
+ ],
+ "fields": [
+  {
+   "description": "Name of the parameter set, such as the period it covers.",
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "First day the values apply. A calculation uses the set with the newest start date that covers its date.",
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Valid From",
+   "reqd": 1
+  },
+  {
+   "description": "Last day the values apply. Leave empty while the values are still in force.",
+   "fieldname": "valid_to",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Valid To"
+  },
+  {
+   "description": "The legal values of the period. Each row holds one value and its verification status.",
+   "fieldname": "parameters",
+   "fieldtype": "Table",
+   "label": "Parameters",
+   "options": "HRT Payroll Parameter"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-06 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "HRMS TR",
+ "name": "HRT Payroll Parameter Set",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

@@ -278,3 +278,35 @@ msgstr "İzin talebiniz reddedildi."
 msgctxt "hrms_tr"
 msgid "Leave dates"
 msgstr "İzin tarihleri"
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} has two rows with the same threshold."
+msgstr "{0} parametresinde aynı eşikle iki satır var."
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} holds a single value. Leave its threshold empty."
+msgstr "{0} parametresi tek değer tutar. Eşik alanını boş bırakın."
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} cannot have a negative value or threshold."
+msgstr "{0} parametresinin değeri ve eşiği eksi olamaz."
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} is not a known payroll parameter."
+msgstr "{0} bilinen bir bordro parametresi değil."
+
+msgctxt "hrms_tr"
+msgid "The last valid day cannot be before the first valid day."
+msgstr "Son geçerlilik günü ilk geçerlilik gününden önce olamaz."
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} has an unknown verification status."
+msgstr "{0} parametresinin doğrulama durumu bilinmiyor."
+
+msgctxt "hrms_tr"
+msgid "Parameter {0} is verified. Enter the source of its value."
+msgstr "{0} parametresi doğrulandı. Değerin kaynağını yazın."
+
+msgctxt "hrms_tr"
+msgid "No payroll parameter set covers {0}."
+msgstr "{0} tarihini kapsayan bordro parametre kaydı yok."
