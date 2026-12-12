@@ -146,6 +146,8 @@ class TestFieldPropertyUnderLock(AiTestCase):
 		from platform_core.ai.tools import admin
 
 		frappe.set_user(MANAGER)
+		# The role check runs before the lock and its lookup is cached here, so only the tool's own reads are recorded.
+		frappe.get_roles()
 		reads = []
 		original = frappe.db.get_values
 
