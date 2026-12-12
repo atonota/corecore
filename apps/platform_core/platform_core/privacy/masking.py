@@ -136,16 +136,24 @@ def _mask_number(number: int | float | Decimal):
 	return REDACTED if mask_text(text) != text else number
 
 
-def _json_float(token: str):
-	# Check the original digits before binary floating point can round a card number.
-	if _mask_number(Decimal(token)) == REDACTED:
-		return REDACTED
-	return float(token)
+def dump_json(value):
+	# The standard encoder only accepts binary floats. Emit decoded decimal
+	# numbers directly and let json.dumps handle escaping and other scalars.
+	if isinstance(value, Decimal):
+		return str(value)
+	if isinstance(value, list):
+		return "[" + ", ".join(dump_json(member) for member in value) + "]"
+	if isinstance(value, dict):
+		members = (f"{dump_json(key)}: {dump_json(member)}" for key, member in value.items())
+		return "{" + ", ".join(members) + "}"
+	return json.dumps(value, ensure_ascii=False, allow_nan=False)
 
 
-_DECODER = json.JSONDecoder(parse_float=_json_float)
+_DECODER = json.JSONDecoder(parse_float=Decimal)
 _RECORD_START = re.compile(r"[\[{]")
-_PROSE_LABEL = re.compile(r"\[[A-Za-z ]+\]")
+_BRACKETED_TEXT = re.compile(
+	r"\[ *(?:[A-Za-z_]\w*(?: +\w+)*|\w+(?: *[+*/%-] *\w+)+) *\]"
+)
 
 
 def _mask_embedded_records(text):
@@ -157,14 +165,15 @@ def _mask_embedded_records(text):
 		try:
 			record, cursor = _DECODER.raw_decode(text, start)
 		except json.JSONDecodeError:
-			# Keep bracketed prose such as "[Draft]", then check the rest of the text.
-			label = _PROSE_LABEL.match(text, start)
+			# A closed label or arithmetic expression can be ordinary prompt text.
+			# Quotes, delimiters and nested records still fail closed.
+			label = _BRACKETED_TEXT.match(text, start)
 			if label is None:
 				return REDACTED
-			parts.append(label.group())
+			parts.append(mask_text(label.group()))
 			cursor = label.end()
 		else:
-			parts.append(json.dumps(mask_content(record), ensure_ascii=False, allow_nan=False))
+			parts.append(dump_json(mask_content(record)))
 	parts.append(mask_text(text[cursor:]))
 	return "".join(parts)
 
@@ -184,8 +193,8 @@ def mask_content(content, *, personal=False, typed_json=False):
 	if isinstance(content, str):
 		try:
 			if typed_json:
-				decoded = json.loads(content, parse_float=_json_float)
-				return json.dumps(mask_content(decoded), ensure_ascii=False, allow_nan=False)
+				decoded = _DECODER.decode(content)
+				return dump_json(mask_content(decoded))
 			return _mask_embedded_records(content)
 		except (InvalidOperation, ValueError, RecursionError):
 			return REDACTED

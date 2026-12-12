@@ -36,7 +36,9 @@ class TestSharedDictionary(unittest.TestCase):
 		self.assertEqual(masking.mask_content(text), expected)
 
 	def test_malformed_record_after_prose_is_withheld(self):
-		self.assertEqual(masking.mask_content('Classify {"passport_number": "SAMPLE"'), REDACTED)
+		for text in ('Classify {"passport_number": "SAMPLE"', "Classify [17 18]"):
+			with self.subTest(text=text):
+				self.assertEqual(masking.mask_content(text), REDACTED)
 
 	def test_personal_field_classes(self):
 		for fieldname in PERSONAL_FIELDNAMES:

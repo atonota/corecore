@@ -36,13 +36,24 @@ class TraceStorageTests(unittest.TestCase):
 
 		self.indexes = {}
 		self.database.pipeline.side_effect = self.pipeline
-		self.database.zrangebylex.side_effect = self.range_members
-		self.database.zadd.side_effect = lambda key, members: self.indexes.setdefault(key, set()).update(members)
-		self.database.exists.side_effect = lambda key: bool(self.indexes.get(key))
+		self.database.hsetnx.side_effect = lambda key, field, value: self.indexes.setdefault(key, {}).setdefault(field, None)
+		self.database.hset.side_effect = self.database.hsetnx.side_effect
+		self.database.hscan.side_effect = self.scan_fields
+		self.database.hpexpireat.side_effect = self.expire_field
+		self.database.hkeys.side_effect = self.live_fields
 
-	def range_members(self, key, lower, upper, start, num):
-		self.assertEqual((upper, start), ("+", 0))
-		return sorted(ref for ref in self.indexes.get(key, ()) if lower == "-" or ref > lower[1:])[:num]
+	def expire_field(self, key, deadline, field, *, nx=False, gt=False):
+		old = self.indexes[key][field]
+		if (not nx and not gt) or (nx and old is None) or (gt and old is not None and deadline > old):
+			self.indexes[key][field] = deadline
+
+	def scan_fields(self, key, cursor, count):
+		fields = self.live_fields(key)
+		end = cursor + count
+		return end if end < len(fields) else 0, dict.fromkeys(fields[cursor:end], "1")
+
+	def live_fields(self, key):
+		return [field for field, deadline in self.indexes.get(key, {}).items() if deadline > self.now * 1000]
 
 	def pipeline(self, transaction=True):
 		batch = MagicMock()
@@ -131,16 +142,58 @@ class TraceStorageTests(unittest.TestCase):
 		self.committed["action", first] = "record"
 		self.callbacks.pop()()
 		self.now = 86340
-		second = self.stage("proposal")
-		self.committed["proposal", second] = "record"
-		self.callbacks.pop()()
-		self.assertEqual(len(self.events()), 2)
+		with patch.object(trace_storage, "_record_time", return_value=datetime(2026, 1, 1, 23, 59)):
+			second = self.stage("action")
+			self.committed["action", second] = "record"
+			self.callbacks.pop()()
+		# Build a second-only namespace with the very same reference and timestamp.
+		primary = self.digest
+		control = "b" * 64
+		self.digest = control
+		with (
+			patch.object(trace_storage, "_record_time", return_value=datetime(2026, 1, 1, 23, 59)),
+			patch.object(trace_storage, "uuid4", return_value=SimpleNamespace(hex=second.removeprefix("ref-"))),
+		):
+			self.assertEqual(self.stage("action"), second)
+			self.callbacks.pop()()
+		self.digest = primary
+
+		def contents(digest):
+			prefix = f"ai-trace:fixture:{digest}:"
+			values = {
+				key.removeprefix(prefix): value for key in self.records
+				if key.startswith(prefix) and (value := self.get_value(key)) is not None
+			}
+			values.update({
+				key.removeprefix(prefix): sorted(fields) for key in self.indexes
+				if key.startswith(prefix) and (fields := self.live_fields(key))
+			})
+			return values
+
+		self.assertNotEqual(contents(primary), contents(control))
 		self.now = 60 + 90 * 86400
-		self.assertEqual([event["kind"] for event in self.events()], ["proposal"])
-		self.assertEqual(self.resolved(self.digest), ["in", [self.digest, second]])
+		# Inspect the complete namespace before any audit read.
+		self.assertEqual(contents(primary), contents(control))
+		self.assertEqual({event["at"] for event in self.events()}, {"2026-01-01T23:59:00"})
 		self.assertFalse(any(first in k and self.get_value(k) for k in self.records))
 		self.assertFalse(any(self.get_value(k) == first for k in self.records))
-		self.assertFalse(any(first in member for members in self.indexes.values() for member in members))
+		self.assertEqual(self.resolved(self.digest), ["in", [self.digest, second]])
+		self.now = 86340 + 90 * 86400
+		self.assertFalse(any(self.live_fields(key) for key in self.indexes))
+
+	def test_registration_order_can_differ_from_tenant_timestamps(self):
+		events = []
+		for hour in (19, 1, 8, 8):
+			at = datetime(2026, 1, 1, hour)
+			with patch.object(trace_storage, "_record_time", return_value=at):
+				ref = self.stage("usage")
+				self.committed["usage", ref] = "record"
+				self.callbacks.pop()()
+			events.append((at, ref))
+		with trace_storage.audit_references(self.digest) as (_, pages):
+			result = list(pages("usage", 1))
+		self.assertEqual([at for _, at in result], sorted(at for at, _ in events))
+		self.assertCountEqual([(at, refs[0]) for refs, at in result], events)
 
 	def test_dirty_reader_cannot_publish_its_own_pending_row(self):
 		ref = self.stage("action")

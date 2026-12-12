@@ -186,6 +186,7 @@ class ConversationTrailTests(unittest.TestCase):
 			if kind == "action":
 				self.assertEqual(size, 3)
 				yield ["b", "z"], at
+				yield ["a"], at  # Redis HSCAN can repeat a field during a resize.
 				yield ["a", "late"], later
 				self.fail("The audit fetched a page after proving truncation")
 
@@ -211,7 +212,7 @@ class ConversationTrailTests(unittest.TestCase):
 			trail = audit_trail.conversation_trail(SESSION)
 		self.assertEqual([event["name"] for event in trail["events"]], ["a", "b"])
 		self.assertEqual(trail["truncated"], [audit_trail.LOG])
-		self.assertEqual(visits, [[SESSION, "c"], ["b", "z"], ["a", "late"]])
+		self.assertEqual(visits, [[SESSION, "c"], ["b", "z"], ["a"], ["a", "late"]])
 
 	def test_role_is_checked_before_any_read(self):
 		with (

@@ -10,6 +10,7 @@ import sys
 import threading
 import types
 import unittest
+from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -93,6 +94,20 @@ class TestGoldenMasking(unittest.TestCase):
 			with self.subTest(label=label):
 				sent = outbound(message_request(text)).messages[0]["content"]
 				self.assertEqual(sent, text)
+
+	def test_message_keeps_exact_decimal_measurements(self):
+		text = 'Rates {"samples": [0.10000000000000001, 1e400, 1e-400]}'
+		sent = outbound(message_request(text)).messages[0]["content"]
+		self.assertTrue(sent.startswith("Rates "))
+		self.assertEqual(
+			json.loads(sent[6:], parse_float=Decimal),
+			json.loads(text[6:], parse_float=Decimal),
+		)
+
+	def test_bracketed_expressions_survive_outbound_masking(self):
+		text = "Explain why items[0] differs from items[i+1]."
+		sent = outbound(message_request(text)).messages[0]["content"]
+		self.assertEqual(sent, text)
 
 	def test_mixed_message_masks_every_value_and_keeps_the_rest(self):
 		text = " | ".join((*GOLDEN_SENSITIVE.values(), *GOLDEN_KEPT.values()))

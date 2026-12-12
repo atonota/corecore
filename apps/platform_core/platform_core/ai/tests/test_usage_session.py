@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import time
 import unittest
 from contextlib import ExitStack
 from datetime import datetime
@@ -152,6 +153,61 @@ class SharedConversationTests(unittest.TestCase):
 					frappe.db.commit()
 					for key in database.scan_iter(match=f"ai-trace:{frappe.local.site}:{digest}:*"):
 						database.delete(key)
+
+	def test_redis_drops_expired_order_fields_while_another_action_remains(self):
+		from redis import Redis
+
+		from platform_core.ai import store
+		from platform_core.model_gateway import trace_storage
+
+		header = "synthetic-" + uuid4().hex
+		digest = hashlib.sha256(header.encode()).hexdigest()
+		prefix = f"ai-trace:{frappe.local.site}:{digest}:"
+		fields = {**self.tool_row(header), "user": frappe.session.user}
+		url = frappe.conf.redis_cache
+		rows = []
+
+		def contents(database):
+			result = {}
+			for key in database.scan_iter(match=prefix + "*"):
+				if database.type(key) == "hash":
+					for field in database.hkeys(key):
+						result[key, field] = database.hpexpiretime(key, field)[0]
+				else:
+					self.assertEqual(database.type(key), "string")
+					result[key, None] = database.pexpiretime(key)
+			return result
+
+		with Redis.from_url(url, decode_responses=True) as database, patch.dict(
+			frappe.conf, {"ai_trace_redis_url": url}
+		):
+			try:
+				with patch.object(trace_storage, "TTL", 3):
+					rows.append(store.insert_log(fields))
+				rows.append(store.insert_log(fields))
+				frappe.db.commit()
+				refs = [frappe.db.get_value(store.LOG, name, "session_id") for name in rows]
+				keys = [prefix + "event:" + ref for ref in refs]
+				old_deadline, live_deadline = (database.pexpiretime(key) for key in keys)
+				before = contents(database)
+				self.assertGreater(old_deadline, 0)
+				self.assertGreater(live_deadline, old_deadline)
+				self.assertEqual(set(before.values()), {old_deadline, live_deadline})
+				self.assertTrue(any(field == refs[0] for _, field in before))
+				self.assertTrue(any(field == refs[1] for _, field in before))
+				seconds, micros = database.time()
+				remaining = (old_deadline + 1) / 1000 - (seconds + micros / 1_000_000)
+				time.sleep(max(0, remaining))
+				self.assertEqual(contents(database), {
+					item: deadline for item, deadline in before.items() if deadline == live_deadline
+				})
+			finally:
+				frappe.db.rollback()
+				for name in rows:
+					frappe.db.delete(store.LOG, {"name": name})
+				frappe.db.commit()
+				for key in database.scan_iter(match=prefix + "*"):
+					database.delete(key)
 
 	def test_raw_conversation_id_reaches_neither_record(self):
 		for row in (self.tool_row(RAW), self.model_row(RAW)):

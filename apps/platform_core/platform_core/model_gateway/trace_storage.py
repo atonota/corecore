@@ -3,9 +3,8 @@
 import json
 import logging
 from contextlib import contextmanager
-from datetime import datetime, timezone
-from heapq import merge
-from itertools import chain, islice
+from datetime import datetime, timedelta, timezone
+from itertools import islice
 from uuid import uuid4
 
 DAYS = 90
@@ -74,8 +73,30 @@ def _record_time(kind, reference, name=None):
 	return _site().db.get_value(EVENT_TYPES[kind], filters, field)
 
 
-def _bucket_expiry(day):
-	return (day + DAYS + 1 - datetime(1970, 1, 1).toordinal()) * 86400
+# Each time prefix has at most 256 children. References with identical tenant
+# timestamps share a hash, whose fields expire independently in Redis 7.4.
+_TIME_BYTES = 8
+
+
+def _time_path(at):
+	delta = at - datetime.min
+	micros = (delta.days * 86400 + delta.seconds) * 1_000_000 + delta.microseconds
+	return micros.to_bytes(_TIME_BYTES, "big").hex()
+
+
+def _index_event(batch, root, at, reference, deadline):
+	path = _time_path(at)
+	for offset in range(0, len(path), 2):
+		key = root + path[:offset]
+		child = path[offset : offset + 2]
+		batch.hsetnx(key, child, "1")
+		# New edges acquire a deadline. Shared edges survive until their last
+		# descendant expires, even when concurrent writers register out of order.
+		batch.hpexpireat(key, deadline, child, nx=True)
+		batch.hpexpireat(key, deadline, child, gt=True)
+	key = root + path
+	batch.hset(key, reference, "1")
+	batch.hpexpireat(key, deadline, reference)
 
 
 def _publish(database, prefix, reference, at, kind):
@@ -92,22 +113,15 @@ def register_event(digest, reference, kind, record_name):
 		raise ValueError("Invalid conversation event")
 	url = trace_url()
 	prefix = _key_prefix(digest)
-	day = _day()
 	at = _record_time(kind, reference, record_name)
 	if not at:
 		raise ValueError("Missing conversation event")
-	index = f"{prefix}{kind}:{day}"
-	token = uuid4().hex
-	member = f"{at.isoformat(timespec='microseconds')}|{token}"
+	root = f"{prefix}order:{kind}:"
 	with connect_agent_database(url) as database, database.pipeline() as batch:
 		deadline = database.pexpiretime(f"{prefix}event:{reference}")
 		if deadline <= 0:
 			raise ValueError("Conversation reference expired")
-		# Only this independently expiring key links the random index token to
-		# a tenant row. A longer-lived daily index cannot identify that row.
-		batch.set(f"{prefix}link:{token}", reference, pxat=deadline)
-		batch.zadd(index, {member: 0})
-		batch.expireat(index, _bucket_expiry(day))
+		_index_event(batch, root, at, reference, deadline)
 		batch.execute()
 
 	def after_commit():
@@ -126,24 +140,20 @@ def register_event(digest, reference, kind, record_name):
 	_site().db.after_commit.add(after_commit)
 
 
-def _members(database, index, size):
-	"""Walk one conversation index in chronological, fixed-size pages."""
-	lower = "-"
-	while True:
-		members = database.zrangebylex(index, lower, "+", start=0, num=size)
-		if not members:
-			return
-		yield members
-		if len(members) < size:
-			return
-		lower = "(" + members[-1]
+def _members(database, root, size, path=""):
+	if len(path) == _TIME_BYTES * 2:
+		at = datetime.min + timedelta(microseconds=int(path, 16))
+		cursor = 0
+		while True:
+			cursor, fields = database.hscan(root + path, cursor=cursor, count=size)
+			yield from ((ref, at) for ref in fields)
+			if not cursor:
+				return
+	for child in sorted(database.hkeys(root + path)):
+		yield from _members(database, root, size, path + child)
 
 
-def _live_references(database, prefix, kind, members):
-	tokens = [member.split("|", 1)[1] for member in members]
-	refs = [ref for ref in database.mget([f"{prefix}link:{token}" for token in tokens]) if ref]
-	if not refs:
-		return []
+def _live_references(database, prefix, kind, refs):
 	values = database.mget([f"{prefix}event:{ref}" for ref in refs])
 	live = [ref for ref, value in zip(refs, values, strict=True) if value and value.startswith("{")]
 	pending = [ref for ref, value in zip(refs, values, strict=True) if value == "pending"]
@@ -160,24 +170,12 @@ def _live_references(database, prefix, kind, members):
 	return live
 
 
-def _indexed_pages(database, prefix, days, kind, size):
-	"""Merge day indexes by tenant record time, even for delayed commits."""
-	indexes = [f"{prefix}{kind}:{day}" for day in days]
-	# Only open iterators for active buckets. A quiet site costs one round trip.
-	with database.pipeline(transaction=False) as batch:
-		for index in indexes:
-			batch.exists(index)
-		active = batch.execute()
-	streams = [
-		chain.from_iterable(_members(database, index, min(size, 16)))
-		for index, present in zip(indexes, active, strict=True)
-		if present
-	]
-	ordered = merge(*streams)
+def _indexed_pages(database, prefix, kind, size):
+	ordered = _members(database, f"{prefix}order:{kind}:", size)
 	while members := list(islice(ordered, size)):
-		live = _live_references(database, prefix, kind, members)
+		live = _live_references(database, prefix, kind, [ref for ref, _ in members])
 		if live:
-			yield live, datetime.fromisoformat(members[-1].split("|", 1)[0])
+			yield live, members[-1][1]
 
 
 @contextmanager
@@ -193,5 +191,5 @@ def audit_references(digest):
 	with connect_agent_database(url) as database:
 		legacy = database.mget([f"{prefix}{day}" for day in days])
 		yield ["in", [digest, *sorted({ref for ref in legacy if ref})]], (
-			lambda kind, size: _indexed_pages(database, prefix, days, kind, size)
+			lambda kind, size: _indexed_pages(database, prefix, kind, size)
 		)

@@ -237,10 +237,11 @@ def restore_masked(meta, doc, submitted: dict[str, Any]) -> dict[str, Any]:
 				row = dict(row)
 				for child in child_meta.fields:
 					fieldname = child.fieldname
+					current = original.get(fieldname)
 					if fieldname in row:
-						row[fieldname] = fields.restore_value(child, row[fieldname], original.get(fieldname))
-					elif fields.is_personal(child):
-						row[fieldname] = original.get(fieldname)
+						row[fieldname] = fields.restore_value(child, row[fieldname], current)
+					elif fields.is_personal(child) or fields.has_masked_record(child, current):
+						row[fieldname] = current
 			kept_rows.append(row)
 		restored[key] = kept_rows
 	return restored

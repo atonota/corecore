@@ -154,6 +154,13 @@ class TestToolFieldMasking(unittest.TestCase):
 			decoded = json.loads(clean_row(record, meta)["details"])
 			self.assertEqual(decoded, [REDACTED, 17.5])
 
+	def test_json_field_keeps_exact_decimal_measurement(self):
+		meta = Meta("Sample", [Field("details", "JSON")])
+		record = {"details": '{"measurement": 0.10000000000000001, "salary": 42}'}
+		for clean_row in (fields.clean, fields.mask_row):
+			result = json.loads(clean_row(record, meta)["details"], parse_float=Decimal)
+			self.assertEqual(result, {"measurement": Decimal("0.10000000000000001"), "salary": REDACTED})
+
 	def test_serialized_containers_nested_inside_json(self):
 		meta = Meta("Sample", [Field("details", "JSON"), Field("title")])
 		embedded = json.dumps([{"passport_number": "sample", "api_secret": "hidden", "count": 2}])
@@ -254,6 +261,58 @@ class TestToolFieldMasking(unittest.TestCase):
 					fields.restore_value(field, "Changed [REDACTED]", stored)
 				self.assertEqual(failure.exception.code, "invalid_arguments")
 
+	def test_changed_visible_json_member_keeps_hidden_siblings(self):
+		stored = {"note": {"password": "sample", "salary": 42, "count": 1}}
+		edited = {"note": {"salary": REDACTED, "count": 2}}
+		expected = {"note": {"password": "sample", "salary": 42, "count": 2}}
+		field = PARENT.get_field("title")
+		self.assertEqual(fields.restore_value(field, edited, stored), expected)
+		restored = fields.restore_value(field, json.dumps(edited), json.dumps(stored))
+		self.assertEqual(json.loads(restored), expected)
+
+	def test_edit_from_marker_free_json_display_keeps_omitted_password(self):
+		field = Field("details", "JSON")
+		for encode in (dict, json.dumps):
+			stored = encode({"password": "sample", "count": 1})
+			display = fields.mask_field("details", stored, field)
+			self.assertEqual(display, encode({"count": 1}))
+			restored = fields.restore_value(field, encode({"count": 2}), stored)
+			result = json.loads(restored) if isinstance(restored, str) else restored
+			self.assertEqual(result, {"password": "sample", "count": 2})
+
+	def test_visible_boolean_can_be_replaced_with_number(self):
+		stored = {"password": "sample", "flag": True}
+		result = fields.restore_value(Field("details", "JSON"), {"flag": 1}, stored)
+		self.assertIs(type(result["flag"]), int)
+		self.assertEqual(result["password"], "sample")
+
+	def test_json_formatting_alone_does_not_restrict_replacement(self):
+		field = Field("details", "JSON")
+		self.assertEqual(fields.restore_value(field, "null", '{"count":1}'), "null")
+
+	def test_nested_serialized_edit_preserves_hidden_decimal(self):
+		field = PARENT.get_field("title")
+		stored = {"value": '{"token":0.1234567890123456789,"count":1}'}
+		submitted = {"value": '{"count":2}'}
+		actual = fields.restore_value(field, submitted, stored)
+		self.assertEqual(json.loads(actual["value"], parse_float=Decimal), {
+			"token": Decimal("0.1234567890123456789"), "count": 2,
+		})
+
+	def test_ambiguous_json_shape_and_embedded_edits_are_refused(self):
+		for stored, submitted in (
+			('{"password":"sample","count":1}', {"count": 2}),
+			({"password": "sample", "count": 1}, '{"count":2}'),
+			('Memo {"password":"sample","count":1}', 'Memo {"count":2}'),
+		):
+			with self.subTest(stored=stored), self.assertRaises(ToolDenied):
+				fields.restore_value(PARENT.get_field("title"), submitted, stored)
+
+	def test_ambiguous_edit_of_filtered_array_is_refused(self):
+		stored = [{"password": "sample", "count": 1}, {"count": 2}]
+		with self.assertRaises(ToolDenied):
+			fields.restore_value(PARENT.get_field("title"), [{"count": 2}], stored)
+
 	def test_masked_marker_is_not_written_back(self):
 		# A client that read the masked value must not store the marker over the real value.
 		with self.assertRaises(ToolDenied) as failure:
@@ -318,6 +377,18 @@ class TestToolPathsWithFrappe(unittest.TestCase):
 				self.assertEqual(kept["banks"][0]["iban"], "TR330006100519786457841326")
 				self.assertEqual(kept["banks"][0]["bank_name"], "Yeni")
 				self.assertNotIn("TR33", json.dumps(submitted))
+
+	def test_named_row_preserves_hidden_json_members(self):
+		from platform_core.ai.tools import write
+
+		child = Meta(CHILD.name, [Field("notes", "JSON"), Field("settings", "JSON")], istable=True)
+		row = Row(name="row-1", notes={"token": "sample", "amount": 1}, settings={"password": "sample"})
+		doc = Doc({"banks": [row]})
+		submitted = {"banks": [{"name": "row-1", "notes": {"amount": 2}}]}
+		with patch.object(frappe, "get_meta", return_value=child):
+			write.check_data(PARENT, submitted, doc=doc)
+			restored = write.restore_masked(PARENT, doc, submitted)
+		self.assertEqual(restored["banks"], [dict(row, notes={"token": "sample", "amount": 2})])
 
 	def test_new_row_cannot_carry_the_marker(self):
 		from platform_core.ai.tools import write

@@ -1,5 +1,7 @@
 """Work out which fields the user may read and write, and clean the response."""
 
+import json
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 import frappe
@@ -106,21 +108,107 @@ def _contains_marker(value: Any) -> bool:
 def check_not_masked(field, submitted: Any, *, updating: bool = False) -> None:
 	"""Reject a placeholder when there is no matching stored display to restore."""
 	if (updating and _contains_marker(submitted)) or (is_personal(field) and submitted == masking.REDACTED):
-		raise ToolDenied(
-			"invalid_arguments",
-			_(
-				"Field {0} shows a masked value. Send the real value or leave the field out.", context=CONTEXT
-			).format(field.fieldname),
-		)
+		raise _ambiguous_edit(field)
+
+
+def _ambiguous_edit(field):
+	return ToolDenied(
+		"invalid_arguments",
+		_(
+			"Field {0} shows a masked value. Send the real value or leave the field out.", context=CONTEXT
+		).format(field.fieldname),
+	)
+
+
+def _same_display(left, right):
+	# Python considers True and 1 equal, including inside lists and objects.
+	if type(left) is not type(right):
+		return False
+	if isinstance(left, dict):
+		return left.keys() == right.keys() and all(_same_display(left[key], right[key]) for key in left)
+	if isinstance(left, (list, tuple)):
+		return len(left) == len(right) and all(_same_display(a, b) for a, b in zip(left, right))
+	return left == right
+
+
+def _unique_members(pairs):
+	result = dict(pairs)
+	if len(result) != len(pairs):
+		raise ValueError("Duplicate JSON member")
+	return result
+
+
+def _load_json(value):
+	return json.loads(value, parse_float=Decimal, object_pairs_hook=_unique_members)
+
+
+def _record_text(value):
+	return isinstance(value, str) and value.lstrip().startswith(("{", "["))
+
+
+def _lossy_display(stored, display):
+	if stored == display:
+		return False
+	if _record_text(stored) and _record_text(display):
+		try:
+			return not _same_display(_load_json(stored), _load_json(display))
+		except (ValueError, RecursionError):
+			pass
+	return True
+
+
+def _merge_display(field, submitted, stored, display):
+	if _same_display(submitted, display):
+		return stored
+	if not _lossy_display(stored, display):
+		check_not_masked(field, submitted, updating=True)
+		return submitted
+	if isinstance(stored, dict) and isinstance(display, dict) and isinstance(submitted, dict):
+		hidden = stored.keys() - display.keys()
+		if hidden & submitted.keys():
+			raise _ambiguous_edit(field)
+		merged = {key: stored[key] for key in hidden}
+		for key in display.keys() - submitted.keys():
+			if _lossy_display(stored[key], display[key]):
+				raise _ambiguous_edit(field)
+		for key, value in submitted.items():
+			if key in display:
+				merged[key] = _merge_display(field, value, stored[key], display[key])
+			else:
+				check_not_masked(field, {key: value}, updating=True)
+				merged[key] = value
+		return merged
+	if _record_text(stored) and _record_text(display) and _record_text(submitted):
+		try:
+			merged = _merge_display(field, _load_json(submitted), _load_json(stored), _load_json(display))
+			return masking.dump_json(merged)
+		except (ValueError, RecursionError):
+			raise _ambiguous_edit(field) from None
+
+	# A text column supports an explicit replacement with plain text. A changed
+	# record or array needs a reliable mapping to its hidden members.
+	if isinstance(submitted, (dict, list)) or (
+		isinstance(display, (dict, list)) or _record_text(stored)
+	) and (field.fieldtype == "JSON" or not isinstance(submitted, str) or _record_text(submitted)):
+		raise _ambiguous_edit(field)
+	if isinstance(stored, str) and isinstance(submitted, str):
+		if any(char in stored for char in "{[") and any(char in submitted for char in "{["):
+			raise _ambiguous_edit(field)
+	check_not_masked(field, submitted, updating=True)
+	return submitted
+
+
+def has_masked_record(field, stored: Any) -> bool:
+	"""An omitted child field may hold JSON members hidden from the model."""
+	if not isinstance(stored, (dict, list)) and not _record_text(stored):
+		return False
+	return _lossy_display(stored, mask_field(field.fieldname, stored, field))
 
 
 def restore_value(field, submitted: Any, stored: Any) -> Any:
-	"""An unchanged masked display represents the entire original field."""
+	"""Apply visible edits while preserving members omitted from the display."""
 	display = mask_field(field.fieldname, stored, field)
-	if submitted == display and (display != stored or _contains_marker(submitted)):
-		return stored
-	check_not_masked(field, submitted, updating=True)
-	return submitted
+	return _merge_display(field, submitted, stored, display)
 
 
 def _visible_key(fieldname, field=None) -> bool:

@@ -88,7 +88,8 @@ def conversation_trail(session_id: str) -> dict:
 			rows = _read(doctype, fields, time_field, legacy, cutoff)
 			for refs, last_at in pages(kind, MAX_ROWS + 1):
 				page = _read(doctype, fields, time_field, ["in", refs], cutoff)
-				rows.extend(page)
+				retained_names = {row.name for row in rows}
+				rows.extend(row for row in page if row.name not in retained_names)
 				rows.sort(key=lambda row: (row[time_field], row.name))
 				del rows[MAX_ROWS + 1 :]
 				# Later pages may still contain earlier names at the same instant.
