@@ -1160,5 +1160,9 @@ Sort Direction,Sıralama Yönü,PLT Saved List View
 "Ascending or descending order.","Artan ya da azalan sıra.",PLT Saved List View
 The saved list view is not valid.,Kayıtlı liste görünümü geçerli değil.,shell.list_view
 The saved list view was not found.,Kayıtlı liste görünümü bulunamadı.,shell.list_view
+Record ID,Kayıt Kimliği,
+The record ID cannot be changed.,Kayıt kimliği değiştirilemez.,
+"Random permanent ID of this record. Links use it instead of the record name, which can hold personal data. The system sets it once and it never changes.",Bu kaydın rastgele ve kalıcı kimliğidir. Bağlantılar kayıt adı yerine bu kimliği kullanır. Kayıt adı kişisel veri taşıyabilir. Sistem kimliği bir kez verir. Kimlik sonra değişmez.,
+Record not found.,Kayıt bulunamadı.,
 Only the platform team edits application help. Edit tenant help instead.,Uygulama yardımını yalnız platform ekibi düzenler. Kiracı yardımını düzenleyin.,
 Send the help topic to review before you publish it.,Yardım konusunu yayımlamadan önce incelemeye gönderin.,
