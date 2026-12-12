@@ -29,6 +29,9 @@ DECLARATION_KEYS = frozenset(
 		"risk_level",
 	}
 )
+# Keys of the `_meta` object in a tool definition (G-84).
+META_BILLABLE = "billable"
+META_REQUIRED_ROLES = "required_roles"
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,7 @@ class AiTool:
 			"description": self.description,
 			"inputSchema": self.input_schema,
 			"annotations": annotations,
+			"_meta": {META_BILLABLE: self.billable, META_REQUIRED_ROLES: sorted(self.roles)},
 		}
 		if self.output_schema is not None:
 			definition["outputSchema"] = self.output_schema

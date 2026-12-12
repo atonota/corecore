@@ -592,7 +592,7 @@ components:
         id:
           oneOf: [{type: string}, {type: integer}, {type: "null"}]
         result:
-          description: "ToolResult for `tools/call`, tool definitions for `tools/list`."
+          description: "ToolResult for `tools/call`, ToolDefinition items under `tools` for `tools/list`."
           type: object
         error:
           type: object
@@ -600,6 +600,28 @@ components:
           properties:
             code: {type: integer}
             message: {type: string}
+
+    ToolDefinition:
+      type: object
+      description: One tool in the `tools/list` result. The list holds only the tools the user may see.
+      required: [name, description, inputSchema, annotations, _meta]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        inputSchema: {type: object}
+        annotations: {type: object}
+        outputSchema: {type: object}
+        _meta:
+          type: object
+          description: "G-84: whether the tool is billable and which roles may use it."
+          required: [billable, required_roles]
+          additionalProperties: false
+          properties:
+            billable: {type: boolean, description: True if a call to the tool is billed.}
+            required_roles:
+              type: array
+              description: Sorted role names. The user needs one of them. Empty means no role is needed.
+              items: {type: string}
 
     ToolResult:
       type: object
@@ -870,6 +892,7 @@ x-mcp-tools:
   - name: plt_search_doctypes
     class: definition
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/SearchDoctypes"}
     description: Search DocType names the user may read. Child tables are left out.
     inputSchema:
@@ -881,6 +904,7 @@ x-mcp-tools:
   - name: plt_get_doctype_schema
     class: definition
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/DoctypeSchema"}
     description: >-
       Get the fields of a DocType with their descriptions, and what the user may do with it.
@@ -894,6 +918,7 @@ x-mcp-tools:
   - name: plt_list_documents
     class: read
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ListDocuments"}
     description: "List documents the user may read. A filter is a value or an [operator, value] pair."
     inputSchema:
@@ -910,6 +935,7 @@ x-mcp-tools:
   - name: plt_get_document
     class: read
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/GetDocument"}
     description: Get one document with its child tables. Fields the user may not read are left out.
     inputSchema:
@@ -922,6 +948,7 @@ x-mcp-tools:
   - name: plt_run_report
     class: read
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/RunReport"}
     description: Run a report the user may run and return its columns and rows.
     inputSchema:
@@ -935,6 +962,7 @@ x-mcp-tools:
   - name: plt_create_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: false}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: Propose a new document. Nothing is written until a human approves the proposal.
     inputSchema:
@@ -947,6 +975,7 @@ x-mcp-tools:
   - name: plt_update_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: Propose changes to a document. Nothing is written until a human approves the proposal.
     inputSchema:
@@ -960,24 +989,28 @@ x-mcp-tools:
   - name: plt_submit_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose submitting a draft document. Nothing is written until a human approves the proposal."
     inputSchema: {$ref: "#/x-mcp-schemas/DocumentTarget"}
   - name: plt_cancel_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose cancelling a submitted document. Nothing is written until a human approves the proposal."
     inputSchema: {$ref: "#/x-mcp-schemas/DocumentTarget"}
   - name: plt_delete_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose deleting a document. Nothing is written until a human approves the proposal."
     inputSchema: {$ref: "#/x-mcp-schemas/DocumentTarget"}
   - name: plt_get_proposal
     class: flow
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ProposalState"}
     description: >-
       Read the status and result of a proposal the user opened. A result of unknown means
@@ -993,6 +1026,7 @@ x-mcp-tools:
   - name: plt_add_custom_field
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: false}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose a new custom field on a DocType. A description is required. Admin only. Nothing is written until a human approves the proposal."
     inputSchema:
@@ -1014,6 +1048,7 @@ x-mcp-tools:
   - name: plt_set_field_property
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose a change to one display or validation property of a field. Admin only. Nothing is written until a human approves the proposal."
     inputSchema:
@@ -1030,6 +1065,7 @@ x-mcp-tools:
   - name: plt_set_role_permission
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose a change to what a role may do with a DocType at one permission level. Admin only. Nothing is written until a human approves the proposal."
     inputSchema:
@@ -1046,18 +1082,21 @@ x-mcp-tools:
   - name: plt_assign_role
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose giving a role to a user. Protected roles cannot be given through AI. Admin only. Nothing is written until a human approves the proposal."
     inputSchema: {$ref: "#/x-mcp-schemas/UserRole"}
   - name: plt_remove_role
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose taking a role away from a user. Admin only. Nothing is written until a human approves the proposal."
     inputSchema: {$ref: "#/x-mcp-schemas/UserRole"}
   - name: plt_purge_action_log
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose deleting AI action logs and proposals older than the retention period. Cannot be undone. Admin only. Nothing is written until a human approves the proposal."
     inputSchema:
