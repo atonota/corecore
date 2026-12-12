@@ -445,10 +445,6 @@ def route_targets(route):
 
 def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None):
 	require_enabled()
-	return _complete(route, messages, tools, schema, limit, tag=tag)
-
-
-def _complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None):
 	deadline = monotonic() + MAX_ROUTE_SECONDS
 	policy.require_user()
 	_require_clean_transaction()
@@ -464,8 +460,7 @@ def _complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None)
 
 def complete_chunk(route, tag, messages, limit):
 	"""Send one large file chunk. Its usage log carries the job and the chunk order."""
-	require_enabled()
-	return _complete(route, messages, limit=limit, tag=tag)
+	return complete(route, messages, limit=limit, tag=tag)
 
 
 def test_api(api, model):

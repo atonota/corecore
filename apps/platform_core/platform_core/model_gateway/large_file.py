@@ -16,7 +16,6 @@ from pypdf import PdfReader
 
 from platform_core.model_gateway import gateway, ledger, policy
 from platform_core.model_gateway.policy import Denied
-from platform_core.model_gateway.switch import require_enabled
 
 JOB = "PLT AI File Job"
 CHUNK = "PLT AI File Chunk"
@@ -363,7 +362,6 @@ def expire_stale_jobs():
 
 def create_job(route, file, instruction, limit=1024):
 	"""Record a file job and queue its text extraction. No provider is called."""
-	require_enabled()
 	policy.require_user()
 	gateway._require_clean_transaction()
 	_expire_stale()
