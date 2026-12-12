@@ -2,14 +2,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 
 // The development script writes the secrets of the made-up test users into test/.env.
 // These tests run a copy of the script in a temporary folder with stand-in "openssl" and "docker" commands.
 // No container starts and the real .env file is not touched. No secret value is printed.
 
-const script = fileURLToPath(new URL('../bin/theme-dev.sh', import.meta.url));
+const script = fileURLToPath(new URL('../bin/theme-dev.sh', pathToFileURL(__filename)));
 const SECRETS = ['IDENTITY_TEST_PASSWORD', 'IDENTITY_TEST_TOTP_SECRET'];
 
 type Sandbox = { root: string; env: string; run: (command: string, openssl: 'works' | 'fails' | 'empty' | 'fails-second') => { status: number | null; output: string } };
@@ -115,7 +115,7 @@ test.describe('theme-dev.sh and the test secrets', () => {
 test('the account provider is built in one place only', () => {
   // Project record, technical debt: the build step must not exist as two copies that can drift apart.
   // Every image that needs the provider calls account-provider/build.sh. No other tracked file compiles it.
-  const repo = fileURLToPath(new URL('../../../../../../', import.meta.url));
+  const repo = fileURLToPath(new URL('../../../../../../', pathToFileURL(__filename)));
   const single = 'identity/keycloak/themes/identity/account-provider/build.sh';
   const tracked = execFileSync('git', ['-C', repo, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     .split('\0')
@@ -169,7 +169,7 @@ done
   writeFileSync(join(metadata, 'provider'), 'Provider');
   writeFileSync(join(output, 'keep.txt'), 'unrelated output');
 
-  const build = fileURLToPath(new URL('../../account-provider/build.sh', import.meta.url));
+  const build = fileURLToPath(new URL('../../account-provider/build.sh', pathToFileURL(__filename)));
   const runBuild = () => execFileSync('/bin/bash', [build, join(root, 'lib'), source, output], {
     env: { PATH: `${tools}:/usr/bin:/bin` },
   });
