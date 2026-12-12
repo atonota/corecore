@@ -6,17 +6,22 @@ dev/worker_sizing.py audits what the server holds. These tests read that file an
 audit. The expected values come from the G-50 text of issue #323, not from the file.
 """
 
+import contextlib
 import copy
+import importlib.util
+import io
 import json
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 DEV = Path(__file__).resolve().parents[2] / "dev"
 SIZING = DEV / "worker_sizing.json"
-AUDIT = DEV / "worker_sizing.py"
+_spec = importlib.util.spec_from_file_location("worker_sizing", DEV / "worker_sizing.py")
+worker_sizing = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(worker_sizing)
 
 # G-50: "Release Group min/max gunicorn 2/8, background 2/6, gunicorn_threads_per_worker=2,
 # use_rq_workerpool=1, merge_default_and_short_rq_queues=1".
@@ -31,23 +36,27 @@ RELEASE_GROUP = {
 }
 # G-50: "Bench.auto_scale_workers=1".
 BENCH = {"auto_scale_workers": 1}
-# G-50: "scheduler_tick_interval=60 ve 'workers': {'long': {'timeout': 3000}} + 'reports' kuyruğu".
+# G-50: "scheduler_tick_interval=60 and 'workers': {'long': {'timeout': 3000}} + a 'reports' queue".
 COMMON = {"scheduler_tick_interval": 60, "workers": {"long": {"timeout": 3000}, "reports": {}}}
 
 
 def audit(*, release_group=None, bench=None, common=None, worker_class=None):
+    """Run the audit's main() in this process and return its exit code and stderr."""
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        args = [sys.executable, "-I", "-B", str(AUDIT)]
-        for flag, value in (("--release-group", release_group), ("--bench", bench),
-                            ("--common-site-config", common)):
-            if value is not None:
+        argv = ["worker_sizing.py"]
+        for flag, settings in (("--release-group", release_group), ("--bench", bench),
+                               ("--common-site-config", common)):
+            if settings is not None:
                 path = root / (flag.strip("-") + ".json")
-                path.write_text(json.dumps(value), encoding="utf-8")
-                args += [flag, str(path)]
+                path.write_text(json.dumps(settings), encoding="utf-8")
+                argv += [flag, str(path)]
         if worker_class is not None:
-            args += ["--gunicorn-worker-class", worker_class]
-        return subprocess.run(args, capture_output=True, text=True, check=False)
+            argv += ["--gunicorn-worker-class", worker_class]
+        stderr = io.StringIO()
+        with mock.patch("sys.argv", argv), contextlib.redirect_stderr(stderr):
+            returncode = worker_sizing.main()
+        return SimpleNamespace(returncode=returncode, stderr=stderr.getvalue())
 
 
 class SizingFileTest(unittest.TestCase):
@@ -97,8 +106,8 @@ class SetupAuditTest(unittest.TestCase):
     """The audit accepts the G-50 values on the server and names each value that drifts."""
 
     def test_accepts_g50_values(self):
-        result = audit(release_group=RELEASE_GROUP, bench=BENCH, common=COMMON, worker_class="gthread")
-        self.assertEqual(result.returncode, 0, result.stderr)
+        run = audit(release_group=RELEASE_GROUP, bench=BENCH, common=COMMON, worker_class="gthread")
+        self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_release_group_drift_fails(self):
         for key, wrong in (
@@ -108,39 +117,39 @@ class SetupAuditTest(unittest.TestCase):
             ("use_rq_workerpool", 0), ("merge_default_and_short_rq_queues", 0),
         ):
             with self.subTest(key=key):
-                result = audit(release_group={**RELEASE_GROUP, key: wrong})
-                self.assertEqual(result.returncode, 1, result.stderr)
+                run = audit(release_group={**RELEASE_GROUP, key: wrong})
+                self.assertEqual(run.returncode, 1, run.stderr)
                 self.assertIn(f"release_group: {key} expected {RELEASE_GROUP[key]}, found {wrong}",
-                              result.stderr)
+                              run.stderr)
 
     def test_sync_worker_with_two_threads_fails(self):
-        result = audit(release_group=RELEASE_GROUP, worker_class="sync")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("gunicorn: sync worker switches to gthread", result.stderr)
+        run = audit(release_group=RELEASE_GROUP, worker_class="sync")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("gunicorn: sync worker switches to gthread", run.stderr)
 
     def test_bench_autoscaling_off_fails(self):
-        result = audit(bench={"auto_scale_workers": 0})
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("bench: auto_scale_workers expected 1, found 0", result.stderr)
+        run = audit(bench={"auto_scale_workers": 0})
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("bench: auto_scale_workers expected 1, found 0", run.stderr)
 
     def test_scheduler_tick_drift_fails(self):
-        result = audit(common={**COMMON, "scheduler_tick_interval": 240})
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("common_site_config: scheduler_tick_interval expected 60, found 240", result.stderr)
+        run = audit(common={**COMMON, "scheduler_tick_interval": 240})
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("common_site_config: scheduler_tick_interval expected 60, found 240", run.stderr)
 
     def test_long_queue_timeout_drift_fails(self):
         common = copy.deepcopy(COMMON)
         common["workers"]["long"]["timeout"] = 1500
-        result = audit(common=common)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("common_site_config: workers.long.timeout expected 3000, found 1500", result.stderr)
+        run = audit(common=common)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("common_site_config: workers.long.timeout expected 3000, found 1500", run.stderr)
 
     def test_missing_reports_queue_fails(self):
         common = copy.deepcopy(COMMON)
         del common["workers"]["reports"]
-        result = audit(common=common)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("common_site_config: workers.reports missing", result.stderr)
+        run = audit(common=common)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("common_site_config: workers.reports missing", run.stderr)
 
 
 if __name__ == "__main__":
