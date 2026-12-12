@@ -143,8 +143,6 @@ def check(root):
         for filename, reader in (("pyproject.toml", python_names), ("pom.xml", maven_names),
                                  ("package.json", npm_names)):
             path = root / part / filename
-            if not path.exists():
-                continue
             try:
                 names = reader(path)
                 if reader is npm_names and names:
@@ -158,13 +156,20 @@ def check(root):
                     licenses = {name: spdx or "unverified" for name, spdx in licenses.items()}
                 else:
                     licenses = {}
-            except READ_ERRORS:
+            except READ_ERRORS as error:
+                # Every manifest is optional. A missing lock file stays a problem.
+                if isinstance(error, FileNotFoundError) and path.name == filename:
+                    continue
                 problems.append(f"{path.relative_to(root)}: unreadable or invalid")
                 if reader is not npm_names:
                     registry_scan_complete = False
                 continue
 
             for name in sorted(names):
+                if reader is maven_names and "${" in name:
+                    # Variables are not resolved, so this name is never matched to the registry.
+                    problems.append(f"{part}: {name}: unresolved variable")
+                    continue
                 if reader is npm_names:
                     spdx = licenses[name]
                 else:

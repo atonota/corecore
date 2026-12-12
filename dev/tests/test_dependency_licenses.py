@@ -41,6 +41,18 @@ class DependencyLicenses(unittest.TestCase):
     def check(self):
         return checker.check(self.root)
 
+    def failing_pom(self, error):
+        """Fail reads of this fixture's pom.xml only. Other paths read normally."""
+        target = self.root / self.part / "pom.xml"
+        original = checker.Path.read_bytes
+
+        def read(path):
+            if path == target:
+                raise error
+            return original(path)
+
+        return patch.object(checker.Path, "read_bytes", read)
+
     def test_python_names_only_and_frappe_table(self):
         self.manifest("pyproject.toml", """
 [project]
@@ -105,7 +117,7 @@ test = ["ignored"]
 
     def test_unreadable_manifest_is_one_problem(self):
         self.manifest("pom.xml", "<project/>")
-        with patch.object(checker.Path, "read_bytes", side_effect=PermissionError):
+        with self.failing_pom(PermissionError):
             problems, _ = self.check()
         self.assertEqual(len(problems), 1)
         self.assertIn("pom.xml", problems[0])
@@ -168,6 +180,36 @@ test = ["ignored"]
                 self.assertEqual(len(problems), 1)
                 self.assertIn("package-lock.json", problems[0])
                 self.assertNotIn("unverified", problems[0])
+
+    def test_maven_variable_name_is_one_problem(self):
+        self.manifest("pom.xml", """<project><dependencies><dependency>
+          <groupId>${project.groupId}</groupId><artifactId>lib</artifactId></dependency><dependency>
+          <groupId>org.example</groupId><artifactId>${lib.name}</artifactId></dependency></dependencies></project>""")
+        problems, _ = self.check()
+        self.assertEqual(len(problems), 2)
+        self.assertTrue(all("${" in line and "missing registry entry" not in line for line in problems))
+        # A registry row with the literal variable text must not satisfy the check.
+        self.registry(**{"${project.groupId}:lib": "MIT", "org.example:${lib.name}": "MIT"})
+        problems, _ = self.check()
+        self.assertIn("${project.groupId}:lib: unresolved variable", " ".join(problems))
+        self.assertIn("org.example:${lib.name}: unresolved variable", " ".join(problems))
+
+    def test_manifest_is_read_directly(self):
+        self.manifest("pom.xml", "<project/>")
+        self.manifest("pyproject.toml", '[project]\ndependencies=[]')
+        # The checker must not ask whether the file exists before reading it.
+        with patch.object(checker.Path, "exists", side_effect=AssertionError("exists called")):
+            self.assertEqual(self.check(), ([], 0))
+        with self.failing_pom(FileNotFoundError):
+            self.assertEqual(self.check(), ([], 0))
+        with self.failing_pom(IsADirectoryError):
+            problems, _ = self.check()
+        self.assertEqual(problems, ["apps/platform_core/pom.xml: unreadable or invalid"])
+
+    def test_missing_lock_with_direct_dependency_is_one_problem(self):
+        self.manifest("package.json", '{"dependencies":{"lib":"*"}}')
+        problems, _ = self.check()
+        self.assertEqual(problems, ["apps/platform_core/package-lock.json: unreadable or invalid"])
 
     def test_parts_module_loads_without_bytecode(self):
         flags = []
