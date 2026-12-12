@@ -157,29 +157,42 @@ class InstallHookTests(unittest.TestCase):
             self.assertEqual(list(guard.iterdir()), [], "the guard directory must not change")
             self.assertEqual(self.install(root).returncode, 0, "a second run must be harmless")
 
+    def run_installed_hook(self, root, hook, stand_in_dir, status):
+        """Run the installed hook as Git does, with a recording `pre-commit` stand-in first on PATH."""
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        env.update(PATH=f"{stand_in_dir}{os.pathsep}{env.get('PATH', '')}", STAND_IN_STATUS=str(status))
+        return subprocess.run([str(hook)], cwd=root, env=env, capture_output=True, text=True, timeout=60)
+
     def test_installed_hook_propagates_the_secret_scan_decision(self):
         with tempfile.TemporaryDirectory() as scratch:
-            root = Path(scratch)
+            root = Path(scratch).resolve()
             self.make_repo(root)
             install_run = self.install(root)
             self.assertEqual(install_run.returncode, 0, install_run.stderr)
             hook = root / ".git" / "hooks" / "pre-commit"
-            self.assertTrue(os.access(hook, os.X_OK), "repository pre-commit hook must be executable")
-            lines = [line.strip() for line in hook.read_text().splitlines()]
-            self.assertEqual(lines[0], "#!/bin/sh")
-            commands = [line for line in lines[1:] if line and not line.startswith("#")]
-            # The last command hands the process to the scanner with exec, so the hook exits
-            # with the scanner's own status: a finding (non-zero) stops the commit unchanged.
-            self.assertEqual(
-                commands[-1],
-                'exec pre-commit run gitleaks --hook-stage pre-commit '
-                '--config "$root/apps/platform_core/.pre-commit-config.yaml"',
-            )
-            self.assertEqual(sum(line.startswith("exec ") for line in commands), 1)
-            # No earlier command may turn a scanner failure into success.
-            for line in commands[:-1]:
-                with self.subTest(line=line):
-                    self.assertNotRegex(line, r"exit\s+0\b|\|\|\s*true\b|set\s+\+e")
+            stand_in_dir = root / "stand-in"
+            stand_in_dir.mkdir()
+            record = stand_in_dir / "arguments"
+            stand_in = stand_in_dir / "pre-commit"
+            # Records its arguments one per line and exits with the status the test chooses.
+            stand_in.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{record}'\nexit \"$STAND_IN_STATUS\"\n")
+            stand_in.chmod(0o755)
+            expected = [
+                "run",
+                "gitleaks",
+                "--hook-stage",
+                "pre-commit",
+                "--config",
+                f"{root}/apps/platform_core/.pre-commit-config.yaml",
+            ]
+            # 0: a clean scan lets the commit go on. 1: a gitleaks finding must stop the commit.
+            for status in (0, 1):
+                with self.subTest(status=status):
+                    record.unlink(missing_ok=True)
+                    hook_run = self.run_installed_hook(root, hook, stand_in_dir, status)
+                    self.assertTrue(record.exists(), f"the hook did not run the scanner: {hook_run.stderr}")
+                    self.assertEqual(record.read_text().splitlines(), expected)
+                    self.assertEqual(hook_run.returncode, status, "the hook must return the scan status")
 
     def test_refuses_to_replace_a_foreign_hook(self):
         with tempfile.TemporaryDirectory() as scratch:
