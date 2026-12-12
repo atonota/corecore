@@ -159,7 +159,7 @@ class InstallHookTests(unittest.TestCase):
 
     def run_installed_hook(self, root, hook, stand_in_dir, record, status):
         """Run the installed hook as Git does, with a recording `pre-commit` stand-in first on PATH."""
-        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        env = {variable_name: variable_text for variable_name, variable_text in os.environ.items() if not variable_name.startswith("GIT_")}
         env.update(
             PATH=f"{stand_in_dir}{os.pathsep}{env.get('PATH', '')}",
             STAND_IN_RECORD=str(record),
