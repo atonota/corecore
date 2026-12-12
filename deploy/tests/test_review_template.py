@@ -101,6 +101,40 @@ class AutoMergeLabelTests(unittest.TestCase):
         self.assertNotIn("(/AJA/issues/", text)
 
 
+class ReviewRoundRuleTests(unittest.TestCase):
+    """AJA-7101: the template carries review round rules R-1 and R-2 (kurallar.md 1.2.9)."""
+
+    def test_template_has_the_round_rules_section(self):
+        text = read(TEMPLATE)
+        self.assertIn("## İnceleme turu kuralları", text)
+        self.assertIn("Bu bölüm `kurallar.md` 1.2.9 sürümünden gelir.", text)
+        # The section sits after the QA check and before the merge rule.
+        self.assertLess(text.index("### QA öncesi kontrol"), text.index("## İnceleme turu kuralları"))
+        self.assertLess(text.index("## İnceleme turu kuralları"), text.index("## Birleştirme kuralı"))
+
+    def test_rule_r2_collects_the_fixes(self):
+        text = read(TEMPLATE)
+        self.assertIn("### R-2. Düzeltmeler toplanır", text)
+        self.assertIn("1. Geliştirici bir turun bulgularını birlikte düzeltir.", text)
+        self.assertIn("2. Aynı commit için yeniden inceleme başlatılmaz.", text)
+        self.assertIn("Geliştirici her gönderimden sonra yeni inceleme istemez.", text)
+
+    def test_rule_r1_limits_the_rounds(self):
+        text = read(TEMPLATE)
+        self.assertIn("### R-1. İnceleme turu sınırı", text)
+        self.assertIn("Üçüncü turda yalnız P3 bulgusu kalırsa yeni tur açılmaz.", text)
+        self.assertIn("Geliştirici bu bulguları ayrı işe yazar.", text)
+        self.assertIn("Dördüncü turda ciddi bulgu sürerse \"Team SAFe RTE\" engeli inceler.", text)
+
+    def test_template_names_the_round_check_command(self):
+        text = read(TEMPLATE)
+        self.assertIn(
+            "python3 -I <metaops>/birlestirme/pr_karar.py review <sahip/depo> --pr <numara>",
+            text,
+        )
+        self.assertIn("Komut inceleme başlatmaz.", text)
+
+
 STANDARDS = ROOT / "docs" / "standards"
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
