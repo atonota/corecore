@@ -700,6 +700,16 @@ class SiteCheck(unittest.TestCase):
         self.assertNotIn(SITE_VALUE, result.stdout)
         return json.loads(result.stdout)
 
+    def test_agent_trace_store_is_required_for_production(self):
+        key = "ai_trace_redis_url"
+        for config in ({}, {key: ""}, {key: "  "}, {key: "<agent database address>"}):
+            with self.subTest(config=config):
+                report = self.probe(config, env="prod")
+                problems = settings.check_sites(SETTINGS, report, [self.SITE], "prod")
+                self.assertTrue(any(key in problem for problem in problems), problems)
+        report = self.probe({}, common={key: "rediss://agent.example.test"}, env="prod")
+        self.assertIn(key, report[self.SITE]["set"])
+
     def test_site_probe_prints_key_names_only(self):
         found = self.probe({"keycloak_client_secret": SITE_VALUE, "keycloak_realm": EMPTY, "x": "<yer tutucu>",
                             "mcp_oauth_enabled": 0}, common={"host_name": "https://x.test"})

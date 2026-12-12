@@ -60,6 +60,10 @@ for site in sys.argv[3:]:
     path = os.path.join(root, site, "site_config.json")
     if os.path.isfile(path):
         merged = {**common, **read(path)}
+        if isinstance(merged.get("ai_trace_redis_url"), str):
+            merged["ai_trace_redis_url"] = merged["ai_trace_redis_url"].strip()
+        else:
+            merged.pop("ai_trace_redis_url", None)
         found[site] = {
             "set": sorted(key for key, value in merged.items() if is_set(value)),
             "differs": sorted(key for key, expected in fixed.items()

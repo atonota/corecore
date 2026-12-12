@@ -99,15 +99,26 @@ class SharedConversationTests(unittest.TestCase):
 			with patch.dict(frappe.conf, {"ai_trace_redis_url": url}):
 				model = self.model_row(header)
 				try:
-					tool_fields = store._trace_fields(self.tool_row(header))
+					with patch.object(store.frappe, "get_doc") as get_doc:
+						store.insert_log(self.tool_row(header))
+						tool_fields = get_doc.call_args.args[0]
+						store.insert_proposal({"session_id": digest, "preview_json": header})
 					self.assertEqual(tool_fields["session_id"], model["session_id"])
 					self.assertNotIn(digest, repr(model))
 					self.assertNotIn(header, repr(tool_fields))
-					self.assertEqual(gateway_api.session_filter(digest), ["in", [digest, model["session_id"]]])
+					self.assertEqual(
+						gateway_api.session_filter(digest), ["in", [digest, model["session_id"]]]
+					)
 					keys = list(database.scan_iter(match=f"ai-trace:{frappe.local.site}:{digest}:*"))
-					self.assertEqual(len(keys), 1)
-					self.assertGreater(database.ttl(keys[0]), 89 * 86400)
-					self.assertLessEqual(database.ttl(keys[0]), 90 * 86400)
+					self.assertEqual(len(keys), 2)
+					stream = next(key for key in keys if key.endswith(":events"))
+					self.assertEqual(
+						[event for _, event in database.xrange(stream)],
+						[{"kind": "usage"}, {"kind": "action"}, {"kind": "proposal"}],
+					)
+					for key in keys:
+						self.assertGreater(database.ttl(key), 89 * 86400)
+						self.assertLessEqual(database.ttl(key), 90 * 86400)
 				finally:
 					for key in database.scan_iter(match=f"ai-trace:{frappe.local.site}:{digest}:*"):
 						database.delete(key)

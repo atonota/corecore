@@ -123,7 +123,7 @@ def begin(
 			"name": uuid4().hex,
 			"attempted_at": now_datetime(),
 			"user": frappe.session.user,
-			"session_id": store_reference(session_id),
+			"session_id": store_reference(session_id, "usage"),
 			"route": route,
 			"provider": provider.name,
 			"account": account.name,

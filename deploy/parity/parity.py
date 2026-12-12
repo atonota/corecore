@@ -137,6 +137,7 @@ def site_settings(site, secret):
         "host_name": lambda: f"https://{site}",
         "kimlik_deletion_hmac_key": lambda: secret(48),
         "mobile_cursor_key": lambda: secret(48),
+        "ai_trace_redis_url": lambda: "redis://tenant-redis-queue:6379/15",
     }
     made_up = {}
     for entry in settings.parse_list(LISTS / "tenant-site.production.env.example"):

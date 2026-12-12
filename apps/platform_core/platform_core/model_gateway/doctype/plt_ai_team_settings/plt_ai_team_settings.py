@@ -15,5 +15,5 @@ class PLTAITeamSettings(Document):
 		return loaded
 
 	def on_update(self):
-		# A rolled-back settings change must never enable another site of the team.
-		frappe.db.after_commit.add(partial(policy.publish_team_setting, bool(self.disable_ai)))
+		# The local preference may commit only after the team authority acknowledges the write.
+		frappe.db.before_commit.add(partial(policy.publish_team_setting, bool(self.disable_ai)))

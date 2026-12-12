@@ -6,10 +6,12 @@ supplies only ``frappe.conf``. The network record test also needs ``requests``.
 
 import importlib.util
 import json
+import runpy
 import sys
 import threading
 import types
 import unittest
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -55,6 +57,15 @@ GOLDEN_KEPT = {
 }
 
 
+@contextmanager
+def site_config(config):
+	with (
+		patch.object(frappe, "conf", config),
+		patch.object(frappe, "local", SimpleNamespace(conf=config), create=True),
+	):
+		yield
+
+
 def endpoints(setting):
 	# frappe.conf is unbound without a site, so replace it with a plain dict.
 	return patch.object(frappe, "conf", {"model_gateway_endpoints": setting})
@@ -94,21 +105,91 @@ class TestGoldenMasking(unittest.TestCase):
 		records = {}
 		with patch.object(policy, "connect_agent_database") as connect:
 			database = connect.return_value.__enter__.return_value
-			database.set.side_effect = records.__setitem__
+
+			def set_record(key, value):
+				records[key] = value
+				return True
+
+			database.set.side_effect = set_record
 			database.get.side_effect = records.get
 
 			def settings(team):
 				return {"ai_trace_redis_url": url, "keycloak_organization_id": team}
 
-			with patch.object(frappe, "conf", settings("sample-team")):
+			with site_config(settings("sample-team")):
 				policy.publish_team_setting(True)
-			with patch.object(frappe, "conf", settings("sample-team")):
+			with site_config(settings("sample-team")):
 				self.assertTrue(policy.team_ai_disabled())
-			with patch.object(frappe, "conf", settings("other-team")):
-				self.assertIsNone(policy.shared_team_setting())
-			with patch.object(frappe, "conf", settings("sample-team")):
+			with site_config(settings("other-team")):
+				self.assertTrue(policy.team_ai_disabled())
+				policy.publish_team_setting(False)
+			with site_config(settings("sample-team")):
+				self.assertTrue(policy.team_ai_disabled())
 				policy.publish_team_setting(False)
 				self.assertFalse(policy.team_ai_disabled())
+
+	def test_organization_without_shared_backend_denies_use_and_save(self):
+		for config in ({}, {"ai_trace_redis_url": ""}, {"ai_trace_redis_url": "  "}):
+			with (
+				self.subTest(config=config),
+				site_config({"keycloak_organization_id": "sample-team", **config}),
+				patch.object(frappe, "db", Mock(), create=True),
+				patch.object(policy, "connect_agent_database") as connect,
+			):
+				with self.assertRaises(policy.Denied):
+					policy.require_team_ai()
+				with self.assertRaises(policy.Denied):
+					policy.publish_team_setting(True)
+				connect.assert_not_called()
+
+	def test_save_requires_shared_publication_before_local_commit(self):
+		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
+		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
+			settings = runpy.run_module(module)["PLTAITeamSettings"]()
+		settings.disable_ai = 1
+		pending = []
+		db = Mock()
+		db.before_commit.add.side_effect = pending.append
+		with (
+			patch.object(frappe, "db", db, create=True),
+			patch.object(policy, "publish_team_setting") as publish,
+		):
+			settings.on_update()
+			self.assertEqual(len(pending), 1)
+			publish.side_effect = policy.Denied(503, "endpoint_unavailable")
+			with self.assertRaises(policy.Denied):
+				pending.pop()()
+			publish.assert_called_once_with(True)
+		db.after_commit.add.assert_not_called()
+
+	def test_failed_disable_can_be_retried_after_backend_recovery(self):
+		config = {
+			"ai_trace_redis_url": "redis://agent.example.test/3",
+			"keycloak_organization_id": "sample-team",
+		}
+		with site_config(config), patch.object(policy, "connect_agent_database") as connect:
+			database = connect.return_value.__enter__.return_value
+			database.get.return_value = "0"
+			self.assertFalse(policy.team_ai_disabled())
+			database.get.side_effect = OSError("offline")
+			database.set.side_effect = OSError("offline")
+			self.assertTrue(policy.team_ai_disabled())
+			with self.assertRaises(policy.Denied):
+				policy.publish_team_setting(True)
+			database.get.side_effect = None
+			database.set.side_effect = None
+			database.set.return_value = False
+			with self.assertRaises(policy.Denied):
+				policy.publish_team_setting(True)
+
+			def recover(key, value):
+				self.assertEqual(key, "ai-team:sample-team:disabled")
+				database.get.return_value = value
+				return True
+
+			database.set.side_effect = recover
+			policy.publish_team_setting(True)
+			self.assertTrue(policy.team_ai_disabled())
 
 	def test_each_sensitive_class_is_masked_in_messages(self):
 		for label, raw in GOLDEN_SENSITIVE.items():
@@ -250,12 +331,25 @@ class TestNetworkRecord(unittest.TestCase):
 		from platform_core.model_gateway import adapters
 
 		text = " | ".join((*GOLDEN_SENSITIVE.values(), *GOLDEN_KEPT.values()))
+		schema = {
+			"type": "object",
+			"properties": {
+				"passport_number": {
+					"type": "string",
+					"title": "Passport PASSPORT-FIXTURE",
+					"description": "Classify PASSPORT-FIXTURE",
+					"$comment": "Sample PASSPORT-FIXTURE",
+				},
+				"category": {"type": "string", "description": "Classification result"},
+			},
+			"examples": [{"passport_number": "PASSPORT-FIXTURE"}],
+		}
 		tool = {
 			"name": "lookup_customer",
 			"description": f"Example: {GOLDEN_SENSITIVE['email']}",
-			"parameters": {"type": "object", "examples": [{"passport_number": "PASSPORT-FIXTURE"}]},
+			"parameters": schema,
 		}
-		sent = outbound(message_request(text, [tool]), masked_route())
+		sent = outbound(message_request(text, [tool], schema), masked_route())
 		# The recording server stands in for the external provider. The adapter must
 		# reach it over plain HTTP, so it is declared as a pinned local address here.
 		adapters.complete(
@@ -281,7 +375,14 @@ class TestNetworkRecord(unittest.TestCase):
 				self.assertNotIn(sensitive, wire)
 				self.assertNotIn(json.dumps(sensitive)[1:-1], wire)
 		self.assertNotIn("PASSPORT-FIXTURE", wire)
-		self.assertEqual(wire.count(REDACTED), len(GOLDEN_SENSITIVE) + 2)
+		payload = json.loads(raw)
+		for definition in (payload["format"], payload["tools"][0]["function"]["parameters"]):
+			self.assertEqual(
+				definition["properties"]["passport_number"],
+				{"type": "string", "title": REDACTED, "description": REDACTED, "$comment": REDACTED},
+			)
+			self.assertEqual(definition["properties"]["category"], schema["properties"]["category"])
+		self.assertEqual(wire.count(REDACTED), len(GOLDEN_SENSITIVE) + 9)
 		for kept in GOLDEN_KEPT.values():
 			self.assertIn(kept, wire)
 

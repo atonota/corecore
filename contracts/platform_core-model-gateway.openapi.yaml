@@ -83,8 +83,9 @@ paths:
       description: >
         Selects an eligible API for the active tenant and route. Checks permissions, quota,
         the tenant team AI setting, and the route data policy before dispatch.
-        A System Manager can disable calls in PLT AI Team Settings. Sites using the same agent database
-        and configured Keycloak organization share that choice. Conversation traces use ai_trace_redis_url.
+        A System Manager can disable calls in PLT AI Team Settings. Sites in the same configured Keycloak organization must use the same agent database.
+        AI access requires a readable, enabled team decision there. A team settings update succeeds only
+        after the agent database accepts the decision. Production conversation traces require ai_trace_redis_url.
         The selected provider processes the request. External dispatch is a cross-border transfer
         and requires local masking before the first call. Attempts may incur provider charges.
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
@@ -96,7 +97,7 @@ paths:
         - name: Mcp-Conversation-Id
           in: header
           required: false
-          description: "The client's conversation id. Optional. The agent database configured by ai_trace_redis_url links its SHA-256 digest to opaque references in tenant records for 90 days. Without that setting the tenant records hold the digest. Neither store receives the raw header or message content. Without the header the field stays empty."
+          description: "The client's conversation id. Optional. The agent database configured by ai_trace_redis_url stores content-free conversation events and links the SHA-256 digest to opaque tenant audit references for 90 days. Historical audit rows remain searchable by digest. Local development and test sites may keep the digest in tenant records. Neither store receives the raw header or message content. Without the header the field stays empty."
           schema: {type: string, maxLength: 140}
       requestBody:
         required: true

@@ -38,20 +38,20 @@ def _as_system(doc: Document) -> Iterator[Document]:
 		doc.flags.ignore_permissions = previous
 
 
-def _trace_fields(values: dict) -> dict:
+def _trace_fields(values: dict, kind: str) -> dict:
 	from platform_core.model_gateway.api import store_reference
 
-	return {**values, "session_id": store_reference(values.get("session_id"))}
+	return {**values, "session_id": store_reference(values.get("session_id"), kind)}
 
 
 def insert_log(values: dict) -> str:
-	with _as_system(frappe.get_doc({"doctype": LOG, **_trace_fields(values)})) as doc:
+	with _as_system(frappe.get_doc({"doctype": LOG, **_trace_fields(values, "action")})) as doc:
 		doc.insert()
 	return doc.name
 
 
 def insert_proposal(values: dict) -> Document:
-	with _as_system(frappe.get_doc({"doctype": PROPOSAL, **_trace_fields(values)})) as doc:
+	with _as_system(frappe.get_doc({"doctype": PROPOSAL, **_trace_fields(values, "proposal")})) as doc:
 		doc.insert()
 	return doc
 
