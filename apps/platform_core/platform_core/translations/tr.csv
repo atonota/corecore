@@ -1164,3 +1164,5 @@ Sort Direction,Sıralama Yönü,PLT Saved List View
 "Ascending or descending order.","Artan ya da azalan sıra.",PLT Saved List View
 The saved list view is not valid.,Kayıtlı liste görünümü geçerli değil.,shell.list_view
 The saved list view was not found.,Kayıtlı liste görünümü bulunamadı.,shell.list_view
+Only the platform team edits application help. Edit tenant help instead.,Uygulama yardımını yalnız platform ekibi düzenler. Kiracı yardımını düzenleyin.,
+Send the help topic to review before you publish it.,Yardım konusunu yayımlamadan önce incelemeye gönderin.,

@@ -251,6 +251,18 @@ def host_proxy_text(name, folder=None):
     return text
 
 
+def approver_group(environments, name):
+    """Return the Jenkins group that approves a change in this environment.
+
+    A deploy user is in the docker group, so it can reach every environment on its server.
+    An environment that shares the prod server therefore needs the prod approvers (HZ-42).
+    """
+    prod_host = environments["prod"]["ATONOTA_SSH_HOST"]
+    if name == "prod" or environments[name]["ATONOTA_SSH_HOST"] == prod_host:
+        return "atonota-release-managers"
+    return "atonota-deployers"
+
+
 def environment_text(settings, quoted=True):
     """Render Compose literals, or raw lines for readers that never execute the values."""
     lines = []
@@ -545,6 +557,8 @@ def main(argv=None):
     env_check.add_argument("env", choices=ORDER)
     env_show = commands.add_parser("env-show", help="print resolved non-secret settings as data")
     env_show.add_argument("env", choices=ORDER)
+    approvers = commands.add_parser("approvers", help="print the Jenkins group that approves an environment")
+    approvers.add_argument("env", choices=ORDER)
     images = commands.add_parser("images", help="print name=image lines")
     images.add_argument("manifest")
     pack = commands.add_parser("pack-deploy", help="copy the deploy files into a release folder")
@@ -587,6 +601,8 @@ def main(argv=None):
             load_environments()
         elif arguments.command == "env-show":
             print(environment_text(load_environments()[arguments.env], quoted=False), end="")
+        elif arguments.command == "approvers":
+            print(approver_group(load_environments(), arguments.env))
         elif arguments.command == "pack-deploy":
             pack_deploy(arguments.source, arguments.release_folder, arguments.commit)
         elif arguments.command == "check-deploy":

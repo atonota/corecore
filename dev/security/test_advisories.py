@@ -58,7 +58,10 @@ class SourceListTests(unittest.TestCase):
     def test_every_source_names_where_to_look(self):
         for component, source in advisories.load_sources().items():
             with self.subTest(component=component):
-                self.assertTrue(source["advisory_feeds"])
+                feeds = source["advisory_feeds"]
+                self.assertTrue(any(url.startswith("https://github.com/") for url in feeds))
+                self.assertTrue(any(url.startswith("https://nvd.nist.gov/") for url in feeds))
+                self.assertNotIn(source["release_notes"], feeds)
                 self.assertTrue(source["release_notes"])
                 for url in source["advisory_feeds"] + [source["release_notes"]]:
                     self.assertTrue(url.startswith("https://"), url)
@@ -143,6 +146,32 @@ class RecordTests(unittest.TestCase):
             ),
             [],
         )
+
+    def test_missing_evidence_object_reports_missing_field(self):
+        record = valid_record(decision="not_applicable")
+        del record["evidence"]
+        self.assertIn("missing field: evidence", self.errors(record))
+
+    def test_each_reviewed_high_or_critical_finding_needs_its_own_decision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            review = folder / "findings.json"
+            records = folder / "records"
+            records.mkdir()
+            for severity in ("high", "critical"):
+                with self.subTest(severity=severity):
+                    finding = valid_record(severity=severity)
+                    review.write_text(json.dumps([{
+                        key: finding[key] for key in ("component", "advisory_id", "severity")
+                    }]))
+                    path = records / "decision.json"
+                    path.write_text(json.dumps({**finding, "component": "erpnext"}))
+                    self.assertTrue(advisories.check_findings(records, review))
+                    path.write_text(json.dumps(finding))
+                    self.assertEqual(advisories.check_findings(records, review), [])
+
+    def test_repository_findings_have_decisions(self):
+        self.assertEqual(advisories.check_findings(FOLDER / "records"), [])
 
     def test_duplicate_advisory_for_same_component_fails(self):
         with tempfile.TemporaryDirectory() as directory:

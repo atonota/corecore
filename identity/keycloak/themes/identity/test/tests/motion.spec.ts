@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { screen } from './helpers';
 
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
-const readCss = () => readFileSync(fileURLToPath(new URL('../../login/resources/css/identity.css', import.meta.url)), 'utf8');
+const readCss = () => readFileSync(fileURLToPath(new URL('../../login/resources/css/identity.css', pathToFileURL(__filename))), 'utf8');
 /** Duration of every transition: the central --at-motion-duration-mid token, in seconds. */
 const tokenSeconds = () => Number.parseFloat(/--at-motion-duration-mid:\s*(\d+)ms/.exec(readCss())![1]) / 1000;
 
