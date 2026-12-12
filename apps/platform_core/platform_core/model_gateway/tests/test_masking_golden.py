@@ -128,6 +128,53 @@ class TestGoldenMasking(unittest.TestCase):
 				policy.update_team_decision("fixture-token", "0")
 				self.assertFalse(policy.team_ai_disabled())
 
+	def test_overlapping_disable_and_enable_keep_each_site_reserved(self):
+		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
+		key = "ai-team:sample:disabled"
+		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
+		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
+			settings_type = runpy.run_module(module)["PLTAITeamSettings"]
+
+		def reserve(decision):
+			db = Mock()
+			row = {"modified": "site-version", "disable_ai": decision}
+			db.get_singles_dict.return_value = row
+			db.get_value.return_value = None
+			with site_config(dict(config)), patch.object(frappe, "db", db, create=True):
+				settings = settings_type()
+				settings.modified = row["modified"]
+				settings.disable_ai = decision
+				settings.on_update()
+				db.before_commit.add.call_args.args[0]()
+			return db
+
+		def finish(db, action):
+			with site_config(dict(config)), patch.object(frappe, "db", db, create=True):
+				callback = db.after_rollback if action == "rollback" else db.after_commit
+				callback.add.call_args.args[0]()
+
+		for first, second in (("disable", "enable"), ("enable", "disable")):
+			for disable in ("1", "rollback"):
+				for enable in ("0", "rollback"):
+					actions = {"disable": disable, "enable": enable}
+					records = {key: "0"}
+					with (
+						self.subTest(first=first, disable=disable, enable=enable),
+						patch.object(policy, "connect_agent_database") as connect,
+					):
+						db = connect.return_value.__enter__.return_value
+						db.get.side_effect = records.get
+						db.set.side_effect = records.__setitem__
+						db.transaction.side_effect = lambda apply, watched: apply(db)
+						sites = {"disable": reserve("1"), "enable": reserve("0")}
+						finish(sites[first], actions[first])
+						with site_config(config), self.assertRaises(policy.Denied):
+							policy.require_team_ai()
+						finish(sites[second], actions[second])
+						disabled = disable == "1" and (enable == "rollback" or second == "disable")
+						with site_config(config):
+							self.assertEqual(policy.team_ai_disabled(), disabled)
+
 	def test_organization_without_shared_backend_denies_use_and_save(self):
 		for config in ({}, {"ai_trace_redis_url": ""}, {"ai_trace_redis_url": "  "}):
 			with (
@@ -281,6 +328,7 @@ class TestGoldenMasking(unittest.TestCase):
 		for decision in ("0", "1"):
 			for later_disable in (False, True):
 				db = Mock()
+				db.get_value.return_value = None
 				settings.disable_ai = decision
 				settings.modified = "test-version"
 				db.get_singles_dict.return_value = {"disable_ai": decision, "modified": settings.modified}
@@ -300,6 +348,7 @@ class TestGoldenMasking(unittest.TestCase):
 					self.assertTrue(policy.team_ai_disabled())
 					if later_disable:
 						other_db = Mock()
+						other_db.get_value.return_value = None
 						other_db.get_singles_dict.return_value = {"disable_ai": "1", "modified": "other-version"}
 						with site_config(dict(config)), patch.object(frappe, "db", other_db):
 							other_settings = type(settings)()
@@ -319,6 +368,9 @@ class TestGoldenMasking(unittest.TestCase):
 		settings.modified = "test-version"
 		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
 		db = Mock()
+		receipts = {}
+		db.get_value.side_effect = lambda doctype, filters, field, **kwargs: receipts.get(filters["defkey"])
+		db.set_default.side_effect = lambda key, value, parent: receipts.update({key: value})
 		db.get_singles_dict.return_value = {"disable_ai": "0", "modified": settings.modified}
 		state = {}
 		with (
@@ -359,9 +411,12 @@ class TestGoldenMasking(unittest.TestCase):
 
 			# Repeating the authorized save recovers from a failed publication.
 			redis.transaction.side_effect = apply_transaction
+			policy.update_team_decision("other-site", "reserve")
 			settings.on_update()
 			db.before_commit.add.call_args.args[0]()
 			db.after_commit.add.call_args.args[0]()
+			self.assertTrue(policy.team_ai_disabled())
+			policy.update_team_decision("other-site", "rollback")
 			self.assertFalse(policy.team_ai_disabled())
 
 	def test_failed_disable_can_be_retried_after_backend_recovery(self):
@@ -500,6 +555,9 @@ class TestGoldenMasking(unittest.TestCase):
 
 	def test_nonpersonal_maps_keep_primitive_value_types(self):
 		maps = (
+			{"additionalProperties": {"type": "integer", "minimum": 0}},
+			{"patternProperties": {"^count_[a-z]+$": {"type": "integer", "minimum": 0}}},
+			{"unevaluatedProperties": {"type": "integer", "minimum": 0}},
 			{"additionalProperties": {"type": "integer"}},
 			{"patternProperties": {"^count_[a-z]+$": {"type": "integer"}}},
 			{"unevaluatedProperties": {"type": ["integer", "null"]}},
@@ -529,10 +587,12 @@ class TestGoldenMasking(unittest.TestCase):
 			{"type": "object"},
 			{"type": "integer", "description": "PASSPORT-FIXTURE"},
 			{"type": "text"},
+			{"type": "integer", "minimum": 4840847211},
+			{"type": "integer", "minimum": "PASSPORT-FIXTURE"},
 		):
 			for branch in (
 				{"additionalProperties": constraint},
-				{"patternProperties": {"^passport": constraint}},
+				{"patternProperties": {"^count_[a-z]+$": constraint}},
 				{"unevaluatedProperties": constraint},
 			):
 				schema = {"type": "object", **branch}

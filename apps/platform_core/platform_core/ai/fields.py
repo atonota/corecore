@@ -104,14 +104,21 @@ def check_not_masked(field, submitted: Any) -> None:
 		)
 
 
+def _mask_field(field, value: Any) -> Any:
+	if field is not None and is_personal(field):
+		return masking.mask_value(value)
+	if isinstance(value, str):
+		return masking.mask_text(value)
+	if isinstance(value, list):
+		return [_mask_field(None, item) for item in value]
+	if isinstance(value, dict):
+		return {key: _mask_field(None, item) for key, item in value.items()}
+	return value
+
+
 def mask_row(row: dict[str, Any], meta: "Meta") -> dict[str, Any]:
-	"""Mask the personal fields of a list row. Other values stay as they are."""
-	return {
-		key: masking.mask_value(cell)
-		if (field := meta.get_field(key)) is not None and is_personal(field)
-		else cell
-		for key, cell in row.items()
-	}
+	"""Mask personal fields and identifiers embedded in selected values."""
+	return {key: _mask_field(meta.get_field(key), value) for key, value in row.items()}
 
 
 def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> dict[str, Any]:
@@ -140,5 +147,5 @@ def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> 
 				continue
 			child_meta = frappe.get_meta(field.options)
 			value = [clean(row, child_meta, meta.name) if isinstance(row, dict) else row for row in value]
-		result[key] = masking.mask_value(value) if field is not None and is_personal(field) else value
+		result[key] = _mask_field(field, value)
 	return result

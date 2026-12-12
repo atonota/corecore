@@ -6,6 +6,8 @@ from frappe.model.document import Document
 
 from platform_core.model_gateway import policy
 
+RECEIPT = "platform_core_ai_team_save"
+
 
 class PLTAITeamSettings(Document):
 	def load_from_db(self, *args, **kwargs):
@@ -18,6 +20,14 @@ class PLTAITeamSettings(Document):
 	def on_update(self):
 		version = str(self.modified)
 		decision = str(self.disable_ai)
+		# Read the last tenant receipt before any before_commit callback writes a new one.
+		# Its decision is part of the random token registered with the team authority.
+		shared = bool(frappe.conf.get("keycloak_organization_id"))
+		previous = None
+		if shared:
+			previous = frappe.db.get_value(
+				"DefaultValue", {"parent": "__default", "defkey": RECEIPT}, "defvalue", for_update=True
+			)
 
 		def publish():
 			# Savepoint rollback can leave a callback for a discarded document version.
@@ -25,9 +35,13 @@ class PLTAITeamSettings(Document):
 			if str(row.get("modified")) != version or str(row.get("disable_ai")) != decision:
 				return
 			if decision in ("0", "1"):
-				token = uuid4().hex
+				token = decision + uuid4().hex
 				frappe.db.after_rollback.add(partial(policy.update_team_decision, token, "rollback"))
 				policy.update_team_decision(token, "reserve")
+				if shared:
+					if previous:
+						policy.update_team_decision(previous, previous[0])
+					frappe.db.set_default(RECEIPT, token, "__default")
 				frappe.db.after_commit.add(partial(policy.update_team_decision, token, decision))
 
 		frappe.db.before_commit.add(publish)

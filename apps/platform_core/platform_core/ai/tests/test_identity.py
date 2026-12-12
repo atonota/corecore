@@ -1,6 +1,7 @@
 """Identity: human session, agent token and MCP transport (G-148)."""
 
 import hashlib
+import json
 
 import frappe
 from frappe.core.doctype.user.user import generate_keys
@@ -46,6 +47,19 @@ class TestIdentity(AiTestCase):
 		log = self.last_log(tool="plt_get_document", target_name=name)
 		self.assertEqual((log.user, log.principal), (USER_A, "agent_token"))
 		self.assertEqual(elsewhere.status_code, 401)
+
+	def test_record_tools_mask_owner_in_both_response_formats(self):
+		name = self.make_record(USER_A)
+		client = self.login(USER_A)
+		for tool, arguments in (
+			("plt_get_document", {"name": name}),
+			("plt_list_documents", {"fields": ["owner"], "filters": {"name": name}}),
+		):
+			with self.subTest(tool=tool):
+				result = self.call_tool(client, tool, {"doctype": DOCTYPE, **arguments})
+				for body in (result["structuredContent"], json.loads(result["content"][0]["text"])):
+					record = body["document"] if "document" in body else body["documents"][0]
+					self.assertEqual(record["owner"], "[REDACTED]")
 
 	def test_token_response_matches_contract(self):
 		client = self.login(USER_A)

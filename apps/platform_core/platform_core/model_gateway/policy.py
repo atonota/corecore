@@ -19,6 +19,9 @@ TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
 
 SCHEMA_VALUES = frozenset({"default", "example", "examples", "enum", "const"})
 SCHEMA_TYPES = frozenset({"null", "boolean", "object", "array", "number", "integer", "string"})
+NUMERIC_CONSTRAINTS = frozenset(
+	{"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength"}
+)
 
 
 def _has_schema_reference(schema_node):
@@ -56,7 +59,13 @@ def _personal_schema(definition):
 
 
 def _primitive_constraint(schema):
-	if not isinstance(schema, dict) or set(schema) != {"type"}:
+	if not isinstance(schema, dict) or "type" not in schema:
+		return False
+	if any(
+		key not in NUMERIC_CONSTRAINTS or type(value) not in (int, float)
+		for key, value in schema.items()
+		if key != "type"
+	):
 		return False
 	types = schema["type"]
 	types = types if isinstance(types, list) else [types]
@@ -233,12 +242,21 @@ def update_team_decision(token, action):
 		history = json.loads(stored) if stored and stored.startswith("[") else [stored]
 		if action == "reserve":
 			history.append(token)
-		elif token not in history[1:]:
+		elif token not in history[1:] and [token] not in history[1:]:
 			return
-		elif action == "rollback":
-			history.remove(token)
 		else:
-			history = [action, *history[history.index(token) + 1:]]
+			# A wrapped reservation predates a committed disable. Its enable is stale,
+			# but it must still hold access closed until its own transaction resolves.
+			stale_enable = [token] in history[1:]
+			index = history.index([token] if stale_enable else token, 1)
+			if action == "1":
+				history[0] = action
+				for earlier in range(1, index):
+					if isinstance(history[earlier], str):
+						history[earlier] = [history[earlier]]
+			elif action == "0" and not stale_enable:
+				history[0] = action
+			history.pop(index)
 		transaction.multi()
 		if len(history) > 1:
 			transaction.set(key, json.dumps(history))

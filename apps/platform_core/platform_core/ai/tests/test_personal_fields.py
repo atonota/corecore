@@ -105,6 +105,16 @@ class TestToolFieldMasking(unittest.TestCase):
 		self.assertEqual(cleaned["banks"][0]["bank_name"], "Banka")
 		self.assertEqual(cleaned["banks"][0]["iban"], REDACTED)
 
+	def test_record_strings_mask_identifiers_without_losing_other_text(self):
+		email = "owner@example.test"
+		row = {"owner": email, "modified_by": email, "title": f"Contact {email}"}
+		expected = {"owner": REDACTED, "modified_by": REDACTED, "title": f"Contact {REDACTED}"}
+		self.assertEqual(fields.clean(row, PARENT), expected)
+		self.assertEqual(fields.mask_row(row, PARENT), expected)
+		with patch.object(frappe, "get_meta", child_meta, create=True):
+			child = fields.clean({"banks": [{"owner": email, "parent": email}]}, PARENT)
+		self.assertEqual(child["banks"], [{"owner": REDACTED, "parent": REDACTED}])
+
 	def test_only_readable_fields_reach_the_model(self):
 		meta = Meta("Test Record", [Field("passport_number"), Field("private_note", permlevel=1)])
 		record = {
