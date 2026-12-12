@@ -200,50 +200,32 @@ Proje sahibi çok sayıda paralel ajan istedi. Bu yüzden alt ajan kullanabilirs
 
 ## Standart akış
 
-Bu akış müşterinin 27 Kasım 2026 Cuma günkü kararıdır. PR, `main` dalına açılan birleştirme isteğidir. ProPR, PR'ları inceleyen ve birleştiren araçtır.
+Bu akış proje sahibinin 11 Aralık 2026 Cuma günkü kararıdır. İşler ProPR'da yürür. ProPR işi başlatan, PR'ı açan ve inceleyen araçtır. PR, `main` dalına açılan birleştirme isteğidir.
 
 Her geliştirme işi şu sırayla yürür:
 
-1. Geliştirici işi yerel dalda yapar. Dalı güncel `origin/main` ucundan açar.
-2. Geliştirici önce düşen testi yazar. Sonra kodu yazar.
-3. Geliştirici dalı GitHub'a gönderir. Sonra `main` dalına PR açar.
+1. İşin kaynağı gereksinim kalemidir. ProPR planı her kalemi tek bir iş olarak verir.
+2. İşler dört hatta yürür. Her hat aynı anda tek PR yürütür.
+3. Ajan önce düşen testi yazar. Sonra kodu yazar.
 4. GitHub CI, PR üzerinde koşar.
-5. QA ve Committer PR'ı kural listesiyle inceler (AJA-1303).
-6. İnceleme ve birleştirme ProPR'da yürür. PR'ı ProPR birleştirir.
-7. Hiçbir ajan `main` dalına doğrudan push etmez. Hiçbir ajan PR'ı GitHub düğmesiyle birleştirmez.
-8. ProPR'ın birleştirme erişimi bağlanana kadar Committer, karar betiğinin yazdığı `gh` komutunu çalıştırır. Bu geçici yoldur. Başka hiçbir ajan `gh pr merge` komutunu kullanmaz.
+5. İnceleme ve düzeltme aynı PR'da yapılır. İnceleme için ayrı iş açılmaz.
+6. Hiçbir ajan `main` dalına doğrudan push etmez. Hiçbir ajan PR'ı kendisi birleştirmez.
+7. Hiçbir ajan yeni iş kaydı açmaz.
+8. ProPR, testi geçen ve güncel olan PR'ı kendisi birleştirir. Korunan dosyayı değiştiren PR'ı proje sahibi birleştirir. Hiçbir ajan `gh pr merge` komutunu kullanmaz.
 
 ProPR için şu kurallar da geçerlidir:
 
-- Takım isterse işi doğrudan ProPR'a verebilir.
+- Korunan dosyaların listesi `.propr/workflow.yml` dosyasındadır. Örneğin `.github/` klasörü korunur.
+- Ayrıntılı hat kuralları `.propr/instructions.md` dosyasındadır. ProPR bu dosyayı her işe ekler.
 - ProPR'ın commit kimliği `karacaismail` olur (AJA-1489).
-- ProPR yerel dalları göremez. Bu yüzden yerel dalı önce GitHub'a gönderin.
 
 ## Rapor ve soru
 
-Her çalışma parçasını tek komutla bitirin:
-
-```bash
-runpane report --state <ready|blocked|failed|done> --summary-file <durum dosyası>
-```
-
-- Durum dosyasını `.pane/prompts/durum.md` yoluna yazın. Bu klasör Git'e girmez.
-- Durum dosyasına her denetimin komutunu ve sonucunu yazın. Sonuç `pass`, `fail`, `not_run` ya da `not_applicable` olur.
-- Kontrol noktasında `ready` raporlayın. Dalınız PR ile incelenir. PR'ı ProPR birleştirir.
-- Rapordan sonra durmayın. Beklemeden sonraki kontrol noktasına geçin. Proje sahibi işin hiç durmamasını istedi.
-- Bütün kontrol noktaları bitince `done` raporlayın. PO size yeni iş verir.
-- Bir önkoşul henüz gelmediyse onu beklemeyin. O işe bağlı olmayan bölümü yapın. Örneğin testleri ve sözleşmeyi önce yazın.
-- Proje sahibi kararları ajana bıraktı (D-10). Proje sahibine soru sormayın.
-- Karar gerekiyorsa en güvenli ve en yalın seçeneği seçin. Kararı gerekçesiyle durum dosyasına ve gerekiyorsa `docs/kararlar/` notuna yazın. Sonra işe devam edin.
-- QA ve Committer kararı PR incelemesinde denetler. Gerekirse değişiklik ister.
-- Yalnız şu durumda `blocked` raporlayın: iş ilerleyemiyor ve seçim geri alınamaz bir sonuç doğuruyor. Örneğin veri silme ya da dış servise yazma böyledir. Soruyu ve seçenekleri şöyle verin:
-
-  ```bash
-  runpane report --state blocked --question 'Soru metni' --choices '[{"label":"Seçenek","detail":"Sonucu","recommended":true},{"label":"Öteki seçenek","detail":"Sonucu"}]'
-  ```
-
-- Seçenekleri soru metnine parantezle yazmayın. Pane bu soruyu reddeder.
-- Sorunun beklemediği işi sürdürün.
+- Sonucu PR açıklamasına yazın.
+- PR açıklamasına her denetimin komutunu ve sonucunu yazın. Sonuç `pass`, `fail`, `not_run` ya da `not_applicable` olur.
+- Proje sahibi kararları ajana bıraktı (D-10). Karar gerekiyorsa en güvenli ve en yalın seçeneği seçin.
+- Kararı gerekçesiyle PR açıklamasına yazın. Gerekiyorsa `docs/kararlar/` klasörüne karar notu da yazın.
+- İş ilerleyemiyorsa engeli bildirin. Engelin biçimi `.propr/instructions.md` dosyasındadır.
 
 ## Yazım
 
