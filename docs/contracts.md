@@ -29,6 +29,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/terms_acceptance.schema.json` | platform-core-kimlik | Etkin |
 | `contracts/billing_identity.schema.json` | press-tr | Etkin |
 | `contracts/platform_core-customization.openapi.yaml` | platform-core-ozellestirme | Etkin |
+| `contracts/platform_core-subscription.openapi.yaml` | platform-core-abonelik | Etkin |
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
@@ -684,7 +685,7 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 
 ### Kişisel veri silme yolları
 
-Aşağıdaki tablo, HRMS TR ve Press TR kayıtlarında kişisel verinin nasıl silindiğini gösterir.
+Aşağıdaki tablo, HRMS TR, Press TR ve Platform Core kayıtlarında kişisel verinin nasıl silindiğini gösterir.
 
 | Kişisel veri | Silme yolu |
 | --- | --- |
@@ -693,6 +694,7 @@ Aşağıdaki tablo, HRMS TR ve Press TR kayıtlarında kişisel verinin nasıl s
 | Press TR kimlik bağı (`PTR Identity Link`) | `user_data_fields` kancası kaydı `user` alanıyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme kaydı silmez. Sistem ham `subject` değerini HMAC özetiyle değiştirir. Kullanıcı bağı anonim adrese geçer (G-52). |
 | Press TR kurtarma incelemesi (`PTR Recovery Review`) | Kanca kaydı `identity_link.user` yoluyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme yalnız `review_note` alanını boşaltır. Durum, inceleyen ve tarihler karar kaydı olarak kalır. Sistem geçmiş kayıtlarını silmez. Geçmişte yalnız not alanının eski ve yeni değeri boşalır (G-52). |
 | Press TR Keycloak oturumu (`PTR Keycloak Session`) | Kayıt kancada yoktur, çünkü canlı oturum kimliği taşır. İndirme dosyasına oturum kimliği girmez. Hesap silmenin ilk adımı bu kayıtları siler (G-52). |
+| Platform Core yapay zekâ işlem kaydı (`PLT AI Action Log`) | `user_data_fields` kancası kaydı `user` alanıyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme kaydı silmez. Sistem IP adresini ve istemci bilgisini boşaltır. Karar, araç ve sonuç alanları denetim kaydı olarak kalır (G-56). |
 
 ## 9. Geliştirme ortamı
 

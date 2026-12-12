@@ -169,6 +169,24 @@ class SecurityScanTests(unittest.TestCase):
                         if re.search(r"(?mi)^\W*wcmatch\b", (scans.ROOT / lock).read_text())}
         self.assertEqual(with_wcmatch, {str(scans.PRESS_LOCK)})
 
+    def test_filelock_exceptions_follow_the_locked_version(self):
+        # AJA-7174: the base image pins filelock below the fixed 4.3.0. Each exception names the
+        # locked version and has a decision record, so a lock that moves filelock fails here.
+        import json
+        import tomllib
+
+        press = tomllib.loads((scans.ROOT / scans.PRESS_OSV_CONFIG).read_text())
+        locked = re.search(r"(?m)^filelock==(\S+)", (scans.ROOT / scans.PRESS_LOCK).read_text())[1]
+        ignored = [entry for entry in press["IgnoredVulns"] if "filelock" in entry["reason"]]
+        self.assertEqual(len(ignored), 30)
+        records = scans.ROOT / "dev/security/advisories/records"
+        for entry in ignored:
+            with self.subTest(entry["id"]):
+                self.assertIn(f"filelock {locked} ", entry["reason"])
+                record = json.loads((records / f"{entry['id']}.json").read_text())
+                self.assertIn(record["decision"], ("schedule", "not_applicable"))
+                self.assertEqual(record["deployed_version"], f"filelock {locked}")
+
     def test_full_scan_uses_the_press_exceptions_only_for_the_press_lock(self):
         calls = []
 

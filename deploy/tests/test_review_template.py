@@ -95,10 +95,44 @@ class AutoMergeLabelTests(unittest.TestCase):
         self.assertIn("Etiket QA ve Committer onayından önce konmaz.", text)
         self.assertIn("3. Etiket kabulün işaretidir. Yeni commit gelince kabul düşer.", text)
         # The section sits between the 7 step flow and the merge gate note, as in the source.
-        self.assertLess(text.index("7. Hiçbir ajan `main` dalına"), text.index("## `auto-merge` etiketi"))
+        self.assertLess(text.index("Hiçbir ajan `main` dalına doğrudan push etmez."), text.index("## `auto-merge` etiketi"))
         self.assertLess(text.index("## `auto-merge` etiketi"), text.index("Birleştirme kapıları birleştirmenin parçasıdır."))
         # Paperclip issue links do not work in this repository (same rule as PR 11).
         self.assertNotIn("(/AJA/issues/", text)
+
+
+class ReviewRoundRuleTests(unittest.TestCase):
+    """AJA-7101: the template carries review round rules R-1 and R-2 (kurallar.md 1.2.9)."""
+
+    def test_template_has_the_round_rules_section(self):
+        text = read(TEMPLATE)
+        self.assertIn("## İnceleme turu kuralları", text)
+        self.assertIn("Bu bölüm `kurallar.md` 1.2.9 sürümünden gelir.", text)
+        # The section sits after the QA check and before the merge rule.
+        self.assertLess(text.index("### QA öncesi kontrol"), text.index("## İnceleme turu kuralları"))
+        self.assertLess(text.index("## İnceleme turu kuralları"), text.index("## Birleştirme kuralı"))
+
+    def test_rule_r2_collects_the_fixes(self):
+        text = read(TEMPLATE)
+        self.assertIn("### R-2. Düzeltmeler toplanır", text)
+        self.assertIn("1. Geliştirici bir turun bulgularını birlikte düzeltir.", text)
+        self.assertIn("2. Aynı commit için yeniden inceleme başlatılmaz.", text)
+        self.assertIn("Geliştirici her gönderimden sonra yeni inceleme istemez.", text)
+
+    def test_rule_r1_limits_the_rounds(self):
+        text = read(TEMPLATE)
+        self.assertIn("### R-1. İnceleme turu sınırı", text)
+        self.assertIn("Üçüncü turda yalnız P3 bulgusu kalırsa yeni tur açılmaz.", text)
+        self.assertIn("Geliştirici bu bulguları ayrı işe yazar.", text)
+        self.assertIn("Dördüncü turda ciddi bulgu sürerse \"Team SAFe RTE\" engeli inceler.", text)
+
+    def test_template_names_the_round_check_command(self):
+        text = read(TEMPLATE)
+        self.assertIn(
+            "python3 -I <metaops>/birlestirme/pr_karar.py review <sahip/depo> --pr <numara>",
+            text,
+        )
+        self.assertIn("Komut inceleme başlatmaz.", text)
 
 
 STANDARDS = ROOT / "docs" / "standards"
@@ -139,14 +173,38 @@ class StandardsAccuracyTests(unittest.TestCase):
             self.assertNotIn("PR'ı ProPR birleştirir", text, doc.name)
             self.assertNotIn("ProPR PR'ı birleştirir", text, doc.name)
             self.assertNotIn("ProPR bu PR'ı birleştirmez", text, doc.name)
-        self.assertIn("Bu depo ProPR'a bağlı değildir.", read(STANDARDS / "rule-change-process.md"))
-        self.assertIn("Bu depo ProPR'a bağlı değildir.", read(TEMPLATE))
+        rule_change_guide = read(STANDARDS / "rule-change-process.md")
+        self.assertIn("Bu depo ProPR incelemesini kullanır.", rule_change_guide)
+        self.assertIn("Committer PR'ı karar betiğinin yazdığı komutla birleştirir.", rule_change_guide)
 
-    def test_project_record_does_not_hand_the_merge_to_propr(self):
-        # AJA-3283: this repo is not linked to ProPR; the Committer merges.
-        text = read(RECORD)
-        self.assertNotIn("PR'ları ProPR birleştirir", text)
-        self.assertIn("Committer karar betiğinin yazdığı komutla birleştirir.", text)
+    def test_propr_review_finishes_before_qa(self):
+        text = read(TEMPLATE)
+        flow = text.split("## Standart akış", 1)[1].split("## ", 1)[0]
+        steps = (
+            "PR'a `propr` etiketini ekler.",
+            "PR'a `/review` yorumu yazar.",
+            "İnceleme sonucu PR'da görünür.",
+            "Geliştirici bulguları düzeltir.",
+            "QA bundan sonra başlar.",
+        )
+        cursor = 0
+        for step in steps:
+            offset = flow.find(step, cursor)
+            self.assertNotEqual(offset, -1, f"Missing or out of order: {step}")
+            cursor = offset + len(step)
+        self.assertIn(
+            "- [ ] PR'a `/review` yorumu yazıldı ve ProPR incelemesi bitti.",
+            text,
+        )
+        self.assertIn("Geliştirici bir bulguyu düzeltmezse nedenini PR'a yazar.", text)
+        self.assertNotIn("Bu depo ProPR'a bağlı değildir.", text)
+
+    def test_d17_gives_review_to_propr_and_merge_to_committer(self):
+        decision = read(RECORD).split("- **D-17.", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("ProPR, `/review` yorumuyla incelemeyi başlatır.", decision)
+        self.assertIn("Committer karar betiğinin yazdığı komutla birleştirir.", decision)
+        self.assertNotIn("Bu depo ProPR'a bağlı değildir.", decision)
+        self.assertNotIn("PR'ları ProPR birleştirir", decision)
 
     def test_template_names_the_current_rule_file_version(self):
         text = read(TEMPLATE)
