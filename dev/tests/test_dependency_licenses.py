@@ -2,7 +2,11 @@
 """Exercise the G-118 dependency check against isolated repository files."""
 
 import importlib.util
+import contextlib
+import io
 import json
+import runpy
+import shutil
 import sys
 import tempfile
 import unittest
@@ -301,6 +305,28 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         self.manifest("package-lock.json", json.dumps({"packages": {"node_modules/lib": {"license": "MIT"}}}))
         problems, _ = self.check()
         self.assertEqual(problems, [f"{self.part}/package.json: unreadable or invalid"])
+
+    def test_maven_repeated_coordinate_is_one_problem(self):
+        self.manifest("pom.xml", """<project><dependencies><dependency><groupId>org.example</groupId>
+          <artifactId>lib</artifactId><artifactId>other</artifactId></dependency></dependencies></project>""")
+        self.registry(**{"org.example:lib": "MIT", "org.example:other": "MIT"})
+        problems, _ = self.check()
+        self.assertEqual(problems, [f"{self.part}/pom.xml: unreadable or invalid"])
+
+    def test_line_break_in_name_prints_one_line(self):
+        # Run a copy of the checker so its repository root is the fixture folder.
+        for source in (CHECK, CHECK.parents[1] / "tests/test_license_files.py"):
+            target = self.root / source.relative_to(CHECK.parents[2])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+        self.manifest("pom.xml", """<project><dependencies><dependency><groupId>org.example</groupId>
+          <artifactId>li&#13;&#10;b</artifactId></dependency></dependencies></project>""")
+        self.registry(**{"org.example:li\r\nb": "unverified"})
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), self.assertRaises(SystemExit):
+            runpy.run_path(str(self.records / "check_dependencies.py"), run_name="__main__")
+        self.assertEqual(output.getvalue().splitlines(),
+                         [f"{self.part}: org.example:li\\r\\nb: unverified: decision required", "Karar bekleyen: 0"])
 
     def test_parts_module_loads_without_bytecode(self):
         flags = []

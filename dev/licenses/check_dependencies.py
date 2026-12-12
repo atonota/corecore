@@ -97,6 +97,11 @@ def maven_names(path):
             raise ValueError("expected Maven project")
         if tuple(stack) in MAVEN_DEPENDENCY_PATHS:
             coordinates.clear()
+        elif tuple(stack[:-1]) in MAVEN_DEPENDENCY_PATHS and stack[-1] in ("groupId", "artifactId"):
+            # A repeated coordinate would silently join two names. Text chunks still join.
+            if stack[-1] in coordinates:
+                raise ValueError("repeated dependency coordinate")
+            coordinates[stack[-1]] = ""
 
     def end(_name):
         if tuple(stack) in MAVEN_DEPENDENCY_PATHS:
@@ -243,6 +248,7 @@ def check(root):
 if __name__ == "__main__":
     issues, count = check(ROOT)
     for issue in issues:
-        print(issue)
+        # A line break in a name must not split one problem into several output lines.
+        print(issue.replace("\r", "\\r").replace("\n", "\\n"))
     print(f"Karar bekleyen: {count}")
     sys.exit(bool(issues))
