@@ -38,3 +38,10 @@ def traceback_without_text(error: Exception) -> str:
 	import traceback
 
 	return "".join(traceback.format_tb(error.__traceback__)) + type(error).__name__
+
+
+def suspicious_instruction(pattern_ids: list[str]) -> ToolDenied:
+	from frappe import _
+
+	message = _("The write was stopped because it matched these instruction patterns: {0}.", context=CONTEXT)
+	return ToolDenied("suspicious_instruction", message.format(", ".join(pattern_ids)))

@@ -1170,3 +1170,4 @@ AI availability for this site.,Bu sitenin yapay zekâ kullanım ayarı.,PLT AI S
 Disable AI,Yapay zekâyı kapat,PLT AI Settings
 Block new AI calls on this site.,Bu sitede yeni yapay zekâ çağrılarını engeller.,PLT AI Settings
 AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,platform_core.model_gateway
+The write was stopped because it matched these instruction patterns: {0}.,Yazma işlemi şu talimat kalıplarıyla eşleştiği için durduruldu: {0}.,platform_core.ai
