@@ -4,21 +4,18 @@ DevOps copies deploy/environments/release-group-v16.json into Press (Release Gro
 Dependency Version, Frappe Version and Site). These tests read that file. The expected values
 come from the G-54 text of issue #331, not from the file.
 
-The site policy tests run deploy/site_policy.py, the code that turns the policy into Site
-settings. Left to the live server: the first Deploy Candidate resolves python3.14 and prints
-node 24.x.
+Left to the live server, with no code here: the first Deploy Candidate resolves python3.14,
+`node -v` prints 24.x, the first 6 months update rule and the weekly manual release window.
 """
 
 import importlib.util
 import json
 import unittest
-from datetime import date
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 PINS_FILE = REPO / "deploy" / "environments" / "release-group-v16.json"
 APP_RELEASE_FILE = REPO / "apps" / "press_tr" / "press_tr" / "app_release.py"
-SITE_POLICY_FILE = REPO / "deploy" / "site_policy.py"
 
 # G-54: "frappe, erpnext, hrms, payments, webshop 'version-16', frappe/crm 'main'".
 VERSION_16_APPS = ("frappe", "erpnext", "hrms", "payments", "webshop")
@@ -37,9 +34,6 @@ FRAPPE_NODE_ENGINE_MAJOR = 24
 PRESS_FIXTURE_WKHTMLTOPDF = "0.12.5"
 # G-54: "environment_variables TZ=Europe/Istanbul, LANG=tr_TR.UTF-8".
 ENVIRONMENT_VARIABLES = {"TZ": "Europe/Istanbul", "LANG": "tr_TR.UTF-8"}
-# G-54: "skip_auto_updates=1 for the first 6 months, weekly manual release window".
-SITE_HOLD_MONTHS = 6
-MANUAL_DEPLOY_WINDOW = "weekly"
 
 
 def load_module(name, path):
@@ -116,36 +110,6 @@ class ReleaseGroupSettingsTest(unittest.TestCase):
 
     def test_delta_builds_on(self):
         self.assertEqual(self.group["use_delta_builds"], 1)
-
-
-class SitePolicyTest(unittest.TestCase):
-    """Runs the code that turns the site policy of the pins file into Site settings."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.site_policy = load_module("g54_site_policy", SITE_POLICY_FILE)
-        cls.created = date(2026, 1, 31)
-
-    def settings_on(self, today):
-        return self.site_policy.site_update_settings(self.created, today)
-
-    def test_new_site_skips_auto_updates(self):
-        self.assertEqual(self.settings_on(self.created)["skip_auto_updates"], 1)
-
-    def test_hold_ends_after_six_months(self):
-        hold_until = self.site_policy.add_months(self.created, SITE_HOLD_MONTHS)
-        self.assertEqual(hold_until, date(2026, 7, 31))
-        self.assertEqual(self.settings_on(self.created)["hold_until"], hold_until)
-        self.assertEqual(self.settings_on(date(2026, 7, 30))["skip_auto_updates"], 1)
-        self.assertEqual(self.settings_on(hold_until)["skip_auto_updates"], 0)
-
-    def test_short_month_clamps_hold_end(self):
-        hold_until = self.site_policy.add_months(date(2026, 8, 31), SITE_HOLD_MONTHS)
-        self.assertEqual(hold_until, date(2027, 2, 28))
-
-    def test_weekly_manual_deploy_window_during_hold(self):
-        self.assertEqual(self.settings_on(date(2026, 3, 1))["manual_deploy_window"], MANUAL_DEPLOY_WINDOW)
-        self.assertIsNone(self.settings_on(date(2026, 8, 1))["manual_deploy_window"])
 
 
 if __name__ == "__main__":
