@@ -290,6 +290,18 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         problems, _ = self.check()
         self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
 
+    def test_json_constant_outside_dependencies_is_one_problem(self):
+        self.manifest("package.json", '{"dependencies":{"lib":"*"},"extra":NaN}')
+        self.manifest("package-lock.json", json.dumps({"packages": {"node_modules/lib": {"license": "MIT"}}}))
+        problems, _ = self.check()
+        self.assertEqual(problems, [f"{self.part}/package.json: unreadable or invalid"])
+
+    def test_json_duplicate_key_is_one_problem(self):
+        self.manifest("package.json", '{"dependencies":{"lib":"*"},"dependencies":{}}')
+        self.manifest("package-lock.json", json.dumps({"packages": {"node_modules/lib": {"license": "MIT"}}}))
+        problems, _ = self.check()
+        self.assertEqual(problems, [f"{self.part}/package.json: unreadable or invalid"])
+
     def test_parts_module_loads_without_bytecode(self):
         flags = []
         original = SourceFileLoader.get_code

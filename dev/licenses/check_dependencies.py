@@ -34,7 +34,19 @@ ALLOWED = {
 
 
 def read_json(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    def reject_constant(name):
+        # NaN and Infinity are not valid JSON, so the file is invalid.
+        raise ValueError(f"constant {name}")
+
+    def unique_object(pairs):
+        # A repeated key would silently hide one of its entries.
+        keys = [key for key, _ in pairs]
+        if len(keys) != len(set(keys)):
+            raise ValueError("duplicate key")
+        return dict(pairs)
+
+    return json.loads(path.read_text(encoding="utf-8"),
+                      parse_constant=reject_constant, object_pairs_hook=unique_object)
 
 
 def python_names(path):
