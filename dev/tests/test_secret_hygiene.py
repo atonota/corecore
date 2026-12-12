@@ -157,6 +157,32 @@ class InstallHookTests(unittest.TestCase):
             self.assertEqual(list(guard.iterdir()), [], "the guard directory must not change")
             self.assertEqual(self.install(root).returncode, 0, "a second run must be harmless")
 
+    def test_installed_hook_propagates_the_secret_scan_decision(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            self.make_repo(root)
+            install_run = self.install(root)
+            self.assertEqual(install_run.returncode, 0, install_run.stderr)
+            scanner = root / "pre-commit"
+            scanner.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit "$SCAN_STATUS"\n')
+            scanner.chmod(0o755)
+            hook = root / ".git" / "hooks" / "pre-commit"
+            for scan_status in (0, 1):
+                with self.subTest(scan_status=scan_status):
+                    hook_run = subprocess.run(
+                        [str(hook)],
+                        cwd=root,
+                        env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}", "SCAN_STATUS": str(scan_status)},
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                    )
+                    self.assertEqual(hook_run.returncode, scan_status, hook_run.stderr)
+                    self.assertEqual(hook_run.stdout.splitlines(), [
+                        "run", "gitleaks", "--hook-stage", "pre-commit", "--config",
+                        str(root / "apps/platform_core/.pre-commit-config.yaml"),
+                    ])
+
     def test_refuses_to_replace_a_foreign_hook(self):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
