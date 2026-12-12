@@ -164,12 +164,6 @@ def _server_configuration() -> dict:
 
 def call_tool(params: dict) -> dict:
 	"""Run the tool. Every result and every denial is written to an "AI Action Log" record."""
-	try:
-		require_enabled()
-	except frappe.PermissionError as denial:
-		error = McpError(protocol.INVALID_REQUEST, str(denial), status=403)
-		error.deny_reason = "ai_disabled"
-		raise error from denial
 	started = time.monotonic()
 	name = params.get("name")
 	# A call is spent before the tool is looked up. An unknown tool name spends one too.
@@ -189,6 +183,13 @@ def call_tool(params: dict) -> dict:
 	if not agent_token.spend_call():
 		access.record_denial("call", "token_call_limit", tool=known_name, started=started)
 		raise _logged(McpError(protocol.INVALID_REQUEST, "The agent token has no calls left", status=401))
+	# The site switch is checked after the call is spent and before any tool or proposal runs.
+	try:
+		require_enabled()
+	except frappe.PermissionError as denial:
+		error = McpError(protocol.INVALID_REQUEST, str(denial), status=403)
+		error.deny_reason = "ai_disabled"
+		raise error from denial
 	if tool is None:
 		access.record_denial("call", "unknown_tool", started=started)
 		raise _logged(McpError(METHOD_NOT_FOUND, "Unknown tool.", status=404))

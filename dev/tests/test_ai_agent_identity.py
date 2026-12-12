@@ -50,7 +50,10 @@ class AgentIdentityTests(unittest.TestCase):
         ai.store = store
         errors = types.ModuleType("platform_core.ai.errors")
         errors.CONTEXT = "platform_core.ai"
+        gateway_api = types.ModuleType("platform_core.model_gateway.api")
+        gateway_api.require_enabled = lambda: None
         modules = {
+            "platform_core.model_gateway.api": gateway_api,
             "frappe": self.frappe,
             "frappe.sessions": sessions,
             "frappe.utils": frappe_utils,

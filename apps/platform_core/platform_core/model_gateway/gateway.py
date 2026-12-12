@@ -469,6 +469,7 @@ def complete_chunk(route, tag, messages, limit):
 
 
 def test_api(api, model):
+	require_enabled()
 	deadline = monotonic() + MAX_ROUTE_SECONDS
 	policy.require_user(managers_only=True)
 	_require_clean_transaction()

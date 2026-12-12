@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+from unittest.mock import patch
+
 import frappe
 
 from platform_core.ai.tests.base import DESK_USER, DOCTYPE, MANAGER, AiTestCase
@@ -40,17 +42,49 @@ class TestSiteSwitch(AiTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			require_enabled()
 
+	def test_disabled_site_refuses_manager_connection_test_before_adapter(self):
+		manager_client = self.login(MANAGER)
+		frappe.db.set_single_value(SETTINGS, "disable_ai", 1)
+		with (
+			patch("platform_core.model_gateway.gateway._target") as resolve_target,
+			patch("platform_core.model_gateway.adapters.complete") as adapter_call,
+		):
+			response = self.send(
+				manager_client,
+				"POST",
+				"/api/method/platform_core.api.model.test_api",
+				body={"api": "fixture-api", "model": "fixture-model"},
+			)
+		self.assertEqual(response.status_code, 403)
+		resolve_target.assert_not_called()
+		adapter_call.assert_not_called()
+
+	def test_disabled_site_spends_last_token_call_before_proposal(self):
+		manager_client = self.login(MANAGER)
+		with patch("platform_core.ai.agent_token.MAX_CALLS", 1):
+			token = self.issue_token(manager_client)
+		frappe.db.set_single_value(SETTINGS, "disable_ai", 1)
+		params = {
+			"name": "plt_create_document",
+			"arguments": {"doctype": DOCTYPE, "data": {"title": "Test"}},
+		}
+		client = self.anonymous()
+		with patch("platform_core.ai.proposals.open_proposal") as open_proposal:
+			self.assertEqual(self.rpc(client, "tools/call", params, token=token).status_code, 403)
+			self.assertEqual(self.rpc(client, "tools/call", params, token=token).status_code, 401)
+			open_proposal.assert_not_called()
+
 	def test_disabled_site_refuses_tools_and_tokens_but_allows_read_and_cleanup(self):
-		manager = self.login(MANAGER)
+		manager_client = self.login(MANAGER)
 		record = self.make_record(MANAGER)
 		frappe.db.set_single_value(SETTINGS, "disable_ai", 1)
-		call = self.rpc(manager, "tools/call", {"name": "plt_get_document", "arguments": {}})
+		call = self.rpc(manager_client, "tools/call", {"name": "plt_get_document", "arguments": {}})
 		self.assertEqual(call.status_code, 403)
-		self.assertEqual(self.human(manager, "POST", "issue_agent_token", body={}).status_code, 403)
-		read = self.send(manager, "GET", f"/api/resource/{DOCTYPE}/{record}")
+		self.assertEqual(self.human(manager_client, "POST", "issue_agent_token", body={}).status_code, 403)
+		read = self.send(manager_client, "GET", f"/api/resource/{DOCTYPE}/{record}")
 		self.assertEqual(read.status_code, 200)
 		self.assertEqual(read.json["data"]["name"], record)
-		self.assertEqual(self.human(manager, "GET", "list_proposals").status_code, 200)
-		self.assertEqual(self.confirmed_purge(manager).status_code, 200)
-		self.assertEqual(self.send(manager, "PUT", RESOURCE, body={"disable_ai": 0}).status_code, 200)
-		self.assertTrue(self.issue_token(manager))
+		self.assertEqual(self.human(manager_client, "GET", "list_proposals").status_code, 200)
+		self.assertEqual(self.confirmed_purge(manager_client).status_code, 200)
+		self.assertEqual(self.send(manager_client, "PUT", RESOURCE, body={"disable_ai": 0}).status_code, 200)
+		self.assertTrue(self.issue_token(manager_client))
