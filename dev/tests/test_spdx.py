@@ -112,8 +112,17 @@ class SpdxCheck(unittest.TestCase):
         self.assertTrue(found[0].startswith("broken.py: could not read the file"))
         self.assertIn("new.py", found[1])
 
-    def test_unreadable_folder_is_reported_and_the_scan_goes_on(self):
+    def test_special_file_is_skipped_without_opening(self):
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("named pipes are not available")
         self.baseline()
+        os.mkfifo(self.root / "pipe.py")
+        with patch.object(spdx, "header_licenses") as read_headers:
+            self.assertEqual(self.problems(), [])
+            read_headers.assert_not_called()
+
+    def test_unreadable_folder_is_reported_and_the_scan_goes_on(self):
+        self.baseline("locked/hidden.py", "locked/deeper/old.sh", "gone/old.py")
         self.write("locked/hidden.py", "pass\n")
         self.write("open/new.py", "pass\n")
         locked = self.root / "locked"
@@ -126,9 +135,12 @@ class SpdxCheck(unittest.TestCase):
 
         with patch.object(os, "scandir", side_effect=scan_folder):
             found = self.problems()
-        self.assertEqual(len(found), 2)
-        self.assertTrue(found[0].startswith("locked: could not read the folder"))
-        self.assertIn("open/new.py", found[1])
+        self.assertEqual(len(found), 3)
+        self.assertEqual(
+            found[0], f"gone/old.py: listed in {spdx.BASELINE_NAME} but not a checked source file"
+        )
+        self.assertTrue(found[1].startswith("locked: could not read the folder"))
+        self.assertIn("open/new.py", found[2])
 
     def test_vendor_directory_is_skipped(self):
         self.baseline()

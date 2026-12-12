@@ -23,8 +23,9 @@ import functools
 import importlib.util
 import itertools
 import os
+import stat
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 HERE = Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[1]
@@ -140,11 +141,15 @@ def check(root):
     seen = set()
     unreadable = []
     for relative in source_files(root, unreadable):
-        seen.add(relative)
         try:
+            # Open only a regular file. A pipe or a device could block the scan.
+            if not stat.S_ISREG(os.stat(root / relative).st_mode):
+                continue
+            seen.add(relative)
             headers = header_licenses(root / relative)
         except OSError as error:
             # One unreadable file must not hide the problems of the others.
+            seen.add(relative)
             problems.append(f"{relative}: could not read the file ({error.strerror})")
             continue
         expected = expected_license(relative)
@@ -158,12 +163,17 @@ def check(root):
         if relative in baseline and all(found == expected for found in headers):
             problems.append(f"{relative}: has a header now, remove it from {BASELINE_NAME}")
 
+    unlisted = set()
     for error in unreadable:
         # One unreadable folder must not hide the problems of the others.
         folder = Path(error.filename).relative_to(root).as_posix()
+        unlisted.add(PurePosixPath(folder))
         problems.append(f"{folder}: could not read the folder ({error.strerror})")
 
     for relative in sorted(baseline - seen):
+        if unlisted.intersection(PurePosixPath(relative).parents):
+            # The folder error above covers it. The file may still be there.
+            continue
         problems.append(f"{relative}: listed in {BASELINE_NAME} but not a checked source file")
     return sorted(problems)
 
