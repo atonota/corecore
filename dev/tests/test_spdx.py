@@ -103,6 +103,16 @@ class SpdxCheck(unittest.TestCase):
         self.write("b.ts", "/* SPDX-License-Identifier: Apache-2.0 */\n")
         self.assertEqual(self.problems(), ["b.ts: SPDX header says Apache-2.0, expected MIT"])
 
+    def test_block_end_after_a_hash_comment_is_part_of_the_name(self):
+        self.baseline()
+        self.write("tool.py", "# SPDX-License-Identifier: MIT */\n")
+        self.assertEqual(self.problems(), ["tool.py: SPDX header says MIT */, expected MIT"])
+
+    def test_block_end_after_a_slash_comment_is_part_of_the_name(self):
+        self.baseline()
+        self.write("tool.js", "// SPDX-License-Identifier: MIT */\n")
+        self.assertEqual(self.problems(), ["tool.js: SPDX header says MIT */, expected MIT"])
+
     def test_unreadable_file_is_reported_and_the_scan_goes_on(self):
         self.baseline()
         (self.root / "broken.py").symlink_to(self.root / "missing-target.py")
@@ -146,6 +156,22 @@ class SpdxCheck(unittest.TestCase):
         self.baseline()
         self.write("web/vendor/library.js", "// upstream code\n")
         self.assertEqual(self.problems(), [])
+
+    def test_unreadable_baseline_stops_the_scan(self):
+        self.write("new.py", "pass\n")
+        baseline_path = self.root / spdx.BASELINE_NAME
+        self.write(spdx.BASELINE_NAME, "")
+        baseline_path.write_bytes(b"old.py\n\xff\xfe\n")
+        self.assertEqual(
+            self.problems(),
+            [f"{spdx.BASELINE_NAME}: could not read the baseline file (invalid start byte)"],
+        )
+        denied = PermissionError(errno.EACCES, "Permission denied", str(baseline_path))
+        with patch.object(Path, "read_text", side_effect=denied):
+            self.assertEqual(
+                self.problems(),
+                [f"{spdx.BASELINE_NAME}: could not read the baseline file (Permission denied)"],
+            )
 
     # Rule 3: the expected license comes from the PARTS table.
     def test_parts_table_is_imported_not_copied(self):

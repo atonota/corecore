@@ -82,6 +82,7 @@ def expected_license(relative):
 
 
 COMMENT_STARTS = ("#", "//", "/*", "*")
+BLOCK_STARTS = ("/*", "*")
 MARKER = "SPDX-License-Identifier:"
 
 
@@ -94,10 +95,14 @@ def header_licenses(path):
         lines = list(itertools.islice(handle, HEADER_LINES))
     licenses = []
     for line in lines:
-        body = comment_body(line.strip())
+        text = line.strip()
+        body = comment_body(text)
         if body is not None and body.startswith(MARKER):
             name = body.removeprefix(MARKER).strip()
-            licenses.append(name.removesuffix("*/").strip())
+            # Only a block comment closes with "*/". After "#" or "//" it is part of the name.
+            if text.startswith(BLOCK_STARTS):
+                name = name.removesuffix("*/").strip()
+            licenses.append(name)
     return licenses
 
 
@@ -122,6 +127,7 @@ def read_baseline(root):
     path = root / BASELINE_NAME
     if not path.is_file():
         return None
+    # A read error escapes to check(), which reports it and stops the scan.
     return baseline_paths(path.read_text(encoding="utf-8"))
 
 
@@ -134,7 +140,12 @@ def check(root):
     """Return a sorted list of problems for the repository at `root`."""
     root = Path(root)
     problems = []
-    baseline = read_baseline(root)
+    try:
+        baseline = read_baseline(root)
+    except OSError as error:
+        return [f"{BASELINE_NAME}: could not read the baseline file ({error.strerror or error})"]
+    except UnicodeDecodeError as error:
+        return [f"{BASELINE_NAME}: could not read the baseline file ({error.reason})"]
     if baseline is None:
         return [f"{BASELINE_NAME}: baseline file is missing"]
 
