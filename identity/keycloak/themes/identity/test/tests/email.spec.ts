@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { KC, MAILPIT, REALM, admin, createUser, loginUrl, screen } from './helpers';
 
@@ -9,7 +9,7 @@ import { KC, MAILPIT, REALM, admin, createUser, loginUrl, screen } from './helpe
 // Her test kendi uydurma alıcısını açar ve yalnız o alıcının postasını arar.
 // Beklenen metinler görev belgesinden ve yalın Türkçe yazım kurallarından gelir.
 
-const emailDir = fileURLToPath(new URL('../../email/', import.meta.url));
+const emailDir = fileURLToPath(new URL('../../email/', pathToFileURL(__filename)));
 // Dolu ise her e-postanın 320 ve 600 piksel görüntüsü bu klasöre yazılır.
 const shotDir = process.env.KC_THEME_EMAIL_SCREENSHOTS;
 // Sihirli bağlantı eklentisi tema deneme ortamında kurulu değildir.
@@ -357,7 +357,7 @@ test.describe('e-posta ileti dosyaları', () => {
     expect(messages).toContain(`${sentKey}=`);
     // Keycloak looks up the alternatives using the provider ID and these suffixes.
     const loginKeys = [`${providerId}-display-name`, `${providerId}-help-text`, sentKey!, emptyEmailKey!];
-    const loginDir = fileURLToPath(new URL('../../login/', import.meta.url));
+    const loginDir = fileURLToPath(new URL('../../login/', pathToFileURL(__filename)));
 
     const missing = templates.filter((template) => !existsSync(join(emailDir, template)));
     for (const lang of ['tr', 'en'] as const) {
@@ -507,7 +507,7 @@ test.describe('sihirli bağlantı e-postası', () => {
 
 test('email colours are the light design tokens of the login theme', () => {
   // An email cannot read CSS variables, so the template repeats the values. This test keeps the copy equal.
-  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const root = fileURLToPath(new URL('../../', pathToFileURL(__filename)));
   const css = readFileSync(`${root}login/resources/css/identity.css`, 'utf8');
   const lightStart = css.indexOf('/* tokens:start */');
   const darkStart = css.indexOf(':root.at-theme-dark');
