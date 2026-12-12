@@ -113,26 +113,48 @@ class TraceStorageTests(unittest.TestCase):
 		self.clock += 1
 		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
 
+	def pending_key(self):
+		return f"ai-trace:fixture:{self.digest}:{self.kind}:pending"
+
+	def roll_back(self):
+		self.site.db.after_rollback.add.call_args.args[0]()
+
 	def test_rollback_keeps_reference_visible_for_existing_row(self):
 		ref = self.stage()
 		self.site.db.exists.return_value = True
 		self.connect.reset_mock()
-		self.site.db.after_rollback.add.call_args.args[0]()
-		self.connect.assert_not_called()
-		self.assertEqual(storage.audit_references(self.digest, self.kind), [ref])
-
-	def test_rollback_hides_reference_for_missing_row(self):
-		ref = self.stage()
-		self.site.db.after_rollback.add.call_args.args[0]()
-		self.site.db.exists.return_value = False
-		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
+		self.roll_back()
 		self.site.db.exists.assert_called_once_with(
 			self.kind, {"name": "fixture-record", "session_id": ref}, cache=False
 		)
-		pending = f"ai-trace:fixture:{self.digest}:{self.kind}:pending"
-		self.assertEqual(self.database.hkeys(pending), [ref])
-		self.clock += 90 * 86400
-		self.assertEqual(self.database.hkeys(pending), [])
+		self.connect.assert_not_called()
+		self.assertEqual(self.database.hkeys(self.pending_key()), [ref])
+		self.assertEqual(storage.audit_references(self.digest, self.kind), [ref])
+
+	def test_rollback_deletes_pending_field_for_missing_row(self):
+		self.stage()
+		self.site.db.exists.return_value = False
+		self.roll_back()
+		self.assertEqual(self.database.hkeys(self.pending_key()), [])
+		self.site.db.exists.reset_mock()
+		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
+		self.site.db.exists.assert_not_called()
+
+	def test_rollback_keeps_pending_field_when_check_fails(self):
+		ref = self.stage()
+		pending = (self.pending_key(), ref)
+		staged_field = self.database.fields[pending]
+		self.site.db.exists.side_effect = RuntimeError("tenant unavailable")
+		with self.assertLogs(storage.__name__, level="WARNING"):
+			self.roll_back()
+		self.assertEqual(self.database.fields[pending], staged_field)
+		self.assertEqual(staged_field[1], self.clock + 90 * 86400)
+		self.site.db.exists.side_effect = None
+		self.site.db.exists.return_value = False
+		self.database.down = True
+		with self.assertLogs(storage.__name__, level="WARNING"):
+			self.roll_back()
+		self.assertEqual(self.database.fields[pending], staged_field)
 
 	def test_savepoint_rollback_skips_missing_record(self):
 		self.site.db.exists.return_value = False
