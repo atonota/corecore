@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-90 trace storage contract, with a local clock and an isolated index."""
 
 import unittest

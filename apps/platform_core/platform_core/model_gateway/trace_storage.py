@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Index committed audit references in the site's configured agent database."""
 
 import json
