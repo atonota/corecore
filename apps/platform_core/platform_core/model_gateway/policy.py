@@ -21,14 +21,14 @@ SCHEMA_VALUES = frozenset({"default", "example", "examples", "enum", "const"})
 SCHEMA_TYPES = frozenset({"null", "boolean", "object", "array", "number", "integer", "string"})
 
 
-def _has_schema_reference(value):
-	if isinstance(value, dict):
+def _has_schema_reference(schema_node):
+	if isinstance(schema_node, dict):
 		return any(
-			key in {"$ref", "$dynamicRef", "$recursiveRef"} or _has_schema_reference(item)
-			for key, item in value.items()
+			key in {"$ref", "$dynamicRef", "$recursiveRef"} or _has_schema_reference(child_node)
+			for key, child_node in schema_node.items()
 		)
-	if isinstance(value, list):
-		return any(_has_schema_reference(item) for item in value)
+	if isinstance(schema_node, list):
+		return any(_has_schema_reference(child_node) for child_node in schema_node)
 	return False
 
 
@@ -45,11 +45,11 @@ def _personal_schema(definition):
 	for key, entry in definition.items():
 		if key == "type":
 			types = entry if isinstance(entry, list) else [entry]
-			if not all(isinstance(item, str) and item in SCHEMA_TYPES for item in types):
+			if not all(isinstance(type_name, str) and type_name in SCHEMA_TYPES for type_name in types):
 				raise Denied(400, "invalid_request")
 			safe[key] = entry
 		elif key in {"examples", "enum"} and isinstance(entry, list):
-			safe[key] = [mask_value(item) for item in entry]
+			safe[key] = [mask_value(example) for example in entry]
 		elif key in SCHEMA_VALUES or key in {"description", "title", "$comment"}:
 			safe[key] = mask_value(entry)
 	return safe
@@ -61,17 +61,29 @@ def _primitive_constraint(schema):
 	types = schema["type"]
 	types = types if isinstance(types, list) else [types]
 	return bool(types) and all(
-		isinstance(item, str) and item in SCHEMA_TYPES - {"object", "array"} for item in types
+		isinstance(type_name, str) and type_name in SCHEMA_TYPES - {"object", "array"} for type_name in types
 	)
 
 
 def _mask_entry(key, entry, context):
+	if context in {"dependentRequired", "dependentSchemas", "dependencies"}:
+		if isinstance(entry, list) and context != "dependentSchemas":
+			if not all(isinstance(name, str) for name in entry) or len(entry) != len(set(entry)):
+				raise Denied(400, "invalid_request")
+			if any(mask_text(name) != name for name in entry):
+				raise Denied(403, "data_policy_denied")
+			return entry
+		if context != "dependentRequired" and isinstance(entry, (bool, dict)):
+			return _mask_metadata(entry)
+		raise Denied(400, "invalid_request")
 	if context == "properties":
 		return _personal_schema(entry) if is_personal_field(key) else _mask_metadata(entry)
 	if is_personal_field(key):
 		return mask_value(entry)
 	if context == "literal" or key in SCHEMA_VALUES:
 		return _mask_metadata(entry, context="literal")
+	if key in {"dependentRequired", "dependentSchemas", "dependencies"} and not isinstance(entry, dict):
+		raise Denied(400, "invalid_request")
 	# A sibling schema can declare personal properties matched by these constraints.
 	if (
 		key in {"patternProperties", "additionalProperties", "unevaluatedProperties"}
@@ -92,20 +104,20 @@ def _mask_entry(key, entry, context):
 	return _mask_metadata(entry, context=key)
 
 
-def _mask_metadata(value, *, context=None):
-	if isinstance(value, dict):
-		if any(not isinstance(key, str) or mask_text(key) != key for key in value):
+def _mask_metadata(metadata, *, context=None):
+	if isinstance(metadata, dict):
+		if any(not isinstance(key, str) or mask_text(key) != key for key in metadata):
 			raise Denied(403, "data_policy_denied")
-		return {key: _mask_entry(key, entry, context) for key, entry in value.items()}
-	if isinstance(value, list):
-		return [_mask_metadata(entry, context=context) for entry in value]
-	if isinstance(value, str):
-		return mask_text(value)
-	if type(value) in (int, float):
-		text = format(value, "f") if type(value) is float else str(value)
+		return {key: _mask_entry(key, entry, context) for key, entry in metadata.items()}
+	if isinstance(metadata, list):
+		return [_mask_metadata(entry, context=context) for entry in metadata]
+	if isinstance(metadata, str):
+		return mask_text(metadata)
+	if type(metadata) in (int, float):
+		text = format(metadata, "f") if type(metadata) is float else str(metadata)
 		if mask_text(text) != text:
 			raise Denied(403, "data_policy_denied")
-	return value
+	return metadata
 
 
 class Denied(Exception):
@@ -188,9 +200,9 @@ def seed_team_decision():
 		if not url:
 			return
 		local = frappe.db.get_single_value("PLT AI Team Settings", "disable_ai")
-		value = "0" if local in (None, 0, "0") else "1"
+		decision = "0" if local in (None, 0, "0") else "1"
 		with connect_agent_database(url) as database:
-			database.set(key, value, nx=True)
+			database.set(key, decision, nx=True)
 	except Exception:
 		raise RuntimeError("Could not initialize the shared AI team setting") from None
 
@@ -210,42 +222,40 @@ def shared_team_setting():
 		return True
 
 
-def disable_team_ai():
-	_write_team_decision("1")
-
-
-def reserve_team_enable(token):
-	_write_team_decision(token)
-
-
-def finish_team_enable(token):
-	_write_team_decision("0", expected=token)
-
-
-def _write_team_decision(value, *, expected=None):
+def update_team_decision(token, action):
 	key = _team_key()
 	if key is None:
 		return
+
+	def apply(transaction):
+		stored = transaction.get(key)
+		# Pending saves keep the last committed decision followed by reservation tokens.
+		history = json.loads(stored) if stored and stored.startswith("[") else [stored]
+		if action == "reserve":
+			history.append(token)
+		elif token not in history[1:]:
+			return
+		elif action == "rollback":
+			history.remove(token)
+		else:
+			history = [action, *history[history.index(token) + 1:]]
+		transaction.multi()
+		if len(history) > 1:
+			transaction.set(key, json.dumps(history))
+		elif history[0] is None:
+			transaction.delete(key)
+		else:
+			transaction.set(key, history[0])
+
 	try:
 		url = trace_url()
 		if url:
 			with connect_agent_database(url) as database:
-				if expected is not None:
-					# A later team decision supersedes this save, including across sites.
-					database.eval(
-						"if redis.call('GET', KEYS[1]) == ARGV[1] then "
-						"return redis.call('SET', KEYS[1], ARGV[2]) end return 0",
-						1,
-						key,
-						expected,
-						value,
-					)
-					return
-				if database.set(key, value):
-					return
+				database.transaction(apply, key)
+				return
 	except Exception:
 		# Connection details may contain credentials.
-		pass
+		raise Denied(503, "endpoint_unavailable") from None
 	raise Denied(503, "endpoint_unavailable")
 
 

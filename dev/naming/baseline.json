@@ -216,7 +216,6 @@
 {"path": "apps/platform_core/platform_core/model_gateway/ledger.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 1},
 {"path": "apps/platform_core/platform_core/model_gateway/maintenance.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
 {"path": "apps/platform_core/platform_core/model_gateway/management_tools.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
-{"path": "apps/platform_core/platform_core/model_gateway/policy.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
 {"path": "apps/platform_core/platform_core/model_gateway/tests/concurrency.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'manager'.", "count": 1},
 {"path": "apps/platform_core/platform_core/model_gateway/tests/http_fixture.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 1},
 {"path": "apps/platform_core/platform_core/model_gateway/tests/http_fixture.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 1},

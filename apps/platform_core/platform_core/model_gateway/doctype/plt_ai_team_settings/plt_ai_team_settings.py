@@ -24,11 +24,10 @@ class PLTAITeamSettings(Document):
 			row = frappe.db.get_singles_dict("PLT AI Team Settings")
 			if str(row.get("modified")) != version or str(row.get("disable_ai")) != decision:
 				return
-			if decision == "1":
-				policy.disable_team_ai()
-			elif decision == "0":
+			if decision in ("0", "1"):
 				token = uuid4().hex
-				policy.reserve_team_enable(token)
-				frappe.db.after_commit.add(partial(policy.finish_team_enable, token))
+				frappe.db.after_rollback.add(partial(policy.update_team_decision, token, "rollback"))
+				policy.update_team_decision(token, "reserve")
+				frappe.db.after_commit.add(partial(policy.update_team_decision, token, decision))
 
 		frappe.db.before_commit.add(publish)

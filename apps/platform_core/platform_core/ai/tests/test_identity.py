@@ -192,6 +192,9 @@ class TestIdentity(AiTestCase):
 
 		self.assertEqual(initialized["protocolVersion"], "2025-11-25")
 		self.assertIn("tools", initialized["capabilities"])
+		self.assertNotIn(USER_A, str(initialized))
+		self.assertNotIn(frappe.db.get_value("User", USER_A, "full_name"), str(initialized))
+		self.assertIn("authenticated user's permissions", initialized["instructions"])
 		names = {tool["name"] for tool in tools}
 		self.assertLessEqual(
 			{
@@ -244,6 +247,9 @@ class TestIdentity(AiTestCase):
 		self.assertEqual(ok.json["result"]["resultType"], "complete")
 		self.assertEqual(mismatch.status_code, 400)
 		self.assertIn(LATEST, discover.json["result"]["supportedVersions"])
+		self.assertNotIn(USER_A, str(discover.json["result"]))
+		self.assertNotIn(frappe.db.get_value("User", USER_A, "full_name"), str(discover.json["result"]))
+		self.assertIn("authenticated user's permissions", discover.json["result"]["instructions"])
 		# The conversation id is stored as its SHA-256.
 		log = self.last_log(tool="plt_search_doctypes", session_id=hashlib.sha256(b"konusma-1").hexdigest())
 		# An unknown client is stored under one common name, not under its own text.

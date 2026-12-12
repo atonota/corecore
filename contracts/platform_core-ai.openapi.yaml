@@ -61,6 +61,7 @@ paths:
       description: |
         Takes a JSON-RPC 2.0 request. The supported methods are `initialize` (2025-11-25 only),
         `server/discover` (2026-07-28 only), `ping`, `tools/list` and `tools/call`.
+        Both discovery methods describe the authenticated user's permissions without including their name or email.
         The endpoint keeps no session. The response is a single JSON, not a stream. A notification returns 202.
 
         Read tools run with the user's permission. Write tools do not change the document.

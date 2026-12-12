@@ -41,14 +41,14 @@ class TraceStorageTests(unittest.TestCase):
 			return datetime(2026, 1, 1)
 
 	def get_value(self, key):
-		value, deadline = self.records.get(key, (None, 0))
-		return value if deadline > self.now else None
+		stored_event, deadline = self.records.get(key, (None, 0))
+		return stored_event if deadline > self.now else None
 
-	def set_value(self, key, value, *, ex=None, nx=False, xx=False, keepttl=False):
+	def set_value(self, key, stored_event, *, ex=None, nx=False, xx=False, keepttl=False):
 		if (nx and self.get_value(key)) or (xx and not self.get_value(key)):
 			return False
 		deadline = self.records[key][1] if keepttl else self.now + ex
-		self.records[key] = (value, deadline)
+		self.records[key] = (stored_event, deadline)
 		return True
 
 	def stage(self, kind):
@@ -58,9 +58,9 @@ class TraceStorageTests(unittest.TestCase):
 
 	def events(self):
 		return [
-			json.loads(value)
+			json.loads(stored_event)
 			for key in self.records
-			if (value := self.get_value(key)) and value.startswith("{")
+			if (stored_event := self.get_value(key)) and stored_event.startswith("{")
 		]
 
 	def test_rolled_back_record_and_failed_publication_do_not_duplicate_events(self):
@@ -74,9 +74,9 @@ class TraceStorageTests(unittest.TestCase):
 				with patch.object(self.database, "set", side_effect=ConnectionError):
 					self.callbacks.pop()()
 				self.assertEqual(len(self.events()), before)
-				for _ in range(2):
+				for read_number in range(2):
 					resolved = trace_storage.session_filter(self.digest)[1]
-					self.assertIn(ref, resolved)
+					self.assertIn(ref, resolved, msg=f"Audit read {read_number + 1}")
 					self.assertNotIn(aborted, resolved)
 					self.assertEqual(len(self.events()), before + 1)
 

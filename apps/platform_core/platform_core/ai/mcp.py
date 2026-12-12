@@ -14,7 +14,7 @@ from frappe import _
 from frappe.mcp import protocol, transport
 from frappe.mcp.protocol import METHOD_NOT_FOUND, McpError
 from frappe.mcp.tools import validation_message
-from frappe.utils import get_fullname, get_host_name, strip_html
+from frappe.utils import get_host_name, strip_html
 from frappe.utils.response import json_handler
 from pydantic import ValidationError
 from werkzeug.wrappers import Response
@@ -155,7 +155,7 @@ def _server_configuration() -> dict:
 	instructions = "\n".join(
 		(
 			f"This is the AI access layer of the site {get_host_name()}.",
-			f"You act as {get_fullname()} ({frappe.session.user}) with exactly that user's permissions.",
+			"Tools run with the authenticated user's permissions.",
 			"Call get_doctype_schema before you read or write a DocType.",
 			"Write tools never write. They open a proposal that the user approves in the panel.",
 			"You cannot approve a proposal. Ask the user to approve it, then call get_proposal.",

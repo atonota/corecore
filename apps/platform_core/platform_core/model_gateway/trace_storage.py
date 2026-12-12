@@ -111,11 +111,11 @@ def session_filter(digest):
 		legacy = database.mget([f"{prefix}{today - age}" for age in range(DAYS + 1)])
 		references = {reference for reference in legacy if reference}
 		for key in database.scan_iter(match=f"{prefix}event:*"):
-			value = database.get(key)
-			if not value:
+			stored_event = database.get(key)
+			if not stored_event:
 				continue
 			reference = key.rsplit(":", 1)[1]
-			if value.startswith("{"):
+			if stored_event.startswith("{"):
 				references.add(reference)
 			elif not _site().db.transaction_writes:
 				# Recover a missed callback from the committed tenant record, including
