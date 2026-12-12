@@ -1,15 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { BRAND, createUser, openLogin, screens, submitPassword } from './helpers';
 
 // Giriş ekranı onaylı taslağa uyar (AJA-1125). Taslak: AJA-880, 3. sürüm, "main-giris" bölümü.
 
-const themeRoot = fileURLToPath(new URL('../../', import.meta.url));
+const themeRoot = fileURLToPath(new URL('../../', pathToFileURL(__filename)));
 const loginCss = readFileSync(`${themeRoot}login/resources/css/identity.css`, 'utf8');
-const repoRoot = fileURLToPath(new URL('../../../../../../', import.meta.url));
+const repoRoot = fileURLToPath(new URL('../../../../../../', pathToFileURL(__filename)));
 
 const GENERIC = 'E-posta ya da parola yanlış.';
 const EMPTY_EMAIL = 'E-posta alanı boş. E-posta adresinizi yazın.';

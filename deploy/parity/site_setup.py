@@ -30,6 +30,13 @@ for app in apps:
 
 path = BENCH / "sites" / site / "site_config.json"
 config = json.loads(path.read_text())
+# Frappe writes every schema statement of a new site into database.log, and "CREATE USER ...
+# IDENTIFIED BY" carries the database password (G-112, AJA-6575). The password stays only in
+# site_config.json; the statement keeps its place in the log without it.
+for log in [*(BENCH / "logs").glob("database.log*"), *(BENCH / "sites" / site / "logs").glob("database.log*")]:
+    text = log.read_text(errors="surrogateescape")
+    if config["db_password"] in text:
+        log.write_text(text.replace(config["db_password"], "<removed by site_setup.py>"), errors="surrogateescape")
 config.update(json.loads(os.environ["PARITY_SITE_SETTINGS"]))
 path.write_text(json.dumps(config, indent=1) + "\n")
 path.chmod(0o600)
