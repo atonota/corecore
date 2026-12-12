@@ -1169,4 +1169,4 @@ PLT AI Settings,Yapay Zekâ Ayarları,
 AI availability for this site.,Bu sitenin yapay zekâ kullanım ayarı.,PLT AI Settings
 Disable AI,Yapay zekâyı kapat,PLT AI Settings
 Block new AI calls on this site.,Bu sitede yeni yapay zekâ çağrılarını engeller.,PLT AI Settings
-AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,platform_core.ai
+AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,platform_core.model_gateway

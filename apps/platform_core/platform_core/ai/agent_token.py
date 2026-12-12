@@ -15,7 +15,7 @@ from frappe.utils import now, time_diff_in_seconds
 
 from platform_core.ai import access, store
 from platform_core.ai.errors import CONTEXT
-from platform_core.ai.switch import require_enabled
+from platform_core.model_gateway.api import require_enabled
 
 PREFIX = "fsat_"
 TTL_SECONDS = 300

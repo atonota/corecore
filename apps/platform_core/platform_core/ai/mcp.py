@@ -21,8 +21,8 @@ from werkzeug.wrappers import Response
 
 from platform_core.ai import access, agent_token, oauth, page_context, policy, proposals, registry
 from platform_core.ai.errors import CONTEXT, ToolDenied, log_tool_error, traceback_without_text
-from platform_core.ai.switch import require_enabled
 from platform_core.identity import api as identity_api
+from platform_core.model_gateway.api import require_enabled
 
 LIST_TTL_MS = 60000
 

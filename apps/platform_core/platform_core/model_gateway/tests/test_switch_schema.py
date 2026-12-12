@@ -9,6 +9,7 @@ class TestSettingsSchema(unittest.TestCase):
 		schema = Path(__file__).resolve().parents[1] / "doctype/plt_ai_settings/plt_ai_settings.json"
 		settings = json.loads(schema.read_text())
 		self.assertEqual(settings["name"], "PLT AI Settings")
+		self.assertEqual(settings["module"], "Model Gateway")
 		self.assertEqual(settings["issingle"], 1)
 		(flag,) = settings["fields"]
 		self.assertEqual(

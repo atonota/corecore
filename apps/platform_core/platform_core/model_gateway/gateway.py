@@ -13,9 +13,9 @@ from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
-from platform_core.ai.switch import require_enabled
 from platform_core.model_gateway import adapters, ledger, policy, routing
 from platform_core.model_gateway.policy import Denied
+from platform_core.model_gateway.switch import require_enabled
 
 COOLDOWN = 60
 MAX_ROUTE_SECONDS = 60

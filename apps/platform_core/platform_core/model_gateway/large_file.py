@@ -14,9 +14,9 @@ import frappe
 from frappe.utils import add_to_date, now_datetime
 from pypdf import PdfReader
 
-from platform_core.ai.switch import require_enabled
 from platform_core.model_gateway import gateway, ledger, policy
 from platform_core.model_gateway.policy import Denied
+from platform_core.model_gateway.switch import require_enabled
 
 JOB = "PLT AI File Job"
 CHUNK = "PLT AI File Chunk"

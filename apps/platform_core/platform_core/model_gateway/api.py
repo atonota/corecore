@@ -2,6 +2,7 @@
 
 from platform_core import conversation
 from platform_core.model_gateway import gateway, large_file, policy
+from platform_core.model_gateway.switch import require_enabled as require_enabled
 from platform_core.model_gateway.trace_storage import audit_references as audit_references
 from platform_core.model_gateway.trace_storage import register_event as register_event
 from platform_core.model_gateway.trace_storage import store_reference as store_reference

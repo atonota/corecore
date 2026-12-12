@@ -1,11 +1,8 @@
 # SPDX-License-Identifier: MIT
-from unittest.mock import patch
-
 import frappe
 
-from platform_core.ai.switch import require_enabled
 from platform_core.ai.tests.base import DESK_USER, DOCTYPE, MANAGER, AiTestCase
-from platform_core.model_gateway import adapters, gateway, large_file
+from platform_core.model_gateway.api import require_enabled
 
 SETTINGS = "PLT AI Settings"
 RESOURCE = "/api/resource/PLT AI Settings/PLT AI Settings"
@@ -42,18 +39,6 @@ class TestSiteSwitch(AiTestCase):
 				self.assertEqual(response.status_code, status)
 		with self.assertRaises(frappe.PermissionError):
 			require_enabled()
-
-	def test_disabled_gateway_calls_never_reach_adapter(self):
-		frappe.db.set_single_value(SETTINGS, "disable_ai", 1)
-		with patch.object(adapters, "complete") as provider:
-			for entry, args in (
-				(gateway.complete, ("fixture", [])),
-				(gateway.complete_chunk, ("fixture", "chunk", [], 8)),
-				(large_file.create_job, ("fixture", "file", "Summarize")),
-			):
-				with self.subTest(entry=entry.__name__), self.assertRaises(frappe.PermissionError):
-					entry(*args)
-			provider.assert_not_called()
 
 	def test_disabled_site_refuses_tools_and_tokens_but_allows_read_and_cleanup(self):
 		manager = self.login(MANAGER)

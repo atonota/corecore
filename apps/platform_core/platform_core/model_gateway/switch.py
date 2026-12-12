@@ -2,7 +2,7 @@
 import frappe
 from frappe import _
 
-from platform_core.ai.errors import CONTEXT
+CONTEXT = "platform_core.model_gateway"
 
 
 def require_enabled() -> None:
