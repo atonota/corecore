@@ -210,7 +210,7 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
    - IPv6: IPv6 ağ ayarı önce deneme sunucusunda yapılır. Sonuç doğrulanınca prod ortamına uygulanır (AJA-507).
 
 2. rc için aynı kaydı açın.
-   - Ayar: `idpass.dev` bölgesinde `login.rc` ve `api.rc` adları. Değer `atonota-rc` sunucusunun genel IP adresidir.
+   - Ayar: `idpass.dev` bölgesinde `login.rc` ve `api.rc` adları. Değer prod kaydındaki IP adresiyle aynıdır. rc ve prod aynı sunucuda çalışır.
    - Komut: Alan adı sorumlusu kaydı `idpass.dev` bölgesine girer. IP adresi bilinmiyor.
    - Kabul: `dig +short login.rc.idpass.dev A` komutu rc sunucusunun IP adresini döner.
 
