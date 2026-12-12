@@ -790,6 +790,46 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-74 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
   - `main` dalı O-75 ile O-78 arasındaki numaraları başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
 
+- **O-81. Operatör kimliği ve personel girişi (AJA-98, AJA-2370).**
+  - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 başka karara verildi. O-63 ve O-64 numaraları da başka kararlara verildi. O-71 numarası da AJA-2436 taşımasında başka karara verildi. Karar 29 Kasım 2026 Pazar günü O-72 oldu. Ana dal O-72 ile O-74 numaralarını başka kararlara verdi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu. `main` dalı O-75 ile O-78 numaralarını başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
+  - `main` dalı 3 Aralık 2026 Perşembe günü O-79 numarasını yapay zekâ aracının kimlik kararına verdi. Karar aynı gün O-80 oldu.
+  - `main` dalı O-80 numarasını hesap silmede çalışan adı kopyalarının temizliği kararına verdi. Karar 7 Aralık 2026 Pazartesi günü O-81 oldu.
+
+
+SAFe System Architect, AJA-197 görevinde rol eşlemesini belirledi.
+Press insan hesapları, site ayarındaki kimlik bağıyla sınırlandırılır.
+Kod yalnız önceden hazırlanmış hesapları kullanır.
+İnsan hesabı ve servis hesabı aynı listede bulunamaz.
+Personel girişinin sahibi ilgili uygulamanın kimlik modülüdür.
+İki kimlik modülü birbirini çağırmaz.
+Yeni bağımlılık veya uygulama eklenmez.
+Press kancaları kişisel hesabı denetim kaydına yazar.
+Giriş kaydı, Keycloak görev rolünü de tutar.
+Kayıt, istek gövdesini ve gizli anahtarı içermez.
+
+Fatura rolü için özel izinler kurulumda ve güncellemede uygulanır.
+Normal kullanıcının doğrudan mali yazıları istek girişinde reddedilir.
+Press'in iç faturalama kodunun gerekli izinleri korunur.
+Kayıt olayında tüm yazıları reddeden kanca kullanılmaz.
+Böylece normal takım kaydı ve abonelik faturası bozulmaz.
+Gerçek çalışma kanıtı için hazırlık ortamındaki testler yine gerekir.
+
+Operasyon sitesi personel eşlemesi ayrı ayarla açılır.
+Varsayılan kiracı giriş akışı bu ayarı kullanmaz.
+Destek rolünün adı `Agent` olur. `HD Agent` bir kayıt türüdür.
+DevOps sorumlusu, Helpdesk sürümünü imaj kilidinde tam Git kaydıyla sabitler.
+Sürüm sabitlenene kadar personel girişi kapalı kalır.
+Destek rolü kaldırılınca görevli kaydı pasif olur.
+Son personel rolü kaldırılınca sistem giriş isteğini reddeder.
+Sistem önce yalnız bu yetki iptalini veritabanına kaydeder.
+Böylece giriş reddinin geri alma işlemi eski yetkiyi geri getirmez.
+Bu anda iş işlemi ve yeni oturum henüz başlamamıştır.
+Bu dar istisna iki kimlik dönüş yoluyla sınırlıdır.
+Diğer isteklerde erken veritabanı kaydına izin vermez.
+Hiçbir operatöre `System Manager` rolü verilmez.
+İki sınırlı yönetici rolü bu turda ek izin taşımaz.
+[Devir notu](docs/handoff/operator-identity.md) eşlemeyi, kanıtı ve kalan işleri açıklar.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:

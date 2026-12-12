@@ -245,6 +245,13 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 	if record.get("max_age") == 0 and not session_policy.fresh_for_attempt(claims, record):
 		# G-163 item 2: a re-authentication for a sensitive operation must be made during this attempt.
 		decision = "refuse"
+	if decision != "ok" and _staff_login_enabled():
+		# AJA-3446: the verified token already shows the current staff groups. Remove lost roles and an
+		# active HD Agent now, under the identity lock. New roles wait for the fresh authentication.
+		from platform_core.identity.staff import revoke_staff
+
+		_lock_identity_for_sign_in(settings.issuer, claims, user)
+		revoke_staff(user, claims)
 	if decision == "refuse":
 		# O-25: the forced attempt must bring an authentication made during that attempt.
 		raise SignInRefusedError(
@@ -276,6 +283,10 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 			max_age=record.get("max_age"),
 		)["login_url"]
 	_lock_identity_for_sign_in(settings.issuer, claims, user)
+	if _staff_login_enabled():
+		from platform_core.identity.staff import synchronize_staff
+
+		synchronize_staff(user, claims)
 	# Frappe opens the session before the account is rechecked. Defer both activity markers.
 	frappe.flags.identity_sign_in_pending = True
 	try:
@@ -373,8 +384,19 @@ def _close_new_session() -> None:
 		frappe.set_user("Guest")
 
 
+def _staff_login_enabled() -> bool:
+	# AJA-3485: one reader for the switch. Text such as "1" counts, an unknown value refuses.
+	from platform_core.identity.staff import login_enabled
+
+	return login_enabled()
+
+
 def resolve_user(issuer: str, claims: dict) -> str:
 	"""Finds the Frappe user for `(iss, sub)`. Creates the first link only with a verified e-mail."""
+	if _staff_login_enabled():
+		from platform_core.identity.staff import resolve_staff_user
+
+		return resolve_staff_user(issuer, claims)
 	subject = claims.get("sub")
 	if not isinstance(subject, str) or not subject.strip():
 		raise SignInRefusedError(

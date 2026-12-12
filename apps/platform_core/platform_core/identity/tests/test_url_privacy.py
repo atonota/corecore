@@ -106,6 +106,7 @@ class TestIdentityUrlPrivacy(TestCase):
 			session=SimpleNamespace(user=EMAIL, sid=FRAPPE_SID, data={}),
 			log_error=Mock(),
 			throw=refuse,
+			conf={},
 			# G-163: the callback asks for the roles of the user. This user is not an administrator.
 			get_roles=lambda _user: [],
 		)
@@ -209,6 +210,53 @@ class TestIdentityUrlPrivacy(TestCase):
 		self.assertEqual(record["redirect_to"], PRIVATE_TARGET)
 		self.assertTrue(record["force_login"])
 		self.frappe.local.login_manager.login_as.assert_not_called()
+
+	def test_forced_staff_reauthentication_revokes_lost_roles_first(self):
+		# AJA-3446: the group loss is already verified. Revocation must not wait for the second login.
+		self.frappe.conf = {"platform_staff_login": True}
+		url = sign_in.build_login_url(PRIVATE_TARGET)["login_url"]
+		state = parse_qs(urlsplit(url).query)["state"][0]
+		cookie = self.frappe.local.cookie_manager.set_cookie.call_args.args
+		self.cookies[cookie[0]] = cookie[1]
+		claims = {"sub": "synthetic-subject", "groups": [], "realm_access": {"roles": []}}
+		order = Mock()
+		with (
+			patch.object(sign_in, "exchange_code", return_value={"id_token": OPAQUE_JWT}),
+			patch("oidc_verify.verify_id_token", return_value=claims),
+			patch.object(sign_in.jwks, "jwks_cache", return_value=object()),
+			patch.object(sign_in, "resolve_user", return_value=EMAIL),
+			patch.object(sign_in.session_policy, "check_fresh_authentication", return_value="force"),
+			patch.object(sign_in, "_lock_identity_for_sign_in", order.lock),
+			patch("platform_core.identity.staff.revoke_staff", order.revoke),
+			patch("platform_core.identity.staff.synchronize_staff", order.synchronize),
+		):
+			address = sign_in.complete_callback("synthetic-code", state)
+		self.assert_authorization_address(address, forced=True)
+		self.assertEqual(
+			[call[0] for call in order.mock_calls],
+			["lock", "revoke"],
+		)
+		order.revoke.assert_called_once_with(EMAIL, claims)
+		order.synchronize.assert_not_called()
+		self.frappe.local.login_manager.login_as.assert_not_called()
+
+	def test_forced_reauthentication_without_staff_login_does_not_touch_roles(self):
+		url = sign_in.build_login_url(PRIVATE_TARGET)["login_url"]
+		state = parse_qs(urlsplit(url).query)["state"][0]
+		cookie = self.frappe.local.cookie_manager.set_cookie.call_args.args
+		self.cookies[cookie[0]] = cookie[1]
+		with (
+			patch.object(sign_in, "exchange_code", return_value={"id_token": OPAQUE_JWT}),
+			patch("oidc_verify.verify_id_token", return_value={"sub": "synthetic-subject"}),
+			patch.object(sign_in.jwks, "jwks_cache", return_value=object()),
+			patch.object(sign_in, "resolve_user", return_value=EMAIL),
+			patch.object(sign_in.session_policy, "check_fresh_authentication", return_value="force"),
+			patch.object(sign_in, "_lock_identity_for_sign_in") as lock,
+			patch("platform_core.identity.staff.revoke_staff") as revoke,
+		):
+			sign_in.complete_callback("synthetic-code", state)
+		lock.assert_not_called()
+		revoke.assert_not_called()
 
 	def test_logout_address_has_only_client_and_configured_panel(self):
 		self.sign_in_like_the_callback()
