@@ -1,5 +1,15 @@
 # Canlı deneme listeleri
 
+> **Bu belge geçersiz.** Belge eski alan adını yazar. Bu belgedeki adresleri kullanmayın.
+>
+> Proje sahibi yeni alan adlarını 30 Kasım 2026 Pazartesi günü seçti (AJA-4446). Yeni adresler şunlardır:
+>
+> - Uygulamanın adresi `corecore.dev` olur.
+> - Giriş ekranının adresi `login.idpass.dev` olur.
+> - Program geçidinin adresi `api.idpass.dev` olur.
+>
+> Ortam adlarının kuralı [ortamlar belgesindedir](../dagitim/ortamlar.md). Kod bugün hâlâ eski giriş adresi kuralını kullanır. Kod değişmeden canlı denemeye başlamayın.
+
 Bu belge DevOps sorumlusu içindir. DevOps sorumlusu kıdemli DevOps mühendisidir. Belgeyi Team A DevOps 25 Kasım 2026 Çarşamba günü yazdı.
 
 Belgede üç liste var:
@@ -200,7 +210,7 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
    - IPv6: IPv6 ağ ayarı önce deneme sunucusunda yapılır. Sonuç doğrulanınca prod ortamına uygulanır (AJA-507).
 
 2. rc için aynı kaydı açın.
-   - Ayar: `idpass.dev` bölgesinde `login.rc` ve `api.rc` adları. Değer `atonota-rc` sunucusunun genel IP adresidir.
+   - Ayar: `idpass.dev` bölgesinde `login.rc` ve `api.rc` adları. Değer prod kaydındaki IP adresiyle aynıdır. rc ve prod aynı sunucuda çalışır.
    - Komut: Alan adı sorumlusu kaydı `idpass.dev` bölgesine girer. IP adresi bilinmiyor.
    - Kabul: `dig +short login.rc.idpass.dev A` komutu rc sunucusunun IP adresini döner.
 

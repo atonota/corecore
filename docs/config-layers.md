@@ -27,7 +27,7 @@ Denetim, tablonun dışında kalan ayarları değiştirmez veya reddetmez.
 Depo kökünden şu komutu çalıştırın.
 
 ```sh
-python3 backend/dev/config_layers.py <bench-sites-directory>
+python3 dev/config_layers.py <bench-sites-directory>
 ```
 
 Betik ortak dosyayı ve alt klasörlerdeki site dosyalarını okur.
@@ -36,10 +36,23 @@ Yanlış katmanda bir ayar bulursa 1 koduyla çıkar.
 
 ## Yerel test
 
-Depo kökünden `backend/dev/bin/verify-config-layers` komutunu çalıştırın.
+Depo kökünden `dev/bin/verify-config-layers` komutunu çalıştırın.
 Komut, yerelde bulunan sabit sürümlü imajı kullanır.
 Komut ağ erişimi kapalı, geçici bir ortam açar.
 Test iki site ayar dosyası oluşturur.
 Test ortak `mail_port` değerini 2525'ten 2526'ya çıkarır.
 `bench show-config` iki sitede de yeni değeri göstermelidir.
 Test iki site dosyasının aynı kaldığını da doğrular.
+
+## CI denemesi
+
+GitHub CI bu testi her PR'da ve `main` dalında çalıştırır.
+Test, `dev-tests` işinin “Bench config layers (G-38)” adımıdır.
+Adım önce sabit sürümlü imajı indirir. Sonra `dev/bin/verify-config-layers` komutunu çalıştırır.
+`dev/tests/test_ci_workflow.py` bu adımın CI'da kaldığını denetler.
+
+## Kalan borç
+
+Bu test Frappe bench katmanını dener. Press'in ayarı mevcut bench'e göndermesini denemez.
+Release Group ayarının `update_config` ile yayılması canlıya eş ortamda denenmelidir.
+Adımlar `docs/handoff/g38-config-layers.md` dosyasındadır.

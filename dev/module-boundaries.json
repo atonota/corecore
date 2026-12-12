@@ -12,11 +12,13 @@
       "platform_core.model_gateway",
       "platform_core.access",
       "platform_core.mobile",
-      "platform_core.conversation"
+      "platform_core.conversation",
+      "platform_core.privacy"
     ],
     "platform_core.model_gateway": [
       "platform_core.conversation",
-      "platform_core.identity"
+      "platform_core.identity",
+      "platform_core.privacy"
     ],
     "platform_core.access": [
       "platform_core.identity"
@@ -39,10 +41,14 @@
     "platform_core.idempotency": [],
     "platform_core.conversation": [],
     "tr_localization": [],
-    "press_tr.localization": []
+    "press_tr.localization": [],
+    "platform_core.observability": [],
+    "platform_core.privacy": []
   },
   "public_paths": {
-    "press_tr.support": ["press_tr.support.service"],
+    "press_tr.support": [
+      "press_tr.support.service"
+    ],
     "platform_core.identity": [
       "platform_core.identity.api",
       "platform_core.identity.service_client",
@@ -60,6 +66,7 @@
       "platform_core.api.help",
       "platform_core.api.help.get_component_help",
       "platform_core.api.tour",
+      "platform_core.api.list_view",
       "platform_core.shell.http"
     ],
     "platform_core.model_gateway": [
@@ -93,6 +100,9 @@
     ],
     "platform_core.conversation": [
       "platform_core.conversation"
+    ],
+    "platform_core.privacy": [
+      "platform_core.privacy.masking"
     ]
   },
   "path_owners": {
@@ -104,13 +114,15 @@
     "platform_core.api.collection": "platform_core.shell",
     "platform_core.api.help": "platform_core.shell",
     "platform_core.api.tour": "platform_core.shell",
+    "platform_core.api.list_view": "platform_core.shell",
     "platform_core.api.model": "platform_core.model_gateway",
     "platform_core.api.access": "platform_core.access",
     "platform_core.api.mobile": "platform_core.mobile",
     "platform_core.api.ai": "platform_core.ai",
     "platform_core.api.mcp": "platform_core.ai",
     "platform_core.api.atonota_login": "platform_core.identity",
-    "platform_core.api.reseller": "platform_core.reseller"
+    "platform_core.api.reseller": "platform_core.reseller",
+    "platform_core.api.observability": "platform_core.observability"
   },
   "forbidden_imports": [
     "openai",
@@ -120,5 +132,12 @@
     "mistralai",
     "cohere",
     "ollama"
-  ]
+  ],
+  "scoped_imports": {
+    "platform_core.api.app_modules": [
+      "platform_core.ai.registry.app_tool_references",
+      "platform_core.shell.app_modules.read_manifest",
+      "platform_core.shell.http.require_session"
+    ]
+  }
 }

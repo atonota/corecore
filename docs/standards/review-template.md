@@ -2,7 +2,7 @@
 
 QA, işi deneyen kişidir. Committer, dalı inceleyen ve birleştirme kararını yazan kişidir. QA ve Committer kendi inceleme yorumlarında kural uyum listesini doldurur. Yalnız Committer birleştirir.
 
-PR, bir dalı başka bir dala katma isteğidir. CI, GitHub'ın her PR için koştuğu otomatik denetimdir. ProPR, PR'ları inceleyen uygulamadır. Bu depo ProPR'a bağlı değildir. PR'ı karar betiğinin yazdığı komutla Committer birleştirir.
+PR, bir dalı başka bir dala katma isteğidir. CI, GitHub'ın her PR için koştuğu otomatik denetimdir. ProPR, PR'ları inceleyen uygulamadır. Bu depo ProPR incelemesini kullanır. PR'ı karar betiğinin yazdığı komutla Committer birleştirir.
 
 ## İnceleme adımları
 
@@ -29,15 +29,55 @@ Commit, Git içindeki değişiklik kaydıdır. QA ve Committer aynı son commit'
 
 ## Standart akış
 
-Bu akış AJA-1548 kararından gelir. Her iş şu 7 adımla ilerler:
+Bu akış AJA-1548 kararından gelir. Her iş aşağıdaki sırayla ilerler.
 
 1. Geliştirici işi yerel dalda yapar. Dal güncel `origin/main` ucundan açılır.
 2. Geliştirici önce düşen testi yazar. Sonra kodu yazar.
 3. Geliştirici dalı GitHub'a gönderir. Sonra `main` dalına PR açar.
 4. GitHub CI koşar.
-5. QA ve Committer PR'ı kural uyum listesiyle inceler.
-6. Committer karar betiğini çalıştırır. Betik tek bir karar ve rol yazar.
-7. Hiçbir ajan `main` dalına doğrudan push etmez. Yalnız Committer birleştirir.
+5. PR açılınca Committer ya da geliştirici PR'a `propr` etiketini ekler.
+6. Aynı kişi PR'a `/review` yorumu yazar.
+7. ProPR incelemesi biter. İnceleme sonucu PR'da görünür.
+8. Geliştirici bulguları düzeltir. Düzeltmeyi aynı dala gönderir.
+9. QA bundan sonra başlar. QA ve Committer kural uyum listesini doldurur.
+10. Committer karar betiğini çalıştırır. Betik tek bir karar ve rol yazar.
+11. Hiçbir ajan `main` dalına doğrudan push etmez. Yalnız Committer birleştirir.
+
+### QA öncesi kontrol
+
+- [ ] PR'a `/review` yorumu yazıldı ve ProPR incelemesi bitti.
+
+QA, yorumu ve inceleme sonucunu PR'da arar. Biri eksikse QA işi geliştiriciye geri verir. Geliştirici bir bulguyu düzeltmezse nedenini PR'a yazar.
+
+## İnceleme turu kuralları
+
+Bu bölüm `kurallar.md` 1.2.9 sürümünden gelir. Kuralların sahibi "Team SAFe RTE" ajanıdır. Business Owner kuralları 4 Aralık 2026 Cuma günü onayladı.
+
+Tur, ProPR'ın bir PR'da yaptığı tek incelemedir. Bulgu, incelemenin yazdığı sorundur. P0 en ağır bulgudur. P3 en hafif bulgudur.
+
+### R-2. Düzeltmeler toplanır
+
+1. Geliştirici bir turun bulgularını birlikte düzeltir.
+2. Aynı commit için yeniden inceleme başlatılmaz.
+3. Aynı engel sürüyorsa ekip mevcut kaydı kullanır.
+
+Geliştirici her gönderimden sonra yeni inceleme istemez. Örneğin bir tur 4 bulgu yazdı. Geliştirici dört bulguyu da düzeltir. Sonra dalı bir kez gönderir.
+
+### R-1. İnceleme turu sınırı
+
+1. Karar betiği geçmiş turları sayar.
+2. Üçüncü turda yalnız P3 bulgusu kalırsa yeni tur açılmaz. Geliştirici bu bulguları ayrı işe yazar.
+3. Dördüncü turda ciddi bulgu sürerse "Team SAFe RTE" engeli inceler.
+
+### Geçmiş turları denetleme
+
+Geliştirici düzeltmeye başlamadan önce geçmiş turları şu komutla görür:
+
+```bash
+python3 -I <metaops>/birlestirme/pr_karar.py review <sahip/depo> --pr <numara>
+```
+
+Komut inceleme başlatmaz. Komut yalnız geçmiş turları gösterir.
 
 ## Birleştirme kuralı
 

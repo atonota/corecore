@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-fgq2-hxm5-8xg2",
+  "component": "keycloak",
+  "severity": "high",
+  "known_exploited": false,
+  "deployed_version": "26.8.2",
+  "affected_range": "< 26.4.14 | < 26.6.5 | < 26.7.1",
+  "feature_enabled": "yes",
+  "attack_precondition": "GitHub danışmanlık özeti: Keycloak-services: keycloak-services: saml idp-initiated broker login bypasses link-only restriction. Ayrıntılı koşul: https://github.com/keycloak/keycloak/security/advisories/GHSA-fgq2-hxm5-8xg2",
+  "fixed_version": "26.4.14, 26.6.5, 26.7.1",
+  "decision": "not_applicable",
+  "rationale": "Sabit sürüm 26.8.2 etkilenen aralıkların hiçbirinde değildir. Aralıklar: < 26.4.14 | < 26.6.5 | < 26.7.1. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "identity/keycloak/Dockerfile satır 7: ARG KEYCLOAK_VERSION=26.8.2. Satır 37: FROM quay.io/keycloak/keycloak:${KEYCLOAK_VERSION}.",
+    "configuration": "Keycloak, kimlik ürününün sunucusudur. İmaj identity/keycloak/Dockerfile ile kurulur."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}

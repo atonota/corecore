@@ -3,6 +3,8 @@
 // Two Jenkins jobs run this file, each in its own folder with its own keys:
 //   atonota-delivery/atonota-promote  keys alpha and beta: promote to beta, roll back or resume alpha or beta
 //   atonota-release/atonota-promote   keys beta, rc and prod: promote to rc or prod, roll back or resume rc or prod
+// rc and prod run on the same Press server and differ only by subdomain (HZ-42). They keep their
+// own server users and their own keys; an rc change needs the prod approvers (release.py approvers).
 // A request for an environment whose key the folder does not hold fails at its first ssh step.
 // Jenkins setup (DevOps owner): Pipeline job, SCM atonota/corecore branch */main,
 // script path deploy/jenkins/promote.Jenkinsfile, no trigger.
@@ -69,10 +71,13 @@ pipeline {
                     if (['rollback-restore', 'resume'].contains(params.ACTION) && params.KIND != 'backend') {
                         error("${params.ACTION} applies to backend releases only.")
                     }
-                    env.APPROVERS = params.ENVIRONMENT == 'prod' ? 'atonota-release-managers' : 'atonota-deployers'
                     checkout scm
+                    // rc and prod share one server (HZ-42). A deploy user reaches every environment
+                    // on its server, so release.py gives rc the prod approvers too.
+                    env.APPROVERS = sh(returnStdout: true,
+                        script: "python3 -I deploy/release.py approvers ${params.ENVIRONMENT}").trim()
                 }
-                stash name: 'deploy', includes: 'deploy/**'
+                stash name: 'deploy', includes: 'deploy/**,brand.env'
             }
         }
         stage('Prepare promotion') {

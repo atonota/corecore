@@ -16,6 +16,8 @@ async function tabTo(page: Page, target: Locator, browserName: string): Promise<
 }
 
 async function expectReadablePage(page: Page): Promise<void> {
+  // An empty brand would make the next check pass on any page.
+  expect(BRAND, 'IDENTITY_BRAND_NAME is set in test/.env').not.toBe('');
   await expect(page.locator('.at-brand')).toContainText(BRAND);
   const metrics = await page.evaluate(() => {
     const smallText: string[] = [];
@@ -49,7 +51,7 @@ async function expectPrivateAddresses(page: Page, navigations: string[], values:
   const addresses = await page.locator('a[href], form[action]').evaluateAll((elements) =>
     elements.map((element) => element.getAttribute('href') ?? element.getAttribute('action') ?? ''),
   );
-  expect(navigations.length, 'the test must observe a real navigation').toBeGreaterThan(0);
+  expect(navigations.length, 'submitting the form must navigate').toBeGreaterThan(0);
   for (const address of [...navigations, page.url(), ...addresses]) {
     // Decode twice to catch both ordinary query encoding and an encoded nested redirect.
     // A bare "%" makes decodeURIComponent throw. Keep the last text that decoded cleanly.
@@ -142,9 +144,8 @@ for (const input of personalInputs) {
         await expect(page.locator('.at-c-alert')).toContainText('Bu adres kayıtlıysa size bir e-posta gönderdik.');
       }
       // Opening the screen already navigates, so only requests after the submit prove the form was sent.
-      const submitted = navigations.slice(beforeSubmit);
-      expect(submitted.length, 'submitting the form must navigate').toBeGreaterThan(0);
-      await expectPrivateAddresses(page, navigations, [input.value]);
+      // The input is typed after the screen opens, so earlier navigations cannot carry it.
+      await expectPrivateAddresses(page, navigations.slice(beforeSubmit), [input.value]);
     });
   }
 }
@@ -167,8 +168,13 @@ for (const input of maliciousInputs) {
     await expect(page.locator('#username')).toHaveValue(input.value);
     const html = await response.text();
     expect(html).not.toContain(input.value);
-    expect(html).toContain('&lt;');
-    expect(html).toContain('window.__identityXss');
+    // The response echoes the input only in the username field. The escaped text must be there.
+    const usernameFields = html.match(/<input\b[^>]*\bid="username"[^>]*>/g) ?? [];
+    expect(usernameFields, 'one username field in the response').toHaveLength(1);
+    const field = usernameFields[0];
+    expect(field).toContain('window.__identityXss');
+    expect(field).toContain('&lt;');
+    expect(field).not.toMatch(/<(script|svg|img)\b/i);
     expect(await page.locator('script, svg[onload], img[onerror]').evaluateAll((elements) =>
       elements.some((element) => element.outerHTML.includes('__identityXss')),
     ), 'the payload must not become an executable DOM node').toBe(false);
