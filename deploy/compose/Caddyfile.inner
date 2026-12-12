@@ -31,6 +31,13 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
+		# White label (AJA-5429, AJA-6985): no response header may name the application framework.
+		# The wildcard removes every header with the name in it, such as the request id header that
+		# monitoring adds. The service still writes the id to its own log. "Link" goes too: its
+		# preload paths carry the name, and the page loads the same files without it. Request
+		# headers, such as the CSRF token, still reach the service.
+		-*frappe*
+		-Link
 	}
 	header ?X-Frame-Options SAMEORIGIN
 	header ?Content-Security-Policy "frame-ancestors 'self'"

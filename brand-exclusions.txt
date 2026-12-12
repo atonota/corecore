@@ -1,6 +1,7 @@
 # Marka taramasının dışında kalan yollar.
 # Her satırda bir yol ve bir neden bulunur. Biçim: yol  # neden
 # "/" ile biten yol bir klasördür. Klasörün altındaki bütün dosyalar dışarıda kalır.
+# In a JSON file, "::/field/subfield" excludes only the named text field.
 # Listedeki bir yol artık yoksa test düşer.
 # Test: deploy/tests/test_brand_hardcode.py
 brand.env  # Tek kaynak. Değerler burada yazılıdır.
