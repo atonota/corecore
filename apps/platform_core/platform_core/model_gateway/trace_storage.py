@@ -1,8 +1,12 @@
 """Index committed audit references in the site's configured agent database."""
 
 import json
+import logging
 from time import time as _now
 from uuid import uuid4
+
+from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 TTL = 90 * 86400
 
@@ -45,18 +49,29 @@ def register_event(digest, reference, doctype, record_name):
 
 	deadline = int(_now()) + TTL
 	pending = key + ":pending"
+
+	def after_rollback():
+		with connect_agent_database(url) as database:
+			database.hdel(pending, reference)
+
+	_site().db.after_rollback.add(after_rollback)
 	with connect_agent_database(url) as database, database.pipeline() as batch:
 		batch.hset(pending, reference, json.dumps([record_name, deadline]))
 		batch.hexpireat(pending, deadline, reference)
 		batch.execute()
 
 	def after_commit():
-		with connect_agent_database(url) as database, database.pipeline() as batch:
-			if _site().db.exists(doctype, {"name": record_name, "session_id": reference}, cache=False):
-				batch.hset(key, reference, "1")
-				batch.hexpireat(key, deadline, reference)
-			batch.hdel(pending, reference)
-			batch.execute()
+		try:
+			with connect_agent_database(url) as database, database.pipeline() as batch:
+				if _site().db.exists(doctype, {"name": record_name, "session_id": reference}, cache=False):
+					batch.hset(key, reference, "1")
+					batch.hexpireat(key, deadline, reference)
+				batch.hdel(pending, reference)
+				batch.execute()
+		except (RedisConnectionError, RedisTimeoutError) as error:
+			logging.getLogger(__name__).warning(
+				"Conversation trace publication deferred (%s)", type(error).__name__
+			)
 
 	_site().db.after_commit.add(after_commit)
 

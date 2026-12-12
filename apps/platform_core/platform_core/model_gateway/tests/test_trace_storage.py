@@ -5,6 +5,8 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from redis.exceptions import ConnectionError as RedisConnectionError
+
 from platform_core.model_gateway import trace_storage as storage
 
 
@@ -48,7 +50,7 @@ class FakeAgentDatabase:
 	@contextmanager
 	def pipeline(self):
 		if self.down:
-			raise ConnectionError("agent database unavailable")
+			raise RedisConnectionError("agent database unavailable")
 		yield self
 
 	def execute(self):
@@ -109,20 +111,34 @@ class TraceStorageTests(unittest.TestCase):
 		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
 
 	def test_rollback_leaves_nothing_readable(self):
-		self.stage()
+		key = f"ai-trace:fixture:{self.digest}:{self.kind}"
+		# Another transaction has already staged its own field in this hash.
+		other = "ref-other"
+		self.database.hset(key + ":pending", other, '["other-record", 9000000]')
+		ref = self.stage()
+		self.assertIn(ref, self.database.hkeys(key + ":pending"))
+		self.site.db.after_rollback.add.call_args.args[0]()
 		self.callbacks.clear()
 		self.site.db.exists.return_value = False
 		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
-		self.assertEqual(self.index_fields(), set())
+		self.assertEqual(self.database.hkeys(key), [])
+		self.assertEqual(self.database.hkeys(key + ":pending"), [other])
+
+	def test_rollback_after_lost_staging_reply_removes_pending_field(self):
+		with patch.object(self.database, "execute", side_effect=RedisConnectionError):
+			with self.assertRaises(RedisConnectionError):
+				self.stage()
+		self.site.db.after_rollback.add.call_args.args[0]()
+		self.assertEqual(self.database.fields, {})
 
 	def test_savepoint_rollback_skips_missing_record(self):
 		self.site.db.exists.return_value = False
 		self.publish()
-		self.assertEqual(self.index_fields(), set())
+		self.assertEqual(self.database.fields, {})
 
 	def test_unavailable_agent_database_fails_before_tenant_commit(self):
 		self.database.down = True
-		with self.assertRaises(ConnectionError):
+		with self.assertRaises(RedisConnectionError):
 			self.stage()
 		self.assertEqual(self.callbacks, [])
 
@@ -130,8 +146,9 @@ class TraceStorageTests(unittest.TestCase):
 		start = self.clock
 		ref = self.stage()
 		self.database.down = True
-		with self.assertRaises(ConnectionError):
-			self.callbacks.pop()()
+		self.site.db.commit.side_effect = self.callbacks.pop()
+		with self.assertLogs(storage.__name__, level="WARNING"):
+			self.site.db.commit()
 		self.database.down = False
 		self.clock = start + 10
 		self.site.db.exists.reset_mock()

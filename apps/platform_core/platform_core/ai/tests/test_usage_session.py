@@ -1,4 +1,4 @@
-"""A tool call and a model call of one conversation carry the same `session_id` (G-64).
+"""A tool call and a model call of one conversation are indexed under the same digest (G-64).
 
 The two calls are separate HTTP requests. They share only the `Mcp-Conversation-Id` header.
 Both writers receive the digest from the shared header helper.
@@ -6,10 +6,13 @@ Both writers receive the digest from the shared header helper.
 
 import hashlib
 import unittest
+from collections import defaultdict
+from contextlib import nullcontext
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, patch
 
 import frappe
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from platform_core import conversation
 from platform_core.ai import access
@@ -29,15 +32,47 @@ def request_with(header):
 
 
 class SharedConversationTests(unittest.TestCase):
+	def setUp(self):
+		callbacks = []
+		db = MagicMock()
+		db.after_commit.add.side_effect = callbacks.append
+
+		def commit():
+			for callback in callbacks:
+				callback()
+			callbacks.clear()
+
+		db.commit.side_effect = commit
+		site = SimpleNamespace(site="fixture", conf={"ai_trace_redis_url": "redis://fixture"}, db=db)
+		self.enterContext(patch.object(frappe, "local", site))
+		self.enterContext(patch.object(frappe, "db", db))
+		fields = defaultdict(dict)
+		self.database = MagicMock()
+		self.database.pipeline.return_value = nullcontext(self.database)
+		self.database.hset.side_effect = lambda key, ref, value: fields[key].update({ref: value})
+		self.database.hdel.side_effect = lambda key, ref: fields[key].pop(ref, None)
+		self.database.hkeys.side_effect = lambda key: list(fields[key])
+		self.database.hgetall.side_effect = lambda key: fields[key].copy()
+		self.enterContext(
+			patch(
+				"platform_core.model_gateway.trace_storage.connect_agent_database",
+				return_value=nullcontext(self.database),
+			)
+		)
+
+	def references(self, header, doctype):
+		return gateway_api.audit_references(hashlib.sha256(header.encode()).hexdigest(), doctype)
+
 	def tool_row(self, header):
 		with (
 			request_with(header),
-			patch.object(access.store, "insert_log", return_value="log") as insert,
+			patch.object(frappe, "get_doc") as get_doc,
 			patch.object(access, "principal", return_value=access.HUMAN),
-			patch.object(frappe, "local", SimpleNamespace()),
 		):
+			get_doc.return_value.name = "fixture-action"
 			access.record("call", decision="allowed", tool="plt_search_doctypes", user="user@example.test")
-		return insert.call_args.args[0]
+			frappe.db.commit()
+		return get_doc.call_args.args[0]
 
 	def model_row(self, header):
 		gateway, ledger = gateway_api.gateway, gateway_api.gateway.ledger
@@ -62,43 +97,55 @@ class SharedConversationTests(unittest.TestCase):
 			patch.object(gateway, "_dispatch", side_effect=dispatch),
 			patch.object(gateway, "scoped_lock"),
 			patch.object(gateway, "lock_row", side_effect=[account, api, SimpleNamespace(enabled=1)]),
-			patch.object(gateway.frappe, "db", Mock()),
 			patch.object(gateway.frappe, "session", SimpleNamespace(user="user@example.test")),
 			patch.object(ledger, "price", return_value=None),
 			patch.object(ledger, "remaining", return_value=None),
 			patch.object(ledger, "api_quota", return_value=True),
 			patch.object(ledger, "site_quota", return_value=True),
-			patch("platform_core.model_gateway.trace_storage.trace_url", return_value="redis://fixture"),
-			patch.object(ledger, "register_event") as register,
 			patch.object(ledger, "now_datetime", return_value="2026-01-01 00:00:00"),
 			patch.object(ledger.frappe, "get_doc") as get_doc,
 		):
-			gateway_api.complete("route", [])
-		row = get_doc.call_args.args[0]
-		digest = hashlib.sha256(header.encode()).hexdigest() if header else None
-		register.assert_called_once_with(digest, row["session_id"], "PLT AI Usage Log", get_doc.return_value.name)
-		return row
+			get_doc.return_value.name = "fixture-usage"
+			name = gateway_api.complete("route", [])
+			self.assertEqual(name, "fixture-usage")
+		return get_doc.call_args.args[0]
 
 	def test_one_helper_serves_both_modules(self):
 		self.assertIs(access.session_id, conversation.session_id)
 		self.assertIs(gateway_api.session_id, conversation.session_id)
 		self.assertEqual(access.CONVERSATION_HEADER, gateway_api.CONVERSATION_HEADER)
 
-	def test_tool_call_and_model_call_share_the_session_id(self):
-		digest = hashlib.sha256(RAW.encode()).hexdigest()
+	def test_tool_and_model_references_share_the_conversation_index(self):
 		tool, model = self.tool_row(RAW), self.model_row(RAW)
-		self.assertEqual(tool["session_id"], digest)
-		self.assertRegex(model["session_id"], r"^ref-[0-9a-f]{32}$")
-		self.assertEqual(model["doctype"], "PLT AI Usage Log")
+		for row, kind in ((tool, "PLT AI Action Log"), (model, "PLT AI Usage Log")):
+			self.assertEqual(row["doctype"], kind)
+			self.assertRegex(row["session_id"], r"^ref-[0-9a-f]{32}$")
+			self.assertEqual(self.references(RAW, kind), [row["session_id"]])
 
 	def test_raw_conversation_id_reaches_neither_record(self):
 		for row in (self.tool_row(RAW), self.model_row(RAW)):
 			self.assertNotIn(RAW, repr(row))
 
 	def test_different_conversations_do_not_match(self):
-		self.assertNotEqual(
-			self.tool_row("conversation-1")["session_id"], self.model_row("conversation-2")["session_id"]
-		)
+		tool = self.tool_row("conversation-1")["session_id"]
+		model = self.model_row("conversation-2")["session_id"]
+		self.assertEqual(self.references("conversation-1", "PLT AI Action Log"), [tool])
+		self.assertEqual(self.references("conversation-2", "PLT AI Usage Log"), [model])
+		self.assertEqual(self.references("conversation-1", "PLT AI Usage Log"), [])
+		self.assertEqual(self.references("conversation-2", "PLT AI Action Log"), [])
+
+	def test_model_reservation_returns_during_publication_outage(self):
+		commit = frappe.db.commit.side_effect
+
+		def commit_with_outage():
+			if frappe.db.after_commit.add.called:
+				self.database.pipeline.side_effect = RedisConnectionError
+			commit()
+
+		frappe.db.commit.side_effect = commit_with_outage
+		with self.assertLogs("platform_core.model_gateway.trace_storage", level="WARNING"):
+			row = self.model_row(RAW)
+		self.assertEqual(self.references(RAW, "PLT AI Usage Log"), [row["session_id"]])
 
 	def test_model_call_without_the_header_leaves_the_field_empty(self):
 		self.assertIsNone(self.model_row(None)["session_id"])
