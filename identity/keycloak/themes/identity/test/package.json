@@ -1,7 +1,6 @@
 {
   "name": "atonota-theme-tests",
   "private": true,
-  "type": "module",
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@playwright/test": "1.64.0"

@@ -33,7 +33,7 @@ Kayıtlar şu sırayla açılır:
 
 | Tür | Ad | Değer | Ortam | Not |
 | --- | --- | --- | --- | --- |
-| A | `corecore.dev` | DevOps sorumlusu belirler | prod | Tanıtım sayfasının adresidir. Prod sunucusuna gider. |
+| A | `corecore.dev` | DevOps sorumlusu belirler | prod | Ürünün ve teknik web sitesinin adresidir. Prod sunucusuna gider. |
 | A | `press.corecore.dev` | DevOps sorumlusu belirler | prod | Press adresidir. Prod sunucusuna gider. |
 | A | `*.app.corecore.dev` | DevOps sorumlusu belirler | prod | Kiracı bölgesidir. Bu kayıt joker kayıttır. |
 | A | `demo.app.corecore.dev` | DevOps sorumlusu belirler | prod | İlk kiracıdır. Joker kayıt bu adı da kapsar. |

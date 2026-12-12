@@ -113,6 +113,15 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
     },
     {
+      "route": "/api/method/platform_core.access.realtime.has_permission",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "override",
+      "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
+    },
+    {
       "route": "/api/method/platform_core.api.access.explain_permission",
       "methods": [
         "GET"
@@ -417,6 +426,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main 6ba86ec: src/api/login-client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.collection.export_list",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-70 list export (contracts/platform_core-collection.openapi.yaml). No call found in atonota/corecore-web main 58e85fc on 6 December 2026."
     },
     {
       "route": "/api/method/platform_core.api.collection.group_summary",
@@ -1138,6 +1156,15 @@
       "access": "guest",
       "source": "override",
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
+    },
+    {
+      "route": "/api/method/platform_core.subscription.feature_decision",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (docs/handoff/feature-gates.md). No call found in atonota/corecore-web main 58e85fc on 6 December 2026."
     },
     {
       "route": "/api/method/tr_localization.api.exchange.import_rates",

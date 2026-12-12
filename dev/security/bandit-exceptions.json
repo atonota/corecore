@@ -4696,6 +4696,24 @@
   },
   {
     "rule": "B404",
+    "file": "identity/keycloak/tests/test_theme_image.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no subprocess; call sites are reviewed separately.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B603",
+    "file": "identity/keycloak/tests/test_theme_image.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "4d4bebebf31dda6fdc132e06eb0fe91b0b128dbc65fdc46061ef4c4c17c135e5",
+    "reason": "The test runs the repository check script with no shell, against fake docker and unzip commands. The only argument is an image tag that a test writes as a constant.",
+    "owner": "kimlik-realm",
+    "ignoreUntil": "2027-02-24"
+  },
+  {
+    "rule": "B404",
     "file": "dev/tests/test_shared_design_tokens.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
@@ -4956,6 +4974,88 @@
     "ignoreUntil": "2027-02-27"
   },
   {
+    "rule": "B108",
+    "file": "deploy/live/secret_files.py",
+    "code": "SEARCHED_FOLDERS = [\"/home/frappe\", \"/tmp\", \"/var/tmp\", \"/var/log\", \"/run\"]",
+    "statementSha256": "f2d84aa0d15748b8f9622afedec85346edca5b537d81b2ee1b942219de33047f",
+    "reason": "The trial only reads the temporary folders of a tenant container to search them for secrets; it creates no file there.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27",
+    "occurrences": 2
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/live/secret_files.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The live trial runs docker with argument lists and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The test starts this repository's own scripts with argument lists and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/live/secret_files.py",
+    "code": "finished = subprocess.run([*self.command, *arguments], capture_output=True, text=True,",
+    "statementSha256": "9721c5a6fcf30a7527fa97bf7564811ca68caa3307ebd943a5c9f51165d46ab3",
+    "reason": "Runs docker with an argument list and no shell; the arguments come from the operator's command line and from docker itself, never from a request.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/parity/parity.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "a2a2125ff152df1bcf62c274f1c3a83cf72143ae14faf625ab8d7670ee66d1b9",
+    "reason": "Runs this repository's live trial scripts with an argument list and no shell; the trial name comes from a fixed list.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "2abd90a8f3ab1e213eb02175fc8cde9e6347521c9ec6843f6d695d76a6273c89",
+    "reason": "Runs this repository's live trial script with fixed arguments and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "return subprocess.run([sys.executable, \"-I\", \"-B\", \"-c\", code, str(DEPLOY / \"parity\")],",
+    "statementSha256": "8d69ebf48a9538ea86f4d80786e8538587d9dcea13e37f0d736f49dc3ad8f322",
+    "reason": "Runs the test interpreter with fixed code and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "be3aeaa1d91ea55b4f9d44578dace55c66f3a30139ab89450716a71cce5f197f",
+    "reason": "Runs the file search of the live trial with the test interpreter, fixed arguments and no shell, on a made-up bench in a temporary folder.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B108",
+    "file": "deploy/parity/tests/test_secret_files.py",
+    "code": "f\"/tmp/env/planted-{mark}.log\",",
+    "statementSha256": "37b83424a7c52def86af74f5863f23bcbdb8b35a8083c34f5bf9f11f85f7323c",
+    "reason": "The test plants a made-up file in the temporary folder of the disposable tenant container to prove that the trial reads it; the host never opens this path.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
     "rule": "B404",
     "file": "deploy/tests/test_edge_headers.py",
     "code": "import subprocess",
@@ -5044,5 +5144,59 @@
     "reason": "Runs the policy script by an absolute path with a synthetic address and the test listener port.",
     "owner": "Team B DevOps",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The test starts gpg and this repository's own scripts with argument lists and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "ab5d9ebb30082480b3e1f10ff0adf084edebfa57426bce2ac3773e1966c63d4c",
+    "reason": "Runs the reading step of the live trial with the test interpreter, fixed arguments and no shell, on a made-up bench in a temporary folder.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "ded5b293274c8ca890a58a64cf3a463351d45c5489d02eeb7a101df828f56b67",
+    "reason": "Synthetic local GnuPG test invokes the installed executable with fixed options and passes the test-only key on stdin.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "finished = subprocess.run([sys.executable, \"-I\", \"-B\", str(DEPLOY / \"live\" / script), \"--help\"],",
+    "statementSha256": "c3777f92ab1b70229f526567ac5b26847f0714a67c67b698181ffcb96c43ab94",
+    "reason": "Runs this repository's live trial script with a fixed argument and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "script = subprocess.run([sys.executable, \"-I\", \"-B\", \"-c\", code, str(DEPLOY / \"parity\")],",
+    "statementSha256": "44691295bcdd617067c7a25976a405a4daa7a28ee8737a75913a151515597c0f",
+    "reason": "Runs the test interpreter with fixed code and no shell.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/tests/test_live_backup_encryption.py",
+    "code": "finished = subprocess.run(",
+    "statementSha256": "ded5b293274c8ca890a58a64cf3a463351d45c5489d02eeb7a101df828f56b67",
+    "reason": "The test finds gpg by name, as deploy/tests/test_backup_export_gpg.py does; the test is skipped when gpg is missing.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
   }
 ]
