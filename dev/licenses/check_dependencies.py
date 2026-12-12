@@ -111,7 +111,8 @@ def maven_names(path):
         raise ValueError("doctype")
 
     def start(tag, attributes):
-        if (":" in tag or (not elements and tag != "project")
+        if ((":" in tag and elements[:2] != ["project", "build"])
+                or (not elements and tag != "project")
                 or (elements == ["project"] and tag in ("parent", "dependencyManagement", "profiles"))):
             raise ValueError(tag)
         elements.append(tag)

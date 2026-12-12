@@ -308,22 +308,27 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         self.assertEqual(self.check(), (["maven:org.example:unused: unused registry entry"], 0))
 
     def test_build_plugin_dependencies_are_ignored(self):
-        self.manifest("pom.xml", """<project>
-  <dependencies>
-    <dependency><groupId>org.example</groupId><artifactId>direct</artifactId></dependency>
-  </dependencies>
+        self.manifest("pom.xml", """<project xmlns:ns="urn:example">
   <build>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <ns:option>true</ns:option>
+        </configuration>
         <dependencies>
           <dependency><groupId>org.example</groupId><artifactId>plugin-only</artifactId></dependency>
         </dependencies>
       </plugin>
     </plugins>
   </build>
+  <dependencies>
+    <dependency><groupId>org.example</groupId><artifactId>direct</artifactId></dependency>
+  </dependencies>
 </project>""")
+        self.assertEqual(self.check(),
+                         ([f"{self.part}: maven:org.example:direct: missing registry entry"], 0))
         self.registry(**{"maven:org.example:direct": "Apache-2.0"})
         self.assertEqual(self.check(), ([], 0))
 
