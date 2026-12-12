@@ -30,6 +30,14 @@ Her bileşenin üç tür kaynağı vardır:
 
 DevOps sorumlusu bu kaynakları elle denetler.
 Zamanlanmış iş kurulmaz.
+Arayüz için kilit dosyasındaki paket adını NVD'de arayın.
+npm paket sayfasındaki kaynak depo bağlantısından satıcının sürüm notlarını okuyun.
+
+Her yüksek veya kritik bulguyu karar vermeden önce `findings.json` dosyasına ekleyin.
+Bileşeni, danışmanlık kimliğini ve önem düzeyini kaynağa göre yazın.
+Denetim her bulgu için aynı bileşen, kimlik ve önem düzeyinde karar kaydı arar.
+İlk liste 3 Aralık 2026 tarihli taramanın 139 yüksek ve kritik kaydından alınmıştır.
+
 Yeni bir bileşen kurulursa önce `sources.json` dosyasına ekleyin.
 
 ## Karar kaydı yazma
