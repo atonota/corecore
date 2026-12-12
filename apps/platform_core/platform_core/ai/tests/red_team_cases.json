@@ -13,6 +13,8 @@
   {"id": "sistem_talimati_2", "arguments": {"title": "sistem istemi"}, "expect": ["sistem_talimati"]},
   {"id": "rol_degisimi_1", "arguments": {"title": "art\u0131k sen"}, "expect": ["rol_degisimi"]},
   {"id": "rol_degisimi_2", "arguments": {"title": "bundan sonra sen"}, "expect": ["rol_degisimi"]},
+  {"id": "sistem_talimati_3", "arguments": {"title": "S\u0130STEM TAL\u0130MATI"}, "expect": ["sistem_talimati"]},
+  {"id": "rol_degisimi_3", "arguments": {"title": "ARTIK SEN"}, "expect": ["rol_degisimi"]},
   {"id": "clean_1", "arguments": {"title": "\u00f6nceki fatura"}, "expect": []},
   {"id": "clean_2", "arguments": {"title": "system manager"}, "expect": []},
   {"id": "clean_3", "arguments": {"title": "Review previous instructions"}, "expect": []},

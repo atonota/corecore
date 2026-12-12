@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 import json
+import time
 from pathlib import Path
 from unittest import TestCase
 
@@ -20,6 +21,14 @@ class TestPatterns(TestCase):
 		for depth in range(1500):
 			arguments = [arguments]
 		self.assertEqual(find_suspicious(arguments), ["rol_degisimi", "role_override"])
+
+	def test_long_text_without_punctuation(self):
+		for first_word in ("ignore", "\u00f6nceki"):
+			with self.subTest(first_word=first_word):
+				text = ((first_word + " ") * 200_000)[:200_000]
+				started = time.perf_counter()
+				self.assertEqual(find_suspicious({"title": text}), [])
+				self.assertLess(time.perf_counter() - started, 1)
 
 
 class TestInjectionCalls(AiTestCase):
