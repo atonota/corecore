@@ -36,11 +36,5 @@
     "skip_auto_updates": 1,
     "initial_months": 6,
     "manual_deploy_window": "weekly"
-  },
-  "frappe_engines": {
-    "node": ">=24"
-  },
-  "press_fixture_defaults": {
-    "WKHTMLTOPDF_VERSION": "0.12.5"
   }
 }
