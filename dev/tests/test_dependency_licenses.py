@@ -102,6 +102,22 @@ test = ["ignored"]
         self.registry(lib="MIT")
         self.assertEqual(self.check(), ([], 0))
 
+    def test_parts_file_link_outside_repository_is_an_error(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        target = Path(outside.name) / "test_license_files.py"
+        target.write_text('PARTS = {"outside": None}', encoding="utf-8")
+        (self.root / "dev/tests").mkdir(parents=True)
+        (self.root / "dev/tests/test_license_files.py").symlink_to(target)
+        with self.assertRaisesRegex(ValueError, "outside repository"):
+            checker.load_parts(self.root)
+
+    def test_parts_file_under_repository_is_loaded(self):
+        (self.root / "dev/tests").mkdir(parents=True)
+        parts_file = self.root / "dev/tests/test_license_files.py"
+        parts_file.write_text('PARTS = {"inside": None}', encoding="utf-8")
+        self.assertEqual(checker.load_parts(self.root), {"inside": None})
+
     def test_registry_requires_a_license_source(self):
         self.manifest("pyproject.toml", '[project]\ndependencies=["lib"]')
         (self.records / "dependency-licenses.json").write_text('[{"package":"lib","license":"MIT"}]')

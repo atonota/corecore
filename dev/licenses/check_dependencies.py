@@ -10,16 +10,26 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("license_files", ROOT / "dev/tests/test_license_files.py")
-license_files = importlib.util.module_from_spec(spec)
-# Loading a test module must not leave a bytecode cache in the repository.
-previous_bytecode_setting = sys.dont_write_bytecode
-sys.dont_write_bytecode = True
-try:
-    spec.loader.exec_module(license_files)
-finally:
-    sys.dont_write_bytecode = previous_bytecode_setting
-PARTS = license_files.PARTS
+
+
+def load_parts(root):
+    """Load PARTS. As in load, only a file under the repository root is read."""
+    path = (root / "dev/tests/test_license_files.py").resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise ValueError(f"{path}: outside repository")
+    spec = importlib.util.spec_from_file_location("license_files", path)
+    license_files = importlib.util.module_from_spec(spec)
+    # Loading a test module must not leave a bytecode cache in the repository.
+    previous_bytecode_setting = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec.loader.exec_module(license_files)
+    finally:
+        sys.dont_write_bytecode = previous_bytecode_setting
+    return license_files.PARTS
+
+
+PARTS = load_parts(ROOT)
 
 PERMISSIVE = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC",
               "Apache-2.0 OR BSD-2-Clause", "Apache-2.0 OR BSD-3-Clause"}
