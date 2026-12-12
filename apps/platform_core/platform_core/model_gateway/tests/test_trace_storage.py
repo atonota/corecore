@@ -113,49 +113,26 @@ class TraceStorageTests(unittest.TestCase):
 		self.clock += 1
 		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
 
-	def test_rollback_leaves_nothing_readable(self):
-		key = f"ai-trace:fixture:{self.digest}:{self.kind}"
-		# Another transaction has already staged its own field in this hash.
-		other = "ref-other"
-		self.database.hset(key + ":pending", other, '["other-record", 9000000]')
+	def test_rollback_keeps_reference_visible_for_existing_row(self):
 		ref = self.stage()
-		self.assertIn(ref, self.database.hkeys(key + ":pending"))
+		self.site.db.exists.return_value = True
+		self.connect.reset_mock()
 		self.site.db.after_rollback.add.call_args.args[0]()
-		self.callbacks.clear()
+		self.connect.assert_not_called()
+		self.assertEqual(storage.audit_references(self.digest, self.kind), [ref])
+
+	def test_rollback_hides_reference_for_missing_row(self):
+		ref = self.stage()
+		self.site.db.after_rollback.add.call_args.args[0]()
 		self.site.db.exists.return_value = False
 		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
-		self.assertEqual(self.database.hkeys(key), [])
-		self.assertEqual(self.database.hkeys(key + ":pending"), [other])
-
-	def test_rollback_after_lost_staging_reply_removes_pending_field(self):
-		with patch.object(self.database, "execute", side_effect=RedisConnectionError):
-			with self.assertRaises(RedisConnectionError):
-				self.stage()
-		self.site.db.after_rollback.add.call_args.args[0]()
-		self.assertEqual(self.database.fields, {})
-
-	def test_outage_through_rollback_lets_rollback_finish(self):
-		self.database.down = True
-		with self.assertRaises(RedisConnectionError):
-			self.stage()
-		with self.assertLogs(storage.__name__, level="WARNING"):
-			self.site.db.after_rollback.add.call_args.args[0]()
-
-	def test_outage_after_lost_staging_reply_leaves_field_unreadable(self):
-		key = f"ai-trace:fixture:{self.digest}:{self.kind}"
-		start = self.clock
-		with patch.object(self.database, "execute", side_effect=RedisConnectionError):
-			with self.assertRaises(RedisConnectionError):
-				self.stage()
-		self.database.down = True
-		with self.assertLogs(storage.__name__, level="WARNING"):
-			self.site.db.after_rollback.add.call_args.args[0]()
-		self.database.down = False
-		self.callbacks.clear()
-		self.site.db.exists.return_value = False
-		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
-		self.clock = start + 90 * 86400
-		self.assertEqual(self.database.hkeys(key + ":pending"), [])
+		self.site.db.exists.assert_called_once_with(
+			self.kind, {"name": "fixture-record", "session_id": ref}, cache=False
+		)
+		pending = f"ai-trace:fixture:{self.digest}:{self.kind}:pending"
+		self.assertEqual(self.database.hkeys(pending), [ref])
+		self.clock += 90 * 86400
+		self.assertEqual(self.database.hkeys(pending), [])
 
 	def test_savepoint_rollback_skips_missing_record(self):
 		self.site.db.exists.return_value = False
@@ -200,17 +177,11 @@ class TraceStorageTests(unittest.TestCase):
 		with patch.object(self.database, "execute", side_effect=ReadOnlyError):
 			with self.assertLogs(storage.__name__, level="WARNING"):
 				self.callbacks.pop()()
-		with patch.object(self.database, "hdel", side_effect=ReadOnlyError):
-			with self.assertLogs(storage.__name__, level="WARNING"):
-				self.site.db.after_rollback.add.call_args.args[0]()
 
 	def test_read_before_rollback_skips_reference_of_this_request(self):
 		self.stage()
 		self.stage()
 		self.site.db.exists.return_value = True
-		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
-		for callback in self.site.db.after_rollback.add.call_args_list:
-			callback.args[0]()
 		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
 
 	def test_read_after_commit_with_deferred_publication_finds_reference(self):

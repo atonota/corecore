@@ -57,14 +57,6 @@ def register_event(digest, reference, doctype, record_name):
 
 	def after_rollback():
 		staged.discard(reference)
-		# A surviving pending field expires at its deadline, and readers check the tenant row.
-		try:
-			with connect_agent_database(url) as database:
-				database.hdel(pending, reference)
-		except RedisError as error:
-			logging.getLogger(__name__).warning(
-				"Conversation trace rollback cleanup deferred (%s)", type(error).__name__
-			)
 
 	_site().db.after_rollback.add(after_rollback)
 	with connect_agent_database(url) as database, database.pipeline() as batch:
