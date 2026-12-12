@@ -7,7 +7,6 @@ import io
 import json
 import runpy
 import shutil
-import sys
 import tempfile
 import unittest
 from importlib.machinery import SourceFileLoader
@@ -232,19 +231,10 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
                          [f"{self.part}: \\xe7i\\u011f: unverified: decision required",
                           "Karar bekleyen: 0"])
 
-    def test_parts_module_loads_without_bytecode(self):
-        flags = []
-        original = SourceFileLoader.get_code
-
-        def record(loader, fullname):
-            if fullname == "license_files":
-                flags.append(sys.dont_write_bytecode)
-            return original(loader, fullname)
-
-        copy_spec = importlib.util.spec_from_file_location("check_dependencies_copy", CHECK)
-        copy = importlib.util.module_from_spec(copy_spec)
-        with patch.object(sys, "dont_write_bytecode", False), \
-                patch.object(SourceFileLoader, "get_code", record):
-            copy_spec.loader.exec_module(copy)
-            self.assertFalse(sys.dont_write_bytecode)
-        self.assertEqual(flags, [True])
+    def test_parts_loader_skips_cached_code(self):
+        (self.root / "dev/tests").mkdir(parents=True)
+        parts_file = self.root / "dev/tests/test_license_files.py"
+        parts_file.write_text('PARTS = {"source": None}', encoding="utf-8")
+        with patch.object(SourceFileLoader, "get_code", side_effect=AssertionError) as cached:
+            self.assertEqual(checker.load_parts(self.root), {"source": None})
+        cached.assert_not_called()

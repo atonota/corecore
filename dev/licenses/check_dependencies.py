@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Audit direct dependency names offline. Run with python3 -I dev/licenses/check_dependencies.py."""
 
+import importlib.machinery
 import importlib.util
 import json
 import re
@@ -12,20 +13,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class SourceOnlyLoader(importlib.machinery.SourceFileLoader):
+    """Compile the source file itself. No bytecode cache is read or written."""
+
+    def get_code(self, fullname):
+        return self.source_to_code(self.get_data(self.path), self.path)
+
+
 def load_parts(root):
     """Load PARTS. As in load, only a file under the repository root is read."""
     path = (root / "dev/tests/test_license_files.py").resolve()
     if not path.is_relative_to(root.resolve()):
         raise ValueError(f"{path}: outside repository")
-    spec = importlib.util.spec_from_file_location("license_files", path)
+    loader = SourceOnlyLoader("license_files", str(path))
+    spec = importlib.util.spec_from_file_location("license_files", path, loader=loader)
     license_files = importlib.util.module_from_spec(spec)
-    # Loading a test module must not leave a bytecode cache in the repository.
-    previous_bytecode_setting = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(license_files)
-    finally:
-        sys.dont_write_bytecode = previous_bytecode_setting
+    loader.exec_module(license_files)
     return license_files.PARTS
 
 
