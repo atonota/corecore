@@ -5,8 +5,7 @@ import logging
 from time import time as _now
 from uuid import uuid4
 
-from redis.exceptions import ConnectionError as RedisConnectionError
-from redis.exceptions import TimeoutError as RedisTimeoutError
+from redis.exceptions import RedisError
 
 TTL = 90 * 86400
 
@@ -50,12 +49,19 @@ def register_event(digest, reference, doctype, record_name):
 	deadline = int(_now()) + TTL
 	pending = key + ":pending"
 
+	site = _site()
+	staged = getattr(site, "ai_trace_staged_references", None)
+	if staged is None:
+		staged = site.ai_trace_staged_references = set()
+	staged.add(reference)
+
 	def after_rollback():
+		staged.discard(reference)
 		# A surviving pending field expires at its deadline, and readers check the tenant row.
 		try:
 			with connect_agent_database(url) as database:
 				database.hdel(pending, reference)
-		except (RedisConnectionError, RedisTimeoutError) as error:
+		except RedisError as error:
 			logging.getLogger(__name__).warning(
 				"Conversation trace rollback cleanup deferred (%s)", type(error).__name__
 			)
@@ -67,6 +73,7 @@ def register_event(digest, reference, doctype, record_name):
 		batch.execute()
 
 	def after_commit():
+		staged.discard(reference)
 		try:
 			committed = _site().db.exists(doctype, {"name": record_name, "session_id": reference}, cache=False)
 		except Exception as error:
@@ -82,7 +89,7 @@ def register_event(digest, reference, doctype, record_name):
 					batch.hexpireat(key, deadline, reference)
 				batch.hdel(pending, reference)
 				batch.execute()
-		except (RedisConnectionError, RedisTimeoutError) as error:
+		except RedisError as error:
 			logging.getLogger(__name__).warning(
 				"Conversation trace publication deferred (%s)", type(error).__name__
 			)
@@ -96,7 +103,10 @@ def audit_references(digest, doctype):
 		# Read pending first so a concurrent publication cannot hide a reference.
 		pending = database.hgetall(key + ":pending")
 		references = dict.fromkeys(database.hkeys(key))
+		staged = getattr(_site(), "ai_trace_staged_references", ())
 		for reference, intent in pending.items():
+			if reference in staged:
+				continue
 			record_name, deadline = json.loads(intent)
 			if reference not in references and _now() < deadline and _site().db.exists(
 				doctype, {"name": record_name, "session_id": reference}, cache=False

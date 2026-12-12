@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import ReadOnlyError
 
 from platform_core.model_gateway import trace_storage as storage
 
@@ -192,3 +193,32 @@ class TraceStorageTests(unittest.TestCase):
 	def test_empty_index_does_not_return_legacy_digest(self):
 		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
 		self.assertEqual(self.database.calls, ["hgetall", "hkeys"])
+
+	def test_read_only_agent_database_defers_publication(self):
+		ref = self.stage()
+		self.assertIn(ref, self.database.hkeys(f"ai-trace:fixture:{self.digest}:{self.kind}:pending"))
+		with patch.object(self.database, "execute", side_effect=ReadOnlyError):
+			with self.assertLogs(storage.__name__, level="WARNING"):
+				self.callbacks.pop()()
+		with patch.object(self.database, "hdel", side_effect=ReadOnlyError):
+			with self.assertLogs(storage.__name__, level="WARNING"):
+				self.site.db.after_rollback.add.call_args.args[0]()
+
+	def test_read_before_rollback_skips_reference_of_this_request(self):
+		self.stage()
+		self.stage()
+		self.site.db.exists.return_value = True
+		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
+		for callback in self.site.db.after_rollback.add.call_args_list:
+			callback.args[0]()
+		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
+
+	def test_read_after_commit_with_deferred_publication_finds_reference(self):
+		ref = self.stage()
+		self.site.db.exists.return_value = True
+		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
+		self.database.down = True
+		with self.assertLogs(storage.__name__, level="WARNING"):
+			self.callbacks.pop()()
+		self.database.down = False
+		self.assertEqual(storage.audit_references(self.digest, self.kind), [ref])
