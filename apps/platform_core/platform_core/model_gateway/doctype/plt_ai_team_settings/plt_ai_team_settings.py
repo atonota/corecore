@@ -28,6 +28,8 @@ class PLTAITeamSettings(Document):
 			previous = frappe.db.get_value(
 				"DefaultValue", {"parent": "__default", "defkey": RECEIPT}, "defvalue", for_update=True
 			)
+			if previous and ":" in previous and previous.partition(":")[2] != frappe.local.site:
+				previous = None
 
 		def publish():
 			# Savepoint rollback can leave a callback for a discarded document version.
@@ -36,8 +38,10 @@ class PLTAITeamSettings(Document):
 				return
 			if decision in ("0", "1"):
 				token = decision + uuid4().hex
+				if shared:
+					token += ":" + frappe.local.site
 				frappe.db.after_rollback.add(partial(policy.update_team_decision, token, "rollback"))
-				policy.update_team_decision(token, "reserve")
+				policy.update_team_decision(token, "reserve", previous=previous)
 				if shared:
 					if previous:
 						policy.update_team_decision(previous, previous[0])

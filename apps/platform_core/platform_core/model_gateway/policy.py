@@ -35,6 +35,28 @@ def _has_schema_reference(schema_node):
 	return False
 
 
+def _enum_key(value):
+	"""Match JSON equality, including unordered objects and booleans distinct from numbers."""
+	if isinstance(value, dict):
+		return frozenset((key, _enum_key(entry)) for key, entry in value.items())
+	if isinstance(value, list):
+		return tuple(_enum_key(entry) for entry in value)
+	if isinstance(value, bool):
+		return (bool, value)
+	return value
+
+
+def _unique_enum(members):
+	seen = set()
+	result = []
+	for member in members:
+		key = _enum_key(member)
+		if key not in seen:
+			seen.add(key)
+			result.append(member)
+	return result
+
+
 def _personal_schema(definition):
 	if isinstance(definition, bool):
 		return definition
@@ -51,7 +73,9 @@ def _personal_schema(definition):
 			if not all(isinstance(type_name, str) and type_name in SCHEMA_TYPES for type_name in types):
 				raise Denied(400, "invalid_request")
 			safe[key] = entry
-		elif key in {"examples", "enum"} and isinstance(entry, list):
+		elif key == "enum" and isinstance(entry, list):
+			safe[key] = _unique_enum(mask_value(member) for member in entry)
+		elif key == "examples" and isinstance(entry, list):
 			safe[key] = [mask_value(example) for example in entry]
 		elif key in SCHEMA_VALUES or key in {"description", "title", "$comment"}:
 			safe[key] = mask_value(entry)
@@ -89,6 +113,8 @@ def _mask_entry(key, entry, context):
 		return _personal_schema(entry) if is_personal_field(key) else _mask_metadata(entry)
 	if is_personal_field(key):
 		return mask_value(entry)
+	if context != "literal" and key == "enum" and isinstance(entry, list):
+		return _unique_enum(_mask_metadata(member, context="literal") for member in entry)
 	if context == "literal" or key in SCHEMA_VALUES:
 		return _mask_metadata(entry, context="literal")
 	if key in {"dependentRequired", "dependentSchemas", "dependencies"} and not isinstance(entry, dict):
@@ -231,7 +257,7 @@ def shared_team_setting():
 		return True
 
 
-def update_team_decision(token, action):
+def update_team_decision(token, action, *, previous=None):
 	key = _team_key()
 	if key is None:
 		return
@@ -241,6 +267,16 @@ def update_team_decision(token, action):
 		# Pending saves keep the last committed decision followed by reservation tokens.
 		history = json.loads(stored) if stored and stored.startswith("[") else [stored]
 		if action == "reserve":
+			# The tenant settings lock excludes another live save on this site.
+			# Keep the committed receipt for replay and drop only its site's orphans.
+			_, scoped, site = token.partition(":")
+			if scoped:
+				pending = []
+				for reservation in history[1:]:
+					identifier = reservation[0] if isinstance(reservation, list) else reservation
+					if identifier == previous or identifier.partition(":")[1:] != (":", site):
+						pending.append(reservation)
+				history[1:] = pending
 			history.append(token)
 		elif token not in history[1:] and [token] not in history[1:]:
 			return

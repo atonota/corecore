@@ -1,5 +1,6 @@
 """Work out which fields the user may read and write, and clean the response."""
 
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 import frappe
@@ -109,10 +110,24 @@ def _mask_field(field, value: Any) -> Any:
 		return masking.mask_value(value)
 	if isinstance(value, str):
 		return masking.mask_text(value)
+	if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
+		text = str(value)
+		if "e" in text.lower():
+			number = Decimal(text)
+			# Expand scientific notation when its integer part can represent an identifier.
+			if 9 <= number.adjusted() <= 18:
+				text = format(number, "f")
+		return masking.REDACTED if masking.mask_text(text) != text else value
 	if isinstance(value, list):
 		return [_mask_field(None, item) for item in value]
 	if isinstance(value, dict):
-		return {key: _mask_field(None, item) for key, item in value.items()}
+		# JSON member names can hold identifiers too. Drop those entries to avoid
+		# collisions between a redacted key and another member of the object.
+		return {
+			key: masking.mask_value(item) if masking.is_personal_field(key) else _mask_field(None, item)
+			for key, item in value.items()
+			if isinstance(key, str) and masking.mask_text(key) == key
+		}
 	return value
 
 

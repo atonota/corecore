@@ -9,6 +9,7 @@ import json
 import sys
 import types
 import unittest
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -114,6 +115,27 @@ class TestToolFieldMasking(unittest.TestCase):
 		with patch.object(frappe, "get_meta", child_meta, create=True):
 			child = fields.clean({"banks": [{"owner": email, "parent": email}]}, PARENT)
 		self.assertEqual(child["banks"], [{"owner": REDACTED, "parent": REDACTED}])
+
+	def test_nested_personal_keys_and_identifier_keys(self):
+		meta = Meta("Test Record", [Field("details", "JSON")])
+		details = {"passport_number": "sample-passport", "unlisted@example.test": "sample", "count": 3}
+		for clean_row in (fields.clean, fields.mask_row):
+			with self.subTest(clean_row=clean_row.__name__):
+				data = clean_row({"details": [details]}, meta)["details"][0]
+				self.assertEqual(data["passport_number"], REDACTED)
+				self.assertNotIn("unlisted@example.test", data)
+				self.assertEqual(data["count"], 3)
+
+	def test_numeric_identifiers_and_ordinary_numbers(self):
+		identifiers = (4840847211, 12345678901, 4111111111111111, 1234567890.0, Decimal("4.84084721E+9"))
+		for clean_row in (fields.clean, fields.mask_row):
+			for identifier in identifiers:
+				with self.subTest(clean_row=clean_row.__name__, identifier=identifier):
+					row = {"amount": identifier, "title": [identifier, 23, 4.25, True]}
+					result = clean_row(row, PARENT)
+					self.assertEqual(result["amount"], REDACTED)
+					self.assertEqual(result["title"], [REDACTED, 23, 4.25, True])
+					self.assertIs(result["title"][-1], True)
 
 	def test_only_readable_fields_reach_the_model(self):
 		meta = Meta("Test Record", [Field("passport_number"), Field("private_note", permlevel=1)])

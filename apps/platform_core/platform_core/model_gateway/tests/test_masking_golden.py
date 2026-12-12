@@ -58,10 +58,10 @@ GOLDEN_KEPT = {
 
 
 @contextmanager
-def site_config(config):
+def site_config(config, site="tenant.test"):
 	with (
 		patch.object(frappe, "conf", config),
-		patch.object(frappe, "local", SimpleNamespace(conf=config), create=True),
+		patch.object(frappe, "local", SimpleNamespace(conf=config, site=site), create=True),
 	):
 		yield
 
@@ -140,7 +140,7 @@ class TestGoldenMasking(unittest.TestCase):
 			row = {"modified": "site-version", "disable_ai": decision}
 			db.get_singles_dict.return_value = row
 			db.get_value.return_value = None
-			with site_config(dict(config)), patch.object(frappe, "db", db, create=True):
+			with site_config(dict(config), site=f"site-{decision}"), patch.object(frappe, "db", db, create=True):
 				settings = settings_type()
 				settings.modified = row["modified"]
 				settings.disable_ai = decision
@@ -350,7 +350,7 @@ class TestGoldenMasking(unittest.TestCase):
 						other_db = Mock()
 						other_db.get_value.return_value = None
 						other_db.get_singles_dict.return_value = {"disable_ai": "1", "modified": "other-version"}
-						with site_config(dict(config)), patch.object(frappe, "db", other_db):
+						with site_config(dict(config), site="other.test"), patch.object(frappe, "db", other_db):
 							other_settings = type(settings)()
 							other_settings.disable_ai = "1"
 							other_settings.modified = "other-version"
@@ -417,6 +417,50 @@ class TestGoldenMasking(unittest.TestCase):
 			db.after_commit.add.call_args.args[0]()
 			self.assertTrue(policy.team_ai_disabled())
 			policy.update_team_decision("other-site", "rollback")
+			self.assertFalse(policy.team_ai_disabled())
+
+	def test_retry_after_worker_exit_reconciles_only_its_site(self):
+		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
+		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
+			settings_type = runpy.run_module(module)["PLTAITeamSettings"]
+		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
+		records = {"ai-team:sample:disabled": "0"}
+
+		def save(site, decision, receipt=None):
+			db = Mock()
+			db.get_value.return_value = receipt
+			db.get_singles_dict.return_value = {"disable_ai": decision, "modified": "version"}
+			with site_config(config, site), patch.object(frappe, "db", db, create=True):
+				settings = settings_type()
+				settings.disable_ai, settings.modified = decision, "version"
+				settings.on_update()
+				db.before_commit.add.call_args.args[0]()
+			return db
+
+		with site_config(config), patch.object(policy, "connect_agent_database") as connect:
+			database = connect.return_value.__enter__.return_value
+			database.get.side_effect = records.get
+			database.set.side_effect = records.__setitem__
+			database.transaction.side_effect = lambda apply, watched: apply(database)
+			# The disable committed locally but its after_commit callback never ran.
+			committed = save("tenant.test", "1")
+			receipt = committed.set_default.call_args.args[1]
+			# This save lost its worker before committing its tenant receipt.
+			save("tenant.test", "0", receipt)
+			other = save("other.test", "0")
+			retry = save("tenant.test", "0", receipt)
+			retry.after_rollback.add.call_args.args[0]()
+			other.after_rollback.add.call_args.args[0]()
+			self.assertEqual(records["ai-team:sample:disabled"], "1")
+			# Repeat with a live reservation on a sibling site and a successful retry.
+			save("tenant.test", "1", receipt)
+			other = save("other.test", "1")
+			# Even a copied tenant receipt cannot finalize the other site's live save.
+			foreign_receipt = other.set_default.call_args.args[1]
+			retry = save("tenant.test", "0", foreign_receipt)
+			retry.after_commit.add.call_args.args[0]()
+			self.assertTrue(policy.team_ai_disabled())
+			other.after_rollback.add.call_args.args[0]()
 			self.assertFalse(policy.team_ai_disabled())
 
 	def test_failed_disable_can_be_retried_after_backend_recovery(self):
@@ -500,6 +544,23 @@ class TestGoldenMasking(unittest.TestCase):
 		self.assertEqual(sent["properties"]["passport_number"], {"type": "string", "examples": [REDACTED]})
 		self.assertNotIn(raw, json.dumps(sent))
 		self.assertEqual(sent["examples"][0]["title"], "sample")
+
+	def test_masked_enum_members_are_unique_in_first_seen_order(self):
+		first, second = "first@example.test", "second@example.test"
+		schema = {
+			"properties": {
+				"passport_number": {"enum": [None, "SAMPLE-A", "", "SAMPLE-B"]},
+				"choice": {"enum": [False, 0, first, "blue", second, {"x": first}, {"x": second}]},
+				"sample": {"const": {"enum": [first, second]}},
+			},
+		}
+		tool = {"name": "lookup", "parameters": schema}
+		sent = outbound(message_request("Classify", tools=[tool], schema=schema))
+		for definition in (sent.schema, sent.tools[0]["parameters"]):
+			fields = definition["properties"]
+			self.assertEqual(fields["passport_number"]["enum"], [None, REDACTED, ""])
+			self.assertEqual(fields["choice"]["enum"], [False, 0, REDACTED, "blue", {"x": REDACTED}])
+			self.assertEqual(fields["sample"]["const"]["enum"], [REDACTED, REDACTED])
 
 	def test_property_dependencies(self):
 		names = ["issuing_country", "passport_number"]
