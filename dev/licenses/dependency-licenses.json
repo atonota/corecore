@@ -20,6 +20,76 @@
     "source": "docs/evidence/site-ledger-e78ba766.md"
   },
   {
+    "package": "npm:@axe-core/playwright",
+    "license": "MPL-2.0",
+    "source": "e2e/package-lock.json"
+  },
+  {
+    "package": "npm:@playwright/test",
+    "license": "Apache-2.0",
+    "source": "e2e/package-lock.json"
+  },
+  {
+    "package": "npm:@testing-library/dom",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:@testing-library/react",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:@types/react",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:@types/react-dom",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:@vitejs/plugin-react",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:jsdom",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:keycloakify",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:react",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:react-dom",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:typescript",
+    "license": "Apache-2.0",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:vite",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
+    "package": "npm:vitest",
+    "license": "MIT",
+    "source": "identity/keycloak/keycloakify/package-lock.json"
+  },
+  {
     "package": "oidc-verify",
     "license": "MIT",
     "source": "libs/oidc_verify/pyproject.toml"

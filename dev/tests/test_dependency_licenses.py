@@ -199,3 +199,66 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         self.assertEqual(stream.getvalue().decode("ascii").splitlines(),
                          [f"{self.part}: \\xe7i\\u011f: unverified: decision required",
                           "Karar bekleyen: 0"])
+
+    def test_registered_compatible_npm_dependencies_pass(self):
+        self.manifest("package.json", json.dumps({
+            "dependencies": {"react": "19.3.1"},
+            "devDependencies": {"@playwright/test": "^1.64.0"},
+            "peerDependencies": {"ignored-peer": "1.0.0"},
+            "optionalDependencies": {"ignored-optional": "1.0.0"},
+            "overrides": {"ignored-override": "1.0.0"},
+        }))
+        self.registry(**{"npm:react": "MIT", "npm:@playwright/test": "Apache-2.0"})
+        self.assertEqual(self.check(), ([], 0))
+
+    def test_unregistered_npm_dependency_reports_missing_registry_entry(self):
+        self.manifest("package.json", '{"dependencies": {"@playwright/test": "1.64.0"}}')
+        self.assertEqual(self.check(), ([f"{self.part}: npm:@playwright/test: missing registry entry"], 0))
+
+    def test_unused_npm_registry_entry_is_reported(self):
+        self.manifest("package.json", '{"dependencies": {"used-pkg": "1.0.0"}}')
+        self.registry(**{"npm:used-pkg": "MIT", "npm:unused-pkg": "MIT"})
+        self.assertEqual(self.check(), (["npm:unused-pkg: unused registry entry"], 0))
+
+    def test_same_python_and_npm_name_use_separate_registry_entries(self):
+        self.manifest("pyproject.toml", '[project]\ndependencies=["chalk"]')
+        self.manifest("package.json", '{"devDependencies": {"chalk": "5.0.0"}}')
+        self.registry(chalk="MIT")
+        self.assertEqual(self.check(), ([f"{self.part}: npm:chalk: missing registry entry"], 0))
+        self.registry(**{"npm:chalk": "MIT"})
+        self.assertEqual(self.check(), ([f"{self.part}: chalk: missing registry entry"], 0))
+        self.registry(**{"chalk": "MIT", "npm:chalk": "GPL-3.0-only"})
+        self.decisions([dict(part=self.part, package="npm:chalk", license="GPL-3.0-only", status="karar bekliyor")])
+        self.assertEqual(self.check(), ([], 1))
+
+    def test_npm_alias_version_is_one_file_problem(self):
+        self.manifest("package.json", '{"dependencies": {"safe": "npm:other@1.0.0"}}')
+        self.registry(**{"npm:safe": "MIT"})
+        self.assertEqual(self.check(), ([f"{self.part}/package.json: unreadable or invalid"], 0))
+
+    def test_broken_package_json_is_one_file_problem(self):
+        self.registry(**{"npm:kept": "MIT"})
+        for broken in (
+            "{",
+            "[]",
+            '{"dependencies": []}',
+            '{"dependencies": {"": "1.0.0"}}',
+            '{"devDependencies": {"pkg": 1}}',
+        ):
+            with self.subTest(broken=broken):
+                self.manifest("package.json", broken)
+                self.assertEqual(self.check(), ([f"{self.part}/package.json: unreadable or invalid"], 0))
+
+    def test_python_npm_prefix_is_one_file_problem(self):
+        self.registry(**{"npm:chalk": "MIT"})
+        for manifest in (
+            '[project]\ndependencies = ["npm:chalk"]',
+            '[project]\ndependencies = ["NPM:chalk >= 5"]',
+            '[tool.bench.frappe-dependencies]\n"Npm:chalk" = "5.0.0"',
+        ):
+            with self.subTest(manifest=manifest):
+                self.manifest("pyproject.toml", manifest)
+                self.assertEqual(self.check(), ([f"{self.part}/pyproject.toml: unreadable or invalid"], 0))
+        self.registry(**{"npm:chalk": "GPL-3.0-only"})
+        self.decisions([dict(part=self.part, package="npm:chalk", license="GPL-3.0-only", status="karar bekliyor")])
+        self.assertEqual(self.check(), ([f"{self.part}/pyproject.toml: unreadable or invalid"], 0))

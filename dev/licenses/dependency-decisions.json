@@ -4,5 +4,17 @@
     "package": "erpnext",
     "license": "GPL-3.0",
     "status": "karar bekliyor"
+  },
+  {
+    "part": "e2e",
+    "package": "npm:@axe-core/playwright",
+    "license": "MPL-2.0",
+    "status": "karar bekliyor"
+  },
+  {
+    "part": "identity/keycloak/themes/identity/test",
+    "package": "npm:@axe-core/playwright",
+    "license": "MPL-2.0",
+    "status": "karar bekliyor"
   }
 ]
