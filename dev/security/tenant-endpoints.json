@@ -923,6 +923,15 @@
       "evidence": "Browser measurement beacon of G-149 (docs/handoff/g149-measurement.md, contracts/platform_core-observability.openapi.yaml). No call found in the panel repository on 3 December 2026 (main 957a18b)."
     },
     {
+      "route": "/api/method/platform_core.api.press_status.receive",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "integration",
+      "evidence": "Press control plane sends signed job status events here (apps/press_tr/press_tr/job_status/runtime.py, G-15)."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"
