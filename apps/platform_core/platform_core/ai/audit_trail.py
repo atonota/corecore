@@ -76,6 +76,7 @@ def conversation_trail(session_id: str) -> dict:
 	truncated = []
 
 	def read(doctype: str, fields: list[str], time_field: str) -> list:
+		frappe.has_permission(doctype, "read", throw=True)
 		references = audit_references(session_id, doctype)
 		limit = MAX_ROWS + 1
 		rows = []

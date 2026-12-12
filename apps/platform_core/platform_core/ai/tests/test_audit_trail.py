@@ -112,6 +112,7 @@ class ConversationTrailTests(unittest.TestCase):
 		with (
 			patch.object(audit_trail, "audit_references", self.lookup),
 			patch.object(audit_trail.frappe, "only_for") as only_for,
+			patch.object(audit_trail.frappe, "has_permission"),
 			patch.object(audit_trail.frappe, "get_list", get_list),
 		):
 			trail = audit_trail.conversation_trail(session)
@@ -207,6 +208,7 @@ class ConversationTrailTests(unittest.TestCase):
 			patch.object(audit_trail, "MAX_ROWS", 2),
 			patch.object(audit_trail, "audit_references", side_effect=[references, [], []]),
 			patch.object(frappe, "only_for"),
+			patch.object(frappe, "has_permission"),
 			patch.object(frappe, "get_list", side_effect=permitted_rows),
 		):
 			trail = audit_trail.conversation_trail(SESSION)
@@ -221,6 +223,28 @@ class ConversationTrailTests(unittest.TestCase):
 			with self.assertRaises(frappe.PermissionError):
 				audit_trail.conversation_trail(SESSION)
 		get_list.assert_not_called()
+
+	def test_doctype_permission_is_checked_before_the_index_is_read(self):
+		# The caller holds the role but not read permission on the action log.
+		def refuse(doctype, ptype="read", throw=False, **kwargs):
+			if doctype == audit_trail.LOG and ptype == "read" and throw:
+				raise frappe.PermissionError(doctype)
+			return True
+
+		for references in ([], ["ref-1"]):
+			lookup = Mock(return_value=references)
+			with (
+				self.subTest(references=references),
+				patch.object(audit_trail, "audit_references", lookup),
+				patch.object(audit_trail.frappe, "only_for"),
+				patch.object(audit_trail.frappe, "has_permission", side_effect=refuse),
+				patch.object(audit_trail.frappe, "get_list", side_effect=frappe.PermissionError(audit_trail.LOG)) as get_list,
+			):
+				with self.assertRaises(frappe.PermissionError) as raised:
+					audit_trail.conversation_trail(SESSION)
+				self.assertEqual(raised.exception.args, (audit_trail.LOG,))
+				lookup.assert_not_called()
+				get_list.assert_not_called()
 
 	def test_a_value_that_is_not_a_digest_is_refused_before_any_read(self):
 		for candidate in (None, "", "A" * 64, "a" * 63, "conversation-1", 7):
