@@ -1,5 +1,7 @@
 """Index committed audit references in the site's configured agent database."""
 
+import json
+from time import time as _now
 from uuid import uuid4
 
 TTL = 90 * 86400
@@ -41,18 +43,34 @@ def register_event(digest, reference, doctype, record_name):
 	url = trace_url()
 	key = _index(digest, doctype)
 
+	deadline = int(_now()) + TTL
+	pending = key + ":pending"
+	with connect_agent_database(url) as database, database.pipeline() as batch:
+		batch.hset(pending, reference, json.dumps([record_name, deadline]))
+		batch.hexpireat(pending, deadline, reference)
+		batch.execute()
+
 	def after_commit():
-		# Savepoint rollbacks can leave a callback for a discarded row.
-		if not _site().db.exists(doctype, {"name": record_name, "session_id": reference}, cache=False):
-			return
 		with connect_agent_database(url) as database, database.pipeline() as batch:
-			batch.hset(key, reference, "1")
-			batch.hexpire(key, TTL, reference)
+			if _site().db.exists(doctype, {"name": record_name, "session_id": reference}, cache=False):
+				batch.hset(key, reference, "1")
+				batch.hexpireat(key, deadline, reference)
+			batch.hdel(pending, reference)
 			batch.execute()
 
 	_site().db.after_commit.add(after_commit)
 
 
 def audit_references(digest, doctype):
+	key = _index(digest, doctype)
 	with connect_agent_database(trace_url()) as database:
-		return database.hkeys(_index(digest, doctype))
+		# Read pending first so a concurrent publication cannot hide a reference.
+		pending = database.hgetall(key + ":pending")
+		references = dict.fromkeys(database.hkeys(key))
+		for reference, intent in pending.items():
+			record_name, deadline = json.loads(intent)
+			if reference not in references and _now() < deadline and _site().db.exists(
+				doctype, {"name": record_name, "session_id": reference}, cache=False
+			):
+				references[reference] = None
+		return list(references)
