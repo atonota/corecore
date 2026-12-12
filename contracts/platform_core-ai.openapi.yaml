@@ -74,6 +74,7 @@ paths:
         the validated hint in _meta.page_context. Context carries identifiers only, not record
         contents, filters or approval flags. It is not stored in the proposal or action log.
         Each write still requires its own preview, digest and separate human approval.
+        G-89: Every tool result carries _meta.content_role set to data.
       security:
         - humanSession: []
         - agentToken: []
@@ -603,12 +604,14 @@ components:
     ToolResult:
       type: object
       description: MCP tool result.
-      required: [content, isError]
+      required: [content, isError, _meta]
       properties:
         _meta:
           type: object
-          description: Present only when a successful call supplied page_context.
+          description: Marks the tool output as data and acknowledges validated page context on success.
+          required: [content_role]
           properties:
+            content_role: {type: string, const: data}
             page_context:
               $ref: "#/components/schemas/PageContext"
         content:

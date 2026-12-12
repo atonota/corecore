@@ -55,7 +55,7 @@ class TestPageContext(AiTestCase):
 			{"doctype": DOCTYPE, "name": own, "selected_names": [deleted]},
 		)
 		self.assert_denied(tool_response, "not_found")
-		self.assertNotIn("_meta", tool_response)
+		self.assertEqual(tool_response["_meta"], {"content_role": "data"})
 		self.assertNotIn(deleted, str(tool_response))
 		self.assertEqual(frappe.db.get_value(DOCTYPE, own, "title"), "Before")
 		log = self.last_log(tool="plt_update_document", target_name=own)
