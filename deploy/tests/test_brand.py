@@ -312,11 +312,7 @@ elif name == "scp" and sys.argv[-2].endswith("/host.env"):
 elif name == "curl":
     url=sys.argv[-1]
     with open(os.environ["FAKE_URL_LOG"],"a") as log: log.write(url+"\\n")
-    if "openid-configuration" in url:
-        issuer = url.split("/.well-known")[0]
-        if not os.environ.get("FAKE_GUEST_RESULT") and not os.environ.get("FAKE_PANEL_RESULT"):
-            issuer = os.environ.get("FAKE_ISSUER") or issuer
-        print(json.dumps({"issuer":issuer},separators=(",",":")))
+    if "openid-configuration" in url: print(json.dumps({"issuer":os.environ.get("FAKE_ISSUER") or url.split("/.well-known")[0]},separators=(",",":")))
     elif url.endswith("/admin/") or "://api." in url: print("404")
     elif url.endswith("/panel"): print(os.environ.get("FAKE_PANEL_RESULT") or "302 /login")
     elif url.endswith("/api/method/ping") and not url.startswith("https://press."):
@@ -396,7 +392,7 @@ elif name == "curl":
             if kind != "backend":
                 continue
             for overrides, error in (
-                ({}, "issuer"),
+                ({"FAKE_ISSUER": "https://login.alpha.example.test/realms/platform"}, "issuer"),
                 ({"FAKE_GUEST_RESULT": '{"message":"pong"}'}, "empty 404"),
                 ({"FAKE_GUEST_RESULT": "404 1"}, "empty 404"),
                 ({"FAKE_GUEST_RESULT": "502 0"}, "empty 404"),
@@ -411,14 +407,12 @@ elif name == "curl":
                             "FAKE_RELEASE_ID": manifest["release_id"],
                             "FAKE_URL_LOG": str(log),
                             "FAKE_HOST_ENV": str(packed / "environments/alpha.env"),
-                            "FAKE_ISSUER": "https://login.alpha.example.test/realms/platform",
                         },
                         capture_output=True,
                         text=True,
                     )
                     self.assertNotEqual(wrong.returncode, 0, wrong.stdout)
                     self.assertIn(error, wrong.stderr)
-
 
 
 if __name__ == "__main__":
