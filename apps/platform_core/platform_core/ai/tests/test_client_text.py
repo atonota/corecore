@@ -7,9 +7,11 @@ if they have the allowed shape. Nothing else of that text reaches a record or a 
 
 import hashlib
 import json
+from unittest.mock import patch
 
 import frappe
 
+from platform_core.model_gateway.api import audit_references
 from platform_core.ai.tests.base import DOCTYPE, MCP_PATH, USER_A, AiTestCase
 
 # A made-up value shaped like a credential.
@@ -25,6 +27,12 @@ def stored_text() -> str:
 
 
 class TestClientText(AiTestCase):
+	def setUp(self):
+		super().setUp()
+		self.enterContext(
+			patch("platform_core.model_gateway.trace_storage.trace_url", return_value=frappe.conf.redis_cache)
+		)
+
 	def call(self, client, tool: str, arguments: dict, *, conversation: str, name: str, version: str):
 		meta = {
 			"io.modelcontextprotocol/protocolVersion": LATEST,
@@ -56,8 +64,12 @@ class TestClientText(AiTestCase):
 		)
 
 		proposal_id = proposed.json["result"]["structuredContent"]["proposal_id"]
-		self.assertTrue(self.last_log(tool="plt_search_doctypes", session_id=digest))
-		self.assertEqual(frappe.db.get_value("PLT AI Action Proposal", proposal_id, "session_id"), digest)
+		refs = audit_references(digest, "PLT AI Action Log")
+		self.assertTrue(self.last_log(tool="plt_search_doctypes", session_id=["in", refs]))
+		self.assertIn(
+			frappe.db.get_value("PLT AI Action Proposal", proposal_id, "session_id"),
+			audit_references(digest, "PLT AI Action Proposal"),
+		)
 		self.assertNotIn("conversation-1", stored_text())
 
 	def test_fake_token_leaves_no_trace_in_records_or_responses(self):
@@ -96,7 +108,8 @@ class TestClientText(AiTestCase):
 		for index, ((name, version), expected) in enumerate(cases.items()):
 			conversation = f"shape-{index}"
 			self.call(client, "plt_search_doctypes", {}, conversation=conversation, name=name, version=version)
-			log = self.last_log(session_id=hashlib.sha256(conversation.encode()).hexdigest())
+			refs = audit_references(hashlib.sha256(conversation.encode()).hexdigest(), "PLT AI Action Log")
+			log = self.last_log(session_id=["in", refs])
 			self.assertEqual(log.client_info, expected, (name, version))
 
 		text = stored_text()

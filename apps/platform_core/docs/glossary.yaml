@@ -75,6 +75,10 @@
   code: plt_ai_route
   doctype: PLT AI Route
   definition_tr: Bu kayıt model çağrısının nasıl yönlendirileceğini belirler.
+- term_tr: Site yapay zekâ ayarları
+  code: plt_ai_settings
+  doctype: PLT AI Settings
+  definition_tr: Bu kayıt sitede yapay zekânın açık olup olmadığını belirler.
 - term_tr: Yapay zekâ kullanım kaydı
   code: plt_ai_usage_log
   doctype: PLT AI Usage Log
