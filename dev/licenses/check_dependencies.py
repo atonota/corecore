@@ -8,6 +8,7 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+from xml.parsers import expat
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -75,9 +76,9 @@ def python_names(path):
     if not all(name.strip() for name in frappe_specs):
         raise ValueError("frappe-dependencies name")
     names.update(frappe_specs.keys())
-    # An npm: prefix is reserved for package.json entries and is a file error here.
-    if any(name.lstrip().lower().startswith("npm:") for name in names):
-        raise ValueError("npm prefix")
+    # An npm: or maven: prefix is reserved for other manifests and is a file error here.
+    if any(name.lstrip().lower().startswith(("npm:", "maven:")) for name in names):
+        raise ValueError("reserved prefix")
     # A variable name keeps its written form so the problem line shows it unchanged.
     return {name if "${" in name else re.sub(r"[-_.]+", "-", name).lower() for name in names}
 
@@ -93,10 +94,52 @@ def npm_names(path):
         if not isinstance(specs, dict):
             raise ValueError(field)
         for name, version in specs.items():
-            # A blank name, a non-text version or an npm: alias is a file error.
-            if not name.strip() or not isinstance(version, str) or version.lstrip().lower().startswith("npm:"):
+            # A blank or maven: name, a non-text version or an npm: alias is a file error.
+            if (not name.strip() or name.lstrip().lower().startswith("maven:")
+                    or not isinstance(version, str) or version.lstrip().lower().startswith("npm:")):
                 raise ValueError(field)
             names.add(f"npm:{name}")
+    return names
+
+
+def maven_names(path):
+    parser, elements, coordinates, names = expat.ParserCreate(), [], {}, set()
+    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    dependency = ["project", "dependencies", "dependency"]
+
+    def reject(*unused):
+        raise ValueError("doctype")
+
+    def start(tag, attributes):
+        if (":" in tag or (not elements and tag != "project")
+                or (elements == ["project"] and tag in ("parent", "dependencyManagement", "profiles"))):
+            raise ValueError(tag)
+        elements.append(tag)
+        if elements == dependency:
+            coordinates.clear()
+        elif elements in ([*dependency, "groupId"], [*dependency, "artifactId"]):
+            if tag in coordinates:
+                raise ValueError(tag)
+            coordinates[tag] = []
+
+    def characters(chunk):
+        if elements in ([*dependency, "groupId"], [*dependency, "artifactId"]):
+            coordinates[elements[-1]].append(chunk)
+
+    def end(tag):
+        if elements == dependency:
+            pair = ["".join(coordinates.get(key, ())).strip() for key in ("groupId", "artifactId")]
+            if not all(pair) or any("${" in text for text in pair):
+                raise ValueError("dependency")
+            names.add(f"maven:{pair[0]}:{pair[1]}")
+        elements.pop()
+
+    parser.StartDoctypeDeclHandler = parser.EntityDeclHandler = parser.ExternalEntityRefHandler = reject
+    parser.StartElementHandler, parser.CharacterDataHandler, parser.EndElementHandler = start, characters, end
+    try:
+        parser.Parse(path.read_bytes(), True)
+    except expat.ExpatError as error:
+        raise ValueError("pom.xml") from error
     return names
 
 
@@ -161,7 +204,8 @@ def check(root):
         # Every manifest is optional.
         py_names = load(root, root / part / "pyproject.toml", python_names, problems, absent=set())
         js_names = load(root, root / part / "package.json", npm_names, problems, absent=set())
-        if py_names is None or js_names is None:
+        pom_names = load(root, root / part / "pom.xml", maven_names, problems, absent=set())
+        if py_names is None or js_names is None or pom_names is None:
             registry_scan_complete = False
         names = set() if py_names is None else py_names
         # Variables are not resolved, so they are reported as problems.
@@ -169,7 +213,7 @@ def check(root):
         variables = {name for name in names if "${" in name}
         used.update(variables)
         problems.extend(f"{part}: {name}: unresolved variable" for name in sorted(variables))
-        names = (names - variables) | (set() if js_names is None else js_names)
+        names = (names - variables) | (set() if js_names is None else js_names) | (pom_names or set())
 
         for name in sorted(names):
             used.add(name)

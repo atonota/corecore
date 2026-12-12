@@ -262,3 +262,110 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         self.registry(**{"npm:chalk": "GPL-3.0-only"})
         self.decisions([dict(part=self.part, package="npm:chalk", license="GPL-3.0-only", status="karar bekliyor")])
         self.assertEqual(self.check(), ([f"{self.part}/pyproject.toml: unreadable or invalid"], 0))
+
+    def test_registered_compatible_maven_dependencies_pass(self):
+        self.manifest("pom.xml", """<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <properties><demo.version>1.0.0</demo.version></properties>
+  <dependencies>
+    <dependency>
+      <groupId> org.ex<!-- split -->ample </groupId>
+      <artifactId>
+        demo
+      </artifactId>
+      <version>${demo.version}</version>
+      <scope>provided</scope>
+      <optional>true</optional>
+      <type>jar</type>
+      <classifier>spi</classifier>
+      <exclusions>
+        <exclusion>
+          <groupId>ignored.group</groupId>
+          <artifactId>ignored-artifact</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+  </dependencies>
+</project>
+""")
+        self.registry(**{"maven:org.example:demo": "Apache-2.0"})
+        self.assertEqual(self.check(), ([], 0))
+
+    def test_unregistered_maven_dependency_reports_missing_registry_entry(self):
+        self.manifest("pom.xml", """<project><dependencies><dependency>
+  <groupId>org.example</groupId><artifactId>missing</artifactId>
+</dependency></dependencies></project>""")
+        self.assertEqual(self.check(),
+                         ([f"{self.part}: maven:org.example:missing: missing registry entry"], 0))
+
+    def test_unused_maven_registry_entry_is_reported(self):
+        self.manifest("pom.xml", """<project><dependencies><dependency>
+  <groupId>org.example</groupId><artifactId>used</artifactId>
+</dependency></dependencies></project>""")
+        self.registry(**{"maven:org.example:used": "MIT", "maven:org.example:unused": "MIT"})
+        self.assertEqual(self.check(), (["maven:org.example:unused: unused registry entry"], 0))
+
+    def test_build_plugin_dependencies_are_ignored(self):
+        self.manifest("pom.xml", """<project>
+  <dependencies>
+    <dependency><groupId>org.example</groupId><artifactId>direct</artifactId></dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <dependencies>
+          <dependency><groupId>org.example</groupId><artifactId>plugin-only</artifactId></dependency>
+        </dependencies>
+      </plugin>
+    </plugins>
+  </build>
+</project>""")
+        self.registry(**{"maven:org.example:direct": "Apache-2.0"})
+        self.assertEqual(self.check(), ([], 0))
+
+    def test_duplicate_artifact_id_in_dependency_is_one_file_problem(self):
+        self.registry(**{"maven:org.example:first": "MIT", "maven:org.example:second": "MIT"})
+        self.manifest("pom.xml", """<project><dependencies><dependency>
+  <groupId>org.example</groupId>
+  <artifactId>first</artifactId>
+  <artifactId>second</artifactId>
+</dependency></dependencies></project>""")
+        self.assertEqual(self.check(), ([f"{self.part}/pom.xml: unreadable or invalid"], 0))
+
+    def test_doctype_declaration_in_pom_is_one_file_problem(self):
+        self.registry(**{"maven:org.example:demo": "MIT"})
+        self.manifest("pom.xml", """<!DOCTYPE project>
+<project><dependencies><dependency>
+  <groupId>org.example</groupId><artifactId>demo</artifactId>
+</dependency></dependencies></project>""")
+        self.assertEqual(self.check(), ([f"{self.part}/pom.xml: unreadable or invalid"], 0))
+
+    def test_dependency_management_in_pom_is_one_file_problem(self):
+        self.registry(**{"maven:org.example:managed": "MIT"})
+        self.manifest("pom.xml", """<project>
+  <dependencyManagement>
+    <dependencies>
+      <dependency><groupId>org.example</groupId><artifactId>managed</artifactId></dependency>
+    </dependencies>
+  </dependencyManagement>
+</project>""")
+        self.assertEqual(self.check(), ([f"{self.part}/pom.xml: unreadable or invalid"], 0))
+
+    def test_python_maven_prefix_is_one_file_problem(self):
+        self.registry(**{"maven:junit:junit": "MIT"})
+        for manifest in (
+            '[project]\ndependencies = ["maven:junit:junit"]',
+            '[project]\ndependencies = ["MAVEN:junit:junit >= 4"]',
+            '[tool.bench.frappe-dependencies]\n"Maven:junit:junit" = "4.13.2"',
+        ):
+            with self.subTest(manifest=manifest):
+                self.manifest("pyproject.toml", manifest)
+                self.assertEqual(self.check(), ([f"{self.part}/pyproject.toml: unreadable or invalid"], 0))
+        self.registry(**{"maven:junit:junit": "EPL-2.0"})
+        row = dict(part=self.part, package="maven:junit:junit", license="EPL-2.0", status="karar bekliyor")
+        self.decisions([row])
+        self.assertEqual(self.check(), ([f"{self.part}/pyproject.toml: unreadable or invalid"], 0))
