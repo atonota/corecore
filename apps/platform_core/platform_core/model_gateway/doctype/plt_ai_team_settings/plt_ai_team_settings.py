@@ -37,6 +37,7 @@ class PLTAITeamSettings(Document):
 			# Savepoint rollback keeps callbacks but restores the previous document.
 			settings_row = frappe.db.get_singles_dict("PLT AI Team Settings")
 			if str(settings_row.get("modified")) == saved_version and decision in {"0", "1"}:
-				frappe.db.after_commit.add(partial(policy.publish_team_decision, team_key, decision))
+				revision = policy.reserve_team_revision(team_key)
+				frappe.db.after_commit.add(partial(policy.publish_team_decision, team_key, decision, revision))
 
 		frappe.db.before_commit.add(register_committed_decision)

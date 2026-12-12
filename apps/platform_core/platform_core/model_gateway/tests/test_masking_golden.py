@@ -88,6 +88,22 @@ def message_request(content, tools=(), schema=None):
 	return policy.parse([{"role": "user", "content": content}], list(tools), schema, 32)
 
 
+def team_store(database, records):
+	def increment(key):
+		records[key] = records.get(key, 0) + 1
+		return records[key]
+
+	def transaction(callback, watched_key):
+		pipe = Mock()
+		pipe.get.side_effect = lambda key: records.get(key) if key == watched_key else None
+		pipe.mset.side_effect = records.update
+		callback(pipe)
+
+	database.get.side_effect = records.get
+	database.incr.side_effect = increment
+	database.transaction.side_effect = transaction
+
+
 class TestGoldenMasking(unittest.TestCase):
 	def test_disabled_team_returns_a_data_policy_denial(self):
 		db = Mock()
@@ -116,8 +132,7 @@ class TestGoldenMasking(unittest.TestCase):
 			patch.object(policy, "connect_agent_database") as connect,
 		):
 			database = connect.return_value.__enter__.return_value
-			database.get.side_effect = records.get
-			database.set.side_effect = records.__setitem__
+			team_store(database, records)
 			settings.before_save()
 			# The normal Single save persists only the pre-existing local decision.
 			self.assertEqual(settings.disable_ai, "0")
@@ -131,22 +146,25 @@ class TestGoldenMasking(unittest.TestCase):
 			db.get_singles_dict.return_value = saved_row
 			check_saved()
 			policy.require_team_ai()
-			database.set.assert_not_called()
+			database.transaction.assert_not_called()
 			db.after_rollback.add.assert_not_called()
 			finish = db.after_commit.add.call_args.args[0]
-			database.set.side_effect = OSError("offline")
+			publish = database.transaction.side_effect
+			database.transaction.side_effect = OSError("offline")
 			with self.assertRaises(policy.Denied):
 				finish()
 			policy.require_team_ai()
-			database.set.side_effect = records.__setitem__
+			database.transaction.side_effect = publish
 			finish()
 			with site_config(config, "sibling.test"), self.assertRaises(policy.Denied):
 				policy.require_team_ai()
 			with site_config({**config, "keycloak_organization_id": "other"}):
-				policy.publish_team_decision(policy._team_key(), "0")
+				other_key = policy._team_key()
+				policy.publish_team_decision(other_key, "0", policy.reserve_team_revision(other_key))
 				policy.require_team_ai()
 			self.assertTrue(policy.team_ai_disabled())
-			self.assertEqual(records, {"ai-team:sample:disabled": "1", "ai-team:other:disabled": "0"})
+			self.assertEqual(records["ai-team:sample:disabled"], "1")
+			self.assertEqual(records["ai-team:other:disabled"], "0")
 
 	def test_legacy_reservations_read_only_the_committed_decision(self):
 		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
@@ -177,7 +195,7 @@ class TestGoldenMasking(unittest.TestCase):
 				with self.assertRaises(policy.Denied):
 					policy.require_team_ai()
 				with self.assertRaises(policy.Denied):
-					policy.publish_team_decision(policy._team_key(), "1")
+					policy.publish_team_decision(policy._team_key(), "1", 1)
 				connect.assert_not_called()
 
 	def test_overlapping_saves_publish_only_completed_decisions(self):
@@ -200,8 +218,7 @@ class TestGoldenMasking(unittest.TestCase):
 
 		with site_config(config), patch.object(policy, "connect_agent_database") as connect:
 			database = connect.return_value.__enter__.return_value
-			database.get.side_effect = records.get
-			database.set.side_effect = records.__setitem__
+			team_store(database, records)
 			finish_disable = pending_save("first.test", "1")
 			pending_save("second.test", "0")  # Worker exits without commit.
 			policy.require_team_ai()
@@ -211,6 +228,11 @@ class TestGoldenMasking(unittest.TestCase):
 			self.assertTrue(policy.team_ai_disabled())
 			finish_enable()
 			policy.require_team_ai()
+			stale_enable = pending_save("first.test", "0")
+			pending_save("second.test", "1")()
+			stale_enable()
+			with self.assertRaises(policy.Denied):
+				policy.require_team_ai()
 
 	def test_rollout_seeds_an_absent_decision_without_replacing_a_disable(self):
 		from platform_core.model_gateway.patches import seed_team_ai_decision
@@ -336,6 +358,19 @@ class TestGoldenMasking(unittest.TestCase):
 		wire = json.dumps([sent.tools, sent.schema])
 		self.assertNotIn(raw, wire)
 		self.assertEqual(wire.count(REDACTED), 4)
+
+	def test_serialized_records_in_descriptions_and_nested_literals(self):
+		record = json.dumps([{"salary": 17, "count": 2}])
+		schema = {"description": record, "examples": [{"payload": record}]}
+		tool = {"name": "lookup", "parameters": schema, "description": record}
+		sent = outbound(message_request(record, [tool], schema))
+		for content in (
+			sent.messages[0]["content"],
+			sent.tools[0]["description"],
+			sent.schema["description"],
+			sent.schema["examples"][0]["payload"],
+		):
+			self.assertEqual(json.loads(content), [{"salary": REDACTED, "count": 2}])
 
 	def test_schema_examples_mask_personal_values_by_field_class(self):
 		raw = "PASSPORT-FIXTURE"
@@ -617,7 +652,8 @@ class TestNetworkRecord(unittest.TestCase):
 			"description": f"Example: {GOLDEN_SENSITIVE['email']}",
 			"parameters": schema,
 		}
-		sent = outbound(message_request(text, [tool], schema), masked_route())
+		record = json.dumps({"passport_number": "PASSPORT-FIXTURE", "notes": text})
+		sent = outbound(message_request(record, [tool], schema))
 		# The recording server stands in for the external provider. The adapter must
 		# reach it over plain HTTP, so it is declared as a pinned local address here.
 		adapters.complete(
@@ -644,13 +680,14 @@ class TestNetworkRecord(unittest.TestCase):
 				self.assertNotIn(json.dumps(sensitive)[1:-1], wire)
 		self.assertNotIn("PASSPORT-FIXTURE", wire)
 		payload = json.loads(raw)
+		self.assertEqual(json.loads(payload["messages"][0]["content"])["passport_number"], REDACTED)
 		for definition in (payload["format"], payload["tools"][0]["function"]["parameters"]):
 			self.assertEqual(
 				definition["properties"]["passport_number"],
 				{"type": "string", "minLength": 2, "anyOf": [{"const": REDACTED}]},
 			)
 			self.assertEqual(definition["properties"]["category"], schema["properties"]["category"])
-		self.assertEqual(wire.count(REDACTED), len(GOLDEN_SENSITIVE) + 5)
+		self.assertEqual(wire.count(REDACTED), len(GOLDEN_SENSITIVE) + 6)
 		for kept in GOLDEN_KEPT.values():
 			self.assertIn(kept, wire)
 

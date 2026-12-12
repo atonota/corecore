@@ -145,11 +145,14 @@ def _mask_field(fieldname, content: Any, field=None) -> Any:
 		return [_mask_field(None, member) for member in content]
 	if isinstance(content, str):
 		typed_json = field is not None and field.fieldtype == "JSON"
-		encoded_container = field is None and content.lstrip().startswith(("{", "["))
+		encoded_container = content.lstrip().startswith(("{", "["))
 		if typed_json or encoded_container:
 			try:
 				decoded = json.loads(content, parse_float=_json_float)
 				return json.dumps(_mask_field(None, decoded), ensure_ascii=False, allow_nan=False)
+			except json.JSONDecodeError:
+				if typed_json or field is None:
+					return masking.REDACTED
 			except (InvalidOperation, ValueError, RecursionError):
 				return masking.REDACTED
 		return masking.mask_text(content)

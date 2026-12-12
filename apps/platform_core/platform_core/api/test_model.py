@@ -129,7 +129,9 @@ class TestModelHTTP(unittest.TestCase):
 				database.set(key, "0")
 				self.assertEqual(update("regular", 1).status_code, 403)
 				self.assertEqual(database.get(key), "0")
+				delayed_enable = policy.reserve_team_revision(key)
 				self.assertEqual(update("system_manager", 1).status_code, 200)
+				policy.publish_team_decision(key, "0", delayed_enable)
 				attempts = len(self.fixture["attempts"])
 				self.assertEqual(self.complete("regular").status_code, 403)
 				self.assertEqual(self._test_api_request("manager").status_code, 403)
@@ -145,6 +147,7 @@ class TestModelHTTP(unittest.TestCase):
 					frappe.clear_document_cache(doctype, doctype)
 					frappe.db.commit()
 				finally:
+					database.delete(key + ":revision", key + ":published")
 					if shared is None:
 						database.delete(key)
 					else:

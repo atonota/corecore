@@ -50,18 +50,19 @@ class TestIdentity(AiTestCase):
 		self.assertEqual((log.user, log.principal), (USER_A, "agent_token"))
 		self.assertEqual(elsewhere.status_code, 401)
 
-	def test_record_tools_mask_owner_in_both_response_formats(self):
-		name = self.make_record(USER_A)
+	def test_record_tools_mask_owner_and_serialized_fields_in_both_response_formats(self):
+		name = self.make_record(USER_A, title=json.dumps({"salary": 17, "count": 2}))
 		client = self.login(USER_A)
 		for tool, arguments in (
 			("plt_get_document", {"name": name}),
-			("plt_list_documents", {"fields": ["owner"], "filters": {"name": name}}),
+			("plt_list_documents", {"fields": ["owner", "title"], "filters": {"name": name}}),
 		):
 			with self.subTest(tool=tool):
 				tool_reply = self.call_tool(client, tool, {"doctype": DOCTYPE, **arguments})
 				for body in (tool_reply["structuredContent"], json.loads(tool_reply["content"][0]["text"])):
 					record = body["document"] if "document" in body else body["documents"][0]
 					self.assertEqual(record["owner"], "[REDACTED]")
+					self.assertEqual(json.loads(record["title"]), {"salary": "[REDACTED]", "count": 2})
 
 	def test_token_response_matches_contract(self):
 		client = self.login(USER_A)

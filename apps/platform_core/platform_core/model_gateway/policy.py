@@ -72,6 +72,24 @@ def _checked_number(number):
 	return number
 
 
+def _record_number(token):
+	if mask_text(token) != token:
+		return mask_value(token)
+	return float(token) if "." in token or "e" in token.lower() else int(token)
+
+
+def _mask_record_text(text):
+	if text.lstrip().startswith(("{", "[")):
+		try:
+			record = json.loads(text, parse_int=_record_number, parse_float=_record_number)
+			return json.dumps(_mask_literal(record, False), allow_nan=False)
+		except json.JSONDecodeError:
+			pass  # Ordinary text may begin with a bracket.
+		except (ValueError, RecursionError):
+			raise Denied(403, "data_policy_denied") from None
+	return mask_text(text)
+
+
 def _mask_literal(literal, personal):
 	if personal is None:
 		# A map key is chosen at runtime and can name a personal field.
@@ -86,7 +104,7 @@ def _mask_literal(literal, personal):
 	if isinstance(literal, list):
 		return [_mask_literal(member, False) for member in literal]
 	if isinstance(literal, str):
-		return mask_text(literal)
+		return _mask_record_text(literal)
 	if type(literal) in (int, float):
 		return _checked_number(literal)
 	return literal
@@ -159,7 +177,7 @@ def _schema_keyword(keyword, constraint, personal):
 		return constraint
 	elif personal is False and isinstance(constraint, str):
 		if keyword in {"description", "title", "$comment"}:
-			return mask_text(constraint)
+			return _mask_record_text(constraint)
 		if keyword in {"pattern", "format", "$ref", "$dynamicRef", "$recursiveRef", "$schema", "$id", "$anchor"}:
 			return _structural_name(constraint)
 	raise Denied(403, "data_policy_denied")
@@ -181,12 +199,12 @@ class Request:
 
 	def masked(self):
 		return Request(
-			[{**message, "content": mask_text(message["content"])} for message in self.messages],
+			[{**message, "content": _mask_record_text(message["content"])} for message in self.messages],
 			[
 				{
 					**tool,
 					"name": _structural_name(tool["name"]),
-					**({"description": mask_text(tool["description"])} if "description" in tool else {}),
+					**({"description": _mask_record_text(tool["description"])} if "description" in tool else {}),
 					"parameters": _mask_schema(tool["parameters"]),
 				}
 				for tool in self.tools
@@ -292,12 +310,32 @@ def shared_team_setting():
 		return True
 
 
-def publish_team_decision(team_key, decision):
+def reserve_team_revision(team_key):
 	try:
 		url = trace_url()
 		if url:
 			with connect_agent_database(url) as database:
-				database.set(team_key, decision)
+				return database.incr(team_key + ":revision")
+	except Exception:
+		raise Denied(503, "endpoint_unavailable") from None
+	raise Denied(503, "endpoint_unavailable")
+
+
+def publish_team_decision(team_key, decision, revision):
+	published_key = team_key + ":published"
+
+	def publish_if_newer(transaction):
+		published = transaction.get(published_key)
+		transaction.multi()
+		if published is None or revision > int(published):
+			transaction.mset({team_key: decision, published_key: revision})
+
+	try:
+		url = trace_url()
+		if url:
+			with connect_agent_database(url) as database:
+				# WATCH retries the comparison if another site publishes before EXEC.
+				database.transaction(publish_if_newer, published_key)
 				return
 	except Exception:
 		# Connection details may contain credentials.

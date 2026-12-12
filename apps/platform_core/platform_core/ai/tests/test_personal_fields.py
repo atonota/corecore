@@ -171,6 +171,17 @@ class TestToolFieldMasking(unittest.TestCase):
 			self.assertEqual(masked["details"]["label"], "Sample")
 			self.assertEqual(masked["title"], plain_text)
 
+	def test_serialized_records_in_readable_text_columns(self):
+		for fieldtype in ("Data", "Text", "Long Text"):
+			meta = Meta("Sample", [Field("notes", fieldtype)])
+			for clean_row in (fields.clean, fields.mask_row):
+				for value in ({"salary": 17}, [{"salary": 17}]):
+					with self.subTest(fieldtype=fieldtype, cleaner=clean_row.__name__, value=value):
+						result = clean_row({"notes": json.dumps(value)}, meta)
+						expected = {"salary": REDACTED}
+						self.assertEqual(json.loads(result["notes"]), [expected] if isinstance(value, list) else expected)
+				self.assertEqual(clean_row({"notes": "[Draft] Example"}, meta)["notes"], "[Draft] Example")
+
 	def test_child_row_keeps_its_field_types(self):
 		child = Meta(CHILD.name, [Field("payload", "JSON"), Field("title")], istable=True)
 		record = {"banks": [{"payload": '{"salary": 17}', "title": "[Draft] Example"}]}
