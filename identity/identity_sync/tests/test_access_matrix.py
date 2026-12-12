@@ -79,6 +79,8 @@ ROWS = (
     Row("unlink account", "POST", "/v1/linked-accounts/unlink", {"subject": SUBJECT, "provider": "google"}, SITE, 200, AGENT, 403),
     # AJA-420: Press removes the old keys after an approved recovery. The user stays.
     Row("recovery key removal", "POST", "/v1/recovery-key-removals", None, PRESS, 200, SITE, 403),
+    # G-79: Press asks for a trial account. The fake directory finds no user, so the service opens one.
+    Row("trial signup", "POST", "/v1/trial-signups", {"email": "ayse@example.test", "request_id": "trial-1"}, PRESS, 200, SITE, 403),
     # Last: the right client of this row deletes the sample user that the rows above read.
     Row("account deletion", "POST", "/v1/account-deletions", None, PRESS, 200, SITE, 403),
 )
@@ -99,6 +101,7 @@ class MatrixCase(unittest.TestCase):
             execute_azp=sites,
             session_azp=sites,
             deletion_azp=frozenset({PRESS}),
+            trial_azp=frozenset({PRESS}),
         )
         self.stack.app.store.operation_begin("o-1", "invite_user", ORG_ID, ["create_user"])
         keycloak = self.stack.keycloak
@@ -107,6 +110,8 @@ class MatrixCase(unittest.TestCase):
         keycloak.add_session(SUBJECT, SID)
         keycloak.serve_directory()
         keycloak.on("GET", f"{keycloak.admin}/users", (200, []))
+        keycloak.on("POST", f"{keycloak.admin}/users", (201, None, {"Location": f"{keycloak.admin}/users/trial-user"}))
+        keycloak.on("PUT", f"{keycloak.admin}/users/trial-user/execute-actions-email", (204, None))
         # The unlink row names this platform. The sample user has no link to it, so nothing changes.
         keycloak.add_identity_provider("google", display_name="Google")
         self.now = float(NOW)

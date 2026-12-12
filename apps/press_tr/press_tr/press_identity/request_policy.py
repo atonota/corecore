@@ -23,6 +23,9 @@ GUEST_METHODS = (
 	# G-163: a person who lost their key cannot sign in. The method is rate limited and gives the
 	# same answer for every address.
 	"press_tr.api.account.request_recovery",
+	# G-79: a new person asks for a trial without a session. The method is rate limited and gives the
+	# same answer for every address.
+	"press_tr.api.trial.request_signup",
 	# Tenant sites call these over the private network (O-55, O-65). A site-bound secret authorizes them.
 	"press_tr.api.support.redeem_tenant_session",
 	"press_tr.api.support.check_tenant_session",
@@ -75,6 +78,8 @@ ADMIN_METHOD = (
 	"press_tr.pricing.create_price_revision",
 )
 ACCOUNT_METHOD = "press_tr.api.account.request_deletion"
+# Methods for a signed-in customer. Each one checks its own caller.
+CUSTOMER_METHODS = (ACCOUNT_METHOD, "press_tr.api.trial.start", "press_tr.api.team.invite")
 
 
 def deny_request():
@@ -212,7 +217,13 @@ def before_request():
 	routes = {prefix + name for prefix in API_PREFIXES for name in GUEST_METHODS}
 	routes.update(
 		f"/api/method/{name}"
-		for name in (*SERVICE_PARAMETERS, *MACHINE_METHODS, *SUPPORT_METHODS, *ADMIN_METHOD, ACCOUNT_METHOD)
+		for name in (
+			*SERVICE_PARAMETERS,
+			*MACHINE_METHODS,
+			*SUPPORT_METHODS,
+			*ADMIN_METHOD,
+			*CUSTOMER_METHODS,
+		)
 	)
 	if path in routes and path not in ALLOWED_PATHS:
 		ALLOWED_PATHS.append(path)
