@@ -40,6 +40,49 @@ Kanal seçilip denenmeden müşteriye indirme açılmaz.
 Anahtar e-posta, görev yorumu veya indirme bağlantısıyla birlikte gönderilmez.
 
 G-49, yedek şifrelemesini ve anahtar yönetimini kapsar.
+
+### G-49 canlı denemesi
+
+Canlı deneme betiği `deploy/live/backup_encryption.py` dosyasıdır.
+DevOps sorumlusu betiği alpha ortamında şu komutla koşar:
+
+```sh
+python3 deploy/live/backup_encryption.py --project atonota-alpha
+```
+
+Betik her sitenin yedeğini alır ve dosyaları okur. Sonra yedeği siler.
+Betik hiçbir ayarı açmaz ve anahtar yazmaz.
+Betik anahtarı çıktıya yazmaz. Betik `PASS` ya da `FAIL` ile biter.
+
+Betik şu koşulları arar:
+
+1. `System Settings` içindeki `encrypt_backup` ayarı açık olmalıdır.
+2. Yedeğin üç parçası da şifreli olmalıdır. Parçalar veritabanı, açık dosyalar ve özel dosyalardır.
+3. Her parça sitenin kendi `backup_encryption_key` değeriyle açılmalıdır.
+4. Parça yeni bir anahtarla açılmamalıdır. Parça bir harfi değişen anahtarla da açılmamalıdır.
+5. Yedeğin yanında gizli değer taşıyan başka dosya olmamalıdır.
+6. Anahtar yalnız sitenin `site_config.json` dosyasında durmalıdır. Dosya izni `0600` olmalıdır.
+
+Dosya adı şifreleme kanıtı değildir. Betik bu yüzden dosyanın içini okur.
+
+Deneme üç eksik buldu. Eksikler 8 Aralık 2026 Salı günü canlıya eş ortamda ölçüldü.
+
+1. **Ayar kapalıdır.** Hiçbir kod `encrypt_backup` ayarını açmaz. Yeni sitede yedek şifresiz kalır.
+2. **`-` ile başlayan anahtar yedeği şifresiz bırakır.** Frappe anahtarı GnuPG'ye komut parçası olarak verir.
+   GnuPG, `-` ile başlayan anahtarı seçenek sanar ve durur.
+   Frappe bu durumda dosyayı şifresiz bırakır. Dosyanın adında yine `-enc` yazar. Komut yine "başarılı" der.
+   Frappe'nin ürettiği her 64 anahtardan biri `-` ile başlar.
+3. **Geri yükleme betikleri şifreli dosya adını tanımaz.** `deploy/remote/restore` ve `deploy/restore_drill.py`
+   yalnız `-enc` içermeyen adları arar. Ayar açılırsa bu iki betik yedeği bulamaz. Bu iş G-37 işidir.
+
+Bu üç eksik kapanmadan betik alpha ortamında `PASS` vermez.
+
+Frappe her yedeğin yanına `site_config.json` dosyasının kopyasını yazar.
+Kopya yedek anahtarını ve sitenin öteki gizli değerlerini şifresiz taşır.
+`deploy/remote/backup` bu kopyayı artık yazdırmaz. Betik kopyanın yerine `/dev/null` yolunu verir.
+Bu yüzden yedekte anahtar yoktur. DevOps sorumlusu anahtarı ayrı güvenli yerde saklar.
+Anahtar kaybolursa şifreli yedek açılmaz.
+
 G-5, başka konumdaki yedek kopyasını kapsar.
 Press veritabanı yedeği müşteri yedeğinden ayrı tutulur.
 Anahtarlar, parolalar ve imzalı indirme adresleri rapora yazılmaz.
