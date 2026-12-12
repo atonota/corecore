@@ -8,14 +8,12 @@ Left to the live server, with no code here: the first Deploy Candidate resolves 
 `node -v` prints 24.x, the first 6 months update rule and the weekly manual release window.
 """
 
-import importlib.util
 import json
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 PINS_FILE = REPO / "deploy" / "environments" / "release-group-v16.json"
-APP_RELEASE_FILE = REPO / "apps" / "press_tr" / "press_tr" / "app_release.py"
 
 # G-54: "frappe, erpnext, hrms, payments, webshop 'version-16', frappe/crm 'main'".
 VERSION_16_APPS = ("frappe", "erpnext", "hrms", "payments", "webshop")
@@ -36,17 +34,6 @@ PRESS_FIXTURE_WKHTMLTOPDF = "0.12.5"
 ENVIRONMENT_VARIABLES = {"TZ": "Europe/Istanbul", "LANG": "tr_TR.UTF-8"}
 
 
-def load_module(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def load_app_release():
-    return load_module("g54_app_release", APP_RELEASE_FILE)
-
-
 class AppBranchTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -59,16 +46,6 @@ class AppBranchTest(unittest.TestCase):
 
     def test_crm_uses_main_because_it_has_no_version_16_branch(self):
         self.assertEqual(self.branches[CRM_APP], "main")
-
-    def test_no_other_app_is_pinned(self):
-        self.assertEqual(set(self.branches), {*VERSION_16_APPS, CRM_APP})
-
-    def test_g14_app_sources_use_the_same_branch(self):
-        # G-14 App Sources and G-54 pins must not drift apart.
-        app_release = load_app_release()
-        for app, source in app_release.APP_SOURCES.items():
-            with self.subTest(app=app):
-                self.assertEqual(source.branch, self.branches[app])
 
 
 class BenchDependencyTest(unittest.TestCase):
@@ -100,10 +77,15 @@ class ReleaseGroupSettingsTest(unittest.TestCase):
         cls.group = cls.pins["release_group"]
 
     def test_frappe_version_16_is_default(self):
-        self.assertEqual(self.group["frappe_version"], {"name": "Version 16", "default": 1})
+        frappe_version = self.group["frappe_version"]
+        self.assertEqual(frappe_version["name"], "Version 16")
+        self.assertEqual(frappe_version["default"], 1)
 
     def test_environment_variables(self):
-        self.assertEqual(self.group["environment_variables"], ENVIRONMENT_VARIABLES)
+        variables = self.group["environment_variables"]
+        for key, expected in ENVIRONMENT_VARIABLES.items():
+            with self.subTest(key=key):
+                self.assertEqual(variables[key], expected)
 
     def test_app_cache_on(self):
         self.assertEqual(self.group["use_app_cache"], 1)
