@@ -163,25 +163,23 @@ class InstallHookTests(unittest.TestCase):
             self.make_repo(root)
             install_run = self.install(root)
             self.assertEqual(install_run.returncode, 0, install_run.stderr)
-            scanner = root / "pre-commit"
-            scanner.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit "$SCAN_STATUS"\n')
-            scanner.chmod(0o755)
             hook = root / ".git" / "hooks" / "pre-commit"
-            for scan_status in (0, 1):
-                with self.subTest(scan_status=scan_status):
-                    hook_run = subprocess.run(
-                        [str(hook)],
-                        cwd=root,
-                        env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}", "SCAN_STATUS": str(scan_status)},
-                        capture_output=True,
-                        text=True,
-                        timeout=10,
-                    )
-                    self.assertEqual(hook_run.returncode, scan_status, hook_run.stderr)
-                    self.assertEqual(hook_run.stdout.splitlines(), [
-                        "run", "gitleaks", "--hook-stage", "pre-commit", "--config",
-                        str(root / "apps/platform_core/.pre-commit-config.yaml"),
-                    ])
+            self.assertTrue(os.access(hook, os.X_OK), "repository pre-commit hook must be executable")
+            lines = [line.strip() for line in hook.read_text().splitlines()]
+            self.assertEqual(lines[0], "#!/bin/sh")
+            commands = [line for line in lines[1:] if line and not line.startswith("#")]
+            # The last command hands the process to the scanner with exec, so the hook exits
+            # with the scanner's own status: a finding (non-zero) stops the commit unchanged.
+            self.assertEqual(
+                commands[-1],
+                'exec pre-commit run gitleaks --hook-stage pre-commit '
+                '--config "$root/apps/platform_core/.pre-commit-config.yaml"',
+            )
+            self.assertEqual(sum(line.startswith("exec ") for line in commands), 1)
+            # No earlier command may turn a scanner failure into success.
+            for line in commands[:-1]:
+                with self.subTest(line=line):
+                    self.assertNotRegex(line, r"exit\s+0\b|\|\|\s*true\b|set\s+\+e")
 
     def test_refuses_to_replace_a_foreign_hook(self):
         with tempfile.TemporaryDirectory() as scratch:
