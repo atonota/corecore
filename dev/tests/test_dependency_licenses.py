@@ -83,6 +83,25 @@ test = ["ignored"]
         self.assertEqual(len(problems), 1)
         self.assertIn("pyproject.toml", problems[0])
 
+    def test_manifest_link_outside_repository_is_one_problem(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        target = Path(outside.name) / "pyproject.toml"
+        target.write_text('[project]\ndependencies=["lib"]', encoding="utf-8")
+        (self.root / self.part / "pyproject.toml").symlink_to(target)
+        self.registry(lib="MIT")
+        self.assertEqual(self.check()[0], [f"{self.part}/pyproject.toml: unreadable or invalid"])
+
+    def test_manifest_link_without_target_is_one_problem(self):
+        (self.root / self.part / "pyproject.toml").symlink_to(self.root / "missing.toml")
+        self.assertEqual(self.check()[0], [f"{self.part}/pyproject.toml: unreadable or invalid"])
+
+    def test_manifest_link_inside_repository_is_read(self):
+        self.manifest("shared.toml", '[project]\ndependencies=["lib"]')
+        (self.root / self.part / "pyproject.toml").symlink_to(self.root / self.part / "shared.toml")
+        self.registry(lib="MIT")
+        self.assertEqual(self.check(), ([], 0))
+
     def test_registry_requires_a_license_source(self):
         self.manifest("pyproject.toml", '[project]\ndependencies=["lib"]')
         (self.records / "dependency-licenses.json").write_text('[{"package":"lib","license":"MIT"}]')

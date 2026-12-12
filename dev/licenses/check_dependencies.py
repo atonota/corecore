@@ -110,9 +110,13 @@ def load(root, path, parse, problems, absent=None):
     When absent is given, a missing file returns it instead of a problem line.
     """
     try:
+        # Only files under the repository root are read, also through a link.
+        if not path.resolve().is_relative_to(root.resolve()):
+            raise ValueError("outside repository")
         return parse(path)
     except READ_ERRORS as error:
-        if absent is not None and isinstance(error, FileNotFoundError):
+        # A link without a target is a problem, not a missing file.
+        if absent is not None and isinstance(error, FileNotFoundError) and not path.is_symlink():
             return absent
         problems.append(f"{path.relative_to(root)}: unreadable or invalid")
         return None
