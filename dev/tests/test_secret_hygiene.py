@@ -157,14 +157,28 @@ class InstallHookTests(unittest.TestCase):
             self.assertEqual(list(guard.iterdir()), [], "the guard directory must not change")
             self.assertEqual(self.install(root).returncode, 0, "a second run must be harmless")
 
-    def run_installed_hook(self, root, hook, stand_in_dir, status):
+    def run_installed_hook(self, root, hook, stand_in_dir, record, status):
         """Run the installed hook as Git does, with a recording `pre-commit` stand-in first on PATH."""
         env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-        env.update(PATH=f"{stand_in_dir}{os.pathsep}{env.get('PATH', '')}", STAND_IN_STATUS=str(status))
+        env.update(
+            PATH=f"{stand_in_dir}{os.pathsep}{env.get('PATH', '')}",
+            STAND_IN_RECORD=str(record),
+            STAND_IN_STATUS=str(status),
+        )
         return subprocess.run([str(hook)], cwd=root, env=env, capture_output=True, text=True, timeout=60)
 
     def test_installed_hook_propagates_the_secret_scan_decision(self):
-        with tempfile.TemporaryDirectory() as scratch:
+        self.check_hook_propagates_the_secret_scan_decision(parent=None)
+
+    def test_installed_hook_check_survives_shell_quotes_in_the_temporary_path(self):
+        # TMPDIR may hold an apostrophe; the stand-in must not paste the path into its shell source.
+        with tempfile.TemporaryDirectory() as outer:
+            parent = Path(outer) / "dev's-tests"
+            parent.mkdir()
+            self.check_hook_propagates_the_secret_scan_decision(parent=parent)
+
+    def check_hook_propagates_the_secret_scan_decision(self, parent):
+        with tempfile.TemporaryDirectory(dir=parent) as scratch:
             root = Path(scratch).resolve()
             self.make_repo(root)
             install_run = self.install(root)
@@ -174,8 +188,8 @@ class InstallHookTests(unittest.TestCase):
             stand_in_dir.mkdir()
             record = stand_in_dir / "arguments"
             stand_in = stand_in_dir / "pre-commit"
-            # Records its arguments one per line and exits with the status the test chooses.
-            stand_in.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{record}'\nexit \"$STAND_IN_STATUS\"\n")
+            # Records its arguments one per line in $STAND_IN_RECORD and exits with the status the test chooses.
+            stand_in.write_text('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$STAND_IN_RECORD"\nexit "$STAND_IN_STATUS"\n')
             stand_in.chmod(0o755)
             expected = [
                 "run",
@@ -189,7 +203,7 @@ class InstallHookTests(unittest.TestCase):
             for status in (0, 1):
                 with self.subTest(status=status):
                     record.unlink(missing_ok=True)
-                    hook_run = self.run_installed_hook(root, hook, stand_in_dir, status)
+                    hook_run = self.run_installed_hook(root, hook, stand_in_dir, record, status)
                     self.assertTrue(record.exists(), f"the hook did not run the scanner: {hook_run.stderr}")
                     self.assertEqual(record.read_text().splitlines(), expected)
                     self.assertEqual(hook_run.returncode, status, "the hook must return the scan status")
