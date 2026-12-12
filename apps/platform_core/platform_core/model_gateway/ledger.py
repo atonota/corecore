@@ -8,6 +8,8 @@ import frappe
 from frappe.utils import now_datetime
 from pypika.functions import Cast
 
+from platform_core.model_gateway.trace_storage import register_event, store_reference
+
 MILLION = Decimal("1000000")
 UNSETTLED = ("pending", "unknown", "upstream", "timeout", "invalid_response", "rejected")
 POTENTIALLY_BILLED = (*UNSETTLED, "success", "resolved")
@@ -115,13 +117,14 @@ def begin(
 ):
 	# This internal audit writer only inserts fields assembled from authorized records.
 	# No caller can supply values directly or grant creation rights to their REST identity.
+	reference = store_reference(session_id)
 	log = frappe.get_doc(
 		{
 			"doctype": "PLT AI Usage Log",
 			"name": uuid4().hex,
 			"attempted_at": now_datetime(),
 			"user": frappe.session.user,
-			"session_id": session_id,
+			"session_id": reference,
 			"route": route,
 			"provider": provider.name,
 			"account": account.name,
@@ -138,6 +141,7 @@ def begin(
 		}
 	)
 	log.db_insert()
+	register_event(session_id, reference, "PLT AI Usage Log", log.name)
 	# Keep the reservation even if a later attempt or the request fails.
 	frappe.db.commit()  # nosemgrep
 	return log.name

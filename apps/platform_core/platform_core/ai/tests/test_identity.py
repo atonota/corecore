@@ -1,10 +1,12 @@
 """Identity: human session, agent token and MCP transport (G-148)."""
 
 import hashlib
+from unittest.mock import patch
 
 import frappe
 from frappe.core.doctype.user.user import generate_keys
 
+from platform_core.model_gateway.api import audit_references
 from platform_core.ai.tests.base import API, DOCTYPE, MANAGER, MCP_PATH, USER_A, AiTestCase
 
 LATEST = "2026-07-28"
@@ -212,6 +214,9 @@ class TestIdentity(AiTestCase):
 		self.assertNotIn("call_method", names)
 
 	def test_latest_protocol_revision(self):
+		self.enterContext(
+			patch("platform_core.model_gateway.trace_storage.trace_url", return_value=frappe.conf.redis_cache)
+		)
 		client = self.login(USER_A)
 		meta = {
 			"io.modelcontextprotocol/protocolVersion": LATEST,
@@ -244,8 +249,8 @@ class TestIdentity(AiTestCase):
 		self.assertEqual(ok.json["result"]["resultType"], "complete")
 		self.assertEqual(mismatch.status_code, 400)
 		self.assertIn(LATEST, discover.json["result"]["supportedVersions"])
-		# The conversation id is stored as its SHA-256.
-		log = self.last_log(tool="plt_search_doctypes", session_id=hashlib.sha256(b"konusma-1").hexdigest())
+		refs = audit_references(hashlib.sha256(b"konusma-1").hexdigest(), "PLT AI Action Log")
+		log = self.last_log(tool="plt_search_doctypes", session_id=["in", refs])
 		# An unknown client is stored under one common name, not under its own text.
 		self.assertEqual(log.client_info, "other")
 

@@ -107,8 +107,12 @@ class ConversationTrailTests(unittest.TestCase):
 			audit_trail.USAGE_LOG: usage,
 		}
 		get_list = Mock(side_effect=lambda doctype, **kwargs: list(sources[doctype]))
+		# Each source gets its own reference, so a crossed lookup shows in the filters.
+		self.lookup = Mock(side_effect=lambda digest, doctype: [f"ref-{doctype}"])
 		with (
+			patch.object(audit_trail, "audit_references", self.lookup),
 			patch.object(audit_trail.frappe, "only_for") as only_for,
+			patch.object(audit_trail.frappe, "has_permission"),
 			patch.object(audit_trail.frappe, "get_list", get_list),
 		):
 			trail = audit_trail.conversation_trail(session)
@@ -137,8 +141,17 @@ class ConversationTrailTests(unittest.TestCase):
 			{call.args[0] for call in get_list.call_args_list},
 			{audit_trail.LOG, audit_trail.PROPOSAL, audit_trail.USAGE_LOG},
 		)
+		self.assertEqual(
+			[call.args for call in self.lookup.call_args_list],
+			[
+				(SESSION, audit_trail.LOG),
+				(SESSION, audit_trail.PROPOSAL),
+				(SESSION, audit_trail.USAGE_LOG),
+			],
+		)
 		for call in get_list.call_args_list:
-			self.assertEqual(call.kwargs["filters"], {"session_id": SESSION})
+			doctype = call.args[0]
+			self.assertEqual(call.kwargs["filters"], {"session_id": ["in", [f"ref-{doctype}"]]})
 			# The read keeps the caller's permissions. Nothing skips them.
 			self.assertNotIn("ignore_permissions", call.kwargs)
 
@@ -176,6 +189,32 @@ class ConversationTrailTests(unittest.TestCase):
 		self.assertEqual(trail["truncated"], [audit_trail.USAGE_LOG])
 		self.assertEqual(sum(1 for event in trail["events"] if event["kind"] == "cost"), audit_trail.MAX_ROWS)
 
+	def test_oldest_permitted_row_can_come_from_a_later_batch(self):
+		references = ["hidden", "later", "tie-b", "oldest", "tie-a"]
+		visible = {
+			name: row(**{**LOGS[0], "name": name, "creation": when})
+			for name, when in [("later", 3), ("tie-b", 2), ("oldest", 1), ("tie-a", 2)]
+		}
+
+		def permitted_rows(doctype, *, filters, fields, order_by, limit_page_length):
+			batch = filters["session_id"][1]
+			self.assertLessEqual(len(batch), audit_trail.MAX_ROWS + 1)
+			return sorted(
+				(visible[ref] for ref in batch if ref in visible),
+				key=lambda record: (record.creation, record.name),
+			)[:limit_page_length]
+
+		with (
+			patch.object(audit_trail, "MAX_ROWS", 2),
+			patch.object(audit_trail, "audit_references", side_effect=[references, [], []]),
+			patch.object(frappe, "only_for"),
+			patch.object(frappe, "has_permission"),
+			patch.object(frappe, "get_list", side_effect=permitted_rows),
+		):
+			trail = audit_trail.conversation_trail(SESSION)
+		self.assertEqual([event["name"] for event in trail["events"]], ["oldest", "tie-a"])
+		self.assertEqual(trail["truncated"], [audit_trail.LOG])
+
 	def test_role_is_checked_before_any_read(self):
 		with (
 			patch.object(audit_trail.frappe, "only_for", side_effect=frappe.PermissionError),
@@ -184,6 +223,28 @@ class ConversationTrailTests(unittest.TestCase):
 			with self.assertRaises(frappe.PermissionError):
 				audit_trail.conversation_trail(SESSION)
 		get_list.assert_not_called()
+
+	def test_doctype_permission_is_checked_before_the_index_is_read(self):
+		# The caller holds the role but not read permission on the action log.
+		def refuse(doctype, ptype="read", throw=False, **kwargs):
+			if doctype == audit_trail.LOG and ptype == "read" and throw:
+				raise frappe.PermissionError(doctype)
+			return True
+
+		for references in ([], ["ref-1"]):
+			lookup = Mock(return_value=references)
+			with (
+				self.subTest(references=references),
+				patch.object(audit_trail, "audit_references", lookup),
+				patch.object(audit_trail.frappe, "only_for"),
+				patch.object(audit_trail.frappe, "has_permission", side_effect=refuse),
+				patch.object(audit_trail.frappe, "get_list", side_effect=frappe.PermissionError(audit_trail.LOG)) as get_list,
+			):
+				with self.assertRaises(frappe.PermissionError) as raised:
+					audit_trail.conversation_trail(SESSION)
+				self.assertEqual(raised.exception.args, (audit_trail.LOG,))
+				lookup.assert_not_called()
+				get_list.assert_not_called()
 
 	def test_a_value_that_is_not_a_digest_is_refused_before_any_read(self):
 		for candidate in (None, "", "A" * 64, "a" * 63, "conversation-1", 7):

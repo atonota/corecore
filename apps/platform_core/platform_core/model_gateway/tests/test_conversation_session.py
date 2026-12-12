@@ -1,4 +1,4 @@
-"""The usage log carries a digest of the conversation id, never the id itself (G-64)."""
+"""The usage log carries an opaque reference to the conversation index (G-90)."""
 
 import hashlib
 import json
@@ -54,6 +54,8 @@ class UsageLogSessionTests(unittest.TestCase):
 		named = SimpleNamespace(name="fixture")
 		with (
 			patch.object(ledger, "frappe") as fake,
+			patch("platform_core.model_gateway.trace_storage.trace_url", return_value="redis://fixture"),
+			patch.object(ledger, "register_event"),
 			patch.object(ledger, "now_datetime", return_value="2026-01-01 00:00:00"),
 		):
 			fake.session.user = "user@example.test"
@@ -69,8 +71,8 @@ class UsageLogSessionTests(unittest.TestCase):
 		self.assertIn("SHA-256", field["description"])
 		self.assertIn("session_id", json.loads(DEFINITION.read_text())["field_order"])
 
-	def test_ledger_writes_the_digest_it_is_given(self):
-		self.assertEqual(self._begin(session_id=DIGEST)["session_id"], DIGEST)
+	def test_ledger_writes_an_opaque_reference(self):
+		self.assertRegex(self._begin(session_id=DIGEST)["session_id"], r"^ref-[0-9a-f]{32}$")
 
 	def test_ledger_leaves_the_field_empty_by_default(self):
 		self.assertIsNone(self._begin()["session_id"])
