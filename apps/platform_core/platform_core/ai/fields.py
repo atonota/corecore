@@ -1,7 +1,5 @@
 """Work out which fields the user may read and write, and clean the response."""
 
-import json
-from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any
 
 import frappe
@@ -107,58 +105,15 @@ def check_not_masked(field, submitted: Any) -> None:
 
 
 def _visible_key(fieldname, field=None) -> bool:
-	return (
-		isinstance(fieldname, str)
-		and not fieldname.startswith("_")
-		and not policy.is_secret_fieldname(fieldname)
-		and (field is None or not policy.is_secret_field(field))
-		and masking.mask_text(fieldname) == fieldname
+	return masking.visible_key(fieldname) and (field is None or not policy.is_secret_field(field))
+
+
+def mask_field(fieldname, content: Any, field=None) -> Any:
+	return masking.mask_content(
+		content,
+		personal=masking.is_personal_field(fieldname) or (field is not None and is_personal(field)),
+		typed_json=field is not None and field.fieldtype == "JSON",
 	)
-
-
-def _mask_number(number: int | float | Decimal):
-	text = str(number)
-	if "e" in text.lower():
-		decimal_number = Decimal(text)
-		if 9 <= decimal_number.adjusted() <= 18:
-			text = format(decimal_number, "f")
-	return masking.REDACTED if masking.mask_text(text) != text else number
-
-
-def _json_float(token: str):
-	# Check the original digits before binary floating point can round a card number.
-	if _mask_number(Decimal(token)) == masking.REDACTED:
-		return masking.REDACTED
-	return float(token)
-
-
-def _mask_field(fieldname, content: Any, field=None) -> Any:
-	if masking.is_personal_field(fieldname) or (field is not None and is_personal(field)):
-		return masking.mask_value(content)
-	if isinstance(content, dict):
-		return {
-			member_name: _mask_field(member_name, member_content)
-			for member_name, member_content in content.items()
-			if _visible_key(member_name)
-		}
-	if isinstance(content, list):
-		return [_mask_field(None, member) for member in content]
-	if isinstance(content, str):
-		typed_json = field is not None and field.fieldtype == "JSON"
-		encoded_container = content.lstrip().startswith(("{", "["))
-		if typed_json or encoded_container:
-			try:
-				decoded = json.loads(content, parse_float=_json_float)
-				return json.dumps(_mask_field(None, decoded), ensure_ascii=False, allow_nan=False)
-			except json.JSONDecodeError:
-				if typed_json or field is None:
-					return masking.REDACTED
-			except (InvalidOperation, ValueError, RecursionError):
-				return masking.REDACTED
-		return masking.mask_text(content)
-	if isinstance(content, (int, float, Decimal)) and not isinstance(content, bool):
-		return _mask_number(content)
-	return content
 
 
 def mask_row(row: dict[str, Any], meta: "Meta") -> dict[str, Any]:
@@ -167,11 +122,11 @@ def mask_row(row: dict[str, Any], meta: "Meta") -> dict[str, Any]:
 	for fieldname, column_content in row.items():
 		field = meta.get_field(fieldname)
 		if _visible_key(fieldname, field):
-			masked_row[fieldname] = _mask_field(fieldname, column_content, field)
+			masked_row[fieldname] = mask_field(fieldname, column_content, field)
 	return masked_row
 
 
-def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> dict[str, Any]:
+def clean(record: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> dict[str, Any]:
 	"""Keep only the readable fields in a record dict. Child tables are cleaned too.
 
 	Frappe empties the value of a field with a high permission level but leaves the key.
@@ -181,28 +136,28 @@ def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> 
 	allowed = readable(meta, parenttype) | {"doctype"}
 	if parenttype:
 		allowed.update(("parent", "parenttype", "parentfield"))
-	result = {}
-	for key, value in data.items():
-		field = meta.get_field(key)
-		if not _visible_key(key, field):
+	cleaned_record = {}
+	for fieldname, field_content in record.items():
+		field = meta.get_field(fieldname)
+		if not _visible_key(fieldname, field):
 			continue
-		if key not in allowed:
+		if fieldname not in allowed:
 			continue
 		if (
 			field is not None
 			and field.fieldtype in ("Table", "Table MultiSelect")
-			and isinstance(value, list)
+			and isinstance(field_content, list)
 		):
 			if field.options in policy.READ_BLOCKED:
 				continue
 			child_meta = frappe.get_meta(field.options)
 			if is_personal(field):
-				result[key] = masking.mask_value(value)
+				cleaned_record[fieldname] = masking.mask_value(field_content)
 			else:
-				result[key] = [
-					clean(row, child_meta, meta.name) if isinstance(row, dict) else _mask_field(None, row)
-					for row in value
+				cleaned_record[fieldname] = [
+					clean(row, child_meta, meta.name) if isinstance(row, dict) else mask_field(None, row)
+					for row in field_content
 				]
 			continue
-		result[key] = _mask_field(key, value, field)
-	return result
+		cleaned_record[fieldname] = mask_field(fieldname, field_content, field)
+	return cleaned_record

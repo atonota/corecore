@@ -5,8 +5,10 @@ fields by their field class. Support screens (Rail 6) use the same dictionary.
 The module reads no site state, so every caller gets the same deterministic result.
 """
 
+import json
 import re
 from bisect import bisect_right
+from decimal import Decimal, InvalidOperation
 
 REDACTED = "[REDACTED]"
 
@@ -98,3 +100,68 @@ def mask_value(raw):
 	if raw is None or raw == "":
 		return raw
 	return REDACTED
+
+
+SECRET_NAME = re.compile(
+	r"(^|_)(password|passwd|pwd|passphrase|secret|secrets|secretkey|clientsecret|token|accesstoken|key|keys"
+	r"|apikey|credential|credentials|authorization|otp|signature|salt|cookie|sid|pem)(_|$)"
+)
+
+
+def is_secret_fieldname(fieldname: str) -> bool:
+	return bool(SECRET_NAME.search(fieldname or ""))
+
+
+def visible_key(fieldname):
+	return (
+		isinstance(fieldname, str)
+		and not fieldname.startswith("_")
+		and not is_secret_fieldname(fieldname)
+		and mask_text(fieldname) == fieldname
+	)
+
+
+def _mask_number(number: int | float | Decimal):
+	text = str(number)
+	if "e" in text.lower():
+		decimal_number = Decimal(text)
+		if 9 <= decimal_number.adjusted() <= 18:
+			text = format(decimal_number, "f")
+	return REDACTED if mask_text(text) != text else number
+
+
+def _json_float(token: str):
+	# Check the original digits before binary floating point can round a card number.
+	if _mask_number(Decimal(token)) == REDACTED:
+		return REDACTED
+	return float(token)
+
+
+def mask_content(content, *, personal=False, typed_json=False):
+	"""Mask a model-bound literal, including records encoded inside text fields."""
+	if personal:
+		return mask_value(content)
+	if isinstance(content, dict):
+		return {
+			fieldname: mask_content(member, personal=is_personal_field(fieldname))
+			for fieldname, member in content.items()
+			if visible_key(fieldname)
+		}
+	if isinstance(content, (list, tuple)):
+		return [mask_content(member) for member in content]
+	if isinstance(content, str):
+		stripped = content.lstrip()
+		if typed_json or stripped.startswith(("{", "[")):
+			try:
+				decoded = json.loads(content, parse_float=_json_float)
+				return json.dumps(mask_content(decoded), ensure_ascii=False, allow_nan=False)
+			except json.JSONDecodeError:
+				# Bracketed prose such as "[Draft] Example" is ordinary text.
+				if typed_json or not re.match(r"^\[[A-Za-z ]+\](?:\s|$)", stripped):
+					return REDACTED
+			except (InvalidOperation, ValueError, RecursionError):
+				return REDACTED
+		return mask_text(content)
+	if isinstance(content, (int, float, Decimal)) and not isinstance(content, bool):
+		return _mask_number(content)
+	return content

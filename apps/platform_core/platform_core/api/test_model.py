@@ -109,52 +109,6 @@ class TestModelHTTP(unittest.TestCase):
 			json={"api": self.fixture["second_api"], "model": self.fixture["model"]},
 		)
 
-	def test_only_the_tenant_admin_can_turn_off_team_ai(self):
-		settings = self.resource("PLT AI Team Settings", "PLT AI Team Settings")
-
-		def update(actor, disabled):
-			return self.request(actor, "PUT", settings, json={"disable_ai": disabled})
-
-		key = f"ai-team:fixture-{uuid4().hex}:disabled"
-		url = policy.trace_url() or frappe.conf.redis_cache
-		doctype = "PLT AI Team Settings"
-		previous = frappe.db.get_singles_dict(doctype).get("disable_ai")
-		with (
-			patch.object(policy, "_team_key", return_value=key),
-			patch.object(policy, "trace_url", return_value=url),
-			policy.connect_agent_database(url) as database,
-		):
-			shared = database.get(key)
-			try:
-				database.set(key, "0")
-				self.assertEqual(update("regular", 1).status_code, 403)
-				self.assertEqual(database.get(key), "0")
-				delayed_enable = policy.reserve_team_revision(key)
-				self.assertEqual(update("system_manager", 1).status_code, 200)
-				policy.publish_team_decision(key, "0", delayed_enable)
-				attempts = len(self.fixture["attempts"])
-				self.assertEqual(self.complete("regular").status_code, 403)
-				self.assertEqual(self._test_api_request("manager").status_code, 403)
-				self.assertEqual(len(self.fixture["attempts"]), attempts)
-				self.assertEqual(update("system_manager", 0).status_code, 200)
-				self.assertEqual(database.get(key), "0")
-			finally:
-				try:
-					if previous is None:
-						frappe.db.delete("Singles", {"doctype": doctype, "field": "disable_ai"})
-					else:
-						frappe.db.set_single_value(doctype, "disable_ai", previous)
-					frappe.clear_document_cache(doctype, doctype)
-					frappe.db.commit()
-				finally:
-					database.delete(key + ":revision", key + ":published")
-					if shared is None:
-						database.delete(key)
-					else:
-						database.set(key, shared)
-			self.assertEqual(database.get(key), shared)
-			self.assertEqual(frappe.db.get_singles_dict(doctype).get("disable_ai"), previous)
-
 	def test_complete_guest_denied(self):
 		self.assertEqual(self.complete("guest").status_code, 403)
 

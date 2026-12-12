@@ -79,10 +79,6 @@
   code: plt_ai_usage_log
   doctype: PLT AI Usage Log
   definition_tr: Bu kayıt model çağrısının sonucunu ve kullanımını saklar.
-- term_tr: Yapay zekâ takım ayarı
-  code: plt_ai_team_settings
-  doctype: PLT AI Team Settings
-  definition_tr: Bu kayıt kiracı takımı için yapay zekâ özelliğini kapatır.
 - term_tr: Yapay zekâ işlem kaydı
   code: plt_ai_action_log
   doctype: PLT AI Action Log

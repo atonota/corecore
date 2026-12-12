@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from unittest.mock import patch
 from uuid import uuid4
 
 import frappe
@@ -63,6 +64,31 @@ class TestIdentity(AiTestCase):
 					record = body["document"] if "document" in body else body["documents"][0]
 					self.assertEqual(record["owner"], "[REDACTED]")
 					self.assertEqual(json.loads(record["title"]), {"salary": "[REDACTED]", "count": 2})
+
+	def test_report_and_write_previews_mask_serialized_text_on_the_wire(self):
+		self.open_report_gate()
+		raw = json.dumps({"passport_number": "SAMPLE-PASSPORT", "count": 3})
+		expected = {"passport_number": "[REDACTED]", "count": 3}
+		name = self.make_record(USER_A, title=raw)
+		client = self.login(USER_A)
+		for tool, target in (("plt_create_document", {}), ("plt_update_document", {"name": name})):
+			with self.subTest(tool=tool):
+				reply = self.call_tool(client, tool, {"doctype": DOCTYPE, "data": {"title": raw}, **target})
+				self.assertFalse(reply["isError"], reply)
+				for body in (reply["structuredContent"], json.loads(reply["content"][0]["text"])):
+					change = body["preview"]["changes"][0]
+					self.assertEqual(json.loads(change["new"]), expected)
+					if target:
+						self.assertEqual(json.loads(change["old"]), expected)
+
+		report_client = self.login(MANAGER)
+		report = {"columns": [{"fieldname": "title", "fieldtype": "Data"}], "result": [{"title": raw}, [raw]]}
+		with patch("frappe.desk.query_report.run", return_value=report):
+			reply = self.call_tool(report_client, "plt_run_report", {"report": "Permitted Documents For User"})
+		self.assertFalse(reply["isError"], reply)
+		for body in (reply["structuredContent"], json.loads(reply["content"][0]["text"])):
+			self.assertEqual(json.loads(body["rows"][0]["title"]), expected)
+			self.assertEqual(json.loads(body["rows"][1][0]), expected)
 
 	def test_token_response_matches_contract(self):
 		client = self.login(USER_A)

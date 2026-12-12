@@ -7,8 +7,7 @@ from urllib.parse import urlsplit
 
 import frappe
 
-from platform_core.model_gateway.trace_storage import connect_agent_database, trace_url
-from platform_core.privacy.masking import is_personal_field, mask_text, mask_value
+from platform_core.privacy.masking import is_personal_field, is_secret_fieldname, mask_content, mask_text
 
 MAX_BYTES = 256 * 1024
 MAX_OUTPUT = 16_384
@@ -72,42 +71,11 @@ def _checked_number(number):
 	return number
 
 
-def _record_number(token):
-	if mask_text(token) != token:
-		return mask_value(token)
-	return float(token) if "." in token or "e" in token.lower() else int(token)
-
-
-def _mask_record_text(text):
-	if text.lstrip().startswith(("{", "[")):
-		try:
-			record = json.loads(text, parse_int=_record_number, parse_float=_record_number)
-			return json.dumps(_mask_literal(record, False), allow_nan=False)
-		except json.JSONDecodeError:
-			pass  # Ordinary text may begin with a bracket.
-		except (ValueError, RecursionError):
-			raise Denied(403, "data_policy_denied") from None
-	return mask_text(text)
-
-
 def _mask_literal(literal, personal):
 	if personal is None:
 		# A map key is chosen at runtime and can name a personal field.
 		raise Denied(403, "data_policy_denied")
-	if personal:
-		return mask_value(literal)
-	if isinstance(literal, dict):
-		return {
-			_structural_name(name): _mask_literal(member, is_personal_field(name))
-			for name, member in literal.items()
-		}
-	if isinstance(literal, list):
-		return [_mask_literal(member, False) for member in literal]
-	if isinstance(literal, str):
-		return _mask_record_text(literal)
-	if type(literal) in (int, float):
-		return _checked_number(literal)
-	return literal
+	return mask_content(literal, personal=personal)
 
 
 def _mask_schema(schema, personal=False):
@@ -136,7 +104,7 @@ def _schema_keyword(keyword, constraint, personal):
 		for name, child in constraint.items():
 			_structural_name(name)
 			child_class = personal
-			if keyword == "properties" and is_personal_field(name):
+			if keyword == "properties" and (is_personal_field(name) or is_secret_fieldname(name)):
 				child_class = True
 			if keyword == "patternProperties":
 				if not MAP_PATTERN.fullmatch(name):
@@ -177,7 +145,7 @@ def _schema_keyword(keyword, constraint, personal):
 		return constraint
 	elif personal is False and isinstance(constraint, str):
 		if keyword in {"description", "title", "$comment"}:
-			return _mask_record_text(constraint)
+			return mask_content(constraint)
 		if keyword in {"pattern", "format", "$ref", "$dynamicRef", "$recursiveRef", "$schema", "$id", "$anchor"}:
 			return _structural_name(constraint)
 	raise Denied(403, "data_policy_denied")
@@ -199,12 +167,12 @@ class Request:
 
 	def masked(self):
 		return Request(
-			[{**message, "content": _mask_record_text(message["content"])} for message in self.messages],
+			[{**message, "content": mask_content(message["content"])} for message in self.messages],
 			[
 				{
 					**tool,
 					"name": _structural_name(tool["name"]),
-					**({"description": _mask_record_text(tool["description"])} if "description" in tool else {}),
+					**({"description": mask_content(tool["description"])} if "description" in tool else {}),
 					"parameters": _mask_schema(tool["parameters"]),
 				}
 				for tool in self.tools
@@ -252,107 +220,6 @@ def parse(messages, tools, schema, limit):
 	if len(body) > MAX_BYTES:
 		raise Denied(400, "invalid_request")
 	return Request(messages, tools, schema, limit)
-
-
-def _team_key():
-	# The site configuration binds the tenant to its Press team's Keycloak organization.
-	organization = frappe.conf.get("keycloak_organization_id")
-	if organization:
-		return f"ai-team:{organization}:disabled"
-	return None
-
-
-def seed_team_decision():
-	key = _team_key()
-	if key is None:
-		return
-	try:
-		url = trace_url()
-		if not url:
-			return
-		local = frappe.db.get_single_value("PLT AI Team Settings", "disable_ai")
-		decision = "0" if local in (None, 0, "0") else "1"
-		with connect_agent_database(url) as database:
-			database.set(key, decision, nx=True)
-	except Exception:
-		raise RuntimeError("Could not initialize the shared AI team setting") from None
-
-
-def _stored_team_disabled(stored_decision):
-	if stored_decision == "0":
-		return False
-	if not isinstance(stored_decision, str) or not stored_decision.startswith("["):
-		return True
-	# Earlier versions stored the committed value followed by outstanding saves.
-	history = json.loads(stored_decision)
-	if len(history) < 2 or history[0] != "0":
-		return True
-	for reservation in history[1:]:
-		if isinstance(reservation, list) and len(reservation) == 1:
-			reservation = reservation[0]
-		if not isinstance(reservation, str) or not reservation:
-			return True
-	return False
-
-
-def shared_team_setting():
-	key = _team_key()
-	if key is None:
-		return None
-	try:
-		url = trace_url()
-		if not url:
-			return True
-		with connect_agent_database(url) as database:
-			return _stored_team_disabled(database.get(key))
-	except Exception:
-		# Only an explicit enable decision from the team authority permits a call.
-		return True
-
-
-def reserve_team_revision(team_key):
-	try:
-		url = trace_url()
-		if url:
-			with connect_agent_database(url) as database:
-				return database.incr(team_key + ":revision")
-	except Exception:
-		raise Denied(503, "endpoint_unavailable") from None
-	raise Denied(503, "endpoint_unavailable")
-
-
-def publish_team_decision(team_key, decision, revision):
-	published_key = team_key + ":published"
-
-	def publish_if_newer(transaction):
-		published = transaction.get(published_key)
-		transaction.multi()
-		if published is None or revision > int(published):
-			transaction.mset({team_key: decision, published_key: revision})
-
-	try:
-		url = trace_url()
-		if url:
-			with connect_agent_database(url) as database:
-				# WATCH retries the comparison if another site publishes before EXEC.
-				database.transaction(publish_if_newer, published_key)
-				return
-	except Exception:
-		# Connection details may contain credentials.
-		raise Denied(503, "endpoint_unavailable") from None
-	raise Denied(503, "endpoint_unavailable")
-
-
-def team_ai_disabled():
-	shared = shared_team_setting()
-	if shared is not None:
-		return shared
-	return frappe.db.get_single_value("PLT AI Team Settings", "disable_ai", cache=False) == 1
-
-
-def require_team_ai():
-	if team_ai_disabled():
-		raise Denied(403, "data_policy_denied")
 
 
 def require_user(*, managers_only=False):

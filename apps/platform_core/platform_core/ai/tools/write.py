@@ -184,6 +184,8 @@ def preview_create(doctype: str, data: dict[str, Any]) -> dict:
 		{"fieldname": key, "label": getattr(meta.get_field(key), "label", None), "old": None, "new": value}
 		for key, value in data.items()
 	]
+	for change in changes:
+		change["new"] = shown_value(meta, change["fieldname"], change["new"])
 	return _spec("create", f"Create a new {doctype}", doctype, changes=changes)
 
 
@@ -241,10 +243,15 @@ def restore_masked(meta, doc, submitted: dict[str, Any]) -> dict[str, Any]:
 def shown_value(meta, key: str, submitted: Any) -> Any:
 	"""The new value as the preview shows it. The preview goes back to the client (G-90)."""
 	field = meta.get_field(key)
-	if field.fieldtype in ("Table", "Table MultiSelect") and isinstance(submitted, list):
+	if field is not None and field.fieldtype in ("Table", "Table MultiSelect") and isinstance(submitted, list):
+		if fields.is_personal(field):
+			return masking.mask_value(submitted)
 		child_meta = frappe.get_meta(field.options)
-		return [fields.mask_row(row, child_meta) if isinstance(row, dict) else row for row in submitted]
-	return masking.mask_value(submitted) if fields.is_personal(field) else submitted
+		return [
+			fields.clean(row, child_meta, meta.name) if isinstance(row, dict) else fields.mask_field(None, row)
+			for row in submitted
+		]
+	return fields.mask_field(key, submitted, field)
 
 
 def preview_update(doctype: str, name: str, data: dict[str, Any]) -> dict:
@@ -269,12 +276,11 @@ def _old_value(meta, doc, key: str) -> Any:
 
 	The submitted row list replaces the whole table. The human must also see the row to be deleted.
 	"""
-	value = doc.get(key)
-	if not isinstance(value, list):
-		# The preview goes back to the client. A personal field shows only the mask (G-90).
-		return masking.mask_value(value) if fields.is_personal(meta.get_field(key)) else value
-	child_meta = frappe.get_meta(meta.get_field(key).options)
-	return [fields.clean(row.as_dict(), child_meta, meta.name) for row in value]
+	stored = doc.get(key)
+	field = meta.get_field(key)
+	if field.fieldtype in ("Table", "Table MultiSelect") and isinstance(stored, list):
+		stored = [row.as_dict() for row in stored]
+	return shown_value(meta, key, stored)
 
 
 def prepare_update(

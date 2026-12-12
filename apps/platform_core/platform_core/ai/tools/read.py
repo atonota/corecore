@@ -222,7 +222,7 @@ def personal_column(source, fieldname: str, fieldtype: str) -> bool:
 
 
 def _cell(cell: Any, personal: bool) -> Any:
-	return masking.mask_value(cell) if personal else cell
+	return masking.mask_content(cell, personal=personal)
 
 
 def _secret_column(source, fieldname: str, fieldtype: str, label: str) -> bool:

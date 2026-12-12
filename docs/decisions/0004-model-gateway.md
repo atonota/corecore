@@ -42,7 +42,6 @@ Alt tablo erişimini bağlı olduğu üst kayıttan alır.
 | `PLT AI Route` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
 | `PLT AI Usage Log` | 0 | PLT AI Manager, System Manager | read |
 | `PLT AI File Job` | 0 | PLT AI Manager, System Manager | read |
-| `PLT AI Team Settings` | 0 | System Manager | read, write |
 | `PLT AI Route Target` | 0 | Yok | Yok |
 | `PLT AI File Chunk` | 0 | Yok | Yok |
 
@@ -240,3 +239,17 @@ Sağlayıcı tanımları `model_gateway/provider_catalog.json` dosyasındadır. 
 Canlı deneme model listesini okur. Bu istek token harcamaz. Bu yüzden deneme kullanım kaydına satır yazmaz. Sonuç `PLT AI API` kaydının `connection_status` alanına yazılır.
 
 Büyük dosya sağlayıcıya bütün olarak gönderilmez. Sunucu dosyayı metne çevirir ve parçalara böler. Sağlayıcının dosya API'si bu aşamada kullanılmaz. Neden şudur: İkili dosya örtülemez ve dosya tek hesaba bağlanır.
+
+## Dışarı giden içerik ve maskeleme testleri
+
+Geçit testleri yerel HTTP sunucusuna ulaşan istek gövdesini okur.
+Araç testleri MCP yanıtının hem metnini hem de yapılı içeriğini denetler.
+
+| Yol | Tel üstü testi |
+| --- | --- |
+| Düz metin ileti ve JSON kaydı içeren ileti | `test_model_transfer_routes_on_the_wire` |
+| Belge ve liste araçlarının yanıtları | `test_record_tools_mask_owner_and_serialized_fields_in_both_response_formats` |
+| Araç açıklaması ve parametre şeması | `test_model_transfer_routes_on_the_wire` |
+| Sınıflandırma iletisi ve yanıt şeması | `test_wire_payload_has_no_raw_personal_value` |
+| Dosya parçasının talimatı ve metni | `test_model_transfer_routes_on_the_wire` |
+| Rapor satırları, oluşturma ve güncelleme önizlemeleri | `test_report_and_write_previews_mask_serialized_text_on_the_wire` |

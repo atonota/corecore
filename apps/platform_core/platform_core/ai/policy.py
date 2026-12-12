@@ -1,16 +1,13 @@
 """Define in one place which field is secret and which DocType is closed."""
 
-import re
 from typing import TYPE_CHECKING
+
+from platform_core.privacy.masking import is_secret_fieldname
 
 if TYPE_CHECKING:
 	from frappe.core.doctype.docfield.docfield import DocField
 
 SECRET_FIELDTYPES = frozenset({"Password"})
-SECRET_NAME = re.compile(
-	r"(^|_)(password|passwd|pwd|passphrase|secret|secrets|secretkey|clientsecret|token|accesstoken|key|keys"
-	r"|apikey|credential|credentials|authorization|otp|signature|salt|cookie|sid|pem)(_|$)"
-)
 
 # Records that carry credentials. Not read and not written.
 CREDENTIAL_DOCTYPES = frozenset(
@@ -158,10 +155,6 @@ def is_closed_by_app(doctype: str) -> bool:
 	import frappe
 
 	return doctype in (frappe.get_hooks("ai_write_closed_doctypes") or [])
-
-
-def is_secret_fieldname(fieldname: str) -> bool:
-	return bool(SECRET_NAME.search(fieldname or ""))
 
 
 def is_secret_field(field: "DocField") -> bool:

@@ -7,4 +7,3 @@
 platform_core.patches.migrate_route_targets
 platform_core.patches.ensure_route_target_unique
 platform_core.ai.patches.set_proposal_risk_level
-platform_core.model_gateway.patches.seed_team_ai_decision

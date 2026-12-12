@@ -119,7 +119,7 @@ paths:
             WWW-Authenticate:
               description: Bearer challenge with a resource_metadata URL and scope mcp when OAuth is available.
               schema: {type: string}
-        "403": {description: "The tenant team disabled AI, the configured organization has no readable shared enable decision, the origin or identity type is refused, a cookie came together with a token, or the guest called a site with OAuth disabled."}
+        "403": {description: "The origin or identity type is refused, a cookie came together with a token, or the guest called a site with OAuth disabled."}
         "404": {description: Unknown method or unknown tool.}
         "406": {description: "The `Accept` header does not allow the value `application/json`."}
         "415": {description: "The `Content-Type` value is not `application/json`."}

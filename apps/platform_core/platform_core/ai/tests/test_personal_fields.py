@@ -175,11 +175,12 @@ class TestToolFieldMasking(unittest.TestCase):
 		for fieldtype in ("Data", "Text", "Long Text"):
 			meta = Meta("Sample", [Field("notes", fieldtype)])
 			for clean_row in (fields.clean, fields.mask_row):
-				for value in ({"salary": 17}, [{"salary": 17}]):
-					with self.subTest(fieldtype=fieldtype, cleaner=clean_row.__name__, value=value):
-						result = clean_row({"notes": json.dumps(value)}, meta)
+				for submitted_notes in ({"salary": 17}, [{"salary": 17}]):
+					with self.subTest(fieldtype=fieldtype, cleaner=clean_row.__name__, submitted_notes=submitted_notes):
+						cleaned_row = clean_row({"notes": json.dumps(submitted_notes)}, meta)
 						expected = {"salary": REDACTED}
-						self.assertEqual(json.loads(result["notes"]), [expected] if isinstance(value, list) else expected)
+						expected_notes = [expected] if isinstance(submitted_notes, list) else expected
+						self.assertEqual(json.loads(cleaned_row["notes"]), expected_notes)
 				self.assertEqual(clean_row({"notes": "[Draft] Example"}, meta)["notes"], "[Draft] Example")
 
 	def test_child_row_keeps_its_field_types(self):
@@ -318,6 +319,18 @@ class TestToolPathsWithFrappe(unittest.TestCase):
 		self.assertEqual(shown, [{"name": "row-1", "bank_name": "Yeni", "iban": REDACTED}])
 		self.assertEqual(write.shown_value(PARENT, "tax_id", "1234567890"), REDACTED)
 		self.assertEqual(write.shown_value(PARENT, "title", "Yeni"), "Yeni")
+
+	def test_report_and_preview_mask_embedded_records(self):
+		from platform_core.ai.tools import read, write
+
+		notes = json.dumps([{"passport_number": "sample-passport", "count": 3}])
+		expected = [{"passport_number": REDACTED, "count": 3}]
+		for rendered in (
+			read._cell(notes, False),
+			write.shown_value(PARENT, "title", notes),
+			write._old_value(PARENT, Doc({"title": notes}), "title"),
+		):
+			self.assertEqual(json.loads(rendered), expected)
 
 	def test_report_masks_personal_columns(self):
 		from platform_core.ai.tools import read
