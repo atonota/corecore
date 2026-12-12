@@ -133,8 +133,15 @@ class RemoteScripts(unittest.TestCase):
             text=True,
         )
 
-    def apply(self, env, manifest, bundle=None, drop=(), press_enabled=None, tenantless="0", **extra):
+    def apply(self, env, manifest, bundle=None, drop=(), press_enabled=None, tenantless="0", add_sites=(),
+              **extra):
         folder = self.incoming(env, manifest, bundle, drop)
+        if add_sites:
+            # A later release may list a newly provisioned site beside the running ones.
+            env_file = folder / f"{env}.env"
+            env_file.write_text(re.sub(r"(?m)^(ATONOTA_TENANT_SITES=)(.*)$",
+                                       lambda match: f"{match[1]}{match[2]} {' '.join(add_sites)}",
+                                       env_file.read_text()))
         # These tests cover the full stack. alpha runs tenantless (test_tenantless.py), so the
         # release file of a test turns the switch off unless the test asks for it.
         mode_file = folder / f"{env}.env"
@@ -583,6 +590,33 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(upgrade_process.returncode, 0, upgrade_process.stderr)
         self.assertFalse(any("execute frappe.db.get_single_value" in line for line in self.calls()))
         self.assertEqual(self.link("alpha", "backend-current"), self.release_link(2))
+
+    def test_g50_upgrade_checks_scheduler_of_a_newly_added_site(self):
+        # F3: an upgrade that adds a site checks that site only; the running site keeps its setting.
+        test_settings.write_env(self.etc / "prod/offsite.env", test_settings.filled("offsite"))
+        (self.folder / "bin/rclone").symlink_to(shutil.which("true"))
+        self.first_install("prod")
+        added = f"new.app.{DOMAIN}"
+        keys = json.loads(self.environment["FAKE_SITE_KEYS"])
+        keys[added] = keys[f"demo.app.{DOMAIN}"]
+        upgrade_process = self.apply("prod", self.backend(2, "prod"), add_sites=(added,), FAKE_SCHEDULER="0",
+                                     FAKE_SITE_KEYS=json.dumps(keys))
+        self.assertNotEqual(upgrade_process.returncode, 0)
+        self.assertIn(f"site {added} requires System Settings.enable_scheduler=1", upgrade_process.stderr)
+        reads = [line for line in self.calls() if "execute frappe.db.get_single_value" in line]
+        self.assertEqual(len(reads), 1, reads)
+        self.assertIn(f"--site {added} ", reads[0])
+        self.assertLess(self.index(f"--site {added} migrate"), self.index(f"--site {added} execute"))
+        self.assertFalse(any("--remove-orphans" in line for line in self.calls()))
+        self.assertEqual(self.link("prod", "backend-current"), self.release_link(1))
+
+        self.log.unlink()
+        resumed = self.resume("prod", FAKE_SCHEDULER="1")
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        reads = [line for line in self.calls() if "execute frappe.db.get_single_value" in line]
+        self.assertEqual(len(reads), 1, reads)
+        self.assertIn(f"--site {added} ", reads[0])
+        self.assertEqual(self.link("prod", "backend-current"), self.release_link(2))
 
     def test_g50_refuses_site_when_scheduler_read_fails(self):
         applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1",
