@@ -273,6 +273,20 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         problems, _ = self.check()
         self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
 
+    def test_python_requirement_with_stray_word_is_one_problem(self):
+        self.manifest("pyproject.toml", '[project]\ndependencies=["requests urllib3"]')
+        self.registry(requests="MIT")
+        problems, _ = self.check()
+        self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
+
+    def test_python_requirement_separators_pass(self):
+        lines = ["requests >= 2", "fork @ file:///fixture", "pkg[extra]>=1", 'pkg ; python_version < "3.12"']
+        for line in lines:
+            with self.subTest(line=line):
+                self.manifest("pyproject.toml", "[project]\ndependencies=" + json.dumps([line]))
+                self.registry(**{line.split()[0].split("[")[0]: "MIT"})
+                self.assertEqual(self.check(), ([], 0))
+
     def test_frappe_dependency_without_name_is_one_problem(self):
         self.manifest("pyproject.toml", '[tool.bench.frappe-dependencies]\n" " = "*"')
         problems, _ = self.check()

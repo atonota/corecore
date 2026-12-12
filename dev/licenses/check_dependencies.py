@@ -61,12 +61,12 @@ def python_names(path):
         raise ValueError("frappe-dependencies")
     names = set()
     for requirement in requirements:
-        # Only the full name part counts. A variable in the version or address part is ignored.
-        name = re.match(r"\s*([^\s\[;@<>=!~(]*)", requirement)[1]
-        # A requirement without a name is a file error.
-        if not name:
-            raise ValueError("requirement name")
-        names.add(name)
+        # The whole line must be a name, optional extras, then the end or a separator.
+        # Text after the separator is not interpreted. Any other line is a file error.
+        match = re.fullmatch(r"\s*([^\s\[;@<>=!~(]+)\s*(?:\[[^\]]*\])?\s*(?:[@;<>=!~(].*)?", requirement, re.DOTALL)
+        if not match:
+            raise ValueError("requirement")
+        names.add(match[1])
     # A blank dependency name is a file error.
     if not all(name.strip() for name in frappe_specs):
         raise ValueError("frappe-dependencies name")
