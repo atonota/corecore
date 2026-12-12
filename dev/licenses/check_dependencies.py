@@ -62,7 +62,14 @@ def python_names(path):
     names = set()
     for requirement in requirements:
         # Only the full name part counts. A variable in the version or address part is ignored.
-        names.add(re.match(r"\s*([^\s\[;@<>=!~(]*)", requirement)[1])
+        name = re.match(r"\s*([^\s\[;@<>=!~(]*)", requirement)[1]
+        # A requirement without a name is a file error.
+        if not name:
+            raise ValueError("requirement name")
+        names.add(name)
+    # A blank dependency name is a file error.
+    if not all(name.strip() for name in frappe_specs):
+        raise ValueError("frappe-dependencies name")
     names.update(frappe_specs.keys())
     # A variable name keeps its written form so the problem line shows it unchanged.
     return {name if "${" in name else re.sub(r"[-_.]+", "-", name).lower() for name in names}
@@ -76,6 +83,9 @@ def npm_names(path):
         # The version text is not interpreted. A version that is not text is a file error.
         if not all(isinstance(spec, str) for spec in specs.values()):
             raise ValueError(section)
+        # A blank dependency name is a file error.
+        if not all(name.strip() for name in specs):
+            raise ValueError(f"{section} name")
         names.update(specs.keys())
     return names
 
@@ -191,8 +201,10 @@ def check(root):
 if __name__ == "__main__":
     issues, count = check(ROOT)
     for issue in issues:
-        # A line break in a name must not split one problem into several output lines.
-        line = issue.replace("\r", "\\r").replace("\n", "\\n")
+        # A non-printable character such as a line separator, a control character or an
+        # invisible direction mark is escaped, so one problem stays on one visible line.
+        line = "".join(ch if ch.isprintable() else ch.encode("unicode_escape").decode("ascii")
+                       for ch in issue)
         # A character the output cannot encode is escaped instead of stopping the run.
         encoding = sys.stdout.encoding or "utf-8"
         print(line.encode(encoding, "backslashreplace").decode(encoding))

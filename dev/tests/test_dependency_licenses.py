@@ -267,6 +267,36 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         self.assertEqual(output.getvalue().splitlines(),
                          [f"{self.part}: li\\r\\nb: unverified: decision required", "Karar bekleyen: 0"])
 
+    def test_python_requirement_without_name_is_one_problem(self):
+        self.manifest("pyproject.toml", '[project]\ndependencies=["lib", ">= 1"]')
+        self.registry(lib="MIT")
+        problems, _ = self.check()
+        self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
+
+    def test_frappe_dependency_without_name_is_one_problem(self):
+        self.manifest("pyproject.toml", '[tool.bench.frappe-dependencies]\n" " = "*"')
+        problems, _ = self.check()
+        self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
+
+    def test_npm_dependency_without_name_is_one_problem(self):
+        for blank in ("", " "):
+            with self.subTest(name=blank):
+                self.manifest("package.json", json.dumps({"dependencies": {"lib": "*", blank: "*"}}))
+                self.manifest("package-lock.json", json.dumps({"packages": {
+                    "node_modules/lib": {"license": "MIT"}}}))
+                problems, _ = self.check()
+                self.assertEqual(problems, [f"{self.part}/package.json: unreadable or invalid"])
+
+    def test_separator_and_direction_characters_print_one_line(self):
+        name = "a\u2028b\x85c\nd\u202ee"
+        self.manifest("package.json", json.dumps({"dependencies": {name: "*"}}))
+        self.manifest("package-lock.json", json.dumps({"packages": {f"node_modules/{name}": {}}}))
+        output = io.StringIO()
+        self.run_main(output)
+        self.assertEqual(output.getvalue().splitlines(),
+                         [f"{self.part}: a\\u2028b\\x85c\\nd\\u202ee: unverified: decision required",
+                          "Karar bekleyen: 0"])
+
     def run_main(self, output):
         """Run a copy of the checker so its repository root is the fixture folder."""
         for source in (CHECK, CHECK.parents[1] / "tests/test_license_files.py"):
