@@ -662,6 +662,15 @@ class RemoteScripts(unittest.TestCase):
         status = self.run_remote("alpha", "status", "backend")
         self.assertEqual(status.returncode, 0, status.stderr)
         self.assertEqual(status.stdout.strip(), f"backend-{commit(1)[:12]}-b1")
+        probe_start = self.index("exec -T tenant-web /home/frappe/frappe-bench/env/bin/python -I -c")
+        self.assertGreater(self.index(f" {SITE}", start=probe_start), probe_start)
+
+    def test_status_fails_when_tenant_app_cannot_answer_ping(self):
+        self.first_install()
+        status = self.run_remote("alpha", "status", "backend", FAKE_FAIL="/api/method/ping")
+        self.assertNotEqual(status.returncode, 0, status.stdout)
+        self.assertIn("did not return pong", status.stderr)
+        self.assertEqual(status.stdout, "")
 
     def test_web_release_switches_links_and_rolls_back(self):
         first, first_bundle = self.web(1)
