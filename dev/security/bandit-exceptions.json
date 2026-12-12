@@ -5093,6 +5093,60 @@
   },
   {
     "rule": "B404",
+    "file": "deploy/jenkins/tests/test_request_check.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the Jenkins step scripts it checks.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/jenkins/tests/test_seed.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run the Jenkins step scripts it checks.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/jenkins/tests/test_seed.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "15a530e0444898daedfa2dec009fd3a1c95165578597bdab3324af0d1cd676dd",
+    "reason": "Test runs the repository's own Jenkins step script with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/jenkins/tests/test_request_check.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "0a3ac07333d16ab2f45c0dafeafb1249f8b2453f83582648aa65d9e0c98a44b7",
+    "reason": "Test runs the repository's own Jenkins step script with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/jenkins/tests/test_request_check.py",
+    "code": "done = subprocess.run(",
+    "statementSha256": "24260c16e5a02c203e90ecd0933afcded1598595a3a9278fb95c2f86d561c5d0",
+    "reason": "Test runs the repository's own Jenkins step script with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/jenkins/tests/test_request_check.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "e32a284edfb2d1628a2dcc26af697701e586c00f3148a7dc386b206fde832dbd",
+    "reason": "Test runs the repository's own Jenkins step script with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
     "file": "deploy/tests/test_live_backup_encryption.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
