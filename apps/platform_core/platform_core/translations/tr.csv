@@ -1160,3 +1160,11 @@ Sort Direction,Sıralama Yönü,PLT Saved List View
 "Ascending or descending order.","Artan ya da azalan sıra.",PLT Saved List View
 The saved list view is not valid.,Kayıtlı liste görünümü geçerli değil.,shell.list_view
 The saved list view was not found.,Kayıtlı liste görünümü bulunamadı.,shell.list_view
+Disable AI,Yapay zekâyı kapat,PLT AI Team Settings
+Block model calls and AI tool access for this tenant team.,Kiracı takımının model çağrılarını ve yapay zekâ araçlarına erişimini kapatır.,PLT AI Team Settings
+PLT AI Team Settings,Yapay Zekâ Takım Ayarları,
+AI is disabled for this team.,Bu takımda yapay zekâ kapalı.,platform_core.ai
+Controls AI access for every user of the tenant site.,Kiracı sitesindeki tüm kullanıcıların yapay zekâ erişimini yönetir.,PLT AI Team Settings
+Conversation reference for audit lookup. With a separate agent database the reference is opaque. Otherwise it is the SHA-256 digest of the client conversation ID. Empty without that ID.,Denetim kaydını bulmaya yarayan konuşma bağı. Ayrı ajan veritabanı kullanıldığında rastgele bir değerdir. Diğer durumda konuşma kimliğinin SHA-256 özetidir. Kimlik yoksa alan boş kalır.,PLT AI Action Log
+Conversation reference for audit lookup. With a separate agent database the reference is opaque. Otherwise it is the SHA-256 digest of the client conversation ID. Empty without that ID.,Denetim kaydını bulmaya yarayan konuşma bağı. Ayrı ajan veritabanı kullanıldığında rastgele bir değerdir. Diğer durumda konuşma kimliğinin SHA-256 özetidir. Kimlik yoksa alan boş kalır.,PLT AI Action Proposal
+Conversation reference for audit lookup. With a separate agent database the reference is opaque. Otherwise it is the SHA-256 digest of the client conversation ID. Empty without that ID.,Denetim kaydını bulmaya yarayan konuşma bağı. Ayrı ajan veritabanı kullanıldığında rastgele bir değerdir. Diğer durumda konuşma kimliğinin SHA-256 özetidir. Kimlik yoksa alan boş kalır.,PLT AI Usage Log

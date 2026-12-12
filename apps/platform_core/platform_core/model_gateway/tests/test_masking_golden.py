@@ -12,7 +12,7 @@ import types
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 if importlib.util.find_spec("frappe") is None:
 	stand_in = types.ModuleType("frappe")
@@ -35,6 +35,7 @@ GOLDEN_SENSITIVE = {
 	"vkn": "4840847211",
 	"iban": "TR33 0006 1005 1978 6457 8413 26",
 	"iban_compact": "TR330006100519786457841326",
+	"iban_dashed": "TR33-0006-1005-1978-6457-8413-26",
 	"iban_lowercase": "tr330006100519786457841326",
 	"card_spaced": "4111 1111 1111 1111",
 	"card_dashed": "5500-0000-0000-0004",
@@ -77,6 +78,38 @@ def message_request(content, tools=(), schema=None):
 
 
 class TestGoldenMasking(unittest.TestCase):
+	def test_disabled_team_returns_a_data_policy_denial(self):
+		db = Mock()
+		db.get_single_value.return_value = 1
+		with (
+			patch.object(frappe, "conf", {}),
+			patch.object(frappe, "db", db, create=True),
+			self.assertRaises(policy.Denied) as failure,
+		):
+			policy.require_team_ai()
+		self.assertEqual((failure.exception.status, failure.exception.code), (403, "data_policy_denied"))
+
+	def test_two_sites_of_one_team_share_the_admin_choice(self):
+		url = "redis://agent.example.test/3"
+		records = {}
+		with patch.object(policy, "connect_agent_database") as connect:
+			database = connect.return_value.__enter__.return_value
+			database.set.side_effect = records.__setitem__
+			database.get.side_effect = records.get
+
+			def settings(team):
+				return {"ai_trace_redis_url": url, "keycloak_organization_id": team}
+
+			with patch.object(frappe, "conf", settings("sample-team")):
+				policy.publish_team_setting(True)
+			with patch.object(frappe, "conf", settings("sample-team")):
+				self.assertTrue(policy.team_ai_disabled())
+			with patch.object(frappe, "conf", settings("other-team")):
+				self.assertIsNone(policy.shared_team_setting())
+			with patch.object(frappe, "conf", settings("sample-team")):
+				policy.publish_team_setting(False)
+				self.assertFalse(policy.team_ai_disabled())
+
 	def test_each_sensitive_class_is_masked_in_messages(self):
 		for label, raw in GOLDEN_SENSITIVE.items():
 			with self.subTest(label=label):
@@ -120,6 +153,18 @@ class TestGoldenMasking(unittest.TestCase):
 		wire = json.dumps([sent.tools, sent.schema])
 		self.assertNotIn(raw, wire)
 		self.assertEqual(wire.count(REDACTED), 4)
+
+	def test_schema_examples_mask_personal_values_by_field_class(self):
+		raw = "PASSPORT-FIXTURE"
+		schema = {
+			"type": "object",
+			"properties": {"passport_number": {"type": "string", "examples": [raw]}},
+			"examples": [{"passport_number": raw, "title": "sample", "properties": {"passport_number": raw}}],
+		}
+		sent = outbound(message_request("Classify the sample.", schema=schema)).schema
+		self.assertEqual(sent["properties"]["passport_number"], {"type": "string", "examples": [REDACTED]})
+		self.assertNotIn(raw, json.dumps(sent))
+		self.assertEqual(sent["examples"][0]["title"], "sample")
 
 	def test_personal_data_in_a_key_or_number_is_refused(self):
 		cases = {
@@ -208,7 +253,7 @@ class TestNetworkRecord(unittest.TestCase):
 		tool = {
 			"name": "lookup_customer",
 			"description": f"Example: {GOLDEN_SENSITIVE['email']}",
-			"parameters": {"type": "object"},
+			"parameters": {"type": "object", "examples": [{"passport_number": "PASSPORT-FIXTURE"}]},
 		}
 		sent = outbound(message_request(text, [tool]), masked_route())
 		# The recording server stands in for the external provider. The adapter must
@@ -235,7 +280,8 @@ class TestNetworkRecord(unittest.TestCase):
 			with self.subTest(label=label):
 				self.assertNotIn(sensitive, wire)
 				self.assertNotIn(json.dumps(sensitive)[1:-1], wire)
-		self.assertEqual(wire.count(REDACTED), len(GOLDEN_SENSITIVE) + 1)
+		self.assertNotIn("PASSPORT-FIXTURE", wire)
+		self.assertEqual(wire.count(REDACTED), len(GOLDEN_SENSITIVE) + 2)
 		for kept in GOLDEN_KEPT.values():
 			self.assertIn(kept, wire)
 

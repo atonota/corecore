@@ -55,7 +55,7 @@
    "read_only": 1
   },
   {
-   "description": "SHA-256 of the conversation id the client sent. The id itself is not stored.",
+   "description": "Conversation reference for audit lookup. With a separate agent database the reference is opaque. Otherwise it is the SHA-256 digest of the client conversation ID. Empty without that ID.",
    "fieldname": "session_id",
    "fieldtype": "Data",
    "label": "Session ID",

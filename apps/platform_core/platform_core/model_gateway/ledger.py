@@ -8,6 +8,8 @@ import frappe
 from frappe.utils import now_datetime
 from pypika.functions import Cast
 
+from platform_core.model_gateway.trace_storage import store_reference
+
 MILLION = Decimal("1000000")
 UNSETTLED = ("pending", "unknown", "upstream", "timeout", "invalid_response", "rejected")
 POTENTIALLY_BILLED = (*UNSETTLED, "success", "resolved")
@@ -121,7 +123,7 @@ def begin(
 			"name": uuid4().hex,
 			"attempted_at": now_datetime(),
 			"user": frappe.session.user,
-			"session_id": session_id,
+			"session_id": store_reference(session_id),
 			"route": route,
 			"provider": provider.name,
 			"account": account.name,

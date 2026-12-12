@@ -109,6 +109,23 @@ class TestModelHTTP(unittest.TestCase):
 			json={"api": self.fixture["second_api"], "model": self.fixture["model"]},
 		)
 
+	def test_only_the_tenant_admin_can_turn_off_team_ai(self):
+		settings = self.resource("PLT AI Team Settings", "PLT AI Team Settings")
+
+		def update(actor, disabled):
+			return self.request(actor, "PUT", settings, json={"disable_ai": disabled})
+
+		self.assertEqual(update("regular", 1).status_code, 403)
+		previous = frappe.db.get_single_value("PLT AI Team Settings", "disable_ai") or 0
+		self.assertEqual(update("system_manager", 1).status_code, 200)
+		try:
+			attempts = len(self.fixture["attempts"])
+			self.assertEqual(self.complete("regular").status_code, 403)
+			self.assertEqual(self._test_api_request("manager").status_code, 403)
+			self.assertEqual(len(self.fixture["attempts"]), attempts)
+		finally:
+			self.assertEqual(update("system_manager", previous).status_code, 200)
+
 	def test_complete_guest_denied(self):
 		self.assertEqual(self.complete("guest").status_code, 403)
 

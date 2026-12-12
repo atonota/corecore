@@ -1,0 +1,18 @@
+{
+ "doctype": "DocType",
+ "name": "PLT AI Team Settings",
+ "module": "Model Gateway",
+ "issingle": 1,
+ "description": "Controls AI access for every user of the tenant site.",
+ "field_order": ["disable_ai"],
+ "fields": [
+  {
+   "fieldname": "disable_ai",
+   "fieldtype": "Check",
+   "label": "Disable AI",
+   "default": "0",
+   "description": "Block model calls and AI tool access for this tenant team."
+  }
+ ],
+ "permissions": [{"role": "System Manager", "read": 1, "write": 1}]
+}

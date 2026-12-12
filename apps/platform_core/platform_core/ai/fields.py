@@ -121,13 +121,15 @@ def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> 
 	Here the key is removed too. Secret fields and internal keys are removed too.
 	A personal field keeps its key and loses its value to the mask marker (G-90).
 	"""
-	allowed = readable(meta, parenttype)
+	allowed = readable(meta, parenttype) | {"doctype"}
+	if parenttype:
+		allowed.update(("parent", "parenttype", "parentfield"))
 	result = {}
 	for key, value in data.items():
 		field = meta.get_field(key)
 		if key.startswith("_") or policy.is_secret_fieldname(key):
 			continue
-		if field is not None and key not in allowed:
+		if key not in allowed:
 			continue
 		if (
 			field is not None

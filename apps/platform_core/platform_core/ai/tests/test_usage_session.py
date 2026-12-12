@@ -8,6 +8,7 @@ import hashlib
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
+from uuid import uuid4
 
 import frappe
 
@@ -85,6 +86,31 @@ class SharedConversationTests(unittest.TestCase):
 		self.assertEqual(tool["session_id"], digest)
 		self.assertEqual(model["session_id"], digest)
 		self.assertEqual(model["doctype"], "PLT AI Usage Log")
+
+	def test_model_and_tool_records_join_through_the_configured_database(self):
+		from redis import Redis
+
+		from platform_core.ai import store
+
+		header = "synthetic-" + uuid4().hex
+		digest = hashlib.sha256(header.encode()).hexdigest()
+		url = frappe.conf.redis_cache
+		with Redis.from_url(url, decode_responses=True) as database:
+			with patch.dict(frappe.conf, {"ai_trace_redis_url": url}):
+				model = self.model_row(header)
+				try:
+					tool_fields = store._trace_fields(self.tool_row(header))
+					self.assertEqual(tool_fields["session_id"], model["session_id"])
+					self.assertNotIn(digest, repr(model))
+					self.assertNotIn(header, repr(tool_fields))
+					self.assertEqual(gateway_api.session_filter(digest), ["in", [digest, model["session_id"]]])
+					keys = list(database.scan_iter(match=f"ai-trace:{frappe.local.site}:{digest}:*"))
+					self.assertEqual(len(keys), 1)
+					self.assertGreater(database.ttl(keys[0]), 89 * 86400)
+					self.assertLessEqual(database.ttl(keys[0]), 90 * 86400)
+				finally:
+					for key in database.scan_iter(match=f"ai-trace:{frappe.local.site}:{digest}:*"):
+						database.delete(key)
 
 	def test_raw_conversation_id_reaches_neither_record(self):
 		for row in (self.tool_row(RAW), self.model_row(RAW)):

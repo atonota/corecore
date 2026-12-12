@@ -97,7 +97,7 @@ paths:
         - name: Mcp-Conversation-Id
           in: header
           required: false
-          description: "The client's conversation id. The log stores its SHA-256 in the `session_id` field, never the id itself. The client's own name and version are never stored. The log stores a fixed name for a client the layer knows and `other` for every other client."
+          description: "The client's conversation id. The configured agent database links its SHA-256 digest to opaque session references in the tenant logs. Sites without ai_trace_redis_url keep the digest in session_id. Neither layout stores the raw header. The client's own name and version are never stored. The log stores a fixed name for a client the layer knows and `other` for every other client."
           schema: {type: string, maxLength: 140}
       requestBody:
         required: true
@@ -118,7 +118,7 @@ paths:
             WWW-Authenticate:
               description: Bearer challenge with a resource_metadata URL and scope mcp when OAuth is available.
               schema: {type: string}
-        "403": {description: "The origin or identity type is refused, a cookie came together with a token, or the guest called a site with OAuth disabled."}
+        "403": {description: "The tenant team disabled AI, the origin or identity type is refused, a cookie came together with a token, or the guest called a site with OAuth disabled."}
         "404": {description: Unknown method or unknown tool.}
         "406": {description: "The `Accept` header does not allow the value `application/json`."}
         "415": {description: "The `Content-Type` value is not `application/json`."}
@@ -809,7 +809,7 @@ components:
         proposals_waiting: {type: integer, description: Number of PLT AI Action Proposal records past their period when the run started.}
         sessions:
           type: object
-          description: "Conversation digests this run clears (decision AJA-5650). Conversation content is never stored. The conversation metadata is the `session_id` digest of PLT AI Action Log and PLT AI Usage Log records. The digest is emptied after a fixed 90 days. The records stay until their own period is over. Records this run deletes are not counted here. A preview shows these numbers, and its digest covers the chosen names."
+          description: "Conversation digests this run clears (decision AJA-5650). Conversation content is never stored. The conversation metadata is the session reference of PLT AI Action Log and PLT AI Usage Log records. The digest is emptied after a fixed 90 days. The records stay until their own period is over. Records this run deletes are not counted here. A preview shows these numbers, and its digest covers the chosen names."
           required: [session_days, logs, logs_waiting, logs_cleared, usage_logs]
           properties:
             session_days: {type: integer, description: "Days a conversation digest is kept. Fixed at 90. A caller cannot change it."}

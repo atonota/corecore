@@ -53,7 +53,7 @@
    "reqd": 1
   },
   {
-   "description": "SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.",
+   "description": "Conversation reference for audit lookup. With a separate agent database the reference is opaque. Otherwise it is the SHA-256 digest of the client conversation ID. Empty without that ID.",
    "fieldname": "session_id",
    "fieldtype": "Data",
    "label": "Session ID",

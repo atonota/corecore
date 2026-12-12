@@ -7,7 +7,8 @@ from urllib.parse import urlsplit
 
 import frappe
 
-from platform_core.privacy.masking import mask_text
+from platform_core.model_gateway.trace_storage import connect_agent_database
+from platform_core.privacy.masking import is_personal_field, mask_text, mask_value
 
 MAX_BYTES = 256 * 1024
 MAX_OUTPUT = 16_384
@@ -16,13 +17,30 @@ ROLES = {"user", "assistant", "system"}
 TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
 
 
-def _mask_metadata(value):
+SCHEMA_VALUES = frozenset({"default", "example", "examples", "enum", "const"})
+
+
+def _mask_entry(key, entry, context, personal_schema):
+	if context == "properties":
+		return _mask_metadata(entry, personal_schema=personal_schema or is_personal_field(key))
+	if is_personal_field(key):
+		return mask_value(entry)
+	if personal_schema and key in SCHEMA_VALUES:
+		if key in {"examples", "enum"} and isinstance(entry, list):
+			return [mask_value(example) for example in entry]
+		return mask_value(entry)
+	if context == "literal" or key in SCHEMA_VALUES:
+		return _mask_metadata(entry, context="literal")
+	return _mask_metadata(entry, context=key, personal_schema=personal_schema)
+
+
+def _mask_metadata(value, *, context=None, personal_schema=False):
 	if isinstance(value, dict):
 		if any(not isinstance(key, str) or mask_text(key) != key for key in value):
 			raise Denied(403, "data_policy_denied")
-		return {key: _mask_metadata(entry) for key, entry in value.items()}
+		return {key: _mask_entry(key, entry, context, personal_schema) for key, entry in value.items()}
 	if isinstance(value, list):
-		return [_mask_metadata(entry) for entry in value]
+		return [_mask_metadata(entry, context=context, personal_schema=personal_schema) for entry in value]
 	if isinstance(value, str):
 		return mask_text(value)
 	if type(value) in (int, float):
@@ -93,6 +111,43 @@ def parse(messages, tools, schema, limit):
 	if len(body) > MAX_BYTES:
 		raise Denied(400, "invalid_request")
 	return Request(messages, tools, schema, limit)
+
+
+def _team_key():
+	# The site configuration binds the tenant to its Press team's Keycloak organization.
+	organization = frappe.conf.get("keycloak_organization_id")
+	if organization and frappe.conf.get("ai_trace_redis_url") is not None:
+		return f"ai-team:{organization}:disabled"
+	return None
+
+
+def shared_team_setting():
+	key = _team_key()
+	if key is None:
+		return None
+	with connect_agent_database(frappe.conf["ai_trace_redis_url"]) as database:
+		setting = database.get(key)
+	# Before the first shared decision, preserve the site's existing preference.
+	return None if setting is None else setting != "0"
+
+
+def publish_team_setting(disabled):
+	key = _team_key()
+	if key is not None:
+		with connect_agent_database(frappe.conf["ai_trace_redis_url"]) as database:
+			database.set(key, "1" if disabled else "0")
+
+
+def team_ai_disabled():
+	shared = shared_team_setting()
+	if shared is not None:
+		return shared
+	return frappe.db.get_single_value("PLT AI Team Settings", "disable_ai") == 1
+
+
+def require_team_ai():
+	if team_ai_disabled():
+		raise Denied(403, "data_policy_denied")
 
 
 def require_user(*, managers_only=False):

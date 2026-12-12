@@ -1,7 +1,7 @@
 """One read of a conversation's audit trail: tool calls, approvals and model costs (G-87).
 
-The action log, the proposals and the gateway's usage log share one conversation digest in
-`session_id` (G-64). This read joins the three sources by that digest and orders them by time.
+The conversation digest resolves to tenant record references for tool calls, proposals and costs.
+This read joins those sources with their normal permissions and orders the events by time.
 
 - The caller must hold "System Manager". The role is checked before any read.
 - Every read keeps the caller's record permissions. Nothing here skips them.
@@ -14,6 +14,10 @@ from datetime import datetime
 from decimal import Decimal
 
 import frappe
+from frappe.utils import add_days, now_datetime
+
+from platform_core.ai.retention import SESSION_DAYS
+from platform_core.model_gateway.api import session_filter
 
 LOG = "PLT AI Action Log"
 PROPOSAL = "PLT AI Action Proposal"
@@ -72,12 +76,16 @@ def conversation_trail(session_id: str) -> dict:
 	frappe.only_for("System Manager")
 	if not isinstance(session_id, str) or not DIGEST.fullmatch(session_id):
 		raise frappe.ValidationError("session_id")
+	trace_filter = session_filter(session_id)
 	truncated = []
 
 	def read(doctype: str, fields: list[str], time_field: str) -> list:
+		filters = {"session_id": trace_filter}
+		if isinstance(trace_filter, list):
+			filters[time_field] = [">=", add_days(now_datetime(), -SESSION_DAYS)]
 		rows = frappe.get_list(
 			doctype,
-			filters={"session_id": session_id},
+			filters=filters,
 			fields=fields,
 			order_by=f"{time_field} asc, name asc",
 			limit_page_length=MAX_ROWS + 1,

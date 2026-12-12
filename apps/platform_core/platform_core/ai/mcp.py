@@ -22,6 +22,7 @@ from werkzeug.wrappers import Response
 from platform_core.ai import access, agent_token, oauth, page_context, policy, proposals, registry
 from platform_core.ai.errors import CONTEXT, ToolDenied, log_tool_error, traceback_without_text
 from platform_core.identity import api as identity_api
+from platform_core.model_gateway.api import team_ai_disabled
 
 LIST_TTL_MS = 60000
 
@@ -59,6 +60,10 @@ def _handle() -> Response:
 		error.deny_reason = "origin_not_allowed"
 		raise
 	_check_principal()
+	if team_ai_disabled():
+		raise McpError(
+			protocol.INVALID_REQUEST, _("AI is disabled for this team.", context=CONTEXT), status=403
+		)
 	if not request.is_json:
 		raise McpError(protocol.INVALID_REQUEST, "Content-Type must be application/json", status=415)
 	if not request.accept_mimetypes["application/json"]:

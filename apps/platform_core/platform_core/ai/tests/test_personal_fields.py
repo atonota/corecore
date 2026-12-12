@@ -105,6 +105,17 @@ class TestToolFieldMasking(unittest.TestCase):
 		self.assertEqual(cleaned["banks"][0]["bank_name"], "Banka")
 		self.assertEqual(cleaned["banks"][0]["iban"], REDACTED)
 
+	def test_only_readable_fields_reach_the_model(self):
+		meta = Meta("Test Record", [Field("passport_number"), Field("private_note", permlevel=1)])
+		record = {
+			"name": "SAMPLE-1",
+			"passport_number": "sample-passport",
+			"private_note": "sample restricted text",
+			"extra_note": "sample unmapped text",
+		}
+		with patch.object(meta, "get_permitted_fieldnames", return_value=["passport_number"]):
+			self.assertEqual(fields.clean(record, meta), {"name": "SAMPLE-1", "passport_number": REDACTED})
+
 	def test_empty_personal_field_stays_empty(self):
 		with patch.object(frappe, "get_meta", child_meta, create=True):
 			cleaned = fields.clean({"name": "CUST-1", "tax_id": None}, PARENT)
