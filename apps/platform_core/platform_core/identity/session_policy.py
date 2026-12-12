@@ -15,7 +15,7 @@
   activity alone needs an `auth_time` younger than 24 hours, and the new session keeps that `auth_time`.
 - `apply` also writes the G-43 password, lock-out, reset and share-key settings into System Settings
   (docs/contracts.md section 8). The values are the weakest allowed ones: a migrate replaces a weaker
-  value and keeps a stricter one (docs/decisions/0021-g43-settings-floor.md). The idle limit is exact.
+  value and keeps a stricter one (docs/decisions/0021-g43-settings-floor.md). A shorter tenant idle limit stays.
 - Idle time is measured from real user activity (important finding 2 in the review). Frappe renews
   a session on every request, including background polling. `before_request` keeps its own activity
   key per session and user in Redis. Site cache clears preserve those keys. Background requests do
@@ -38,6 +38,7 @@ from platform_core.shell.api import forget_user_bootstrap
 SYSTEM_SETTINGS_IDLE_TIMEOUT = "01:00"
 IDLE_TIMEOUT = f"{SYSTEM_SETTINGS_IDLE_TIMEOUT}:00"
 IDLE_SECONDS = 3600
+SESSION_EXPIRY_PATTERN = re.compile(r"[0-9]{1,3}:[0-9]{2}")
 MAX_LIFESPAN_SECONDS = 86400
 # G-43: every System Settings value written on install and migrate.
 SYSTEM_SETTINGS = {
@@ -78,8 +79,36 @@ BACKGROUND_METHOD_PREFIXES = (
 )
 
 
+def parse_idle_seconds(raw_timeout: object) -> int | None:
+	"""Parse an ASCII hh:mm timeout within the O-25 ceiling (1..60 minutes) into seconds."""
+	if not isinstance(raw_timeout, str) or not SESSION_EXPIRY_PATTERN.fullmatch(raw_timeout):
+		return None
+	hours_str, minutes_str = raw_timeout.split(":")
+	hours, minutes = int(hours_str), int(minutes_str)
+	total_seconds = (hours * 60 + minutes) * 60
+	if minutes >= 60 or total_seconds < 60 or total_seconds > IDLE_SECONDS:
+		return None
+	return total_seconds
+
+
+def effective_idle_seconds() -> int:
+	"""Return the tenant's configured idle limit capped at the O-25 ceiling (3600 seconds)."""
+	configured = frappe.db.get_single_value("System Settings", "session_expiry")
+	return parse_idle_seconds(configured) or IDLE_SECONDS
+
+
+def effective_idle_timeout() -> str:
+	"""Format the effective idle limit as hh:mm:ss for Frappe session records."""
+	total_minutes = effective_idle_seconds() // 60
+	hours, minutes = divmod(total_minutes, 60)
+	return f"{hours:02d}:{minutes:02d}:00"
+
+
 def _needs_write(field: str, current, wanted) -> bool:
 	"""True when the stored value is weaker than G-43, or differs where the value must be exact."""
+	if field == "session_expiry":
+		# G-97: a tenant may choose a shorter idle limit. Only a value outside 1..60 minutes is replaced.
+		return parse_idle_seconds(current) is None
 	if field in AT_LEAST_FIELDS:
 		return cint(current) < cint(wanted)
 	if field in AT_MOST_FIELDS:
@@ -93,7 +122,7 @@ def apply() -> None:
 	"""Writes the G-43 settings into System Settings. Called by `after_install` and `after_migrate`.
 
 	Only weaker values are replaced, so a second run changes nothing and a stricter value stays.
-	The idle limit and the two switches are exact.
+	The two switches are exact. A shorter idle limit chosen by the tenant stays.
 	"""
 	changes = {
 		field: wanted
@@ -116,9 +145,10 @@ def _user_key(user: str) -> str:
 
 def mark_activity(sid: str | None, user: str) -> None:
 	"""Records real user activity. Each key lives for the idle limit and is renewed by real requests."""
+	limit = effective_idle_seconds()
 	if sid and sid != "Guest":
-		frappe.cache.set_value(_session_key(sid), int(time.time()), expires_in_sec=IDLE_SECONDS)
-	frappe.cache.set_value(_user_key(user), int(time.time()), expires_in_sec=IDLE_SECONDS)
+		frappe.cache.set_value(_session_key(sid), int(time.time()), expires_in_sec=limit)
+	frappe.cache.set_value(_user_key(user), int(time.time()), expires_in_sec=limit)
 
 
 def forget_session(sid: str | None, user: str | None) -> None:
@@ -210,14 +240,15 @@ def requested_method(request) -> str:
 
 
 def _idle_limit_reached(sid: str) -> bool:
+	limit = effective_idle_seconds()
 	last_activity = frappe.cache.get_value(_session_key(sid), expires=True, use_local_cache=False)
 	if last_activity is not None:
-		return time.time() - last_activity >= IDLE_SECONDS
+		return time.time() - last_activity >= limit
 
 	# An expired or missing key may belong to a session from before this hook ran.
 	# Creation is a safe baseline: Frappe updates last_updated even on background requests.
 	created_at = frappe.session.data.get("creation")
-	return not created_at or time_diff_in_seconds(now_datetime(), created_at) >= IDLE_SECONDS
+	return not created_at or time_diff_in_seconds(now_datetime(), created_at) >= limit
 
 
 def _valid_auth_time(auth_time) -> bool:

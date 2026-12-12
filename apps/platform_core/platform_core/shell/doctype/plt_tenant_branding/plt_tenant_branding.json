@@ -1,27 +1,35 @@
 {
  "actions": [],
- "creation": "2026-12-03 12:00:00.000000",
- "description": "Brand of this tenant site: its logo and primary color. The panel reads it from the shell bootstrap and applies it over the product theme. Empty values mean the product default.",
+ "creation": "2026-11-28 08:00:00.000000",
+ "description": "Tenant visual branding settings managed by the Tenant Admin role: logo and validated hex brand colors.",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "logo",
-  "primary_color"
+  "primary_color",
+  "accent_color"
  ],
  "fields": [
   {
-   "description": "Public image file of this site shown as the tenant logo. The address starts with /files/. Private files and addresses of other sites are refused. Empty means the product logo.",
+   "description": "Uploaded raster logo image path for this tenant site.",
    "fieldname": "logo",
    "fieldtype": "Attach Image",
    "label": "Logo"
   },
   {
-   "description": "Primary color of the tenant as six hexadecimal digits, for example #0a7d5a. The panel checks its contrast before use. Empty means the product color.",
+   "description": "Primary brand color as a six-digit hex code such as #1F6F5C.",
    "fieldname": "primary_color",
    "fieldtype": "Color",
    "label": "Primary Color"
+  },
+  {
+   "description": "Optional accent brand color as a six-digit hex code such as #B35C1E.",
+   "fieldname": "accent_color",
+   "fieldtype": "Color",
+   "label": "Accent Color"
   }
  ],
+ "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
  "modified": "2026-12-03 12:00:00.000000",
@@ -29,14 +37,7 @@
  "module": "Shell",
  "name": "PLT Tenant Branding",
  "owner": "Administrator",
- "permissions": [
-  {
-   "create": 1,
-   "read": 1,
-   "role": "System Manager",
-   "write": 1
-  }
- ],
+ "permissions": [],
  "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",

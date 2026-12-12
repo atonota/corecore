@@ -83,6 +83,8 @@ after_install = [
 	"platform_core.config.desk_policy.apply",
 	# G-64: change tracking on the types that installed apps list in `audited_doctypes` (AJA-3164).
 	"platform_core.setup.audited_doctypes.ensure",
+	# G-97: initial single records for PLT Tenant Settings and PLT Tenant Branding.
+	"platform_core.shell.tenant_settings_setup.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 before_migrate = ["platform_core.net.frappe_egress.install"]
@@ -96,6 +98,7 @@ after_migrate = [
 	"platform_core.access.tenant_admin.ensure_permissions",
 	"platform_core.config.desk_policy.apply",
 	"platform_core.setup.audited_doctypes.ensure",
+	"platform_core.shell.tenant_settings_setup.ensure",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -131,6 +134,9 @@ ai_write_closed_doctypes = [
 	"Workspace",
 	# AJA-2633: the site's layer of a standard workspace changes only through the layout endpoints.
 	"Custom Workspace",
+	# G-97: tenant settings sync to System Settings and branding holds CSS/logo tokens.
+	"PLT Tenant Settings",
+	"PLT Tenant Branding",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).

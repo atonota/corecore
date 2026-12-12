@@ -135,10 +135,14 @@
   code: plt_tour_progress
   doctype: PLT Tour Progress
   definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.
+- term_tr: Kiracı ayarları
+  code: plt_tenant_settings
+  doctype: PLT Tenant Settings
+  definition_tr: Bu kayıt kiracı sitesinin dil, saat, biçim ve oturum ayarlarını saklar.
 - term_tr: Kiracı markası
   code: plt_tenant_branding
   doctype: PLT Tenant Branding
-  definition_tr: Bu kayıt kiracı sitesinin logosunu ve birincil rengini saklar.
+  definition_tr: Bu kayıt kiracı sitesinin logosunu ve marka renklerini saklar.
 - term_tr: Kayıtlı liste görünümü
   code: plt_saved_list_view
   doctype: PLT Saved List View
