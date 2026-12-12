@@ -1,10 +1,10 @@
-"""G-10: prices are stored and shown in US dollars.
+"""G-10: the seeded plan list, the invoice rate fields and the lira pricing hooks.
 
-Prices are stored in US dollars. The product owner decided on 24 November 2026 that the Turkish
-lira price is computed from the daily rate (``test_exchange_rates.py``). No lira price is stored on
-a Site Plan. Press's own price checks read ``price_usd``, so a paid plan needs a dollar
-price above zero and a free plan keeps zero. Press already gives a team from Türkiye the USD
-currency (``Team.before_insert``), so press_tr changes no team currency.
+``press_tr.plans`` still keeps the seeded plan list in US dollars. PR #53 (AJA-136) later made the
+Turkish lira the first currency: a Site Plan stores ``price_try`` and Press reads the daily price
+from it. A new team from Türkiye opens in TRY (AJA-6872). Press's own price checks read
+``price_usd``, so every lira plan keeps a dollar equivalent: above zero on a paid plan, zero on a
+free plan. ``dev/press/test_price_revision.py`` tests these pricing functions.
 
 The test needs no Frappe install: ``frappe`` is replaced with an in-memory stub.
 """
@@ -99,15 +99,18 @@ class InvoiceSchemaTest(unittest.TestCase):
 		self.assertNotIn("Site Plan", self.fields.call_args.args[0])
 
 
-class NoStoredLiraPriceTest(unittest.TestCase):
+class LiraPricingHooksTest(unittest.TestCase):
 	def setUp(self):
 		(self.hooks,) = load(self, FakeFrappe(self), "press_tr.hooks")
 
-	def test_hooks_keep_press_dollar_pricing(self):
-		self.assertNotIn("Site Plan", self.hooks.extend_doctype_class)
-		self.assertNotIn(
-			"press.api.site.get_site_plans", getattr(self.hooks, "override_whitelisted_methods", {})
+	def test_hooks_use_lira_pricing_with_a_dollar_equivalent(self):
+		self.assertIn("press_tr.pricing.SitePlanPricing", self.hooks.extend_doctype_class["Site Plan"])
+		self.assertEqual(
+			self.hooks.override_whitelisted_methods["press.api.site.get_site_plans"],
+			"press_tr.pricing.get_panel_plans",
 		)
+		self.assertIn("press_tr.pricing.require_usd_equivalent", self.hooks.doc_events["Site Plan"]["validate"])
+		self.assertEqual(self.hooks.doc_events["Team"]["before_insert"], "press_tr.pricing.set_team_currency")
 
 	def test_invoice_fields_are_created_on_install_and_migrate(self):
 		entry = "press_tr.invoice_schema.sync_invoice_fields"

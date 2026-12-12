@@ -296,11 +296,14 @@ doc_events = {
 		"validate": "press_tr.exchange_rates.set_invoice_rate",
 		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
 	},
+	# G-10: a Turkish lira plan keeps a US dollar price for Press's own checks.
 	"Site Plan": {
-		"validate": "press_tr.pricing.reject_price_edit",
+		"validate": ["press_tr.pricing.reject_price_edit", "press_tr.pricing.require_usd_equivalent"],
 		"on_update": "press_tr.pricing.move_subscriptions_on_activation",
 	},
 	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
+	# G-10: a new team from Türkiye opens in Turkish lira.
+	"Team": {"before_insert": "press_tr.pricing.set_team_currency"},
 }
 extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
