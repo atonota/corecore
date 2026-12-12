@@ -3,16 +3,26 @@
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
 
-def validate_groups(rows):
+def _english(message, context=None):
+	return message
+
+
+def validate_groups(rows, _=_english):
 	seen = set()
 	for row in rows:
 		if not 0 <= row.hour <= 23:
-			raise ValueError(f"Row {row.idx}: Hour must be between 0 and 23")
+			raise ValueError(_("Row {0}: Hour must be between 0 and 23", context="press_tr").format(row.idx))
 		if not any(row.get(day) for day in WEEKDAYS):
-			raise ValueError(f"Row {row.idx}: Select at least one day for {row.release_group}")
+			raise ValueError(
+				_("Row {0}: Select at least one day for {1}", context="press_tr").format(row.idx, row.release_group)
+			)
 		slot = (row.release_group, row.hour)
 		if slot in seen:
-			raise ValueError(f"Row {row.idx}: {row.release_group} already has a schedule at hour {row.hour}")
+			raise ValueError(
+				_("Row {0}: {1} already has a schedule at hour {2}", context="press_tr").format(
+					row.idx, row.release_group, row.hour
+				)
+			)
 		seen.add(slot)
 
 
@@ -22,6 +32,6 @@ class ScheduledDeploySettingsPolicy:
 		import frappe
 
 		try:
-			validate_groups(self.groups)
+			validate_groups(self.groups, frappe._)
 		except ValueError as error:
 			frappe.throw(str(error))

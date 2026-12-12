@@ -1,5 +1,6 @@
 """Check the local policy and the scheduling behavior of an optional Press checkout."""
 
+import csv
 import os
 import sys
 import unittest
@@ -63,12 +64,31 @@ class SchedulePolicyTest(unittest.TestCase):
 			raise RuntimeError(message)
 
 		policy = ScheduledDeploySettingsPolicy()
-		with patch.dict(sys.modules, {"frappe": SimpleNamespace(throw=throw)}):
+		fake_frappe = SimpleNamespace(throw=throw, _=lambda message, context=None: message)
+		with patch.dict(sys.modules, {"frappe": fake_frappe}):
 			policy.groups = [Row(2, monday=1), Row(14, monday=1)]
 			policy.validate()
 			policy.groups.append(Row(2, tuesday=1))
 			with self.assertRaisesRegex(RuntimeError, "alpha.*2"):
 				policy.validate()
+
+	def test_messages_are_translated(self):
+		messages = []
+
+		def translate(message, context=None):
+			messages.append((message, context))
+			return message
+
+		rows = ([Row(24, monday=1)], [Row(2, monday=0)], [Row(2, monday=1), Row(2, tuesday=1)])
+		for group in rows:
+			with self.assertRaises(ValueError):
+				self.validate(group, translate)
+		with (APP / "press_tr/translations/tr.csv").open(encoding="utf-8", newline="") as source:
+			known = {(line[0], line[2]) for line in csv.reader(source) if len(line) == 3}
+		self.assertEqual(len(messages), 3)
+		for message in messages:
+			with self.subTest(message=message[0]):
+				self.assertIn(message, known)
 
 
 def load_press_module(path, dependencies):
