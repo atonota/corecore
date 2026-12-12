@@ -87,7 +87,7 @@ def validate(record, sources=None):
     evidence = record.get("evidence")
     if "evidence" in record and not (isinstance(evidence, dict) and set(evidence) == set(EVIDENCE_FIELDS)):
         errors.append("evidence must hold exactly: " + ", ".join(EVIDENCE_FIELDS))
-    elif record.get("decision") == "not_applicable":
+    elif isinstance(evidence, dict) and record.get("decision") == "not_applicable":
         errors += [
             f"not_applicable needs evidence.{name}"
             for name in EVIDENCE_FIELDS
@@ -128,6 +128,31 @@ def read_records(folder):
     return records
 
 
+def check_findings(folder, review=FOLDER / "findings.json"):
+    """Match the manual review inventory against decisions, including non-OSV findings."""
+    try:
+        findings = json.loads(review.read_text())
+    except (OSError, ValueError) as error:
+        return [f"{review.name}: cannot read JSON: {error}"]
+    if not isinstance(findings, list):
+        return [f"{review.name}: expected a list of findings"]
+    records = read_records(folder)
+    problems = []
+    for index, finding in enumerate(findings, start=1):
+        if not isinstance(finding, dict) or not all(
+            filled(finding.get(key)) for key in ("component", "advisory_id", "severity")
+        ) or finding["severity"] not in ("high", "critical"):
+            problems.append(f"{review.name}: invalid finding at entry {index}")
+            continue
+        advisory = finding["advisory_id"]
+        if not any(
+            record.get("component") == finding["component"] and record.get("severity") == finding["severity"]
+            for record in records.get(advisory, [])
+        ):
+            problems.append(f"{review.name}: {finding['component']} {advisory} has no matching decision record")
+    return problems
+
+
 def check_exceptions(folder, exception_files=EXCEPTION_FILES):
     """Return a problem for every OSV exception without a usable decision record."""
     records = read_records(folder)
@@ -153,7 +178,7 @@ def check_exceptions(folder, exception_files=EXCEPTION_FILES):
 
 def main(argv):
     folder = Path(argv[1]) if len(argv) > 1 else FOLDER / "records"
-    problems = check_folder(folder) + check_exceptions(folder)
+    problems = check_folder(folder) + check_findings(folder) + check_exceptions(folder)
     for line in problems:
         print(line)
     print(f"advisory records: {'fail' if problems else 'pass'}")
