@@ -6,6 +6,8 @@ temporary folder and calls the check as a function.
 """
 
 import importlib.util
+import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -99,6 +101,24 @@ class SpdxCheck(unittest.TestCase):
                 self.write("script.sh", source)
                 self.assertEqual(len(self.problems()), 1)
 
+    def test_shell_arithmetic_shift_is_not_a_heredoc(self):
+        self.baseline()
+        conflict = "# SPDX-License-Identifier: Apache-2.0\n"
+        for source, count in (
+            ("mask=$((1 << 3))\n" + MIT_HEADER, 0),
+            ("mask=$((1<<3))\n" + MIT_HEADER, 0),
+            (MIT_HEADER + "mask=$((1 << 3))\n" + conflict, 1),
+            ("((mask = 1 << 3))\n" + MIT_HEADER, 0),
+            (MIT_HEADER + "((mask <<= 2))\n" + conflict, 1),
+            ("for ((i = 1 << 2; i < 9; i++)); do :; done\n" + MIT_HEADER, 0),
+            ("mask=$[1 << 3]\n" + MIT_HEADER, 0),
+            ("x=$((a[1] << (2 + 1)))\n" + MIT_HEADER, 0),
+            ("x=$((1 << 3)); cat <<EOF\n# SPDX-License-Identifier: BAD\nEOF\n" + MIT_HEADER, 0),
+        ):
+            with self.subTest(source=source):
+                self.write("script.sh", source)
+                self.assertEqual(len(self.problems()), count)
+
     def test_shell_comment_after_heredoc_passes(self):
         self.baseline()
         self.write("script.sh", "cat <<EOF\n# SPDX-License-Identifier: BAD\nEOF\n" + MIT_HEADER)
@@ -115,6 +135,18 @@ class SpdxCheck(unittest.TestCase):
             (".ts", f"/*\n{marker}\n*/", ["MIT"]),
             (".ts", f"const n = 1;\n// {marker}", ["MIT"]),
             (".tsx", f"const el = <div/>;\n// {marker}", ["MIT"]),
+            (".tsx", f"const id = <T,>(x: T) => x;\n// {marker}", ["MIT"]),
+            (
+                ".tsx",
+                f"// {marker}\nconst id = <T,>(x: T) => x;\n// SPDX-License-Identifier: Apache-2.0",
+                ["MIT", "Apache-2.0"],
+            ),
+            (".tsx", f"const id = <T extends object>(x: T) => x;\n// {marker}", ["MIT"]),
+            (".tsx", f"const id = <const T, U = T>(x: T) => x;\n// {marker}", ["MIT"]),
+            (".tsx", f"const el = <T extends=\"a\">\n// {marker}\n</T>;", []),
+            (".tsx", f"const id = <T\n,>(x: T) => x;\n// {marker}", ["MIT"]),
+            (".tsx", f"const el = <T extends disabled>\n// {marker}\n</T>;", []),
+            (".tsx", f"const el = <T>\n// {marker}\n</T>;", []),
         )
         for suffix, source, expected in cases:
             with self.subTest(source=source):
@@ -205,6 +237,38 @@ class SpdxCheck(unittest.TestCase):
         problems = spdx.check(self.root, base_ref="HEAD")
         self.assertEqual(len(problems), 1)
         self.assertIn("new.py", problems[0])
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=self.root, check=True, capture_output=True, text=True,
+        ).stdout.strip()
+        # The default entry point, without a remote, compares against the committed baseline.
+        events = (None, {}, {"ref": "refs/heads/main"}, {"before": "0" * 40}, {"before": head})
+        for event in events:
+            with self.subTest(event=event), tempfile.TemporaryDirectory() as folder:
+                environment = {key: value for key, value in os.environ.items()
+                               if key != "GITHUB_EVENT_PATH"}
+                if event is not None:
+                    event_path = Path(folder) / "event.json"
+                    event_path.write_text(json.dumps(event), encoding="utf-8")
+                    environment["GITHUB_EVENT_PATH"] = str(event_path)
+                with patch.dict(os.environ, environment, clear=True):
+                    expected = head if event and event.get("before") == head else "HEAD"
+                    self.assertEqual(spdx.review_base(self.root), expected)
+                    self.assertEqual(spdx.check(self.root), problems)
+
+        # Once the target ref exists, a newer local commit cannot enlarge the allowance.
+        subprocess.run(["git", "update-ref", "refs/remotes/origin/main", head],
+                       cwd=self.root, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "commit", "-qm", "expanded baseline"], cwd=self.root, check=True,
+        )
+        event_path = self.root / "event.json"
+        for event in ({}, {"before": "0" * 40}, {"pull_request": {"base": {"sha": head}}}):
+            with self.subTest(target_event=event):
+                event_path.write_text(json.dumps(event), encoding="utf-8")
+                with patch.dict(os.environ, {"GITHUB_EVENT_PATH": str(event_path)}):
+                    self.assertEqual(spdx.check(self.root), problems)
 
     # Rule 5: a new file without a header fails, a wrong license fails.
     def test_new_file_without_header_fails(self):

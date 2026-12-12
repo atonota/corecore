@@ -85,6 +85,11 @@ def expected_license(relative):
 SHELL_HEREDOC = re.compile(
     r"""<<(-?)[ \t]*((?:[^\s|&;<>()'"\\]+|'[^']*'|"(?:[^"\\]|\\.)*"|\\[^\n])+)"""
 )
+# In .tsx, "<T," "<T =" and "<T extends X" open type parameters, not a JSX tag.
+TSX_TYPE_PARAMETERS = re.compile(
+    r"<\s*(?:const\s+)?[A-Za-z_$][\w$]*\s*"
+    r"(?:[,=]|extends\b(?!\s*[=>/])[^;]*?>\s*\()"
+)
 HASH_HEADER = re.compile(r"[ \t]*#[ \t]*SPDX-License-Identifier:[ \t]*(.*?)[ \t]*\n?")
 
 
@@ -94,6 +99,8 @@ def shell_header_licenses(lines):
     word_start = True
     heredocs = []
     reading_body = False
+    # Closers still open in an arithmetic expansion or command. A "<<" there is a shift.
+    arithmetic = []
     for line in lines:
         if reading_body:
             delimiter, strip_tabs = heredocs[0]
@@ -102,7 +109,7 @@ def shell_header_licenses(lines):
                 heredocs.pop(0)
                 reading_body = bool(heredocs)
             continue
-        if not quote and word_start:
+        if not quote and not arithmetic and word_start:
             match = HASH_HEADER.fullmatch(line)
             if match:
                 yield match.group(1)
@@ -117,6 +124,24 @@ def shell_header_licenses(lines):
             if quote:
                 if ch == quote[-1]:
                     quote = ""
+            elif arithmetic:
+                if ch in "([":
+                    arithmetic.append(")" if ch == "(" else "]")
+                elif ch == arithmetic[-1]:
+                    arithmetic.pop()
+                elif ch in "'\"":
+                    quote = ch
+                word_start = False
+            elif line.startswith("$((", i) or word_start and line.startswith("((", i):
+                arithmetic = [")", ")"]
+                word_start = False
+                i += 3 if ch == "$" else 2
+                continue
+            elif line.startswith("$[", i):
+                arithmetic = ["]"]
+                word_start = False
+                i += 2
+                continue
             elif line.startswith("$'", i):
                 quote = "$'"
                 word_start = False
@@ -152,7 +177,7 @@ def web_header_licenses(lines, suffix):
     """Read standalone comment lines while tracking multiline web syntax."""
     stack = ["code"]
     operand_expected = True
-    for raw in lines:
+    for line_number, raw in enumerate(lines):
         line = raw.rstrip("\r\n")
         first = len(line) - len(line.lstrip())
         index = 0
@@ -219,7 +244,12 @@ def web_header_licenses(lines, suffix):
             elif char in ("'", '"', "`"):
                 stack.append(char)
                 index += 1
-            elif suffix == ".tsx" and operand_expected and re.match(r"<(?:[A-Za-z]|>)", line[index:]):
+            elif (
+                suffix == ".tsx"
+                and operand_expected
+                and re.match(r"<(?:[A-Za-z]|>)", line[index:])
+                and not TSX_TYPE_PARAMETERS.match("".join(lines[line_number:]), index)
+            ):
                 stack.append("tag")
                 index += 1
             elif char == "/" and operand_expected:
@@ -308,9 +338,24 @@ def review_base(root):
     event_path = os.environ.get("GITHUB_EVENT_PATH")
     if event_path:
         event = json.loads(Path(event_path).read_text(encoding="utf-8"))
-        sha = event["pull_request"]["base"]["sha"] if "pull_request" in event else event["before"]
-        ensure_commit(root, sha)
-        return sha
+        if "pull_request" in event:
+            sha = event["pull_request"]["base"]["sha"]
+            ensure_commit(root, sha)
+            return sha
+        # A manual run has no "before". A new branch has the all-zero commit there.
+        sha = event.get("before")
+        if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) and sha.strip("0"):
+            ensure_commit(root, sha)
+            return sha
+    return local_base(root)
+
+
+def local_base(root):
+    try:
+        git(root, "rev-parse", "--verify", "--quiet", "origin/main^{commit}")
+    except subprocess.CalledProcessError:
+        # Without the target branch, the last commit holds the reviewed baseline.
+        return "HEAD"
     return git(root, "merge-base", "HEAD", "origin/main")
 
 
