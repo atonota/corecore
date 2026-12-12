@@ -88,19 +88,35 @@ def maven_names(path):
     parser.UnparsedEntityDeclHandler = refuse_declaration
     parser.ExternalEntityRefHandler = refuse_declaration
     stack = []
+    project_namespace = []
     coordinates = {}
     names = set()
 
-    def start(name, _attributes):
-        stack.append(name.rsplit("}", 1)[-1])
-        if len(stack) == 1 and stack[0] != "project":
-            raise ValueError("expected Maven project")
+    def in_coordinate():
+        return tuple(stack[:-1]) in MAVEN_DEPENDENCY_PATHS and stack[-1] in ("groupId", "artifactId")
+
+    def refuse_in_coordinate(*_args):
+        # Markup inside a coordinate would silently split or hide its text.
+        if in_coordinate():
+            raise ValueError("unexpected structure in dependency coordinate")
+
+    def start(name, attributes):
+        refuse_in_coordinate()
+        namespace, _, local = name.rpartition("}")
+        if not stack:
+            if local != "project":
+                raise ValueError("expected Maven project")
+            project_namespace.append(namespace)
+        # An element from another namespace never matches a Maven path.
+        stack.append(local if namespace == project_namespace[0] else None)
+        if tuple(stack[:-1]) in MAVEN_DEPENDENCY_PATHS and stack[-1] is None:
+            raise ValueError("foreign element inside dependency")
         if tuple(stack) in MAVEN_DEPENDENCY_PATHS:
             coordinates.clear()
-        elif tuple(stack[:-1]) in MAVEN_DEPENDENCY_PATHS and stack[-1] in ("groupId", "artifactId"):
+        elif in_coordinate():
             # A repeated coordinate would silently join two names. Text chunks still join.
-            if stack[-1] in coordinates:
-                raise ValueError("repeated dependency coordinate")
+            if stack[-1] in coordinates or attributes:
+                raise ValueError("repeated dependency coordinate or coordinate attribute")
             coordinates[stack[-1]] = ""
 
     def end(_name):
@@ -113,12 +129,14 @@ def maven_names(path):
         stack.pop()
 
     def characters(chunk):
-        if tuple(stack[:-1]) in MAVEN_DEPENDENCY_PATHS and stack[-1] in ("groupId", "artifactId"):
-            coordinates[stack[-1]] = coordinates.get(stack[-1], "") + chunk
+        if in_coordinate():
+            coordinates[stack[-1]] += chunk
 
     parser.StartElementHandler = start
     parser.EndElementHandler = end
     parser.CharacterDataHandler = characters
+    parser.CommentHandler = refuse_in_coordinate
+    parser.ProcessingInstructionHandler = refuse_in_coordinate
     parser.Parse(path.read_bytes(), True)
     return names
 
@@ -249,6 +267,9 @@ if __name__ == "__main__":
     issues, count = check(ROOT)
     for issue in issues:
         # A line break in a name must not split one problem into several output lines.
-        print(issue.replace("\r", "\\r").replace("\n", "\\n"))
+        line = issue.replace("\r", "\\r").replace("\n", "\\n")
+        # A character the output cannot encode is escaped instead of stopping the run.
+        encoding = sys.stdout.encoding or "utf-8"
+        print(line.encode(encoding, "backslashreplace").decode(encoding))
     print(f"Karar bekleyen: {count}")
     sys.exit(bool(issues))

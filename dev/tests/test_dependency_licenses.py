@@ -314,19 +314,65 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         self.assertEqual(problems, [f"{self.part}/pom.xml: unreadable or invalid"])
 
     def test_line_break_in_name_prints_one_line(self):
-        # Run a copy of the checker so its repository root is the fixture folder.
-        for source in (CHECK, CHECK.parents[1] / "tests/test_license_files.py"):
-            target = self.root / source.relative_to(CHECK.parents[2])
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, target)
         self.manifest("pom.xml", """<project><dependencies><dependency><groupId>org.example</groupId>
           <artifactId>li&#13;&#10;b</artifactId></dependency></dependencies></project>""")
         self.registry(**{"org.example:li\r\nb": "unverified"})
         output = io.StringIO()
-        with contextlib.redirect_stdout(output), self.assertRaises(SystemExit):
-            runpy.run_path(str(self.records / "check_dependencies.py"), run_name="__main__")
+        self.run_main(output)
         self.assertEqual(output.getvalue().splitlines(),
                          [f"{self.part}: org.example:li\\r\\nb: unverified: decision required", "Karar bekleyen: 0"])
+
+    def run_main(self, output):
+        """Run a copy of the checker so its repository root is the fixture folder."""
+        for source in (CHECK, CHECK.parents[1] / "tests/test_license_files.py"):
+            target = self.root / source.relative_to(CHECK.parents[2])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+        with contextlib.redirect_stdout(output), self.assertRaises(SystemExit) as exit_status:
+            runpy.run_path(str(self.records / "check_dependencies.py"), run_name="__main__")
+        self.assertEqual(exit_status.exception.code, 1)
+
+    def test_maven_element_inside_coordinate_is_one_problem(self):
+        self.manifest("pom.xml", """<project><dependencies><dependency><groupId>org.example</groupId>
+          <artifactId>li<inner>x</inner>b</artifactId></dependency></dependencies></project>""")
+        self.registry(**{"org.example:lib": "MIT", "org.example:lixb": "MIT"})
+        problems, _ = self.check()
+        self.assertEqual(problems, [f"{self.part}/pom.xml: unreadable or invalid"])
+
+    def test_maven_coordinate_text_chunks_still_join(self):
+        self.manifest("pom.xml", """<project><dependencies><dependency><groupId>org.example</groupId>
+          <artifactId>li<![CDATA[b]]>&amp;x</artifactId></dependency></dependencies></project>""")
+        self.registry(**{"org.example:lib&x": "MIT"})
+        problems, _ = self.check()
+        self.assertEqual(problems, [])
+
+    def test_maven_other_structure_inside_coordinate_is_one_problem(self):
+        bodies = {
+            "comment": "<artifactId>li<!-- note -->b</artifactId>",
+            "instruction": "<artifactId>li<?note x?>b</artifactId>",
+            "attribute": '<artifactId kind="x">lib</artifactId>',
+            "foreign namespace": '<other:artifactId xmlns:other="urn:other">lib</other:artifactId>',
+            "foreign sibling": '<artifactId>lib</artifactId><other:note xmlns:other="urn:other"/>',
+        }
+        for label, field in bodies.items():
+            with self.subTest(label):
+                self.manifest("pom.xml", f"""<project xmlns="urn:pom"><dependencies><dependency>
+                  <groupId>org.example</groupId>{field}</dependency></dependencies></project>""")
+                self.registry(**{"org.example:lib": "MIT"})
+                problems, _ = self.check()
+                self.assertEqual(problems, [f"{self.part}/pom.xml: unreadable or invalid"])
+
+    def test_name_that_output_cannot_encode_is_escaped(self):
+        self.manifest("pom.xml", """<project><dependencies><dependency><groupId>org.example</groupId>
+          <artifactId>çiğ&#10;</artifactId></dependency></dependencies></project>""")
+        self.registry(**{"org.example:çiğ": "unverified"})
+        stream = io.BytesIO()
+        output = io.TextIOWrapper(stream, encoding="ascii")
+        self.run_main(output)
+        output.flush()
+        self.assertEqual(stream.getvalue().decode("ascii").splitlines(),
+                         [f"{self.part}: org.example:\\xe7i\\u011f: unverified: decision required",
+                          "Karar bekleyen: 0"])
 
     def test_parts_module_loads_without_bytecode(self):
         flags = []
