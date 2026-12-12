@@ -75,6 +75,30 @@ class TestSiteSwitch(AiTestCase):
 		self.assertIsNotNone(log)
 		self.assertEqual(log.user, MANAGER)
 
+	def test_disabled_site_logs_human_token_denial_once(self):
+		client = self.login(MANAGER)
+		frappe.db.set_single_value(SETTINGS, "disable_ai", 1)
+		before = frappe.db.count("PLT AI Action Log")
+		response = self.human(client, "POST", "issue_agent_token", body={})
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(frappe.db.count("PLT AI Action Log"), before + 1)
+		log = self.last_log(user=MANAGER, principal="human_session", stage="auth", decision="denied")
+		self.assertIsNotNone(log)
+		self.assertEqual(log.deny_reason, "ai_disabled")
+		self.assertEqual(log.tool, "issue_agent_token")
+
+	def test_disabled_site_logs_requested_tool_denial_once(self):
+		client = self.login(MANAGER)
+		frappe.db.set_single_value(SETTINGS, "disable_ai", 1)
+		before = frappe.db.count("PLT AI Action Log")
+		response = self.rpc(client, "tools/call", {"name": "plt_get_document", "arguments": {}})
+		self.assertEqual(response.status_code, 403)
+		self.assertEqual(frappe.db.count("PLT AI Action Log"), before + 1)
+		log = self.last_log(user=MANAGER, principal="human_session", stage="call", decision="denied")
+		self.assertIsNotNone(log)
+		self.assertEqual(log.deny_reason, "ai_disabled")
+		self.assertEqual(log.tool, "plt_get_document")
+
 	def test_disabled_site_spends_last_token_call_before_proposal(self):
 		manager_client = self.login(MANAGER)
 		with patch("platform_core.ai.agent_token.MAX_CALLS", 1):

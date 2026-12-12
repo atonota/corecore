@@ -35,7 +35,12 @@ def _audience() -> str:
 def issue() -> dict:
 	"""Issue a new token from a human session. The token is visible only in this response."""
 	access.require_human("auth", tool="issue_agent_token")
-	require_enabled()
+	try:
+		require_enabled()
+	except frappe.PermissionError:
+		# The refusal is logged before the 403 leaves, since the error response rolls back.
+		access.record_denial("auth", "ai_disabled", tool="issue_agent_token")
+		raise
 	token = PREFIX + secrets.token_urlsafe(32)
 	audience = _audience()
 	record = {"user": frappe.session.user, "sid": frappe.session.sid, "audience": audience}

@@ -200,9 +200,8 @@ def call_tool(params: dict) -> dict:
 		try:
 			require_enabled()
 		except frappe.PermissionError as denial:
-			error = McpError(protocol.INVALID_REQUEST, str(denial), status=403)
-			error.deny_reason = "ai_disabled"
-			raise error from denial
+			access.record_denial("call", "ai_disabled", tool=known_name, started=started)
+			raise _logged(McpError(protocol.INVALID_REQUEST, str(denial), status=403)) from denial
 		try:
 			arguments = tool.arguments.model_validate(raw).model_dump()
 		except ValidationError as error:
