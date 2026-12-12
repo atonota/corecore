@@ -1,15 +1,23 @@
 """Exercise G-90 privacy checks in the AI readiness CI job without a Frappe site."""
 
-import subprocess
+import multiprocessing
 import sys
 import unittest
 from pathlib import Path
 
 
+def run_suite(names):
+    app = Path(__file__).resolve().parents[2] / "apps" / "platform_core"
+    sys.path.insert(0, str(app))
+    tests = unittest.defaultTestLoader.loadTestsFromNames(names)
+    if not unittest.TextTestRunner().run(tests).wasSuccessful():
+        raise SystemExit(1)
+
+
 class AITransferTests(unittest.TestCase):
     def test_gateway_privacy(self):
         # Isolate the gateway tests' site stand-in from the readiness suite.
-        app = Path(__file__).resolve().parents[2] / "apps" / "platform_core"
+        context = multiprocessing.get_context("spawn")
         suites = (
             ("platform_core.ai.tests.test_personal_fields.TestToolFieldMasking",),
             (
@@ -19,4 +27,7 @@ class AITransferTests(unittest.TestCase):
         )
         for suite in suites:
             with self.subTest(suite=suite):
-                subprocess.run([sys.executable, "-B", "-m", "unittest", *suite], cwd=app, check=True)
+                test_worker = context.Process(target=run_suite, args=(suite,))
+                test_worker.start()
+                test_worker.join()
+                self.assertEqual(test_worker.exitcode, 0)
