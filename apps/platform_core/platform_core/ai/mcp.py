@@ -19,7 +19,7 @@ from frappe.utils.response import json_handler
 from pydantic import ValidationError
 from werkzeug.wrappers import Response
 
-from platform_core.ai import access, agent_token, oauth, page_context, policy, proposals, registry
+from platform_core.ai import access, agent_token, injection, oauth, page_context, policy, proposals, registry
 from platform_core.ai.errors import CONTEXT, ToolDenied, log_tool_error, traceback_without_text
 from platform_core.identity import api as identity_api
 from platform_core.model_gateway.api import require_enabled
@@ -213,6 +213,7 @@ def call_tool(params: dict) -> dict:
 		page = None if raw_page is page_context.ABSENT else page_context.check(raw_page)
 
 		if tool.kind == "write":
+			injection.require_clean(arguments)
 			preview, proposal = proposals.open_proposal(tool, arguments)
 			access.record(
 				"preview",
