@@ -22,6 +22,14 @@
   code: ptr_exchange_rate
   doctype: PTR Exchange Rate
   definition_tr: Bu kayıt günlük dolar ve Türk lirası kurunu saklar.
+- term_tr: Press MCP
+  code: press_tr_mcp
+  scope: press_tr module
+  definition_tr: Bu modül press_tr MCP sunucusunun kayıtlarını tutar.
+- term_tr: Press MCP çağrısı
+  code: ptr_mcp_call
+  doctype: PTR MCP Call
+  definition_tr: Bu kayıt MCP sunucusuna gelen bir çağrıyı tutar. Reddedilen istek de bir kayıt olur.
 - term_tr: Keycloak kuruluş kimliği
   code: custom_ptr_keycloak_org_id
   scope: Team Custom Field

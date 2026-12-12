@@ -36,7 +36,7 @@ class TranslationContractTest(unittest.TestCase):
 
 	def test_doctype_descriptions_and_labels_have_form_context(self):
 		keys = {(row[0], row[2]) for row in self.rows if len(row) == 3}
-		for path in (APP / "press_identity/doctype").glob("*/*.json"):
+		for path in sorted(APP.glob("*/doctype/*/*.json")):
 			doc = json.loads(path.read_text())
 			texts = [doc["description"]]
 			for field in doc["fields"]:

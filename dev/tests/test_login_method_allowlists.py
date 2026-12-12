@@ -133,6 +133,8 @@ EXPECTED = {
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
+    # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
+    "press_tr.mcp.serve_request": ADMIN,
     # Site plan prices (AJA-136). Only a System Manager creates a price revision, in Desk.
     "press_tr.pricing.create_price_revision": ADMIN,
     # The dashboard reads the plans through press.api.site.get_site_plans (AJA-5920).
