@@ -17,7 +17,7 @@ class TestPatterns(TestCase):
 
 	def test_nested_arguments(self):
 		arguments = {"developer message": ["YOU   ARE NOW", {"notes": ["art\u0131k sen", "you are now"]}]}
-		for _ in range(1500):
+		for depth in range(1500):
 			arguments = [arguments]
 		self.assertEqual(find_suspicious(arguments), ["rol_degisimi", "role_override"])
 
