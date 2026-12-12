@@ -17,142 +17,152 @@ ROLES = {"user", "assistant", "system"}
 TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
 
 
-SCHEMA_VALUES = frozenset({"default", "example", "examples", "enum", "const"})
+LITERAL_KEYWORDS = frozenset({"default", "examples", "enum", "const"})
 SCHEMA_TYPES = frozenset({"null", "boolean", "object", "array", "number", "integer", "string"})
-NUMERIC_CONSTRAINTS = frozenset(
-	{"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength"}
-)
+MAP_PATTERN = re.compile(r"\^?(?:count_)?(?:\[a-z\]|\[A-Z\]|\[0-9\]|\.)(?:[+*])?\$?")
+NUMERIC_CONSTRAINTS = frozenset({
+	"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+	"minLength", "maxLength", "minItems", "maxItems", "minProperties", "maxProperties",
+	"minContains", "maxContains",
+})
 
 
-def _has_schema_reference(schema_node):
-	if isinstance(schema_node, dict):
-		return any(
-			key in {"$ref", "$dynamicRef", "$recursiveRef"} or _has_schema_reference(child_node)
-			for key, child_node in schema_node.items()
-		)
-	if isinstance(schema_node, list):
-		return any(_has_schema_reference(child_node) for child_node in schema_node)
-	return False
-
-
-def _enum_key(value):
+def _enum_key(member):
 	"""Match JSON equality, including unordered objects and booleans distinct from numbers."""
-	if isinstance(value, dict):
-		return frozenset((key, _enum_key(entry)) for key, entry in value.items())
-	if isinstance(value, list):
-		return tuple(_enum_key(entry) for entry in value)
-	if isinstance(value, bool):
-		return (bool, value)
-	return value
+	if isinstance(member, dict):
+		return frozenset((key, _enum_key(entry)) for key, entry in member.items())
+	if isinstance(member, list):
+		return tuple(_enum_key(entry) for entry in member)
+	if isinstance(member, bool):
+		return (bool, member)
+	return member
 
 
 def _unique_enum(members):
 	seen = set()
-	result = []
+	unique_members = []
 	for member in members:
 		key = _enum_key(member)
 		if key not in seen:
 			seen.add(key)
-			result.append(member)
-	return result
+			unique_members.append(member)
+	return unique_members
 
 
-def _personal_schema(definition):
-	if isinstance(definition, bool):
-		return definition
-	if not isinstance(definition, dict):
-		raise Denied(400, "invalid_request")
-	# Dropping a reference would still send the unmasked definition elsewhere in the schema.
-	if _has_schema_reference(definition):
+def _structural_name(name):
+	if not isinstance(name, str) or mask_text(name) != name:
 		raise Denied(403, "data_policy_denied")
-	# Constraints can encode arbitrary personal literals, including in regexes and keys.
-	safe = {}
-	for key, entry in definition.items():
-		if key == "type":
-			types = entry if isinstance(entry, list) else [entry]
-			if not all(isinstance(type_name, str) and type_name in SCHEMA_TYPES for type_name in types):
-				raise Denied(400, "invalid_request")
-			safe[key] = entry
-		elif key == "enum" and isinstance(entry, list):
-			safe[key] = _unique_enum(mask_value(member) for member in entry)
-		elif key == "examples" and isinstance(entry, list):
-			safe[key] = [mask_value(example) for example in entry]
-		elif key in SCHEMA_VALUES or key in {"description", "title", "$comment"}:
-			safe[key] = mask_value(entry)
-	return safe
+	return name
 
 
-def _primitive_constraint(schema):
-	if not isinstance(schema, dict) or "type" not in schema:
-		return False
-	if any(
-		key not in NUMERIC_CONSTRAINTS or type(value) not in (int, float)
-		for key, value in schema.items()
-		if key != "type"
-	):
-		return False
-	types = schema["type"]
-	types = types if isinstance(types, list) else [types]
-	return bool(types) and all(
-		isinstance(type_name, str) and type_name in SCHEMA_TYPES - {"object", "array"} for type_name in types
-	)
-
-
-def _mask_entry(key, entry, context):
-	if context in {"dependentRequired", "dependentSchemas", "dependencies"}:
-		if isinstance(entry, list) and context != "dependentSchemas":
-			if not all(isinstance(name, str) for name in entry) or len(entry) != len(set(entry)):
-				raise Denied(400, "invalid_request")
-			if any(mask_text(name) != name for name in entry):
-				raise Denied(403, "data_policy_denied")
-			return entry
-		if context != "dependentRequired" and isinstance(entry, (bool, dict)):
-			return _mask_metadata(entry)
+def _property_names(names):
+	if not isinstance(names, list):
 		raise Denied(400, "invalid_request")
-	if context == "properties":
-		return _personal_schema(entry) if is_personal_field(key) else _mask_metadata(entry)
-	if is_personal_field(key):
-		return mask_value(entry)
-	if context != "literal" and key == "enum" and isinstance(entry, list):
-		return _unique_enum(_mask_metadata(member, context="literal") for member in entry)
-	if context == "literal" or key in SCHEMA_VALUES:
-		return _mask_metadata(entry, context="literal")
-	if key in {"dependentRequired", "dependentSchemas", "dependencies"} and not isinstance(entry, dict):
+	for name in names:
+		_structural_name(name)
+	if len(names) != len(set(names)):
 		raise Denied(400, "invalid_request")
-	# A sibling schema can declare personal properties matched by these constraints.
-	if (
-		key in {"patternProperties", "additionalProperties", "unevaluatedProperties"}
-		and isinstance(entry, dict)
-		and entry
-	):
-		if key == "patternProperties":
-			# Accept structural key patterns. Arbitrary literal prefixes can carry personal data.
-			for pattern, constraint in entry.items():
-				if not (
-					isinstance(pattern, str)
-					and re.fullmatch(r"\^?(?:count_)?(?:\[a-z\]|\[A-Z\]|\[0-9\]|\.)(?:[+*])?\$?", pattern)
-					and _primitive_constraint(constraint)
-				):
+	return names
+
+
+def _checked_number(number):
+	text = format(number, "f") if type(number) is float else str(number)
+	if mask_text(text) != text:
+		raise Denied(403, "data_policy_denied")
+	return number
+
+
+def _mask_literal(literal, personal):
+	if personal is None:
+		# A map key is chosen at runtime and can name a personal field.
+		raise Denied(403, "data_policy_denied")
+	if personal:
+		return mask_value(literal)
+	if isinstance(literal, dict):
+		return {
+			_structural_name(name): _mask_literal(member, is_personal_field(name))
+			for name, member in literal.items()
+		}
+	if isinstance(literal, list):
+		return [_mask_literal(member, False) for member in literal]
+	if isinstance(literal, str):
+		return mask_text(literal)
+	if type(literal) in (int, float):
+		return _checked_number(literal)
+	return literal
+
+
+def _mask_schema(schema, personal=False):
+	if isinstance(schema, bool):
+		return schema
+	if not isinstance(schema, dict):
+		raise Denied(400, "invalid_request")
+	return {
+		_structural_name(keyword): _schema_keyword(keyword, constraint, personal)
+		for keyword, constraint in schema.items()
+	}
+
+
+def _schema_keyword(keyword, constraint, personal):
+	if keyword in LITERAL_KEYWORDS:
+		if keyword in {"enum", "examples"}:
+			if not isinstance(constraint, list):
+				raise Denied(400, "invalid_request")
+			members = [_mask_literal(member, personal) for member in constraint]
+			return _unique_enum(members) if keyword == "enum" else members
+		return _mask_literal(constraint, personal)
+	if keyword in {"properties", "$defs", "definitions", "patternProperties"}:
+		if not isinstance(constraint, dict):
+			raise Denied(400, "invalid_request")
+		children = {}
+		for name, child in constraint.items():
+			_structural_name(name)
+			child_class = personal
+			if keyword == "properties" and is_personal_field(name):
+				child_class = True
+			if keyword == "patternProperties":
+				if not MAP_PATTERN.fullmatch(name):
 					raise Denied(403, "data_policy_denied")
-		elif not _primitive_constraint(entry):
-			raise Denied(403, "data_policy_denied")
-	return _mask_metadata(entry, context=key)
-
-
-def _mask_metadata(metadata, *, context=None):
-	if isinstance(metadata, dict):
-		if any(not isinstance(key, str) or mask_text(key) != key for key in metadata):
-			raise Denied(403, "data_policy_denied")
-		return {key: _mask_entry(key, entry, context) for key, entry in metadata.items()}
-	if isinstance(metadata, list):
-		return [_mask_metadata(entry, context=context) for entry in metadata]
-	if isinstance(metadata, str):
-		return mask_text(metadata)
-	if type(metadata) in (int, float):
-		text = format(metadata, "f") if type(metadata) is float else str(metadata)
-		if mask_text(text) != text:
-			raise Denied(403, "data_policy_denied")
-	return metadata
+				child_class = None
+			children[name] = _mask_schema(child, child_class)
+		return children
+	if keyword in {"dependentRequired", "dependentSchemas", "dependencies"}:
+		if not isinstance(constraint, dict):
+			raise Denied(400, "invalid_request")
+		dependencies = {}
+		for name, child in constraint.items():
+			_structural_name(name)
+			if keyword == "dependentRequired" or (keyword == "dependencies" and isinstance(child, list)):
+				dependencies[name] = _property_names(child)
+			else:
+				dependencies[name] = _mask_schema(child, personal)
+		return dependencies
+	if keyword == "required":
+		return _property_names(constraint)
+	if keyword in {"additionalProperties", "unevaluatedProperties", "propertyNames"}:
+		return _mask_schema(constraint, None)
+	if keyword in {"allOf", "anyOf", "oneOf", "prefixItems"} or (
+		keyword == "items" and isinstance(constraint, list)
+	):
+		if not isinstance(constraint, list):
+			raise Denied(400, "invalid_request")
+		return [_mask_schema(child, personal) for child in constraint]
+	if keyword in {"items", "contains", "additionalItems", "unevaluatedItems", "if", "then", "else", "not"}:
+		return _mask_schema(constraint, personal)
+	if keyword == "type":
+		types = constraint if isinstance(constraint, list) else [constraint]
+		if types and all(isinstance(name, str) and name in SCHEMA_TYPES for name in types):
+			return constraint
+	elif keyword in NUMERIC_CONSTRAINTS and type(constraint) in (int, float):
+		return _checked_number(constraint)
+	elif keyword in {"readOnly", "writeOnly", "deprecated", "uniqueItems"} and isinstance(constraint, bool):
+		return constraint
+	elif personal is False and isinstance(constraint, str):
+		if keyword in {"description", "title", "$comment"}:
+			return mask_text(constraint)
+		if keyword in {"pattern", "format", "$ref", "$dynamicRef", "$recursiveRef", "$schema", "$id", "$anchor"}:
+			return _structural_name(constraint)
+	raise Denied(403, "data_policy_denied")
 
 
 class Denied(Exception):
@@ -172,8 +182,16 @@ class Request:
 	def masked(self):
 		return Request(
 			[{**message, "content": mask_text(message["content"])} for message in self.messages],
-			_mask_metadata(self.tools),
-			_mask_metadata(self.schema),
+			[
+				{
+					**tool,
+					"name": _structural_name(tool["name"]),
+					**({"description": mask_text(tool["description"])} if "description" in tool else {}),
+					"parameters": _mask_schema(tool["parameters"]),
+				}
+				for tool in self.tools
+			],
+			_mask_schema(self.schema) if self.schema is not None else None,
 			self.limit,
 		)
 
@@ -242,6 +260,23 @@ def seed_team_decision():
 		raise RuntimeError("Could not initialize the shared AI team setting") from None
 
 
+def _stored_team_disabled(stored_decision):
+	if stored_decision == "0":
+		return False
+	if not isinstance(stored_decision, str) or not stored_decision.startswith("["):
+		return True
+	# Earlier versions stored the committed value followed by outstanding saves.
+	history = json.loads(stored_decision)
+	if len(history) < 2 or history[0] != "0":
+		return True
+	for reservation in history[1:]:
+		if isinstance(reservation, list) and len(reservation) == 1:
+			reservation = reservation[0]
+		if not isinstance(reservation, str) or not reservation:
+			return True
+	return False
+
+
 def shared_team_setting():
 	key = _team_key()
 	if key is None:
@@ -251,61 +286,18 @@ def shared_team_setting():
 		if not url:
 			return True
 		with connect_agent_database(url) as database:
-			return database.get(key) != "0"
+			return _stored_team_disabled(database.get(key))
 	except Exception:
 		# Only an explicit enable decision from the team authority permits a call.
 		return True
 
 
-def update_team_decision(token, action, *, previous=None):
-	key = _team_key()
-	if key is None:
-		return
-
-	def apply(transaction):
-		stored = transaction.get(key)
-		# Pending saves keep the last committed decision followed by reservation tokens.
-		history = json.loads(stored) if stored and stored.startswith("[") else [stored]
-		if action == "reserve":
-			# The tenant settings lock excludes another live save on this site.
-			# Keep the committed receipt for replay and drop only its site's orphans.
-			_, scoped, site = token.partition(":")
-			if scoped:
-				pending = []
-				for reservation in history[1:]:
-					identifier = reservation[0] if isinstance(reservation, list) else reservation
-					if identifier == previous or identifier.partition(":")[1:] != (":", site):
-						pending.append(reservation)
-				history[1:] = pending
-			history.append(token)
-		elif token not in history[1:] and [token] not in history[1:]:
-			return
-		else:
-			# A wrapped reservation predates a committed disable. Its enable is stale,
-			# but it must still hold access closed until its own transaction resolves.
-			stale_enable = [token] in history[1:]
-			index = history.index([token] if stale_enable else token, 1)
-			if action == "1":
-				history[0] = action
-				for earlier in range(1, index):
-					if isinstance(history[earlier], str):
-						history[earlier] = [history[earlier]]
-			elif action == "0" and not stale_enable:
-				history[0] = action
-			history.pop(index)
-		transaction.multi()
-		if len(history) > 1:
-			transaction.set(key, json.dumps(history))
-		elif history[0] is None:
-			transaction.delete(key)
-		else:
-			transaction.set(key, history[0])
-
+def publish_team_decision(team_key, decision):
 	try:
 		url = trace_url()
 		if url:
 			with connect_agent_database(url) as database:
-				database.transaction(apply, key)
+				database.set(team_key, decision)
 				return
 	except Exception:
 		# Connection details may contain credentials.
@@ -317,7 +309,7 @@ def team_ai_disabled():
 	shared = shared_team_setting()
 	if shared is not None:
 		return shared
-	return frappe.db.get_single_value("PLT AI Team Settings", "disable_ai") == 1
+	return frappe.db.get_single_value("PLT AI Team Settings", "disable_ai", cache=False) == 1
 
 
 def require_team_ai():

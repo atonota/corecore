@@ -100,143 +100,117 @@ class TestGoldenMasking(unittest.TestCase):
 			policy.require_team_ai()
 		self.assertEqual((failure.exception.status, failure.exception.code), (403, "data_policy_denied"))
 
-	def test_two_sites_of_one_team_share_the_admin_choice(self):
-		url = "redis://agent.example.test/3"
-		records = {}
-		with patch.object(policy, "connect_agent_database") as connect:
-			database = connect.return_value.__enter__.return_value
-
-			database.transaction.side_effect = lambda apply, watched: apply(database)
-			database.set.side_effect = records.__setitem__
-			database.get.side_effect = records.get
-
-			def settings(team):
-				return {"ai_trace_redis_url": url, "keycloak_organization_id": team}
-
-			with site_config(settings("sample-team")):
-				policy.update_team_decision("disable-token", "reserve")
-			with site_config(settings("sample-team")):
-				policy.update_team_decision("disable-token", "1")
-				self.assertTrue(policy.team_ai_disabled())
-			with site_config(settings("other-team")):
-				self.assertTrue(policy.team_ai_disabled())
-				policy.update_team_decision("fixture-token", "reserve")
-				policy.update_team_decision("fixture-token", "0")
-			with site_config(settings("sample-team")):
-				self.assertTrue(policy.team_ai_disabled())
-				policy.update_team_decision("fixture-token", "reserve")
-				policy.update_team_decision("fixture-token", "0")
-				self.assertFalse(policy.team_ai_disabled())
-
-	def test_overlapping_disable_and_enable_keep_each_site_reserved(self):
-		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
-		key = "ai-team:sample:disabled"
+	def test_only_committed_team_saves_change_the_shared_decision(self):
 		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
 		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
-			settings_type = runpy.run_module(module)["PLTAITeamSettings"]
+			settings = runpy.run_module(module)["PLTAITeamSettings"]()
+		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
+		settings.modified = "new-version"
+		settings.disable_ai = 1
+		db = Mock()
+		db.get_singles_dict.return_value = {"disable_ai": "0", "modified": "old-version"}
+		records = {"ai-team:sample:disabled": "0"}
+		with (
+			site_config(config),
+			patch.object(frappe, "db", db, create=True),
+			patch.object(policy, "connect_agent_database") as connect,
+		):
+			database = connect.return_value.__enter__.return_value
+			database.get.side_effect = records.get
+			database.set.side_effect = records.__setitem__
+			settings.before_save()
+			# The normal Single save persists only the pre-existing local decision.
+			self.assertEqual(settings.disable_ai, "0")
+			saved_row = {"disable_ai": settings.disable_ai, "modified": settings.modified}
+			settings.on_update()
+			self.assertEqual(settings.disable_ai, 1)
+			check_saved = db.before_commit.add.call_args.args[0]
+			db.get_singles_dict.return_value = {"disable_ai": "0", "modified": "old-version"}
+			check_saved()
+			db.after_commit.add.assert_not_called()
+			db.get_singles_dict.return_value = saved_row
+			check_saved()
+			policy.require_team_ai()
+			database.set.assert_not_called()
+			db.after_rollback.add.assert_not_called()
+			finish = db.after_commit.add.call_args.args[0]
+			database.set.side_effect = OSError("offline")
+			with self.assertRaises(policy.Denied):
+				finish()
+			policy.require_team_ai()
+			database.set.side_effect = records.__setitem__
+			finish()
+			with site_config(config, "sibling.test"), self.assertRaises(policy.Denied):
+				policy.require_team_ai()
+			with site_config({**config, "keycloak_organization_id": "other"}):
+				policy.publish_team_decision(policy._team_key(), "0")
+				policy.require_team_ai()
+			self.assertTrue(policy.team_ai_disabled())
+			self.assertEqual(records, {"ai-team:sample:disabled": "1", "ai-team:other:disabled": "0"})
 
-		def reserve(decision):
-			db = Mock()
-			row = {"modified": "site-version", "disable_ai": decision}
-			db.get_singles_dict.return_value = row
-			db.get_value.return_value = None
-			with site_config(dict(config), site=f"site-{decision}"), patch.object(frappe, "db", db, create=True):
-				settings = settings_type()
-				settings.modified = row["modified"]
-				settings.disable_ai = decision
-				settings.on_update()
-				db.before_commit.add.call_args.args[0]()
-			return db
-
-		def finish(db, action):
-			with site_config(dict(config)), patch.object(frappe, "db", db, create=True):
-				callback = db.after_rollback if action == "rollback" else db.after_commit
-				callback.add.call_args.args[0]()
-
-		for first, second in (("disable", "enable"), ("enable", "disable")):
-			for disable in ("1", "rollback"):
-				for enable in ("0", "rollback"):
-					actions = {"disable": disable, "enable": enable}
-					records = {key: "0"}
-					with (
-						self.subTest(first=first, disable=disable, enable=enable),
-						patch.object(policy, "connect_agent_database") as connect,
-					):
-						db = connect.return_value.__enter__.return_value
-						db.get.side_effect = records.get
-						db.set.side_effect = records.__setitem__
-						db.transaction.side_effect = lambda apply, watched: apply(db)
-						sites = {"disable": reserve("1"), "enable": reserve("0")}
-						finish(sites[first], actions[first])
-						with site_config(config), self.assertRaises(policy.Denied):
-							policy.require_team_ai()
-						finish(sites[second], actions[second])
-						disabled = disable == "1" and (enable == "rollback" or second == "disable")
-						with site_config(config):
-							self.assertEqual(policy.team_ai_disabled(), disabled)
+	def test_legacy_reservations_read_only_the_committed_decision(self):
+		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
+		with site_config(config), patch.object(policy, "connect_agent_database") as connect:
+			database = connect.return_value.__enter__.return_value
+			for stored, disabled in (
+				('["0", "pending", ["superseded"]]', False),
+				('["1", "pending"]', True),
+				('[null, "pending"]', True),
+				('["0", {}]', True),
+				('["0", [true]]', True),
+				('["0"]', True),
+				('[0, "pending"]', True),
+				('["0",', True),
+			):
+				with self.subTest(stored=stored):
+					database.get.return_value = stored
+					self.assertEqual(policy.team_ai_disabled(), disabled)
+			database.set.assert_not_called()
 
 	def test_organization_without_shared_backend_denies_use_and_save(self):
-		for config in ({}, {"ai_trace_redis_url": ""}, {"ai_trace_redis_url": "  "}):
+		for url in (None, "", "  "):
 			with (
-				self.subTest(config=config),
-				site_config({"keycloak_organization_id": "sample-team", **config}),
-				patch.object(frappe, "db", Mock(), create=True),
+				self.subTest(url=url),
+				site_config({"keycloak_organization_id": "sample", "ai_trace_redis_url": url}),
 				patch.object(policy, "connect_agent_database") as connect,
 			):
 				with self.assertRaises(policy.Denied):
 					policy.require_team_ai()
 				with self.assertRaises(policy.Denied):
-					policy.update_team_decision("disable-token", "reserve")
+					policy.publish_team_decision(policy._team_key(), "1")
 				connect.assert_not_called()
 
-	def test_save_requires_shared_publication_before_local_commit(self):
+	def test_overlapping_saves_publish_only_completed_decisions(self):
 		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
 		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
-			settings = runpy.run_module(module)["PLTAITeamSettings"]()
-		settings.disable_ai = 1
-		settings.modified = "test-version"
-		pending = []
-		db = Mock()
-		db.get_singles_dict.return_value = {"disable_ai": "1", "modified": settings.modified}
-		db.before_commit.add.side_effect = pending.append
-		with (
-			patch.object(frappe, "db", db, create=True),
-			patch.object(policy, "update_team_decision") as publish,
-		):
-			settings.on_update()
-			self.assertEqual(len(pending), 1)
-			publish.side_effect = policy.Denied(503, "endpoint_unavailable")
-			with self.assertRaises(policy.Denied):
-				pending.pop()()
-			self.assertEqual(publish.call_args.args[1], "reserve")
-		db.after_commit.add.assert_not_called()
+			settings_type = runpy.run_module(module)["PLTAITeamSettings"]
+		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
+		records = {"ai-team:sample:disabled": "0"}
 
-	def test_rolled_back_disable_is_not_published(self):
-		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
-		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
-			settings = runpy.run_module(module)["PLTAITeamSettings"]()
-		settings.disable_ai = 1
-		settings.modified = "test-version"
-		db = Mock()
-		with (
-			patch.object(frappe, "db", db, create=True),
-			patch.object(policy, "update_team_decision") as publish,
-		):
-			settings.on_update()
-			publish_on_commit = db.before_commit.add.call_args.args[0]
-			# A savepoint rollback restores the earlier enabled row, then the outer work commits.
-			for row in (
-				{"disable_ai": "0", "modified": "previous-version"},
-				{"disable_ai": "0", "modified": settings.modified},
-				{"disable_ai": "1", "modified": "previous-version"},
-			):
-				with self.subTest(row=row):
-					db.get_singles_dict.return_value = row
-					publish_on_commit()
-					publish.assert_not_called()
-			db.get_singles_dict.return_value = {"disable_ai": "1", "modified": settings.modified}
-			publish_on_commit()
-			self.assertEqual(publish.call_args.args[1], "reserve")
+		def pending_save(site, decision):
+			db = Mock()
+			db.get_singles_dict.return_value = {"modified": "save-version", "disable_ai": decision}
+			with site_config(config, site), patch.object(frappe, "db", db, create=True):
+				settings = settings_type()
+				settings.modified, settings.disable_ai = "save-version", decision
+				settings.before_save()
+				settings.on_update()
+				db.before_commit.add.call_args.args[0]()
+			return db.after_commit.add.call_args.args[0]
+
+		with site_config(config), patch.object(policy, "connect_agent_database") as connect:
+			database = connect.return_value.__enter__.return_value
+			database.get.side_effect = records.get
+			database.set.side_effect = records.__setitem__
+			finish_disable = pending_save("first.test", "1")
+			pending_save("second.test", "0")  # Worker exits without commit.
+			policy.require_team_ai()
+			finish_disable()
+			self.assertTrue(policy.team_ai_disabled())
+			finish_enable = pending_save("second.test", "0")
+			self.assertTrue(policy.team_ai_disabled())
+			finish_enable()
+			policy.require_team_ai()
 
 	def test_rollout_seeds_an_absent_decision_without_replacing_a_disable(self):
 		from platform_core.model_gateway.patches import seed_team_ai_decision
@@ -318,176 +292,6 @@ class TestGoldenMasking(unittest.TestCase):
 		patches = (Path(__file__).resolve().parents[2] / "patches.txt").read_text(encoding="utf-8")
 		post_sync = patches.split("[post_model_sync]", 1)[1].splitlines()
 		self.assertIn("platform_core.model_gateway.patches.seed_team_ai_decision", post_sync)
-
-	def test_outer_rollback_preserves_last_committed_team_decision(self):
-		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
-		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
-			settings = runpy.run_module(module)["PLTAITeamSettings"]()
-		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
-		key = "ai-team:sample:disabled"
-		for decision in ("0", "1"):
-			for later_disable in (False, True):
-				db = Mock()
-				db.get_value.return_value = None
-				settings.disable_ai = decision
-				settings.modified = "test-version"
-				db.get_singles_dict.return_value = {"disable_ai": decision, "modified": settings.modified}
-				records = {key: "0"}
-				with (
-					self.subTest(decision=decision, later_disable=later_disable),
-					site_config(config),
-					patch.object(frappe, "db", db, create=True),
-					patch.object(policy, "connect_agent_database") as connect,
-				):
-					database = connect.return_value.__enter__.return_value
-					database.get.side_effect = records.get
-					database.set.side_effect = records.__setitem__
-					database.transaction.side_effect = lambda apply, watched: apply(database)
-					settings.on_update()
-					db.before_commit.add.call_args.args[0]()
-					self.assertTrue(policy.team_ai_disabled())
-					if later_disable:
-						other_db = Mock()
-						other_db.get_value.return_value = None
-						other_db.get_singles_dict.return_value = {"disable_ai": "1", "modified": "other-version"}
-						with site_config(dict(config), site="other.test"), patch.object(frappe, "db", other_db):
-							other_settings = type(settings)()
-							other_settings.disable_ai = "1"
-							other_settings.modified = "other-version"
-							other_settings.on_update()
-							other_db.before_commit.add.call_args.args[0]()
-							other_db.after_commit.add.call_args.args[0]()
-					db.after_rollback.add.call_args.args[0]()
-					self.assertEqual(policy.team_ai_disabled(), later_disable)
-
-	def test_enable_is_reserved_until_commit_and_superseded_by_disable(self):
-		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
-		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
-			settings = runpy.run_module(module)["PLTAITeamSettings"]()
-		settings.disable_ai = 0
-		settings.modified = "test-version"
-		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
-		db = Mock()
-		receipts = {}
-		db.get_value.side_effect = lambda doctype, filters, field, **kwargs: receipts.get(filters["defkey"])
-		db.set_default.side_effect = lambda key, value, parent: receipts.update({key: value})
-		db.get_singles_dict.return_value = {"disable_ai": "0", "modified": settings.modified}
-		state = {}
-		with (
-			site_config(config),
-			patch.object(frappe, "db", db, create=True),
-			patch.object(policy, "connect_agent_database") as connect,
-		):
-			redis = connect.return_value.__enter__.return_value
-
-			def apply_transaction(apply, watched):
-				apply(redis)
-
-			redis.transaction.side_effect = apply_transaction
-			redis.set.side_effect = state.__setitem__
-			redis.get.side_effect = state.get
-			settings.on_update()
-			db.before_commit.add.call_args.args[0]()
-			self.assertTrue(policy.team_ai_disabled())
-			finish = db.after_commit.add.call_args.args[0]
-			policy.update_team_decision("disable-token", "reserve")
-			policy.update_team_decision("disable-token", "1")
-			finish()
-			self.assertTrue(policy.team_ai_disabled())
-			# A savepoint rollback must not register a publication for a discarded save.
-			db.after_commit.add.reset_mock()
-			db.get_singles_dict.return_value["modified"] = "previous-version"
-			settings.on_update()
-			db.before_commit.add.call_args.args[0]()
-			db.after_commit.add.assert_not_called()
-
-			db.get_singles_dict.return_value["modified"] = settings.modified
-			settings.on_update()
-			db.before_commit.add.call_args.args[0]()
-			redis.transaction.side_effect = OSError("offline")
-			with self.assertRaises(policy.Denied):
-				db.after_commit.add.call_args.args[0]()
-			self.assertTrue(policy.team_ai_disabled())
-
-			# Repeating the authorized save recovers from a failed publication.
-			redis.transaction.side_effect = apply_transaction
-			policy.update_team_decision("other-site", "reserve")
-			settings.on_update()
-			db.before_commit.add.call_args.args[0]()
-			db.after_commit.add.call_args.args[0]()
-			self.assertTrue(policy.team_ai_disabled())
-			policy.update_team_decision("other-site", "rollback")
-			self.assertFalse(policy.team_ai_disabled())
-
-	def test_retry_after_worker_exit_reconciles_only_its_site(self):
-		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
-		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
-			settings_type = runpy.run_module(module)["PLTAITeamSettings"]
-		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
-		records = {"ai-team:sample:disabled": "0"}
-
-		def save(site, decision, receipt=None):
-			db = Mock()
-			db.get_value.return_value = receipt
-			db.get_singles_dict.return_value = {"disable_ai": decision, "modified": "version"}
-			with site_config(config, site), patch.object(frappe, "db", db, create=True):
-				settings = settings_type()
-				settings.disable_ai, settings.modified = decision, "version"
-				settings.on_update()
-				db.before_commit.add.call_args.args[0]()
-			return db
-
-		with site_config(config), patch.object(policy, "connect_agent_database") as connect:
-			database = connect.return_value.__enter__.return_value
-			database.get.side_effect = records.get
-			database.set.side_effect = records.__setitem__
-			database.transaction.side_effect = lambda apply, watched: apply(database)
-			# The disable committed locally but its after_commit callback never ran.
-			committed = save("tenant.test", "1")
-			receipt = committed.set_default.call_args.args[1]
-			# This save lost its worker before committing its tenant receipt.
-			save("tenant.test", "0", receipt)
-			other = save("other.test", "0")
-			retry = save("tenant.test", "0", receipt)
-			retry.after_rollback.add.call_args.args[0]()
-			other.after_rollback.add.call_args.args[0]()
-			self.assertEqual(records["ai-team:sample:disabled"], "1")
-			# Repeat with a live reservation on a sibling site and a successful retry.
-			save("tenant.test", "1", receipt)
-			other = save("other.test", "1")
-			# Even a copied tenant receipt cannot finalize the other site's live save.
-			foreign_receipt = other.set_default.call_args.args[1]
-			retry = save("tenant.test", "0", foreign_receipt)
-			retry.after_commit.add.call_args.args[0]()
-			self.assertTrue(policy.team_ai_disabled())
-			other.after_rollback.add.call_args.args[0]()
-			self.assertFalse(policy.team_ai_disabled())
-
-	def test_failed_disable_can_be_retried_after_backend_recovery(self):
-		config = {
-			"ai_trace_redis_url": "redis://agent.example.test/3",
-			"keycloak_organization_id": "sample-team",
-		}
-		with site_config(config), patch.object(policy, "connect_agent_database") as connect:
-			database = connect.return_value.__enter__.return_value
-			database.get.return_value = "0"
-			self.assertFalse(policy.team_ai_disabled())
-			database.get.side_effect = OSError("offline")
-			database.transaction.side_effect = OSError("offline")
-			self.assertTrue(policy.team_ai_disabled())
-			with self.assertRaises(policy.Denied):
-				policy.update_team_decision("disable-token", "reserve")
-			database.get.side_effect = None
-			database.transaction.side_effect = lambda apply, watched: apply(database)
-
-			def recover(key, decision):
-				self.assertEqual(key, "ai-team:sample-team:disabled")
-				database.get.return_value = decision
-
-			database.set.side_effect = recover
-			policy.update_team_decision("disable-token", "reserve")
-			policy.update_team_decision("disable-token", "1")
-			self.assertTrue(policy.team_ai_disabled())
 
 	def test_each_sensitive_class_is_masked_in_messages(self):
 		for label, raw in GOLDEN_SENSITIVE.items():
@@ -623,6 +427,7 @@ class TestGoldenMasking(unittest.TestCase):
 			{"patternProperties": {"^count_[a-z]+$": {"type": "integer"}}},
 			{"unevaluatedProperties": {"type": ["integer", "null"]}},
 			{"additionalProperties": False},
+			{"additionalProperties": {"type": "object"}},
 		)
 		for branch in maps:
 			for nested in (False, True):
@@ -641,11 +446,25 @@ class TestGoldenMasking(unittest.TestCase):
 						sent = sent.tools[0]["parameters"] if request.tools else sent.schema
 						self.assertEqual(sent, schema)
 
+	def test_structural_maps_keep_nested_count_records(self):
+		record = {
+			"type": "object",
+			"properties": {"count": {"type": "integer", "minimum": 0}},
+			"required": ["count"],
+			"additionalProperties": False,
+		}
+		for keyword in ("additionalProperties", "unevaluatedProperties", "patternProperties"):
+			schema = {keyword: {"^count_[a-z]+$": record} if keyword == "patternProperties" else record}
+			tool = {"name": "count_records", "parameters": schema}
+			with self.subTest(keyword=keyword):
+				sent = outbound(message_request("Count", [tool], schema))
+				self.assertEqual(sent.schema, schema)
+				self.assertEqual(sent.tools[0]["parameters"], schema)
+
 	def test_map_constraints_that_can_carry_literals_are_refused(self):
 		for constraint in (
 			{"type": "string", "pattern": "^PASSPORT-FIXTURE$"},
 			{"type": "string", "enum": ["PASSPORT-FIXTURE"]},
-			{"type": "object"},
 			{"type": "integer", "description": "PASSPORT-FIXTURE"},
 			{"type": "text"},
 			{"type": "integer", "minimum": 4840847211},
@@ -676,6 +495,13 @@ class TestGoldenMasking(unittest.TestCase):
 		):
 			with self.subTest(tool=bool(request.tools)), self.assertRaises(policy.Denied) as failure:
 				outbound(request)
+			self.assertEqual(failure.exception.code, "data_policy_denied")
+
+	def test_personal_constraint_with_unclassifiable_literal_is_refused(self):
+		for keyword in ("pattern", "format", "example", "description"):
+			schema = {"properties": {"passport_number": {keyword: "PASSPORT-FIXTURE"}}}
+			with self.subTest(keyword=keyword), self.assertRaises(policy.Denied) as failure:
+				outbound(message_request("Classify", schema=schema))
 			self.assertEqual(failure.exception.code, "data_policy_denied")
 
 	def test_reference_to_personal_constraint_is_refused(self):
@@ -779,14 +605,8 @@ class TestNetworkRecord(unittest.TestCase):
 			"properties": {
 				"passport_number": {
 					"type": "string",
-					"title": "Passport PASSPORT-FIXTURE",
-					"description": "Classify PASSPORT-FIXTURE",
-					"$comment": "Sample PASSPORT-FIXTURE",
-					"pattern": "^PASSPORT-FIXTURE$",
-					"format": "PASSPORT-FIXTURE",
-					"patternProperties": {"^PASSPORT-FIXTURE$": {}},
-					"minimum": 48271,
-					"anyOf": [{"pattern": "^PASSPORT-FIXTURE$"}],
+					"minLength": 2,
+					"anyOf": [{"const": "PASSPORT-FIXTURE"}],
 				},
 				"category": {"type": "string", "pattern": "^[A-Z]+$"},
 			},
@@ -827,10 +647,10 @@ class TestNetworkRecord(unittest.TestCase):
 		for definition in (payload["format"], payload["tools"][0]["function"]["parameters"]):
 			self.assertEqual(
 				definition["properties"]["passport_number"],
-				{"type": "string", "title": REDACTED, "description": REDACTED, "$comment": REDACTED},
+				{"type": "string", "minLength": 2, "anyOf": [{"const": REDACTED}]},
 			)
 			self.assertEqual(definition["properties"]["category"], schema["properties"]["category"])
-		self.assertEqual(wire.count(REDACTED), len(GOLDEN_SENSITIVE) + 9)
+		self.assertEqual(wire.count(REDACTED), len(GOLDEN_SENSITIVE) + 5)
 		for kept in GOLDEN_KEPT.values():
 			self.assertIn(kept, wire)
 

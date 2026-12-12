@@ -121,10 +121,69 @@ class TestToolFieldMasking(unittest.TestCase):
 		details = {"passport_number": "sample-passport", "unlisted@example.test": "sample", "count": 3}
 		for clean_row in (fields.clean, fields.mask_row):
 			with self.subTest(clean_row=clean_row.__name__):
-				data = clean_row({"details": [details]}, meta)["details"][0]
-				self.assertEqual(data["passport_number"], REDACTED)
-				self.assertNotIn("unlisted@example.test", data)
-				self.assertEqual(data["count"], 3)
+				cleaned_details = clean_row({"details": [details]}, meta)["details"][0]
+				self.assertEqual(cleaned_details["passport_number"], REDACTED)
+				self.assertNotIn("unlisted@example.test", cleaned_details)
+				self.assertEqual(cleaned_details["count"], 3)
+
+	def test_nested_field_classes_in_tool_responses(self):
+		for fieldname in (
+			"tckn", "tc_kimlik_no", "identity_number", "national_id", "tax_id", "vkn",
+			"passport_number", "iban", "bank_account_no", "card_number", "salary", "gross_pay", "net_pay",
+		):
+			meta = Meta("Sample", [Field(fieldname), Field("details", "JSON")])
+			for sample in ("sample", 17, 17.5):
+				personal = {fieldname: sample}
+				masked = {fieldname: REDACTED}
+				nested = {**personal, "api_secret": "private", "count": 23}
+				safe = {**masked, "count": 23}
+				for record, expected in (
+					(personal, masked),
+					({"details": nested}, {"details": safe}),
+					({"details": [nested]}, {"details": [safe]}),
+					({"details": json.dumps(nested)}, {"details": json.dumps(safe)}),
+				):
+					for clean_row in (fields.clean, fields.mask_row):
+						with self.subTest(record=record, cleaner=clean_row.__name__):
+							self.assertEqual(clean_row(record, meta), expected)
+
+	def test_json_number_checked_before_float_rounding(self):
+		meta = Meta("Sample", [Field("details", "JSON")])
+		for clean_row in (fields.clean, fields.mask_row):
+			record = {"details": '[1234567890123456785.0, 17.5]'}
+			decoded = json.loads(clean_row(record, meta)["details"])
+			self.assertEqual(decoded, [REDACTED, 17.5])
+
+	def test_serialized_containers_nested_inside_json(self):
+		meta = Meta("Sample", [Field("details", "JSON"), Field("title")])
+		embedded = json.dumps([{"passport_number": "sample", "api_secret": "hidden", "count": 2}])
+		plain_text = "[Draft] Example"
+		for clean_row in (fields.clean, fields.mask_row):
+			record = {
+				"details": {"payload": embedded, "broken": '{"a":', "label": "Sample"},
+				"title": plain_text,
+			}
+			masked = clean_row(record, meta)
+			self.assertEqual(
+				json.loads(masked["details"]["payload"]), [{"passport_number": REDACTED, "count": 2}]
+			)
+			self.assertEqual(masked["details"]["broken"], REDACTED)
+			self.assertEqual(masked["details"]["label"], "Sample")
+			self.assertEqual(masked["title"], plain_text)
+
+	def test_child_row_keeps_its_field_types(self):
+		child = Meta(CHILD.name, [Field("payload", "JSON"), Field("title")], istable=True)
+		record = {"banks": [{"payload": '{"salary": 17}', "title": "[Draft] Example"}]}
+		with patch.object(frappe, "get_meta", return_value=child, create=True):
+			cleaned = fields.clean(record, PARENT)["banks"][0]
+		self.assertEqual(json.loads(cleaned["payload"]), {"salary": REDACTED})
+		self.assertEqual(cleaned["title"], "[Draft] Example")
+
+	def test_malformed_json_fails_closed(self):
+		meta = Meta("Sample", [Field("details", "JSON")])
+		for clean_row in (fields.clean, fields.mask_row):
+			for malformed in ('{"passport_number": "sample"', "unparseable"):
+				self.assertEqual(clean_row({"details": malformed}, meta)["details"], REDACTED)
 
 	def test_numeric_identifiers_and_ordinary_numbers(self):
 		identifiers = (4840847211, 12345678901, 4111111111111111, 1234567890.0, Decimal("4.84084721E+9"))
@@ -132,10 +191,12 @@ class TestToolFieldMasking(unittest.TestCase):
 			for identifier in identifiers:
 				with self.subTest(clean_row=clean_row.__name__, identifier=identifier):
 					row = {"amount": identifier, "title": [identifier, 23, 4.25, True]}
-					result = clean_row(row, PARENT)
-					self.assertEqual(result["amount"], REDACTED)
-					self.assertEqual(result["title"], [REDACTED, 23, 4.25, True])
-					self.assertIs(result["title"][-1], True)
+					masked_row = clean_row(row, PARENT)
+					self.assertEqual(masked_row["amount"], REDACTED)
+					self.assertEqual(masked_row["title"], [REDACTED, 23, 4.25, True])
+					self.assertIs(type(masked_row["title"][1]), int)
+					self.assertIs(type(masked_row["title"][2]), float)
+					self.assertIs(masked_row["title"][-1], True)
 
 	def test_only_readable_fields_reach_the_model(self):
 		meta = Meta("Test Record", [Field("passport_number"), Field("private_note", permlevel=1)])

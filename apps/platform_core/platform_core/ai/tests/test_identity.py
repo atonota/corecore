@@ -2,11 +2,13 @@
 
 import hashlib
 import json
+from uuid import uuid4
 
 import frappe
 from frappe.core.doctype.user.user import generate_keys
 
 from platform_core.ai.tests.base import API, DOCTYPE, MANAGER, MCP_PATH, USER_A, AiTestCase
+from platform_core.model_gateway.api import session_filter
 
 LATEST = "2026-07-28"
 
@@ -56,8 +58,8 @@ class TestIdentity(AiTestCase):
 			("plt_list_documents", {"fields": ["owner"], "filters": {"name": name}}),
 		):
 			with self.subTest(tool=tool):
-				result = self.call_tool(client, tool, {"doctype": DOCTYPE, **arguments})
-				for body in (result["structuredContent"], json.loads(result["content"][0]["text"])):
+				tool_reply = self.call_tool(client, tool, {"doctype": DOCTYPE, **arguments})
+				for body in (tool_reply["structuredContent"], json.loads(tool_reply["content"][0]["text"])):
 					record = body["document"] if "document" in body else body["documents"][0]
 					self.assertEqual(record["owner"], "[REDACTED]")
 
@@ -229,6 +231,7 @@ class TestIdentity(AiTestCase):
 		self.assertNotIn("call_method", names)
 
 	def test_latest_protocol_revision(self):
+		conversation_id = uuid4().hex
 		client = self.login(USER_A)
 		meta = {
 			"io.modelcontextprotocol/protocolVersion": LATEST,
@@ -245,7 +248,7 @@ class TestIdentity(AiTestCase):
 			client,
 			"tools/call",
 			{"name": "plt_search_doctypes", "arguments": {"query": "YZ"}, "_meta": meta},
-			headers={**headers, "Mcp-Conversation-Id": "konusma-1"},
+			headers={**headers, "Mcp-Conversation-Id": conversation_id},
 		)
 		mismatch = self.rpc(
 			client,
@@ -264,8 +267,8 @@ class TestIdentity(AiTestCase):
 		self.assertNotIn(USER_A, str(discover.json["result"]))
 		self.assertNotIn(frappe.db.get_value("User", USER_A, "full_name"), str(discover.json["result"]))
 		self.assertIn("authenticated user's permissions", discover.json["result"]["instructions"])
-		# The conversation id is stored as its SHA-256.
-		log = self.last_log(tool="plt_search_doctypes", session_id=hashlib.sha256(b"konusma-1").hexdigest())
+		digest = hashlib.sha256(conversation_id.encode()).hexdigest()
+		log = self.last_log(tool="plt_search_doctypes", session_id=session_filter(digest))
 		# An unknown client is stored under one common name, not under its own text.
 		self.assertEqual(log.client_info, "other")
 

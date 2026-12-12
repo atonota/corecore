@@ -1,6 +1,7 @@
 """Work out which fields the user may read and write, and clean the response."""
 
-from decimal import Decimal
+import json
+from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any
 
 import frappe
@@ -105,35 +106,66 @@ def check_not_masked(field, submitted: Any) -> None:
 		)
 
 
-def _mask_field(field, value: Any) -> Any:
-	if field is not None and is_personal(field):
-		return masking.mask_value(value)
-	if isinstance(value, str):
-		return masking.mask_text(value)
-	if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
-		text = str(value)
-		if "e" in text.lower():
-			number = Decimal(text)
-			# Expand scientific notation when its integer part can represent an identifier.
-			if 9 <= number.adjusted() <= 18:
-				text = format(number, "f")
-		return masking.REDACTED if masking.mask_text(text) != text else value
-	if isinstance(value, list):
-		return [_mask_field(None, item) for item in value]
-	if isinstance(value, dict):
-		# JSON member names can hold identifiers too. Drop those entries to avoid
-		# collisions between a redacted key and another member of the object.
+def _visible_key(fieldname, field=None) -> bool:
+	return (
+		isinstance(fieldname, str)
+		and not fieldname.startswith("_")
+		and not policy.is_secret_fieldname(fieldname)
+		and (field is None or not policy.is_secret_field(field))
+		and masking.mask_text(fieldname) == fieldname
+	)
+
+
+def _mask_number(number: int | float | Decimal):
+	text = str(number)
+	if "e" in text.lower():
+		decimal_number = Decimal(text)
+		if 9 <= decimal_number.adjusted() <= 18:
+			text = format(decimal_number, "f")
+	return masking.REDACTED if masking.mask_text(text) != text else number
+
+
+def _json_float(token: str):
+	# Check the original digits before binary floating point can round a card number.
+	if _mask_number(Decimal(token)) == masking.REDACTED:
+		return masking.REDACTED
+	return float(token)
+
+
+def _mask_field(fieldname, content: Any, field=None) -> Any:
+	if masking.is_personal_field(fieldname) or (field is not None and is_personal(field)):
+		return masking.mask_value(content)
+	if isinstance(content, dict):
 		return {
-			key: masking.mask_value(item) if masking.is_personal_field(key) else _mask_field(None, item)
-			for key, item in value.items()
-			if isinstance(key, str) and masking.mask_text(key) == key
+			member_name: _mask_field(member_name, member_content)
+			for member_name, member_content in content.items()
+			if _visible_key(member_name)
 		}
-	return value
+	if isinstance(content, list):
+		return [_mask_field(None, member) for member in content]
+	if isinstance(content, str):
+		typed_json = field is not None and field.fieldtype == "JSON"
+		encoded_container = field is None and content.lstrip().startswith(("{", "["))
+		if typed_json or encoded_container:
+			try:
+				decoded = json.loads(content, parse_float=_json_float)
+				return json.dumps(_mask_field(None, decoded), ensure_ascii=False, allow_nan=False)
+			except (InvalidOperation, ValueError, RecursionError):
+				return masking.REDACTED
+		return masking.mask_text(content)
+	if isinstance(content, (int, float, Decimal)) and not isinstance(content, bool):
+		return _mask_number(content)
+	return content
 
 
 def mask_row(row: dict[str, Any], meta: "Meta") -> dict[str, Any]:
-	"""Mask personal fields and identifiers embedded in selected values."""
-	return {key: _mask_field(meta.get_field(key), value) for key, value in row.items()}
+	"""Mask personal fields and identifiers embedded in selected columns."""
+	masked_row = {}
+	for fieldname, column_content in row.items():
+		field = meta.get_field(fieldname)
+		if _visible_key(fieldname, field):
+			masked_row[fieldname] = _mask_field(fieldname, column_content, field)
+	return masked_row
 
 
 def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> dict[str, Any]:
@@ -149,7 +181,7 @@ def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> 
 	result = {}
 	for key, value in data.items():
 		field = meta.get_field(key)
-		if key.startswith("_") or policy.is_secret_fieldname(key):
+		if not _visible_key(key, field):
 			continue
 		if key not in allowed:
 			continue
@@ -161,6 +193,13 @@ def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> 
 			if field.options in policy.READ_BLOCKED:
 				continue
 			child_meta = frappe.get_meta(field.options)
-			value = [clean(row, child_meta, meta.name) if isinstance(row, dict) else row for row in value]
-		result[key] = _mask_field(field, value)
+			if is_personal(field):
+				result[key] = masking.mask_value(value)
+			else:
+				result[key] = [
+					clean(row, child_meta, meta.name) if isinstance(row, dict) else _mask_field(None, row)
+					for row in value
+				]
+			continue
+		result[key] = _mask_field(key, value, field)
 	return result
