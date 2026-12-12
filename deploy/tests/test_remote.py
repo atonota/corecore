@@ -576,6 +576,14 @@ class RemoteScripts(unittest.TestCase):
         self.assertIn(f"site {SITE} requires System Settings.enable_scheduler=1", applied.stderr)
         self.assertFalse(any("--remove-orphans" in line for line in self.calls()))
 
+    def test_g50_upgrade_of_existing_site_skips_scheduler_check(self):
+        # G-50 checks enable_scheduler on each new site only. An upgrade keeps the site's setting.
+        self.first_install()
+        result = self.apply("alpha", self.backend(2), FAKE_SCHEDULER="0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(any("execute frappe.db.get_single_value" in line for line in self.calls()))
+        self.assertEqual(self.link("alpha", "backend-current"), self.release_link(2))
+
     def test_g50_refuses_site_when_scheduler_read_fails(self):
         applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1",
                              FAKE_FAIL="execute frappe.db.get_single_value")

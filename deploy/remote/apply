@@ -370,6 +370,9 @@ if [[ "$resume" == 0 || "$reached" == migrating ]]; then
         say "migrate $site"
         stack "$folder" run --rm --no-deps tenant-web bench --site "$site" set-config -- identity_brand_name "$PRODUCT_NAME"
         stack "$folder" run --rm --no-deps tenant-web bench --site "$site" migrate
+        # G-50: check enable_scheduler on each new site only. A new site has no running release yet
+        # (backend-current switches after start). An upgrade keeps the setting of the running site.
+        [[ -L "$current" ]] && continue
         scheduler_enabled="$(stack "$folder" run --rm --no-deps -T --entrypoint bench tenant-web \
             --site "$site" execute frappe.db.get_single_value --args '["System Settings","enable_scheduler"]')" ||
             fail "cannot read enable_scheduler for site $site"
