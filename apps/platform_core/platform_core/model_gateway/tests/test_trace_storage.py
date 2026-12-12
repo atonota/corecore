@@ -36,6 +36,8 @@ class FakeAgentDatabase:
 		self.fields[(key, ref)] = (marker, when)
 
 	def hdel(self, key, ref):
+		if self.down:
+			raise RedisConnectionError("agent database unavailable")
 		self.calls.append("hdel")
 		self.fields.pop((key, ref), None)
 
@@ -130,6 +132,29 @@ class TraceStorageTests(unittest.TestCase):
 				self.stage()
 		self.site.db.after_rollback.add.call_args.args[0]()
 		self.assertEqual(self.database.fields, {})
+
+	def test_outage_through_rollback_lets_rollback_finish(self):
+		self.database.down = True
+		with self.assertRaises(RedisConnectionError):
+			self.stage()
+		with self.assertLogs(storage.__name__, level="WARNING"):
+			self.site.db.after_rollback.add.call_args.args[0]()
+
+	def test_outage_after_lost_staging_reply_leaves_field_unreadable(self):
+		key = f"ai-trace:fixture:{self.digest}:{self.kind}"
+		start = self.clock
+		with patch.object(self.database, "execute", side_effect=RedisConnectionError):
+			with self.assertRaises(RedisConnectionError):
+				self.stage()
+		self.database.down = True
+		with self.assertLogs(storage.__name__, level="WARNING"):
+			self.site.db.after_rollback.add.call_args.args[0]()
+		self.database.down = False
+		self.callbacks.clear()
+		self.site.db.exists.return_value = False
+		self.assertEqual(storage.audit_references(self.digest, self.kind), [])
+		self.clock = start + 90 * 86400
+		self.assertEqual(self.database.hkeys(key + ":pending"), [])
 
 	def test_savepoint_rollback_skips_missing_record(self):
 		self.site.db.exists.return_value = False
