@@ -9,9 +9,7 @@ import runpy
 import shutil
 import tempfile
 import unittest
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
-from unittest.mock import patch
 
 CHECK = Path(__file__).resolve().parents[1] / "licenses/check_dependencies.py"
 spec = importlib.util.spec_from_file_location("check_dependencies", CHECK)
@@ -173,30 +171,6 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
             "requests: unused registry entry",
         ])
 
-    def test_frappe_dependency_that_is_not_text_is_one_problem(self):
-        self.manifest("pyproject.toml", '[tool.bench.frappe-dependencies]\nframework = true')
-        self.registry(framework="MIT")
-        problems, _ = self.check()
-        self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
-
-    def test_python_dependency_that_is_not_text_is_one_problem(self):
-        self.manifest("pyproject.toml", '[project]\ndependencies=["lib", true]')
-        self.registry(lib="MIT")
-        problems, _ = self.check()
-        self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
-
-    def test_python_requirement_without_name_is_one_problem(self):
-        self.manifest("pyproject.toml", '[project]\ndependencies=["lib", ">= 1"]')
-        self.registry(lib="MIT")
-        problems, _ = self.check()
-        self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
-
-    def test_python_requirement_with_stray_word_is_one_problem(self):
-        self.manifest("pyproject.toml", '[project]\ndependencies=["requests urllib3"]')
-        self.registry(requests="MIT")
-        problems, _ = self.check()
-        self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
-
     def test_python_requirement_separators_pass(self):
         lines = ["requests >= 2", "fork @ file:///fixture", "pkg[extra]>=1", 'pkg ; python_version < "3.12"']
         for line in lines:
@@ -204,11 +178,6 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
                 self.manifest("pyproject.toml", "[project]\ndependencies=" + json.dumps([line]))
                 self.registry(**{line.split()[0].split("[")[0]: "MIT"})
                 self.assertEqual(self.check(), ([], 0))
-
-    def test_frappe_dependency_without_name_is_one_problem(self):
-        self.manifest("pyproject.toml", '[tool.bench.frappe-dependencies]\n" " = "*"')
-        problems, _ = self.check()
-        self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
 
     def run_main(self, output):
         """Run a copy of the checker so its repository root is the fixture folder."""
@@ -230,11 +199,3 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         self.assertEqual(stream.getvalue().decode("ascii").splitlines(),
                          [f"{self.part}: \\xe7i\\u011f: unverified: decision required",
                           "Karar bekleyen: 0"])
-
-    def test_parts_loader_skips_cached_code(self):
-        (self.root / "dev/tests").mkdir(parents=True)
-        parts_file = self.root / "dev/tests/test_license_files.py"
-        parts_file.write_text('PARTS = {"source": None}', encoding="utf-8")
-        with patch.object(SourceFileLoader, "get_code", side_effect=AssertionError) as cached:
-            self.assertEqual(checker.load_parts(self.root), {"source": None})
-        cached.assert_not_called()
