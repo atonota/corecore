@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { admin, createUser, KC, loginUrl, MAILPIT, openLogin, PASSWORD, REALM, submitPassword } from './helpers';
 
@@ -16,7 +16,7 @@ import { admin, createUser, KC, loginUrl, MAILPIT, openLogin, PASSWORD, REALM, s
  */
 
 const accountUrl = new RegExp(`${KC}/realms/${REALM}/account/`);
-const loginDir = fileURLToPath(new URL('../../login/', import.meta.url));
+const loginDir = fileURLToPath(new URL('../../login/', pathToFileURL(__filename)));
 
 /** Checks the username field of a password form. Returns the field. */
 async function expectUsernameField(form: Locator, email: string): Promise<Locator> {

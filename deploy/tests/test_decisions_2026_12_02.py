@@ -134,10 +134,10 @@ if __name__ == "__main__":
 
 
 class ProdBaseName20261202Tests(unittest.TestCase):
-    # AJA-6435 (from AJA-6105): the prod base name hosts the product site.
+    # AJA-6435 (from AJA-6105) and AJA-5907: the prod base name hosts the product site.
     def test_prod_base_name_is_the_product_site(self):
         text = ENVIRONMENTS.read_text(encoding="utf-8")
         self.assertNotIn("markanın tanıtım sayfasıdır", text)
-        self.assertIn("ürün ve teknik sitedir", text)
+        self.assertIn("ürünün ve teknik web sitesinin adresidir", text)
         self.assertIn("(G-180)", text)
         self.assertIn("(G-181)", text)

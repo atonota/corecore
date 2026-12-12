@@ -266,7 +266,7 @@ rc ve prod aynı sunucudadır (HZ-42). İki ortam yalnız bu tablodaki alt alan 
 3. Kiracı adları karar sitesindeki K-2 biçimini korur. K-2'de kiracılar `<kiracı>.app.<marka>` biçimindedir.
 4. Panel her kiracının kendi adresinde `/panel` yolundadır. Ayrı bir `panel.` adı açılmaz. Nedeni şudur: panel Frappe çerezini ve CSRF belirtecini aynı kökten okur (SZ-7). CSRF belirteci, sahte istekleri engelleyen tek kullanımlık koddur.
 5. `press.` adı DNS'te geneldir. Kenar vekil bu adı yalnız Tailscale ağına tam açar. Müşteri yalnız hesap silme akışının yollarına ve hesap kurtarma isteğine ulaşır. Öteki her istek 404 alır. Yol listesi O-55 kararındadır. Bu kural G-6, G-13 ve G-119 ile uyumludur.
-6. Prod temel adı `<BRAND_DOMAIN>` ürün ve teknik sitedir. Bu adreste yedi ön sayfa açılır (G-180).
+6. Prod temel adı `<BRAND_DOMAIN>` ürünün ve teknik web sitesinin adresidir. Bu adreste yedi ön sayfa açılır (G-180).
    - Ön sayfalar henüz yok. Bu yüzden temel ad şimdilik ilk kiracının paneline yönlendirir.
    - Ön sayfalar çalışınca bu yönlendirme kalkar.
    - alpha, beta ve rc ortamlarında ön sayfalar o ortamın temel adında açılır.
