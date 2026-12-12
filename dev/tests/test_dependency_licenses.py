@@ -194,6 +194,34 @@ test = ["ignored"]
         self.assertIn("${project.groupId}:lib: unresolved variable", " ".join(problems))
         self.assertIn("org.example:${lib.name}: unresolved variable", " ".join(problems))
 
+    def test_variable_name_is_one_problem_in_every_reader(self):
+        self.manifest("pyproject.toml", """
+[project]
+dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ file:///${HOME}/fork", "absent"]
+[tool.bench.frappe-dependencies]
+"${app.name}" = "anything"
+""")
+        self.manifest("pom.xml", """<project><dependencies><dependency>
+          <groupId>${maven.group}</groupId><artifactId>lib</artifactId></dependency><dependency>
+          <groupId>org.example</groupId><artifactId>lib</artifactId></dependency></dependencies></project>""")
+        self.manifest("package.json", '{"dependencies":{"${npm.name}":"*","plain":"*"}}')
+        self.manifest("package-lock.json", json.dumps({"packages": {
+            "node_modules/${npm.name}": {"license": "MIT"}, "node_modules/plain": {"license": "AGPL-3.0"}}}))
+        # Registry rows written like the variable names are not reported as unused.
+        self.registry(**{"${py.name}": "MIT", "${app.name}": "MIT", "${maven.group}:lib": "MIT",
+                         "pinned": "MIT", "fork": "MIT", "org.example:lib": "GPL-3.0-only"})
+        problems, pending = self.check()
+        self.assertEqual(sorted(problems), sorted([
+            f"{self.part}: ${{py.name}}: unresolved variable",
+            f"{self.part}: ${{app.name}}: unresolved variable",
+            f"{self.part}: ${{maven.group}}:lib: unresolved variable",
+            f"{self.part}: ${{npm.name}}: unresolved variable",
+            f"{self.part}: absent: missing registry entry",
+            f"{self.part}: org.example:lib: GPL-3.0-only: decision required",
+            f"{self.part}: plain: AGPL-3.0: decision required",
+        ]))
+        self.assertEqual(pending, 0)
+
     def test_manifest_is_read_directly(self):
         self.manifest("pom.xml", "<project/>")
         self.manifest("pyproject.toml", '[project]\ndependencies=[]')
