@@ -42,6 +42,7 @@ case "$*" in
 *" ps --all --format"*) printf '%b' "${FAKE_PS:-tenant-web running healthy\nkeycloak running healthy\nidentity-sync running \n}" ;;
 *"tar -C"*"-cf -"*) tar -cf - -T /dev/null ;;
 *"site-settings-probe"*) printf '%s\n' "$FAKE_SITE_KEYS" ;;
+*"execute frappe.db.get_single_value"*) printf '%s\n' "${FAKE_SCHEDULER-1}" ;;
 # Addresses of a Docker network, for the edge behind the proxy of the server (AJA-6832).
 *"network inspect --format"*".Gateway"*) printf '%s\n' "${FAKE_GATEWAY-172.30.0.1}" ;;
 *"network inspect --format"*".Subnet"*) printf '%s\n' "${FAKE_SUBNET-172.31.0.0/24}" ;;
@@ -557,6 +558,30 @@ class RemoteScripts(unittest.TestCase):
         rolled = self.run_remote("prod", "rollback", "backend", "--failed", self.release_id(2))
         self.assertEqual(rolled.returncode, 0, rolled.stderr)
         self.assertEqual(self.calls(), [], "prod keeps running; no restart (finding K6)")
+
+    def test_g50_checks_scheduler_for_each_site_before_start(self):
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        for site in release.load_environments()["alpha"]["ATONOTA_TENANT_SITES"].split():
+            check = self.index(
+                f"--site {site} execute frappe.db.get_single_value "
+                '--args ["System Settings","enable_scheduler"]'
+            )
+            self.assertLess(self.index(f"--site {site} migrate"), check)
+            self.assertLess(check, self.index("--remove-orphans"))
+
+    def test_g50_refuses_site_with_disabled_scheduler(self):
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1", FAKE_SCHEDULER="0")
+        self.assertNotEqual(applied.returncode, 0)
+        self.assertIn(f"site {SITE} requires System Settings.enable_scheduler=1", applied.stderr)
+        self.assertFalse(any("--remove-orphans" in line for line in self.calls()))
+
+    def test_g50_refuses_site_when_scheduler_read_fails(self):
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1",
+                             FAKE_FAIL="execute frappe.db.get_single_value")
+        self.assertNotEqual(applied.returncode, 0)
+        self.assertIn(f"cannot read enable_scheduler for site {SITE}", applied.stderr)
+        self.assertFalse(any("--remove-orphans" in line for line in self.calls()))
 
     def test_failed_jobs_keep_their_arguments_one_hour_at_most(self):
         # G-97: a personal data download job carries every record of the person as its argument.
