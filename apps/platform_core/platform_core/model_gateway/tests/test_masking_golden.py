@@ -110,6 +110,12 @@ class TestGoldenMasking(unittest.TestCase):
 				records[key] = value
 				return True
 
+			def finish(script, count, key, expected, value):
+				if records.get(key) == expected:
+					return set_record(key, value)
+				return 0
+
+			database.eval.side_effect = finish
 			database.set.side_effect = set_record
 			database.get.side_effect = records.get
 
@@ -117,15 +123,17 @@ class TestGoldenMasking(unittest.TestCase):
 				return {"ai_trace_redis_url": url, "keycloak_organization_id": team}
 
 			with site_config(settings("sample-team")):
-				policy.publish_team_setting(True)
+				policy.disable_team_ai()
 			with site_config(settings("sample-team")):
 				self.assertTrue(policy.team_ai_disabled())
 			with site_config(settings("other-team")):
 				self.assertTrue(policy.team_ai_disabled())
-				policy.publish_team_setting(False)
+				policy.reserve_team_enable("fixture-token")
+				policy.finish_team_enable("fixture-token")
 			with site_config(settings("sample-team")):
 				self.assertTrue(policy.team_ai_disabled())
-				policy.publish_team_setting(False)
+				policy.reserve_team_enable("fixture-token")
+				policy.finish_team_enable("fixture-token")
 				self.assertFalse(policy.team_ai_disabled())
 
 	def test_organization_without_shared_backend_denies_use_and_save(self):
@@ -139,7 +147,7 @@ class TestGoldenMasking(unittest.TestCase):
 				with self.assertRaises(policy.Denied):
 					policy.require_team_ai()
 				with self.assertRaises(policy.Denied):
-					policy.publish_team_setting(True)
+					policy.disable_team_ai()
 				connect.assert_not_called()
 
 	def test_save_requires_shared_publication_before_local_commit(self):
@@ -152,15 +160,73 @@ class TestGoldenMasking(unittest.TestCase):
 		db.before_commit.add.side_effect = pending.append
 		with (
 			patch.object(frappe, "db", db, create=True),
-			patch.object(policy, "publish_team_setting") as publish,
+			patch.object(policy, "disable_team_ai") as publish,
 		):
 			settings.on_update()
 			self.assertEqual(len(pending), 1)
 			publish.side_effect = policy.Denied(503, "endpoint_unavailable")
 			with self.assertRaises(policy.Denied):
 				pending.pop()()
-			publish.assert_called_once_with(True)
+			publish.assert_called_once_with()
 		db.after_commit.add.assert_not_called()
+
+	def test_enable_is_reserved_until_commit_and_superseded_by_disable(self):
+		module = "platform_core.model_gateway.doctype.plt_ai_team_settings.plt_ai_team_settings"
+		with patch.dict(sys.modules, {"frappe.model.document": SimpleNamespace(Document=object)}):
+			settings = runpy.run_module(module)["PLTAITeamSettings"]()
+		settings.disable_ai = 0
+		settings.modified = "test-version"
+		config = {"keycloak_organization_id": "sample", "ai_trace_redis_url": "redis://agent.test"}
+		db = Mock()
+		db.get_singles_dict.return_value = {"disable_ai": "0", "modified": settings.modified}
+		state = {}
+		with (
+			site_config(config),
+			patch.object(frappe, "db", db, create=True),
+			patch.object(policy, "connect_agent_database") as connect,
+		):
+			redis = connect.return_value.__enter__.return_value
+
+			def write(key, value):
+				state[key] = value
+				return True
+
+			def compare_set(script, count, key, pending, value):
+				if state[key] == pending:
+					write(key, value)
+				return 1
+
+			redis.set.side_effect = write
+			redis.get.side_effect = state.get
+			redis.eval.side_effect = compare_set
+			settings.on_update()
+			db.before_commit.add.call_args.args[0]()
+			self.assertTrue(policy.team_ai_disabled())
+			finish = db.after_commit.add.call_args.args[0]
+			policy.disable_team_ai()
+			finish()
+			self.assertTrue(policy.team_ai_disabled())
+			# A savepoint rollback must not register a publication for a discarded save.
+			db.after_commit.add.reset_mock()
+			db.get_singles_dict.return_value["modified"] = "previous-version"
+			settings.on_update()
+			db.before_commit.add.call_args.args[0]()
+			db.after_commit.add.assert_not_called()
+
+			db.get_singles_dict.return_value["modified"] = settings.modified
+			settings.on_update()
+			db.before_commit.add.call_args.args[0]()
+			redis.eval.side_effect = OSError("offline")
+			with self.assertRaises(policy.Denied):
+				db.after_commit.add.call_args.args[0]()
+			self.assertTrue(policy.team_ai_disabled())
+
+			# Repeating the authorized save recovers from a failed publication.
+			redis.eval.side_effect = compare_set
+			settings.on_update()
+			db.before_commit.add.call_args.args[0]()
+			db.after_commit.add.call_args.args[0]()
+			self.assertFalse(policy.team_ai_disabled())
 
 	def test_failed_disable_can_be_retried_after_backend_recovery(self):
 		config = {
@@ -175,12 +241,12 @@ class TestGoldenMasking(unittest.TestCase):
 			database.set.side_effect = OSError("offline")
 			self.assertTrue(policy.team_ai_disabled())
 			with self.assertRaises(policy.Denied):
-				policy.publish_team_setting(True)
+				policy.disable_team_ai()
 			database.get.side_effect = None
 			database.set.side_effect = None
 			database.set.return_value = False
 			with self.assertRaises(policy.Denied):
-				policy.publish_team_setting(True)
+				policy.disable_team_ai()
 
 			def recover(key, value):
 				self.assertEqual(key, "ai-team:sample-team:disabled")
@@ -188,7 +254,7 @@ class TestGoldenMasking(unittest.TestCase):
 				return True
 
 			database.set.side_effect = recover
-			policy.publish_team_setting(True)
+			policy.disable_team_ai()
 			self.assertTrue(policy.team_ai_disabled())
 
 	def test_each_sensitive_class_is_masked_in_messages(self):
@@ -246,6 +312,21 @@ class TestGoldenMasking(unittest.TestCase):
 		self.assertEqual(sent["properties"]["passport_number"], {"type": "string", "examples": [REDACTED]})
 		self.assertNotIn(raw, json.dumps(sent))
 		self.assertEqual(sent["examples"][0]["title"], "sample")
+
+	def test_sibling_constraints_on_personal_fields_are_refused(self):
+		constraint = {"const": "PASSPORT-FIXTURE"}
+		for branch in (
+			{"patternProperties": {"^passport": constraint}},
+			{"additionalProperties": constraint},
+			{"unevaluatedProperties": constraint},
+		):
+			schema = {"properties": {"passport_number": {"type": "string"}}, "allOf": [branch]}
+			for request in (
+				message_request("Classify", schema=schema),
+				message_request("Classify", tools=[{"name": "lookup", "parameters": schema}]),
+			):
+				with self.subTest(branch=branch, tool=bool(request.tools)), self.assertRaises(policy.Denied):
+					outbound(request)
 
 	def test_reference_to_personal_constraint_is_refused(self):
 		schema = {

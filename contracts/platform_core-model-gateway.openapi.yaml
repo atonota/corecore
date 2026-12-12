@@ -85,9 +85,13 @@ paths:
         the tenant team AI setting, and the route data policy before dispatch.
         A System Manager can disable calls in PLT AI Team Settings. Sites in the same configured Keycloak organization must use the same agent database.
         AI access requires a readable, enabled team decision there. A team settings update succeeds only
-        after the agent database accepts the decision. Production conversation traces require ai_trace_redis_url.
+        after the agent database accepts the decision. Enable takes effect only after tenant commit.
+        If publication fails, a System Manager can retry by saving the enable decision again.
+        Production conversation traces are stored in the Hetzner agent database configured by ai_trace_redis_url.
         The selected provider processes the request. External dispatch is a cross-border transfer
-        and requires local masking before the first call. Attempts may incur provider charges.
+        and requires local masking before the first call. EU hosting alone does not satisfy the transfer requirements.
+        Under G-116, legal must determine the transfer mechanism for storage and processing outside Türkiye.
+        Each external provider's retention and exclusion from training require contractual confirmation. Attempts may incur provider charges.
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
       operationId: completeModelRequest
       security:

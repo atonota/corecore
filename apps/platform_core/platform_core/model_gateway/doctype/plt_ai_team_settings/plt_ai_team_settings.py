@@ -1,4 +1,5 @@
 from functools import partial
+from uuid import uuid4
 
 import frappe
 from frappe.model.document import Document
@@ -15,5 +16,18 @@ class PLTAITeamSettings(Document):
 		return loaded
 
 	def on_update(self):
-		# The local preference may commit only after the team authority acknowledges the write.
-		frappe.db.before_commit.add(partial(policy.publish_team_setting, bool(self.disable_ai)))
+		if self.disable_ai:
+			frappe.db.before_commit.add(policy.disable_team_ai)
+			return
+
+		version = str(self.modified)
+		token = uuid4().hex
+
+		def reserve():
+			# Savepoint rollback can leave a callback for a discarded document version.
+			row = frappe.db.get_singles_dict("PLT AI Team Settings")
+			if str(row.get("modified")) == version and str(row.get("disable_ai")) == "0":
+				policy.reserve_team_enable(token)
+				frappe.db.after_commit.add(partial(policy.finish_team_enable, token))
+
+		frappe.db.before_commit.add(reserve)

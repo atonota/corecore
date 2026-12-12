@@ -62,6 +62,13 @@ def _mask_entry(key, entry, context):
 		return mask_value(entry)
 	if context == "literal" or key in SCHEMA_VALUES:
 		return _mask_metadata(entry, context="literal")
+	# A sibling schema can declare personal properties matched by these constraints.
+	if (
+		key in {"patternProperties", "additionalProperties", "unevaluatedProperties"}
+		and isinstance(entry, dict)
+		and entry
+	):
+		raise Denied(403, "data_policy_denied")
 	return _mask_metadata(entry, context=key)
 
 
@@ -167,7 +174,19 @@ def shared_team_setting():
 		return True
 
 
-def publish_team_setting(disabled):
+def disable_team_ai():
+	_write_team_decision("1")
+
+
+def reserve_team_enable(token):
+	_write_team_decision(token)
+
+
+def finish_team_enable(token):
+	_write_team_decision("0", expected=token)
+
+
+def _write_team_decision(value, *, expected=None):
 	key = _team_key()
 	if key is None:
 		return
@@ -175,7 +194,18 @@ def publish_team_setting(disabled):
 		url = trace_url()
 		if url:
 			with connect_agent_database(url) as database:
-				if database.set(key, "1" if disabled else "0"):
+				if expected is not None:
+					# A later team decision supersedes this save, including across sites.
+					database.eval(
+						"if redis.call('GET', KEYS[1]) == ARGV[1] then "
+						"return redis.call('SET', KEYS[1], ARGV[2]) end return 0",
+						1,
+						key,
+						expected,
+						value,
+					)
+					return
+				if database.set(key, value):
 					return
 	except Exception:
 		# Connection details may contain credentials.
