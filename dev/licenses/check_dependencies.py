@@ -75,32 +75,6 @@ def python_names(path):
     return {name if "${" in name else re.sub(r"[-_.]+", "-", name).lower() for name in names}
 
 
-def npm_names(path):
-    manifest = read_json(path)
-    names = set()
-    for section in ("dependencies", "devDependencies"):
-        specs = manifest.get(section, {})
-        # The version text is not interpreted. A version that is not text is a file error.
-        if not all(isinstance(spec, str) for spec in specs.values()):
-            raise ValueError(section)
-        # A blank dependency name is a file error.
-        if not all(name.strip() for name in specs):
-            raise ValueError(f"{section} name")
-        names.update(specs.keys())
-    return names
-
-
-def npm_licenses(path, names):
-    """Read the lock license of each direct npm dependency."""
-    packages = read_json(path)["packages"]
-    # A missing license field stays unverified. A field that is not text is a file error.
-    licenses = {name: packages.get(f"node_modules/{name}", {}).get("license", "unverified")
-                for name in names}
-    if not all(isinstance(spdx, str) for spdx in licenses.values()):
-        raise ValueError("license")
-    return {name: spdx or "unverified" for name, spdx in licenses.items()}
-
-
 def read_rows(path, fields):
     rows = read_json(path)
     if not isinstance(rows, list):
@@ -130,7 +104,7 @@ READ_ERRORS = (OSError, ValueError, TypeError, KeyError, AttributeError, Recursi
 
 
 def load(root, path, parse, problems, absent=None):
-    """Read every manifest, lock and registry file through this single path.
+    """Read every manifest and registry file through this single path.
 
     Any read or parse error adds one problem line for the file and returns None.
     When absent is given, a missing file returns it instead of a problem line.
@@ -155,43 +129,33 @@ def check(root):
     used = set()
     registry_scan_complete = True
     for part, (_, part_license, _, _) in PARTS.items():
-        for filename, reader in (("pyproject.toml", python_names), ("package.json", npm_names)):
-            path = root / part / filename
-            # Every manifest is optional. A missing lock file stays a problem.
-            names = load(root, path, reader, problems, absent=set())
-            if names is None:
-                if reader is not npm_names:
-                    registry_scan_complete = False
-                continue
-            # Variables are not resolved, so they are reported before any lock file is read.
-            # A registry row written the same way still counts as used.
-            variables = {name for name in names if "${" in name}
-            used.update(variables)
-            problems.extend(f"{part}: {name}: unresolved variable" for name in sorted(variables))
-            names = names - variables
-            if reader is npm_names and names:
-                licenses = load(root, path.with_name("package-lock.json"),
-                                lambda lock: npm_licenses(lock, names), problems)
-                if licenses is None:
-                    continue
+        path = root / part / "pyproject.toml"
+        # Every manifest is optional.
+        names = load(root, path, python_names, problems, absent=set())
+        if names is None:
+            registry_scan_complete = False
+            continue
+        # Variables are not resolved, so they are reported as problems.
+        # A registry row written the same way still counts as used.
+        variables = {name for name in names if "${" in name}
+        used.update(variables)
+        problems.extend(f"{part}: {name}: unresolved variable" for name in sorted(variables))
+        names = names - variables
 
-            for name in sorted(names):
-                if reader is npm_names:
-                    spdx = licenses[name]
+        for name in sorted(names):
+            used.add(name)
+            if registry is None:
+                continue
+            if name not in registry:
+                problems.append(f"{part}: {name}: missing registry entry")
+                continue
+            spdx = registry[name]
+            if spdx not in ALLOWED[part_license] and decisions is not None:
+                key = (part, name, spdx)
+                if key in decisions:
+                    pending.add(key)
                 else:
-                    used.add(name)
-                    if registry is None:
-                        continue
-                    if name not in registry:
-                        problems.append(f"{part}: {name}: missing registry entry")
-                        continue
-                    spdx = registry[name]
-                if spdx not in ALLOWED[part_license] and decisions is not None:
-                    key = (part, name, spdx)
-                    if key in decisions:
-                        pending.add(key)
-                    else:
-                        problems.append(f"{part}: {name}: {spdx}: decision required")
+                    problems.append(f"{part}: {name}: {spdx}: decision required")
 
     if registry is not None and registry_scan_complete:
         problems.extend(f"{name}: unused registry entry" for name in sorted(registry.keys() - used))

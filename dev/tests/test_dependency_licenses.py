@@ -45,18 +45,6 @@ class DependencyLicenses(unittest.TestCase):
     def check(self):
         return checker.check(self.root)
 
-    def failing_manifest(self, error):
-        """Fail reads of this fixture's package.json only. Other paths read normally."""
-        target = self.root / self.part / "package.json"
-        original = checker.Path.read_text
-
-        def read(path, *args, **kwargs):
-            if path == target:
-                raise error
-            return original(path, *args, **kwargs)
-
-        return patch.object(checker.Path, "read_text", read)
-
     def test_python_names_only_and_frappe_table(self):
         self.manifest("pyproject.toml", """
 [project]
@@ -68,15 +56,6 @@ test = ["ignored"]
 """)
         self.registry(**dict.fromkeys(["some-lib", "fork", "framework"], "MIT"))
         self.assertEqual(self.check(), ([], 0))
-
-    def test_npm_reads_only_direct_lock_entries(self):
-        self.manifest("package.json", '{"dependencies":{"lib":"*"},"devDependencies":{"@org/test":"*"}}')
-        self.manifest("package-lock.json", json.dumps({"packages": {
-            "node_modules/lib": {"license": "MIT"}, "node_modules/@org/test": {"license": "Apache-2.0"},
-            "node_modules/unused": {"license": "unverified"}}}))
-        self.assertEqual(self.check(), ([], 0))
-        self.registry(lib="MIT")
-        self.assertEqual(len(self.check()[0]), 1)
 
     def test_missing_and_unused_registry_rows(self):
         self.manifest("pyproject.toml", '[project]\ndependencies=["missing"]')
@@ -98,26 +77,11 @@ test = ["ignored"]
                 self.decisions([row])
                 self.assertEqual(self.check(), ([], 1))
 
-    def test_absent_lock_license_is_unverified(self):
-        self.manifest("package.json", '{"dependencies":{"lib":"*"}}')
-        self.manifest("package-lock.json", '{"packages":{"node_modules/lib":{}}}')
-        self.assertIn("unverified", " ".join(self.check()[0]))
-
     def test_broken_manifest_is_one_problem(self):
-        for name in ("package.json", "pyproject.toml"):
-            with self.subTest(name=name):
-                self.manifest(name, "{")
-                problems, _ = self.check()
-                self.assertEqual(len(problems), 1)
-                self.assertIn(name, problems[0])
-                (self.root / self.part / name).unlink()
-
-    def test_unreadable_manifest_is_one_problem(self):
-        self.manifest("package.json", "{}")
-        with self.failing_manifest(PermissionError):
-            problems, _ = self.check()
+        self.manifest("pyproject.toml", "{")
+        problems, _ = self.check()
         self.assertEqual(len(problems), 1)
-        self.assertIn("package.json", problems[0])
+        self.assertIn("pyproject.toml", problems[0])
 
     def test_registry_requires_a_license_source(self):
         self.manifest("pyproject.toml", '[project]\ndependencies=["lib"]')
@@ -128,10 +92,10 @@ test = ["ignored"]
 
     def test_broken_registry_and_broken_manifest_are_two_problems(self):
         (self.records / "dependency-licenses.json").write_text("{")
-        self.manifest("package.json", "{")
+        self.manifest("pyproject.toml", "{")
         problems, _ = self.check()
         self.assertEqual(sorted(problems), [
-            "apps/platform_core/package.json: unreadable or invalid",
+            "apps/platform_core/pyproject.toml: unreadable or invalid",
             "dev/licenses/dependency-licenses.json: unreadable or invalid",
         ])
 
@@ -149,42 +113,20 @@ test = ["ignored"]
         self.registry(lib="GPL-3.0-only")
         self.assertEqual(self.check(), ([], 0))
 
-    def test_invalid_lock_is_one_problem(self):
-        self.manifest("package.json", '{"devDependencies":{"lib":"1","other":"2"}}')
-        self.manifest("package-lock.json", "{")
-        problems, _ = self.check()
-        self.assertEqual(len(problems), 1)
-        self.assertIn("package-lock.json", problems[0])
-
-    def test_lock_license_that_is_not_text_is_one_problem(self):
-        self.manifest("package.json", '{"dependencies":{"lib":"*"}}')
-        for spdx in (None, 0, [], {}, False, ["MIT"]):
-            with self.subTest(spdx=spdx):
-                self.manifest("package-lock.json", json.dumps({"packages": {"node_modules/lib": {"license": spdx}}}))
-                problems, _ = self.check()
-                self.assertEqual(len(problems), 1)
-                self.assertIn("package-lock.json", problems[0])
-                self.assertNotIn("unverified", problems[0])
-
-    def test_variable_name_is_one_problem_in_every_reader(self):
+    def test_variable_name_is_one_problem(self):
         self.manifest("pyproject.toml", """
 [project]
 dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ file:///${HOME}/fork", "absent"]
 [tool.bench.frappe-dependencies]
 "${app.name}" = "anything"
 """)
-        self.manifest("package.json", '{"dependencies":{"${npm.name}":"*","plain":"*"}}')
-        self.manifest("package-lock.json", json.dumps({"packages": {
-            "node_modules/${npm.name}": {"license": "MIT"}, "node_modules/plain": {"license": "AGPL-3.0"}}}))
         # Registry rows written like the variable names are not reported as unused.
         self.registry(**{"${py.name}": "MIT", "${app.name}": "MIT", "pinned": "MIT", "fork": "MIT"})
         problems, pending = self.check()
         self.assertEqual(sorted(problems), sorted([
             f"{self.part}: ${{py.name}}: unresolved variable",
             f"{self.part}: ${{app.name}}: unresolved variable",
-            f"{self.part}: ${{npm.name}}: unresolved variable",
             f"{self.part}: absent: missing registry entry",
-            f"{self.part}: plain: AGPL-3.0: decision required",
         ]))
         self.assertEqual(pending, 0)
 
@@ -197,44 +139,6 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
             "requests: unused registry entry",
         ])
 
-    def test_npm_variables_are_reported_with_a_broken_lock(self):
-        self.manifest("package.json", '{"dependencies":{"${one.name}":"*","${two.name}":"*","plain":"*"}}')
-        self.manifest("package-lock.json", "{")
-        problems, _ = self.check()
-        self.assertEqual(sorted(problems), sorted([
-            f"{self.part}: ${{one.name}}: unresolved variable",
-            f"{self.part}: ${{two.name}}: unresolved variable",
-            f"{self.part}/package-lock.json: unreadable or invalid",
-        ]))
-
-    def test_manifest_is_read_directly(self):
-        self.manifest("package.json", "{}")
-        self.manifest("pyproject.toml", '[project]\ndependencies=[]')
-        # The checker must not ask whether the file exists before reading it.
-        with patch.object(checker.Path, "exists", side_effect=AssertionError("exists called")):
-            self.assertEqual(self.check(), ([], 0))
-        with self.failing_manifest(FileNotFoundError):
-            self.assertEqual(self.check(), ([], 0))
-        with self.failing_manifest(IsADirectoryError):
-            problems, _ = self.check()
-        self.assertEqual(problems, ["apps/platform_core/package.json: unreadable or invalid"])
-
-    def test_missing_lock_with_direct_dependency_is_one_problem(self):
-        self.manifest("package.json", '{"dependencies":{"lib":"*"}}')
-        problems, _ = self.check()
-        self.assertEqual(problems, ["apps/platform_core/package-lock.json: unreadable or invalid"])
-
-    def test_deeply_nested_json_is_one_problem(self):
-        self.manifest("package.json", "[" * 200000 + "]" * 200000)
-        problems, _ = self.check()
-        self.assertEqual(problems, ["apps/platform_core/package.json: unreadable or invalid"])
-
-    def test_npm_dependency_that_is_not_text_is_one_problem(self):
-        self.manifest("package.json", '{"dependencies":{"lib":1}}')
-        self.manifest("package-lock.json", json.dumps({"packages": {"node_modules/lib": {"license": "MIT"}}}))
-        problems, _ = self.check()
-        self.assertEqual(problems, ["apps/platform_core/package.json: unreadable or invalid"])
-
     def test_frappe_dependency_that_is_not_text_is_one_problem(self):
         self.manifest("pyproject.toml", '[tool.bench.frappe-dependencies]\nframework = true')
         self.registry(framework="MIT")
@@ -246,26 +150,6 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         self.registry(lib="MIT")
         problems, _ = self.check()
         self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
-
-    def test_json_constant_outside_dependencies_is_one_problem(self):
-        self.manifest("package.json", '{"dependencies":{"lib":"*"},"extra":NaN}')
-        self.manifest("package-lock.json", json.dumps({"packages": {"node_modules/lib": {"license": "MIT"}}}))
-        problems, _ = self.check()
-        self.assertEqual(problems, [f"{self.part}/package.json: unreadable or invalid"])
-
-    def test_json_duplicate_key_is_one_problem(self):
-        self.manifest("package.json", '{"dependencies":{"lib":"*"},"dependencies":{}}')
-        self.manifest("package-lock.json", json.dumps({"packages": {"node_modules/lib": {"license": "MIT"}}}))
-        problems, _ = self.check()
-        self.assertEqual(problems, [f"{self.part}/package.json: unreadable or invalid"])
-
-    def test_line_break_in_name_prints_one_line(self):
-        self.manifest("package.json", json.dumps({"dependencies": {"li\r\nb": "*"}}))
-        self.manifest("package-lock.json", json.dumps({"packages": {"node_modules/li\r\nb": {}}}))
-        output = io.StringIO()
-        self.run_main(output)
-        self.assertEqual(output.getvalue().splitlines(),
-                         [f"{self.part}: li\\r\\nb: unverified: decision required", "Karar bekleyen: 0"])
 
     def test_python_requirement_without_name_is_one_problem(self):
         self.manifest("pyproject.toml", '[project]\ndependencies=["lib", ">= 1"]')
@@ -291,25 +175,6 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         self.manifest("pyproject.toml", '[tool.bench.frappe-dependencies]\n" " = "*"')
         problems, _ = self.check()
         self.assertEqual(problems, [f"{self.part}/pyproject.toml: unreadable or invalid"])
-
-    def test_npm_dependency_without_name_is_one_problem(self):
-        for blank in ("", " "):
-            with self.subTest(name=blank):
-                self.manifest("package.json", json.dumps({"dependencies": {"lib": "*", blank: "*"}}))
-                self.manifest("package-lock.json", json.dumps({"packages": {
-                    "node_modules/lib": {"license": "MIT"}}}))
-                problems, _ = self.check()
-                self.assertEqual(problems, [f"{self.part}/package.json: unreadable or invalid"])
-
-    def test_separator_and_direction_characters_print_one_line(self):
-        name = "a\u2028b\x85c\nd\u202ee"
-        self.manifest("package.json", json.dumps({"dependencies": {name: "*"}}))
-        self.manifest("package-lock.json", json.dumps({"packages": {f"node_modules/{name}": {}}}))
-        output = io.StringIO()
-        self.run_main(output)
-        self.assertEqual(output.getvalue().splitlines(),
-                         [f"{self.part}: a\\u2028b\\x85c\\nd\\u202ee: unverified: decision required",
-                          "Karar bekleyen: 0"])
 
     def run_main(self, output):
         """Run a copy of the checker so its repository root is the fixture folder."""
