@@ -444,9 +444,9 @@ def route_targets(route):
 
 
 def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None):
-	require_enabled()
 	deadline = monotonic() + MAX_ROUTE_SECONDS
 	policy.require_user()
+	require_enabled()
 	_require_clean_transaction()
 	request = policy.parse(messages, tools, schema, limit)
 	route, targets = route_targets(route)
@@ -464,9 +464,9 @@ def complete_chunk(route, tag, messages, limit):
 
 
 def test_api(api, model):
-	require_enabled()
 	deadline = monotonic() + MAX_ROUTE_SECONDS
 	policy.require_user(managers_only=True)
+	require_enabled()
 	_require_clean_transaction()
 	target = _target(api, model)
 	request = policy.Request([{"role": "user", "content": "Reply with OK."}], [], None, 8)

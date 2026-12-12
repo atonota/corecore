@@ -34,8 +34,8 @@ def _audience() -> str:
 
 def issue() -> dict:
 	"""Issue a new token from a human session. The token is visible only in this response."""
-	require_enabled()
 	access.require_human("auth", tool="issue_agent_token")
+	require_enabled()
 	token = PREFIX + secrets.token_urlsafe(32)
 	audience = _audience()
 	record = {"user": frappe.session.user, "sid": frappe.session.sid, "audience": audience}

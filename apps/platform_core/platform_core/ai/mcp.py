@@ -183,13 +183,6 @@ def call_tool(params: dict) -> dict:
 	if not agent_token.spend_call():
 		access.record_denial("call", "token_call_limit", tool=known_name, started=started)
 		raise _logged(McpError(protocol.INVALID_REQUEST, "The agent token has no calls left", status=401))
-	# The site switch is checked after the call is spent and before any tool or proposal runs.
-	try:
-		require_enabled()
-	except frappe.PermissionError as denial:
-		error = McpError(protocol.INVALID_REQUEST, str(denial), status=403)
-		error.deny_reason = "ai_disabled"
-		raise error from denial
 	if tool is None:
 		access.record_denial("call", "unknown_tool", started=started)
 		raise _logged(McpError(METHOD_NOT_FOUND, "Unknown tool.", status=404))
@@ -203,6 +196,13 @@ def call_tool(params: dict) -> dict:
 			raise ToolDenied(
 				"role_required", _("Your roles do not allow tool {0}.", context=CONTEXT).format(tool.name)
 			)
+		# The site switch is checked after the call is spent and before any tool or proposal runs.
+		try:
+			require_enabled()
+		except frappe.PermissionError as denial:
+			error = McpError(protocol.INVALID_REQUEST, str(denial), status=403)
+			error.deny_reason = "ai_disabled"
+			raise error from denial
 		try:
 			arguments = tool.arguments.model_validate(raw).model_dump()
 		except ValidationError as error:

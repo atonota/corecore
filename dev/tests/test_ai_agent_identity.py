@@ -89,6 +89,16 @@ class AgentIdentityTests(unittest.TestCase):
         self.assertEqual(self.frappe.local.yz_agent["user"], self.user)
         self.assertIs(self.frappe.local.form_dict, self.arguments)
 
+    def test_disabled_site_rejects_nonhuman_token_issuer_with_identity_error(self):
+        self.module.access.require_human = Mock(
+            side_effect=PermissionError("This action needs a human session.")
+        )
+        with patch.object(
+            self.module, "require_enabled", side_effect=PermissionError("AI is disabled on this site.")
+        ):
+            with self.assertRaisesRegex(PermissionError, "This action needs a human session"):
+                self.module.issue()
+
     def test_wrong_or_multiple_audiences_are_rejected(self):
         for audience in ("press", ["agent-service", "press"], ["agent-service"], None, ""):
             with self.subTest(audience=audience):

@@ -2,8 +2,9 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.core.doctype.user.user import generate_keys
 
-from platform_core.ai.tests.base import DESK_USER, DOCTYPE, MANAGER, AiTestCase
+from platform_core.ai.tests.base import API, DESK_USER, DOCTYPE, MANAGER, AiTestCase
 from platform_core.model_gateway.api import require_enabled
 
 SETTINGS = "PLT AI Settings"
@@ -58,6 +59,21 @@ class TestSiteSwitch(AiTestCase):
 		self.assertEqual(response.status_code, 403)
 		resolve_target.assert_not_called()
 		adapter_call.assert_not_called()
+
+	def test_disabled_site_requires_human_session_to_issue_token(self):
+		keys = generate_keys(MANAGER)
+		frappe.db.set_single_value(SETTINGS, "disable_ai", 1)
+		response = self.send(
+			self.anonymous(),
+			"POST",
+			API + "issue_agent_token",
+			body={},
+			headers={"Authorization": f"token {keys['api_key']}:{keys['api_secret']}"},
+		)
+		self.assertEqual(response.status_code, 403)
+		log = self.last_log(tool="issue_agent_token", deny_reason="not_human_session")
+		self.assertIsNotNone(log)
+		self.assertEqual(log.user, MANAGER)
 
 	def test_disabled_site_spends_last_token_call_before_proposal(self):
 		manager_client = self.login(MANAGER)
