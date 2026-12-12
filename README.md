@@ -13,7 +13,7 @@ Müşteriye dönük tanıtım sitesinin adresi `corecore.app`. Bu site MVP işi 
 
 Kimlik ürününün adı idp pass. Ürün Keycloak üzerinde çalışır.
 Kimlik ürününün alan adı `idpass.dev`.
-Giriş ekranı `login.idpass.dev` adresinde.
+Giriş ekranı `pass.idpass.dev` adresinde.
 Program geçidi `api.idpass.dev` adresinde.
 
 ## Yerel geliştirme ortamı

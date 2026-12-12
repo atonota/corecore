@@ -1096,6 +1096,16 @@ Claude ve Codex bu üç kuralı birlikte seçti. Proje sahibi isterse değiştir
 | Gelen veriyi denetlemek için yeni paket şart mı? | Şart değil. Elle yazılmış denetim de yeterlidir. |
 | Sunucu sözleşmesi hangi aşamada zorunlu? | MVP'den başlayarak zorunludur. PoC'de zorunlu değildir. |
 
+## idp pass giriş adresi
+
+- **AJA-6687, bölüm 4. Giriş adresi `pass.` ile başlar.** Bu karar O-78'deki giriş adresi kuralının yerini alır.
+  - Giriş adresi prod ortamında `pass.idpass.dev` olur.
+  - Giriş adresi alpha ortamında `pass.alpha.idpass.dev` olur.
+  - Giriş adresi beta ortamında `pass.beta.idpass.dev` olur.
+  - Giriş adresi rc ortamında `pass.rc.idpass.dev` olur.
+  - Kimlik geçidinin prod adresi `api.idpass.dev` olarak kalır.
+  - Giriş adresini `ATONOTA_ID_HOST` ayarı taşır.
+
 ## Denetim notu
 
 - Tırnak içindeki alıntılar proje sahibinin kendi sözleridir. Alıntılar değiştirilmedi.
