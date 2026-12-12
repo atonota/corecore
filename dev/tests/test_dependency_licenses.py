@@ -248,3 +248,17 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
             with self.subTest(broken=broken):
                 self.manifest("package.json", broken)
                 self.assertEqual(self.check(), ([f"{self.part}/package.json: unreadable or invalid"], 0))
+
+    def test_python_npm_prefix_is_one_file_problem(self):
+        self.registry(**{"npm:chalk": "MIT"})
+        for manifest in (
+            '[project]\ndependencies = ["npm:chalk"]',
+            '[project]\ndependencies = ["NPM:chalk >= 5"]',
+            '[tool.bench.frappe-dependencies]\n"Npm:chalk" = "5.0.0"',
+        ):
+            with self.subTest(manifest=manifest):
+                self.manifest("pyproject.toml", manifest)
+                self.assertEqual(self.check(), ([f"{self.part}/pyproject.toml: unreadable or invalid"], 0))
+        self.registry(**{"npm:chalk": "GPL-3.0-only"})
+        self.decisions([dict(part=self.part, package="npm:chalk", license="GPL-3.0-only", status="karar bekliyor")])
+        self.assertEqual(self.check(), ([f"{self.part}/pyproject.toml: unreadable or invalid"], 0))

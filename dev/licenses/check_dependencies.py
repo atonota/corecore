@@ -75,6 +75,9 @@ def python_names(path):
     if not all(name.strip() for name in frappe_specs):
         raise ValueError("frappe-dependencies name")
     names.update(frappe_specs.keys())
+    # An npm: prefix is reserved for package.json entries and is a file error here.
+    if any(name.lstrip().lower().startswith("npm:") for name in names):
+        raise ValueError("npm prefix")
     # A variable name keeps its written form so the problem line shows it unchanged.
     return {name if "${" in name else re.sub(r"[-_.]+", "-", name).lower() for name in names}
 
