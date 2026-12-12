@@ -364,12 +364,30 @@ if [[ "$resume" == 0 || "$reached" == migrating ]]; then
         # jobs 7 days by default; one hour is enough to read the error. Error Log keeps the trace.
         stack "$folder" run --rm --no-deps tenant-web bench set-config -gp -- rq_job_failure_ttl 3600
     fi
+    # Read the previous site list in a subshell so migration keeps the incoming settings.
+    running_sites=()
+    if [[ -L "$current" ]] && ! tenantless "$current"; then
+        previous_sites="$(
+            unset ATONOTA_TENANT_SITES
+            load_host_env "$current/host.env"
+            printf '%s' "${ATONOTA_TENANT_SITES:?missing site list in current release}"
+        )" || fail "cannot read the site list of the current release"
+        read -ra running_sites <<<"$previous_sites"
+    fi
     for site in ${migrate_sites[@]+"${migrate_sites[@]}"}; do
         stack "$folder" run --rm --no-deps tenant-web bench --site "$site" list-apps >/dev/null ||
             fail "site $site does not exist; create it with the first install steps"
         say "migrate $site"
         stack "$folder" run --rm --no-deps tenant-web bench --site "$site" set-config -- identity_brand_name "$PRODUCT_NAME"
         stack "$folder" run --rm --no-deps tenant-web bench --site "$site" migrate
+        # G-50: only sites absent from the running release need the scheduler check.
+        for running_site in "${running_sites[@]}"; do
+            [[ "$site" == "$running_site" ]] && continue 2
+        done
+        scheduler_enabled="$(stack "$folder" run --rm --no-deps -T --entrypoint bench tenant-web \
+            --site "$site" execute frappe.db.get_single_value --args '["System Settings","enable_scheduler"]')" ||
+            fail "cannot read enable_scheduler for site $site"
+        [[ "$scheduler_enabled" == 1 ]] || fail "site $site requires System Settings.enable_scheduler=1"
     done
     phase "$folder" migrated
 fi
