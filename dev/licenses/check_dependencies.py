@@ -79,6 +79,24 @@ def python_names(path):
     return {name if "${" in name else re.sub(r"[-_.]+", "-", name).lower() for name in names}
 
 
+def npm_names(path):
+    manifest = read_json(path)
+    if not isinstance(manifest, dict):
+        raise ValueError("package.json")
+    names = set()
+    for field in ("dependencies", "devDependencies"):
+        specs = manifest.get(field, {})
+        # A dependency table that is not an object is a file error.
+        if not isinstance(specs, dict):
+            raise ValueError(field)
+        for name, version in specs.items():
+            # A blank name, a non-text version or an npm: alias is a file error.
+            if not name.strip() or not isinstance(version, str) or version.lstrip().lower().startswith("npm:"):
+                raise ValueError(field)
+            names.add(f"npm:{name}")
+    return names
+
+
 def read_rows(path, fields):
     rows = read_json(path)
     if not isinstance(rows, list):
@@ -137,18 +155,18 @@ def check(root):
     used = set()
     registry_scan_complete = True
     for part, (_, part_license, _, _) in PARTS.items():
-        path = root / part / "pyproject.toml"
         # Every manifest is optional.
-        names = load(root, path, python_names, problems, absent=set())
-        if names is None:
+        py_names = load(root, root / part / "pyproject.toml", python_names, problems, absent=set())
+        js_names = load(root, root / part / "package.json", npm_names, problems, absent=set())
+        if py_names is None or js_names is None:
             registry_scan_complete = False
-            continue
+        names = set() if py_names is None else py_names
         # Variables are not resolved, so they are reported as problems.
         # A registry row written the same way still counts as used.
         variables = {name for name in names if "${" in name}
         used.update(variables)
         problems.extend(f"{part}: {name}: unresolved variable" for name in sorted(variables))
-        names = names - variables
+        names = (names - variables) | (set() if js_names is None else js_names)
 
         for name in sorted(names):
             used.add(name)
