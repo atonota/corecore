@@ -166,6 +166,8 @@ class UsageSummaryTests(unittest.TestCase):
 			return SimpleNamespace(name="usage-1", db_insert=lambda: None)
 
 		with (
+			patch.object(ledger, "store_reference", return_value="ref-fixture") as reserve,
+			patch.object(ledger, "register_event") as register,
 			patch.object(conversation.frappe, "request", object()),
 			patch.object(conversation.frappe, "get_request_header", return_value="synthetic-conversation"),
 			patch.object(ledger.frappe, "session", SimpleNamespace(user="first")),
@@ -183,7 +185,10 @@ class UsageSummaryTests(unittest.TestCase):
 				tokens=4,
 				session_id=conversation.session_id(),
 			)
-		self.assertEqual(stored[0]["session_id"], hashlib.sha256(b"synthetic-conversation").hexdigest())
+		digest = hashlib.sha256(b"synthetic-conversation").hexdigest()
+		reserve.assert_called_once_with(digest)
+		register.assert_called_once_with(digest, "ref-fixture", "PLT AI Usage Log", "usage-1")
+		self.assertEqual(stored[0]["session_id"], "ref-fixture")
 		self.assertNotIn("synthetic-conversation", repr(stored))
 
 	def test_missing_conversation_header_stays_empty(self):

@@ -235,7 +235,12 @@ class TestModelHTTP(unittest.TestCase):
 		frappe.db.rollback()
 		return frappe.get_all("PLT AI Usage Log", filters={"api": self.fixture["second_api"]}, fields=["*"])
 
-	def test_usage_log_stores_the_digest_of_the_conversation_header(self):
+	def test_usage_log_reference_is_indexed_by_conversation_digest(self):
+		from platform_core.model_gateway.api import audit_references
+
+		self.enterContext(
+			patch("platform_core.model_gateway.trace_storage.trace_url", return_value=frappe.conf.redis_cache)
+		)
 		# A made-up value shaped like a credential. A client may send one by mistake.
 		raw = "fsat_" + "x1" * 20
 		response = self.complete(
@@ -243,7 +248,8 @@ class TestModelHTTP(unittest.TestCase):
 		)
 		self.assertEqual(response.status_code, 200, response.json().get("exc_type"))
 		rows = self._usage_rows()
-		self.assertEqual([row.session_id for row in rows], [sha256(raw.encode()).hexdigest()])
+		self.assertEqual(len(rows), 1)
+		self.assertIn(rows[0].session_id, audit_references(sha256(raw.encode()).hexdigest(), "PLT AI Usage Log"))
 		self.assertNotIn(raw, json.dumps(rows, default=str))
 
 	def test_usage_log_has_no_session_without_the_conversation_header(self):

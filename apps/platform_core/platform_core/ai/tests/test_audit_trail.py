@@ -108,6 +108,7 @@ class ConversationTrailTests(unittest.TestCase):
 		}
 		get_list = Mock(side_effect=lambda doctype, **kwargs: list(sources[doctype]))
 		with (
+			patch.object(audit_trail, "audit_references", return_value=["ref-fixture"]),
 			patch.object(audit_trail.frappe, "only_for") as only_for,
 			patch.object(audit_trail.frappe, "get_list", get_list),
 		):
@@ -138,7 +139,7 @@ class ConversationTrailTests(unittest.TestCase):
 			{audit_trail.LOG, audit_trail.PROPOSAL, audit_trail.USAGE_LOG},
 		)
 		for call in get_list.call_args_list:
-			self.assertEqual(call.kwargs["filters"], {"session_id": SESSION})
+			self.assertEqual(call.kwargs["filters"], {"session_id": ["in", ["ref-fixture"]]})
 			# The read keeps the caller's permissions. Nothing skips them.
 			self.assertNotIn("ignore_permissions", call.kwargs)
 
