@@ -16,6 +16,7 @@ Komutları depo kökünden çalıştırın.
 | Ortamı kapatır | `deploy/parity/parity.py down` |
 | Ortamı dener | `deploy/parity/parity.py test` |
 | Bir canlı denemeyi koşar | `deploy/parity/parity.py trial secret-files` |
+| Yedek şifreleme denemesini koşar | `deploy/parity/parity.py trial backup-encryption` |
 | Kapsayıcıları listeler | `deploy/parity/parity.py status` |
 | Kiracı imajını derler | `deploy/parity/parity.py build` |
 | İmaj özetini kayda yazar | `deploy/parity/parity.py build --pin` |
@@ -109,9 +110,18 @@ Betikler `deploy/live/` klasöründedir. `trial` komutu betiği bu ortama karş�
 | Deneme | Betik | Bu ortamdaki testi |
 | --- | --- | --- |
 | `secret-files` (G-112) | `deploy/live/secret_files.py` | `tests/test_secret_files.py` |
+| `backup-encryption` (G-49) | `deploy/live/backup_encryption.py` | `tests/test_backup_encryption.py` |
 
 `secret-files` denemesi sırların yalnız kendi dosyasında durduğunu gösterir.
 Ayrıntı [gizli değerler belgesindedir](../../docs/dagitim/secrets.md).
+
+`backup-encryption` denemesi yedeğin şifreli olduğunu gösterir.
+Deneme her sitenin yedeğini alır ve dosyaları okur. Sonra yedeği siler.
+Yedek sitenin kendi anahtarıyla açılmalıdır. Yedek yanlış anahtarla açılmamalıdır.
+Ayrıntı [yedek devir notundadır](../../docs/handoff/backup-restore.md).
+
+Bu ortamda yedek şifreleme ayarı kapalıdır. Bu yüzden deneme bu ortamda `FAIL` verir.
+Ayarı açan kod henüz yoktur. Test ayarı kendisi açar ve iş bitince eski değeri geri yazar.
 
 Site kurulurken Frappe veritabanı parolasını `database.log` dosyasına yazar.
 `site_setup.py` kurulumdan sonra parolayı bu dosyalardan çıkarır.
