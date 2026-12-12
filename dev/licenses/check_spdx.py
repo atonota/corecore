@@ -14,9 +14,15 @@ shrinks. Run from the repository root: python3 -I dev/licenses/check_spdx.py
 
 import functools
 import importlib.util
+import io
+import itertools
+import json
 import os
 import re
+import shlex
+import subprocess
 import sys
+import tokenize
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -24,6 +30,8 @@ REPOSITORY = HERE.parents[1]
 PARTS_SOURCE = REPOSITORY / "dev" / "tests" / "test_license_files.py"
 
 BASELINE_NAME = "dev/licenses/spdx-baseline.txt"
+# The first reviewed inventory, used until the target branch contains a baseline.
+INITIAL_INVENTORY = "c023c14bba2377a98bd190a0d914f934ac14c0a4"
 ROOT_LICENSE = "MIT"
 HEADER_LINES = 5
 SUFFIXES = (".py", ".js", ".ts", ".tsx", ".sh")
@@ -49,8 +57,6 @@ SKIP_DIRS = frozenset(
     }
 )
 
-HEADER = re.compile(r"^\s*(?:#|//|/\*+|\*)\s*SPDX-License-Identifier:\s*(.*?)\s*(?:\*/)?\s*$")
-
 
 @functools.cache
 def load_parts():
@@ -75,16 +81,192 @@ def expected_license(relative):
     return best_license
 
 
-def header_licenses(path):
-    """Yield each SPDX identifier in the first lines of `path`."""
-    with path.open(encoding="utf-8", errors="replace") as handle:
-        for _ in range(HEADER_LINES):
-            line = handle.readline()
-            if not line:
-                break
-            match = HEADER.search(line)
+# A here-document delimiter is a shell word. Quote removal gives its closing line.
+SHELL_HEREDOC = re.compile(
+    r"""<<(-?)[ \t]*((?:[^\s|&;<>()'"\\]+|'[^']*'|"(?:[^"\\]|\\.)*"|\\[^\n])+)"""
+)
+HASH_HEADER = re.compile(r"[ \t]*#[ \t]*SPDX-License-Identifier:[ \t]*(.*?)[ \t]*\n?")
+
+
+def shell_header_licenses(lines):
+    """Track shell words and here-documents before accepting a full-line comment."""
+    quote = ""
+    word_start = True
+    heredocs = []
+    reading_body = False
+    for line in lines:
+        if reading_body:
+            delimiter, strip_tabs = heredocs[0]
+            content = line.rstrip("\n")
+            if (content.lstrip("\t") if strip_tabs else content) == delimiter:
+                heredocs.pop(0)
+                reading_body = bool(heredocs)
+            continue
+        if not quote and word_start:
+            match = HASH_HEADER.fullmatch(line)
             if match:
                 yield match.group(1)
+        i = 0
+        while i < len(line):
+            ch = line[i]
+            if ch == "\\" and quote != "'":
+                if line[i + 1 : i + 2] != "\n":
+                    word_start = False
+                i += 2
+                continue
+            if quote:
+                if ch == quote[-1]:
+                    quote = ""
+            elif line.startswith("$'", i):
+                quote = "$'"
+                word_start = False
+                i += 2
+                continue
+            elif ch in "'\"":
+                quote = ch
+                word_start = False
+            elif ch == "#" and word_start:
+                word_start = True
+                reading_body = bool(heredocs)
+                break
+            elif line.startswith("<<<", i):
+                i += 3
+                word_start = True
+                continue
+            elif line.startswith("<<", i):
+                match = SHELL_HEREDOC.match(line, i)
+                if match:
+                    delimiter = shlex.split(match.group(2))[0]
+                    heredocs.append((delimiter, bool(match.group(1))))
+                    i = match.end()
+                    word_start = False
+                    continue
+            else:
+                word_start = ch in " \t\n;&|()<>"
+                if ch == "\n":
+                    reading_body = bool(heredocs)
+            i += 1
+
+
+def web_header_licenses(lines, suffix):
+    """Read standalone comment lines while tracking multiline web syntax."""
+    stack = ["code"]
+    operand_expected = True
+    for raw in lines:
+        line = raw.rstrip("\r\n")
+        first = len(line) - len(line.lstrip())
+        index = 0
+        while index < len(line):
+            state = stack[-1]
+            char = line[index]
+            pair = line[index:index + 2]
+            if state == "block":
+                end = line.find("*/", index)
+                body = line[index:end if end >= 0 else len(line)]
+                if index <= first and (end < 0 or not line[end + 2:].strip()):
+                    match = re.fullmatch(r"\s*\**\s*SPDX-License-Identifier:\s*(.*?)\s*", body)
+                    if match:
+                        yield match.group(1)
+                if end < 0:
+                    break
+                stack.pop()
+                index = end + 2
+            elif state in ("'", '"', "`"):
+                if char == "\\":
+                    index += 2
+                elif state == "`" and pair == "${":
+                    stack.append("expression")
+                    operand_expected = True
+                    index += 2
+                else:
+                    if char == state:
+                        stack.pop()
+                        operand_expected = False
+                    index += 1
+            elif state in ("jsx", "tag", "closing"):
+                if state == "jsx" and pair == "</":
+                    stack[-1] = "closing"
+                    index += 2
+                elif state == "jsx" and char == "<":
+                    stack.append("tag")
+                    index += 1
+                elif state == "closing" and char == ">" or state == "tag" and pair == "/>":
+                    stack.pop()
+                    operand_expected = False
+                    index += 1 if char == ">" else 2
+                elif state == "tag" and char == ">":
+                    stack[-1] = "jsx"
+                    index += 1
+                else:
+                    if char == "{":
+                        stack.append("expression")
+                        operand_expected = True
+                    elif state == "tag" and char in ("'", '"'):
+                        stack.append(char)
+                    index += 1
+            elif pair == "//":
+                if index == first:
+                    match = re.fullmatch(r"//\s*SPDX-License-Identifier:\s*(.*?)\s*", line[index:])
+                    if match:
+                        yield match.group(1)
+                break
+            elif pair == "/*":
+                stack.append("block")
+                index += 2
+                # The opening delimiter can itself start a standalone header.
+                if index - 2 == first:
+                    first = index
+            elif char in ("'", '"', "`"):
+                stack.append(char)
+                index += 1
+            elif suffix == ".tsx" and operand_expected and re.match(r"<(?:[A-Za-z]|>)", line[index:]):
+                stack.append("tag")
+                index += 1
+            elif char == "/" and operand_expected:
+                # A regex literal can contain quotes, backticks and comment-like text.
+                regex = re.match(r"/(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\\[])+/[a-z]*", line[index:])
+                index += regex.end() if regex else 1
+                operand_expected = False
+            elif char.isalnum() or char in "_$":
+                word = re.match(r"[\w$]+", line[index:]).group()
+                operand_expected = word in {"return", "throw", "case", "yield", "await", "typeof", "void"}
+                index += len(word)
+            else:
+                if state == "expression":
+                    if char == "{":
+                        stack.append("expression")
+                    elif char == "}":
+                        stack.pop()
+                if not char.isspace():
+                    operand_expected = char not in ")]}."
+                index += 1
+
+
+def header_licenses(path):
+    """Yield each SPDX identifier in the first lines of `path`."""
+    with path.open(encoding="utf-8-sig", errors="replace") as handle:
+        lines = list(itertools.islice(handle, HEADER_LINES))
+    if not any("SPDX-License-Identifier:" in line for line in lines):
+        return
+    if path.suffix == ".sh":
+        yield from shell_header_licenses(lines)
+    elif path.suffix != ".py":
+        yield from web_header_licenses(lines, path.suffix)
+    else:
+        yield from python_header_licenses(lines)
+
+
+def python_header_licenses(lines):
+    reader = io.StringIO("".join(lines)).readline
+    try:
+        for token in tokenize.generate_tokens(reader):
+            if token.type == tokenize.COMMENT and not token.line[:token.start[1]].strip():
+                match = HASH_HEADER.fullmatch(token.string)
+                if match:
+                    yield match.group(1)
+    except (tokenize.TokenError, IndentationError):
+        # A multiline construct may continue past the header window.
+        return
 
 
 def source_files(root):
@@ -99,17 +281,61 @@ def read_baseline(root):
     path = root / BASELINE_NAME
     if not path.is_file():
         return None
-    lines = (line.strip() for line in path.read_text(encoding="utf-8").splitlines())
+    return baseline_paths(path.read_text(encoding="utf-8"))
+
+
+def baseline_paths(contents):
+    lines = (line.strip() for line in contents.splitlines())
     return {line for line in lines if line and not line.startswith("#")}
 
 
-def check(root):
+def git(root, *args):
+    return subprocess.run(
+        ["git", *args], cwd=root, check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+
+def ensure_commit(root, sha):
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("invalid review commit")
+    try:
+        git(root, "cat-file", "-e", sha + "^{commit}")
+    except subprocess.CalledProcessError:
+        git(root, "fetch", "--no-tags", "--depth=1", "origin", sha)
+
+
+def review_base(root):
+    event_path = os.environ.get("GITHUB_EVENT_PATH")
+    if event_path:
+        event = json.loads(Path(event_path).read_text(encoding="utf-8"))
+        sha = event["pull_request"]["base"]["sha"] if "pull_request" in event else event["before"]
+        ensure_commit(root, sha)
+        return sha
+    return git(root, "merge-base", "HEAD", "origin/main")
+
+
+def reviewed_paths(root, base_ref):
+    if not git(root, "ls-tree", base_ref, "--", BASELINE_NAME):
+        base_ref = INITIAL_INVENTORY
+        if os.environ.get("GITHUB_EVENT_PATH"):
+            ensure_commit(root, base_ref)
+    return baseline_paths(git(root, "show", f"{base_ref}:{BASELINE_NAME}"))
+
+
+def check(root, base_ref=None):
     """Return a sorted list of problems for the repository at `root`."""
     root = Path(root)
     problems = []
     baseline = read_baseline(root)
     if baseline is None:
         return [f"{BASELINE_NAME}: baseline file is missing"]
+
+    try:
+        allowed = reviewed_paths(root, base_ref or review_base(root))
+    except (OSError, KeyError, ValueError, subprocess.CalledProcessError) as error:
+        return [f"{BASELINE_NAME}: could not read review baseline ({error})"]
+    for relative in baseline - allowed:
+        problems.append(f"{relative}: added to {BASELINE_NAME} since the review base")
 
     seen = set()
     for relative in source_files(root):

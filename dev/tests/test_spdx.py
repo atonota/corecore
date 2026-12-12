@@ -6,9 +6,11 @@ temporary folder and calls the check as a function.
 """
 
 import importlib.util
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECK = ROOT / "dev" / "licenses" / "check_spdx.py"
@@ -46,7 +48,9 @@ class SpdxCheck(unittest.TestCase):
         self.write(spdx.BASELINE_NAME, "".join(f"{path}\n" for path in paths))
 
     def problems(self):
-        return spdx.check(self.root)
+        allowed = spdx.read_baseline(self.root) or set()
+        with patch.object(spdx, "reviewed_paths", return_value=allowed):
+            return spdx.check(self.root, base_ref="HEAD")
 
     # Rule 2: the header sits in the first five lines.
     def test_header_in_the_first_five_lines_passes(self):
@@ -66,6 +70,56 @@ class SpdxCheck(unittest.TestCase):
         self.write("b.ts", "/* SPDX-License-Identifier: MIT */\n")
         self.write("c.sh", "#!/bin/sh\n# SPDX-License-Identifier: MIT\n")
         self.assertEqual(self.problems(), [])
+
+    def test_bom_before_first_line_header(self):
+        self.baseline()
+        for suffix in spdx.SUFFIXES:
+            prefix = "#" if suffix in (".py", ".sh") else "//"
+            self.write("bom" + suffix, f"\ufeff{prefix} SPDX-License-Identifier: MIT\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_python_docstring_example_is_ignored(self):
+        self.baseline()
+        for header, example, count in [(MIT_HEADER, "Apache-2.0", 0), ("", "MIT", 1)]:
+            with self.subTest(header=header):
+                docstring = f'"""Examples\n# SPDX-License-Identifier: {example}\n"""\n'
+                self.write("tool.py", header + docstring)
+                self.assertEqual(len(self.problems()), count)
+
+    def test_shell_header_requires_a_shell_comment(self):
+        self.baseline()
+        for source in (
+            "// SPDX-License-Identifier: MIT\n",
+            "printf '%s' 'text\n" + MIT_HEADER + "'\n",
+            "printf $'it\\'s an example\n" + MIT_HEADER + "'\n",
+            "cat <<-'END'\n" + MIT_HEADER + "\tEND\n",
+            "printf word\\\n" + MIT_HEADER,
+        ):
+            with self.subTest(source=source):
+                self.write("script.sh", source)
+                self.assertEqual(len(self.problems()), 1)
+
+    def test_shell_comment_after_heredoc_passes(self):
+        self.baseline()
+        self.write("script.sh", "cat <<EOF\n# SPDX-License-Identifier: BAD\nEOF\n" + MIT_HEADER)
+        self.assertEqual(self.problems(), [])
+
+    def test_web_headers_follow_comment_context(self):
+        marker = "SPDX-License-Identifier: MIT"
+        cases = (
+            (".js", f"const s = `text\n// {marker}\n`;", []),
+            (".ts", f"const s = 'text\\\n// {marker}';", []),
+            (".tsx", f"const el = <div>\n// {marker}\n</div>;", []),
+            (".js", f"const a = 1\n * {marker}", []),
+            (".js", f"/**\n * {marker}\n */", ["MIT"]),
+            (".ts", f"/*\n{marker}\n*/", ["MIT"]),
+            (".ts", f"const n = 1;\n// {marker}", ["MIT"]),
+            (".tsx", f"const el = <div/>;\n// {marker}", ["MIT"]),
+        )
+        for suffix, source, expected in cases:
+            with self.subTest(source=source):
+                path = self.write("source" + suffix, source)
+                self.assertEqual(list(spdx.header_licenses(path)), expected)
 
     def test_inline_mention_is_not_a_header(self):
         self.baseline()
@@ -124,6 +178,33 @@ class SpdxCheck(unittest.TestCase):
         self.write(spdx.BASELINE_NAME, "# header\n\nold.py\n")
         self.write("old.py", "print('old')\n")
         self.assertEqual(self.problems(), [])
+
+    def test_default_check_reads_review_base_for_any_repository(self):
+        self.baseline("new.py")
+        self.write("new.py", "pass\n")
+        with patch.object(spdx, "review_base", return_value="HEAD"), patch.object(
+            spdx, "reviewed_paths", return_value=set()
+        ):
+            self.assertTrue(any("new.py" in problem for problem in spdx.check(self.root)))
+
+    def test_baseline_can_only_shrink_from_review_base(self):
+        self.baseline("old.py", "fixed.py")
+        self.write("old.py", "pass\n")
+        self.write("fixed.py", "pass\n")
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "commit", "-qm", "test base"], cwd=self.root, check=True,
+        )
+        self.write("fixed.py", MIT_HEADER)
+        self.baseline("old.py")
+        self.assertEqual(spdx.check(self.root, base_ref="HEAD"), [])
+        self.write("new.py", "pass\n")
+        self.baseline("old.py", "new.py")
+        problems = spdx.check(self.root, base_ref="HEAD")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("new.py", problems[0])
 
     # Rule 5: a new file without a header fails, a wrong license fails.
     def test_new_file_without_header_fails(self):
