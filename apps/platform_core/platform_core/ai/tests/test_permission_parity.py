@@ -46,6 +46,7 @@ class TestPermissionParity(AiTestCase):
 		private_note = "Private listing note"
 		name = self.make_record(USER_A)
 		frappe.db.set_value(DOCTYPE, name, "internal_note", private_note)
+		frappe.db.commit()  # nosemgrep: frappe-request-commit -- test setup, the request reads on another connection
 		token = self.issue_token(self.login(USER_A))
 
 		response = self.call_tool(
@@ -63,6 +64,7 @@ class TestPermissionParity(AiTestCase):
 		private_note = "Private document note"
 		name = self.make_record(USER_A)
 		frappe.db.set_value(DOCTYPE, name, "internal_note", private_note)
+		frappe.db.commit()  # nosemgrep: frappe-request-commit -- test setup, the request reads on another connection
 		token = self.issue_token(self.login(USER_A))
 
 		response = self.call_tool(
