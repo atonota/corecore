@@ -183,6 +183,55 @@ class TestAiToolsHook(AiTestCase):
 		self.assert_denied(result, "permission")
 
 
+class TestToolDefinitionMeta(AiTestCase):
+	"""A tool definition carries its billable flag and the roles it needs (G-84)."""
+
+	def make_tool(self, **fields):
+		from platform_core.ai import registry
+		from platform_core.ai.tests.sample_tools import CountArguments, count_records
+
+		return registry.AiTool("plt_meta_probe", "A probe tool.", CountArguments, count_records, "app", **fields)
+
+	def test_read_tool_without_roles_is_not_billable_and_needs_no_role(self):
+		from platform_core.ai import registry
+
+		meta = self.make_tool().definition()["_meta"]
+
+		self.assertEqual(meta, {registry.META_BILLABLE: False, registry.META_REQUIRED_ROLES: []})
+
+	def test_roles_are_listed_in_sorted_order(self):
+		from platform_core.ai import registry
+
+		meta = self.make_tool(kind="write", roles=("Zeta Role", "Alpha Role")).definition()["_meta"]
+
+		self.assertEqual(meta[registry.META_REQUIRED_ROLES], ["Alpha Role", "Zeta Role"])
+		self.assertIs(meta[registry.META_BILLABLE], False)
+
+	def test_tool_registered_as_billable_is_billable(self):
+		from platform_core.ai import registry
+		from platform_core.ai.tests import sample_tools
+
+		declaration = next(entry for entry in sample_tools.declare() if entry["name"] == "set_title")
+		tool = registry.build_app_tool("platform_core", declaration, set())
+
+		self.assertIs(tool.definition()["_meta"][registry.META_BILLABLE], True)
+
+	def test_every_listed_tool_carries_the_meta_object(self):
+		from platform_core.ai import registry
+
+		with with_sample_tools():
+			tools = self.rpc(self.login(MANAGER), "tools/list").json["result"]["tools"]
+
+		names = {tool["name"] for tool in tools}
+		self.assertTrue({"plt_search_doctypes", "plt_create_document", "plt_set_title"} <= names, names)
+		for tool in tools:
+			meta = tool["_meta"]
+			self.assertEqual(sorted(meta), sorted([registry.META_BILLABLE, registry.META_REQUIRED_ROLES]))
+			self.assertIsInstance(meta[registry.META_BILLABLE], bool, tool["name"])
+			self.assertEqual(meta[registry.META_REQUIRED_ROLES], sorted(meta[registry.META_REQUIRED_ROLES]))
+			self.assertTrue(all(isinstance(role, str) for role in meta[registry.META_REQUIRED_ROLES]))
+
+
 class TestStaticRules(AiTestCase):
 	def test_no_model_provider_library_in_the_app(self):
 		pattern = re.compile(rf"^\s*(?:import|from)\s+(?:{PROVIDER_LIBRARIES})\b", re.MULTILINE)
@@ -312,6 +361,7 @@ class TestContract(AiTestCase):
 				sorted(schema.get("properties", {})),
 				sorted(schema.get("required", [])),
 				bool(tool["annotations"].get("readOnlyHint")),
+				tool["_meta"],
 			)
 		actual = {
 			tool.name: (
@@ -320,6 +370,7 @@ class TestContract(AiTestCase):
 				sorted(tool.input_schema["properties"]),
 				sorted(tool.input_schema.get("required", [])),
 				tool.kind == "read",
+				tool.definition()["_meta"],
 			)
 			for tool in registry.builtin_tools()
 		}
