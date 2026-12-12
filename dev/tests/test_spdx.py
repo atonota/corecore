@@ -5,10 +5,13 @@ Every rule of dev/licenses/check_spdx.py has a test here. Each test builds a sma
 temporary folder and calls the check as a function.
 """
 
+import errno
 import importlib.util
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECK = ROOT / "dev" / "licenses" / "check_spdx.py"
@@ -79,6 +82,16 @@ class SpdxCheck(unittest.TestCase):
         self.write("tool.py", "pass  # SPDX-License-Identifier: MIT\n")
         self.assertEqual(len(self.problems()), 1)
 
+    def test_marker_in_the_middle_of_a_comment_is_not_a_header(self):
+        self.baseline()
+        self.write("tool.py", "# see SPDX-License-Identifier: MIT\n")
+        self.write("tool.js", "// note: SPDX-License-Identifier: MIT\n")
+        self.write("tool.ts", "/* license SPDX-License-Identifier: MIT */\n")
+        found = self.problems()
+        self.assertEqual(len(found), 3)
+        for line in found:
+            self.assertIn("no SPDX-License-Identifier header", line)
+
     def test_wrong_second_header_fails(self):
         self.baseline()
         self.write("tool.py", MIT_HEADER + "# SPDX-License-Identifier: Apache-2.0\n")
@@ -98,6 +111,24 @@ class SpdxCheck(unittest.TestCase):
         self.assertEqual(len(found), 2)
         self.assertTrue(found[0].startswith("broken.py: could not read the file"))
         self.assertIn("new.py", found[1])
+
+    def test_unreadable_folder_is_reported_and_the_scan_goes_on(self):
+        self.baseline()
+        self.write("locked/hidden.py", "pass\n")
+        self.write("open/new.py", "pass\n")
+        locked = self.root / "locked"
+        scandir = os.scandir
+
+        def scan_folder(path):
+            if Path(path) == locked:
+                raise PermissionError(errno.EACCES, "Permission denied", path)
+            return scandir(path)
+
+        with patch.object(os, "scandir", side_effect=scan_folder):
+            found = self.problems()
+        self.assertEqual(len(found), 2)
+        self.assertTrue(found[0].startswith("locked: could not read the folder"))
+        self.assertIn("open/new.py", found[1])
 
     def test_vendor_directory_is_skipped(self):
         self.baseline()

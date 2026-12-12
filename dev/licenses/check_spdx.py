@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Check that source files carry an SPDX license header (G-118).
 
-A source file names its license in its first five lines, on a line that starts with
-"#", "//", "/*" or "*", for example "# SPDX-License-Identifier: MIT". The check reads only
-the text of those lines. It parses no language and runs no other process. It catches a
+A source file names its license in its first five lines. The marker opens the body of a
+comment that starts with "#", "//", "/*" or "*", for example "# SPDX-License-Identifier: MIT".
+A marker in the middle of a comment is not a header. The check reads only the text of those
+lines. It parses no language and runs no other process. It catches a
 forgotten header. It is not a security boundary against a deliberate bypass.
 
 The expected license comes from the part that holds the file. The parts and their licenses
@@ -92,15 +93,24 @@ def header_licenses(path):
         lines = list(itertools.islice(handle, HEADER_LINES))
     licenses = []
     for line in lines:
-        text = line.strip()
-        if text.startswith(COMMENT_STARTS) and MARKER in text:
-            name = text.split(MARKER, 1)[1].strip()
+        body = comment_body(line.strip())
+        if body is not None and body.startswith(MARKER):
+            name = body.removeprefix(MARKER).strip()
             licenses.append(name.removesuffix("*/").strip())
     return licenses
 
 
-def source_files(root):
-    for folder, dirs, files in os.walk(root):
+def comment_body(text):
+    """Return the text after the comment start of `text`, or None for a code line."""
+    for start in COMMENT_STARTS:
+        if text.startswith(start):
+            return text.removeprefix(start).strip()
+    return None
+
+
+def source_files(root, unreadable):
+    """Yield checked files under `root`. Add each folder that cannot be read to `unreadable`."""
+    for folder, dirs, files in os.walk(root, onerror=unreadable.append):
         dirs[:] = sorted(name for name in dirs if name not in SKIP_DIRS)
         for name in sorted(files):
             if name.endswith(SUFFIXES):
@@ -128,7 +138,8 @@ def check(root):
         return [f"{BASELINE_NAME}: baseline file is missing"]
 
     seen = set()
-    for relative in source_files(root):
+    unreadable = []
+    for relative in source_files(root, unreadable):
         seen.add(relative)
         try:
             headers = header_licenses(root / relative)
@@ -146,6 +157,11 @@ def check(root):
                 problems.append(f"{relative}: SPDX header says {found}, expected {expected}")
         if relative in baseline and all(found == expected for found in headers):
             problems.append(f"{relative}: has a header now, remove it from {BASELINE_NAME}")
+
+    for error in unreadable:
+        # One unreadable folder must not hide the problems of the others.
+        folder = Path(error.filename).relative_to(root).as_posix()
+        problems.append(f"{folder}: could not read the folder ({error.strerror})")
 
     for relative in sorted(baseline - seen):
         problems.append(f"{relative}: listed in {BASELINE_NAME} but not a checked source file")
