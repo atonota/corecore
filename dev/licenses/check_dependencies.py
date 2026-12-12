@@ -45,15 +45,8 @@ def python_names(path):
         raise ValueError("dependencies")
     names = set()
     for requirement in requirements:
-        # Only the name part counts. A variable in the version or address part is ignored.
-        name_part = re.match(r"\s*([^\s\[;@<>=!~(]*)", requirement)[1]
-        if "${" in name_part:
-            names.add(name_part)
-            continue
-        match = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", requirement)
-        if not match:
-            raise ValueError("dependency name")
-        names.add(match[1])
+        # Only the full name part counts. A variable in the version or address part is ignored.
+        names.add(re.match(r"\s*([^\s\[;@<>=!~(]*)", requirement)[1])
     names.update(manifest.get("tool", {}).get("bench", {}).get("frappe-dependencies", {}).keys())
     # A variable name keeps its written form so the problem line shows it unchanged.
     return {name if "${" in name else re.sub(r"[-_.]+", "-", name).lower() for name in names}
@@ -151,6 +144,12 @@ def check(root):
             path = root / part / filename
             try:
                 names = reader(path)
+                # Variables are not resolved, so they are reported before any lock file is read.
+                # A registry row written the same way still counts as used.
+                variables = {name for name in names if "${" in name}
+                used.update(variables)
+                problems.extend(f"{part}: {name}: unresolved variable" for name in sorted(variables))
+                names = names - variables
                 if reader is npm_names and names:
                     path = path.with_name("package-lock.json")
                     packages = read_json(path)["packages"]
@@ -172,12 +171,6 @@ def check(root):
                 continue
 
             for name in sorted(names):
-                if "${" in name:
-                    # Variables are not resolved, so this name is never matched to the registry.
-                    # A registry row written the same way still counts as used.
-                    used.add(name)
-                    problems.append(f"{part}: {name}: unresolved variable")
-                    continue
                 if reader is npm_names:
                     spdx = licenses[name]
                 else:

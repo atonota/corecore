@@ -222,6 +222,25 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         ]))
         self.assertEqual(pending, 0)
 
+    def test_python_name_is_matched_in_full(self):
+        self.manifest("pyproject.toml", '[project]\ndependencies=["requests/extra"]')
+        self.registry(requests="MIT")
+        problems, _ = self.check()
+        self.assertEqual(sorted(problems), [
+            f"{self.part}: requests/extra: missing registry entry",
+            "requests: unused registry entry",
+        ])
+
+    def test_npm_variables_are_reported_with_a_broken_lock(self):
+        self.manifest("package.json", '{"dependencies":{"${one.name}":"*","${two.name}":"*","plain":"*"}}')
+        self.manifest("package-lock.json", "{")
+        problems, _ = self.check()
+        self.assertEqual(sorted(problems), sorted([
+            f"{self.part}: ${{one.name}}: unresolved variable",
+            f"{self.part}: ${{two.name}}: unresolved variable",
+            f"{self.part}/package-lock.json: unreadable or invalid",
+        ]))
+
     def test_manifest_is_read_directly(self):
         self.manifest("pom.xml", "<project/>")
         self.manifest("pyproject.toml", '[project]\ndependencies=[]')
