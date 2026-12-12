@@ -179,6 +179,13 @@ jobs:
           python-version: '3.14'
       - name: Deploy tests
         run: python3.14 -I -m unittest discover -s deploy/tests
+      - name: Tenant outbound network test
+        run: |
+          command -v nft || sudo apt-get install -y nftables
+          sudo unshare --net sh -ec '
+            ip link set lo up
+            TENANT_EGRESS_NETNS_TEST=1 /usr/bin/python3 -I -m unittest discover -s deploy/tests -p test_tenant_egress_live.py
+          '
 
   # e2e/tests Python tests (AJA-5641). They replace docker and curl with fake scripts, so they need
   # no Docker daemon. Two kinds skip by design and print "skipped" in the verbose log:
