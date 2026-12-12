@@ -3,8 +3,10 @@
 
 import importlib.util
 import json
+import sys
 import tempfile
 import unittest
+from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest.mock import patch
 
@@ -103,7 +105,7 @@ test = ["ignored"]
 
     def test_unreadable_manifest_is_one_problem(self):
         self.manifest("pom.xml", "<project/>")
-        with patch.object(checker.ET, "parse", side_effect=PermissionError):
+        with patch.object(checker.Path, "read_bytes", side_effect=PermissionError):
             problems, _ = self.check()
         self.assertEqual(len(problems), 1)
         self.assertIn("pom.xml", problems[0])
@@ -135,3 +137,51 @@ test = ["ignored"]
         problems, _ = self.check()
         self.assertEqual(len(problems), 1)
         self.assertIn("package-lock.json", problems[0])
+
+    def test_maven_doctype_or_entity_is_one_problem(self):
+        bodies = (
+            '<!DOCTYPE project><project/>',
+            '<!DOCTYPE project [<!ENTITY lib "x">]><project/>',
+            '<!DOCTYPE project SYSTEM "file:///fixture"><project/>',
+        )
+        for body in bodies:
+            with self.subTest(body=body):
+                self.manifest("pom.xml", body)
+                problems, _ = self.check()
+                self.assertEqual(len(problems), 1)
+                self.assertIn("pom.xml", problems[0])
+
+    def test_maven_profile_dependencies_are_direct(self):
+        self.manifest("pom.xml", """<?xml version="1.0" encoding="UTF-8"?>
+<project><profiles><profile><dependencies><dependency>
+  <groupId>org.example</groupId><artifactId>extra</artifactId></dependency></dependencies>
+  </profile></profiles></project>""")
+        self.registry(**{"org.example:extra": "MIT"})
+        self.assertEqual(self.check(), ([], 0))
+
+    def test_lock_license_that_is_not_text_is_one_problem(self):
+        self.manifest("package.json", '{"dependencies":{"lib":"*"}}')
+        for spdx in (None, 0, [], {}, False, ["MIT"]):
+            with self.subTest(spdx=spdx):
+                self.manifest("package-lock.json", json.dumps({"packages": {"node_modules/lib": {"license": spdx}}}))
+                problems, _ = self.check()
+                self.assertEqual(len(problems), 1)
+                self.assertIn("package-lock.json", problems[0])
+                self.assertNotIn("unverified", problems[0])
+
+    def test_parts_module_loads_without_bytecode(self):
+        flags = []
+        original = SourceFileLoader.get_code
+
+        def record(loader, fullname):
+            if fullname == "license_files":
+                flags.append(sys.dont_write_bytecode)
+            return original(loader, fullname)
+
+        copy_spec = importlib.util.spec_from_file_location("check_dependencies_copy", CHECK)
+        copy = importlib.util.module_from_spec(copy_spec)
+        with patch.object(sys, "dont_write_bytecode", False), \
+                patch.object(SourceFileLoader, "get_code", record):
+            copy_spec.loader.exec_module(copy)
+            self.assertFalse(sys.dont_write_bytecode)
+        self.assertEqual(flags, [True])

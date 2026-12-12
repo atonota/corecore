@@ -7,13 +7,19 @@ import json
 import re
 import sys
 import tomllib
-import xml.etree.ElementTree as ET
 from pathlib import Path
+from xml.parsers import expat
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("license_files", ROOT / "dev/tests/test_license_files.py")
 license_files = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(license_files)
+# Loading a test module must not leave a bytecode cache in the repository.
+previous_bytecode_setting = sys.dont_write_bytecode
+sys.dont_write_bytecode = True
+try:
+    spec.loader.exec_module(license_files)
+finally:
+    sys.dont_write_bytecode = previous_bytecode_setting
 PARTS = license_files.PARTS
 
 PERMISSIVE = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC",
@@ -47,18 +53,52 @@ def python_names(path):
     return {re.sub(r"[-_.]+", "-", name).lower() for name in names}
 
 
+MAVEN_DEPENDENCY_PATHS = {
+    ("project", "dependencies", "dependency"),
+    ("project", "profiles", "profile", "dependencies", "dependency"),
+}
+
+
+def refuse_declaration(*_args):
+    raise ValueError("Maven file declares a DOCTYPE or an entity")
+
+
 def maven_names(path):
-    project = ET.parse(path).getroot()
-    if project.tag.split("}")[-1] != "project":
-        raise ValueError("expected Maven project")
+    """Read direct Maven coordinates with expat. A DOCTYPE or an entity is refused."""
+    parser = expat.ParserCreate(namespace_separator="}")
+    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    parser.StartDoctypeDeclHandler = refuse_declaration
+    parser.EntityDeclHandler = refuse_declaration
+    parser.UnparsedEntityDeclHandler = refuse_declaration
+    parser.ExternalEntityRefHandler = refuse_declaration
+    stack = []
+    coordinates = {}
     names = set()
-    for prefix in ("", "{*}profiles/{*}profile/"):
-        for dependency in project.findall(prefix + "{*}dependencies/{*}dependency"):
-            group = dependency.findtext("{*}groupId", "").strip()
-            artifact = dependency.findtext("{*}artifactId", "").strip()
+
+    def start(name, _attributes):
+        stack.append(name.rsplit("}", 1)[-1])
+        if len(stack) == 1 and stack[0] != "project":
+            raise ValueError("expected Maven project")
+        if tuple(stack) in MAVEN_DEPENDENCY_PATHS:
+            coordinates.clear()
+
+    def end(_name):
+        if tuple(stack) in MAVEN_DEPENDENCY_PATHS:
+            group = coordinates.get("groupId", "").strip()
+            artifact = coordinates.get("artifactId", "").strip()
             if not group or not artifact:
                 raise ValueError("dependency coordinates")
             names.add(f"{group}:{artifact}")
+        stack.pop()
+
+    def characters(chunk):
+        if tuple(stack[:-1]) in MAVEN_DEPENDENCY_PATHS and stack[-1] in ("groupId", "artifactId"):
+            coordinates[stack[-1]] = coordinates.get(stack[-1], "") + chunk
+
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    parser.CharacterDataHandler = characters
+    parser.Parse(path.read_bytes(), True)
     return names
 
 
@@ -77,7 +117,7 @@ def read_rows(path, fields):
     return rows
 
 
-READ_ERRORS = (OSError, ValueError, TypeError, AttributeError, ET.ParseError, LookupError)
+READ_ERRORS = (OSError, ValueError, TypeError, AttributeError, expat.ExpatError, LookupError)
 
 
 def check(root):
@@ -110,10 +150,12 @@ def check(root):
                 if reader is npm_names and names:
                     path = path.with_name("package-lock.json")
                     packages = read_json(path)["packages"]
-                    licenses = {name: packages.get(f"node_modules/{name}", {}).get("license") or "unverified"
+                    # A missing license field stays unverified. A field that is not text is a file error.
+                    licenses = {name: packages.get(f"node_modules/{name}", {}).get("license", "unverified")
                                 for name in names}
                     if not all(isinstance(spdx, str) for spdx in licenses.values()):
                         raise ValueError("license")
+                    licenses = {name: spdx or "unverified" for name, spdx in licenses.items()}
                 else:
                     licenses = {}
             except READ_ERRORS:
