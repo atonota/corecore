@@ -18,31 +18,60 @@ TOOL_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}\Z")
 
 
 SCHEMA_VALUES = frozenset({"default", "example", "examples", "enum", "const"})
+SCHEMA_TYPES = frozenset({"null", "boolean", "object", "array", "number", "integer", "string"})
 
 
-def _mask_entry(key, entry, context, personal_schema):
+def _has_schema_reference(value):
+	if isinstance(value, dict):
+		return any(
+			key in {"$ref", "$dynamicRef", "$recursiveRef"} or _has_schema_reference(item)
+			for key, item in value.items()
+		)
+	if isinstance(value, list):
+		return any(_has_schema_reference(item) for item in value)
+	return False
+
+
+def _personal_schema(definition):
+	if isinstance(definition, bool):
+		return definition
+	if not isinstance(definition, dict):
+		raise Denied(400, "invalid_request")
+	# Dropping a reference would still send the unmasked definition elsewhere in the schema.
+	if _has_schema_reference(definition):
+		raise Denied(403, "data_policy_denied")
+	# Constraints can encode arbitrary personal literals, including in regexes and keys.
+	safe = {}
+	for key, entry in definition.items():
+		if key == "type":
+			types = entry if isinstance(entry, list) else [entry]
+			if not all(isinstance(item, str) and item in SCHEMA_TYPES for item in types):
+				raise Denied(400, "invalid_request")
+			safe[key] = entry
+		elif key in {"examples", "enum"} and isinstance(entry, list):
+			safe[key] = [mask_value(item) for item in entry]
+		elif key in SCHEMA_VALUES or key in {"description", "title", "$comment"}:
+			safe[key] = mask_value(entry)
+	return safe
+
+
+def _mask_entry(key, entry, context):
 	if context == "properties":
-		return _mask_metadata(entry, personal_schema=personal_schema or is_personal_field(key))
+		return _personal_schema(entry) if is_personal_field(key) else _mask_metadata(entry)
 	if is_personal_field(key):
-		return mask_value(entry)
-	if personal_schema and key in {"description", "title", "$comment"}:
-		return mask_value(entry)
-	if personal_schema and key in SCHEMA_VALUES:
-		if key in {"examples", "enum"} and isinstance(entry, list):
-			return [mask_value(example) for example in entry]
 		return mask_value(entry)
 	if context == "literal" or key in SCHEMA_VALUES:
 		return _mask_metadata(entry, context="literal")
-	return _mask_metadata(entry, context=key, personal_schema=personal_schema)
+	return _mask_metadata(entry, context=key)
 
 
-def _mask_metadata(value, *, context=None, personal_schema=False):
+def _mask_metadata(value, *, context=None):
 	if isinstance(value, dict):
 		if any(not isinstance(key, str) or mask_text(key) != key for key in value):
 			raise Denied(403, "data_policy_denied")
-		return {key: _mask_entry(key, entry, context, personal_schema) for key, entry in value.items()}
+		return {key: _mask_entry(key, entry, context) for key, entry in value.items()}
 	if isinstance(value, list):
-		return [_mask_metadata(entry, context=context, personal_schema=personal_schema) for entry in value]
+		return [_mask_metadata(entry, context=context) for entry in value]
 	if isinstance(value, str):
 		return mask_text(value)
 	if type(value) in (int, float):

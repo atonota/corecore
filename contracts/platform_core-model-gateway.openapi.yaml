@@ -97,7 +97,7 @@ paths:
         - name: Mcp-Conversation-Id
           in: header
           required: false
-          description: "The client's conversation id. Optional. The agent database configured by ai_trace_redis_url stores content-free conversation events and links the SHA-256 digest to opaque tenant audit references for 90 days. Historical audit rows remain searchable by digest. Local development and test sites may keep the digest in tenant records. Neither store receives the raw header or message content. Without the header the field stays empty."
+          description: "The client's conversation id. Optional. The agent database configured by ai_trace_redis_url publishes one content-free event per committed tenant audit record. Each event and its link from the SHA-256 digest expire independently after 90 days. A conversation audit read retries pending publications. Historical audit rows remain searchable by digest. Local development and test sites may keep the digest in tenant records. Neither store receives the raw header or message content. Without the header the field stays empty."
           schema: {type: string, maxLength: 140}
       requestBody:
         required: true

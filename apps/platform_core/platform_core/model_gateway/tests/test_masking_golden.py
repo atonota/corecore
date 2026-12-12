@@ -247,6 +247,18 @@ class TestGoldenMasking(unittest.TestCase):
 		self.assertNotIn(raw, json.dumps(sent))
 		self.assertEqual(sent["examples"][0]["title"], "sample")
 
+	def test_reference_to_personal_constraint_is_refused(self):
+		schema = {
+			"properties": {"passport_number": {"anyOf": [{"$ref": "#/$defs/identifier"}]}},
+			"$defs": {"identifier": {"pattern": "^PASSPORT-FIXTURE$"}},
+		}
+		for request in (
+			message_request("Classify", schema=schema),
+			message_request("Classify", tools=[{"name": "lookup", "parameters": schema}]),
+		):
+			with self.assertRaises(policy.Denied):
+				outbound(request)
+
 	def test_personal_data_in_a_key_or_number_is_refused(self):
 		cases = {
 			"dict_key": message_request("Hello", schema={GOLDEN_SENSITIVE["tckn"]: "x"}),
@@ -339,8 +351,13 @@ class TestNetworkRecord(unittest.TestCase):
 					"title": "Passport PASSPORT-FIXTURE",
 					"description": "Classify PASSPORT-FIXTURE",
 					"$comment": "Sample PASSPORT-FIXTURE",
+					"pattern": "^PASSPORT-FIXTURE$",
+					"format": "PASSPORT-FIXTURE",
+					"patternProperties": {"^PASSPORT-FIXTURE$": {}},
+					"minimum": 48271,
+					"anyOf": [{"pattern": "^PASSPORT-FIXTURE$"}],
 				},
-				"category": {"type": "string", "description": "Classification result"},
+				"category": {"type": "string", "pattern": "^[A-Z]+$"},
 			},
 			"examples": [{"passport_number": "PASSPORT-FIXTURE"}],
 		}

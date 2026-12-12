@@ -1,10 +1,7 @@
-"""Store conversation digests in the agent database selected by ai_trace_redis_url.
+"""Link committed tenant audit records to independently expiring agent database events."""
 
-A tenant record holds an opaque daily reference. The agent database maps the digest
-to that reference and stores a timestamped event kind for each conversation write.
-Both expire 90 days after the last write in that UTC day. Reads never extend retention.
-"""
-
+import json
+import logging
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -41,7 +38,15 @@ def trace_url():
 	return url.strip() or None
 
 
-def store_reference(digest, kind=None):
+EVENT_TYPES = {
+	"action": "PLT AI Action Log",
+	"proposal": "PLT AI Action Proposal",
+	"usage": "PLT AI Usage Log",
+}
+
+
+def store_reference(digest):
+	"""Reserve a digest link, without claiming that its tenant record has committed."""
 	if not digest:
 		return None
 	url = trace_url()
@@ -50,18 +55,49 @@ def store_reference(digest, kind=None):
 		if conf.get("developer_mode") in (1, "1") or conf.get("allow_tests") in (1, "1"):
 			return digest
 		raise ValueError("Conversation traces require ai_trace_redis_url")
+	reference = "ref-" + uuid4().hex
+	key = f"{_key_prefix(digest)}event:{reference}"
 	with connect_agent_database(url) as database:
-		key = f"{_key_prefix(digest)}{_day()}"
-		# Keep the daily reference and timestamped events in one transaction.
-		with database.pipeline() as pipe:
-			pipe.set(key, "ref-" + uuid4().hex, nx=True, ex=TTL)
-			pipe.getex(key, ex=TTL)
-			if kind is not None:
-				if kind not in ("action", "proposal", "usage"):
-					raise ValueError("Unknown conversation event kind")
-				pipe.xadd(key + ":events", {"kind": kind})
-				pipe.expire(key + ":events", TTL)
-			return pipe.execute()[1]
+		if not database.set(key, "pending", nx=True, ex=TTL):
+			raise ValueError("Conversation reference already exists")
+	return reference
+
+
+def _record_time(kind, reference, name=None):
+	filters = {"session_id": reference}
+	if name is not None:
+		filters["name"] = name
+	field = "attempted_at" if kind == "usage" else "creation"
+	return _site().db.get_value(EVENT_TYPES[kind], filters, field)
+
+
+def _publish(database, key, at, kind):
+	# XX prevents a delayed callback from recreating an expired link.
+	return database.set(key, json.dumps({"at": at.isoformat(), "kind": kind}), xx=True, keepttl=True)
+
+
+def register_event(digest, reference, kind, record_name):
+	if reference is None or reference == digest:
+		return
+	if kind not in EVENT_TYPES or not record_name:
+		raise ValueError("Invalid conversation event")
+	url = trace_url()
+	key = f"{_key_prefix(digest)}event:{reference}"
+
+	def after_commit():
+		try:
+			# A savepoint rollback can leave a callback registered for a missing row.
+			if _site().db.transaction_writes:
+				return
+			at = _record_time(kind, reference, record_name)
+			if at:
+				with connect_agent_database(url) as database:
+					_publish(database, key, at, kind)
+		except Exception:
+			# Preserve the reservation for recovery by the next audit read.
+			logging.getLogger(__name__).warning("Conversation event publication needs retry")
+
+	_site().db.after_commit.add(after_commit)
 
 
 def session_filter(digest):
@@ -71,6 +107,23 @@ def session_filter(digest):
 	prefix = _key_prefix(digest)
 	today = _day()
 	with connect_agent_database(url) as database:
-		references = database.mget([f"{prefix}{today - age}" for age in range(DAYS + 1)])
-	# Include tenant records written before the separate database was configured.
-	return ["in", [digest, *(reference for reference in references if reference)]]
+		# Read older daily references until their original expiry.
+		legacy = database.mget([f"{prefix}{today - age}" for age in range(DAYS + 1)])
+		references = {reference for reference in legacy if reference}
+		for key in database.scan_iter(match=f"{prefix}event:*"):
+			value = database.get(key)
+			if not value:
+				continue
+			reference = key.rsplit(":", 1)[1]
+			if value.startswith("{"):
+				references.add(reference)
+			elif not _site().db.transaction_writes:
+				# Recover a missed callback from the committed tenant record, including
+				# after process death. Never publish from a reader's uncommitted writes.
+				for kind in EVENT_TYPES:
+					at = _record_time(kind, reference)
+					if at:
+						if _publish(database, key, at, kind):
+							references.add(reference)
+						break
+	return ["in", [digest, *sorted(references)]]

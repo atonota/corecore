@@ -1,11 +1,10 @@
-"""A tool call and a model call of one conversation carry the same `session_id` (G-64).
-
-The two calls are separate HTTP requests. They share only the `Mcp-Conversation-Id` header.
-Both records store the SHA-256 of that header, produced by one shared helper.
-"""
+"""Tool and model calls sharing a header resolve to one conversation (G-64, G-90)."""
 
 import hashlib
+import json
 import unittest
+from contextlib import ExitStack
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -40,7 +39,7 @@ class SharedConversationTests(unittest.TestCase):
 			access.record("call", decision="allowed", tool="plt_search_doctypes", user="user@example.test")
 		return insert.call_args.args[0]
 
-	def model_row(self, header):
+	def model_row(self, header, *, persist=False):
 		gateway, ledger = gateway_api.gateway, gateway_api.gateway.ledger
 		account = SimpleNamespace(name="fixture", enabled=1)
 		api = SimpleNamespace(name="fixture", account="fixture", modified="initial", enabled=1)
@@ -63,17 +62,19 @@ class SharedConversationTests(unittest.TestCase):
 			patch.object(gateway, "_dispatch", side_effect=dispatch),
 			patch.object(gateway, "scoped_lock"),
 			patch.object(gateway, "lock_row", side_effect=[account, api, SimpleNamespace(enabled=1)]),
-			patch.object(gateway.frappe, "db", Mock()),
-			patch.object(gateway.frappe, "session", SimpleNamespace(user="user@example.test")),
+			ExitStack() as stack,
 			patch.object(ledger, "price", return_value=None),
 			patch.object(ledger, "remaining", return_value=None),
 			patch.object(ledger, "api_quota", return_value=True),
 			patch.object(ledger, "site_quota", return_value=True),
-			patch.object(ledger, "now_datetime", return_value="2026-01-01 00:00:00"),
-			patch.object(ledger.frappe, "get_doc") as get_doc,
 		):
+			if persist:
+				return gateway_api.complete("route", [])
+			stack.enter_context(patch.object(gateway.frappe, "db", Mock()))
+			stack.enter_context(patch.object(gateway.frappe, "session", SimpleNamespace(user="user@example.test")))
+			get_doc = stack.enter_context(patch.object(ledger.frappe, "get_doc"))
 			gateway_api.complete("route", [])
-		return get_doc.call_args.args[0]
+			return get_doc.call_args.args[0]
 
 	def test_one_helper_serves_both_modules(self):
 		self.assertIs(access.session_id, conversation.session_id)
@@ -95,31 +96,56 @@ class SharedConversationTests(unittest.TestCase):
 		header = "synthetic-" + uuid4().hex
 		digest = hashlib.sha256(header.encode()).hexdigest()
 		url = frappe.conf.redis_cache
+		prefix = f"ai-trace:{frappe.local.site}:{digest}:event:"
+		usage = "PLT AI Usage Log"
+		action_fields = {**self.tool_row(header), "user": frappe.session.user}
+		rows = []
 		with Redis.from_url(url, decode_responses=True) as database:
 			with patch.dict(frappe.conf, {"ai_trace_redis_url": url}):
-				model = self.model_row(header)
 				try:
-					with patch.object(store.frappe, "get_doc") as get_doc:
-						store.insert_log(self.tool_row(header))
-						tool_fields = get_doc.call_args.args[0]
-						store.insert_proposal({"session_id": digest, "preview_json": header})
-					self.assertEqual(tool_fields["session_id"], model["session_id"])
-					self.assertNotIn(digest, repr(model))
-					self.assertNotIn(header, repr(tool_fields))
-					self.assertEqual(
-						gateway_api.session_filter(digest), ["in", [digest, model["session_id"]]]
-					)
-					keys = list(database.scan_iter(match=f"ai-trace:{frappe.local.site}:{digest}:*"))
-					self.assertEqual(len(keys), 2)
-					stream = next(key for key in keys if key.endswith(":events"))
-					self.assertEqual(
-						[event for _, event in database.xrange(stream)],
-						[{"kind": "usage"}, {"kind": "action"}, {"kind": "proposal"}],
-					)
-					for key in keys:
+					model = self.model_row(header, persist=True)
+					rows.append((usage, model))
+					model_ref = frappe.db.get_value(usage, model, "session_id")
+					model_key = prefix + model_ref
+					self.assertEqual(json.loads(database.get(model_key))["kind"], "usage")
+					self.assertGreater(database.ttl(model_key), 89 * 86400)
+					database.expire(model_key, 60)
+
+					discarded = store.insert_log(action_fields)
+					discarded_ref = frappe.db.get_value(store.LOG, discarded, "session_id")
+					self.assertEqual(database.get(prefix + discarded_ref), "pending")
+					frappe.db.rollback()
+
+					action = store.insert_log(action_fields)
+					rows.append((store.LOG, action))
+					action_ref = frappe.db.get_value(store.LOG, action, "session_id")
+					proposal = store.insert_proposal({"session_id": digest})
+					rows.append((store.PROPOSAL, proposal.name))
+					references = {model_ref, action_ref, proposal.session_id, discarded_ref}
+					self.assertEqual(len(references), 4)
+					self.assertNotIn(digest, references)
+					for reference in (action_ref, proposal.session_id):
+						self.assertEqual(database.get(prefix + reference), "pending")
+					frappe.db.commit()
+
+					operator, matches = gateway_api.session_filter(digest)
+					self.assertEqual(operator, "in")
+					self.assertCountEqual(matches, [digest, model_ref, action_ref, proposal.session_id])
+					for reference, kind in ((action_ref, "action"), (proposal.session_id, "proposal")):
+						key = prefix + reference
+						event = json.loads(database.get(key))
+						self.assertEqual(set(event), {"kind", "at"})
+						self.assertEqual(event["kind"], kind)
+						datetime.fromisoformat(event["at"])
 						self.assertGreater(database.ttl(key), 89 * 86400)
 						self.assertLessEqual(database.ttl(key), 90 * 86400)
+					self.assertGreater(database.ttl(model_key), 0)
+					self.assertLessEqual(database.ttl(model_key), 60)
 				finally:
+					frappe.db.rollback()
+					for doctype, name in rows:
+						frappe.db.delete(doctype, {"name": name})
+					frappe.db.commit()
 					for key in database.scan_iter(match=f"ai-trace:{frappe.local.site}:{digest}:*"):
 						database.delete(key)
 
