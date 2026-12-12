@@ -16,6 +16,13 @@ COMPONENT_ID = "test-private-component"
 PRIVATE_HELP = "Tenant help for the private note."
 
 
+def publish_topic(values):
+	"""Insert a topic and publish it. A topic is published only after its review (AJA-6425)."""
+	record = frappe.get_doc({**values, "status": "In Review"}).insert()
+	record.status = "Published"
+	return record.save()
+
+
 class TestHelpHTTP(ShellHTTPFixture):
 	@classmethod
 	def setUpClass(cls):
@@ -26,7 +33,7 @@ class TestHelpHTTP(ShellHTTPFixture):
 		set_user_default("language", "tr", user="Administrator")
 		frappe.local.new_doc_templates.pop("PLT Help Topic", None)
 		try:
-			frappe.get_doc(
+			publish_topic(
 				{
 					"doctype": "PLT Help Topic",
 					"title": "Private note",
@@ -37,11 +44,11 @@ class TestHelpHTTP(ShellHTTPFixture):
 					"status": "Published",
 					"content": PRIVATE_HELP,
 				}
-			).insert()
+			)
 		finally:
 			set_user_default("language", previous_language, user="Administrator")
 			frappe.local.new_doc_templates.pop("PLT Help Topic", None)
-		frappe.get_doc(
+		publish_topic(
 			{
 				"doctype": "PLT Help Topic",
 				"title": "Private component",
@@ -55,7 +62,7 @@ class TestHelpHTTP(ShellHTTPFixture):
 				"doc_url": "https://docs.example.test/private",
 				"support_url": "/test-support",
 			}
-		).insert()
+		)
 		frappe.db.commit()
 
 	@classmethod
@@ -195,7 +202,7 @@ class TestHelpHTTP(ShellHTTPFixture):
 
 				update_password(foreign_user, self.password)
 			frappe.db.delete("PLT Help Topic", {"component_id": COMPONENT_ID})
-			frappe.get_doc(
+			publish_topic(
 				{
 					"doctype": "PLT Help Topic",
 					"title": "Foreign component",
@@ -206,7 +213,7 @@ class TestHelpHTTP(ShellHTTPFixture):
 					"content": foreign_content,
 					"doc_url": "/foreign-docs",
 				}
-			).insert()
+			)
 			frappe.db.commit()
 			type(self).site = foreign_site
 			foreign_sid = self.login(foreign_user)

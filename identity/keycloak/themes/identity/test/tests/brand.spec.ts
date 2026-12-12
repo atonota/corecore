@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { BRAND, createUser, KC, MAILPIT, openLogin, REALM, screen, submitPassword } from './helpers';
 
@@ -8,7 +8,7 @@ import { BRAND, createUser, KC, MAILPIT, openLogin, REALM, screen, submitPasswor
 // The test environment sets the variable to a name that differs from the theme name,
 // so a hard-coded name anywhere in the theme makes these tests fail.
 
-const themeRoot = fileURLToPath(new URL('../../', import.meta.url));
+const themeRoot = fileURLToPath(new URL('../../', pathToFileURL(__filename)));
 
 test('the test environment uses a brand name that differs from the theme name', () => {
   expect(BRAND, 'IDENTITY_BRAND_NAME is set in test/.env').not.toBe('');
