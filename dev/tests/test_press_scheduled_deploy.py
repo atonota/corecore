@@ -82,7 +82,7 @@ class SchedulePolicyTest(unittest.TestCase):
 		rows = ([Row(24, monday=1)], [Row(2, monday=0)], [Row(2, monday=1), Row(2, tuesday=1)])
 		for group in rows:
 			with self.assertRaises(ValueError):
-				self.validate(group, translate)
+				self.validate(group, translate=translate)
 		with (APP / "press_tr/translations/tr.csv").open(encoding="utf-8", newline="") as source:
 			known = {(line[0], line[2]) for line in csv.reader(source) if len(line) == 3}
 		self.assertEqual(len(messages), 3)
