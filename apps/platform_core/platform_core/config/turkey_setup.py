@@ -35,12 +35,17 @@ ALLOWED_FILE_EXTENSIONS: tuple[str, ...] = (
 	"xlsx", "xls", "ods", "docx", "doc", "odt", "pptx", "xml", "zip",
 )  # fmt: skip
 
+# G-51: PDF files come from the headless browser. The image puts the browser where Frappe looks
+# for it, so `chromium_path` is not written.
+PRINT_SETTINGS = {"pdf_generator": "chrome"}
+
 
 def apply(_wizard_args=None) -> None:
 	"""Apply defaults after the wizard and after migrations."""
 	system_settings = SYSTEM_SETTINGS | UPLOAD_SECURITY | _extension_settings() | _brand_settings()
 	if _update_settings("System Settings", system_settings):
 		clear_system_settings_cache()
+	_update_settings("Print Settings", PRINT_SETTINGS)
 
 	for key, value in SYSTEM_SETTINGS.items():
 		if frappe.db.get_default(key) != value:
