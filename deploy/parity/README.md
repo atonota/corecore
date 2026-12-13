@@ -111,6 +111,7 @@ Betikler `deploy/live/` klasöründedir. `trial` komutu betiği bu ortama karş�
 | --- | --- | --- |
 | `secret-files` (G-112) | `deploy/live/secret_files.py` | `tests/test_secret_files.py` |
 | `backup-encryption` (G-49) | `deploy/live/backup_encryption.py` | `tests/test_backup_encryption.py` |
+| `turkey-defaults` (G-41) | `deploy/live/turkey_defaults.py` | `tests/test_turkey_defaults.py` |
 
 `secret-files` denemesi sırların yalnız kendi dosyasında durduğunu gösterir.
 Ayrıntı [gizli değerler belgesindedir](../../docs/dagitim/secrets.md).
@@ -119,6 +120,10 @@ Ayrıntı [gizli değerler belgesindedir](../../docs/dagitim/secrets.md).
 Deneme her sitenin yedeğini alır ve dosyaları okur. Sonra yedeği siler.
 Yedek sitenin kendi anahtarıyla açılmalıdır. Yedek yanlış anahtarla açılmamalıdır.
 Ayrıntı [yedek devir notundadır](../../docs/handoff/backup-restore.md).
+
+`turkey-defaults` denemesi her sitenin Türkiye ayarlarını okur. Deneme hiçbir ayarı değiştirmez.
+Deneme on ayarı, on site varsayılanını, şirket varsayılanlarını ve marka adını denetler.
+Deneme sitenin dilini yargılamaz. Site kendi dilinde kalır. Bu kural Karar 44 kuralıdır.
 
 Bu ortamda yedek şifreleme ayarı kapalıdır. Bu yüzden deneme bu ortamda `FAIL` verir.
 Ayarı açan kod henüz yoktur. Test ayarı kendisi açar ve iş bitince eski değeri geri yazar.
