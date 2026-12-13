@@ -923,6 +923,15 @@
       "evidence": "Browser measurement beacon of G-149 (docs/handoff/g149-measurement.md, contracts/platform_core-observability.openapi.yaml). No call found in the panel repository on 3 December 2026 (main 957a18b)."
     },
     {
+      "route": "/api/method/platform_core.api.record_identity.resolve_record",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"

@@ -4,7 +4,7 @@ Bu not AJA-109 işinin backend parçasını anlatır.
 Birinci parça vekil kimliği üretir ve saklar. İkinci parça okuma ucunu ekler.
 G-132 durumu `in-progress` kalır. Ekran işleri bu notun sonundadır.
 Dalın adı `pc/g132-surrogate-id` olur.
-Kararın gerekçesi proje kaydındaki O-81 kararıdır.
+Kararın gerekçesi proje kaydındaki O-82 kararıdır.
 
 ## Vekil kimlik nedir
 
@@ -29,6 +29,7 @@ Kod `apps/platform_core/platform_core/record_identity.py` dosyasındadır.
 - Kayıt kaydedilince ya da yeniden adlandırılınca kod aynı kalır.
 - Biri kodu değiştirmek isterse sistem kaydı reddeder.
 - Kayıt alan gönderilmeden kaydedilirse sistem eski kodu korur.
+- Koruma `before_validate` olayında çalışır. Sunucu kodu `db_set` ya da doğrudan SQL kullanırsa bu koruma çalışmaz. İstemci bu yolu kullanamaz.
 
 ## Yama
 
@@ -138,6 +139,10 @@ Testler durum kodunu ve alan adlarını sözleşme dosyasından okur.
 Bir test, var olan ve olmayan kimliğin yanıtını karşılaştırır.
 Test durum kodunu, gövdeyi ve başlıkları karşılaştırır. Test iki başlığı dışarıda tutar: `Date` ve `Server-Timing`.
 Bu iki başlık her istekte değişir. `Server-Timing` başlığı isteğin süresini yazar (G-149).
+Başlık oturumsuz yanıta eklenmez (AJA-5942).
+Oturumlu kullanıcı süre farkından bir kodun var olduğunu tahmin edebilir.
+Kod 128 rastgele bit taşıdığı için kullanıcı kodu tahmin edemez.
+Güvenlik incelemesi bu riski düşük buldu ve ek değişiklik istemedi.
 
 Testte izni kayıt paylaşımı verir. Okuyan kullanıcı üç kaydı paylaşımla okur.
 Öteki kullanıcının hiçbir izni yoktur.

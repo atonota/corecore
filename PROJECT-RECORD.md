@@ -789,7 +789,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   Yerel testler gerçek Press denemesi yerine geçmez.
   - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-74 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
   - `main` dalı O-75 ile O-78 arasındaki numaraları başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
-- **O-81. Kişisel adlı kayıtlar bağlantıda vekil kimlikle anılır (G-132).**
+- **O-82. Kişisel adlı kayıtlar bağlantıda vekil kimlikle anılır (G-132).**
   - Bazı kayıtların adı kişisel veridir. Örneğin User kaydının adı e-postadır. Contact ve Employee kaydının adı kişi adı taşıyabilir.
   - Kayıt adı adres çubuğuna girerse kişisel veri tarayıcı geçmişine ve sunucu günlüğüne yazılır. Bu yüzden bağlantılar kayıt adını taşımaz.
   - Bu üç türün her kaydı bir vekil kimlik alır. Vekil kimlik, kayda verilen rastgele ve kalıcı bir koddur. Alanın adı `custom_plt_surrogate_id` olur.
@@ -807,6 +807,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Sözleşme `contracts/platform_core-record-identity.openapi.yaml` dosyasıdır. Ekran tarafına kalan işler [devir notundadır](docs/handoff/g132-surrogate-id.md).
   - G-132 bu kararla kapanmaz. Ekran, adreslerde vekil kimliği kullanınca kapanır.
   - O-74 ile O-80 arasındaki numaralar `main` dalında ya da açık PR'larda başka kararlara verildi. Bu yüzden karar 3 Aralık 2026 Perşembe günü O-81 oldu.
+  - `main` dalı O-81 numarasını başka bir karara verdi. Karar O-82 oldu.
 
 ## Karar sitesine işlenecek farklar
 
