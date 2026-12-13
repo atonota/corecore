@@ -40,7 +40,14 @@ fi
 case "$*" in
 *" config --services"*) printf '%s\n' ${FAKE_SERVICES:-tenant-web keycloak identity-sync} ;;
 *" ps --all --format"*) printf '%b' "${FAKE_PS:-tenant-web running healthy\nkeycloak running healthy\nidentity-sync running \n}" ;;
-*"tar -C"*"-cf -"*) tar -cf - -T /dev/null ;;
+*"tar -C"*"-cf -"*)
+    # The backup of one site: empty files with the names Frappe gives the parts.
+    parts="$(mktemp -d)"
+    for name in ${FAKE_BACKUP_FILES-stamp-database.sql.gz stamp-files.tar stamp-private-files.tar}; do
+        : >"$parts/$name"
+    done
+    tar -C "$parts" -cf - .
+    rm -rf "$parts" ;;
 *"site-settings-probe"*) printf '%s\n' "$FAKE_SITE_KEYS" ;;
 *"execute frappe.db.get_single_value"*) printf '%s\n' "${FAKE_SCHEDULER-1}" ;;
 # Addresses of a Docker network, for the edge behind the proxy of the server (AJA-6832).
@@ -359,6 +366,96 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(self.link("alpha", "backend-current"), self.release_link(1))
         self.assertEqual(self.link("alpha", "backend-failed"), self.release_link(2))
         self.assertFalse((self.root / "alpha" / "backend-pending").is_symlink())
+
+    def restore_with_backup_files(self, *names):
+        """Fail the migration of release 2 and restore the backup that holds these files."""
+        self.first_install()
+        backup_files = " ".join(names)
+        self.apply("alpha", self.backend(2), FAKE_FAIL=" migrate", FAKE_BACKUP_FILES=backup_files)
+        self.log.unlink()
+        failed = self.release_id(2)
+        return self.run_remote("alpha", "rollback", "backend", "--failed", failed, "--restore-backup")
+
+    def restore_command(self):
+        """The shell text that restores SITE, with one space between its words."""
+        text = self.log.read_text()
+        start = text.index(f"bench --site '{SITE}' --force restore")
+        return " ".join(text[start : text.index("rm -rf", start)].replace("\\\n", " ").split())
+
+    def test_restore_names_the_encrypted_backup_files(self):
+        # G-37, G-49: with the backup switch on, Frappe puts "-enc" into every file name.
+        rolled = self.restore_with_backup_files(
+            "stamp-database-enc.sql.gz", "stamp-files-enc.tar", "stamp-private-files-enc.tar"
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database-enc.sql.gz'"
+            f" --with-public-files '{inside}/stamp-files-enc.tar'"
+            f" --with-private-files '{inside}/stamp-private-files-enc.tar'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_names_the_plain_backup_files(self):
+        rolled = self.restore_with_backup_files(
+            "stamp-database.sql.gz", "stamp-files.tar", "stamp-private-files.tar"
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database.sql.gz'"
+            f" --with-public-files '{inside}/stamp-files.tar'"
+            f" --with-private-files '{inside}/stamp-private-files.tar'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_prefers_the_encrypted_file_of_a_part(self):
+        rolled = self.restore_with_backup_files("stamp-database.sql.gz", "stamp-database-enc.sql.gz")
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database-enc.sql.gz'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_never_takes_the_private_files_for_the_public_files(self):
+        rolled = self.restore_with_backup_files("stamp-database-enc.sql.gz", "stamp-private-files-enc.tar")
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database-enc.sql.gz'"
+            f" --with-private-files '{inside}/stamp-private-files-enc.tar'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_without_a_database_file_changes_no_database(self):
+        rolled = self.restore_with_backup_files("stamp-files-enc.tar", "stamp-private-files-enc.tar")
+        self.assertNotEqual(rolled.returncode, 0)
+        self.assertIn(f"holds no database file of {SITE}", rolled.stderr)
+        self.assertFalse(
+            any("restore" in line or "dropdb" in line for line in self.calls()), self.calls()
+        )
+
+    def test_restore_refuses_a_file_name_that_could_change_the_command(self):
+        unsafe_names = (
+            "stamp';id;'-database.sql.gz",
+            "stamp$(id)-files.tar",
+            "stamp`id`-private-files-enc.tar",
+        )
+        for name in unsafe_names:
+            with self.subTest(name=name):
+                self.log.unlink(missing_ok=True)
+                shutil.rmtree(self.root, ignore_errors=True)
+                rolled = self.restore_with_backup_files("stamp-database.sql.gz", name)
+                self.assertNotEqual(rolled.returncode, 0)
+                self.assertIn("is not a name Frappe writes", rolled.stderr)
+                self.assertFalse(
+                    any("restore" in line or "dropdb" in line for line in self.calls()), self.calls()
+                )
 
     def test_missing_backup_stops_before_anything_goes_down(self):
         self.first_install()

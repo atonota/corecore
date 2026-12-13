@@ -14,6 +14,31 @@ check_env_name "$env"
 load_host_env "$folder/host.env"
 (cd "$backup" && sha256sum --quiet --check SHA256SUMS) || fail "backup $backup is damaged"
 
+# Print the file name of one backup part in <folder>, or nothing when the part is absent.
+# A name that carries the encryption mark wins over a plain name of the same part, as in
+# deploy/restore_drill.py. The public ending also ends the private name, so that name is skipped.
+backup_part() {
+    local folder="$1" stem="$2" extension="$3" path
+    for path in "$folder"/*"$stem-enc$extension" "$folder"/*"$stem$extension"; do
+        if [[ ! -f "$path" ]]; then
+            continue
+        fi
+        if [[ "$stem" == "-files" && "$path" == *-private-files* ]]; then
+            continue
+        fi
+        basename -- "$path"
+        return 0
+    done
+}
+
+# The names go into a shell command inside the container, so only plain names pass.
+check_part_names() {
+    local name
+    for name in "$@"; do
+        [[ "$name" =~ ^[A-Za-z0-9._-]*$ ]] || fail "backup file name '$name' is not a name Frappe writes"
+    done
+}
+
 # A tenantless release (common.sh) has no tenant site: only the identity data comes back.
 sites="$ATONOTA_TENANT_SITES"
 if tenantless "$folder"; then
@@ -22,22 +47,29 @@ if tenantless "$folder"; then
 else
     stack "$folder" up --detach --wait tenant-db tenant-redis-cache tenant-redis-queue keycloak-db
 fi
+# Every site is checked before the first one is restored.
+for site in $sites; do
+    db="$(backup_part "$backup/tenant/$site" -database .sql.gz)"
+    [[ -n "$db" ]] || fail "backup $backup holds no database file of $site"
+    check_part_names "$db" "$(backup_part "$backup/tenant/$site" -files .tar)" \
+        "$(backup_part "$backup/tenant/$site" -private-files .tar)"
+done
 for site in $sites; do
     inside="/home/frappe/frappe-bench/sites/deploy-restore/$site"
+    db="$(backup_part "$backup/tenant/$site" -database .sql.gz)"
+    public="$(backup_part "$backup/tenant/$site" -files .tar)"
+    private="$(backup_part "$backup/tenant/$site" -private-files .tar)"
     stack "$folder" run --rm --no-deps --entrypoint sh tenant-web -c "mkdir -p '$inside'"
     tar -C "$backup/tenant/$site" -cf - . |
         stack "$folder" run --rm --no-deps -T --entrypoint sh tenant-web -c "tar -xf - -C '$inside'"
     # The database root password comes from tenant.env inside the container, not from this shell.
+    # Frappe reads the file itself to see the encryption and opens it with the key of the site.
     stack "$folder" run --rm --no-deps --entrypoint sh tenant-web -c "
         set -e
-        cd '$inside'
-        db=\$(ls *-database.sql.gz)
-        public=\$(ls *-files.tar 2>/dev/null | grep -v private || true)
-        private=\$(ls *-private-files.tar 2>/dev/null || true)
         cd /home/frappe/frappe-bench
-        bench --site '$site' --force restore \"$inside/\$db\" \
-            \${public:+--with-public-files \"$inside/\$public\"} \
-            \${private:+--with-private-files \"$inside/\$private\"} \
+        bench --site '$site' --force restore '$inside/$db' \
+            ${public:+--with-public-files '$inside/$public'} \
+            ${private:+--with-private-files '$inside/$private'} \
             --db-root-password \"\$MARIADB_ROOT_PASSWORD\"
         rm -rf '$inside'"
 done
