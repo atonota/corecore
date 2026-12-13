@@ -226,8 +226,10 @@ class SupportConsentTest(unittest.TestCase):
 		for actor in ["support@example.test", "stranger@example.test"]:
 			with self.subTest(actor=actor), self.assertRaises(ConsentDenied):
 				self.validate(rejected, request(), actor=actor)
-		with self.assertRaises(ConsentDenied):
-			self.validate(accepted(), rejected, actor="owner@example.test")
+		# Only the status changes here, so only the transition rule can refuse it.
+		for actor in ["owner@example.test", "support@example.test"]:
+			with self.subTest(actor=actor, step="reopen"), self.assertRaises(ConsentDenied):
+				self.validate(dict(rejected, status="Pending"), rejected, actor=actor)
 
 	def test_customer_owner_cannot_decide_on_an_own_request(self):
 		own = {"requested_by": "owner@example.test"}
