@@ -639,6 +639,16 @@ class RemoteScripts(unittest.TestCase):
         # The workers start after the setting, so every job they take sees it.
         self.assertLess(setting, self.index("--remove-orphans"))
 
+    def test_two_pdf_files_can_be_made_at_the_same_time(self):
+        # G-51: Frappe v16 reads chromium_max_concurrent from the site settings and uses 1 without it
+        # (frappe/utils/pdf_generator/chrome_pdf_generator.py).
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        setting = self.index("chromium_max_concurrent")
+        self.assertRegex(self.calls()[setting], r"bench set-config -gp -- chromium_max_concurrent 2$")
+        # The web process starts after the setting, so every print request sees it.
+        self.assertLess(setting, self.index("--remove-orphans"))
+
     def test_offsite_backup_loads_settings_before_writing_the_site_brand(self):
         test_settings.write_env(self.etc / "prod/offsite.env", test_settings.filled("offsite"))
         rclone = self.folder / "bin/rclone"
