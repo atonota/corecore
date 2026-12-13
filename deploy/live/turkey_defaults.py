@@ -261,6 +261,10 @@ def main(argv=None):
     except TrialError as error:
         print(f"turkey-defaults: {error}", file=sys.stderr)
         return 2
+    except OSError as error:
+        # The docker command itself did not start, so no site was read.
+        print(f"turkey-defaults: the docker command did not start ({type(error).__name__})", file=sys.stderr)
+        return 2
     print("\n".join(lines(report)))
     return 1 if report["findings"] else 0
 

@@ -463,6 +463,14 @@ class CommandTest(unittest.TestCase):
         self.assertEqual((code, printed), (2, ""))
         self.assertIn("turkey-defaults: the tenant bench has no site", complained)
 
+        # A docker command that does not exist reads no site either.
+        printed, complained = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
+            code = turkey_defaults.main(["--project", "made-up", "--docker", "/no-such-folder/docker"])
+        self.assertEqual((code, printed.getvalue()), (2, ""))
+        self.assertEqual(
+            complained.getvalue(), "turkey-defaults: the docker command did not start (FileNotFoundError)\n")
+
     def test_environment_knows_the_trial_and_its_script_can_run(self):
         import parity
 
