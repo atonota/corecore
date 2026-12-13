@@ -5,12 +5,10 @@ The report-only header activates violation reporting in supporting browsers with
 existing DOM sinks. Enforcing policies stay untouched until violation counts stay at zero.
 """
 
-import importlib
-import sys
-import types
 import unittest
 from pathlib import Path
-from unittest import mock
+
+import test_csp_no_unsafe_eval as csp_tests
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps" / "platform_core"
@@ -18,22 +16,8 @@ PANEL_PAGE = APP / "platform_core" / "www" / "panel.py"
 
 
 class TestPanelTrustedTypes(unittest.TestCase):
-	def load_headers(self):
-		frappe = types.ModuleType("frappe")
-		frappe.local = types.SimpleNamespace(response_headers={}, path=None)
-		frappe._ = lambda text, context=None: text
-		werkzeug = types.ModuleType("werkzeug")
-		wrappers = types.ModuleType("werkzeug.wrappers")
-		wrappers.Request = wrappers.Response = object
-		modules = {"frappe": frappe, "werkzeug": werkzeug, "werkzeug.wrappers": wrappers}
-		with mock.patch.dict(sys.modules, modules), mock.patch.object(sys, "path", [str(APP), *sys.path]):
-			sys.modules.pop("platform_core.shell.headers", None)
-			module = importlib.import_module("platform_core.shell.headers")
-			sys.modules.pop("platform_core.shell.headers", None)
-		return module
-
 	def test_panel_headers_adds_trusted_types_in_report_mode(self):
-		headers_module = self.load_headers()
+		headers_module, _unused = csp_tests.load_headers()
 		sent = headers_module.panel_headers("test-nonce")
 		self.assertEqual(len(sent), 2)
 		self.assertEqual(
@@ -45,7 +29,7 @@ class TestPanelTrustedTypes(unittest.TestCase):
 		)
 
 	def test_enforcing_policies_do_not_require_trusted_types(self):
-		headers_module = self.load_headers()
+		headers_module, _unused = csp_tests.load_headers()
 		policies = (
 			("panel", headers_module.panel_csp("test-nonce")),
 			("strict", headers_module.STRICT_CSP),
