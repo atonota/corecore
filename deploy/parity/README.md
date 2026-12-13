@@ -121,12 +121,13 @@ Deneme her sitenin yedeğini alır ve dosyaları okur. Sonra yedeği siler.
 Yedek sitenin kendi anahtarıyla açılmalıdır. Yedek yanlış anahtarla açılmamalıdır.
 Ayrıntı [yedek devir notundadır](../../docs/handoff/backup-restore.md).
 
+Bu ortamda yedek şifreleme ayarı kapalıdır. Bu yüzden deneme bu ortamda `FAIL` verir.
+Ayarı açan kod henüz yoktur. Test ayarı kendisi açar ve iş bitince eski değeri geri yazar.
+
 `turkey-defaults` denemesi her sitenin Türkiye ayarlarını okur. Deneme hiçbir ayarı değiştirmez.
 Deneme on ayarı, on site varsayılanını, şirket varsayılanlarını ve marka adını denetler.
 Deneme sitenin dilini yargılamaz. Site kendi dilinde kalır. Bu kural Karar 44 kuralıdır.
-
-Bu ortamda yedek şifreleme ayarı kapalıdır. Bu yüzden deneme bu ortamda `FAIL` verir.
-Ayarı açan kod henüz yoktur. Test ayarı kendisi açar ve iş bitince eski değeri geri yazar.
+Okunamayan site bir bulgudur. Deneme öteki siteleri yine okur.
 
 Site kurulurken Frappe veritabanı parolasını `database.log` dosyasına yazar.
 `site_setup.py` kurulumdan sonra parolayı bu dosyalardan çıkarır.

@@ -18,6 +18,8 @@ Steps:
      currency must be enabled.
   5. On a site with a brand name in its settings: System Settings app_name must hold that name.
 
+A site that cannot be opened or read is a finding. The other sites are still read.
+
 The trial does not judge the language of a site: a site keeps its own language (decision 44).
 It prints the language so that the trial record shows it.
 
@@ -29,6 +31,7 @@ The trial ends with PASS (exit 0) or FAIL (exit 1). Python 3.9+, standard librar
 """
 
 import argparse
+import inspect
 import json
 import shlex
 import sys
@@ -53,46 +56,58 @@ EXPECTED = {
 }
 COUNTRY, CURRENCY = EXPECTED["country"], EXPECTED["currency"]
 
-# Runs inside tenant-web with the bench Python; the task comes in on stdin as JSON. It reads the
-# settings of every site and writes nothing.
-SETTINGS_PROBE = r"""
-import json, os, sys
-task = json.load(sys.stdin)
-sites_folder = os.environ.get("ATONOTA_SITES_PATH", "/home/frappe/frappe-bench/sites")
-os.chdir(sites_folder)
-import frappe
+def read_sites(frappe, task, sites):
+    """Read the settings of every site of <sites> and write nothing.
 
-def text(held):
-    return "" if held is None else str(held)
+    The function runs inside tenant-web with the bench Python: SETTINGS_PROBE carries its source.
+    A site that cannot be opened or read gets an entry that names the kind of the error, and the
+    next site is read. The text of the error stays out of the report: it can hold an address.
+    """
 
-def single(doctype, name):
-    return text(frappe.db.get_single_value(doctype, name, cache=False))
+    def text(held):
+        return "" if held is None else str(held)
 
-report = {"sites": {}}
-held_sites = (name for name in os.listdir(".") if os.path.isfile(os.path.join(name, "site_config.json")))
-for site in sorted(held_sites):
-    frappe.init(site)
-    frappe.connect()
-    try:
-        entry = {
-            "settings": {name: single("System Settings", name) for name in task["names"]},
-            "defaults": {name: text(frappe.db.get_default(name)) for name in task["names"]},
-            "language": single("System Settings", "language"),
-            "brand": text(frappe.conf.get("identity_brand_name")).strip(),
-            "app_name": single("System Settings", "app_name"),
-            "erpnext": "erpnext" in frappe.get_installed_apps(),
-        }
-        if entry["erpnext"]:
-            entry["company"] = {
-                "country": single("Global Defaults", "country"),
-                "default_currency": single("Global Defaults", "default_currency"),
-                "currency_enabled": bool(frappe.db.get_value("Currency", task["currency"], "enabled")),
+    def single(doctype, name):
+        return text(frappe.db.get_single_value(doctype, name, cache=False))
+
+    report = {"sites": {}}
+    for site in sites:
+        try:
+            frappe.init(site)
+            frappe.connect()
+            entry = {
+                "settings": {name: single("System Settings", name) for name in task["names"]},
+                "defaults": {name: text(frappe.db.get_default(name)) for name in task["names"]},
+                "language": single("System Settings", "language"),
+                "brand": text(frappe.conf.get("identity_brand_name")).strip(),
+                "app_name": single("System Settings", "app_name"),
+                "erpnext": "erpnext" in frappe.get_installed_apps(),
             }
+            if entry["erpnext"]:
+                entry["company"] = {
+                    "country": single("Global Defaults", "country"),
+                    "default_currency": single("Global Defaults", "default_currency"),
+                    "currency_enabled": bool(frappe.db.get_value("Currency", task["currency"], "enabled")),
+                }
+        except Exception as error:
+            entry = {"unreadable": type(error).__name__}
+        finally:
+            frappe.destroy()
         report["sites"][site] = entry
-    finally:
-        frappe.destroy()
-print("\n" + json.dumps(report))
-"""
+    return report
+
+
+# Runs inside tenant-web with the bench Python; the task comes in on stdin as JSON.
+SETTINGS_PROBE = "\n".join((
+    "import json, os, sys",
+    "task = json.load(sys.stdin)",
+    'os.chdir(os.environ.get("ATONOTA_SITES_PATH", "/home/frappe/frappe-bench/sites"))',
+    "import frappe",
+    inspect.getsource(read_sites),
+    'held_sites = (name for name in os.listdir(".")',
+    '              if os.path.isfile(os.path.join(name, "site_config.json")))',
+    'print("\\n" + json.dumps(read_sites(frappe, task, sorted(held_sites))))',
+))
 
 
 def findings_of(report):
@@ -103,6 +118,9 @@ def findings_of(report):
         findings.append({"kind": kind, "site": site, "what": what})
 
     for site, entry in sorted(report["sites"].items()):
+        if "unreadable" in entry:
+            add("not read", site, f"the site could not be read ({entry['unreadable']})")
+            continue
         for name, wanted in EXPECTED.items():
             held = entry["settings"].get(name, "")
             if held != wanted:
@@ -154,6 +172,9 @@ def lines(report):
     yield f"project: {report['project']}; sites: {', '.join(sorted(report['sites']))}"
     yield "1/5 container: tenant-web is running"
     for site, entry in sorted(report["sites"].items()):
+        if "unreadable" in entry:
+            yield f"2/5 System Settings of {site}: the site could not be read ({entry['unreadable']})"
+            continue
         yield (f"2/5 System Settings of {site}: {right(entry['settings'])} of {len(EXPECTED)} fields "
                "hold the expected text")
         yield (f"3/5 site defaults of {site}: {right(entry['defaults'])} of {len(EXPECTED)} defaults "

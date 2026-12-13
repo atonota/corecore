@@ -37,13 +37,29 @@ frappe.connect()
 """
 
 # The setup wizard of Frappe writes three decimal places and its own date format for this country.
-WIZARD_PROBE = OPEN_SITE + r"""
+WIZARD_SETTINGS = {"float_precision": "3", "date_format": "mm-dd-yyyy"}
+
+# Reads the fields of System Settings that the second argument names.
+HELD_PROBE = OPEN_SITE + r"""
 try:
-    frappe.db.set_single_value("System Settings", {"float_precision": "3", "date_format": "mm-dd-yyyy"})
+    held = {name: frappe.db.get_single_value("System Settings", name, cache=False)
+            for name in json.loads(sys.argv[2])}
+finally:
+    frappe.destroy()
+print(json.dumps(held))
+"""
+
+# Writes the fields of System Settings that the second argument holds.
+WRITE_PROBE = OPEN_SITE + r"""
+wanted = json.loads(sys.argv[2])
+# Frappe adds its own stamps to the table that it gets, so the names are taken first.
+names = sorted(wanted)
+try:
+    frappe.db.set_single_value("System Settings", wanted)
     frappe.db.commit()
 finally:
     frappe.destroy()
-print(json.dumps({"written": True}))
+print(json.dumps({"written": names}))
 """
 
 # Frappe calls every "setup_wizard_complete" hook with the answers of the wizard. Only the hook of
@@ -95,9 +111,12 @@ class CountryDefaultsTest(unittest.TestCase):
         return turkey_defaults.run_trial(secret_files.Docker(parity.docker_command()), parity.PROJECT)
 
     def write_wizard_settings(self):
-        # Whatever the test does next, the site gets its defaults back.
-        self.addCleanup(self.probe, HOOK_PROBE, HOOK)
-        self.assertEqual(self.probe(WIZARD_PROBE), {"written": True})
+        held = self.probe(HELD_PROBE, json.dumps(sorted(WIZARD_SETTINGS)))
+        # Whatever the test does next, the site gets back what it held. The hook that the test
+        # checks does not repair the site: a broken hook would leave the wizard settings there.
+        self.addCleanup(self.probe, WRITE_PROBE, json.dumps(held))
+        written = self.probe(WRITE_PROBE, json.dumps(WIZARD_SETTINGS))
+        self.assertEqual(written, {"written": sorted(WIZARD_SETTINGS)})
 
     def test_trial_passes_after_a_migration(self):
         report = self.trial()

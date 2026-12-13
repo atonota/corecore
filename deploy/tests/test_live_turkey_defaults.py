@@ -67,6 +67,48 @@ class FakeDocker:
         return types.SimpleNamespace(stdout=printed)
 
 
+class FakeBench:
+    """Stands in for the frappe module. One site fails at the step that the test names."""
+
+    def __init__(self, failing_site="", failing_step=""):
+        self.failing_site, self.failing_step = failing_site, failing_step
+        self.site = ""
+        self.closed = []
+        self.db = self
+        self.conf = {"identity_brand_name": "Acme"}
+
+    def fail_at(self, step):
+        if self.site == self.failing_site and step == self.failing_step:
+            raise ConnectionError("db.internal.example refused the connection")
+
+    def init(self, site):
+        self.site = site
+        self.fail_at("open")
+
+    def connect(self):
+        self.fail_at("connect")
+
+    def destroy(self):
+        self.closed.append(self.site)
+
+    def get_single_value(self, doctype, name, cache=True):
+        self.fail_at("read")
+        if cache:
+            raise AssertionError("the reading must not come from the cache")
+        if doctype == "Global Defaults":
+            return {"country": "Türkiye", "default_currency": "TRY"}[name]
+        return {"language": "en-GB", "app_name": "Acme"}.get(name) or turkey_defaults.EXPECTED[name]
+
+    def get_default(self, name):
+        return turkey_defaults.EXPECTED[name]
+
+    def get_value(self, doctype, name, field):
+        return 1 if (doctype, name, field) == ("Currency", "TRY", "enabled") else 0
+
+    def get_installed_apps(self):
+        return ["frappe", "erpnext"]
+
+
 class ExpectedTableTest(unittest.TestCase):
     def written_by_the_app(self):
         tree = ast.parse(SETUP.read_text(encoding="utf-8"))
@@ -166,6 +208,17 @@ class FindingsTest(unittest.TestCase):
                 entry["language"] = language
                 self.assertEqual(self.kinds(entry), [])
 
+    def test_site_that_could_not_be_read_is_one_finding_and_the_other_site_is_judged(self):
+        wrong = right_site()
+        wrong["settings"]["currency"] = "USD"
+        report = {"sites": {"a.test": {"unreadable": "OperationalError"}, "b.test": wrong}}
+        found = [(finding["kind"], finding["site"], finding["what"])
+                 for finding in turkey_defaults.findings_of(report)]
+        self.assertEqual(found, [
+            ("not read", "a.test", "the site could not be read (OperationalError)"),
+            ("wrong setting", "b.test", "System Settings currency is 'USD', not 'TRY'"),
+        ])
+
     def test_every_site_is_judged(self):
         second = right_site()
         second["defaults"]["currency"] = "USD"
@@ -174,7 +227,45 @@ class FindingsTest(unittest.TestCase):
                          [("b.test", "wrong default")])
 
 
+class ReadSitesTest(unittest.TestCase):
+    SITES = ["a.test", "b.test", "c.test"]
+    TASK = {"names": sorted(turkey_defaults.EXPECTED), "currency": "TRY"}
+
+    def reading(self, bench):
+        return turkey_defaults.read_sites(bench, self.TASK, self.SITES)
+
+    def test_reading_of_right_sites_has_no_finding(self):
+        bench = FakeBench()
+        report = self.reading(bench)
+        self.assertEqual(report["sites"], {site: right_site() for site in self.SITES})
+        self.assertEqual(turkey_defaults.findings_of(report), [])
+        self.assertEqual(bench.closed, self.SITES)
+
+    def test_reading_goes_on_after_a_site_that_fails(self):
+        for step in ("open", "connect", "read"):
+            with self.subTest(step=step):
+                bench = FakeBench(failing_site="b.test", failing_step=step)
+                report = self.reading(bench)
+                unreadable = {"unreadable": "ConnectionError"}
+                self.assertEqual(
+                    report["sites"], {"a.test": right_site(), "b.test": unreadable, "c.test": right_site()})
+                self.assertEqual(bench.closed, self.SITES)
+
+    def test_report_of_an_unreadable_site_holds_the_kind_of_the_error_and_not_its_text(self):
+        report = self.reading(FakeBench(failing_site="a.test", failing_step="connect"))
+        self.assertNotIn("db.internal.example", json.dumps(report))
+        self.assertEqual(report["sites"]["a.test"], {"unreadable": "ConnectionError"})
+
+
 class ProbeTest(unittest.TestCase):
+    def test_probe_carries_the_reading_function_and_calls_it(self):
+        tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
+        defined = [node.name for node in tree.body if isinstance(node, ast.FunctionDef)]
+        self.assertEqual(defined, ["read_sites"])
+        called = {node.func.id for node in ast.walk(tree)
+                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
+        self.assertIn("read_sites", called)
+
     def test_probe_is_python_that_writes_nothing(self):
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
         called = {node.func.attr for node in ast.walk(tree)
@@ -229,6 +320,14 @@ class RunTrialTest(unittest.TestCase):
         self.assertIn(
             f"FINDING wrong setting: {SITE}: System Settings date_format is 'mm-dd-yyyy', not 'dd.mm.yyyy'",
             record)
+
+    def test_record_names_the_site_that_could_not_be_read_and_ends_with_fail(self):
+        docker = FakeDocker(sites={"a.test": {"unreadable": "OperationalError"}, "b.test": right_site()})
+        record = list(turkey_defaults.lines(turkey_defaults.run_trial(docker, "made-up")))
+        self.assertIn("2/5 System Settings of a.test: the site could not be read (OperationalError)", record)
+        self.assertIn("2/5 System Settings of b.test: 10 of 10 fields hold the expected text", record)
+        self.assertEqual([line for line in record if " of a.test" in line and line[0] in "345"], [])
+        self.assertEqual(record[-2:], ["findings: 1", "FAIL"])
 
     def test_record_says_which_steps_had_nothing_to_read(self):
         entry = right_site(brand="")
