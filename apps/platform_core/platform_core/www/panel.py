@@ -6,7 +6,7 @@ from urllib.parse import quote
 import frappe
 from frappe.sessions import get_csrf_token
 
-from platform_core.shell.headers import STRICT_CSP, panel_csp
+from platform_core.shell.headers import STRICT_CSP, panel_headers
 from platform_core.shell.http import has_session_cookie
 from platform_core.shell.panel_assets import current_panel_assets
 
@@ -35,4 +35,4 @@ def get_context(context):
 	context.panel_assets = current_panel_assets()
 	if context.panel_assets:
 		context.panel_csp_nonce = secrets.token_urlsafe(18)
-		frappe.local.response_headers["Content-Security-Policy"] = panel_csp(context.panel_csp_nonce)
+		frappe.local.response_headers.update(panel_headers(context.panel_csp_nonce))
