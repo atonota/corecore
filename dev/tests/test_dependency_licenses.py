@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
 CHECK = Path(__file__).resolve().parents[1] / "licenses/check_dependencies.py"
 spec = importlib.util.spec_from_file_location("check_dependencies", CHECK)
 checker = importlib.util.module_from_spec(spec)
@@ -389,3 +390,9 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         row = dict(part=self.part, package="maven:junit:junit", license="EPL-2.0", status="karar bekliyor")
         self.decisions([row])
         self.assertEqual(self.check(), ([f"{self.part}/pyproject.toml: unreadable or invalid"], 0))
+
+
+class RepositoryDependencyLicenses(unittest.TestCase):
+    # The real repository must also pass. Pending owner decisions are counted, not failed.
+    def test_repository_passes(self):
+        self.assertEqual(checker.check(ROOT)[0], [])
