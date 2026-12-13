@@ -104,6 +104,7 @@ def list_ai_action_logs(
 
 	“System Manager” and “Tenant Admin” only. Unknown query fields are refused.
 	"""
+	tenant_admin.require_manager()
 	known = {"target_doctype", "target_name", "decision", "start", "page_length", "cmd"}
 	unknown = sorted(set(frappe.form_dict) - known)
 	if unknown:

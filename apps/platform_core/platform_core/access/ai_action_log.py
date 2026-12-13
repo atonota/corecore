@@ -46,19 +46,19 @@ def list_ai_action_logs(
 ) -> dict:
 	"""A page of AI Action Log rows, the newest first."""
 	tenant_admin.require_manager()
-	start = _whole(start, "start", 0, None)
+	start = _whole(0 if start in (None, "") else start, "start", 0, None)
 	page_length = _whole(
 		DEFAULT_PAGE_LENGTH if page_length in (None, "") else page_length, "page_length", 1, MAX_PAGE_LENGTH
 	)
 	filters = {}
-	for field, value in (("target_doctype", target_doctype), ("target_name", target_name)):
-		if value in (None, ""):
+	for field, given in (("target_doctype", target_doctype), ("target_name", target_name)):
+		if given in (None, ""):
 			continue
-		if not isinstance(value, str) or len(value) > MAX_NAME:
+		if not isinstance(given, str) or len(given) > MAX_NAME:
 			frappe.throw(_("{0} must be a name.").format(field), InvalidInput)
-		filters[field] = value
+		filters[field] = given
 	if decision not in (None, ""):
-		if decision not in DECISIONS:
+		if not isinstance(decision, str) or decision not in DECISIONS:
 			frappe.throw(_("{0} must be a name.").format("decision"), InvalidInput)
 		filters["decision"] = decision
 	# The caller's right was checked by `require_manager` (exception to G-3).
@@ -74,9 +74,9 @@ def list_ai_action_logs(
 		{
 			"name": row.name,
 			"created_at": str(row.creation),
-			"user": row.user,
+			"user": row.user or None,
 			"stage": row.stage,
-			"tool": row.tool,
+			"tool": row.tool or None,
 			"tool_class": row.tool_class or None,
 			"target_doctype": row.target_doctype or None,
 			"target_name": row.target_name or None,

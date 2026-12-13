@@ -102,6 +102,10 @@ class TestAIActionLogView(IntegrationTestCase):
 	@staticmethod
 	def clean():
 		frappe.db.delete(LOG, {"target_name": ["like", "AAL %"]})
+		todos = frappe.get_all("ToDo", filters={"description": ["like", "AAL %"]}, pluck="name")
+		if todos:
+			frappe.db.delete("Version", {"ref_doctype": "ToDo", "docname": ["in", todos]})
+			frappe.db.delete("ToDo", {"name": ["in", todos]})
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -139,7 +143,7 @@ class TestAIActionLogView(IntegrationTestCase):
 		newer = _log(stage="execute")
 		client = self.login()
 		response = self.logs(client, target_doctype="ToDo", target_name=TARGET)
-		self.assertEqual(response.status_code, 200, response.data[:500])
+		self.assertEqual(response.status_code, 200)
 		message = response.json["message"]
 		self.assertEqual([row["name"] for row in message["logs"]], [newer, older])
 		row = message["logs"][0]
@@ -150,30 +154,39 @@ class TestAIActionLogView(IntegrationTestCase):
 
 	def test_the_row_names_its_version_record(self):
 		todo = frappe.get_doc(doctype="ToDo", description="AAL deneme").insert(ignore_permissions=True)
-		todo.description = "AAL deneme, değişti"
-		todo.save(ignore_permissions=True)
-		version = frappe.db.get_value("Version", {"ref_doctype": "ToDo", "docname": todo.name})
-		self.assertTrue(version)
+		changes = {"changed": [["description", "AAL deneme", "AAL deneme, yeni"]]}
+		# Frappe skips `save_version` while `frappe.in_test` is true (`Document._save`).
+		version = (
+			frappe.get_doc(
+				doctype="Version", ref_doctype="ToDo", docname=todo.name, data=json.dumps(changes)
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
 		_log(target_name="AAL " + todo.name, version=version)
 		client = self.login()
 		response = self.logs(client, target_name="AAL " + todo.name)
-		self.assertEqual(response.status_code, 200, response.data[:500])
+		self.assertEqual(response.status_code, 200)
 		self.assertEqual(response.json["message"]["logs"][0]["version"], version)
 
 	def test_a_denial_is_listed_with_its_reason(self):
 		_log(decision="denied", deny_reason="write_off", result="", stage="call")
+		_log(decision="denied", deny_reason="invalid_token", result="", stage="auth", tool="", user="")
 		client = self.login()
 		response = self.logs(client, target_name=TARGET, decision="denied")
-		self.assertEqual(response.status_code, 200, response.data[:500])
+		self.assertEqual(response.status_code, 200)
 		rows = response.json["message"]["logs"]
-		self.assertEqual(len(rows), 1)
-		self.assertEqual(rows[0]["deny_reason"], "write_off")
+		self.assertEqual(len(rows), 2)
+		self.assertEqual(rows[0]["deny_reason"], "invalid_token")
+		self.assertIsNone(rows[0]["tool"])
+		self.assertIsNone(rows[0]["user"])
+		self.assertEqual(rows[1]["deny_reason"], "write_off")
 
 	def test_secret_fields_never_leave(self):
 		_log()
 		client = self.login()
 		response = self.logs(client, target_name=TARGET)
-		self.assertEqual(response.status_code, 200, response.data[:500])
+		self.assertEqual(response.status_code, 200)
 		text = response.get_data(as_text=True)
 		for secret in ("gizli-oturum-ozeti", "deneme istemci", "0" * 64):
 			self.assertNotIn(secret, text)
@@ -183,9 +196,12 @@ class TestAIActionLogView(IntegrationTestCase):
 		_log()
 		client = self.login()
 		response = self.logs(client, target_name=TARGET, page_length=1)
-		self.assertEqual(response.status_code, 200, response.data[:500])
+		self.assertEqual(response.status_code, 200)
 		self.assertEqual(len(response.json["message"]["logs"]), 1)
 		self.assertIs(response.json["message"]["has_more"], True)
+		defaults = self.logs(client, target_name=TARGET, start="", page_length="")
+		self.assertEqual(defaults.status_code, 200)
+		self.assertEqual((defaults.json["message"]["start"], defaults.json["message"]["page_length"]), (0, 20))
 		for bad in (
 			{"page_length": 0},
 			{"page_length": 101},
@@ -195,6 +211,8 @@ class TestAIActionLogView(IntegrationTestCase):
 			{"target_name": "x" * 141},
 		):
 			self.assertEqual(self.logs(client, **bad).status_code, 400, bad)
+		unhashable = self.send(client, "GET", API + "list_ai_action_logs", body={"decision": ["allowed"]})
+		self.assertEqual(unhashable.status_code, 400)
 
 	def test_unknown_query_field_is_refused(self):
 		client = self.login()
@@ -203,6 +221,7 @@ class TestAIActionLogView(IntegrationTestCase):
 	def test_plain_user_cannot_read_the_log(self):
 		client = self.login(PLAIN)
 		self.assertEqual(self.logs(client).status_code, 403)
+		self.assertEqual(self.logs(client, session_id="x").status_code, 403)
 		response = self.send(client, "GET", "/api/resource/" + quote(LOG))
 		self.assertEqual(response.status_code, 403)
 
