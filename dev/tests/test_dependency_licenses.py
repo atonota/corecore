@@ -309,6 +309,9 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
 
     def test_build_plugin_dependencies_are_ignored(self):
         self.manifest("pom.xml", """<project xmlns:ns="urn:example">
+  <properties>
+    <ns:flag>true</ns:flag>
+  </properties>
   <build>
     <plugins>
       <plugin>
