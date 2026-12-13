@@ -148,10 +148,11 @@ class ChunkTests(unittest.TestCase):
                 self.assertEqual([chunk.index for chunk in chunks], list(range(len(chunks))))
 
     def test_page_larger_than_a_chunk_is_cut_at_a_space(self):
-        chunks = large_file._chunks(["aa", "aaa bbb ccc ddd", "bb"], 8)
+        # A cut at the byte limit would end the first part with the first "c".
+        chunks = large_file._chunks(["aa", "aaa bb ccc ddd", "bb"], 8)
         self.assertEqual(
             [(chunk.first_page, chunk.last_page, chunk.text) for chunk in chunks],
-            [(0, 0, "aa"), (1, 1, "aaa bbb "), (1, 1, "ccc ddd"), (2, 2, "bb")],
+            [(0, 0, "aa"), (1, 1, "aaa bb "), (1, 1, "ccc ddd"), (2, 2, "bb")],
         )
 
     def test_word_longer_than_a_chunk_is_cut_without_losing_text(self):
