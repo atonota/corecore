@@ -51,7 +51,12 @@ def report_of(entry):
 
 
 class FakeDocker:
-    """Answers the docker calls of the trial with a made-up probe report."""
+    """Answers the docker calls of the trial with a made-up probe report.
+
+    A line of running is "<id> <service>" for a container of the service, "<id> <service> True"
+    for a container that "compose run" started, and "<id>" for a container without a service.
+    Every container belongs to the project made-up.
+    """
 
     def __init__(self, command=("docker",), sites=None, running="aaa tenant-web\nbbb tenant-frontend\n"):
         self.command = list(command)
@@ -59,10 +64,24 @@ class FakeDocker:
         self.sites = {SITE: right_site()} if sites is None else sites
         self.calls = []
 
+    def listed(self, arguments):
+        """What docker ps prints for these arguments: it follows the label filters."""
+        asked = [word[len("label="):].split("=", 1) for word in arguments if word.startswith("label=")]
+        printed = []
+        for line in filter(None, self.running.split("\n")):
+            identifier, *more = line.split()
+            labels = {"com.docker.compose.project": "made-up"}
+            if more:
+                labels["com.docker.compose.service"] = more[0]
+                labels["com.docker.compose.oneoff"] = more[1] if more[1:] else "False"
+            if all(labels.get(name) == held for name, held in asked):
+                printed.append(identifier)
+        return "".join(identifier + "\n" for identifier in printed)
+
     def run(self, *arguments, text_input=None):
         self.calls.append((arguments, text_input))
         if arguments[0] == "ps":
-            return types.SimpleNamespace(stdout=self.running)
+            return types.SimpleNamespace(stdout=self.listed(arguments))
         if arguments[0] == "inspect":
             return types.SimpleNamespace(stdout="sha256:made-up\n")
         printed = "a line of the bench\n" + json.dumps({"sites": self.sites}) + "\n"
@@ -378,15 +397,24 @@ class RunTrialTest(unittest.TestCase):
         self.assertEqual(report["findings"], [])
 
     def test_trial_needs_only_the_tenant_web_container(self):
-        docker = FakeDocker(running="ccc tenant-db\naaa tenant-web\n")
+        # eee is a one-off container of the same service, ddd has no service.
+        docker = FakeDocker(running="ccc tenant-db\nddd\neee tenant-web True\naaa tenant-web\n")
         report = turkey_defaults.run_trial(docker, "made-up")
         self.assertEqual(report["findings"], [])
         self.assertEqual(docker.calls[-1][0][:3], ("exec", "-i", "aaa"))
         self.assertEqual([arguments[0] for arguments, _ in docker.calls], ["ps", "exec"])
+        self.assertEqual(docker.calls[0][0], (
+            "ps", "--filter", "label=com.docker.compose.project=made-up",
+            "--filter", "label=com.docker.compose.service=tenant-web",
+            "--filter", "label=com.docker.compose.oneoff=False", "--format", "{{.ID}}"))
 
     def test_project_without_tenant_web_stops_the_trial(self):
-        with self.assertRaisesRegex(secret_files.TrialError, "runs no tenant-web container"):
-            turkey_defaults.run_trial(FakeDocker(running="bbb tenant-frontend\n"), "made-up")
+        for running in ("bbb tenant-frontend\n", "eee tenant-web True\nddd\n", ""):
+            with self.subTest(running=running):
+                with self.assertRaisesRegex(secret_files.TrialError, "runs no tenant-web container"):
+                    turkey_defaults.run_trial(FakeDocker(running=running), "made-up")
+        with self.assertRaisesRegex(secret_files.TrialError, "the project other runs no tenant-web"):
+            turkey_defaults.run_trial(FakeDocker(), "other")
 
     def test_record_says_when_the_company_defaults_of_a_site_with_erpnext_were_not_read(self):
         entry = right_site()

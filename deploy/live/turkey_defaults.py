@@ -184,15 +184,17 @@ def findings_of(report):
 def web_container(docker, project):
     """The id of the running tenant-web container of the compose project.
 
-    The probe runs only there, so the trial asks for no other service of the project.
+    The probe runs only there, so the trial asks for no other service of the project. A
+    container that "compose run" started for one command carries the same service name. It is
+    not the service, so the one-off label leaves it out.
     """
-    listed = docker.run("ps", "--filter", f"label=com.docker.compose.project={project}", "--format",
-                        '{{.ID}} {{.Label "com.docker.compose.service"}}').stdout.split("\n")
-    for line in filter(None, listed):
-        identifier, service = line.split()
-        if service == "tenant-web":
-            return identifier
-    raise TrialError(f"the project {project} runs no tenant-web container")
+    labels = {"project": project, "service": "tenant-web", "oneoff": "False"}
+    filters = [word for name, held in labels.items()
+               for word in ("--filter", f"label=com.docker.compose.{name}={held}")]
+    listed = docker.run("ps", *filters, "--format", "{{.ID}}").stdout.split()
+    if not listed:
+        raise TrialError(f"the project {project} runs no tenant-web container")
+    return listed[0]
 
 
 def run_trial(docker, project):
