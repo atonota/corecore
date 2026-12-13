@@ -1086,6 +1086,10 @@ You have a new task: {title}. Due date: {due_date}.,Size yeni bir iş verildi: {
 An event key is required.,Olay anahtarını yazın.,platform_core.notification
 Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_core.market_gate
 Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
+Event Id,Olay kimliği,platform_core
+Payload,Olay içeriği,platform_core
+"Strictly validated status metadata, without execution output or secrets.",İçeriği kontrol edilmiş durum bilgileri. İş çıktısı ve gizli değerler burada tutulmaz.,platform_core
+"Unique signed event ID, shared across signing key rotation.",İmza anahtarı değişince de aynı kalan tekil olay kimliği.,platform_core
 The RUM beacon must be a JSON object.,Ölçüm kaydı bir JSON nesnesi olmalı.,
 The RUM beacon has a field that is not allowed.,Ölçüm kaydında izin verilmeyen bir alan var.,
 "The route must be a route template, such as /panel/leave-application/:name.","Sayfa yolu bir şablon olmalı. Örneğin /panel/leave-application/:name yazın.",

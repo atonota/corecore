@@ -289,7 +289,24 @@ doc_events = {
 		"on_update": "press_tr.support.service.audit_support_access",
 	},
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
-	"Site": {"validate": "press_tr.backup_keys.validate_site_keys"},
+	# G-15: Site status changes go to the signed job status outbox.
+	"Site": {
+		"validate": "press_tr.backup_keys.validate_site_keys",
+		"on_update": "press_tr.job_status.runtime.on_record",
+	},
+	"Agent Job": {
+		"after_insert": "press_tr.job_status.runtime.on_record",
+		"on_update": "press_tr.job_status.runtime.on_record",
+	},
+	"Agent Job Callback": {"after_insert": "press_tr.job_status.runtime.after_callback"},
+	"Site Update": {"on_update": "press_tr.job_status.runtime.on_record"},
+	"Deploy Candidate Build": {"on_update": "press_tr.job_status.runtime.on_record"},
+	"New Bench Queue": {"on_update": "press_tr.job_status.runtime.on_record"},
+	"Bench": {
+		"after_insert": "press_tr.job_status.runtime.on_record",
+		"on_update": "press_tr.job_status.runtime.on_record",
+	},
+	"Press Webhook": {"validate": "press_tr.job_status.runtime.validate_webhook"},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
 	"Invoice": {
@@ -311,6 +328,7 @@ extend_doctype_class = {
 override_whitelisted_methods = {
 	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
 }
+after_job = ["press_tr.job_status.runtime.after_press_job"]
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
 scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
@@ -321,6 +339,8 @@ ai_write_closed_doctypes = [
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
+	"PTR Job Status State",
+	"PTR Job Status Outbox",
 ]
 
 fixtures = [

@@ -252,6 +252,23 @@ The signature or the body is not valid.,İmza ya da gövde geçerli değil.,pres
 The notification does not match a payment.,Bildirim hiçbir ödemeyle eşleşmiyor.,press_tr.openapi
 Notification request limit reached.,Bildirim istek sınırı doldu.,press_tr.openapi
 "Card payment is not set up, or the iyzico payment query is not available. iyzico sends the notification again.",Kartla ödeme kurulmadı ya da iyzico ödeme sorgusu şu an yapılamıyor. iyzico bildirimi yeniden gönderir.,press_tr.openapi
+Active,Etkin,press_tr
+"Allowlisted JSON event metadata. Never execution data, output, traceback or environment payload.",Yalnız izin verilen olay alanları. İş çıktısı ve gizli değerler burada tutulmaz.,press_tr
+Delivered,İletildi,press_tr
+Event Id,Olay kimliği,press_tr
+Name of the Press record to reconcile.,Durumu kontrol edilecek Press kaydının adı.,press_tr
+Observed Status,Gözlenen durum,press_tr
+Payload,Olay içeriği,press_tr
+Press record type to reconcile.,Durumu kontrol edilecek Press kayıt türü.,press_tr
+Record Name,Kayıt adı,press_tr
+Record Type,Kayıt türü,press_tr
+SHA-256 of the record type and record name.,Kayıt türü ve adı için hesaplanan SHA-256 özeti.,press_tr
+Set only after the receiver confirms durable inbox acceptance.,Alıcı olayı kalıcı olarak kaydedince işaretlenir.,press_tr
+Stable unique event ID used by every delivery retry.,Yeniden gönderimde değişmeyen tekil olay kimliği.,press_tr
+State Key,Durum anahtarı,press_tr
+Status represented by the latest durable outbox event.,Giden kutusuna yazılan son olayın durumu.,press_tr
+Webhook endpoint must use HTTPS.,Bildirim adresi HTTPS kullanmalıdır.,press_tr
+Whether the next existing Press trigger must inspect this record.,Sonraki Press tetiğinin kaydı kontrol edip etmeyeceği.,press_tr
 Your invoice is ready,Faturanız hazır,press_tr.email
 We could not take your payment,Ödemeniz alınamadı,press_tr.email
 Your sites have been stopped,Siteleriniz durduruldu,press_tr.email
