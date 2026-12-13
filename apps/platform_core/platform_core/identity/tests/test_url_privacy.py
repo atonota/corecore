@@ -149,6 +149,7 @@ class TestIdentityUrlPrivacy(TestCase):
 		claims = {"sub": "synthetic-subject", "groups": [], "realm_access": {"roles": []}}
 		order = Mock()
 		with (
+			patch("platform_core.identity.staff.frappe", self.frappe),
 			patch.object(sign_in, "exchange_code", return_value={"id_token": OPAQUE_JWT}),
 			patch("oidc_verify.verify_id_token", return_value=claims),
 			patch.object(sign_in.jwks, "jwks_cache", return_value=object()),
@@ -174,6 +175,7 @@ class TestIdentityUrlPrivacy(TestCase):
 		cookie = self.frappe.local.cookie_manager.set_cookie.call_args.args
 		self.cookies[cookie[0]] = cookie[1]
 		with (
+			patch("platform_core.identity.staff.frappe", self.frappe),
 			patch.object(sign_in, "exchange_code", return_value={"id_token": OPAQUE_JWT}),
 			patch("oidc_verify.verify_id_token", return_value={"sub": "synthetic-subject"}),
 			patch.object(sign_in.jwks, "jwks_cache", return_value=object()),

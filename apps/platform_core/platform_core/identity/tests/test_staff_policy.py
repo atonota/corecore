@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """SA-3: the operations site admits only prelinked staff and syncs verified roles."""
 
 import importlib.util

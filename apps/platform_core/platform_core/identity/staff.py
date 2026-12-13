@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """SA-3: opt-in operations-site staff policy on the existing verified OIDC callback."""
 
 import re

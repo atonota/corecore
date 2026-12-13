@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """SA-1/SA-2 acceptance: individual actors, closed service roles and financial writes."""
 
 import importlib.util

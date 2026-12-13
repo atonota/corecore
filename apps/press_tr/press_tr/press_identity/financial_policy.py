@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """AJA-197: close generic financial writes without intercepting Press's internal billing."""
 
 import json

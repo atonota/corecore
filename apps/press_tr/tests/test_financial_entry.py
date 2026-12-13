@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """AJA-197: generic financial writes close without breaking internal Press billing."""
 
 import importlib.util

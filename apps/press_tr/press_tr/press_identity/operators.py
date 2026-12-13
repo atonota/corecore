@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """SA-1/SA-2: prelinked operators, separate service users and financial permissions."""
 
 import logging
