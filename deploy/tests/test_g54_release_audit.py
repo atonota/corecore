@@ -34,6 +34,8 @@ DEPENDENCY_ROWS = {
 }
 # G-54: "environment_variables TZ=Europe/Istanbul, LANG=tr_TR.UTF-8".
 VARIABLE_ROWS = {"TZ": "Europe/Istanbul", "LANG": "tr_TR.UTF-8"}
+# The server may send other keys next to the document.
+SERVER_ANSWER_KEYS = ({}, {"_server_messages": "[]"})
 
 
 def dependency_rows(**changes):
@@ -80,18 +82,33 @@ class MatchingDocumentTest(unittest.TestCase):
         self.assertEqual((audited.returncode, audited.lines), (0, []))
 
     def test_document_inside_the_server_answer_passes(self):
-        audited = audit({"data": live_document()})
-        self.assertEqual((audited.returncode, audited.lines), (0, []))
+        for other_keys in SERVER_ANSWER_KEYS:
+            with self.subTest(other_keys=other_keys):
+                audited = audit({"data": live_document(), **other_keys})
+                self.assertEqual((audited.returncode, audited.lines), (0, []))
 
     def test_wrong_setting_inside_the_server_answer_fails(self):
-        audited = audit({"data": live_document(version="Version 15")})
-        self.assertEqual(audited.returncode, 1)
-        self.assertEqual(audited.lines, ['version: expected Version 16, found "Version 15"'])
+        for other_keys in SERVER_ANSWER_KEYS:
+            with self.subTest(other_keys=other_keys):
+                audited = audit({"data": live_document(version="Version 15"), **other_keys})
+                self.assertEqual(audited.returncode, 1)
+                self.assertEqual(
+                    audited.lines, ['version: expected Version 16, found "Version 15"'])
 
     def test_rows_that_the_pins_do_not_name_are_not_compared(self):
         document = live_document(
             dependencies=dependency_rows(GO_VERSION="1.22"),
             environment_variables=variable_rows(EDITOR="vi"),
+        )
+        audited = audit(document)
+        self.assertEqual((audited.returncode, audited.lines), (0, []))
+
+    def test_repeated_rows_that_the_pins_do_not_name_pass(self):
+        go_rows = [{"dependency": "GO_VERSION", "version": version} for version in ("1.22", "1.23")]
+        editor_rows = [{"key": "EDITOR", "value": editor} for editor in ("vi", "nano")]
+        document = live_document(
+            dependencies=dependency_rows() + go_rows,
+            environment_variables=variable_rows() + editor_rows,
         )
         audited = audit(document)
         self.assertEqual((audited.returncode, audited.lines), (0, []))

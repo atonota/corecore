@@ -50,8 +50,6 @@ def rows_by_name(rows, name_field, setting_field, label, problems):
         if name in settings:
             repeated.add(name)
         settings[name] = row.get(setting_field)
-    for name in sorted(repeated):
-        problems.append(f"{label}: {name} is listed more than once")
     return settings, repeated
 
 
@@ -69,9 +67,12 @@ def check_release_group(pins, document):
         document.get("dependencies"), "dependency", "version", "dependencies", problems)
     for pin_key, pinned in group["bench_dependency_version"].items():
         name = dependency_name(pin_key)
-        if pin_key == PINS_VERSION_KEY or name in repeated:
+        if pin_key == PINS_VERSION_KEY:
             continue
-        if name not in dependencies:
+        # Only a pinned name can fail the audit. Other rows may repeat.
+        if name in repeated:
+            problems.append(f"dependencies: {name} is listed more than once")
+        elif name not in dependencies:
             problems.append(f"dependencies: {name} missing")
         elif not version_matches(pinned, dependencies[name]):
             problems.append(
@@ -81,8 +82,8 @@ def check_release_group(pins, document):
         document.get("environment_variables"), "key", "value", "environment_variables", problems)
     for name, pinned in group["environment_variables"].items():
         if name in repeated:
-            continue
-        if name not in variables:
+            problems.append(f"environment_variables: {name} is listed more than once")
+        elif name not in variables:
             problems.append(f"environment_variables: {name} missing")
         elif variables[name] != pinned:
             problems.append(
@@ -118,8 +119,9 @@ def main():
     pins = load_object(PINS_FILE, "pins", problems)
     document = load_object(args.release_group, "release_group", problems)
     if pins is not None and document is not None:
-        # The server answers a document request with {"data": {...}}.
-        if set(document) == {"data"} and isinstance(document["data"], dict):
+        # The server answers a document request with {"data": {...}}. It may add other keys.
+        # A Release Group document has no field named "data".
+        if isinstance(document.get("data"), dict):
             document = document["data"]
         problems += check_release_group(pins, document)
 
