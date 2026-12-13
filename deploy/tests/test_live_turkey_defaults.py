@@ -52,15 +52,16 @@ def report_of(entry):
 class FakeDocker:
     """Answers the docker calls of the trial with a made-up probe report."""
 
-    def __init__(self, command=("docker",), sites=None):
+    def __init__(self, command=("docker",), sites=None, running="aaa tenant-web\nbbb tenant-frontend\n"):
         self.command = list(command)
+        self.running = running
         self.sites = {SITE: right_site()} if sites is None else sites
         self.calls = []
 
     def run(self, *arguments, text_input=None):
         self.calls.append((arguments, text_input))
         if arguments[0] == "ps":
-            return types.SimpleNamespace(stdout="aaa tenant-web\nbbb tenant-frontend\n")
+            return types.SimpleNamespace(stdout=self.running)
         if arguments[0] == "inspect":
             return types.SimpleNamespace(stdout="sha256:made-up\n")
         printed = "a line of the bench\n" + json.dumps({"sites": self.sites}) + "\n"
@@ -232,7 +233,39 @@ class ReadSitesTest(unittest.TestCase):
     TASK = {"names": sorted(turkey_defaults.EXPECTED), "currency": "TRY"}
 
     def reading(self, bench):
-        return turkey_defaults.read_sites(bench, self.TASK, self.SITES)
+        return turkey_defaults.read_sites(bench, self.TASK, dict.fromkeys(self.SITES, ""))
+
+    @staticmethod
+    def looking(answers):
+        """Stands in for os.stat: an error class in <answers> is raised for its settings file."""
+
+        def look(path):
+            answer = answers[path.partition("/")[0]]
+            if answer is not None:
+                raise answer("made-up")
+            if not path.endswith("/site_config.json"):
+                raise AssertionError(path)
+
+        return look
+
+    def test_folder_with_a_settings_file_is_a_site_and_other_names_are_not(self):
+        answers = {"b.test": None, "assets": FileNotFoundError, "apps.txt": NotADirectoryError,
+                   "a.test": None}
+        found = turkey_defaults.find_sites(answers, self.looking(answers))
+        self.assertEqual(found, {"a.test": "", "b.test": ""})
+        self.assertEqual(list(found), ["a.test", "b.test"])
+
+    def test_folder_whose_settings_file_cannot_be_looked_at_stays_and_is_never_opened(self):
+        answers = {"a.test": None, "locked.test": PermissionError, "c.test": None}
+        found = turkey_defaults.find_sites(answers, self.looking(answers))
+        self.assertEqual(found, {"a.test": "", "c.test": "", "locked.test": "PermissionError"})
+        bench = FakeBench()
+        report = turkey_defaults.read_sites(bench, self.TASK, found)
+        self.assertEqual(report["sites"]["locked.test"], {"unreadable": "PermissionError"})
+        self.assertEqual(report["sites"]["c.test"], right_site())
+        self.assertEqual(bench.closed, ["a.test", "c.test"])
+        kinds = [(finding["kind"], finding["site"]) for finding in turkey_defaults.findings_of(report)]
+        self.assertEqual(kinds, [("not read", "locked.test")])
 
     def test_reading_of_right_sites_has_no_finding(self):
         bench = FakeBench()
@@ -261,10 +294,11 @@ class ProbeTest(unittest.TestCase):
     def test_probe_carries_the_reading_function_and_calls_it(self):
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
         defined = [node.name for node in tree.body if isinstance(node, ast.FunctionDef)]
-        self.assertEqual(defined, ["read_sites"])
+        self.assertEqual(defined, ["find_sites", "read_sites"])
         called = {node.func.id for node in ast.walk(tree)
                   if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
-        self.assertIn("read_sites", called)
+        self.assertLessEqual({"find_sites", "read_sites"}, called)
+        self.assertNotIn("isfile", {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)})
 
     def test_probe_is_python_that_writes_nothing(self):
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
@@ -296,6 +330,25 @@ class RunTrialTest(unittest.TestCase):
         self.assertEqual(json.loads(sent), {"names": sorted(turkey_defaults.EXPECTED), "currency": "TRY"})
         self.assertEqual(report["project"], "made-up")
         self.assertEqual(report["findings"], [])
+
+    def test_trial_needs_only_the_tenant_web_container(self):
+        docker = FakeDocker(running="ccc tenant-db\naaa tenant-web\n")
+        report = turkey_defaults.run_trial(docker, "made-up")
+        self.assertEqual(report["findings"], [])
+        self.assertEqual(docker.calls[-1][0][:3], ("exec", "-i", "aaa"))
+        self.assertEqual([arguments[0] for arguments, _ in docker.calls], ["ps", "exec"])
+
+    def test_project_without_tenant_web_stops_the_trial(self):
+        with self.assertRaisesRegex(secret_files.TrialError, "runs no tenant-web container"):
+            turkey_defaults.run_trial(FakeDocker(running="bbb tenant-frontend\n"), "made-up")
+
+    def test_record_says_when_the_company_defaults_of_a_site_with_erpnext_were_not_read(self):
+        entry = right_site()
+        del entry["company"]
+        record = self.record_of(entry)
+        self.assertIn(
+            f"4/5 company defaults of {SITE}: ERPNext is installed, but the defaults were not read", record)
+        self.assertEqual(record[-1], "FAIL")
 
     def test_bench_without_a_site_stops_the_trial(self):
         with self.assertRaisesRegex(secret_files.TrialError, "no site"):

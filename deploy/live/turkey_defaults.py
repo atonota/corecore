@@ -11,14 +11,15 @@ Usage:
   turkey_defaults.py --project fs-parity --docker "docker --context colima-factory"
 
 Steps:
-  1. Find the running tenant-web container of the compose project.
+  1. Find the running tenant-web container of the compose project. No other service is needed.
   2. Read ten fields of System Settings of every site. Each must hold the text of EXPECTED.
   3. Read the site default of the same ten names. Each must hold the same text.
   4. On a site with ERPNext: Global Defaults must hold the country and the currency, and the
      currency must be enabled.
   5. On a site with a brand name in its settings: System Settings app_name must hold that name.
 
-A site that cannot be opened or read is a finding. The other sites are still read.
+A site that cannot be opened or read is a finding. The other sites are still read. A folder
+whose settings file cannot be looked at may be a site, so it is a finding too.
 
 The trial does not judge the language of a site: a site keeps its own language (decision 44).
 It prints the language so that the trial record shows it.
@@ -39,7 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from secret_files import BENCH_PYTHON, Docker, TrialError, containers  # noqa: E402
+from secret_files import BENCH_PYTHON, Docker, TrialError  # noqa: E402
 
 # What turkey_setup.py writes into System Settings and into the site defaults.
 EXPECTED = {
@@ -56,8 +57,29 @@ EXPECTED = {
 }
 COUNTRY, CURRENCY = EXPECTED["country"], EXPECTED["currency"]
 
-def read_sites(frappe, task, sites):
-    """Read the settings of every site of <sites> and write nothing.
+def find_sites(names, look):
+    """Which of <names> are sites: {name: ""}, or {name: kind of the error} when nobody can tell.
+
+    The function runs inside tenant-web: SETTINGS_PROBE carries its source. A site is a folder
+    with a site_config.json; <look> is os.stat. A name without that file is no site. When the
+    file cannot be looked at, for example for a missing permission, the name may be a site, so
+    it stays in the answer with the kind of the error.
+    """
+    found = {}
+    for name in sorted(names):
+        try:
+            look(name + "/site_config.json")
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError as error:
+            found[name] = type(error).__name__
+        else:
+            found[name] = ""
+    return found
+
+
+def read_sites(frappe, task, found):
+    """Read the settings of every site of <found> (find_sites) and write nothing.
 
     The function runs inside tenant-web with the bench Python: SETTINGS_PROBE carries its source.
     A site that cannot be opened or read gets an entry that names the kind of the error, and the
@@ -71,7 +93,10 @@ def read_sites(frappe, task, sites):
         return text(frappe.db.get_single_value(doctype, name, cache=False))
 
     report = {"sites": {}}
-    for site in sites:
+    for site, hidden in found.items():
+        if hidden:
+            report["sites"][site] = {"unreadable": hidden}
+            continue
         try:
             frappe.init(site)
             frappe.connect()
@@ -103,10 +128,9 @@ SETTINGS_PROBE = "\n".join((
     "task = json.load(sys.stdin)",
     'os.chdir(os.environ.get("ATONOTA_SITES_PATH", "/home/frappe/frappe-bench/sites"))',
     "import frappe",
+    inspect.getsource(find_sites),
     inspect.getsource(read_sites),
-    'held_sites = (name for name in os.listdir(".")',
-    '              if os.path.isfile(os.path.join(name, "site_config.json")))',
-    'print("\\n" + json.dumps(read_sites(frappe, task, sorted(held_sites))))',
+    'print("\\n" + json.dumps(read_sites(frappe, task, find_sites(os.listdir("."), os.stat))))',
 ))
 
 
@@ -145,9 +169,23 @@ def findings_of(report):
     return findings
 
 
+def web_container(docker, project):
+    """The id of the running tenant-web container of the compose project.
+
+    The probe runs only there, so the trial asks for no other service of the project.
+    """
+    listed = docker.run("ps", "--filter", f"label=com.docker.compose.project={project}", "--format",
+                        '{{.ID}} {{.Label "com.docker.compose.service"}}').stdout.split("\n")
+    for line in filter(None, listed):
+        identifier, service = line.split()
+        if service == "tenant-web":
+            return identifier
+    raise TrialError(f"the project {project} runs no tenant-web container")
+
+
 def run_trial(docker, project):
     """Run the steps and return the report."""
-    web = containers(docker, project)["tenant-web"]["id"]
+    web = web_container(docker, project)
     task = {"names": sorted(EXPECTED), "currency": CURRENCY}
     output = docker.run("exec", "-i", web, BENCH_PYTHON, "-I", "-c", SETTINGS_PROBE,
                         text_input=json.dumps(task)).stdout
@@ -180,8 +218,10 @@ def lines(report):
         yield (f"3/5 site defaults of {site}: {right(entry['defaults'])} of {len(EXPECTED)} defaults "
                "hold the expected text")
         company = entry.get("company")
-        if company is None:
+        if not entry["erpnext"]:
             yield f"4/5 company defaults of {site}: ERPNext is not installed; nothing to read"
+        elif company is None:
+            yield f"4/5 company defaults of {site}: ERPNext is installed, but the defaults were not read"
         else:
             yield (f"4/5 company defaults of {site}: country {company['country'] or 'not set'}; "
                    f"currency {company['default_currency'] or 'not set'}; "

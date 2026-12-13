@@ -128,6 +128,8 @@ Ayarı açan kod henüz yoktur. Test ayarı kendisi açar ve iş bitince eski de
 Deneme on ayarı, on site varsayılanını, şirket varsayılanlarını ve marka adını denetler.
 Deneme sitenin dilini yargılamaz. Site kendi dilinde kalır. Bu kural Karar 44 kuralıdır.
 Okunamayan site bir bulgudur. Deneme öteki siteleri yine okur.
+Ayar dosyasına bakılamayan site klasörü de bir bulgudur.
+Deneme yalnız `tenant-web` kabını ister. Ön yüz kabı kapalıyken de deneme koşar.
 
 Site kurulurken Frappe veritabanı parolasını `database.log` dosyasına yazar.
 `site_setup.py` kurulumdan sonra parolayı bu dosyalardan çıkarır.
