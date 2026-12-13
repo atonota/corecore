@@ -11,6 +11,7 @@ BENCH_FREE_MODULES = (
     "test_exchange_import",
     "test_install_permissions",
     "test_localization",
+    "test_registration",
 )
 
 
