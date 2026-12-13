@@ -42,8 +42,8 @@ class DeskPolicyGuardTests(unittest.TestCase):
 
     def set_single(self, doctype, values):
         self.writes.append((doctype, dict(values)))
-        for field, item in values.items():
-            self.singles[(doctype, field)] = item
+        for field, setting_value in values.items():
+            self.singles[(doctype, field)] = setting_value
 
     def load_policy(self, *, user="Guest", roles=(), path="/", method="GET"):
         sys_settings = "frappe.core.doctype.system_settings.system_settings"
