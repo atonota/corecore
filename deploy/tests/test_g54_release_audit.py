@@ -158,13 +158,16 @@ class DependencyTest(unittest.TestCase):
                 self.assertEqual((audited.returncode, audited.lines), (0, []))
 
     def test_nvm_pin_refuses_other_versions(self):
-        for version in ("0.40.0", "0.39", "0.39.x", "0.39.1.2", "0.39.1-rc", "10.39.1", "0x39.1"):
+        # The last version ends with a fullwidth digit.
+        versions = ("0.40.0", "0.39", "0.39.x", "0.39.1.2", "0.39.1-rc", "10.39.1", "0x39.1",
+                    "0.39.\uff11")
+        for version in versions:
             with self.subTest(version=version):
                 audited = audit(live_document(dependencies=dependency_rows(NVM_VERSION=version)))
                 self.assertEqual(audited.returncode, 1)
                 self.assertEqual(
                     audited.lines,
-                    [f'dependencies: NVM_VERSION expected 0.39.x, found "{version}"'])
+                    [f"dependencies: NVM_VERSION expected 0.39.x, found {json.dumps(version)}"])
 
     def test_missing_row_fails(self):
         for name in DEPENDENCY_ROWS:

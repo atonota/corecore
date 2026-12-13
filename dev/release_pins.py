@@ -31,7 +31,8 @@ def version_matches(pinned, found):
     if not isinstance(found, str):
         return False
     if pinned.endswith(".x"):
-        return re.fullmatch(re.escape(pinned[:-1]) + r"\d+", found) is not None
+        # `\d` also accepts digits of other scripts, so the ASCII digits are named.
+        return re.fullmatch(re.escape(pinned[:-1]) + r"[0-9]+", found) is not None
     return found == pinned
 
 
