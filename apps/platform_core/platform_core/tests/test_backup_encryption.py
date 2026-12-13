@@ -30,7 +30,22 @@ ASIDE = ".g49-test"
 # Keys the tests choose themselves. None of them is a key of the site.
 DASH_FIRST = "-" + "A" * 42 + "="
 PLAIN_FIRST = base64.urlsafe_b64encode(b"k" * 32).decode()
-OPERATOR_WORDS = "words an operator chose"
+# 32 bytes whose text holds both signs of URL-safe base64, "-" and "_", after the first character.
+SIGNS_INSIDE = base64.urlsafe_b64encode(b"kkk" + b"\xfb\xef\xbe" * 4 + b"\xff" * 15 + b"kk").decode()
+# Keys in another form than the one the backup tool writes. The step must refuse each one.
+OTHER_FORMS = (
+	"words an operator chose",
+	"words\0more words",
+	"too-short",
+	PLAIN_FIRST + "A",
+	PLAIN_FIRST[:20] + ";" + PLAIN_FIRST[21:],
+	PLAIN_FIRST[:20] + ";" + PLAIN_FIRST[20:],
+	PLAIN_FIRST[:20] + " " + PLAIN_FIRST[20:],
+	PLAIN_FIRST[:-1],
+	12345,
+	-5,
+	["a", "list"],
+)
 USABLE_NEW_KEY = {"frappe_form": True, "dash_first": False, "same_in_this_process": True}
 
 
@@ -86,7 +101,7 @@ def keep_config_aside():
 		copy = os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 	except FileExistsError:
 		raise RuntimeError(
-			f"{aside} is the site configuration an interrupted run kept. Nothing was changed. "
+			f"{aside} is the site configuration an interrupted run kept. This run changed nothing. "
 			f"Compare it with site_config.json, put the right one in place and remove {aside}."
 		) from None
 	with open(config_path(), "rb") as source, os.fdopen(copy, "wb") as stream:
@@ -96,17 +111,31 @@ def keep_config_aside():
 
 def put_config_back():
 	os.replace(config_path() + ASIDE, config_path())
-	former = stored_key()
-	if former is None:
-		frappe.conf.pop(KEY_NAME, None)
-	else:
-		frappe.conf[KEY_NAME] = former
+
+
+def process_key_keeper():
+	"""Return the function that puts the key of this process back.
+
+	`frappe.conf` can hold a key that the common file supplies, so the site's own file cannot
+	bring it back. The key stays inside the returned function and reaches no test variable.
+	"""
+	had_key, former = KEY_NAME in frappe.conf, frappe.conf.get(KEY_NAME)
+
+	def put_back():
+		if had_key:
+			frappe.conf[KEY_NAME] = former
+		else:
+			frappe.conf.pop(KEY_NAME, None)
+
+	return put_back
 
 
 class TestBackupEncryption(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
+		put_process_key_back = process_key_keeper()
 		keep_config_aside()
+		self.addCleanup(put_process_key_back)
 		self.addCleanup(put_config_back)
 
 	def hold(self, held, setting):
@@ -133,7 +162,8 @@ class TestBackupEncryption(IntegrationTestCase):
 		step.assert_called_once_with()
 
 	def test_site_without_a_key_gets_one_and_the_setting_is_on(self):
-		for held in (None, ""):
+		# The backup tool takes an empty or false value for a missing key.
+		for held in (None, "", False, 0):
 			with self.subTest(held=held):
 				self.hold(held, setting=0)
 				backup_encryption.apply()
@@ -148,7 +178,7 @@ class TestBackupEncryption(IntegrationTestCase):
 		self.assertEqual(self.setting(), 1)
 
 	def test_key_that_may_have_encrypted_a_backup_stays(self):
-		for held in (PLAIN_FIRST, OPERATOR_WORDS):
+		for held in (PLAIN_FIRST, SIGNS_INSIDE):
 			with self.subTest(held=held[:5]):
 				self.hold(held, setting=0)
 				backup_encryption.apply()
@@ -159,7 +189,8 @@ class TestBackupEncryption(IntegrationTestCase):
 		# The first six bits of these bytes are 111110, the sign "-" in URL-safe base64.
 		dash_bytes = b"\xf8" + bytes(31)
 		third = digest(base64.urlsafe_b64encode(b"n" * 32).decode())
-		with mock.patch.object(backup_encryption.os, "urandom", side_effect=[dash_bytes, dash_bytes, b"n" * 32]):
+		random_bytes = [dash_bytes, dash_bytes, b"n" * 32]
+		with mock.patch.object(backup_encryption.os, "urandom", side_effect=random_bytes):
 			self.assertEqual(digest(backup_encryption.new_key()), third)
 
 	def test_key_is_in_place_before_the_setting_is_turned_on(self):
@@ -194,9 +225,33 @@ class TestBackupEncryption(IntegrationTestCase):
 			with self.assertRaises(frappe.ValidationError) as stopped:
 				backup_encryption.apply()
 		self.assertEqual(str(stopped.exception), backup_encryption.SHARED_KEY)
-		self.assertNotIn(PLAIN_FIRST, backup_encryption.SHARED_KEY)
 		self.assertTrue(stored_key() is None, "the step wrote a key into the site's own file")
 		self.assertEqual(self.setting(), 0)
+
+	def test_key_in_another_form_stops_the_step_and_stays(self):
+		for case, held in enumerate(OTHER_FORMS):
+			with self.subTest(case=case):
+				self.hold(None, setting=0)
+				update_site_config(KEY_NAME, held)
+				with self.assertRaises(frappe.ValidationError) as stopped:
+					backup_encryption.apply()
+				self.assertEqual(str(stopped.exception), backup_encryption.UNUSABLE_KEY)
+				self.assertTrue(stored_key() == held, "the step changed the key it refused")
+				self.assertEqual(self.setting(), 0)
+
+	def test_key_of_this_process_comes_back_when_the_common_file_supplied_it(self):
+		# A second keeper stands for `setUp` on a site whose key comes from the common file.
+		with mock.patch.dict(frappe.conf, {KEY_NAME: PLAIN_FIRST}):
+			put_back = process_key_keeper()
+			frappe.conf.pop(KEY_NAME)
+			put_back()
+			self.assertTrue(frappe.conf.get(KEY_NAME) == PLAIN_FIRST, "the key of this process is gone")
+		with mock.patch.dict(frappe.conf):
+			frappe.conf.pop(KEY_NAME, None)
+			put_back = process_key_keeper()
+			frappe.conf[KEY_NAME] = PLAIN_FIRST
+			put_back()
+			self.assertNotIn(KEY_NAME, frappe.conf)
 
 	def test_copy_an_interrupted_run_kept_is_never_replaced(self):
 		# A file in a temporary folder stands for the site configuration: a mistake in the helper
@@ -215,7 +270,7 @@ class TestBackupEncryption(IntegrationTestCase):
 					self.assertEqual(stream.read(), "before the interrupted run")
 
 	def test_setting_that_is_on_is_not_written_again(self):
-		self.hold(OPERATOR_WORDS, setting=1)
+		self.hold(PLAIN_FIRST, setting=1)
 		with mock.patch.object(frappe.db, "set_single_value") as write:
 			backup_encryption.apply()
 		write.assert_not_called()

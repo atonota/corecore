@@ -22,7 +22,30 @@ SETTING = ("System Settings", "encrypt_backup")
 DASH_BYTES = b"\xf8" + bytes(31)
 PLAIN_BYTES = b"n" * 32
 DASH_FIRST = base64.urlsafe_b64encode(DASH_BYTES).decode()
+PLAIN_FIRST = base64.urlsafe_b64encode(b"k" * 32).decode()
+# 32 bytes whose text holds both signs of URL-safe base64, "-" and "_", after the first character.
+SIGNS_INSIDE = base64.urlsafe_b64encode(b"kkk" + b"\xfb\xef\xbe" * 4 + b"\xff" * 15 + b"kk").decode()
 OPERATOR_WORDS = "words an operator chose"
+# Keys in another form than the one the backup tool writes. The step must refuse each one.
+OTHER_FORMS = (
+    OPERATOR_WORDS,
+    "words\0more words",
+    "too-short",
+    PLAIN_FIRST + "A",
+    PLAIN_FIRST[:20] + ";" + PLAIN_FIRST[21:],
+    PLAIN_FIRST[:20] + ";" + PLAIN_FIRST[20:],
+    PLAIN_FIRST[:20] + " " + PLAIN_FIRST[20:],
+    PLAIN_FIRST[:20] + " " + PLAIN_FIRST[21:],
+    PLAIN_FIRST[:20] + "\n" + PLAIN_FIRST[21:],
+    PLAIN_FIRST[:-1],
+    PLAIN_FIRST[:-1] + "A",
+    PLAIN_FIRST + "\n",
+    12345,
+    -5,
+    ["a", "list"],
+    {"a": "mapping"},
+    True,
+)
 
 
 def _module(name, is_package=False, **attrs):
@@ -109,7 +132,8 @@ class BackupEncryptionStepTests(unittest.TestCase):
         return step
 
     def test_site_without_a_key_gets_one_before_the_setting_is_turned_on(self):
-        for held in (None, ""):
+        # The backup tool takes an empty or false value for a missing key.
+        for held in (None, "", False, 0, []):
             with self.subTest(held=held):
                 self.empty_site()
                 self.load_step(held=held).apply()
@@ -123,7 +147,8 @@ class BackupEncryptionStepTests(unittest.TestCase):
         self.assertEqual(self.singles[SETTING], 1)
 
     def test_key_that_may_have_encrypted_a_backup_stays(self):
-        for held in (base64.urlsafe_b64encode(b"k" * 32).decode(), OPERATOR_WORDS):
+        self.assertTrue("-" in SIGNS_INSIDE and "_" in SIGNS_INSIDE)
+        for held in (PLAIN_FIRST, SIGNS_INSIDE):
             with self.subTest(held=held[:5]):
                 self.empty_site()
                 self.load_step(held=held).apply()
@@ -142,6 +167,33 @@ class BackupEncryptionStepTests(unittest.TestCase):
                 self.assertEqual(self.own_config(), {})
                 self.assertEqual(self.events, [])
 
+    def test_key_in_another_form_stops_the_step_and_stays(self):
+        for case, held in enumerate(OTHER_FORMS):
+            for setting in (0, 1):
+                with self.subTest(case=case, setting=setting):
+                    self.empty_site()
+                    step = self.load_step(held=held, setting=setting)
+                    with self.assertRaises(step.frappe.ValidationError) as stopped:
+                        step.apply()
+                    self.assertEqual(str(stopped.exception), step.UNUSABLE_KEY)
+                    self.assertEqual(self.own_config(), {KEY_NAME: held})
+                    self.assertEqual(self.events, [])
+
+    def test_messages_say_to_keep_the_key_before_it_is_removed(self):
+        step = self.load_step()
+        shared, unusable = step.SHARED_KEY, step.UNUSABLE_KEY
+        self.assertLess(shared.index("First keep that key"), shared.index("Remove it from"))
+        self.assertIn("kept backups", shared)
+        self.assertLess(unusable.index("First keep it in the secret store"), unusable.index("or remove it"))
+        self.assertIn("kept backup", unusable)
+
+    def test_key_in_another_form_in_the_own_file_stops_the_step_before_the_common_file_is_read(self):
+        step = self.load_step(held=OPERATOR_WORDS, common=PLAIN_FIRST)
+        with self.assertRaises(step.frappe.ValidationError) as stopped:
+            step.apply()
+        self.assertEqual(str(stopped.exception), step.UNUSABLE_KEY)
+        self.assertEqual(self.events, [])
+
     def test_unusable_key_of_the_common_file_does_not_stop_the_step(self):
         for common in ("", DASH_FIRST):
             with self.subTest(common=common[:1]):
@@ -151,8 +203,8 @@ class BackupEncryptionStepTests(unittest.TestCase):
                 self.assertEqual(self.singles[SETTING], 1)
 
     def test_own_key_is_kept_when_the_common_file_holds_another(self):
-        self.load_step(held=OPERATOR_WORDS, common="another key").apply()
-        self.assertEqual(self.own_config(), {KEY_NAME: OPERATOR_WORDS})
+        self.load_step(held=PLAIN_FIRST, common="another key").apply()
+        self.assertEqual(self.own_config(), {KEY_NAME: PLAIN_FIRST})
         self.assertEqual(self.events, [("setting", "encrypt_backup", 1), ("cache",)])
 
     def test_new_key_never_begins_with_a_dash(self):
@@ -168,7 +220,7 @@ class BackupEncryptionStepTests(unittest.TestCase):
         self.assertEqual(self.events, [])
 
     def test_setting_that_is_on_is_not_written_again(self):
-        self.load_step(held=OPERATOR_WORDS, setting=1).apply()
+        self.load_step(held=PLAIN_FIRST, setting=1).apply()
         self.assertEqual(self.events, [])
 
 

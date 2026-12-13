@@ -166,7 +166,8 @@ class PreparedSite(unittest.TestCase):
     @classmethod
     def restore(cls):
         task = {key: text for key, text in cls.task.items() if key != "key"}
-        task.setdefault("before", {"switch": 0, "had_key": True})
+        # Without a recorded state the site goes back to the installed one: the switch is on.
+        task.setdefault("before", {"switch": 1, "had_key": True})
         cls.left = last_line(parity.run_python("tenant-web", RESTORE, json.dumps(task)))["left"]
 
 

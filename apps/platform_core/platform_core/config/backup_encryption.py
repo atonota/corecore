@@ -10,15 +10,22 @@ the backup unencrypted under a file name that says it is encrypted.
 on after that, so no backup starts with the setting on and no key. Only a missing key and a key
 that begins with "-" get a new value: no backup was ever encrypted with either. Every other key
 stays, because backups that exist may open only with it. The key goes to no log and no message.
+Frappe takes an empty or false value for a missing key, and so does `apply`.
 
 The key must be in the site's own `site_config.json`. `frappe.conf` also holds what
 `common_site_config.json` supplies, and every site on the bench reads that file. A site that would
 take its key from there stops here: `apply` neither writes a key nor turns the setting on.
+
+Frappe puts the key into a shell command as it is. Only a key in the form Frappe writes is sure
+to reach GnuPG whole: 32 random bytes in URL-safe base64. Other text can reach it in parts, and a
+key that is not text may not reach it at all. `apply` stops at such a key and leaves it in place,
+because a kept backup may still open only with it and only the operator knows that.
 """
 
 import base64
 import json
 import os
+import re
 
 import frappe
 from frappe.core.doctype.system_settings.system_settings import clear_system_settings_cache
@@ -26,16 +33,34 @@ from frappe.installer import update_site_config
 
 KEY_NAME = "backup_encryption_key"
 SETTING = "encrypt_backup"
+# What `own_key_state` answers.
+NO_KEY, UNUSABLE, USABLE = "no key", "unusable", "usable"
 SHARED_KEY = (
 	"This site has no backup key of its own. common_site_config.json supplies one, and every site "
-	"on the bench reads that file. Move the key into the site_config.json of the site whose backups "
-	"it encrypted, or remove it from common_site_config.json. Then run the migration again."
+	"on the bench reads that file. First keep that key in the secret store, and find the sites and "
+	"the kept backups that it encrypted: those backups open only with it. Then move the key into "
+	"the site_config.json of the site whose backups it encrypted. Remove it from "
+	"common_site_config.json only after that, or when no kept backup needs it. "
+	"Then run the installation or the migration again."
+)
+UNUSABLE_KEY = (
+	"The backup key in the site_config.json of this site is not in the form the backup tool "
+	"writes: 32 random bytes in URL-safe base64. The command that encrypts a backup may not take "
+	"such a key whole, so a backup may be unencrypted or may open with other text. The key was left "
+	"as it is. First keep it in the secret store if a kept backup may need it. Then write a key in "
+	"that form in its place, or remove it so that the next run writes one. "
+	"Then run the installation or the migration again."
 )
 
 
 def encrypts_nothing(key) -> bool:
 	"""True when Frappe would not use `key`, or GnuPG would read it as an option."""
 	return not key or str(key).startswith("-")
+
+
+def has_the_written_form(key) -> bool:
+	"""True for a key in the form Frappe writes: 32 bytes in URL-safe base64, 43 signs and "="."""
+	return isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9_-]{43}=", key) is not None
 
 
 def new_key() -> str:
@@ -46,17 +71,27 @@ def new_key() -> str:
 			return key
 
 
-def own_key():
-	"""The key in the site's own file, or None."""
+def own_key_state() -> str:
+	"""What the key in the site's own file is: NO_KEY, UNUSABLE or USABLE.
+
+	NO_KEY also stands for a key that encrypts nothing. Only this function holds the key, so an
+	error further on in `apply` cannot show it.
+	"""
 	with open(frappe.get_site_path("site_config.json"), encoding="utf-8") as stream:
-		return json.load(stream).get(KEY_NAME)
+		key = json.load(stream).get(KEY_NAME)
+	if encrypts_nothing(key) and (not key or isinstance(key, str)):
+		return NO_KEY
+	return USABLE if has_the_written_form(key) else UNUSABLE
 
 
 def apply(_args=None) -> None:
 	"""Give the site a usable backup key of its own, then turn backup encryption on."""
-	if encrypts_nothing(own_key()):
+	state = own_key_state()
+	if state == UNUSABLE:
+		raise frappe.ValidationError(UNUSABLE_KEY)
+	if state == NO_KEY:
 		if not encrypts_nothing(frappe.conf.get(KEY_NAME)):
-			# The site's own file wins over the common file, so this usable key is the common one.
+			# The site's own file wins over the common file, so this key is the common one.
 			raise frappe.ValidationError(SHARED_KEY)
 		# The write also changes `frappe.conf` of this process, where a backup reads the key.
 		update_site_config(KEY_NAME, new_key())

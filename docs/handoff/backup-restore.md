@@ -76,14 +76,35 @@ Deneme üç eksik buldu. Eksikler 8 Aralık 2026 Salı günü canlıya eş ortam
    Frappe'nin ürettiği her 64 anahtardan biri `-` ile başlar.
    Güncel durum şudur: `platform_core` uygulaması ayarı açmadan önce siteye anahtar yazar.
    Uygulamanın yazdığı anahtar `-` ile başlamaz.
+   Uygulama yeni anahtarı yazarken hiçbir ileti göstermez.
+   DevOps sorumlusu ilk kurulumdan ya da ilk geçişten hemen sonra anahtarı gizli kasaya kaydeder.
+   Anahtar kaydedilmeden site diski kaybolursa o günden sonraki şifreli yedekler açılmaz.
    Uygulama yalnız eksik anahtarı ve `-` ile başlayan anahtarı değiştirir. Öteki anahtarlara dokunmaz.
    Uygulama anahtarı sitenin kendi `site_config.json` dosyasında arar.
    Sitenin anahtarı yoksa ve `common_site_config.json` dosyası anahtar veriyorsa uygulama durur.
    Uygulama bu durumda anahtar yazmaz ve ayarı açmaz. Hata iletisi anahtarı göstermez.
-   DevOps sorumlusu ortak dosyadaki anahtarı kaldırır ya da ilgili sitenin dosyasına taşır. Sonra geçişi yeniden çalıştırır.
+   DevOps sorumlusu ortak dosyadaki anahtarı kaldırmadan önce üç iş yapar:
+   1. DevOps sorumlusu anahtarı gizli kasaya kaydeder.
+   2. DevOps sorumlusu bu anahtarı kullanan siteleri bulur. Bu anahtarla şifrelenmiş saklanan yedekleri de bulur.
+      Bu yedekler yalnız bu anahtarla açılır.
+   3. DevOps sorumlusu anahtarı ilgili sitenin `site_config.json` dosyasına taşır.
+   Saklanan hiçbir yedek bu anahtarı gerektirmiyorsa DevOps sorumlusu anahtarı doğrudan kaldırabilir.
+   DevOps sorumlusu sonra geçişi yeniden çalıştırır.
+   Sitenin anahtarı yedek aracının yazdığı biçimde değilse uygulama yine durur ve anahtara dokunmaz.
+   Bu biçim, URL güvenli base64 ile yazılmış 32 rastgele bayttır.
+   Yedek komutu başka biçimdeki anahtarı bütün olarak almayabilir.
+   O zaman yedek şifresiz kalabilir ya da başka bir metinle açılabilir.
+   DevOps sorumlusu önce bu anahtarı gizli kasaya kaydeder, çünkü saklanan bir yedek bu anahtarı gerektirebilir.
+   DevOps sorumlusu sonra yerine bu biçimde bir anahtar yazar ya da anahtarı kaldırır.
+   Anahtar kaldırılırsa sonraki geçiş yeni anahtar yazar.
+   Boş ya da yanlış (`false`) değer eksik anahtar sayılır. Uygulama bu değerin yerine yeni anahtar yazar.
 3. **Geri yükleme betikleri şifreli dosya adını tanımaz.** `deploy/remote/restore` ve `deploy/restore_drill.py`
    yalnız `-enc` içermeyen adları arar. Ayar açılırsa bu iki betik yedeği bulamaz. Bu iş G-37 işidir.
    Güncel durum şudur: iki betik de adında `-enc` geçen dosyayı bulur.
+   `deploy/remote/restore` bu dosyayı geri yüklemede kullanır.
+   `deploy/restore_drill.py` bu dosyayı bulunca durur, çünkü tatbikat anahtar vermez.
+   `platform_core` kurulu sitede ayar açıktır. Bu yüzden tatbikat böyle bir sitede durur.
+   Tatbikata anahtar vermek G-37 işidir.
    Şifreli yedekle geri yükleme canlıya eş ortamda henüz denenmedi.
 
 Bu üç eksik kapanmadan betik alpha ortamında `PASS` vermez.
