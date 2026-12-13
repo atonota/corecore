@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 from unittest.mock import patch
+from uuid import uuid4
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -32,7 +33,7 @@ class TestSiteSwitch(IntegrationTestCase):
 		job = frappe.get_doc(
 			{
 				"doctype": large_file.JOB,
-				"route": "fixture-route",
+				"route": str(uuid4()),
 				"source_file": "fixture-file",
 				"instruction": "Summarize.",
 				"output_limit": 64,
