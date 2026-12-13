@@ -95,13 +95,12 @@ def declared_distributions(pyproject_text):
 
 
 def provider_distributions(pyproject_text, libraries):
-    """Return the declared distributions whose name starts with a listed library."""
-    names = libraries.replace("\\.", "_")
-    pattern = re.compile(rf"(?:{names})(?:_|$)")
+    """Return the declared distributions whose whole name is a listed library."""
+    pattern = re.compile(libraries.replace("\\.", "_"))
     return sorted(
         distribution
         for distribution in declared_distributions(pyproject_text)
-        if pattern.match(re.sub(r"[-_.]+", "_", distribution.lower()))
+        if pattern.fullmatch(re.sub(r"[-_.]+", "_", distribution.lower()))
     )
 
 
@@ -177,6 +176,8 @@ class ProviderLibraryTests(unittest.TestCase):
         ignored = (
             f'[project]\nname = "{plain}"\ndependencies = ["frappe"]\n',
             f'[project]\ndependencies = ["{plain}like>=1"]\n',
+            f'[project]\ndependencies = ["{plain}-like>=1"]\n',
+            f'[project]\ndependencies = ["like-{plain}>=1"]\n',
         )
         for pyproject_text in ignored:
             with self.subTest(pyproject_text=pyproject_text):
