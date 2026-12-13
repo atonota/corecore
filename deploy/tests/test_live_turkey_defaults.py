@@ -12,6 +12,7 @@ import io
 import json
 import os
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -79,7 +80,10 @@ class FakeBench:
         self.conf = {"identity_brand_name": "Acme"}
 
     def fail_at(self, step):
-        if self.site == self.failing_site and step == self.failing_step:
+        # "read+close" names two steps.
+        if self.site == self.failing_site and step in self.failing_step.split("+"):
+            if step == "close":
+                raise RuntimeError("db.internal.example did not close")
             raise ConnectionError("db.internal.example refused the connection")
 
     def init(self, site):
@@ -91,6 +95,7 @@ class FakeBench:
 
     def destroy(self):
         self.closed.append(self.site)
+        self.fail_at("close")
 
     def get_single_value(self, doctype, name, cache=True):
         self.fail_at("read")
@@ -284,6 +289,38 @@ class ReadSitesTest(unittest.TestCase):
                     report["sites"], {"a.test": right_site(), "b.test": unreadable, "c.test": right_site()})
                 self.assertEqual(bench.closed, self.SITES)
 
+    def test_site_that_cannot_be_closed_is_unreadable_and_the_next_site_is_read(self):
+        bench = FakeBench(failing_site="b.test", failing_step="close")
+        report = self.reading(bench)
+        self.assertEqual(report["sites"], {
+            "a.test": right_site(), "b.test": {"unreadable": "RuntimeError"}, "c.test": right_site()})
+        self.assertEqual(bench.closed, self.SITES)
+
+    def test_site_that_fails_at_reading_and_at_closing_keeps_the_error_of_the_reading(self):
+        for step in ("open", "connect", "read"):
+            with self.subTest(step=step):
+                bench = FakeBench(failing_site="a.test", failing_step=step + "+close")
+                report = self.reading(bench)
+                self.assertEqual(report["sites"], {
+                    "a.test": {"unreadable": "ConnectionError"}, "b.test": right_site(),
+                    "c.test": right_site()})
+                self.assertNotIn("db.internal.example", json.dumps(report))
+
+    def test_settings_file_that_is_a_link_without_a_target_still_makes_a_site(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sites = Path(folder)
+            for name in ("a.test", "broken.test", "assets"):
+                (sites / name).mkdir()
+            (sites / "a.test" / "site_config.json").write_text("{}", encoding="utf-8")
+            (sites / "broken.test" / "site_config.json").symlink_to(sites / "gone.json")
+            (sites / "apps.txt").write_text("", encoding="utf-8")
+
+            def look(path):
+                return os.lstat(sites / path)
+
+            self.assertEqual(turkey_defaults.find_sites(os.listdir(sites), look),
+                             {"a.test": "", "broken.test": ""})
+
     def test_report_of_an_unreadable_site_holds_the_kind_of_the_error_and_not_its_text(self):
         report = self.reading(FakeBench(failing_site="a.test", failing_step="connect"))
         self.assertNotIn("db.internal.example", json.dumps(report))
@@ -298,7 +335,10 @@ class ProbeTest(unittest.TestCase):
         called = {node.func.id for node in ast.walk(tree)
                   if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
         self.assertLessEqual({"find_sites", "read_sites"}, called)
-        self.assertNotIn("isfile", {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)})
+        used = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+        # os.stat follows a link, so a settings file without a target would look like no file.
+        self.assertIn("lstat", used)
+        self.assertEqual(used & {"isfile", "stat", "exists"}, set())
 
     def test_probe_is_python_that_writes_nothing(self):
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
@@ -312,8 +352,14 @@ class ProbeTest(unittest.TestCase):
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
         closing = [node for node in ast.walk(tree) if isinstance(node, ast.Try) and node.finalbody]
         self.assertEqual(len(closing), 1)
-        self.assertIn("destroy", {node.func.attr for node in ast.walk(closing[0].finalbody[0])
-                                  if isinstance(node, ast.Call)})
+        called_at_the_end = {node.func.id for node in ast.walk(closing[0].finalbody[0])
+                             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
+        self.assertEqual(called_at_the_end, {"close"})
+        closer = [node for node in ast.walk(tree)
+                  if isinstance(node, ast.FunctionDef) and node.name == "close"]
+        self.assertEqual(len(closer), 1)
+        self.assertIn("destroy", {node.func.attr for node in ast.walk(closer[0])
+                                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)})
 
 
 class RunTrialTest(unittest.TestCase):

@@ -18,8 +18,8 @@ Steps:
      currency must be enabled.
   5. On a site with a brand name in its settings: System Settings app_name must hold that name.
 
-A site that cannot be opened or read is a finding. The other sites are still read. A folder
-whose settings file cannot be looked at may be a site, so it is a finding too.
+A site that cannot be opened, read or closed is a finding. The other sites are still read. A
+folder whose settings file cannot be looked at may be a site, so it is a finding too.
 
 The trial does not judge the language of a site: a site keeps its own language (decision 44).
 It prints the language so that the trial record shows it.
@@ -28,7 +28,8 @@ apps/platform_core/platform_core/config/turkey_setup.py writes these settings af
 wizard and after every migration. deploy/tests/test_live_turkey_defaults.py keeps EXPECTED in
 step with that file.
 
-The trial ends with PASS (exit 0) or FAIL (exit 1). Python 3.9+, standard library only.
+The trial ends with PASS (exit 0) or FAIL (exit 1). A trial that cannot run, for example
+without a running tenant-web container, ends with exit 2. Python 3.9+, standard library only.
 """
 
 import argparse
@@ -61,9 +62,10 @@ def find_sites(names, look):
     """Which of <names> are sites: {name: ""}, or {name: kind of the error} when nobody can tell.
 
     The function runs inside tenant-web: SETTINGS_PROBE carries its source. A site is a folder
-    with a site_config.json; <look> is os.stat. A name without that file is no site. When the
-    file cannot be looked at, for example for a missing permission, the name may be a site, so
-    it stays in the answer with the kind of the error.
+    with a site_config.json; <look> is os.lstat, which does not follow a link. So a settings
+    file that is a link without a target still makes a site, and the reading reports it. A name
+    without that file is no site. When the file cannot be looked at, for example for a missing
+    permission, the name may be a site, so it stays in the answer with the kind of the error.
     """
     found = {}
     for name in sorted(names):
@@ -82,9 +84,17 @@ def read_sites(frappe, task, found):
     """Read the settings of every site of <found> (find_sites) and write nothing.
 
     The function runs inside tenant-web with the bench Python: SETTINGS_PROBE carries its source.
-    A site that cannot be opened or read gets an entry that names the kind of the error, and the
-    next site is read. The text of the error stays out of the report: it can hold an address.
+    A site that cannot be opened, read or closed gets an entry that names the kind of the error,
+    and the next site is read. When the reading and the closing both fail, the entry names the
+    error of the reading. The text of the error stays out of the report: it can hold an address.
     """
+
+    def close():
+        try:
+            frappe.destroy()
+        except Exception as error:
+            return type(error).__name__
+        return ""
 
     def text(held):
         return "" if held is None else str(held)
@@ -117,7 +127,9 @@ def read_sites(frappe, task, found):
         except Exception as error:
             entry = {"unreadable": type(error).__name__}
         finally:
-            frappe.destroy()
+            not_closed = close()
+        if not_closed and "unreadable" not in entry:
+            entry = {"unreadable": not_closed}
         report["sites"][site] = entry
     return report
 
@@ -130,7 +142,7 @@ SETTINGS_PROBE = "\n".join((
     "import frappe",
     inspect.getsource(find_sites),
     inspect.getsource(read_sites),
-    'print("\\n" + json.dumps(read_sites(frappe, task, find_sites(os.listdir("."), os.stat))))',
+    'print("\\n" + json.dumps(read_sites(frappe, task, find_sites(os.listdir("."), os.lstat))))',
 ))
 
 
