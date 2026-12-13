@@ -74,6 +74,8 @@ Deneme üç eksik buldu. Eksikler 8 Aralık 2026 Salı günü canlıya eş ortam
    Frappe'nin ürettiği her 64 anahtardan biri `-` ile başlar.
 3. **Geri yükleme betikleri şifreli dosya adını tanımaz.** `deploy/remote/restore` ve `deploy/restore_drill.py`
    yalnız `-enc` içermeyen adları arar. Ayar açılırsa bu iki betik yedeği bulamaz. Bu iş G-37 işidir.
+   Güncel durum şudur: iki betik de adında `-enc` geçen dosyayı bulur.
+   Şifreli yedekle geri yükleme canlıya eş ortamda henüz denenmedi.
 
 Bu üç eksik kapanmadan betik alpha ortamında `PASS` vermez.
 
