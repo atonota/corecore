@@ -51,6 +51,14 @@ CPU_HOURS_PER_DAY = {
 	"press-tr-growth": 8,
 	"press-tr-enterprise": 16,
 }
+# G-47: emails a site may send in a day. Each recipient counts as one email. The Enterprise number
+# is set in the offer, so none is written. The requirement gives no number for the trial plan.
+OUTBOUND_EMAIL_DAILY = {
+	"press-tr-trial": None,
+	"press-tr-starter": 500,
+	"press-tr-growth": 2000,
+	"press-tr-enterprise": None,
+}
 
 # Same schedule on every plan. Each kind keeps its last backup, the twice weekly kind keeps two.
 BACKUP_SCHEDULE = (
@@ -80,6 +88,7 @@ def _plan(name, title, price_usd, gigabytes, *, self_service=True, trial=False):
 			# Trial value (`deneme değeri`). See CPU_HOURS_PER_DAY.
 			"cpu_time_per_day": CPU_HOURS_PER_DAY[name],
 		},
+		"outbound_email_daily": OUTBOUND_EMAIL_DAILY[name],
 		"backups": BACKUP_SCHEDULE,
 		"tenant_roles": TENANT_ROLES,
 		# Apps have no limit. Only the Enterprise plan may install a custom app.
