@@ -81,8 +81,6 @@ after_install = [
 	"platform_core.access.tenant_admin.ensure_permissions",
 	# G-53: Desk notices off, the panel is the home page.
 	"platform_core.config.desk_policy.apply",
-	# G-51: PDF files come from the headless browser.
-	"platform_core.config.print_setup.apply",
 	# G-64: change tracking on the types that installed apps list in `audited_doctypes` (AJA-3164).
 	"platform_core.setup.audited_doctypes.ensure",
 ]
@@ -97,7 +95,6 @@ after_migrate = [
 	"platform_core.setup.panel_roles.ensure",
 	"platform_core.access.tenant_admin.ensure_permissions",
 	"platform_core.config.desk_policy.apply",
-	"platform_core.config.print_setup.apply",
 	"platform_core.setup.audited_doctypes.ensure",
 ]
 
