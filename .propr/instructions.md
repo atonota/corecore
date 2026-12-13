@@ -24,6 +24,20 @@ PR, `main` dalına açılan birleştirme isteğidir.
 - Kapsam dışı bir sorun görürseniz sorunu düzeltmeyin. Sorunu PR açıklamasında "Kapsam dışı bulgular" başlığına yazın.
 - İnceleme, test ya da kayıt için ayrı iş istemeyin. Bu adımlar aynı PR'ın parçasıdır.
 
+## Öncelik sırası
+
+1. Önce belirsizliği giderin.
+2. Sonra engeli kaldırın.
+3. Sonra işin kalanını yapın.
+
+## Belirsizlik
+
+Belirsizlik, cevabı bilinmeyen sorudur. Örneğin iş metni iki biçimde anlaşılabilir.
+
+- Belirsizliği tahminle kapatmayın.
+- Cevabı önce iş metninde ve kodda arayın.
+- Cevabı bulamazsanız soruyu PR'a yazın. O parçayı yapmayın.
+
 ## Engel
 
 Engel, işin istenen biçimde bitmesini durduran şeydir. Örneğin gereken sunucu anahtarı ortamda yoktur.
