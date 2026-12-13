@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Load the bench-free press_tr unit tests into the dev/tests suite (G-49, G-18)."""
+"""Load the bench-free press_tr unit tests into the dev/tests suite (G-49, G-18, G-10)."""
 
 import importlib.util
 import sys
@@ -10,10 +10,13 @@ TESTS_DIR = Path(__file__).resolve().parents[2] / "apps" / "press_tr" / "tests"
 BENCH_FREE_MODULES = (
     "test_app_release",
     "test_backup_keys",
+    "test_exchange_rates",
     "test_invoice_email",
+    "test_iyzico_webhook",
     "test_module_boundaries",
     "test_outbound_delivery",
     "test_outbound_email_hooks",
+    "test_press_core_guard",
     "test_press_patch_list",
     "test_site_config_keys",
     "test_support_consent",
