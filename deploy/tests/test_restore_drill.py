@@ -209,7 +209,7 @@ class RestoreDrillTests(unittest.TestCase):
         report = drill(bench)
         self.assertEqual(report["status"], "fail")
         self.assertEqual(report["parts"], ["database", "public", "private"])
-        self.assertIn("encrypted (database, private, public)", report["error"])
+        self.assertIn("marked as encrypted: database, private, public.", report["error"])
         self.assertFalse(any(call[0] == "sh" and " restore " in call[2] for call in bench.calls))
         self.assertEqual(bench.backups, {})
         self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
@@ -218,7 +218,24 @@ class RestoreDrillTests(unittest.TestCase):
         bench = FakeBench(files=["x-database.sql.gz", "x-files.tar", "x-private-files-enc.tar"])
         report = drill(bench)
         self.assertEqual(report["status"], "fail")
-        self.assertIn("encrypted (private)", report["error"])
+        self.assertIn("marked as encrypted: private.", report["error"])
+
+    def test_plain_name_of_the_same_part_does_not_hide_the_mark(self):
+        plain_parts = ["x-database.sql.gz", "x-files.tar", "x-private-files.tar"]
+        for names in (["x-database-enc.sql.gz", *plain_parts], [*plain_parts, "x-database-enc.sql.gz"]):
+            with self.subTest(names=names):
+                bench = FakeBench(files=names)
+                report = drill(bench)
+                self.assertEqual(report["status"], "fail")
+                self.assertIn("marked as encrypted: database.", report["error"])
+                self.assertFalse(any(call[0] == "sh" and " restore " in call[2] for call in bench.calls))
+
+    def test_missing_part_does_not_hide_the_mark(self):
+        bench = FakeBench(files=["x-database-enc.sql.gz", "x-files.tar"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("marked as encrypted: database.", report["error"])
+        self.assertEqual(bench.backups, {})
 
     def test_classify_tells_the_private_and_public_parts_apart(self):
         names = ["x-private-files-enc.tar", "x-files-enc.tar", "x-database-enc.sql.gz", "x-note-enc.txt"]

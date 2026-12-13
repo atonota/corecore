@@ -145,13 +145,25 @@ def backup_idle_source(run: Runner, site: str, folder: str) -> dict[str, int]:
     )
 
 
+def has_encryption_mark(name: str, stem: str, extension: str) -> bool:
+    return name.endswith(stem + ENCRYPTED_MARK + extension)
+
+
 def classify(names: list[str]) -> dict[str, str]:
-    """Map each backup part to its file name. The name may carry the encryption mark."""
-    found = {}
+    """Map each backup part to its file name. The name may carry the encryption mark.
+
+    A marked name is kept. A plain name of the same part cannot take its place,
+    whatever the order of the names is.
+    """
+    found: dict[str, str] = {}
     for name in names:
         for part, stem, extension in PART_NAME_ENDINGS:
-            if name.endswith((stem + extension, stem + ENCRYPTED_MARK + extension)):
+            if has_encryption_mark(name, stem, extension):
                 found[part] = name
+                break
+            if name.endswith(stem + extension):
+                if not has_encryption_mark(found.get(part, ""), stem, extension):
+                    found[part] = name
                 break
     return found
 
@@ -161,7 +173,7 @@ def encrypted_parts(files: dict[str, str]) -> list[str]:
     return [
         part
         for part, stem, extension in PART_NAME_ENDINGS
-        if files.get(part, "").endswith(stem + ENCRYPTED_MARK + extension)
+        if has_encryption_mark(files.get(part, ""), stem, extension)
     ]
 
 
@@ -213,16 +225,18 @@ def run_drill(
         source_counts = backup_idle_source(run, site, folder)
         files = classify(run(["sh", "-c", 'ls -1 "$1"', "sh", folder]).split())
         report["parts"] = [part for part in PARTS if part in files]
-        missing = [part for part in PARTS if part not in files]
-        if missing:
-            raise DrillError(f"The backup has no {', '.join(missing)} part")
+        # The mark is checked first. A missing part must not hide it.
+        # Only the file name is read here, so the text says "marked", not "encrypted".
         encrypted = encrypted_parts(files)
         if encrypted:
             # The restore command of this drill passes no key, so it cannot read these files.
             raise DrillError(
-                f"The backup is encrypted ({', '.join(encrypted)}). "
-                "This drill restores only a backup without encryption"
+                f"These backup parts are marked as encrypted: {', '.join(encrypted)}. "
+                "This drill restores only parts without that mark"
             )
+        missing = [part for part in PARTS if part not in files]
+        if missing:
+            raise DrillError(f"The backup has no {', '.join(missing)} part")
         restore_started = True
         run(["sh", "-c", RESTORE, "sh", drill_site, *(f"{folder}/{files[part]}" for part in PARTS)])
         report["checks"]["counts"] = {
