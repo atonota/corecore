@@ -11,6 +11,7 @@ import copy
 import io
 import json
 import os
+import runpy
 import sys
 import tempfile
 import types
@@ -29,8 +30,11 @@ import turkey_defaults  # noqa: E402
 
 SITE = "demo.test"
 SETUP = DEPLOY.parent / "apps/platform_core/platform_core/config/turkey_setup.py"
-# Calls that change a site. The probe of the trial may hold none of them.
-WRITERS = {"set_single_value", "set_default", "set_value", "commit", "save", "insert", "delete", "sql"}
+# Every call that the probe makes on the framework. None of them changes a site.
+PROBE_CALLS = {
+    "frappe.init", "frappe.connect", "frappe.destroy", "frappe.get_installed_apps", "frappe.conf.get",
+    "frappe.db.get_single_value", "frappe.db.get_default", "frappe.db.get_value",
+}
 
 
 def right_site(brand="Acme"):
@@ -58,9 +62,12 @@ class FakeDocker:
     Every container belongs to the project made-up.
     """
 
-    def __init__(self, command=("docker",), sites=None, running="aaa tenant-web\nbbb tenant-frontend\n"):
+    def __init__(self, command=("docker",), sites=None, running="aaa tenant-web\nbbb tenant-frontend\n",
+                 answer=None):
         self.command = list(command)
         self.running = running
+        # What the probe prints, when a test gives another text than the report of <sites>.
+        self.answer = answer
         self.sites = {SITE: right_site()} if sites is None else sites
         self.calls = []
 
@@ -82,21 +89,24 @@ class FakeDocker:
         self.calls.append((arguments, text_input))
         if arguments[0] == "ps":
             return types.SimpleNamespace(stdout=self.listed(arguments))
-        if arguments[0] == "inspect":
-            return types.SimpleNamespace(stdout="sha256:made-up\n")
         printed = "a line of the bench\n" + json.dumps({"sites": self.sites}) + "\n"
-        return types.SimpleNamespace(stdout=printed)
+        return types.SimpleNamespace(stdout=printed if self.answer is None else self.answer)
 
 
 class FakeBench:
-    """Stands in for the frappe module. One site fails at the step that the test names."""
+    """Stands in for the frappe module. One site fails at the step that the test names.
 
-    def __init__(self, failing_site="", failing_step=""):
+    A bare bench has no ERPNext and no brand name, and its site holds no language and no
+    app_name. <noise> is printed when a site opens, without a line end, as the framework can do.
+    """
+
+    def __init__(self, failing_site="", failing_step="", brand="Acme", bare=False, noise=""):
         self.failing_site, self.failing_step = failing_site, failing_step
+        self.bare, self.noise = bare, noise
         self.site = ""
         self.closed = []
         self.db = self
-        self.conf = {"identity_brand_name": "Acme"}
+        self.conf = {} if bare else {"identity_brand_name": brand}
 
     def fail_at(self, step):
         # "read+close" names two steps.
@@ -105,8 +115,12 @@ class FakeBench:
                 raise RuntimeError("db.internal.example did not close")
             raise ConnectionError("db.internal.example refused the connection")
 
-    def init(self, site):
+    def init(self, site, force=False):
+        # Like the framework: a site that is still open stays open, unless the caller forces it.
+        if self.site and not force:
+            return
         self.site = site
+        sys.stdout.write(self.noise)
         self.fail_at("open")
 
     def connect(self):
@@ -115,23 +129,30 @@ class FakeBench:
     def destroy(self):
         self.closed.append(self.site)
         self.fail_at("close")
+        self.site = ""
 
     def get_single_value(self, doctype, name, cache=True):
         self.fail_at("read")
         if cache:
             raise AssertionError("the reading must not come from the cache")
         if doctype == "Global Defaults":
+            if self.bare:
+                raise AssertionError("a site without ERPNext has no company defaults")
             return {"country": "Türkiye", "default_currency": "TRY"}[name]
-        return {"language": "en-GB", "app_name": "Acme"}.get(name) or turkey_defaults.EXPECTED[name]
+        if name in ("language", "app_name"):
+            return None if self.bare else {"language": "en-GB", "app_name": "Acme"}[name]
+        return turkey_defaults.EXPECTED[name]
 
     def get_default(self, name):
         return turkey_defaults.EXPECTED[name]
 
     def get_value(self, doctype, name, field):
+        if self.bare:
+            raise AssertionError("a site without ERPNext has no currency list to read")
         return 1 if (doctype, name, field) == ("Currency", "TRY", "enabled") else 0
 
     def get_installed_apps(self):
-        return ["frappe", "erpnext"]
+        return ["frappe"] if self.bare else ["frappe", "erpnext"]
 
 
 class ExpectedTableTest(unittest.TestCase):
@@ -261,7 +282,7 @@ class ReadSitesTest(unittest.TestCase):
 
     @staticmethod
     def looking(answers):
-        """Stands in for os.stat: an error class in <answers> is raised for its settings file."""
+        """Stands in for os.lstat: an error class in <answers> is raised for its settings file."""
 
         def look(path):
             answer = answers[path.partition("/")[0]]
@@ -297,6 +318,19 @@ class ReadSitesTest(unittest.TestCase):
         self.assertEqual(report["sites"], {site: right_site() for site in self.SITES})
         self.assertEqual(turkey_defaults.findings_of(report), [])
         self.assertEqual(bench.closed, self.SITES)
+
+    def test_site_without_erpnext_and_without_a_brand_is_read_without_company_defaults(self):
+        report = self.reading(FakeBench(bare=True))
+        bare_site = {
+            "settings": dict(turkey_defaults.EXPECTED), "defaults": dict(turkey_defaults.EXPECTED),
+            "language": "", "brand": "", "app_name": "", "erpnext": False,
+        }
+        self.assertEqual(report["sites"], {site: bare_site for site in self.SITES})
+        self.assertEqual(turkey_defaults.findings_of(report), [])
+
+    def test_brand_name_is_read_without_the_blanks_around_it(self):
+        report = self.reading(FakeBench(brand="  Acme \n"))
+        self.assertEqual(report["sites"], {site: right_site() for site in self.SITES})
 
     def test_reading_goes_on_after_a_site_that_fails(self):
         for step in ("open", "connect", "read"):
@@ -359,13 +393,54 @@ class ProbeTest(unittest.TestCase):
         self.assertIn("lstat", used)
         self.assertEqual(used & {"isfile", "stat", "exists"}, set())
 
-    def test_probe_is_python_that_writes_nothing(self):
+    def test_probe_calls_only_the_reading_functions_of_the_framework(self):
+        def dotted(node):
+            if isinstance(node, ast.Name):
+                return node.id
+            return dotted(node.value) + "." + node.attr if isinstance(node, ast.Attribute) else ""
+
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
-        called = {node.func.attr for node in ast.walk(tree)
-                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
-        self.assertEqual(called & WRITERS, set())
-        self.assertIn("get_single_value", called)
-        self.assertIn("get_default", called)
+        called = {dotted(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+        self.assertEqual({name for name in called if name.startswith("frappe.")}, PROBE_CALLS)
+
+    def printed_by_the_probe(self, bench, sites=("b.test", "a.test")):
+        """Run the text of the probe itself on a made-up sites folder, and return what it prints."""
+        task = json.dumps({"names": sorted(turkey_defaults.EXPECTED), "currency": "TRY"})
+        printed = io.StringIO()
+        started_in = os.getcwd()
+        with tempfile.TemporaryDirectory() as folder:
+            bench_sites = Path(folder, "sites")
+            for name in (*sites, "assets"):
+                (bench_sites / name).mkdir(parents=True)
+            for name in sites:
+                (bench_sites / name / "site_config.json").write_text("{}", encoding="utf-8")
+            probe = Path(folder, "probe.py")
+            probe.write_text(turkey_defaults.SETTINGS_PROBE, encoding="utf-8")
+            try:
+                with mock.patch.dict(sys.modules, {"frappe": bench}), \
+                        mock.patch.dict(os.environ, {"ATONOTA_SITES_PATH": str(bench_sites)}), \
+                        mock.patch.object(sys, "stdin", io.StringIO(task)), \
+                        contextlib.redirect_stdout(printed):
+                    runpy.run_path(str(probe))
+            finally:
+                os.chdir(started_in)
+        return printed.getvalue()
+
+    def test_probe_text_reads_the_sites_of_the_folder_and_ends_with_the_report(self):
+        # The bench prints a warning without a line end. The report still has a line of its own.
+        bench = FakeBench(noise="a warning of the bench")
+        printed = self.printed_by_the_probe(bench)
+        self.assertTrue(printed.startswith("a warning of the bench"))
+        report = turkey_defaults.probe_report(printed)
+        self.assertEqual(report, {"sites": {"a.test": right_site(), "b.test": right_site()}})
+        self.assertEqual(bench.closed, ["a.test", "b.test"])
+
+    def test_probe_text_reports_a_site_that_fails_and_reads_the_next_one(self):
+        printed = self.printed_by_the_probe(FakeBench(failing_site="a.test", failing_step="connect"))
+        report = turkey_defaults.probe_report(printed)
+        self.assertEqual(
+            report["sites"], {"a.test": {"unreadable": "ConnectionError"}, "b.test": right_site()})
+        self.assertNotIn("db.internal.example", printed)
 
     def test_probe_closes_every_site_it_opens(self):
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
@@ -428,6 +503,44 @@ class RunTrialTest(unittest.TestCase):
         with self.assertRaisesRegex(secret_files.TrialError, "no site"):
             turkey_defaults.run_trial(FakeDocker(sites={}), "made-up")
 
+    def test_answer_that_does_not_end_with_a_report_stops_the_trial(self):
+        report = json.dumps({"sites": {SITE: right_site()}})
+        without_a_setting = right_site()
+        del without_a_setting["settings"]
+        without_a_country = right_site()
+        del without_a_country["company"]["country"]
+        answers = {
+            "nothing": "",
+            "blank lines": "\n \n",
+            "text after the report": report + "\nthe wrapper is done\n",
+            "text and no report": "a line of the bench\n",
+            "half a report": report[:-1] + "\n",
+            "a list": "[]\n",
+            "no sites": json.dumps({"project": "made-up"}) + "\n",
+            "sites as a list": json.dumps({"sites": [SITE]}) + "\n",
+            "a site as text": json.dumps({"sites": {SITE: "read"}}) + "\n",
+            "a site without settings": json.dumps({"sites": {SITE: without_a_setting}}) + "\n",
+            "settings as text": json.dumps({"sites": {SITE: right_site() | {"settings": "none"}}}) + "\n",
+            "defaults as text": json.dumps({"sites": {SITE: right_site() | {"defaults": "none"}}}) + "\n",
+            "very many open brackets": "[" * 200_000 + "\n",
+            "company as text": json.dumps({"sites": {SITE: right_site() | {"company": "Acme"}}}) + "\n",
+            "company without a country": json.dumps({"sites": {SITE: without_a_country}}) + "\n",
+        }
+        for kind, answer in answers.items():
+            with self.subTest(kind=kind):
+                with self.assertRaisesRegex(secret_files.TrialError, "did not end with a report"):
+                    turkey_defaults.run_trial(FakeDocker(answer=answer), "made-up")
+
+    def test_report_is_read_from_the_last_line_also_without_a_line_end(self):
+        entry = right_site()
+        entry.pop("company")
+        entry["erpnext"] = False
+        sites = {SITE: entry, "other.test": {"unreadable": "OperationalError"}}
+        answer = "a line of the bench\n\n" + json.dumps({"sites": sites})
+        trial_report = turkey_defaults.run_trial(FakeDocker(answer=answer), "made-up")
+        self.assertEqual(sorted(trial_report["sites"]), ["demo.test", "other.test"])
+        self.assertEqual([finding["kind"] for finding in trial_report["findings"]], ["not read"])
+
     def test_record_of_a_right_site_ends_with_pass(self):
         record = list(turkey_defaults.lines(turkey_defaults.run_trial(FakeDocker(), "made-up")))
         self.assertEqual(record[-2:], ["findings: 0", "PASS"])
@@ -468,10 +581,16 @@ class RunTrialTest(unittest.TestCase):
 
 
 class CommandTest(unittest.TestCase):
-    def ended(self, sites):
+    def ended(self, sites, answer=None):
         printed, complained = io.StringIO(), io.StringIO()
         made = copy.deepcopy(sites)
-        with mock.patch.object(turkey_defaults, "Docker", lambda command: FakeDocker(command, made)), \
+        self.started = []
+
+        def fake(command):
+            self.started.append(command)
+            return FakeDocker(command, made, answer=answer)
+
+        with mock.patch.object(turkey_defaults, "Docker", fake), \
                 contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
             code = turkey_defaults.main(["--project", "made-up", "--docker", "docker --context other"])
         return code, printed.getvalue(), complained.getvalue()
@@ -479,6 +598,33 @@ class CommandTest(unittest.TestCase):
     def test_right_site_ends_with_zero(self):
         code, printed, _complained = self.ended({SITE: right_site()})
         self.assertEqual((code, printed.splitlines()[-1]), (0, "PASS"))
+        self.assertEqual(self.started, [["docker", "--context", "other"]])
+
+    def test_trial_whose_every_site_could_not_be_read_ends_with_one(self):
+        # The trial ran and each site is a finding. That is FAIL, not a trial that could not run.
+        sites = {name: {"unreadable": "OperationalError"} for name in ("a.test", "b.test")}
+        code, printed, _complained = self.ended(sites)
+        self.assertEqual((code, printed.splitlines()[-2:]), (1, ["findings: 2", "FAIL"]))
+
+    def test_record_and_message_are_printed_on_an_output_that_knows_only_ascii(self):
+        def narrow():
+            return io.TextIOWrapper(io.BytesIO(), encoding="ascii", write_through=True)
+
+        printed, complained = narrow(), narrow()
+        with mock.patch.object(turkey_defaults, "Docker", FakeDocker), \
+                contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
+            code = turkey_defaults.main(["--project", "made-up"])
+        record = printed.buffer.getvalue().decode("ascii")
+        self.assertEqual((code, record.splitlines()[-1]), (0, "PASS"))
+        self.assertIn("country T\\xfcrkiye", record)
+
+        printed, complained = narrow(), narrow()
+        with mock.patch.object(turkey_defaults, "Docker", lambda command: FakeDocker(command, running="")), \
+                contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
+            code = turkey_defaults.main(["--project", "şube"])
+        self.assertEqual((code, printed.buffer.getvalue()), (2, b""))
+        self.assertEqual(complained.buffer.getvalue().decode("ascii"),
+                         "turkey-defaults: the project \\u015fube runs no tenant-web container\n")
 
     def test_wrong_site_ends_with_one(self):
         entry = right_site()
@@ -499,7 +645,34 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(
             complained.getvalue(), "turkey-defaults: the docker command did not start (FileNotFoundError)\n")
 
-    def test_environment_knows_the_trial_and_its_script_can_run(self):
+        # A docker command that ends with an error reads no site either.
+        printed, complained = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
+            code = turkey_defaults.main(["--project", "made-up", "--docker", "false"])
+        self.assertEqual((code, printed.getvalue()), (2, ""))
+        self.assertEqual(complained.getvalue(), "turkey-defaults: docker ps --filter failed: \n")
+
+        # An answer without a report read no site either.
+        for answer in ("", "the wrapper is done\n"):
+            with self.subTest(answer=answer):
+                code, printed, complained = self.ended({SITE: right_site()}, answer=answer)
+                self.assertEqual((code, printed), (2, ""))
+                self.assertEqual(
+                    complained, "turkey-defaults: the probe did not end with a report of the sites\n")
+
+    def test_docker_argument_that_is_no_command_ends_with_two_before_docker_runs(self):
+        for words in ('docker --context "parity', "docker --context 'parity", "", "   "):
+            with self.subTest(words=words):
+                printed, complained = io.StringIO(), io.StringIO()
+                with mock.patch.object(turkey_defaults, "Docker") as docker, \
+                        contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained), \
+                        self.assertRaises(SystemExit) as ended:
+                    turkey_defaults.main(["--project", "made-up", "--docker", words])
+                self.assertEqual((ended.exception.code, printed.getvalue()), (2, ""))
+                self.assertIn("--docker is not a command", complained.getvalue())
+                docker.assert_not_called()
+
+    def test_environment_knows_the_trial_and_its_script_is_executable(self):
         import parity
 
         self.assertEqual(parity.TRIALS["turkey-defaults"], "turkey_defaults.py")

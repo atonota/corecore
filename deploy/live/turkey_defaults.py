@@ -108,7 +108,8 @@ def read_sites(frappe, task, found):
             report["sites"][site] = {"unreadable": hidden}
             continue
         try:
-            frappe.init(site)
+            # force: a site that stayed open after a failed closing must not answer for this one.
+            frappe.init(site, force=True)
             frappe.connect()
             entry = {
                 "settings": {name: single("System Settings", name) for name in task["names"]},
@@ -133,6 +134,10 @@ def read_sites(frappe, task, found):
         report["sites"][site] = entry
     return report
 
+
+# What read_sites writes for a site that it read, and for the company defaults of that site.
+ENTRY_NAMES = {"settings", "defaults", "language", "brand", "app_name", "erpnext"}
+COMPANY_NAMES = {"country", "default_currency", "currency_enabled"}
 
 # Runs inside tenant-web with the bench Python; the task comes in on stdin as JSON.
 SETTINGS_PROBE = "\n".join((
@@ -197,13 +202,43 @@ def web_container(docker, project):
     return listed[0]
 
 
+def is_site_entry(entry):
+    """True when <entry> has the form that read_sites writes for one site."""
+    if not isinstance(entry, dict):
+        return False
+    if "unreadable" in entry:
+        return True
+    company = entry.get("company")
+    return (ENTRY_NAMES <= entry.keys()
+            and isinstance(entry["settings"], dict) and isinstance(entry["defaults"], dict)
+            and (company is None or (isinstance(company, dict) and COMPANY_NAMES <= company.keys())))
+
+
+def probe_report(output):
+    """The report on the last line that the probe printed.
+
+    The docker command can be a wrapper. A wrapper can drop this line or print after it. The trial
+    has read no site then, so it stops: that is exit code 2 and not a finding about a site.
+    """
+    printed = output.strip().splitlines()
+    try:
+        report = json.loads(printed[-1]) if printed else None
+    except (ValueError, RecursionError):
+        # A line of very many open brackets is no report either.
+        report = None
+    sites = report.get("sites") if isinstance(report, dict) else None
+    if not isinstance(sites, dict) or not all(is_site_entry(entry) for entry in sites.values()):
+        raise TrialError("the probe did not end with a report of the sites")
+    return report
+
+
 def run_trial(docker, project):
     """Run the steps and return the report."""
     web = web_container(docker, project)
     task = {"names": sorted(EXPECTED), "currency": CURRENCY}
     output = docker.run("exec", "-i", web, BENCH_PYTHON, "-I", "-c", SETTINGS_PROBE,
                         text_input=json.dumps(task)).stdout
-    report = json.loads(output.strip().splitlines()[-1])
+    report = probe_report(output)
     if not report["sites"]:
         raise TrialError("the tenant bench has no site")
     report["project"] = project
@@ -258,8 +293,20 @@ def main(argv=None):
     root.add_argument("--docker", default="docker",
                       help='docker command, for example "docker --context colima-factory"')
     arguments = root.parse_args(argv)
+    # A site name or the country can hold a letter that the output cannot show. The letter is
+    # then written as an escape, so the trial still prints its record and its exit code holds.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     try:
-        report = run_trial(Docker(shlex.split(arguments.docker)), arguments.project)
+        command = shlex.split(arguments.docker)
+    except ValueError:
+        command = []
+    if not command:
+        # No docker command ran and no site was read: argparse ends with exit code 2.
+        root.error("--docker is not a command: it is empty, or a quote in it is not closed")
+    try:
+        report = run_trial(Docker(command), arguments.project)
     except TrialError as error:
         print(f"turkey-defaults: {error}", file=sys.stderr)
         return 2

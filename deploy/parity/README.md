@@ -17,6 +17,7 @@ Komutları depo kökünden çalıştırın.
 | Ortamı dener | `deploy/parity/parity.py test` |
 | Bir canlı denemeyi koşar | `deploy/parity/parity.py trial secret-files` |
 | Yedek şifreleme denemesini koşar | `deploy/parity/parity.py trial backup-encryption` |
+| Ülke ayarları denemesini koşar | `deploy/parity/parity.py trial turkey-defaults` |
 | Kapsayıcıları listeler | `deploy/parity/parity.py status` |
 | Kiracı imajını derler | `deploy/parity/parity.py build` |
 | İmaj özetini kayda yazar | `deploy/parity/parity.py build --pin` |
