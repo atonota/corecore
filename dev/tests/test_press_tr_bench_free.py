@@ -14,6 +14,7 @@ BENCH_FREE_MODULES = (
     "test_invoice_email",
     "test_iyzico_webhook",
     "test_module_boundaries",
+    "test_outbound_configuration",
     "test_outbound_delivery",
     "test_outbound_email_hooks",
     "test_plans",
