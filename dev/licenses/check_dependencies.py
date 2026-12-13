@@ -113,7 +113,8 @@ def maven_names(path):
     def start(tag, attributes):
         if (":" in tag and elements == dependency[:len(elements)]
                 or not elements and tag != "project"
-                or elements == ["project"] and tag in ("parent", "dependencyManagement", "profiles")):
+                or elements == ["project"] and tag in ("parent", "dependencyManagement", "profiles")
+                or elements in ([*dependency, "groupId"], [*dependency, "artifactId"])):
             raise ValueError(tag)
         elements.append(tag)
         if elements == dependency:

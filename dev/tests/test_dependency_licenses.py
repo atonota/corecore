@@ -336,13 +336,25 @@ dependencies = ["${py.name}[extra] >= 1", "pinned >= ${py.version}", "fork @ fil
         self.assertEqual(self.check(), ([], 0))
 
     def test_duplicate_artifact_id_in_dependency_is_one_file_problem(self):
-        self.registry(**{"maven:org.example:first": "MIT", "maven:org.example:second": "MIT"})
-        self.manifest("pom.xml", """<project><dependencies><dependency>
+        self.registry(**{
+            "maven:org.example:first": "MIT",
+            "maven:org.example:second": "MIT",
+            "maven:orgexample:first": "MIT",
+        })
+        for pom in (
+            """<project><dependencies><dependency>
   <groupId>org.example</groupId>
   <artifactId>first</artifactId>
   <artifactId>second</artifactId>
-</dependency></dependencies></project>""")
-        self.assertEqual(self.check(), ([f"{self.part}/pom.xml: unreadable or invalid"], 0))
+</dependency></dependencies></project>""",
+            """<project><dependencies><dependency>
+  <groupId>org<x/>example</groupId>
+  <artifactId>first</artifactId>
+</dependency></dependencies></project>""",
+        ):
+            with self.subTest(pom=pom):
+                self.manifest("pom.xml", pom)
+                self.assertEqual(self.check(), ([f"{self.part}/pom.xml: unreadable or invalid"], 0))
 
     def test_doctype_declaration_in_pom_is_one_file_problem(self):
         self.registry(**{"maven:org.example:demo": "MIT"})
