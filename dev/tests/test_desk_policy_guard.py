@@ -32,11 +32,6 @@ def _module(name, is_package=False, **attrs):
     return module
 
 
-def _clear_platform_core():
-    for name in [key for key in sys.modules if key.startswith("platform_core")]:
-        sys.modules.pop(name, None)
-
-
 class DeskPolicyGuardTests(unittest.TestCase):
     def setUp(self):
         self.singles = {}
@@ -79,11 +74,12 @@ class DeskPolicyGuardTests(unittest.TestCase):
             if "." in name:
                 parent, child = name.rsplit(".", 1)
                 setattr(stand_ins[parent], child, module)
-        _clear_platform_core()
-        self.addCleanup(_clear_platform_core)
-        for cm in (patch.object(sys, "path", [str(APP), *sys.path]), patch.dict(sys.modules, stand_ins)):
+        for cm in (patch.dict(sys.modules, stand_ins), patch.object(sys, "path", [str(APP), *sys.path])):
             cm.start()
             self.addCleanup(cm.stop)
+        for name in list(sys.modules):
+            if name == "platform_core" or name.startswith("platform_core."):
+                sys.modules.pop(name, None)
         return importlib.import_module("platform_core.config.desk_policy")
 
     def test_is_desk_path_returns_true_for_desk_paths(self):
