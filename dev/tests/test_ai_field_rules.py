@@ -161,8 +161,7 @@ class CleanRecordTests(FieldRuleTests):
             "title": "Acme",
             "notes": "private",
             "email": "a@example.com",
-            "api_key": "k",
-            "session_token": "t",
+            **dict.fromkeys(("api_key", "session_token"), "hidden"),
             "_user_tags": "x",
         }
         cleaned = fields.clean(record, customer_meta(hidden={"notes"}))
