@@ -110,6 +110,16 @@ for site in json.loads(sys.argv[1]):
 print("\n" + json.dumps(usable))
 """
 
+# What INSTALLED answered before any class of this file ran. The classes that prepare a site take
+# a backup of every site, and that backup gives a site without a key its first key.
+BEFORE_ANY_BACKUP = {}
+
+
+def setUpModule():
+    if LIVE:
+        BEFORE_ANY_BACKUP.update(
+            last_line(parity.run_python("tenant-web", INSTALLED, json.dumps(parity.sites()))))
+
 
 def last_line(output):
     return json.loads(output.strip().splitlines()[-1])
@@ -271,12 +281,12 @@ class InstalledSiteTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.site = parity.sites()[0]
-        cls.usable = last_line(parity.run_python("tenant-web", INSTALLED, json.dumps(parity.sites())))
+        cls.usable = dict(BEFORE_ANY_BACKUP)
         without = sorted(site for site, has_key in cls.usable.items() if not has_key)
         if without:
-            # No backup is taken: the backup itself would give these sites a key.
+            # No backup is taken here: the backup itself would give these sites a key.
             names = ", ".join(without)
-            raise AssertionError(f"no usable backup key before the first backup: {names}")
+            raise AssertionError(f"no usable backup key before the first backup of this file: {names}")
         cls.report = trial()
         cls.checked = cls.report["sites"][cls.site]
 

@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import shutil
+import tempfile
 from unittest import mock
 
 import frappe
@@ -79,7 +80,18 @@ def remove_stored_key():
 
 
 def keep_config_aside():
-	shutil.copy2(config_path(), config_path() + ASIDE)
+	"""Copy the site configuration next to itself; a copy that is already there is never replaced."""
+	aside = config_path() + ASIDE
+	try:
+		copy = os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+	except FileExistsError:
+		raise RuntimeError(
+			f"{aside} is the site configuration an interrupted run kept. Nothing was changed. "
+			f"Compare it with site_config.json, put the right one in place and remove {aside}."
+		) from None
+	with open(config_path(), "rb") as source, os.fdopen(copy, "wb") as stream:
+		stream.write(source.read())
+	shutil.copystat(config_path(), aside)
 
 
 def put_config_back():
@@ -174,6 +186,33 @@ class TestBackupEncryption(IntegrationTestCase):
 		self.assertFalse(write.called, "the second run wrote the key again")
 		self.assertEqual(config_digest(), first_run)
 		self.assertEqual(frappe.db.get_single_value("System Settings", "modified"), modified)
+
+	def test_key_that_only_the_common_file_supplies_stops_the_step(self):
+		self.hold(None, setting=0)
+		# `frappe.conf` holds a key and the site's own file holds none, as with a key in the common file.
+		with mock.patch.dict(frappe.conf, {KEY_NAME: PLAIN_FIRST}):
+			with self.assertRaises(frappe.ValidationError) as stopped:
+				backup_encryption.apply()
+		self.assertEqual(str(stopped.exception), backup_encryption.SHARED_KEY)
+		self.assertNotIn(PLAIN_FIRST, backup_encryption.SHARED_KEY)
+		self.assertTrue(stored_key() is None, "the step wrote a key into the site's own file")
+		self.assertEqual(self.setting(), 0)
+
+	def test_copy_an_interrupted_run_kept_is_never_replaced(self):
+		# A file in a temporary folder stands for the site configuration: a mistake in the helper
+		# must not cost the test site its key.
+		with tempfile.TemporaryDirectory() as folder:
+			stand_in = os.path.join(folder, "site_config.json")
+			with mock.patch(f"{__name__}.config_path", return_value=stand_in):
+				with open(stand_in, "w", encoding="utf-8") as stream:
+					stream.write("before the interrupted run")
+				keep_config_aside()
+				with open(stand_in, "w", encoding="utf-8") as stream:
+					stream.write("what the interrupted run left")
+				with self.assertRaises(RuntimeError):
+					keep_config_aside()
+				with open(stand_in + ASIDE, encoding="utf-8") as stream:
+					self.assertEqual(stream.read(), "before the interrupted run")
 
 	def test_setting_that_is_on_is_not_written_again(self):
 		self.hold(OPERATOR_WORDS, setting=1)

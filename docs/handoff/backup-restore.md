@@ -77,6 +77,10 @@ Deneme üç eksik buldu. Eksikler 8 Aralık 2026 Salı günü canlıya eş ortam
    Güncel durum şudur: `platform_core` uygulaması ayarı açmadan önce siteye anahtar yazar.
    Uygulamanın yazdığı anahtar `-` ile başlamaz.
    Uygulama yalnız eksik anahtarı ve `-` ile başlayan anahtarı değiştirir. Öteki anahtarlara dokunmaz.
+   Uygulama anahtarı sitenin kendi `site_config.json` dosyasında arar.
+   Sitenin anahtarı yoksa ve `common_site_config.json` dosyası anahtar veriyorsa uygulama durur.
+   Uygulama bu durumda anahtar yazmaz ve ayarı açmaz. Hata iletisi anahtarı göstermez.
+   DevOps sorumlusu ortak dosyadaki anahtarı kaldırır ya da ilgili sitenin dosyasına taşır. Sonra geçişi yeniden çalıştırır.
 3. **Geri yükleme betikleri şifreli dosya adını tanımaz.** `deploy/remote/restore` ve `deploy/restore_drill.py`
    yalnız `-enc` içermeyen adları arar. Ayar açılırsa bu iki betik yedeği bulamaz. Bu iş G-37 işidir.
    Güncel durum şudur: iki betik de adında `-enc` geçen dosyayı bulur.

@@ -10,9 +10,14 @@ the backup unencrypted under a file name that says it is encrypted.
 on after that, so no backup starts with the setting on and no key. Only a missing key and a key
 that begins with "-" get a new value: no backup was ever encrypted with either. Every other key
 stays, because backups that exist may open only with it. The key goes to no log and no message.
+
+The key must be in the site's own `site_config.json`. `frappe.conf` also holds what
+`common_site_config.json` supplies, and every site on the bench reads that file. A site that would
+take its key from there stops here: `apply` neither writes a key nor turns the setting on.
 """
 
 import base64
+import json
 import os
 
 import frappe
@@ -21,6 +26,11 @@ from frappe.installer import update_site_config
 
 KEY_NAME = "backup_encryption_key"
 SETTING = "encrypt_backup"
+SHARED_KEY = (
+	"This site has no backup key of its own. common_site_config.json supplies one, and every site "
+	"on the bench reads that file. Move the key into the site_config.json of the site whose backups "
+	"it encrypted, or remove it from common_site_config.json. Then run the migration again."
+)
 
 
 def encrypts_nothing(key) -> bool:
@@ -36,9 +46,18 @@ def new_key() -> str:
 			return key
 
 
+def own_key():
+	"""The key in the site's own file, or None."""
+	with open(frappe.get_site_path("site_config.json"), encoding="utf-8") as stream:
+		return json.load(stream).get(KEY_NAME)
+
+
 def apply(_args=None) -> None:
-	"""Give the site a usable backup key, then turn backup encryption on."""
-	if encrypts_nothing(frappe.conf.get(KEY_NAME)):
+	"""Give the site a usable backup key of its own, then turn backup encryption on."""
+	if encrypts_nothing(own_key()):
+		if not encrypts_nothing(frappe.conf.get(KEY_NAME)):
+			# The site's own file wins over the common file, so this usable key is the common one.
+			raise frappe.ValidationError(SHARED_KEY)
 		# The write also changes `frappe.conf` of this process, where a backup reads the key.
 		update_site_config(KEY_NAME, new_key())
 	if not frappe.db.get_single_value("System Settings", SETTING):
