@@ -14,6 +14,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 LEDGER = ROOT / "apps" / "platform_core" / "platform_core" / "model_gateway" / "ledger.py"
 NOW = datetime(2026, 5, 17, 12, 30)
+MINUTE_AGO = datetime(2026, 5, 17, 12, 29)
 
 
 def stand_in(name, **members):
@@ -82,12 +83,19 @@ class LedgerRuleTests(unittest.TestCase):
 
     def count_requests(self, count, limit=None):
         conf = {} if limit is None else {"model_gateway_user_requests_per_minute": limit}
+        counted = []
+
+        def count_usage(doctype, filters):
+            counted.append((doctype, filters))
+            return count
+
         for patcher in (
             patch.object(ledger.frappe, "conf", conf),
-            patch.object(ledger.frappe.db, "count", lambda doctype, filters: count),
+            patch.object(ledger.frappe.db, "count", count_usage),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
+        return counted
 
 
 class PriceTests(LedgerRuleTests):
@@ -136,8 +144,10 @@ class MonthlyBudgetTests(LedgerRuleTests):
 
 class UserRequestLimitTests(LedgerRuleTests):
     def test_default_limit_is_thirty_requests_a_minute(self):
-        self.count_requests(29)
+        counted = self.count_requests(29)
         self.assertTrue(ledger.site_quota("user@example.com"))
+        own_last_minute = {"user": "user@example.com", "attempted_at": [">=", MINUTE_AGO]}
+        self.assertEqual(counted, [("PLT AI Usage Log", own_last_minute)])
         self.count_requests(30)
         self.assertFalse(ledger.site_quota("user@example.com"))
 
@@ -166,8 +176,9 @@ class ApiLimitTests(LedgerRuleTests):
         self.assertEqual(log.filters, [])
 
     def test_request_limit_counts_the_requests_of_the_last_minute(self):
-        self.read_usage([usage_row()])
+        log = self.read_usage([usage_row()])
         self.assertTrue(ledger.api_quota(self.api(requests_per_minute=2), 0))
+        self.assertEqual(log.filters, [{"api": "api-1", "attempted_at": [">=", MINUTE_AGO]}])
         self.read_usage([usage_row(), usage_row()])
         self.assertFalse(ledger.api_quota(self.api(requests_per_minute=2), 0))
 
