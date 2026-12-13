@@ -526,6 +526,19 @@ class RunTrialTest(unittest.TestCase):
             "company as text": json.dumps({"sites": {SITE: right_site() | {"company": "Acme"}}}) + "\n",
             "company without a country": json.dumps({"sites": {SITE: without_a_country}}) + "\n",
         }
+        company = right_site()["company"]
+        not_in_the_form = {
+            "erpnext as text": {"erpnext": "false"},
+            "erpnext as a number": {"erpnext": 0},
+            "erpnext as nothing": {"erpnext": None},
+            "currency switch as text": {"company": company | {"currency_enabled": "false"}},
+            "currency switch as a number": {"company": company | {"currency_enabled": 1}},
+            "language as a number": {"language": 5},
+            "brand as nothing": {"brand": None},
+            "app_name as a list": {"app_name": ["Acme"]},
+        }
+        for kind, changed in not_in_the_form.items():
+            answers[kind] = json.dumps({"sites": {SITE: right_site() | changed}}) + "\n"
         for kind, answer in answers.items():
             with self.subTest(kind=kind):
                 with self.assertRaisesRegex(secret_files.TrialError, "did not end with a report"):
@@ -652,8 +665,13 @@ class CommandTest(unittest.TestCase):
         self.assertEqual((code, printed.getvalue()), (2, ""))
         self.assertEqual(complained.getvalue(), "turkey-defaults: docker ps --filter failed: \n")
 
-        # An answer without a report read no site either.
-        for answer in ("", "the wrapper is done\n"):
+        # An answer without a report read no site either. A switch as text is no report: the
+        # text "false" would read as true, and the currency that is off would pass.
+        currency_off = right_site()
+        currency_off["company"]["currency_enabled"] = "false"
+        as_text = [currency_off, right_site() | {"erpnext": "false"}]
+        not_in_the_form = [json.dumps({"sites": {SITE: entry}}) + "\n" for entry in as_text]
+        for answer in ("", "the wrapper is done\n", *not_in_the_form):
             with self.subTest(answer=answer):
                 code, printed, complained = self.ended({SITE: right_site()}, answer=answer)
                 self.assertEqual((code, printed), (2, ""))

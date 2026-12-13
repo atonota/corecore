@@ -59,7 +59,12 @@ Betik üç sonuçtan biriyle biter:
 
 1. Her site ayarları taşıyorsa betik `PASS` yazar ve 0 koduyla biter.
 2. Bir site ayarı taşımıyorsa ya da okunamıyorsa betik `FAIL` yazar ve 1 koduyla biter.
-3. Betik hiçbir siteyi okuyamadıysa 2 koduyla biter. Örneğin kiracı kabı çalışmıyordur.
+   Betik siteleri bulduysa ve hiçbirini okuyamadıysa sonuç yine `FAIL` olur ve kod 1 olur.
+3. Betik denemeyi koşamadıysa 2 koduyla biter. Betik `PASS` ya da `FAIL` yazmaz, hatayı yazar.
+   Bunun üç örneği vardır:
+   - Kiracı kabı çalışmıyordur.
+   - Kap geçerli bir rapor vermemiştir.
+   - Kabın içinde hiç site yoktur.
 
 Betik site dilini yargılamaz. Betik dili yalnız kayda yazar.
 

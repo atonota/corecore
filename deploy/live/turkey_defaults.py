@@ -138,6 +138,8 @@ def read_sites(frappe, task, found):
 # What read_sites writes for a site that it read, and for the company defaults of that site.
 ENTRY_NAMES = {"settings", "defaults", "language", "brand", "app_name", "erpnext"}
 COMPANY_NAMES = {"country", "default_currency", "currency_enabled"}
+# What read_sites writes as text for a site that it read.
+TEXT_NAMES = ("language", "brand", "app_name")
 
 # Runs inside tenant-web with the bench Python; the task comes in on stdin as JSON.
 SETTINGS_PROBE = "\n".join((
@@ -202,16 +204,27 @@ def web_container(docker, project):
     return listed[0]
 
 
+def is_company_entry(company):
+    return (isinstance(company, dict) and COMPANY_NAMES <= company.keys()
+            and isinstance(company["currency_enabled"], bool))
+
+
 def is_site_entry(entry):
-    """True when <entry> has the form that read_sites writes for one site."""
+    """True when <entry> has the form that read_sites writes for one site.
+
+    The two switches are true or false and nothing else. The text "false" is not empty: read as a
+    switch it would stand for true, and a currency that is off would pass.
+    """
     if not isinstance(entry, dict):
         return False
     if "unreadable" in entry:
         return True
     company = entry.get("company")
     return (ENTRY_NAMES <= entry.keys()
+            and isinstance(entry["erpnext"], bool)
+            and all(isinstance(entry[name], str) for name in TEXT_NAMES)
             and isinstance(entry["settings"], dict) and isinstance(entry["defaults"], dict)
-            and (company is None or (isinstance(company, dict) and COMPANY_NAMES <= company.keys())))
+            and (company is None or is_company_entry(company)))
 
 
 def probe_report(output):

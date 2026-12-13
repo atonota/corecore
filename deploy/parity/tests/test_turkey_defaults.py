@@ -94,7 +94,11 @@ class CountryDefaultsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.site = parity.sites()[0]
+        # The language is read before the migration of this class. A migration that set the
+        # language would otherwise set it here, and every later reading would find the same one.
+        cls.language_before_class_migration = cls.language()
         cls.migrate()
+        cls.language_after_class_migration = cls.language()
 
     @classmethod
     def migrate(cls):
@@ -103,8 +107,9 @@ class CountryDefaultsTest(unittest.TestCase):
         if migrated.returncode != 0:
             raise AssertionError((migrated.stdout + migrated.stderr)[-2000:])
 
-    def probe(self, code, *arguments):
-        printed = parity.run_python("tenant-web", code, self.site, *arguments)
+    @classmethod
+    def probe(cls, code, *arguments):
+        printed = parity.run_python("tenant-web", code, cls.site, *arguments)
         return json.loads(printed.strip().splitlines()[-1])
 
     def trial(self):
@@ -118,6 +123,17 @@ class CountryDefaultsTest(unittest.TestCase):
         written = self.probe(WRITE_PROBE, json.dumps(WIZARD_SETTINGS))
         self.assertEqual(written, {"written": sorted(WIZARD_SETTINGS)})
 
+    def write_another_language(self):
+        """Give the site a language that no hook would choose; the former one comes back afterwards.
+
+        An earlier test file migrates this site too. A migration that set the language has then
+        set it before this class reads it, so the test cannot rely on the language it finds.
+        """
+        held = self.probe(HELD_PROBE, json.dumps(["language"]))
+        self.addCleanup(self.probe, WRITE_PROBE, json.dumps(held))
+        other = "en-GB" if held["language"] == "de" else "de"
+        self.assertEqual(self.probe(WRITE_PROBE, json.dumps({"language": other})), {"written": ["language"]})
+
     def test_trial_passes_after_a_migration(self):
         report = self.trial()
         self.assertEqual(report["findings"], [])
@@ -130,12 +146,15 @@ class CountryDefaultsTest(unittest.TestCase):
             entry["company"], {"country": "Türkiye", "default_currency": "TRY", "currency_enabled": True})
         self.assertEqual(list(turkey_defaults.lines(report))[-1], "PASS")
 
-    def language(self):
-        state = self.probe(STATE_PROBE)
+    @classmethod
+    def language(cls):
+        state = cls.probe(STATE_PROBE)
         return state["language"], state["default_language"]
 
     def test_migration_puts_back_what_the_setup_wizard_writes_and_keeps_the_language(self):
+        self.assertEqual(self.language_after_class_migration, self.language_before_class_migration)
         self.write_wizard_settings()
+        self.write_another_language()
         language = self.language()
         found = self.trial()["findings"]
         self.assertEqual([finding["kind"] for finding in found], ["wrong setting", "wrong setting"])
