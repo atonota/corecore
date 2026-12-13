@@ -17,10 +17,14 @@ load_host_env "$folder/host.env"
 # the file again, in the form of the list, and the whole line must be a line of the list. A
 # comment of the list is no record. A name with a backslash or a line break has the same escaped
 # record in both places.
+# A file or a list that cannot be read stops the restore here. It is not the same as a file
+# that the list does not name: skipping it would restore the site without that part.
 is_listed() {
-    local record
-    record="$(cd "$backup" && sha256sum -- "$1")" || return 1
-    grep -qxF -- "$record" "$backup/SHA256SUMS"
+    local record found=0
+    record="$(cd "$backup" && sha256sum -- "$1")" || fail "backup $backup: the file $1 could not be read"
+    grep -qxF -- "$record" "$backup/SHA256SUMS" || found=$?
+    ((found <= 1)) || fail "backup $backup: the list SHA256SUMS could not be read"
+    return "$found"
 }
 
 # Print the file name of one backup part in <folder>, or nothing when the part is absent.

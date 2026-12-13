@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -367,11 +368,13 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(self.link("alpha", "backend-failed"), self.release_link(2))
         self.assertFalse((self.root / "alpha" / "backend-pending").is_symlink())
 
-    def restore_with_backup_files(self, *names, added_later=(), list_comment=""):
+    def restore_with_backup_files(self, *names, added_later=(), list_comment="", failing_tool=None):
         """Fail the migration of release 2 and restore the backup that holds these files.
 
         A name in added_later comes into the folder of the site after the backup was taken.
         list_comment is a line that someone adds to the checked list after the backup.
+        failing_tool is (tool, words, exit code): after the backup, the tool ends with that code
+        when its arguments hold the words. Every other call goes to the real tool.
         """
         self.first_install()
         backup_files = " ".join(names)
@@ -384,7 +387,20 @@ class RemoteScripts(unittest.TestCase):
         if list_comment:
             with (Path(taken) / "SHA256SUMS").open("a", encoding="utf-8") as checked_list:
                 checked_list.write(list_comment + "\n")
-        return self.run_remote("alpha", "rollback", "backend", "--failed", failed, "--restore-backup")
+        if not failing_tool:
+            return self.run_remote("alpha", "rollback", "backend", "--failed", failed, "--restore-backup")
+        tool, words, code = failing_tool
+        real_tool = shutil.which(tool)
+        stand_in = self.folder / "bin" / tool
+        stand_in.write_text(
+            f'#!/bin/sh\ncase "$*" in *{shlex.quote(words)}*) exit {code} ;; esac\n'
+            f'exec {shlex.quote(real_tool)} "$@"\n'
+        )
+        stand_in.chmod(0o755)
+        try:
+            return self.run_remote("alpha", "rollback", "backend", "--failed", failed, "--restore-backup")
+        finally:
+            stand_in.unlink()
 
     def restore_command(self):
         """The shell text that restores SITE, with one space between its words."""
@@ -522,6 +538,28 @@ class RemoteScripts(unittest.TestCase):
                 rolled = self.restore_with_backup_files(*names)
                 self.assertNotEqual(rolled.returncode, 0)
                 self.assertIn("holds 2 files that end with", rolled.stderr)
+                self.assertFalse(
+                    any("restore" in line or "dropdb" in line for line in self.calls()), self.calls()
+                )
+
+    def test_restore_stops_when_a_file_or_the_list_cannot_be_read_again(self):
+        # The first check of the whole backup passes. The second reading of one file fails.
+        broken_tools = (
+            (("sha256sum", f"-- ./tenant/{SITE}/stamp-files.tar", 1), "stamp-files.tar could not be read"),
+            (("sha256sum", f"-- ./tenant/{SITE}/stamp-database-enc.sql.gz", 1),
+             "stamp-database-enc.sql.gz could not be read"),
+            (("grep", "-qxF", 2), "the list SHA256SUMS could not be read"),
+        )
+        for failing_tool, said in broken_tools:
+            with self.subTest(failing_tool=failing_tool):
+                self.log.unlink(missing_ok=True)
+                shutil.rmtree(self.root, ignore_errors=True)
+                rolled = self.restore_with_backup_files(
+                    "stamp-database-enc.sql.gz", "stamp-database.sql.gz", "stamp-files.tar",
+                    failing_tool=failing_tool,
+                )
+                self.assertNotEqual(rolled.returncode, 0)
+                self.assertIn(said, rolled.stderr)
                 self.assertFalse(
                     any("restore" in line or "dropdb" in line for line in self.calls()), self.calls()
                 )
