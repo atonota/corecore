@@ -468,6 +468,26 @@ class RemoteScripts(unittest.TestCase):
             ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
         )
 
+    def test_restore_passes_a_later_file_whose_name_holds_a_listed_name_and_a_line_break(self):
+        # One line of such a name is a name of the checked list. The whole name is in no list.
+        rolled = self.restore_with_backup_files(
+            "stamp-database.sql.gz", added_later=("stamp-database.sql.gz\nextra-database-enc.sql.gz",)
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database.sql.gz'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_refuses_a_listed_file_whose_name_holds_a_backslash(self):
+        # The checked list writes such a name in another way. The file must not count as absent.
+        rolled = self.restore_with_backup_files("stamp-database.sql.gz", "stamp\\part-files.tar")
+        self.assertNotEqual(rolled.returncode, 0)
+        self.assertIn("is not a name Frappe writes", rolled.stderr)
+        self.assertFalse(any("restore" in line or "dropdb" in line for line in self.calls()), self.calls())
+
     def test_restore_without_a_database_file_changes_no_database(self):
         rolled = self.restore_with_backup_files("stamp-files-enc.tar", "stamp-private-files-enc.tar")
         self.assertNotEqual(rolled.returncode, 0)

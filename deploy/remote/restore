@@ -13,9 +13,43 @@ backup="${3:?usage: restore <env> <release folder> <backup folder>}"
 check_env_name "$env"
 load_host_env "$folder/host.env"
 (cd "$backup" && sha256sum --quiet --check SHA256SUMS) || fail "backup $backup is damaged"
-# The paths that the checked list names, one in each line. A line of the list is a checksum of
-# 64 characters, two more characters and the path.
-listed="$(cut -c67- "$backup/SHA256SUMS")"
+# The paths that the checked list names. A line of the list is a checksum of 64 characters, two
+# more characters and the path. sha256sum writes a path with a backslash or a line break in
+# another way: the line starts with a backslash, and the path holds "\\" for a backslash, "\n"
+# for a line break and "\r" for a carriage return.
+listed=()
+while IFS= read -r line; do
+    if [[ "$line" != \\* ]]; then
+        listed+=("${line:66}")
+        continue
+    fi
+    written="${line:67}"
+    decoded=""
+    for ((at = 0; at < ${#written}; at++)); do
+        sign="${written:at:1}"
+        if [[ "$sign" == "\\" ]]; then
+            at=$((at + 1))
+            case "${written:at:1}" in
+            n) sign=$'\n' ;;
+            r) sign=$'\r' ;;
+            *) sign="${written:at:1}" ;;
+            esac
+        fi
+        decoded+="$sign"
+    done
+    listed+=("$decoded")
+done <"$backup/SHA256SUMS"
+
+# Succeeds when the checked list names this path. The whole path is compared, never one line of it.
+is_listed() {
+    local entry
+    for entry in "${listed[@]}"; do
+        if [[ "$entry" == "$1" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
 
 # Print the file name of one backup part in <folder>, or nothing when the part is absent.
 # A name that carries the encryption mark wins over a plain name of the same part, as in
@@ -26,7 +60,7 @@ listed="$(cut -c67- "$backup/SHA256SUMS")"
 backup_part() {
     local folder="$1" stem="$2" extension="$3" path name
     for path in "$folder"/*"$stem-enc$extension" "$folder"/*"$stem$extension"; do
-        if [[ ! -f "$path" ]] || ! grep -qxF -- "./${path#"$backup"/}" <<<"$listed"; then
+        if [[ ! -f "$path" ]] || ! is_listed "./${path#"$backup"/}"; then
             continue
         fi
         name="${path##*/}"
