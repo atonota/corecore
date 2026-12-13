@@ -367,13 +367,19 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(self.link("alpha", "backend-failed"), self.release_link(2))
         self.assertFalse((self.root / "alpha" / "backend-pending").is_symlink())
 
-    def restore_with_backup_files(self, *names):
-        """Fail the migration of release 2 and restore the backup that holds these files."""
+    def restore_with_backup_files(self, *names, added_later=()):
+        """Fail the migration of release 2 and restore the backup that holds these files.
+
+        A name in added_later comes into the folder of the site after the backup was taken.
+        """
         self.first_install()
         backup_files = " ".join(names)
         self.apply("alpha", self.backend(2), FAKE_FAIL=" migrate", FAKE_BACKUP_FILES=backup_files)
         self.log.unlink()
         failed = self.release_id(2)
+        taken = (self.root / "alpha" / "releases" / failed / "backup-before").read_text().strip()
+        for name in added_later:
+            (Path(taken) / "tenant" / SITE / name).write_bytes(b"")
         return self.run_remote("alpha", "rollback", "backend", "--failed", failed, "--restore-backup")
 
     def restore_command(self):
@@ -443,6 +449,22 @@ class RemoteScripts(unittest.TestCase):
             self.restore_command(),
             f"bench --site '{SITE}' --force restore '{inside}/old-private-files-stamp-database-enc.sql.gz'"
             f" --with-public-files '{inside}/old-private-files-stamp-files-enc.tar'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_takes_only_files_that_the_checked_list_names(self):
+        # The checksum list is checked before the restore. A file that came later is in no list.
+        rolled = self.restore_with_backup_files(
+            "stamp-database.sql.gz",
+            "stamp-files.tar",
+            added_later=("old-database-enc.sql.gz", "old-files-enc.tar", "old-private-files-enc.tar"),
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database.sql.gz'"
+            f" --with-public-files '{inside}/stamp-files.tar'"
             ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
         )
 

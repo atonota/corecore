@@ -13,15 +13,20 @@ backup="${3:?usage: restore <env> <release folder> <backup folder>}"
 check_env_name "$env"
 load_host_env "$folder/host.env"
 (cd "$backup" && sha256sum --quiet --check SHA256SUMS) || fail "backup $backup is damaged"
+# The paths that the checked list names, one in each line. A line of the list is a checksum of
+# 64 characters, two more characters and the path.
+listed="$(cut -c67- "$backup/SHA256SUMS")"
 
 # Print the file name of one backup part in <folder>, or nothing when the part is absent.
 # A name that carries the encryption mark wins over a plain name of the same part, as in
 # deploy/restore_drill.py. The public ending also ends the private name, so a file whose own
 # name ends as a private part is skipped. The names of the folders above the file do not count.
+# Only a file that the checked list names is taken. A file that came into the folder after the
+# backup is in no list, so its content was never checked.
 backup_part() {
     local folder="$1" stem="$2" extension="$3" path name
     for path in "$folder"/*"$stem-enc$extension" "$folder"/*"$stem$extension"; do
-        if [[ ! -f "$path" ]]; then
+        if [[ ! -f "$path" ]] || ! grep -qxF -- "./${path#"$backup"/}" <<<"$listed"; then
             continue
         fi
         name="${path##*/}"
