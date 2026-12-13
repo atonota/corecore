@@ -20,6 +20,46 @@
     "source": "docs/evidence/site-ledger-e78ba766.md"
   },
   {
+    "package": "maven:org.jboss.logging:jboss-logging",
+    "license": "Apache-2.0",
+    "source": "https://repo.maven.apache.org/maven2/org/jboss/logging/jboss-logging/3.6.1.Final/jboss-logging-3.6.1.Final.pom"
+  },
+  {
+    "package": "maven:org.junit.jupiter:junit-jupiter",
+    "license": "EPL-2.0",
+    "source": "https://repo.maven.apache.org/maven2/org/junit/jupiter/junit-jupiter/5.11.4/junit-jupiter-5.11.4.pom"
+  },
+  {
+    "package": "maven:org.keycloak:keycloak-common",
+    "license": "Apache-2.0",
+    "source": "https://repo.maven.apache.org/maven2/org/keycloak/keycloak-parent/26.8.2/keycloak-parent-26.8.2.pom"
+  },
+  {
+    "package": "maven:org.keycloak:keycloak-core",
+    "license": "Apache-2.0",
+    "source": "https://repo.maven.apache.org/maven2/org/keycloak/keycloak-parent/26.8.2/keycloak-parent-26.8.2.pom"
+  },
+  {
+    "package": "maven:org.keycloak:keycloak-model-jpa",
+    "license": "Apache-2.0",
+    "source": "https://repo.maven.apache.org/maven2/org/keycloak/keycloak-parent/26.8.2/keycloak-parent-26.8.2.pom"
+  },
+  {
+    "package": "maven:org.keycloak:keycloak-server-spi",
+    "license": "Apache-2.0",
+    "source": "https://repo.maven.apache.org/maven2/org/keycloak/keycloak-parent/26.8.2/keycloak-parent-26.8.2.pom"
+  },
+  {
+    "package": "maven:org.keycloak:keycloak-server-spi-private",
+    "license": "Apache-2.0",
+    "source": "https://repo.maven.apache.org/maven2/org/keycloak/keycloak-parent/26.8.2/keycloak-parent-26.8.2.pom"
+  },
+  {
+    "package": "maven:org.keycloak:keycloak-services",
+    "license": "Apache-2.0",
+    "source": "https://repo.maven.apache.org/maven2/org/keycloak/keycloak-parent/26.8.2/keycloak-parent-26.8.2.pom"
+  },
+  {
     "package": "npm:@axe-core/playwright",
     "license": "MPL-2.0",
     "source": "e2e/package-lock.json"
