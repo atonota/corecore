@@ -35,6 +35,15 @@ from pathlib import Path
 REPORT_INTERVAL_MONTHS = 1
 FULL_RESTORE_INTERVAL_MONTHS = 3
 PARTS = ("database", "public", "private")
+# Frappe 16 writes this mark before the extension of an encrypted backup file
+# (frappe/utils/backups.py, set_backup_file_name).
+ENCRYPTED_MARK = "-enc"
+# The private name also ends with the public ending, so the private part is checked first.
+PART_NAME_ENDINGS = (
+    ("database", "-database", ".sql.gz"),
+    ("private", "-private-files", ".tar"),
+    ("public", "-files", ".tar"),
+)
 COUNTED_DOCTYPES = ("DocType", "User", "Note")
 BACKUP_ATTEMPTS = 3
 LOCAL_SITE = re.compile(r"(tenant1|test-[a-z0-9-]+)\.localhost")
@@ -137,16 +146,23 @@ def backup_idle_source(run: Runner, site: str, folder: str) -> dict[str, int]:
 
 
 def classify(names: list[str]) -> dict[str, str]:
-    """Map each backup part to its file name."""
+    """Map each backup part to its file name. The name may carry the encryption mark."""
     found = {}
     for name in names:
-        if name.endswith("-database.sql.gz"):
-            found["database"] = name
-        elif name.endswith("-private-files.tar"):
-            found["private"] = name
-        elif name.endswith("-files.tar"):
-            found["public"] = name
+        for part, stem, extension in PART_NAME_ENDINGS:
+            if name.endswith((stem + extension, stem + ENCRYPTED_MARK + extension)):
+                found[part] = name
+                break
     return found
+
+
+def encrypted_parts(files: dict[str, str]) -> list[str]:
+    """Return the backup parts whose file name carries the encryption mark."""
+    return [
+        part
+        for part, stem, extension in PART_NAME_ENDINGS
+        if files.get(part, "").endswith(stem + ENCRYPTED_MARK + extension)
+    ]
 
 
 def utc_text(now: Callable[[], datetime]) -> str:
@@ -200,6 +216,13 @@ def run_drill(
         missing = [part for part in PARTS if part not in files]
         if missing:
             raise DrillError(f"The backup has no {', '.join(missing)} part")
+        encrypted = encrypted_parts(files)
+        if encrypted:
+            # The restore command of this drill passes no key, so it cannot read these files.
+            raise DrillError(
+                f"The backup is encrypted ({', '.join(encrypted)}). "
+                "This drill restores only a backup without encryption"
+            )
         restore_started = True
         run(["sh", "-c", RESTORE, "sh", drill_site, *(f"{folder}/{files[part]}" for part in PARTS)])
         report["checks"]["counts"] = {
