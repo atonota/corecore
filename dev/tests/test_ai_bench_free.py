@@ -20,6 +20,16 @@ if str(APP) not in sys.path:
     sys.path.insert(0, str(APP))
 
 
+# Stand-in error types for a process without the agent database client. They are made once, so a
+# second discovery in the same process raises the types that `trace_storage` already catches.
+AgentDatabaseError = type("RedisError", (Exception,), {})
+STAND_IN_ERRORS = {
+    "RedisError": AgentDatabaseError,
+    "ConnectionError": type("ConnectionError", (AgentDatabaseError,), {}),
+    "ReadOnlyError": type("ReadOnlyError", (AgentDatabaseError,), {}),
+}
+
+
 def agent_database_client():
     """Return stand-in modules for the agent database client when the client is not installed.
 
@@ -29,9 +39,7 @@ def agent_database_client():
         return {}
 
     errors = types.ModuleType("redis.exceptions")
-    errors.RedisError = type("RedisError", (Exception,), {})
-    errors.ConnectionError = type("ConnectionError", (errors.RedisError,), {})
-    errors.ReadOnlyError = type("ReadOnlyError", (errors.RedisError,), {})
+    vars(errors).update(STAND_IN_ERRORS)
     client = types.ModuleType("redis")
     client.exceptions = errors
     return {"redis": client, "redis.exceptions": errors}
