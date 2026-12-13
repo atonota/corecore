@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""G-90: run bench-free privacy and model gateway tests in CI."""
+"""G-90, G-18: run bench-free privacy, model gateway and support session tests in CI."""
 
 import importlib.util
 import sys
@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps" / "platform_core"
 BENCH_FREE_TESTS = (
+    "identity/tests/test_support_session.py",
     "privacy/tests/test_masking.py",
     "model_gateway/tests/test_metadata.py",
     "model_gateway/tests/test_switch_schema.py",

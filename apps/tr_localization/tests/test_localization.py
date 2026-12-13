@@ -24,7 +24,7 @@ class Document(dict):
 
 def fake_frappe():
     frappe = ModuleType("frappe")
-    frappe._ = lambda message: message
+    frappe._ = lambda message, context=None: message
     frappe.ValidationError = ValueError
     frappe.PermissionError = PermissionError
     frappe.session = SimpleNamespace(user="Administrator")
