@@ -12,4 +12,5 @@ def release_group_defaults():
 		"use_ssl": 0,
 		"email_retry_limit": 3,
 		"always_use_account_email_id_as_sender": 1,
+		"always_use_account_name_as_sender_name": 1,
 	}
