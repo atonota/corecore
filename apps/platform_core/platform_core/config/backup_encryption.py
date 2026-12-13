@@ -38,10 +38,11 @@ NO_KEY, UNUSABLE, USABLE = "no key", "unusable", "usable"
 SHARED_KEY = (
 	"This site has no backup key of its own. common_site_config.json supplies one, and every site "
 	"on the bench reads that file. First keep that key in the secret store, and find the sites and "
-	"the kept backups that it encrypted: those backups open only with it. Then move the key into "
-	"the site_config.json of the site whose backups it encrypted. Remove it from "
-	"common_site_config.json only after that, or when no kept backup needs it. "
-	"Then run the installation or the migration again."
+	"the kept backups that it encrypted: those backups open only with it. Do not copy it into a "
+	"site_config.json: two sites must never hold the same key. Remove it from "
+	"common_site_config.json, and from every site_config.json that holds a copy of it. "
+	"Then run the installation or the migration again on each of those sites: the run writes "
+	"a new key of its own for each site."
 )
 UNUSABLE_KEY = (
 	"The backup key in the site_config.json of this site is not in the form the backup tool "

@@ -83,13 +83,23 @@ Deneme üç eksik buldu. Eksikler 8 Aralık 2026 Salı günü canlıya eş ortam
    Uygulama anahtarı sitenin kendi `site_config.json` dosyasında arar.
    Sitenin anahtarı yoksa ve `common_site_config.json` dosyası anahtar veriyorsa uygulama durur.
    Uygulama bu durumda anahtar yazmaz ve ayarı açmaz. Hata iletisi anahtarı göstermez.
-   DevOps sorumlusu ortak dosyadaki anahtarı kaldırmadan önce üç iş yapar:
+   DevOps sorumlusu ortak dosyadaki anahtarı kaldırmadan önce iki iş yapar:
    1. DevOps sorumlusu anahtarı gizli kasaya kaydeder.
    2. DevOps sorumlusu bu anahtarı kullanan siteleri bulur. Bu anahtarla şifrelenmiş saklanan yedekleri de bulur.
       Bu yedekler yalnız bu anahtarla açılır.
-   3. DevOps sorumlusu anahtarı ilgili sitenin `site_config.json` dosyasına taşır.
-   Saklanan hiçbir yedek bu anahtarı gerektirmiyorsa DevOps sorumlusu anahtarı doğrudan kaldırabilir.
-   DevOps sorumlusu sonra geçişi yeniden çalıştırır.
+   DevOps sorumlusu bu anahtarı hiçbir sitenin `site_config.json` dosyasına kopyalamaz.
+   İki site aynı anahtarı taşırsa bir sitenin anahtarı öteki sitenin yedeğini açar.
+   `deploy/remote/restore` bir yedeği yalnız sitenin güncel anahtarıyla açar.
+   Durmuş sürüm `rollback --restore-backup` gerektirebilir. DevOps sorumlusu o geri dönüşü anahtarı kaldırmadan önce yapar.
+   DevOps sorumlusu sonra şu beş işi sırayla yapar:
+   1. DevOps sorumlusu anahtarı ortak dosyadan kaldırır.
+   2. Bir sitenin kendi dosyası bu anahtarın kopyasını taşıyorsa DevOps sorumlusu o kopyayı da kaldırır.
+   3. DevOps sorumlusu bu sitelerin her birinde geçişi yeniden çalıştırır.
+      Uygulama her siteye ayrı bir yeni anahtar yazar.
+   4. DevOps sorumlusu her yeni anahtarı gizli kasaya kaydeder.
+   5. DevOps sorumlusu G-49 canlı denemesini koşar. Deneme aynı anahtarı taşıyan her siteyi bulgu olarak yazar.
+   Eski yedekler yalnız kasadaki eski anahtarla açılır.
+   Eski anahtarla geri yükleme `deploy/remote/restore` betiğinde henüz yoktur.
    Sitenin anahtarı yedek aracının yazdığı biçimde değilse uygulama yine durur ve anahtara dokunmaz.
    Bu biçim, URL güvenli base64 ile yazılmış 32 rastgele bayttır.
    Yedek komutu başka biçimdeki anahtarı bütün olarak almayabilir.

@@ -184,6 +184,12 @@ class BackupEncryptionStepTests(unittest.TestCase):
         shared, unusable = step.SHARED_KEY, step.UNUSABLE_KEY
         self.assertLess(shared.index("First keep that key"), shared.index("Remove it from"))
         self.assertIn("kept backups", shared)
+        # The key that every site could read goes to no site: each site gets a new key of its own.
+        self.assertLess(shared.index("Do not copy it into a site_config.json"),
+                        shared.index("Remove it from"))
+        self.assertIn("from every site_config.json that holds a copy of it", shared)
+        self.assertIn("a new key of its own for each site", shared)
+        self.assertNotIn("move the key", shared)
         self.assertLess(unusable.index("First keep it in the secret store"), unusable.index("or remove it"))
         self.assertIn("kept backup", unusable)
 
