@@ -166,6 +166,100 @@ class SupportConsentTest(unittest.TestCase):
 			with self.subTest(change=change), self.assertRaises(ConsentDenied):
 				self.validate(request(login_as_administrator=1, **change))
 
+	def test_support_team_cannot_request_access_to_its_own_team(self):
+		with self.assertRaises(ConsentDenied):
+			self.validate(request(target_team="support-team"))
+
+	def test_built_in_accounts_cannot_be_the_requester(self):
+		for account in ["Administrator", "Guest"]:
+			with self.subTest(account=account, step="request"), self.assertRaises(ConsentDenied):
+				self.validate(request(requested_by=account), actor=account)
+			with self.subTest(account=account, step="access"), self.assertRaises(ConsentDenied):
+				self.access(accepted(requested_by=account), actor=account)
+
+	def test_resources_are_distinct_named_sites_within_the_limit(self):
+		site_row = request()["resources"][0]
+		twenty_rows = [
+			{"document_type": "Site", "document_name": f"site-{number}.example.test"} for number in range(20)
+		]
+		self.validate(request(resources=twenty_rows))
+		for label, rows in [
+			("too many", [*twenty_rows, site_row]),
+			("not a site", [{"document_type": "Server", "document_name": "tenant.example.test"}]),
+			("listed twice", [site_row, dict(site_row)]),
+			("blank name", [{"document_type": "Site", "document_name": "  "}]),
+		]:
+			with self.subTest(label=label), self.assertRaises(ConsentDenied):
+				self.validate(request(resources=rows))
+
+	def test_reason_has_a_length_limit(self):
+		self.validate(request(reason="x" * 2000))
+		with self.assertRaises(ConsentDenied):
+			self.validate(request(reason="x" * 2001))
+
+	def test_scope_flags_accept_only_zero_or_one(self):
+		self.validate(request(site_domains="1"))
+		for flag in [2, "yes", "true"]:
+			with self.subTest(flag=flag), self.assertRaises(ConsentDenied):
+				self.validate(request(site_domains=flag))
+
+	def test_scope_flag_written_as_text_counts_as_enabled(self):
+		self.validate(request(bench_ssh="0"))
+		with self.assertRaises(ConsentDenied):
+			self.validate(request(bench_ssh="1"))
+		with self.assertRaises(ConsentDenied):
+			self.access(accepted(login_as_administrator="1"))
+
+	def test_only_requester_can_give_up_an_accepted_access(self):
+		old = accepted()
+		given_up = dict(old, status="Forfeited")
+		self.validate(given_up, old)
+		for actor in ["owner@example.test", "stranger@example.test"]:
+			with self.subTest(actor=actor), self.assertRaises(ConsentDenied):
+				self.validate(given_up, old, actor=actor)
+		with self.assertRaises(ConsentDenied):
+			self.validate(old, given_up)
+
+	def test_only_customer_owner_can_reject_and_a_rejected_request_stays_closed(self):
+		rejected = request(status="Rejected")
+		self.validate(rejected, request(), actor="owner@example.test")
+		for actor in ["support@example.test", "stranger@example.test"]:
+			with self.subTest(actor=actor), self.assertRaises(ConsentDenied):
+				self.validate(rejected, request(), actor=actor)
+		with self.assertRaises(ConsentDenied):
+			self.validate(accepted(), rejected, actor="owner@example.test")
+
+	def test_customer_owner_cannot_decide_on_an_own_request(self):
+		own = {"requested_by": "owner@example.test"}
+		for status in ["Accepted", "Rejected"]:
+			decided = accepted(**own) if status == "Accepted" else request(status=status, **own)
+			with self.subTest(status=status), self.assertRaises(ConsentDenied):
+				self.validate(decided, request(**own), actor="owner@example.test")
+		with self.subTest(status="Revoked"), self.assertRaises(ConsentDenied):
+			self.validate(dict(accepted(**own), status="Revoked"), accepted(**own), actor="owner@example.test")
+
+	def test_only_customer_owner_can_change_duration_and_only_while_pending(self):
+		self.validate(request(allowed_for="6"), request(), actor="owner@example.test")
+		with self.assertRaises(ConsentDenied):
+			self.validate(request(allowed_for="6"), request())
+		with self.assertRaises(ConsentDenied):
+			self.validate(accepted(allowed_for="6"), accepted(), actor="owner@example.test")
+
+	def test_unchanged_request_can_be_saved_only_by_its_two_parties(self):
+		for actor in ["owner@example.test", "support@example.test"]:
+			self.validate(accepted(), accepted(), actor=actor)
+		with self.assertRaises(ConsentDenied):
+			self.validate(accepted(), accepted(), actor="stranger@example.test")
+
+	def test_admin_consent_cannot_open_a_plain_session(self):
+		with self.assertRaises(ConsentDenied):
+			self.access(accepted(login_as_administrator=1))
+
+	def test_consent_without_a_name_is_refused(self):
+		for name in [None, ""]:
+			with self.subTest(name=name), self.assertRaises(ConsentDenied):
+				self.access(accepted(name=name))
+
 
 if __name__ == "__main__":
 	unittest.main()
