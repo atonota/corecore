@@ -206,6 +206,22 @@ class LocalizationTest(FrappeFixture):
         for number in ("00000000000", ""):
             address.validate_address(Document(country="Türkiye", custom_trl_identity_number=number))
 
+    def test_tax_id_requires_exactly_ten_ascii_digits(self):
+        self.frappe.conf = {}
+        address = self.load("address")
+        for number in ("000000000", "00000000000", "000000000a", " 0000000000", "0000000000\n", 1234567890):
+            with self.subTest(number=number), self.assertRaises(ValueError):
+                address.validate_address(Document(country="Türkiye", custom_trl_tax_id=number))
+        for number in ("0000000000", "", None):
+            address.validate_address(Document(country="Türkiye", custom_trl_tax_id=number))
+
+    def test_foreign_address_numbers_are_not_checked(self):
+        self.frappe.conf = {}
+        self.load("address").validate_address(
+            Document(country="Germany", custom_trl_tax_id="DE-12", custom_trl_identity_number="12")
+        )
+        self.frappe.throw.assert_not_called()
+
     def test_currency_configuration_keeps_turkish_symbol_and_precision(self):
         currency = Mock()
         self.frappe.get_doc.return_value = currency
