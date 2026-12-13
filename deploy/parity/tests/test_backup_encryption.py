@@ -96,6 +96,20 @@ left = os.path.isdir("deploy-backups") and sorted(name for name in os.listdir("d
 print("\n" + json.dumps({"left": left or []}))
 """
 
+# Reads the backup key of each site before any backup is taken: Frappe writes a missing key at
+# the first backup, so a later reading cannot tell who wrote it. It prints true or false for each
+# site and never the key.
+INSTALLED = r"""
+import json, os, sys
+os.chdir("/home/frappe/frappe-bench/sites")
+usable = {}
+for site in json.loads(sys.argv[1]):
+    with open(os.path.join(site, "site_config.json")) as stream:
+        key = json.load(stream).get("backup_encryption_key")
+    usable[site] = bool(key) and not str(key).startswith("-")
+print("\n" + json.dumps(usable))
+"""
+
 
 def last_line(output):
     return json.loads(output.strip().splitlines()[-1])
@@ -257,8 +271,17 @@ class InstalledSiteTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.site = parity.sites()[0]
+        cls.usable = last_line(parity.run_python("tenant-web", INSTALLED, json.dumps(parity.sites())))
+        without = sorted(site for site, has_key in cls.usable.items() if not has_key)
+        if without:
+            # No backup is taken: the backup itself would give these sites a key.
+            names = ", ".join(without)
+            raise AssertionError(f"no usable backup key before the first backup: {names}")
         cls.report = trial()
         cls.checked = cls.report["sites"][cls.site]
+
+    def test_every_site_holds_a_usable_key_before_a_backup_is_taken(self):
+        self.assertEqual(self.usable, {site: True for site in parity.sites()})
 
     def test_trial_passes_with_no_preparation(self):
         self.assertEqual(self.report["findings"], [])

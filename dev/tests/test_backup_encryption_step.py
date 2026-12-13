@@ -37,6 +37,11 @@ class BackupEncryptionStepTests(unittest.TestCase):
         self.singles = {}
         self.events = []
 
+    def empty_site(self):
+        """Stop the stand-ins of the case before and start from a site that holds nothing."""
+        self.doCleanups()
+        self.setUp()
+
     def write_config(self, name, written):
         self.events.append(("config", name))
         self.conf[name] = written
@@ -89,7 +94,7 @@ class BackupEncryptionStepTests(unittest.TestCase):
     def test_site_without_a_key_gets_one_before_the_setting_is_turned_on(self):
         for held in (None, ""):
             with self.subTest(held=held):
-                self.setUp()
+                self.empty_site()
                 self.load_step(held=held).apply()
                 self.assertEqual(self.conf[KEY_NAME], base64.urlsafe_b64encode(PLAIN_BYTES).decode())
                 written = [("config", KEY_NAME), ("setting", "encrypt_backup", 1), ("cache",)]
@@ -103,7 +108,7 @@ class BackupEncryptionStepTests(unittest.TestCase):
     def test_key_that_may_have_encrypted_a_backup_stays(self):
         for held in (base64.urlsafe_b64encode(b"k" * 32).decode(), OPERATOR_WORDS):
             with self.subTest(held=held[:5]):
-                self.setUp()
+                self.empty_site()
                 self.load_step(held=held).apply()
                 self.assertEqual(self.conf[KEY_NAME], held)
                 self.assertEqual(self.events, [("setting", "encrypt_backup", 1), ("cache",)])
