@@ -24,11 +24,11 @@ else
 fi
 for site in $sites; do
     inside="/home/frappe/frappe-bench/sites/deploy-restore/$site"
-    stack "$folder" run --rm --no-deps --entrypoint sh tenant-web -c "mkdir -p '$inside'"
+    stack "$folder" run --rm --no-deps --user frappe --entrypoint sh tenant-web -c "mkdir -p '$inside'"
     tar -C "$backup/tenant/$site" -cf - . |
-        stack "$folder" run --rm --no-deps -T --entrypoint sh tenant-web -c "tar -xf - -C '$inside'"
+        stack "$folder" run --rm --no-deps -T --user frappe --entrypoint sh tenant-web -c "tar -xf - -C '$inside'"
     # The database root password comes from tenant.env inside the container, not from this shell.
-    stack "$folder" run --rm --no-deps --entrypoint sh tenant-web -c "
+    stack "$folder" run --rm --no-deps --user frappe --entrypoint sh tenant-web -c "
         set -e
         cd '$inside'
         db=\$(ls *-database.sql.gz)
