@@ -68,10 +68,15 @@ Dosya adı şifreleme kanıtı değildir. Betik bu yüzden dosyanın içini okur
 Deneme üç eksik buldu. Eksikler 8 Aralık 2026 Salı günü canlıya eş ortamda ölçüldü.
 
 1. **Ayar kapalıdır.** Hiçbir kod `encrypt_backup` ayarını açmaz. Yeni sitede yedek şifresiz kalır.
+   Güncel durum şudur: `platform_core` uygulaması ayarı kurulumda ve her geçişten sonra açar.
+   Eski bir sitede ayar ilk geçişten sonra açılır.
 2. **`-` ile başlayan anahtar yedeği şifresiz bırakır.** Frappe anahtarı GnuPG'ye komut parçası olarak verir.
    GnuPG, `-` ile başlayan anahtarı seçenek sanar ve durur.
    Frappe bu durumda dosyayı şifresiz bırakır. Dosyanın adında yine `-enc` yazar. Komut yine "başarılı" der.
    Frappe'nin ürettiği her 64 anahtardan biri `-` ile başlar.
+   Güncel durum şudur: `platform_core` uygulaması ayarı açmadan önce siteye anahtar yazar.
+   Uygulamanın yazdığı anahtar `-` ile başlamaz.
+   Uygulama yalnız eksik anahtarı ve `-` ile başlayan anahtarı değiştirir. Öteki anahtarlara dokunmaz.
 3. **Geri yükleme betikleri şifreli dosya adını tanımaz.** `deploy/remote/restore` ve `deploy/restore_drill.py`
    yalnız `-enc` içermeyen adları arar. Ayar açılırsa bu iki betik yedeği bulamaz. Bu iş G-37 işidir.
    Güncel durum şudur: iki betik de adında `-enc` geçen dosyayı bulur.

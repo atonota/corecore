@@ -247,6 +247,40 @@ class DashKeyTest(PreparedSite):
 
 
 @unittest.skipUnless(LIVE, "needs the open environment: deploy/parity/parity.py test")
+class InstalledSiteTest(unittest.TestCase):
+    """The real site as its installation or last migration left it. This class prepares nothing.
+
+    platform_core writes the backup key and turns the switch on (config/backup_encryption.py).
+    A site that was installed before that step existed needs one "bench migrate" first.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.site = parity.sites()[0]
+        cls.report = trial()
+        cls.checked = cls.report["sites"][cls.site]
+
+    def test_trial_passes_with_no_preparation(self):
+        self.assertEqual(self.report["findings"], [])
+        record = "\n".join(backup_encryption.lines(self.report))
+        self.assertTrue(record.endswith("PASS"), record)
+
+    def test_switch_is_on(self):
+        self.assertEqual(self.checked["switch"], 1)
+
+    def test_backup_has_three_encrypted_parts(self):
+        self.assertEqual(sorted(self.checked["parts"]), sorted(PARTS))
+        for part, entry in self.checked["parts"].items():
+            with self.subTest(part=part):
+                self.assertTrue(entry["encrypted"], entry["file"])
+                self.assertTrue(entry["opened"], entry["file"])
+                self.assertTrue(entry["form"], entry["file"])
+
+    def test_trial_removes_the_files_it_made(self):
+        self.assertFalse(self.report["left"])
+
+
+@unittest.skipUnless(LIVE, "needs the open environment: deploy/parity/parity.py test")
 class RestoredSiteTest(unittest.TestCase):
     """The classes above leave the site as they found it."""
 
