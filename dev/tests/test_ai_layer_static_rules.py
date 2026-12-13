@@ -3,11 +3,15 @@
 
 The site test `apps/platform_core/platform_core/ai/tests/test_registry.py` holds the same rules.
 CI does not run site tests, so the file scans run here too.
+
+The module boundary of the layer is not checked here. The `module-boundaries` gate reads
+`dev/module-boundaries.json` and checks both directions for every import form.
 """
 
 import ast
 import importlib.util
 import re
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -16,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 APP_ROOT = ROOT / "apps" / "platform_core" / "platform_core"
 LAYER = APP_ROOT / "ai"
 SITE_TEST = LAYER / "tests" / "test_registry.py"
-# Each pattern is forbidden in the layer. The file names next to it are the reviewed exceptions.
+# Each pattern is forbidden in the layer. The paths next to it are the reviewed exceptions.
+# A path is relative to the layer folder, so a file with the same name elsewhere is not excused.
 BYPASS_RULES = {
     r"ignore_permissions": {"store.py"},
     r"frappe\.get_all\(|frappe\.db\.get_all\(": {"store.py"},
@@ -26,22 +31,23 @@ BYPASS_RULES = {
     r"\b(eval|exec)\(|subprocess|os\.system|safe_exec|run_server_script": set(),
     r"frappe\.get_attr\(": {"registry.py"},
 }
-# Modules of the app that the layer may import.
-ALLOWED_IMPORTS = {"ai", "model_gateway", "access", "api", "identity", "privacy"}
-# Files outside the layer that may name it. The reasons are in the site test.
-LAYER_CALLERS = {"ai.py", "test_ai.py", "app_modules.py", "test_app_modules.py"}
-LAYER_NAMED_AS_TEXT = {
-    "hooks.py",
-    "test_shell_hooks.py",
-    "test_ai_retention_entries.py",
-    "test_guest_probe.py",
-}
-
 
 def python_files(folder, *, tests):
     for path in sorted(folder.rglob("*.py")):
         if tests or "tests" not in path.relative_to(folder).parts:
             yield path
+
+
+def bypass_offenders(layer):
+    """Return `path: pattern` for every forbidden pattern outside its reviewed files."""
+    offenders = []
+    for path in python_files(layer, tests=False):
+        relative_path = path.relative_to(layer).as_posix()
+        text = path.read_text(encoding="utf-8")
+        for pattern, reviewed in BYPASS_RULES.items():
+            if re.search(pattern, text) and relative_path not in reviewed:
+                offenders.append(f"{relative_path}: {pattern}")
+    return offenders
 
 
 def provider_libraries():
@@ -179,42 +185,24 @@ class ProviderLibraryTests(unittest.TestCase):
 
 class PermissionBypassTests(unittest.TestCase):
     def test_layer_code_does_not_bypass_permissions(self):
-        offenders = []
-        for path in python_files(LAYER, tests=False):
-            text = path.read_text(encoding="utf-8")
-            for pattern, reviewed in BYPASS_RULES.items():
-                if re.search(pattern, text) and path.name not in reviewed:
-                    offenders.append(f"{path.name}: {pattern}")
-        self.assertEqual(offenders, [])
+        self.assertEqual(bypass_offenders(LAYER), [])
 
     def test_every_reviewed_exception_still_exists(self):
-        present = {path.name for path in python_files(LAYER, tests=False)}
         reviewed = set().union(*BYPASS_RULES.values())
-        self.assertEqual(reviewed - present, set())
+        missing = sorted(path for path in reviewed if not (LAYER / path).is_file())
+        self.assertEqual(missing, [])
 
-
-class ModuleBoundaryTests(unittest.TestCase):
-    imports = re.compile(r"^\s*(?:from|import)\s+platform_core\.(\w+)", re.MULTILINE)
-
-    def test_layer_imports_only_the_allowed_modules(self):
-        outward = {
-            f"{path.name}: {module}"
-            for path in [*python_files(LAYER, tests=True), APP_ROOT / "api" / "ai.py"]
-            for module in self.imports.findall(path.read_text(encoding="utf-8"))
-            if module not in ALLOWED_IMPORTS
-        }
-        self.assertEqual(outward, set())
-
-    def test_only_the_reviewed_files_outside_the_layer_name_it(self):
-        inward = [
-            str(path.relative_to(ROOT))
-            for path in python_files(APP_ROOT, tests=True)
-            if LAYER not in path.parents
-            and not (path.parent == APP_ROOT / "api" and path.name in LAYER_CALLERS)
-            and path.name not in LAYER_NAMED_AS_TEXT
-            and re.search(r"platform_core\.ai|from platform_core import ai", path.read_text(encoding="utf-8"))
-        ]
-        self.assertEqual(inward, [])
+    def test_a_file_with_a_reviewed_name_in_another_folder_is_not_excused(self):
+        pattern, reviewed = next(iter(BYPASS_RULES.items()))
+        reviewed_path = sorted(reviewed)[0]
+        with tempfile.TemporaryDirectory() as folder:
+            layer = Path(folder)
+            (layer / "tools").mkdir()
+            (layer / "tests").mkdir()
+            for relative_path in (reviewed_path, f"tools/{reviewed_path}", f"tests/{reviewed_path}"):
+                (layer / relative_path).write_text("rows = []  # ignore_permissions\n", encoding="utf-8")
+            self.assertRegex("ignore_permissions", pattern)
+            self.assertEqual(bypass_offenders(layer), [f"tools/{reviewed_path}: {pattern}"])
 
 
 class SecretFieldNameTests(unittest.TestCase):
