@@ -182,6 +182,56 @@ class TestAiToolsHook(AiTestCase):
 
 		self.assert_denied(result, "permission")
 
+	def test_sample_tool_is_listed_when_its_app_is_installed(self):
+		from platform_core.ai import registry
+
+		frappe.set_user(USER_A)
+		with (
+			with_sample_tools(),
+			patch.object(frappe.local, "yz_tools", None, create=True),
+		):
+			names = {tool["name"] for tool in registry.definitions()}
+
+		self.assertIn("plt_count_records", names)
+		self.assertIn("plt_set_title", names)
+
+	def test_uninstalled_app_tool_is_not_listed_while_builtin_tools_remain(self):
+		from platform_core.ai import registry
+
+		frappe.set_user(USER_A)
+		with (
+			with_sample_tools(),
+			patch.object(frappe.local, "yz_tools", None, create=True),
+			patch.object(frappe, "get_installed_apps", return_value=["frappe"]),
+			patch.object(registry, "_report_once") as report,
+		):
+			names = {tool["name"] for tool in registry.definitions()}
+
+		self.assertNotIn("plt_count_records", names)
+		self.assertNotIn("plt_set_title", names)
+		self.assertIn("plt_search_doctypes", names)
+		self.assertEqual(names, {tool.name for tool in registry.builtin_tools() if tool.visible()})
+		report.assert_called_once()
+		self.assertEqual(report.call_args.args[0], "ai_tools: platform_core is not installed on this site")
+
+	def test_uninstalled_app_declaration_function_is_not_called(self):
+		from platform_core.ai import registry
+
+		frappe.set_user(USER_A)
+		with (
+			with_sample_tools(),
+			patch.object(frappe.local, "yz_tools", None, create=True),
+			patch.object(frappe, "get_installed_apps", return_value=["frappe"]),
+			patch.object(registry, "_report_once") as report,
+			patch(HOOK) as declare,
+			patch.object(frappe, "get_attr", wraps=frappe.get_attr) as get_attr,
+		):
+			registry.definitions()
+
+		report.assert_called_once()
+		declare.assert_not_called()
+		self.assertNotIn(HOOK, [call.args[0] for call in get_attr.call_args_list])
+
 
 class TestToolDefinitionMeta(AiTestCase):
 	"""A tool definition carries its billable flag and the roles it needs (G-84)."""
