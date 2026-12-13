@@ -17,6 +17,8 @@ import binascii
 import re
 
 KEY_FIELDS = ("backup_encryption_key", "encryption_key")
+# gpg receives this key as a command argument and reads a leading - as an option.
+GPG_KEY_FIELD = "backup_encryption_key"
 # Press shows this mask instead of a Password value; it is not a new key.
 MASK = "*******"
 _FERNET_KEY = re.compile(r"[A-Za-z0-9_-]{43}=")
@@ -43,6 +45,18 @@ def validate_site_keys(doc, method=None):
 				_(
 					"The {0} value is not a valid key. A valid key is 44 characters of URL-safe "
 					"base64 and ends with one = sign. Copy the key again exactly.",
+					context="press_tr",
+				).format(row.key),
+				frappe.ValidationError,
+			)
+		if row.key == GPG_KEY_FIELD and row.value.startswith("-"):
+			import frappe
+			from frappe import _
+
+			frappe.throw(
+				_(
+					"The {0} value begins with a - sign. The backup tool reads such a value as "
+					"an option. Generate a new key.",
 					context="press_tr",
 				).format(row.key),
 				frappe.ValidationError,
