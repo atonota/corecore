@@ -432,6 +432,20 @@ class RemoteScripts(unittest.TestCase):
             ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
         )
 
+    def test_restore_takes_public_files_whose_name_holds_the_private_mark(self):
+        # Only the ending of a file name tells the private part from the public part.
+        rolled = self.restore_with_backup_files(
+            "old-private-files-stamp-database-enc.sql.gz", "old-private-files-stamp-files-enc.tar"
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/old-private-files-stamp-database-enc.sql.gz'"
+            f" --with-public-files '{inside}/old-private-files-stamp-files-enc.tar'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
     def test_restore_without_a_database_file_changes_no_database(self):
         rolled = self.restore_with_backup_files("stamp-files-enc.tar", "stamp-private-files-enc.tar")
         self.assertNotEqual(rolled.returncode, 0)

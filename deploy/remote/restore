@@ -16,14 +16,17 @@ load_host_env "$folder/host.env"
 
 # Print the file name of one backup part in <folder>, or nothing when the part is absent.
 # A name that carries the encryption mark wins over a plain name of the same part, as in
-# deploy/restore_drill.py. The public ending also ends the private name, so that name is skipped.
+# deploy/restore_drill.py. The public ending also ends the private name, so a file whose own
+# name ends as a private part is skipped. The names of the folders above the file do not count.
 backup_part() {
-    local folder="$1" stem="$2" extension="$3" path
+    local folder="$1" stem="$2" extension="$3" path name
     for path in "$folder"/*"$stem-enc$extension" "$folder"/*"$stem$extension"; do
         if [[ ! -f "$path" ]]; then
             continue
         fi
-        if [[ "$stem" == "-files" && "$path" == *-private-files* ]]; then
+        name="${path##*/}"
+        if [[ "$stem" == "-files" ]] &&
+            [[ "$name" == *"-private-files$extension" || "$name" == *"-private-files-enc$extension" ]]; then
             continue
         fi
         basename -- "$path"
