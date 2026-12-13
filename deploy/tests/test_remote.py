@@ -367,10 +367,11 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(self.link("alpha", "backend-failed"), self.release_link(2))
         self.assertFalse((self.root / "alpha" / "backend-pending").is_symlink())
 
-    def restore_with_backup_files(self, *names, added_later=()):
+    def restore_with_backup_files(self, *names, added_later=(), list_comment=""):
         """Fail the migration of release 2 and restore the backup that holds these files.
 
         A name in added_later comes into the folder of the site after the backup was taken.
+        list_comment is a line that someone adds to the checked list after the backup.
         """
         self.first_install()
         backup_files = " ".join(names)
@@ -380,6 +381,9 @@ class RemoteScripts(unittest.TestCase):
         taken = (self.root / "alpha" / "releases" / failed / "backup-before").read_text().strip()
         for name in added_later:
             (Path(taken) / "tenant" / SITE / name).write_bytes(b"")
+        if list_comment:
+            with (Path(taken) / "SHA256SUMS").open("a", encoding="utf-8") as checked_list:
+                checked_list.write(list_comment + "\n")
         return self.run_remote("alpha", "rollback", "backend", "--failed", failed, "--restore-backup")
 
     def restore_command(self):
@@ -488,6 +492,48 @@ class RemoteScripts(unittest.TestCase):
         self.assertIn("is not a name Frappe writes", rolled.stderr)
         self.assertFalse(any("restore" in line or "dropdb" in line for line in self.calls()), self.calls())
 
+    def test_restore_passes_a_later_file_that_only_a_comment_of_the_list_names(self):
+        # sha256sum skips a comment, so the file that the comment names was never checked. The
+        # comment holds the whole record of the later file, which is an empty file.
+        record = f"{hashlib.sha256(b'').hexdigest()}  ./tenant/{SITE}/extra-database-enc.sql.gz"
+        comment = "#" + record
+        rolled = self.restore_with_backup_files(
+            "stamp-database.sql.gz", added_later=("extra-database-enc.sql.gz",), list_comment=comment
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database.sql.gz'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_refuses_two_checked_files_of_one_part(self):
+        part_pairs = (
+            ("older-database.sql.gz", "newer-database.sql.gz"),
+            ("older-database-enc.sql.gz", "newer-database-enc.sql.gz"),
+            ("stamp-database.sql.gz", "older-files.tar", "newer-files.tar"),
+            ("stamp-database.sql.gz", "older-private-files-enc.tar", "newer-private-files-enc.tar"),
+        )
+        for names in part_pairs:
+            with self.subTest(names=names):
+                self.log.unlink(missing_ok=True)
+                shutil.rmtree(self.root, ignore_errors=True)
+                rolled = self.restore_with_backup_files(*names)
+                self.assertNotEqual(rolled.returncode, 0)
+                self.assertIn("holds 2 files that end with", rolled.stderr)
+                self.assertFalse(
+                    any("restore" in line or "dropdb" in line for line in self.calls()), self.calls()
+                )
+
+    def test_restore_takes_the_one_encrypted_file_when_two_plain_files_exist(self):
+        rolled = self.restore_with_backup_files(
+            "older-database.sql.gz", "newer-database.sql.gz", "stamp-database-enc.sql.gz"
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        self.assertIn("restore '/home/frappe/frappe-bench/sites/deploy-restore/"
+                      f"{SITE}/stamp-database-enc.sql.gz'", self.restore_command())
+
     def test_restore_without_a_database_file_changes_no_database(self):
         rolled = self.restore_with_backup_files("stamp-files-enc.tar", "stamp-private-files-enc.tar")
         self.assertNotEqual(rolled.returncode, 0)
@@ -497,16 +543,17 @@ class RemoteScripts(unittest.TestCase):
         )
 
     def test_restore_refuses_a_file_name_that_could_change_the_command(self):
-        unsafe_names = (
-            "stamp';id;'-database.sql.gz",
-            "stamp$(id)-files.tar",
-            "stamp`id`-private-files-enc.tar",
+        # Two database files of one site would stop the restore earlier, for another reason.
+        backups_with_an_unsafe_name = (
+            ("stamp';id;'-database.sql.gz",),
+            ("stamp-database.sql.gz", "stamp$(id)-files.tar"),
+            ("stamp-database.sql.gz", "stamp`id`-private-files-enc.tar"),
         )
-        for name in unsafe_names:
-            with self.subTest(name=name):
+        for names in backups_with_an_unsafe_name:
+            with self.subTest(names=names):
                 self.log.unlink(missing_ok=True)
                 shutil.rmtree(self.root, ignore_errors=True)
-                rolled = self.restore_with_backup_files("stamp-database.sql.gz", name)
+                rolled = self.restore_with_backup_files(*names)
                 self.assertNotEqual(rolled.returncode, 0)
                 self.assertIn("is not a name Frappe writes", rolled.stderr)
                 self.assertFalse(

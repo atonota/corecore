@@ -13,42 +13,14 @@ backup="${3:?usage: restore <env> <release folder> <backup folder>}"
 check_env_name "$env"
 load_host_env "$folder/host.env"
 (cd "$backup" && sha256sum --quiet --check SHA256SUMS) || fail "backup $backup is damaged"
-# The paths that the checked list names. A line of the list is a checksum of 64 characters, two
-# more characters and the path. sha256sum writes a path with a backslash or a line break in
-# another way: the line starts with a backslash, and the path holds "\\" for a backslash, "\n"
-# for a line break and "\r" for a carriage return.
-listed=()
-while IFS= read -r line; do
-    if [[ "$line" != \\* ]]; then
-        listed+=("${line:66}")
-        continue
-    fi
-    written="${line:67}"
-    decoded=""
-    for ((at = 0; at < ${#written}; at++)); do
-        sign="${written:at:1}"
-        if [[ "$sign" == "\\" ]]; then
-            at=$((at + 1))
-            case "${written:at:1}" in
-            n) sign=$'\n' ;;
-            r) sign=$'\r' ;;
-            *) sign="${written:at:1}" ;;
-            esac
-        fi
-        decoded+="$sign"
-    done
-    listed+=("$decoded")
-done <"$backup/SHA256SUMS"
-
-# Succeeds when the checked list names this path. The whole path is compared, never one line of it.
+# Succeeds when the checked list holds the record of this file. sha256sum writes the record of
+# the file again, in the form of the list, and the whole line must be a line of the list. A
+# comment of the list is no record. A name with a backslash or a line break has the same escaped
+# record in both places.
 is_listed() {
-    local entry
-    for entry in "${listed[@]}"; do
-        if [[ "$entry" == "$1" ]]; then
-            return 0
-        fi
-    done
-    return 1
+    local record
+    record="$(cd "$backup" && sha256sum -- "$1")" || return 1
+    grep -qxF -- "$record" "$backup/SHA256SUMS"
 }
 
 # Print the file name of one backup part in <folder>, or nothing when the part is absent.
@@ -56,20 +28,30 @@ is_listed() {
 # deploy/restore_drill.py. The public ending also ends the private name, so a file whose own
 # name ends as a private part is skipped. The names of the folders above the file do not count.
 # Only a file that the checked list names is taken. A file that came into the folder after the
-# backup is in no list, so its content was never checked.
+# backup is in no list, so its content was never checked. Two checked files of one part with
+# the same mark stop the restore: the script cannot know which one to load.
 backup_part() {
-    local folder="$1" stem="$2" extension="$3" path name
-    for path in "$folder"/*"$stem-enc$extension" "$folder"/*"$stem$extension"; do
-        if [[ ! -f "$path" ]] || ! is_listed "./${path#"$backup"/}"; then
-            continue
+    local folder="$1" stem="$2" extension="$3" mark path name found
+    for mark in -enc ""; do
+        found=()
+        for path in "$folder"/*"$stem$mark$extension"; do
+            name="${path##*/}"
+            if [[ ! -f "$path" ]]; then
+                continue
+            fi
+            if [[ "$stem" == "-files" && "$name" == *"-private-files$mark$extension" ]]; then
+                continue
+            fi
+            if is_listed "./${path#"$backup"/}"; then
+                found+=("$name")
+            fi
+        done
+        if ((${#found[@]} > 1)); then
+            fail "backup $backup holds ${#found[@]} files that end with $stem$mark$extension for one site"
+        elif ((${#found[@]} == 1)); then
+            printf '%s\n' "${found[0]}"
+            return 0
         fi
-        name="${path##*/}"
-        if [[ "$stem" == "-files" ]] &&
-            [[ "$name" == *"-private-files$extension" || "$name" == *"-private-files-enc$extension" ]]; then
-            continue
-        fi
-        basename -- "$path"
-        return 0
     done
 }
 
@@ -89,18 +71,20 @@ if tenantless "$folder"; then
 else
     stack "$folder" up --detach --wait tenant-db tenant-redis-cache tenant-redis-queue keycloak-db
 fi
-# Every site is checked before the first one is restored.
+# Every site is checked before the first one is restored. The restore uses the names of this check.
+declare -A db_of public_of private_of
 for site in $sites; do
-    db="$(backup_part "$backup/tenant/$site" -database .sql.gz)"
-    [[ -n "$db" ]] || fail "backup $backup holds no database file of $site"
-    check_part_names "$db" "$(backup_part "$backup/tenant/$site" -files .tar)" \
-        "$(backup_part "$backup/tenant/$site" -private-files .tar)"
+    db_of[$site]="$(backup_part "$backup/tenant/$site" -database .sql.gz)"
+    public_of[$site]="$(backup_part "$backup/tenant/$site" -files .tar)"
+    private_of[$site]="$(backup_part "$backup/tenant/$site" -private-files .tar)"
+    [[ -n "${db_of[$site]}" ]] || fail "backup $backup holds no database file of $site"
+    check_part_names "${db_of[$site]}" "${public_of[$site]}" "${private_of[$site]}"
 done
 for site in $sites; do
     inside="/home/frappe/frappe-bench/sites/deploy-restore/$site"
-    db="$(backup_part "$backup/tenant/$site" -database .sql.gz)"
-    public="$(backup_part "$backup/tenant/$site" -files .tar)"
-    private="$(backup_part "$backup/tenant/$site" -private-files .tar)"
+    db="${db_of[$site]}"
+    public="${public_of[$site]}"
+    private="${private_of[$site]}"
     stack "$folder" run --rm --no-deps --entrypoint sh tenant-web -c "mkdir -p '$inside'"
     tar -C "$backup/tenant/$site" -cf - . |
         stack "$folder" run --rm --no-deps -T --entrypoint sh tenant-web -c "tar -xf - -C '$inside'"
