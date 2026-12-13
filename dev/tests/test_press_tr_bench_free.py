@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Load the bench-free press_tr unit tests into the dev/tests suite (G-49, G-18, G-10, G-9)."""
+"""Load the bench-free press_tr unit tests into the dev/tests suite (G-49, G-18, G-10, G-9, G-17)."""
 
 import importlib.util
 import sys
@@ -24,6 +24,7 @@ BENCH_FREE_MODULES = (
     "test_support_consent",
     "test_support_service",
     "test_support_tenant_session",
+    "test_translation_contract",
 )
 
 
