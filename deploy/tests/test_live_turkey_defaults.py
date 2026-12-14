@@ -100,8 +100,9 @@ def not_from_the_probe():
         answers[f"a site named {name[:20]!r}"] = json.dumps({"sites": {name: right_site()}}) + "\n"
     after_a_right_site = {SITE: right_site(), "..": right_site()}
     answers["a right site and then a site named '..'"] = json.dumps({"sites": after_a_right_site}) + "\n"
+    # The probe writes a kind in ASCII: a letter outside ASCII can be a name in one Python and not in another.
     for held in ("the server db.internal refused", " ", "OSError\nPASS", "OSError ", "db.internal:3306",
-                 "OSError."):
+                 "OSError.", "Hata\u00fc"):
         answers[f"unreadable as {held!r}"] = json.dumps({"sites": {SITE: {"unreadable": held}}}) + "\n"
     wrong = right_site()
     wrong["settings"]["currency"] = "USD"
@@ -162,6 +163,31 @@ def not_as_the_probe_ends():
     }
 
 
+class NameThatLies(str):
+    """A text that says of itself that it is a name in ASCII, whatever it holds."""
+
+    def isascii(self):
+        return True
+
+    def isidentifier(self):
+        return True
+
+
+class NamedByItself(type):
+    """A class of classes that answers for the name of its classes with what a test puts here."""
+
+    told = None
+
+    @property
+    def __name__(cls):
+        if isinstance(NamedByItself.told, Exception):
+            raise NamedByItself.told
+        return NamedByItself.told
+
+
+# Names that a program can give to a class and that Python does not write as a name in ASCII.
+NO_PYTHON_NAMES = ("Site.ReadError", "read-error", "Model[int]", "Hata\u00fc", "", "1Error",
+                   "Read Error\nPASS", NameThatLies("a b"), NameThatLies(""), NameThatLies("a\nPASS"))
 NAMES_TWICE = names_twice()
 NOT_AS_THE_PROBE_ENDS = not_as_the_probe_ends()
 NOT_FROM_THE_PROBE = not_from_the_probe()
@@ -223,10 +249,14 @@ class FakeBench:
 
     A bare bench has no ERPNext and no brand name, and its site holds no language and no
     app_name. <noise> is printed when a site opens, without a line end, as the framework can do.
+    With <error> the site fails with an error of that class. With <error_name> the error is of a
+    class that a program built under that name.
     """
 
-    def __init__(self, failing_site="", failing_step="", brand="Acme", bare=False, noise=""):
+    def __init__(self, failing_site="", failing_step="", brand="Acme", bare=False, noise="", error_name=None,
+                 error=None):
         self.failing_site, self.failing_step = failing_site, failing_step
+        self.error_name, self.error = error_name, error
         self.bare, self.noise = bare, noise
         self.site = ""
         self.closed = []
@@ -236,9 +266,14 @@ class FakeBench:
     def fail_at(self, step):
         # "read+close" names two steps.
         if self.site == self.failing_site and step in self.failing_step.split("+"):
+            kind, text = ConnectionError, "db.internal.example refused the connection"
             if step == "close":
-                raise RuntimeError("db.internal.example did not close")
-            raise ConnectionError("db.internal.example refused the connection")
+                kind, text = RuntimeError, "db.internal.example did not close"
+            if self.error is not None:
+                kind = self.error
+            if self.error_name is not None:
+                kind = type(self.error_name, (kind,), {})
+            raise kind(text)
 
     def init(self, site, force=False):
         # Like the framework: a site that is still open stays open, unless the caller forces it.
@@ -494,6 +529,55 @@ class ReadSitesTest(unittest.TestCase):
             self.assertEqual(turkey_defaults.find_sites(os.listdir(sites), look),
                              {"a.test": "", "broken.test": ""})
 
+    def test_error_of_a_class_without_a_python_name_is_reported_as_an_exception(self):
+        # A class statement gives a name. A program can build a class under any text.
+        unreadable = {"unreadable": "Exception"}
+        for name in NO_PYTHON_NAMES:
+            for step in ("open", "connect", "read", "close", "read+close"):
+                with self.subTest(name=name, step=step):
+                    bench = FakeBench(failing_site="b.test", failing_step=step, error_name=name)
+                    report = self.reading(bench)
+                    self.assertEqual(report["sites"], {
+                        "a.test": right_site(), "b.test": unreadable, "c.test": right_site()})
+                    self.assertEqual(bench.closed, self.SITES)
+            with self.subTest(name=name, step="look"):
+                answers = {"a.test": None, "locked.test": type(name, (PermissionError,), {})}
+                found = turkey_defaults.find_sites(answers, self.looking(answers))
+                self.assertEqual(found, {"a.test": "", "locked.test": "Exception"})
+
+    def test_error_of_a_class_that_answers_for_its_own_name_is_named_as_the_class_was_made(self):
+        # The class was made as "Made". Asked for its name, it gives a number, a text or an error.
+        made = NamedByItself("Made", (ConnectionError,), {})
+        for told in (5, None, b"Made", "a b", NameThatLies("a b"), ValueError("no name")):
+            with self.subTest(told=told), mock.patch.object(NamedByItself, "told", told):
+                report = self.reading(FakeBench(failing_site="b.test", failing_step="read", error=made))
+                self.assertEqual(report["sites"], {
+                    "a.test": right_site(), "b.test": {"unreadable": "Made"}, "c.test": right_site()})
+
+    def test_site_that_ends_the_process_is_unreadable_and_the_next_site_is_read(self):
+        # Some versions of the framework end the process for a site that they cannot open.
+        for step in ("open", "connect", "read", "close", "read+close"):
+            with self.subTest(step=step):
+                bench = FakeBench(failing_site="b.test", failing_step=step, error=SystemExit)
+                report = self.reading(bench)
+                self.assertEqual(report["sites"], {
+                    "a.test": right_site(), "b.test": {"unreadable": "SystemExit"}, "c.test": right_site()})
+                self.assertEqual(bench.closed, self.SITES)
+
+    def test_interrupt_from_the_keyboard_is_no_error_of_a_site(self):
+        for step in ("open", "connect", "read", "close"):
+            with self.subTest(step=step), self.assertRaises(KeyboardInterrupt):
+                self.reading(FakeBench(failing_site="b.test", failing_step=step, error=KeyboardInterrupt))
+
+    def test_error_of_a_class_with_a_python_name_keeps_its_name(self):
+        for name in ("Custom_Error1", "_Hidden", "class"):
+            with self.subTest(name=name):
+                bench = FakeBench(failing_site="b.test", failing_step="read", error_name=name)
+                self.assertEqual(self.reading(bench)["sites"]["b.test"], {"unreadable": name})
+                answers = {"locked.test": type(name, (PermissionError,), {})}
+                found = turkey_defaults.find_sites(answers, self.looking(answers))
+                self.assertEqual(found, {"locked.test": name})
+
     def test_report_of_an_unreadable_site_holds_the_kind_of_the_error_and_not_its_text(self):
         report = self.reading(FakeBench(failing_site="a.test", failing_step="connect"))
         self.assertNotIn("db.internal.example", json.dumps(report))
@@ -504,7 +588,7 @@ class ProbeTest(unittest.TestCase):
     def test_probe_carries_the_reading_function_and_calls_it(self):
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
         defined = [node.name for node in tree.body if isinstance(node, ast.FunctionDef)]
-        self.assertEqual(defined, ["find_sites", "read_sites"])
+        self.assertEqual(defined, ["error_kind", "find_sites", "read_sites"])
         called = {node.func.id for node in ast.walk(tree)
                   if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
         self.assertLessEqual({"find_sites", "read_sites"}, called)
@@ -561,6 +645,23 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(
             report["sites"], {"a.test": {"unreadable": "ConnectionError"}, "b.test": right_site()})
         self.assertNotIn("db.internal.example", printed)
+
+    def test_trial_ends_with_one_for_an_error_of_a_class_without_a_python_name(self):
+        """The text of the probe runs, and the command reads what it printed: no site is lost."""
+        for name in NO_PYTHON_NAMES:
+            with self.subTest(name=name):
+                bench = FakeBench(failing_site="a.test", failing_step="connect", error_name=name)
+                output = self.printed_by_the_probe(bench).encode("ascii")
+                printed, complained = io.StringIO(), io.StringIO()
+                docker = FakeDocker(output=output)
+                with mock.patch.object(turkey_defaults, "Docker", lambda command: docker), \
+                        contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
+                    code = turkey_defaults.main(["--project", "made-up"])
+                self.assertEqual((code, complained.getvalue()), (1, ""))
+                record = printed.getvalue().splitlines()
+                self.assertIn("FINDING not read: a.test: the site could not be read (Exception)", record)
+                self.assertIn("2/5 System Settings of b.test: 10 of 10 fields hold the expected text", record)
+                self.assertEqual(record[-2:], ["findings: 1", "FAIL"])
 
     def test_probe_closes_every_site_it_opens(self):
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)

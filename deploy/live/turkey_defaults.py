@@ -58,6 +58,22 @@ EXPECTED = {
 }
 COUNTRY, CURRENCY = EXPECTED["country"], EXPECTED["currency"]
 
+def error_kind(error):
+    """The name of the class of <error>, or "Exception" when that is no name in ASCII as Python writes one.
+
+    The function runs inside tenant-web: SETTINGS_PROBE carries its source. A class statement
+    gives such a name. A program can build a class under any text, with a dot, a blank or a line
+    end in it. The trial takes only a name as the kind of an error, so that a text of an error
+    cannot come into the record. A letter outside ASCII can be a name in one Python and not in
+    another, so the report says "Exception" for that class too.
+
+    A class can answer for its own name, and a name can be a text that answers for itself. So the
+    name is taken as the interpreter holds it, and only a plain text is asked what it holds.
+    """
+    name = type.__dict__["__name__"].__get__(type(error))
+    return name if type(name) is str and name.isascii() and name.isidentifier() else "Exception"
+
+
 def find_sites(names, look):
     """Which of <names> are sites: {name: ""}, or {name: kind of the error} when nobody can tell.
 
@@ -74,7 +90,7 @@ def find_sites(names, look):
         except (FileNotFoundError, NotADirectoryError):
             continue
         except OSError as error:
-            found[name] = type(error).__name__
+            found[name] = error_kind(error)
         else:
             found[name] = ""
     return found
@@ -87,13 +103,15 @@ def read_sites(frappe, task, found):
     A site that cannot be opened, read or closed gets an entry that names the kind of the error,
     and the next site is read. When the reading and the closing both fail, the entry names the
     error of the reading. The text of the error stays out of the report: it can hold an address.
+    A framework can end the process for a site that it cannot open: that is SystemExit, and the
+    site is unreadable like any other. An interrupt from the keyboard is no error of a site.
     """
 
     def close():
         try:
             frappe.destroy()
-        except Exception as error:
-            return type(error).__name__
+        except (Exception, SystemExit) as error:
+            return error_kind(error)
         return ""
 
     def text(held):
@@ -125,8 +143,8 @@ def read_sites(frappe, task, found):
                     "default_currency": single("Global Defaults", "default_currency"),
                     "currency_enabled": bool(frappe.db.get_value("Currency", task["currency"], "enabled")),
                 }
-        except Exception as error:
-            entry = {"unreadable": type(error).__name__}
+        except (Exception, SystemExit) as error:
+            entry = {"unreadable": error_kind(error)}
         finally:
             not_closed = close()
         if not_closed and "unreadable" not in entry:
@@ -148,6 +166,7 @@ SETTINGS_PROBE = "\n".join((
     "task = json.load(sys.stdin)",
     'os.chdir(os.environ.get("ATONOTA_SITES_PATH", "/home/frappe/frappe-bench/sites"))',
     "import frappe",
+    inspect.getsource(error_kind),
     inspect.getsource(find_sites),
     inspect.getsource(read_sites),
     'print("\\n" + json.dumps(read_sites(frappe, task, find_sites(os.listdir("."), os.lstat))))',
@@ -226,16 +245,15 @@ def is_site_entry(entry):
     switch it would stand for true, and a currency that is off would pass. The company defaults
     are there for a site with ERPNext and for no other site. The brand name has no blanks
     around it. A site that could not be read carries the kind of the error and nothing else.
-    The kind is the name of the class of the error, and a class statement gives a name as Python
-    writes one. A text with a blank, a dot or a line end is the text of an error, and that stays
-    out of the record. A program can build a class under a name that is no such name. The trial
-    cannot tell that name from the text of an error, so it stops for it too.
+    The kind comes from error_kind, so it is a name in ASCII as Python writes one. A text with a
+    blank, a dot or a line end is the text of an error, and that stays out of the record.
     """
     if not isinstance(entry, dict):
         return False
     if "unreadable" in entry:
         kind = entry["unreadable"]
-        return entry.keys() == {"unreadable"} and isinstance(kind, str) and kind.isidentifier()
+        return entry.keys() == {"unreadable"} and (
+            isinstance(kind, str) and kind.isascii() and kind.isidentifier())
     if not isinstance(entry.get("erpnext"), bool):
         return False
     return (list(entry) == (ENTRY_NAMES + ["company"] if entry["erpnext"] else ENTRY_NAMES)
