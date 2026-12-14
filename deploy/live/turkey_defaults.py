@@ -316,8 +316,10 @@ def one_line(text):
     return text if text.isprintable() else text.encode("unicode_escape").decode("ascii")
 
 
-def probe_report(output):
+def probe_report(output, is_entry=None):
     """The report on the last line that the probe printed. <output> is the bytes that docker printed.
+
+    Another trial gives <is_entry>: the form of the entry that its own probe writes for a site.
 
     The docker command can be a wrapper. A wrapper can drop this line or print after it. The trial
     has read no site then, so it stops: that is exit code 2 and not a finding about a site.
@@ -351,7 +353,7 @@ def probe_report(output):
         report = None
     sites = report["sites"] if isinstance(report, dict) and report.keys() == {"sites"} else None
     if not isinstance(sites, dict) or list(sites) != sorted(sites) or not all(
-            is_site_name(name) and is_site_entry(entry) for name, entry in sites.items()):
+            is_site_name(name) and (is_entry or is_site_entry)(entry) for name, entry in sites.items()):
         raise TrialError("the probe did not end with a report of the sites")
     return report
 

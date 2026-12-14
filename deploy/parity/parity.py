@@ -361,8 +361,8 @@ def test():
 
 
 # Live trials of ../live: the steps that run in alpha after the first installation (AJA-6558).
-TRIALS = {"backup-encryption": "backup_encryption.py", "secret-files": "secret_files.py",
-          "turkey-defaults": "turkey_defaults.py"}
+TRIALS = {"backup-encryption": "backup_encryption.py", "desk-policy": "desk_policy.py",
+          "secret-files": "secret_files.py", "turkey-defaults": "turkey_defaults.py"}
 # Trials that read the env files of the environment.
 NEEDS_SECRET_FOLDER = {"secret-files"}
 

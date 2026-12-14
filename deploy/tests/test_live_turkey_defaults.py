@@ -769,6 +769,16 @@ class RunTrialTest(unittest.TestCase):
         trial_report = turkey_defaults.run_trial(FakeDocker(sites={SITE: entry}), "made-up")
         return list(turkey_defaults.lines(trial_report))
 
+    def test_another_trial_reads_the_form_of_its_own_entry_with_the_same_rules(self):
+        own = {"sites": {SITE: {"own": True}}}
+        printed = b"\n" + json.dumps(own).encode("ascii") + b"\n"
+        self.assertEqual(turkey_defaults.probe_report(printed, lambda entry: entry == {"own": True}), own)
+        # Without that form the entry is no entry of this trial, and the rules of the bytes still hold.
+        for output, is_entry in ((printed, None), (printed, lambda entry: False),
+                                 (printed[:-1], lambda entry: True), (printed + b"\n", lambda entry: True)):
+            with self.subTest(output=output), self.assertRaises(secret_files.TrialError):
+                turkey_defaults.probe_report(output, is_entry)
+
     def test_trial_runs_the_probe_in_tenant_web_with_the_ten_names(self):
         docker = FakeDocker()
         report = turkey_defaults.run_trial(docker, "made-up")
