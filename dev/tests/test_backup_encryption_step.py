@@ -18,8 +18,8 @@ from unittest.mock import patch
 
 APP = Path(__file__).resolve().parents[2] / "apps" / "platform_core"
 KEY_NAME = "backup_encryption_key"
-# The stand-in of the writer sets a mode with this, also while a test makes `os.chmod` fail.
-SET_MODE = os.chmod
+# The mask of a usual run: the other accounts may read a new file.
+USUAL_MASK = 0o022
 SETTING = ("System Settings", "encrypt_backup")
 # The first six bits of these bytes are 111110, the sign "-" in URL-safe base64.
 DASH_BYTES = b"\xf8" + bytes(31)
@@ -73,9 +73,11 @@ class BackupEncryptionStepTests(unittest.TestCase):
         self.own_file.parent.mkdir()
         self.own_file.write_text("{}", encoding="utf-8")
         self.own_file.chmod(0o600)
-        # The mode of the site's own file at the time of each write, and what a writer leaves.
+        # The mode of the site's own file at the time of each write.
         self.modes = []
-        self.mode_after_a_write = None
+        # True for a writer that puts a new file in the place of the old one.
+        self.writer_makes_the_file_anew = False
+        self.addCleanup(os.umask, os.umask(USUAL_MASK))
 
     def own_config(self):
         return json.loads(self.own_file.read_text(encoding="utf-8"))
@@ -90,10 +92,14 @@ class BackupEncryptionStepTests(unittest.TestCase):
 
     def write_config(self, name, written):
         self.events.append(("config", name))
+        config = json.dumps(self.own_config() | {name: written})
+        if self.writer_makes_the_file_anew:
+            # The mask of the run decides who may read the new file from its first byte on.
+            self.own_file.unlink()
+            made = os.open(self.own_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+            os.close(made)
         self.modes.append(("config", self.own_mode()))
-        self.own_file.write_text(json.dumps(self.own_config() | {name: written}), encoding="utf-8")
-        if self.mode_after_a_write is not None:
-            SET_MODE(self.own_file, self.mode_after_a_write)
+        self.own_file.write_text(config, encoding="utf-8")
         self.conf[name] = written
 
     def clear_cache(self):
@@ -285,21 +291,25 @@ class BackupEncryptionStepTests(unittest.TestCase):
                 self.assertIn("0600", str(stopped.exception))
                 self.assertEqual((self.own_config(), self.singles[SETTING], self.events), (kept, 0, []))
 
-    def test_file_that_the_writer_of_the_key_leaves_open_is_closed_before_the_setting(self):
+    def test_file_that_the_writer_of_the_key_makes_anew_is_closed_from_its_first_byte(self):
         step = self.load_step()
-        self.mode_after_a_write = 0o644
-        step.apply()
-        self.assertEqual(self.modes, [("config", 0o600), ("setting", 0o600)])
-        self.assertEqual(self.own_mode(), 0o600)
-
-    def test_writer_that_leaves_a_file_that_cannot_be_closed_stops_before_the_setting(self):
-        step = self.load_step()
-        self.mode_after_a_write = 0o644
-        with patch.object(step.os, "chmod", side_effect=PermissionError("made-up")), \
-                self.assertRaises(step.frappe.ValidationError) as stopped:
+        self.writer_makes_the_file_anew = True
+        # No later change of the mode may be what closes the file: the key is in it by then.
+        with patch.object(step.os, "chmod", side_effect=PermissionError("made-up")):
             step.apply()
-        self.assertEqual(str(stopped.exception), step.OPEN_KEY_FILE)
-        self.assertEqual(self.events, [("config", KEY_NAME)])
+        self.assertEqual(self.modes, [("config", 0o600), ("setting", 0o600)])
+        self.assertEqual(self.own_config()[KEY_NAME], base64.urlsafe_b64encode(PLAIN_BYTES).decode())
+        self.assertEqual(self.singles[SETTING], 1)
+
+    def test_mask_of_the_run_is_as_before_after_the_key_is_written(self):
+        self.load_step().apply()
+        self.assertEqual(os.umask(USUAL_MASK), USUAL_MASK)
+        self.empty_site()
+        step = self.load_step()
+        with patch.object(step, "update_site_config", side_effect=OSError("made-up")), \
+                self.assertRaises(OSError):
+            step.apply()
+        self.assertEqual(os.umask(USUAL_MASK), USUAL_MASK)
         self.assertEqual(self.singles[SETTING], 0)
 
     def test_unusable_key_of_the_common_file_does_not_stop_the_step(self):

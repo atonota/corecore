@@ -18,8 +18,12 @@ take its key from there stops here: `apply` neither writes a key nor turns the s
 whose own file holds a copy of that key stops in the same way: the key is not the site's alone.
 
 Only the owner of the site's own file may read it, because the key is in it. `apply` sets the
-file to mode 0600 before it reads or writes a key, and again before it turns the setting on.
-When it cannot, it stops.
+file to mode 0600 before it reads or writes a key. When it cannot, it stops. Frappe writes the
+key into the file that is there, so the file is closed to the other accounts while the key is
+written. While Frappe writes, the mask of the run also closes every new file to them: a writer
+that would put a new file in the place of the old one makes a file that is closed from its
+first byte on. No step after the write has to close the file, and none could: the key would be
+in it by then.
 
 Frappe puts the key into a shell command as it is. Only a key in the form Frappe writes is sure
 to reach GnuPG whole: 32 random bytes in URL-safe base64. Other text can reach it in parts, and a
@@ -32,6 +36,7 @@ import json
 import os
 import re
 import stat
+from contextlib import contextmanager
 
 import frappe
 from frappe.core.doctype.system_settings.system_settings import clear_system_settings_cache
@@ -95,6 +100,24 @@ def common_file_key():
 		return None
 
 
+# What the mask of the run takes from a new file: every right of the group and of the others.
+CLOSED_TO_OTHERS = 0o077
+
+
+@contextmanager
+def new_files_closed_to_others():
+	"""Make every file that the run creates a file of its owner alone, from its first byte on.
+
+	The mask belongs to the whole process. `apply` runs in an installation or a migration, and
+	nothing else creates files in that process at the same time.
+	"""
+	mask_before = os.umask(CLOSED_TO_OTHERS)
+	try:
+		yield
+	finally:
+		os.umask(mask_before)
+
+
 def close_own_file() -> None:
 	"""Leave the site's own file to its owner alone, or stop: the backup key is in that file."""
 	own_file = frappe.get_site_path("site_config.json")
@@ -135,9 +158,8 @@ def apply(_args=None) -> None:
 			# The site's own file wins over the common file, so this key is the common one.
 			raise frappe.ValidationError(SHARED_KEY)
 		# The write also changes `frappe.conf` of this process, where a backup reads the key.
-		update_site_config(KEY_NAME, new_key())
-		# The writer of the key may have made the file anew.
-		close_own_file()
+		with new_files_closed_to_others():
+			update_site_config(KEY_NAME, new_key())
 	if not frappe.db.get_single_value("System Settings", SETTING):
 		frappe.db.set_single_value("System Settings", SETTING, 1)
 		clear_system_settings_cache()
