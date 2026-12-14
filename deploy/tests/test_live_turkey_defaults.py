@@ -539,6 +539,9 @@ class RunTrialTest(unittest.TestCase):
         }
         for kind, changed in not_in_the_form.items():
             answers[kind] = json.dumps({"sites": {SITE: right_site() | changed}}) + "\n"
+        # The probe names the kind of the error of a site that it could not read.
+        for kind, held in {"false": False, "nothing": None, "an empty text": "", "a number": 1}.items():
+            answers[f"unreadable as {kind}"] = json.dumps({"sites": {SITE: {"unreadable": held}}}) + "\n"
         for kind, answer in answers.items():
             with self.subTest(kind=kind):
                 with self.assertRaisesRegex(secret_files.TrialError, "did not end with a report"):
@@ -669,7 +672,8 @@ class CommandTest(unittest.TestCase):
         # text "false" would read as true, and the currency that is off would pass.
         currency_off = right_site()
         currency_off["company"]["currency_enabled"] = "false"
-        as_text = [currency_off, right_site() | {"erpnext": "false"}]
+        # A site that could not be read without the kind of the error is no report either.
+        as_text = [currency_off, right_site() | {"erpnext": "false"}, {"unreadable": False}]
         not_in_the_form = [json.dumps({"sites": {SITE: entry}}) + "\n" for entry in as_text]
         for answer in ("", "the wrapper is done\n", *not_in_the_form):
             with self.subTest(answer=answer):

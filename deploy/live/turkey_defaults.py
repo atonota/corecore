@@ -213,12 +213,13 @@ def is_site_entry(entry):
     """True when <entry> has the form that read_sites writes for one site.
 
     The two switches are true or false and nothing else. The text "false" is not empty: read as a
-    switch it would stand for true, and a currency that is off would pass.
+    switch it would stand for true, and a currency that is off would pass. A site that could not
+    be read carries the kind of the error as a text that is not empty.
     """
     if not isinstance(entry, dict):
         return False
     if "unreadable" in entry:
-        return True
+        return isinstance(entry["unreadable"], str) and entry["unreadable"] != ""
     company = entry.get("company")
     return (ENTRY_NAMES <= entry.keys()
             and isinstance(entry["erpnext"], bool)
