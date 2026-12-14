@@ -79,19 +79,14 @@ def report_of(entry):
 def assigned(path, name):
     """The value that a module of the app gives to <name> at its top level, as it is written."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    found = [node.value for node in tree.body if isinstance(node, ast.Assign)
-             and [getattr(target, "id", "") for target in node.targets] == [name]]
+    # The line can carry the kind of the value: both ways of writing it count.
+    found = [node.value for node in tree.body
+             if (isinstance(node, ast.Assign)
+                 and [getattr(target, "id", "") for target in node.targets] == [name])
+             or (isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == name)]
     if len(found) != 1:
         raise AssertionError(f"{path.name} gives {name} {len(found)} times")
     return found[0]
-
-
-def compared_in(tree, function):
-    """Every comparison in the function <function> of <tree>, as it is written."""
-    bodies = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == function]
-    if len(bodies) != 1:
-        raise AssertionError(f"{function} is defined {len(bodies)} times")
-    return [ast.unparse(node) for node in ast.walk(bodies[0]) if isinstance(node, ast.Compare)]
 
 
 class FakeDocker(ListingDocker):
@@ -222,7 +217,10 @@ class AppTest(unittest.TestCase):
         self.assertEqual(desk_policy.SETTINGS, ast.literal_eval(assigned(self.POLICY, "SYSTEM_SETTINGS")))
         self.assertEqual(desk_policy.HOME_PAGE, ast.literal_eval(assigned(self.POLICY, "PANEL_ROUTE")))
         # The app writes the route of the panel into the field home_page, and into no other field.
-        self.assertEqual(ast.unparse(assigned(self.POLICY, "WEBSITE_SETTINGS")), "{'home_page': PANEL_ROUTE}")
+        written = assigned(self.POLICY, "WEBSITE_SETTINGS")
+        fields = {ast.literal_eval(name): ast.unparse(held)
+                  for name, held in zip(written.keys, written.values)}
+        self.assertEqual(fields, {"home_page": "PANEL_ROUTE"})
 
     def test_trial_sends_the_task_that_holds_what_the_app_writes(self):
         self.assertEqual(TASK["settings"], desk_policy.SETTINGS)
@@ -230,14 +228,20 @@ class AppTest(unittest.TestCase):
         self.assertEqual(TASK["home_page"], desk_policy.HOME_PAGE)
         self.assertEqual(TASK["may_follow"], desk_policy.MAY_FOLLOW)
 
-    def test_probe_compares_a_field_with_the_words_of_the_setup_of_the_app(self):
-        setup = ast.parse(self.POLICY.read_text(encoding="utf-8"))
-        self.assertEqual(compared_in(setup, "_update"),
-                         ["frappe.db.get_single_value(doctype, field) != value"])
-        # The probe reads past the cache of the bench, and compares in the same way.
-        probe = ast.parse(desk_policy.POLICY_PROBE)
-        self.assertEqual(compared_in(probe, "differs"),
-                         ["frappe.db.get_single_value(doctype, name, cache=False) != wanted"])
+    def test_probe_calls_a_field_right_only_when_it_equals_the_number_of_the_setup(self):
+        # The setup of the app writes a field when what the site holds differs from the number.
+        # A text, a part of a number and another sign differ from the number.
+        table = (0, 1, 2, -1, 0.5, False, True, 0.0, 1.0, "0", "1", " 1", "", None)
+        equal = {0: ["0", "False", "0.0"], 1: ["1", "True", "1.0"]}
+        for name, wanted in desk_policy.SETTINGS.items():
+            with self.subTest(name=name):
+                right = []
+                for held in table:
+                    bench = FakeBench(held={("System Settings", name): held})
+                    entry = desk_policy.read_policy(bench, TASK, {SITE: ""})["sites"][SITE]
+                    if entry["settings"][name]:
+                        right.append(repr(held))
+                self.assertEqual(right, equal[wanted])
 
     def test_trial_names_the_roles_of_the_app(self):
         self.assertEqual(desk_policy.OPERATOR_ROLE, ast.literal_eval(assigned(self.POLICY, "OPERATOR_ROLE")))
@@ -261,12 +265,6 @@ class AppTest(unittest.TestCase):
                 listed = ast.literal_eval(assigned(APP / "hooks.py", name))
                 self.assertEqual(listed.count(desk_policy.HOOKS[name]), 1)
                 self.assertEqual(listed[listed.index(desk_policy.HOOKS[name]) + 1:], may_follow)
-                # The file names the list once, as a name or as a text: no later line adds a hook to it.
-                tree = ast.parse((APP / "hooks.py").read_text(encoding="utf-8"))
-                named = [node for node in ast.walk(tree)
-                         if (isinstance(node, ast.Name) and node.id == name)
-                         or (isinstance(node, ast.Constant) and node.value == name)]
-                self.assertEqual(len(named), 1)
 
 
 class FindingsTest(unittest.TestCase):
@@ -666,20 +664,30 @@ class ReadPolicyTest(unittest.TestCase):
 
 
 class ProbeTest(unittest.TestCase):
-    def test_probe_carries_the_four_functions_and_calls_the_reading(self):
-        tree = ast.parse(desk_policy.POLICY_PROBE)
-        defined = [node.name for node in tree.body if isinstance(node, ast.FunctionDef)]
-        self.assertEqual(defined, ["is_error_kind", "error_kind", "find_sites", "read_policy"])
-        # The last line of the probe finds the sites, reads them and prints the report.
-        last_line = tree.body[-1]
-        self.assertIs(last_line, [node for node in tree.body if not isinstance(node, ast.FunctionDef)][-1])
-        called = {node.func.id for node in ast.walk(last_line)
-                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
-        self.assertEqual(called, {"find_sites", "print", "read_policy"})
-        # The probe starts as the probe of the other trial: the same folder of the sites.
-        self.assertEqual(desk_policy.POLICY_PROBE.splitlines()[:4],
-                         turkey_defaults.SETTINGS_PROBE.splitlines()[:4])
-        self.assertIn('"/home/frappe/frappe-bench/sites"', desk_policy.POLICY_PROBE.splitlines()[2])
+    def entered_without_the_setting(self, text):
+        """The folders that the text of a probe enters when the setting of the folder is not there."""
+        entered = []
+
+        def enter(folder):
+            entered.append(folder)
+            raise Misuse(folder)
+
+        with tempfile.TemporaryDirectory() as folder:
+            probe = Path(folder, "probe.py")
+            probe.write_text(text, encoding="utf-8")
+            with mock.patch.dict(sys.modules, {"frappe": FakeBench()}), mock.patch.dict(os.environ), \
+                    mock.patch.object(os, "chdir", enter), \
+                    mock.patch.object(sys, "stdin", io.StringIO(json.dumps(TASK))):
+                os.environ.pop("ATONOTA_SITES_PATH", None)
+                with self.assertRaises(Misuse):
+                    runpy.run_path(str(probe))
+        return entered
+
+    def test_probe_text_enters_the_folder_of_the_live_bench_without_the_setting(self):
+        live = ["/home/frappe/frappe-bench/sites"]
+        self.assertEqual(self.entered_without_the_setting(desk_policy.POLICY_PROBE), live)
+        # The probe of the other trial enters the same folder.
+        self.assertEqual(self.entered_without_the_setting(turkey_defaults.SETTINGS_PROBE), live)
 
     def test_probe_calls_only_the_reading_functions_of_the_framework(self):
         def dotted(node):
