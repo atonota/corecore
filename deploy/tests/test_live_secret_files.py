@@ -203,6 +203,22 @@ class ReportTest(unittest.TestCase):
         self.assertIn("      not read /x/apps", list(secret_files.lines(self.report([]))))
 
 
+class DockerBytesTest(unittest.TestCase):
+    def test_run_bytes_hands_on_every_byte_that_the_command_printed(self):
+        # Reading as text would turn "\\r" into a line end and the byte 0xff into another sign.
+        echo = "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read() + b'one\\rtwo\\xff\\r\\nend')"
+        docker = secret_files.Docker((sys.executable, "-I", "-c", echo))
+        self.assertEqual(docker.run_bytes(bytes_input=b"in\r\n"), b"in\r\none\rtwo\xff\r\nend")
+
+    def test_run_bytes_stops_with_the_complaint_of_a_command_that_failed(self):
+        # The complaint is the end of what the command wrote as its error: 400 signs at most.
+        failing = "import sys; sys.stderr.buffer.write(b'x' * 500 + b' no \\xff bench\\n'); sys.exit(3)"
+        docker = secret_files.Docker((sys.executable, "-I", "-c", failing))
+        with self.assertRaises(secret_files.TrialError) as stopped:
+            docker.run_bytes("exec", "-i", "aaa", bytes_input=b"")
+        self.assertEqual(str(stopped.exception), "docker exec -i failed: " + "x" * 389 + " no \ufffd bench")
+
+
 class ScriptTest(unittest.TestCase):
     def test_script_uses_only_the_standard_library_and_its_probes_are_python(self):
         tree = ast.parse((DEPLOY / "live/secret_files.py").read_text(encoding="utf-8"))
@@ -244,7 +260,8 @@ class ParityCommandTest(unittest.TestCase):
         self.assertEqual(self.load("fs-parity-tenant:aja0")[0], "fs-parity-tenant:aja0")
 
     def test_every_trial_names_a_script_of_the_live_folder(self):
-        self.assertEqual(" ".join(self.load()[1:]), "['backup-encryption', 'secret-files']")
+        trials = "['backup-encryption', 'secret-files', 'turkey-defaults']"
+        self.assertEqual(" ".join(self.load()[1:]), trials)
         self.assertTrue((DEPLOY / "live/secret_files.py").is_file())
         self.assertTrue(os.access(DEPLOY / "live/secret_files.py", os.X_OK))
 
