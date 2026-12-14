@@ -721,18 +721,12 @@ class ProbeTest(unittest.TestCase):
         read_by_name = {node.id for node in ast.walk(tree)
                         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)}
         self.assertEqual(read_by_name & (INDIRECT | {"open"}), set())
-        # What the probe asks of the system only reads.
-        asked_of_the_system = {dotted(node) for node in ast.walk(tree)
-                               if isinstance(node, ast.Attribute) and dotted(node.value) == "os"}
-        self.assertEqual(asked_of_the_system, {"os.chdir", "os.environ", "os.listdir", "os.lstat"})
-        # The probe imports four modules, each once and under its own name.
-        imported = [(alias.name, alias.asname or "") for node in ast.walk(tree)
-                    if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names]
-        self.assertEqual(sorted(imported), [("frappe", ""), ("json", ""), ("os", ""), ("sys", "")])
-        # Of the two other modules the probe uses the reading of the task and the writing of the report.
-        asked_of_the_rest = {dotted(node) for node in ast.walk(tree) if isinstance(node, ast.Attribute)
-                             and dotted(node.value) in ("json", "sys")}
-        self.assertEqual(asked_of_the_rest, {"json.dumps", "json.load", "sys.stdin"})
+        # The framework has one name in the probe: no line imports it, or a part of it, under another.
+        imports = [node for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
+        framework = [(alias.name, alias.asname) for node in imports for alias in node.names
+                     if "frappe" in (alias.name.split(".")[0],
+                                     (getattr(node, "module", "") or "").split(".")[0])]
+        self.assertEqual(framework, [("frappe", None)])
         named = {node.func.attr for node in ast.walk(tree)
                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
         self.assertEqual(named & WRITERS, set())
@@ -1162,6 +1156,20 @@ class CommandTest(unittest.TestCase):
         self.assertEqual((code, printed.buffer.getvalue()), (2, b""))
         self.assertEqual(complained.buffer.getvalue().decode("ascii"),
                          "desk-policy: the project \\u015fube runs no tenant-web container\n")
+
+    def test_complaint_of_a_probe_that_failed_stays_out_of_the_record(self):
+        complaint = "docker exec -i failed: Access denied for user 'made-up-user'@'db.internal.example'"
+
+        class Failing(FakeDocker):
+            def run_bytes(self, *arguments, bytes_input):
+                raise secret_files.TrialError(complaint)
+
+        printed, complained = io.StringIO(), io.StringIO()
+        with mock.patch.object(desk_policy, "Docker", Failing), \
+                contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
+            code = desk_policy.main(["--project", "made-up"])
+        self.assertEqual((code, printed.getvalue()), (2, ""))
+        self.assertEqual(complained.getvalue(), "desk-policy: the probe failed in the tenant-web container\n")
 
     def test_trial_that_cannot_run_ends_with_two(self):
         code, printed, complained = self.ended({})

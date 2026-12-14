@@ -281,8 +281,13 @@ def run_trial(docker, project):
             "may_follow": {name: MAY_FOLLOW[name] for name in sorted(MAY_FOLLOW)},
             "operator_role": OPERATOR_ROLE, "tenant_admin_role": TENANT_ADMIN_ROLE,
             "manager_role": MANAGER_ROLE}
-    output = docker.run_bytes("exec", "-i", web, BENCH_PYTHON, "-I", "-B", "-c", POLICY_PROBE,
-                              bytes_input=json.dumps(task).encode("ascii"))
+    try:
+        output = docker.run_bytes("exec", "-i", web, BENCH_PYTHON, "-I", "-B", "-c", POLICY_PROBE,
+                                  bytes_input=json.dumps(task).encode("ascii"))
+    except TrialError:
+        # The complaint of a probe that failed can hold what the framework wrote about a site: a
+        # user name or an address. The record gets a fixed text instead.
+        raise TrialError("the probe failed in the tenant-web container") from None
     report = probe_report(output, is_site_entry)
     if not report["sites"]:
         raise TrialError("the tenant bench has no site")
