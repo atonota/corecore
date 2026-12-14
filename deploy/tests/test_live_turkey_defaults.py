@@ -342,6 +342,17 @@ class ExpectedTableTest(unittest.TestCase):
     def test_trial_expects_what_the_app_writes(self):
         self.assertEqual(turkey_defaults.EXPECTED, self.written_by_the_app())
 
+    def test_probe_reads_the_brand_name_with_the_words_of_the_setup_of_the_app(self):
+        setup = ast.parse(SETUP.read_text(encoding="utf-8"))
+        in_the_setup = [ast.unparse(node.value) for node in ast.walk(setup) if isinstance(node, ast.Assign)
+                        and [getattr(target, "id", "") for target in node.targets] == ["brand"]]
+        probe = ast.parse(turkey_defaults.SETTINGS_PROBE)
+        in_the_probe = [ast.unparse(held) for node in ast.walk(probe) if isinstance(node, ast.Dict)
+                        for name, held in zip(node.keys, node.values)
+                        if isinstance(name, ast.Constant) and name.value == "brand"]
+        self.assertEqual(in_the_setup, ["(frappe.conf.get('identity_brand_name') or '').strip()"])
+        self.assertEqual(in_the_probe, in_the_setup)
+
     def test_trial_expects_ten_fields_and_no_language(self):
         self.assertEqual(len(turkey_defaults.EXPECTED), 10)
         self.assertNotIn("language", turkey_defaults.EXPECTED)
@@ -498,6 +509,24 @@ class ReadSitesTest(unittest.TestCase):
         }
         self.assertEqual(report["sites"], {site: bare_site for site in self.SITES})
         self.assertEqual(turkey_defaults.findings_of(report), [])
+
+    def test_brand_that_the_setup_of_the_app_takes_as_no_brand_is_read_as_no_brand(self):
+        # The setup reads the brand as (held or "").strip(), and it leaves app_name alone for "".
+        for held in (False, 0, 0.0, None, "", "  \n", [], {}):
+            with self.subTest(held=held):
+                report = self.reading(FakeBench(brand=held))
+                self.assertEqual(report["sites"], {site: dict(right_site(), brand="") for site in self.SITES})
+                self.assertEqual(turkey_defaults.findings_of(report), [])
+
+    def test_brand_that_the_setup_of_the_app_cannot_read_makes_the_site_unreadable(self):
+        # The setup fails on such a brand with the same error, so it wrote nothing to compare with.
+        for held in (5, True, 1.5, ["Acme"], {"name": "Acme"}):
+            with self.subTest(held=held):
+                bench = FakeBench(brand=held)
+                report = self.reading(bench)
+                unreadable = {"unreadable": "AttributeError"}
+                self.assertEqual(report["sites"], {site: unreadable for site in self.SITES})
+                self.assertEqual(bench.closed, self.SITES)
 
     def test_brand_name_is_read_without_the_blanks_around_it(self):
         report = self.reading(FakeBench(brand="  Acme \n"))

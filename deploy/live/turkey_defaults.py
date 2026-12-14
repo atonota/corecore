@@ -157,7 +157,8 @@ def read_sites(frappe, task, found):
                 "settings": {name: single("System Settings", name) for name in task["names"]},
                 "defaults": {name: text(frappe.db.get_default(name)) for name in task["names"]},
                 "language": single("System Settings", "language"),
-                "brand": text(frappe.conf.get("identity_brand_name")).strip(),
+                # As the setup of the app reads it: what is false there is no brand name.
+                "brand": (frappe.conf.get("identity_brand_name") or "").strip(),
                 "app_name": single("System Settings", "app_name"),
                 "erpnext": "erpnext" in frappe.get_installed_apps(),
             }
