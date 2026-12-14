@@ -625,14 +625,18 @@ class ReadPolicyTest(unittest.TestCase):
                 self.assertEqual(report["sites"]["a.test"], {"unreadable": "ConnectionError"})
                 self.assertIn("settings", report["sites"]["b.test"])
 
-    def test_site_that_ends_the_process_is_unreadable_and_the_next_site_is_read(self):
-        for step in ("open", "connect", "read", "close"):
+    def test_request_to_end_the_process_is_no_error_of_a_site(self):
+        for step in ("open", "connect", "read"):
             with self.subTest(step=step):
                 bench = FakeBench("a.test", step, error=SystemExit)
-                report = self.reading(bench)
-                self.assertEqual(report["sites"]["a.test"], {"unreadable": "SystemExit"})
-                self.assertIn("settings", report["sites"]["b.test"])
-                self.assertEqual(bench.closed, self.SITES)
+                with self.assertRaises(SystemExit):
+                    self.reading(bench)
+                # The site that was open is still closed before the request goes on. No next site opens.
+                self.assertEqual(bench.closed, ["a.test"])
+        bench = FakeBench("a.test", "close", error=SystemExit)
+        with self.assertRaises(SystemExit):
+            self.reading(bench)
+        self.assertNotIn("b.test", bench.closed)
 
     def test_interrupt_from_the_keyboard_is_no_error_of_a_site(self):
         for step in ("open", "connect", "read"):
@@ -734,8 +738,11 @@ class ProbeTest(unittest.TestCase):
                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
         self.assertEqual(named & WRITERS, set())
 
-    def printed_by_the_probe(self, bench, sites=("b.test", "a.test")):
-        """Run the text of the probe itself on a made-up sites folder, and return the bytes that it prints."""
+    def printed_by_the_probe(self, bench, sites=("b.test", "a.test"), ends=None):
+        """Run the text of the probe itself on a made-up sites folder, and return the bytes that it prints.
+
+        With <ends> the probe has to end with an error of that class.
+        """
         printed = io.StringIO()
         started_in = os.getcwd()
         with tempfile.TemporaryDirectory() as folder:
@@ -750,7 +757,8 @@ class ProbeTest(unittest.TestCase):
                 with mock.patch.dict(sys.modules, {"frappe": bench}), \
                         mock.patch.dict(os.environ, {"ATONOTA_SITES_PATH": str(bench_sites)}), \
                         mock.patch.object(sys, "stdin", io.StringIO(json.dumps(TASK))), \
-                        contextlib.redirect_stdout(printed):
+                        contextlib.redirect_stdout(printed), \
+                        (self.assertRaises(ends) if ends else contextlib.nullcontext()):
                     runpy.run_path(str(probe), run_name="__main__")
             finally:
                 os.chdir(started_in)
@@ -772,6 +780,31 @@ class ProbeTest(unittest.TestCase):
         self.assertEqual(report["sites"]["a.test"], {"unreadable": "ConnectionError"})
         self.assertIn("settings", report["sites"]["b.test"])
         self.assertNotIn(b"db.internal.example", printed)
+
+    def test_probe_that_the_framework_ends_at_a_site_prints_no_report_and_the_trial_ends_with_two(self):
+        class Failing(FakeDocker):
+            def run_bytes(self, *arguments, bytes_input):
+                raise secret_files.TrialError("docker exec -i failed: ")
+
+        for step in ("open", "connect", "read", "close"):
+            with self.subTest(step=step):
+                bench = FakeBench(failing_site="a.test", failing_step=step, error=SystemExit)
+                printed = self.printed_by_the_probe(bench, ends=SystemExit).decode("ascii")
+                # No report, and no site after the one where the process ended.
+                self.assertEqual(printed, "")
+                self.assertNotIn("b.test", bench.closed)
+                # The process ends with the code 0 and this answer, or with another code and a docker
+                # command that failed. The trial cannot run either way, and it names no finding.
+                ends = ((lambda command: FakeDocker(command, answer=printed),
+                         "the probe did not end with a report of the sites"),
+                        (Failing, "the probe failed in the tenant-web container"))
+                for docker, message in ends:
+                    written, complained = io.StringIO(), io.StringIO()
+                    with mock.patch.object(desk_policy, "Docker", docker), \
+                            contextlib.redirect_stdout(written), contextlib.redirect_stderr(complained):
+                        code = desk_policy.main(["--project", "made-up"])
+                    self.assertEqual((code, written.getvalue()), (2, ""))
+                    self.assertEqual(complained.getvalue(), f"desk-policy: {message}\n")
 
 
 class FormTest(unittest.TestCase):

@@ -100,14 +100,14 @@ def read_policy(frappe, task, found):
     A site that cannot be opened, read or closed gets an entry that names the kind of the error,
     and the next site is read. When the reading and the closing both fail, the entry names the
     error of the reading. The text of the error stays out of the report: it can hold an address.
-    A framework can end the process for a site that it cannot open: that is SystemExit, and the
-    site is unreadable like any other. An interrupt from the keyboard is no error of a site.
+    A request to end the process (SystemExit) and an interrupt from the keyboard are no errors of
+    a site: the site is closed, the request goes on and the probe ends without a report.
     """
 
     def close():
         try:
             frappe.destroy()
-        except (Exception, SystemExit) as error:
+        except Exception as error:
             return error_kind(error)
         return ""
 
@@ -163,7 +163,7 @@ def read_policy(frappe, task, found):
                 "managers_without_operator_role": len(
                     holders(task["manager_role"]) - holders(task["operator_role"])),
             }
-        except (Exception, SystemExit) as error:
+        except Exception as error:
             entry = {"unreadable": error_kind(error)}
         finally:
             not_closed = close()
