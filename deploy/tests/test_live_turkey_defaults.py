@@ -12,6 +12,7 @@ import io
 import json
 import os
 import runpy
+import shlex
 import sys
 import tempfile
 import types
@@ -38,10 +39,11 @@ PROBE_CALLS = {
 
 
 def right_site(brand="Acme"):
-    """What the probe reports about a site that holds every default."""
+    """What the probe reports about a site that holds every default, each name in its place."""
+    in_order = {name: turkey_defaults.EXPECTED[name] for name in sorted(turkey_defaults.EXPECTED)}
     return {
-        "settings": dict(turkey_defaults.EXPECTED),
-        "defaults": dict(turkey_defaults.EXPECTED),
+        "settings": dict(in_order),
+        "defaults": dict(in_order),
         "language": "en-GB",
         "brand": brand,
         "app_name": brand,
@@ -82,8 +84,16 @@ def not_from_the_probe():
     and a byte that is no UTF-8 comes as a sign from U+DC80 to U+DCFF. Two such signs that stand
     for the bytes of a letter are no name: the folder gives the letter. The probe names an error
     by its class. One answer holds two reports on one line: the wrong one must not be dropped.
-    After the report the probe prints one line end and nothing else.
+    After the report the probe prints one line end and nothing else. Docker hands on bytes: a
+    carriage return is no line end there. The probe writes the report with json.dumps: in ASCII,
+    with one blank after each comma and each colon, and with no escape for a sign that prints.
     """
+
+    def with_other_bytes(written, old, new):
+        if old not in written:
+            raise AssertionError(f"the report does not hold {old!r}")
+        return written.replace(old, new, 1)
+
     answers = {}
     for name in ("", ".", "..", "other/" + SITE, SITE + "\x00", "a" * 256, "\u00fc" * 128, "\ud800",
                  "\udc7f", "\udd00", "\udcc3\udcbc", "a\udcc5\udc9f"):
@@ -99,6 +109,36 @@ def not_from_the_probe():
     answers["two reports on one line"] = json.dumps({"sites": {SITE: wrong}}) + "\x0b" + right + "\n"
     answers["a blank line after the report"] = right + "\n \n"
     answers["a sign that does not print after the report"] = right + "\n\x0b\n"
+    wrong_bytes, right_bytes = json.dumps({"sites": {SITE: wrong}}).encode("ascii"), right.encode("ascii")
+    answers["two reports with a carriage return between them"] = wrong_bytes + b"\r" + right_bytes + b"\n"
+    answers["a byte that is no ASCII in the language"] = (
+        with_other_bytes(right_bytes, b'"en-GB"', b'"en-GB\xff"') + b"\n")
+    in_letters = json.dumps({"sites": {SITE: right_site()}}, ensure_ascii=False).encode("utf-8")
+    if in_letters == right_bytes:
+        raise AssertionError("the report holds no letter outside ASCII")
+    answers["a report that is not written in ASCII"] = in_letters + b"\n"
+    # A JSON reader takes more than the probe writes. The trial takes only what the probe writes.
+    answers["a carriage return before the line end"] = right_bytes + b"\r\n"
+    answers["a blank before the report"] = b" " + right_bytes + b"\n"
+    answers["a tab after the report"] = right_bytes + b"\t\n"
+    answers["a carriage return inside the report"] = (
+        with_other_bytes(right_bytes, b'{"sites": ', b'{"sites":\r') + b"\n")
+    without_blanks = json.dumps({"sites": {SITE: right_site()}}, separators=(",", ":")).encode("ascii")
+    answers["a report without the blanks of the probe"] = without_blanks + b"\n"
+    answers["an escape for a sign that prints"] = (
+        with_other_bytes(right_bytes, b'"TRY"', b'"\\u0054RY"') + b"\n")
+    answers["an escape in capital letters"] = with_other_bytes(right_bytes, b"\\u00fc", b"\\u00FC") + b"\n"
+    answers["the byte 0x7f in the brand"] = with_other_bytes(right_bytes, b'"Acme"', b'"Acme\x7f"') + b"\n"
+    # The probe writes the sites by name and each name of a site in its place.
+    not_read = {"unreadable": "OSError"}
+    in_another_order = {"the sites": {"b.test": not_read, "a.test": not_read},
+                        "the names of a site": {SITE: dict(reversed(right_site().items()))}}
+    for part in ("settings", "defaults", "company"):
+        turned = right_site()
+        turned[part] = dict(reversed(turned[part].items()))
+        in_another_order[f"the names of the {part}"] = {SITE: turned}
+    for kind, sites in in_another_order.items():
+        answers[f"{kind} in another order"] = json.dumps({"sites": sites}).encode("ascii") + b"\n"
     return answers
 
 
@@ -138,11 +178,18 @@ class FakeDocker:
         return "".join(identifier + "\n" for identifier in printed)
 
     def run(self, *arguments, text_input=None):
+        # Only the list of the containers is read as text: reading the probe as text changes it.
+        if arguments[0] != "ps":
+            raise AssertionError("the probe was not read as bytes")
         self.calls.append((arguments, text_input))
-        if arguments[0] == "ps":
-            return types.SimpleNamespace(stdout=self.listed(arguments))
-        printed = "a line of the bench\n" + json.dumps({"sites": self.sites}) + "\n"
-        return types.SimpleNamespace(stdout=printed if self.answer is None else self.answer)
+        return types.SimpleNamespace(stdout=self.listed(arguments))
+
+    def run_bytes(self, *arguments, bytes_input):
+        self.calls.append((arguments, bytes_input.decode("ascii")))
+        # The probe writes the sites by name.
+        printed = "a line of the bench\n" + json.dumps({"sites": dict(sorted(self.sites.items()))}) + "\n"
+        answer = printed if self.answer is None else self.answer
+        return answer if isinstance(answer, bytes) else answer.encode("ascii")
 
 
 class FakeBench:
@@ -478,13 +525,13 @@ class ProbeTest(unittest.TestCase):
         bench = FakeBench(noise="a warning of the bench")
         printed = self.printed_by_the_probe(bench)
         self.assertTrue(printed.startswith("a warning of the bench"))
-        report = turkey_defaults.probe_report(printed)
+        report = turkey_defaults.probe_report(printed.encode("ascii"))
         self.assertEqual(report, {"sites": {"a.test": right_site(), "b.test": right_site()}})
         self.assertEqual(bench.closed, ["a.test", "b.test"])
 
     def test_probe_text_reports_a_site_that_fails_and_reads_the_next_one(self):
         printed = self.printed_by_the_probe(FakeBench(failing_site="a.test", failing_step="connect"))
-        report = turkey_defaults.probe_report(printed)
+        report = turkey_defaults.probe_report(printed.encode("ascii"))
         self.assertEqual(
             report["sites"], {"a.test": {"unreadable": "ConnectionError"}, "b.test": right_site()})
         self.assertNotIn("db.internal.example", printed)
@@ -569,7 +616,7 @@ class RunTrialTest(unittest.TestCase):
             **NOT_FROM_THE_PROBE,
         }
         company = right_site()["company"]
-        expected = dict(turkey_defaults.EXPECTED)
+        expected = right_site()["settings"]
 
         def without(name):
             return {held: text for held, text in expected.items() if held != name}
@@ -593,6 +640,9 @@ class RunTrialTest(unittest.TestCase):
             # The probe writes the brand name without the blanks around it.
             "brand with a blank after it": {"brand": "Acme ", "app_name": "Acme "},
             "app_name as a list": {"app_name": ["Acme"]},
+            # A list of the right names in the right order is no map of the settings.
+            "the settings as a list of the names": {"settings": sorted(turkey_defaults.EXPECTED)},
+            "the company defaults as a list of the names": {"company": list(company)},
             # The probe writes each of the ten names into both maps, and no other name.
             "a setting that is missing": {"settings": without("time_zone")},
             "a default that is missing": {"defaults": without("country")},
@@ -631,6 +681,11 @@ class RunTrialTest(unittest.TestCase):
                 trial_report = turkey_defaults.run_trial(FakeDocker(answer=answer + ending), "made-up")
                 self.assertEqual(sorted(trial_report["sites"]), ["demo.test", "other.test"])
                 self.assertEqual([finding["kind"] for finding in trial_report["findings"]], ["not read"])
+        # Only the last line is the report: a line before it can hold any byte.
+        before = b"a line of the bench \xc3\xbc \xff\rmore\r\n"
+        docker = FakeDocker(answer=before + answer.encode("ascii"))
+        trial_report = turkey_defaults.run_trial(docker, "made-up")
+        self.assertEqual(sorted(trial_report["sites"]), ["demo.test", "other.test"])
 
     def test_record_of_a_right_site_ends_with_pass(self):
         record = list(turkey_defaults.lines(turkey_defaults.run_trial(FakeDocker(), "made-up")))
@@ -685,6 +740,37 @@ class CommandTest(unittest.TestCase):
                 contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
             code = turkey_defaults.main(["--project", "made-up", "--docker", "docker --context other"])
         return code, printed.getvalue(), complained.getvalue()
+
+    def test_command_reads_the_bytes_that_a_real_docker_command_prints(self):
+        """No stand-in for Docker here: the bytes of the probe pass the real call of the command."""
+        wrong = right_site()
+        wrong["settings"]["currency"] = "USD"
+        right_bytes = json.dumps({"sites": {SITE: right_site()}}).encode("ascii")
+        wrong_bytes = json.dumps({"sites": {SITE: wrong}}).encode("ascii")
+        no_report = "turkey-defaults: the probe did not end with a report of the sites\n"
+        answers = {
+            "a right report": (b"a line of the bench \xff\r\n" + right_bytes + b"\n", 0, "PASS", ""),
+            "a wrong report": (wrong_bytes + b"\n", 1, "FAIL", ""),
+            "two reports with a carriage return between them":
+                (wrong_bytes + b"\r" + right_bytes + b"\n", 2, "", no_report),
+            "a byte that is no ASCII in the language":
+                (right_bytes.replace(b'"en-GB"', b'"en-GB\xff"') + b"\n", 2, "", no_report),
+            "a line end of a terminal": (right_bytes + b"\r\n", 2, "", no_report),
+        }
+        for kind, (probe_bytes, expected, verdict, complaint) in answers.items():
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as folder:
+                docker = Path(folder) / "docker.py"
+                docker.write_text(
+                    "import sys\n"
+                    f"answer = b'aaa\\n' if sys.argv[1] == 'ps' else {probe_bytes!r}\n"
+                    "sys.stdout.buffer.write(answer)\n", encoding="ascii")
+                command = f"{shlex.quote(sys.executable)} -I {shlex.quote(str(docker))}"
+                printed, complained = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
+                    code = turkey_defaults.main(["--project", "made-up", "--docker", command])
+                self.assertEqual(code, expected)
+                self.assertEqual(printed.getvalue().splitlines()[-1:], [verdict] if verdict else [])
+                self.assertEqual(complained.getvalue(), complaint)
 
     def test_right_site_ends_with_zero(self):
         code, printed, _complained = self.ended({SITE: right_site()})

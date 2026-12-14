@@ -135,9 +135,10 @@ def read_sites(frappe, task, found):
     return report
 
 
-# What read_sites writes for a site that it read, and for the company defaults of that site.
-ENTRY_NAMES = {"settings", "defaults", "language", "brand", "app_name", "erpnext"}
-COMPANY_NAMES = {"country", "default_currency", "currency_enabled"}
+# What read_sites writes for a site that it read, and for the company defaults of that site:
+# the names in the order in which it writes them.
+ENTRY_NAMES = ["settings", "defaults", "language", "brand", "app_name", "erpnext"]
+COMPANY_NAMES = ["country", "default_currency", "currency_enabled"]
 # What read_sites writes as text for a site that it read.
 TEXT_NAMES = ("language", "brand", "app_name")
 
@@ -208,12 +209,12 @@ def is_text_map(held):
     read_sites writes all ten names, also for a field that holds nothing, and every value as text,
     also when the site holds a number. Another map is no reading of a site.
     """
-    return (isinstance(held, dict) and held.keys() == EXPECTED.keys()
+    return (isinstance(held, dict) and list(held) == sorted(EXPECTED)
             and all(isinstance(text, str) for text in held.values()))
 
 
 def is_company_entry(company):
-    return (isinstance(company, dict) and company.keys() == COMPANY_NAMES
+    return (isinstance(company, dict) and list(company) == COMPANY_NAMES
             and isinstance(company["country"], str) and isinstance(company["default_currency"], str)
             and isinstance(company["currency_enabled"], bool))
 
@@ -236,23 +237,11 @@ def is_site_entry(entry):
         return entry.keys() == {"unreadable"} and isinstance(kind, str) and kind.isidentifier()
     if not isinstance(entry.get("erpnext"), bool):
         return False
-    return (entry.keys() == (ENTRY_NAMES | {"company"} if entry["erpnext"] else ENTRY_NAMES)
+    return (list(entry) == (ENTRY_NAMES + ["company"] if entry["erpnext"] else ENTRY_NAMES)
             and all(isinstance(entry[name], str) for name in TEXT_NAMES)
             and entry["brand"] == entry["brand"].strip()
             and is_text_map(entry["settings"]) and is_text_map(entry["defaults"])
             and (not entry["erpnext"] or is_company_entry(entry["company"])))
-
-
-def no_name_twice(pairs):
-    """The object that holds <pairs>, the names and values of one object of the report.
-
-    The probe writes each name of an object once. The reader of the standard library keeps the
-    last value of a name that is there twice, and the value before it would not be judged.
-    """
-    held = dict(pairs)
-    if len(held) != len(pairs):
-        raise ValueError("a name is in the object twice")
-    return held
 
 
 def is_site_name(name):
@@ -284,25 +273,33 @@ def one_line(text):
 
 
 def probe_report(output):
-    """The report on the last line that the probe printed.
+    """The report on the last line that the probe printed. <output> is the bytes that docker printed.
 
     The docker command can be a wrapper. A wrapper can drop this line or print after it. The trial
-    has read no site then, so it stops: that is exit code 2 and not a finding about a site. The
-    report holds the sites and no other name, and no object of it holds a name twice.
+    has read no site then, so it stops: that is exit code 2 and not a finding about a site.
 
-    The probe ends a line with "\\n" and prints nothing after the report. So only "\\n" ends a
-    line here. str.splitlines also ends a line at a sign like "\\x0b": of two reports on one
-    line it would read the second one and drop the first. Only line ends are taken off the
-    end: a line of blanks after the report is text after the report.
+    The probe ends a line with "\\n" and prints nothing after the report. So only the byte "\\n"
+    ends a line here. Read as text, a carriage return would end a line too, and str.splitlines
+    also ends a line at a sign like "\\x0b": of two reports on one line the trial would read the
+    second one and drop the first. Only line ends are taken off the end: a line of blanks after
+    the report is text after the report.
+
+    The probe writes the report with json.dumps, so the line is ASCII and json.dumps writes the
+    same line again from what was read. A line that comes out in another way is no report: it
+    holds a name twice, a blank or a carriage return that the probe does not write, an escape
+    that the probe does not write, or a byte below 0x80 that json.dumps writes as an escape.
     """
-    last_line = output.rstrip("\n").split("\n")[-1]
+    last_line = output.rstrip(b"\n").split(b"\n")[-1]
     try:
-        report = json.loads(last_line, object_pairs_hook=no_name_twice)
+        written = last_line.decode("ascii")
+        report = json.loads(written)
+        if json.dumps(report) != written:
+            raise ValueError("the probe does not write the report in this way")
     except (ValueError, RecursionError):
-        # A line of very many open brackets is no report either.
+        # A byte that is no ASCII raises ValueError. A line of very many open brackets is no report either.
         report = None
     sites = report["sites"] if isinstance(report, dict) and report.keys() == {"sites"} else None
-    if not isinstance(sites, dict) or not all(
+    if not isinstance(sites, dict) or list(sites) != sorted(sites) or not all(
             is_site_name(name) and is_site_entry(entry) for name, entry in sites.items()):
         raise TrialError("the probe did not end with a report of the sites")
     return report
@@ -312,8 +309,8 @@ def run_trial(docker, project):
     """Run the steps and return the report."""
     web = web_container(docker, project)
     task = {"names": sorted(EXPECTED), "currency": CURRENCY}
-    output = docker.run("exec", "-i", web, BENCH_PYTHON, "-I", "-c", SETTINGS_PROBE,
-                        text_input=json.dumps(task)).stdout
+    output = docker.run_bytes("exec", "-i", web, BENCH_PYTHON, "-I", "-c", SETTINGS_PROBE,
+                              bytes_input=json.dumps(task).encode("ascii"))
     report = probe_report(output)
     if not report["sites"]:
         raise TrialError("the tenant bench has no site")
