@@ -291,16 +291,28 @@ def run_trial(docker, project):
     return report
 
 
+def site_label(site):
+    """The name of <site> as the record writes it, in codes: no two site names share a label.
+
+    A line end reads as "\\n", a backslash as two backslashes and a letter outside ASCII as its
+    code. A name of plain letters stays as it is. Without the codes, the name with a line end and
+    the name with the two signs "\\n" would read the same, and a finding would not say which
+    of the two sites needs the repair.
+    """
+    return site.encode("unicode_escape").decode("ascii")
+
+
 def lines(report):
-    """The report as text for the trial record."""
+    """The report as text for the trial record. Every site name is written as its site_label."""
 
     def word(state):
         return "yes" if state else "no"
 
     yield "G-53 live trial: only platform operators open the Desk"
-    yield f"project: {report['project']}; sites: {', '.join(sorted(report['sites']))}"
+    yield f"project: {report['project']}; sites: {', '.join(map(site_label, sorted(report['sites'])))}"
     yield "1/5 container: tenant-web is running"
-    for site, entry in sorted(report["sites"].items()):
+    for name, entry in sorted(report["sites"].items()):
+        site = site_label(name)
         if "unreadable" in entry:
             yield f"2/5 System Settings of {site}: the site could not be read ({entry['unreadable']})"
             continue
@@ -316,7 +328,7 @@ def lines(report):
                f"users with {MANAGER_ROLE} and without {OPERATOR_ROLE}: "
                f"{entry['managers_without_operator_role']}")
     for finding in report["findings"]:
-        yield f"FINDING {finding['kind']}: {finding['site']}: {finding['what']}"
+        yield f"FINDING {finding['kind']}: {site_label(finding['site'])}: {finding['what']}"
     yield f"findings: {len(report['findings'])}"
     yield "FAIL" if report["findings"] else "PASS"
 
@@ -327,8 +339,9 @@ def main(argv=None):
     root.add_argument("--docker", default="docker",
                       help='docker command, for example "docker --context colima-factory"')
     arguments = root.parse_args(argv)
-    # A site name can hold a letter that the output cannot show. The letter is then written as
-    # an escape, so the trial still prints its record and its exit code holds.
+    # The project name and the text of an error can hold a letter that the output cannot show.
+    # The letter is then written as an escape, so the trial still prints its record and its exit
+    # code holds. A site name reaches the output as its site_label, in plain signs.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")

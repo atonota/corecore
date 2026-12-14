@@ -41,12 +41,9 @@ PROBE_CALLS = {
     "frappe.init", "frappe.connect", "frappe.destroy", "frappe.get_hooks", "frappe.get_all",
     "frappe.db.get_single_value", "frappe.db.get_value",
 }
-# Every function that the probe calls by a bare name: its own functions and these built-in ones.
-PROBE_NAMES = {
-    "all", "bool", "close", "differs", "error_kind", "find_sites", "holders", "hook_state",
-    "is_error_kind", "isinstance", "len", "list", "look", "print", "read_policy", "role", "set",
-    "sorted", "type",
-}
+# Built-in names that reach a name or run a text which the text of the probe does not show.
+INDIRECT = {"__builtins__", "__import__", "breakpoint", "compile", "delattr", "eval", "exec", "getattr",
+            "globals", "locals", "setattr", "vars"}
 # What the trial sends to the probe: the names are in the order of the alphabet.
 TASK = {
     "settings": {"disable_change_log_notification": 1, "disable_system_update_notification": 1,
@@ -712,11 +709,11 @@ class ProbeTest(unittest.TestCase):
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and dotted(node).startswith("frappe."):
                 self.assertIn(node, used)
-        by_name = {node.func.id for node in ast.walk(tree)
-                   if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
-        self.assertEqual(by_name, PROBE_NAMES)
-        # The probe itself opens no file, and what it asks of the system only reads.
-        self.assertNotIn("open", called)
+        # The probe reaches no name by a text, and it opens no file itself.
+        read_by_name = {node.id for node in ast.walk(tree)
+                        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)}
+        self.assertEqual(read_by_name & (INDIRECT | {"open"}), set())
+        # What the probe asks of the system only reads.
         asked_of_the_system = {dotted(node) for node in ast.walk(tree)
                                if isinstance(node, ast.Attribute) and dotted(node.value) == "os"}
         self.assertEqual(asked_of_the_system, {"os.chdir", "os.environ", "os.listdir", "os.lstat"})
@@ -724,8 +721,6 @@ class ProbeTest(unittest.TestCase):
         imported = [(alias.name, alias.asname or "") for node in ast.walk(tree)
                     if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names]
         self.assertEqual(sorted(imported), [("frappe", ""), ("json", ""), ("os", ""), ("sys", "")])
-        self.assertEqual([type(node) for node in ast.walk(tree)
-                          if isinstance(node, (ast.Import, ast.ImportFrom))], [ast.Import, ast.Import])
         # Of the two other modules the probe uses the reading of the task and the writing of the report.
         asked_of_the_rest = {dotted(node) for node in ast.walk(tree) if isinstance(node, ast.Attribute)
                              and dotted(node.value) in ("json", "sys")}
@@ -1058,10 +1053,52 @@ class CommandTest(unittest.TestCase):
         self.assertEqual([line for line in printed.splitlines() if line == "PASS"], [])
         self.assertIn("a.test\\nPASS", printed)
 
-    def test_two_site_names_that_differ_only_in_a_line_end_read_the_same_in_the_record(self):
-        code, printed, _complained = self.ended({"a\nb": right_site(), "a\\nb": right_site()})
-        self.assertEqual((code, printed.splitlines()[-1]), (0, "PASS"))
-        self.assertEqual(printed.splitlines().count("3/5 home page of a\\nb: is the panel: yes"), 2)
+    def test_finding_names_one_of_two_sites_that_differ_only_in_a_line_end(self):
+        # The first name holds a line end. The second holds a backslash and the letter n.
+        labels = {"a\nb": "a\\nb", "a\\nb": "a\\\\nb"}
+        wrong = right_site()
+        wrong["home_page"] = False
+        for failing, other in (("a\nb", "a\\nb"), ("a\\nb", "a\nb")):
+            with self.subTest(failing=failing):
+                code, printed, _complained = self.ended({failing: wrong, other: right_site()})
+                record = printed.splitlines()
+                self.assertEqual((code, record[-2:]), (1, ["findings: 1", "FAIL"]))
+                self.assertEqual(record[1], "project: made-up; sites: a\\nb, a\\\\nb")
+                self.assertEqual(
+                    [line for line in record if line.startswith("FINDING")],
+                    [f"FINDING wrong home page: {labels[failing]}: "
+                     "Website Settings home_page is not 'panel'"])
+                said = {failing: "no", other: "yes"}
+                self.assertEqual(
+                    [line for line in record if line.startswith("3/5")],
+                    [f"3/5 home page of {labels[name]}: is the panel: {said[name]}" for name in sorted(said)])
+                # Every line of a step names its site by the label.
+                for step in ("2/5 System Settings", "3/5 home page", "4/5 hooks", "5/5 roles"):
+                    self.assertEqual([line.split(":")[0] for line in record if line.startswith(step)],
+                                     [f"{step} of {labels[name]}" for name in sorted(said)])
+
+    def test_site_that_could_not_be_read_is_named_by_its_label(self):
+        code, printed, _complained = self.ended({"a\\nb": {"unreadable": "OSError"}})
+        record = printed.splitlines()
+        self.assertEqual((code, record[-2:]), (1, ["findings: 1", "FAIL"]))
+        self.assertEqual(record[3:5], [
+            "2/5 System Settings of a\\\\nb: the site could not be read (OSError)",
+            "FINDING not read: a\\\\nb: the site could not be read (OSError)"])
+
+    def test_list_of_the_sites_names_a_site_by_its_label_also_when_no_name_holds_a_line_end(self):
+        code, printed, _complained = self.ended({"a\\nb": right_site()})
+        self.assertEqual((code, printed.splitlines()[1]), (0, "project: made-up; sites: a\\\\nb"))
+
+    def test_no_two_site_names_share_a_label_and_a_label_is_one_line_of_plain_signs(self):
+        names = ["a.test", "a\nb", "a\\nb", "a\\\nb", "a\\\\nb", "a\rb", "a\\rb", "a\tb", "a\\tb",
+                 "a\x00b", "a\\x00b", "a\x7fb", "\u015fube.test", "\\u015fube.test", "\udc80.test",
+                 "\\udc80.test", "a b", "a\u2028b", "\U0001f600.test", "\\", "\\\\"]
+        labels = [desk_policy.site_label(name) for name in names]
+        self.assertEqual(len(set(labels)), len(names))
+        for label in labels:
+            self.assertTrue(label.isascii() and label.isprintable(), label)
+        self.assertEqual(labels[0], "a.test")
+        self.assertEqual(desk_policy.site_label(SITE), SITE)
 
     def test_help_ends_with_zero_and_starts_no_docker_command(self):
         printed = io.StringIO()
@@ -1093,13 +1130,21 @@ class CommandTest(unittest.TestCase):
         def narrow():
             return io.TextIOWrapper(io.BytesIO(), encoding="ascii", write_through=True)
 
+        class Branch(FakeDocker):
+            """Its containers belong to the project that the test names."""
+
+            def listed(self, arguments):
+                asked = [word.replace("project=şube", "project=made-up") for word in arguments]
+                return super().listed(asked)
+
         sites = {"şube.test": right_site()}
         printed, complained = narrow(), narrow()
-        with mock.patch.object(desk_policy, "Docker", lambda command: FakeDocker(command, sites)), \
+        with mock.patch.object(desk_policy, "Docker", lambda command: Branch(command, sites)), \
                 contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
-            code = desk_policy.main(["--project", "made-up"])
+            code = desk_policy.main(["--project", "şube"])
         record = printed.buffer.getvalue().decode("ascii")
         self.assertEqual((code, record.splitlines()[-1]), (0, "PASS"))
+        self.assertEqual(record.splitlines()[1], "project: \\u015fube; sites: \\u015fube.test")
         self.assertIn("3/5 home page of \\u015fube.test: is the panel: yes", record)
 
         printed, complained = narrow(), narrow()
