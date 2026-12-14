@@ -14,6 +14,7 @@ import keyword
 import os
 import runpy
 import shlex
+import shutil
 import sys
 import tempfile
 import types
@@ -655,6 +656,14 @@ class ProbeTest(unittest.TestCase):
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
         called = {dotted(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
         self.assertEqual({name for name in called if name.startswith("frappe.")}, PROBE_CALLS)
+        # The probe itself opens no file, and what it asks of the system only reads.
+        self.assertNotIn("open", called)
+        asked_of_the_system = {dotted(node) for node in ast.walk(tree)
+                               if isinstance(node, ast.Attribute) and dotted(node.value) == "os"}
+        self.assertEqual(asked_of_the_system, {"os.chdir", "os.environ", "os.listdir", "os.lstat"})
+        imported = {alias.name for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))
+                    for alias in node.names}
+        self.assertEqual(imported, {"frappe", "json", "os", "sys"})
 
     def printed_by_the_probe(self, bench, sites=("b.test", "a.test")):
         """Run the text of the probe itself on a made-up sites folder, and return what it prints."""
@@ -735,7 +744,8 @@ class RunTrialTest(unittest.TestCase):
         docker = FakeDocker()
         report = turkey_defaults.run_trial(docker, "made-up")
         arguments, sent = docker.calls[-1]
-        self.assertEqual(arguments, ("exec", "-i", "aaa", secret_files.BENCH_PYTHON, "-I", "-c",
+        # -B: the Python of the bench writes no bytecode file for a module that the probe imports.
+        self.assertEqual(arguments, ("exec", "-i", "aaa", secret_files.BENCH_PYTHON, "-I", "-B", "-c",
                                      turkey_defaults.SETTINGS_PROBE))
         self.assertEqual(json.loads(sent), {"names": sorted(turkey_defaults.EXPECTED), "currency": "TRY"})
         self.assertEqual(report["project"], "made-up")
@@ -899,6 +909,27 @@ class RunTrialTest(unittest.TestCase):
         self.assertIn(
             f"5/5 brand name of {SITE}: the site settings hold no brand name; nothing to compare", record)
         self.assertEqual(record[-1], "PASS")
+
+
+class NoBytecodeTest(unittest.TestCase):
+    def test_trial_writes_no_bytecode_file_for_the_module_that_it_imports(self):
+        """The trial runs from a fresh copy of its folder, with a Python that writes bytecode files."""
+        live = Path(turkey_defaults.__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("turkey_defaults.py", "secret_files.py"):
+                shutil.copy(live / name, folder)
+            others = {name: module for name, module in sys.modules.items() if name != "secret_files"}
+            # A Python that keeps its bytecode files in a folder of their own would hide the files.
+            with mock.patch.object(sys, "dont_write_bytecode", False), \
+                    mock.patch.object(sys, "pycache_prefix", None), \
+                    mock.patch.object(sys, "path", list(sys.path)), \
+                    mock.patch.dict(sys.modules, others, clear=True):
+                started = runpy.run_path(str(Path(folder, "turkey_defaults.py")))
+                imported = Path(sys.modules["secret_files"].__file__).resolve().parent
+            self.assertEqual(imported, Path(folder).resolve())
+            self.assertIn("run_trial", started)
+            self.assertEqual(sorted(entry.name for entry in Path(folder).iterdir()),
+                             ["secret_files.py", "turkey_defaults.py"])
 
 
 class CommandTest(unittest.TestCase):

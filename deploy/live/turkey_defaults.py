@@ -40,6 +40,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# The trial writes nothing: Python would else keep the bytecode of secret_files.py in this folder.
+sys.dont_write_bytecode = True
 
 from secret_files import BENCH_PYTHON, Docker, TrialError  # noqa: E402
 
@@ -357,7 +359,7 @@ def run_trial(docker, project):
     """Run the steps and return the report."""
     web = web_container(docker, project)
     task = {"names": sorted(EXPECTED), "currency": CURRENCY}
-    output = docker.run_bytes("exec", "-i", web, BENCH_PYTHON, "-I", "-c", SETTINGS_PROBE,
+    output = docker.run_bytes("exec", "-i", web, BENCH_PYTHON, "-I", "-B", "-c", SETTINGS_PROBE,
                               bytes_input=json.dumps(task).encode("ascii"))
     report = probe_report(output)
     if not report["sites"]:
