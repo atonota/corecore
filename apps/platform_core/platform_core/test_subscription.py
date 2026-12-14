@@ -7,6 +7,16 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 
+# The five states of an app that is installed, subscribed and switched on, with nothing held back.
+ALL_OPEN = {
+	"installed": True,
+	"subscribed": True,
+	"enabled": True,
+	"suspended": False,
+	"read_only": False,
+}
+
+
 class PermissionDeniedError(Exception):
 	http_status_code = 403
 
@@ -215,12 +225,22 @@ class AppStateModelTest(unittest.TestCase):
 		self.assertEqual(self.gate.has_feature("example", "export_report", operation="export"), export)
 
 	def assert_write_forbidden(self):
+		write = Mock()
+		guarded_write = self.gate.require_feature("example", "export_report", operation="write")(write)
 		with self.assertRaises(PermissionDeniedError) as denied:
-			self.guarded("write")()
+			guarded_write()
 		self.assertEqual(denied.exception.http_status_code, 403)
+		write.assert_not_called()
 
 	def state(self):
 		return self.gate.feature_decision("example", "export_report")["state"]
+
+	def read_is_open(self):
+		return self.gate.has_feature("example", "export_report", operation="read")
+
+	def let_basic_plan_read(self):
+		basic = self.config["platform_subscriptions"]["example"]["plans"]["basic"]
+		basic["features"].append("export_report")
 
 	# G-35: subscription information
 
@@ -280,6 +300,15 @@ class AppStateModelTest(unittest.TestCase):
 		self.assertEqual(self.guarded("read")(), "read")
 		self.assertEqual(self.guarded("export")(), "export")
 
+	def test_app_that_is_suspended_after_its_trial_ended_is_read_only_too(self):
+		self.post.return_value.status_code = 401
+		self.clock = self.config["platform_subscriptions"]["example"]["trial_ends_at"]
+		suspended_after_trial = {**ALL_OPEN, "subscribed": False, "suspended": True, "read_only": True}
+		self.assertEqual(self.state(), suspended_after_trial)
+		self.assertFalse(self.read_is_open())
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+
 	# G-127: every transition drops the cached G-35 result
 
 	def test_transition_subscribed_to_suspended_drops_cache(self):
@@ -317,6 +346,73 @@ class AppStateModelTest(unittest.TestCase):
 		self.assertFalse(self.state()["read_only"])
 		self.assertEqual(self.guarded("write")(), "write")
 
+	def test_transition_suspended_to_read_only_drops_cache(self):
+		self.let_basic_plan_read()
+		self.post.return_value.status_code = 401
+		self.assertEqual(self.state(), {**ALL_OPEN, "subscribed": False, "suspended": True})
+		self.assertFalse(self.read_is_open())
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+		self.post.return_value.status_code = 200
+		self.response["plan"] = "basic"
+		self.assertEqual(self.state(), {**ALL_OPEN, "subscribed": False, "suspended": True})
+		self.assertFalse(self.read_is_open())
+		self.gate.subscription_update_hook()
+		self.assertEqual(self.state(), {**ALL_OPEN, "read_only": True})
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("read")(), "read")
+		self.assertEqual(self.guarded("export")(), "export")
+
+	def test_transition_read_only_to_suspended_drops_cache(self):
+		self.let_basic_plan_read()
+		self.response["plan"] = "basic"
+		self.assertEqual(self.state(), {**ALL_OPEN, "read_only": True})
+		self.assertEqual(self.guarded("read")(), "read")
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+		self.post.return_value.status_code = 401
+		self.assertEqual(self.state(), {**ALL_OPEN, "read_only": True})
+		self.assertEqual(self.guarded("read")(), "read")
+		self.gate.subscription_update_hook()
+		self.assertEqual(self.state(), {**ALL_OPEN, "subscribed": False, "suspended": True})
+		self.assertFalse(self.read_is_open())
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+
+	def test_subscription_that_press_switches_off_suspends_a_read_only_app_and_back(self):
+		self.let_basic_plan_read()
+		self.response["plan"] = "basic"
+		self.assertEqual(self.guarded("read")(), "read")
+		self.response["enabled"] = 0
+		self.assertEqual(self.state(), {**ALL_OPEN, "read_only": True})
+		self.gate.subscription_update_hook()
+		switched_off = {**ALL_OPEN, "subscribed": False, "suspended": True, "read_only": True}
+		self.assertEqual(self.state(), switched_off)
+		self.assertFalse(self.read_is_open())
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+		self.response["enabled"] = 1
+		self.assertEqual(self.state(), switched_off)
+		self.assertFalse(self.read_is_open())
+		self.gate.subscription_update_hook()
+		self.assertEqual(self.state(), {**ALL_OPEN, "read_only": True})
+		self.assertEqual(self.guarded("read")(), "read")
+		self.assert_write_forbidden()
+
+	def test_subscription_that_press_switches_off_closes_a_paid_app(self):
+		settings = self.config["platform_subscriptions"]["example"]
+		settings["plans"]["paid"] = {"features": ["export_report"]}
+		self.response["plan"] = "paid"
+		self.clock = settings["trial_ends_at"]
+		self.assertEqual(self.guarded("write")(), "write")
+		self.response["enabled"] = 0
+		self.assertEqual(self.state(), ALL_OPEN)
+		self.gate.subscription_update_hook()
+		self.assertEqual(self.state(), {**ALL_OPEN, "subscribed": False, "suspended": True})
+		self.assertFalse(self.read_is_open())
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+
 	def test_transition_enabled_and_disabled_applies_immediately(self):
 		settings = self.config["platform_subscriptions"]["example"]
 		self.assertEqual(self.guarded("write")(), "write")
@@ -336,7 +432,7 @@ class AppStateModelTest(unittest.TestCase):
 		self.assertEqual(self.guarded("write")(), "write")
 
 	def test_clear_cache_hook_drops_subscription_cache(self):
-		hooks = (Path(__file__).with_name("hooks.py")).read_text()
+		hooks = (Path(__file__).with_name("hooks.py")).read_text(encoding="utf-8")
 		self.assertIn('"platform_core.subscription.subscription_update_hook"', hooks)
 		self.assertTrue(self.gate.has_feature("example", "export_report"))
 		self.response["plan"] = "basic"
