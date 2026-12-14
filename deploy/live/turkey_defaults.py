@@ -67,13 +67,17 @@ def is_error_kind(name):
     a name in one Python and not in another. The words are the keywords of Python 3.9 to 3.14,
     and they stand here as a list for the same reason: the Python of the bench and the Python of
     the trial can know other keywords. Python 3.9 alone knows "__peg_parser__". A name can be a
-    text that answers for itself, so only a plain text is asked what it holds.
+    text of a class that answers for itself. So the letters are taken as str holds them, and
+    the letters decide: what that class says of the text counts for nothing.
     """
     keywords = ("False", "None", "True", "__peg_parser__", "and", "as", "assert", "async", "await",
                 "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for",
                 "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass",
                 "raise", "return", "try", "while", "with", "yield")
-    return type(name) is str and name.isascii() and name.isidentifier() and name not in keywords
+    if not isinstance(name, str):
+        return False
+    letters = str.__str__(name)
+    return letters.isascii() and letters.isidentifier() and letters not in keywords
 
 
 def error_kind(error):
@@ -84,9 +88,11 @@ def error_kind(error):
     trial takes only a kind (is_error_kind), so that a text of an error cannot come into the
     record, and the report says "Exception" for such a class.
 
-    A class can answer for its own name, so the name is taken as the interpreter holds it.
+    A class can answer for its own name, so the name is taken as the interpreter holds it. A
+    program can hold that name as a text of a class of its own. The report then holds the
+    letters of the name as a plain text: a name whose letters are a kind stays.
     """
-    name = type.__dict__["__name__"].__get__(type(error))
+    name = str.__str__(type.__dict__["__name__"].__get__(type(error)))
     return name if is_error_kind(name) else "Exception"
 
 

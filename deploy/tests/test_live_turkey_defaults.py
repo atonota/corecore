@@ -174,6 +174,19 @@ class NameThatLies(str):
         return True
 
 
+class NameThatDenies(str):
+    """A text that says of itself that it is no name, and that shows other letters than it holds."""
+
+    def isascii(self):
+        return False
+
+    def isidentifier(self):
+        return False
+
+    def __str__(self):
+        return "no name"
+
+
 class NamedByItself(type):
     """A class of classes that answers for the name of its classes with what a test puts here."""
 
@@ -585,15 +598,34 @@ class ReadSitesTest(unittest.TestCase):
             with self.subTest(word=word):
                 self.assertTrue(turkey_defaults.is_error_kind(word))
 
+    def test_letters_of_a_text_decide_whether_it_is_a_kind_of_an_error(self):
+        # A text can be of a class that answers for itself. What that class says counts for nothing.
+        for name in ("ReadError", NameThatLies("ReadError"), NameThatDenies("ReadError")):
+            with self.subTest(name=str.__str__(name), held_as=type(name).__name__):
+                self.assertTrue(turkey_defaults.is_error_kind(name))
+        for name in ("a b", NameThatLies("a b"), NameThatLies(""), NameThatLies("class"),
+                     NameThatDenies("a.b")):
+            with self.subTest(name=str.__str__(name), held_as=type(name).__name__):
+                self.assertFalse(turkey_defaults.is_error_kind(name))
+        for no_text in (b"ReadError", 5, None, ["ReadError"]):
+            with self.subTest(no_text=no_text):
+                self.assertFalse(turkey_defaults.is_error_kind(no_text))
+
     def test_error_of_a_class_with_a_python_name_keeps_its_name(self):
         # "match" is none of the 36 keywords: Python reads it as a keyword only in its place.
-        for name in ("Custom_Error1", "_Hidden", "match", "Class"):
-            with self.subTest(name=name):
-                bench = FakeBench(failing_site="b.test", failing_step="read", error_name=name)
-                self.assertEqual(self.reading(bench)["sites"]["b.test"], {"unreadable": name})
+        # A program can hold the name as a text of a class of its own. The letters decide, not that class.
+        for name in ("Custom_Error1", "_Hidden", "match", "Class", NameThatLies("ReadError"),
+                     NameThatDenies("ReadError")):
+            with self.subTest(name=name, held_as=type(name).__name__):
+                letters = str.__str__(name)
+                for step in ("open", "connect", "read", "close", "read+close"):
+                    bench = FakeBench(failing_site="b.test", failing_step=step, error_name=name)
+                    kind = self.reading(bench)["sites"]["b.test"]["unreadable"]
+                    self.assertEqual((type(kind), kind), (str, letters))
                 answers = {"locked.test": type(name, (PermissionError,), {})}
                 found = turkey_defaults.find_sites(answers, self.looking(answers))
-                self.assertEqual(found, {"locked.test": name})
+                self.assertEqual({site: (type(kind), kind) for site, kind in found.items()},
+                                 {"locked.test": (str, letters)})
 
     def test_report_of_an_unreadable_site_holds_the_kind_of_the_error_and_not_its_text(self):
         report = self.reading(FakeBench(failing_site="a.test", failing_step="connect"))
