@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """File checks for the live trial of G-41 (deploy/live/turkey_defaults.py).
 
-These tests need no container. The trial itself runs against the open live-like environment in
-deploy/parity/tests/test_turkey_defaults.py.
+These tests need no container. A test that runs the trial against the open live-like environment
+is the work of a later change.
 """
 
 import ast
@@ -200,9 +200,9 @@ class FindingsTest(unittest.TestCase):
                 self.assertEqual([finding["kind"] for finding in found], ["wrong default"])
                 self.assertIn(f"the site default {name} is ''", found[0]["what"])
 
-    def test_missing_setting_is_a_finding(self):
+    def test_setting_that_holds_no_text_is_a_finding(self):
         entry = right_site()
-        del entry["settings"]["time_zone"]
+        entry["settings"]["time_zone"] = ""
         self.assertEqual(self.kinds(entry), ["wrong setting"])
 
     def test_wizard_precision_is_a_finding(self):
@@ -225,11 +225,6 @@ class FindingsTest(unittest.TestCase):
         entry = right_site()
         entry["company"]["currency_enabled"] = False
         self.assertEqual(self.kinds(entry), ["currency off"])
-
-    def test_site_with_erpnext_and_no_company_reading_is_a_finding(self):
-        entry = right_site()
-        del entry["company"]
-        self.assertEqual(self.kinds(entry), ["not read"])
 
     def test_site_without_erpnext_needs_no_company_defaults(self):
         entry = right_site()
@@ -491,14 +486,6 @@ class RunTrialTest(unittest.TestCase):
         with self.assertRaisesRegex(secret_files.TrialError, "the project other runs no tenant-web"):
             turkey_defaults.run_trial(FakeDocker(), "other")
 
-    def test_record_says_when_the_company_defaults_of_a_site_with_erpnext_were_not_read(self):
-        entry = right_site()
-        del entry["company"]
-        record = self.record_of(entry)
-        self.assertIn(
-            f"4/5 company defaults of {SITE}: ERPNext is installed, but the defaults were not read", record)
-        self.assertEqual(record[-1], "FAIL")
-
     def test_bench_without_a_site_stops_the_trial(self):
         with self.assertRaisesRegex(secret_files.TrialError, "no site"):
             turkey_defaults.run_trial(FakeDocker(sites={}), "made-up")
@@ -528,6 +515,10 @@ class RunTrialTest(unittest.TestCase):
         }
         company = right_site()["company"]
         expected = dict(turkey_defaults.EXPECTED)
+
+        def without(name):
+            return {held: text for held, text in expected.items() if held != name}
+
         not_in_the_form = {
             # The probe writes every value as text, also when the site holds a number.
             "a setting as a number": {"settings": expected | {"float_precision": 2}},
@@ -538,13 +529,31 @@ class RunTrialTest(unittest.TestCase):
             "currency of the company as nothing": {"company": company | {"default_currency": None}},
             "erpnext as text": {"erpnext": "false"},
             "erpnext as a number": {"erpnext": 0},
+            "erpnext as the number one": {"erpnext": 1},
             "erpnext as nothing": {"erpnext": None},
             "currency switch as text": {"company": company | {"currency_enabled": "false"}},
             "currency switch as a number": {"company": company | {"currency_enabled": 1}},
             "language as a number": {"language": 5},
             "brand as nothing": {"brand": None},
+            # The probe writes the brand name without the blanks around it.
+            "brand with a blank after it": {"brand": "Acme ", "app_name": "Acme "},
             "app_name as a list": {"app_name": ["Acme"]},
+            # The probe writes each of the ten names into both maps, and no other name.
+            "a setting that is missing": {"settings": without("time_zone")},
+            "a default that is missing": {"defaults": without("country")},
+            "a setting that the probe does not read": {"settings": expected | {"language": "tr"}},
+            "a default that the probe does not read": {"defaults": expected | {"lang": "tr"}},
+            # The probe reads the company defaults of a site with ERPNext, and of no other site.
+            "company defaults without ERPNext": {"erpnext": False},
+            "a company name that the probe does not write": {"company": company | {"name": "Acme"}},
+            "a name that the probe does not write": {"modules": []},
+            # A site that could not be read carries the kind of the error and nothing else.
+            "a site that is read and unreadable": {"unreadable": "OperationalError"},
         }
+        with_erpnext_and_no_company = right_site()
+        del with_erpnext_and_no_company["company"]
+        answers["ERPNext without company defaults"] = (
+            json.dumps({"sites": {SITE: with_erpnext_and_no_company}}) + "\n")
         for kind, changed in not_in_the_form.items():
             answers[kind] = json.dumps({"sites": {SITE: right_site() | changed}}) + "\n"
         # The probe names the kind of the error of a site that it could not read.
@@ -670,6 +679,31 @@ class CommandTest(unittest.TestCase):
         code, printed, complained = self.ended({SITE: entry})
         self.assertEqual((code, printed), (2, ""))
         self.assertEqual(complained, "turkey-defaults: the probe did not end with a report of the sites\n")
+
+    def test_report_in_a_form_that_the_probe_cannot_write_ends_with_two(self):
+        # Each of these read as a finding or as a pass before: no site was judged by them.
+        with_no_time_zone = right_site()
+        del with_no_time_zone["settings"]["time_zone"]
+        with_no_company = right_site()
+        del with_no_company["company"]
+        cases = {
+            "a setting that is missing": with_no_time_zone,
+            "ERPNext without company defaults": with_no_company,
+            "company defaults without ERPNext": right_site() | {"erpnext": False},
+            "a site that is read and unreadable": right_site() | {"unreadable": "OperationalError"},
+        }
+        for kind, entry in cases.items():
+            with self.subTest(kind=kind):
+                code, printed, complained = self.ended({SITE: entry})
+                self.assertEqual((code, printed), (2, ""))
+                self.assertEqual(
+                    complained, "turkey-defaults: the probe did not end with a report of the sites\n")
+        # A text that is empty or wrong is a reading of the site, and so is a site that is unreadable.
+        with_an_empty_text = right_site()
+        with_an_empty_text["defaults"]["country"] = ""
+        for entry in (with_an_empty_text, {"unreadable": "OperationalError"}):
+            code, printed, _complained = self.ended({SITE: entry})
+            self.assertEqual((code, printed.splitlines()[-2:]), (1, ["findings: 1", "FAIL"]))
 
     def test_trial_that_cannot_run_ends_with_two(self):
         code, printed, complained = self.ended({})

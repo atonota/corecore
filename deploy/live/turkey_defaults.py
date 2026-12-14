@@ -165,15 +165,13 @@ def findings_of(report):
             add("not read", site, f"the site could not be read ({entry['unreadable']})")
             continue
         for name, wanted in EXPECTED.items():
-            held = entry["settings"].get(name, "")
+            held = entry["settings"][name]
             if held != wanted:
                 add("wrong setting", site, f"System Settings {name} is {held!r}, not {wanted!r}")
-            held = entry["defaults"].get(name, "")
+            held = entry["defaults"][name]
             if held != wanted:
                 add("wrong default", site, f"the site default {name} is {held!r}, not {wanted!r}")
         company = entry.get("company")
-        if entry["erpnext"] and company is None:
-            add("not read", site, "Global Defaults of a site with ERPNext was not read")
         if company is not None:
             if company["country"] != COUNTRY:
                 add("wrong company default", site,
@@ -205,37 +203,42 @@ def web_container(docker, project):
 
 
 def is_text_map(held):
-    """True when <held> is a mapping that holds texts only.
+    """True when <held> holds a text for each name of EXPECTED and no other name.
 
-    read_sites writes every value as text, also when the site holds a number. A number here
-    comes from another writer, so it is no reading of a site.
+    read_sites writes all ten names, also for a field that holds nothing, and every value as text,
+    also when the site holds a number. Another map is no reading of a site.
     """
-    return isinstance(held, dict) and all(isinstance(held[name], str) for name in held)
+    return (isinstance(held, dict) and held.keys() == EXPECTED.keys()
+            and all(isinstance(text, str) for text in held.values()))
 
 
 def is_company_entry(company):
-    return (isinstance(company, dict) and COMPANY_NAMES <= company.keys()
+    return (isinstance(company, dict) and company.keys() == COMPANY_NAMES
             and isinstance(company["country"], str) and isinstance(company["default_currency"], str)
             and isinstance(company["currency_enabled"], bool))
 
 
 def is_site_entry(entry):
-    """True when <entry> has the form that read_sites writes for one site.
+    """True when <entry> has the form that read_sites writes for one site, name for name.
 
     The two switches are true or false and nothing else. The text "false" is not empty: read as a
-    switch it would stand for true, and a currency that is off would pass. A site that could not
-    be read carries the kind of the error as a text that is not empty.
+    switch it would stand for true, and a currency that is off would pass. The company defaults
+    are there for a site with ERPNext and for no other site. The brand name has no blanks
+    around it. A site that could not be read carries the kind of the error as a text that is
+    not empty, and nothing else.
     """
     if not isinstance(entry, dict):
         return False
     if "unreadable" in entry:
-        return isinstance(entry["unreadable"], str) and entry["unreadable"] != ""
-    company = entry.get("company")
-    return (ENTRY_NAMES <= entry.keys()
-            and isinstance(entry["erpnext"], bool)
+        kind = entry["unreadable"]
+        return entry.keys() == {"unreadable"} and isinstance(kind, str) and kind != ""
+    if not isinstance(entry.get("erpnext"), bool):
+        return False
+    return (entry.keys() == (ENTRY_NAMES | {"company"} if entry["erpnext"] else ENTRY_NAMES)
             and all(isinstance(entry[name], str) for name in TEXT_NAMES)
+            and entry["brand"] == entry["brand"].strip()
             and is_text_map(entry["settings"]) and is_text_map(entry["defaults"])
-            and (company is None or is_company_entry(company)))
+            and (not entry["erpnext"] or is_company_entry(entry["company"])))
 
 
 def probe_report(output):
@@ -277,7 +280,7 @@ def lines(report):
         return "yes" if state else "no"
 
     def right(held):
-        return sum(1 for name, wanted in EXPECTED.items() if held.get(name) == wanted)
+        return sum(1 for name, wanted in EXPECTED.items() if held[name] == wanted)
 
     yield "G-41 live trial: every site holds the country defaults"
     yield f"project: {report['project']}; sites: {', '.join(sorted(report['sites']))}"
@@ -291,10 +294,8 @@ def lines(report):
         yield (f"3/5 site defaults of {site}: {right(entry['defaults'])} of {len(EXPECTED)} defaults "
                "hold the expected text")
         company = entry.get("company")
-        if not entry["erpnext"]:
+        if company is None:
             yield f"4/5 company defaults of {site}: ERPNext is not installed; nothing to read"
-        elif company is None:
-            yield f"4/5 company defaults of {site}: ERPNext is installed, but the defaults were not read"
         else:
             yield (f"4/5 company defaults of {site}: country {company['country'] or 'not set'}; "
                    f"currency {company['default_currency'] or 'not set'}; "
