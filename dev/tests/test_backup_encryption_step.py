@@ -7,6 +7,8 @@ This test loads `platform_core.config.backup_encryption` with stand-in modules s
 import base64
 import importlib
 import json
+import os
+import stat
 import sys
 import tempfile
 import unittest
@@ -16,6 +18,8 @@ from unittest.mock import patch
 
 APP = Path(__file__).resolve().parents[2] / "apps" / "platform_core"
 KEY_NAME = "backup_encryption_key"
+# The stand-in of the writer sets a mode with this, also while a test makes `os.chmod` fail.
+SET_MODE = os.chmod
 SETTING = ("System Settings", "encrypt_backup")
 # The first six bits of these bytes are 111110, the sign "-" in URL-safe base64.
 DASH_BYTES = b"\xf8" + bytes(31)
@@ -68,9 +72,16 @@ class BackupEncryptionStepTests(unittest.TestCase):
         self.own_file = Path(folder.name) / "site" / "site_config.json"
         self.own_file.parent.mkdir()
         self.own_file.write_text("{}", encoding="utf-8")
+        self.own_file.chmod(0o600)
+        # The mode of the site's own file at the time of each write, and what a writer leaves.
+        self.modes = []
+        self.mode_after_a_write = None
 
     def own_config(self):
         return json.loads(self.own_file.read_text(encoding="utf-8"))
+
+    def own_mode(self):
+        return stat.S_IMODE(self.own_file.stat().st_mode)
 
     def empty_site(self):
         """Stop the stand-ins of the case before and start from a site that holds nothing."""
@@ -79,7 +90,10 @@ class BackupEncryptionStepTests(unittest.TestCase):
 
     def write_config(self, name, written):
         self.events.append(("config", name))
+        self.modes.append(("config", self.own_mode()))
         self.own_file.write_text(json.dumps(self.own_config() | {name: written}), encoding="utf-8")
+        if self.mode_after_a_write is not None:
+            SET_MODE(self.own_file, self.mode_after_a_write)
         self.conf[name] = written
 
     def clear_cache(self):
@@ -87,6 +101,7 @@ class BackupEncryptionStepTests(unittest.TestCase):
 
     def set_single(self, doctype, field, written):
         self.events.append(("setting", field, written))
+        self.modes.append(("setting", self.own_mode()))
         self.singles[(doctype, field)] = written
 
     def load_step(self, *, held=None, common=None, setting=0, random_bytes=(PLAIN_BYTES,)):
@@ -173,17 +188,20 @@ class BackupEncryptionStepTests(unittest.TestCase):
 
     def test_own_copy_of_the_key_of_the_common_file_stops_the_step(self):
         # Every site on the bench reads the common file, so this key is no key of the site alone.
-        for setting in (0, 1):
-            with self.subTest(setting=setting):
-                self.empty_site()
-                step = self.load_step(held=PLAIN_FIRST, common=PLAIN_FIRST, setting=setting)
-                with self.assertRaises(step.frappe.ValidationError) as stopped:
-                    step.apply()
-                self.assertEqual(str(stopped.exception), step.SHARED_KEY)
-                self.assertNotIn(PLAIN_FIRST, str(stopped.exception))
-                self.assertEqual(self.own_config(), {KEY_NAME: PLAIN_FIRST})
-                self.assertEqual(self.singles[SETTING], setting)
-                self.assertEqual(self.events, [])
+        # A copy in another form gets the same message: the operator must first find the sites
+        # and the kept backups of the common key, and a new key in the own file would hide that.
+        for case, held in enumerate((PLAIN_FIRST, "too-short", OPERATOR_WORDS, 12345)):
+            for setting in (0, 1):
+                with self.subTest(case=case, setting=setting):
+                    self.empty_site()
+                    step = self.load_step(held=held, common=held, setting=setting)
+                    with self.assertRaises(step.frappe.ValidationError) as stopped:
+                        step.apply()
+                    self.assertEqual(str(stopped.exception), step.SHARED_KEY)
+                    self.assertNotIn(str(held), str(stopped.exception))
+                    self.assertEqual(self.own_config(), {KEY_NAME: held})
+                    self.assertEqual(self.singles[SETTING], setting)
+                    self.assertEqual(self.events, [])
 
     def test_common_file_without_a_key_leaves_the_own_key_in_use(self):
         self.common_file.write_text(json.dumps({"db_host": "made-up"}), encoding="utf-8")
@@ -218,12 +236,71 @@ class BackupEncryptionStepTests(unittest.TestCase):
         self.assertLess(unusable.index("First keep it in the secret store"), unusable.index("or remove it"))
         self.assertIn("kept backup", unusable)
 
-    def test_key_in_another_form_in_the_own_file_stops_the_step_before_the_common_file_is_read(self):
-        step = self.load_step(held=OPERATOR_WORDS, common=PLAIN_FIRST)
-        with self.assertRaises(step.frappe.ValidationError) as stopped:
+    def test_key_in_another_form_that_is_no_copy_of_the_common_key_gets_its_own_message(self):
+        for common in (PLAIN_FIRST, "too-short"):
+            with self.subTest(common=common[:3]):
+                self.empty_site()
+                step = self.load_step(held=OPERATOR_WORDS, common=common)
+                with self.assertRaises(step.frappe.ValidationError) as stopped:
+                    step.apply()
+                self.assertEqual(str(stopped.exception), step.UNUSABLE_KEY)
+                self.assertEqual(self.events, [])
+
+    def test_own_file_that_other_accounts_can_read_is_closed_before_the_key_is_used(self):
+        # The key is in the site's own file. The live trial of G-49 takes mode 0600 and no other.
+        for held in (None, PLAIN_FIRST):
+            # The owner cannot read a file of mode 0: the step closes the file before it reads it.
+            for mode in (0o644, 0o640, 0o400, 0o660, 0o000):
+                with self.subTest(held=held is not None, mode=oct(mode)):
+                    self.empty_site()
+                    step = self.load_step(held=held)
+                    self.own_file.chmod(mode)
+                    step.apply()
+                    self.assertEqual(self.own_mode(), 0o600)
+                    self.assertEqual({held_mode for _, held_mode in self.modes}, {0o600})
+                    self.assertEqual(self.singles[SETTING], 1)
+
+    def test_own_file_is_closed_also_when_the_step_stops_at_its_key(self):
+        for held, common in ((OPERATOR_WORDS, None), (PLAIN_FIRST, PLAIN_FIRST)):
+            with self.subTest(common=common is not None):
+                self.empty_site()
+                step = self.load_step(held=held, common=common)
+                self.own_file.chmod(0o644)
+                with self.assertRaises(step.frappe.ValidationError):
+                    step.apply()
+                self.assertEqual(self.own_mode(), 0o600)
+
+    def test_own_file_that_cannot_be_closed_stops_the_step(self):
+        for held in (None, PLAIN_FIRST):
+            with self.subTest(held=held is not None):
+                self.empty_site()
+                step = self.load_step(held=held)
+                self.own_file.chmod(0o644)
+                kept = self.own_config()
+                with patch.object(step.os, "chmod", side_effect=PermissionError("made-up")), \
+                        self.assertRaises(step.frappe.ValidationError) as stopped:
+                    step.apply()
+                self.assertEqual(str(stopped.exception), step.OPEN_KEY_FILE)
+                self.assertNotIn(PLAIN_FIRST, str(stopped.exception))
+                self.assertIn("0600", str(stopped.exception))
+                self.assertEqual((self.own_config(), self.singles[SETTING], self.events), (kept, 0, []))
+
+    def test_file_that_the_writer_of_the_key_leaves_open_is_closed_before_the_setting(self):
+        step = self.load_step()
+        self.mode_after_a_write = 0o644
+        step.apply()
+        self.assertEqual(self.modes, [("config", 0o600), ("setting", 0o600)])
+        self.assertEqual(self.own_mode(), 0o600)
+
+    def test_writer_that_leaves_a_file_that_cannot_be_closed_stops_before_the_setting(self):
+        step = self.load_step()
+        self.mode_after_a_write = 0o644
+        with patch.object(step.os, "chmod", side_effect=PermissionError("made-up")), \
+                self.assertRaises(step.frappe.ValidationError) as stopped:
             step.apply()
-        self.assertEqual(str(stopped.exception), step.UNUSABLE_KEY)
-        self.assertEqual(self.events, [])
+        self.assertEqual(str(stopped.exception), step.OPEN_KEY_FILE)
+        self.assertEqual(self.events, [("config", KEY_NAME)])
+        self.assertEqual(self.singles[SETTING], 0)
 
     def test_unusable_key_of_the_common_file_does_not_stop_the_step(self):
         for common in ("", DASH_FIRST):

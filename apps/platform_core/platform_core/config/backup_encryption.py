@@ -17,6 +17,10 @@ The key must be in the site's own `site_config.json`. `frappe.conf` also holds w
 take its key from there stops here: `apply` neither writes a key nor turns the setting on. A site
 whose own file holds a copy of that key stops in the same way: the key is not the site's alone.
 
+Only the owner of the site's own file may read it, because the key is in it. `apply` sets the
+file to mode 0600 before it reads or writes a key, and again before it turns the setting on.
+When it cannot, it stops.
+
 Frappe puts the key into a shell command as it is. Only a key in the form Frappe writes is sure
 to reach GnuPG whole: 32 random bytes in URL-safe base64. Other text can reach it in parts, and a
 key that is not text may not reach it at all. `apply` stops at such a key and leaves it in place,
@@ -27,6 +31,7 @@ import base64
 import json
 import os
 import re
+import stat
 
 import frappe
 from frappe.core.doctype.system_settings.system_settings import clear_system_settings_cache
@@ -34,8 +39,15 @@ from frappe.installer import update_site_config
 
 KEY_NAME = "backup_encryption_key"
 SETTING = "encrypt_backup"
+# The mode of a file that only its owner reads and writes. The live trial of G-49 takes no other.
+PRIVATE_MODE = 0o600
 # What `own_key_state` answers.
 NO_KEY, UNUSABLE, SHARED, USABLE = "no key", "unusable", "shared", "usable"
+OPEN_KEY_FILE = (
+	"The backup key of this site is in its site_config.json, and the run could not close that "
+	"file to the other accounts on the server. Set the mode of the file to 0600. "
+	"Then run the installation or the migration again."
+)
 SHARED_KEY = (
 	"The backup key of this site is the key in common_site_config.json, and every site "
 	"on the bench reads that file. First keep that key in the secret store, and find the sites and "
@@ -83,24 +95,36 @@ def common_file_key():
 		return None
 
 
+def close_own_file() -> None:
+	"""Leave the site's own file to its owner alone, or stop: the backup key is in that file."""
+	own_file = frappe.get_site_path("site_config.json")
+	try:
+		if stat.S_IMODE(os.stat(own_file).st_mode) != PRIVATE_MODE:
+			os.chmod(own_file, PRIVATE_MODE)
+	except OSError as error:
+		raise frappe.ValidationError(OPEN_KEY_FILE) from error
+
+
 def own_key_state() -> str:
 	"""What the key in the site's own file is: NO_KEY, UNUSABLE, SHARED or USABLE.
 
-	NO_KEY also stands for a key that encrypts nothing. SHARED stands for a usable key that the
-	common file holds too. Only this function and `common_file_key` hold a key, so an error
-	further on in `apply` cannot show it.
+	NO_KEY also stands for a key that encrypts nothing. SHARED stands for a key that the common
+	file holds too, in whatever form: the operator must first find the sites and the kept backups
+	of that key. Only this function and `common_file_key` hold a key, so an error further on in
+	`apply` cannot show it.
 	"""
 	with open(frappe.get_site_path("site_config.json"), encoding="utf-8") as stream:
 		key = json.load(stream).get(KEY_NAME)
 	if encrypts_nothing(key) and (not key or isinstance(key, str)):
 		return NO_KEY
-	if not has_the_written_form(key):
-		return UNUSABLE
-	return SHARED if key == common_file_key() else USABLE
+	if key == common_file_key():
+		return SHARED
+	return USABLE if has_the_written_form(key) else UNUSABLE
 
 
 def apply(_args=None) -> None:
 	"""Give the site a usable backup key of its own, then turn backup encryption on."""
+	close_own_file()
 	state = own_key_state()
 	if state == UNUSABLE:
 		raise frappe.ValidationError(UNUSABLE_KEY)
@@ -112,6 +136,8 @@ def apply(_args=None) -> None:
 			raise frappe.ValidationError(SHARED_KEY)
 		# The write also changes `frappe.conf` of this process, where a backup reads the key.
 		update_site_config(KEY_NAME, new_key())
+		# The writer of the key may have made the file anew.
+		close_own_file()
 	if not frappe.db.get_single_value("System Settings", SETTING):
 		frappe.db.set_single_value("System Settings", SETTING, 1)
 		clear_system_settings_cache()
