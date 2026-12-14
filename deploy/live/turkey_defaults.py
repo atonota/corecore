@@ -226,9 +226,10 @@ def is_site_entry(entry):
     switch it would stand for true, and a currency that is off would pass. The company defaults
     are there for a site with ERPNext and for no other site. The brand name has no blanks
     around it. A site that could not be read carries the kind of the error and nothing else.
-    The kind is the name of the class of the error, so it is a name as Python writes one. A
-    text with a blank, a dot or a line end is the text of an error, and that stays out of the
-    record.
+    The kind is the name of the class of the error, and a class statement gives a name as Python
+    writes one. A text with a blank, a dot or a line end is the text of an error, and that stays
+    out of the record. A program can build a class under a name that is no such name. The trial
+    cannot tell that name from the text of an error, so it stops for it too.
     """
     if not isinstance(entry, dict):
         return False
@@ -281,17 +282,24 @@ def probe_report(output):
     The probe ends a line with "\\n" and prints nothing after the report. So only the byte "\\n"
     ends a line here. Read as text, a carriage return would end a line too, and str.splitlines
     also ends a line at a sign like "\\x0b": of two reports on one line the trial would read the
-    second one and drop the first. Only line ends are taken off the end: a line of blanks after
-    the report is text after the report.
+    second one and drop the first.
+
+    The probe prints a line end, the report and one line end. So the output ends with these
+    three, and the report is the line between the two line ends. A wrapper that drops the last
+    line end, prints one more or prints a line of blanks after the report did not hand on what
+    the probe printed. The lines of the bench before the report can hold any byte.
 
     The probe writes the report with json.dumps, so the line is ASCII and json.dumps writes the
     same line again from what was read. A line that comes out in another way is no report: it
     holds a name twice, a blank or a carriage return that the probe does not write, an escape
     that the probe does not write, or a byte below 0x80 that json.dumps writes as an escape.
     """
-    last_line = output.rstrip(b"\n").split(b"\n")[-1]
+    # The last two line ends are enough: the lines of the bench are not split.
+    printed = output.rsplit(b"\n", 2)
     try:
-        written = last_line.decode("ascii")
+        if len(printed) < 3 or printed[-1]:
+            raise ValueError("no line end before the report or no line end after it")
+        written = printed[-2].decode("ascii")
         report = json.loads(written)
         if json.dumps(report) != written:
             raise ValueError("the probe does not write the report in this way")

@@ -142,7 +142,28 @@ def not_from_the_probe():
     return answers
 
 
+def not_as_the_probe_ends():
+    """All that docker printed, with a right report that the probe did not end: {kind: output}.
+
+    The probe prints a line end, the report and one line end. A wrapper of docker can drop a line
+    end or print one more. The report is right, so a trial that reads it would print PASS.
+    """
+    written = json.dumps({"sites": {SITE: right_site()}}).encode("ascii")
+    return {
+        "no line end after the report": b"a line of the bench\n" + written,
+        "two line ends after the report": b"a line of the bench\n" + written + b"\n\n",
+        "three line ends after the report": b"a line of the bench\n" + written + b"\n\n\n",
+        "a line without a line end after the report": b"a line of the bench\n" + written + b"\nmore",
+        "no line end before the report": written + b"\n",
+        "the report and nothing else": written,
+        "the report and two line ends": written + b"\n\n",
+        "nothing": b"",
+        "one line end and nothing else": b"\n",
+    }
+
+
 NAMES_TWICE = names_twice()
+NOT_AS_THE_PROBE_ENDS = not_as_the_probe_ends()
 NOT_FROM_THE_PROBE = not_from_the_probe()
 
 
@@ -155,11 +176,13 @@ class FakeDocker:
     """
 
     def __init__(self, command=("docker",), sites=None, running="aaa tenant-web\nbbb tenant-frontend\n",
-                 answer=None):
+                 answer=None, output=None):
         self.command = list(command)
         self.running = running
-        # What the probe prints, when a test gives another text than the report of <sites>.
+        # What the probe prints after a line of the bench, when a test gives another text than the
+        # report of <sites>. <output> is all that docker prints: no line of the bench is put before it.
         self.answer = answer
+        self.output = output
         self.sites = {SITE: right_site()} if sites is None else sites
         self.calls = []
 
@@ -187,9 +210,12 @@ class FakeDocker:
     def run_bytes(self, *arguments, bytes_input):
         self.calls.append((arguments, bytes_input.decode("ascii")))
         # The probe writes the sites by name.
-        printed = "a line of the bench\n" + json.dumps({"sites": dict(sorted(self.sites.items()))}) + "\n"
-        answer = printed if self.answer is None else self.answer
-        return answer if isinstance(answer, bytes) else answer.encode("ascii")
+        if self.output is not None:
+            return self.output
+        answer = json.dumps({"sites": dict(sorted(self.sites.items()))}) + "\n"
+        if self.answer is not None:
+            answer = self.answer
+        return b"a line of the bench\n" + (answer if isinstance(answer, bytes) else answer.encode("ascii"))
 
 
 class FakeBench:
@@ -669,23 +695,22 @@ class RunTrialTest(unittest.TestCase):
                 with self.assertRaisesRegex(secret_files.TrialError, "did not end with a report"):
                     turkey_defaults.run_trial(FakeDocker(answer=answer), "made-up")
 
-    def test_report_is_read_from_the_last_line_also_without_a_line_end(self):
+    def test_report_is_the_last_line_and_one_line_end_stands_on_each_side_of_it(self):
         entry = right_site()
         entry.pop("company")
         entry["erpnext"] = False
         sites = {SITE: entry, "other.test": {"unreadable": "OperationalError"}}
-        answer = "a line of the bench\n\n" + json.dumps({"sites": sites})
-        # Line ends after the report are no text after the report.
-        for ending in ("", "\n", "\n\n\n"):
-            with self.subTest(ending=ending):
-                trial_report = turkey_defaults.run_trial(FakeDocker(answer=answer + ending), "made-up")
+        written = json.dumps({"sites": sites}).encode("ascii")
+        # The probe prints a line end, the report and one line end. A line before it can hold any byte.
+        for before in (b"", b"a line of the bench\n", b"a line of the bench \xc3\xbc \xff\rmore\r"):
+            with self.subTest(before=before):
+                docker = FakeDocker(output=before + b"\n" + written + b"\n")
+                trial_report = turkey_defaults.run_trial(docker, "made-up")
                 self.assertEqual(sorted(trial_report["sites"]), ["demo.test", "other.test"])
                 self.assertEqual([finding["kind"] for finding in trial_report["findings"]], ["not read"])
-        # Only the last line is the report: a line before it can hold any byte.
-        before = b"a line of the bench \xc3\xbc \xff\rmore\r\n"
-        docker = FakeDocker(answer=before + answer.encode("ascii"))
-        trial_report = turkey_defaults.run_trial(docker, "made-up")
-        self.assertEqual(sorted(trial_report["sites"]), ["demo.test", "other.test"])
+        for kind, output in NOT_AS_THE_PROBE_ENDS.items():
+            with self.subTest(kind=kind), self.assertRaises(turkey_defaults.TrialError):
+                turkey_defaults.run_trial(FakeDocker(output=output), "made-up")
 
     def test_record_of_a_right_site_ends_with_pass(self):
         record = list(turkey_defaults.lines(turkey_defaults.run_trial(FakeDocker(), "made-up")))
@@ -750,13 +775,15 @@ class CommandTest(unittest.TestCase):
         no_report = "turkey-defaults: the probe did not end with a report of the sites\n"
         answers = {
             "a right report": (b"a line of the bench \xff\r\n" + right_bytes + b"\n", 0, "PASS", ""),
-            "a wrong report": (wrong_bytes + b"\n", 1, "FAIL", ""),
+            "a wrong report": (b"\n" + wrong_bytes + b"\n", 1, "FAIL", ""),
             "two reports with a carriage return between them":
-                (wrong_bytes + b"\r" + right_bytes + b"\n", 2, "", no_report),
+                (b"\n" + wrong_bytes + b"\r" + right_bytes + b"\n", 2, "", no_report),
             "a byte that is no ASCII in the language":
-                (right_bytes.replace(b'"en-GB"', b'"en-GB\xff"') + b"\n", 2, "", no_report),
-            "a line end of a terminal": (right_bytes + b"\r\n", 2, "", no_report),
+                (b"\n" + right_bytes.replace(b'"en-GB"', b'"en-GB\xff"') + b"\n", 2, "", no_report),
+            "a line end of a terminal": (b"\n" + right_bytes + b"\r\n", 2, "", no_report),
         }
+        for kind, output in NOT_AS_THE_PROBE_ENDS.items():
+            answers[kind] = (output, 2, "", no_report)
         for kind, (probe_bytes, expected, verdict, complaint) in answers.items():
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as folder:
                 docker = Path(folder) / "docker.py"
