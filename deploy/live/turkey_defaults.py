@@ -58,20 +58,36 @@ EXPECTED = {
 }
 COUNTRY, CURRENCY = EXPECTED["country"], EXPECTED["currency"]
 
+def is_error_kind(name):
+    """True when <name> can stand in the report as the kind of an error.
+
+    The function runs inside tenant-web too: SETTINGS_PROBE carries its source, so the probe and
+    the trial use one rule. A kind is a plain text of ASCII letters, digits and "_" that is not
+    empty, starts with no digit and is none of the 36 words below. A letter outside ASCII can be
+    a name in one Python and not in another. The words are the keywords of Python 3.9 to 3.14,
+    and they stand here as a list for the same reason: the Python of the bench and the Python of
+    the trial can know other keywords. Python 3.9 alone knows "__peg_parser__". A name can be a
+    text that answers for itself, so only a plain text is asked what it holds.
+    """
+    keywords = ("False", "None", "True", "__peg_parser__", "and", "as", "assert", "async", "await",
+                "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for",
+                "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass",
+                "raise", "return", "try", "while", "with", "yield")
+    return type(name) is str and name.isascii() and name.isidentifier() and name not in keywords
+
+
 def error_kind(error):
-    """The name of the class of <error>, or "Exception" when that is no name in ASCII as Python writes one.
+    """The name of the class of <error>, or "Exception" when that name is no kind of an error.
 
-    The function runs inside tenant-web: SETTINGS_PROBE carries its source. A class statement
-    gives such a name. A program can build a class under any text, with a dot, a blank or a line
-    end in it. The trial takes only a name as the kind of an error, so that a text of an error
-    cannot come into the record. A letter outside ASCII can be a name in one Python and not in
-    another, so the report says "Exception" for that class too.
+    The function runs inside tenant-web: SETTINGS_PROBE carries its source. A program can build
+    a class under any text, with a dot, a blank or a line end in it, or under a keyword. The
+    trial takes only a kind (is_error_kind), so that a text of an error cannot come into the
+    record, and the report says "Exception" for such a class.
 
-    A class can answer for its own name, and a name can be a text that answers for itself. So the
-    name is taken as the interpreter holds it, and only a plain text is asked what it holds.
+    A class can answer for its own name, so the name is taken as the interpreter holds it.
     """
     name = type.__dict__["__name__"].__get__(type(error))
-    return name if type(name) is str and name.isascii() and name.isidentifier() else "Exception"
+    return name if is_error_kind(name) else "Exception"
 
 
 def find_sites(names, look):
@@ -166,6 +182,7 @@ SETTINGS_PROBE = "\n".join((
     "task = json.load(sys.stdin)",
     'os.chdir(os.environ.get("ATONOTA_SITES_PATH", "/home/frappe/frappe-bench/sites"))',
     "import frappe",
+    inspect.getsource(is_error_kind),
     inspect.getsource(error_kind),
     inspect.getsource(find_sites),
     inspect.getsource(read_sites),
@@ -245,15 +262,14 @@ def is_site_entry(entry):
     switch it would stand for true, and a currency that is off would pass. The company defaults
     are there for a site with ERPNext and for no other site. The brand name has no blanks
     around it. A site that could not be read carries the kind of the error and nothing else.
-    The kind comes from error_kind, so it is a name in ASCII as Python writes one. A text with a
-    blank, a dot or a line end is the text of an error, and that stays out of the record.
+    The kind comes from error_kind, so is_error_kind holds for it. A text with a blank, a dot or a
+    line end is the text of an error, and that stays out of the record.
     """
     if not isinstance(entry, dict):
         return False
     if "unreadable" in entry:
         kind = entry["unreadable"]
-        return entry.keys() == {"unreadable"} and (
-            isinstance(kind, str) and kind.isascii() and kind.isidentifier())
+        return entry.keys() == {"unreadable"} and is_error_kind(kind)
     if not isinstance(entry.get("erpnext"), bool):
         return False
     return (list(entry) == (ENTRY_NAMES + ["company"] if entry["erpnext"] else ENTRY_NAMES)

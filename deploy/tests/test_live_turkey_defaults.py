@@ -10,6 +10,7 @@ import contextlib
 import copy
 import io
 import json
+import keyword
 import os
 import runpy
 import shlex
@@ -102,7 +103,7 @@ def not_from_the_probe():
     answers["a right site and then a site named '..'"] = json.dumps({"sites": after_a_right_site}) + "\n"
     # The probe writes a kind in ASCII: a letter outside ASCII can be a name in one Python and not in another.
     for held in ("the server db.internal refused", " ", "OSError\nPASS", "OSError ", "db.internal:3306",
-                 "OSError.", "Hata\u00fc"):
+                 "OSError.", "Hata\u00fc", "class"):
         answers[f"unreadable as {held!r}"] = json.dumps({"sites": {SITE: {"unreadable": held}}}) + "\n"
     wrong = right_site()
     wrong["settings"]["currency"] = "USD"
@@ -185,9 +186,10 @@ class NamedByItself(type):
         return NamedByItself.told
 
 
-# Names that a program can give to a class and that Python does not write as a name in ASCII.
+# Names that a program can give to a class and that are no kind of an error for the probe.
 NO_PYTHON_NAMES = ("Site.ReadError", "read-error", "Model[int]", "Hata\u00fc", "", "1Error",
-                   "Read Error\nPASS", NameThatLies("a b"), NameThatLies(""), NameThatLies("a\nPASS"))
+                   "Read Error\nPASS", NameThatLies("a b"), NameThatLies(""), NameThatLies("a\nPASS"),
+                   "class", "None")
 NAMES_TWICE = names_twice()
 NOT_AS_THE_PROBE_ENDS = not_as_the_probe_ends()
 NOT_FROM_THE_PROBE = not_from_the_probe()
@@ -569,8 +571,23 @@ class ReadSitesTest(unittest.TestCase):
             with self.subTest(step=step), self.assertRaises(KeyboardInterrupt):
                 self.reading(FakeBench(failing_site="b.test", failing_step=step, error=KeyboardInterrupt))
 
+    def test_keyword_of_this_python_is_no_kind_of_an_error(self):
+        for word in keyword.kwlist:
+            with self.subTest(word=word):
+                self.assertFalse(turkey_defaults.is_error_kind(word))
+                made = type(word, (ConnectionError,), {})
+                self.assertEqual(turkey_defaults.error_kind(made()), "Exception")
+        # Python 3.9 alone knows this keyword. The bench can run on that Python.
+        self.assertFalse(turkey_defaults.is_error_kind("__peg_parser__"))
+        made = type("__peg_parser__", (ConnectionError,), {})
+        self.assertEqual(turkey_defaults.error_kind(made()), "Exception")
+        for word in ("match", "case", "type", "_", "Async"):
+            with self.subTest(word=word):
+                self.assertTrue(turkey_defaults.is_error_kind(word))
+
     def test_error_of_a_class_with_a_python_name_keeps_its_name(self):
-        for name in ("Custom_Error1", "_Hidden", "class"):
+        # "match" is none of the 36 keywords: Python reads it as a keyword only in its place.
+        for name in ("Custom_Error1", "_Hidden", "match", "Class"):
             with self.subTest(name=name):
                 bench = FakeBench(failing_site="b.test", failing_step="read", error_name=name)
                 self.assertEqual(self.reading(bench)["sites"]["b.test"], {"unreadable": name})
@@ -588,7 +605,7 @@ class ProbeTest(unittest.TestCase):
     def test_probe_carries_the_reading_function_and_calls_it(self):
         tree = ast.parse(turkey_defaults.SETTINGS_PROBE)
         defined = [node.name for node in tree.body if isinstance(node, ast.FunctionDef)]
-        self.assertEqual(defined, ["error_kind", "find_sites", "read_sites"])
+        self.assertEqual(defined, ["is_error_kind", "error_kind", "find_sites", "read_sites"])
         called = {node.func.id for node in ast.walk(tree)
                   if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
         self.assertLessEqual({"find_sites", "read_sites"}, called)
