@@ -54,6 +54,58 @@ def report_of(entry):
     return {"project": "made-up", "sites": {SITE: entry}}
 
 
+def names_twice():
+    """Reports of a right site in which one name is there twice: {kind: answer of the probe}.
+
+    A dict cannot hold a name twice, so the answers are written as text. The value that is
+    read last is the right one: a reader that keeps the last value would see a right site.
+    """
+    entry = json.dumps(right_site())
+    wrong = right_site()
+    wrong["settings"]["currency"] = "USD"
+    sites = json.dumps({SITE: right_site()})
+    return {
+        "a setting twice": '{"sites": {%s: %s}}\n' % (json.dumps(SITE), entry.replace(
+            '"currency": "TRY"', '"currency": "USD", "currency": "TRY"', 1)),
+        "a site twice": '{"sites": {%s: %s, %s: %s}}\n' % (
+            json.dumps(SITE), json.dumps(wrong), json.dumps(SITE), entry),
+        "the sites twice": '{"sites": %s, "sites": %s}\n' % (json.dumps({SITE: wrong}), sites),
+        "a company default twice": '{"sites": {%s: %s}}\n' % (json.dumps(SITE), entry.replace(
+            '"currency_enabled": true', '"currency_enabled": false, "currency_enabled": true', 1)),
+    }
+
+
+def not_from_the_probe():
+    """Reports with a site name or an error kind that the probe cannot write: {kind: answer}.
+
+    The probe takes the site names from the folder of the sites: a name there has 1 to 255 bytes,
+    and a byte that is no UTF-8 comes as a sign from U+DC80 to U+DCFF. Two such signs that stand
+    for the bytes of a letter are no name: the folder gives the letter. The probe names an error
+    by its class. One answer holds two reports on one line: the wrong one must not be dropped.
+    After the report the probe prints one line end and nothing else.
+    """
+    answers = {}
+    for name in ("", ".", "..", "other/" + SITE, SITE + "\x00", "a" * 256, "\u00fc" * 128, "\ud800",
+                 "\udc7f", "\udd00", "\udcc3\udcbc", "a\udcc5\udc9f"):
+        answers[f"a site named {name[:20]!r}"] = json.dumps({"sites": {name: right_site()}}) + "\n"
+    after_a_right_site = {SITE: right_site(), "..": right_site()}
+    answers["a right site and then a site named '..'"] = json.dumps({"sites": after_a_right_site}) + "\n"
+    for held in ("the server db.internal refused", " ", "OSError\nPASS", "OSError ", "db.internal:3306",
+                 "OSError."):
+        answers[f"unreadable as {held!r}"] = json.dumps({"sites": {SITE: {"unreadable": held}}}) + "\n"
+    wrong = right_site()
+    wrong["settings"]["currency"] = "USD"
+    right = json.dumps({"sites": {SITE: right_site()}})
+    answers["two reports on one line"] = json.dumps({"sites": {SITE: wrong}}) + "\x0b" + right + "\n"
+    answers["a blank line after the report"] = right + "\n \n"
+    answers["a sign that does not print after the report"] = right + "\n\x0b\n"
+    return answers
+
+
+NAMES_TWICE = names_twice()
+NOT_FROM_THE_PROBE = not_from_the_probe()
+
+
 class FakeDocker:
     """Answers the docker calls of the trial with a made-up probe report.
 
@@ -512,6 +564,9 @@ class RunTrialTest(unittest.TestCase):
             "very many open brackets": "[" * 200_000 + "\n",
             "company as text": json.dumps({"sites": {SITE: right_site() | {"company": "Acme"}}}) + "\n",
             "company without a country": json.dumps({"sites": {SITE: without_a_country}}) + "\n",
+            "a name beside the sites": json.dumps({"sites": {SITE: right_site()}, "error": "partial"}) + "\n",
+            **NAMES_TWICE,
+            **NOT_FROM_THE_PROBE,
         }
         company = right_site()["company"]
         expected = dict(turkey_defaults.EXPECTED)
@@ -570,9 +625,12 @@ class RunTrialTest(unittest.TestCase):
         entry["erpnext"] = False
         sites = {SITE: entry, "other.test": {"unreadable": "OperationalError"}}
         answer = "a line of the bench\n\n" + json.dumps({"sites": sites})
-        trial_report = turkey_defaults.run_trial(FakeDocker(answer=answer), "made-up")
-        self.assertEqual(sorted(trial_report["sites"]), ["demo.test", "other.test"])
-        self.assertEqual([finding["kind"] for finding in trial_report["findings"]], ["not read"])
+        # Line ends after the report are no text after the report.
+        for ending in ("", "\n", "\n\n\n"):
+            with self.subTest(ending=ending):
+                trial_report = turkey_defaults.run_trial(FakeDocker(answer=answer + ending), "made-up")
+                self.assertEqual(sorted(trial_report["sites"]), ["demo.test", "other.test"])
+                self.assertEqual([finding["kind"] for finding in trial_report["findings"]], ["not read"])
 
     def test_record_of_a_right_site_ends_with_pass(self):
         record = list(turkey_defaults.lines(turkey_defaults.run_trial(FakeDocker(), "made-up")))
@@ -680,6 +738,78 @@ class CommandTest(unittest.TestCase):
         self.assertEqual((code, printed), (2, ""))
         self.assertEqual(complained, "turkey-defaults: the probe did not end with a report of the sites\n")
 
+    def test_report_with_a_name_too_many_or_a_name_twice_ends_with_two(self):
+        # Read as before, each of these reports gives a right site and the trial would pass.
+        beside = json.dumps({"sites": {SITE: right_site()}, "error": "partial"}) + "\n"
+        for kind, answer in ({"a name beside the sites": beside} | NAMES_TWICE).items():
+            with self.subTest(kind=kind):
+                code, printed, complained = self.ended({SITE: right_site()}, answer=answer)
+                self.assertEqual((code, printed), (2, ""))
+                self.assertEqual(
+                    complained, "turkey-defaults: the probe did not end with a report of the sites\n")
+
+    def test_report_with_a_site_name_or_an_error_kind_that_is_not_from_the_probe_ends_with_two(self):
+        for kind, answer in NOT_FROM_THE_PROBE.items():
+            with self.subTest(kind=kind):
+                code, printed, complained = self.ended({SITE: right_site()}, answer=answer)
+                self.assertEqual((code, printed), (2, ""))
+                self.assertEqual(
+                    complained, "turkey-defaults: the probe did not end with a report of the sites\n")
+
+    def test_site_name_and_error_kind_that_a_bench_can_hold_are_judged(self):
+        # A folder name can hold a blank, 255 bytes, or a byte that is no UTF-8.
+        names = (" ", "a" * 255, "\u00fc" * 127, "site\udc80", "site\udcff")
+        sites = {name: right_site() for name in names} | {SITE: {"unreadable": "Custom_Error1"}}
+        code, printed, complained = self.ended(sites)
+        self.assertEqual((code, complained), (1, ""))
+        record = printed.splitlines()
+        self.assertIn(f"FINDING not read: {SITE}: the site could not be read (Custom_Error1)", record)
+        self.assertEqual(record[-2:], ["findings: 1", "FAIL"])
+
+    def test_name_or_text_with_a_line_end_adds_no_line_to_the_record(self):
+        # A folder of the bench can carry a line end in its name, and a field of the site too.
+        forged = "z\nfindings: 0\nPASS\x0b\x1c\x85\u2028"
+        entry = right_site()
+        entry["defaults"]["time_zone"] = "UTC"
+        entry["language"] = "tr\nfindings: 0\nPASS"
+        entry["company"]["country"] = "Elsewhere\nPASS"
+        # A sign that moves the cursor is no line end, and it does not print either.
+        without_a_line_end = right_site()
+        without_a_line_end["language"] = "tr\r\x1b[2KPASS"
+        # Python ends a line at these signs too. A reader of the record could do the same.
+        with_other_line_ends = right_site()
+        with_other_line_ends["language"] = "tr\x0bPASS\x1c"
+        outside_ascii = right_site()
+        outside_ascii["language"] = "tr\x85PASS\u2028"
+        sites = {forged: entry, SITE: without_a_line_end, "other.test": with_other_line_ends,
+                 "last.test": outside_ascii}
+        code, printed, _complained = self.ended(sites)
+        verdict = [line for line in printed.splitlines()
+                   if line in ("PASS", "FAIL") or line.startswith("findings:")]
+        self.assertEqual((code, verdict), (1, ["findings: 2", "FAIL"]))
+        # Three lines at the top, five for each of the four sites, two findings, the count, the verdict.
+        self.assertEqual(len(printed.splitlines()), 3 + 5 * 4 + 2 + 2)
+        self.assertIn("System Settings of z\\nfindings: 0\\nPASS\\x0b\\x1c\\x85\\u2028: 10 of 10 fields",
+                      printed)
+        self.assertIn(f"language of {SITE}: tr\\r\\x1b[2KPASS (not judged", printed)
+        self.assertIn("language of other.test: tr\\x0bPASS\\x1c (not judged", printed)
+        self.assertIn("language of last.test: tr\\x85PASS\\u2028 (not judged", printed)
+        self.assertNotIn("\x1b", printed)
+        self.assertNotIn("\r", printed)
+        # The text of an error of the docker command comes from the bench too.
+        failed = secret_files.TrialError("docker exec -i failed: Traceback\nfindings: 0\nPASS\x1b[2K")
+        printed, complained = io.StringIO(), io.StringIO()
+        with mock.patch.object(turkey_defaults, "run_trial", side_effect=failed), \
+                contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
+            code = turkey_defaults.main(["--project", "made-up"])
+        self.assertEqual((code, printed.getvalue()), (2, ""))
+        self.assertEqual(
+            complained.getvalue(),
+            "turkey-defaults: docker exec -i failed: Traceback\\nfindings: 0\\nPASS\\x1b[2K\n")
+        # A record without such a sign is printed as it is.
+        code, printed, _complained = self.ended({SITE: right_site()})
+        self.assertIn("country T\u00fcrkiye; currency TRY", printed)
+
     def test_report_in_a_form_that_the_probe_cannot_write_ends_with_two(self):
         # Each of these read as a finding or as a pass before: no site was judged by them.
         with_no_time_zone = right_site()
@@ -738,6 +868,16 @@ class CommandTest(unittest.TestCase):
                 self.assertEqual((code, printed), (2, ""))
                 self.assertEqual(
                     complained, "turkey-defaults: the probe did not end with a report of the sites\n")
+
+    def test_container_name_that_cannot_be_an_argument_ends_with_two(self):
+        # docker ps printed a NUL sign: Python does not start a command with such an argument.
+        printed, complained = io.StringIO(), io.StringIO()
+        with mock.patch.object(turkey_defaults, "run_trial", side_effect=ValueError("embedded null byte")), \
+                contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
+            code = turkey_defaults.main(["--project", "made-up"])
+        self.assertEqual((code, printed.getvalue()), (2, ""))
+        self.assertEqual(
+            complained.getvalue(), "turkey-defaults: the docker command did not start (ValueError)\n")
 
     def test_docker_argument_that_is_no_command_ends_with_two_before_docker_runs(self):
         for words in ('docker --context "parity', "docker --context 'parity", "", "   "):

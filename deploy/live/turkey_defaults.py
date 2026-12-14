@@ -224,14 +224,16 @@ def is_site_entry(entry):
     The two switches are true or false and nothing else. The text "false" is not empty: read as a
     switch it would stand for true, and a currency that is off would pass. The company defaults
     are there for a site with ERPNext and for no other site. The brand name has no blanks
-    around it. A site that could not be read carries the kind of the error as a text that is
-    not empty, and nothing else.
+    around it. A site that could not be read carries the kind of the error and nothing else.
+    The kind is the name of the class of the error, so it is a name as Python writes one. A
+    text with a blank, a dot or a line end is the text of an error, and that stays out of the
+    record.
     """
     if not isinstance(entry, dict):
         return False
     if "unreadable" in entry:
         kind = entry["unreadable"]
-        return entry.keys() == {"unreadable"} and isinstance(kind, str) and kind != ""
+        return entry.keys() == {"unreadable"} and isinstance(kind, str) and kind.isidentifier()
     if not isinstance(entry.get("erpnext"), bool):
         return False
     return (entry.keys() == (ENTRY_NAMES | {"company"} if entry["erpnext"] else ENTRY_NAMES)
@@ -241,20 +243,67 @@ def is_site_entry(entry):
             and (not entry["erpnext"] or is_company_entry(entry["company"])))
 
 
+def no_name_twice(pairs):
+    """The object that holds <pairs>, the names and values of one object of the report.
+
+    The probe writes each name of an object once. The reader of the standard library keeps the
+    last value of a name that is there twice, and the value before it would not be judged.
+    """
+    held = dict(pairs)
+    if len(held) != len(pairs):
+        raise ValueError("a name is in the object twice")
+    return held
+
+
+def is_site_name(name):
+    """True when <name> can be a name in the folder of the sites: the probe lists that folder.
+
+    A name there has 1 to 255 bytes, holds no "/" and no NUL sign, and is never "." or "..".
+    A byte that is no UTF-8 comes as a sign from U+DC80 to U+DCFF: only such a sign goes back
+    to a byte, and any other half of a sign pair is no name of a folder. Bytes that are a
+    letter in UTF-8 come as the letter, so the bytes of the name must read back as the name.
+    """
+    try:
+        raw = name.encode("utf-8", "surrogateescape")
+    except UnicodeEncodeError:
+        return False
+    return (0 < len(raw) <= 255 and raw.decode("utf-8", "surrogateescape") == name
+            and name not in (".", "..") and "/" not in name and "\x00" not in name)
+
+
+def one_line(text):
+    """<text> as one line of the record.
+
+    A line with a sign that does not print is written whole in codes: a line end as "\\n", and
+    also a letter outside ASCII and a backslash. Any other line stays as it is.
+
+    A site name, a text of a site and the text of an error of the docker command come from
+    the bench. With a line end in it, such a text could add a line, for example a second "PASS".
+    """
+    return text if text.isprintable() else text.encode("unicode_escape").decode("ascii")
+
+
 def probe_report(output):
     """The report on the last line that the probe printed.
 
     The docker command can be a wrapper. A wrapper can drop this line or print after it. The trial
-    has read no site then, so it stops: that is exit code 2 and not a finding about a site.
+    has read no site then, so it stops: that is exit code 2 and not a finding about a site. The
+    report holds the sites and no other name, and no object of it holds a name twice.
+
+    The probe ends a line with "\\n" and prints nothing after the report. So only "\\n" ends a
+    line here. str.splitlines also ends a line at a sign like "\\x0b": of two reports on one
+    line it would read the second one and drop the first. Only line ends are taken off the
+    end: a line of blanks after the report is text after the report.
     """
-    printed = output.strip().splitlines()
+    last_line = output.rstrip("\n").split("\n")[-1]
     try:
-        report = json.loads(printed[-1]) if printed else None
+        report = json.loads(last_line, object_pairs_hook=no_name_twice)
     except (ValueError, RecursionError):
         # A line of very many open brackets is no report either.
         report = None
-    sites = report.get("sites") if isinstance(report, dict) else None
-    if not isinstance(sites, dict) or not all(is_site_entry(entry) for entry in sites.values()):
+    sites = report["sites"] if isinstance(report, dict) and report.keys() == {"sites"} else None
+    if not isinstance(sites, dict) or not all(
+            is_site_name(name) and is_site_entry(entry) for name, entry in sites.items()):
         raise TrialError("the probe did not end with a report of the sites")
     return report
 
@@ -333,13 +382,14 @@ def main(argv=None):
     try:
         report = run_trial(Docker(command), arguments.project)
     except TrialError as error:
-        print(f"turkey-defaults: {error}", file=sys.stderr)
+        print(one_line(f"turkey-defaults: {error}"), file=sys.stderr)
         return 2
-    except OSError as error:
-        # The docker command itself did not start, so no site was read.
+    except (OSError, ValueError) as error:
+        # The docker command itself did not start, so no site was read. Python raises ValueError
+        # for an argument with a NUL sign, for example in a container name that docker ps printed.
         print(f"turkey-defaults: the docker command did not start ({type(error).__name__})", file=sys.stderr)
         return 2
-    print("\n".join(lines(report)))
+    print("\n".join(one_line(line) for line in lines(report)))
     return 1 if report["findings"] else 0
 
 
