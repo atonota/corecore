@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""G-90, G-18: run bench-free privacy, model gateway and support session tests in CI."""
+"""G-90, G-18, G-35, G-127: run bench-free tests of platform_core in CI.
+
+The files are the privacy, model gateway, support session and subscription tests.
+"""
 
 import importlib.util
 import sys
@@ -15,6 +18,7 @@ BENCH_FREE_TESTS = (
     "model_gateway/tests/test_metadata.py",
     "model_gateway/tests/test_switch_schema.py",
     "model_gateway/tests/test_trace_storage.py",
+    "test_subscription.py",
 )
 
 if str(APP) not in sys.path:
