@@ -244,7 +244,8 @@ class ParityCommandTest(unittest.TestCase):
         self.assertEqual(self.load("fs-parity-tenant:aja0")[0], "fs-parity-tenant:aja0")
 
     def test_every_trial_names_a_script_of_the_live_folder(self):
-        self.assertEqual(" ".join(self.load()[1:]), "['backup-encryption', 'secret-files']")
+        trials = "['backup-encryption', 'secret-files', 'turkey-defaults']"
+        self.assertEqual(" ".join(self.load()[1:]), trials)
         self.assertTrue((DEPLOY / "live/secret_files.py").is_file())
         self.assertTrue(os.access(DEPLOY / "live/secret_files.py", os.X_OK))
 
