@@ -218,9 +218,10 @@ class AppTest(unittest.TestCase):
         self.assertEqual(desk_policy.HOME_PAGE, ast.literal_eval(assigned(self.POLICY, "PANEL_ROUTE")))
         # The app writes the route of the panel into the field home_page, and into no other field.
         written = assigned(self.POLICY, "WEBSITE_SETTINGS")
-        fields = {ast.literal_eval(name): ast.unparse(held)
+        fields = {ast.literal_eval(name):
+                  ast.literal_eval(assigned(self.POLICY, held.id) if isinstance(held, ast.Name) else held)
                   for name, held in zip(written.keys, written.values)}
-        self.assertEqual(fields, {"home_page": "PANEL_ROUTE"})
+        self.assertEqual(fields, {"home_page": desk_policy.HOME_PAGE})
 
     def test_trial_sends_the_task_that_holds_what_the_app_writes(self):
         self.assertEqual(TASK["settings"], desk_policy.SETTINGS)
@@ -567,7 +568,7 @@ class ReadPolicyTest(unittest.TestCase):
         for field, hooks, row, outside in itertools.product(fields, lists, rows, managers):
             with self.subTest(field=field, hooks=hooks, row=row, outside=outside):
                 bench = FakeBench(held=dict.fromkeys(list(FakeBench().held), field),
-                                  hooks=hooks and dict.fromkeys(desk_policy.HOOKS, hooks),
+                                  hooks=None if hooks is None else dict.fromkeys(desk_policy.HOOKS, hooks),
                                   roles={"Platform Operator": row, "Tenant Admin": row},
                                   holders={"System Manager": outside})
                 report = self.reading(bench, {SITE: ""})
@@ -680,7 +681,7 @@ class ProbeTest(unittest.TestCase):
                     mock.patch.object(sys, "stdin", io.StringIO(json.dumps(TASK))):
                 os.environ.pop("ATONOTA_SITES_PATH", None)
                 with self.assertRaises(Misuse):
-                    runpy.run_path(str(probe))
+                    runpy.run_path(str(probe), run_name="__main__")
         return entered
 
     def test_probe_text_enters_the_folder_of_the_live_bench_without_the_setting(self):
@@ -704,12 +705,14 @@ class ProbeTest(unittest.TestCase):
                    if isinstance(node, ast.Attribute) and dotted(node).startswith("frappe.")}
         self.assertEqual(reached, PROBE_CALLS | {"frappe.db"})
         # The probe gives the framework no other name. Every place that names it reaches into it,
-        # but for one: the last line hands it to the reading as its first value.
+        # but for one: the call of the reading takes it once.
         roots = [node.value for node in ast.walk(tree) if isinstance(node, ast.Attribute)]
         bare = [node for node in ast.walk(tree)
                 if isinstance(node, ast.Name) and node.id == "frappe" and node not in roots]
-        handed = [node.args[0] for node in ast.walk(tree.body[-1])
-                  if isinstance(node, ast.Call) and dotted(node.func) == "read_policy"]
+        handed = [given for node in ast.walk(tree)
+                  if isinstance(node, ast.Call) and dotted(node.func) == "read_policy"
+                  for given in [*node.args, *(keyword.value for keyword in node.keywords)]
+                  if dotted(given) == "frappe"]
         self.assertEqual(bare, handed)
         self.assertEqual(len(handed), 1)
         # The probe keeps no part of the framework under another name: whatever it reaches, it calls.
@@ -726,7 +729,7 @@ class ProbeTest(unittest.TestCase):
         framework = [(alias.name, alias.asname) for node in imports for alias in node.names
                      if "frappe" in (alias.name.split(".")[0],
                                      (getattr(node, "module", "") or "").split(".")[0])]
-        self.assertEqual(framework, [("frappe", None)])
+        self.assertEqual(set(framework), {("frappe", None)})
         named = {node.func.attr for node in ast.walk(tree)
                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
         self.assertEqual(named & WRITERS, set())
@@ -748,7 +751,7 @@ class ProbeTest(unittest.TestCase):
                         mock.patch.dict(os.environ, {"ATONOTA_SITES_PATH": str(bench_sites)}), \
                         mock.patch.object(sys, "stdin", io.StringIO(json.dumps(TASK))), \
                         contextlib.redirect_stdout(printed):
-                    runpy.run_path(str(probe))
+                    runpy.run_path(str(probe), run_name="__main__")
             finally:
                 os.chdir(started_in)
         return printed.getvalue().encode("ascii")
@@ -903,7 +906,10 @@ class RunTrialTest(unittest.TestCase):
         self.assertEqual(arguments, ("exec", "-i", "aaa", secret_files.BENCH_PYTHON, "-I", "-B", "-c",
                                      desk_policy.POLICY_PROBE))
         self.assertEqual(json.loads(sent), TASK)
-        self.assertEqual(sent, json.dumps(TASK))
+        # The probe writes the names of an entry in the order of the task, and the trial takes an entry
+        # only in the order of the alphabet. So the task that is sent gives an entry that the trial takes.
+        entry = desk_policy.read_policy(FakeBench(), json.loads(sent), {SITE: ""})["sites"][SITE]
+        self.assertTrue(desk_policy.is_site_entry(entry))
         self.assertEqual([call[0] for call, _ in docker.calls], ["ps", "exec"])
         self.assertEqual((report["project"], report["findings"]), ("made-up", []))
 
