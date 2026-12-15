@@ -320,6 +320,7 @@ def probe_report(output, is_entry=None):
     """The report on the last line that the probe printed. <output> is the bytes that docker printed.
 
     Another trial gives <is_entry>: the form of the entry that its own probe writes for a site.
+    Without <is_entry> an entry has the form that is_site_entry checks.
 
     The docker command can be a wrapper. A wrapper can drop this line or print after it. The trial
     has read no site then, so it stops: that is exit code 2 and not a finding about a site.
@@ -352,8 +353,10 @@ def probe_report(output, is_entry=None):
         # A byte that is no ASCII raises ValueError. A line of very many open brackets is no report either.
         report = None
     sites = report["sites"] if isinstance(report, dict) and report.keys() == {"sites"} else None
+    # The form that the caller gives decides, also when it is false as a truth value.
+    entry_form = is_site_entry if is_entry is None else is_entry
     if not isinstance(sites, dict) or list(sites) != sorted(sites) or not all(
-            is_site_name(name) and (is_entry or is_site_entry)(entry) for name, entry in sites.items()):
+            is_site_name(name) and entry_form(entry) for name, entry in sites.items()):
         raise TrialError("the probe did not end with a report of the sites")
     return report
 
