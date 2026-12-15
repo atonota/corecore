@@ -10,7 +10,7 @@ Usage:
   desk_policy.py --project fs-parity --docker "docker --context colima-factory"
 
 Steps:
-  1. Find the running tenant-web container of the compose project. No other service is needed.
+  1. Find the running tenant-web container of the compose project. The probe runs there.
   2. Compare three fields of System Settings of every site with the numbers of SETTINGS.
   3. Compare the home page of Website Settings with the panel.
   4. Read the hooks of the site. The three hooks of HOOKS must be there. In the two lists of
@@ -20,8 +20,8 @@ Steps:
      hold the operator role too.
 
 The probe compares inside the container and reports yes or no, a state of a hook and a count.
-So the report holds no content of a field, no name of a hook and no user name. It holds the
-name of every site and, for a site that could not be read, the kind of the error.
+So the report holds no text that a site stores: no name of a hook and no user name. It holds
+the name of every site and, for a site that could not be read, the kind of the error.
 
 A site that cannot be opened, read or closed is a finding. The other sites are still read. A
 folder whose settings file cannot be looked at may be a site, so it is a finding too.
