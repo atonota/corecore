@@ -316,8 +316,11 @@ def one_line(text):
     return text if text.isprintable() else text.encode("unicode_escape").decode("ascii")
 
 
-def probe_report(output):
+def probe_report(output, is_entry=None):
     """The report on the last line that the probe printed. <output> is the bytes that docker printed.
+
+    Another trial gives <is_entry>: the form of the entry that its own probe writes for a site.
+    Without <is_entry> an entry has the form that is_site_entry checks.
 
     The docker command can be a wrapper. A wrapper can drop this line or print after it. The trial
     has read no site then, so it stops: that is exit code 2 and not a finding about a site.
@@ -350,8 +353,10 @@ def probe_report(output):
         # A byte that is no ASCII raises ValueError. A line of very many open brackets is no report either.
         report = None
     sites = report["sites"] if isinstance(report, dict) and report.keys() == {"sites"} else None
+    # The form that the caller gives decides, also when it is false as a truth value.
+    entry_form = is_site_entry if is_entry is None else is_entry
     if not isinstance(sites, dict) or list(sites) != sorted(sites) or not all(
-            is_site_name(name) and is_site_entry(entry) for name, entry in sites.items()):
+            is_site_name(name) and entry_form(entry) for name, entry in sites.items()):
         raise TrialError("the probe did not end with a report of the sites")
     return report
 
@@ -409,14 +414,21 @@ def lines(report):
     yield "FAIL" if report["findings"] else "PASS"
 
 
-def main(argv=None):
-    root = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def trial_command(name, description, argv, docker_class, trial, record_lines):
+    """Run one trial as a command and give its exit code.
+
+    <name> starts every line of an error. <trial> takes the docker command and the project and
+    gives the report. <record_lines> turns the report into the lines of the record.
+    """
+    root = argparse.ArgumentParser(description=description,
+                                   formatter_class=argparse.RawDescriptionHelpFormatter)
     root.add_argument("--project", required=True, help="compose project, for example atonota-<environment>")
     root.add_argument("--docker", default="docker",
                       help='docker command, for example "docker --context colima-factory"')
     arguments = root.parse_args(argv)
-    # A site name or the country can hold a letter that the output cannot show. The letter is
-    # then written as an escape, so the trial still prints its record and its exit code holds.
+    # The project name, a site name or the text of an error can hold a letter that the output
+    # cannot show. The letter is then written as an escape, so the trial still prints its record
+    # and its exit code holds.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
@@ -428,17 +440,21 @@ def main(argv=None):
         # No docker command ran and no site was read: argparse ends with exit code 2.
         root.error("--docker is not a command: it is empty, or a quote in it is not closed")
     try:
-        report = run_trial(Docker(command), arguments.project)
+        report = trial(docker_class(command), arguments.project)
     except TrialError as error:
-        print(one_line(f"turkey-defaults: {error}"), file=sys.stderr)
+        print(one_line(f"{name}: {error}"), file=sys.stderr)
         return 2
     except (OSError, ValueError) as error:
         # The docker command itself did not start, so no site was read. Python raises ValueError
         # for an argument with a NUL sign, for example in a container name that docker ps printed.
-        print(f"turkey-defaults: the docker command did not start ({type(error).__name__})", file=sys.stderr)
+        print(f"{name}: the docker command did not start ({type(error).__name__})", file=sys.stderr)
         return 2
-    print("\n".join(one_line(line) for line in lines(report)))
+    print("\n".join(one_line(line) for line in record_lines(report)))
     return 1 if report["findings"] else 0
+
+
+def main(argv=None):
+    return trial_command("turkey-defaults", __doc__, argv, Docker, run_trial, lines)
 
 
 if __name__ == "__main__":

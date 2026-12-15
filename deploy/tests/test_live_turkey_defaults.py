@@ -769,6 +769,35 @@ class RunTrialTest(unittest.TestCase):
         trial_report = turkey_defaults.run_trial(FakeDocker(sites={SITE: entry}), "made-up")
         return list(turkey_defaults.lines(trial_report))
 
+    def test_another_trial_reads_the_form_of_its_own_entry_with_the_same_rules(self):
+        own = {"sites": {SITE: {"own": True}}}
+        printed = b"\n" + json.dumps(own).encode("ascii") + b"\n"
+        self.assertEqual(turkey_defaults.probe_report(printed, lambda entry: entry == {"own": True}), own)
+        # Without that form the entry is no entry of this trial, and the rules of the bytes still hold.
+        # Without a second value the form of G-41 holds, and this entry does not have it.
+        with self.assertRaises(secret_files.TrialError):
+            turkey_defaults.probe_report(printed)
+        for output, is_entry in ((printed, lambda entry: False),
+                                 (printed[:-1], lambda entry: True), (printed + b"\n", lambda entry: True)):
+            with self.subTest(output=output), self.assertRaises(secret_files.TrialError):
+                turkey_defaults.probe_report(output, is_entry)
+
+        class RejectsEveryEntry:
+            """A form of another trial that is false as a truth value."""
+
+            def __bool__(self):
+                return False
+
+            def __call__(self, entry):
+                return False
+
+        # The form of the caller decides even then: an entry of this trial is no entry of that one.
+        own_site = {"sites": {SITE: right_site()}}
+        self.assertTrue(turkey_defaults.is_site_entry(right_site()))
+        with self.assertRaises(secret_files.TrialError):
+            turkey_defaults.probe_report(b"\n" + json.dumps(own_site).encode("ascii") + b"\n",
+                                         RejectsEveryEntry())
+
     def test_trial_runs_the_probe_in_tenant_web_with_the_ten_names(self):
         docker = FakeDocker()
         report = turkey_defaults.run_trial(docker, "made-up")
