@@ -749,8 +749,10 @@ class ProbeTest(unittest.TestCase):
                         mock.patch.dict(os.environ, {"ATONOTA_SITES_PATH": str(bench_sites)}), \
                         mock.patch.object(sys, "stdin", io.StringIO(json.dumps(TASK))), \
                         contextlib.redirect_stdout(printed), \
-                        (self.assertRaises(ends) if ends else contextlib.nullcontext()):
+                        (self.assertRaises(ends) if ends else contextlib.nullcontext()) as ending:
                     runpy.run_path(str(probe), run_name="__main__")
+                # The error with which the probe ended: its code is the exit code of the process.
+                self.probe_end = ending.exception if ends else None
             finally:
                 os.chdir(started_in)
         return printed.getvalue().encode("ascii")
@@ -796,6 +798,54 @@ class ProbeTest(unittest.TestCase):
                         code = desk_policy.main(["--project", "made-up"])
                     self.assertEqual((code, written.getvalue()), (2, ""))
                     self.assertEqual(complained.getvalue(), f"desk-policy: {message}\n")
+
+        # The framework prints a line that looks like a report and asks for the code 0. The probe still
+        # ends with an error code, so docker fails and the trial ends with 2 and prints no PASS.
+        def ends_with_zero(text):
+            return SystemExit(0)
+
+        look_alike = "\n" + json.dumps({"sites": {"a.test": right_site(), "b.test": right_site()}}) + "\n"
+        bench = FakeBench(failing_site="a.test", failing_step="read", noise=look_alike, error=ends_with_zero)
+        printed = self.printed_by_the_probe(bench, ends=SystemExit).decode("ascii")
+        self.assertEqual(printed, look_alike)
+        probe_code = self.probe_end.code
+        self.assertNotIn(probe_code, (None, 0))
+
+        class EndsAsTheProbe(FakeDocker):
+            # Like docker: the command fails when the process ends with an error code.
+            def run_bytes(self, *arguments, bytes_input):
+                if probe_code not in (None, 0):
+                    raise secret_files.TrialError("docker exec -i failed: ")
+                return look_alike.encode("ascii")
+
+        written, complained = io.StringIO(), io.StringIO()
+        with mock.patch.object(desk_policy, "Docker", EndsAsTheProbe), \
+                contextlib.redirect_stdout(written), contextlib.redirect_stderr(complained):
+            code = desk_policy.main(["--project", "made-up"])
+        self.assertEqual((code, written.getvalue()), (2, ""))
+
+    def test_probe_that_the_framework_ends_at_its_import_ends_with_an_error_code(self):
+        # The import prints a line that looks like a report and asks for the code 0.
+        look_alike = "\n" + json.dumps({"sites": {"a.test": right_site()}}) + "\n"
+        printed = io.StringIO()
+        started_in = os.getcwd()
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "frappe.py").write_text(
+                f"import sys\nsys.stdout.write({look_alike!r})\nsys.exit(0)\n", encoding="utf-8")
+            Path(folder, "sites").mkdir()
+            probe = Path(folder, "probe.py")
+            probe.write_text(desk_policy.POLICY_PROBE, encoding="utf-8")
+            try:
+                with mock.patch.dict(sys.modules), mock.patch.object(sys, "path", [folder, *sys.path]), \
+                        mock.patch.dict(os.environ, {"ATONOTA_SITES_PATH": str(Path(folder, "sites"))}), \
+                        mock.patch.object(sys, "stdin", io.StringIO(json.dumps(TASK))), \
+                        contextlib.redirect_stdout(printed), self.assertRaises(SystemExit) as ending:
+                    sys.modules.pop("frappe", None)
+                    runpy.run_path(str(probe), run_name="__main__")
+            finally:
+                os.chdir(started_in)
+        self.assertEqual(printed.getvalue(), look_alike)
+        self.assertNotIn(ending.exception.code, (None, 0))
 
 
 class FormTest(unittest.TestCase):

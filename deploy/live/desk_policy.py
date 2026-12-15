@@ -101,7 +101,8 @@ def read_policy(frappe, task, found):
     and the next site is read. When the reading and the closing both fail, the entry names the
     error of the reading. The text of the error stays out of the report: it can hold an address.
     A request to end the process (SystemExit) and an interrupt from the keyboard are no errors of
-    a site: the site is closed, the request goes on and the probe ends without a report.
+    a site: the site is closed and the request goes on. The text of the probe below then ends
+    with an error code and prints no report of its own.
     """
 
     def close():
@@ -177,12 +178,18 @@ POLICY_PROBE = "\n".join((
     "import json, os, sys",
     "task = json.load(sys.stdin)",
     'os.chdir(os.environ.get("ATONOTA_SITES_PATH", "/home/frappe/frappe-bench/sites"))',
-    "import frappe",
     inspect.getsource(is_error_kind),
     inspect.getsource(error_kind),
     inspect.getsource(find_sites),
     inspect.getsource(read_policy),
-    'print("\\n" + json.dumps(read_policy(frappe, task, find_sites(os.listdir("."), os.lstat))))',
+    # The framework may end the process when it is imported or at a site, also with the code 0 and
+    # after a line that looks like a report. The probe did not finish then, so it ends with an error code.
+    "try:",
+    "    import frappe",
+    '    report = read_policy(frappe, task, find_sites(os.listdir("."), os.lstat))',
+    "except SystemExit:",
+    '    sys.exit("the framework ended the probe before its report")',
+    'print("\\n" + json.dumps(report))',
 ))
 
 
