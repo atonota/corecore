@@ -744,16 +744,19 @@ class ProbeTest(unittest.TestCase):
 
     @contextlib.contextmanager
     def first_output(self):
-        """Put a file behind the first output of this process, and give it back afterwards."""
-        kept = os.dup(1)
+        """Put a file behind the first output of this process, and give both outputs back afterwards."""
+        kept_output, kept_errors = os.dup(1), os.dup(2)
         sys.stdout.flush()
+        sys.stderr.flush()
         with tempfile.TemporaryFile() as channel:
             os.dup2(channel.fileno(), 1)
             try:
                 yield channel
             finally:
-                os.dup2(kept, 1)
-                os.close(kept)
+                os.dup2(kept_output, 1)
+                os.dup2(kept_errors, 2)
+                os.close(kept_output)
+                os.close(kept_errors)
 
     def printed_by_the_probe(self, bench, sites=("b.test", "a.test"), ends=None):
         """Run the text of the probe itself on a made-up sites folder, and return the bytes of its report.
@@ -872,25 +875,27 @@ class ProbeTest(unittest.TestCase):
         self.assertNotIn(ending.exception.code, (None, 0))
 
     def test_probe_that_the_framework_leaves_at_once_writes_no_report_and_the_trial_ends_with_two(self):
-        # The framework writes a line that looks like a report, sends it out and ends the process at
-        # once: no error is left to catch. The channel of the report stays empty.
+        # The framework writes a line that looks like a report on both outputs, sends it out and ends
+        # the process at once: no error is left to catch. A wrapper of docker joins the two outputs
+        # into one, and that one output stays empty.
         look_alike = "\n" + json.dumps({"sites": {"a.test": right_site(), "b.test": right_site()}}) + "\n"
 
         def leaves_at_once(text):
-            sys.stdout.write(look_alike)
-            sys.stdout.flush()
+            for output in (sys.stdout, sys.stderr):
+                output.write(look_alike)
+                output.flush()
             os._exit(0)
 
         bench = FakeBench(failing_site="a.test", failing_step="read", error=leaves_at_once)
-        with self.probe_files() as (probe, bench_sites), tempfile.TemporaryFile() as channel, \
-                tempfile.TemporaryFile() as complaints:
+        with self.probe_files() as (probe, bench_sites), tempfile.TemporaryFile() as channel:
             child = os.fork()
             if child == 0:
                 # The child runs the probe as its own process and never comes back to the tests.
                 try:
                     os.dup2(channel.fileno(), 1)
-                    os.dup2(complaints.fileno(), 2)
+                    os.dup2(channel.fileno(), 2)
                     sys.stdout = open(1, "w", encoding="utf-8", closefd=False)
+                    sys.stderr = open(2, "w", encoding="utf-8", closefd=False)
                     sys.stdin = io.StringIO(json.dumps(TASK))
                     sys.modules["frappe"] = bench
                     os.environ["ATONOTA_SITES_PATH"] = str(bench_sites)

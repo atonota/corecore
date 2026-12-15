@@ -183,12 +183,17 @@ POLICY_PROBE = "\n".join((
     inspect.getsource(find_sites),
     inspect.getsource(read_policy),
     # The report has a channel of its own: the first output of the process. What the framework writes
-    # while it is imported and while it reads the sites goes to the error output. So a line of the
-    # framework never stands on the channel of the report, also when the framework ends the process
-    # at once. The probe writes the report only after the reading returns.
+    # while it is imported and while it reads the sites goes nowhere: not to the first output and not
+    # to the error output. A wrapper of docker may join the two outputs, so a line of the framework
+    # never reaches the reader, also when the framework ends the process at once. The probe writes
+    # the report only after the reading returns.
     "report_channel = os.dup(1)",
     "sys.stdout.flush()",
-    "os.dup2(2, 1)",
+    "sys.stderr.flush()",
+    "sink = os.open(os.devnull, os.O_WRONLY)",
+    "os.dup2(sink, 1)",
+    "os.dup2(sink, 2)",
+    "os.close(sink)",
     # The framework may end the process with an error that the probe can catch, also with the code 0.
     # The probe did not finish then, so it ends with an error code.
     "try:",
