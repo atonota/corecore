@@ -1261,6 +1261,8 @@ class CommandTest(unittest.TestCase):
             desk_policy.main(["--help"])
         self.assertEqual(ended.exception.code, 0)
         self.assertIn("--project", printed.getvalue())
+        # The help is the one of this trial: it shows its own usage lines.
+        self.assertIn("desk_policy.py --project", printed.getvalue())
         docker.assert_not_called()
 
     def test_message_of_the_trial_goes_to_the_output_when_the_error_output_is_closed(self):
