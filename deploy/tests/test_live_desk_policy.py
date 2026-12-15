@@ -89,6 +89,14 @@ class FakeDocker(ListingDocker):
     def __init__(self, command=("docker",), sites=None, running="aaa tenant-web\n", answer=None, output=None):
         super().__init__(command, {SITE: right_site()} if sites is None else sites, running, answer, output)
 
+    def run_bytes(self, *arguments, bytes_input):
+        # Like the probe: a line end, then the answer. No line of the bench comes first, because the
+        # probe sends what the framework writes nowhere.
+        printed = super().run_bytes(*arguments, bytes_input=bytes_input)
+        if self.output is not None:
+            return printed
+        return b"\n" + printed.removeprefix(b"a line of the bench\n")
+
 
 class Misuse(BaseException):
     """A call that the made-up bench refuses. The probe catches no such error, so the test ends."""
@@ -326,7 +334,7 @@ class FindingsTest(unittest.TestCase):
             ("hook missing", "the hook list website_path_resolver does not hold "
                              "platform_core.config.desk_policy.resolve_website_path"),
             ("role missing", "the role Platform Operator does not exist"),
-            ("wrong role", "the role Tenant Admin opens the Desk"),
+            ("wrong role", "the role Tenant Admin has the Desk switch on"),
             ("manager outside", "3 enabled users hold System Manager without the role Platform Operator"),
         ])
 
@@ -354,7 +362,8 @@ class FindingsTest(unittest.TestCase):
             with self.subTest(disabled=disabled):
                 entry = right_site()
                 entry["tenant_admin_role"] = {"disabled": disabled, "desk_access": True}
-                self.assertEqual(self.found(entry), [("wrong role", "the role Tenant Admin opens the Desk")])
+                self.assertEqual(self.found(entry),
+                                 [("wrong role", "the role Tenant Admin has the Desk switch on")])
 
     def test_tenant_administrator_role_that_is_off_and_opens_no_desk_is_no_finding(self):
         entry = right_site()
@@ -1020,6 +1029,9 @@ class FormTest(unittest.TestCase):
         # this trial uses that reader.
         with self.assertRaisesRegex(secret_files.TrialError, "did not end with a report"):
             desk_policy.run_trial(FakeDocker(output=b"\n" + report + b"\nthe wrapper is done\n"), "made-up")
+        # The probe writes nothing before the line end of its report: another line there is not the probe's.
+        with self.assertRaisesRegex(secret_files.TrialError, "did not end with a report"):
+            desk_policy.run_trial(FakeDocker(output=b"the wrapper starts\n" + report + b"\n"), "made-up")
 
 
 class RunTrialTest(unittest.TestCase):
@@ -1058,7 +1070,8 @@ class RunTrialTest(unittest.TestCase):
             f"2/5 System Settings of {SITE}: 3 of 3 fields hold the expected number",
             f"3/5 home page of {SITE}: is the panel: yes",
             f"4/5 hooks of {SITE}: 3 of 3 hooks are in place",
-            f"5/5 roles of {SITE}: Platform Operator opens the Desk: yes; Tenant Admin opens the Desk: no; "
+            f"5/5 roles of {SITE}: Platform Operator opens the Desk: yes; "
+            "Tenant Admin has the Desk switch on: no; "
             "users with System Manager and without Platform Operator: 0",
             "findings: 0",
             "PASS",
@@ -1090,15 +1103,17 @@ class RunTrialTest(unittest.TestCase):
             "2/5 System Settings of a.test: 3 of 3 fields hold the expected number",
             "3/5 home page of a.test: is the panel: yes",
             "4/5 hooks of a.test: 3 of 3 hooks are in place",
-            "5/5 roles of a.test: Platform Operator opens the Desk: yes; Tenant Admin opens the Desk: no; "
+            "5/5 roles of a.test: Platform Operator opens the Desk: yes; "
+            "Tenant Admin has the Desk switch on: no; "
             "users with System Manager and without Platform Operator: 0",
             "2/5 System Settings of b.test: 3 of 3 fields hold the expected number",
             "3/5 home page of b.test: is the panel: yes",
             "4/5 hooks of b.test: 3 of 3 hooks are in place",
-            "5/5 roles of b.test: Platform Operator opens the Desk: no; Tenant Admin opens the Desk: yes; "
+            "5/5 roles of b.test: Platform Operator opens the Desk: no; "
+            "Tenant Admin has the Desk switch on: yes; "
             "users with System Manager and without Platform Operator: 7",
             "FINDING wrong role: b.test: the role Platform Operator is off or does not open the Desk",
-            "FINDING wrong role: b.test: the role Tenant Admin opens the Desk",
+            "FINDING wrong role: b.test: the role Tenant Admin has the Desk switch on",
             "FINDING manager outside: b.test: 7 enabled users hold System Manager without the role "
             "Platform Operator",
             "findings: 3",
@@ -1126,7 +1141,8 @@ class RunTrialTest(unittest.TestCase):
         entry["tenant_admin_role"] = None
         record = self.record_of(entry)
         self.assertIn(
-            f"5/5 roles of {SITE}: Platform Operator opens the Desk: no; Tenant Admin opens the Desk: no; "
+            f"5/5 roles of {SITE}: Platform Operator opens the Desk: no; "
+            "Tenant Admin has the Desk switch on: no; "
             "users with System Manager and without Platform Operator: 0", record)
         self.assertEqual(record[-2:], ["findings: 2", "FAIL"])
 
@@ -1136,9 +1152,10 @@ class RunTrialTest(unittest.TestCase):
         entry["tenant_admin_role"] = {"disabled": True, "desk_access": True}
         record = self.record_of(entry)
         self.assertIn(
-            f"5/5 roles of {SITE}: Platform Operator opens the Desk: yes; Tenant Admin opens the Desk: yes; "
+            f"5/5 roles of {SITE}: Platform Operator opens the Desk: yes; "
+            "Tenant Admin has the Desk switch on: yes; "
             "users with System Manager and without Platform Operator: 0", record)
-        self.assertIn(f"FINDING wrong role: {SITE}: the role Tenant Admin opens the Desk", record)
+        self.assertIn(f"FINDING wrong role: {SITE}: the role Tenant Admin has the Desk switch on", record)
         self.assertEqual(record[-2:], ["findings: 1", "FAIL"])
 
     def test_record_of_an_operator_role_that_is_off_says_no(self):
@@ -1146,7 +1163,8 @@ class RunTrialTest(unittest.TestCase):
         entry["operator_role"] = {"disabled": True, "desk_access": True}
         record = self.record_of(entry)
         self.assertIn(
-            f"5/5 roles of {SITE}: Platform Operator opens the Desk: no; Tenant Admin opens the Desk: no; "
+            f"5/5 roles of {SITE}: Platform Operator opens the Desk: no; "
+            "Tenant Admin has the Desk switch on: no; "
             "users with System Manager and without Platform Operator: 0", record)
         self.assertEqual(record[-2:], ["findings: 1", "FAIL"])
 
@@ -1341,7 +1359,10 @@ class CommandTest(unittest.TestCase):
         operator = right_site()["operator_role"] | {"desk_access": "false"}
         not_in_the_form = [json.dumps({"sites": {SITE: entry}}) + "\n"
                            for entry in (right_site() | {"operator_role": operator}, {"unreadable": False})]
-        for answer in ("", "the wrapper is done\n", *not_in_the_form):
+        # Two reports in the form, the second one passing: the trial takes neither of them.
+        two_reports = "".join(json.dumps({"sites": {SITE: entry}}) + "\n\n"
+                              for entry in (right_site() | {"home_page": False}, right_site()))[:-1]
+        for answer in ("", "the wrapper is done\n", *not_in_the_form, two_reports):
             with self.subTest(answer=answer):
                 code, printed, complained = self.ended({SITE: right_site()}, answer=answer)
                 self.assertEqual((code, printed), (2, ""))

@@ -287,7 +287,7 @@ def findings_of(report):
         if not tenant_admin:
             add("role missing", site, f"the role {TENANT_ADMIN_ROLE} does not exist")
         elif tenant_admin["desk_access"]:
-            add("wrong role", site, f"the role {TENANT_ADMIN_ROLE} opens the Desk")
+            add("wrong role", site, f"the role {TENANT_ADMIN_ROLE} has the Desk switch on")
         outside = entry["managers_without_operator_role"]
         if outside:
             add("manager outside", site,
@@ -310,6 +310,10 @@ def run_trial(docker, project):
         # The complaint of a probe that failed can hold what the framework wrote about a site: a
         # user name or an address. The record gets a fixed text instead.
         raise TrialError("the probe failed in the tenant-web container") from None
+    # The probe writes its report alone on its channel: a line end, one line and a line end. A second
+    # report or any other line comes from elsewhere, so the trial does not choose between them.
+    if not output.startswith(b"\n") or output.count(b"\n") != 2:
+        raise TrialError("the probe did not end with a report of the sites")
     report = probe_report(output, is_site_entry)
     if not report["sites"]:
         raise TrialError("the tenant bench has no site")
@@ -351,7 +355,8 @@ def lines(report):
         operator, tenant_admin = entry["operator_role"], entry["tenant_admin_role"]
         yield (f"5/5 roles of {site}: {OPERATOR_ROLE} opens the Desk: "
                f"{word(operator and operator['desk_access'] and not operator['disabled'])}; "
-               f"{TENANT_ADMIN_ROLE} opens the Desk: {word(tenant_admin and tenant_admin['desk_access'])}; "
+               f"{TENANT_ADMIN_ROLE} has the Desk switch on: "
+               f"{word(tenant_admin and tenant_admin['desk_access'])}; "
                f"users with {MANAGER_ROLE} and without {OPERATOR_ROLE}: "
                f"{entry['managers_without_operator_role']}")
     for finding in report["findings"]:
