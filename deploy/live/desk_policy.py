@@ -102,7 +102,7 @@ def read_policy(frappe, task, found):
     error of the reading. The text of the error stays out of the report: it can hold an address.
     A request to end the process (SystemExit) and an interrupt from the keyboard are no errors of
     a site: the site is closed and the request goes on. The text of the probe below then ends
-    with an error code and prints no report of its own.
+    with an error code and writes no report.
     """
 
     def close():
@@ -182,14 +182,24 @@ POLICY_PROBE = "\n".join((
     inspect.getsource(error_kind),
     inspect.getsource(find_sites),
     inspect.getsource(read_policy),
-    # The framework may end the process when it is imported or at a site, also with the code 0 and
-    # after a line that looks like a report. The probe did not finish then, so it ends with an error code.
+    # The report has a channel of its own: the first output of the process. What the framework writes
+    # while it is imported and while it reads the sites goes to the error output. So a line of the
+    # framework never stands on the channel of the report, also when the framework ends the process
+    # at once. The probe writes the report only after the reading returns.
+    "report_channel = os.dup(1)",
+    "sys.stdout.flush()",
+    "os.dup2(2, 1)",
+    # The framework may end the process with an error that the probe can catch, also with the code 0.
+    # The probe did not finish then, so it ends with an error code.
     "try:",
     "    import frappe",
     '    report = read_policy(frappe, task, find_sites(os.listdir("."), os.lstat))',
     "except SystemExit:",
+    "    os.close(report_channel)",
     '    sys.exit("the framework ended the probe before its report")',
-    'print("\\n" + json.dumps(report))',
+    "sys.stdout.flush()",
+    'with os.fdopen(report_channel, "w", encoding="ascii") as channel:',
+    '    channel.write("\\n" + json.dumps(report) + "\\n")',
 ))
 
 

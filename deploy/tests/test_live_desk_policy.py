@@ -729,13 +729,9 @@ class ProbeTest(unittest.TestCase):
                                      (getattr(node, "module", "") or "").split(".")[0])]
         self.assertEqual(set(framework), {("frappe", None)})
 
-    def printed_by_the_probe(self, bench, sites=("b.test", "a.test"), ends=None):
-        """Run the text of the probe itself on a made-up sites folder, and return the bytes that it prints.
-
-        With <ends> the probe has to end with an error of that class.
-        """
-        printed = io.StringIO()
-        started_in = os.getcwd()
+    @contextlib.contextmanager
+    def probe_files(self, sites=("b.test", "a.test")):
+        """A made-up sites folder and the text of the probe beside it."""
         with tempfile.TemporaryDirectory() as folder:
             bench_sites = Path(folder, "sites")
             for name in (*sites, "assets"):
@@ -744,6 +740,30 @@ class ProbeTest(unittest.TestCase):
                 (bench_sites / name / "site_config.json").write_text("{}", encoding="utf-8")
             probe = Path(folder, "probe.py")
             probe.write_text(desk_policy.POLICY_PROBE, encoding="utf-8")
+            yield probe, bench_sites
+
+    @contextlib.contextmanager
+    def first_output(self):
+        """Put a file behind the first output of this process, and give it back afterwards."""
+        kept = os.dup(1)
+        sys.stdout.flush()
+        with tempfile.TemporaryFile() as channel:
+            os.dup2(channel.fileno(), 1)
+            try:
+                yield channel
+            finally:
+                os.dup2(kept, 1)
+                os.close(kept)
+
+    def printed_by_the_probe(self, bench, sites=("b.test", "a.test"), ends=None):
+        """Run the text of the probe itself on a made-up sites folder, and return the bytes of its report.
+
+        The report stands on the first output of the process. What the framework writes on sys.stdout
+        is kept in self.framework_printed. With <ends> the probe has to end with an error of that class.
+        """
+        printed = io.StringIO()
+        started_in = os.getcwd()
+        with self.probe_files(sites) as (probe, bench_sites), self.first_output() as channel:
             try:
                 with mock.patch.dict(sys.modules, {"frappe": bench}), \
                         mock.patch.dict(os.environ, {"ATONOTA_SITES_PATH": str(bench_sites)}), \
@@ -755,13 +775,17 @@ class ProbeTest(unittest.TestCase):
                 self.probe_end = ending.exception if ends else None
             finally:
                 os.chdir(started_in)
-        return printed.getvalue().encode("ascii")
+            channel.seek(0)
+            written = channel.read()
+        self.framework_printed = printed.getvalue()
+        return written
 
     def test_probe_text_reads_the_sites_of_the_folder_and_ends_with_the_report(self):
-        # The bench prints a warning without a line end. The report still has a line of its own.
+        # The bench prints a warning without a line end. The warning stays off the channel of the report.
         bench = FakeBench(noise="a warning of the bench")
         printed = self.printed_by_the_probe(bench)
-        self.assertTrue(printed.startswith(b"a warning of the bench"))
+        self.assertEqual(self.framework_printed, "a warning of the bench" * 2)
+        self.assertNotIn(b"a warning of the bench", printed)
         report = turkey_defaults.probe_report(printed, desk_policy.is_site_entry)
         wanted = right_site() | {"managers_without_operator_role": 1}
         self.assertEqual(report, {"sites": {"a.test": wanted, "b.test": wanted}})
@@ -806,8 +830,8 @@ class ProbeTest(unittest.TestCase):
 
         look_alike = "\n" + json.dumps({"sites": {"a.test": right_site(), "b.test": right_site()}}) + "\n"
         bench = FakeBench(failing_site="a.test", failing_step="read", noise=look_alike, error=ends_with_zero)
-        printed = self.printed_by_the_probe(bench, ends=SystemExit).decode("ascii")
-        self.assertEqual(printed, look_alike)
+        printed = self.printed_by_the_probe(bench, ends=SystemExit)
+        self.assertEqual((printed, self.framework_printed), (b"", look_alike))
         probe_code = self.probe_end.code
         self.assertNotIn(probe_code, (None, 0))
 
@@ -816,7 +840,7 @@ class ProbeTest(unittest.TestCase):
             def run_bytes(self, *arguments, bytes_input):
                 if probe_code not in (None, 0):
                     raise secret_files.TrialError("docker exec -i failed: ")
-                return look_alike.encode("ascii")
+                return printed
 
         written, complained = io.StringIO(), io.StringIO()
         with mock.patch.object(desk_policy, "Docker", EndsAsTheProbe), \
@@ -829,23 +853,59 @@ class ProbeTest(unittest.TestCase):
         look_alike = "\n" + json.dumps({"sites": {"a.test": right_site()}}) + "\n"
         printed = io.StringIO()
         started_in = os.getcwd()
-        with tempfile.TemporaryDirectory() as folder:
+        with self.probe_files(sites=()) as (probe, bench_sites), self.first_output() as channel:
+            folder = str(probe.parent)
             Path(folder, "frappe.py").write_text(
                 f"import sys\nsys.stdout.write({look_alike!r})\nsys.exit(0)\n", encoding="utf-8")
-            Path(folder, "sites").mkdir()
-            probe = Path(folder, "probe.py")
-            probe.write_text(desk_policy.POLICY_PROBE, encoding="utf-8")
             try:
                 with mock.patch.dict(sys.modules), mock.patch.object(sys, "path", [folder, *sys.path]), \
-                        mock.patch.dict(os.environ, {"ATONOTA_SITES_PATH": str(Path(folder, "sites"))}), \
+                        mock.patch.dict(os.environ, {"ATONOTA_SITES_PATH": str(bench_sites)}), \
                         mock.patch.object(sys, "stdin", io.StringIO(json.dumps(TASK))), \
                         contextlib.redirect_stdout(printed), self.assertRaises(SystemExit) as ending:
                     sys.modules.pop("frappe", None)
                     runpy.run_path(str(probe), run_name="__main__")
             finally:
                 os.chdir(started_in)
+            channel.seek(0)
+            self.assertEqual(channel.read(), b"")
         self.assertEqual(printed.getvalue(), look_alike)
         self.assertNotIn(ending.exception.code, (None, 0))
+
+    def test_probe_that_the_framework_leaves_at_once_writes_no_report_and_the_trial_ends_with_two(self):
+        # The framework writes a line that looks like a report, sends it out and ends the process at
+        # once: no error is left to catch. The channel of the report stays empty.
+        look_alike = "\n" + json.dumps({"sites": {"a.test": right_site(), "b.test": right_site()}}) + "\n"
+
+        def leaves_at_once(text):
+            sys.stdout.write(look_alike)
+            sys.stdout.flush()
+            os._exit(0)
+
+        bench = FakeBench(failing_site="a.test", failing_step="read", error=leaves_at_once)
+        with self.probe_files() as (probe, bench_sites), tempfile.TemporaryFile() as channel, \
+                tempfile.TemporaryFile() as complaints:
+            child = os.fork()
+            if child == 0:
+                # The child runs the probe as its own process and never comes back to the tests.
+                try:
+                    os.dup2(channel.fileno(), 1)
+                    os.dup2(complaints.fileno(), 2)
+                    sys.stdout = open(1, "w", encoding="utf-8", closefd=False)
+                    sys.stdin = io.StringIO(json.dumps(TASK))
+                    sys.modules["frappe"] = bench
+                    os.environ["ATONOTA_SITES_PATH"] = str(bench_sites)
+                    runpy.run_path(str(probe), run_name="__main__")
+                finally:
+                    os._exit(3)
+            _, ended = os.waitpid(child, 0)
+            channel.seek(0)
+            printed = channel.read()
+        self.assertEqual((os.waitstatus_to_exitcode(ended), printed), (0, b""))
+        written, complained = io.StringIO(), io.StringIO()
+        with mock.patch.object(desk_policy, "Docker", lambda command: FakeDocker(command, output=printed)), \
+                contextlib.redirect_stdout(written), contextlib.redirect_stderr(complained):
+            code = desk_policy.main(["--project", "made-up"])
+        self.assertEqual((code, written.getvalue()), (2, ""))
 
 
 class FormTest(unittest.TestCase):
