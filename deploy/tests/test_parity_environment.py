@@ -141,6 +141,8 @@ class EdgeTest(unittest.TestCase):
     def test_host_names_are_reserved_names(self):
         hosts = self.parity.hosts()
         self.assertEqual(hosts["ATONOTA_ENV"], "parity")
+        self.assertEqual(hosts["ATONOTA_ID_HOST"], f'pass.{hosts["ATONOTA_ID_BASE_HOST"]}')
+        self.assertEqual(hosts["ATONOTA_ID_API_HOST"], f'api.{hosts["ATONOTA_ID_BASE_HOST"]}')
         names = [hosts[key] for key in (
             "ATONOTA_BASE_HOST", "ATONOTA_ID_HOST", "ATONOTA_ID_API_HOST", "ATONOTA_PRESS_HOST")]
         names += hosts["ATONOTA_TENANT_SITES"].split()

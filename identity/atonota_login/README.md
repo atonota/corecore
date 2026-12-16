@@ -54,8 +54,8 @@ https://<giriş adresi>/realms/platform/broker/<platform>/endpoint
 Komut, alan adını `backend/brand.env` dosyasındaki `IDENTITY_DOMAIN` değerinden okur.
 Komut, ortam adını `backend/deploy/environments/` dosyalarındaki `ATONOTA_HOST_LABEL` değerinden alır.
 Komut bu değerleri `backend/deploy/release.py` içindeki `load_environments` işleviyle okur.
-Giriş adresi prod'da `login.<alan adı>` olur.
-alpha, beta ve rc ortamlarında adres `login.<ortam>.<alan adı>` olur.
+Giriş adresi prod'da `pass.<alan adı>` olur.
+alpha, beta ve rc ortamlarında adres `pass.<ortam>.<alan adı>` olur.
 Eksik veya geçersiz ayarda komut hata verir.
 `--public-url` seçeneği yerel geliştirme adresini kullanır. Bu seçenek marka dosyasını okumaz.
 Her ortamın adreslerini şu komut yazar:
