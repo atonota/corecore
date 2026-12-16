@@ -20,6 +20,8 @@ before_request = [
 	"platform_core.config.desk_policy.before_request",
 	# G-146: Frappe paths that fetch a user-supplied address use the shared guard.
 	"platform_core.net.frappe_egress.install",
+	# G-51: the PDF renderer loads no outside address and no local file.
+	"platform_core.net.pdf_guard.install",
 ]
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
@@ -96,6 +98,8 @@ after_migrate = [
 	"platform_core.access.tenant_admin.ensure_permissions",
 	"platform_core.config.desk_policy.apply",
 	"platform_core.setup.audited_doctypes.ensure",
+	# G-51: Print Settings use the Chrome engine; at most two PDFs render at once.
+	"platform_core.config.pdf_settings.apply",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -472,4 +476,6 @@ before_job = [
 	"platform_core.access.reports.refuse_prepared_report_job",
 	# G-146: webhooks and thumbnails also run in background jobs.
 	"platform_core.net.frappe_egress.install",
+	# G-51: queued print jobs make PDFs too.
+	"platform_core.net.pdf_guard.install",
 ]
