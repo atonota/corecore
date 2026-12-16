@@ -33,7 +33,11 @@ Keycloak, kullanıcıların oturum açmasını sağlayan servistir.
 
 - **G-76.** İki Keycloak sunucusunun çalıştığını doğrulayın. PostgreSQL kopyasının güncel olduğunu da doğrulayın. İkinci konumdaki şifreli yedeği ayrı bir deneme veritabanına açın.
 - **G-76.** Giriş, çıkış ve hatalı giriş kayıtlarını bulun. E-posta değişikliği ve yönetici olaylarını da günlük sunucusunda bulun. Saklama süresini proje kuralıyla karşılaştırın.
-- **G-144.** Açık internetten `/admin` ve `/admin/realms/platform` yollarını deneyin. İki yolda da HTTP 403 bekleyin. 403, sunucunun erişimi engellediğini gösterir.
+- **G-144.** Aşağıdaki komutu özel ağ dışında çalıştırın. Örnek adresi RC ortamının açık adresiyle değiştirin. Test, iki yönetim yolu da HTTP 403 dönerse geçer. 403, sunucunun erişimi engellediğini gösterir.
+
+  ```sh
+  python3 identity/keycloak/bin/check_public_admin.py https://login.example.test
+  ```
 - **G-144.** Özel ağdan yetkili yönetim erişimini doğrulayın. Ayrı yönetim adresi tek başına açık erişimi engellemez.
 - **G-144.** İzinli dönüş adresini ve kapalı giriş yöntemlerini sınayın. Kayıt dışı dönüş adresinin reddedildiğini doğrulayın. Açık istemci varsa PKCE S256 olmayan giriş isteğini deneyin. Bu isteğin reddedildiğini doğrulayın.
 - **G-144.** Her sürüm yükseltmesinde kontrolleri RC ortamında tekrarlayın.
