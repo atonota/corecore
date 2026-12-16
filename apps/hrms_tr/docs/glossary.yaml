@@ -14,3 +14,11 @@
   code: HRT Admin
   scope: hrms_tr role
   definition_tr: Bu rol insan kaynakları yöneticisinin izin işlerini denetlemesini sağlar.
+- term_tr: Bordro parametre kaydı
+  code: hrt_payroll_parameter_set
+  doctype: HRT Payroll Parameter Set
+  definition_tr: Bu kayıt bir bordro döneminin yasal değerlerini tutar. Örneğin oranları ve tavanları tutar.
+- term_tr: Bordro parametresi
+  code: hrt_payroll_parameter
+  doctype: HRT Payroll Parameter
+  definition_tr: Bu satır tek bir yasal değeri ve doğrulama durumunu tutar.

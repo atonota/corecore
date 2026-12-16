@@ -1,0 +1,72 @@
+{
+ "actions": [],
+ "creation": "2026-12-06 12:00:00.000000",
+ "description": "One legal value of a payroll parameter set, with its verification status.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "parameter_key",
+  "threshold",
+  "value",
+  "verification_status",
+  "source"
+ ],
+ "fields": [
+  {
+   "description": "Which legal value this row holds. The calculation reads the value by this key.",
+   "fieldname": "parameter_key",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Parameter Key",
+   "options": "annual_leave_age_minimum_days\nannual_leave_days\nannual_leave_senior_age_limit\nannual_leave_young_age_limit\nincome_tax_rate\nminimum_wage_gross\nnotice_period_weeks\nseverance_days_per_service_year\nseverance_minimum_service_years\nseverance_pay_ceiling\nsocial_security_base_ceiling\nsocial_security_base_floor\nsocial_security_employee_rate\nsocial_security_employer_rate\nstamp_duty_rate\nunemployment_employee_rate\nunemployment_employer_rate",
+   "reqd": 1
+  },
+  {
+   "description": "Lower bound of the tier for tiered keys: cumulative tax base for income_tax_rate, full service months for notice_period_weeks, full service years for annual_leave_days. Leave empty for a single value.",
+   "fieldname": "threshold",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Threshold",
+   "non_negative": 1,
+   "precision": "2"
+  },
+  {
+   "description": "The legal value. Enter a rate as a fraction of one, an amount in the company currency, and a count as a number. The application ships no value.",
+   "fieldname": "value",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Value",
+   "non_negative": 1,
+   "precision": "6",
+   "reqd": 1
+  },
+  {
+   "default": "Unverified",
+   "description": "Whether the accountant confirmed this value. A calculation that reads an unverified value is provisional, not final.",
+   "fieldname": "verification_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Verification Status",
+   "options": "Unverified\nVerified",
+   "reqd": 1
+  },
+  {
+   "description": "The legal source of the value and who confirmed it, such as the number and date of the official notice. A verified row needs a source.",
+   "fieldname": "source",
+   "fieldtype": "Small Text",
+   "label": "Source"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-06 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "HRMS TR",
+ "name": "HRT Payroll Parameter",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

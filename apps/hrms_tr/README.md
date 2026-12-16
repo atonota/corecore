@@ -77,3 +77,28 @@ Komut Frappe, HRMS, PyYAML ve jsonschema paketlerini gerektirir.
 ```sh
 python -m unittest discover -s backend/dev/hrms -p test_contract.py
 ```
+
+## Bordro, kıdem ve izin hak edişi hesabı
+
+Kod yalnız formülü tutar. Yasal değerler “HRT Payroll Parameter Set” kaydından gelir.
+Uygulama hazır değer taşımaz. Değerleri “System Manager” rolündeki kişi girer.
+Her satır “Unverified” durumuyla başlar. Mali müşavir onaylayınca satır “Verified” olur.
+Hesap doğrulanmamış bir değer okursa sonuç “Provisional” olur. Bu sonuç kesin değildir.
+Hesap gereken değeri bulamazsa durur.
+
+Hesaplar şu dosyalardadır:
+
+- `hrms_tr/payroll.py` aylık bordroyu hesaplar.
+- `hrms_tr/severance.py` kıdem tazminatını ve ihbar süresini hesaplar.
+- `hrms_tr/leave_entitlement.py` yıllık izin gününü hesaplar.
+- `hrms_tr/payroll_settings.py` tarihe uyan kaydı okur.
+
+Senaryo testleri site gerektirmez. Testlerdeki sayılar uydurma deneme verisidir.
+Komutu depo kökünde çalıştırın.
+
+```sh
+python3.14 -B -m unittest discover -s dev/tests -p test_hrms_tr_payroll.py
+```
+
+Mali müşavir teyidi açıktır. Denetim listesi `docs/handoff/hrms-tr-payroll-accountant-review.md` dosyasındadır.
+Karar `docs/decisions/0027-hrms-tr-payroll-parameters.md` dosyasındadır.

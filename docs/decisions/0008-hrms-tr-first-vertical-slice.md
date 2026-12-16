@@ -2,7 +2,8 @@
 
 HRMS TR, Frappe üzerinde çalışan ayrı bir uygulamadır. HRMS v16.54.1 sürümüne dayanır.
 HRMS TR, K10 ve O-16 kararlarına göre GPL-3.0 lisansı kullanır.
-Proje bu lisans için hukuk görüşü almadı. Bordro hesabı kapsam dışındadır.
+Proje bu lisans için hukuk görüşü almadı. Bordro hesabı bu kararın kapsamı dışındadır.
+Bordro hesabını [karar 0027](0027-hrms-tr-payroll-parameters.md) anlatır.
 
 | Rol | Kayıt kapsamı | İzin bakiyesi | Onay |
 | --- | --- | --- | --- |
