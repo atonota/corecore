@@ -53,7 +53,7 @@ class PriceRevisionTest(unittest.TestCase):
             throw=reject,
             utils=SimpleNamespace(getdate=lambda day=None: day or date(2026, 11, 23), rounded=round),
         )
-        self.frappe.db = SimpleNamespace(get_value=Mock(return_value=date(2026, 12, 23)))
+        self.frappe.db = SimpleNamespace(get_value=Mock(return_value=date(2026, 12, 23)), set_value=Mock())
         self.contacts = Mock(return_value=["subscriber@example.test"])
         self.notice = Mock()
         self.frappe.get_doc.side_effect = [self.original, self.notice, self.notice]
@@ -192,7 +192,7 @@ class PriceRevisionTest(unittest.TestCase):
         subscription.save.assert_not_called()
 
     def test_active_subscribers_move_on_the_start_day(self):
-        subscriber = Mock(plan="old", plan_type="Site Plan", enabled=1)
+        subscriber = Mock(plan="old", plan_type="Site Plan", enabled=1, document_type="Team")
         already_changed = Mock(plan="unrelated", plan_type="Site Plan", enabled=1)
         self.frappe.get_all.return_value = ["active", "changed"]
         self.frappe.get_doc.side_effect = [subscriber, already_changed]
@@ -214,6 +214,41 @@ class PriceRevisionTest(unittest.TestCase):
         subscriber.save.assert_called_once_with()
         self.assertEqual(already_changed.plan, "unrelated")
         already_changed.save.assert_not_called()
+
+    def test_site_subscribers_move_through_site_plan_change(self):
+        subscription = Mock(
+            plan="old", plan_type="Site Plan", enabled=1, document_type="Site", document_name="a.example"
+        )
+        site = Mock()
+        self.frappe.get_all.return_value = ["active"]
+        self.frappe.get_doc.side_effect = [subscription, site]
+        self.activate_revision(date(2026, 12, 23))
+        self.assertEqual(self.frappe.get_doc.call_args_list[1], call("Site", "a.example", for_update=True))
+        # Press writes the Site Plan Change record and moves the subscription itself.
+        site.change_plan.assert_called_once_with("new")
+        subscription.save.assert_not_called()
+        self.assertEqual(subscription.plan, "old")
+
+    def test_old_plan_becomes_legacy_on_the_start_day(self):
+        self.frappe.get_all.return_value = []
+        self.activate_revision(date(2026, 12, 23))
+        self.frappe.db.set_value.assert_called_once_with(
+            "Site Plan",
+            "old",
+            {"enabled": 0, "legacy_plan": 1, "allow_downgrading_from_other_plan": 1},
+        )
+
+    def test_old_plan_stays_open_the_day_before_start(self):
+        with self.assertRaises(ValidationError):
+            self.activate_revision(date(2026, 12, 22))
+        self.frappe.db.set_value.assert_not_called()
+
+    def test_new_plan_accepts_subscribers_when_the_price_drops(self):
+        self.original.allow_downgrading_from_other_plan = 0
+        self.change(try_price="80", usd_price="4")
+        # Press calls a move to a cheaper plan a downgrade and needs this flag on the new plan.
+        self.assertEqual(self.successor.allow_downgrading_from_other_plan, 1)
+        self.assertEqual(self.successor.legacy_plan, 0)
 
     def test_panel_plan_returns_currency_and_price_in_try(self):
         press_site = SimpleNamespace(get_site_plans=Mock(return_value=[Record(name="new", price_usd=6)]))
