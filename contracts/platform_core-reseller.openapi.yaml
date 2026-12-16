@@ -51,9 +51,23 @@ paths:
         An empty list means the reseller has no linked customer yet.
         The endpoint does not change records.
 
+        The server pages the list (G-150). One response holds at most `page_length` customers.
+        A page shorter than `page_length` is the last page. To read the next page, add `page_length` to `start`.
+
         Only “Reseller Admin” and “Reseller Assistant” can call it. Every other role gets 403.
       security:
         - frappeSession: []
+      parameters:
+        - name: start
+          in: query
+          required: false
+          description: Number of customers to skip. The first page starts at 0.
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: page_length
+          in: query
+          required: false
+          description: Largest number of customers in the response.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 100}
       responses:
         "200":
           description: The linked customers.
@@ -79,6 +93,8 @@ paths:
                         status: Pending
         "401":
           $ref: "#/components/responses/SessionExpired"
+        "400":
+          description: "`start` or `page_length` is not a whole number in its range. No customer is returned."
         "403":
           description: A guest request, or the caller holds no reseller role.
 
