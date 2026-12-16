@@ -1,0 +1,69 @@
+[
+  {
+    "doctype": "Module Profile",
+    "name": "HRT Modules",
+    "module_profile_name": "HRT Modules",
+    "block_modules": [
+      {
+        "module": "Accounts"
+      },
+      {
+        "module": "Assets"
+      },
+      {
+        "module": "Bulk Transaction"
+      },
+      {
+        "module": "Buying"
+      },
+      {
+        "module": "CRM"
+      },
+      {
+        "module": "Communication"
+      },
+      {
+        "module": "EDI"
+      },
+      {
+        "module": "ERPNext Integrations"
+      },
+      {
+        "module": "Maintenance"
+      },
+      {
+        "module": "Manufacturing"
+      },
+      {
+        "module": "Portal"
+      },
+      {
+        "module": "Projects"
+      },
+      {
+        "module": "Quality Management"
+      },
+      {
+        "module": "Regional"
+      },
+      {
+        "module": "Selling"
+      },
+      {
+        "module": "Stock"
+      },
+      {
+        "module": "Subcontracting"
+      },
+      {
+        "module": "Support"
+      },
+      {
+        "module": "Telephony"
+      },
+      {
+        "module": "Utilities"
+      }
+    ]
+  }
+]
