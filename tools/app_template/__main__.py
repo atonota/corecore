@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Command-line entry point for `python3 -I -m tools.app_template`."""
+"""Command-line entry point for `python3 -m tools.app_template`."""
 
 from .scaffold import main
 

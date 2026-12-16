@@ -1,12 +1,12 @@
-# SPDX-License-Identifier: MIT
-app_name = $app_name_json
-app_title = $app_title_json
-app_publisher = $app_publisher_json
-app_description = $app_description_json
-app_email = $app_email_json
-app_license = "MIT"
+# SPDX-License-Identifier: $app_license
+$app_name_assignment
+$app_title_assignment
+$app_publisher_assignment
+$app_description_assignment
+$app_email_assignment
+$app_license_assignment
 
-required_apps = $required_apps_literal
+$required_apps_assignment
 
 after_install = ["$app_name.install.after_install"]
 after_migrate = ["$app_name.install.after_migrate"]

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: $app_license
 """Idempotent post-install hooks and translated label lookup."""
 
 import frappe
@@ -13,8 +13,8 @@ APP_ROLES = (
 
 
 def get_app_label() -> str:
-    """Return the translated application label for the active language."""
-    return _($app_title_json, context=$app_name_json)
+    """Return the translated application label using Frappe's contextless lookup."""
+    return _($app_title_json)
 
 
 def ensure_roles() -> None:
