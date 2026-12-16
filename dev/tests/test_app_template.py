@@ -118,9 +118,9 @@ def make_fake_frappe(translations: dict[tuple[str, str, str], str], language: st
 
 class AppTemplateTest(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.workspace = Path(temp.name)
+        workspace_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace_dir.cleanup)
+        self.workspace = Path(workspace_dir.name)
 
     def generate_sample_app(self, **overrides) -> Path:
         scaffold = load_scaffold_module()
