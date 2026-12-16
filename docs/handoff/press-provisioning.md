@@ -32,6 +32,17 @@ Press'in sunucu kurma adımları tek yerde yazılıdır. Bu yer [Press sunucu ku
 
 ### Sunucu kayıtları ve Press ayarları
 
+Sunucu listesi `dev/server_inventory.json` dosyasındadır. Bu liste G-3 içindir.
+Kayıtların alanlarını şu komut yazar:
+
+```sh
+python3 -I dev/server_inventory.py --domain <kök alan adı> --cloud <Hetzner Cloud sunucusu>
+```
+
+`--cloud` seçeneğini her Hetzner Cloud sunucusu için bir kez yazın. Fiziksel sunucular için yazmayın.
+Komut sunucuya bağlanmaz. IP adresini ve parolayı Press'te siz girersiniz.
+Registry, Monitor ve Log kayıtlarında Press `Hetzner` sağlayıcısını sunmaz. Bu kayıtlar `Generic` kalır.
+
 - Proxy, uygulama, derleme ve veritabanı sunucularını kaydedin. Paket deposu, izleme ve günlük sunucularını kaydedin. Yeni siteler için uygulama sunucusunu seçin. Derleme sunucusu x86_64 olmalıdır.
 - Fiziksel sunucuları `Generic` kümesine alın. Hetzner Cloud sunucularını `Hetzner` kümesine alın.
 - Alan adı, küme, paket deposu adresi ve ad alanını kaydedin.
