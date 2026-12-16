@@ -1,0 +1,209 @@
+openapi: 3.1.0
+info:
+  title: Platform Core record identity API
+  version: 0.2.0
+  description: >-
+    G-132 backend contract for AJA-109. User, Contact and Employee records
+    carry a surrogate ID in the custom_plt_surrogate_id field. A surrogate
+    replaces a personal record name in links. Possession of the surrogate
+    grants no access. The frontend must use the surrogate in routes and Link
+    filters. The generic redirect validator is unchanged.
+    The read endpoint resolves a surrogate to the record name for a user who
+    can read that record. Every other request that reaches the endpoint
+    receives one fixed 404 reply (G-130).
+x-implementation-status: implemented
+servers:
+  - url: /api/method
+    description: Frappe endpoint root of the tenant site
+paths:
+  /platform_core.api.record_identity.resolve_record:
+    get:
+      operationId: resolveRecordIdentity
+      summary: Resolve a surrogate ID for the current user
+      description: >-
+        Finds the User, Contact or Employee record that carries the surrogate ID
+        and checks the read permission of the current user on that record with
+        the Frappe permission system. A permitted user receives the record name.
+        A caller without a session, a user who cannot read the record, a document
+        type outside the three types, a malformed surrogate ID and a surrogate ID
+        that no record carries all receive the same 404 reply. That reply holds
+        no record name, no requested value and no exception detail. The reply to
+        a permitted user holds the record name, which can be personal data, for
+        example the e-mail address of a User. A client keeps that name out of
+        URLs and uses the surrogate ID there. The endpoint reads only; it changes
+        no record. A 200 or 404 reply is never stored by a browser or a shared
+        cache. Frappe itself answers three kinds of request before the endpoint
+        runs: an invalid Authorization header (401), an HTTP method other than
+        GET (403) and a caller over the request limit (429). Those replies do
+        not depend on the requested record. A caller that Frappe authenticates in
+        another way than the session cookie, for example with an API key, is
+        checked with the same read permission. The endpoint is open to a caller
+        without a session (allow_guest) so that such a caller receives the same
+        404 reply. The endpoint reads the session itself and finds no record
+        without one.
+      security: []
+      parameters:
+        - name: doctype
+          in: query
+          required: true
+          description: >-
+            Document type of the record. A value outside the three types
+            also returns 404.
+          schema:
+            type: string
+            enum: [User, Contact, Employee]
+          example: Contact
+        - name: surrogate_id
+          in: query
+          required: true
+          description: >-
+            Surrogate ID of the record. A value of another shape or of
+            another type also returns 404.
+          schema:
+            $ref: '#/components/schemas/SurrogateId'
+          example: rid_abcdefghijklmnopabcdefghijklmnop
+      responses:
+        '200':
+          description: The current user can read the record.
+          headers:
+            Cache-Control:
+              description: Always "private, no-store".
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    $ref: '#/components/schemas/ResolvedRecord'
+              example:
+                message:
+                  doctype: Contact
+                  name: Sample Contact
+                  surrogate_id: rid_abcdefghijklmnopabcdefghijklmnop
+        '404':
+          description: >-
+            One reply for a caller without a session, a caller with an unknown
+            or expired session cookie, a denied read, a document type outside the
+            three types, a malformed surrogate ID and a missing record. For one
+            caller, status, body and headers do not depend on which case applies.
+          headers:
+            Cache-Control:
+              description: Always "private, no-store".
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    $ref: '#/components/schemas/NotFound'
+                  session_expired:
+                    type: integer
+                    const: 1
+                    description: >-
+                      Frappe adds this field when the request carried a session
+                      cookie that is unknown or has expired. It does not depend
+                      on the requested record.
+              example:
+                message:
+                  error:
+                    code: not_found
+                    message: Record not found.
+        '401':
+          description: >-
+            The request carries an Authorization header that Frappe does not
+            accept. Frappe answers before the endpoint runs. A request with an
+            unknown session cookie and no such header receives 404, not 401.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: AuthenticationError
+        '403':
+          description: >-
+            The request uses an HTTP method other than GET. Frappe answers
+            before the endpoint runs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: PermissionError
+        '429':
+          description: >-
+            The caller exceeded 240 requests per 60 seconds. The count is kept for
+            each signed-in user and for each address without a session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: RateLimitExceededError
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Frappe browser session cookie. A request without it receives only 404.
+  schemas:
+    SurrogateId:
+      type: string
+      pattern: '^rid_[a-p]{32}$'
+      description: >-
+        An encoding of 128 random bits using sixteen letters. The rid_
+        prefix and digit-free alphabet exclude email and numeric personal-data
+        patterns. Values are generated independently of record contents.
+        They persist across rename and ordinary save. Copies get a new value.
+        A write through the API cannot change a value.
+    ResolvedRecord:
+      type: object
+      additionalProperties: false
+      required: [doctype, name, surrogate_id]
+      properties:
+        doctype:
+          type: string
+          enum: [User, Contact, Employee]
+          description: Document type of the record.
+        name:
+          type: string
+          minLength: 1
+          description: >-
+            Record name for data requests of the same user. It can be personal
+            data and must not appear in a URL.
+        surrogate_id:
+          $ref: '#/components/schemas/SurrogateId'
+    NotFound:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              const: not_found
+              description: Fixed machine-readable reason.
+            message:
+              type: string
+              description: The fixed text "Record not found." in the language of the request.
+    Error:
+      type: object
+      description: Frappe error reply. It holds no data of the requested record.
+      properties:
+        exc_type:
+          type: string
+          description: Name of the Frappe error class.
