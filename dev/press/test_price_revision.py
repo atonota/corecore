@@ -239,7 +239,12 @@ class PriceRevisionTest(unittest.TestCase):
             hooks.override_whitelisted_methods["press.api.site.get_site_plans"],
             "press_tr.pricing.get_panel_plans",
         )
-        self.assertEqual(hooks.doc_events["Site Plan"]["validate"], "press_tr.pricing.reject_price_edit")
+        self.assertEqual(
+            hooks.doc_events["Site Plan"]["validate"],
+            ["press_tr.pricing.reject_price_edit", "press_tr.pricing.require_usd_equivalent"],
+        )
+        # G-10: Press writes USD or INR on a new team. press_tr runs after Press and writes TRY.
+        self.assertEqual(hooks.doc_events["Team"]["before_insert"], "press_tr.pricing.set_team_currency")
         self.assertIn("press_tr.pricing.SitePlanPricing", hooks.extend_doctype_class["Site Plan"])
         self.assertEqual(
             hooks.doc_events["Subscription"]["validate"], "press_tr.pricing.reject_early_subscription"
@@ -251,6 +256,31 @@ class PriceRevisionTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             plan.get_price_per_day("TRY")
 
+    def test_new_team_from_turkey_opens_in_lira(self):
+        # Press's own Team.before_insert has already written USD for every country except India.
+        for country in ("Türkiye", "Turkey"):
+            team = Record(country=country, currency="USD")
+            self.pricing.set_team_currency(team)
+            with self.subTest(country=country):
+                self.assertEqual(team.currency, "TRY")
+
+    def test_new_team_from_another_country_keeps_press_currency(self):
+        for country, currency in (("Germany", "USD"), ("India", "INR"), (None, "USD")):
+            team = Record(country=country, currency=currency)
+            self.pricing.set_team_currency(team)
+            with self.subTest(country=country):
+                self.assertEqual(team.currency, currency)
+
+    def test_every_lira_plan_has_a_usd_equivalent(self):
+        # Press's paid app gates and team tiers read price_usd, so the two prices go together.
+        for price_try, price_usd in ((100, 0), (100, None), (0, 5), (None, 5)):
+            plan = Record(price_try=price_try, price_usd=price_usd)
+            with self.subTest(price_try=price_try, price_usd=price_usd), self.assertRaises(ValidationError):
+                self.pricing.require_usd_equivalent(plan)
+        for price_try, price_usd in ((125.5, 6), (0, 0), (None, None)):
+            plan = Record(price_try=price_try, price_usd=price_usd)
+            with self.subTest(price_try=price_try, price_usd=price_usd):
+                self.pricing.require_usd_equivalent(plan)
 
 if __name__ == "__main__":
     unittest.main()
