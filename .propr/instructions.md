@@ -4,9 +4,27 @@ ProPR bu dosyayı başlattığı her işe ekler. Bu kurallar `AGENTS.md` dosyas�
 
 ## İşin kaynağı
 
-- Her iş tek bir gereksinim kalemidir. Kalemin kimliği işin başlığında yazar. Örneğin başlıkta "G-73" yazar.
-- Yalnız o kalemi yapın. Başka kalemin işini bu işe katmayın.
-- Kalemin metni ve kabul ölçütü işin açıklamasındadır. Açıklamada olmayan bir özellik eklemeyin.
+Proje sahibi 16 Aralık 2026 Çarşamba günü MVP'yi yeniden tanımladı. MVP, ürünün ilk kullanılabilir sürümüdür.
+
+- Her iş tek bir hikâyedir. Hikâyeler frappesetup sitesindeki “MVP görevleri” sayfasındadır.
+- Hikâyenin kodu işin başlığında yazar. Örneğin başlıkta "UY1" yazar. Eski gereksinim kalemi de başlıkta yazar. Örneğin "G-102" yazar.
+- Hikâyenin görevleri işin açıklamasında numaralı liste olarak yazar. Her görevin bir kabul ölçütü vardır.
+- Yalnız o hikâyenin görevlerini yapın. Başka hikâyenin işini bu işe katmayın.
+- Açıklamada olmayan bir özellik eklemeyin.
+- Önce kodda her görevin yapılıp yapılmadığına bakın. Yapılmış görevi yeniden yazmayın. O görevin testini PR açıklamasında gösterin.
+- Yapılmış görevin testi yoksa yalnız testini yazın.
+
+## MVP sınırı
+
+corecore genel bir SaaS çerçevesidir. Çerçeve içerik türüne ve hedef kitleye bağlı değildir.
+
+- Sektöre özel iş yazmayın. Örneğin insan kaynakları, müşteri yönetimi ya da e-ticaret işi yazmayın.
+- Kabul ölçütünü örnek uygulamayla sınayın. Örnek uygulamanın kayıt türleri “Koleksiyon” ve “Öğe” adını taşır.
+- Keycloak bağlantısı MVP sonrasıdır. MVP'de giriş Frappe'nin kendi kullanıcı hesabıyla olur.
+- Yapay zekâ katmanı MVP sonrasıdır. MVP'de yalnız zemin hazırlanır. Örneğin her alanın açıklaması yazılır.
+- Ödeme ve abonelik işi MVP sonrasıdır.
+- Uygulama koduna zamanlanmış iş yazmayın. Belli aralıkla yapılan işi elle başlatılan komut olarak yazın.
+- İş bu sınırın dışına çıkmayı gerektiriyorsa bunu engel olarak bildirin.
 
 ## Tek PR
 
@@ -64,6 +82,7 @@ PROPR_BLOCKED: Deneme sunucusunun adresi ortamda yok. İş için bu adres gereki
 | Hat 3 | Panel | `corecore-web` deposu, bu depoda `platform_core/shell/` |
 | Hat 4 | Yapay zekâ ve uygulama çerçevesi | `platform_core/ai/`, `platform_core/model_gateway/`, `tools/press-ai/`, `apps/hrms_tr/`, `dev/hrms/`, `dev/ai_readiness/` |
 
+- MVP işi `platform_core/ai/`, `platform_core/model_gateway/`, `tools/press-ai/`, `apps/hrms_tr/` ve `dev/hrms/` klasörlerine yeni özellik yazmaz. Bu klasörler MVP sonrası işlere aittir.
 - Başka hattın klasörünü değiştirmeyin.
 - Başka hattın klasöründe değişiklik zorunluysa bunu engel olarak bildirin.
 - Ortak dosyada yalnız kendi satırlarınızı ekleyin. Örneğin `hooks.py` ortak bir dosyadır.
