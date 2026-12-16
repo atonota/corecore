@@ -467,6 +467,77 @@ paths:
         "403":
           description: A guest request, or the caller has neither of the two manager roles.
 
+  /platform_core.api.access.list_ai_action_logs:
+    get:
+      tags: [role-permissions]
+      operationId: listAiActionLogs
+      summary: Returns a page of AI Action Log rows, the newest first (G-64).
+      description: |
+        The AI access layer writes one “PLT AI Action Log” row for each step of an AI call
+        and for each denial. The endpoint reads these rows. It changes no record.
+
+        Only the “System Manager” and “Tenant Admin” roles call this endpoint.
+        The endpoint is on the shell's allow-list (`website_user_allowed_methods`).
+        Every other caller gets 403. The document route of the type stays closed
+        to the “Tenant Admin” role.
+        The page leaves out the conversation digest, the client text and the argument hash.
+        An unknown query field gets 400.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: target_doctype
+          in: query
+          required: false
+          description: Only rows about this document type. For example `Leave Application`.
+          schema: {type: string, maxLength: 140}
+        - name: target_name
+          in: query
+          required: false
+          description: Only rows about this record.
+          schema: {type: string, maxLength: 140}
+        - name: decision
+          in: query
+          required: false
+          description: Only rows with this decision.
+          schema: {type: string, enum: [allowed, denied, error]}
+        - name: start
+          in: query
+          required: false
+          description: The number of rows to skip.
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: page_length
+          in: query
+          required: false
+          description: The number of rows in the page.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        "200":
+          description: A page of rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [logs, start, page_length, has_more]
+                    properties:
+                      logs:
+                        type: array
+                        items: {$ref: "#/components/schemas/AIActionLogRow"}
+                      start: {type: integer}
+                      page_length: {type: integer}
+                      has_more:
+                        type: boolean
+                        description: True when a next page exists.
+        "400":
+          description: A query field is unknown, a value is not allowed, or a number is out of range.
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: A guest request, or the caller has neither of the two manager roles.
+
   /platform_core.api.access.set_role_permission:
     post:
       tags: [role-permissions]
@@ -1098,6 +1169,27 @@ components:
         changes:
           type: object
           description: The changed fields, as `from` and `to` values.
+    AIActionLogRow:
+      type: object
+      additionalProperties: false
+      required: [name, created_at, user, stage, tool, tool_class, target_doctype, target_name, decision, deny_reason, approval_state, result, version, ip]
+      properties:
+        name: {type: string}
+        created_at: {type: string, description: The time of the step in the site's time zone.}
+        user: {type: [string, "null"], description: The user the AI acted for.}
+        stage: {type: string, enum: [call, preview, approve, reject, execute, resolve, revert, auth]}
+        tool: {type: [string, "null"], description: The AI tool that was called.}
+        tool_class: {type: [string, "null"], enum: [definition, read, write, flow, admin, app, null]}
+        target_doctype: {type: [string, "null"], description: The document type the step is about.}
+        target_name: {type: [string, "null"], description: The record the step is about.}
+        decision: {type: string, enum: [allowed, denied, error]}
+        deny_reason: {type: [string, "null"], description: The reason code of a denial.}
+        approval_state: {type: [string, "null"], description: The approval state of the proposal.}
+        result: {type: [string, "null"], enum: [unknown, succeeded, failed, null]}
+        version:
+          type: [string, "null"]
+          description: The Version record of the change, when the step changed a record.
+        ip: {type: [string, "null"], description: The IP address of the request.}
     RolePermissionRow:
       type: object
       description: A permission row. Each right is 0 or 1.
