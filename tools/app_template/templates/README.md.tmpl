@@ -1,0 +1,14 @@
+# $app_title
+
+$app_description
+
+## Kurulum ve denetimler
+
+- Deneme sitesine kurulum: `bench --site <site> install-app $app_name`
+- Site dışı testler: `python3 -B -m unittest discover -s $app_name/tests -t . -v`
+- Site testleri: `bench --site <site> run-tests --app $app_name`
+- Kod biçim denetimi: `python3 -I $app_name/format_check.py`
+
+## Lisans
+
+Kaynak kod [MIT lisansı](license.txt), belgeler [CC BY 4.0 lisansı](LICENSE-CONTENT) kapsamındadır.
