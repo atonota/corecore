@@ -31,11 +31,11 @@ DEFAULT_SAMPLE_LABEL = "Application Workspace"
 DEFAULT_SAMPLE_LABEL_TR = "Uygulama Çalışma Alanı"
 DEFAULT_GLOSSARY_TERM_TR = "Örnek Uygulama"
 
-APP_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
+APP_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,62}[a-z0-9]$")
 APP_TITLE_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?: [A-Za-z0-9]+)*$")
 APP_PREFIX_PATTERN = re.compile(r"^[A-Z][A-Z0-9]{1,5}$")
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
-SPDX_LICENSE_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9.-]{1,63}$")
+SPDX_LICENSE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{1,63}$")
 RESERVED_APP_NAMES = frozenset(
     {
         "builder",
@@ -138,13 +138,19 @@ def _check_literal_length(
         )
 
 
+def _validate_app_identifier(name: str, field_name: str) -> None:
+    if not APP_NAME_PATTERN.fullmatch(name):
+        raise ValueError(
+            f"Invalid {field_name} {name!r}: expected snake_case ASCII ending with a letter or digit."
+        )
+    if keyword.iskeyword(name) or name in sys.stdlib_module_names:
+        raise ValueError(f"Reserved {field_name} {name!r}.")
+
+
 def validate_config(config: AppTemplateConfig) -> None:
     """Reject invalid, colliding, self-referential, overlong, or missing-license parameters."""
-    if not APP_NAME_PATTERN.fullmatch(config.app_name):
-        raise ValueError(
-            f"Invalid app_name {config.app_name!r}: expected snake_case ASCII."
-        )
-    if keyword.iskeyword(config.app_name) or config.app_name in RESERVED_APP_NAMES:
+    _validate_app_identifier(config.app_name, "app_name")
+    if config.app_name in RESERVED_APP_NAMES:
         raise ValueError(f"Reserved app_name {config.app_name!r}.")
     if set(config.app_name.split("_")) & TURKISH_ROOT_WORDS:
         raise ValueError(
@@ -216,8 +222,7 @@ def validate_config(config: AppTemplateConfig) -> None:
             f"--license-file is required when app_license is {config.app_license!r} (only MIT is bundled)."
         )
     for dependency_app in config.required_apps:
-        if not APP_NAME_PATTERN.fullmatch(dependency_app):
-            raise ValueError(f"Invalid required app name {dependency_app!r}.")
+        _validate_app_identifier(dependency_app, "required app name")
         if dependency_app == config.app_name:
             raise ValueError(
                 f"Application {config.app_name!r} cannot list itself in required_apps."
