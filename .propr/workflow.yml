@@ -8,14 +8,14 @@
 instructions: .propr/instructions.md
 # A run that cannot finish the item stops and reports the blocker on the issue or the pull request.
 on_blocker: report
-# Three lanes work in this repository. Each lane runs one pull request at a time.
+# Four lanes work in this repository. Each lane runs one pull request at a time.
 limits:
-  max_parallel_tasks: 3
+  max_parallel_tasks: 4
 auto_merge:
   enabled: true
   method: merge
   require_up_to_date: true
-  max_branch_updates_per_hour: 3
+  max_branch_updates_per_hour: 6
   protected_paths:
     - ".github/**"
     - ".propr/**"
