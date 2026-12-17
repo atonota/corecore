@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: $app_license
+"""Scaffold verification tests for $app_name."""
+
+from __future__ import annotations
+
+import ast
+import csv
+import importlib
+import re
+import tomllib
+import unittest
+from pathlib import Path
+
+try:
+    import frappe
+    from frappe.tests import IntegrationTestCase
+except ImportError:
+    frappe = None
+    IntegrationTestCase = unittest.TestCase
+
+PACKAGE_DIR = Path(__file__).resolve().parents[1]
+APP_ROOT = PACKAGE_DIR.parent
+APP_NAME = $app_name_json
+SAMPLE_LABEL = $sample_label_json
+$sample_label_tr_assignment
+DEFAULT_ROLE = $default_role_json
+
+
+def _has_active_site() -> bool:
+    return frappe is not None and bool(getattr(getattr(frappe, "local", None), "site", None))
+
+
+class AppScaffoldTest(unittest.TestCase):
+    def test_manifest_and_hooks_are_declared(self):
+        manifest = tomllib.loads((APP_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        bounds = manifest["tool"]["bench"]["frappe-dependencies"]
+        self.assertIn("frappe", bounds)
+        self.assertRegex(bounds["frappe"], r"^>=16\.\d+\.\d+,<17\.0\.0$$")
+
+        hooks_tree = ast.parse((PACKAGE_DIR / "hooks.py").read_text(encoding="utf-8"))
+        imports = [node for node in hooks_tree.body if isinstance(node, (ast.Import, ast.ImportFrom))]
+        self.assertEqual(imports, [])
+
+        self.assertNotEqual(SAMPLE_LABEL, SAMPLE_LABEL_TR)
+        csv_path = PACKAGE_DIR / "translations" / "tr.csv"
+        with csv_path.open(encoding="utf-8", newline="") as stream:
+            rows = [row for row in csv.reader(stream, strict=True) if row]
+        self.assertIn([SAMPLE_LABEL, SAMPLE_LABEL_TR, ""], rows)
+
+        package_mod = importlib.import_module(APP_NAME)
+        changelog = (APP_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertRegex(changelog, rf"(?m)^## {re.escape(package_mod.__version__)}\b")
+
+
+@unittest.skipUnless(_has_active_site(), "Needs an active Frappe test site runner.")
+class AppSiteInstallTest(IntegrationTestCase):
+    def setUp(self):
+        super().setUp()
+        frappe.set_user("Administrator")
+        self.previous_lang = frappe.local.lang
+
+    def tearDown(self):
+        frappe.db.rollback()
+        frappe.local.lang = self.previous_lang
+        super().tearDown()
+
+    def test_second_install_does_not_duplicate_records(self):
+        from frappe.installer import install_app
+
+        self.assertTrue(frappe.db.exists("Role", DEFAULT_ROLE))
+        before_roles = frappe.get_all(
+            "Role", filters={"name": DEFAULT_ROLE}, pluck="name", limit_page_length=0
+        )
+        self.assertEqual(before_roles, [DEFAULT_ROLE])
+
+        install_mod = importlib.import_module(f"{APP_NAME}.install")
+        install_app(APP_NAME)
+        install_mod.after_install()
+        install_mod.after_migrate()
+        after_roles = frappe.get_all(
+            "Role", filters={"name": DEFAULT_ROLE}, pluck="name", limit_page_length=0
+        )
+        self.assertEqual(after_roles, [DEFAULT_ROLE])
+        self.assertEqual(frappe.get_installed_apps().count(APP_NAME), 1)
+
+    def test_selected_language_translates_app_label(self):
+        from frappe.gettext.translate import compile_translations
+        from frappe.translate import clear_cache
+
+        install_mod = importlib.import_module(f"{APP_NAME}.install")
+        compile_translations(APP_NAME, "tr", force=True)
+        clear_cache()
+        frappe.local.lang = "tr"
+        self.assertNotEqual(SAMPLE_LABEL, SAMPLE_LABEL_TR)
+        self.assertEqual(frappe._(SAMPLE_LABEL), SAMPLE_LABEL_TR)
+        self.assertEqual(install_mod.get_app_label(), SAMPLE_LABEL_TR)
+
+
+def load_tests(loader, _standard_tests, _pattern):
+    suite = unittest.TestSuite()
+    suite.addTests(loader.loadTestsFromTestCase(AppScaffoldTest))
+    if _has_active_site():
+        suite.addTests(loader.loadTestsFromTestCase(AppSiteInstallTest))
+    return suite
+
+
+if __name__ == "__main__":
+    unittest.main()

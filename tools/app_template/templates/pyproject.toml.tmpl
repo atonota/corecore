@@ -1,0 +1,31 @@
+[project]
+name = $app_name_json
+authors = [
+    { name = $app_publisher_json, email = $app_email_json }
+]
+description = $app_description_json
+requires-python = ">=3.14,<3.15"
+readme = "README.md"
+license = $app_license_json
+license-files = ["license.txt"]
+dynamic = ["version"]
+dependencies = []
+
+[build-system]
+requires = ["flit_core >=3.11,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=16.0.0,<17.0.0"
+
+[tool.ruff]
+line-length = 110
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "RUF"]
+allowed-confusables = ["ı"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
