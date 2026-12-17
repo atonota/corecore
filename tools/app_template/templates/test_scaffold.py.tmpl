@@ -21,9 +21,13 @@ except ImportError:
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 APP_ROOT = PACKAGE_DIR.parent
 APP_NAME = $app_name_json
-APP_TITLE = $app_title_json
-$app_title_tr_assignment
+SAMPLE_LABEL = $sample_label_json
+$sample_label_tr_assignment
 DEFAULT_ROLE = $default_role_json
+
+
+def _has_active_site() -> bool:
+    return frappe is not None and bool(getattr(getattr(frappe, "local", None), "site", None))
 
 
 class AppScaffoldTest(unittest.TestCase):
@@ -37,17 +41,18 @@ class AppScaffoldTest(unittest.TestCase):
         imports = [node for node in hooks_tree.body if isinstance(node, (ast.Import, ast.ImportFrom))]
         self.assertEqual(imports, [])
 
+        self.assertNotEqual(SAMPLE_LABEL, SAMPLE_LABEL_TR)
         csv_path = PACKAGE_DIR / "translations" / "tr.csv"
         with csv_path.open(encoding="utf-8", newline="") as stream:
             rows = [row for row in csv.reader(stream, strict=True) if row]
-        self.assertIn([APP_TITLE, APP_TITLE_TR, ""], rows)
+        self.assertIn([SAMPLE_LABEL, SAMPLE_LABEL_TR, ""], rows)
 
         package_mod = importlib.import_module(APP_NAME)
         changelog = (APP_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertRegex(changelog, rf"(?m)^## {re.escape(package_mod.__version__)}\b")
 
 
-@unittest.skipIf(frappe is None, "Needs a Frappe test site with the app installed.")
+@unittest.skipUnless(_has_active_site(), "Needs an active Frappe test site runner.")
 class AppSiteInstallTest(IntegrationTestCase):
     def setUp(self):
         super().setUp()
@@ -86,8 +91,17 @@ class AppSiteInstallTest(IntegrationTestCase):
         compile_translations(APP_NAME, "tr", force=True)
         clear_cache()
         frappe.local.lang = "tr"
-        self.assertEqual(frappe._(APP_TITLE), APP_TITLE_TR)
-        self.assertEqual(install_mod.get_app_label(), APP_TITLE_TR)
+        self.assertNotEqual(SAMPLE_LABEL, SAMPLE_LABEL_TR)
+        self.assertEqual(frappe._(SAMPLE_LABEL), SAMPLE_LABEL_TR)
+        self.assertEqual(install_mod.get_app_label(), SAMPLE_LABEL_TR)
+
+
+def load_tests(loader, _standard_tests, _pattern):
+    suite = unittest.TestSuite()
+    suite.addTests(loader.loadTestsFromTestCase(AppScaffoldTest))
+    if _has_active_site():
+        suite.addTests(loader.loadTestsFromTestCase(AppSiteInstallTest))
+    return suite
 
 
 if __name__ == "__main__":

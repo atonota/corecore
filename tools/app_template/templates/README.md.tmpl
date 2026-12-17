@@ -5,7 +5,7 @@ $app_description
 ## Kurulum ve denetimler
 
 - Deneme sitesine kurulum: `bench --site <site> install-app $app_name`
-- Site dışı testler: `python3 -B -m unittest discover -s $app_name/tests -t . -v`
+- Site dışı testler: `python3 -B -m unittest $app_name.tests.test_scaffold.AppScaffoldTest -v`
 - Site testleri: `bench --site <site> run-tests --app $app_name`
 - Kod biçim denetimi: `ruff format --check .` ve `ruff check .`
 

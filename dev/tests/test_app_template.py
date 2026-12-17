@@ -1,22 +1,27 @@
 # SPDX-License-Identifier: MIT
 """G-102 (UY1): bench-free tests for the neutral backend application template.
 
-Covers UY1.1 through UY1.6 (bench-free checks), CLI invocation from the repository root, module
-collision validation, YAML glossary quoting, contextless translation lookup, Ruff format/lint
-verification, license parameterization, and repository static gates.
+Covers UY1.1 through UY1.6 (bench-free checks), synchronous subprocess execution (F14), required-only
+CLI invocation with a distinct neutral sample label (F9, F17), explicit AppScaffoldTest site-free
+selection when Frappe is importable without a site (F10), self-dependency rejection (F11), module
+collision validation, YAML glossary quoting for both term_tr and code (F13, F18), sibling staging
+directory cleanup and retry on failure (F12, F19), caller-supplied license files for non-MIT
+licenses (F15), deferred UY1.1/UY1.2 site check documentation (F16), and repository static gates.
 """
 
 from __future__ import annotations
 
 import ast
-import asyncio
 import csv
 import importlib
 import importlib.util
 import io
 import json
+import os
 import re
+import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -33,12 +38,31 @@ SECTOR_WORDS = re.compile(
     r"\b(?:hrms|hrms_tr|employee|leave_application|leave_balance|payroll|salary|attendance)\b",
     re.IGNORECASE,
 )
-LICENSE_MARKERS = {
-    "MIT": "Permission is hereby granted, free of charge",
-    "GPL-3.0": "GNU GENERAL PUBLIC LICENSE",
-    "AGPL-3.0": "GNU AFFERO GENERAL PUBLIC LICENSE",
-    "Apache-2.0": "Apache License\n                           Version 2.0",
-}
+MIT_MARKER = "Permission is hereby granted, free of charge"
+FORBIDDEN_OS_EXEC_CALLS = frozenset(
+    {
+        "execl",
+        "execle",
+        "execlp",
+        "execlpe",
+        "execv",
+        "execve",
+        "execvp",
+        "execvpe",
+        "popen",
+        "posix_spawn",
+        "posix_spawnp",
+        "spawnl",
+        "spawnle",
+        "spawnlp",
+        "spawnlpe",
+        "spawnv",
+        "spawnve",
+        "spawnvp",
+        "spawnvpe",
+        "system",
+    }
+)
 
 
 def load_scaffold_module():
@@ -64,21 +88,21 @@ def load_module_from_path(module_name: str, file_path: Path):
     return module
 
 
-async def _exec_process(program: str, *args: str, cwd: Path) -> tuple[int, str, str]:
-    child = await asyncio.create_subprocess_exec(
-        program,
-        *args,
+def run_process(
+    program: str,
+    *args: str,
+    cwd: Path,
+    env: dict[str, str] | None = None,
+) -> tuple[int, str, str]:
+    completed = subprocess.run(
+        [program, *args],
         cwd=cwd,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    stdout_bytes, stderr_bytes = await child.communicate()
-    exit_code = 0 if child.returncode is None else child.returncode
-    return exit_code, stdout_bytes.decode("utf-8"), stderr_bytes.decode("utf-8")
-
-
-def run_process(program: str, *args: str, cwd: Path) -> tuple[int, str, str]:
-    return asyncio.run(_exec_process(program, *args, cwd=cwd))
+    return completed.returncode, completed.stdout, completed.stderr
 
 
 def resolve_ruff_command() -> tuple[str, ...]:
@@ -132,10 +156,15 @@ def make_fake_frappe(
     translations_by_lang: dict[str, dict[str, str]],
     language: str = "en",
     installed_apps: list[str] | None = None,
+    site_name: str | None = "test.localhost",
 ):
     records: dict[tuple[str, str], dict] = {}
     frappe_mod = ModuleType("frappe")
-    frappe_mod.local = SimpleNamespace(lang=language, flags=SimpleNamespace(in_install=False))
+    frappe_mod.local = SimpleNamespace(
+        site=site_name,
+        lang=language,
+        flags=SimpleNamespace(in_install=False),
+    )
     frappe_mod.ValidationError = ValueError
     frappe_mod.PermissionError = PermissionError
     frappe_mod.DuplicateEntryError = RuntimeError
@@ -208,12 +237,66 @@ class AppTemplateTest(unittest.TestCase):
         params.update(overrides)
         return scaffold.scaffold_app(**params)
 
-    def test_readme_command_runs_from_repository_root_in_subprocess(self):
+    def test_f14_subprocess_runner_replaces_asyncio_without_shell_or_untracked_exec(self):
+        inspected_files = [
+            *sorted(TEMPLATE_DIR.rglob("*.py")),
+            Path(__file__).resolve(),
+        ]
+        for py_path in inspected_files:
+            tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    imported_names = {alias.name.split(".")[0] for alias in node.names}
+                    self.assertNotIn("asyncio", imported_names, f"asyncio imported in {py_path}")
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    self.assertNotEqual(
+                        node.module.split(".")[0], "asyncio", f"asyncio imported in {py_path}"
+                    )
+                elif isinstance(node, ast.Call):
+                    if (
+                        isinstance(node.func, ast.Attribute)
+                        and isinstance(node.func.value, ast.Name)
+                        and node.func.value.id == "os"
+                    ):
+                        self.assertNotIn(
+                            node.func.attr,
+                            FORBIDDEN_OS_EXEC_CALLS,
+                            f"Untracked os.{node.func.attr} call in {py_path}",
+                        )
+                    for kw in node.keywords:
+                        if kw.arg == "shell":
+                            self.assertIs(
+                                ast.literal_eval(kw.value),
+                                False,
+                                f"shell=True is forbidden in {py_path}",
+                            )
+
+        scaffold = load_scaffold_module()
+        staging_probe = self.workspace / "probe_tree"
+        staging_probe.mkdir()
+        failed_run = subprocess.CompletedProcess(
+            args=["ruff", "format", "--no-cache", "--quiet", "."],
+            returncode=2,
+            stdout="",
+            stderr="synthetic ruff stderr diagnostic\n",
+        )
+        with (
+            patch.object(scaffold, "_find_ruff_command", return_value=["/usr/bin/ruff"]),
+            patch.object(scaffold.subprocess, "run", return_value=failed_run) as mocked_run,
+        ):
+            with self.assertRaises(RuntimeError) as raised:
+                scaffold.format_generated_tree(staging_probe)
+        self.assertIsInstance(mocked_run.call_args.args[0], list)
+        self.assertNotIn("shell", mocked_run.call_args.kwargs)
+        self.assertIn("2", str(raised.exception))
+        self.assertIn("synthetic ruff stderr diagnostic", str(raised.exception))
+
+    def test_readme_command_runs_from_repository_root_with_required_arguments_only(self):
         readme_text = (TEMPLATE_DIR / "README.md").read_text(encoding="utf-8")
         self.assertIn("python3 -m tools.app_template", readme_text)
         self.assertNotIn("python3 -I -m tools.app_template", readme_text)
 
-        python3_bin = shutil.which("python3") or sys.executable
+        python3_bin = sys.executable
         exit_code, stdout_text, stderr_text = run_process(
             python3_bin,
             "-m",
@@ -226,8 +309,6 @@ class AppTemplateTest(unittest.TestCase):
             "Root CLI Sample",
             "--app-prefix",
             "RCS",
-            "--app-title-tr",
-            "Kök Komut Örneği",
             cwd=ROOT,
         )
         self.assertEqual(exit_code, 0, stderr_text)
@@ -235,6 +316,37 @@ class AppTemplateTest(unittest.TestCase):
         self.assertEqual(created_path, (self.workspace / "root_cli_sample").resolve())
         self.assertTrue((created_path / "pyproject.toml").is_file())
         self.assertTrue((created_path / "root_cli_sample" / "hooks.py").is_file())
+
+        csv_rows = read_csv_catalogue(created_path / "root_cli_sample" / "translations" / "tr.csv")
+        contextless_rows = [row for row in csv_rows if row[2] == ""]
+        self.assertEqual(len(contextless_rows), 1)
+        source_label, turkish_label, _empty_ctx = contextless_rows[0]
+        self.assertNotEqual(source_label, turkish_label)
+        self.assertNotEqual(turkish_label, "Root CLI Sample")
+
+        po_entries = parse_po_catalogue(created_path / "root_cli_sample" / "locale" / "tr.po")
+        self.assertEqual(po_entries.get(("", source_label)), turkish_label)
+
+        tr_map = build_frappe_translation_map([(r[0], r[1], r[2]) for r in csv_rows])
+        fake_frappe, _records = make_fake_frappe({"tr": tr_map}, language="tr")
+        install_path = created_path / "root_cli_sample" / "install.py"
+        with patch.dict(sys.modules, {"frappe": fake_frappe}):
+            self.assertEqual(fake_frappe._(source_label), turkish_label)
+            install_mod = load_module_from_path("root_cli_sample.install_default", install_path)
+            self.assertEqual(install_mod.get_app_label(), turkish_label)
+            fake_frappe.local.lang = "en"
+            self.assertEqual(install_mod.get_app_label(), source_label)
+
+        scaffold = load_scaffold_module()
+        with self.assertRaises(ValueError):
+            scaffold.scaffold_app(
+                target_dir=self.workspace,
+                app_name="unchanged_label",
+                app_title="Unchanged Label",
+                app_prefix="UNL",
+                app_title_tr="Unchanged Label",
+            )
+        self.assertFalse((self.workspace / "unchanged_label").exists())
 
     def test_uy1_1_template_declares_dependencies_and_app_structure(self):
         app_root = self.generate_sample_app()
@@ -304,24 +416,166 @@ class AppTemplateTest(unittest.TestCase):
                 f"Files were written before rejecting colliding title {colliding_title!r}",
             )
 
-    def test_glossary_quotes_term_tr_values_with_colon(self):
-        app_root = self.generate_sample_app(
-            app_name="catalog_summary",
-            app_title="Catalog Summary",
-            app_prefix="CSM",
+    def test_f11_self_dependency_is_rejected_before_creating_target_directory(self):
+        scaffold = load_scaffold_module()
+        with self.assertRaises(ValueError):
+            scaffold.scaffold_app(
+                target_dir=self.workspace,
+                app_name="sample_catalog",
+                app_title="Sample Catalog",
+                app_prefix="SMC",
+                required_apps=("platform_core", "sample_catalog"),
+            )
+        self.assertFalse((self.workspace / "sample_catalog").exists())
+
+        # Default required_apps is ("platform_core",); generating platform_core must also fail.
+        with self.assertRaises(ValueError):
+            scaffold.scaffold_app(
+                target_dir=self.workspace,
+                app_name="platform_core",
+                app_title="Platform Core",
+                app_prefix="PLC",
+            )
+        self.assertFalse((self.workspace / "platform_core").exists())
+
+        for cli_args, forbidden_dir in (
+            (
+                [
+                    "--target-dir",
+                    str(self.workspace),
+                    "--app-name",
+                    "explicit_self",
+                    "--app-title",
+                    "Explicit Self",
+                    "--app-prefix",
+                    "EXS",
+                    "--required-app",
+                    "explicit_self",
+                ],
+                "explicit_self",
+            ),
+            (
+                [
+                    "--target-dir",
+                    str(self.workspace),
+                    "--app-name",
+                    "platform_core",
+                    "--app-title",
+                    "Platform Core",
+                    "--app-prefix",
+                    "PLC",
+                ],
+                "platform_core",
+            ),
+        ):
+            stderr_buffer = io.StringIO()
+            with self.subTest(app=forbidden_dir), patch("sys.stderr", stderr_buffer):
+                exit_code = scaffold.main(cli_args)
+            self.assertEqual(exit_code, 1)
+            self.assertFalse((self.workspace / forbidden_dir).exists())
+
+    def test_f13_f18_glossary_quotes_code_and_term_scalars_for_yaml_keywords(self):
+        boolean_root = self.generate_sample_app(
+            app_name="on",
+            app_title="Off",
+            app_prefix="ONF",
             app_title_tr="Katalog: Özet",
         )
-        glossary_path = app_root / "docs" / "glossary.yaml"
-        glossary_text = glossary_path.read_text(encoding="utf-8")
+        glossary_text = (boolean_root / "docs" / "glossary.yaml").read_text(encoding="utf-8")
         self.assertIn('- term_tr: "Katalog: Özet"\n', glossary_text)
+        self.assertIn('  code: "on"\n', glossary_text)
         self.assertIn('- term_tr: "Katalog: Özet modülü"\n', glossary_text)
+        self.assertIn('  code: "off"\n', glossary_text)
 
         entries = yaml.safe_load(glossary_text)
         self.assertEqual(len(entries), 2)
+        self.assertIs(type(entries[0]["code"]), str)
+        self.assertIs(type(entries[1]["code"]), str)
         self.assertEqual(entries[0]["term_tr"], "Katalog: Özet")
-        self.assertEqual(entries[0]["code"], "catalog_summary")
+        self.assertEqual(entries[0]["code"], "on")
         self.assertEqual(entries[1]["term_tr"], "Katalog: Özet modülü")
-        self.assertEqual(entries[1]["code"], "catalog_summary")
+        self.assertEqual(entries[1]["code"], "off")
+
+        null_root = self.generate_sample_app(
+            app_name="null",
+            app_title="Null",
+            app_prefix="NUL",
+        )
+        null_entries = yaml.safe_load((null_root / "docs" / "glossary.yaml").read_text(encoding="utf-8"))
+        self.assertIs(type(null_entries[0]["code"]), str)
+        self.assertIs(type(null_entries[1]["code"]), str)
+        self.assertEqual(null_entries[0]["code"], "null")
+        self.assertEqual(null_entries[1]["code"], "null")
+
+    def test_f12_f19_staging_directory_cleans_up_on_failure_allows_retry_and_refuses_existing_target(self):
+        scaffold = load_scaffold_module()
+        real_write_utf8 = scaffold.write_utf8
+        write_counter = 0
+
+        def fail_on_fourth_write(file_path: Path, content: str) -> None:
+            nonlocal write_counter
+            write_counter += 1
+            if write_counter == 4:
+                raise OSError("Simulated mid-generation disk write failure")
+            real_write_utf8(file_path, content)
+
+        with patch.object(scaffold, "write_utf8", side_effect=fail_on_fourth_write):
+            with self.assertRaises(OSError):
+                scaffold.scaffold_app(
+                    target_dir=self.workspace,
+                    app_name="retry_after_failure",
+                    app_title="Retry After Failure",
+                    app_prefix="RAF",
+                )
+        self.assertGreaterEqual(write_counter, 4)
+        self.assertFalse((self.workspace / "retry_after_failure").exists())
+        self.assertEqual(list(self.workspace.iterdir()), [])
+
+        with patch.object(
+            scaffold,
+            "format_generated_tree",
+            side_effect=RuntimeError("Simulated ruff format failure"),
+        ):
+            with self.assertRaises(RuntimeError):
+                scaffold.scaffold_app(
+                    target_dir=self.workspace,
+                    app_name="retry_after_failure",
+                    app_title="Retry After Failure",
+                    app_prefix="RAF",
+                )
+        self.assertFalse((self.workspace / "retry_after_failure").exists())
+        self.assertEqual(list(self.workspace.iterdir()), [])
+
+        retried_root = scaffold.scaffold_app(
+            target_dir=self.workspace,
+            app_name="retry_after_failure",
+            app_title="Retry After Failure",
+            app_prefix="RAF",
+        )
+        self.assertTrue((retried_root / "pyproject.toml").is_file())
+        self.assertEqual(list(self.workspace.iterdir()), [retried_root])
+
+        def plant_destination_before_publish(_staging_dir: Path) -> None:
+            planted = self.workspace / "occupied_on_publish"
+            planted.mkdir()
+            (planted / "keep.txt").write_text("existing content\n", encoding="utf-8")
+
+        with patch.object(scaffold, "format_generated_tree", side_effect=plant_destination_before_publish):
+            with self.assertRaises(FileExistsError):
+                scaffold.scaffold_app(
+                    target_dir=self.workspace,
+                    app_name="occupied_on_publish",
+                    app_title="Occupied On Publish",
+                    app_prefix="OOP",
+                )
+        self.assertEqual(
+            (self.workspace / "occupied_on_publish" / "keep.txt").read_text(encoding="utf-8"),
+            "existing content\n",
+        )
+        self.assertEqual(
+            sorted(entry.name for entry in self.workspace.iterdir()),
+            ["occupied_on_publish", "retry_after_failure"],
+        )
 
     def test_uy1_2_post_install_step_is_idempotent(self):
         app_root = self.generate_sample_app()
@@ -400,6 +654,64 @@ class AppTemplateTest(unittest.TestCase):
                     self.assertEqual(fake_frappe._("Sample Catalog"), "Sample Catalog")
                     self.assertEqual(install_mod.get_app_label(), "Sample Catalog")
 
+    def test_f10_documented_site_free_command_selects_only_scaffold_test_even_when_frappe_imports(self):
+        app_root = self.generate_sample_app()
+        readme_text = (app_root / "README.md").read_text(encoding="utf-8")
+        command_match = re.search(r"Site dışı testler: `([^`]+)`", readme_text)
+        self.assertIsNotNone(command_match, readme_text)
+        documented_tokens = shlex.split(command_match.group(1))
+        self.assertIn("sample_catalog.tests.test_scaffold.AppScaffoldTest", documented_tokens)
+        self.assertNotIn("discover", documented_tokens)
+
+        # Build an importable Frappe package with no active site; entering IntegrationTestCase fails.
+        fake_bench_pkgs = self.workspace / "fake_bench_site_packages"
+        fake_frappe_pkg = fake_bench_pkgs / "frappe"
+        fake_frappe_pkg.mkdir(parents=True)
+        (fake_frappe_pkg / "__init__.py").write_text(
+            "from types import SimpleNamespace\nlocal = SimpleNamespace()\n",
+            encoding="utf-8",
+        )
+        (fake_frappe_pkg / "tests.py").write_text(
+            "import unittest\n\n"
+            "class IntegrationTestCase(unittest.TestCase):\n"
+            "    @classmethod\n"
+            "    def setUpClass(cls):\n"
+            "        raise RuntimeError('Site-dependent class selected without an active site runner')\n",
+            encoding="utf-8",
+        )
+
+        child_env = {
+            **os.environ,
+            "PYTHONPATH": str(fake_bench_pkgs),
+        }
+        doc_code, doc_out, doc_err = run_process(
+            sys.executable,
+            *documented_tokens[1:],
+            cwd=app_root,
+            env=child_env,
+        )
+        self.assertEqual(doc_code, 0, doc_out + doc_err)
+        self.assertIn("Ran 1 test", doc_err)
+        self.assertNotIn("AppSiteInstallTest", doc_out + doc_err)
+
+        disc_code, disc_out, disc_err = run_process(
+            sys.executable,
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "sample_catalog/tests",
+            "-t",
+            ".",
+            "-v",
+            cwd=app_root,
+            env=child_env,
+        )
+        self.assertEqual(disc_code, 0, disc_out + disc_err)
+        self.assertIn("Ran 1 test", disc_err)
+        self.assertNotIn("AppSiteInstallTest", disc_out + disc_err)
+
     def test_uy1_4_sample_test_file_is_compact_and_checks_role_before_manual_after_install(self):
         app_root = self.generate_sample_app()
         test_file = app_root / "sample_catalog" / "tests" / "test_scaffold.py"
@@ -410,10 +722,8 @@ class AppTemplateTest(unittest.TestCase):
 
         sys.path.insert(0, str(app_root))
         try:
-            suite = unittest.defaultTestLoader.discover(
-                start_dir=str(app_root / "sample_catalog" / "tests"),
-                pattern="test_*.py",
-                top_level_dir=str(app_root),
+            suite = unittest.defaultTestLoader.loadTestsFromName(
+                "sample_catalog.tests.test_scaffold.AppScaffoldTest"
             )
             stream = io.StringIO()
             run_outcome = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
@@ -432,6 +742,7 @@ class AppTemplateTest(unittest.TestCase):
             {"tr": {"Sample Catalog": "Örnek Katalog"}},
             language="en",
             installed_apps=["platform_core", "sample_catalog"],
+            site_name="test.localhost",
         )
         fake_tests_mod = ModuleType("frappe.tests")
         fake_tests_mod.IntegrationTestCase = unittest.TestCase
@@ -549,56 +860,70 @@ class AppTemplateTest(unittest.TestCase):
             )
         self.assertFalse((self.workspace / "too_long_desc").exists())
 
-    def test_license_parameter_defaults_to_mit_supports_known_licenses_and_rejects_unknown(self):
+    def test_f15_only_mit_is_bundled_and_non_mit_requires_license_file(self):
+        bundled_files = [
+            entry.name for entry in sorted((TEMPLATE_DIR / "licenses").iterdir()) if entry.is_file()
+        ]
+        self.assertEqual(bundled_files, ["MIT.txt"])
+
         default_root = self.generate_sample_app()
-        self.assertIn(LICENSE_MARKERS["MIT"], (default_root / "license.txt").read_text(encoding="utf-8"))
-
-        for index, (spdx_id, marker) in enumerate(LICENSE_MARKERS.items()):
-            app_name = f"licensed_app_{index}"
-            with self.subTest(app_license=spdx_id):
-                app_root = self.generate_sample_app(
-                    app_name=app_name,
-                    app_title=f"Licensed App {index}",
-                    app_prefix=f"LA{index}",
-                    app_license=spdx_id,
-                )
-                manifest = tomllib.loads((app_root / "pyproject.toml").read_text(encoding="utf-8"))
-                self.assertEqual(manifest["project"]["license"], spdx_id)
-
-                hooks_text = (app_root / app_name / "hooks.py").read_text(encoding="utf-8")
-                self.assertTrue(hooks_text.startswith(f"# SPDX-License-Identifier: {spdx_id}\n"))
-                hooks_tree = ast.parse(hooks_text)
-                literals = {
-                    node.targets[0].id: ast.literal_eval(node.value)
-                    for node in hooks_tree.body
-                    if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
-                }
-                self.assertEqual(literals["app_license"], spdx_id)
-
-                license_body = (app_root / "license.txt").read_text(encoding="utf-8")
-                self.assertIn(marker, license_body)
-                if spdx_id == "GPL-3.0":
-                    self.assertNotIn(LICENSE_MARKERS["AGPL-3.0"], license_body)
-
-                readme_text = (app_root / "README.md").read_text(encoding="utf-8")
-                self.assertIn(f"[{spdx_id} lisansı](license.txt)", readme_text)
-                content_license = (app_root / "LICENSE-CONTENT").read_text(encoding="utf-8")
-                self.assertIn(f"{spdx_id} lisansına", content_license)
-
-                for py_file in sorted(app_root.rglob("*.py")):
-                    first_line = py_file.read_text(encoding="utf-8").splitlines()[0]
-                    self.assertEqual(first_line, f"# SPDX-License-Identifier: {spdx_id}")
+        self.assertIn(MIT_MARKER, (default_root / "license.txt").read_text(encoding="utf-8"))
 
         scaffold = load_scaffold_module()
-        for index, unknown_license in enumerate(("UNKNOWN", "Proprietary", "BSD-99", "mit", "")):
+        for non_mit in ("GPL-3.0", "AGPL-3.0", "Apache-2.0", "BSD-3-Clause"):
+            with self.subTest(missing_file_for=non_mit), self.assertRaises(ValueError):
+                scaffold.scaffold_app(
+                    target_dir=self.workspace,
+                    app_name=f"missing_lic_{non_mit.lower().replace('-', '_').replace('.', '_')}",
+                    app_title="Missing Lic",
+                    app_prefix="MSL",
+                    app_license=non_mit,
+                )
+
+        missing_file_path = self.workspace / "does-not-exist-license.txt"
+        with self.assertRaises(ValueError):
+            scaffold.scaffold_app(
+                target_dir=self.workspace,
+                app_name="absent_file_app",
+                app_title="Absent File App",
+                app_prefix="AFA",
+                app_license="BSD-3-Clause",
+                license_file=missing_file_path,
+            )
+        self.assertFalse((self.workspace / "absent_file_app").exists())
+
+        caller_license_text = (
+            "BSD 3-Clause License\n\n"
+            "Copyright (c) 2026 Example Contributors\n"
+            "Redistribution and use in source and binary forms are permitted.\n"
+        )
+        caller_license_file = self.workspace / "custom-bsd.txt"
+        caller_license_file.write_text(caller_license_text, encoding="utf-8")
+
+        bsd_root = self.generate_sample_app(
+            app_name="custom_licensed_app",
+            app_title="Custom Licensed App",
+            app_prefix="CLA",
+            app_license="BSD-3-Clause",
+            license_file=caller_license_file,
+        )
+        manifest = tomllib.loads((bsd_root / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["project"]["license"], "BSD-3-Clause")
+        self.assertEqual((bsd_root / "license.txt").read_text(encoding="utf-8"), caller_license_text)
+        for py_file in sorted(bsd_root.rglob("*.py")):
+            first_line = py_file.read_text(encoding="utf-8").splitlines()[0]
+            self.assertEqual(first_line, "# SPDX-License-Identifier: BSD-3-Clause")
+
+        for index, invalid_license in enumerate(("mit", "", "BAD LICENSE", "MIT\nEvil")):
             bad_app = f"bad_license_{index}"
-            with self.subTest(bad_license=unknown_license), self.assertRaises(ValueError):
+            with self.subTest(bad_license=invalid_license), self.assertRaises(ValueError):
                 scaffold.scaffold_app(
                     target_dir=self.workspace,
                     app_name=bad_app,
                     app_title="Bad License App",
                     app_prefix="BLA",
-                    app_license=unknown_license,
+                    app_license=invalid_license,
+                    license_file=caller_license_file,
                 )
             self.assertFalse((self.workspace / bad_app).exists())
 
@@ -610,8 +935,32 @@ class AppTemplateTest(unittest.TestCase):
         changelog_text = changelog_path.read_text(encoding="utf-8")
         self.assertRegex(changelog_text, rf"(?m)^## {re.escape(init_mod.__version__)}\b")
 
-    def test_cli_generates_sample_app_supports_license_flag_and_reports_errors(self):
+    def test_cli_generates_sample_app_requires_license_file_for_non_mit_and_reports_errors(self):
         scaffold = load_scaffold_module()
+        gpl_file = self.workspace / "caller-gpl3.txt"
+        gpl_body = "GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n"
+        gpl_file.write_text(gpl_body, encoding="utf-8")
+
+        missing_lic_err = io.StringIO()
+        with patch("sys.stderr", missing_lic_err):
+            missing_code = scaffold.main(
+                [
+                    "--target-dir",
+                    str(self.workspace),
+                    "--app-name",
+                    "neutral_records",
+                    "--app-title",
+                    "Neutral Records",
+                    "--app-prefix",
+                    "NTR",
+                    "--app-license",
+                    "GPL-3.0",
+                ]
+            )
+        self.assertEqual(missing_code, 1)
+        self.assertIn("--license-file", missing_lic_err.getvalue())
+        self.assertFalse((self.workspace / "neutral_records").exists())
+
         stdout_buffer = io.StringIO()
         with patch("sys.stdout", stdout_buffer):
             exit_code = scaffold.main(
@@ -628,13 +977,15 @@ class AppTemplateTest(unittest.TestCase):
                     "Nötr Kayıtlar",
                     "--app-license",
                     "GPL-3.0",
+                    "--license-file",
+                    str(gpl_file),
                 ]
             )
         self.assertEqual(exit_code, 0)
         created_dir = self.workspace / "neutral_records"
         self.assertTrue((created_dir / "pyproject.toml").is_file())
         self.assertTrue((created_dir / "CHANGELOG.md").is_file())
-        self.assertIn(LICENSE_MARKERS["GPL-3.0"], (created_dir / "license.txt").read_text(encoding="utf-8"))
+        self.assertEqual((created_dir / "license.txt").read_text(encoding="utf-8"), gpl_body)
 
         ruff_cmd = resolve_ruff_command()
         lint_code, lint_out, lint_err = run_process(*ruff_cmd, "check", ".", cwd=created_dir)
@@ -657,24 +1008,12 @@ class AppTemplateTest(unittest.TestCase):
         self.assertEqual(duplicate_code, 1)
         self.assertIn("already exists", stderr_buffer.getvalue())
 
-        unknown_license_err = io.StringIO()
-        with patch("sys.stderr", unknown_license_err):
-            bad_license_code = scaffold.main(
-                [
-                    "--target-dir",
-                    str(self.workspace),
-                    "--app-name",
-                    "bad_cli_license",
-                    "--app-title",
-                    "Bad CLI License",
-                    "--app-prefix",
-                    "BCL",
-                    "--app-license",
-                    "Unknown-1.0",
-                ]
-            )
-        self.assertEqual(bad_license_code, 1)
-        self.assertFalse((self.workspace / "bad_cli_license").exists())
+    def test_f16_readme_records_deferred_site_criteria_for_ou1(self):
+        readme_text = (TEMPLATE_DIR / "README.md").read_text(encoding="utf-8")
+        self.assertIn("UY1.1", readme_text)
+        self.assertIn("UY1.2", readme_text)
+        self.assertIn("not_run", readme_text)
+        self.assertIn("OU1", readme_text)
 
     def test_template_carries_no_sector_terms_and_passes_repository_gates(self):
         self.assertTrue(TEMPLATE_DIR.is_dir(), "tools/app_template directory is missing")

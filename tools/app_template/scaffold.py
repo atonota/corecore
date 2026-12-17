@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import csv
 import importlib.util
 import io
@@ -12,7 +11,9 @@ import json
 import keyword
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
@@ -25,12 +26,16 @@ REPO_ROOT = TEMPLATE_ROOT.parents[1]
 RUFF_LINE_LENGTH = 110
 MAX_INDENTED_LITERAL_LENGTH = RUFF_LINE_LENGTH - 4
 
-SUPPORTED_LICENSES = ("MIT", "GPL-3.0", "AGPL-3.0", "Apache-2.0")
+DEFAULT_LICENSE = "MIT"
+DEFAULT_SAMPLE_LABEL = "Application Workspace"
+DEFAULT_SAMPLE_LABEL_TR = "Uygulama Çalışma Alanı"
+DEFAULT_GLOSSARY_TERM_TR = "Örnek Uygulama"
 
 APP_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 APP_TITLE_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?: [A-Za-z0-9]+)*$")
 APP_PREFIX_PATTERN = re.compile(r"^[A-Z][A-Z0-9]{1,5}$")
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+SPDX_LICENSE_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9.-]{1,63}$")
 RESERVED_APP_NAMES = frozenset(
     {
         "builder",
@@ -109,7 +114,8 @@ class AppTemplateConfig:
     app_email: str = "noreply@example.test"
     app_title_tr: str = ""
     app_version: str = "0.0.1"
-    app_license: str = "MIT"
+    app_license: str = DEFAULT_LICENSE
+    license_file: Path | None = None
     required_apps: tuple[str, ...] = ("platform_core",)
 
 
@@ -133,7 +139,7 @@ def _check_literal_length(
 
 
 def validate_config(config: AppTemplateConfig) -> None:
-    """Reject invalid, colliding, overlong, unknown-license or Turkish code identifiers."""
+    """Reject invalid, colliding, self-referential, overlong, or missing-license parameters."""
     if not APP_NAME_PATTERN.fullmatch(config.app_name):
         raise ValueError(
             f"Invalid app_name {config.app_name!r}: expected snake_case ASCII."
@@ -185,20 +191,37 @@ def validate_config(config: AppTemplateConfig) -> None:
     _check_literal_length("app_email", config.app_email)
     if _has_control_characters(config.app_title_tr):
         raise ValueError("app_title_tr must not contain control characters.")
+    if (
+        config.app_title_tr
+        and config.app_title_tr.casefold() == config.app_title.casefold()
+    ):
+        raise ValueError("app_title_tr must differ from app_title.")
     _check_literal_length("app_title_tr", config.app_title_tr, ensure_ascii=False)
     if (
         not re.fullmatch(r"\d+\.\d+\.\d+", config.app_version)
         or len(config.app_version) > 32
     ):
         raise ValueError(f"Invalid app_version {config.app_version!r}: expected X.Y.Z.")
-    if config.app_license not in SUPPORTED_LICENSES:
-        allowed = ", ".join(SUPPORTED_LICENSES)
+    if _has_control_characters(
+        config.app_license
+    ) or not SPDX_LICENSE_PATTERN.fullmatch(config.app_license):
         raise ValueError(
-            f"Unsupported app_license {config.app_license!r}: expected one of {allowed}."
+            f"Invalid app_license {config.app_license!r}: expected an ASCII SPDX identifier."
+        )
+    if config.app_license.lower() == "mit" and config.app_license != DEFAULT_LICENSE:
+        raise ValueError("Use canonical SPDX identifier 'MIT'.")
+    _check_literal_length("app_license", config.app_license)
+    if config.app_license != DEFAULT_LICENSE and config.license_file is None:
+        raise ValueError(
+            f"--license-file is required when app_license is {config.app_license!r} (only MIT is bundled)."
         )
     for dependency_app in config.required_apps:
         if not APP_NAME_PATTERN.fullmatch(dependency_app):
             raise ValueError(f"Invalid required app name {dependency_app!r}.")
+        if dependency_app == config.app_name:
+            raise ValueError(
+                f"Application {config.app_name!r} cannot list itself in required_apps."
+            )
 
 
 def format_py_assignment(target_name: str, literal_text: str) -> str:
@@ -252,9 +275,25 @@ def render_po_catalogue(language: str, entries: list[tuple[str, str, str]]) -> s
     return "\n".join(blocks)
 
 
-def read_license_body(app_license: str) -> str:
-    """Read the full license text matching `app_license`."""
-    license_path = LICENSES_DIR / f"{app_license}.txt"
+def read_license_body(app_license: str, license_file: Path | None = None) -> str:
+    """Read the caller-supplied license file, or the bundled MIT text for MIT."""
+    if license_file is not None:
+        if not license_file.is_file():
+            raise ValueError(f"License file does not exist: {license_file}")
+        try:
+            license_text = license_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise ValueError(
+                f"Could not read UTF-8 license file {license_file}: {exc}"
+            ) from exc
+        if not license_text.strip():
+            raise ValueError(f"License file is empty: {license_file}")
+        return license_text
+    if app_license != DEFAULT_LICENSE:
+        raise ValueError(
+            f"--license-file is required when app_license is {app_license!r} (only MIT is bundled)."
+        )
+    license_path = LICENSES_DIR / f"{DEFAULT_LICENSE}.txt"
     return license_path.read_text(encoding="utf-8")
 
 
@@ -285,34 +324,16 @@ def write_utf8(file_path: Path, content: str) -> None:
     file_path.write_text(content, encoding="utf-8")
 
 
-def _find_ruff_command() -> tuple[str, ...] | None:
+def _find_ruff_command() -> list[str] | None:
     ruff_on_path = shutil.which("ruff")
     if ruff_on_path:
-        return (ruff_on_path,)
+        return [ruff_on_path]
     sibling_ruff = Path(sys.executable).with_name("ruff")
     if sibling_ruff.is_file():
-        return (str(sibling_ruff),)
+        return [str(sibling_ruff)]
     if importlib.util.find_spec("ruff") is not None:
-        return (sys.executable, "-m", "ruff")
+        return [sys.executable, "-m", "ruff"]
     return None
-
-
-async def _exec_ruff_format(
-    ruff_cmd: tuple[str, ...], app_root: Path
-) -> tuple[int, str]:
-    child = await asyncio.create_subprocess_exec(
-        *ruff_cmd,
-        "format",
-        "--no-cache",
-        "--quiet",
-        ".",
-        cwd=app_root,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    _stdout_bytes, stderr_bytes = await child.communicate()
-    exit_code = 0 if child.returncode is None else child.returncode
-    return exit_code, stderr_bytes.decode("utf-8")
 
 
 def format_generated_tree(app_root: Path) -> None:
@@ -320,54 +341,41 @@ def format_generated_tree(app_root: Path) -> None:
     ruff_cmd = _find_ruff_command()
     if ruff_cmd is None:
         return
-    exit_code, stderr_text = asyncio.run(_exec_ruff_format(ruff_cmd, app_root))
-    if exit_code != 0:
-        raise RuntimeError(f"ruff format failed on {app_root}: {stderr_text.strip()}")
-
-
-def scaffold_app(
-    target_dir: Path | str,
-    app_name: str,
-    app_title: str,
-    app_prefix: str,
-    app_description: str = "Neutral platform application.",
-    app_publisher: str = "Platform",
-    app_email: str = "noreply@example.test",
-    app_title_tr: str = "",
-    app_version: str = "0.0.1",
-    app_license: str = "MIT",
-    required_apps: tuple[str, ...] | list[str] = ("platform_core",),
-) -> Path:
-    """Render a complete Frappe 16 backend application under `target_dir / app_name`."""
-    translated_title = app_title_tr.strip() or app_title
-    config = AppTemplateConfig(
-        app_name=app_name,
-        app_title=app_title,
-        app_prefix=app_prefix,
-        app_description=app_description,
-        app_publisher=app_publisher,
-        app_email=app_email,
-        app_title_tr=translated_title,
-        app_version=app_version,
-        app_license=app_license,
-        required_apps=tuple(required_apps),
+    completed = subprocess.run(
+        [*ruff_cmd, "format", "--no-cache", "--quiet", "."],
+        cwd=app_root,
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    validate_config(config)
-
-    destination_parent = Path(target_dir).resolve()
-    app_root = destination_parent / config.app_name
-    if app_root.exists():
-        raise FileExistsError(
-            f"Target application directory already exists: {app_root}"
+    if completed.returncode != 0:
+        raise RuntimeError(
+            f"ruff format exited with code {completed.returncode} on {app_root}: {completed.stderr.strip()}"
         )
 
+
+def _populate_app_tree(
+    tree_root: Path, config: AppTemplateConfig, license_body: str
+) -> None:
     module_slug = scrub_name(config.app_title)
     default_role = f"{config.app_prefix} Member"
+    if config.app_title_tr:
+        sample_label = config.app_title
+        sample_label_tr = config.app_title_tr
+        glossary_app_term_tr = config.app_title_tr
+    else:
+        sample_label = DEFAULT_SAMPLE_LABEL
+        sample_label_tr = DEFAULT_SAMPLE_LABEL_TR
+        glossary_app_term_tr = DEFAULT_GLOSSARY_TERM_TR
+
     app_name_json = json.dumps(config.app_name)
     app_title_json = json.dumps(config.app_title)
-    app_title_tr_json = json.dumps(config.app_title_tr, ensure_ascii=False)
+    module_slug_json = json.dumps(module_slug)
+    sample_label_json = json.dumps(sample_label)
+    sample_label_tr_json = json.dumps(sample_label_tr, ensure_ascii=False)
+    glossary_app_term_tr_json = json.dumps(glossary_app_term_tr, ensure_ascii=False)
     module_term_tr_json = json.dumps(
-        f"{config.app_title_tr} modülü", ensure_ascii=False
+        f"{glossary_app_term_tr} modülü", ensure_ascii=False
     )
     app_description_json = json.dumps(config.app_description)
     app_publisher_json = json.dumps(config.app_publisher)
@@ -382,11 +390,11 @@ def scaffold_app(
         "app_title": config.app_title,
         "app_title_json": app_title_json,
         "app_title_assignment": format_py_assignment("app_title", app_title_json),
-        "app_title_tr": config.app_title_tr,
-        "app_title_tr_json": app_title_tr_json,
-        "app_title_tr_assignment": format_py_assignment(
-            "APP_TITLE_TR", app_title_tr_json
+        "sample_label_json": sample_label_json,
+        "sample_label_tr_assignment": format_py_assignment(
+            "SAMPLE_LABEL_TR", sample_label_tr_json
         ),
+        "glossary_app_term_tr_json": glossary_app_term_tr_json,
         "module_term_tr_json": module_term_tr_json,
         "app_prefix": config.app_prefix,
         "app_description": config.app_description,
@@ -406,33 +414,36 @@ def scaffold_app(
         "app_version": config.app_version,
         "default_role_json": json.dumps(default_role),
         "module_slug": module_slug,
+        "module_slug_json": module_slug_json,
         "required_apps_assignment": format_py_list_assignment(
             "required_apps", required_literals
         ),
     }
 
-    package_dir = app_root / config.app_name
+    package_dir = tree_root / config.app_name
     translation_entries = [
-        (config.app_title, config.app_title_tr, ""),
-        (config.app_title, config.app_title_tr, config.app_name),
+        (sample_label, sample_label_tr, ""),
+        (sample_label, sample_label_tr, config.app_name),
     ]
     spdx_header = f"# SPDX-License-Identifier: {config.app_license}\n"
 
     write_utf8(
-        app_root / "pyproject.toml",
+        tree_root / "pyproject.toml",
         render_template("pyproject.toml.tmpl", substitutions),
     )
     write_utf8(
-        app_root / "CHANGELOG.md", render_template("CHANGELOG.md.tmpl", substitutions)
+        tree_root / "CHANGELOG.md", render_template("CHANGELOG.md.tmpl", substitutions)
     )
-    write_utf8(app_root / "README.md", render_template("README.md.tmpl", substitutions))
-    write_utf8(app_root / "license.txt", read_license_body(config.app_license))
     write_utf8(
-        app_root / "LICENSE-CONTENT",
+        tree_root / "README.md", render_template("README.md.tmpl", substitutions)
+    )
+    write_utf8(tree_root / "license.txt", license_body)
+    write_utf8(
+        tree_root / "LICENSE-CONTENT",
         render_content_license(config.app_name, config.app_license),
     )
     write_utf8(
-        app_root / "docs" / "glossary.yaml",
+        tree_root / "docs" / "glossary.yaml",
         render_template("glossary.yaml.tmpl", substitutions),
     )
 
@@ -467,7 +478,69 @@ def scaffold_app(
         package_dir / "tests" / "test_scaffold.py",
         render_template("test_scaffold.py.tmpl", substitutions),
     )
-    format_generated_tree(app_root)
+
+
+def scaffold_app(
+    target_dir: Path | str,
+    app_name: str,
+    app_title: str,
+    app_prefix: str,
+    app_description: str = "Neutral platform application.",
+    app_publisher: str = "Platform",
+    app_email: str = "noreply@example.test",
+    app_title_tr: str = "",
+    app_version: str = "0.0.1",
+    app_license: str = DEFAULT_LICENSE,
+    license_file: Path | str | None = None,
+    required_apps: tuple[str, ...] | list[str] = ("platform_core",),
+) -> Path:
+    """Render a complete Frappe 16 backend application under `target_dir / app_name`."""
+    resolved_license_file = Path(license_file) if license_file is not None else None
+    config = AppTemplateConfig(
+        app_name=app_name,
+        app_title=app_title,
+        app_prefix=app_prefix,
+        app_description=app_description,
+        app_publisher=app_publisher,
+        app_email=app_email,
+        app_title_tr=app_title_tr.strip(),
+        app_version=app_version,
+        app_license=app_license,
+        license_file=resolved_license_file,
+        required_apps=tuple(required_apps),
+    )
+    validate_config(config)
+    license_body = read_license_body(config.app_license, config.license_file)
+
+    destination_parent = Path(target_dir).resolve()
+    app_root = destination_parent / config.app_name
+    if app_root.exists():
+        raise FileExistsError(
+            f"Target application directory already exists: {app_root}"
+        )
+
+    destination_parent.mkdir(parents=True, exist_ok=True)
+    staging_root = Path(
+        tempfile.mkdtemp(prefix=f".{config.app_name}.staging-", dir=destination_parent)
+    )
+    try:
+        _populate_app_tree(staging_root, config, license_body)
+        format_generated_tree(staging_root)
+        if app_root.exists():
+            raise FileExistsError(
+                f"Target application directory already exists: {app_root}"
+            )
+        try:
+            staging_root.rename(app_root)
+        except OSError as exc:
+            if app_root.exists():
+                raise FileExistsError(
+                    f"Target application directory already exists: {app_root}"
+                ) from exc
+            raise
+    except BaseException:
+        shutil.rmtree(staging_root, ignore_errors=True)
+        raise
     return app_root
 
 
@@ -498,8 +571,14 @@ def main(argv: list[str] | None = None) -> int:
         "--app-license",
         "--license",
         dest="app_license",
-        default="MIT",
+        default=DEFAULT_LICENSE,
         help="SPDX code license identifier (defaults to MIT).",
+    )
+    parser.add_argument(
+        "--license-file",
+        type=Path,
+        default=None,
+        help="Path to full license text file (required when --app-license is not MIT).",
     )
     parser.add_argument(
         "--required-app",
@@ -522,9 +601,10 @@ def main(argv: list[str] | None = None) -> int:
             app_description=args.app_description,
             app_title_tr=args.app_title_tr,
             app_license=args.app_license,
+            license_file=args.license_file,
             required_apps=required,
         )
-    except (FileExistsError, ValueError) as exc:
+    except (FileExistsError, OSError, RuntimeError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
     print(created)
