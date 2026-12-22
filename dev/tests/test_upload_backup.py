@@ -1,13 +1,30 @@
 # SPDX-License-Identifier: MIT
+"""Tests for dev/upload_backup.py.
+
+Calls main() in this process so the test suite starts no subprocess.
+"""
+
+import contextlib
 import hashlib
+import importlib.util
+import io
 import stat
-import subprocess
-import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "upload_backup.py"
+
+
+def load_backup_tool():
+    spec = importlib.util.spec_from_file_location("upload_backup", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+BACKUP_TOOL = load_backup_tool()
 
 
 class UploadBackupTest(unittest.TestCase):
@@ -29,36 +46,39 @@ class UploadBackupTest(unittest.TestCase):
         (self.site / "site_config.json").write_text("excluded")
 
     def run_cli(self, operation, source, destination):
-        return subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), operation, str(source), str(destination)],
-            capture_output=True,
-            text=True,
-            check=False,
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            try:
+                returncode = BACKUP_TOOL.main([operation, str(source), str(destination)])
+            except SystemExit as exit_signal:
+                returncode = exit_signal.code if isinstance(exit_signal.code, int) else 1
+        return types.SimpleNamespace(
+            returncode=returncode, stdout=stdout.getvalue(), stderr=stderr.getvalue()
         )
 
     def test_public_and_private_uploads_round_trip(self):
-        result = self.run_cli("backup", self.site, self.backup)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        backup_run = self.run_cli("backup", self.site, self.backup)
+        self.assertEqual(backup_run.returncode, 0, backup_run.stderr)
         self.assertEqual(stat.S_IMODE(self.backup.stat().st_mode), 0o700)
         self.assertFalse((self.backup / "site_config.json").exists())
         for relative, payload in self.files.items():
             self.assertEqual((self.backup / relative).read_bytes(), payload)
 
-        result = self.run_cli("restore", self.backup, self.restored)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        restore_run = self.run_cli("restore", self.backup, self.restored)
+        self.assertEqual(restore_run.returncode, 0, restore_run.stderr)
         for relative in self.files:
             original = hashlib.sha256((self.site / relative).read_bytes()).hexdigest()
             restored = hashlib.sha256((self.restored / relative).read_bytes()).hexdigest()
             self.assertEqual(restored, original, relative)
 
     def test_restore_preserves_existing_destination(self):
-        result = self.run_cli("backup", self.site, self.backup)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        backup_run = self.run_cli("backup", self.site, self.backup)
+        self.assertEqual(backup_run.returncode, 0, backup_run.stderr)
         self.restored.mkdir()
         sentinel = self.restored / "keep"
         sentinel.write_bytes(b"original")
-        result = self.run_cli("restore", self.backup, self.restored)
-        self.assertNotEqual(result.returncode, 0)
+        restore_run = self.run_cli("restore", self.backup, self.restored)
+        self.assertNotEqual(restore_run.returncode, 0)
         self.assertEqual(set(self.restored.iterdir()), {sentinel})
         self.assertEqual(sentinel.read_bytes(), b"original")
 
@@ -67,7 +87,7 @@ class UploadBackupTest(unittest.TestCase):
         public_uploads.chmod(0o555)
         self.addCleanup(public_uploads.chmod, 0o755)
         (self.site / "private/files/alias").symlink_to(self.site / "site_config.json")
-        result = self.run_cli("backup", self.site, self.backup)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Symbolic link", result.stderr)
+        backup_run = self.run_cli("backup", self.site, self.backup)
+        self.assertNotEqual(backup_run.returncode, 0)
+        self.assertIn("Symbolic link", backup_run.stderr)
         self.assertFalse(self.backup.exists())

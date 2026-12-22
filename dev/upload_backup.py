@@ -51,18 +51,19 @@ def copy_uploads(operation, source, destination):
         raise
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("backup", "restore"))
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path, help="New directory under an existing parent")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     try:
         copy_uploads(args.operation, args.source, args.destination)
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
