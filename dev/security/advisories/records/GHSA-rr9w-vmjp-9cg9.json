@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-rr9w-vmjp-9cg9",
+  "component": "frappe",
+  "severity": "medium",
+  "known_exploited": false,
+  "deployed_version": "Pillow 13.0.0",
+  "affected_range": "Pillow <= 13.0.0 (OSV: introduced 0, last_affected 13.0.0)",
+  "feature_enabled": "no",
+  "attack_precondition": "Code must evaluate a PIL.ImageMath expression that does integer division or modulo on attacker-controlled images, which can raise a hardware exception and stop the process.",
+  "fixed_version": "none published on 2026-12-22 (latest Pillow on PyPI is 13.0.0)",
+  "decision": "schedule",
+  "rationale": "Every Pillow release is affected and no fixed release exists, so the lock cannot move. The checked code in the image never calls ImageMath. The project owner accepted the risk on 2026-12-22 so that pull requests can merge again. The exception expires on 2027-01-21; upgrade Pillow as soon as a fixed release appears.",
+  "evidence": {
+    "version": "deploy/images/press-requirements.lock.txt pins pillow==13.0.0. Base image frappe/erpnext:v16.55.0 (digest in deploy/images/press.Dockerfile): 'env/bin/python -c \"import PIL; print(PIL.__version__)\"' prints 13.0.0. OSV GHSA-rr9w-vmjp-9cg9 was published on 2026-12-22.",
+    "configuration": "Search on 2026-12-22: no Python file in the base image's apps (frappe, erpnext) or in env site-packages outside PIL itself mentions ImageMath. GitHub code search in frappe/press finds ImageMath only in .github/workflows/dependency-audit.yml, not in Python code. This repository has no ImageMath call in apps, libs, dev or deploy."
+  },
+  "decided_by": "Project owner",
+  "decided_on": "2026-12-22"
+}
