@@ -68,7 +68,8 @@ def literal_messages(path: Path) -> list[tuple[int, str | None]]:
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call) or not is_message_call(node, modules, functions):
             continue
-        arguments = node.args[:1] + [item.value for item in node.keywords if item.arg in MESSAGE_KEYWORDS]
+        keywords = [keyword.value for keyword in node.keywords if keyword.arg in MESSAGE_KEYWORDS]
+        arguments = node.args[:1] + keywords
         literals = [argument for argument in arguments if is_literal_text(argument)]
         if literals:
             first = literals[0]
