@@ -33,6 +33,28 @@ def fetch_rates() -> list[dict]:
         raise frappe.ValidationError(_("The currency bulletin could not be imported.")) from error
 
 
+IMPORT_SAVEPOINT = "tr_localization_rate_import"
+
+
+def matches_existing_rate(rate: dict, *, for_update: bool = False) -> bool:
+    """Return whether a native record already holds this quote; reject a different rate."""
+    filters = {key: field for key, field in rate.items() if key != "exchange_rate"}
+    matched = False
+    # Native lookups also match a combined Selling-Buying record.
+    combined = {**filters, "for_buying": 1, "for_selling": 1}
+    for candidate in (filters, combined):
+        # A plain read may use an older snapshot; a locking read sees a parallel request's commit.
+        if not for_update and not frappe.db.exists("Currency Exchange", candidate):
+            continue
+        existing = frappe.db.get_value("Currency Exchange", candidate, "exchange_rate", for_update=for_update)
+        if existing is None:
+            continue
+        if Decimal(str(existing)) != rate["exchange_rate"]:
+            frappe.throw(_("An existing exchange rate conflicts with the bulletin."))
+        matched = True
+    return matched
+
+
 @frappe.whitelist(methods=["POST"])
 def import_rates() -> dict:
     """Import into the authenticated site's native Currency Exchange records."""
@@ -48,27 +70,26 @@ def import_rates() -> dict:
         if not frappe.db.exists("Currency", rate["from_currency"]):
             skipped_currencies.add(rate["from_currency"])
             continue
-        filters = {key: field for key, field in rate.items() if key != "exchange_rate"}
-        matched = False
-        # Native lookups also match a combined Selling-Buying record.
-        combined = {**filters, "for_buying": 1, "for_selling": 1}
-        for candidate in (filters, combined):
-            if not frappe.db.exists("Currency Exchange", candidate):
-                continue
-            existing = frappe.db.get_value("Currency Exchange", candidate, "exchange_rate")
-            if Decimal(str(existing)) != rate["exchange_rate"]:
-                frappe.throw(_("An existing exchange rate conflicts with the bulletin."))
-            matched = True
-        if matched:
+        if matches_existing_rate(rate):
             unchanged += 1
         else:
             pending.append(rate)
+    inserted = 0
     for rate in pending:
-        # Native autoname provides uniqueness across concurrent imports.
-        frappe.get_doc({"doctype": "Currency Exchange", **rate}).insert()
+        # Native autoname makes a parallel import of the same bulletin a duplicate key.
+        frappe.db.savepoint(IMPORT_SAVEPOINT)
+        try:
+            frappe.get_doc({"doctype": "Currency Exchange", **rate}).insert()
+        except frappe.DuplicateEntryError:
+            frappe.db.rollback(save_point=IMPORT_SAVEPOINT)
+            if not matches_existing_rate(rate, for_update=True):
+                raise
+            unchanged += 1
+        else:
+            inserted += 1
     return {
         "date": rates[0]["date"],
-        "inserted": len(pending),
+        "inserted": inserted,
         "unchanged": unchanged,
         "skipped_currencies": sorted(skipped_currencies),
         "skipped_currency_count": len(skipped_currencies),

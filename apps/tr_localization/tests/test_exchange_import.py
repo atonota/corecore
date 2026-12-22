@@ -2,6 +2,7 @@
 
 from datetime import date
 from decimal import Decimal
+from threading import Barrier, Lock, Thread
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -10,6 +11,92 @@ from test_localization import FrappeFixture
 
 
 class ExchangeImportTest(FrappeFixture):
+    rate = {
+        "date": "2026-11-20",
+        "from_currency": "USD",
+        "to_currency": "TRY",
+        "exchange_rate": Decimal("35.50"),
+        "for_buying": 1,
+        "for_selling": 0,
+    }
+
+    def concurrent_store(self, *, stored_rate=None):
+        """Two requests both pass the existence check before either one inserts."""
+        store, lock, checked = {}, Lock(), Barrier(2, timeout=5)
+
+        def key(filters):
+            return tuple(
+                sorted(
+                    (name, value)
+                    for name, value in filters.items()
+                    if name not in {"doctype", "exchange_rate"}
+                )
+            )
+
+        def exists(doctype, filters):
+            if doctype == "Currency":
+                return True
+            with lock:
+                return key(filters) in store
+
+        def get_doc(values):
+            def insert():
+                checked.wait()
+                with lock:
+                    if key(values) in store:
+                        raise self.frappe.DuplicateEntryError(
+                            "Currency Exchange", "2026-11-20-USD-TRY-Buying"
+                        )
+                    store[key(values)] = stored_rate if stored_rate is not None else values["exchange_rate"]
+
+            return SimpleNamespace(insert=insert)
+
+        def get_value(doctype, filters, fieldname, **kwargs):
+            with lock:
+                return store.get(key(filters))
+
+        self.frappe.db.exists.side_effect = exists
+        self.frappe.get_doc.side_effect = get_doc
+        self.frappe.db.get_value.side_effect = get_value
+        return store
+
+    def run_twice_at_once(self, api):
+        results, errors = [], []
+
+        def request():
+            try:
+                results.append(api.import_rates())
+            except Exception as error:  # noqa: BLE001 - the test reports every request failure
+                errors.append(error)
+
+        with patch.object(api, "fetch_rates", return_value=[dict(self.rate)]):
+            threads = [Thread(target=request) for _ in range(2)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(10)
+        return results, errors
+
+    def test_same_bulletin_imported_twice_at_once_succeeds_once(self):
+        api = self.load("api.exchange")
+        store = self.concurrent_store()
+        results, errors = self.run_twice_at_once(api)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(store), 1)
+        self.assertEqual(sorted(result["inserted"] for result in results), [0, 1])
+        self.assertEqual(sorted(result["unchanged"] for result in results), [0, 1])
+        self.frappe.db.rollback.assert_called_once()
+        self.assertIn("save_point", self.frappe.db.rollback.call_args.kwargs)
+        self.frappe.db.commit.assert_not_called()
+
+    def test_concurrent_import_with_different_stored_rate_reports_conflict(self):
+        api = self.load("api.exchange")
+        self.concurrent_store(stored_rate=Decimal("99"))
+        results, errors = self.run_twice_at_once(api)
+        self.assertEqual(len(results), 1)
+        self.assertEqual([type(error) for error in errors], [ValueError])
+        self.frappe.throw.assert_called_with("An existing exchange rate conflicts with the bulletin.")
+
     def test_import_denies_wrong_role_before_network_even_with_create_permission(self):
         self.frappe.session.user = "sales@example.test"
         self.frappe.only_for.side_effect = PermissionError
