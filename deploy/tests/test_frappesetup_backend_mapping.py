@@ -10,10 +10,12 @@ reached this repository, still has to move, or is obsolete. No commit may be los
 
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+READINESS = ROOT / "dev" / "ai_readiness"
 LEDGER = ROOT / "docs" / "evidence" / "frappesetup-backend-mapping.json"
 REPORT = ROOT / "docs" / "evidence" / "frappesetup-backend-mapping.md"
 DECISIONS = {"moved", "to_move", "obsolete"}
@@ -69,6 +71,18 @@ class FrappesetupBackendMappingTests(unittest.TestCase):
                 continue
             with self.subTest(sha=row["sha"]):
                 self.assertIn(f"`{row['sha'][:8]}`", text)
+
+    def test_ledger_and_report_avoid_the_forbidden_name(self):
+        # D-13 bans one product name everywhere. Quoted commit subjects carry no exception.
+        sys.path.insert(0, str(READINESS))
+        try:
+            from forbidden_name import match_lines
+        finally:
+            sys.path.remove(str(READINESS))
+        for path in (LEDGER, REPORT):
+            with self.subTest(path=path.name):
+                lines = path.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(list(match_lines(lines)), [])
 
 
 if __name__ == "__main__":

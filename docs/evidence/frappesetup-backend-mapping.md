@@ -30,6 +30,8 @@ Bu koşula 1160 commit uyar.
 
 Bazı yamalar "çakışır" sonucunu verdi. Bu yamaların dosyaları bu depoda sonradan değişti. Bu commit'ler doğrudan aktarılamaz. Taşıyan kişi değişikliği yeniden yazar.
 
+Commit başlıkları aynen alıntılandı. Tek istisna `58e8dbc9` commit'idir. Başlığı D-13 kararının yasakladığı adı taşır. JSON dosyasında bu ad `[D-13 adı çıkarıldı]` ile değiştirildi.
+
 ## Sonuç
 
 | Karar | Commit sayısı |
