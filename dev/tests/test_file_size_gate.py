@@ -428,8 +428,13 @@ class SecurityReviewTest(unittest.TestCase):
         spec.loader.exec_module(scans)
         entries = json.loads(BANDIT_EXCEPTIONS_PATH.read_text(encoding="utf-8"))
         reviewed = {
-            (item["rule"], item["file"], item["code"], item["statementSha256"]): item.get("occurrences", 1)
-            for item in entries
+            (
+                exception["rule"],
+                exception["file"],
+                exception["code"],
+                exception["statementSha256"],
+            ): exception.get("occurrences", 1)
+            for exception in entries
         }
         for relative in PROCESS_SOURCES:
             source, tree, found = subprocess_findings(relative)
