@@ -1,44 +1,55 @@
-# Backend
+# corecore
 
-Bu klasör platformun sunucu kodunu tutar. Karar sitesi deponun kökündedir. Backend ondan ayrı geliştirilir.
+corecore, Frappe 16 ile SaaS uygulamaları geliştirmek için ortak bir temeldir.
+SaaS, müşterinin internet üzerinden hizmet olarak kullandığı yazılımdır.
+Her şirketin ayrı bir sitesi ve veritabanı vardır.
 
-- Ajan talimatları [AGENTS.md](AGENTS.md) dosyasındadır.
-- Seviye, sürümler ve kararlar [proje kaydındadır](PROJE-KAYDI.md).
-- Bileşenlerin ortak adları [sözleşmeler](docs/sozlesmeler.md) dosyasındadır.
-- Bu depo [MIT lisansı](LICENSE) ile paylaşılır.
+## Geliştirici görevleri
 
-Uygulamanın adı corecore.
-Ürünün ve teknik web sitesinin adresi `corecore.dev`.
-Müşteriye dönük tanıtım sitesinin adresi `corecore.app`. Bu site MVP işi değildir.
+[Ürün planından](https://karacaismail.github.io/frappesetup/) bir ürün ve aşama seçin.
+Bir alt görev için tek bir küçük değişiklik isteği (PR) açın.
+Her görevde uygulama adımları, kapsam dışı işler ve kabul ölçütleri bulunur.
 
-Kimlik ürününün adı idp pass. Ürün Keycloak üzerinde çalışır.
-Kimlik ürününün alan adı `idpass.dev`.
-Giriş ekranı `login.idpass.dev` adresinde.
-Program geçidi `api.idpass.dev` adresinde.
+- [corecore görevleri](https://karacaismail.github.io/frappesetup/corecore/) şirket kurulumu, üyelik, yetki ve aboneliği kapsar.
+- [idpass görevleri](https://karacaismail.github.io/frappesetup/idpass/) Keycloak ile ortak girişi ve hesap kurtarmayı kapsar.
 
-## Yerel geliştirme ortamı
+İlk kullanılabilir sürümde corecore kendi Frappe hesaplarını kullanır.
+[Ortak giriş bağlantısı](https://karacaismail.github.io/frappesetup/corecore/#post-mvp) sonraki aşamaya aittir.
+Plan, biten işlerin listesini göstermez.
 
-Komutları depo kökünde çalıştırın. Ortam, Colima'nın `factory` profilini kullanır.
-Pane, çakışmaları önlemek için her çalışma alanına ayrı bir `PANE_PORT` verir.
+## Kod nerede?
 
-1. Ortamı `backend/dev/bin/ac` ile açın.
-2. Komutun yazdığı kiracı adresini tarayıcıda açın.
-   Site ilk istekte yanıt vermezse birkaç saniye sonra tekrar deneyin.
-3. `backend/dev/bin/test platform_core` ile kurulum testlerini çalıştırın.
-4. İşiniz bitince `backend/dev/bin/kapat` ile ortamı kapatın.
+| Yapacağınız iş | Başlangıç noktası |
+| --- | --- |
+| Üyelik ve erişim kurallarını inceleyin. | [Şirket uygulaması](apps/platform_core/platform_core/) |
+| Şirket kurulumunu ve planları inceleyin. | [Press eklentisi](apps/press_tr/) |
+| Giriş ekranını ve kimlik ayarlarını inceleyin. | [Keycloak](identity/keycloak/) |
+| Kullanıcı bilgilerinin nasıl aktarıldığını inceleyin. | [Hesap eşitleme](identity/identity_sync/) |
+| Uygulamanın aldığı ve gönderdiği verileri inceleyin. | [İstek ve yanıt tanımları](contracts/) |
 
-Açma komutu yerel parolaları `backend/dev/.env` dosyasına yazar.
-Yeni çalıştırmalarda aynı parolaları kullanır.
-Kapatma komutu veritabanı birimlerini korur.
+## Yerel deneme
 
-Kiracı adresinde `kiraci1.localhost` adını kullanın.
-Frappe, adresin bu bölümünden siteyi seçer.
-Açma komutu yerel bağlantı için SSH tünelini de başlatır.
-Tüneli ayrı açmak için `backend/dev/bin/tunnel open` komutunu kullanın.
-Farklı portlar gerekirse önce `backend/dev/bin/tunnel close` komutunu çalıştırın.
-Sonra `backend/dev/bin/tunnel open` komutuna gereken tüm portları yazın.
+Komutları depo kökünde aynı terminalde çalıştırın.
+Bu örnek Mac üzerinde Colima kullanır. Bu örnek `factory` profilini kullanır.
+Yalnız deneme verisi kullanın.
 
-Test komutu `test-platform-core.localhost` sitesini kullanır.
-`allow_tests` ayarı yalnız test sitesinde açıktır.
-Bu ayar Frappe'nin testleri çalıştırmasına izin verir.
-[Proje kaydında](PROJE-KAYDI.md) “Denetim komutları” bölümünü açın.
+1. Birbirini izleyen 10 boş bağlantı noktası seçin.
+   İlk sayı 1000 ile 65526 arasında olmalıdır.
+   Aşağıdaki örnek 5070 ile 5079 arasını kullanır.
+2. İlk sayıyı `export PANE_PORT=5070` komutuyla ayarlayın.
+3. Ortamı `dev/bin/start` komutuyla açın.
+4. Komutun yazdığı adresi tarayıcıda açın.
+   Örnekte adres `http://tenant1.localhost:5071` olur.
+5. Testleri `dev/bin/test platform_core` komutuyla çalıştırın.
+   Testler ayrı bir sitede çalışır.
+6. İşiniz bitince `dev/bin/stop` komutunu çalıştırın.
+   Bu komut veritabanını korur.
+
+Yerel parolalar `dev/.env` dosyasında kalır. Bu dosyayı Git'e eklemeyin.
+
+## Teknik belgeler
+
+- [Proje kaydı](PROJECT-RECORD.md) sürümleri ve teknik kararları açıklar.
+- [Ortak sözleşmeler](docs/contracts.md) bileşenlerin nasıl haberleştiğini açıklar.
+- [Çalışma kuralları](AGENTS.md) geliştirme ve denetim adımlarını açıklar.
+- [MIT lisansı](LICENSE) kodun kullanım koşullarını açıklar.
