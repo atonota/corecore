@@ -175,6 +175,8 @@ def usage_summary() -> usage.UsageSummary | ErrorResponse:
 def plan_quota_status() -> plan_quota.QuotaStatus | ErrorResponse:
 	"""Read this tenant's plan-based monthly AI quota and its use this month (G-92)."""
 	frappe.only_for(sorted(policy.MANAGERS))
+	if not frappe.has_permission("PLT AI Usage Log", "read"):
+		frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
 	return _respond(api.plan_quota_status)
 
 
