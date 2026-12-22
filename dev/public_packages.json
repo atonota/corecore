@@ -1,0 +1,14 @@
+{
+  "description": "corecore packages for external developers (G-172). Publishing waits for the distribution model decision K-65.",
+  "publish_allowed": false,
+  "blocked_by": "K-65",
+  "packages": [
+    {
+      "path": "libs/oidc_verify",
+      "name": "oidc_verify",
+      "registry": "pypi",
+      "license_file": "LICENSE",
+      "changelog": "CHANGELOG.md"
+    }
+  ]
+}
