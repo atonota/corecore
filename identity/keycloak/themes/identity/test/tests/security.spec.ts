@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { createUser, KC, loginUrl, openLogin, REALM, screen, submitPassword } from './helpers';
+import { createUser, KC, loginUrl, openLogin, REALM, submitPassword } from './helpers';
 
 // Security checks of the themes (frontend standard GV-1..GV-8, security requirements: XSS tests).
 // The themes add no endpoint and no data access. They only render what Keycloak provides.
@@ -76,14 +76,30 @@ test('GV-6: pages are served with a content security policy and the themes work 
   expect(problems, 'console errors').toEqual([]);
 });
 
+// The two XSS tests run against both login themes (AJA-4507). They find the fields by their form names,
+// because the ids of the current theme and the new theme differ.
+// Run them against the new theme: IDENTITY_LOGIN_THEME=atonota bin/theme-dev.sh up
+
+/** Opens the sign-in screen of either theme. */
+async function openAnyLogin(page: Page): Promise<void> {
+  await page.goto(loginUrl());
+  await expect(page.locator('input[name="username"]')).toBeVisible();
+  await page.waitForLoadState('load');
+}
+
 test('XSS: markup typed into the sign-in form is shown as text and never runs', async ({ page }) => {
   const problems = watch(page);
   const payload = '"><img src=x onerror="window.__xss=1"><script>window.__xss=2</script>';
-  await openLogin(page);
+  await openAnyLogin(page);
   await page.getByLabel('E-posta').fill(payload);
   await page.getByLabel('Parola', { exact: true }).fill('wrong-password-123');
-  await page.getByRole('button', { name: 'Giriş yap', exact: true }).click();
-  await expect(page.locator('#input-error-username')).toBeVisible();
+  // The server must answer the form, so the value really makes the round trip.
+  await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST' && /login-actions\/authenticate/.test(response.url())),
+    page.getByRole('button', { name: 'Giriş yap', exact: true }).click(),
+  ]);
+  // The current theme writes the error under the field. The new theme writes it in an alert box.
+  await expect(page.locator('#input-error-username').or(page.getByRole('alert'))).toBeVisible();
   // The value comes back in the field. It must be text, not markup.
   await expect(page.getByLabel('E-posta')).toHaveValue(payload);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
@@ -93,18 +109,24 @@ test('XSS: markup typed into the sign-in form is shown as text and never runs', 
 
 test('XSS: markup in a profile name is shown as text in the theme screens', async ({ page }) => {
   // Registration writes the name. The password reset and account screens show data of the user.
-  await screen('register').open(page);
+  await openAnyLogin(page);
+  await page.locator('a[href*="login-actions/registration"]').first().click();
+  await expect(page.locator('input[name="email"]')).toBeVisible();
+  await page.waitForLoadState('load');
   const email = `xss-${Date.now()}@example.test`;
   const name = '<img src=x onerror="window.__xss=3">';
-  // The stock labels of this form carry a required mark, so the fields are addressed by their stable ids.
-  await page.locator('#email').fill(email);
-  await page.locator('#password').fill('long-sample-password-1');
-  await page.locator('#password-confirm').fill('long-sample-password-1');
-  await page.locator('#firstName').fill(name);
-  await page.locator('#lastName').fill('Sample');
-  await page.locator('#kc-register-form [type=submit]').click();
+  // The labels differ between the themes, so the fields are addressed by their form names.
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill('long-sample-password-1');
+  await page.locator('input[name="password-confirm"]').fill('long-sample-password-1');
+  await page.locator('input[name="firstName"]').fill(name);
+  await page.locator('input[name="lastName"]').fill('Sample');
+  await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST' && /login-actions\/registration/.test(response.url())),
+    page.locator('form:has(input[name="password-confirm"]) [type=submit]').click(),
+  ]);
   // Keycloak either rejects the characters with a message or stores them. Neither path may run the markup.
-  await expect(page.locator('#save-btn, #input-error-firstName').first()).toBeVisible();
+  await expect(page.locator('#save-btn, input[name="firstName"][aria-invalid="true"]').first()).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
   expect(await page.locator('img[src="x"]').count()).toBe(0);
 });

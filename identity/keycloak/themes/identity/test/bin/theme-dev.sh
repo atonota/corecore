@@ -52,14 +52,27 @@ replace_env() {
   fi
 }
 
+# Login theme of the test realm. Only the two known theme names are accepted.
+login_theme() {
+  local value="${IDENTITY_LOGIN_THEME:-identity}"
+  case "$value" in
+    identity | atonota) printf '%s' "$value" ;;
+    *)
+      echo "IDENTITY_LOGIN_THEME must be identity or atonota." >&2
+      exit 2
+      ;;
+  esac
+}
+
 # Writes the .env file. Every start of the environment gets new secrets for the made-up test users.
 # All random values are created and checked first. The file changes only when every value exists.
 write_env() {
-  local test_password test_totp_secret admin_password content
+  local test_password test_totp_secret admin_password content theme
+  theme="$(login_theme)"
   random_value test_password
   random_value test_totp_secret
   if [[ -f "$env_file" ]]; then
-    content="$(grep -v -E '^IDENTITY_TEST_(PASSWORD|TOTP_SECRET)=' "$env_file" || true)"
+    content="$(grep -v -E '^(IDENTITY_TEST_(PASSWORD|TOTP_SECRET)|IDENTITY_LOGIN_THEME)=' "$env_file" || true)"
     if ! grep -q '^IDENTITY_BRAND_NAME=' <<< "$content"; then
       content+=$'\n'"IDENTITY_BRAND_NAME=Sample Brand"
     fi
@@ -77,6 +90,7 @@ KC_BOOTSTRAP_ADMIN_PASSWORD=$admin_password
 IDENTITY_BRAND_NAME=Sample Brand
 IDENTITY_ACCOUNT_DELETION_URL=http://press.localhost:$((base + 3))/account/delete"
   fi
+  content+=$'\n'"IDENTITY_LOGIN_THEME=$theme"
   content+=$'\n'"IDENTITY_TEST_PASSWORD=$test_password"
   content+=$'\n'"IDENTITY_TEST_TOTP_SECRET=$test_totp_secret"
   replace_env "$content"
@@ -90,6 +104,31 @@ ensure_env_file() {
 }
 
 compose() { docker compose --env-file "$env_file" -f "$here/compose.yaml" "$@"; }
+
+# Selects the login theme of the test realm (AJA-4507). The realm file keeps the current theme "identity".
+# The admin tool in the container sets the theme of every realm except master after every start.
+# A running container keeps its realms, so the theme is set in both directions, also back to "identity".
+# The admin password stays in the container environment. It is not written to the command line of this computer.
+select_login_theme() {
+  local theme cid
+  theme="$(env_value IDENTITY_LOGIN_THEME)"
+  cid="$(compose ps -q keycloak)"
+  # shellcheck disable=SC2016 # The variables expand in the container, not here.
+  docker exec "$cid" bash -c '
+    set -euo pipefail
+    kcadm=/opt/keycloak/bin/kcadm.sh
+    $kcadm config credentials --config /tmp/kcadm.config --server "http://127.0.0.1:$KC_HTTP_PORT" \
+      --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
+    # The tests create more realms through the API. A running container keeps them, so they change too.
+    for realm in $($kcadm get realms --config /tmp/kcadm.config --fields realm --format csv --noquotes); do
+      if [[ "$realm" != "master" ]]; then
+        $kcadm update "realms/$realm" --config /tmp/kcadm.config -s "loginTheme=$1"
+      fi
+    done
+    rm -f /tmp/kcadm.config
+  ' select-theme "$theme"
+  echo "The test realms use the login theme $theme."
+}
 
 tunnel_pid="$here/.tunnel.pid"
 
@@ -150,6 +189,7 @@ case "${1:-}" in
     write_env
     # The image is reused when it exists. Building needs disk space, so it is a separate, explicit command.
     compose up -d --no-build --wait
+    select_login_theme
     ;;
   build)
     ensure_env_file
