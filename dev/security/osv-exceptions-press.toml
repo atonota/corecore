@@ -226,3 +226,14 @@ id = "GHSA-x3f4-g3q6-f985"
 reason = "Owner: devops. filelock 4.2.10 comes from the base image; Frappe 16 pins filelock~=4.2.4 and the fix is 4.3.0. Needs SoftReadWriteLock; installed code uses only FileLock, and the container has one account. Record: dev/security/advisories/records/GHSA-x3f4-g3q6-f985.json. Remove when the base image allows filelock 4.3 (AJA-7174)."
 ignoreUntil = 2027-01-05
 effectiveUntil = 2027-01-05
+
+# Pillow 13.0.0 (2026-12-22). OSV lists every release up to 13.0.0 as affected and no fixed
+# release exists yet. The project owner accepted the risk so that pull requests can merge.
+# test_scans.py ties the exception to the locked version. Remove it when Pillow ships a fix.
+
+[[IgnoredVulns]]
+# Pillow 13.0.0: ImageMath integer division and modulo can trigger a hardware exception
+id = "GHSA-rr9w-vmjp-9cg9"
+reason = "Owner: devops. Pillow 13.0.0 comes from the base image and no fixed release exists on 2026-12-22. Needs a PIL.ImageMath expression on attacker-controlled images; no code in the image calls ImageMath. Record: dev/security/advisories/records/GHSA-rr9w-vmjp-9cg9.json. Remove when Pillow ships a fixed release."
+ignoreUntil = 2027-01-21
+effectiveUntil = 2027-01-21
