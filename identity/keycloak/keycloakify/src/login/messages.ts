@@ -119,7 +119,45 @@ const tr = {
     atReauthDoneBoxTwoFactor: "Teşekkürler. Şimdi iki adımlı doğrulamayı kapatabilirsiniz.",
     atReauthDoneBoxEmail: "Teşekkürler. Şimdi e-posta adresinizi değiştirebilirsiniz.",
     atReauthDoneButtonEmail: "E-postayı değiştirin",
-    atReauthDoneBoxGeneric: "Teşekkürler. Şimdi devam edebilirsiniz."
+    atReauthDoneBoxGeneric: "Teşekkürler. Şimdi devam edebilirsiniz.",
+
+    // AJA-4508: pages that inform or offer links. Texts follow the current theme.
+    atVerifyTitle: "E-posta adresinizi doğrulayın",
+    atVerifySent: "{email} adresine bir e-posta gönderdik. E-postadaki düğmeye basın.",
+    atVerifySentNoEmail: "Size bir e-posta gönderdik. E-postadaki düğmeye basın.",
+    atVerifyNotArrived: "E-posta gelmedi mi?",
+    atVerifyResend: "E-postayı yeniden gönderin",
+
+    atExpiredTitle: "Sayfanın süresi doldu",
+    atExpiredLead: "Bu sayfanın süresi doldu. Ne yapmak istersiniz?",
+    atExpiredRestart: "Baştan başlayın",
+    atExpiredContinue: "Kaldığınız yerden devam edin",
+
+    atLogoutTitle: "Oturumu kapatın",
+    atLogoutQuestion: "Hangi oturumu kapatmak istiyorsunuz?",
+    atLogoutThisTitle: "Bu oturum",
+    atLogoutThisText: "Yalnız bu cihazdaki oturum kapanır. Öteki cihazlarda oturum açık kalır.",
+    atLogoutThis: "Bu oturumu kapatın",
+    atLogoutOtherTitle: "Başka bir oturum",
+    atLogoutOtherText:
+        "Cihazlar sayfası açılır. Kapatmak istediğiniz cihazın yanındaki “Oturumu kapatın” düğmesine basın. Başka cihazda oturum yoksa sayfada düğme görünmez.",
+    atLogoutOther: "Başka bir oturumu kapatın",
+    atLogoutAllTitle: "Bütün cihazlar",
+    atLogoutAllText:
+        "Cihazlar sayfası açılır. Orada “Bütün cihazlarda oturumu kapatın” düğmesine basın. Bu cihazdaki oturum da kapanır. Başka cihazda oturum yoksa düğme görünmez.",
+    atLogoutAll: "Bütün cihazlarda oturumu kapatın",
+    atLogoutLoadingBox: "Oturumunuzu kapatıyoruz.",
+    atLogoutLoadingButton: "Oturum kapatılıyor…",
+
+    atErrorTitle: "Bir sorun oldu",
+    atErrorGeneric: "Bir sorun oldu. Uygulamaya dönüp yeniden deneyin.",
+
+    atInfoTitle: "Bilgi",
+    atEmailVerifiedTitle: "E-posta adresiniz doğrulandı",
+    atActionTotp: "Doğrulama uygulamasını kurun",
+    atActionProfile: "Hesap bilgilerinizi güncelleyin",
+    atActionPasskey: "Geçiş anahtarı ekleyin",
+    atActionOther: "Hesabınızla ilgili bir işlem"
 };
 
 export type MessageKey = keyof typeof tr;
@@ -242,7 +280,44 @@ const en: Record<MessageKey, string> = {
     atReauthDoneBoxTwoFactor: "Thank you. You can now turn off two-step verification.",
     atReauthDoneBoxEmail: "Thank you. You can now change your email address.",
     atReauthDoneButtonEmail: "Change the email",
-    atReauthDoneBoxGeneric: "Thank you. You can now continue."
+    atReauthDoneBoxGeneric: "Thank you. You can now continue.",
+
+    atVerifyTitle: "Verify your email address",
+    atVerifySent: "We sent an email to {email}. Press the button in the email.",
+    atVerifySentNoEmail: "We sent you an email. Press the button in the email.",
+    atVerifyNotArrived: "Did the email not arrive?",
+    atVerifyResend: "Send the email again",
+
+    atExpiredTitle: "This page has expired",
+    atExpiredLead: "This page has expired. What do you want to do?",
+    atExpiredRestart: "Start again",
+    atExpiredContinue: "Continue where you left off",
+
+    atLogoutTitle: "Sign out",
+    atLogoutQuestion: "Which session do you want to sign out of?",
+    atLogoutThisTitle: "This session",
+    atLogoutThisText: "Only the session on this device ends. Your other devices stay signed in.",
+    atLogoutThis: "Sign out of this session",
+    atLogoutOtherTitle: "Another session",
+    atLogoutOtherText:
+        "The devices page opens. Press “Sign out” next to the device you want to sign out. If no other device is signed in, the page shows no button.",
+    atLogoutOther: "Sign out of another session",
+    atLogoutAllTitle: "All devices",
+    atLogoutAllText:
+        "The devices page opens. Press “Sign out all devices” there. This device is signed out too. If no other device is signed in, the button does not appear.",
+    atLogoutAll: "Sign out of all devices",
+    atLogoutLoadingBox: "We are signing you out.",
+    atLogoutLoadingButton: "Signing out…",
+
+    atErrorTitle: "Something went wrong",
+    atErrorGeneric: "Something went wrong. Go back to the app and try again.",
+
+    atInfoTitle: "Information",
+    atEmailVerifiedTitle: "Your email address is verified",
+    atActionTotp: "Set up the authenticator app",
+    atActionProfile: "Update your account details",
+    atActionPasskey: "Add a passkey",
+    atActionOther: "An action on your account"
 };
 
 export type Lang = "tr" | "en";

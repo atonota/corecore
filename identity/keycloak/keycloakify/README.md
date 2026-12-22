@@ -2,7 +2,7 @@
 
 Bu klasör giriş temasının Keycloakify iskeletidir. Bu işi Keycloakify karar notu (D-17) anlatır.
 
-Giriş ekranlarından altısı yazıldı (G-80, AJA-6228). Tasarım AJA-6227 işindedir. Öteki sayfalar henüz boş döner. Canlı tema bugün de eski FTL temasıdır. Geçiş karar notunun P8 parçasıdır.
+Giriş ekranlarından altısı yazıldı (G-80, AJA-6228). Tasarım AJA-6227 işindedir. Karar notunun P4 parçası beş temel sayfayı ekledi (AJA-4508). Öteki sayfalar henüz boş döner. Canlı tema bugün de eski FTL temasıdır. Geçiş karar notunun P8 parçasıdır.
 
 Karar notu `frappesetup` deposundadır: [0021-keycloakify-login-screens.md](https://github.com/karacaismail/frappesetup/blob/main/backend/docs/decisions/0021-keycloakify-login-screens.md). Bu depodaki `docs/decisions/0021-g43-settings-floor.md` dosyası başka bir karardır.
 
@@ -30,10 +30,18 @@ Karar notu `frappesetup` deposundadır: [0021-keycloakify-login-screens.md](http
 | Tek kullanımlık kod | `login-otp.ftl` | `src/login/pages/LoginOtp.tsx` |
 | Onay | `login-oauth-grant.ftl` | `src/login/pages/LoginOauthGrant.tsx` |
 | Yeniden giriş | `login.ftl` ya da `login-password.ftl`, kullanıcı belliyse | `src/login/pages/Reauth.tsx` |
+| E-posta doğrulama | `login-verify-email.ftl` | `src/login/pages/LoginVerifyEmail.tsx` |
+| Süresi dolan sayfa | `login-page-expired.ftl` | `src/login/pages/LoginPageExpired.tsx` |
+| Çıkış | `logout-confirm.ftl` | `src/login/pages/LogoutConfirm.tsx` |
+| Hata | `error.ftl` | `src/login/pages/Error.tsx` |
+| Bilgi | `info.ftl` | `src/login/pages/Info.tsx` |
 
 Her ekranın dört durumu vardır: boş, hata, yükleniyor ve başarılı.
 
+Son beş sayfa yalnız bilgi verir ya da bağlantı sunar. Bu sayfaların tek durumu vardır. Çıkış sayfasının yükleniyor durumu da vardır.
+
 - Metinler `src/login/messages.ts` dosyasındadır. Türkçe birinci dildir.
+- Sunucunun yazdığı iletiler `src/login/i18n.ts` dosyasındadır. Örneğin süresi dolan bağlantının hatası buradadır. Derleme bu dosyadan temanın ileti dosyalarını üretir. Metinler eski temadan taşındı. `tests/messages.test.js` iki dili ve eski temayı eşit tutar.
 - Stil `src/login/idpass.css` dosyasındadır. Token bölümünü `design/shared/build-css.mjs` yazar.
 - Odak kipi `src/login/focus.ts` dosyasındadır. Kip eski temadaki betikle aynıdır.
 - Önizleme sayfası `dev/preview.html` adresidir. Örnek: `npx vite --config vite.preview.config.ts`, sonra `/dev/preview.html?screen=login&state=error`. Bu sayfa arşive girmez.

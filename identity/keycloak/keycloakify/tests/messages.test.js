@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // AJA-4508 (decision note 0021, P4): the Turkish and English messages of the current theme move to the new theme.
 // Keycloak writes server messages (for example "expiredCodeMessage") from the theme's message files.
 // Keycloakify builds those files from the first argument of withCustomTranslations in src/login/i18n.ts.

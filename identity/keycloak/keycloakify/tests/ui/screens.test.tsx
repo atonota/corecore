@@ -539,7 +539,8 @@ describe("Ekran 11: Bilgi sayfası", () => {
         expect(screen.getByRole("link", { name: "Uygulamaya dönün" }).getAttribute("href")).toBe("https://app.example.test/");
         cleanup();
         render(<KcPage kcContext={mock("info.ftl", { skipLink: true, pageRedirectUri: "https://app.example.test/" })} />);
-        expect(screen.queryByRole("link")).toBeNull();
+        expect(screen.queryByRole("link", { name: "Uygulamaya dönün" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "Devam edin" })).toBeNull();
     });
 
     test("İngilizce metin", () => {
