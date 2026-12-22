@@ -266,6 +266,28 @@ Silme testinin ayar dosyası yüklüyken iki motorlu genel komutu çalıştırma
 Chromium'daki test deneme hesabını tüketir. WebKit'teki test aynı hesapla kalır. Her motor için ayrı `seed-deletion` gerekir.
 Komutlar "Press'ten hesap silme ve HRMS TR çalışan kaydı" bölümündedir.
 
+## Hazırlık sunucusunda çalıştırma
+
+Testler hedef adresi `E2E_TARGET_DOMAIN` değişkeninden alır.
+Değişken yoksa testler yerel yığında çalışır.
+Bu durumda adresler bugünkü gibi `http://<ad>.localhost:<port>` olur.
+
+Hazırlık sunucusunu denemek için değişkene sunucunun alan adını yazın.
+Örneğin `E2E_TARGET_DOMAIN=staging.example.test` yazın.
+O zaman `tenant1.localhost` adresi `https://tenant1.staging.example.test` olur.
+`identity.localhost` ve `press.localhost` adresleri de aynı biçimde değişir.
+
+Değer yalnız küçük harfli bir alan adı olabilir.
+Değere `https://`, port ya da yol yazmayın.
+Değer bu kurala uymazsa test hemen durur.
+
+`127.0.0.1` adresindeki yardımcı servisler yerelde kalır.
+Örneğin sahte model sağlayıcısı ve eşitleme servisi böyledir.
+Bu servisler yine `PANE_PORT` değişkenini kullanır.
+
+Değişken bir sır değildir.
+Hazırlık sunucusunun parolalarını ve belirteçlerini depoya yazmayın.
+
 ## Örnek veri
 
 Yalnız yerel test ortamını kullanın. Gerçek hesap veya veri kullanmayın.
