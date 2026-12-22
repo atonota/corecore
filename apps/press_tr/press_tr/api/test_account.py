@@ -17,9 +17,10 @@ class AccountAccessTests:
 		status, _headers, page = self.exchange("GET", "/account-deletion", session)
 		self.assertEqual(status, 200)
 		csrf = re.search(rb'name="csrf_token" value="([^"]+)"', page).group(1).decode()
-		headers = {**session, "X-Frappe-CSRF-Token": csrf, "Content-Type": "application/json"}
+		headers = {**session, "X-CSRF-Token": csrf, "Content-Type": "application/json"}
+		body = f'{{"confirm":false,"csrf_token":"{csrf}","subject":"other-account"}}'
 		self.assertEqual(
-			self.exchange("POST", ROUTE, headers, '{"confirm":false,"subject":"other-account"}')[0], 403
+			self.exchange("POST", ROUTE, headers, body)[0], 403
 		)
 
 	def test_request_recovery_guest_denied(self):
