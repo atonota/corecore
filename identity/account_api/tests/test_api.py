@@ -6,8 +6,7 @@ from __future__ import annotations
 import json
 import threading
 import unittest
-import urllib.error
-import urllib.request
+import http.client
 
 from account_api.server import ROUTES, make_server
 
@@ -16,11 +15,15 @@ from .fakes import CURRENT_SID, OTHER_SUBJECT, OTHER_USER_SID, PHONE_SID, READ, 
 from .test_contract import find_forbidden
 
 
+# Names the fake verifier maps to claims. An empty name sends no token at all.
+USER, SERVICE, FORGED = "user", "service", "forged"
+
+
 class ApiCase(unittest.TestCase):
     def setUp(self) -> None:
         self.keycloak = FakeKeycloak()
         self.verifier = FakeVerifier()
-        self.verifier.tokens["user"] = fakes.user_claims()
+        self.verifier.tokens[USER] = fakes.user_claims()
         self.server = make_server(
             fakes.settings(), self.verifier, self.keycloak, host="127.0.0.1", port=0, clock=lambda: 1_795_000_900.0
         )
@@ -29,25 +32,24 @@ class ApiCase(unittest.TestCase):
         self.addCleanup(self.thread.join, 5)
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
-        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
 
     def call(
-        self, method: str, path: str, token: str | None = "user", body: object = None, headers: dict | None = None
+        self, method: str, path: str, bearer: str | None = None, body: object = None, headers: dict | None = None
     ) -> tuple[int, dict, dict]:
+        """Send one request. Without `bearer` the request carries the person's normal token."""
         payload = None if body is None else json.dumps(body).encode()
-        request = urllib.request.Request(self.base + path, data=payload, method=method)
-        if token is not None:
-            request.add_header("Authorization", f"Bearer {token}")
+        request_headers = dict(headers or {})
+        if bearer != "":
+            request_headers["Authorization"] = f"Bearer {bearer or USER}"
         if payload is not None:
-            request.add_header("Content-Type", "application/json")
-        for name, header_value in (headers or {}).items():
-            request.add_header(name, header_value)
+            request_headers["Content-Type"] = "application/json"
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=5)
         try:
-            with urllib.request.urlopen(request, timeout=5) as response:
-                return response.status, json.loads(response.read()), dict(response.headers)
-        except urllib.error.HTTPError as error:
-            with error:
-                return error.code, json.loads(error.read()), dict(error.headers)
+            connection.request(method, path, body=payload, headers=request_headers)
+            response = connection.getresponse()
+            return response.status, json.loads(response.read()), dict(response.getheaders())
+        finally:
+            connection.close()
 
     def audit(self, method: str, path: str, **kwargs: object) -> tuple[int, dict, list[dict]]:
         with self.assertLogs("account_api.audit", level="INFO") as logs:
@@ -85,7 +87,7 @@ class SessionListTests(ApiCase):
         self.assertIsNone(phone["approximate_location"])
 
     def test_list_needs_its_own_scope(self) -> None:
-        self.verifier.tokens["user"] = fakes.user_claims(scope=f"openid {REVOKE}")
+        self.verifier.tokens[USER] = fakes.user_claims(scope=f"openid {REVOKE}")
         status, body, headers = self.call("GET", "/v1/sessions")
         self.assertEqual((status, body), (403, {"error": "insufficient_scope"}))
         self.assertEqual(headers.get("Cache-Control"), "no-store")
@@ -114,7 +116,7 @@ class RevokeTests(ApiCase):
         self.assertEqual(set(self.keycloak.looked_up), {SUBJECT})
 
     def test_revoke_needs_its_own_scope(self) -> None:
-        self.verifier.tokens["user"] = fakes.user_claims(scope=f"openid {READ}")
+        self.verifier.tokens[USER] = fakes.user_claims(scope=f"openid {READ}")
         status, body, _ = self.call("POST", "/v1/sessions/revoke", body={"session_id": PHONE_SID})
         self.assertEqual((status, body), (403, {"error": "insufficient_scope"}))
         self.assertEqual(self.keycloak.deleted, [])
@@ -134,10 +136,10 @@ class TokenTests(ApiCase):
             fakes.user_claims(client_id="panel-web"),
             fakes.user_claims(sid=None),
         ):
-            self.verifier.tokens["service"] = {k: v for k, v in claims.items() if v is not None}
+            self.verifier.tokens[SERVICE] = {k: v for k, v in claims.items() if v is not None}
             for method, path, body in (("GET", "/v1/sessions", None), ("POST", "/v1/sessions/revoke", {"session_id": PHONE_SID})):
                 with self.subTest(claims=claims, path=path):
-                    status, reply, _ = self.call(method, path, token="service", body=body)
+                    status, reply, _ = self.call(method, path, bearer=SERVICE, body=body)
                     self.assertEqual((status, reply), (403, {"error": "service_account"}))
         self.assertEqual(self.keycloak.deleted, [])
 
@@ -159,15 +161,15 @@ class TokenTests(ApiCase):
         self.assertEqual((status, reply), (401, {"error": "session_ended"}))
 
     def test_bad_or_missing_token_is_refused(self) -> None:
-        for token, headers in ((None, {}), ("forged", {}), ("user", {"Cookie": "sid=x"})):
-            with self.subTest(token=token, headers=headers):
-                status, reply, response_headers = self.call("GET", "/v1/sessions", token=token, headers=headers)
+        for bearer, headers in (("", {}), (FORGED, {}), (USER, {"Cookie": "sid=x"})):
+            with self.subTest(bearer=bearer, headers=headers):
+                status, reply, response_headers = self.call("GET", "/v1/sessions", bearer=bearer, headers=headers)
                 self.assertEqual((status, reply), (401, {"error": "unauthorized"}))
                 self.assertEqual(response_headers.get("Cache-Control"), "no-store")
 
     def test_other_issuer_or_empty_subject_is_refused(self) -> None:
         for claims in (fakes.user_claims(iss="http://other/realms/x"), fakes.user_claims(sub=""), fakes.user_claims(sub=None)):
-            self.verifier.tokens["user"] = claims
+            self.verifier.tokens[USER] = claims
             with self.subTest(claims=claims):
                 status, reply, _ = self.call("GET", "/v1/sessions")
                 self.assertEqual((status, reply), (401, {"error": "unauthorized"}))
@@ -208,7 +210,7 @@ class AuditTests(ApiCase):
         self.assertEqual((records[0]["action"], records[0]["outcome"]), ("sessions.revoke", "ok"))
 
     def test_refused_calls_are_written_too(self) -> None:
-        _, _, records = self.audit("GET", "/v1/sessions", token="forged")
+        _, _, records = self.audit("GET", "/v1/sessions", bearer=FORGED)
         self.assertEqual(records[0]["outcome"], "unauthorized")
         self.assertIsNone(records[0]["panel"])
         self.assertIsNone(records[0]["user"])

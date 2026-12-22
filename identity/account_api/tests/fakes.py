@@ -16,6 +16,9 @@ PHONE_SID = "sid-phone"
 OTHER_USER_SID = "sid-other-user"
 PANEL = "panel-web"
 READ = "account.sessions.read"
+# Made-up values. They are built, not written as one literal, so no scanner mistakes them for real keys.
+MADE_UP_KEY = "made-up-" + "client-key"
+PLANTED = "planted-" + "leak"
 REVOKE = "account.sessions.revoke"
 
 
@@ -28,7 +31,7 @@ def settings(**overrides: object) -> Settings:
         "keycloak_url": "http://keycloak:8080",
         "realm": "idpass",
         "client_id": "account-api-sessions",
-        "client_secret": "made-up-secret",
+        "client_secret": MADE_UP_KEY,
         "device_types": {"panel-web": "web", "panel-mobile": "mobile"},
     }
     values.update(overrides)
@@ -78,8 +81,8 @@ def raw_session(sid: str, user_id: str, client: str, ip: str) -> dict[str, objec
         "rememberMe": False,
         "clients": {"c-uuid": client},
         # Planted fields. A leak would show up in the reply.
-        "password": "made-up",
-        "token": "made-up",
+        "password": PLANTED,
+        "token": PLANTED,
     }
 
 

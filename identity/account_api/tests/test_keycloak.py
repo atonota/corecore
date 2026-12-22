@@ -19,7 +19,7 @@ class FakeTransport:
         return self.replies.pop(0)
 
 
-def token_reply(access_token: str = "svc-1") -> tuple[int, bytes]:
+def token_reply(access_token: str) -> tuple[int, bytes]:
     return 200, json.dumps({"access_token": access_token, "expires_in": 300}).encode()
 
 
@@ -33,7 +33,7 @@ class KeycloakTests(unittest.TestCase):
         )
 
     def test_lists_sessions_with_a_client_credentials_token(self) -> None:
-        self.transport.replies = [token_reply(), (200, b'[{"id": "s1"}]')]
+        self.transport.replies = [token_reply("svc-1"), (200, b'[{"id": "s1"}]')]
         self.assertEqual(self.client.user_sessions("u-1"), [{"id": "s1"}])
         method, url, _, body = self.transport.calls[0]
         self.assertEqual((method, url), ("POST", "http://keycloak:8080/realms/idpass/protocol/openid-connect/token"))
@@ -53,17 +53,17 @@ class KeycloakTests(unittest.TestCase):
         self.assertEqual(tokens, ["Bearer a", "Bearer a", "Bearer b"])
 
     def test_deletes_one_session(self) -> None:
-        self.transport.replies = [token_reply(), (204, b"")]
+        self.transport.replies = [token_reply("svc-1"), (204, b"")]
         self.client.delete_session("s-9")
         self.assertEqual(self.transport.calls[1][:2], ("DELETE", "http://keycloak:8080/admin/realms/idpass/sessions/s-9"))
 
     def test_ids_are_quoted_into_one_path_segment(self) -> None:
-        self.transport.replies = [token_reply(), (200, b"[]")]
+        self.transport.replies = [token_reply("svc-1"), (200, b"[]")]
         self.client.user_sessions("../../x")
         self.assertTrue(self.transport.calls[1][1].endswith("/users/..%2F..%2Fx/sessions"))
 
     def test_errors_raise(self) -> None:
-        self.transport.replies = [token_reply(), (500, b"")]
+        self.transport.replies = [token_reply("svc-1"), (500, b"")]
         with self.assertRaises(KeycloakError):
             self.client.user_sessions("u-1")
         self.transport.replies = [(401, b"")]

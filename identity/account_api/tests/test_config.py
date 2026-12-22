@@ -7,6 +7,8 @@ import unittest
 
 from account_api.config import ConfigError, Settings, is_internal_url
 
+from .fakes import MADE_UP_KEY
+
 ENV = {
     "ACCOUNT_API_ISSUER": "http://identity.localhost:5070/realms/idpass",
     "ACCOUNT_API_AUDIENCE": "account-api",
@@ -14,7 +16,7 @@ ENV = {
     "ACCOUNT_API_KEYCLOAK_URL": "http://keycloak:8080",
     "ACCOUNT_API_REALM": "idpass",
     "ACCOUNT_API_CLIENT_ID": "account-api-sessions",
-    "ACCOUNT_API_CLIENT_SECRET": "made-up-secret",
+    "ACCOUNT_API_CLIENT_SECRET": MADE_UP_KEY,
     "ACCOUNT_API_DEVICE_TYPES": "panel-web=web,panel-mobile=mobile",
 }
 
@@ -42,7 +44,7 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings.panel_azp, frozenset({"panel-web", "panel-mobile"}))
         self.assertEqual(settings.device_types, {"panel-web": "web", "panel-mobile": "mobile"})
         self.assertEqual(settings.jwks_url, "http://keycloak:8080/realms/idpass/protocol/openid-connect/certs")
-        self.assertNotIn("made-up-secret", repr(settings))
+        self.assertNotIn(MADE_UP_KEY, repr(settings))
 
     def test_public_identity_server_is_refused(self) -> None:
         with self.assertRaises(ConfigError):
