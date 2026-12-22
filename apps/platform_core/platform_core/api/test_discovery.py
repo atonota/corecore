@@ -20,7 +20,8 @@ from platform_core.shell.discovery_rules import MAX_SUGGESTIONS, normalize_rule
 API = "/api/method/platform_core.api.discovery."
 DOCTYPE = "PLT Discovery State"
 PANEL = "discovery-panel@example.test"
-MANAGER = "discovery-manager_client@example.test"
+MANAGER = "discovery-manager@example.test"
+OTHER = "discovery-other@example.test"
 RULE_ID = "test-write-a-note"
 RULE = normalize_rule(
 	{
@@ -42,7 +43,7 @@ class TestDiscoveryEndpoints(IntegrationTestCase):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		cls.password = secrets.token_urlsafe(30)
-		for email, user_type in ((PANEL, "Website User"), (MANAGER, "System User")):
+		for email, user_type in ((PANEL, "Website User"), (MANAGER, "System User"), (OTHER, "System User")):
 			if frappe.db.exists("User", email):
 				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
 			user = frappe.get_doc(
@@ -63,7 +64,7 @@ class TestDiscoveryEndpoints(IntegrationTestCase):
 	def tearDownClass(cls):
 		frappe.set_user("Administrator")
 		frappe.db.delete(DOCTYPE, {"rule_id": RULE_ID})
-		for email in (PANEL, MANAGER):
+		for email in (PANEL, MANAGER, OTHER):
 			if frappe.db.exists("User", email):
 				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
 		frappe.db.commit()
@@ -127,6 +128,19 @@ class TestDiscoveryEndpoints(IntegrationTestCase):
 	def test_list_suggestions_guest_denied(self):
 		self.assertEqual(self.suggestions(self.anonymous()).status_code, 403)
 
+	def test_list_suggestions_foreign_data_denied(self):
+		"""Another user's dismissal stays theirs. The other user still gets the suggestion."""
+		owner = self.login(MANAGER)
+		self.assertEqual(
+			self.send(owner, "POST", "dismiss_suggestion", body={"rule_id": RULE_ID}).status_code, 200
+		)
+
+		response = self.suggestions(self.login(OTHER))
+
+		self.assertEqual(self.ids(response), [RULE_ID])
+		self.assertNotIn(MANAGER, response.get_data(as_text=True))
+		self.assertEqual(self.ids(self.suggestions(owner)), [])
+
 	def test_no_suggestion_for_a_task_the_user_may_not_do(self):
 		"""A panel user has no right to create a Note, so the Note task is not suggested."""
 		self.assertEqual(self.ids(self.suggestions(self.login(PANEL))), [])
@@ -143,18 +157,24 @@ class TestDiscoveryEndpoints(IntegrationTestCase):
 		)
 		self.assertEqual(response.status_code, 417)
 
-	def test_dismiss_refuses_a_body_naming_a_user(self):
+	def test_dismiss_suggestion_foreign_data_denied(self):
+		"""A body naming another user is refused. The other user's suggestion stays open."""
 		response = self.send(
-			self.login(PANEL), "POST", "dismiss_suggestion", body={"rule_id": RULE_ID, "user": MANAGER}
+			self.login(OTHER), "POST", "dismiss_suggestion", body={"rule_id": RULE_ID, "user": MANAGER}
 		)
 		self.assertEqual(response.status_code, 417)
 		self.assertFalse(frappe.db.exists(DOCTYPE, {"rule_id": RULE_ID, "user": MANAGER}))
+		self.assertEqual(self.ids(self.suggestions(self.login(MANAGER))), [RULE_ID])
 
-	def test_activation_report_guest_denied(self):
+	def test_get_activation_report_guest_denied(self):
 		self.assertEqual(self.send(self.anonymous(), "GET", "get_activation_report").status_code, 403)
 
-	def test_activation_report_panel_user_denied(self):
-		self.assertEqual(self.send(self.login(PANEL), "GET", "get_activation_report").status_code, 403)
+	def test_get_activation_report_foreign_data_denied(self):
+		"""Counts of other users stay with the System Manager. A panel user gets 403."""
+		self.suggestions(self.login(MANAGER))
+		response = self.send(self.login(PANEL), "GET", "get_activation_report")
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn(RULE_ID, response.get_data(as_text=True))
 
 	# --- behaviour ---
 
