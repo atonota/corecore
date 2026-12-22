@@ -1,0 +1,8 @@
+{
+  "note": "Gate limits (AJA-1339). The project owner has not decided the file size limits yet. The values below are the proposal. Until the decision dev/gates/file_size.py rejects only growth: files over a limit today are listed in dev/gates/baseline/file-size.json and may not grow.",
+  "fileSize": {
+    "status": "proposed",
+    "maxLines": 800,
+    "maxBytes": 524288
+  }
+}
