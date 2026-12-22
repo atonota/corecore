@@ -34,9 +34,10 @@ class RealmFileTest(unittest.TestCase):
         self.assertEqual(set(self.realm["supportedLocales"]), {"tr", "en"})
 
     def test_login_and_email_use_project_theme(self):
-        # Sözleşme 2. bölüm: giriş ve e-posta teması identity adını taşır. Tema kimlik-tema işinden gelir.
+        # Sözleşme 2. bölüm: giriş teması identity adını taşır. Tema kimlik-tema işinden gelir.
         self.assertEqual(self.realm["loginTheme"], "identity")
-        self.assertEqual(self.realm["emailTheme"], "identity")
+        # AJA-4511 (D-17, P7): the email theme ships in the Keycloakify archive under the theme name "atonota".
+        self.assertEqual(self.realm["emailTheme"], "atonota")
 
     def test_clients_exist(self):
         self.assertTrue(CLIENTS <= set(self.clients), set(self.clients))

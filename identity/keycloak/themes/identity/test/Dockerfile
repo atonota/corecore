@@ -24,7 +24,8 @@ FROM keycloak
 COPY --from=provider --chown=1000:0 /out/account-deletion-link-provider.jar /opt/keycloak/providers/account-deletion-link-provider.jar
 COPY --chown=1000:0 login /opt/keycloak/themes/identity/login
 COPY --from=login-style --chown=1000:0 /out/ /opt/keycloak/themes/identity/login/resources/
-COPY --chown=1000:0 email /opt/keycloak/themes/identity/email
+# AJA-4511: the email theme source sits in the Keycloakify folder. compose.yaml passes it as the "email" context.
+COPY --from=email --chown=1000:0 . /opt/keycloak/themes/identity/email
 COPY --chown=1000:0 account /opt/keycloak/themes/identity/account
 COPY --chown=1000:0 common /opt/keycloak/themes/identity/common
 COPY --chown=1000:0 test/realm/theme-test-realm.json /opt/keycloak/data/import/theme-test-realm.json

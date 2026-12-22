@@ -8,6 +8,9 @@ services:
     build:
       context: ..
       dockerfile: test/Dockerfile
+      # AJA-4511: the email theme moved into the Keycloakify archive source.
+      additional_contexts:
+        email: ../../../keycloakify/src/email
     # start-dev tema önbelleğini kapatır. Veritabanı container içindeki H2 dosyasıdır.
     command: ["start-dev", "--import-realm"]
     environment:
