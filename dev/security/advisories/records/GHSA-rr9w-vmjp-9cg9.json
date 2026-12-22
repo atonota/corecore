@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-rr9w-vmjp-9cg9",
+  "component": "frappe",
+  "severity": "medium",
+  "known_exploited": false,
+  "deployed_version": "Pillow 13.0.0",
+  "affected_range": "Pillow <= 13.0.0",
+  "feature_enabled": "no",
+  "attack_precondition": "Code must pass attacker-controlled images or expressions to PIL.ImageMath integer division or modulo.",
+  "fixed_version": "none yet (OSV lists 13.0.0 as last affected on 2026-12-22)",
+  "decision": "schedule",
+  "rationale": "The advisory affects only ImageMath. No code in the image imports ImageMath, so the faulty path cannot run. No fixed Pillow release exists yet. The upgrade waits for a fixed release; the exception ends on 2027-01-22 so the gate checks again.",
+  "evidence": {
+    "version": "Base image frappe/erpnext:v16.55.0: 'env/bin/python -c \"import PIL; print(PIL.__version__)\"' prints 13.0.0. deploy/images/press-requirements.lock.txt pins pillow==13.0.0.",
+    "configuration": "Import check on 2026-12-22: 'grep -rl ImageMath apps env/lib --include=*.py' in frappe/erpnext:v16.55.0 finds nothing outside PIL itself. Press v0.154.1 (commit 7a4384d5eec9f0f0dce4124e9dd48b106e51222f) and this repository have no ImageMath import."
+  },
+  "decided_by": "DevOps",
+  "decided_on": "2026-12-22"
+}
