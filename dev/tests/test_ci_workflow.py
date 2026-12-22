@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the eleven backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the thirteen backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -33,6 +33,11 @@ BENCH_CONFIG_COMMAND = "dev/bin/verify-config-layers"
 # Each gate: job id -> commands that must appear as whole lines of `run` steps.
 GATES = {
     "module-boundaries": ("dev/bin/module-boundaries",),
+    # AJA-6069: lint and format of platform_core, hrms_tr and press_tr with the pinned ruff.
+    "ruff": (
+        "python3.14 -m pip install --require-hashes -r dev/requirements-ruff.txt",
+        "dev/bin/ruff",
+    ),
     "security": (
         "dev/bin/security-audit",
         "python3.12 -B -m unittest discover -s dev/security",
@@ -83,7 +88,7 @@ GATES = {
     ),
 }
 MANDATORY_JOBS = (
-    "module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
+    "module-boundaries", "ruff", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
     "keycloak-theme", "e2e-tests",
 )
 MANDATORY_CONTRACT_COMMANDS = (
