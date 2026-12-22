@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """White-label HTML scan and CSRF header checks for the account deletion page (AJA-5456)."""
 
 import csv
@@ -30,14 +31,7 @@ SEPARATORS = ("", " ", "-", "_", ".")
 MAX_PHRASE_WORDS = 3
 LONG_TOKEN_LIMIT = 40
 SUBSTRING_LENGTHS = (6, 7, 8, 11, 15)
-SUBSTRING_FAMILIES = frozenset(
-	{
-		"F1 çatı adı",
-		"F2 ERP ürünü",
-		"F4 barındırma sağlayıcısı",
-		"F5 kimlik ürünü",
-	}
-)
+SUBSTRING_FAMILIES = frozenset({"F1", "F2", "F4", "F5"})
 ATTRIBUTION_PATTERN = re.compile(r"\b(built|powered)\s+(on|by|with)\b", re.IGNORECASE)
 FRAMEWORK_NAME_DIGEST = "88ccab686a7b6a5c5615cf91f96036853635b6a7c3bc29521dd1622f882af9e0"
 
@@ -55,8 +49,9 @@ def load_banned_digests(path: Path = HASHES_PATH) -> dict[str, str]:
 	document = json.loads(path.read_text(encoding="utf-8"))
 	digest_to_family: dict[str, str] = {}
 	for family_label, family_entry in document["families"].items():
+		family_code = family_label.split(" ", 1)[0]
 		for digest in family_entry["hashes"]:
-			digest_to_family[digest] = family_label
+			digest_to_family[digest] = family_code
 	return digest_to_family
 
 
@@ -405,7 +400,7 @@ def isolated_account_module(headers: dict[str, str], session_store: dict[str, ob
 
 class AccountDeletionWhiteLabelScanTest(unittest.TestCase):
 	def test_scanner_catches_framework_markers_and_carries_no_page_exception(self):
-		synthetic = {sha256_digest("zqstack"): "F1 çatı adı"}
+		synthetic = {sha256_digest("zqstack"): "F1"}
 		sample_html = (
 			"<!DOCTYPE html><!-- Built on Example --><html><head>"
 			'<meta name="generator" content="sample">'
@@ -418,7 +413,7 @@ class AccountDeletionWhiteLabelScanTest(unittest.TestCase):
 				"generator meta tag",
 				"asset from a banned folder",
 				"built-on or powered-by attribution",
-				"banned name of family F1 çatı adı",
+				"banned name of family F1",
 			],
 		)
 		self.assertIn(FRAMEWORK_NAME_DIGEST, load_banned_digests())

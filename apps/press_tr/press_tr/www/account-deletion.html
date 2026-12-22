@@ -1,6 +1,18 @@
-{% extends "templates/web.html" %}
-
-{% block page_content %}
+<!DOCTYPE html>
+{% set page_lang = (lang | default('en')) or 'en' %}
+<html lang="{{ page_lang | e }}" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>{{ _("Delete your account", context="press_tr") | e }}</title>
+{% if colocated_css | default(false) %}
+<style>{{ colocated_css }}</style>
+{% endif %}
+</head>
+<body class="account-deletion-page">
+<main>
 <section class="account-deletion-content">
 <h1>{{ _("Delete your account", context="press_tr") | e }}</h1>
 <p>{{ _("Deleting your account cannot be undone. Your access will end. Invoices and other business records will be kept.", context="press_tr") | e }}</p>
@@ -32,4 +44,9 @@
 <a href="/account-deletion">{{ _("Reload this page to try again.", context="press_tr") | e }}</a>
 {% endif %}
 </section>
-{% endblock %}
+</main>
+{% if colocated_js | default(false) %}
+<script>{{ colocated_js }}</script>
+{% endif %}
+</body>
+</html>

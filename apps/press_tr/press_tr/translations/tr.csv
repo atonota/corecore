@@ -95,6 +95,7 @@ Verify your identity,Kimliğinizi doğrulayın,press_tr
 Request deletion of your own Press account.,Kendi Press hesabınızın silinmesini isteyin.,press_tr.openapi
 Starts Keycloak reauthentication or submits an irreversible deletion request after explicit confirmation. The same browser session must have been reauthenticated within 300 seconds. The Keycloak authentication time may precede the start of reauthentication by up to five seconds. Invoices remain unchanged.,Keycloak kimliği yeniden doğrular. Kullanıcı onaylarsa Press geri alınamaz silme isteğini gönderir. Aynı oturum son 300 saniyede doğrulanmış olmalıdır. Keycloak saati en çok 5 saniye geride olabilir. Faturalar değişmez.,press_tr.openapi
 Send false to start reauthentication and true to confirm deletion.,Yeniden doğrulamayı başlatmak için false gönderin. Silmeyi onaylamak için true gönderin.,press_tr.openapi
+Session CSRF token sent with the neutral header.,Yansız başlıkla birlikte gönderilen oturum istek koruma belirteci.,press_tr.openapi
 Returns a Keycloak login URL or the latest known deletion request state.,Keycloak giriş adresini veya silme isteğinin bilinen son durumunu döndürür.,press_tr.openapi
 Press timed out reading the Identity Sync response or Identity Sync reported an unknown outcome. The same account can be retried safely.,Press yanıtı alamadı veya Identity Sync sonucu bilemedi. Aynı hesap için istek tekrar gönderilebilir.,press_tr.openapi
 Frappe rejected the browser request or its CSRF token.,Frappe tarayıcı isteğini veya istek koruma belirtecini kabul etmedi.,press_tr.openapi

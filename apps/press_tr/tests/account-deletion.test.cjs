@@ -90,7 +90,7 @@ test("sends the CSRF token with the neutral header and body field without naming
 	await pending;
 	assert.equal(requestOptions.length, 1);
 	assert.equal(requestOptions[0].method, "POST");
-	assert.deepEqual(requestOptions[0].headers, {
+	assert.deepEqual({ ...requestOptions[0].headers }, {
 		"Content-Type": "application/json",
 		"X-CSRF-Token": "fixture",
 	});
