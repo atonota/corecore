@@ -41,7 +41,14 @@ Denetim dosya diske yazılmadan önce çalışır. Frappe uzantıyı denetler. H
 İki kural vardır:
 
 1. Program her adla reddedilir. Windows, Linux ve macOS programları bu kapsamdadır. İlk satırı `#!` olan betik de reddedilir.
-2. Bilinen bir türün dosyası o türün imzasıyla başlamalıdır. İmza, dosyanın ilk baytlarındaki sabit işarettir. Örneğin `.png` dosyası PNG imzasıyla başlamalıdır.
+2. Bilinen bir türün dosyası o türün imzasını taşımalıdır. İmza, dosyanın ilk baytlarındaki sabit işarettir. Örneğin `.pdf` dosyası PDF imzasını taşımalıdır.
+
+Bazı türler birden çok imzayı kabul eder:
+
+- Resim adlı dosya her resim imzasıyla kabul edilir. Telefonlar resmi çoğu zaman başka bir resim uzantısıyla kaydeder.
+- Şifreli Office dosyası eski Office biçimindedir. Bu yüzden `.xlsx`, `.docx` ve `.pptx` eski biçimle de kabul edilir.
+- `.doc` dosyası RTF biçimiyle de kabul edilir. `.xls` dosyası XML biçimiyle de kabul edilir.
+- PDF imzasından önce HTML işareti varsa dosya reddedilir.
 
 İmzası denetlenen türler iki gruptur:
 
@@ -50,7 +57,7 @@ Denetim dosya diske yazılmadan önce çalışır. Frappe uzantıyı denetler. H
 
 `csv`, `txt` ve `xml` dosyalarının imzası yoktur. Bu dosyalarda yalnız 1. kural uygulanır.
 
-Denetim Frappe'nin uzantı denetimiyle aynı durumlarda çalışır. Yalnız web isteğiyle gelen yükleme denetlenir. Kodun yazdığı dosya denetlenmez. Klasör ve uzak adres de denetlenmez.
+Denetim Frappe'nin uzantı denetimiyle aynı durumlarda çalışır. Denetim yalnız bir web isteği sürerken çalışır. Arka plan işinde yazılan dosya denetlenmez. Klasör ve uzak adres de denetlenmez.
 
 Hata mesajı yalnız uzantıyı gösterir. Kullanıcının verdiği dosya adını göstermez.
 
@@ -67,11 +74,13 @@ Gerçek site testi `platform_core/tests/test_upload_security.py` dosyasındadır
 - Listede olmayan `.exe` uzantısı `FileTypeNotAllowed` ile reddedilir.
 - Karar verilen listede `.svg` ve `.html` reddedilir. `.csv` kabul edilir.
 - 25 MB'tan 1 bayt büyük dosya reddedilir. Tam 25 MB'lık dosya kabul edilir.
-- Yetkisiz kullanıcının herkese açık yüklemesi HTTP 417 yanıtıyla reddedilir. Aynı kullanıcının özel yüklemesi kabul edilir. Sistem yöneticisinin herkese açık yüklemesi kabul edilir.
+- Yetkisiz kullanıcının herkese açık yüklemesi HTTP 403 yanıtıyla reddedilir. Aynı kullanıcının özel yüklemesi kabul edilir. Sistem yöneticisinin herkese açık yüklemesi kabul edilir.
 - Adı `.pdf` ya da `.txt` olan program HTTP 417 yanıtıyla reddedilir. Gerçek PDF kabul edilir.
 - Adı `.png` olan HTML sayfası reddedilir. Gerçek PNG kabul edilir.
 
-Gerçek site testi 3 Aralık 2026 Perşembe günü koştu. 4 testin 4'ü geçti. Test `dev/bin/test` ile ayrı test sitesinde koşar.
+Gerçek site testi ilk kez 3 Aralık 2026 Perşembe günü koştu. O gün test dört şeyi deniyordu. 4 testin 4'ü geçti.
+
+Test 22 Aralık 2026 Salı günü sekiz şeyle yeniden koştu. 8 testin 8'i geçti. Komut `dev/bin/test platform_core --module platform_core.tests.test_upload_security` idi. Test `dev/bin/test` ile ayrı test sitesinde koşar.
 
 ## Canlı adım
 
@@ -92,6 +101,8 @@ Kabul ölçütü şudur:
 - İçerik denetimi ZIP arşivinin içine bakmaz. Arşivdeki program reddedilmez.
 - Virüs taraması yoktur. Denetim yalnız dosyanın ilk baytlarına bakar.
 - HTML dışa aktarımı olan `.xls` dosyası reddedilir. Bazı bankalar bu biçimi verir. Kullanıcı dosyayı gerçek Excel biçiminde kaydetmelidir.
-
+- HTML biçimindeki `.doc` dosyası da reddedilir.
+- İlk satırı `#!` olan `.txt` ya da `.csv` dosyası reddedilir. Bu satır betik işaretidir.
+- E-posta ekleri ve arka plan işleri denetlenmez. Frappe'nin uzantı denetimi de bu yollarda çalışmaz.
 - Depolama kotası `Site Plan.max_storage_usage` ile izlenir. Bu dal kotaya dokunmadı.
 - `after_migrate` test sitesinde de misafir yüklemesini kapatır. Misafir yüklemesini bekleyen bir test kendi ayarını açmalıdır.
