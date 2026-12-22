@@ -923,6 +923,15 @@
       "evidence": "Browser measurement beacon of G-149 (docs/handoff/g149-measurement.md, contracts/platform_core-observability.openapi.yaml). No call found in the panel repository on 3 December 2026 (main 957a18b)."
     },
     {
+      "route": "/api/method/platform_core.api.privacy.request_personal_data",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "atonota/corecore-web PR 125 (1c43e81): src/modules/data-transfer/client.ts"
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"

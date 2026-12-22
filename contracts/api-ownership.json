@@ -1296,6 +1296,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.privacy.request_personal_data",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/privacy.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.identity.enterprise_membership.approve_exception",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/identity/enterprise_membership.py",

@@ -149,6 +149,15 @@ user_data_fields = [
 		"redact_fields": ["label", "search", "filter_value"],
 		"clear_fields": ["search", "filter_value"],
 	},
+	# G-97 KVKK (AJA-2493): Frappe's personal data download reads the same list.
+	# Entries without redact_fields only replace the user's e-mail and full name in deletion.
+	# dev/tests/test_platform_user_data_fields.py names the records left out and why.
+	{"doctype": "PLT Tour Progress", "filter_by": "user"},
+	{"doctype": "PLT Terms Acceptance", "filter_by": "user"},
+	{"doctype": "PLT Organization Membership", "filter_by": "user"},
+	{"doctype": "PLT Identity Link", "filter_by": "user"},
+	{"doctype": "PLT Mobile Account State", "filter_by": "account"},
+	{"doctype": "PLT AI Usage Log", "filter_by": "user"},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -174,6 +183,8 @@ website_user_allowed_methods = [
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",
+	# G-97 KVKK (AJA-2493): each user asks only for a copy of their own personal data.
+	"platform_core.api.privacy.request_personal_data",
 	# G-70: each user reads and changes only their own saved list views.
 	"platform_core.api.list_view.get_saved_views",
 	"platform_core.api.list_view.save_saved_view",

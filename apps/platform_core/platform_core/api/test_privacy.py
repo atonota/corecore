@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Personal data download request over the Frappe request path (G-97, KVKK, AJA-2493).
 
 Frappe gives the `All` role only read access to `Personal Data Download Request`, so a panel
