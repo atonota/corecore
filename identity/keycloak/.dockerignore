@@ -11,6 +11,14 @@ event-listener/target/
 !event-sink/
 !event-sink/**
 !magic-link-fork/
+!keycloakify/
+!keycloakify/**
+keycloakify/node_modules
+keycloakify/dist
+keycloakify/dist_keycloak
+keycloakify/**/.npmrc
+keycloakify/**/.env*
+keycloakify/**/.keycloakify
 !magic-link-fork/**
 !themes/**
 themes/**/*.md

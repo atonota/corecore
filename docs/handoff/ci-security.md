@@ -143,7 +143,7 @@ Site hazır olunca iki işi de tabloya ve Jenkinsfile dosyasına ekleyin.
 
 Aynı test üç kuralı daha denetler:
 
-1. Jenkinsfile içinde `cron`, `pollSCM` ya da başka zamanlı tetikleyici yoktur. Yalnız `githubPush()` işi başlatır.
+1. Jenkinsfile içinde `cron`, `pollSCM` ya da başka zamanlı tetikleyici yoktur. `backend.Jenkinsfile` dosyasında hiçbir tetikleyici yoktur. Bu işi bir kişi elle başlatır.
 2. Jenkinsfile içinde açık parola, token ya da anahtar yoktur.
 3. Jenkinsfile içinde sunucu adresi yoktur. Sunucu adresleri `deploy/environments/` dosyalarındadır.
 

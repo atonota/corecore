@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-hq5v-q29v-7rcw",
+  "component": "frappe",
+  "severity": "high",
+  "known_exploited": false,
+  "deployed_version": "16.56.0",
+  "affected_range": "<15.16.0 | <14.66.3",
+  "feature_enabled": "yes",
+  "attack_precondition": "GitHub danışmanlık özeti: File Permissions can by bypassed using certain endpoints. Ayrıntılı koşul: https://github.com/frappe/frappe/security/advisories/GHSA-hq5v-q29v-7rcw",
+  "fixed_version": "14.66.3, 15.16.0",
+  "decision": "not_applicable",
+  "rationale": "Sabit sürüm 16.56.0 etkilenen aralıkların hiçbirinde değildir. Aralıklar: <15.16.0 | <14.66.3. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "deploy/parity/release.env: PARITY_FRAPPE_VERSION=16.56.0. Frappe, taban imajın içinde gelir. deploy/images/tenant.Dockerfile satır 7: FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84.",
+    "configuration": "Frappe her tenant ve Press imajının çekirdeğidir. deploy/images/tenant.Dockerfile ve deploy/images/press.Dockerfile aynı taban imajı kullanır."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}

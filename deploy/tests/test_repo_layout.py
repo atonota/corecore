@@ -56,6 +56,8 @@ KEPT = (
         "backend/dev/",
         "quotes the commands of decision 0009",
     ),
+    # This test checks that no operations handoff note uses the old prefix (AJA-2454).
+    ("dev/tests/test_handoff_notes.py", None, "checks the handoff notes have no old prefix"),
 )
 # The old folder in the middle of a path, as in $worktree/backend/dev or /suite/backend/e2e.
 # The first search skips these, because a slash stands before the folder name (AJA-2827).
@@ -101,7 +103,7 @@ class JenkinsfilePathTests(unittest.TestCase):
                 text = (JENKINS / name).read_text(encoding="utf-8")
                 self.assertIn("deploy/bin/deploy ", text)
                 self.assertIn("python3 -I deploy/release.py ", text)
-                self.assertIn("includes: 'deploy/**'", text)
+                self.assertIn("includes: 'deploy/**,brand.env'", text)
 
     def test_web_job_fetches_the_frontend_repository(self):
         text = (JENKINS / "web.Jenkinsfile").read_text(encoding="utf-8")
@@ -320,6 +322,130 @@ class StandardsFolderTests(unittest.TestCase):
         )
         self.assertIn(grep_run.returncode, (0, 1), grep_run.stderr)
         self.assertEqual(grep_run.stdout, "")
+
+
+class StandardsGuideTests(unittest.TestCase):
+    """The radius, security and GILT scope guides sit in docs/standards/ (AJA-5940)."""
+
+    GUIDES = (
+        ("radius.md", "# Radius Uyum Yönergesi", "Karar 46"),
+        ("frappe-guvenlik-onlemleri.md", "## **Öneri listesi 1**", None),
+        ("gilt-kapsami.md", "# GILT kapsamı: gerçek kapsam, MVP altyapısı ve üst yapı", None),
+    )
+
+    @staticmethod
+    def read(name):
+        return (ROOT / "docs" / "standards" / name).read_text(encoding="utf-8")
+
+    def test_every_guide_is_in_docs_standards_with_its_heading(self):
+        for name, heading, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertTrue((ROOT / "docs" / "standards" / name).is_file())
+                self.assertIn(heading, self.read(name).splitlines())
+
+    def test_the_readme_links_every_guide(self):
+        readme = self.read("README.md")
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertIn(f"]({name})", readme)
+
+    def test_no_guide_uses_the_old_brand(self):
+        old = "ato" + "nota"
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertNotIn(old, self.read(name).lower())
+
+    def test_no_guide_names_the_old_folder(self):
+        old = "docs/" + "standartlar"
+        for name, _, _ in self.GUIDES:
+            with self.subTest(name=name):
+                self.assertNotIn(old, self.read(name))
+
+    def test_a_guide_names_its_new_decision_number(self):
+        for name, _, decision in self.GUIDES:
+            if decision is None:
+                continue
+            with self.subTest(name=name):
+                numbers = re.findall(r"Karar \d+", self.read(name))
+                self.assertEqual(numbers, [decision])
+
+    def test_the_readme_states_the_manual_scan_limit_beside_the_security_guide(self):
+        # The guide suggests nightly security tests; AGENTS.md bans scheduled jobs (AJA-5985).
+        lines = [
+            line
+            for line in self.read("README.md").splitlines()
+            if "](frappe-guvenlik-onlemleri.md)" in line
+        ]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("elle başlatır", lines[0])
+        self.assertIn("AGENTS.md", lines[0])
+
+    def test_a_guide_does_not_claim_a_decision_record_that_is_missing(self):
+        # A guide may say its record is in KARARLAR.md only when the record exists (AJA-5985).
+        records = self.read("KARARLAR.md")
+        for name, _, decision in self.GUIDES:
+            if decision is None or f"### {decision}." in records:
+                continue
+            with self.subTest(name=name):
+                text = self.read(name)
+                self.assertNotIn(f"dosyasındaki {decision}", text)
+                self.assertIn("henüz yazılmadı", text)
+
+
+class DecisionRecordTests(unittest.TestCase):
+    """Decisions 44 to 48 came from the old guide repository with new numbers (AJA-5941)."""
+
+    # (new heading, old number in the guide repository)
+    DECISIONS = (
+        ("### Karar 44. GILT kuralları onaylandı", 43),
+        ("### Karar 45. Varsayılan dil İngiliz İngilizcesi olacak", 44),
+        ("### Karar 46. Köşe yuvarlaklığının tek kuralı radius.md yönergesidir", 45),
+        ("### Karar 47. Güvenlik yönergesi depoda korunur", 46),
+        ("### Karar 48. Kod GitHub'da PR ile birleşir", 47),
+    )
+
+    @staticmethod
+    def sections():
+        text = (ROOT / "docs" / "standards" / "KARARLAR.md").read_text(encoding="utf-8")
+        parts = re.split(r"^(?=#{2,3} )", text, flags=re.MULTILINE)
+        return {part.splitlines()[0]: part for part in parts if part.startswith("#")}
+
+    def test_every_decision_has_its_new_heading(self):
+        sections = self.sections()
+        for heading, _ in self.DECISIONS:
+            with self.subTest(heading=heading):
+                self.assertIn(heading, sections)
+
+    def test_every_decision_names_its_old_number(self):
+        sections = self.sections()
+        for heading, old in self.DECISIONS:
+            with self.subTest(heading=heading):
+                self.assertIn(f"Eski yönerge deposunda Karar {old} idi.", sections.get(heading, ""))
+
+    def test_decision_43_is_still_the_brand_decision(self):
+        self.assertIn(
+            "### Karar 43. Ürün kodu marka adına ve alan adına bağlı olmayacak", self.sections()
+        )
+
+    def test_decision_numbers_are_unique_and_in_order(self):
+        numbers = [int(n) for n in re.findall(r"^### Karar (\d+)\.", "\n".join(self.sections()), re.MULTILINE)]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+
+    def test_the_radius_and_security_decisions_link_their_guides(self):
+        sections = self.sections()
+        for heading, guide in (
+            (self.DECISIONS[2][0], "radius.md"),
+            (self.DECISIONS[3][0], "frappe-guvenlik-onlemleri.md"),
+        ):
+            with self.subTest(guide=guide):
+                self.assertIn(f"]({guide})", sections.get(heading, ""))
+
+    def test_the_new_decisions_do_not_use_the_old_brand(self):
+        sections = self.sections()
+        old = "ato" + "nota"
+        for heading, _ in self.DECISIONS:
+            with self.subTest(heading=heading):
+                self.assertNotIn(old, sections.get(heading, "").lower())
 
 
 if __name__ == "__main__":

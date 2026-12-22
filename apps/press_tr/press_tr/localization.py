@@ -12,7 +12,7 @@ def register_localization() -> bool:
 	for row in app.localisation_apps:
 		if row.country == "Türkiye":
 			if row.marketplace_app != "tr_localization":
-				frappe.throw(_("Turkey already has a different localization app."))
+				frappe.throw(_("Turkey already has a different localization app.", context="press_tr"))
 			return True
 	app.append("localisation_apps", {"country": "Türkiye", "marketplace_app": "tr_localization"})
 	app.save()

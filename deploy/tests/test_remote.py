@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,8 @@ import release  # noqa: E402
 DOMAIN = release.load_brand()["BRAND_DOMAIN"]
 IDENTITY_DOMAIN = release.load_brand()["IDENTITY_DOMAIN"]
 SITE = f"demo.app.alpha.{DOMAIN}"
+# G-97: a failed job keeps the personal data in its arguments this many seconds at most.
+RQ_JOB_FAILURE_TTL_LIMIT = 60 * 60
 import test_settings  # noqa: E402
 
 FAKE_DOCKER = r"""#!/usr/bin/env bash
@@ -38,8 +41,19 @@ fi
 case "$*" in
 *" config --services"*) printf '%s\n' ${FAKE_SERVICES:-tenant-web keycloak identity-sync} ;;
 *" ps --all --format"*) printf '%b' "${FAKE_PS:-tenant-web running healthy\nkeycloak running healthy\nidentity-sync running \n}" ;;
-*"tar -C"*"-cf -"*) tar -cf - -T /dev/null ;;
+*"tar -C"*"-cf -"*)
+    # The backup of one site: empty files with the names Frappe gives the parts.
+    parts="$(mktemp -d)"
+    for name in ${FAKE_BACKUP_FILES-stamp-database.sql.gz stamp-files.tar stamp-private-files.tar}; do
+        : >"$parts/$name"
+    done
+    tar -C "$parts" -cf - .
+    rm -rf "$parts" ;;
 *"site-settings-probe"*) printf '%s\n' "$FAKE_SITE_KEYS" ;;
+*"execute frappe.db.get_single_value"*) printf '%s\n' "${FAKE_SCHEDULER-1}" ;;
+# Addresses of a Docker network, for the edge behind the proxy of the server (AJA-6832).
+*"network inspect --format"*".Gateway"*) printf '%s\n' "${FAKE_GATEWAY-172.30.0.1}" ;;
+*"network inspect --format"*".Subnet"*) printf '%s\n' "${FAKE_SUBNET-172.31.0.0/24}" ;;
 *"pg_dump"*) printf 'dump\n' ;;
 *"cat /tmp/backup.sqlite3"*) printf 'sqlite\n' ;;
 esac
@@ -54,6 +68,12 @@ def gnu_tools():
 
 def commit(number):
     return f"{number:040x}"
+
+
+def public_edge(text):
+    """An environment file with the edge settings of every environment but alpha (AJA-6832)."""
+    text = re.sub(r"(?m)^ATONOTA_EDGE_MODE=.*$", "ATONOTA_EDGE_MODE=public", text)
+    return re.sub(r"(?m)^ATONOTA_EDGE_PORT=.*$", "ATONOTA_EDGE_PORT=", text)
 
 
 @unittest.skipUnless(gnu_tools(), "needs GNU coreutils (Linux)")
@@ -97,8 +117,9 @@ class RemoteScripts(unittest.TestCase):
         packed = folder / "deploy"
         (folder / "release.json").write_text(json.dumps(manifest))
         shutil.copy(packed / "environments" / f"{env}.env", folder)
-        for name in ("stack.yaml", "edge.yaml", "Caddyfile", "site.caddy.template"):
-            shutil.copy(packed / "compose" / name, folder)
+        # bin/deploy sends every compose file of the release.
+        for path in (packed / "compose").iterdir():
+            shutil.copy(path, folder)
         for script in (packed / "remote").iterdir():
             if script.is_file():
                 shutil.copy(script, folder)
@@ -120,8 +141,23 @@ class RemoteScripts(unittest.TestCase):
             text=True,
         )
 
-    def apply(self, env, manifest, bundle=None, drop=(), press_enabled=None, **extra):
+    def apply(self, env, manifest, bundle=None, drop=(), press_enabled=None, tenantless="0", add_sites=(),
+              **extra):
         folder = self.incoming(env, manifest, bundle, drop)
+        if add_sites:
+            # A later release may list a newly provisioned site beside the running ones.
+            env_file = folder / f"{env}.env"
+            env_file.write_text(re.sub(r"(?m)^(ATONOTA_TENANT_SITES=)(.*)$",
+                                       lambda match: f"{match[1]}{match[2]} {' '.join(add_sites)}",
+                                       env_file.read_text()))
+        # These tests cover the full stack. alpha runs tenantless (test_tenantless.py), so the
+        # release file of a test turns the switch off unless the test asks for it.
+        mode_file = folder / f"{env}.env"
+        mode_file.write_text(re.sub(r"(?m)^ATONOTA_TENANTLESS=.*$", f"ATONOTA_TENANTLESS={tenantless}",
+                                    mode_file.read_text()))
+        # They also cover the public edge. alpha runs its edge behind the proxy of the server
+        # (test_edge_behind_host_proxy.py), so the release file of a test names the public mode.
+        mode_file.write_text(public_edge(mode_file.read_text()))
         if press_enabled is not None:
             # The environment file comes with the release; a test may turn its Press switch.
             env_file = folder / f"{env}.env"
@@ -332,6 +368,236 @@ class RemoteScripts(unittest.TestCase):
         self.assertEqual(self.link("alpha", "backend-failed"), self.release_link(2))
         self.assertFalse((self.root / "alpha" / "backend-pending").is_symlink())
 
+    def restore_with_backup_files(self, *names, added_later=(), list_comment="", failing_tool=None):
+        """Fail the migration of release 2 and restore the backup that holds these files.
+
+        A name in added_later comes into the folder of the site after the backup was taken.
+        list_comment is a line that someone adds to the checked list after the backup.
+        failing_tool is (tool, words, exit code): after the backup, the tool ends with that code
+        when its arguments hold the words. Every other call goes to the real tool.
+        """
+        self.first_install()
+        backup_files = " ".join(names)
+        self.apply("alpha", self.backend(2), FAKE_FAIL=" migrate", FAKE_BACKUP_FILES=backup_files)
+        self.log.unlink()
+        failed = self.release_id(2)
+        taken = (self.root / "alpha" / "releases" / failed / "backup-before").read_text().strip()
+        for name in added_later:
+            (Path(taken) / "tenant" / SITE / name).write_bytes(b"")
+        if list_comment:
+            with (Path(taken) / "SHA256SUMS").open("a", encoding="utf-8") as checked_list:
+                checked_list.write(list_comment + "\n")
+        if not failing_tool:
+            return self.run_remote("alpha", "rollback", "backend", "--failed", failed, "--restore-backup")
+        tool, words, code = failing_tool
+        real_tool = shutil.which(tool)
+        stand_in = self.folder / "bin" / tool
+        stand_in.write_text(
+            f'#!/bin/sh\ncase "$*" in *{shlex.quote(words)}*) exit {code} ;; esac\n'
+            f'exec {shlex.quote(real_tool)} "$@"\n'
+        )
+        stand_in.chmod(0o755)
+        try:
+            return self.run_remote("alpha", "rollback", "backend", "--failed", failed, "--restore-backup")
+        finally:
+            stand_in.unlink()
+
+    def restore_command(self):
+        """The shell text that restores SITE, with one space between its words."""
+        text = self.log.read_text()
+        start = text.index(f"bench --site '{SITE}' --force restore")
+        return " ".join(text[start : text.index("rm -rf", start)].replace("\\\n", " ").split())
+
+    def test_restore_names_the_encrypted_backup_files(self):
+        # G-37, G-49: with the backup switch on, Frappe puts "-enc" into every file name.
+        rolled = self.restore_with_backup_files(
+            "stamp-database-enc.sql.gz", "stamp-files-enc.tar", "stamp-private-files-enc.tar"
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database-enc.sql.gz'"
+            f" --with-public-files '{inside}/stamp-files-enc.tar'"
+            f" --with-private-files '{inside}/stamp-private-files-enc.tar'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_names_the_plain_backup_files(self):
+        rolled = self.restore_with_backup_files(
+            "stamp-database.sql.gz", "stamp-files.tar", "stamp-private-files.tar"
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database.sql.gz'"
+            f" --with-public-files '{inside}/stamp-files.tar'"
+            f" --with-private-files '{inside}/stamp-private-files.tar'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_prefers_the_encrypted_file_of_a_part(self):
+        rolled = self.restore_with_backup_files("stamp-database.sql.gz", "stamp-database-enc.sql.gz")
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database-enc.sql.gz'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_never_takes_the_private_files_for_the_public_files(self):
+        rolled = self.restore_with_backup_files("stamp-database-enc.sql.gz", "stamp-private-files-enc.tar")
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database-enc.sql.gz'"
+            f" --with-private-files '{inside}/stamp-private-files-enc.tar'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_takes_public_files_whose_name_holds_the_private_mark(self):
+        # Only the ending of a file name tells the private part from the public part.
+        rolled = self.restore_with_backup_files(
+            "old-private-files-stamp-database-enc.sql.gz", "old-private-files-stamp-files-enc.tar"
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/old-private-files-stamp-database-enc.sql.gz'"
+            f" --with-public-files '{inside}/old-private-files-stamp-files-enc.tar'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_takes_only_files_that_the_checked_list_names(self):
+        # The checksum list is checked before the restore. A file that came later is in no list.
+        rolled = self.restore_with_backup_files(
+            "stamp-database.sql.gz",
+            "stamp-files.tar",
+            added_later=("old-database-enc.sql.gz", "old-files-enc.tar", "old-private-files-enc.tar"),
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database.sql.gz'"
+            f" --with-public-files '{inside}/stamp-files.tar'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_passes_a_later_file_whose_name_holds_a_listed_name_and_a_line_break(self):
+        # One line of such a name is a name of the checked list. The whole name is in no list.
+        rolled = self.restore_with_backup_files(
+            "stamp-database.sql.gz", added_later=("stamp-database.sql.gz\nextra-database-enc.sql.gz",)
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database.sql.gz'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_refuses_a_listed_file_whose_name_holds_a_backslash(self):
+        # The checked list writes such a name in another way. The file must not count as absent.
+        rolled = self.restore_with_backup_files("stamp-database.sql.gz", "stamp\\part-files.tar")
+        self.assertNotEqual(rolled.returncode, 0)
+        self.assertIn("is not a name Frappe writes", rolled.stderr)
+        self.assertFalse(any("restore" in line or "dropdb" in line for line in self.calls()), self.calls())
+
+    def test_restore_passes_a_later_file_that_only_a_comment_of_the_list_names(self):
+        # sha256sum skips a comment, so the file that the comment names was never checked. The
+        # comment holds the whole record of the later file, which is an empty file.
+        record = f"{hashlib.sha256(b'').hexdigest()}  ./tenant/{SITE}/extra-database-enc.sql.gz"
+        comment = "#" + record
+        rolled = self.restore_with_backup_files(
+            "stamp-database.sql.gz", added_later=("extra-database-enc.sql.gz",), list_comment=comment
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        inside = f"/home/frappe/frappe-bench/sites/deploy-restore/{SITE}"
+        self.assertEqual(
+            self.restore_command(),
+            f"bench --site '{SITE}' --force restore '{inside}/stamp-database.sql.gz'"
+            ' --db-root-password "$MARIADB_ROOT_PASSWORD"',
+        )
+
+    def test_restore_refuses_two_checked_files_of_one_part(self):
+        part_pairs = (
+            ("older-database.sql.gz", "newer-database.sql.gz"),
+            ("older-database-enc.sql.gz", "newer-database-enc.sql.gz"),
+            ("stamp-database.sql.gz", "older-files.tar", "newer-files.tar"),
+            ("stamp-database.sql.gz", "older-private-files-enc.tar", "newer-private-files-enc.tar"),
+        )
+        for names in part_pairs:
+            with self.subTest(names=names):
+                self.log.unlink(missing_ok=True)
+                shutil.rmtree(self.root, ignore_errors=True)
+                rolled = self.restore_with_backup_files(*names)
+                self.assertNotEqual(rolled.returncode, 0)
+                self.assertIn("holds 2 files that end with", rolled.stderr)
+                self.assertFalse(
+                    any("restore" in line or "dropdb" in line for line in self.calls()), self.calls()
+                )
+
+    def test_restore_stops_when_a_file_or_the_list_cannot_be_read_again(self):
+        # The first check of the whole backup passes. The second reading of one file fails.
+        broken_tools = (
+            (("sha256sum", f"-- ./tenant/{SITE}/stamp-files.tar", 1), "stamp-files.tar could not be read"),
+            (("sha256sum", f"-- ./tenant/{SITE}/stamp-database-enc.sql.gz", 1),
+             "stamp-database-enc.sql.gz could not be read"),
+            (("grep", "-qxF", 2), "the list SHA256SUMS could not be read"),
+        )
+        for failing_tool, said in broken_tools:
+            with self.subTest(failing_tool=failing_tool):
+                self.log.unlink(missing_ok=True)
+                shutil.rmtree(self.root, ignore_errors=True)
+                rolled = self.restore_with_backup_files(
+                    "stamp-database-enc.sql.gz", "stamp-database.sql.gz", "stamp-files.tar",
+                    failing_tool=failing_tool,
+                )
+                self.assertNotEqual(rolled.returncode, 0)
+                self.assertIn(said, rolled.stderr)
+                self.assertFalse(
+                    any("restore" in line or "dropdb" in line for line in self.calls()), self.calls()
+                )
+
+    def test_restore_takes_the_one_encrypted_file_when_two_plain_files_exist(self):
+        rolled = self.restore_with_backup_files(
+            "older-database.sql.gz", "newer-database.sql.gz", "stamp-database-enc.sql.gz"
+        )
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        self.assertIn("restore '/home/frappe/frappe-bench/sites/deploy-restore/"
+                      f"{SITE}/stamp-database-enc.sql.gz'", self.restore_command())
+
+    def test_restore_without_a_database_file_changes_no_database(self):
+        rolled = self.restore_with_backup_files("stamp-files-enc.tar", "stamp-private-files-enc.tar")
+        self.assertNotEqual(rolled.returncode, 0)
+        self.assertIn(f"holds no database file of {SITE}", rolled.stderr)
+        self.assertFalse(
+            any("restore" in line or "dropdb" in line for line in self.calls()), self.calls()
+        )
+
+    def test_restore_refuses_a_file_name_that_could_change_the_command(self):
+        # Two database files of one site would stop the restore earlier, for another reason.
+        backups_with_an_unsafe_name = (
+            ("stamp';id;'-database.sql.gz",),
+            ("stamp-database.sql.gz", "stamp$(id)-files.tar"),
+            ("stamp-database.sql.gz", "stamp`id`-private-files-enc.tar"),
+        )
+        for names in backups_with_an_unsafe_name:
+            with self.subTest(names=names):
+                self.log.unlink(missing_ok=True)
+                shutil.rmtree(self.root, ignore_errors=True)
+                rolled = self.restore_with_backup_files(*names)
+                self.assertNotEqual(rolled.returncode, 0)
+                self.assertIn("is not a name Frappe writes", rolled.stderr)
+                self.assertFalse(
+                    any("restore" in line or "dropdb" in line for line in self.calls()), self.calls()
+                )
+
     def test_missing_backup_stops_before_anything_goes_down(self):
         self.first_install()
         self.apply("alpha", self.backend(2), FAKE_FAIL=" migrate")
@@ -537,6 +803,89 @@ class RemoteScripts(unittest.TestCase):
         rolled = self.run_remote("prod", "rollback", "backend", "--failed", self.release_id(2))
         self.assertEqual(rolled.returncode, 0, rolled.stderr)
         self.assertEqual(self.calls(), [], "prod keeps running; no restart (finding K6)")
+
+    def test_g50_checks_scheduler_for_each_site_before_start(self):
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        for site in release.load_environments()["alpha"]["ATONOTA_TENANT_SITES"].split():
+            check = self.index(
+                f"--site {site} execute frappe.db.get_single_value "
+                '--args ["System Settings","enable_scheduler"]'
+            )
+            self.assertLess(self.index(f"--site {site} migrate"), check)
+            self.assertLess(check, self.index("--remove-orphans"))
+
+    def test_g50_refuses_site_with_disabled_scheduler(self):
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1", FAKE_SCHEDULER="0")
+        self.assertNotEqual(applied.returncode, 0)
+        self.assertIn(f"site {SITE} requires System Settings.enable_scheduler=1", applied.stderr)
+        self.assertFalse(any("--remove-orphans" in line for line in self.calls()))
+
+    def test_g50_upgrade_of_existing_site_skips_scheduler_check(self):
+        # G-50 checks enable_scheduler on each new site only. An upgrade keeps the site's setting.
+        self.first_install()
+        upgrade_process = self.apply("alpha", self.backend(2), FAKE_SCHEDULER="0")
+        self.assertEqual(upgrade_process.returncode, 0, upgrade_process.stderr)
+        self.assertFalse(any("execute frappe.db.get_single_value" in line for line in self.calls()))
+        self.assertEqual(self.link("alpha", "backend-current"), self.release_link(2))
+
+    def test_g50_upgrade_checks_scheduler_of_a_newly_added_site(self):
+        # F3: an upgrade that adds a site checks that site only; the running site keeps its setting.
+        test_settings.write_env(self.etc / "prod/offsite.env", test_settings.filled("offsite"))
+        (self.folder / "bin/rclone").symlink_to(shutil.which("true"))
+        self.first_install("prod")
+        added = f"new.app.{DOMAIN}"
+        keys = json.loads(self.environment["FAKE_SITE_KEYS"])
+        keys[added] = keys[f"demo.app.{DOMAIN}"]
+        upgrade_process = self.apply("prod", self.backend(2, "prod"), add_sites=(added,), FAKE_SCHEDULER="0",
+                                     FAKE_SITE_KEYS=json.dumps(keys))
+        self.assertNotEqual(upgrade_process.returncode, 0)
+        self.assertIn(f"site {added} requires System Settings.enable_scheduler=1", upgrade_process.stderr)
+        reads = [line for line in self.calls() if "execute frappe.db.get_single_value" in line]
+        self.assertEqual(len(reads), 1, reads)
+        self.assertIn(f"--site {added} ", reads[0])
+        self.assertLess(self.index(f"--site {added} migrate"), self.index(f"--site {added} execute"))
+        self.assertFalse(any("--remove-orphans" in line for line in self.calls()))
+        self.assertEqual(self.link("prod", "backend-current"), self.release_link(1))
+
+        self.log.unlink()
+        resumed = self.resume("prod", FAKE_SCHEDULER="1")
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        reads = [line for line in self.calls() if "execute frappe.db.get_single_value" in line]
+        self.assertEqual(len(reads), 1, reads)
+        self.assertIn(f"--site {added} ", reads[0])
+        self.assertEqual(self.link("prod", "backend-current"), self.release_link(2))
+
+    def test_g50_refuses_site_when_scheduler_read_fails(self):
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1",
+                             FAKE_FAIL="execute frappe.db.get_single_value")
+        self.assertNotEqual(applied.returncode, 0)
+        self.assertIn(f"cannot read enable_scheduler for site {SITE}", applied.stderr)
+        self.assertFalse(any("--remove-orphans" in line for line in self.calls()))
+
+    def test_failed_jobs_keep_their_arguments_one_hour_at_most(self):
+        # G-97: a personal data download job carries every record of the person as its argument.
+        # Frappe v16.55.0 keeps a failed job with its arguments in the queue Redis for
+        # rq_job_failure_ttl seconds, 7 days by default. The queue Redis writes to disk (AOF).
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        setting = self.index("rq_job_failure_ttl")
+        found = re.search(r"bench set-config -gp -- rq_job_failure_ttl (\d+)$", self.calls()[setting])
+        self.assertIsNotNone(found, self.calls()[setting])
+        self.assertGreater(int(found.group(1)), 0)
+        self.assertLessEqual(int(found.group(1)), RQ_JOB_FAILURE_TTL_LIMIT)
+        # The workers start after the setting, so every job they take sees it.
+        self.assertLess(setting, self.index("--remove-orphans"))
+
+    def test_two_pdf_files_can_be_made_at_the_same_time(self):
+        # G-51: Frappe v16 reads chromium_max_concurrent from the site settings and uses 1 without it
+        # (frappe/utils/pdf_generator/chrome_pdf_generator.py).
+        applied = self.apply("alpha", self.backend(1), ATONOTA_FIRST_INSTALL="1")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        setting = self.index("chromium_max_concurrent")
+        self.assertRegex(self.calls()[setting], r"bench set-config -gp -- chromium_max_concurrent 2$")
+        # The web process starts after the setting, so every print request sees it.
+        self.assertLess(setting, self.index("--remove-orphans"))
 
     def test_offsite_backup_loads_settings_before_writing_the_site_brand(self):
         test_settings.write_env(self.etc / "prod/offsite.env", test_settings.filled("offsite"))

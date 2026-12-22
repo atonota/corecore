@@ -102,6 +102,11 @@ class SettingsFileTest(unittest.TestCase):
         self.assertGreaterEqual(days, 1)
         self.assertEqual(self.fields["memory_allocator"], "jemalloc")
 
+    def test_slow_query_log_threshold_is_one_second(self):
+        # G-149: Press turns the slow query log on, but MariaDB keeps a 10 s default.
+        # Press accepts long_query_time as a dynamic server variable (Str).
+        self.assertEqual(self.settings["mariadb_system_variables"]["long_query_time"], "1")
+
     def test_no_secret_like_keys(self):
         text = SETTINGS.read_text(encoding="utf-8").lower()
         for word in ("password", "secret", "token", "key_id"):

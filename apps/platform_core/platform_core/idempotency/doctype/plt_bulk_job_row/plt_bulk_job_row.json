@@ -1,0 +1,74 @@
+{
+ "actions": [],
+ "creation": "2026-11-30 18:00:00.000000",
+ "description": "Internal result of one row of a bulk job. The row name is a digest of the job and the row key.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "job",
+  "row_key",
+  "status",
+  "result_doctype",
+  "result_name",
+  "error_type"
+ ],
+ "fields": [
+  {
+   "description": "Name of the PLT Bulk Job record.",
+   "fieldname": "job",
+   "fieldtype": "Data",
+   "label": "Job",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Key of the row sent by the client. It does not depend on the language.",
+   "fieldname": "row_key",
+   "fieldtype": "Data",
+   "label": "Row Key",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "done when the row has a result. failed when its last run failed.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "read_only": 1,
+   "options": "done\nfailed",
+   "reqd": 1
+  },
+  {
+   "description": "Document type of the result record. Plain text, so the row never blocks deleting the record.",
+   "fieldname": "result_doctype",
+   "fieldtype": "Data",
+   "label": "Result Document Type",
+   "read_only": 1
+  },
+  {
+   "description": "Name of the result record. Plain text, so the row never blocks deleting the record.",
+   "fieldname": "result_name",
+   "fieldtype": "Data",
+   "label": "Result Name",
+   "read_only": 1
+  },
+  {
+   "description": "Class name of the last error. The message is not stored, so no personal data collects here.",
+   "fieldname": "error_type",
+   "fieldtype": "Data",
+   "label": "Error Type",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-30 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Idempotency",
+ "name": "PLT Bulk Job Row",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

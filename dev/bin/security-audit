@@ -48,6 +48,8 @@ status=0
 # Offline OSV scan of the Press image lock (review 1, finding 3). It reads only local files; the
 # scanner and its database come from dev/security/osv-setup, which needs the network.
 "${py[@]}" dev/security/scans.py press-lock || status=1
+# Every OSV exception needs a decision record that is not apply_now (G-142, AJA-6891).
+"${py[@]}" dev/security/advisory_records.py || status=1
 "${semgrep[@]}" --test --strict --metrics=off "$rules" || status=1
 scan_rules || status=1
 "${py[@]}" -m unittest discover -s dev/security -p test_semgrep_exceptions.py || status=1
@@ -58,6 +60,7 @@ else
 fi
 "${py[@]}" -m unittest discover -s dev/security -p test_endpoints.py || status=1
 "${py[@]}" dev/security/endpoints.py . || status=1
+"${py[@]}" -m unittest discover -s dev/security -p test_tenant_endpoints.py || status=1
 dev/bin/ai-readiness --self-test || status=1
 if commit_base="$(git merge-base HEAD refs/heads/backend)"; then
     dev/bin/ai-readiness --commit-base "$commit_base" || status=1

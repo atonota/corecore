@@ -10,7 +10,7 @@ from frappe.permissions import setup_custom_perms
 from hrms_tr.access import DOCTYPE, RULE_DOCTYPE, engine_available
 from hrms_tr.users import APPROVER_PROFILES, EMPLOYEE_ROLE, HRMS_TR_ROLES, NATIVE_LEAVE_APPROVER
 
-RULE_FIXTURE = "03_access_rule.json"
+RULE_FIXTURE = "03_plt_access_rule.json"
 OWNED_POLICY_FIXTURES = (RULE_FIXTURE, "04_property_setter.json", "05_custom_docperm.json")
 USER_BATCH_SIZE = 100
 # G-64: the change tracking setters of HRMS TR belong to its module (AJA-3164).
@@ -126,7 +126,8 @@ EMPLOYEE_PERSONAL_CHILD_TYPES = tuple(EMPLOYEE_PERSONAL_CHILD_FIELDS)
 
 # Types that get HRMS TR custom permission rows next to their standard ones.
 # "Leave Type" gets "select" so a leave role can search the link field of a leave application.
-PRESERVED_PERMISSION_DOCTYPES = ("Employee", "Leave Type")
+# "Letter Head" gets "select" for the same reason (AJA-466). Its names hold no personal data.
+PRESERVED_PERMISSION_DOCTYPES = ("Employee", "Leave Type", "Letter Head")
 
 
 def preserve_employee_permissions():

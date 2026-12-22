@@ -75,6 +75,10 @@
   code: plt_ai_route
   doctype: PLT AI Route
   definition_tr: Bu kayıt model çağrısının nasıl yönlendirileceğini belirler.
+- term_tr: Site yapay zekâ ayarları
+  code: plt_ai_settings
+  doctype: PLT AI Settings
+  definition_tr: Bu kayıt sitede yapay zekânın açık olup olmadığını belirler.
 - term_tr: Yapay zekâ kullanım kaydı
   code: plt_ai_usage_log
   doctype: PLT AI Usage Log
@@ -95,6 +99,14 @@
   code: plt_idempotency_key
   doctype: PLT Idempotency Key
   definition_tr: Bu kayıt bir isteğin iş anahtarını ve sonucunu saklar.
+- term_tr: Toplu iş
+  code: plt_bulk_job
+  doctype: PLT Bulk Job
+  definition_tr: Bu kayıt çok satırlı bir işin son durumunu saklar.
+- term_tr: Toplu iş satırı
+  code: plt_bulk_job_row
+  doctype: PLT Bulk Job Row
+  definition_tr: Bu kayıt toplu işteki bir satırın sonucunu saklar.
 - term_tr: Yapay zekâ yöneticisi
   code: PLT AI Manager
   scope: platform_core role
@@ -127,3 +139,11 @@
   code: plt_tour_progress
   doctype: PLT Tour Progress
   definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.
+- term_tr: Kiracı markası
+  code: plt_tenant_branding
+  doctype: PLT Tenant Branding
+  definition_tr: Bu kayıt kiracı sitesinin logosunu ve birincil rengini saklar.
+- term_tr: Kayıtlı liste görünümü
+  code: plt_saved_list_view
+  doctype: PLT Saved List View
+  definition_tr: Bu kayıt bir kullanıcının bir belge listesi için kaydettiği görünümü saklar.

@@ -50,7 +50,7 @@ class SizingFileTest(unittest.TestCase):
 
 class AuditCase(unittest.TestCase):
     def run_audit(self, *, common=None, release_group=None, bench=None, sites=None,
-                  worker_class=None, sizing=None):
+                  worker_class=None, sizing=None, expected_sites=()):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             args = [sys.executable, "-B", str(AUDIT)]
@@ -67,6 +67,8 @@ class AuditCase(unittest.TestCase):
                     path = root / (flag.strip("-") + ".json")
                     path.write_text(json.dumps(value))
                     args += [flag, str(path)]
+            for site in expected_sites:
+                args += ["--expected-site", site]
             if worker_class is not None:
                 args += ["--gunicorn-worker-class", worker_class]
             return subprocess.run(args, capture_output=True, text=True, check=False)
@@ -130,6 +132,29 @@ class AuditTest(AuditCase):
         self.assertNotIn("a.localhost", result.stderr)
         self.assertIn("b.localhost: enable_scheduler expected 1, found 0", result.stderr)
         self.assertIn("c.localhost: enable_scheduler missing", result.stderr)
+
+    def test_expected_sites_must_have_scheduler_readings(self):
+        audit = self.run_audit(
+            sites={"a.localhost": {"enable_scheduler": 1}},
+            expected_sites=("a.localhost", "b.localhost"),
+        )
+        self.assertEqual(audit.returncode, 1)
+        self.assertIn("b.localhost: system_settings missing", audit.stderr)
+
+    def test_accepts_readings_for_all_expected_sites(self):
+        audit = self.run_audit(
+            sites={
+                "a.localhost": {"enable_scheduler": 1},
+                "b.localhost": {"enable_scheduler": 1},
+            },
+            expected_sites=("a.localhost", "b.localhost"),
+        )
+        self.assertEqual(audit.returncode, 0, audit.stderr)
+
+    def test_expected_sites_require_system_settings_input(self):
+        audit = self.run_audit(bench={"auto_scale_workers": 1}, expected_sites=("a.localhost",))
+        self.assertEqual(audit.returncode, 2)
+        self.assertIn("--expected-site requires --system-settings", audit.stderr)
 
     def test_site_list_must_not_be_empty(self):
         result = self.run_audit(sites={})

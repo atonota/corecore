@@ -52,7 +52,7 @@ class PreviewRequiredTests(unittest.TestCase):
 		with (
 			patch.object(policy, "require_user"),
 			patch.object(frappe, "get_roles", return_value=["System Manager"]),
-			patch.object(frappe.local, "db", Mock(), create=True) as database,
+			patch.object(frappe.local, "db", Mock()) as database,
 			patch.object(maintenance, "now_datetime", return_value=datetime(2026, 1, 1)),
 			patch.object(maintenance, "_purge_batch", side_effect=frappe.QueryDeadlockError),
 		):

@@ -120,6 +120,13 @@ class EventListenerLiveTest(unittest.TestCase):
         self.assertEqual(created.status, 201, safe_detail(created))
         user_id = created.headers["Location"].rstrip("/").rsplit("/", 1)[1]
         self.addCleanup(admin, f"/users/{user_id}", self.admin_token, "DELETE")
+        stored = admin(f"/admin-events?resourcePath=users/{user_id}", self.admin_token)
+        self.assertEqual(stored.status, 200, safe_detail(stored))
+        matches = [event for event in stored.json()
+                   if event["resourcePath"] == f"users/{user_id}" and event["operationType"] == "CREATE"]
+        self.assertEqual(len(matches), 1)
+        self.assertIsNone(matches[0]["authDetails"].get("ipAddress"))
+
         sent_after = int(time.time()) - 5
 
         def is_creation(request):

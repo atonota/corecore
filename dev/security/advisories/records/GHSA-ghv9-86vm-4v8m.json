@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-ghv9-86vm-4v8m",
+  "component": "frontend-dependencies",
+  "severity": "critical",
+  "known_exploited": false,
+  "deployed_version": "cross-spawn 7.0.6 (atonota/corecore-web commit 9ebc7ae, eslint 10.15.0 üzerinden geliştirme bağımlılığı)",
+  "affected_range": ">= 7.0.0, < 7.1.0 | < 6.0.7",
+  "feature_enabled": "no",
+  "attack_precondition": "Açık yalnız Windows'ta görülür. Saldırgan, cross-spawn ile başlatılan bir .bat ya da .cmd dosyasına argüman verebilmelidir. Ayrıntı: https://github.com/advisories/GHSA-ghv9-86vm-4v8m",
+  "fixed_version": "7.1.0 (7.x), 6.0.7 (6.x)",
+  "decision": "schedule",
+  "rationale": "Sabit sürüm 7.0.6 etkilenen aralıktadır. Paket yalnız eslint ile gelen bir geliştirme bağımlılığıdır. Ürün paketine girmez. Derleme ve CI Linux ile macOS'ta koşar, Windows kullanılmaz. Lock dosyası bir sonraki bağımlılık güncellemesinde cross-spawn 7.1.0 sürümüne çıkarılır. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "npm audit --package-lock-only (atonota/corecore-web commit 9ebc7ae): cross-spawn 7.0.6, critical, tek yüksek ya da kritik bulgu. npm ls cross-spawn: eslint@10.15.0 > cross-spawn@7.0.6.",
+    "configuration": "package-lock.json kaydı \"dev\": true taşır. Ürün derlemesine girmez. Windows koşucusu yoktur."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}

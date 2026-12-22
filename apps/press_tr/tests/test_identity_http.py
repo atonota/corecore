@@ -17,6 +17,7 @@ from uuid import uuid4
 import frappe
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
+from team_membership_tests import TeamMembershipTests
 from test_auth_http import PressHttpClient
 
 from press_tr.api.test___init__ import LogoutAccessTests
@@ -26,6 +27,7 @@ from press_tr.api.test_identity import IdentityAccessTests
 from press_tr.api.test_maintenance import MaintenanceAccessTests
 from press_tr.api.test_support import SupportAccessTests
 from press_tr.test_panel_settings import PanelSettingsAccessTests
+from press_tr.test_pricing import PricingAccessTests
 
 ISSUER = "http://keycloak.example.test/realms/platform"
 KID = uuid4().hex
@@ -43,7 +45,9 @@ class IdentityHttpTest(
 	IdentityAccessTests,
 	MaintenanceAccessTests,
 	PanelSettingsAccessTests,
+	PricingAccessTests,
 	SupportAccessTests,
+	TeamMembershipTests,
 	PressHttpClient,
 	unittest.TestCase,
 ):

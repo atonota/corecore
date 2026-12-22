@@ -106,9 +106,10 @@
       "repository": "https://github.com/atonota/corecore-web",
       "advisory_feeds": [
         "https://github.com/advisories?query=ecosystem%3Anpm",
-        "https://osv.dev/list?ecosystem=npm"
+        "https://osv.dev/list?ecosystem=npm",
+        "https://nvd.nist.gov/vuln/search"
       ],
-      "release_notes": "https://github.com/advisories?query=ecosystem%3Anpm"
+      "release_notes": "https://www.npmjs.com/"
     }
   ]
 }

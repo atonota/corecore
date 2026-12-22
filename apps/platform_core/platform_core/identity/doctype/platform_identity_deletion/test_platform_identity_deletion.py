@@ -31,5 +31,6 @@ class TestPlatformIdentityDeletion(IntegrationTestCase):
 			self.assertFalse(permission.create or permission.write or permission.delete, permission.role)
 
 	def test_it_keeps_no_raw_identity_field(self):
+		# `shared_titles` holds only keyed digests of shared titles, never the titles (AJA-6071).
 		fields = {df.fieldname for df in frappe.get_meta(DELETION).fields}
-		self.assertEqual(fields, {"identity_hash", "state", "user", "deleted_at"})
+		self.assertEqual(fields, {"identity_hash", "state", "user", "deleted_at", "shared_titles"})

@@ -76,6 +76,8 @@ if [[ "$kind" == backend ]]; then
     status="$(curl --silent --max-time 15 -o /dev/null -w '%{http_code}' "https://$ATONOTA_ID_API_HOST/")"
     [[ "$status" == 404 ]] || fail "identity gateway answered $status, expected 404"
     printf 'pass identity gateway closed\n'
+    # In tenantless mode (AJA-6699) the site runs on Press. These probes then pass through the edge
+    # of this environment to Press: from outside, over HTTPS, on the public tenant name.
     for site in $ATONOTA_TENANT_SITES; do
         probe "https://$site/api/method/ping" '"message":"pong"'
         redirect "https://$site/panel" "/login"

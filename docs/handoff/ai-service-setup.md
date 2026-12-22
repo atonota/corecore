@@ -4,8 +4,8 @@ Bu not DevOps mühendisi'e yöneliktir.
 İlk çalışma eski `pc/ai-service-setup` dalında yapıldı.
 Yerel kurulum canlı kurulum kanıtı değildir.
 Test kapısı ortak kilidi bekliyor.
-G-88 sözleşmesi ve testleri hazırdır. G-88 uygulama kodu henüz yazılmadı.
-Önce düşen test koşmadan uygulama koduna geçilmedi.
+G-88 sunucu kodu AJA-2660 işinde yazıldı. Kod `ai/page_context.py` dosyasındadır.
+Önce düşen test koşuldu. Sonra kod yazıldı.
 Güncel kanıt `ai-service-setup-status.md` dosyasındadır.
 
 ## Kapsam
@@ -129,7 +129,7 @@ Bu dal hukuki aktarım onayı vermez.
 
 ## G-88 çağrı sözleşmesi
 
-Bu bölüm hedef davranışı anlatır. Bu dal davranışı henüz uygulamaz.
+Sunucu bu davranışı AJA-2660 işinden beri uygular.
 İstemci, mevcut MCP çağrısının `_meta.page_context` alanını doldurur.
 MCP, yapay zekânın araç çağırdığı iletişim biçimidir.
 `doctype` kayıt türünü belirtir. `name` açık kayıt varsa kullanılır.

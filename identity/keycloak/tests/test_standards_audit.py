@@ -108,6 +108,26 @@ class DebtMarkerTest(unittest.TestCase):
 class PersonalDataTest(unittest.TestCase):
     """F-5 and G-15: no personal data in logs; stored events have a limit."""
 
+    def test_audit_events_are_explicit_and_expire(self):
+        realm = read_realm()
+        self.assertTrue(realm["eventsEnabled"])
+        self.assertEqual(set(realm["enabledEventTypes"]), {"LOGIN", "LOGOUT", "LOGIN_ERROR", "UPDATE_EMAIL"})
+        self.assertTrue(realm["adminEventsEnabled"])
+        self.assertFalse(realm["adminEventsDetailsEnabled"])
+        self.assertGreater(realm["eventsExpiration"], 0)
+        self.assertLessEqual(realm["eventsExpiration"], 2592000)
+
+    def test_release_starts_keycloak_with_mandatory_audit_reconciliation(self):
+        deploy = DIRECTORY.parents[1] / "deploy" / "compose"
+        for name in ("stack.yaml", "stack.tenantless.yaml"):
+            with self.subTest(name=name):
+                self.assertIn('KC_SPI_EVENTS_LISTENER__WEBHOOK__AUDIT_REQUIRED: "true"',
+                              (deploy / name).read_text())
+
+    def test_ip_filtering_store_is_registered(self):
+        service = DIRECTORY / "event-listener/src/main/resources/META-INF/services/org.keycloak.events.EventStoreProviderFactory"
+        self.assertEqual(service.read_text().strip(), "net.atonota.keycloak.events.PrivateEventStoreFactory")
+
     def test_admin_events_expire(self):
         realm = read_realm()
         self.assertTrue(realm["adminEventsEnabled"])

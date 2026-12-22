@@ -58,7 +58,10 @@ class SourceListTests(unittest.TestCase):
     def test_every_source_names_where_to_look(self):
         for component, source in advisories.load_sources().items():
             with self.subTest(component=component):
-                self.assertTrue(source["advisory_feeds"])
+                feeds = source["advisory_feeds"]
+                self.assertTrue(any(url.startswith("https://github.com/") for url in feeds))
+                self.assertTrue(any(url.startswith("https://nvd.nist.gov/") for url in feeds))
+                self.assertNotIn(source["release_notes"], feeds)
                 self.assertTrue(source["release_notes"])
                 for url in source["advisory_feeds"] + [source["release_notes"]]:
                     self.assertTrue(url.startswith("https://"), url)
@@ -144,6 +147,32 @@ class RecordTests(unittest.TestCase):
             [],
         )
 
+    def test_missing_evidence_object_reports_missing_field(self):
+        record = valid_record(decision="not_applicable")
+        del record["evidence"]
+        self.assertIn("missing field: evidence", self.errors(record))
+
+    def test_each_reviewed_high_or_critical_finding_needs_its_own_decision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            review = folder / "findings.json"
+            records = folder / "records"
+            records.mkdir()
+            for severity in ("high", "critical"):
+                with self.subTest(severity=severity):
+                    finding = valid_record(severity=severity)
+                    review.write_text(json.dumps([{
+                        key: finding[key] for key in ("component", "advisory_id", "severity")
+                    }]))
+                    path = records / "decision.json"
+                    path.write_text(json.dumps({**finding, "component": "erpnext"}))
+                    self.assertTrue(advisories.check_findings(records, review))
+                    path.write_text(json.dumps(finding))
+                    self.assertEqual(advisories.check_findings(records, review), [])
+
+    def test_repository_findings_have_decisions(self):
+        self.assertEqual(advisories.check_findings(FOLDER / "records"), [])
+
     def test_duplicate_advisory_for_same_component_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
@@ -159,6 +188,54 @@ class RecordTests(unittest.TestCase):
 
     def test_repository_records_are_valid(self):
         self.assertEqual(advisories.check_folder(FOLDER / "records"), [])
+
+
+EXCEPTION = """[[IgnoredVulns]]
+id = "GHSA-aaaa-bbbb-cccc"
+reason = "Owner: devops. Test exception."
+ignoreUntil = 2027-01-01
+effectiveUntil = 2027-01-01
+"""
+
+
+class ExceptionRecordTests(unittest.TestCase):
+    """Every OSV exception needs a decision record, and that record may not say apply_now."""
+
+    def check(self, records):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            exceptions = folder / "osv-exceptions.toml"
+            exceptions.write_text(EXCEPTION)
+            (folder / "records").mkdir()
+            for name, record in records.items():
+                (folder / "records" / name).write_text(json.dumps(record))
+            return advisories.check_exceptions(folder / "records", [exceptions])
+
+    def test_exception_without_record_fails(self):
+        problems = self.check({})
+        self.assertTrue(problems)
+        self.assertIn("GHSA-aaaa-bbbb-cccc", "\n".join(problems))
+
+    def test_exception_with_apply_now_record_fails(self):
+        record = valid_record(advisory_id="GHSA-aaaa-bbbb-cccc", decision="apply_now")
+        problems = self.check({"GHSA-aaaa-bbbb-cccc.json": record})
+        self.assertTrue(problems)
+        self.assertIn("apply_now", "\n".join(problems))
+
+    def test_exception_with_schedule_record_passes(self):
+        record = valid_record(advisory_id="GHSA-aaaa-bbbb-cccc", decision="schedule")
+        self.assertEqual(self.check({"GHSA-aaaa-bbbb-cccc.json": record}), [])
+
+    def test_both_exception_files_are_read(self):
+        names = {path.name for path in advisories.EXCEPTION_FILES}
+        self.assertEqual(names, {"osv-exceptions.toml", "osv-exceptions-press.toml"})
+
+    def test_repository_exceptions_have_records(self):
+        self.assertEqual(advisories.check_exceptions(FOLDER / "records"), [])
+
+    def test_security_audit_runs_the_record_check(self):
+        script = (HERE.parent / "bin" / "security-audit").read_text()
+        self.assertIn("dev/security/advisory_records.py", script)
 
 
 class GuideTests(unittest.TestCase):

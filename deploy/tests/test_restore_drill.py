@@ -199,6 +199,53 @@ class RestoreDrillTests(unittest.TestCase):
         self.assertEqual(bench.backups, {})
         self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
 
+    def test_encrypted_backup_is_named_and_stops_before_restore(self):
+        bench = FakeBench(files=[
+            "20261128_090000-tenant1_localhost-database-enc.sql.gz",
+            "20261128_090000-tenant1_localhost-files-enc.tar",
+            "20261128_090000-tenant1_localhost-private-files-enc.tar",
+            "20261128_090000-tenant1_localhost-site_config_backup-enc.json",
+        ])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(report["parts"], ["database", "public", "private"])
+        self.assertIn("marked as encrypted: database, private, public.", report["error"])
+        self.assertFalse(any(call[0] == "sh" and " restore " in call[2] for call in bench.calls))
+        self.assertEqual(bench.backups, {})
+        self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
+
+    def test_one_encrypted_part_is_enough_to_stop(self):
+        bench = FakeBench(files=["x-database.sql.gz", "x-files.tar", "x-private-files-enc.tar"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("marked as encrypted: private.", report["error"])
+
+    def test_plain_name_of_the_same_part_does_not_hide_the_mark(self):
+        plain_parts = ["x-database.sql.gz", "x-files.tar", "x-private-files.tar"]
+        for names in (["x-database-enc.sql.gz", *plain_parts], [*plain_parts, "x-database-enc.sql.gz"]):
+            with self.subTest(names=names):
+                bench = FakeBench(files=names)
+                report = drill(bench)
+                self.assertEqual(report["status"], "fail")
+                self.assertIn("marked as encrypted: database.", report["error"])
+                self.assertFalse(any(call[0] == "sh" and " restore " in call[2] for call in bench.calls))
+
+    def test_missing_part_does_not_hide_the_mark(self):
+        bench = FakeBench(files=["x-database-enc.sql.gz", "x-files.tar"])
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("marked as encrypted: database.", report["error"])
+        self.assertEqual(bench.backups, {})
+
+    def test_classify_tells_the_private_and_public_parts_apart(self):
+        names = ["x-private-files-enc.tar", "x-files-enc.tar", "x-database-enc.sql.gz", "x-note-enc.txt"]
+        self.assertEqual(
+            restore_drill.classify(names),
+            {"private": names[0], "public": names[1], "database": names[2]},
+        )
+        plain = restore_drill.classify(["x-database.sql.gz", "x-files.tar", "x-private-files.tar"])
+        self.assertEqual(restore_drill.encrypted_parts(plain), [])
+
     def test_failed_restore_is_reported_and_the_drill_site_is_dropped(self):
         bench = FakeBench(fail_on="--force restore")
         bench.sites[DRILL] = {"DocType": 0, "User": 0, "Note": set()}  # half-created by restore

@@ -78,8 +78,12 @@ def main():
     parser.add_argument("--bench", type=Path, help="Bench fields as a JSON object")
     parser.add_argument("--system-settings", type=Path,
                         help='JSON object: {"<site>": {"enable_scheduler": <value>}}')
+    parser.add_argument("--expected-site", action="append", default=[],
+                        help="site that must appear in --system-settings (repeatable)")
     parser.add_argument("--gunicorn-worker-class", help="worker class the bench actually runs")
     args = parser.parse_args()
+    if args.expected_site and not args.system_settings:
+        parser.error("--expected-site requires --system-settings")
     if not any((args.common_site_config, args.release_group, args.bench,
                 args.system_settings, args.gunicorn_worker_class)):
         parser.error("give at least one input to compare")
@@ -119,6 +123,9 @@ def main():
         sites = load_object(args.system_settings, "system_settings", problems)
         if sites is not None and not sites:
             problems.append("system_settings: no sites to check")
+        if sites is not None:
+            for site in sorted(set(args.expected_site).difference(sites)):
+                problems.append(f"{site}: system_settings missing")
         for site, settings in sorted((sites or {}).items()):
             if isinstance(settings, dict):
                 problems += compare(sizing["system_settings"], settings, site)

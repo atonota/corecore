@@ -21,6 +21,45 @@ class BoundaryTests(unittest.TestCase):
             "platform_core.api.help.get_component_help", policy["public_paths"]["platform_core.shell"]
         )
 
+    def test_app_modules_endpoint_only_reaches_the_allowed_ai_export(self):
+        policy = json.loads((DEV / "module-boundaries.json").read_text())
+        endpoint_source = (DEV.parent / "apps/platform_core/platform_core/api/app_modules.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("from platform_core.ai.registry import app_tool_references", endpoint_source)
+        self.write("api/app_modules.py", endpoint_source)
+        self.assertEqual(CHECKER.check(self.root, policy), [])
+
+        for private_import in [
+            "from platform_core.ai.store import user_enabled",
+            "from ..ai.store import user_enabled",
+            "from platform_core.ai.registry import all_tools",
+            "import platform_core.ai.store",
+            "from platform_core import ai",
+            'import importlib\nimportlib.import_module("platform_core.ai.store")',
+            'frappe.get_attr("platform_core.ai.store.user_enabled")',
+            'import platform_core\nplatform_core.ai.store.user_enabled("demo")',
+            "import platform_core\nsecret_ref = platform_core.ai.store",
+        ]:
+            with self.subTest(private_import=private_import):
+                self.write("api/app_modules.py", f"{endpoint_source}\n{private_import}\n")
+                violations = CHECKER.check(self.root, policy)
+                self.assertTrue(
+                    any("PUBLIC" in violation for violation in violations),
+                    violations,
+                )
+
+        self.write("api/app_modules.py", endpoint_source)
+        for caller in ("shell/api.py", "identity/api.py"):
+            with self.subTest(caller=caller):
+                self.write(caller, "from platform_core.ai.registry import app_tool_references\n")
+                violations = CHECKER.check(self.root, policy)
+                self.assertTrue(
+                    any("IMPORT" in violation for violation in violations),
+                    violations,
+                )
+                (self.root / "apps/platform_core/platform_core" / caller).unlink()
+
     def setUp(self):
         scratch = Path(os.environ.get("PANE_SCRATCH_DIR", DEV.parents[1] / ".pane/scratch"))
         scratch.mkdir(parents=True, exist_ok=True)

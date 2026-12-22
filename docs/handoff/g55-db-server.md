@@ -26,6 +26,7 @@ Ayar dosyası şu değerleri taşır:
 - Denetim günlüğü 365 gün saklanır.
 - Bellek ayırıcı jemalloc olur.
 - Geçici tablo sınırı 64 MiB olur.
+- Yavaş sorgu eşiği 1 saniye olur. Press yavaş sorgu günlüğünü zaten açar. MariaDB eşiği varsayılan olarak 10 saniyedir. Bu bir deneme değeridir (G-149).
 
 Yalnız yazma işi şu demektir: Günlük okuma sorgularını yazmaz. Günlük tablo değişikliğini ve veri değişikliğini yazar.
 

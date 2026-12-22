@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-q4wg-jrr8-vpwf",
+  "component": "press",
+  "severity": "high",
+  "known_exploited": false,
+  "deployed_version": "v0.154.1 (commit 7a4384d5eec9f0f0dce4124e9dd48b106e51222f, 7 Ekim 2026)",
+  "affected_range": "<52ea2f2d1b587be0807557e96f025f47897d00fd",
+  "feature_enabled": "no",
+  "attack_precondition": "GitHub danışmanlık özeti: Unsafe HTTP method / CSRF-adjacent issue on API secret generation. Ayrıntılı koşul: https://github.com/frappe/press/security/advisories/GHSA-q4wg-jrr8-vpwf",
+  "fixed_version": "Press commit 52ea2f2d1b587be0807557e96f025f47897d00fd",
+  "decision": "not_applicable",
+  "rationale": "Sabit Press commit'i düzeltme commit'ini içerir. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "deploy/images/press.Dockerfile: ARG PRESS_TAG=v0.154.1 ve ARG PRESS_COMMIT=7a4384d5eec9f0f0dce4124e9dd48b106e51222f. gh api repos/frappe/press/compare/52ea2f2d1b58...7a4384d5eec9 sonucu: ahead (sabit commit düzeltmeyi içeriyor).",
+    "configuration": "deploy/environments/alpha.env satır 9: ATONOTA_PRESS_ENABLED=0. Press imajı var ama ortamda açık değil."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}

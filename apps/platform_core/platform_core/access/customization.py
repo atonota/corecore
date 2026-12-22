@@ -248,7 +248,7 @@ def set_field_property(doctype: str, fieldname: str, prop: str, property_value) 
 		}
 	)
 	doc.flags.validate_fields_for_doctype = True
-	# The caller's right was checked above. `PropertySetter.validate` deletes the old record.
+	# ignore-permissions: require_manager and the type, field and property checks above decide the right. `PropertySetter.validate` deletes the old record.
 	_write(lambda: doc.insert(ignore_permissions=True))
 	frappe.clear_cache(doctype=doctype)
 	return {"doctype": doctype, "fieldname": fieldname, "property": prop, "value": stored}
@@ -268,7 +268,7 @@ def remove_field_property(doctype: str, fieldname: str, prop: str) -> dict:
 	name = _setter_name(doctype, fieldname, prop)
 	if not name:
 		frappe.throw(_("The field has no such setting."), frappe.DoesNotExistError)
-	# The caller's right was checked above.
+	# ignore-permissions: require_manager and the type, property and fixture checks above decide the right.
 	_write(lambda: frappe.delete_doc("Property Setter", name, ignore_permissions=True, force=True))
 	frappe.clear_cache(doctype=doctype)
 	return {"doctype": doctype, "fieldname": fieldname, "property": prop}

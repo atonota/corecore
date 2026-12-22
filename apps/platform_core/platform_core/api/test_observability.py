@@ -1,0 +1,173 @@
+"""G-149 RUM collection point over the Frappe request path.
+
+The beacon names no person and the answer carries no data. A beacon that names a person,
+a tenant or a site is refused. The expected results come from requirement G-149 and
+`contracts/platform_core-observability.openapi.yaml`.
+"""
+
+import json
+import secrets
+from unittest import mock
+
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.tests.test_api import make_request
+from frappe.utils import get_test_client
+
+ENDPOINT = "/api/method/platform_core.api.observability.collect_rum"
+STORE = "platform_core.observability.rum.store"
+OWNER = "rum-owner@example.test"
+OTHER = "rum-other@example.test"
+OWNER_ROUTE = "/panel/owner-only-page/:name"
+OTHER_ROUTE = "/panel/other-page"
+# A beacon may not say who sent it or which tenant it belongs to.
+FOREIGN_FIELDS = ("user", "owner", "email", "tenant", "site", "session_id")
+STORED = {"message": {"stored": True}}
+
+
+class TestRumCollectionPoint(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		frappe.set_user("Administrator")
+		cls.password = secrets.token_urlsafe(30)
+		for email in (OWNER, OTHER):
+			if frappe.db.exists("User", email):
+				frappe.delete_doc("User", email, force=True)
+			frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": email,
+					"first_name": "Sample",
+					"user_type": "Website User",
+					"send_welcome_email": 0,
+					"new_password": cls.password,
+				}
+			).insert()
+		# Committed on purpose: the request uses another connection.
+		frappe.db.commit()
+
+	@classmethod
+	def tearDownClass(cls):
+		frappe.set_user("Administrator")
+		for email in (OWNER, OTHER):
+			if frappe.db.exists("User", email):
+				frappe.delete_doc("User", email, force=True)
+		frappe.db.commit()
+		super().tearDownClass()
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		# The request runs in this process, so the patch collects every record the endpoint stores.
+		patcher = mock.patch(STORE)
+		self.store = patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def beacon(self, route, **changes):
+		beacon = {"route": route, "metrics": {"LCP": 1200, "CLS": 0.05}, "sample_rate": 1}
+		beacon.update(changes)
+		return beacon
+
+	def send(self, client, body):
+		kwargs = {
+			"path": ENDPOINT,
+			"method": "POST",
+			"headers": {"Accept": "application/json", "Content-Type": "application/json"},
+			"data": json.dumps(body),
+		}
+		return make_request(client.open, args=(), kwargs=kwargs, site=frappe.local.site)
+
+	def login(self, user):
+		client = get_test_client(use_cookies=True)
+		response = make_request(
+			client.open,
+			args=(),
+			kwargs={
+				"path": "/api/method/login",
+				"method": "POST",
+				"headers": {"Accept": "application/json", "Content-Type": "application/json"},
+				"data": json.dumps({"usr": user, "pwd": self.password}),
+			},
+			site=frappe.local.site,
+		)
+		self.assertEqual(response.status_code, 200)
+		self.assertNotIn("Server-Timing", response.headers)
+		return client
+
+	def anonymous(self):
+		return get_test_client(use_cookies=False)
+
+	def stored_records(self):
+		return [call.args[0] for call in self.store.call_args_list]
+
+	# --- security gate pair ---
+
+	def test_collect_rum_guest_denied(self):
+		"""A guest may send a beacon, but not one that names a person, a tenant or a site."""
+		for field in FOREIGN_FIELDS:
+			with self.subTest(field=field):
+				response = self.send(self.anonymous(), self.beacon(OTHER_ROUTE, **{field: OWNER}))
+				self.assertEqual(response.status_code, 417)
+				self.assertNotIn("stored", response.json or {})
+		# A record name in the route is refused too, so a guest cannot write someone's record into the log.
+		response = self.send(self.anonymous(), self.beacon("/panel/user/" + OWNER))
+		self.assertEqual(response.status_code, 417)
+		self.assertEqual(self.stored_records(), [])
+
+	def test_invalid_navigation_types_are_refused_without_storing(self):
+		for navigation_type in ([], {}, 42):
+			with self.subTest(navigation_type=navigation_type):
+				response = self.send(self.anonymous(), self.beacon(OTHER_ROUTE, navigation_type=navigation_type))
+				self.assertEqual(response.status_code, 417)
+		self.store.assert_not_called()
+
+	def test_collect_rum_foreign_data_denied(self):
+		"""The answer never carries another person's beacon, and no beacon can name another person."""
+		owner_record = self.beacon(OWNER_ROUTE, metrics={"LCP": 4321})
+		self.assertEqual(self.send(self.login(OWNER), owner_record).json, STORED)
+
+		other = self.login(OTHER)
+		response = self.send(other, self.beacon(OTHER_ROUTE))
+
+		# The other user gets the fixed answer only. Nothing of the owner's beacon comes back.
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.json, STORED)
+		self.assertRegex(response.headers.get("Server-Timing", ""), r"^app;dur=\d+\.\d$")
+		body = response.get_data(as_text=True)
+		for owner_value in (OWNER, "owner-only-page", "4321"):
+			self.assertNotIn(owner_value, body)
+
+		# A beacon that names the owner, another tenant or another site is refused and not stored.
+		for field in FOREIGN_FIELDS:
+			with self.subTest(field=field):
+				response = self.send(other, self.beacon(OTHER_ROUTE, **{field: OWNER}))
+				self.assertEqual(response.status_code, 417)
+				self.assertNotIn("owner-only-page", response.get_data(as_text=True))
+
+		# Only the two valid beacons were stored, and the server added no person to them.
+		records = self.stored_records()
+		self.assertEqual([record["route"] for record in records], [OWNER_ROUTE, OTHER_ROUTE])
+		for record in records:
+			self.assertEqual(set(record) - {"route", "metrics", "sample_rate", "navigation_type"}, set())
+			line = json.dumps(record)
+			self.assertNotIn(OWNER, line)
+			self.assertNotIn(OTHER, line)
+
+	# --- behaviour ---
+
+	def test_guest_beacon_is_stored_without_a_person(self):
+		response = self.send(self.anonymous(), self.beacon(OTHER_ROUTE, navigation_type="navigate"))
+		self.assertEqual(response.status_code, 200)
+		self.assertNotIn("Server-Timing", response.headers)
+		self.assertEqual(response.json, STORED)
+		self.assertEqual(
+			self.stored_records(),
+			[
+				{
+					"route": OTHER_ROUTE,
+					"metrics": {"LCP": 1200, "CLS": 0.05},
+					"sample_rate": 1.0,
+					"navigation_type": "navigate",
+				}
+			],
+		)

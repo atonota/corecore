@@ -63,14 +63,25 @@ switch_link() {
     mv -T "$link.next" "$link"
 }
 
-# docker compose for the backend release in folder $1.
+# tenantless <release folder>: true when the release runs without a tenant (AJA-6699). The switch
+# is ATONOTA_TENANTLESS=1 in the release's own host.env, so each release keeps the mode it was
+# applied with. A release from before the switch has no such line and runs the full stack.
+tenantless() {
+    [[ "$(sed -n 's/^ATONOTA_TENANTLESS=//p' "$1/host.env")" == 1 ]]
+}
+
+# docker compose for the backend release in folder $1. A tenantless release has its own compose
+# file with only keycloak-db, keycloak and identity-sync.
 stack() {
-    local folder="$1"
+    local folder="$1" file=stack.yaml
     shift
+    if tenantless "$folder"; then
+        file=stack.tenantless.yaml
+    fi
     COMPOSE_PROFILES="$(sed -n 's/^COMPOSE_PROFILES=//p' "$folder/release.env")" \
         docker compose --project-name "atonota-${ATONOTA_ENV:?host.env is not loaded}" \
         --env-file "$folder/host.env" --env-file "$folder/release.env" \
-        --file "$folder/stack.yaml" "$@"
+        --file "$folder/$file" "$@"
 }
 
 json_field() {

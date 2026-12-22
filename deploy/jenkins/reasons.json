@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "reasons": {
+    "request_invalid": "istek geçersiz",
+    "not_confirmed": "onay yok ya da onayın süresi doldu",
+    "busy": "bu ortamda başka bir iş sürüyor",
+    "source_unhealthy": "kaynak ortam sağlıklı değil",
+    "checks_failed": "kaynak commit'in denetimleri geçmedi",
+    "preview_changed": "sürüm onaydan sonra değişti",
+    "candidate_mismatch": "Press istenen sürümü kurmadı",
+    "build_failed": "derleme başarısız oldu",
+    "site_update_failed": "site güncellenemedi",
+    "identity_failed": "giriş ürünü güncellenemedi",
+    "health_failed": "sağlık denetimi geçmedi",
+    "signature_invalid": "sürüm kaydının imzası tutmadı",
+    "record_failed": "etiket yazılamadı",
+    "timeout": "iş süre sınırını aştı"
+  }
+}

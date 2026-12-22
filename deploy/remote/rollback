@@ -19,6 +19,8 @@
 #                         migration finished by hand, "apply <env> --resume" goes on (remote/apply)
 #   migrated, starting    migrations follow the expand and contract rule (docs/dagitim/ortamlar.md),
 #                         so the old release runs on the new schema
+# A tenantless release (common.sh) has no site and no maintenance mode on this server. Its phases
+# are the same; "migrating" there means Keycloak was migrating its own database.
 # The undone release is written to the "failed" link and never becomes "previous", so a second
 # rollback cannot return to it.
 set -euo pipefail
@@ -141,12 +143,20 @@ if [[ "$restore" == 1 ]]; then
 fi
 
 load_host_env "$target/host.env"
+# Both releases share one compose project. "--remove-orphans" would remove the containers of the
+# other mode, so a return across the modes is left to a person.
+if tenantless "$target"; then mode=tenantless; else mode=full; fi
+if tenantless "$failed"; then failed_mode=tenantless; else failed_mode=full; fi
+[[ "$mode" == "$failed_mode" ]] || fail "release $(basename "$failed") is $failed_mode and" \
+    "$(basename "$target") is $mode; a person decides (docs/dagitim/ortamlar.md)"
 if [[ "$restore" == 1 ]]; then
     stack "$failed" down --remove-orphans
     "$target/bin/restore" "$env" "$target" "$backup"
 fi
 stack "$target" up --detach --wait --wait-timeout 600 --remove-orphans
-stack "$target" exec -T tenant-web bench --site all set-maintenance-mode off
+if [[ "$mode" == full ]]; then
+    stack "$target" exec -T tenant-web bench --site all set-maintenance-mode off
+fi
 switch_link "releases/$(basename "$target")" "$base/backend-current"
 switch_link "releases/$(basename "$failed")" "$base/backend-failed"
 if [[ "$undo" == current ]]; then

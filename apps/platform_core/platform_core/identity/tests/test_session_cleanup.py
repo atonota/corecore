@@ -206,6 +206,42 @@ class TestSessionCleanup(FrappeAPITestCase):
 		self.assertEqual(response.json["message"], {"closed_sessions": 2}, response.data[:300])
 		self.assertEqual(h.session_count(h.AYSE), 0)
 
+	def test_platform_logout_closes_the_session_when_the_cache_cleanup_fails(self):
+		frappe_sid = self.sign_in(self.client)
+		self.assertEqual(h.session_count(h.AYSE), 1)
+
+		with patch.object(
+			session_policy, "forget_user_bootstrap", side_effect=ConnectionError("cache")
+		) as cleanup:
+			response = h.request(self.client.post, LOGOUT, headers=h.csrf_headers(self.client))
+
+		cleanup.assert_any_call(h.AYSE)
+		self.assertEqual(response.status_code, 200, response.data[:300])
+		self.assertEqual(h.session_count(h.AYSE), 0)
+		self.client.set_cookie("sid", frappe_sid)
+		self.assertEqual(h.logged_user(self.client), "Guest")
+
+	def test_idle_logout_closes_the_session_when_the_cache_cleanup_fails(self):
+		frappe_sid = self.sign_in(self.client)
+		self.assertEqual(h.session_count(h.AYSE), 1)
+		frappe.cache.set_value(
+			session_policy._session_key(frappe_sid),
+			int(time.time()) - session_policy.IDLE_SECONDS - 1,
+			expires_in_sec=session_policy.IDLE_SECONDS,
+		)
+
+		with patch.object(
+			session_policy, "forget_user_bootstrap", side_effect=ConnectionError("cache")
+		) as cleanup:
+			response = h.request(self.client.get, "/api/method/frappe.auth.get_logged_user")
+
+		cleanup.assert_any_call(h.AYSE)
+		self.assertEqual(response.status_code, 401, response.data[:300])
+		self.assertEqual(response.json.get("exc_type"), "SessionExpired")
+		self.assertEqual(h.session_count(h.AYSE), 0)
+		self.client.set_cookie("sid", frappe_sid)
+		self.assertEqual(h.logged_user(self.client), "Guest")
+
 	def test_native_logout_closes_the_session_when_the_cache_cleanup_fails(self):
 		frappe_sid = self.sign_in(self.client)
 

@@ -55,7 +55,7 @@
    "read_only": 1
   },
   {
-   "description": "SHA-256 of the conversation id the client sent. The id itself is not stored.",
+   "description": "Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.",
    "fieldname": "session_id",
    "fieldtype": "Data",
    "label": "Session ID",

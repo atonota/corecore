@@ -1,0 +1,116 @@
+# Override for the live-like local environment (AJA-6574). parity.py runs it after
+# ../compose/stack.yaml as project "fs-parity". Design and limits: README.md in this folder.
+# The override changes no image and no command of stack.yaml (tests/test_parity_environment.py).
+# It replaces only what exists on a server and not on a development machine:
+#   env_file  /etc/atonota/<env>/*.env  ->  made-up files in .state/ (Git ignores them)
+#   volumes   /srv/atonota/web/<env>    ->  the named volume panel-web
+# It adds the edge proxy with local certificates and a mail catcher.
+
+services:
+  tenant-db:
+    env_file: !override ["${PARITY_TENANT_DB_ENV:?run deploy/parity/parity.py}"]
+
+  tenant-web:
+    env_file: !override ["${PARITY_TENANT_ENV:?run deploy/parity/parity.py}"]
+    volumes: !override
+      - tenant-sites:/home/frappe/frappe-bench/sites
+      - tenant-logs:/home/frappe/frappe-bench/logs
+      - panel-web:/srv/panel:ro
+
+  tenant-socket:
+    env_file: !override ["${PARITY_TENANT_ENV:?run deploy/parity/parity.py}"]
+    volumes: !override
+      - tenant-sites:/home/frappe/frappe-bench/sites
+      - tenant-logs:/home/frappe/frappe-bench/logs
+      - panel-web:/srv/panel:ro
+
+  tenant-worker:
+    env_file: !override ["${PARITY_TENANT_ENV:?run deploy/parity/parity.py}"]
+    volumes: !override
+      - tenant-sites:/home/frappe/frappe-bench/sites
+      - tenant-logs:/home/frappe/frappe-bench/logs
+      - panel-web:/srv/panel:ro
+
+  tenant-scheduler:
+    env_file: !override ["${PARITY_TENANT_ENV:?run deploy/parity/parity.py}"]
+    volumes: !override
+      - tenant-sites:/home/frappe/frappe-bench/sites
+      - tenant-logs:/home/frappe/frappe-bench/logs
+      - panel-web:/srv/panel:ro
+
+  tenant-frontend:
+    env_file: !override ["${PARITY_TENANT_ENV:?run deploy/parity/parity.py}"]
+    volumes: !override
+      - tenant-sites:/home/frappe/frappe-bench/sites
+      - tenant-logs:/home/frappe/frappe-bench/logs
+      - panel-web:/srv/panel:ro
+
+  # The identity services do not run here yet (README.md, "Eksikler"). The profile keeps them
+  # off, as the profile "press" keeps Press off in stack.yaml.
+  keycloak-db:
+    profiles: [identity]
+    env_file: !reset []
+
+  keycloak-db-replica:
+    profiles: [identity]
+    env_file: !reset []
+
+  keycloak-peer:
+    profiles: [identity]
+    env_file: !reset []
+
+  keycloak:
+    profiles: [identity]
+    env_file: !reset []
+
+  identity-sync:
+    profiles: [identity]
+    env_file: !reset []
+
+  # The edge proxy of ../compose/edge.yaml: same image, same two Caddy files. parity.py adds
+  # "local_certs" to the global file, so Caddy signs with its own local authority and asks no
+  # public authority. The aliases let a container reach the sites by their names over HTTPS.
+  caddy:
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    ports:
+      - "127.0.0.1:${PARITY_HTTPS_PORT:-48443}:443"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+      - source: site
+        target: /etc/caddy/sites/parity.caddy
+    environment:
+      ATONOTA_ACME_EMAIL: ${ATONOTA_ACME_EMAIL:?}
+    volumes:
+      - panel-web:/srv/web/parity:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [tenant-frontend]
+    networks:
+      edge:
+        aliases:
+          - ${ATONOTA_BASE_HOST:?}
+          - ${ATONOTA_ID_HOST:?}
+          - ${ATONOTA_ID_API_HOST:?}
+          - ${ATONOTA_PRESS_HOST:?}
+          - ${ATONOTA_HEALTH_SITE:?}
+
+  # Mail catcher: SMTP on mailpit:1025, read API on mailpit:8025. It publishes no port and
+  # sends nothing on. A real delivery is tried in alpha (decision of AJA-6558, part 2).
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    networks: [internal]
+
+configs:
+  caddyfile:
+    environment: PARITY_CADDYFILE
+  site:
+    environment: PARITY_SITE_CADDY
+
+volumes:
+  panel-web:
+  caddy-data:
+  caddy-config:

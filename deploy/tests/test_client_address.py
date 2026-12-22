@@ -17,7 +17,7 @@ COMPOSE = Path(__file__).resolve().parents[1] / "compose"
 
 def _service(text: str, name: str) -> str:
     """Returns the lines of one top level compose service."""
-    found = re.search(rf"^  {name}:\n(.*?)(?=^  \S|^\S|\Z)", text, re.M | re.S)
+    found = re.search(rf"^  {name}:(?: &[-a-z]+)?\n(.*?)(?=^  \S|^\S|\Z)", text, re.M | re.S)
     if not found:
         raise AssertionError(f"service {name} missing")
     return found.group(1)

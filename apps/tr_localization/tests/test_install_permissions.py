@@ -69,11 +69,12 @@ class AddressPermissionTest(FrappeFixture):
             for f in self.fields.call_args.args[0]["Address"]
             if f["fieldname"] == "custom_trl_identity_number"
         )
-        self.assertEqual(identity["permlevel"], 1)
-        granted = {(p.role, p.read, p.write) for p in self.permissions if p.permlevel == 1}
+        self.assertEqual(identity["permlevel"], 2)
+        granted = {(p.role, p.read, p.write) for p in self.permissions if p.permlevel == 2}
         self.assertEqual(granted, {("Accounts Manager", 1, 1), ("System Manager", 1, 1)})
-        self.assertEqual(len([p for p in self.permissions if p.permlevel == 1]), 2)
-        self.assertFalse(any(p.role == "Sales User" and p.permlevel == 1 for p in self.permissions))
+        self.assertEqual(len([p for p in self.permissions if p.permlevel == 2]), 2)
+        self.assertFalse(any(p.permlevel == 1 for p in self.permissions))
+        self.assertFalse(any(p.role == "Sales User" and p.permlevel == 2 for p in self.permissions))
         self.assertEqual(
             self.permissions[0], Document(role="Sales User", permlevel=0, read=1, write=1, if_owner=0)
         )
@@ -118,7 +119,7 @@ class AddressPermissionTest(FrappeFixture):
             p.standard = 1
         self.load("install").install_address_fields()
         self.assertFalse(any(p.role == "Accounts Manager" for p in self.permissions))
-        granted = {(p.role, p.read, p.write) for p in self.permissions if p.permlevel == 1}
+        granted = {(p.role, p.read, p.write) for p in self.permissions if p.permlevel == 2}
         self.assertEqual(granted, {("System Manager", 1, 1)})
 
     def test_writable_level_zero_is_not_reported(self):
@@ -127,33 +128,55 @@ class AddressPermissionTest(FrappeFixture):
         self.frappe.log_error.assert_not_called()
 
     def test_owner_only_grant_is_preserved_while_unconditional_grant_is_added(self):
-        owned = Document(role="Accounts Manager", permlevel=1, read=1, write=0, if_owner=1)
+        owned = Document(role="Accounts Manager", permlevel=2, read=1, write=0, if_owner=1)
         self.permissions.append(owned)
         self.load("install").install_address_fields(first_install=True)
         self.assertEqual(owned.write, 0)
         self.assertTrue(
             any(
-                p.role == "Accounts Manager" and p.permlevel == 1 and p.write == 1 and not p.if_owner
+                p.role == "Accounts Manager" and p.permlevel == 2 and p.write == 1 and not p.if_owner
                 for p in self.permissions
             )
         )
 
-    def test_conflicting_level_one_grant_stops_before_creating_personal_field(self):
-        self.permissions.append(Document(role="Sales User", permlevel=1, read=1, write=1, if_owner=0))
+    def test_conflicting_level_two_grant_stops_before_creating_personal_field(self):
+        self.permissions.append(Document(role="Sales User", permlevel=2, read=1, write=1, if_owner=0))
         original = [dict(p) for p in self.permissions]
         with self.assertRaises(ValueError):
             self.load("install").install_address_fields()
         self.fields.assert_not_called()
         self.assertEqual(self.permissions, original)
 
-    def test_other_level_one_field_stops_before_granting_access(self):
-        self.frappe.get_meta.return_value.fields = [Document(fieldname="custom_private_note", permlevel=1)]
+    def test_other_level_two_field_stops_before_granting_access(self):
+        self.frappe.get_meta.return_value.fields = [Document(fieldname="custom_private_note", permlevel=2)]
         original = [dict(p) for p in self.permissions]
         with self.assertRaises(ValueError):
             self.load("install").install_address_fields()
         self.fields.assert_not_called()
         self.frappe.get_doc.assert_not_called()
         self.assertEqual(self.permissions, original)
+
+    def test_erpnext_level_one_field_and_rules_do_not_stop_installation(self):
+        """ERPNext keeps Address level one for its own field (AJA-6592)."""
+        self.frappe.get_meta.return_value.fields = [
+            Document(fieldname="is_your_company_address", permlevel=1)
+        ]
+        self.permissions.append(Document(role="Accounts Manager", permlevel=0, read=1, write=1, if_owner=0))
+        erpnext_rules = [
+            Document(role="System Manager", permlevel=1, read=1, write=1, if_owner=0),
+            Document(role="Accounts Manager", permlevel=1, read=1, write=1, if_owner=0),
+            Document(role="Accounts User", permlevel=1, read=1, write=0, if_owner=0),
+        ]
+        self.permissions.extend(erpnext_rules)
+        original = [dict(p) for p in erpnext_rules]
+        module = self.load("install")
+        module.install_address_fields(first_install=True)
+        module.install_address_fields()
+        self.fields.assert_called()
+        self.assertEqual([dict(p) for p in self.permissions if p.permlevel == 1], original)
+        granted = {(p.role, p.read, p.write) for p in self.permissions if p.permlevel == 2}
+        self.assertEqual(granted, {("Accounts Manager", 1, 1), ("System Manager", 1, 1)})
+        self.frappe.log_error.assert_not_called()
 
     def test_migration_updates_existing_installations(self):
         module = self.load("install")

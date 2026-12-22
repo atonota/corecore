@@ -11,6 +11,8 @@ before_login = ["platform_core.identity.login_policy.before_login"]
 before_request = [
 	# G-40: refuse System Console and test endpoints first, unless the site opts in.
 	"platform_core.development_access.guard_development_endpoints",
+	# G-149: start the Server-Timing clock right after the G-40 guard, before the other hooks.
+	"platform_core.observability.server_timing.start_request_timer",
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
@@ -60,6 +62,8 @@ override_whitelisted_methods = {
 	"frappe.desk.search.search_widget": "platform_core.access.link_search.search_widget",
 	# Link validation hands a search function from the request to the same search.
 	"frappe.client.validate_link_and_fetch": "platform_core.access.link_search.validate_link_and_fetch",
+	# The realtime room check. The list room is closed to a user whom an access rule narrows (G-121).
+	"frappe.realtime.has_permission": "platform_core.access.realtime.has_permission",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).
@@ -128,6 +132,24 @@ ai_write_closed_doctypes = [
 	# AJA-2633: the site's layer of a standard workspace changes only through the layout endpoints.
 	"Custom Workspace",
 ]
+# Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
+# identity/anonymization_scope.py).
+# G-56: the AI action log keeps its decision record; the network address and client text of the person are cleared.
+# G-70: a saved list view keeps the label, search text and filter value the user typed.
+user_data_fields = [
+	{
+		"doctype": "PLT AI Action Log",
+		"filter_by": "user",
+		"redact_fields": ["ip", "client_info"],
+		"clear_fields": ["ip", "client_info"],
+	},
+	{
+		"doctype": "PLT Saved List View",
+		"filter_by": "user",
+		"redact_fields": ["label", "search", "filter_value"],
+		"clear_fields": ["search", "filter_value"],
+	},
+]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
 	"platform_core.api.auth.logout",
@@ -140,8 +162,11 @@ website_user_allowed_methods = [
 	"platform_core.api.auth.keycloak_callback",
 	"platform_core.api.auth.unlink_account",
 	"platform_core.api.shell.get_bootstrap",
+	"platform_core.subscription.feature_decision",
 	"platform_core.api.app_modules.get_manifest",
 	"platform_core.api.collection.group_summary",
+	# G-70: the list export keeps record rules and never writes hidden or password fields.
+	"platform_core.api.collection.export_list",
 	"platform_core.api.meta.get_doctype",
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
@@ -149,6 +174,9 @@ website_user_allowed_methods = [
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",
+	# G-70: each user reads and changes only their own saved list views.
+	"platform_core.api.list_view.get_saved_views",
+	"platform_core.api.list_view.save_saved_view",
 	"frappe.auth.get_logged_user",
 	"logout",
 	"frappe.desk.search.search_link",
@@ -207,6 +235,8 @@ website_user_allowed_methods = [
 	"platform_core.api.customization.list_workspaces",
 	"platform_core.api.customization.set_workspace_layout",
 	"platform_core.api.customization.reset_workspace_layout",
+	# G-149: the web-vitals beacon. It names no person.
+	"platform_core.api.observability.collect_rum",
 ]
 
 
@@ -218,7 +248,10 @@ ai_tools = [
 ]
 
 # Shell permission generations. Keep other modules' hook entries alongside these.
-clear_cache = ["platform_core.shell.cache.clear_cache"]
+clear_cache = [
+	"platform_core.shell.cache.clear_cache",
+	"platform_core.subscription.subscription_update_hook",
+]
 
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
@@ -235,6 +268,8 @@ doc_events = {
 			"platform_core.mobile.store.delete_user_state",
 			# G-139: tour progress is personal data of the user.
 			"platform_core.shell.tour.delete_user_progress",
+			# G-70: saved list views are personal data of the user.
+			"platform_core.shell.list_view.delete_user_views",
 		],
 	},
 	"Role": {
@@ -280,31 +315,46 @@ doc_events = {
 		],
 	},
 	"DocType": {
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
+		],
 		"on_trash": [
 			"platform_core.shell.cache.invalidate_permissions",
 			"platform_core.access.rules.clear_cache",
+			"platform_core.subscription.meta_changed",
 		],
-		"after_rename": ["platform_core.access.rules.clear_cache"],
+		"after_rename": [
+			"platform_core.access.rules.clear_cache",
+			"platform_core.subscription.meta_changed",
+		],
 	},
 	"Custom Field": {
 		# G-97: a tenant field stays on a business type, at level 0 and without code.
 		"before_insert": ["platform_core.access.tenant_admin.guard_custom_field"],
 		"validate": ["platform_core.access.tenant_admin.guard_custom_field"],
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
+		],
 		"on_trash": [
 			"platform_core.access.tenant_admin.guard_custom_field",
 			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
 		],
 	},
 	"Property Setter": {
 		# G-97: only the customization endpoints write the type.
 		"before_insert": ["platform_core.access.customization.guard_property_setter"],
 		"validate": ["platform_core.access.customization.guard_property_setter"],
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
+		],
 		"on_trash": [
 			"platform_core.access.customization.guard_property_setter",
 			"platform_core.shell.cache.invalidate_permissions",
+			"platform_core.subscription.meta_changed",
 		],
 	},
 	# This DocType is installed with the access-rule module. Keep shell validators fresh after rule changes.
@@ -387,7 +437,11 @@ doc_events = {
 	},
 }
 
-after_request = ["platform_core.shell.headers.add_security_headers"]
+after_request = [
+	"platform_core.shell.headers.add_security_headers",
+	# G-149: the app duration of the request.
+	"platform_core.observability.server_timing.add_server_timing",
+]
 
 # Panel client routes (platform-core-kabuk): every /panel/<path> renders the /panel page.
 website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "panel"}]

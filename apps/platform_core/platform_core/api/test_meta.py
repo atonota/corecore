@@ -286,8 +286,8 @@ class TestMetadataHTTP(ShellHTTPFixture):
 		request = Request.from_values(path=path)
 		with (
 			patch.object(frappe.local, "request", request, create=True),
-			patch.object(frappe.local, "response_headers", {}, create=True),
-			patch.object(frappe.local, "form_dict", frappe._dict(), create=True),
+			patch.object(frappe.local, "response_headers", {}),
+			patch.object(frappe.local, "form_dict", frappe._dict()),
 		):
 			self.assertEqual(
 				frappe.get_attr("platform_core.api.meta.validate_mobile_policy")(),

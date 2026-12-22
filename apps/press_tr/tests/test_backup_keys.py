@@ -38,7 +38,14 @@ def fake_frappe():
 
 
 def valid_key():
-	return base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
+	while True:
+		key = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
+		if not key.startswith("-"):
+			return key
+
+
+def dash_key():
+	return base64.urlsafe_b64encode(b"\xfb" + os.urandom(31)).decode("ascii")
 
 
 def site(*rows):
@@ -88,6 +95,17 @@ class BackupKeyFormatTest(unittest.TestCase):
 			("some_other_key", "anything"),
 		)
 		self.backup_keys.validate_site_keys(doc, "validate")
+
+	def test_backup_key_with_leading_dash_rejects_site(self):
+		key = dash_key()
+		self.assertTrue(key.startswith("-"))
+		self.assertTrue(self.backup_keys.is_valid_key(key))
+		with self.assertRaises(ValidationFailed) as raised:
+			self.backup_keys.validate_site_keys(site(("backup_encryption_key", key)), "validate")
+		message = str(raised.exception)
+		self.assertIn("backup_encryption_key", message)
+		self.assertNotIn(key, message)
+		self.backup_keys.validate_site_keys(site(("encryption_key", key)), "validate")
 
 	def test_other_keys_and_masked_value_are_not_checked(self):
 		doc = site(("some_other_key", "not-a-key"), ("backup_encryption_key", "*******"))

@@ -47,6 +47,51 @@ class EventPayloadsTest {
     }
 
     @Test
+    void auditUserEventsCarryOnlyAllowedFields() {
+        for (EventType type : new EventType[] {EventType.LOGIN, EventType.LOGOUT,
+                EventType.LOGIN_ERROR, EventType.UPDATE_EMAIL}) {
+            Event event = userEvent(type);
+            event.setDetails(Map.of("username", "private", "email", "private@example.test"));
+            if (type == EventType.LOGIN_ERROR) {
+                event.setError("invalid_user_credentials");
+            }
+            Map<String, Object> expected = new java.util.HashMap<>(Map.of(
+                    "time", event.getTime(), "type", type.name(), "realmId", "realm-uuid",
+                    "clientId", "account", "userId", "user-uuid"));
+            if (type == EventType.LOGIN_ERROR) {
+                expected.put("error", "invalid_user_credentials");
+            }
+            assertEquals(expected, EventPayloads.auditUser(event).orElseThrow());
+        }
+        assertEquals(Optional.empty(), EventPayloads.auditUser(userEvent(EventType.REGISTER)));
+    }
+
+    @Test
+    void auditReplacesFreeTextErrorsWithACode() {
+        String privateMessage = "Account private@example.test is unavailable";
+        Event user = userEvent(EventType.LOGIN_ERROR);
+        user.setError(privateMessage);
+        AdminEvent admin = adminEvent(ResourceType.USER, OperationType.UPDATE, "users/private");
+        admin.setError(privateMessage);
+
+        assertEquals("user_event_failed", EventPayloads.auditUser(user).orElseThrow().get("error"));
+        assertEquals("admin_event_failed", EventPayloads.auditAdmin(admin).get("error"));
+    }
+
+    @Test
+    void auditAdminEventsCarryOnlyAllowedFields() {
+        AdminEvent event = adminEvent(ResourceType.CLIENT, OperationType.UPDATE, "clients/private");
+        var auth = new org.keycloak.events.admin.AuthDetails();
+        auth.setIpAddress("203.0.113.7");
+        auth.setClientId("admin-cli");
+        auth.setUserId("admin-uuid");
+        event.setAuthDetails(auth);
+        assertEquals(Map.of("time", event.getTime(), "realmId", "realm-uuid",
+                "resourceType", "CLIENT", "operationType", "UPDATE",
+                "clientId", "admin-cli", "userId", "admin-uuid"), EventPayloads.auditAdmin(event));
+    }
+
+    @Test
     void userEventUsesKeycloakFieldsWithRealmId() {
         Map<String, Object> body = EventPayloads.user(userEvent(EventType.UPDATE_EMAIL)).orElseThrow();
         assertEquals(Map.of(

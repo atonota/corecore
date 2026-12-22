@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-w6p8-ff4p-2wrf",
+  "component": "press",
+  "severity": "high",
+  "known_exploited": false,
+  "deployed_version": "v0.154.1 (commit 7a4384d5eec9f0f0dce4124e9dd48b106e51222f, 7 Ekim 2026)",
+  "affected_range": "<13797baff4c530b0b0418ddea4f0eceef289cbaf",
+  "feature_enabled": "no",
+  "attack_precondition": "GitHub danışmanlık özeti: SQL injection in Marketplace weekly installs analytics. Ayrıntılı koşul: https://github.com/frappe/press/security/advisories/GHSA-w6p8-ff4p-2wrf",
+  "fixed_version": "Press commit 13797baff4c530b0b0418ddea4f0eceef289cbaf",
+  "decision": "schedule",
+  "rationale": "Sabit Press commit'i düzeltme commit'inden eskidir. Press ortamda kapalıdır ve canlıda çalışmaz. Press açılmadan önce PRESS_COMMIT düzeltmeyi içeren bir sürüme yükseltilir. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "deploy/images/press.Dockerfile: ARG PRESS_TAG=v0.154.1 ve ARG PRESS_COMMIT=7a4384d5eec9f0f0dce4124e9dd48b106e51222f. gh api repos/frappe/press/compare/13797baff4c5...7a4384d5eec9 sonucu: diverged (sabit commit düzeltmeyi içermiyor; düzeltme 21 Ekim 2026).",
+    "configuration": "deploy/environments/alpha.env satır 9: ATONOTA_PRESS_ENABLED=0. Press imajı var ama ortamda açık değil."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}

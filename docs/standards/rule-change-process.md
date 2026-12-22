@@ -17,7 +17,7 @@ Takım şu sırayı izler:
 9. QA değişikliği kararın kapsamıyla karşılaştırır.
 10. Committer karar kaydını denetler.
 
-PO, takımın işlerini tanımlayan ürün sorumlusudur. QA, işi deneyen kişidir. Committer, dalı inceleyen ve birleştirme kararını yazan kişidir. Bu depo ProPR'a bağlı değildir. Committer PR'ı karar betiğinin yazdığı komutla birleştirir.
+PO, takımın işlerini tanımlayan ürün sorumlusudur. QA, işi deneyen kişidir. Committer, dalı inceleyen ve birleştirme kararını yazan kişidir. Bu depo ProPR incelemesini kullanır. Committer PR'ı karar betiğinin yazdığı komutla birleştirir.
 
 Müşteri yanıt vermezse öneri onaylanmış sayılmaz. Geliştirici karar bekleyen kural değişikliğini uygulamaz. Takım diğer bağımsız işleri sürdürebilir.
 

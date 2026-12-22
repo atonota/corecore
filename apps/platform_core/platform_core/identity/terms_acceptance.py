@@ -72,6 +72,7 @@ def publish_version(terms_id: str, terms_version: str):
 	name = frappe.db.exists(VERSION_DOCTYPE, values)
 	if name:
 		return frappe.get_doc(VERSION_DOCTYPE, name)
+	# ignore-permissions: server-side helper with no endpoint; the DocType grants only read, so the insert skips the role check.
 	return frappe.get_doc({"doctype": VERSION_DOCTYPE, **values}).insert(ignore_permissions=True)
 
 
@@ -89,6 +90,7 @@ def accept(terms_id: Any, terms_version: Any, shown_locale: Any, subject: Any):
 	):
 		_refuse(_("This terms version is not published.", context="platform_core.identity"))
 	accepted_at = datetime.now(UTC).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+	# ignore-permissions: server-side helper with no endpoint; subject, language and published version are checked above.
 	return frappe.get_doc(
 		{
 			"doctype": ACCEPTANCE_DOCTYPE,

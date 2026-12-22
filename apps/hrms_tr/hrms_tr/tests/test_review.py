@@ -96,7 +96,7 @@ class RoleFixtureTest(unittest.TestCase):
 			{"HRT Admin", "System Manager", "HR Manager"},
 		)
 		self.assertEqual({row["role"] for row in perms if row.get("amend")}, {"HRT Admin"})
-		rules = fixture("03_access_rule.json")
+		rules = fixture("03_plt_access_rule.json")
 		self.assertEqual(
 			{row["role"] for row in rules if row.get("allow_cancel")},
 			{"HRT Admin", "System Manager", "HR Manager"},
@@ -146,6 +146,29 @@ class LinkSearchPermissionTest(unittest.TestCase):
 				copied = [call.args[0] for call in copy.call_args_list]
 				self.assertIn("Leave Type", copied)
 				self.assertIn("Employee", copied)
+				self.assertIn("Letter Head", copied)
+
+	# The roles that fill in a leave application in the panel. None of them is a Desk role.
+	PANEL_ROLES = frozenset(
+		{"HRT Employee", "HRT Manager", "HRT Admin", "Tenant Admin", "Tenant Admin Assistant"}
+	)
+
+	def test_every_panel_leave_role_can_select_letter_heads_only(self):
+		# AJA-466: "letter_head" is an editable link field of a leave application.
+		rows = [row for row in fixture("05_custom_docperm.json") if row["parent"] == "Letter Head"]
+		self.assertEqual({row["role"] for row in rows}, self.PANEL_ROLES)
+		self.assertEqual(len(rows), len(self.PANEL_ROLES))
+		for row in rows:
+			with self.subTest(role=row["role"]):
+				self.assertEqual(row["permlevel"], 0)
+				self.assertEqual({right for right, granted in row.items() if granted == 1}, {"select"})
+
+	def test_no_role_gets_a_row_on_a_personal_data_link_target(self):
+		# AJA-466: these link targets of a leave application list personal data by name.
+		# "User" and "Salary Slip" get no row at all. "Employee" keeps its read rows only.
+		rows = fixture("05_custom_docperm.json")
+		self.assertFalse([row for row in rows if row["parent"] in {"User", "Salary Slip"}])
+		self.assertFalse([row for row in rows if row["parent"] == "Employee" and row["select"]])
 
 
 class AccessGateTest(unittest.TestCase):
@@ -274,7 +297,7 @@ class FixtureLifecycleTest(unittest.TestCase):
 class OperationsRoleTest(unittest.TestCase):
 	def test_operations_roles_have_native_permissions_and_matching_access_rules(self):
 		permissions = fixture("05_custom_docperm.json")
-		rules = fixture("03_access_rule.json")
+		rules = fixture("03_plt_access_rule.json")
 		for role in ("System Manager", "HR Manager"):
 			with self.subTest(role=role):
 				native = {

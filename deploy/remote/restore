@@ -13,24 +13,93 @@ backup="${3:?usage: restore <env> <release folder> <backup folder>}"
 check_env_name "$env"
 load_host_env "$folder/host.env"
 (cd "$backup" && sha256sum --quiet --check SHA256SUMS) || fail "backup $backup is damaged"
+# Succeeds when the checked list holds the record of this file. sha256sum writes the record of
+# the file again, in the form of the list, and the whole line must be a line of the list. A
+# comment of the list is no record. A name with a backslash or a line break has the same escaped
+# record in both places.
+# A file or a list that cannot be read stops the restore here. It is not the same as a file
+# that the list does not name: skipping it would restore the site without that part.
+is_listed() {
+    local record found=0
+    record="$(cd "$backup" && sha256sum -- "$1")" || fail "backup $backup: the file $1 could not be read"
+    grep -qxF -- "$record" "$backup/SHA256SUMS" || found=$?
+    ((found <= 1)) || fail "backup $backup: the list SHA256SUMS could not be read"
+    return "$found"
+}
 
-stack "$folder" up --detach --wait tenant-db tenant-redis-cache tenant-redis-queue keycloak-db
-for site in $ATONOTA_TENANT_SITES; do
+# Print the file name of one backup part in <folder>, or nothing when the part is absent.
+# A name that carries the encryption mark wins over a plain name of the same part, as in
+# deploy/restore_drill.py. The public ending also ends the private name, so a file whose own
+# name ends as a private part is skipped. The names of the folders above the file do not count.
+# Only a file that the checked list names is taken. A file that came into the folder after the
+# backup is in no list, so its content was never checked. Two checked files of one part with
+# the same mark stop the restore: the script cannot know which one to load.
+backup_part() {
+    local folder="$1" stem="$2" extension="$3" mark path name found
+    for mark in -enc ""; do
+        found=()
+        for path in "$folder"/*"$stem$mark$extension"; do
+            name="${path##*/}"
+            if [[ ! -f "$path" ]]; then
+                continue
+            fi
+            if [[ "$stem" == "-files" && "$name" == *"-private-files$mark$extension" ]]; then
+                continue
+            fi
+            if is_listed "./${path#"$backup"/}"; then
+                found+=("$name")
+            fi
+        done
+        if ((${#found[@]} > 1)); then
+            fail "backup $backup holds ${#found[@]} files that end with $stem$mark$extension for one site"
+        elif ((${#found[@]} == 1)); then
+            printf '%s\n' "${found[0]}"
+            return 0
+        fi
+    done
+}
+
+# The names go into a shell command inside the container, so only plain names pass.
+check_part_names() {
+    local name
+    for name in "$@"; do
+        [[ "$name" =~ ^[A-Za-z0-9._-]*$ ]] || fail "backup file name '$name' is not a name Frappe writes"
+    done
+}
+
+# A tenantless release (common.sh) has no tenant site: only the identity data comes back.
+sites="$ATONOTA_TENANT_SITES"
+if tenantless "$folder"; then
+    sites=""
+    stack "$folder" up --detach --wait keycloak-db
+else
+    stack "$folder" up --detach --wait tenant-db tenant-redis-cache tenant-redis-queue keycloak-db
+fi
+# Every site is checked before the first one is restored. The restore uses the names of this check.
+declare -A db_of public_of private_of
+for site in $sites; do
+    db_of[$site]="$(backup_part "$backup/tenant/$site" -database .sql.gz)"
+    public_of[$site]="$(backup_part "$backup/tenant/$site" -files .tar)"
+    private_of[$site]="$(backup_part "$backup/tenant/$site" -private-files .tar)"
+    [[ -n "${db_of[$site]}" ]] || fail "backup $backup holds no database file of $site"
+    check_part_names "${db_of[$site]}" "${public_of[$site]}" "${private_of[$site]}"
+done
+for site in $sites; do
     inside="/home/frappe/frappe-bench/sites/deploy-restore/$site"
+    db="${db_of[$site]}"
+    public="${public_of[$site]}"
+    private="${private_of[$site]}"
     stack "$folder" run --rm --no-deps --entrypoint sh tenant-web -c "mkdir -p '$inside'"
     tar -C "$backup/tenant/$site" -cf - . |
         stack "$folder" run --rm --no-deps -T --entrypoint sh tenant-web -c "tar -xf - -C '$inside'"
     # The database root password comes from tenant.env inside the container, not from this shell.
+    # Frappe reads the file itself to see the encryption and opens it with the key of the site.
     stack "$folder" run --rm --no-deps --entrypoint sh tenant-web -c "
         set -e
-        cd '$inside'
-        db=\$(ls *-database.sql.gz)
-        public=\$(ls *-files.tar 2>/dev/null | grep -v private || true)
-        private=\$(ls *-private-files.tar 2>/dev/null || true)
         cd /home/frappe/frappe-bench
-        bench --site '$site' --force restore \"$inside/\$db\" \
-            \${public:+--with-public-files \"$inside/\$public\"} \
-            \${private:+--with-private-files \"$inside/\$private\"} \
+        bench --site '$site' --force restore '$inside/$db' \
+            ${public:+--with-public-files '$inside/$public'} \
+            ${private:+--with-private-files '$inside/$private'} \
             --db-root-password \"\$MARIADB_ROOT_PASSWORD\"
         rm -rf '$inside'"
 done

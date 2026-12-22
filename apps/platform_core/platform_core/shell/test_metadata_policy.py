@@ -13,17 +13,17 @@ from platform_core.shell.metadata_policy import verified_mobile_request
 class TestMobileIdentityContract(IntegrationTestCase):
 	def test_policy_check_rejects_unknown_query_parameters(self):
 		with (
-			patch.object(frappe.local, "response_headers", {}, create=True),
-			patch.object(frappe.local, "form_dict", frappe._dict(unexpected="test"), create=True),
+			patch.object(frappe.local, "response_headers", {}),
+			patch.object(frappe.local, "form_dict", frappe._dict(unexpected="test")),
 			self.assertRaises(frappe.ValidationError),
 		):
 			validate_mobile_policy()
 
 	def test_policy_diagnostics_follow_the_request_language(self):
 		with (
-			patch.object(frappe.local, "lang", "tr", create=True),
-			patch.object(frappe.local, "response_headers", {}, create=True),
-			patch.object(frappe.local, "form_dict", frappe._dict(), create=True),
+			patch.object(frappe.local, "lang", "tr"),
+			patch.object(frappe.local, "response_headers", {}),
+			patch.object(frappe.local, "form_dict", frappe._dict()),
 			patch.dict(frappe.conf, {"shell_mobile_doctypes": "invalid"}),
 		):
 			result = validate_mobile_policy()

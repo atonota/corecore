@@ -1,0 +1,33 @@
+{
+ "attach_files": "",
+ "attach_print": 0,
+ "channel": "System Notification",
+ "condition": "doc.status in (\"Approved\", \"Rejected\")",
+ "condition_type": "Python",
+ "creation": "2026-12-06 08:11:46.238052",
+ "days_in_advance": 0,
+ "docstatus": 0,
+ "doctype": "Notification",
+ "document_type": "Leave Application",
+ "enabled": 1,
+ "event": "Submit",
+ "idx": 0,
+ "is_standard": 1,
+ "message": "<p>{{ _(\"Leave dates\", context=\"hrms_tr\") }}: {{ doc.from_date }} - {{ doc.to_date }}</p>",
+ "message_type": "HTML",
+ "minutes_offset": 0,
+ "modified": "2026-12-06 08:11:46.238052",
+ "modified_by": "Administrator",
+ "module": "HRMS TR",
+ "name": "HRT Leave Decision",
+ "notification_type": "Alert",
+ "owner": "Administrator",
+ "recipients": [
+  {
+   "receiver_by_document_field": "owner"
+  }
+ ],
+ "send_system_notification": 0,
+ "send_to_all_assignees": 0,
+ "subject": "{{ decision }}"
+}

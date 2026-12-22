@@ -1,0 +1,43 @@
+# Command list of the operations bot. Design: AJA-6767 plan, section 7.
+# Each entry lets one chat command start one Jenkins job under corecore-ops/.
+# Shape: commands.schema.json. Rules: command_list.py. Test: tests/test_command_list.py.
+# A new job needs a new entry here and nothing else in the checking code (H-2).
+# This file holds no secret and no server address.
+version: 1
+commands:
+  - id: promote
+    job: corecore-ops/{TARGET}/promote
+    risk: change
+    fixed: "/tasi {SOURCE} {TARGET}"
+    examples:
+      - "jenkins alpha'yı beta'ya alsın"
+      - "alpha beta eşitlensin"
+    params:
+      SOURCE: { type: enum, values: [alpha, beta, rc] }
+      TARGET: { type: enum, values: [beta, rc, prod] }
+      SCOPE: { type: enum, values: [canary, all], default: all }
+    confirm:
+      when_param: TARGET
+      in: [prod]
+    say:
+      understood: "Anladığım: {SOURCE} ortamındaki sürüm {TARGET} ortamına taşınacak."
+      started: "{TARGET} taşıması başladı."
+      done: "{TARGET} güncellendi."
+      failed: "{TARGET} güncellenemedi. Neden: {reason}."
+
+  - id: rollback
+    job: corecore-ops/{ENV}/rollback
+    risk: rollback
+    fixed: "/gerial {ENV} {TO}"
+    examples:
+      - "rc bir önceki versiyona dönsün"
+    params:
+      ENV: { type: enum, values: [beta, rc, prod] }
+      TO: { type: pattern, pattern: "^(previous|(beta|rc|prod)/[0-9]{4}-[0-9]{2}-[0-9]{2}\\.[0-9]+)$", default: previous }
+    confirm: always
+    warning: "Yalnız kod geri döner. Veritabanı değişikliği geri dönmez."
+    say:
+      understood: "Anladığım: {ENV} ortamı {TO} sürümüne dönecek."
+      started: "{ENV} geri alması başladı."
+      done: "{ENV} geri alındı."
+      failed: "{ENV} geri alınamadı. Neden: {reason}."

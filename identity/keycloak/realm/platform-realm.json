@@ -19,7 +19,7 @@
   "accountTheme": "identity",
   "adminTheme": "keycloak.v2",
   "emailTheme": "identity",
-  "registrationAllowed": true,
+  "registrationAllowed": "${ATONOTA_REGISTRATION_ALLOWED:true}",
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
@@ -80,6 +80,12 @@
   "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "webAuthnPolicyPasswordlessMediation": "conditional",
   "eventsEnabled": true,
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGOUT",
+    "LOGIN_ERROR",
+    "UPDATE_EMAIL"
+  ],
   "eventsExpiration": 2592000,
   "eventsListeners": [
     "webhook"
