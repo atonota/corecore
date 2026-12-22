@@ -17,6 +17,13 @@ Her görevde uygulama adımları, kapsam dışı işler ve kabul ölçütleri bu
 [Ortak giriş bağlantısı](https://karacaismail.github.io/frappesetup/corecore/#post-mvp) sonraki aşamaya aittir.
 Plan, biten işlerin listesini göstermez.
 
+## Ürün adresleri
+
+- Ürünün ve teknik web sitesinin adresi `corecore.dev` olur.
+- Müşteriye dönük tanıtım sitesi için `corecore.app` ayrıldı.
+- idpass giriş ekranının adresi `login.idpass.dev` olur.
+- Uygulamalar idpass hizmetine `api.idpass.dev` adresinden bağlanır.
+
 ## Kod nerede?
 
 | Yapacağınız iş | Başlangıç noktası |
