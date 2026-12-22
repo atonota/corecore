@@ -33,7 +33,7 @@ Yeterli alan varsa deneme imajını oluşturun.
 
 ```sh
 docker --context colima-factory build \
-  -f backend/dev/press/Dockerfile.unpatched \
+  -f dev/press/Dockerfile.unpatched \
   -t fs-pd-press-py314:probe .
 ```
 
@@ -44,7 +44,7 @@ Deneme port açmadığı için Compose, `PANE_PORT` değişkenini zorunlu tutmaz
 
 ```sh
 docker --context colima-factory compose \
-  -f backend/dev/press/compose.unpatched.yaml run --rm probe
+  -f dev/press/compose.unpatched.yaml run --rm probe
 ```
 
 ### Press Settings ve Telegram
@@ -100,7 +100,7 @@ Test, Press dosyalarını veya Python import davranışını değiştirmez.
 
 ```sh
 docker --context colima-factory compose \
-  -f backend/dev/press/compose.unpatched.yaml down --volumes --remove-orphans
+  -f dev/press/compose.unpatched.yaml down --volumes --remove-orphans
 ```
 
 Deneme bitince bu görevin imaj etiketi de silinir.
@@ -120,7 +120,7 @@ Ardından üç Press modülünü içe aktarır. İlk hatada durur.
 
 ```sh
 cd /path/to/candidate-bench
-sh /path/to/repo/backend/dev/press/check_unpatched_runtime.sh
+sh /path/to/repo/dev/press/check_unpatched_runtime.sh
 ```
 
 Bu kapının geçmesi, site ve masa başarısını tek başına kanıtlamaz.

@@ -4,26 +4,26 @@ Bu iş otomatik bir kapı yazar. Kapı, yapay zekâ kurallarının bütün backe
 
 Önce şu dosyaları okuyun:
 
-1. `backend/AGENTS.md`, özellikle “Yapay zekâ erişimi” ve “Ad dili” bölümleri
-2. `backend/PROJECT-RECORD.md`, özellikle D-9 ve O-13
-3. `backend/docs/contracts.md`, 10. ve 11. bölüm
-4. `backend/dev/check_boundaries.py` ve `backend/dev/security/`. Yeni kapı bu iki denetimin biçimini izlesin.
+1. `AGENTS.md`, özellikle “Yapay zekâ erişimi” ve “Ad dili” bölümleri
+2. `PROJECT-RECORD.md`, özellikle D-9 ve O-13
+3. `docs/contracts.md`, 10. ve 11. bölüm
+4. `dev/check_boundaries.py` ve `dev/security/`. Yeni kapı bu iki denetimin biçimini izlesin.
 
 ## Sahip olduğunuz yerler
 
-- `backend/dev/ai_readiness/` (yeni klasör)
-- `backend/dev/bin/ai-readiness` (yeni komut)
-- `backend/dev/bin/security-audit` içinde yalnız yeni kapıyı çağıran satır
-- `backend/docs/decisions/0010-ai-readiness-gate.md` (yeni karar notu)
+- `dev/ai_readiness/` (yeni klasör)
+- `dev/bin/ai-readiness` (yeni komut)
+- `dev/bin/security-audit` içinde yalnız yeni kapıyı çağıran satır
+- `docs/decisions/0010-ai-readiness-gate.md` (yeni karar notu)
 
 Yeni dosya, işlev ve değişken adları İngilizce olur (D-12). Yeni koddaki yorum ve iletiler de İngilizce olur.
 
 ## Kapının denetimleri
 
-Kapı yalnız Python standart kitaplığıyla yazılır. Kapı `backend/apps/` altındaki bütün uygulamaları tarar.
+Kapı yalnız Python standart kitaplığıyla yazılır. Kapı `apps/` altındaki bütün uygulamaları tarar.
 
 1. **DocType açıklaması.** Her DocType JSON dosyasında `description` dolu olmalı. Her alanda da `description` dolu olmalı. Yerleşim alanları istisnadır. Örnekler “Section Break”, “Column Break” ve “Tab Break” alanlarıdır.
-2. **Uç sözleşmesi.** `@frappe.whitelist` ile açılan her işlevin `backend/contracts/*.yaml` içinde bir işlemi olmalı. İşlemin `summary` ve `description` alanları dolu olmalı. Ters yön de denetlenir: sözleşmedeki her işlemin kodda bir işlevi olmalı.
+2. **Uç sözleşmesi.** `@frappe.whitelist` ile açılan her işlevin `contracts/*.yaml` içinde bir işlemi olmalı. İşlemin `summary` ve `description` alanları dolu olmalı. Ters yön de denetlenir: sözleşmedeki her işlemin kodda bir işlevi olmalı.
 3. **Sağlayıcı kitaplığı yok.** Kod sağlayıcı kitaplığı içe aktarmamalı. Örnekler `openai`, `anthropic`, `google.generativeai`, `mistralai`, `cohere`, `ollama` ve `langchain` kitaplıklarıdır.
 4. **Kodda model adı yok.** Kodda bilinen model adı kalıbı geçmemeli. Model adları yalnız kayıtta durur (O-13). Test dosyalarındaki uydurma adlar bu kurala girmez.
 5. **Zamanlanmış iş yok.** `hooks.py` içinde `scheduler_events` olmamalı. Proje sahibi `cron` istemedi. Tek bir onaylı istisna vardır. `press_tr` uygulaması Türk lirası kurunu günde bir kez çeker. Satır şudur: `scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}`. Orkestratör bu istisnayı 25 Kasım 2026 Çarşamba günü onayladı. İstisna `dev/ai_readiness/gate.py` içindeki `SCHEDULER_EXCEPTION` sabitindedir. Başka işlev, başka tür, joker ve ikinci kayıt kapıda düşer.

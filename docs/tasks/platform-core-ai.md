@@ -4,18 +4,18 @@ Bu iş `platform_core` içinde yapay zekâ erişim katmanını kurar. Proje sahi
 
 Önce şu dosyaları okuyun:
 
-1. `backend/AGENTS.md`
-2. `backend/PROJECT-RECORD.md`
-3. `backend/docs/contracts.md`, özellikle 10. bölüm
+1. `AGENTS.md`
+2. `PROJECT-RECORD.md`
+3. `docs/contracts.md`, özellikle 10. bölüm
 4. Karar sitesinde `src/content/docs/rail-5-ai.md` ve `ai-*.md` sayfaları
 5. Depodaki `packages/press-ai/INTERFACE.md` dosyası. Onay ve “unknown” kuralları orada uygulanmıştır.
 
 ## Sahip olduğunuz yerler
 
-- `backend/apps/platform_core/platform_core/ai/`
-- `backend/apps/platform_core/platform_core/api/ai.py`
-- `backend/contracts/platform_core-ai.openapi.yaml`
-- `backend/docs/decisions/0002-ai-layer.md`
+- `apps/platform_core/platform_core/ai/`
+- `apps/platform_core/platform_core/api/ai.py`
+- `contracts/platform_core-ai.openapi.yaml`
+- `docs/decisions/0002-ai-layer.md`
 - `hooks.py` içinde yalnız bu işin satırları
 
 ## Kontrol noktası 1: karar notu
@@ -25,7 +25,7 @@ Bu iş `platform_core` içinde yapay zekâ erişim katmanını kurar. Proje sahi
    - `frappe/mcp` deposu ne sunuyor? Lisansı ne? Son sürümü ve bakımı nasıl?
    - Bu depo Frappe 16 ile çalışıyor mu?
 2. MCP'nin güncel sürümünü ve HTTP taşıma biçimini resmî kaynaktan doğrulayın.
-3. Karar notunu `backend/docs/decisions/0002-ai-layer.md` dosyasına yazın. Notta şu tasarımlar olsun:
+3. Karar notunu `docs/decisions/0002-ai-layer.md` dosyasına yazın. Notta şu tasarımlar olsun:
    - Araçlar DocType tanımından nasıl üretilir?
    - Kimlik nasıl taşınır? İnsan oturumu ve aracı belirteci ayrı ele alınır (G-148).
    - Yetki eşitliği nasıl sağlanır (G-85)?

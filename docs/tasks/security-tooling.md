@@ -4,19 +4,19 @@ Bu iş güvenlik taramalarını elle başlatılan komutlar olarak yazar. Proje s
 
 Önce şu dosyaları okuyun:
 
-1. `backend/AGENTS.md`, özellikle “Container kuralları” ve “Bilinen ortam sorunları”
-2. `backend/PROJECT-RECORD.md`, özellikle D-6, D-15 ve O-29
-3. `backend/docs/security-requirements.md`. Bu liste proje sahibinin güvenlik önlemlerinden çıkarıldı.
-4. `backend/dev/bin/security-audit` ve `backend/dev/security/`. Bu var olan kapıdır. Yeni komutlar onun biçimini izler.
-5. `backend/docs/gap-backlog.md`
+1. `AGENTS.md`, özellikle “Container kuralları” ve “Bilinen ortam sorunları”
+2. `PROJECT-RECORD.md`, özellikle D-6, D-15 ve O-29
+3. `docs/security-requirements.md`. Bu liste proje sahibinin güvenlik önlemlerinden çıkarıldı.
+4. `dev/bin/security-audit` ve `dev/security/`. Bu var olan kapıdır. Yeni komutlar onun biçimini izler.
+5. `docs/gap-backlog.md`
 
 ## Sahip olduğunuz yerler
 
-- `backend/dev/security/` (yeni klasör)
-- `backend/dev/bin/security-full`, `backend/dev/bin/dast-scan`, `backend/dev/bin/release-report`, `backend/dev/bin/security-scorecard` (yeni komutlar)
-- `backend/dev/security/` ve `backend/dev/bin/security-audit`. Önceki iş bitti. Bu yerler artık sizindir.
-- `backend/docs/handoff/ci-security.md` (yeni devir notu)
-- `backend/docs/decisions/0011-security-tooling.md` (yeni karar notu)
+- `dev/security/` (yeni klasör)
+- `dev/bin/security-full`, `dev/bin/dast-scan`, `dev/bin/release-report`, `dev/bin/security-scorecard` (yeni komutlar)
+- `dev/security/` ve `dev/bin/security-audit`. Önceki iş bitti. Bu yerler artık sizindir.
+- `docs/handoff/ci-security.md` (yeni devir notu)
+- `docs/decisions/0011-security-tooling.md` (yeni karar notu)
 
 Yeni dosya, işlev ve değişken adları İngilizce olur (D-12).
 
@@ -26,7 +26,7 @@ Yeni dosya, işlev ve değişken adları İngilizce olur (D-12).
    - Bandit ile Python taraması. Sürüm sabit olur.
    - Gizli bilgi taraması bütün Git geçmişinde yapılır. Var olan gitleaks imajını kullanın.
    - Bağımlılık açığı taraması. Örneğin `pip-audit` ya da `osv-scanner`.
-   - Sözleşme tabanlı API testi. Schemathesis, `backend/contracts/` dosyalarını çalışan yerel siteye karşı dener. Site kapalıysa bu adım `not_run` yazar.
+   - Sözleşme tabanlı API testi. Schemathesis, `contracts/` dosyalarını çalışan yerel siteye karşı dener. Site kapalıysa bu adım `not_run` yazar.
 2. **`dast-scan`.** Çalışan yerel siteye ZAP temel taraması yapar. Hedef yalnız `127.0.0.1` ya da `*.localhost` olabilir. Başka adres reddedilir.
 3. **`release-report`.** Son taramaların sonucunu tek bir Markdown raporunda toplar. Her satırda araç, sürüm, komut ve sonuç bulunur. Sonuç `pass`, `fail`, `not_run` ya da `not_applicable` olur.
 
@@ -44,7 +44,7 @@ Her komut için bir HTTP ucu yazılmaz. Bu komutlar geliştirme aracıdır, ür�
 
 ## Devir notu
 
-CI kurulumunun teknik sahibi DevOps sorumlusudur. Ajanlar CI dosyasını değiştirmez. `backend/docs/handoff/ci-security.md` dosyasına şunları yazın:
+CI kurulumunun teknik sahibi DevOps sorumlusudur. Ajanlar CI dosyasını değiştirmez. `docs/handoff/ci-security.md` dosyasına şunları yazın:
 
 1. CI'da koşacak işlerin listesi. Örneğin `security-full` ve CodeQL.
 2. Her işin komutu ve çalışma klasörü.

@@ -5,9 +5,9 @@ Bu iş var olan adları adlandırma kurallarına göre düzeltir. Kurallar ayrı
 Önce şu dosyaları okuyun:
 
 1. `naming_rules_report.md` raporu. Raporun son hâlini orkestratörden isteyin ve okuyun. Rapor sonradan güncellenebilir.
-2. `backend/AGENTS.md`, özellikle “Ad dili” bölümü
-3. `backend/PROJECT-RECORD.md`, özellikle D-12
-4. `backend/docs/contracts.md`
+2. `AGENTS.md`, özellikle “Ad dili” bölümü
+3. `PROJECT-RECORD.md`, özellikle D-12
+4. `docs/contracts.md`
 
 ## Raporda önce okunacak yerler
 
@@ -44,8 +44,8 @@ Aynı anda on bir işçi kendi dalında çalışıyor. Adlar yalnız `backend` d
 
 ## Sahip olduğunuz yerler
 
-- `backend/dev/naming/` (yeni klasör)
-- `backend/docs/decisions/` altında yeni karar notu: `0009-naming-history-fix.md`
+- `dev/naming/` (yeni klasör)
+- `docs/decisions/` altında yeni karar notu: `0009-naming-history-fix.md`
 - Ad değişikliğinin `backend` dalındaki uygulaması
 
 ## Kontrol noktası 1: eşleşme dosyası ve betik
@@ -62,8 +62,8 @@ Aynı anda on bir işçi kendi dalında çalışıyor. Adlar yalnız `backend` d
    - Belgelerin Türkçe içeriği. Yalnız belge dosyalarının adı rapora göre değişir.
    - Kullanıcıya görünen Türkçe çeviri dosyaları.
    - Pane ve dal adları.
-4. Eşleşmeyi `backend/dev/naming/rename-map.json` dosyasına yazın. Her satır eski adı, yeni adı ve türünü taşır. Tür örnekleri: yol, modül, tanımlayıcı, ayar.
-5. Eşleşmeyi uygulayan betiği yazın: `backend/dev/naming/apply_renames.py`. Betik şunları yapar:
+4. Eşleşmeyi `dev/naming/rename-map.json` dosyasına yazın. Her satır eski adı, yeni adı ve türünü taşır. Tür örnekleri: yol, modül, tanımlayıcı, ayar.
+5. Eşleşmeyi uygulayan betiği yazın: `dev/naming/apply_renames.py`. Betik şunları yapar:
    - dosya ve klasörleri `git mv` ile taşır,
    - metin içindeki atıfları değiştirir,
    - iki kez çalışınca zarar vermez,

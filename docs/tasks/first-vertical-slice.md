@@ -4,17 +4,17 @@ Bu iş yol haritasındaki ilk dikey dilimin backend'ini hazırlar. Dilim “İzi
 
 Önce şu dosyaları okuyun:
 
-1. `backend/AGENTS.md`
-2. `backend/PROJECT-RECORD.md`
-3. `backend/docs/contracts.md`
+1. `AGENTS.md`
+2. `PROJECT-RECORD.md`
+3. `docs/contracts.md`
 4. Karar sitesinde `yol-haritasi.md`, `app-cercevesi.md` ve `kararlar.md` (K10)
 
 ## Sahip olduğunuz yerler
 
-- `backend/apps/hrms_tr/`
-- `backend/dev/hrms/`
-- `backend/contracts/hrms_tr.openapi.yaml`
-- `backend/docs/decisions/0008-hrms-tr-first-vertical-slice.md`
+- `apps/hrms_tr/`
+- `dev/hrms/`
+- `contracts/hrms_tr.openapi.yaml`
+- `docs/decisions/0008-hrms-tr-first-vertical-slice.md`
 
 ## Kararlar
 
@@ -30,7 +30,7 @@ Bu iş yol haritasındaki ilk dikey dilimin backend'ini hazırlar. Dilim “İzi
    - `leave_balance` alanı izin seviyesiyle nasıl kapanır?
    - Kenar çubuğu “Workspace” kaydından nasıl türer (G-94)?
    - Yapay zekâ aracı `hrms_tr_approve_leave` nasıl çalışır? Araç önizleme üretir ve insan onayı ister (G-129).
-2. `backend/dev/hrms/` altında hrms'i ekleyen geliştirme imajını yazın. Temel imaj `backend/dev/Dockerfile.tenant` dosyasının ürettiği imajdır. hrms sürümünü tam etiketle sabitleyin.
+2. `dev/hrms/` altında hrms'i ekleyen geliştirme imajını yazın. Temel imaj `dev/Dockerfile.tenant` dosyasının ürettiği imajdır. hrms sürümünü tam etiketle sabitleyin.
 3. Diski ölçün. Boş yer 5 GB'ın altındaysa raporlayın.
 4. Commit atın ve `ready` raporlayın.
 

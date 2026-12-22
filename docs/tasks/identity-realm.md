@@ -2,14 +2,14 @@
 
 Bu iş Keycloak'ı geliştirme ortamında kurar. `platform` realm'ini kod olarak yazar. Ortak belirteç doğrulama kitaplığını da yazar. Kimlik markası Atonota'dır.
 
-Önce `backend/AGENTS.md`, `backend/PROJECT-RECORD.md` ve `backend/docs/contracts.md` dosyalarını okuyun. Sonra karar sitesinin `src/content/docs/rail-4-keycloak.md` sayfasını okuyun.
+Önce `AGENTS.md`, `PROJECT-RECORD.md` ve `docs/contracts.md` dosyalarını okuyun. Sonra karar sitesinin `src/content/docs/rail-4-keycloak.md` sayfasını okuyun.
 
 ## Sahip olduğunuz yerler
 
-- `backend/dev/compose.keycloak.yaml`
-- `backend/identity/keycloak/realm/`
-- `backend/libs/oidc_verify/`
-- `backend/contracts/` altında yeni dosya gerekmez.
+- `dev/compose.keycloak.yaml`
+- `identity/keycloak/realm/`
+- `libs/oidc_verify/`
+- `contracts/` altında yeni dosya gerekmez.
 
 ## Kontrol noktası 1: Keycloak ve realm
 
@@ -20,7 +20,7 @@ Bu iş Keycloak'ı geliştirme ortamında kurar. `platform` realm'ini kod olarak
    - test e-posta kutusu olarak Mailpit.
 3. Portları sözleşmeye göre verin. Keycloak `PANE_PORT`, Mailpit ekranı `PANE_PORT+6` olsun.
 4. Sözleşmenin 9. bölümündeki adres yolunu deneyin. Keycloak ağda `kimlik.localhost` takma adını taşısın.
-5. Realm'i `backend/identity/keycloak/realm/` altında JSON olarak tutun. Realm açılışta içe alınsın.
+5. Realm'i `identity/keycloak/realm/` altında JSON olarak tutun. Realm açılışta içe alınsın.
 6. Realm sözleşmenin 2. bölümünü uygulasın:
    - görünen ad “Atonota”,
    - varsayılan dil Türkçe, ikinci dil İngilizce,
@@ -61,7 +61,7 @@ Bu iş Keycloak'ı geliştirme ortamında kurar. `platform` realm'ini kod olarak
 
 1. Bu iki yol MVP'ye girer (O-6). Keycloak ikisini hazır sunmaz.
 2. Açık kaynak eklentileri karşılaştırın. Lisans Apache-2.0 ya da MIT olsun. Keycloak 26.8 uyumunu ve bakımı yazın.
-3. T-2 notunu `backend/docs/decisions/0003-keycloak-extensions.md` dosyasına yazın. Seçimi gerekçesiyle yapın. Soru sormayın.
+3. T-2 notunu `docs/decisions/0003-keycloak-extensions.md` dosyasına yazın. Seçimi gerekçesiyle yapın. Soru sormayın.
 4. Eklentiyi compose kurulumuna ekleyin. Apple için gerçek anahtar yoktur. Sağlayıcıyı kapalı hazırlayın.
 5. Sihirli bağlantının kısa ömrünü ve tek kullanımını test edin.
 6. Commit atın ve `done` raporlayın.

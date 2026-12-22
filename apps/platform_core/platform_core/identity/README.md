@@ -1,6 +1,6 @@
 # Kimlik modülü
 
-Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis belirtecini doğrular. identity-sync için kullanıcı uçlarını verir. Sahibi platform-core-kimlik işidir. Uçların sözleşmesi `backend/contracts/platform_core-identity.openapi.yaml` dosyasındadır.
+Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis belirtecini doğrular. identity-sync için kullanıcı uçlarını verir. Sahibi platform-core-kimlik işidir. Uçların sözleşmesi `contracts/platform_core-identity.openapi.yaml` dosyasındadır.
 
 ## Dosyalar
 
@@ -50,7 +50,7 @@ Sistem yöneticisi rolü olan kişi yalnız `admin` düzeyiyle oturum açar. Bu 
 2. Değer `admin` değilse oturum açılmaz. Giriş `acr_values=admin` ile yeniden başlar.
 3. İkinci denemede de değer `admin` değilse giriş reddedilir.
 
-Dönüş ucu `acr` ve `auth_time` değerini oturum kaydına yazar. `step_up.py` bu değerleri okur. Hassas işlem 300 saniyeden eski girişle çalışmaz. Liste ve ret yanıtı `backend/docs/contracts.md` dosyasının "Hassas işlemler" bölümündedir.
+Dönüş ucu `acr` ve `auth_time` değerini oturum kaydına yazar. `step_up.py` bu değerleri okur. Hassas işlem 300 saniyeden eski girişle çalışmaz. Liste ve ret yanıtı `docs/contracts.md` dosyasının "Hassas işlemler" bölümündedir.
 
 ## Keycloak oturumunu sorma
 
@@ -99,7 +99,7 @@ Ayarlar `site_config.json` dosyasında durur. Sır depoya girmez.
 | `mcp_oauth_introspection_secret` | Dış MCP erişiminde | Keycloak belirtecini denetleyen istemcinin sırrı. Yalnız site ayarında saklanır. |
 | `mobile_identity_sync_url` | Giriş ürünü okumasında | identity-sync kök adresi. Adres HTTPS olmalıdır. Telefon oturumu kapatma da bu adresi kullanır. |
 | `keycloak_organization_id` | Kullanıcı davetinde | Kiracının Keycloak kuruluş kimliği. Davet ucu bu değeri identity-sync servisine gönderir. Değer istekten gelmez. Değer boşsa davet ucu 503 döner. |
-| `identity_brand_name` | Evet | Ürünün görünen adı. Düğme metni ve uyarı iletisi bu değeri kullanır. Değer `backend/brand.env` dosyasındaki `PRODUCT_NAME` değeridir. |
+| `identity_brand_name` | Evet | Ürünün görünen adı. Düğme metni ve uyarı iletisi bu değeri kullanır. Değer `brand.env` dosyasındaki `PRODUCT_NAME` değeridir. |
 | `platform_panel_url` | Evet | Girişten ve çıkıştan sonra dönülen adres |
 | `identity_keycloak_only` | Hayır | `1` ise Frappe'nin yerel giriş yolları kapanır |
 | `identity_service_azp` | Hayır | Servis belirtecinde izinli `azp` listesi. Varsayılan `["identity-sync"]` |

@@ -73,5 +73,5 @@ Kiracı yöneticisi erişim kurallarını ve alan düzeylerini değiştirebilir 
 Test sitesinde şu komutu çalıştırın:
 
 ```sh
-PANE_PORT=<port> backend/dev/bin/test hrms_tr --module hrms_tr.tests.test_permission_matrix
+PANE_PORT=<port> dev/bin/test hrms_tr --module hrms_tr.tests.test_permission_matrix
 ```

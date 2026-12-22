@@ -64,7 +64,7 @@ HRMS sıfır gün hesapladıysa bakiye `0` olur.
 HRMS hesabı, sitenin bugünkü tarihine kadar olan izinleri kullanır.
 Eski bakiye yollarının engelleri korunur.
 
-Sözleşme `backend/contracts/hrms_tr.openapi.yaml` dosyasındadır.
+Sözleşme `contracts/hrms_tr.openapi.yaml` dosyasındadır.
 Aşağıdaki test, Frappe ve HRMS kurulu ortamda çalışır.
 
 ```sh
@@ -75,5 +75,5 @@ Sözleşme denetimi, depo kökünde şu komutla çalışır.
 Komut Frappe, HRMS, PyYAML ve jsonschema paketlerini gerektirir.
 
 ```sh
-python -m unittest discover -s backend/dev/hrms -p test_contract.py
+python -m unittest discover -s dev/hrms -p test_contract.py
 ```
