@@ -27,6 +27,7 @@ SUMMARY_PATH = "/api/method/platform_core.api.collection.group_summary"
 EXPORT_DOCTYPE = "Shell Export Test"
 ORGANIZATION_DOCTYPE = "Shell Export Org"
 EXPORT_PATH = "/api/method/platform_core.api.collection.export_list"
+LIST_PATH = "/api/method/platform_core.api.collection.list_records"
 OWN_ORGANIZATION = "Shell Export Org A"
 OTHER_ORGANIZATION = "Shell Export Org B"
 HIDDEN_VALUE = "hidden-value-7c1e"
@@ -467,6 +468,40 @@ class TestListExport(ShellHTTPFixture):
 		status, _unused_headers, body = self.export(None)
 		self.assertEqual(status, 403, body)
 		self.assertNotIn(b"Own first", body)
+
+	def list_records(self, sid, **params):
+		query = {
+			"doctype": EXPORT_DOCTYPE,
+			"fields": json.dumps(["title"]),
+			"filters": json.dumps({"title": ["in", ["Own first", "Other organization row"]]}),
+			**params,
+		}
+		status, _unused_headers, body = self.request(f"{LIST_PATH}?{urlencode(query)}", sid)
+		return status, json.loads(body)
+
+	def test_list_records_foreign_data_denied(self):
+		# The record rule hides the other organization's row; a filter cannot widen it (O-85).
+		status, response = self.list_records(self.reader_sid)
+		self.assertEqual(status, 200, response)
+		self.assertEqual(response["message"], [{"title": "Own first"}])
+
+		status, response = self.list_records(
+			self.reader_sid, filters=json.dumps({"organization": OTHER_ORGANIZATION})
+		)
+		self.assertEqual(status, 200, response)
+		self.assertEqual(response["message"], [])
+
+		for fieldname in ("api_secret", "masked_code", "private_amount"):
+			with self.subTest(fieldname=fieldname):
+				status, _response = self.list_records(
+					self.reader_sid, fields=json.dumps(["title", fieldname])
+				)
+				self.assertEqual(status, 403)
+
+	def test_list_records_guest_denied(self):
+		status, response = self.list_records(None)
+		self.assertEqual(status, 403, response)
+		self.assertNotIn("Own first", json.dumps(response))
 
 	def test_invalid_parameters_are_refused(self):
 		for overrides in (
