@@ -461,7 +461,11 @@ extend_doctype_class = {
 	"Report": ["platform_core.access.reports.GuardedReport"],
 	"Prepared Report": ["platform_core.access.reports.GuardedPreparedReport"],
 	"Auto Email Report": ["platform_core.access.reports.GuardedAutoEmailReport"],
-	"File": ["platform_core.access.reports.GuardedFile"],
+	"File": [
+		"platform_core.access.reports.GuardedFile",
+		# G-48: an upload whose bytes do not match its name is refused (AJA-38).
+		"platform_core.upload_guard.UploadContentGuard",
+	],
 	# G-62: a “Tenant Admin” profile change reaches its users.
 	"Role Profile": ["platform_core.access.tenant_admin.GuardedRoleProfile"],
 	# G-97: the delete guard of a field runs before Frappe deletes the settings of the field.
