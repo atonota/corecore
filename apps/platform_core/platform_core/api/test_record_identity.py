@@ -35,6 +35,7 @@ OUTSIDER = "g132-outsider@example.test"
 MANAGER = "g132-manager@example.test"
 # Headers that differ between any two replies, whatever the request asks for.
 # `Server-Timing` holds the measured duration of each request (G-149), so it differs like `Date`.
+COOKIE_EXPIRY = re.compile(r"Expires=[^;]*")
 VOLATILE_HEADERS = {"date", "server-timing"}
 # Shapes of personal data that must never appear in a reply that refuses the caller.
 PERSONAL_PATTERNS = {
@@ -269,8 +270,10 @@ class TestRecordIdentityHTTP(IntegrationTestCase):
 
 	@staticmethod
 	def fingerprint(response):
+		# The session cookie is renewed on each request. Its expiry time moves with the clock,
+		# so two replies a second apart would differ only in that time.
 		headers = sorted(
-			(name.lower(), candidate)
+			(name.lower(), COOKIE_EXPIRY.sub("Expires=<time>", candidate))
 			for name, candidate in response.headers.items()
 			if name.lower() not in VOLATILE_HEADERS
 		)
