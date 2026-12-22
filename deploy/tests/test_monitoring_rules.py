@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Monitoring, alert, error tracking and capacity rule files are valid and complete (G-113).
 
 The rule files live in deploy/monitoring/. Prometheus reads rule files as YAML, and JSON is

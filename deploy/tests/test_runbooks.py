@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Runbooks for backup, disaster recovery, rollback and alerts carry their required parts (G-114).
 
 Every runbook in deploy/runbooks/ must have these sections, in this order:
