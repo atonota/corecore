@@ -41,6 +41,7 @@ class PressStatusEndpointTests(unittest.TestCase):
 		self.f.session = types.SimpleNamespace(user="Guest")
 		self.f.form_dict = {}
 		self.f.AuthenticationError = type("AuthenticationError", (Exception,), {})
+		self.f.ValidationError = type("ValidationError", (Exception,), {})
 		self.f.whitelist = lambda **kwargs: lambda function: function
 		self.rate = types.ModuleType("frappe.rate_limiter")
 		self.rate_counts = {}
@@ -50,6 +51,17 @@ class PressStatusEndpointTests(unittest.TestCase):
 			"RateLimitExceededError", (self.f.AuthenticationError,), {"http_status_code": 429}
 		)
 		self.f.get_doc = self.document
+		# A store module imported under another fixture must not leak into this test.
+		self.addCleanup(lambda: vars(sys.modules["platform_core.ai"]).pop("store", None))
+		vars(sys.modules["platform_core.ai"]).pop("store", None)
+		self.flags_during_insert = []
+		self.documents = []
+		self.model = types.ModuleType("frappe.model")
+		self.model_document = types.ModuleType("frappe.model.document")
+		self.model_document.Document = object
+		self.utils = types.ModuleType("frappe.utils")
+		self.utils.add_days = lambda *args, **kwargs: None
+		self.utils.now_datetime = lambda: None
 		spec = importlib.util.spec_from_file_location(
 			"press_status_route_under_test", Path(__file__).with_name("press_status.py")
 		)
@@ -75,12 +87,26 @@ class PressStatusEndpointTests(unittest.TestCase):
 		return body
 
 	def document(self, values):
+		document = types.SimpleNamespace(flags=types.SimpleNamespace(ignore_permissions=None))
+
 		def insert(**kwargs):
+			self.flags_during_insert.append(document.flags.ignore_permissions or kwargs.get("ignore_permissions"))
 			if values["event_id"] not in self.rows:
 				self.rows[values["event_id"]] = values
 				self.writes += 1
 
-		return types.SimpleNamespace(insert=insert)
+		document.insert = insert
+		self.documents.append(document)
+		return document
+
+	def frappe_modules(self):
+		return {
+			"frappe": self.f,
+			"frappe.rate_limiter": self.rate,
+			"frappe.model": self.model,
+			"frappe.model.document": self.model_document,
+			"frappe.utils": self.utils,
+		}
 
 	def call(self, headers=None, body=None, secure=True, query=None, path=None):
 		body = self.body if body is None else body
@@ -104,7 +130,7 @@ class PressStatusEndpointTests(unittest.TestCase):
 			path=path or "/api/method/platform_core.api.press_status.receive",
 		)
 		self.f.local.response = {}
-		with patch.dict(sys.modules, {"frappe": self.f, "frappe.rate_limiter": self.rate}):
+		with patch.dict(sys.modules, self.frappe_modules()):
 			try:
 				press_events.guard_request()
 				response_body = self.route.receive()
@@ -130,6 +156,25 @@ class PressStatusEndpointTests(unittest.TestCase):
 			self.assertEqual(response_body, {"accepted": True, "event_id": "event-1"})
 		self.assertEqual(self.writes, 1)
 		self.assertEqual(self.f.session.user, "Guest")
+
+	def test_inbox_write_goes_through_the_layer_store(self):
+		"""Only store.py may skip permissions in the AI layer (G-4, G-85)."""
+		stored = []
+		with patch.dict(sys.modules, self.frappe_modules()):
+			from platform_core.ai import store
+
+			original = store.insert_press_event
+
+			def spy(event_id, payload):
+				stored.append(event_id)
+				return original(event_id, payload)
+
+			with patch.object(store, "insert_press_event", spy):
+				status, _response = self.call()
+		self.assertEqual(status, 200)
+		self.assertEqual(stored, ["event-1"])
+		self.assertEqual(self.flags_during_insert, [True])
+		self.assertIsNone(self.documents[0].flags.ignore_permissions)
 
 	def test_invalid_json_is_authenticated_before_parsing(self):
 		status, _response = self.call(headers={}, body=b"{")

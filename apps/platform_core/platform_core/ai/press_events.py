@@ -171,15 +171,10 @@ def receive():
 		return {"error": error.code}
 	# The primary key is the event ID. SQL uniqueness handles concurrent retries.
 	# This is a narrow internal write after HMAC and strict schema validation.
-	document = frappe.get_doc(
-		{
-			"doctype": "PLT Press Event Inbox",
-			"event_id": event_id,
-			"payload": json.dumps(event, separators=(",", ":")),
-		}
-	)
-	# ignore-permissions: only this private inbox write follows verified HMAC and strict metadata validation.
-	document.insert(ignore_permissions=True, ignore_if_duplicate=True)  # nosemgrep: frappe-ignore-permissions
+	# The layer store owns the permission exception (G-4).
+	from platform_core.ai import store
+
+	store.insert_press_event(event_id, json.dumps(event, separators=(",", ":")))
 	return {"accepted": True, "event_id": event_id}
 
 
