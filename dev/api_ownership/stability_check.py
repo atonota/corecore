@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Check the stable API contract against the code (G-173).
 
 Each record in `contracts/api-ownership.json` may carry `stability`. The value is `stable` or

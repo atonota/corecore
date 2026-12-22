@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-173: warn the caller of a deprecated stable endpoint at run time.
 
 `contracts/api-stability.json` holds the deprecation notices. `deprecations.json` next to this

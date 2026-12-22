@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Regression tests for the stable API contract check (G-173).
 
 Run: python3 -I -m unittest discover -s dev/api_ownership

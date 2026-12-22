@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-173: a deprecated stable endpoint warns its caller at run time.
 
 The response carries the `Deprecation` header (RFC 9745) and an `X-API-Deprecation` header with
