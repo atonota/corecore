@@ -28,12 +28,13 @@ OTHER_OWNER = "test-org-aja5886-b"
 SWITCH = "panel_path_enabled"
 CLIENTS = "allowed_panel_client_ids"
 EXPECTED_FIELDS = {"saas_owner", SWITCH, CLIENTS}
+DEFINITION_TYPES = ("DocType", "Custom Field")
 APPS = os.path.dirname(
 	os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 )
 
 
-def _new(owner: str = OWNER, **values):
+def _create_connection(owner: str = OWNER, **values):
 	return frappe.get_doc({"doctype": DOCTYPE, "saas_owner": owner, **values}).insert()
 
 
@@ -51,26 +52,26 @@ class TestSaaSConnection(IntegrationTestCase):
 		self.addCleanup(_clear)
 
 	def test_new_record_starts_with_the_switch_off_and_no_panels(self):
-		_new()
+		_create_connection()
 		stored = frappe.get_doc(DOCTYPE, OWNER)
 		self.assertEqual(stored.get(SWITCH), 0)
 		self.assertEqual(frappe.parse_json(stored.get(CLIENTS)), [])
 
 	def test_second_record_for_the_same_owner_is_refused(self):
-		_new()
+		_create_connection()
 		with self.assertRaises((frappe.DuplicateEntryError, frappe.UniqueValidationError)):
-			_new()
+			_create_connection()
 		self.assertEqual(frappe.db.count(DOCTYPE, {"saas_owner": OWNER}), 1)
 
 	def test_owners_are_separate(self):
-		_new(**{SWITCH: 1, CLIENTS: ["panel-a"]})
-		_new(OTHER_OWNER)
+		_create_connection(**{SWITCH: 1, CLIENTS: ["panel-a"]})
+		_create_connection(OTHER_OWNER)
 		self.assertTrue(get_saas_connection(OWNER)[SWITCH])
 		self.assertFalse(get_saas_connection(OTHER_OWNER)[SWITCH])
 		self.assertEqual(get_saas_connection(OTHER_OWNER)[CLIENTS], [])
 
 	def test_owner_cannot_be_changed(self):
-		doc = _new()
+		doc = _create_connection()
 		doc.saas_owner = OTHER_OWNER
 		# Naming by field puts the stored owner back before the set-only-once check
 		# (frappe/model/document.py, `_sync_autoname_field`). The owner never changes.
@@ -80,7 +81,7 @@ class TestSaaSConnection(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists(DOCTYPE, {"saas_owner": OTHER_OWNER}))
 
 	def test_reader_returns_the_stored_values(self):
-		_new(**{SWITCH: 1, CLIENTS: ["panel-a", "panel-b"]})
+		_create_connection(**{SWITCH: 1, CLIENTS: ["panel-a", "panel-b"]})
 		self.assertEqual(
 			get_saas_connection(OWNER),
 			{"saas_owner": OWNER, SWITCH: True, CLIENTS: ["panel-a", "panel-b"]},
@@ -98,17 +99,17 @@ class TestSaaSConnection(IntegrationTestCase):
 				get_saas_connection(owner)
 
 	def test_client_list_must_be_a_list_of_non_empty_texts(self):
-		for value in ("panel-a", [""], [" "], [1], {"panel": "a"}):
-			with self.subTest(value=value), self.assertRaises(frappe.ValidationError):
-				_new(**{CLIENTS: value})
+		for bad_ids in ("panel-a", [""], [" "], [1], {"panel": "a"}):
+			with self.subTest(bad_ids=bad_ids), self.assertRaises(frappe.ValidationError):
+				_create_connection(**{CLIENTS: bad_ids})
 			_clear()
 
 	def test_client_list_is_trimmed_and_has_no_duplicates(self):
-		_new(**{CLIENTS: [" panel-a ", "panel-b", "panel-a"]})
+		_create_connection(**{CLIENTS: [" panel-a ", "panel-b", "panel-a"]})
 		self.assertEqual(get_saas_connection(OWNER)[CLIENTS], ["panel-a", "panel-b"])
 
 	def test_changes_are_recorded_with_old_and_new_value(self):
-		doc = _new()
+		doc = _create_connection()
 		doc.set(SWITCH, 1)
 		# Frappe skips versions in tests unless the save asks for one (`Document._save`).
 		doc.save(ignore_version=False)
@@ -128,7 +129,7 @@ class TestSaaSConnection(IntegrationTestCase):
 	def test_only_system_manager_can_read_or_write(self):
 		roles = {perm.role for perm in frappe.get_meta(DOCTYPE).permissions}
 		self.assertEqual(roles, {"System Manager"})
-		_new()
+		_create_connection()
 		desk_user = h.ensure_user("saas.ornek@example.test", user_type="System User")
 		for user in (desk_user, "Guest"):
 			for ptype in ("read", "write", "create"):
@@ -152,13 +153,13 @@ class TestSaaSConnection(IntegrationTestCase):
 					continue
 				try:
 					with open(os.path.join(folder, name), encoding="utf-8") as handle:
-						data = json.load(handle)
+						definition = json.load(handle)
 				except (OSError, ValueError):
 					continue
-				if not isinstance(data, dict) or data.get("doctype") not in ("DocType", "Custom Field"):
+				if not isinstance(definition, dict) or definition.get("doctype") not in DEFINITION_TYPES:
 					continue
-				fieldnames = {f.get("fieldname") for f in data.get("fields", []) if isinstance(f, dict)}
-				fieldnames.add(data.get("fieldname"))
+				fieldnames = {f.get("fieldname") for f in definition.get("fields", []) if isinstance(f, dict)}
+				fieldnames.add(definition.get("fieldname"))
 				if fieldnames & {SWITCH, CLIENTS}:
-					owners.add(data.get("name"))
+					owners.add(definition.get("name"))
 		self.assertEqual(owners, {DOCTYPE})

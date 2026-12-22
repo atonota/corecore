@@ -16,26 +16,26 @@ from frappe import _
 DOCTYPE = "PLT SaaS Connection"
 
 
-def clean_client_ids(value) -> list[str]:
+def clean_client_ids(stored_ids) -> list[str]:
 	"""The panel client id list as trimmed texts in first-seen order. Any other shape is refused."""
-	if value is None or value == "":
+	if stored_ids is None or stored_ids == "":
 		return []
-	if isinstance(value, str):
+	if isinstance(stored_ids, str):
 		try:
-			value = json.loads(value)
+			stored_ids = json.loads(stored_ids)
 		except ValueError:
-			value = None
-	if not isinstance(value, list):
+			stored_ids = None
+	if not isinstance(stored_ids, list):
 		frappe.throw(_("Allowed panel client ids must be a list of texts.", context="platform_core.identity"))
-	result = []
-	for item in value:
-		if not isinstance(item, str) or not item.strip():
+	client_ids = []
+	for client_id in stored_ids:
+		if not isinstance(client_id, str) or not client_id.strip():
 			frappe.throw(
 				_("Each allowed panel client id must be a non-empty text.", context="platform_core.identity")
 			)
-		if item.strip() not in result:
-			result.append(item.strip())
-	return result
+		if client_id.strip() not in client_ids:
+			client_ids.append(client_id.strip())
+	return client_ids
 
 
 def get_saas_connection(saas_owner: str) -> dict:
