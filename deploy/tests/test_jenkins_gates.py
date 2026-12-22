@@ -185,6 +185,44 @@ class GateList(unittest.TestCase):
         )
         self.assertIn("--python 3.14", stages["Gate: module boundaries"][0])
 
+    def test_rule_gates_run_in_the_design_order_before_the_release(self):
+        # AJA-1342: the rule gates run in this order, and all of them before "Build release".
+        text = code((JENKINS / "backend.Jenkinsfile").read_text())
+        stages = re.findall(r"stage\('([^']+)'\)", text)
+        order = [
+            "Gate: module boundaries",
+            "Gate: naming",
+            "Gate: ruff",
+            "Gate: permission reasons",
+            "Gate: file size",
+            "Gate: baseline shrink",
+            "Gate: security audit",
+        ]
+        for stage in order:
+            self.assertIn(stage, stages)
+        positions = [stages.index(stage) for stage in order]
+        self.assertEqual(positions, sorted(positions))
+        self.assertLess(positions[-1], stages.index("Build release"))
+
+    def test_new_rule_gates_call_rule_gates_with_the_audit_base(self):
+        stages = dict(
+            (stage, commands) for stage, commands, _ in gate_stages((JENKINS / "backend.Jenkinsfile").read_text())
+        )
+        expected = {
+            "Gate: permission reasons": "permission-reasons",
+            "Gate: file size": "file-size",
+            "Gate: baseline shrink": "baseline-shrink",
+        }
+        for stage, gate in expected.items():
+            with self.subTest(stage=stage):
+                self.assertEqual(
+                    stages[stage],
+                    [
+                        "uv run --no-project --offline --python 3.14 dev/bin/rule-gates "
+                        f"--base-ref refs/heads/backend {gate}"
+                    ],
+                )
+
     def test_osv_setup_runs_right_before_the_first_gate(self):
         text = code((JENKINS / "backend.Jenkinsfile").read_text())
         stages = re.findall(r"stage\('([^']+)'\)", text)
