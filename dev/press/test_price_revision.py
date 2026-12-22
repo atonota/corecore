@@ -255,7 +255,7 @@ class PriceRevisionTest(unittest.TestCase):
         """AJA-1887: follow Press v0.154.1 when it writes one day of a Site Plan subscription.
 
         Press ``Team.before_insert`` gives every team outside India the USD currency, so a team
-        from Türkiye is USD. ``Subscription.create_usage_record`` then calls
+        from Turkey is USD. ``Subscription.create_usage_record`` then calls
         ``plan.get_price_for_interval(interval, team.currency)`` and inserts a Usage Record.
         Frappe 16.56.0 puts ``extend_doctype_class`` classes before the Press class in the MRO.
         """
