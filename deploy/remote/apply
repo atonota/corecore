@@ -363,6 +363,9 @@ if [[ "$resume" == 0 || "$reached" == migrating ]]; then
         # A personal data download job carries every record of the person. Frappe keeps failed
         # jobs 7 days by default; one hour is enough to read the error. Error Log keeps the trace.
         stack "$folder" run --rm --no-deps tenant-web bench set-config -gp -- rq_job_failure_ttl 3600
+        # G-51: Frappe 16 makes one PDF file at a time when chromium_max_concurrent is absent.
+        # The requirement sets two.
+        stack "$folder" run --rm --no-deps tenant-web bench set-config -gp -- chromium_max_concurrent 2
     fi
     # Read the previous site list in a subshell so migration keeps the incoming settings.
     running_sites=()

@@ -17,6 +17,7 @@ Komutları depo kökünden çalıştırın.
 | Ortamı dener | `deploy/parity/parity.py test` |
 | Bir canlı denemeyi koşar | `deploy/parity/parity.py trial secret-files` |
 | Yedek şifreleme denemesini koşar | `deploy/parity/parity.py trial backup-encryption` |
+| Ülke ayarları denemesini koşar | `deploy/parity/parity.py trial turkey-defaults` |
 | Kapsayıcıları listeler | `deploy/parity/parity.py status` |
 | Kiracı imajını derler | `deploy/parity/parity.py build` |
 | İmaj özetini kayda yazar | `deploy/parity/parity.py build --pin` |
@@ -111,6 +112,7 @@ Betikler `deploy/live/` klasöründedir. `trial` komutu betiği bu ortama karş�
 | --- | --- | --- |
 | `secret-files` (G-112) | `deploy/live/secret_files.py` | `tests/test_secret_files.py` |
 | `backup-encryption` (G-49) | `deploy/live/backup_encryption.py` | `tests/test_backup_encryption.py` |
+| `turkey-defaults` (G-41) | `deploy/live/turkey_defaults.py` | `tests/test_turkey_defaults.py` |
 
 `secret-files` denemesi sırların yalnız kendi dosyasında durduğunu gösterir.
 Ayrıntı [gizli değerler belgesindedir](../../docs/dagitim/secrets.md).
@@ -122,6 +124,19 @@ Ayrıntı [yedek devir notundadır](../../docs/handoff/backup-restore.md).
 
 Bu ortamda yedek şifreleme ayarı kapalıdır. Bu yüzden deneme bu ortamda `FAIL` verir.
 Ayarı açan kod henüz yoktur. Test ayarı kendisi açar ve iş bitince eski değeri geri yazar.
+
+`turkey-defaults` denemesi her sitenin Türkiye ayarlarını okur. Deneme hiçbir ayarı değiştirmez.
+Deneme on ayarı ve on site varsayılanını denetler.
+ERPNext kuruluysa deneme şirket varsayılanlarını da denetler.
+Sitede marka adı ayarlıysa deneme uygulama adını da denetler.
+Deneme sitenin dilini yargılamaz. Site kendi dilinde kalır. Bu kural Karar 44 kuralıdır.
+Okunamayan site bir bulgudur. Deneme öteki siteleri yine okur.
+Ayar dosyasına bakılamayan site klasörü de bir bulgudur.
+Deneme kapsayıcıların içinden yalnız `tenant-web` kapsayıcısını arar.
+Ön yüz kapsayıcısı kapalıyken de deneme koşar.
+`tests/test_turkey_defaults.py` testi dört ayarı ve dört site varsayılanını değiştirir.
+Bir test site dilini de değiştirir.
+Test sonra geçişi ve sihirbaz kancasını koşar. Test eski değerleri geri yazar.
 
 Site kurulurken Frappe veritabanı parolasını `database.log` dosyasına yazar.
 `site_setup.py` kurulumdan sonra parolayı bu dosyalardan çıkarır.

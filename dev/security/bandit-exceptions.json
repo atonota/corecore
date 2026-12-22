@@ -5012,6 +5012,15 @@
   },
   {
     "rule": "B603",
+    "file": "deploy/live/secret_files.py",
+    "code": "finished = subprocess.run([*self.command, *arguments], capture_output=True, input=bytes_input,",
+    "statementSha256": "18b270f777b114b60149fc06dd4710dba0f832d754c16d6ae7e6819df77d7d5c",
+    "reason": "Runs docker with an argument list and no shell and returns the printed bytes unchanged; the arguments come from the operator's command line and from docker itself, never from a request.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
     "file": "deploy/parity/parity.py",
     "code": "return subprocess.run(",
     "statementSha256": "a2a2125ff152df1bcf62c274f1c3a83cf72143ae14faf625ab8d7670ee66d1b9",

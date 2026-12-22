@@ -160,6 +160,7 @@ class TestRetentionEntries(AiTestCase):
 		from platform_core.ai import audit_trail
 
 		self.need_gateway_with_names()
+		self.enterContext(patch.object(audit_trail, "audit_references", lambda digest, doctype: [digest]))
 		old_log, new_log = self.action_log(91, OLD_TALK), self.action_log(89, NEW_TALK)
 		old_use, new_use = usage_record(91, session_id=OLD_TALK), usage_record(89, session_id=NEW_TALK)
 		frappe.db.commit()  # nosemgrep: frappe-request-commit -- test setup, the request reads on another connection

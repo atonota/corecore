@@ -35,6 +35,15 @@ from pathlib import Path
 REPORT_INTERVAL_MONTHS = 1
 FULL_RESTORE_INTERVAL_MONTHS = 3
 PARTS = ("database", "public", "private")
+# Frappe 16 writes this mark before the extension of an encrypted backup file
+# (frappe/utils/backups.py, set_backup_file_name).
+ENCRYPTED_MARK = "-enc"
+# The private name also ends with the public ending, so the private part is checked first.
+PART_NAME_ENDINGS = (
+    ("database", "-database", ".sql.gz"),
+    ("private", "-private-files", ".tar"),
+    ("public", "-files", ".tar"),
+)
 COUNTED_DOCTYPES = ("DocType", "User", "Note")
 BACKUP_ATTEMPTS = 3
 LOCAL_SITE = re.compile(r"(tenant1|test-[a-z0-9-]+)\.localhost")
@@ -136,17 +145,36 @@ def backup_idle_source(run: Runner, site: str, folder: str) -> dict[str, int]:
     )
 
 
+def has_encryption_mark(name: str, stem: str, extension: str) -> bool:
+    return name.endswith(stem + ENCRYPTED_MARK + extension)
+
+
 def classify(names: list[str]) -> dict[str, str]:
-    """Map each backup part to its file name."""
-    found = {}
+    """Map each backup part to its file name. The name may carry the encryption mark.
+
+    A marked name is kept. A plain name of the same part cannot take its place,
+    whatever the order of the names is.
+    """
+    found: dict[str, str] = {}
     for name in names:
-        if name.endswith("-database.sql.gz"):
-            found["database"] = name
-        elif name.endswith("-private-files.tar"):
-            found["private"] = name
-        elif name.endswith("-files.tar"):
-            found["public"] = name
+        for part, stem, extension in PART_NAME_ENDINGS:
+            if has_encryption_mark(name, stem, extension):
+                found[part] = name
+                break
+            if name.endswith(stem + extension):
+                if not has_encryption_mark(found.get(part, ""), stem, extension):
+                    found[part] = name
+                break
     return found
+
+
+def encrypted_parts(files: dict[str, str]) -> list[str]:
+    """Return the backup parts whose file name carries the encryption mark."""
+    return [
+        part
+        for part, stem, extension in PART_NAME_ENDINGS
+        if has_encryption_mark(files.get(part, ""), stem, extension)
+    ]
 
 
 def utc_text(now: Callable[[], datetime]) -> str:
@@ -197,6 +225,15 @@ def run_drill(
         source_counts = backup_idle_source(run, site, folder)
         files = classify(run(["sh", "-c", 'ls -1 "$1"', "sh", folder]).split())
         report["parts"] = [part for part in PARTS if part in files]
+        # The mark is checked first. A missing part must not hide it.
+        # Only the file name is read here, so the text says "marked", not "encrypted".
+        encrypted = encrypted_parts(files)
+        if encrypted:
+            # The restore command of this drill passes no key, so it cannot read these files.
+            raise DrillError(
+                f"These backup parts are marked as encrypted: {', '.join(encrypted)}. "
+                "This drill restores only parts without that mark"
+            )
         missing = [part for part in PARTS if part not in files]
         if missing:
             raise DrillError(f"The backup has no {', '.join(missing)} part")

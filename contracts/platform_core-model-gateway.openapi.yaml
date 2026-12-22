@@ -81,6 +81,7 @@ paths:
     post:
       summary: Generate a model response
       description: >
+        Returns 403 when AI is disabled on this site.
         Selects an eligible API for the active tenant and route. Checks permissions, quota,
         and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges.
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
@@ -99,7 +100,7 @@ paths:
         - name: Mcp-Conversation-Id
           in: header
           required: false
-          description: "The client's conversation id. Optional. The usage log stores its SHA-256 in the `session_id` field, never the id itself. MCP tool calls sent with the same id store the same value in the action log, so the cost of a conversation can be matched to its actions. Without the header the field stays empty."
+          description: "The client's conversation id. Optional. The usage log stores an opaque reference. The agent database indexes each reference by the id's SHA-256 for 90 days to link costs and actions. Without the header the field stays empty."
           schema: {type: string, maxLength: 140}
       requestBody:
         required: true
@@ -592,6 +593,7 @@ paths:
     post:
       summary: Record a large PDF job
       description: >
+        Returns 403 when AI is disabled on this site.
         Requires a signed-in session, access to the route and read access to the File record.
         Records the job and queues the page text step. No provider is called and nothing is charged.
         Read the chunk count and the cost estimate with file_job_status before the start (G-156).
