@@ -195,11 +195,14 @@ class Rule4ServedNames(unittest.TestCase):
         settings_of_alpha = alpha()
         names = [settings_of_alpha["ATONOTA_BASE_HOST"], *settings_of_alpha["ATONOTA_TENANT_SITES"].split(),
                  settings_of_alpha["ATONOTA_ID_HOST"], settings_of_alpha["ATONOTA_ID_API_HOST"]]
+        # The values come from brand.env; the test writes no brand value (decision 0024, section 5).
+        brand = release.load_brand()
+        platform, identity = f"alpha.{brand['BRAND_DOMAIN']}", f"alpha.{brand['IDENTITY_DOMAIN']}"
         self.assertEqual(names, [
-            ".".join(("alpha", "corecore", "dev")),
-            ".".join(("demo", "app", "alpha", "corecore", "dev")),
-            ".".join(("login", "alpha", "idpass", "dev")),
-            ".".join(("api", "alpha", "idpass", "dev")),
+            platform,
+            f"{brand['PLATFORM_SAMPLE_TENANT']}.{brand['PLATFORM_TENANT_PREFIX']}.{platform}",
+            f"{brand['IDENTITY_LOGIN_PREFIX']}.{identity}",
+            f"{brand['IDENTITY_API_PREFIX']}.{identity}",
         ])
 
     def test_on_demand_tls_is_off(self):
@@ -297,8 +300,9 @@ class EdgeTranslation(unittest.TestCase):
         base = self.blocks["__BASE_HOST__"]
         self.assertIn("redir https://__FIRST_SITE__/panel 302", base)
         first = alpha()["ATONOTA_TENANT_SITES"].split()[0]
-        self.assertEqual(f"https://{first}/panel",
-                         "https://" + ".".join(("demo", "app", "alpha", "corecore", "dev")) + "/panel")
+        brand = release.load_brand()
+        site = f"{brand['PLATFORM_SAMPLE_TENANT']}.{brand['PLATFORM_TENANT_PREFIX']}.alpha.{brand['BRAND_DOMAIN']}"
+        self.assertEqual(f"https://{first}/panel", f"https://{site}/panel")
 
     def test_every_site_block_sets_the_security_headers(self):
         text = TEMPLATE.read_text(encoding="utf-8")

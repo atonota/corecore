@@ -17,14 +17,12 @@ from pathlib import Path
 DEPLOY = Path(__file__).resolve().parent
 # The command runs with -I. Import only this checkout's helper, never the working directory.
 sys.path.insert(0, str(DEPLOY))
-from brand import BRAND_FILE, LABEL, check_domain, load_brand  # noqa: E402
+from brand import BRAND_FILE, ENVIRONMENTS, LABEL, check_domain, load_brand  # noqa: E402
 
-ORDER = ("alpha", "beta", "rc", "prod")
+ORDER = ENVIRONMENTS
 # The first environment is filled from main only. The last one serves the customers: its names
 # carry no environment label and it alone may hold more than one tenant site (plan AJA-6767, H-9).
 FIRST, LAST = ORDER[0], ORDER[-1]
-# The tenant of the one site of every environment before the last (plan AJA-6767, section 4).
-DEMO_TENANT = "demo"
 REQUIRED = {
     "backend": ("tenant", "keycloak", "identity-sync", "press"),
     "web": ("panel",),
@@ -125,38 +123,58 @@ def load_environments(folder=DEPLOY / "environments", brand_file=BRAND_FILE):
         if label != ("" if name == LAST else name) or (label and not LABEL.fullmatch(label)):
             raise ReleaseError(f"{name}.env: ATONOTA_HOST_LABEL must match the environment")
         settings.update(host_names(label, brand))
-        check_tenant_sites(name, settings["ATONOTA_TENANT_SITES"].split(), settings["ATONOTA_TENANT_ZONE"])
+        check_tenant_sites(name, settings["ATONOTA_TENANT_SITES"].split(), settings["ATONOTA_TENANT_ZONE"],
+                           brand["PLATFORM_SAMPLE_TENANT"])
         settings["PRODUCT_NAME"] = brand["PRODUCT_NAME"]
         environments[name] = settings
     return environments
 
 
 def host_names(label, brand):
-    """The names of one environment, built from its label and the two domains of brand.env.
+    """The names of one environment, built from its label, the two domains and the prefixes of brand.env.
 
     Platform names live under BRAND_DOMAIN. Sign-in names live under IDENTITY_DOMAIN only (AJA-4396,
-    plan AJA-6767 H-10). No name is written out in the repository."""
+    plan AJA-6767 H-10). This is the only place that joins a prefix to a domain (decision 0024,
+    section 3.1, rule 5). No name is written out in the repository."""
     prefix = f"{label}." if label else ""
     base = prefix + brand["BRAND_DOMAIN"]
     id_base = prefix + brand["IDENTITY_DOMAIN"]
-    return {
+    zone = f"{brand['PLATFORM_TENANT_PREFIX']}.{base}"
+    names = {
         "ATONOTA_BASE_HOST": base,
         "ATONOTA_ID_BASE_HOST": id_base,
-        "ATONOTA_ID_HOST": f"login.{id_base}",
-        "ATONOTA_ID_API_HOST": f"api.{id_base}",
-        "ATONOTA_PRESS_HOST": f"press.{base}",
-        "ATONOTA_TENANT_ZONE": f"app.{base}",
-        "ATONOTA_TENANT_SITES": f"{DEMO_TENANT}.app.{base}",
+        "ATONOTA_ID_HOST": f"{brand['IDENTITY_LOGIN_PREFIX']}.{id_base}",
+        "ATONOTA_ID_API_HOST": f"{brand['IDENTITY_API_PREFIX']}.{id_base}",
+        "ATONOTA_PRESS_HOST": f"{brand['PLATFORM_PRESS_PREFIX']}.{base}",
+        "ATONOTA_TENANT_ZONE": zone,
+        "ATONOTA_TENANT_SITES": f"{brand['PLATFORM_SAMPLE_TENANT']}.{zone}",
     }
+    # The two base hosts are one address when the two domains are equal.
+    check_distinct(sorted({base.lower(), id_base.lower()}) + list(names.values())[2:] + [ci_host(brand)])
+    return names
 
 
-def check_tenant_sites(name, sites, zone):
-    """Every environment before the last has one site, the demo tenant (plan AJA-6767, H-9).
+def ci_host(brand):
+    """The Jenkins host. It serves every environment, so it carries no environment label."""
+    return f"{brand['PLATFORM_CI_PREFIX']}.{brand['BRAND_DOMAIN']}"
+
+
+def check_distinct(hosts):
+    """Every generated address differs, also when both domains are equal (section 3.1, rule 4)."""
+    folded = [host.lower() for host in hosts]
+    if len(set(folded)) != len(folded):
+        raise ReleaseError("two brand prefixes give the same address; choose different prefixes in brand.env")
+    if any(len(host) > 253 for host in hosts):
+        raise ReleaseError("a generated address is longer than 253 characters; shorten a prefix or a domain")
+
+
+def check_tenant_sites(name, sites, zone, sample):
+    """Every environment before the last has one site, the sample tenant (plan AJA-6767, H-9).
 
     No customer gets a site there. The last environment holds the customer sites of its zone."""
     if name != LAST:
-        if list(sites) != [f"{DEMO_TENANT}.{zone}"]:
-            raise ReleaseError(f"{name} has one site, the {DEMO_TENANT} tenant; customer sites belong to {LAST}")
+        if list(sites) != [f"{sample}.{zone}"]:
+            raise ReleaseError(f"{name} has one site, the sample tenant {sample}; customer sites belong to {LAST}")
         return
     if not sites or any(not site.endswith(f".{zone}") or not LABEL.fullmatch(site[:-len(zone) - 1])
                         for site in sites):
@@ -207,8 +225,11 @@ def example_names(path):
     """The names and the mail sender that the settings of one example give."""
     values = read_environment_example(path)
     name = values["ATONOTA_ENV"]
-    names = host_names("" if name == LAST else name, values)
-    check_tenant_sites(name, names["ATONOTA_TENANT_SITES"].split(), names["ATONOTA_TENANT_ZONE"])
+    # The examples hold the domains only. The prefixes come from brand.env.
+    brand = {**load_brand(), **values}
+    names = host_names("" if name == LAST else name, brand)
+    check_tenant_sites(name, names["ATONOTA_TENANT_SITES"].split(), names["ATONOTA_TENANT_ZONE"],
+                       brand["PLATFORM_SAMPLE_TENANT"])
     return {**names, "ATONOTA_ENV": name, "ATONOTA_SMTP_FROM": values["ATONOTA_SMTP_FROM"]}
 
 

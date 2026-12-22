@@ -40,6 +40,7 @@ sys.path.insert(0, str(DEPLOY / "remote"))
 
 import settings  # noqa: E402
 from brand import load_brand  # noqa: E402
+from release import host_names  # noqa: E402
 
 ENV = "parity"
 PROJECT = "fs-parity"
@@ -75,17 +76,11 @@ def pins():
 def hosts():
     """Host names as release.py builds them, under the reserved .test names (RFC 6761)."""
     brand = load_brand()
-    base = f"{ENV}.{brand['BRAND_DOMAIN'].rsplit('.', 1)[0]}.test"
-    id_base = f"{ENV}.{brand['IDENTITY_DOMAIN'].rsplit('.', 1)[0]}.test"
+    # release.py joins the prefixes; this file only swaps the top label for .test (decision 0024, rule 5).
+    reserved = {key: f"{brand[key].rsplit('.', 1)[0]}.test" for key in ("BRAND_DOMAIN", "IDENTITY_DOMAIN")}
     return {
         "ATONOTA_ENV": ENV,
-        "ATONOTA_BASE_HOST": base,
-        "ATONOTA_ID_BASE_HOST": id_base,
-        "ATONOTA_ID_HOST": f"login.{id_base}",
-        "ATONOTA_ID_API_HOST": f"api.{id_base}",
-        "ATONOTA_PRESS_HOST": f"press.{base}",
-        "ATONOTA_TENANT_ZONE": f"app.{base}",
-        "ATONOTA_TENANT_SITES": f"demo.app.{base}",
+        **host_names(ENV, {**brand, **reserved}),
         "PRODUCT_NAME": brand["PRODUCT_NAME"],
     }
 

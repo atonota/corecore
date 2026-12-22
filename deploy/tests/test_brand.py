@@ -171,12 +171,14 @@ class BrandDeployment(unittest.TestCase):
 
     def test_reader_preserves_spaces_and_unicode(self):
         self.write_brand("Örnek Giriş", "example.test")
+        reader = importlib.import_module("brand")
         self.assertEqual(
-            importlib.import_module("brand").load_brand(self.brand_file),
+            reader.load_brand(self.brand_file),
             {
                 "PRODUCT_NAME": "Örnek Giriş",
                 "BRAND_DOMAIN": "example.test",
                 "IDENTITY_DOMAIN": "example-id.test",
+                **reader.PREFIX_DEFAULTS,
             },
         )
 
@@ -191,8 +193,10 @@ class BrandDeployment(unittest.TestCase):
 
     def test_checkout_brand_file_names_the_identity_domain(self):
         # The value lives only in brand.env; the test reads it and never writes it (AJA-1053).
-        values = importlib.import_module("brand").load_brand()
-        self.assertEqual(set(values), {"PRODUCT_NAME", "BRAND_DOMAIN", "IDENTITY_DOMAIN"})
+        reader = importlib.import_module("brand")
+        values = reader.load_brand()
+        self.assertEqual(set(values), reader.KEYS)
+        self.assertTrue(values["IDENTITY_DOMAIN"])
 
     def test_missing_identity_domain_stops_before_release_output(self):
         self.brand_file.write_text(
@@ -265,11 +269,14 @@ class BrandDeployment(unittest.TestCase):
             if name.startswith("deploy/")
             or name == "dev/Dockerfile.tenant"
         ]
+        # The full values stay out of the deployment scope. Their first labels stand in the
+        # brand baseline of test_brand_hardcode.py until the T parts rename them.
+        values = scanner.read_brand(scanner.BRAND_ENV)
         self.assertEqual(
             scanner.find_hits(
                 root,
                 files,
-                scanner.read_brand(scanner.BRAND_ENV),
+                scanner.full_values(values),
                 scanner.read_exclusions(scanner.EXCLUSIONS),
             ),
             [],

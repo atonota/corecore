@@ -63,10 +63,11 @@ class EnvironmentFiles(unittest.TestCase):
             self.assertEqual(settings["ATONOTA_BASE_HOST"], base)
             # The identity product has its own domain; platform hosts keep BRAND_DOMAIN (AJA-4396).
             self.assertEqual(settings["ATONOTA_ID_BASE_HOST"], id_base)
-            self.assertEqual(settings["ATONOTA_ID_HOST"], f"login.{id_base}")
-            self.assertEqual(settings["ATONOTA_ID_API_HOST"], f"api.{id_base}")
-            self.assertEqual(settings["ATONOTA_PRESS_HOST"], f"press.{base}")
-            self.assertEqual(settings["ATONOTA_TENANT_ZONE"], f"app.{base}")
+            # The prefixes are brand settings (decision 0024, section 3.1).
+            self.assertEqual(settings["ATONOTA_ID_HOST"], f"{brand['IDENTITY_LOGIN_PREFIX']}.{id_base}")
+            self.assertEqual(settings["ATONOTA_ID_API_HOST"], f"{brand['IDENTITY_API_PREFIX']}.{id_base}")
+            self.assertEqual(settings["ATONOTA_PRESS_HOST"], f"{brand['PLATFORM_PRESS_PREFIX']}.{base}")
+            self.assertEqual(settings["ATONOTA_TENANT_ZONE"], f"{brand['PLATFORM_TENANT_PREFIX']}.{base}")
             for site in settings["ATONOTA_TENANT_SITES"].split():
                 self.assertTrue(site.endswith("." + settings["ATONOTA_TENANT_ZONE"]), site)
 

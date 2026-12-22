@@ -91,8 +91,19 @@ load_environment() {
   export ATONOTA_PRESS_URL="http://press.localhost:$((PANE_PORT + 3))"
 }
 
-# Reads brand.env with the same rules as .env. Only PRODUCT_NAME, BRAND_DOMAIN and IDENTITY_DOMAIN
-# are allowed, and each must have a value (AJA-4396). Keycloak gets PRODUCT_NAME as IDENTITY_BRAND_NAME (AJA-1062).
+# One DNS label: letters, digits and inner hyphens, at most 63 characters. An environment name is refused.
+check_prefix() {
+  # The C locale keeps the letter ranges to ASCII, like deploy/brand.py.
+  local LC_ALL=C value="$1"
+  [[ "$value" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || return 1
+  case "$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" in
+    alpha | beta | rc | prod) return 1 ;;
+  esac
+}
+
+# Reads brand.env with the same rules as .env and as deploy/brand.py (decision 0024, section 3.1, rule 7).
+# PRODUCT_NAME, BRAND_DOMAIN and IDENTITY_DOMAIN must have a value. The six address prefixes may be set;
+# each is one DNS label and no environment name. Keycloak gets PRODUCT_NAME as IDENTITY_BRAND_NAME (AJA-1062).
 # .env may still hold IDENTITY_BRAND_NAME from an older copy. The same value or the example placeholder
 # is accepted. Any other value stops the script, so two names never compete.
 load_brand() {
@@ -100,7 +111,7 @@ load_brand() {
     printf 'The brand file is missing: %s (brand.env).\n' "$BRAND_FILE" >&2
     exit 2
   fi
-  local line key value number=0 product="" domain="" identity=""
+  local line key value number=0 product="" domain="" identity="" seen=" "
   while IFS= read -r line || [ -n "$line" ]; do
     number=$((number + 1))
     line="${line%$'\r'}"
@@ -109,13 +120,31 @@ load_brand() {
     esac
     key="${line%%=*}"
     value="${line#*=}"
+    # deploy/brand.py strips the spaces around a key, so this reader does too.
+    key="${key#"${key%%[![:space:]]*}"}"
+    key="${key%"${key##*[![:space:]]}"}"
+    case "$seen" in
+      *" $key "*)
+        printf '%s:%s: %s is set twice.\n' "$BRAND_FILE" "$number" "$key" >&2
+        exit 2
+        ;;
+    esac
+    seen="$seen$key "
     case "$key" in
       PRODUCT_NAME) [ "$key" != "$line" ] && product="$value" ;;
       BRAND_DOMAIN) [ "$key" != "$line" ] && domain="$value" ;;
       IDENTITY_DOMAIN) [ "$key" != "$line" ] && identity="$value" ;;
+      IDENTITY_LOGIN_PREFIX | IDENTITY_API_PREFIX | PLATFORM_PRESS_PREFIX | PLATFORM_TENANT_PREFIX | \
+        PLATFORM_SAMPLE_TENANT | PLATFORM_CI_PREFIX)
+        value="${value#"${value%%[![:space:]]*}"}"
+        value="${value%"${value##*[![:space:]]}"}"
+        if [[ "$line" != *=* ]] || ! check_prefix "$value"; then
+          printf '%s:%s: %s must be one DNS label and no environment name.\n' "$BRAND_FILE" "$number" "$key" >&2
+          exit 2
+        fi
+        ;;
       *)
-        printf '%s:%s: only PRODUCT_NAME, BRAND_DOMAIN and IDENTITY_DOMAIN are allowed, found "%s".\n' \
-          "$BRAND_FILE" "$number" "$key" >&2
+        printf '%s:%s: unknown brand key "%s".\n' "$BRAND_FILE" "$number" "$key" >&2
         exit 2
         ;;
     esac

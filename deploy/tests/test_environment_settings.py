@@ -181,19 +181,21 @@ class Names(unittest.TestCase):
     def test_platform_names_live_under_brand_domain(self):
         # Item 1. Plan: demo.app.beta.<BRAND_DOMAIN>.
         brand = load_brand()
+        site = f"{brand['PLATFORM_SAMPLE_TENANT']}.{brand['PLATFORM_TENANT_PREFIX']}"
         names = release.example_names(example("beta"))
-        self.assertEqual(names["ATONOTA_TENANT_SITES"], f"demo.app.beta.{brand['BRAND_DOMAIN']}")
+        self.assertEqual(names["ATONOTA_TENANT_SITES"], f"{site}.beta.{brand['BRAND_DOMAIN']}")
         self.assertEqual(names["ATONOTA_BASE_HOST"], f"beta.{brand['BRAND_DOMAIN']}")
         prod = release.example_names(example("prod"))
-        self.assertEqual(prod["ATONOTA_TENANT_SITES"], f"demo.app.{brand['BRAND_DOMAIN']}")
+        self.assertEqual(prod["ATONOTA_TENANT_SITES"], f"{site}.{brand['BRAND_DOMAIN']}")
 
     def test_identity_names_live_under_identity_domain(self):
         # Item 2. Plan: api.rc.<IDENTITY_DOMAIN>.
         brand = load_brand()
         names = release.example_names(example("rc"))
-        self.assertEqual(names["ATONOTA_ID_API_HOST"], f"api.rc.{brand['IDENTITY_DOMAIN']}")
+        api = brand["IDENTITY_API_PREFIX"]
+        self.assertEqual(names["ATONOTA_ID_API_HOST"], f"{api}.rc.{brand['IDENTITY_DOMAIN']}")
         prod = release.example_names(example("prod"))
-        self.assertEqual(prod["ATONOTA_ID_API_HOST"], f"api.{brand['IDENTITY_DOMAIN']}")
+        self.assertEqual(prod["ATONOTA_ID_API_HOST"], f"{api}.{brand['IDENTITY_DOMAIN']}")
 
     def test_no_identity_name_under_brand_domain(self):
         # Item 3, H-10: the number of sign-in names under BRAND_DOMAIN is 0.
@@ -219,9 +221,11 @@ class Names(unittest.TestCase):
                 "ATONOTA_SMTP_FROM=gonderen@mg.ornek.test",
                 ""]))
             names = release.example_names(path)
-        self.assertEqual(names["ATONOTA_TENANT_SITES"], "demo.app.beta.ornek.test")
-        self.assertEqual(names["ATONOTA_PRESS_HOST"], "press.beta.ornek.test")
-        self.assertEqual(names["ATONOTA_ID_API_HOST"], "api.beta.kimlik-ornek.test")
+        brand = load_brand()
+        site = f"{brand['PLATFORM_SAMPLE_TENANT']}.{brand['PLATFORM_TENANT_PREFIX']}"
+        self.assertEqual(names["ATONOTA_TENANT_SITES"], f"{site}.beta.ornek.test")
+        self.assertEqual(names["ATONOTA_PRESS_HOST"], f"{brand['PLATFORM_PRESS_PREFIX']}.beta.ornek.test")
+        self.assertEqual(names["ATONOTA_ID_API_HOST"], f"{brand['IDENTITY_API_PREFIX']}.beta.kimlik-ornek.test")
         self.assertEqual(names["ATONOTA_SMTP_FROM"], "gonderen@mg.ornek.test")
 
     def test_environment_files_follow_another_brand_file(self):
@@ -237,39 +241,40 @@ class Names(unittest.TestCase):
 class TenantSites(unittest.TestCase):
     """Item 4, H-9: alpha, beta and rc have one site, the demo tenant."""
 
-    def test_every_environment_before_the_last_has_one_demo_site(self):
+    def test_every_environment_before_the_last_has_one_sample_site(self):
         environments = release.load_environments()
+        sample = load_brand()["PLATFORM_SAMPLE_TENANT"]
         for name in release.ORDER[:-1]:
             zone = environments[name]["ATONOTA_TENANT_ZONE"]
-            self.assertEqual(environments[name]["ATONOTA_TENANT_SITES"].split(), [f"demo.{zone}"], name)
+            self.assertEqual(environments[name]["ATONOTA_TENANT_SITES"].split(), [f"{sample}.{zone}"], name)
 
     def test_second_tenant_is_refused(self):
         for name in release.ORDER[:-1]:
-            zone = f"app.{name}.ornek.test"
-            with self.assertRaisesRegex(release.ReleaseError, "demo"):
-                release.check_tenant_sites(name, [f"demo.{zone}", f"musteri.{zone}"], zone)
-            with self.assertRaisesRegex(release.ReleaseError, "demo"):
-                release.check_tenant_sites(name, [f"musteri.{zone}"], zone)
-            release.check_tenant_sites(name, [f"demo.{zone}"], zone)
+            zone = f"bolge.{name}.ornek.test"
+            with self.assertRaisesRegex(release.ReleaseError, "ornek"):
+                release.check_tenant_sites(name, [f"ornek.{zone}", f"musteri.{zone}"], zone, "ornek")
+            with self.assertRaisesRegex(release.ReleaseError, "ornek"):
+                release.check_tenant_sites(name, [f"musteri.{zone}"], zone, "ornek")
+            release.check_tenant_sites(name, [f"ornek.{zone}"], zone, "ornek")
 
     def test_last_environment_takes_customer_sites(self):
-        zone = "app.ornek.test"
-        release.check_tenant_sites(release.LAST, [f"demo.{zone}", f"musteri.{zone}"], zone)
+        zone = "bolge.ornek.test"
+        release.check_tenant_sites(release.LAST, [f"ornek.{zone}", f"musteri.{zone}"], zone, "ornek")
         with self.assertRaises(release.ReleaseError):
-            release.check_tenant_sites(release.LAST, ["musteri.baska.test"], zone)
+            release.check_tenant_sites(release.LAST, ["musteri.baska.test"], zone, "ornek")
 
     def test_server_check_refuses_a_second_tenant(self):
         # remote/apply passes the site names to check-files; the server refuses them too.
         with tempfile.TemporaryDirectory() as folder:
-            zone = "app.beta.ornek.test"
+            zone = "bolge.beta.ornek.test"
             problems = settings.check_files("beta", DEPLOY / "settings", folder,
-                                            sites=[f"demo.{zone}", f"musteri.{zone}"])
-            self.assertTrue(any("demo tenant" in problem for problem in problems), problems)
-            problems = settings.check_files("beta", DEPLOY / "settings", folder, sites=[f"demo.{zone}"])
-            self.assertFalse(any("demo tenant" in problem for problem in problems), problems)
+                                            sites=[f"ornek.{zone}", f"musteri.{zone}"])
+            self.assertTrue(any("sample tenant" in problem for problem in problems), problems)
+            problems = settings.check_files("beta", DEPLOY / "settings", folder, sites=[f"ornek.{zone}"])
+            self.assertFalse(any("sample tenant" in problem for problem in problems), problems)
             problems = settings.check_files(settings.ENVIRONMENTS[-1], DEPLOY / "settings", folder,
-                                            sites=["demo.app.ornek.test", "musteri.app.ornek.test"])
-            self.assertFalse(any("demo tenant" in problem for problem in problems), problems)
+                                            sites=["ornek.bolge.ornek.test", "musteri.bolge.ornek.test"])
+            self.assertFalse(any("sample tenant" in problem for problem in problems), problems)
 
 
 class Sender(unittest.TestCase):
