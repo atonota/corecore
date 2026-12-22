@@ -187,6 +187,22 @@ class SecurityScanTests(unittest.TestCase):
                 self.assertIn(record["decision"], ("schedule", "not_applicable"))
                 self.assertEqual(record["deployed_version"], f"filelock {locked}")
 
+    def test_pillow_exception_follows_the_locked_version(self):
+        # AJA-2375: no Pillow release fixes GHSA-rr9w-vmjp-9cg9 yet. The exception names the
+        # locked version and has a decision record, so a lock that moves Pillow fails here.
+        import json
+        import tomllib
+
+        press = tomllib.loads((scans.ROOT / scans.PRESS_OSV_CONFIG).read_text())
+        locked = re.search(r"(?m)^pillow==(\S+)", (scans.ROOT / scans.PRESS_LOCK).read_text())[1]
+        ignored = [entry for entry in press["IgnoredVulns"] if entry["id"] == "GHSA-rr9w-vmjp-9cg9"]
+        self.assertEqual(len(ignored), 1)
+        self.assertIn(f"Pillow {locked} ", ignored[0]["reason"])
+        records = scans.ROOT / "dev/security/advisories/records"
+        record = json.loads((records / "GHSA-rr9w-vmjp-9cg9.json").read_text())
+        self.assertIn(record["decision"], ("schedule", "not_applicable"))
+        self.assertEqual(record["deployed_version"], f"Pillow {locked}")
+
     def test_full_scan_uses_the_press_exceptions_only_for_the_press_lock(self):
         calls = []
 
