@@ -9,9 +9,9 @@ The apps keep their internal method names. `override_whitelisted_methods` gives 
 method a neutral public name, and the code, the realm and the edge use only that name. A custom page
 renderer serves the sign-in page files under a neutral path.
 
-Two Press addresses stay as they are, because no browser ever calls them. The identity server sends
-the logout notice, and the payment provider sends the payment notice. Both are server-to-server
-calls, and their addresses are registered outside this repository.
+White label B4b (AJA-5545): the two server-to-server notices on the Press edge get neutral names
+too. The identity server sends the logout notice, and the payment provider sends the payment
+notice. The edge opens no address that names an app folder or a product.
 
 The check reads the source without the framework. The forbidden terms are the name guard's hashes
 (`dev/name_guard/hashes.json`) plus the two app folder names.
@@ -46,11 +46,9 @@ PRESS_ALIASES = {
     "account.sign_in_complete": "press_tr.api.auth.keycloak_callback",
     "account.delete": "press_tr.api.account.request_deletion",
     "account.recover": "press_tr.api.account.request_recovery",
-}
-# Server-to-server calls on the Press edge. No browser calls them, so they keep their address.
-SERVER_TO_SERVER = {
-    "/api/method/press_tr.api.keycloak_backchannel_logout",
-    "/api/method/press_tr.api.billing.iyzico_webhook",
+    # B4b (AJA-5545): server-to-server notices. The identity server and the payment provider call them.
+    "account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+    "billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {
@@ -192,20 +190,79 @@ class PressAddressTests(unittest.TestCase):
         self.assertEqual(actions, ["/api/method/account.delete"])
 
     def test_customer_edge_paths_are_neutral(self):
+        # B4b (AJA-5545): every path of the list is scanned, the server-to-server notices too.
         paths = press_customer_paths()
         for alias in PRESS_ALIASES:
             with self.subTest(alias=alias):
                 self.assertIn(f"/api/method/{alias}", paths)
-        for path in sorted(paths - SERVER_TO_SERVER):
+        for path in sorted(paths):
             with self.subTest(path=path):
                 self.assertEqual(forbidden(path), [])
 
-    def test_only_the_named_server_calls_keep_their_address(self):
+    def test_every_customer_method_path_is_a_public_name(self):
         paths = press_customer_paths()
-        self.assertLessEqual(SERVER_TO_SERVER, paths)
+        methods = {path for path in paths if path.startswith("/api/")}
+        self.assertEqual(methods, {f"/api/method/{alias}" for alias in PRESS_ALIASES})
         for method in PRESS_ALIASES.values():
             with self.subTest(method=method):
                 self.assertNotIn(f"/api/method/{method}", paths)
+
+
+def policy_constant(name: str):
+    """A tuple or dict constant of the Press request policy, read from the source."""
+    tree = ast.parse((PRESS / "press_identity/request_policy.py").read_text(encoding="utf-8"))
+    constants = {}
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign) and isinstance(statement.targets[0], ast.Name):
+            target = statement.targets[0].id
+            if target in ("ACCOUNT_METHOD", "GUEST_METHODS", "PUBLIC_NAMES"):
+                source = ast.unparse(statement.value).replace("ACCOUNT_METHOD", repr(constants.get("ACCOUNT_METHOD")))
+                constants[target] = ast.literal_eval(source)
+    return constants[name]
+
+
+def method_decorators(method: str) -> list[str]:
+    """The decorators of a press_tr method, as source text."""
+    module, _, function = method.rpartition(".")
+    relative = module.split(".", 1)[1].replace(".", "/")
+    path = PRESS / relative / "__init__.py"
+    if not path.is_file():
+        path = PRESS / f"{relative}.py"
+    for statement in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(statement, ast.FunctionDef) and statement.name == function:
+            return [ast.unparse(decorator) for decorator in statement.decorator_list]
+    raise AssertionError(f"{method} not found")
+
+
+class NoticeRuleTests(unittest.TestCase):
+    """B4b (AJA-5545): the old rules of the two notices hold on their public names.
+
+    The Press request policy decides by the resolved method, not by the address. The guest list, the
+    machine list and the rate limits name the method. The public name resolves to the same method, so
+    each rule below applies to it unchanged. The bench test `test_public_names_are_documented_routes`
+    (apps/press_tr/tests/test_press_access.py) opens each name in the real `before_request`.
+    """
+
+    NOTICES = {"account.signed_out", "billing.payment_notice"}
+
+    def test_each_notice_is_a_guest_method_with_every_api_prefix(self):
+        # A guest method opens under every prefix in before_request, as its internal address did.
+        names, guests = policy_constant("PUBLIC_NAMES"), policy_constant("GUEST_METHODS")
+        for name in self.NOTICES:
+            with self.subTest(name=name):
+                self.assertIn(names[name], guests)
+
+    def test_each_notice_keeps_its_method_rules(self):
+        # The rules sit on the method: POST only and guest access. The payment notice keeps its
+        # rate limit under the internal name, so both addresses share one counter.
+        names = policy_constant("PUBLIC_NAMES")
+        for name in self.NOTICES:
+            decorators = method_decorators(names[name])
+            with self.subTest(name=name):
+                self.assertIn('frappe.whitelist(allow_guest=True, methods=["POST"])'.replace('"', "'"), decorators)
+        payment = method_decorators(names["billing.payment_notice"])
+        self.assertIn(f"rate_limit_namespace('{names['billing.payment_notice']}')", payment)
+        self.assertIn("rate_limit(limit=600, seconds=60)", payment)
 
 
 class ContractTests(unittest.TestCase):
@@ -258,6 +315,13 @@ class RealmAddressTests(unittest.TestCase):
         for client_id, address in expected.items():
             with self.subTest(client=client_id):
                 self.assertEqual(clients[client_id]["redirectUris"][0], address)
+
+    def test_press_logout_notice_address_is_neutral(self):
+        # B4b (AJA-5545): the identity server sends the Press logout notice to the public name.
+        attributes = realm_clients()["press"]["attributes"]
+        self.assertEqual(
+            attributes["backchannel.logout.url"], "${ATONOTA_PRESS_URL}/api/method/account.signed_out"
+        )
 
     def test_switch_account_address_is_neutral_first(self):
         logout = realm_clients()["site-tenant1"]["attributes"]["post.logout.redirect.uris"].split("##")
