@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """G-7: press_tr starts the Agent "Complete Setup Wizard" job once per new site.
 
 Press has ``Agent.complete_setup_wizard`` but no code calls it. Press sets a new site Active with

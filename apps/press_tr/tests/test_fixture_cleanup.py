@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """G-8: press_tr closes Frappe Cloud defaults after every migrate.
 
 Frappe imports Press fixtures before ``after_migrate`` runs. A fixture with a newer ``modified``

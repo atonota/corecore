@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """G-7: start the Agent "Complete Setup Wizard" job for a new site.
 
 Press defines ``Agent.complete_setup_wizard`` but nothing calls it (Press v0.154.1, commit

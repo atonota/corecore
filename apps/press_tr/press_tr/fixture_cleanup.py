@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """G-8: close Frappe Cloud defaults after Press imports its fixtures.
 
 Frappe runs ``sync_fixtures`` before ``after_migrate``. A Press fixture with a newer ``modified``
