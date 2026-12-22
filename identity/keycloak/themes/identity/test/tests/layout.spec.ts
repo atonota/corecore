@@ -163,6 +163,25 @@ test('kök yazı ölçümü sayfa yüklenince oluşan taşmayı görür', async 
   expect(size.scroll).toBeGreaterThan(size.client);
 });
 
+// AJA-5908: The sign-in page has a passkey button too (#authenticateWebAuthnButton).
+// The passkey-sign-in step must not finish because it sees that button on the old page. It waits for the passkey page itself.
+test('passkey-sign-in adımı giriş formunun yanıtını bekler', async ({ page }) => {
+  // WebKit can start sending the sign-in form after the click has returned (CI run 46860110620).
+  // The page does the same here on purpose: it sends the form 1.5 seconds late.
+  // A step that looks at the old page finishes before the form is sent.
+  await page.addInitScript(() => {
+    document.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || form.id !== 'at-form-login' || event.defaultPrevented) return;
+      event.preventDefault();
+      setTimeout(() => form.submit(), 1_500);
+    });
+  });
+  await screen('passkey-sign-in').open(page);
+  // The page is read once, without waiting. When the step ends, the passkey page must be open.
+  expect(await page.evaluate(() => document.body.dataset.pageId)).toBe('login-webauthn-authenticate');
+});
+
 // Kullanıcı kök yazı boyutunu büyütebilir. Yerleşim taşmamalı ve kontroller görünür kalmalıdır.
 for (const percent of [125, 200]) {
   for (const name of ['sign-in', 'totp-setup', 'passkey-sign-in']) {
