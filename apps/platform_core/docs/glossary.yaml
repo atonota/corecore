@@ -139,6 +139,10 @@
   code: plt_tour_progress
   doctype: PLT Tour Progress
   definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.
+- term_tr: Keşif durumu
+  code: plt_discovery_state
+  doctype: PLT Discovery State
+  definition_tr: Bu kayıt bir kullanıcının bir keşif önerisini kaç gün gördüğünü saklar. Kullanıcının öneriyi kapatıp kapatmadığını da saklar.
 - term_tr: Kiracı markası
   code: plt_tenant_branding
   doctype: PLT Tenant Branding
