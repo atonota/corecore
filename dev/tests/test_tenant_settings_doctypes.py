@@ -112,9 +112,7 @@ class TenantSettingsSchemaAndHooksTests(unittest.TestCase):
         self.assertEqual(schema["permissions"], [])
         self.assertTrue(schema.get("description"))
 
-        data_fields = {
-            f["fieldname"]: f for f in schema["fields"] if f["fieldtype"] not in LAYOUT_FIELDTYPES
-        }
+        data_fields = {f["fieldname"]: f for f in schema["fields"] if f["fieldtype"] not in LAYOUT_FIELDTYPES}
         self.assertEqual(
             {name: f["fieldtype"] for name, f in data_fields.items()},
             {
@@ -190,9 +188,7 @@ class TenantSettingsAndBrandingControllerTests(unittest.TestCase):
             db=SimpleNamespace(
                 exists=Mock(side_effect=self._db_exists),
                 get_value=Mock(side_effect=self._db_get_value),
-                get_single_value=Mock(
-                    side_effect=lambda dt, field: self.singles.get(dt, {}).get(field)
-                ),
+                get_single_value=Mock(side_effect=lambda dt, field: self.singles.get(dt, {}).get(field)),
                 get_singles_dict=Mock(side_effect=lambda dt: dict(self.singles.get(dt, {}))),
                 set_single_value=Mock(side_effect=self._db_set_single_value),
                 set_default=Mock(side_effect=lambda key, val: self.defaults.update({key: val})),
@@ -231,8 +227,7 @@ class TenantSettingsAndBrandingControllerTests(unittest.TestCase):
             return url in self.private_files
         if doctype == "Custom DocPerm" and isinstance(name_or_filters, dict):
             return any(
-                all(row.get(k) == v for k, v in name_or_filters.items())
-                for row in self.custom_docperms
+                all(row.get(k) == v for k, v in name_or_filters.items()) for row in self.custom_docperms
             )
         return False
 
@@ -262,9 +257,7 @@ class TenantSettingsAndBrandingControllerTests(unittest.TestCase):
         del fields
         if doctype == "Email Account":
             rows = [
-                row
-                for row in self.email_accounts
-                if all(row.get(k) == v for k, v in (filters or {}).items())
+                row for row in self.email_accounts if all(row.get(k) == v for k, v in (filters or {}).items())
             ]
             if order_by == "name asc":
                 rows.sort(key=lambda r: str(r["name"]))
@@ -306,9 +299,7 @@ class TenantSettingsAndBrandingControllerTests(unittest.TestCase):
             "frappe.core.doctype.doctype.doctype": SimpleNamespace(
                 validate_permissions_for_doctype=self.validate_perms
             ),
-            "platform_core.shell.cache": SimpleNamespace(
-                invalidate_permissions=self.invalidate_permissions
-            ),
+            "platform_core.shell.cache": SimpleNamespace(invalidate_permissions=self.invalidate_permissions),
             "platform_core.shell.api": SimpleNamespace(forget_user_bootstrap=Mock()),
         }
         for mod_name in (
@@ -448,9 +439,7 @@ class TenantSettingsAndBrandingControllerTests(unittest.TestCase):
         valid_doc.on_update()
         self.invalidate_permissions.assert_called_once_with()
 
-        empty_doc = branding_mod.PLTTenantBranding(
-            {"logo": "", "primary_color": "", "accent_color": ""}
-        )
+        empty_doc = branding_mod.PLTTenantBranding({"logo": "", "primary_color": "", "accent_color": ""})
         empty_doc.validate()
 
         for bad_color in (
