@@ -11,7 +11,8 @@ the same file in the target commit:
 - A baseline that the target commit does not have yet is skipped with a note.
 
 The naming gate and the file size gate run the same growth check on their own baseline. This
-gate checks all baselines in one place, without a scan, so a new baseline cannot miss the rule.
+gate checks all listed baselines in one place, without a scan. A new baseline must be added to
+BASELINES; the test checks that every listed baseline exists.
 
 Exit codes: 0 means no finding. 1 means a baseline grew. 2 means the gate could not finish,
 for example because a baseline is missing or broken, or the target commit is not in the checkout.

@@ -54,11 +54,21 @@ FAKES = {
 }
 
 
+# The tests must not read the developer's Git settings.
+GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+def git(root: Path, *arguments: str) -> None:
+    subprocess.run(["git", "-C", str(root), *arguments], capture_output=True, check=True, env=GIT_ENV)
+
+
 def variable(gate: str) -> str:
     return gate.upper().replace("-", "_")
 
 
-class RuleGatesTest(unittest.TestCase):
+class GateTree(unittest.TestCase):
+    """A temporary tree with a copy of the script and a fake for every gate."""
+
     def setUp(self):
         if not SCRIPT.is_file():
             self.fail(f"{SCRIPT.relative_to(ROOT)} does not exist")
@@ -74,6 +84,11 @@ class RuleGatesTest(unittest.TestCase):
             fake.write_text(template.format(gate=gate, variable=variable(gate)), encoding="utf-8")
             fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
         self.log = self.tree / "gates.log"
+        # security-audit reads the base branch refs/heads/backend. Jenkins and CI create it.
+        git(self.tree, "init", "-q", "-b", "work")
+        identity = ("-c", "user.name=Gate Test", "-c", "user.email=gate@example.test")
+        git(self.tree, *identity, "commit", "-q", "--allow-empty", "-m", "base")
+        git(self.tree, "update-ref", "refs/heads/backend", "HEAD")
 
     def run_gates(self, *arguments: str, fail: dict[str, int] | None = None):
         env = {
@@ -106,6 +121,8 @@ class RuleGatesTest(unittest.TestCase):
             found[gate] = rest
         return found
 
+
+class RuleGatesTest(GateTree):
     def test_the_script_is_executable(self):
         self.assertTrue(os.access(SCRIPT, os.X_OK))
 
@@ -178,6 +195,25 @@ class RuleGatesTest(unittest.TestCase):
         self.assertEqual(
             self.calls()["permission-reasons"], "-B -m unittest dev/tests/test_ignore_permissions_gate.py"
         )
+
+
+class SecurityAuditBaseTest(GateTree):
+    def setUp(self):
+        super().setUp()
+        git(self.tree, "update-ref", "-d", "refs/heads/backend")
+
+    def test_missing_backend_branch_fails_security_audit_without_running_it(self):
+        run = self.run_gates()
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(self.ran(), [gate for gate in GATES if gate != "security-audit"])
+        self.assertIn("security-audit (exit 2)", run.stdout)
+        self.assertIn("refs/heads/backend", run.stderr)
+        self.assertIn("git update-ref refs/heads/backend origin/main", run.stderr)
+
+    def test_missing_backend_branch_does_not_stop_other_gates(self):
+        run = self.run_gates("naming")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.ran(), ["naming"])
 
 
 class MergeGateListTest(unittest.TestCase):

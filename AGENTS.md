@@ -277,7 +277,8 @@ Kapı, birleştirmeden önce koşan denetimdir. Committer her PR'ı birleştirme
      7. `security-audit` kapısı güvenlik denetimini koşar.
    - Taban listesi, kapının kabul ettiği eski bulguların listesidir. Liste hedef dala göre yalnız küçülebilir.
    - Bir kapı düşerse betik öteki kapıları yine koşar.
-   - Betik sonda düşen kapıların listesini yazar. En az bir kapı düştüyse betik 1 koduyla çıkar.
+   - Betik sonda düşen kapıların listesini yazar. Listede her kapının çıkış kodu da yazar. En az bir kapı düştüyse betik 1 koduyla çıkar.
+   - `security-audit` kapısı yerel `backend` dalını ister. Dal yoksa betik bu kapıyı koşmaz ve 2 kodunu yazar. Dalı şöyle kurun: `git update-ref refs/heads/backend origin/main`.
    - Hedef dal varsayılan olarak `origin/main` olur. Başka dal için `--base-ref <dal>` yazın.
    - Tek kapıyı koşmak için adını yazın. Örnek: `dev/bin/rule-gates file-size`.
    - Betik Python 3.14 ister. Jenkins aynı kapıları "Build release" aşamasından önce koşar.

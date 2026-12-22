@@ -6,8 +6,9 @@
 #   dev/bin/rule-gates --base-ref REF          target commit of the baseline checks (default origin/main)
 #   dev/bin/rule-gates --list                  print the gate names
 #
-# A failed gate does not stop the others. At the end the script lists the failed gates and exits
-# with 1 if at least one gate failed. A bad argument stops the script with 2 before any gate runs.
+# A failed gate does not stop the others. At the end the script lists the failed gates with their
+# exit codes and exits with 1 if at least one gate failed, also when a gate could not finish (2).
+# A bad argument stops the script with 2 before any gate runs.
 # RULE_GATES_PYTHON names the Python for the Python gates (default python3.14). The gates need
 # Python 3.14; Jenkins runs this script under "uv run --python 3.14".
 set -uo pipefail
@@ -30,7 +31,16 @@ run_gate() {
 	permission-reasons) "$PYTHON" -B -m unittest dev/tests/test_ignore_permissions_gate.py ;;
 	file-size) "$PYTHON" -I dev/gates/file_size.py --base-ref "$BASE_REF" ;;
 	baseline-shrink) "$PYTHON" -I dev/gates/baseline_shrink.py --base-ref "$BASE_REF" ;;
-	security-audit) dev/bin/security-audit ;;
+	security-audit)
+		# security-audit compares HEAD with refs/heads/backend. Jenkins and CI create that branch.
+		# A fresh clone has none, so say how to create it instead of a bare merge-base error.
+		if ! git rev-parse --verify -q 'refs/heads/backend^{commit}' >/dev/null; then
+			echo "security-audit needs the local branch refs/heads/backend at the target commit." >&2
+			echo "Create it, for example: git update-ref refs/heads/backend $BASE_REF" >&2
+			return 2
+		fi
+		dev/bin/security-audit
+		;;
 	esac
 }
 
