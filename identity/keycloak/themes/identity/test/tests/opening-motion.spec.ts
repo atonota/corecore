@@ -2,13 +2,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { screen, screens } from './helpers';
 
-// AJA-1293. Koyu tema sınıfını bir betik sayfa çizildikten sonra ekler. WebKit bu betiği beklemez.
-// Renk geçişi açılışta da çalışırsa renkler önce açık temayla çizilir ve 200 ms soluk kalır.
-// Bu dosya renklerin açılışta son değerinde olduğunu ve geçişin yalnız etkileşimde çalıştığını denetler.
+// AJA-1293. A script adds the dark theme class after the first paint. WebKit does not wait for this script.
+// If the colour transition also runs on load, colours are first painted in the light theme and stay faded for 200 ms.
+// This file checks that colours have their final value on load and that transitions run only on interaction.
 
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
-/** Şu anda çalışan CSS geçişlerini listeler. Öğe ve özellik adıyla döner. */
+/** Lists the CSS transitions running now. Returns them with element and property names. */
 const runningTransitions = (page: Page) =>
   page.evaluate(() =>
     document
@@ -21,11 +21,11 @@ const runningTransitions = (page: Page) =>
       }),
   );
 
-/** Ana düğmenin geçiş süresi. Sayfa açılışı bitince merkezi tokena (200 ms) döner. */
+/** Transition duration of the primary button. It returns to the central token (200 ms) once the page has loaded. */
 const primaryDuration = (page: Page) =>
   page.locator('#at-login').evaluate((element) => getComputedStyle(element).transitionDuration);
 
-/** Ekrana yalnız adresle gelinir. Kullanıcı form göndermez. Bu ekranlarda açılışta hiç geçiş çalışmamalıdır. */
+/** These screens are reached only by address. The user submits no form. No transition may run on load on these screens. */
 const openedOnly = new Set(['sign-in', 'register', 'password-reset']);
 
 for (const scheme of ['dark', 'light'] as const) {
@@ -34,8 +34,8 @@ for (const scheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await item.open(page);
       if (scheme === 'dark') await expect(page.locator('html')).toHaveClass(/at-theme-dark/);
-      // Bilerek beklenmez. Renkler sayfa açılır açılmaz son değerinde olmalıdır.
-      // Form gönderen ekranlarda geçişi kullanıcının işlemi başlatır. O geçiş doğrudur, burada sayılmaz.
+      // Deliberately no wait. Colours must have their final value as soon as the page opens.
+      // On screens that submit a form, the user's action starts the transition. That transition is correct and is not counted here.
       if (openedOnly.has(item.name)) expect(await runningTransitions(page), 'açılışta çalışan geçiş').toEqual([]);
       const results = await new AxeBuilder({ page }).withTags(tags).analyze();
       const summary = results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
@@ -60,7 +60,7 @@ for (const selector of ['#at-forgot-password', '#authenticateWebAuthnButton']) {
       );
     await target.hover();
     expect(await transitionsOn(), 'üzerine gelince').toContain(200);
-    // Yarıda geri dönen geçişin süresi kısalır. Bu yüzden önce ilk geçişin bitmesi beklenir.
+    // A transition reversed halfway gets a shorter duration. So the test first waits for the first transition to end.
     await target.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
     await page.mouse.move(0, 0);
     expect(await transitionsOn(), 'üzerinden ayrılınca').toContain(200);
@@ -84,7 +84,7 @@ test('azaltılmış hareket tercihinde açılıştan sonra da hover geçişi ça
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await screen('sign-in').open(page);
   await page.waitForLoadState('load');
-  // Açılış kipinin kapanması için iki kare beklenir. Sonra süre yine sıfır kalmalıdır.
+  // The test waits two frames for page-load mode to end. After that the duration must still be zero.
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.locator('#at-forgot-password').hover();
   expect(await runningTransitions(page)).toEqual([]);

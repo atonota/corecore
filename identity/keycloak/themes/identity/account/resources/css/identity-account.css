@@ -7,7 +7,7 @@
  * Rules take their values from the tokens.
  */
 
-/* ---------- Yazı tipi: Outfit kendi sunucumuzdan gelir (SIL OFL 1.1, fonts/OFL.txt) ---------- */
+/* ---------- Typeface: Outfit is served from our own server (SIL OFL 1.1, fonts/OFL.txt) ---------- */
 
 @font-face {
   font-family: "Outfit Variable";

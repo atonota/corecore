@@ -1,15 +1,15 @@
 /*
- * Atonota giriş teması.
- * Atonota bir kimlik ve güven markasıdır. Görsel dil sakin bir kâğıt zemine,
- * koyu mürekkep rengine ve küçük bir mühür noktasına dayanır.
+ * Atonota sign-in theme.
+ * Atonota is an identity and trust brand. The visual language rests on a calm paper background,
+ * a dark ink colour and a small seal dot.
  *
- * Bu dosya temel temanın (keycloak.v2, PatternFly 5) üzerine yüklenir.
+ * This file loads on top of the base theme (keycloak.v2, PatternFly 5).
  * White label (AJA-5436): the stock style comes from css/base.css with the "at-" prefix.
- * Bütün renk, yazı, boşluk, köşe ve hareket değerleri aşağıdaki --at-* değişkenlerindedir.
- * Kuralların içinde sabit değer yazılmaz.
+ * All colour, type, spacing, corner and motion values live in the --at-* variables below.
+ * Rules never contain hard-coded values.
  */
 
-/* ---------- Yazı tipi: Outfit kendi sunucumuzdan gelir (SIL OFL 1.1, fonts/OFL.txt) ---------- */
+/* ---------- Typeface: Outfit is served from our own server (SIL OFL 1.1, fonts/OFL.txt) ---------- */
 
 @font-face {
   font-family: "Outfit Variable";
@@ -149,21 +149,21 @@
 /* tokens:end */
 
 /*
- * Yalnız giriş temasının tokenları. Ortak bölümde yoktur, çünkü hesap teması bunları kullanmaz.
- * Değerler ortak tokenlardan türer ya da taslaktan gelir (AJA-880, 3. sürüm, "Giriş" bölümü).
+ * Tokens used only by the login theme. They are not in the shared section, because the account theme does not use them.
+ * The values derive from the shared tokens or come from the draft (AJA-880, version 3, login section).
  */
 :root {
   --at-recovery-code-column: 16ch;
   --at-checkbox-box: 1.25rem;
-  /* Taslak: .login-card iç boşluğu. Dikeyde 32px, yatayda 24px. Dar ekranda 24px ve 16px. */
+  /* Draft: .login-card padding. 32px vertical, 24px horizontal. On a narrow screen 24px and 16px. */
   --at-card-padding-block: var(--at-space-xl);
   --at-card-padding-inline: var(--at-card-padding);
   /* Taslak: .login-brand .mark 2.25rem kare. */
   --at-brand-mark-size: 2.25rem;
-  /* Bağlantı alt çizgisi ve odak çizgisi metinden bu kadar aşağıdadır. */
+  /* The link underline and the focus line sit this far below the text. */
   --at-link-underline-offset: 0.2em;
   --at-focus-underline-offset: 0.2em;
-  /* Odak çizgisi ile öğe arasındaki boşluk. Çizgi köşelere değmez, öğeyi çevrelemez. */
+  /* Gap between the focus line and the element. The line does not touch the corners and does not surround the element. */
   --at-focus-gap: 2px;
   --at-focus-bar:
     0 calc(var(--at-radius) + var(--at-focus-gap)) 0 calc(-1 * var(--at-radius)) var(--at-color-bg-panel),
@@ -177,7 +177,7 @@
   }
 }
 
-/* PatternFly değişkenleri Atonota tokenlarına bağlanır. Böylece temel bileşenler de aynı kimliği taşır. */
+/* PatternFly variables are bound to Atonota tokens, so the base components carry the same identity. */
 :root,
 :root.at-theme-dark {
   --at-global--FontFamily--text: var(--at-font-ui);
@@ -203,7 +203,7 @@
   --at-global--danger-color--100: var(--at-color-error);
   --at-global--danger-color--200: var(--at-color-error);
   --at-global--BorderRadius--sm: var(--at-radius);
-  /* Temel temanın "transition: all" ve 250 ms değeri merkezi tokenlara bağlanır. */
+  /* The base theme's "transition: all" and its 250 ms value are bound to the central tokens. */
   --at-global--TransitionDuration: var(--at-motion-duration-mid);
   --at-global--TimingFunction: var(--at-motion-easing-standard);
   --at-global--Transition: background-color var(--at-motion-duration-mid) var(--at-motion-easing-standard);
@@ -327,14 +327,14 @@
   padding: 0;
 }
 
-/* ---------- Metin ve bağlantı ---------- */
+/* ---------- Text and links ---------- */
 
 .at-html .at-u-font-size-sm,
 .at-html .at-c-helper-text__item-text {
   font-size: var(--at-font-min);
 }
 
-/* Taslak: alan etiketi gövde boyutunda ve orta kalınlıktadır (.field > label). */
+/* Draft: the field label is body size and medium weight (.field > label). */
 .at-html .at-c-form__label {
   font-size: var(--at-font-body);
 }
@@ -362,7 +362,7 @@
   color: var(--at-color-link-hover);
 }
 
-/* Tek başına duran bağlantılar dokunma alanını doldurur. Dokunmatik ekranda bu alan 48px olur. */
+/* Standalone links fill the hit target. On a touch screen this area is 48px. */
 .at-html .at-forgot {
   margin: 0;
 }
@@ -393,7 +393,7 @@
   letter-spacing: 0.04em;
 }
 
-/* ---------- Girişi başlatan adres ---------- */
+/* ---------- Address that started the login ---------- */
 
 .at-attempted {
   display: flex;
@@ -429,13 +429,13 @@
   font-size: var(--at-font-min);
 }
 
-/* Temel tema bu boşluğu yalnız geniş ekranda verir. Dar ekranda da bölümler ayrı durur. */
+/* The base theme adds this gap only on wide screens. Sections stay apart on narrow screens too. */
 .at-html .at-u-mb-md-on-md {
   /* !important: the base theme sets this with a utility class that uses !important. */
   margin-block-end: var(--at-space-md) !important;
 }
 
-/* Parola sıfırlamada açıklama formun üstünde görünür. Açıklamada odaklanan öğe yoktur. */
+/* On password reset the description appears above the form. The description has no focusable element. */
 [data-page-id="login-login-reset-password"] .at-c-login__main-body {
   display: flex;
   flex-direction: column;
@@ -456,19 +456,19 @@
   margin-block-end: var(--at-space-md);
 }
 
-/* Bazı temel şablonlarda etiket alanına değer. Etiket ile alan arasına boşluk konur. */
+/* In some base templates the label touches the field. A gap is added between label and field. */
 .at-html .at-c-form__group > .at-c-form__label {
   display: block;
   margin-block-end: var(--at-space-xxs);
 }
 
-/* ---------- Form alanı ---------- */
+/* ---------- Form field ---------- */
 
 .at-html .at-c-form {
   gap: var(--at-space-md);
 }
 
-/* Izgara ve esnek kutu öğeleri içeriğinden dar olabilir. Böylece büyük yazıda sayfa taşmaz. */
+/* Grid and flex items may be narrower than their content, so the page does not overflow at large text sizes. */
 .at-html .at-c-form > *,
 .at-html .at-c-form__group > *,
 .at-html .at-c-check__label,
@@ -488,7 +488,7 @@
   transition: border-color var(--at-motion-duration-mid) var(--at-motion-easing-standard);
 }
 
-/* Temel tema kenarlığı sözde öğelerle çizer ve odakta alt çizgiyi kalınlaştırır. Bu çizim kapatılır. */
+/* The base theme draws the border with pseudo-elements and thickens the bottom line on focus. This drawing is turned off. */
 .at-html .at-c-form-control::before,
 .at-html .at-c-form-control::after {
   content: none;
@@ -498,13 +498,13 @@
   border-color: var(--at-color-text-quiet);
 }
 
-/* Hata sınırı dört kenardadır. Kayıt formundaki alanlar hatayı yalnız aria-invalid ile bildirir. */
+/* The error border is on all four edges. Fields in the registration form report the error only through aria-invalid. */
 .at-html .at-c-form-control.at-m-error,
 .at-html .at-c-form-control:has(> input[aria-invalid="true"]) {
   border-color: var(--at-color-error);
 }
 
-/* Kayıt formunda giriş alanı da aynı sınıfı taşır. İç alan ikinci bir çerçeve çizmez. */
+/* In the registration form the input also carries the same class. The inner field does not draw a second frame. */
 .at-html .at-c-form-control > input.at-c-form-control {
   background: transparent;
   border: 0;
@@ -545,15 +545,15 @@
 }
 
 /*
- * Parola alanı ve "Parolayı göster" düğmesi. Taslakta düğme alanın içinde, sağ uçtadır (.pw-wrap).
- * Alanın yazısı düğmenin altına girmez.
+ * Password field and the "show password" button. In the draft the button sits inside the field, at the right end (.pw-wrap).
+ * The field text does not run under the button.
  */
 .at-html .at-c-input-group {
   position: relative;
   gap: 0;
 }
 
-/* Yazı düğmenin altına girmez. Hata simgesi de düğmenin solunda kalır. */
+/* Text does not run under the button. The error icon also stays to the left of the button. */
 .at-html .at-c-input-group:has(> .at-c-input-group__item > [data-password-toggle]) .at-c-form-control > input {
   padding-inline-end: calc(var(--at-hit-target) + var(--at-space-xs));
 }
@@ -563,7 +563,7 @@
 }
 
 .at-html .at-c-input-group__item:has(> [data-password-toggle]) {
-  /* Temel temanın koyu kipi bu öğeye sol kenarlık çizer. Düğme alanın içinde olduğu için çizgi kalkar. */
+  /* The base theme's dark mode draws a left border on this element. The line is removed because the button is inside the field. */
   border: 0;
   position: absolute;
   inset-block: 0;
@@ -582,7 +582,7 @@
   color: var(--at-color-text);
 }
 
-/* ---------- Düğme ---------- */
+/* ---------- Button ---------- */
 
 .at-html .at-c-button {
   border: var(--at-border-width) solid transparent;
@@ -612,7 +612,7 @@
   inline-size: 100%;
 }
 
-/* Temel tema düğme kenarlığını sözde öğeyle çizer ve odakta kalınlaştırır. Bu çizim kapatılır. */
+/* The base theme draws the button border with a pseudo-element and thickens it on focus. This drawing is turned off. */
 .at-html .at-c-button::after {
   content: none;
 }
@@ -632,7 +632,7 @@
   --at-c-button--m-primary--BackgroundColor: var(--at-primary-bg-hover);
 }
 
-/* Taslak: ikincil düğme dolgulu bir yüzeydir, kenarlığı yoktur (.btn). */
+/* Draft: the secondary button is a filled surface with no border (.btn). */
 .at-html .at-c-button.at-m-secondary,
 .at-html .at-c-button.at-m-tertiary {
   background: var(--at-color-bg-button);
@@ -739,7 +739,7 @@
   margin: 0;
 }
 
-/* ---------- İleti kutusu ---------- */
+/* ---------- Message box ---------- */
 
 .at-html .at-c-alert {
   --at-c-alert--BoxShadow: none;
@@ -774,7 +774,7 @@
   color: var(--at-color-error);
 }
 
-/* ---------- Giriş yolu seçenekleri ve bağlantı listesi ---------- */
+/* ---------- Login method options and link list ---------- */
 
 .at-choice-list,
 .at-link-list {
@@ -843,10 +843,10 @@
   min-block-size: var(--at-hit-target);
 }
 
-/* ---------- Kayıtlı geçiş anahtarı listesi ---------- */
+/* ---------- Registered passkey list ---------- */
 
 .at-html .at-c-data-list {
-  /* Temel tema üstüne gelinen satırın komşusuna tek kenar çizgisi ekler. Bu çizgi kapatılır. */
+  /* The base theme adds a single edge line to the neighbour of a hovered row. This line is turned off. */
   --at-c-data-list__item--BorderBottomWidth: 0;
   --at-c-data-list__item--m-clickable--hover--item--BorderTopWidth: 0;
   --at-c-data-list__item--before--BackgroundColor: transparent;
@@ -898,7 +898,7 @@
   font-weight: var(--at-font-weight-lg);
 }
 
-/* ---------- Ayırıcı, QR kodu, ipucu ---------- */
+/* ---------- Divider, QR code, tooltip ---------- */
 
 .at-login-divider {
   color: var(--at-color-text-quiet);
@@ -913,7 +913,7 @@
   block-size: auto;
 }
 
-/* İpucu düğmenin üstünde açılır. Böylece sayfayı yana taşırmaz. */
+/* The tooltip opens above the button, so it does not push the page sideways. */
 .kc-login-tooltip .kc-tooltip-text {
   inset: auto 0 calc(100% + var(--at-space-xxs)) auto;
   border-radius: var(--at-radius);
@@ -926,13 +926,13 @@
   content: none;
 }
 
-/* ---------- Dil seçimi ---------- */
+/* ---------- Language selection ---------- */
 
 .at-html .at-c-login__main > .at-locale {
   padding: var(--at-space-lg) 0 0;
 }
 
-/* Boş alt bölüm yer tutmaz. */
+/* An empty footer section takes up no space. */
 .at-c-login__main-footer:empty,
 .at-c-login__main-footer:not(:has(*)) {
   display: none;
@@ -959,7 +959,7 @@
   text-decoration: none;
 }
 
-/* Seçili dil renkle değil, kalın yazı ve onay işaretiyle ayrılır. */
+/* The selected language is marked by bold text and a tick, not by colour. */
 .at-html a.at-locale__link[aria-current="true"] {
   color: var(--at-color-text);
   font-weight: var(--at-font-weight-lg);
@@ -973,17 +973,17 @@
 /* ---------- Odak ---------- */
 
 /*
- * Çevreleyen odak halkası yoktur. Tarayıcının ve temel temanın halkası kapatılır.
- * Yerine tek bir gösterge gelir: öğenin altında, köşelere değmeyen düz bir çizgi.
- * Gösterge yalnız klavye kipi açıkken ve :focus-visible iken görünür.
- * Betik yüklenmezse (data-at-js yoksa) gösterge :focus-visible ile yine görünür.
+ * There is no surrounding focus ring. The browser's and the base theme's ring are turned off.
+ * A single indicator replaces it: a straight line under the element that does not touch the corners.
+ * The indicator shows only while keyboard mode is on and the element is :focus-visible.
+ * If the script does not load (no data-at-js), the indicator still shows with :focus-visible.
  */
 .at-html :is(a, button, input, select, textarea, summary, [tabindex]):focus,
 .at-html :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 0;
 }
 
-/* Kutu biçimli kontroller: düğme, seçenek ve kendi başına duran alan */
+/* Box-shaped controls: button, option and standalone field */
 :is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
   :is(button, [class*="c-button"], [role="button"], summary, [tabindex]:not(a, input, select, textarea)):focus-visible,
 :is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
@@ -991,16 +991,16 @@
   box-shadow: var(--at-focus-bar);
 }
 
-/* Sarmalayıcı içindeki alan: çizgi sarmalayıcının altına gelir. Kural ayrıdır, çünkü :has() her tarayıcıda yoktur. */
+/* Field inside a wrapper: the line goes under the wrapper. The rule is separate because not every browser supports :has(). */
 :is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
   .at-c-form-control:has(> :is(input, select, textarea):focus-visible) {
   box-shadow: var(--at-focus-bar);
 }
 
 /*
- * Onay kutusu ve seçenek düğmesi: etiket metninin altında kalın çizgi.
- * WebKit yerel onay kutusuna gölge çizmez. Bu yüzden gösterge etikettedir.
- * İlk kural kutuyu saran etiketi, ikinci kural kutudan sonra gelen etiketi kapsar.
+ * Checkbox and radio button: a thick line under the label text.
+ * WebKit does not draw a shadow on a native checkbox, so the indicator is on the label.
+ * The first rule covers a label that wraps the box, the second a label that follows the box.
  */
 :is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html
   label:has(input:is([type="checkbox"], [type="radio"]):focus-visible),
@@ -1012,7 +1012,7 @@
   text-underline-offset: var(--at-focus-underline-offset);
 }
 
-/* Metin bağlantıları: kalın alt çizgi */
+/* Text links: thick underline */
 :is(html[data-at-focus="keyboard"], html:not([data-at-js])).at-html a:not([class*="c-button"]):focus-visible {
   text-decoration-line: underline;
   text-decoration-thickness: var(--at-focus-indicator-size);
@@ -1029,7 +1029,7 @@
 
 /* ---------- Hareket ---------- */
 
-/* Temel temadan gelen bütün geçişler de onaylı eğriyi kullanır. */
+/* All transitions from the base theme also use the approved curve. */
 .at-html *,
 .at-html *::before,
 .at-html *::after {
@@ -1038,14 +1038,14 @@
 }
 
 /*
- * Açılışta renk geçişi çalışmaz (AJA-1293). Koyu tema sınıfı sayfa çizildikten sonra gelebilir.
- * identity-focus.js açılış bitince html öğesine data-at-motion işaretini koyar. Ondan önce süre sıfırdır.
- * JavaScript kapalıysa işaret gelmez. O zaman renkler geçişsiz değişir, hover ve odak yine görünür.
+ * No colour transition runs on page load (AJA-1293). The dark theme class may arrive after the first paint.
+ * identity-focus.js sets the data-at-motion marker on the html element once loading ends. Until then the duration is zero.
+ * With JavaScript off the marker never arrives. Colours then change without a transition; hover and focus stay visible.
  */
 :root:not([data-at-motion]) *,
 :root:not([data-at-motion]) *::before,
 :root:not([data-at-motion]) *::after {
-  /* !important: temel temanın satır içi ve bileşen geçişleri de açılışta durmalıdır. */
+  /* !important: the base theme's inline and component transitions must also stop on page load. */
   transition-duration: var(--at-motion-duration-instant) !important;
 }
 
