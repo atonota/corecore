@@ -4,16 +4,16 @@
   "severity": "medium",
   "known_exploited": false,
   "deployed_version": "Pillow 13.0.0",
-  "affected_range": "Pillow <= 13.0.0",
+  "affected_range": "Pillow <= 13.0.0 (OSV: introduced 0, last_affected 13.0.0)",
   "feature_enabled": "no",
-  "attack_precondition": "Code must pass attacker-controlled images or expressions to PIL.ImageMath integer division or modulo.",
-  "fixed_version": "none yet (OSV lists 13.0.0 as last affected on 2026-12-22)",
+  "attack_precondition": "Code must evaluate a PIL.ImageMath expression that does integer division or modulo on attacker-controlled images, which can raise a hardware exception and stop the process.",
+  "fixed_version": "none published on 2026-12-22 (latest Pillow on PyPI is 13.0.0)",
   "decision": "schedule",
-  "rationale": "The advisory affects only ImageMath. No code in the image imports ImageMath, so the faulty path cannot run. No fixed Pillow release exists yet. The upgrade waits for a fixed release; the exception ends on 2027-01-22 so the gate checks again.",
+  "rationale": "Every Pillow release is affected and no fixed release exists, so the lock cannot move. The checked code in the image never calls ImageMath. The project owner accepted the risk on 2026-12-22 so that pull requests can merge again. The exception expires on 2027-01-21; upgrade Pillow as soon as a fixed release appears.",
   "evidence": {
-    "version": "Base image frappe/erpnext:v16.55.0: 'env/bin/python -c \"import PIL; print(PIL.__version__)\"' prints 13.0.0. deploy/images/press-requirements.lock.txt pins pillow==13.0.0.",
-    "configuration": "Import check on 2026-12-22: 'grep -rl ImageMath apps env/lib --include=*.py' in frappe/erpnext:v16.55.0 finds nothing outside PIL itself. Press v0.154.1 (commit 7a4384d5eec9f0f0dce4124e9dd48b106e51222f) and this repository have no ImageMath import."
+    "version": "deploy/images/press-requirements.lock.txt pins pillow==13.0.0. Base image frappe/erpnext:v16.55.0 (digest in deploy/images/press.Dockerfile): 'env/bin/python -c \"import PIL; print(PIL.__version__)\"' prints 13.0.0. OSV GHSA-rr9w-vmjp-9cg9 was published on 2026-12-22.",
+    "configuration": "Search on 2026-12-22: no Python file in the base image's apps (frappe, erpnext) or in env site-packages outside PIL itself mentions ImageMath. GitHub code search in frappe/press finds ImageMath only in .github/workflows/dependency-audit.yml, not in Python code. This repository has no ImageMath call in apps, libs, dev or deploy."
   },
-  "decided_by": "DevOps",
+  "decided_by": "Project owner",
   "decided_on": "2026-12-22"
 }
