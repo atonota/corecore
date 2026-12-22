@@ -11,6 +11,7 @@ Run without Frappe:
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import importlib.util
 import io
@@ -20,12 +21,17 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GATE_PATH = ROOT / "dev" / "gates" / "file_size.py"
 LIMITS_PATH = ROOT / "dev" / "gates" / "limits.json"
 BASELINE_PATH = ROOT / "dev" / "gates" / "baseline" / "file-size.json"
+SECURITY_SCANS_PATH = ROOT / "dev" / "security" / "scans.py"
+BANDIT_EXCEPTIONS_PATH = ROOT / "dev" / "security" / "bandit-exceptions.json"
+# Files of this gate that start processes. The security gate runs Bandit on them.
+PROCESS_SOURCES = ("dev/gates/file_size.py", "dev/tests/test_file_size_gate.py")
 # The repository tests must not read the developer's Git settings.
 GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 SMALL_LIMITS = {"fileSize": {"status": "proposed", "maxLines": 5, "maxBytes": 400}}
@@ -380,6 +386,65 @@ class RepositoryFileSizeTest(unittest.TestCase):
             + "\nA new file over the limit must shrink or be split. A file that left the list must also "
             "leave dev/gates/baseline/file-size.json: run python3 dev/gates/file_size.py --update.",
         )
+
+
+def subprocess_findings(relative: str) -> tuple[str, ast.Module, list[tuple[str, int]]]:
+    """Return the Bandit rules that each subprocess use in the file triggers.
+
+    B404 is the import. B603 is every subprocess.run call. B607 is a call whose command list starts
+    with a program name without a path.
+    """
+    source = (ROOT / relative).read_text(encoding="utf-8")
+    tree = ast.parse(source, filename=relative)
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import) and any(alias.name == "subprocess" for alias in node.names):
+            found.append(("B404", node.lineno))
+            continue
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "run"
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "subprocess"
+        ):
+            continue
+        found.append(("B603", node.lineno))
+        command = node.args[0] if node.args else None
+        if isinstance(command, ast.List) and command.elts:
+            program = command.elts[0]
+            name = program.value if isinstance(program, ast.Constant) else None
+            if isinstance(name, str) and "/" not in name:
+                found.append(("B607", node.lineno))
+    return source, tree, found
+
+
+class SecurityReviewTest(unittest.TestCase):
+    """The security gate fails on a Bandit finding without a reviewed exception."""
+
+    def test_subprocess_uses_have_bandit_exceptions(self):
+        spec = importlib.util.spec_from_file_location("security_scans", SECURITY_SCANS_PATH)
+        scans = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(scans)
+        entries = json.loads(BANDIT_EXCEPTIONS_PATH.read_text(encoding="utf-8"))
+        reviewed = {
+            (item["rule"], item["file"], item["code"], item["statementSha256"]): item.get("occurrences", 1)
+            for item in entries
+        }
+        for relative in PROCESS_SOURCES:
+            source, tree, found = subprocess_findings(relative)
+            self.assertTrue(found, relative)
+            grouped = Counter(
+                (rule, relative, *scans.bandit_source_signature(source, tree, line)) for rule, line in found
+            )
+            for key, count in grouped.items():
+                with self.subTest(rule=key[0], file=key[1], code=key[2]):
+                    self.assertEqual(
+                        reviewed.get(key),
+                        count,
+                        f"Add a reviewed entry to {BANDIT_EXCEPTIONS_PATH.relative_to(ROOT)}: "
+                        f"statementSha256 {key[3]}",
+                    )
 
 
 if __name__ == "__main__":
