@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Acceptance run of the tax work (AJA-1762, parent AJA-1731).
 
 One test per acceptance area of AJA-1731. The tests chain the real modules: quote, purchase,
@@ -61,8 +62,8 @@ def buy(book, **extra):
 	return purchase([LINE_A, LINE_B], **args)
 
 
-def totals(result):
-	return {name: result["totals"][name]["value"] for name in ("net", "tax", "gross")}
+def totals(tax_result):
+	return {name: tax_result["totals"][name]["value"] for name in ("net", "tax", "gross")}
 
 
 def csv_totals(invoice):
@@ -84,8 +85,8 @@ class TaxAcceptanceTest(unittest.TestCase):
 			refund_number="REF-1762",
 			issued_on="2026-01-16",
 		)
-		for result in (screen(), bought, returned):
-			validate(result, SCHEMA)
+		for tax_result in (screen(), bought, returned):
+			validate(tax_result, SCHEMA)
 
 	# Test 2 (AJA-1757): the user sees the right price and the right tax.
 	def test_2_worked_example_gives_135_18_153(self):
