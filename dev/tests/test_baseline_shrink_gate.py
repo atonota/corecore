@@ -159,7 +159,7 @@ class BaselineShrinkGateTest(unittest.TestCase):
         self.base_with([entry("a.py", 2)])
         for ref in ("", "-x", "no-such-ref"):
             with self.subTest(ref=ref):
-                code, _ = self.run_gate("--base-ref", ref)
+                code, _ = self.run_gate(f"--base-ref={ref}")
                 self.assertEqual(code, 2)
 
     def test_base_ref_is_required(self):

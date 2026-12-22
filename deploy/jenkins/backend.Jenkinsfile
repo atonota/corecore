@@ -139,14 +139,6 @@ pipeline {
                         sh 'uv run --no-project --offline --python 3.14 dev/bin/module-boundaries'
                     }
                 }
-                // Lint and format check of platform_core, hrms_tr and press_tr with the pinned ruff.
-                // uv pip install checks the hashes of the lock. uv run --with-requirements does not.
-                // The environment stays outside the checkout, so the security audit does not scan it.
-                stage('Gate: ruff') {
-                    steps {
-                        sh 'rm -rf "$WORKSPACE_TMP/ruff-env" && uv venv -q --python 3.14 "$WORKSPACE_TMP/ruff-env" && uv pip install -q --offline --require-hashes --python "$WORKSPACE_TMP/ruff-env" -r dev/requirements-ruff.txt && RUFF="$WORKSPACE_TMP/ruff-env/bin/ruff" dev/bin/ruff'
-                    }
-                }
                 stage('Gate: naming tests') {
                     steps {
                         sh 'uv run --no-project --offline --python 3.14 python -B -m unittest discover -s dev/naming/tests'
@@ -157,6 +149,34 @@ pipeline {
                 stage('Gate: naming') {
                     steps {
                         sh 'uv run --no-project --offline --python 3.14 python -B dev/naming/check_new_names.py --base-ref refs/heads/backend'
+                    }
+                }
+                // Lint and format check of platform_core, hrms_tr and press_tr with the pinned ruff.
+                // uv pip install checks the hashes of the lock. uv run --with-requirements does not.
+                // The environment stays outside the checkout, so the security audit does not scan it.
+                stage('Gate: ruff') {
+                    steps {
+                        sh 'rm -rf "$WORKSPACE_TMP/ruff-env" && uv venv -q --python 3.14 "$WORKSPACE_TMP/ruff-env" && uv pip install -q --offline --require-hashes --python "$WORKSPACE_TMP/ruff-env" -r dev/requirements-ruff.txt && RUFF="$WORKSPACE_TMP/ruff-env/bin/ruff" dev/bin/ruff'
+                    }
+                }
+                // The next three gates run through dev/bin/rule-gates, the committer's command, so
+                // Jenkins and the committer run the same check. The base is the audit base of "Checkout".
+                // Every rule-bypassing ignore_permissions line holds a G-4 reason.
+                stage('Gate: permission reasons') {
+                    steps {
+                        sh 'uv run --no-project --offline --python 3.14 dev/bin/rule-gates --base-ref refs/heads/backend permission-reasons'
+                    }
+                }
+                // Tracked files may not grow past the file size limits (dev/gates/limits.json).
+                stage('Gate: file size') {
+                    steps {
+                        sh 'uv run --no-project --offline --python 3.14 dev/bin/rule-gates --base-ref refs/heads/backend file-size'
+                    }
+                }
+                // The reviewed baselines may only shrink against the base.
+                stage('Gate: baseline shrink') {
+                    steps {
+                        sh 'uv run --no-project --offline --python 3.14 dev/bin/rule-gates --base-ref refs/heads/backend baseline-shrink'
                     }
                 }
                 stage('Gate: security audit') {

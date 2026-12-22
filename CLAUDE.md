@@ -261,6 +261,27 @@ Kapı, birleştirmeden önce koşan denetimdir. Committer her PR'ı birleştirme
    - Dosya küçülürse listeyi `python3 -I dev/gates/file_size.py --update` komutuyla güncelleyin. Liste hedef dala göre büyüyemez.
    - Betiğin testi depoyu da denetler. GitHub CI bu testi `dev-tests` denetiminde koşar.
 
+3. Kural kapıları, tek komut (AJA-1342):
+
+   ```bash
+   dev/bin/rule-gates
+   ```
+
+   - Betik yedi kapıyı bu sırayla koşar:
+     1. `module-boundaries` kapısı modül sınırını denetler.
+     2. `naming` kapısı yeni ad bulgusunu denetler.
+     3. `ruff` kapısı üç uygulamanın kod biçimini denetler.
+     4. `permission-reasons` kapısı yetki atlayan satırları denetler. Her satırda G-4 gerekçesi olmalıdır.
+     5. `file-size` kapısı dosya boyutunu denetler. Bu kapı yukarıdaki Kapı 5c'dir.
+     6. `baseline-shrink` kapısı taban listelerini denetler.
+     7. `security-audit` kapısı güvenlik denetimini koşar.
+   - Taban listesi, kapının kabul ettiği eski bulguların listesidir. Liste hedef dala göre yalnız küçülebilir.
+   - Bir kapı düşerse betik öteki kapıları yine koşar.
+   - Betik sonda düşen kapıların listesini yazar. En az bir kapı düştüyse betik 1 koduyla çıkar.
+   - Hedef dal varsayılan olarak `origin/main` olur. Başka dal için `--base-ref <dal>` yazın.
+   - Tek kapıyı koşmak için adını yazın. Örnek: `dev/bin/rule-gates file-size`.
+   - Betik Python 3.14 ister. Jenkins aynı kapıları "Build release" aşamasından önce koşar.
+
 ## Yazım
 
 - Belgeleri ve raporları yalın Türkçe yazın. Kısa ve tam cümle kurun.

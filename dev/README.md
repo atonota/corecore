@@ -223,5 +223,17 @@ Test bitince betik ortamı ve birimlerini siler.
 backend/dev/bin/press-tests
 ```
 
+`rule-gates` betiği bütün kural kapılarını tek komutla koşar.
+Committer bu betiği her birleştirmeden önce koşar.
+Bir kapı düşerse betik öteki kapıları yine koşar.
+Betik sonda düşen kapıların listesini yazar. En az bir kapı düştüyse 1 koduyla çıkar.
+Kapı listesi ve sırası kökteki `AGENTS.md` dosyasının "Birleştirme kapıları" bölümündedir.
+
+```sh
+backend/dev/bin/rule-gates
+backend/dev/bin/rule-gates --list
+backend/dev/bin/rule-gates file-size
+```
+
 Ortak ortam testi gerçek Compose yapılandırmasını çözer. Servisleri başlatmaz.
 Tarayıcı testleri ayrı görevde yürütülür.

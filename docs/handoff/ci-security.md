@@ -121,9 +121,12 @@ Yeni kapı eklerseniz bu tabloya da bir satır ekleyin.
 | `backend.Jenkinsfile` | `Gate: dev tests` | `.` | `uv run --no-project --offline --python 3.14 python -I -m unittest discover -s dev/tests` |
 | `backend.Jenkinsfile` | `Gate: security tool tests` | `.` | `uv run --no-project --offline --python 3.12 python -B -m unittest discover -s dev/security` |
 | `backend.Jenkinsfile` | `Gate: module boundaries` | `.` | `uv run --no-project --offline --python 3.14 dev/bin/module-boundaries` |
-| `backend.Jenkinsfile` | `Gate: ruff` | `.` | `rm -rf "$WORKSPACE_TMP/ruff-env" && uv venv -q --python 3.14 "$WORKSPACE_TMP/ruff-env" && uv pip install -q --offline --require-hashes --python "$WORKSPACE_TMP/ruff-env" -r dev/requirements-ruff.txt && RUFF="$WORKSPACE_TMP/ruff-env/bin/ruff" dev/bin/ruff` |
 | `backend.Jenkinsfile` | `Gate: naming tests` | `.` | `uv run --no-project --offline --python 3.14 python -B -m unittest discover -s dev/naming/tests` |
 | `backend.Jenkinsfile` | `Gate: naming` | `.` | `uv run --no-project --offline --python 3.14 python -B dev/naming/check_new_names.py --base-ref refs/heads/backend` |
+| `backend.Jenkinsfile` | `Gate: ruff` | `.` | `rm -rf "$WORKSPACE_TMP/ruff-env" && uv venv -q --python 3.14 "$WORKSPACE_TMP/ruff-env" && uv pip install -q --offline --require-hashes --python "$WORKSPACE_TMP/ruff-env" -r dev/requirements-ruff.txt && RUFF="$WORKSPACE_TMP/ruff-env/bin/ruff" dev/bin/ruff` |
+| `backend.Jenkinsfile` | `Gate: permission reasons` | `.` | `uv run --no-project --offline --python 3.14 dev/bin/rule-gates --base-ref refs/heads/backend permission-reasons` |
+| `backend.Jenkinsfile` | `Gate: file size` | `.` | `uv run --no-project --offline --python 3.14 dev/bin/rule-gates --base-ref refs/heads/backend file-size` |
+| `backend.Jenkinsfile` | `Gate: baseline shrink` | `.` | `uv run --no-project --offline --python 3.14 dev/bin/rule-gates --base-ref refs/heads/backend baseline-shrink` |
 | `backend.Jenkinsfile` | `Gate: security audit` | `.` | `dev/bin/security-audit` |
 | `backend.Jenkinsfile` | `Gate: platform_core tests` | `.` | `dev/bin/test platform_core` |
 | `backend.Jenkinsfile` | `Gate: hrms_tr tests` | `.` | `dev/bin/test hrms_tr` |
@@ -137,6 +140,10 @@ Yeni kapı eklerseniz bu tabloya da bir satır ekleyin.
 `module-boundaries` Python 3.14 ister. Eski Python sürümünde betik açık hata yazar ve 2 koduyla durur.
 `ruff` kapısı üç uygulamayı denetler: platform_core, hrms_tr ve press_tr. Sürüm `dev/requirements-ruff.txt` dosyasındadır.
 `naming` kapısı yeni ad bulgusunda düşer. Eski bulgular `dev/naming/baseline.json` listesindedir.
+`permission reasons`, `file size` ve `baseline shrink` kapıları `dev/bin/rule-gates` betiğini koşar. Committer da aynı betiği koşar.
+`permission reasons` kapısı yetki atlayan her satırda G-4 gerekçesi arar.
+`file size` kapısı izlenen dosyaların büyümesini reddeder. Sınırlar `dev/gates/limits.json` dosyasındadır.
+`baseline shrink` kapısı taban listelerini denetler. Taban listesi, kapının kabul ettiği eski bulguların listesidir. Liste hedef dala göre büyüyemez.
 `press_tr tests` kapısı geçici bir Press ortamı açar. Testten sonra ortamı ve birimlerini siler.
 Bu kapı ajanda `PANE_PORT` değişkenini ve Colima bağlamını ister.
 Kapı her koşuda Press imajını kurar. Bu yüzden PyPI, npm ve Docker Hub erişimi de gerekir.

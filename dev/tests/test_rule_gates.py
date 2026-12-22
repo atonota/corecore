@@ -40,7 +40,7 @@ exit "${{!code_name:-0}}"
 """
 FAKE_PYTHON = """import os, sys
 with open(os.environ["RULE_GATES_LOG"], "a") as log:
-    log.write("{gate} " + " ".join(sys.argv[1:]) + "\\n")
+    log.write("{gate} " + " ".join(sys.orig_argv[1:]) + "\\n")
 sys.exit(int(os.environ.get("FAIL_{variable}", "0")))
 """
 FAKES = {
@@ -77,8 +77,8 @@ class RuleGatesTest(unittest.TestCase):
 
     def run_gates(self, *arguments: str, fail: dict[str, int] | None = None):
         env = {
-            key: value
-            for key, value in os.environ.items()
+            key: setting
+            for key, setting in os.environ.items()
             if not key.startswith(("FAIL_", "RULE_GATES_"))
         }
         env["RULE_GATES_LOG"] = str(self.log)
@@ -152,9 +152,9 @@ class RuleGatesTest(unittest.TestCase):
         self.assertEqual(self.ran(), [])
 
     def test_bad_base_ref_stops_before_any_gate(self):
-        for value in ("", "-x"):
-            with self.subTest(value=value):
-                run = self.run_gates("--base-ref", value)
+        for ref in ("", "-x"):
+            with self.subTest(ref=ref):
+                run = self.run_gates("--base-ref", ref)
                 self.assertEqual(run.returncode, 2)
                 self.assertEqual(self.ran(), [])
 
@@ -164,17 +164,20 @@ class RuleGatesTest(unittest.TestCase):
         calls = self.calls()
         self.assertEqual(calls["naming"], "-B dev/naming/check_new_names.py --base-ref refs/heads/backend")
         self.assertEqual(calls["file-size"], "-I dev/gates/file_size.py --base-ref refs/heads/backend")
-        self.assertEqual(calls["baseline-shrink"], "-I dev/gates/baseline_shrink.py --base-ref refs/heads/backend")
+        self.assertEqual(
+            calls["baseline-shrink"], "-I dev/gates/baseline_shrink.py --base-ref refs/heads/backend"
+        )
 
     def test_the_default_base_is_origin_main(self):
         self.run_gates("naming")
         self.assertEqual(self.calls()["naming"], "-B dev/naming/check_new_names.py --base-ref origin/main")
 
     def test_permission_reasons_runs_the_g4_test(self):
-        # unittest imports the fake test file, so the fake sees only the file argument.
         run = self.run_gates("permission-reasons", fail={"permission-reasons": 1})
         self.assertEqual(run.returncode, 1)
-        self.assertEqual(self.calls()["permission-reasons"], "dev/tests/test_ignore_permissions_gate.py")
+        self.assertEqual(
+            self.calls()["permission-reasons"], "-B -m unittest dev/tests/test_ignore_permissions_gate.py"
+        )
 
 
 class MergeGateListTest(unittest.TestCase):
