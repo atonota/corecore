@@ -17,6 +17,8 @@ if find_spec("frappe") is None:
 import frappe
 import frappe.app
 import frappe.auth
+from frappe.core.doctype.role.role import Role
+from frappe.core.doctype.user.user import User
 from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
@@ -71,6 +73,7 @@ class RequestIsolationTests(unittest.TestCase):
             "frappe.utils.response.is_traceback_allowed": lambda: False,
             "platform_core.shell.native_metadata.is_system_user": lambda: False,
             "platform_core.shell.native_metadata.get_server_script_map": lambda: {},
+            "frappe.model.document.import_controller": self.import_controller,
         }
         for target, replacement in replacements.items():
             self.patches.enter_context(patch(target, replacement))
@@ -185,6 +188,13 @@ class RequestIsolationTests(unittest.TestCase):
     def dispatched(dispatch):
         return [invocation.args[0] for invocation in dispatch.call_args_list if invocation.args]
 
+    @staticmethod
+    def import_controller(doctype):
+        controllers = {"User": User, "Role": Role}
+        if doctype not in controllers:
+            raise ImportError(doctype)
+        return controllers[doctype]
+
     def test_dispatch_recorder_sees_the_handler_on_every_rpc_route(self):
         """Control for the 403 test: a permitted call must show up in the recorder on each route."""
         paths = [
@@ -196,8 +206,68 @@ class RequestIsolationTests(unittest.TestCase):
         for path in paths:
             with self.subTest(path=path), patch("frappe.call", wraps=frappe.call) as dispatch:
                 response = self.request(path)
-                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.status_code, 200)
                 self.assertIn(frappe.get_attr(ALLOWED), self.dispatched(dispatch))
+
+    def test_unlisted_document_method_returns_403_before_loading_the_record(self):
+        csrf_headers = {"X-Frappe-CSRF-Token": CSRF_TOKEN}
+        cases = (
+            ("GET", f"/api/resource/User/{USER}?run_method=populate_role_profile_roles", None),
+            ("POST", f"/api/resource/User/{USER}?run_method=populate_role_profile_roles", csrf_headers),
+            ("GET", f"/api/v1/resource/User/{USER}?run_method=populate_role_profile_roles", None),
+            ("POST", f"/api/v1/resource/User/{USER}?run_method=populate_role_profile_roles", csrf_headers),
+            ("GET", f"/api/v2/document/User/{USER}/method/populate_role_profile_roles", None),
+            ("POST", f"/api/v2/document/User/{USER}/method/populate_role_profile_roles", csrf_headers),
+            ("POST", "/api/v2/method/run_doc_method?method=populate_role_profile_roles", csrf_headers),
+            ("POST", "/api/method/run_doc_method?method=populate_role_profile_roles", csrf_headers),
+        )
+        for http_method, path, headers in cases:
+            with self.subTest(http_method=http_method, path=path), patch("frappe.get_doc") as get_doc:
+                response = self.request(path, method=http_method, headers=headers)
+                self.assertEqual(response.status_code, 403, path)
+                get_doc.assert_not_called()
+
+    def test_allowed_document_method_and_plain_record_reads_continue_to_work(self):
+        allowed_method = "frappe.core.doctype.user.user.User.populate_role_profile_roles"
+        allowed_list = [*hooks.website_user_allowed_methods, allowed_method]
+        csrf_headers = {"X-Frappe-CSRF-Token": CSRF_TOKEN}
+
+        def fake_document(*_args, **_kwargs):
+            record = Mock()
+            record.doctype = "User"
+            record.name = USER
+            record.meta = Mock()
+            record.meta.get_field.return_value = None
+            record.is_whitelisted.side_effect = lambda name: User.is_whitelisted(record, name)
+            record.populate_role_profile_roles = User.populate_role_profile_roles.__get__(record, User)
+            record.run_method.return_value = "allowed-result"
+            record.as_dict.return_value = {"doctype": "User", "name": USER}
+            return record
+
+        def hooks_with_doc_method(name=None, default=None, **kwargs):
+            if name == "website_user_allowed_methods":
+                return allowed_list
+            return self.get_hooks(name, default=default, **kwargs)
+
+        with (
+            patch("frappe.get_hooks", side_effect=hooks_with_doc_method),
+            patch("frappe.get_doc", side_effect=fake_document),
+        ):
+            for http_method, path, headers in (
+                ("GET", f"/api/resource/User/{USER}?run_method=populate_role_profile_roles", None),
+                ("POST", f"/api/resource/User/{USER}?run_method=populate_role_profile_roles", csrf_headers),
+                ("GET", f"/api/v1/resource/User/{USER}?run_method=populate_role_profile_roles", None),
+                ("POST", f"/api/v1/resource/User/{USER}?run_method=populate_role_profile_roles", csrf_headers),
+                ("GET", f"/api/v2/document/User/{USER}/method/populate_role_profile_roles", None),
+                ("POST", f"/api/v2/document/User/{USER}/method/populate_role_profile_roles", csrf_headers),
+                ("GET", f"/api/resource/User/{USER}", None),
+                ("GET", f"/api/v2/document/User/{USER}", None),
+            ):
+                with self.subTest(http_method=http_method, path=path):
+                    response = self.request(path, method=http_method, headers=headers)
+                    self.assertEqual(response.status_code, 200, path)
+            denied = self.request("/api/v2/document/Role/Guest/method/replicate_role")
+            self.assertEqual(denied.status_code, 403)
 
 
 if __name__ == "__main__":

@@ -17,5 +17,6 @@ class ShellIdentityContractTests(unittest.TestCase):
     def test_document_methods_have_document_permissions(self):
         allowlist = self.contract.split("### Website User için yöntem izin listesi\n", 1)[1]
         self.assertIn("`/api/v2/document/<doctype>/<name>/method/<method>/` yolu", allowlist)
-        self.assertIn("`run_method` biçimi yöntem izin listesinin dışındadır.", allowlist)
-        self.assertIn("Frappe bu çağrılarda belge izinlerini denetler.", allowlist)
+        self.assertIn("`run_method` biçimi de yöntem izin listesine girer.", allowlist)
+        self.assertIn("Liste dışındaki kayıt yöntemi 403 döner.", allowlist)
+        self.assertIn("İzinli kayıt yönteminde Frappe belge izinlerini de denetler.", allowlist)

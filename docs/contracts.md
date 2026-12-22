@@ -459,7 +459,7 @@ Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `Calen
 - Liste `website_user_allowed_methods` kancasından gelir. Her uygulama yalnız kendi yöntemlerini ekler. Örneğin `platform_core.api.shell.get_bootstrap` ve `platform_core.api.meta.get_doctype` bu listededir.
 - Frappe'nin yöntemlerinden yalnız şunlar listededir: `frappe.auth.get_logged_user`, `logout` ve kurallı aramayı saran `frappe.desk.search.search_link`. Yeni bir Frappe yöntemi listeye ancak testle girer.
 - REST kayıt uçları (`/api/resource`, `/api/v2/document`) bu kuralın dışındadır. Bu uçlar Frappe'nin kayıt izinleriyle ve erişim kuralı motoruyla denetlenir.
-- `/api/v2/document/<doctype>/<name>/method/<method>/` yolu ve eski `run_method` biçimi yöntem izin listesinin dışındadır. Frappe bu çağrılarda belge izinlerini denetler.
+- `/api/v2/document/<doctype>/<name>/method/<method>/` yolu ve eski `run_method` biçimi de yöntem izin listesine girer. Liste dışındaki kayıt yöntemi 403 döner. İzinli kayıt yönteminde Frappe belge izinlerini de denetler.
 - Sahibi platform-core-kabuk işidir. Masaüstü kullanıcısı bu kuraldan etkilenmez.
 - `api/__init__.py`, `api/auth.py` ve `api/identity.py` dosyaları platform-core-kimlik işinindir.
 - `api/shell.py` ve `api/meta.py` dosyaları platform-core-kabuk işinindir.
