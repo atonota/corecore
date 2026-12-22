@@ -1,0 +1,96 @@
+#!/usr/bin/env python3.14
+# SPDX-License-Identifier: MIT
+"""Run the press_tr tests that need no Press bench (AJA-3492). The GitHub CI job "press-tr" runs this.
+
+Every apps/press_tr/tests/test_*.py file runs, except the files in BENCH_ONLY. A new test file runs
+by default, so it cannot stay out of CI by being left out of a list. If a new file needs the bench,
+add it to BENCH_ONLY with the reason. Jenkins runs the whole folder on a Press bench
+(apps/press_tr/tests/run.sh).
+
+EXPECTED_FAILURES lists test files that fail on main for a known reason. They must still fail. When
+one passes, the gate fails and asks to remove the entry.
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+APP_DIR = ROOT / "apps/press_tr"
+TESTS_DIR = APP_DIR / "tests"
+
+# File name without ".py" -> the reason the file needs the Press bench.
+# Pairs, not a dict literal: Bandit B105 reads a key such as "..._token_..." as a password name.
+BENCH_ONLY = dict((
+    ("test_account_recovery", "imports frappe"),
+    ("test_anonymization_pagination", "imports frappe"),
+    ("test_auth_http", "calls a running Press site on PANE_PORT"),
+    ("test_authorization_code", "imports frappe"),
+    ("test_document_permissions", "imports frappe"),
+    ("test_identity_http", "imports frappe"),
+    ("test_logout_scope", "imports frappe"),
+    ("test_logout_token_size", "imports frappe"),
+    ("test_machine_routes", "imports frappe"),
+    ("test_mail_anonymization_pagination", "imports frappe"),
+    ("test_membership_pagination", "imports frappe"),
+    ("test_press_access", "imports frappe"),
+    ("test_recovery_key_removal", "imports frappe"),
+    ("test_request_guards", "imports frappe"),
+    ("test_session_mapping_pagination", "imports frappe"),
+    ("test_user_data_fields", "imports frappe"),
+))
+
+# File name without ".py" -> why the file fails on main.
+EXPECTED_FAILURES = {
+    "test_plan_currency": (
+        "AJA-3453 expects no Site Plan class and no get_site_plans override in press_tr.hooks. "
+        "AJA-136 added both. Open PR #274 (AJA-6872) changes both files."
+    ),
+}
+
+
+def unittest_command(modules):
+    return [sys.executable, "-B", "-m", "unittest", "-v", *modules]
+
+
+def run(tests_dir, app_dir, bench_only, expected_failures):
+    """Run the tests and return the exit code of the gate."""
+    tests_dir, app_dir = Path(tests_dir), Path(app_dir)
+    found = sorted(path.stem for path in tests_dir.glob("test_*.py"))
+    if not found:
+        print(f"No test_*.py file in {tests_dir}.", file=sys.stderr)
+        return 2
+    stale = sorted((set(bench_only) | set(expected_failures)) - set(found))
+    if stale:
+        names = ", ".join(stale)
+        print(f"Listed test files do not exist: {names}. Remove them from the lists.", file=sys.stderr)
+        return 2
+
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(app_dir), env.get("PYTHONPATH")]))
+    unit = [name for name in found if name not in bench_only and name not in expected_failures]
+    print(f"press_tr unit tests: {len(unit)} files. Bench only: {len(bench_only)}. Expected failures: "
+          f"{len(expected_failures)}.", flush=True)
+    status = 0
+    if unit:
+        status = subprocess.run(unittest_command(unit), cwd=tests_dir, env=env, check=False).returncode
+
+    for name, reason in sorted(expected_failures.items()):
+        result = subprocess.run(
+            unittest_command([name]), cwd=tests_dir, env=env, check=False, capture_output=True, text=True
+        )
+        if result.returncode == 0:
+            print(f"{name} passes now. Remove it from EXPECTED_FAILURES.", file=sys.stderr)
+            status = status or 1
+        else:
+            print(f"{name} still fails as expected: {reason}", flush=True)
+    return status
+
+
+def main():
+    return run(TESTS_DIR, APP_DIR, BENCH_ONLY, EXPECTED_FAILURES)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

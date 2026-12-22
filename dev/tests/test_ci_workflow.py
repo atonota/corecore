@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the eleven backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the fourteen backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -29,6 +29,14 @@ TRANSLATION_CONTRACT_COMMAND = "python3.14 -B -m unittest apps/press_tr/tests/te
 # The pinned tenant base image holds the bench. The script runs it with "--pull never".
 BENCH_PULL_COMMAND = "docker pull \"$(awk '$1 == \"FROM\" {print $2; exit}' dev/Dockerfile.tenant)\""
 BENCH_CONFIG_COMMAND = "dev/bin/verify-config-layers"
+
+# AJA-3492: the press_tr and identity_sync unit tests run on every pull request.
+PRESS_TR_LOCK = "dev/requirements-press-tr-tests.txt"
+PRESS_TR_INSTALL_COMMAND = f"python3.14 -m pip install --require-hashes -r {PRESS_TR_LOCK}"
+PRESS_TR_COMMAND = "python3.14 -B dev/bin/press-tr-unit-tests"
+IDENTITY_SYNC_LOCK = "dev/requirements-identity-sync-tests.txt"
+IDENTITY_SYNC_INSTALL_COMMAND = f"python3.14 -m pip install --require-hashes -r {IDENTITY_SYNC_LOCK}"
+IDENTITY_SYNC_COMMAND = "python3.14 -B -W error -m unittest discover -s tests -t . -v"
 
 # Each gate: job id -> commands that must appear as whole lines of `run` steps.
 GATES = {
@@ -81,10 +89,14 @@ GATES = {
         "python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_image.py",
         "identity/keycloak/bin/check-theme-image.sh",
     ),
+    # AJA-3492: the press_tr tests that need no Press bench. The bench tests stay in Jenkins.
+    "press-tr": (PRESS_TR_INSTALL_COMMAND, PRESS_TR_COMMAND),
+    # AJA-3492: the identity_sync unit tests with the real token check of libs/oidc_verify.
+    "identity-sync": (IDENTITY_SYNC_INSTALL_COMMAND, IDENTITY_SYNC_COMMAND),
 }
 MANDATORY_JOBS = (
     "module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
-    "keycloak-theme", "e2e-tests",
+    "keycloak-theme", "e2e-tests", "press-tr", "identity-sync",
 )
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
@@ -226,6 +238,30 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("if", step)
         self.assertFalse(step.get("continue-on-error"))
         self.assertTrue((ROOT / "apps/press_tr/tests/test_translation_contract.py").is_file())
+
+    def test_press_tr_job_installs_its_lock_before_the_tests(self):
+        # Without Jinja2 and wrapt three press_tr test files cannot import (AJA-3492).
+        job = self.jobs["press-tr"]
+        lines = [line for step in job["steps"] for line in run_lines(step)]
+        self.assertLess(lines.index(PRESS_TR_INSTALL_COMMAND), lines.index(PRESS_TR_COMMAND))
+        lock = (ROOT / PRESS_TR_LOCK).read_text(encoding="utf-8")
+        for package in ("jinja2==", "markupsafe==", "wrapt=="):
+            self.assertRegex(lock, rf"(?m)^{re.escape(package)}")
+        self.assertTrue((ROOT / "dev/bin/press-tr-unit-tests").is_file())
+
+    def test_identity_sync_job_runs_the_tests_with_the_token_library(self):
+        # Without oidc_verify, PyJWT and cryptography the token tests skip and look green (AJA-3492).
+        job = self.jobs["identity-sync"]
+        step = find_step(job, "identity_sync unit tests")
+        self.assertEqual(run_lines(step), [IDENTITY_SYNC_COMMAND])
+        self.assertEqual(step["working-directory"], "identity/identity_sync")
+        self.assertEqual(step["env"]["PYTHONPATH"], "${{ github.workspace }}/libs/oidc_verify/src")
+        lines = [line for s in job["steps"] for line in run_lines(s)]
+        self.assertLess(lines.index(IDENTITY_SYNC_INSTALL_COMMAND), lines.index(IDENTITY_SYNC_COMMAND))
+        lock = (ROOT / IDENTITY_SYNC_LOCK).read_text(encoding="utf-8")
+        for package in ("pyjwt==", "cryptography=="):
+            self.assertRegex(lock, rf"(?m)^{re.escape(package)}")
+        self.assertTrue((ROOT / "libs/oidc_verify/src/oidc_verify").is_dir())
 
     def test_only_gates_and_the_aggregate_are_jobs(self):
         self.assertEqual(set(self.jobs), {*GATES, AGGREGATE})

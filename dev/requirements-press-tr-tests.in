@@ -1,0 +1,4 @@
+# Direct test dependencies of the press_tr gate (AJA-3492). dev/requirements-press-tr-tests.txt is
+# the hashed lock of this file. The versions follow apps/press_tr/pyproject.toml.
+Jinja2==3.1.6
+wrapt==1.15.0
