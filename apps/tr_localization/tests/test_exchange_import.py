@@ -27,8 +27,8 @@ class ExchangeImportTest(FrappeFixture):
         def key(filters):
             return tuple(
                 sorted(
-                    (name, value)
-                    for name, value in filters.items()
+                    (name, field_value)
+                    for name, field_value in filters.items()
                     if name not in {"doctype", "exchange_rate"}
                 )
             )
@@ -70,7 +70,7 @@ class ExchangeImportTest(FrappeFixture):
                 errors.append(error)
 
         with patch.object(api, "fetch_rates", return_value=[dict(self.rate)]):
-            threads = [Thread(target=request) for _ in range(2)]
+            threads = [Thread(target=request), Thread(target=request)]
             for thread in threads:
                 thread.start()
             for thread in threads:
@@ -83,8 +83,8 @@ class ExchangeImportTest(FrappeFixture):
         results, errors = self.run_twice_at_once(api)
         self.assertEqual(errors, [])
         self.assertEqual(len(store), 1)
-        self.assertEqual(sorted(result["inserted"] for result in results), [0, 1])
-        self.assertEqual(sorted(result["unchanged"] for result in results), [0, 1])
+        self.assertEqual(sorted(summary["inserted"] for summary in results), [0, 1])
+        self.assertEqual(sorted(summary["unchanged"] for summary in results), [0, 1])
         self.frappe.db.rollback.assert_called_once()
         self.assertIn("save_point", self.frappe.db.rollback.call_args.kwargs)
         self.frappe.db.commit.assert_not_called()
