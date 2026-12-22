@@ -1,21 +1,26 @@
 # corecore
 
-corecore, Frappe 16 ile SaaS uygulamaları geliştirmek için ortak bir temeldir.
-SaaS, müşterinin internet üzerinden hizmet olarak kullandığı yazılımdır.
+corecore, Frappe 16 ile SaaS (Software as a Service — hizmet olarak yazılım) uygulamaları geliştirmek için ortak bir temeldir.
 Her şirketin ayrı bir sitesi ve veritabanı vardır.
 
-## Geliştirici görevleri
+## İki ürün, iki sorumluluk
 
-[Ürün planından](https://karacaismail.github.io/frappesetup/) bir ürün ve aşama seçin.
-Bir alt görev için tek bir küçük değişiklik isteği (PR) açın.
-Her görevde uygulama adımları, kapsam dışı işler ve kabul ölçütleri bulunur.
+[Ürün planında](https://karacaismail.github.io/frappesetup/) iki ürün vardır. Her ürünün kendi görev listesi vardır.
 
-- [corecore görevleri](https://karacaismail.github.io/frappesetup/corecore/) şirket kurulumu, üyelik, yetki ve aboneliği kapsar.
-- [idpass görevleri](https://karacaismail.github.io/frappesetup/idpass/) Keycloak ile ortak girişi ve hesap kurtarmayı kapsar.
+| Ürün | Yanıtladığı soru | Kapsam |
+| --- | --- | --- |
+| [corecore](https://karacaismail.github.io/frappesetup/corecore/) | Hangi şirkette ne yapabilirim? | Şirket kurulumu, verilerin ayrılması, üyelik, izinler, yedekleme ve abonelik |
+| [idpass](https://karacaismail.github.io/frappesetup/idpass/) | Kimliğimi nasıl doğrularım? | Keycloak ile giriş, hesap kurtarma, ek doğrulama ve oturum kapatma |
+
+Örneğin bir çalışan idpass ile giriş yapabilir. corecore, çalışanın üyesi olmadığı şirketin kayıtlarını açmaz.
 
 İlk kullanılabilir sürümde corecore kendi Frappe hesaplarını kullanır.
 [Ortak giriş bağlantısı](https://karacaismail.github.io/frappesetup/corecore/#post-mvp) sonraki aşamaya aittir.
-Plan, biten işlerin listesini göstermez.
+Görevler her üründe beş aşamaya ayrılır. Bir aşamadan tek bir görev seçin.
+Görevin amacı, uygulama adımları ve iki kabul ölçütü aynı sayfadadır.
+Örneğin [üye daveti](https://karacaismail.github.io/frappesetup/tasks/CC-08/) corecore kapsamındadır.
+[Yönetici girişinde ek doğrulama](https://karacaismail.github.io/frappesetup/tasks/ID-09/) idpass kapsamındadır.
+Plan ürünün hedeflerini anlatır. Tamamlanan değişiklikleri depo geçmişinde bulabilirsiniz.
 
 ## Ürün adresleri
 
