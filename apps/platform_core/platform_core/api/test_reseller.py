@@ -226,7 +226,7 @@ class TestResellerEndpointSecurity(IntegrationTestCase):
 			self.assertEqual(page["page_size"], 100)
 			self.assertEqual(len(page["items"]), 100)
 			self.assertTrue(page["has_more"])
-			seen = [item["customer_tenant"] for item in page["items"]]
+			seen = [customer["customer_tenant"] for customer in page["items"]]
 			for offset, expected_size, has_more in ((100, 100, True), (200, 2, False)):
 				response = self.send(
 					client, "GET", API + "list_customers", query={"page_size": 100, "offset": offset}
@@ -235,7 +235,7 @@ class TestResellerEndpointSecurity(IntegrationTestCase):
 				page = response.json["message"]
 				self.assertEqual(len(page["items"]), expected_size)
 				self.assertEqual(page["has_more"], has_more)
-				seen.extend(item["customer_tenant"] for item in page["items"])
+				seen.extend(customer["customer_tenant"] for customer in page["items"])
 			self.assertEqual(len(set(seen)), 202)
 			self.assertEqual(seen, sorted(seen))
 			self.assertNotIn(OTHER_CUSTOMER, seen)

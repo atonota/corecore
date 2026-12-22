@@ -4,8 +4,6 @@
 {"path": "apps/hrms_tr/hrms_tr/test_api.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'result'.", "count": 15},
 {"path": "apps/hrms_tr/hrms_tr/test_api.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 1},
 {"path": "apps/hrms_tr/hrms_tr/tests/test_boundaries.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 2},
-{"path": "apps/hrms_tr/hrms_tr/tests/test_home_summary.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 2},
-{"path": "apps/hrms_tr/hrms_tr/tests/test_home_summary.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'item'.", "count": 8},
 {"path": "apps/hrms_tr/hrms_tr/tests/test_home_summary.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'manager'.", "count": 1},
 {"path": "apps/hrms_tr/hrms_tr/tests/test_panel_roles.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'value'.", "count": 2},
 {"path": "apps/hrms_tr/hrms_tr/tests/test_permission_matrix.py", "rule": "discouraged-name", "message": "Use a descriptive name in place of 'data'.", "count": 2},

@@ -36,20 +36,20 @@ def require(roles: tuple[str, ...]) -> None:
 def list_customers(offset: int | str = 0, page_size: int | str = DEFAULT_PAGE_SIZE) -> dict:
 	require(READERS)
 	# HTTP arguments arrive as strings; direct callers must obey the same integer contract.
-	values = []
-	for value, minimum in ((offset, 0), (page_size, 1)):
-		if isinstance(value, bool) or not isinstance(value, (str, int)):
+	arguments = []
+	for argument, minimum in ((offset, 0), (page_size, 1)):
+		if isinstance(argument, bool) or not isinstance(argument, (str, int)):
 			frappe.throw(_("Enter a valid page offset and page size."))
-		if isinstance(value, str) and re.fullmatch(r"^\d+$", value) is None:
+		if isinstance(argument, str) and re.fullmatch(r"^\d+$", argument) is None:
 			frappe.throw(_("Enter a valid page offset and page size."))
 		try:
-			value = int(value)
+			argument = int(argument)
 		except (ValueError, TypeError):
 			frappe.throw(_("Enter a valid page offset and page size."))
-		if value < minimum:
+		if argument < minimum:
 			frappe.throw(_("Enter a valid page offset and page size."))
-		values.append(value)
-	offset, page_size = values[0], min(values[1], MAX_PAGE_SIZE)
+		arguments.append(argument)
+	offset, page_size = arguments[0], min(arguments[1], MAX_PAGE_SIZE)
 	if offset > MAX_OFFSET:
 		frappe.throw(_("Enter a valid page offset and page size."))
 	# ignore-permissions: reseller roles have no DocType permission on Reseller Customer Link; query is scoped to the serving reseller tenant.

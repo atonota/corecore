@@ -400,26 +400,26 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 		self.assertEqual(response.status_code, 403, response.data[:300])
 
 	def test_summary_has_the_contract_parts(self):
-		data = self.summary("admin")
+		summary = self.summary("admin")
 
-		self.assertEqual(set(data), SUMMARY_PARTS)
+		self.assertEqual(set(summary), SUMMARY_PARTS)
 		for part, fields in (
 			("pending_approvals", PENDING_FIELDS),
 			("problems", PROBLEM_FIELDS),
 			("recent_changes", RECENT_FIELDS),
 		):
-			self.assertTrue(data[part], part)
-			for item in data[part]:
-				with self.subTest(part=part, item=item):
-					self.assertLessEqual(fields, set(item))
-		self.assertEqual(set(data["counts"]), COUNT_FIELDS)
+			self.assertTrue(summary[part], part)
+			for row in summary[part]:
+				with self.subTest(part=part, row=row):
+					self.assertLessEqual(fields, set(row))
+		self.assertEqual(set(summary["counts"]), COUNT_FIELDS)
 
 	def test_pending_lists_only_open_leaves_of_the_signed_in_approver(self):
 		pending = self.summary("manager")["pending_approvals"]
 
 		# Ordered by the first leave day. "other_approver" waits for another approver.
 		self.assertEqual(
-			self.own_names(item["name"] for item in pending),
+			self.own_names(approval["name"] for approval in pending),
 			[self.leaves[key] for key in ("open_a", "open_b", "last_month")],
 		)
 		first = pending[0]
@@ -431,44 +431,46 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 		self.assertEqual(first["leave_balance"], 11)
 
 	def test_pending_is_empty_without_waiting_leaves(self):
-		data = self.summary("worker_a")
+		summary = self.summary("worker_a")
 
-		self.assertEqual(data["pending_approvals"], [])
-		self.assertEqual(data["counts"]["pending_approvals"], 0)
+		self.assertEqual(summary["pending_approvals"], [])
+		self.assertEqual(summary["counts"]["pending_approvals"], 0)
 
 	def test_overlap_of_one_team_is_a_problem(self):
 		problems = self.summary("manager")["problems"]
 
 		overlaps = [
-			sorted(leave["name"] for leave in item["leaves"])
-			for item in problems
-			if item["kind"] == "overlap" and item["leaves"][0]["name"].startswith(self.prefix)
+			sorted(leave["name"] for leave in problem["leaves"])
+			for problem in problems
+			if problem["kind"] == "overlap" and problem["leaves"][0]["name"].startswith(self.prefix)
 		]
 		self.assertEqual(overlaps, [sorted([self.leaves["open_a"], self.leaves["open_b"]])])
 
 	def test_missing_joining_date_is_a_problem_for_a_reader_of_employees(self):
 		problems = self.summary("admin")["problems"]
 
-		missing = [item["employee"] for item in problems if item["kind"] == "missing_joining_date"]
+		missing = [problem["employee"] for problem in problems if problem["kind"] == "missing_joining_date"]
 		self.assertIn(self.employees["no_joining"], missing)
 		self.assertNotIn(self.employees["worker_a"], missing)
 
 	def test_employee_problems_stay_hidden_without_employee_read(self):
 		problems = self.summary("manager")["problems"]
 
-		self.assertEqual([item for item in problems if item["kind"] == "missing_joining_date"], [])
+		self.assertEqual([problem for problem in problems if problem["kind"] == "missing_joining_date"], [])
 
 	def test_recent_changes_are_the_last_five_visible_changes(self):
 		recent = self.summary("manager")["recent_changes"]
 
 		# The manager sees team A only. The peer leave is newest but hidden.
 		expected = ["last_month", "rejected", "approved_today", "other_approver", "open_b"]
-		self.assertEqual([item["name"] for item in recent], [self.leaves[key] for key in expected])
-		actions = {item["name"]: item["action"] for item in recent}
+		self.assertEqual(
+			[recent_leave["name"] for recent_leave in recent], [self.leaves[key] for key in expected]
+		)
+		actions = {recent_leave["name"]: recent_leave["action"] for recent_leave in recent}
 		self.assertEqual(actions[self.leaves["rejected"]], "rejected")
 		self.assertEqual(actions[self.leaves["approved_today"]], "approved")
 		self.assertEqual(actions[self.leaves["open_b"]], "created")
-		by_name = {item["name"]: item for item in recent}
+		by_name = {recent_leave["name"]: recent_leave for recent_leave in recent}
 
 		# The actor is the user who made the change, not the employee of the leave.
 		# HRMS copies the employee name into the user, so the name is read from the user.
@@ -509,12 +511,12 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 				names.append(doc.name)
 			frappe.set_user(self.users["manager"])
 			with patch.object(frappe, "get_list", wraps=frappe.get_list) as listed:
-				data = home_summary.get_summary()
-			self.assertEqual(data["counts"]["pending_approvals"], added + 3)
-			self.assertEqual(data["counts"]["opened_this_month"], added + 5)
-			self.assertEqual(data["counts"]["problems"], added * (added - 1) // 2 + 1)
-			self.assertEqual(len(data["pending_approvals"]), home_summary.LIST_LIMIT)
-			self.assertEqual(len(data["problems"]), home_summary.LIST_LIMIT)
+				summary = home_summary.get_summary()
+			self.assertEqual(summary["counts"]["pending_approvals"], added + 3)
+			self.assertEqual(summary["counts"]["opened_this_month"], added + 5)
+			self.assertEqual(summary["counts"]["problems"], added * (added - 1) // 2 + 1)
+			self.assertEqual(len(summary["pending_approvals"]), home_summary.LIST_LIMIT)
+			self.assertEqual(len(summary["problems"]), home_summary.LIST_LIMIT)
 			for call in listed.call_args_list:
 				if call.args[0] not in (DOCTYPE, "Employee"):
 					continue
@@ -546,10 +548,10 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 					leaves.append(doc.name)
 			frappe.set_user(self.users["admin"])
 			with patch.object(frappe, "get_list", wraps=frappe.get_list) as listed:
-				data = home_summary.get_summary()
-			self.assertEqual(data["counts"]["on_leave_today"], added + 1)
-			self.assertEqual(data["counts"]["problems"], added + 2)
-			self.assertEqual(len(data["problems"]), home_summary.LIST_LIMIT)
+				summary = home_summary.get_summary()
+			self.assertEqual(summary["counts"]["on_leave_today"], added + 1)
+			self.assertEqual(summary["counts"]["problems"], added + 2)
+			self.assertEqual(len(summary["problems"]), home_summary.LIST_LIMIT)
 			for call in listed.call_args_list:
 				if call.args[0] not in (DOCTYPE, "Employee"):
 					continue
@@ -578,9 +580,11 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 				doc.db_insert()
 				names.append(doc.name)
 			frappe.set_user(self.users["manager"])
-			data = home_summary.get_summary()
-			self.assertEqual(data["counts"]["problems"], 3)
-			pairs = {frozenset(leave["name"] for leave in item["leaves"]) for item in data["problems"]}
+			summary = home_summary.get_summary()
+			self.assertEqual(summary["counts"]["problems"], 3)
+			pairs = {
+				frozenset(leave["name"] for leave in problem["leaves"]) for problem in summary["problems"]
+			}
 			self.assertEqual(
 				pairs,
 				{
@@ -590,9 +594,9 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 				},
 			)
 			ordered_pairs = {
-				tuple(leave["name"] for leave in item["leaves"])
-				for item in data["problems"]
-				if any(leave["name"] in names for leave in item["leaves"])
+				tuple(leave["name"] for leave in problem["leaves"])
+				for problem in summary["problems"]
+				if any(leave["name"] in names for leave in problem["leaves"])
 			}
 			self.assertEqual(ordered_pairs, {(names[0], names[1]), (names[0], names[2])})
 		finally:
@@ -609,12 +613,12 @@ class HomeSummaryRequestTest(IntegrationTestCase):
 				doc.db_insert()
 				names.append(doc.name)
 			frappe.set_user(self.users["manager"])
-			data = home_summary.get_summary()
-			self.assertEqual(data["counts"]["problems"], 4)
+			summary = home_summary.get_summary()
+			self.assertEqual(summary["counts"]["problems"], 4)
 			pairs = [
-				tuple(leave["name"] for leave in item["leaves"])
-				for item in data["problems"]
-				if any(leave["name"] in names for leave in item["leaves"])
+				tuple(leave["name"] for leave in problem["leaves"])
+				for problem in summary["problems"]
+				if any(leave["name"] in names for leave in problem["leaves"])
 			]
 			self.assertEqual(pairs, [(names[2], names[1]), (names[2], names[0]), (names[1], names[0])])
 		finally:
