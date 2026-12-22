@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Contract for the translation check of the app code."""
 
 import importlib.util
@@ -53,6 +54,21 @@ class TestTranslationGuard(unittest.TestCase):
             if (lines := CHECKER.violations(path))
         }
         self.assertEqual(found, {})
+
+    def test_pending_entries_are_still_present(self):
+        self.assertEqual(CHECKER.stale_pending(), [])
+
+    def test_pending_entry_skips_only_its_own_message(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "example.py"
+            path.write_text(
+                'import frappe\nfrappe.throw("Known.")\nfrappe.throw("New.")\nfrappe.throw(f"Known.")\n',
+                encoding="utf-8",
+            )
+            pending = {CHECKER.relative_name(path): {"Known."}}
+            self.assertEqual(CHECKER.violations(path, pending), [3, 4])
+            name = CHECKER.relative_name(path)
+            self.assertEqual(CHECKER.stale_pending({name: {"Known.", "Gone."}}), [(name, "Gone.")])
 
 
 if __name__ == "__main__":

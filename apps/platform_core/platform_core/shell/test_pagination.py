@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Check native Frappe paging over HTTP on the isolated shell site."""
 
 import json
@@ -5,6 +6,7 @@ from urllib.parse import quote, urlencode
 from uuid import uuid4
 
 import frappe
+from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 
 from platform_core.tests.shell_http_fixture import (
 	CHILD_DOCTYPE,
@@ -57,7 +59,8 @@ class TestServerPagination(ShellHTTPFixture):
 
 	def test_child_list_is_paginated_for_the_selected_parent(self):
 		entries = [{"entry": f"Item {index:02}"} for index in range(ROW_COUNT)]
-		record = self.make_record("Paging parent", entries)
+		# get_doc adds the doctype key to each row it receives, so it gets copies.
+		record = self.make_record("Paging parent", [dict(entry) for entry in entries])
 		self.make_record("Other parent", [{"entry": "Other item"}])
 		frappe.db.commit()
 
@@ -69,19 +72,23 @@ class TestServerPagination(ShellHTTPFixture):
 					"message",
 					doctype=CHILD_DOCTYPE,
 					parent=DOCTYPE,
-					filters=json.dumps({"parent": record.name, "parenttype": DOCTYPE, "parentfield": "test_entries"}),
+					filters=json.dumps(
+						{"parent": record.name, "parenttype": DOCTYPE, "parentfield": "test_entries"}
+					),
 					fields=json.dumps(["entry"]),
 					order_by="idx asc",
 				)
 				self.assertEqual(page, entries[start : start + PAGE_SIZE])
 
 	def request_collection(self, doctype, filters, fields, **parameters):
-		query = urlencode({
-			"doctype": doctype,
-			"filters": json.dumps(filters),
-			"fields": json.dumps(fields),
-			**parameters,
-		})
+		query = urlencode(
+			{
+				"doctype": doctype,
+				"filters": json.dumps(filters),
+				"fields": json.dumps(fields),
+				**parameters,
+			}
+		)
 		status, _headers, body = self.request(f"{COLLECTION_LIST}?{query}", self.reader_sid)
 		return status, json.loads(body)
 
@@ -93,8 +100,12 @@ class TestServerPagination(ShellHTTPFixture):
 		frappe.db.commit()
 
 		status, body = self.request_collection(
-			DOCTYPE, {"title": ["like", f"{prefix}-%"]}, ["title"],
-			limit_start=PAGE_SIZE, limit_page_length=ROW_COUNT, order_by="title asc",
+			DOCTYPE,
+			{"title": ["like", f"{prefix}-%"]},
+			["title"],
+			limit_start=PAGE_SIZE,
+			limit_page_length=ROW_COUNT,
+			order_by="title asc",
 		)
 
 		self.assertEqual(status, 200)
@@ -108,7 +119,8 @@ class TestServerPagination(ShellHTTPFixture):
 		status, _body = self.request_collection(
 			CHILD_DOCTYPE,
 			{"parent": record.name, "parenttype": PROTECTED_DOCTYPE, "parentfield": "entries"},
-			["entry"], parent=PROTECTED_DOCTYPE,
+			["entry"],
+			parent=PROTECTED_DOCTYPE,
 		)
 		self.assertEqual(status, 403)
 
@@ -124,9 +136,64 @@ class TestServerPagination(ShellHTTPFixture):
 		status, _body = self.request_collection(
 			CHILD_DOCTYPE,
 			{"parent": record.name, "parenttype": DOCTYPE, "parentfield": "test_entries"},
-			["private_entry"], parent=DOCTYPE,
+			["private_entry"],
+			parent=DOCTYPE,
 		)
 		self.assertEqual(status, 403)
+
+	def test_collection_denies_a_table_field_above_the_read_level(self):
+		create_custom_field(
+			DOCTYPE,
+			{
+				"fieldname": "restricted_entries",
+				"fieldtype": "Table",
+				"options": CHILD_DOCTYPE,
+				"label": "Restricted entries",
+				"permlevel": 1,
+				"description": "Entries only the privileged role reads.",
+			},
+		)
+		self.addCleanup(self.remove_custom_field, "restricted_entries")
+		record = self.make_record("Paging parent")
+		frappe.db.commit()
+
+		status, _body = self.request_collection(
+			CHILD_DOCTYPE,
+			{"parent": record.name, "parenttype": DOCTYPE, "parentfield": "restricted_entries"},
+			["entry"],
+			parent=DOCTYPE,
+		)
+		self.assertEqual(status, 403)
+
+	@staticmethod
+	def remove_custom_field(fieldname):
+		frappe.delete_doc("Custom Field", f"{DOCTYPE}-{fieldname}", force=True)
+		frappe.db.commit()
+
+	def test_collection_answers_a_missing_parent_like_a_forbidden_one(self):
+		status, _body = self.request_collection(
+			CHILD_DOCTYPE,
+			{"parent": f"missing-{uuid4().hex}", "parenttype": DOCTYPE, "parentfield": "test_entries"},
+			["entry"],
+			parent=DOCTYPE,
+		)
+		self.assertEqual(status, 403)
+
+	def test_collection_refuses_invalid_requests(self):
+		cases = {
+			"parent for a parent type": {"parent": DOCTYPE},
+			"order with SQL": {"order_by": "title; drop"},
+			"order with a function": {"order_by": "(select 1)"},
+			"offset too deep": {"limit_start": 1_000_001},
+			"nested filter": {"filters": "[" * 4000 + "]" * 4000},
+		}
+		for label, parameters in cases.items():
+			with self.subTest(label):
+				query = {"doctype": DOCTYPE, "fields": json.dumps(["title"]), **parameters}
+				status, _headers, _body = self.request(
+					f"{COLLECTION_LIST}?{urlencode(query)}", self.reader_sid
+				)
+				self.assertEqual(status, 417)
 
 	def test_collection_requires_each_child_scope_filter(self):
 		record = self.make_record("Paging parent", [{"entry": "Public"}])
@@ -138,6 +205,7 @@ class TestServerPagination(ShellHTTPFixture):
 				status, _body = self.request_collection(
 					CHILD_DOCTYPE,
 					{key: value for key, value in filters.items() if key != missing},
-					["entry"], parent=DOCTYPE,
+					["entry"],
+					parent=DOCTYPE,
 				)
 				self.assertEqual(status, 417)
