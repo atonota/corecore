@@ -126,24 +126,24 @@ def _covered(app: str, doctypes: dict[str, set[str]], topics: list[dict]) -> set
     return covered
 
 
-def _tours(app: str, value) -> tuple[list[str], list[str]]:
-    if value is None or value == []:
+def _tours(app: str, declared) -> tuple[list[str], list[str]]:
+    if declared is None or declared == []:
         return [], ["start_tour_missing"]
-    if not isinstance(value, list) or not all(
-        isinstance(tour, str) and TOUR_ID.fullmatch(tour) and tour.startswith(f"{app}.") for tour in value
+    if not isinstance(declared, list) or not all(
+        isinstance(tour, str) and TOUR_ID.fullmatch(tour) and tour.startswith(f"{app}.") for tour in declared
     ):
         return [], ["start_tour_invalid"]
-    return list(value), []
+    return list(declared), []
 
 
-def _discovery(app: str, value) -> dict:
+def _discovery(app: str, declared) -> dict:
     rules = _discovery_rules()
-    if value is None:
-        value = []
-    if not isinstance(value, list):
+    if declared is None:
+        declared = []
+    if not isinstance(declared, list):
         return {"rules": 0, "invalid": [{"index": None, "code": "fields"}]}
     invalid = []
-    for index, raw in enumerate(value):
+    for index, raw in enumerate(declared):
         try:
             rule = rules.normalize_rule(raw)
         except rules.DiscoveryRuleError as error:
@@ -152,7 +152,7 @@ def _discovery(app: str, value) -> dict:
         # G-140: a rule speaks only for its own application.
         if rule["app"] != app:
             invalid.append({"index": index, "code": "app"})
-    return {"rules": len(value) - len(invalid), "invalid": invalid}
+    return {"rules": len(declared) - len(invalid), "invalid": invalid}
 
 
 def check_app(app_dir: Path) -> dict:

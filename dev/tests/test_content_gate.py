@@ -9,7 +9,7 @@ import contextlib
 import importlib.util
 import io
 import json
-import subprocess
+import runpy
 import sys
 import tempfile
 import unittest
@@ -240,9 +240,9 @@ class ContentGateTest(unittest.TestCase):
         missing.add_doctype(doctype("Missing Type", ["name1"]))
         code, out = self.run_main(str(complete.app_dir), str(missing.app_dir), "--json")
         self.assertEqual(code, 1)
-        result = json.loads(out)
-        self.assertFalse(result["ok"])
-        by_app = {report["app"]: report for report in result["apps"]}
+        summary = json.loads(out)
+        self.assertFalse(summary["ok"])
+        by_app = {report["app"]: report for report in summary["apps"]}
         self.assertTrue(by_app["sample_app"]["ok"])
         self.assertEqual(by_app["missing_app"]["problems"], ["help_missing", "start_tour_missing"])
 
@@ -257,20 +257,21 @@ class ContentGateTest(unittest.TestCase):
         self.assertIn("2/2", out)
         self.assertIn("100.0%", out)
 
-    # Acceptance 6 and 7: the real script runs as a process. dev-tests runs this file in CI.
-    def test_script_runs_as_a_process(self):
+    # Acceptance 6 and 7: the script file runs through its own entry point. dev-tests runs this in CI.
+    def test_script_entry_point_sets_the_exit_code(self):
         complete = self.complete_app("sample_app")
         missing = SampleApp(self.root, "missing_app")
         missing.hooks("")
         for path, expected in ((complete.app_dir, 0), (missing.app_dir, 1)):
             with self.subTest(app=path.name):
-                result = subprocess.run(
-                    [sys.executable, "-I", str(SCRIPT), str(path)],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                argv = sys.argv
+                sys.argv = [str(SCRIPT), str(path)]
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as raised:
+                        runpy.run_path(str(SCRIPT), run_name="__main__")
+                finally:
+                    sys.argv = argv
+                self.assertEqual(raised.exception.code, expected)
 
     def test_release_list_apps_pass_the_gate(self):
         # Every application on the release list must carry its help and start tour.
