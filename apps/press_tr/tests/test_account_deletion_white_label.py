@@ -141,7 +141,11 @@ def page_problems(document_html: str, digest_to_family: dict[str, str] | None = 
 		problems.append("generator meta tag")
 	for asset_url in inspector.asset_urls:
 		segments = [segment for segment in asset_url.split("?")[0].split("/") if segment]
-		if len(segments) >= 2 and segments[0] == "assets" and find_banned_families(segments[1], digest_to_family):
+		if (
+			len(segments) >= 2
+			and segments[0] == "assets"
+			and find_banned_families(segments[1], digest_to_family)
+		):
 			problems.append("asset from a banned folder")
 	if ATTRIBUTION_PATTERN.search(" ".join(inspector.visible_chunks)):
 		problems.append("built-on or powered-by attribution")
@@ -250,14 +254,24 @@ def _render_without_jinja(
 		known_line = html.escape(translate("Last status known to Press.", context="press_tr"), quote=True)
 		parts.append(f"<p>{known_line}</p>")
 	if deletion_status == "submitted":
-		submitted_line = html.escape(translate("Your deletion request was submitted.", context="press_tr"), quote=True)
+		submitted_line = html.escape(
+			translate("Your deletion request was submitted.", context="press_tr"), quote=True
+		)
 		parts.append(f'<p role="status">{submitted_line}</p>')
 	elif csrf_field:
 		confirm_attr = "true" if reauthenticated else "false"
-		success_text = html.escape(translate("Your deletion request was submitted.", context="press_tr"), quote=True)
-		pending_text = html.escape(translate("Account deletion is in progress.", context="press_tr"), quote=True)
-		refresh_text = html.escape(translate("Reload this page to check the status.", context="press_tr"), quote=True)
-		error_text = html.escape(translate("The request could not be submitted.", context="press_tr"), quote=True)
+		success_text = html.escape(
+			translate("Your deletion request was submitted.", context="press_tr"), quote=True
+		)
+		pending_text = html.escape(
+			translate("Account deletion is in progress.", context="press_tr"), quote=True
+		)
+		refresh_text = html.escape(
+			translate("Reload this page to check the status.", context="press_tr"), quote=True
+		)
+		error_text = html.escape(
+			translate("The request could not be submitted.", context="press_tr"), quote=True
+		)
 		escaped_csrf = html.escape(csrf_field, quote=True)
 		parts.append(
 			f'<form id="account-deletion" method="post" action="/api/method/press_tr.api.account.request_deletion"'
@@ -266,10 +280,14 @@ def _render_without_jinja(
 		)
 		parts.append(f'<input type="hidden" name="csrf_token" value="{escaped_csrf}">')
 		if reauthenticated:
-			confirm_button = html.escape(translate("Confirm account deletion", context="press_tr"), quote=True)
+			confirm_button = html.escape(
+				translate("Confirm account deletion", context="press_tr"), quote=True
+			)
 			parts.append(f'<button type="submit" class="btn btn-danger">{confirm_button}</button>')
 		else:
-			verify_prompt = html.escape(translate("Verify your identity to continue.", context="press_tr"), quote=True)
+			verify_prompt = html.escape(
+				translate("Verify your identity to continue.", context="press_tr"), quote=True
+			)
 			verify_button = html.escape(translate("Verify your identity", context="press_tr"), quote=True)
 			parts.append(f"<p>{verify_prompt}</p>")
 			parts.append(f'<button type="submit" class="btn btn-primary">{verify_button}</button>')
@@ -279,7 +297,9 @@ def _render_without_jinja(
 		parts.append(f'<a id="restart-account-deletion" href="/account-deletion" hidden>{reload_try}</a>')
 		parts.append("</form>")
 	else:
-		error_text = html.escape(translate("The request could not be submitted.", context="press_tr"), quote=True)
+		error_text = html.escape(
+			translate("The request could not be submitted.", context="press_tr"), quote=True
+		)
 		reload_try = html.escape(translate("Reload this page to try again.", context="press_tr"), quote=True)
 		parts.append(f'<p role="status">{error_text}</p>')
 		parts.append(f'<a href="/account-deletion">{reload_try}</a>')
@@ -307,11 +327,15 @@ def _render_without_jinja(
 
 
 @contextmanager
-def isolated_account_module(headers: dict[str, str], session_store: dict[str, object], form_fields: dict[str, object]):
+def isolated_account_module(
+	headers: dict[str, str], session_store: dict[str, object], form_fields: dict[str, object]
+):
 	"""Import press_tr.api.account against an isolated in-memory framework stub."""
 	saved_modules = dict(sys.modules)
 	saved_path = list(sys.path)
-	normalized_headers = {header_name.lower(): header_content for header_name, header_content in headers.items()}
+	normalized_headers = {
+		header_name.lower(): header_content for header_name, header_content in headers.items()
+	}
 
 	frappe_stub = ModuleType("frappe")
 	frappe_stub._ = lambda message, context=None: message
@@ -335,14 +359,17 @@ def isolated_account_module(headers: dict[str, str], session_store: dict[str, ob
 	frappe_stub.throw = throw_error
 
 	rate_limiter_stub = ModuleType("frappe.rate_limiter")
-	rate_limiter_stub.rate_limit = lambda **_kwargs: (lambda endpoint: endpoint)
+	rate_limiter_stub.rate_limit = lambda **_kwargs: lambda endpoint: endpoint
 
 	press_api_stub = ModuleType("press_tr.api")
-	press_api_stub.rate_limit_namespace = lambda _ns: (lambda endpoint: endpoint)
+	press_api_stub.rate_limit_namespace = lambda _ns: lambda endpoint: endpoint
 	press_api_stub.__path__ = [str(APP_ROOT / "press_tr" / "api")]
 
 	auth_stub = ModuleType("press_tr.api.auth")
-	auth_stub.start_login = lambda attempt: {"url": "https://login.example.test/authorize", "sid": attempt["sid"]}
+	auth_stub.start_login = lambda attempt: {
+		"url": "https://login.example.test/authorize",
+		"sid": attempt["sid"],
+	}
 
 	deletion_stub = ModuleType("press_tr.press_identity.deletion")
 	deletion_stub.clear_reauthentication = lambda: None
@@ -372,7 +399,9 @@ def isolated_account_module(headers: dict[str, str], session_store: dict[str, ob
 	press_identity_package.__path__ = [str(APP_ROOT / "press_tr" / "press_identity")]
 
 	try:
-		for mod_name in [key for key in sys.modules if key == "frappe" or key.startswith(("frappe.", "press_tr"))]:
+		for mod_name in [
+			key for key in sys.modules if key == "frappe" or key.startswith(("frappe.", "press_tr"))
+		]:
 			sys.modules.pop(mod_name, None)
 		sys.modules.update(
 			{
@@ -478,7 +507,9 @@ class AccountDeletionCsrfCheckTest(unittest.TestCase):
 				patch.object(account_module, "fresh_reauthentication", return_value=1700000000),
 				patch.object(account_module, "send_deletion_request", return_value=True),
 				patch.object(account_module, "mark_deletion_status", side_effect=recorded_states.append),
-				patch.object(account_module, "clear_reauthentication", side_effect=lambda: cleared.append(True)),
+				patch.object(
+					account_module, "clear_reauthentication", side_effect=lambda: cleared.append(True)
+				),
 			):
 				self.assertEqual(account_module.request_deletion(confirm=True), {"submitted": True})
 		self.assertEqual(recorded_states, ["submitted"])
@@ -490,16 +521,79 @@ class AccountDeletionCsrfCheckTest(unittest.TestCase):
 		csrf_field_name = "_".join(("csrf", "token"))
 		legacy_header = "-".join(("X", "Frappe", "CSRF", "Token"))
 		rejected_cases = (
-			("missing_header_even_with_body_field", {}, {csrf_field_name: csrf_nonce}, {"confirm": False, csrf_field_name: csrf_nonce}),
+			(
+				"missing_header_even_with_body_field",
+				{},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": False, csrf_field_name: csrf_nonce},
+			),
 			("empty_neutral_header", {"X-CSRF-Token": ""}, {csrf_field_name: csrf_nonce}, {"confirm": False}),
-			("wrong_neutral_header", {"X-CSRF-Token": other_nonce}, {csrf_field_name: csrf_nonce}, {"confirm": False, csrf_field_name: csrf_nonce}),
-			("missing_session_csrf", {"X-CSRF-Token": csrf_nonce}, {}, {"confirm": False, csrf_field_name: csrf_nonce}),
-			("wrong_body_csrf", {"X-CSRF-Token": csrf_nonce}, {csrf_field_name: csrf_nonce}, {"confirm": False, csrf_field_name: other_nonce}),
-			("non_string_body_csrf", {"X-CSRF-Token": csrf_nonce}, {csrf_field_name: csrf_nonce}, {"confirm": False, csrf_field_name: 123}),
-			("conflicting_both_headers", {"X-CSRF-Token": csrf_nonce, legacy_header: other_nonce}, {csrf_field_name: csrf_nonce}, {"confirm": False}),
-			("conflicting_legacy_and_neutral", {"X-CSRF-Token": other_nonce, legacy_header: csrf_nonce}, {csrf_field_name: csrf_nonce}, {"confirm": False}),
-			("extra_body_parameter", {"X-CSRF-Token": csrf_nonce}, {csrf_field_name: csrf_nonce}, {"confirm": False, csrf_field_name: csrf_nonce, "subject": "other"}),
-			("string_confirm_rejected", {"X-CSRF-Token": csrf_nonce}, {csrf_field_name: csrf_nonce}, {"confirm": "false", csrf_field_name: csrf_nonce}),
+			(
+				"wrong_neutral_header",
+				{"X-CSRF-Token": other_nonce},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": False, csrf_field_name: csrf_nonce},
+			),
+			(
+				"non_ascii_neutral_header",
+				{"X-CSRF-Token": "\u00fc"},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": False, csrf_field_name: csrf_nonce},
+			),
+			(
+				"missing_session_csrf",
+				{"X-CSRF-Token": csrf_nonce},
+				{},
+				{"confirm": False, csrf_field_name: csrf_nonce},
+			),
+			(
+				"wrong_body_csrf",
+				{"X-CSRF-Token": csrf_nonce},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": False, csrf_field_name: other_nonce},
+			),
+			(
+				"non_ascii_body_csrf",
+				{"X-CSRF-Token": csrf_nonce},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": False, csrf_field_name: "\u00fc"},
+			),
+			(
+				"non_string_body_csrf",
+				{"X-CSRF-Token": csrf_nonce},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": False, csrf_field_name: 123},
+			),
+			(
+				"conflicting_both_headers",
+				{"X-CSRF-Token": csrf_nonce, legacy_header: other_nonce},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": False},
+			),
+			(
+				"conflicting_legacy_and_neutral",
+				{"X-CSRF-Token": other_nonce, legacy_header: csrf_nonce},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": False},
+			),
+			(
+				"non_ascii_conflicting_headers",
+				{"X-CSRF-Token": "\u00fc", legacy_header: csrf_nonce},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": False},
+			),
+			(
+				"extra_body_parameter",
+				{"X-CSRF-Token": csrf_nonce},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": False, csrf_field_name: csrf_nonce, "subject": "other"},
+			),
+			(
+				"string_confirm_rejected",
+				{"X-CSRF-Token": csrf_nonce},
+				{csrf_field_name: csrf_nonce},
+				{"confirm": "false", csrf_field_name: csrf_nonce},
+			),
 		)
 		for case_name, headers, session_store, form_fields in rejected_cases:
 			with self.subTest(case=case_name):

@@ -195,11 +195,15 @@ class IdentityHttpTest(
 			{400, 403},
 		)
 		self.assertEqual(
-			self.exchange("POST", DELETION_ROUTE, headers, json.dumps({"confirm": True, "csrf_token": csrf}))[0],
+			self.exchange("POST", DELETION_ROUTE, headers, json.dumps({"confirm": True, "csrf_token": csrf}))[
+				0
+			],
 			403,
 		)
 		self.assertEqual(
-			self.exchange("POST", DELETION_ROUTE, headers, json.dumps({"confirm": "false", "csrf_token": csrf}))[0],
+			self.exchange(
+				"POST", DELETION_ROUTE, headers, json.dumps({"confirm": "false", "csrf_token": csrf})
+			)[0],
 			403,
 		)
 		status, _headers, payload = self.exchange(
@@ -264,9 +268,7 @@ class IdentityHttpTest(
 		subject, _session, headers, auth_time, csrf = self.reauthenticate_deletion()
 		self.deletion_delays[subject] = 11
 		confirm_body = json.dumps({"confirm": True, "csrf_token": csrf})
-		status, _headers, payload = self.exchange(
-			"POST", DELETION_ROUTE, headers, confirm_body, timeout=20
-		)
+		status, _headers, payload = self.exchange("POST", DELETION_ROUTE, headers, confirm_body, timeout=20)
 		self.assertEqual(status, 200)
 		self.assertEqual(json.loads(payload)["message"], {"submitted": True})
 		self.assertEqual(
@@ -283,9 +285,7 @@ class IdentityHttpTest(
 		subject, session, headers, _auth_time, csrf = self.reauthenticate_deletion()
 		confirm_body = json.dumps({"confirm": True, "csrf_token": csrf})
 		self.deletion_delays[subject] = 16
-		status, _headers, payload = self.exchange(
-			"POST", DELETION_ROUTE, headers, confirm_body, timeout=25
-		)
+		status, _headers, payload = self.exchange("POST", DELETION_ROUTE, headers, confirm_body, timeout=25)
 		self.assertEqual(status, 200)
 		self.assertEqual(json.loads(payload)["message"], {"pending": True})
 

@@ -19,9 +19,7 @@ class AccountAccessTests:
 		csrf = re.search(rb'name="csrf_token" value="([^"]+)"', page).group(1).decode()
 		headers = {**session, "X-CSRF-Token": csrf, "Content-Type": "application/json"}
 		body = f'{{"confirm":false,"csrf_token":"{csrf}","subject":"other-account"}}'
-		self.assertEqual(
-			self.exchange("POST", ROUTE, headers, body)[0], 403
-		)
+		self.assertEqual(self.exchange("POST", ROUTE, headers, body)[0], 403)
 
 	def test_request_recovery_guest_denied(self):
 		# Guests may ask for recovery, but only with POST.
