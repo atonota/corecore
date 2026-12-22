@@ -1,7 +1,9 @@
 # corecore geliştirme kuralları
 
 Bu depo iki ürünün sunucu kodunu barındırır.
-Yeni bir göreve başlarken ilgili ürünün uygulama adımlarını ve kabul ölçütünü okuyun.
+Planda iki ürün vardır. Her ürünün görevleri beş aşamada toplanır.
+Bir ürün ve aşama seçin. Seçtiğiniz tek görevin adımlarını ve iki kabul ölçütünü okuyun.
+Aynı görevin adımlarını ve denemelerini ayrı görev olarak kaydetmeyin.
 
 1. [corecore](https://karacaismail.github.io/frappesetup/corecore/) şirketleri, üyeleri ve abonelikleri yönetir.
 2. [idpass](https://karacaismail.github.io/frappesetup/idpass/) ortak girişi ve hesap kurtarmayı yönetir.
@@ -26,36 +28,16 @@ Geliştirme komutları [başlangıç belgesinde](README.md) yer alır.
    Görev kapsamını ürün planından alın.
    Teknik sınırlar için proje kaydını ve sözleşmeleri izleyin.
 
-## Klasörler ve sahipleri
+## Kodun yeri ve değişiklik sınırı
 
-Her klasörün tek sahibi vardır. Başka işin klasörünü değiştirmeyin. Değişiklik gerekirse raporunuzda isteyin.
+Yalnız üzerinde çalıştığınız davranışa ait dosyaları değiştirin.
+Başka bir ekibin alanına müdahale gerekiyorsa bunu raporunuzda belirtin.
 
-| Klasör | İçerik | Sahip iş |
-| --- | --- | --- |
-| `dev/` | Geliştirme ortamı, betikler, ortak compose dosyası | dev-ortam |
-| `dev/compose.keycloak.yaml` | Keycloak ve onun veritabanı | kimlik-realm |
-| `dev/compose.press.yaml` | Press bench'i | press-tr |
-| `apps/platform_core/` iskeleti | `hooks.py`, `pyproject.toml`, `modules.txt` | dev-ortam |
-| `apps/platform_core/platform_core/identity/` | Giriş, çıkış, kimlik bağı, servis belirteci | platform-core-kimlik |
-| `platform_core/api/__init__.py`, `api/auth.py`, `api/identity.py` | Kimlik uçları | platform-core-kimlik |
-| `apps/platform_core/platform_core/shell/` | Açılış verisi ve DocType tanımı | platform-core-kabuk |
-| `platform_core/api/shell.py`, `api/meta.py`, `www/panel.*` | Kabuk uçları ve `/panel` sayfası | platform-core-kabuk |
-| `apps/platform_core/platform_core/ai/` | Yapay zekâ erişim katmanı | platform-core-yz |
-| `apps/platform_core/platform_core/model_gateway/`, `api/model.py` | Sağlayıcı kaydı ve model geçidi | platform-core-gecit |
-| `apps/press_tr/` | Press'in Türkiye uygulaması | press-tr |
-| `identity/keycloak/realm/` | Realm tanımı | kimlik-realm |
-| `identity/keycloak/themes/identity/` | idpass giriş teması | kimlik-tema |
-| `identity/identity_sync/` | Kullanıcı eşitleme servisi | identity-sync |
-| `libs/oidc_verify/` | Ortak belirteç doğrulama kitaplığı | kimlik-realm |
-| `apps/platform_core/platform_core/access/`, `api/access.py` | Erişim kuralı motoru | erisim-kurali |
-| `dev/security/`, `dev/bin/security-full`, `dev/bin/dast-scan`, `dev/bin/release-report`, `dev/bin/security-scorecard` | Güvenlik kapısı ve elle başlatılan taramalar | security-tooling |
-| `apps/platform_core/platform_core/mobile/`, `api/mobile.py` | Telefon eşitlemesinin sunucu tarafı | platform-core-mobil |
-| `apps/hrms_tr/`, `dev/hrms/` | HRMS TR uygulaması ve ilk dikey dilim | ilk-dikey-dilim |
-| `e2e/` | Uçtan uca entegrasyon testleri | integration-e2e |
-| `dev/naming/` | Geçmiş adların düzeltilmesi | naming-history-fix |
-| `dev/ai_readiness/`, `dev/bin/ai-readiness` | Yapay zekâ uygunluk kapısı | ai-readiness-gate |
-| `contracts/` | Uçların OpenAPI sözleşmeleri | Her uç kendi sahibinde |
-| `docs/`, `AGENTS.md`, `PROJECT-RECORD.md` | Talimat, kayıt ve sözleşme | PO (ürün sahibi), değişiklik PR ile girer |
+- corecore için `apps/platform_core/` ve `apps/press_tr/` dizinlerini inceleyin.
+- idpass için `identity/keycloak/` ve `identity/identity_sync/` dizinlerini inceleyin.
+- Ortak istek ve yanıt tanımları `contracts/` dizinindedir. Her uç kendi sahibinde kalır.
+- Deneme ortamı `dev/`, uçtan uca testler `e2e/` dizinindedir.
+- PO (ürün sahibi) belgelerden ve çalışma kurallarından sorumludur. Değişiklikler incelemeden geçer.
 
 `hooks.py` ortak bir dosyadır. Yalnız kendi işinizin satırlarını ekleyin. Var olan satırları değiştirmeyin.
 
@@ -110,7 +92,7 @@ Bütün kod adları İngilizce ve yalnız ASCII olur (D-12, proje sahibinin Kara
 
 - Yeni dosya, klasör, modül, DocType, alan, Select seçeneği, işlev ve değişken adını İngilizce verin.
 - Görünen metni İngilizce yazın. Python'da `frappe._`, JavaScript'te `__()` kullanın. DocType JSON etiketleri de İngilizce olur. Türkçesi çeviri dosyasına girer.
-- Var olan adları elle değiştirmeyin. Eski adları naming-history-fix işinin ortak betiği değiştirir. PO bu iş için ayrı bir görev açar. Geliştirici betiği o görevde kendi dalında çalıştırır.
+- Var olan adları elle değiştirmeyin. Ad değişikliği için ürün sahibinin onayıyla `dev/naming/` altındaki ortak betiği kullanın.
 - Proje sahibi bir ürün adını bu depoda yasakladı (D-13). Ad bu projeyle ilgili değildir. Adı hiçbir dosyaya, commit mesajına, imaj ya da container adına yazmayın.
 - İK uygulamasının teknik adı `hrms_tr` olur. Görünen adı “HRMS TR” olur. Yapay zekâ uygunluk kapısı yasaklı adı yakalar.
 
