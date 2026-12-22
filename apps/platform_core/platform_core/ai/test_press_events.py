@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """O-57 acceptance: signed metadata, rejected credentials and strict payloads."""
 
 import hashlib

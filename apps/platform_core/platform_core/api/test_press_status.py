@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Signed ingress tests use the real endpoint wrapper and a minimal Frappe fixture."""
 
 import hashlib

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Dedicated signed Press status ingress. Contract: platform_core-ai.openapi.yaml."""
 
 import frappe

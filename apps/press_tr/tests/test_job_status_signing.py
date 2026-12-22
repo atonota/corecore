@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """G-15: absent, altered and stale event signatures must be rejected.
 
 The O-57 protocol signs ``<Unix seconds>.<event id>.<raw body>``

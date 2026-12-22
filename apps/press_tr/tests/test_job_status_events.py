@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """AJA-192 and AJA-203 status transition acceptance examples."""
 
 import sys

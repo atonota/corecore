@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """O-57 signed Press event protocol. No user identity is created here."""
 
 import hashlib

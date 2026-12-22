@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Frappe hooks and durable delivery for O-57 status events."""
 
 import hashlib

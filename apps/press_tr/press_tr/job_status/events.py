@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """O-57 status metadata builder; execution data never enters the event."""
 
 EVENT_TYPES = {

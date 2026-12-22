@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Hook and durable outbox acceptance with a transaction-aware Frappe double."""
 
 import copy

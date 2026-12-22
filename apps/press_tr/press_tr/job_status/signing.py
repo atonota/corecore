@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Authenticate a status event without granting any Press API permission."""
 
 import hashlib
