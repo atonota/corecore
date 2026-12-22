@@ -1,6 +1,6 @@
 """Check that this repository calls the shared identity audit at one fixed metaops commit.
 
-The audit (rules K-07 and K-08) lives in karacaismail/metaops. This repository only calls it.
+The audit (rules K-07 and K-08) lives in atonota/metaops. This repository only calls it.
 The call must name a full commit SHA, never a branch or a tag, and must pass the same SHA as
 `metaops-ref`, so the workflow file and the audit code come from the same commit (AJA-3262).
 
@@ -14,7 +14,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "kimlik-denetimi.yml"
-SHARED = "karacaismail/metaops/.github/workflows/kimlik-denetimi.yml"
+SHARED = "atonota/metaops/.github/workflows/kimlik-denetimi.yml"
 
 USES = re.compile(r"^\s*uses:\s*(\S+)\s*(?:#.*)?$", re.MULTILINE)
 METAOPS_REF = re.compile(r"^\s*metaops-ref:\s*(\S+)\s*(?:#.*)?$", re.MULTILINE)

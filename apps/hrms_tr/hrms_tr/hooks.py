@@ -26,6 +26,86 @@ after_migrate = ["hrms_tr.role_profiles.ensure", "hrms_tr.setup.after_migrate"]
 before_uninstall = "hrms_tr.setup.before_uninstall"
 after_uninstall = "hrms_tr.setup.after_uninstall"
 
+# G-107: `bench export-fixtures` writes these records to `fixtures/`. Every entry carries a filter:
+# an export without one would copy the customizations of the tenant site into the app. `prefix`
+# gives the file its place in the import order. The sidebar and the notification are module files
+# under `hrms_tr/hrms_tr/`, and `hrms_tr.role_profiles` opens the Role Profiles (AJA-934).
+fixtures = [
+	{"dt": "Role", "filters": [["name", "like", "HRT %"]], "prefix": "01"},
+	{
+		"dt": "PLT Access Rule",
+		"or_filters": [["name", "like", "HRT %"], ["name", "like", "HRMS TR %"]],
+		"prefix": "03",
+	},
+	{
+		"dt": "Property Setter",
+		# The Property Setter names of Frappe carry no app prefix. The app owns exactly these.
+		"filters": [
+			[
+				"name",
+				"in",
+				[
+					"Leave Application-leave_balance-permlevel",
+					"Leave Application-leave_balance-description",
+					"Employee-personal_email-permlevel",
+					"Employee-cell_number-permlevel",
+					"Employee-date_of_birth-permlevel",
+					"Employee-date_of_retirement-permlevel",
+					"Employee-image-permlevel",
+					"Employee-current_address-permlevel",
+					"Employee-current_accommodation_type-permlevel",
+					"Employee-permanent_address-permlevel",
+					"Employee-permanent_accommodation_type-permlevel",
+					"Employee-person_to_be_contacted-permlevel",
+					"Employee-emergency_phone_number-permlevel",
+					"Employee-relation-permlevel",
+					"Employee-ctc-permlevel",
+					"Employee-salary_currency-permlevel",
+					"Employee-salary_mode-permlevel",
+					"Employee-bank_name-permlevel",
+					"Employee-bank_ac_no-permlevel",
+					"Employee-iban-permlevel",
+					"Employee-marital_status-permlevel",
+					"Employee-family_background-permlevel",
+					"Employee-blood_group-permlevel",
+					"Employee-health_details-permlevel",
+					"Employee-health_insurance_provider-permlevel",
+					"Employee-health_insurance_no-permlevel",
+					"Employee-passport_number-permlevel",
+					"Employee-valid_upto-permlevel",
+					"Employee-date_of_issue-permlevel",
+					"Employee-place_of_issue-permlevel",
+					"Employee-bio-permlevel",
+					"Employee-education-permlevel",
+					"Employee-external_work_history-permlevel",
+					"Employee-reason_for_leaving-permlevel",
+					"Employee-feedback-permlevel",
+					"Employee-prefered_email-permlevel",
+					"Employee-new_workplace-permlevel",
+					"Employee-held_on-permlevel",
+					"Employee-resignation_letter_date-permlevel",
+					"Employee-leave_encashed-permlevel",
+					"Employee-encashment_date-permlevel",
+					"Employee Education-school_univ-permlevel",
+					"Employee Education-qualification-permlevel",
+					"Employee Education-level-permlevel",
+					"Employee Education-year_of_passing-permlevel",
+					"Employee Education-class_per-permlevel",
+					"Employee Education-maj_opt_subj-permlevel",
+					"Employee External Work History-company_name-permlevel",
+					"Employee External Work History-designation-permlevel",
+					"Employee External Work History-salary-permlevel",
+					"Employee External Work History-address-permlevel",
+					"Employee External Work History-contact-permlevel",
+					"Employee External Work History-total_experience-permlevel",
+				],
+			]
+		],
+		"prefix": "04",
+	},
+	{"dt": "Custom DocPerm", "filters": [["name", "like", "hrms_tr-%"]], "prefix": "05"},
+]
+
 # G-64: platform_core turns on change tracking for these sold types after migrate (AJA-3164).
 audited_doctypes = ["Leave Application", "Employee", "Leave Type", "Leave Allocation", "Attendance Request"]
 

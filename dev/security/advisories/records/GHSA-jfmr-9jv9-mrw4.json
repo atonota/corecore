@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-jfmr-9jv9-mrw4",
+  "component": "hrms",
+  "severity": "high",
+  "known_exploited": false,
+  "deployed_version": "16.54.1 (commit a01032350ba1b799345b862cb122fa408bf6780e)",
+  "affected_range": ">= 14.0.0, < 14.38.2 | >= 15.0.0, < 15.64.0 | >= 16.0.0, < 16.18.0",
+  "feature_enabled": "yes",
+  "attack_precondition": "GitHub danışmanlık özeti: Possibility of SQL injection due to missing validation. Ayrıntılı koşul: https://github.com/frappe/hrms/security/advisories/GHSA-jfmr-9jv9-mrw4",
+  "fixed_version": "14.38.2, 15.64.0, 16.18.0",
+  "decision": "not_applicable",
+  "rationale": "Sabit sürüm 16.54.1 (commit a01032350ba1b799345b862cb122fa408bf6780e) etkilenen aralıkların hiçbirinde değildir. Aralıklar: >= 14.0.0, < 14.38.2 | >= 15.0.0, < 15.64.0 | >= 16.0.0, < 16.18.0. CISA KEV kataloğu 2026.11.30 sürümünde bu bileşen için kayıt yok.",
+  "evidence": {
+    "version": "deploy/images/tenant.Dockerfile satır 15-16: git clone --branch v16.54.1, commit a01032350ba1b799345b862cb122fa408bf6780e denetlenir.",
+    "configuration": "deploy/images/tenant.Dockerfile satır 21: hrms, sites/apps.txt listesine eklenir."
+  },
+  "decided_by": "Team A DevOps (AJA-6892)",
+  "decided_on": "2026-12-03"
+}

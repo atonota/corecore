@@ -1,9 +1,27 @@
 # yaml-language-server: $schema=https://docs.propr.dev/schemas/repository-workflow.schema.json
-# Biçim kaynağı: ProPR 0.9.3 belgesi, features/repository-workflow.md, "Auto-merge policy".
-# ProPR auto-merge etiketli PR'da GitHub'ın otomatik birleştirmesini kurar.
-# Aşağıdaki yolları değiştiren PR'ı insan birleştirir.
+# Format source: ProPR 0.9.3 documentation, features/repository-workflow.md, "Auto-merge policy".
+# The project owner decided on 12 December 2026 that ProPR merges a labelled pull request by itself.
+# ProPR merges only a pull request that passes CI and contains the latest main commit.
+# GitHub auto-merge stays off. With require_up_to_date ProPR never arms it.
+# A pull request that changes a protected path waits for the project owner.
+# Lane rules are appended to every implementation and follow-up prompt.
+instructions: .propr/instructions.md
+# A run that cannot finish the item stops and reports the blocker on the issue or the pull request.
+on_blocker: report
+# Three lanes work in this repository. Each lane runs one pull request at a time.
+limits:
+  max_parallel_tasks: 3
 auto_merge:
   enabled: true
+  method: merge
+  require_up_to_date: true
+  max_branch_updates_per_hour: 3
   protected_paths:
     - ".github/**"
     - ".propr/**"
+    - ".sops.yaml"
+    - "AGENTS.md"
+    - "CLAUDE.md"
+    - "dev/security/**"
+    - "dev/name_guard/**"
+    - "dev/comment_language/**"

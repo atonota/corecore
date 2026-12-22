@@ -25,7 +25,7 @@ Görev sahibi DevOps sorumlusudur.
 
 Yerel kurulum Frappe 16, MariaDB, Redis, Keycloak ve Agent çalıştırır. Press ayrı bir Frappe 16 çalışma grubu kullanır.
 Alpha son kodu çalıştırır. Beta ürün ekibinin deneme ortamıdır. Alpha ile beta aynı sunucuyu paylaşır.
-RC son kabul ortamıdır. RC ile prod ayrı sunucularda çalışır. Prod, müşterilerin kullandığı canlı ortamdır.
+RC son kabul ortamıdır. RC ile prod aynı sunucuda çalışır. İki ortam yalnız alt alan adıyla ayrılır. Prod, müşterilerin kullandığı canlı ortamdır.
 Geçiş sırası alpha, beta, rc ve prod olur.
 
 ## İlk kurulum

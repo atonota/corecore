@@ -4,7 +4,19 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from platform_core.shell.help_content import FIELD, HELP_URL_FIELDS, is_safe_help_url, target_errors
+from platform_core.shell.help_content import (
+	FIELD,
+	HELP_URL_FIELDS,
+	is_safe_help_url,
+	layer_errors,
+	publish_errors,
+	target_errors,
+)
+
+# The platform's own editor. Every other editor writes tenant content only.
+PLATFORM_EDITOR_ROLE = "System Manager"
+APP_LAYER_CLOSED = "Only the platform team edits application help. Edit tenant help instead."
+PUBLISH_WITHOUT_REVIEW = "Send the help topic to review before you publish it."
 
 MESSAGES = {
 	"document_type": "Select the document type of the field.",
@@ -24,6 +36,10 @@ class PLTHelpTopic(Document):
 		self.dont_update_if_missing.append("language")
 
 	def validate(self):
+		stored = self.get_doc_before_save()
+		self._require_layer_right(stored.layer if stored else None)
+		if publish_errors(self.status, stored.status if stored else None):
+			frappe.throw(_(PUBLISH_WITHOUT_REVIEW), frappe.ValidationError)
 		for fieldname in HELP_URL_FIELDS:
 			value = self.get(fieldname)
 			if not is_safe_help_url(value):
@@ -48,3 +64,12 @@ class PLTHelpTopic(Document):
 		if self.target_type == FIELD:
 			# The version of a field's help is compared with this application's version.
 			self.app = frappe.get_doctype_app(self.document_type)
+
+	def on_trash(self):
+		self._require_layer_right(self.layer)
+
+	def _require_layer_right(self, stored_layer: str | None) -> None:
+		"""Stop an editor without the platform role from writing application content (G-138)."""
+		platform_editor = PLATFORM_EDITOR_ROLE in frappe.get_roles()
+		if layer_errors(self.layer, stored_layer, platform_editor=platform_editor):
+			frappe.throw(_(APP_LAYER_CLOSED), frappe.PermissionError)

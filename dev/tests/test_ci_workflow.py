@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the ten backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the eleven backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -20,9 +20,15 @@ WORKFLOW = ROOT / ".github/workflows/ci.yml"
 
 THEME_PROJECTS = "--project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366"
 THEME_TEST_COMMAND = f"npx --no-install playwright test layout accessibility focus {THEME_PROJECTS}"
+LOGIN_SCREENS_COMMAND = "npx --no-install playwright test --project=chromium --project=webkit"
 
 # The Press bench suite does not run in GitHub CI. This file needs only the standard library.
 TRANSLATION_CONTRACT_COMMAND = "python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py"
+
+# G-38: an existing bench must show the new shared value through `bench show-config`.
+# The pinned tenant base image holds the bench. The script runs it with "--pull never".
+BENCH_PULL_COMMAND = "docker pull \"$(awk '$1 == \"FROM\" {print $2; exit}' dev/Dockerfile.tenant)\""
+BENCH_CONFIG_COMMAND = "dev/bin/verify-config-layers"
 
 # Each gate: job id -> commands that must appear as whole lines of `run` steps.
 GATES = {
@@ -35,7 +41,12 @@ GATES = {
         "dev/bin/ai-readiness --self-test",
         "dev/bin/ai-readiness",
     ),
-    "dev-tests": ("python3.14 -B -m unittest discover -s dev/tests",),
+    "dev-tests": (
+        "python3.14 -B -m unittest discover -s dev/tests",
+        "python3.14 -B -m unittest discover -s dev/api_ownership",
+        BENCH_PULL_COMMAND,
+        BENCH_CONFIG_COMMAND,
+    ),
     "naming": (
         "python3.14 -B -m unittest discover -s dev/naming/tests",
         'python3.14 -B dev/naming/check_new_names.py --base-ref "$BASE_SHA"',
@@ -58,10 +69,22 @@ GATES = {
         "bin/theme-dev.sh up",
         THEME_TEST_COMMAND,
     ),
+    # AJA-6228: the new sign-in screens. Unit tests, the theme archive test and the browser matrix.
+    "login-screens": (
+        "npm ci --ignore-scripts",
+        "npx --no-install playwright install --with-deps chromium webkit",
+        "npm run build-keycloak-theme",
+        "npm test",
+        LOGIN_SCREENS_COMMAND,
+    ),
+    "keycloak-theme": (
+        "python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_image.py",
+        "identity/keycloak/bin/check-theme-image.sh",
+    ),
 }
 MANDATORY_JOBS = (
     "module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
-    "e2e-tests",
+    "keycloak-theme", "e2e-tests",
 )
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
@@ -269,6 +292,23 @@ class WorkflowTests(unittest.TestCase):
         lock = ROOT / "identity/keycloak/themes/identity/test/package-lock.json"
         self.assertTrue(lock.is_file(), "npm ci needs the lock file")
 
+    def test_login_screens_gate_builds_the_archive_and_runs_chromium_and_webkit(self):
+        # AJA-6228: the sign-in screens are tested in their own folder. Firefox never runs.
+        job = self.jobs["login-screens"]
+        self.assertNotIn("firefox", yaml.safe_dump(job).lower())
+        self.assertEqual(job["defaults"]["run"]["working-directory"], "identity/keycloak/keycloakify")
+        build = find_step(job, "Build the theme archive")
+        self.assertIn('export JAVA_HOME="$JAVA_HOME_21_X64"', run_lines(build))
+        for name in ("Build the theme archive", "Unit tests", "Screen tests"):
+            step = find_step(job, name)
+            self.assertNotIn("if", step)
+            self.assertFalse(step.get("continue-on-error"))
+        config = (ROOT / "identity/keycloak/keycloakify/playwright.config.ts").read_text(encoding="utf-8")
+        self.assertIn('name: "chromium"', config)
+        self.assertIn('name: "webkit"', config)
+        self.assertNotIn("firefox", config.lower())
+        self.assertTrue((ROOT / "identity/keycloak/keycloakify/package-lock.json").is_file())
+
     def test_theme_gate_keeps_both_html_reports_in_separate_folders(self):
         # AJA-4648: the screenshot run must not overwrite the report of the first run.
         job = self.jobs["theme-tests"]
@@ -369,6 +409,25 @@ class WorkflowTests(unittest.TestCase):
         for marker in ("e2e_ready", "residue_ready", "Skipping prerequisite-blocked dev-tests"):
             self.assertNotIn(marker, dev_tests_text)
 
+    def test_dev_tests_gate_runs_the_bench_config_check_after_its_preparation(self):
+        steps = self.jobs["dev-tests"]["steps"]
+        names = [step.get("name") for step in steps]
+        step = find_step(self.jobs["dev-tests"], "Bench config layers (G-38)")
+        self.assertEqual(run_lines(step), [BENCH_PULL_COMMAND, BENCH_CONFIG_COMMAND])
+        self.assertNotIn("if", step)
+        self.assertFalse(step.get("continue-on-error"))
+        # dev/bin/verify-config-layers uses the colima-factory Docker context.
+        self.assertLess(
+            names.index("Prepare Docker context for Compose tests"),
+            names.index("Bench config layers (G-38)"),
+        )
+        image = next(
+            line.split()[1]
+            for line in (ROOT / "dev/Dockerfile.tenant").read_text(encoding="utf-8").splitlines()
+            if line.startswith("FROM ")
+        )
+        self.assertRegex(image, r"@sha256:[0-9a-f]{64}$")
+
     @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
     def test_dev_tests_always_runs_and_propagates_failure(self):
         step = find_step(self.jobs["dev-tests"], "Development tests")
@@ -404,6 +463,15 @@ class WorkflowTests(unittest.TestCase):
                 step["run"], repo_dir, extra_env={**env, "FAKE_PYTHON_EXIT": "1"}
             )
             self.assertEqual(failing_run.returncode, 1)
+
+    def test_api_ownership_tests_run_in_dev_tests_without_skip_path(self):
+        # dev/tests only runs the registry check itself. These tests guard the check (AJA-6753).
+        step = find_step(self.jobs["dev-tests"], "API ownership tests")
+        self.assertNotIn("if", step)
+        self.assertFalse(step.get("continue-on-error"))
+        self.assertEqual(
+            run_lines(step), ["python3.14 -B -m unittest discover -s dev/api_ownership"]
+        )
 
     def test_deploy_tests_gate_has_no_skip_path(self):
         step = find_step(self.jobs["deploy-tests"], "Deploy tests")

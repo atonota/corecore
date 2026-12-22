@@ -29,11 +29,25 @@ def workflow():
     return WORKFLOW.read_text(encoding="utf-8")
 
 
-def inline_script():
-    prefix, script = workflow().split("          python3 -I - <<'PYTHON'\n")
+def inline_script(text=None):
+    prefix, script = (text or workflow()).split("          python3 -I - <<'PYTHON'\n")
     if not script.endswith("          PYTHON\n"):
         raise AssertionError("Unexpected end of inline Python")
     return prefix, textwrap.dedent(script.removesuffix("          PYTHON\n"))
+
+
+def credential_lines(prefix):
+    """Return every workflow line that reads a credential.
+
+    The workflow token hides behind many spellings, for example `github.token`,
+    `github['token']` and `toJSON(github)`. So every expression counts unless it only
+    reads one dispatch input.
+    """
+    expression = re.compile(r"\$\{\{(.*?)\}\}")
+    return [line for line in prefix.splitlines()
+            if "secrets" in line.lower() or "github_token" in line.lower()
+            or any(re.fullmatch(r" inputs\.\w+ ", inner) is None
+                   for inner in expression.findall(line))]
 
 
 class WorkflowBoundaryTests(unittest.TestCase):
@@ -60,8 +74,18 @@ class WorkflowBoundaryTests(unittest.TestCase):
         self.assertEqual(re.findall(r"^permissions:\n((?:[ \t]+[^\n]+\n)+)", prefix, re.M),
                          ["  contents: read\n"])
         self.assertEqual(len(re.findall(r"^ *permissions:", prefix, re.M)), 1)
-        self.assertEqual([line for line in prefix.splitlines() if "secrets" in line.lower()],
+        self.assertEqual(credential_lines(prefix),
                          ["          RELEASE_TOKEN: ${{ secrets.ENV_RELEASE_TOKEN }}"])
+
+    def test_reject_workflow_token(self):
+        kind = "          KIND: ${{ inputs.kind }}\n"
+        self.assertIn(kind, workflow())
+        for expression in ("${{ github.token }}", "${{github.token}}", "${{ github['token'] }}",
+                           "${{ GITHUB.TOKEN }}", "${{ toJSON(github) }}"):
+            with self.subTest(expression=expression):
+                changed = workflow().replace(kind, f"{kind}          OTHER: {expression}\n")
+                prefix, _ = inline_script(changed)
+                self.assertEqual(len(credential_lines(prefix)), 2)
 
     def test_actions_are_pinned(self):
         for action in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", workflow(), re.M):
@@ -108,8 +132,18 @@ class FakeGitHub:
         self.fail_publish = False
         self.writes = 0
         self.ancestor = True
+        self.paths = []
+
+    @staticmethod
+    def page(items, query):
+        """Slice like GitHub: 30 items unless the caller asks for more, at most 100."""
+        options = dict(part.split("=") for part in query.split("&") if part)
+        size = min(int(options.get("per_page", 30)), 100)
+        start = (int(options.get("page", 1)) - 1) * size
+        return items[start:start + size]
 
     def __call__(self, path, payload=None, *, method=None):
+        self.paths.append(path)
         if path.startswith("/compare/") and path.endswith("...main"):
             return {"status": "ahead" if self.ancestor else "diverged"}
         if path == "/releases/generate-notes":
@@ -125,10 +159,11 @@ class FakeGitHub:
                 "* Extra text in https://github.com/atonota/corecore/pull/44 after\n"
             )}
         if path.startswith("/git/matching-refs/tags/"):
-            prefix = path.removeprefix("/git/matching-refs/tags/")
+            # GitHub ignores `page` and `per_page` here and returns every matching ref at once.
+            prefix = path.removeprefix("/git/matching-refs/tags/").partition("?")[0]
             return [
                 {"ref": f"refs/tags/{tag}", "object": {"type": "commit", "sha": sha}}
-                for tag, sha in self.tags.items() if tag.startswith(prefix)
+                for tag, sha in sorted(self.tags.items()) if tag.startswith(prefix)
             ]
         if path == "/git/refs":
             tag = payload["ref"].removeprefix("refs/tags/")
@@ -143,7 +178,7 @@ class FakeGitHub:
             release.update(payload)
             return release
         if path.startswith("/releases?"):
-            return self.releases if "page=1&" in path else []
+            return self.page(self.releases, path.partition("?")[2])
         if path == "/releases" and payload is not None:
             self.writes += 1
             payload["id"] = len(self.releases) + 1
@@ -206,6 +241,36 @@ class ReleaseTests(unittest.TestCase):
         self.run_release()
         self.assertEqual(self.api.writes, 1)
         self.assertEqual(list(self.api.tags), [f"beta/{DATE}.1"])
+
+    def test_repeat_with_other_content_is_rejected(self):
+        self.run_release()
+        other_manifest = json.dumps(dict(MANIFEST, jenkins_build="35"))
+        for change in ({"environment": "rc"}, {"source_commit": OLD_SHA}, {"kind": "rollback"},
+                       {"manifest": other_manifest}):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "other content"):
+                self.run_release(**change)
+        self.assertEqual(self.api.writes, 1)
+        self.assertEqual(self.api.tags, {f"beta/{DATE}.1": SHA})
+
+    def test_tag_sequence_reads_every_tag_in_one_call(self):
+        # Tags whose release records were deleted still reserve their numbers.
+        self.api.tags = {f"beta/{DATE}.{number}": OLD_SHA for number in range(1, 131)}
+        self.run_release()
+        self.assertEqual(self.api.tags[f"beta/{DATE}.131"], SHA)
+        self.assertEqual(self.api.releases[0]["tag_name"], f"beta/{DATE}.131")
+        # One call lists the environment tags and one call looks for the new tag.
+        self.assertEqual([path for path in self.api.paths if path.startswith("/git/matching-refs/")],
+                         ["/git/matching-refs/tags/beta/",
+                          f"/git/matching-refs/tags/beta/{DATE}.131"])
+
+    def test_tag_listing_asks_only_for_this_environment(self):
+        self.api.tags = {f"beta-x/{DATE}.7": OLD_SHA, f"beta/{DATE}.1": OLD_SHA}
+        self.run_release()
+        listed = [path for path in self.api.paths if path.startswith("/git/matching-refs/")]
+        self.assertTrue(listed)
+        for path in listed:
+            self.assertTrue(path.startswith("/git/matching-refs/tags/beta/"), path)
+        self.assertEqual(self.api.tags[f"beta/{DATE}.2"], SHA)
 
     def test_daily_sequence_uses_istanbul_date(self):
         self.run_release()

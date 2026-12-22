@@ -1,6 +1,22 @@
-# Environment variables and generated credentials
+# Secret environment files. Templates end in .example and stay tracked.
 .env
 .env.production
+.env.local
+*.env
+!*.env.example
+
+# Tracked public settings that use the .env extension. They hold no secrets.
+!/brand.env
+!/deploy/environments/?*.env
+!/deploy/parity/release.env
+!/dev/security/tool-versions.env
+
+# sops-encrypted server environment files (.sops.yaml). They are meant to be tracked.
+!/deploy/secrets/*.sops.env
+
+# e2e/stack tests use this name as a path that Git does not ignore.
+!/e2e/stack-candidate.env
+
 # Staging files for generated e2e credentials (e2e/stack)
 /e2e/.fs-stack-env.[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].tmp
 
@@ -10,6 +26,7 @@
 # Python
 __pycache__/
 *.pyc
+.ruff_cache/
 
 # Folders that the Jenkins jobs write into the root of their workspace (deploy/jenkins)
 /release/

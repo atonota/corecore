@@ -1,10 +1,10 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 
 // Ortam değerleri bin/theme-dev.sh betiğinin ürettiği .env dosyasından gelir.
-const envPath = fileURLToPath(new URL('../.env', import.meta.url));
+const envPath = fileURLToPath(new URL('../.env', pathToFileURL(__filename)));
 const env = Object.fromEntries(
   readFileSync(envPath, 'utf8')
     .split('\n')
@@ -454,7 +454,7 @@ export const MISCONFIGURED_REALM = 'theme-test-delete-action-on';
 export async function ensureMisconfiguredRealm(): Promise<void> {
   if (!(await admin('', {}, MISCONFIGURED_REALM)).ok) {
     // The realm file of the test realm is the source, so both realms start with the same settings.
-    const source = JSON.parse(readFileSync(new URL('../realm/theme-test-realm.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+    const source = JSON.parse(readFileSync(new URL('../realm/theme-test-realm.json', pathToFileURL(__filename)), 'utf8')) as Record<string, unknown>;
     const created = await fetch(`${KC}/admin/realms`, {
       method: 'POST',
       headers: { authorization: `Bearer ${await adminToken()}`, 'content-type': 'application/json' },
@@ -498,7 +498,7 @@ type FeaturesFile = {
   userProfileAttributes: { name: string }[];
 };
 
-const readJson = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as T;
+const readJson = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, pathToFileURL(__filename)), 'utf8')) as T;
 
 /** Finds an organization of the features realm by its alias. The search parameter of the API matches names, not aliases. */
 async function findOrganization(alias: string, realm = FEATURES_REALM): Promise<{ id: string } | undefined> {

@@ -29,6 +29,9 @@ DECLARATION_KEYS = frozenset(
 		"risk_level",
 	}
 )
+# Keys of the `_meta` object in a tool definition (G-84).
+META_BILLABLE = "billable"
+META_REQUIRED_ROLES = "required_roles"
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,7 @@ class AiTool:
 			"description": self.description,
 			"inputSchema": self.input_schema,
 			"annotations": annotations,
+			"_meta": {META_BILLABLE: self.billable, META_REQUIRED_ROLES: sorted(self.roles)},
 		}
 		if self.output_schema is not None:
 			definition["outputSchema"] = self.output_schema
@@ -286,9 +290,13 @@ def _builtin_tools() -> tuple[AiTool, ...]:
 
 def app_tools(taken: set[str]) -> list[AiTool]:
 	"""Load the tools apps declare. An invalid declaration is not loaded and lands in the error log."""
+	installed = set(frappe.get_installed_apps() or [])
 	tools = []
 	for path in frappe.get_hooks("ai_tools") or []:
 		app = path.split(".")[0]
+		if app not in installed:
+			_report_once(f"ai_tools: {app} is not installed on this site", ValueError(path))
+			continue
 		try:
 			declarations = list(frappe.get_attr(path)() or [])
 		except Exception as error:

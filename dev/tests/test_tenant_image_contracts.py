@@ -64,7 +64,11 @@ class TenantImageContractsTest(unittest.TestCase):
         for _name, relative in clients:
             with self.subTest(file=relative):
                 app = relative.split("/", 1)[0]
-                self.assertIn(f"{BENCH}/apps/{app}", image)
+                # The image holds the file when it copies the whole app folder or this one file.
+                self.assertTrue(
+                    {f"{BENCH}/apps/{app}", f"{BENCH}/apps/{relative}"} & image,
+                    f"{relative} is not copied into the image",
+                )
                 self.assertTrue((ROOT / "apps" / relative).is_file())
 
     def test_copied_contracts_exist_in_the_checkout(self):

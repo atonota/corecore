@@ -25,9 +25,10 @@ Ana dosya panel deposundadır. Depo `atonota/corecore-web` deposudur. Yol `desig
 
 ## Hedefler
 
-Betik dört dosyanın token bölümünü yazar:
+Betik beş dosyanın token bölümünü yazar:
 
 - Keycloak giriş teması: `identity/keycloak/themes/identity/login/resources/css/identity.css`
+- Yeni giriş ekranları: `identity/keycloak/keycloakify/src/login/idpass.css`
 - Keycloak hesap teması: `identity/keycloak/themes/identity/account/resources/css/identity-account.css`
 - Frappe giriş sayfası: `apps/platform_core/platform_core/public/identity/login.css`
 - Frappe paneli: `apps/platform_core/platform_core/public/panel/panel.bundle.css`

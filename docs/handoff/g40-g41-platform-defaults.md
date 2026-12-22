@@ -47,6 +47,29 @@ G-42 yerel kabul testi bu değerleri yeni kiracıda da denetleyecek.
 
 `after_migrate` artık site dilini değiştirmez. Daha önce dili `tr` yapan sitelerde dil kendiliğinden geri dönmez.
 
+### G-41 canlı denemesi
+
+Canlı deneme betiği `deploy/live/turkey_defaults.py` dosyasıdır.
+DevOps sorumlusu betiği alpha ortamında şu komutla koşar:
+
+```sh
+python3 deploy/live/turkey_defaults.py --project atonota-alpha
+```
+
+Betik her sitenin ayarlarını okur ve hiçbir şey yazmaz.
+Betik üç sonuçtan biriyle biter:
+
+1. Her site ayarları taşıyorsa betik `PASS` yazar ve 0 koduyla biter.
+2. Bir site ayarı taşımıyorsa ya da okunamıyorsa betik `FAIL` yazar ve 1 koduyla biter.
+   Betik siteleri bulduysa ve hiçbirini okuyamadıysa sonuç yine `FAIL` olur ve kod 1 olur.
+3. Betik denemeyi koşamadıysa 2 koduyla biter. Betik `PASS` ya da `FAIL` yazmaz, hatayı yazar.
+   Bunun üç örneği vardır:
+   - Kiracı kabı çalışmıyordur.
+   - Kap geçerli bir rapor vermemiştir.
+   - Kabın içinde hiç site yoktur.
+
+Betik site dilini yargılamaz. Betik dili yalnız kayda yazar.
+
 ## Yazışma kanalı
 
 Ortak işlerde ekip proje Telegram grubunda yazışır. Bu kural 26 Kasım 2026 Perşembe günü konuldu. Grubun adresi ve kişi adları depoya yazılmaz.

@@ -4,7 +4,11 @@
 Usage: python3 -I advisory_records.py [records-folder]
 
 Each record is one JSON file in advisories/records/. The command prints every problem
-and exits with 1 when a record is incomplete. Python standard library only.
+and exits with 1 when a record is incomplete. Python standard library only (3.11+ for tomllib).
+
+Every [[IgnoredVulns]] id in the OSV exception files needs a record (AJA-6891). An exception hides
+a vulnerability from the scan, so it may not exist without a decision, and that decision may not be
+apply_now: an advisory that must be patched now cannot be hidden.
 """
 
 import datetime
@@ -12,7 +16,11 @@ import json
 import sys
 from pathlib import Path
 
-FOLDER = Path(__file__).resolve().parent / "advisories"
+import tomllib
+
+HERE = Path(__file__).resolve().parent
+FOLDER = HERE / "advisories"
+EXCEPTION_FILES = (HERE / "osv-exceptions.toml", HERE / "osv-exceptions-press.toml")
 
 FIELDS = (
     "advisory_id",
@@ -79,7 +87,7 @@ def validate(record, sources=None):
     evidence = record.get("evidence")
     if "evidence" in record and not (isinstance(evidence, dict) and set(evidence) == set(EVIDENCE_FIELDS)):
         errors.append("evidence must hold exactly: " + ", ".join(EVIDENCE_FIELDS))
-    elif record.get("decision") == "not_applicable":
+    elif isinstance(evidence, dict) and record.get("decision") == "not_applicable":
         errors += [
             f"not_applicable needs evidence.{name}"
             for name in EVIDENCE_FIELDS
@@ -107,9 +115,70 @@ def check_folder(folder):
     return problems
 
 
+def read_records(folder):
+    """Return the readable records of a folder keyed by advisory_id."""
+    records = {}
+    for path in sorted(Path(folder).glob("*.json")):
+        try:
+            record = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue  # check_folder reports the broken file
+        if isinstance(record, dict) and isinstance(record.get("advisory_id"), str):
+            records.setdefault(record["advisory_id"], []).append(record)
+    return records
+
+
+def check_findings(folder, review=FOLDER / "findings.json"):
+    """Match the manual review inventory against decisions, including non-OSV findings."""
+    try:
+        findings = json.loads(review.read_text())
+    except (OSError, ValueError) as error:
+        return [f"{review.name}: cannot read JSON: {error}"]
+    if not isinstance(findings, list):
+        return [f"{review.name}: expected a list of findings"]
+    records = read_records(folder)
+    problems = []
+    for index, finding in enumerate(findings, start=1):
+        if not isinstance(finding, dict) or not all(
+            filled(finding.get(key)) for key in ("component", "advisory_id", "severity")
+        ) or finding["severity"] not in ("high", "critical"):
+            problems.append(f"{review.name}: invalid finding at entry {index}")
+            continue
+        advisory = finding["advisory_id"]
+        if not any(
+            record.get("component") == finding["component"] and record.get("severity") == finding["severity"]
+            for record in records.get(advisory, [])
+        ):
+            problems.append(f"{review.name}: {finding['component']} {advisory} has no matching decision record")
+    return problems
+
+
+def check_exceptions(folder, exception_files=EXCEPTION_FILES):
+    """Return a problem for every OSV exception without a usable decision record."""
+    records = read_records(folder)
+    problems = []
+    for path in exception_files:
+        try:
+            entries = tomllib.loads(Path(path).read_text()).get("IgnoredVulns", [])
+        except (OSError, ValueError) as error:
+            problems.append(f"{Path(path).name}: cannot read TOML: {error}")
+            continue
+        for entry in entries:
+            advisory = entry.get("id") if isinstance(entry, dict) else None
+            if not isinstance(advisory, str) or not advisory.strip():
+                problems.append(f"{Path(path).name}: exception without an id")
+            elif advisory not in records:
+                problems.append(f"{Path(path).name}: exception {advisory} has no decision record")
+            elif any(record.get("decision") == "apply_now" for record in records[advisory]):
+                problems.append(
+                    f"{Path(path).name}: exception {advisory} is apply_now; patch it, never hide it"
+                )
+    return problems
+
+
 def main(argv):
     folder = Path(argv[1]) if len(argv) > 1 else FOLDER / "records"
-    problems = check_folder(folder)
+    problems = check_folder(folder) + check_findings(folder) + check_exceptions(folder)
     for line in problems:
         print(line)
     print(f"advisory records: {'fail' if problems else 'pass'}")

@@ -172,3 +172,105 @@ class TestTenantAdminHttp(panel_roles.PanelRoleHttpCase):
 			with self.subTest(doctype=doctype):
 				self.assert_rest_denied(client, "DELETE", doctype, name)
 				self.assertTrue(frappe.db.exists(doctype, name))
+
+	# --- help topics (G-138, AJA-6425) ---
+
+	HELP_TOPIC = "PLT Help Topic"
+	HELP_COMPONENT = "pr-tenant-admin-help"
+
+	def make_help_topic(self, layer: str) -> str:
+		"""Inserts a component topic as the administrator and removes it after the test."""
+		name = (
+			frappe.get_doc(
+				doctype=self.HELP_TOPIC,
+				title=f"PR {layer} help",
+				layer=layer,
+				target_type="Component",
+				component_id=self.HELP_COMPONENT,
+				content=f"{layer} help of the test component.",
+			)
+			.insert()
+			.name
+		)
+		self.remove_help_topics_later()
+		return name
+
+	def remove_help_topics_later(self) -> None:
+		def remove():
+			frappe.set_user("Administrator")
+			frappe.db.rollback()
+			frappe.db.delete(self.HELP_TOPIC, {"component_id": self.HELP_COMPONENT})
+			# Committed on purpose: the request committed the records.
+			frappe.db.commit()  # nosemgrep: frappe-request-commit
+
+		self.addCleanup(remove)
+
+	def help_topic_body(self, layer: str, **values) -> dict:
+		return {
+			"title": f"PR {layer} help by the admin",
+			"layer": layer,
+			"target_type": "Component",
+			"component_id": self.HELP_COMPONENT,
+			"content": "Help written by the tenant admin.",
+			**values,
+		}
+
+	def test_admin_creates_edits_and_deletes_a_tenant_help_topic(self):
+		self.remove_help_topics_later()
+		client = self.login()
+		path = panel_roles.REST + self.HELP_TOPIC
+
+		created = self.send(client, "POST", path, body=self.help_topic_body("Tenant"))
+		self.assertEqual(created.status_code, 200, created.data[:300])
+		name = frappe.db.get_value(self.HELP_TOPIC, {"component_id": self.HELP_COMPONENT})
+		self.assertEqual(frappe.db.get_value(self.HELP_TOPIC, name, "layer"), "Tenant")
+
+		edited = self.send(client, "PUT", f"{path}/{name}", body={"content": "Edited by the tenant admin."})
+		self.assertEqual(edited.status_code, 200, edited.data[:300])
+		self.assertEqual(frappe.db.get_value(self.HELP_TOPIC, name, "content"), "Edited by the tenant admin.")
+
+		deleted = self.send(client, "DELETE", f"{path}/{name}")
+		self.assertIn(deleted.status_code, (200, 202), deleted.data[:300])
+		self.assertFalse(frappe.db.exists(self.HELP_TOPIC, name))
+
+	def test_admin_cannot_create_an_application_help_topic(self):
+		self.remove_help_topics_later()
+		client = self.login()
+
+		self.assert_rest_denied(client, "POST", self.HELP_TOPIC, body=self.help_topic_body("App"))
+
+		self.assertFalse(frappe.db.exists(self.HELP_TOPIC, {"component_id": self.HELP_COMPONENT}))
+
+	def test_admin_cannot_edit_move_or_delete_an_application_help_topic(self):
+		name = self.make_help_topic("App")
+		before = frappe.db.get_value(self.HELP_TOPIC, name, ["layer", "content"])
+		client = self.login()
+
+		self.assert_rest_denied(client, "PUT", self.HELP_TOPIC, name, body={"content": "Changed."})
+		# Moving the topic to the tenant layer would take it over.
+		self.assert_rest_denied(client, "PUT", self.HELP_TOPIC, name, body={"layer": "Tenant"})
+		self.assert_rest_denied(client, "DELETE", self.HELP_TOPIC, name)
+
+		self.assertEqual(frappe.db.get_value(self.HELP_TOPIC, name, ["layer", "content"]), before)
+
+	def test_admin_cannot_move_a_tenant_help_topic_to_the_application_layer(self):
+		name = self.make_help_topic("Tenant")
+		client = self.login()
+
+		self.assert_rest_denied(client, "PUT", self.HELP_TOPIC, name, body={"layer": "App"})
+
+		self.assertEqual(frappe.db.get_value(self.HELP_TOPIC, name, "layer"), "Tenant")
+
+	def test_admin_cannot_publish_a_help_topic_without_a_review(self):
+		name = self.make_help_topic("Tenant")
+		client = self.login()
+		path = f"{panel_roles.REST}{self.HELP_TOPIC}/{name}"
+
+		refused = self.send(client, "PUT", path, body={"status": "Published"})
+		self.assertEqual(refused.status_code, 417, refused.data[:300])
+		self.assertEqual(frappe.db.get_value(self.HELP_TOPIC, name, "status"), "Draft")
+
+		for status in ("In Review", "Published"):
+			response = self.send(client, "PUT", path, body={"status": status})
+			self.assertEqual(response.status_code, 200, (status, response.data[:300]))
+		self.assertEqual(frappe.db.get_value(self.HELP_TOPIC, name, "status"), "Published")

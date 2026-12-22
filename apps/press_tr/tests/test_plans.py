@@ -217,6 +217,22 @@ class PlanSetTest(unittest.TestCase):
 		self.assertEqual(panel[NAMES["enterprise"]], True)
 		self.assertEqual(panel[NAMES["starter"]], False)
 
+	def test_starter_and_growth_plans_carry_the_daily_email_quota(self):
+		quotas = {plan["name"]: plan["outbound_email_daily"] for plan in self.plans.PLANS}
+		self.assertEqual(quotas[NAMES["starter"]], 500)
+		self.assertEqual(quotas[NAMES["growth"]], 2000)
+
+	def test_enterprise_and_trial_plans_carry_no_daily_email_number(self):
+		quotas = {plan["name"]: plan["outbound_email_daily"] for plan in self.plans.PLANS}
+		self.assertIsNone(quotas[NAMES["enterprise"]])
+		self.assertIsNone(quotas[NAMES["trial"]])
+
+	def test_daily_email_quota_is_not_written_to_press(self):
+		# Press has no field for it yet. The field comes in a later step.
+		self.plans.sync_plans()
+		for row in self.site_plans().values():
+			self.assertNotIn("outbound_email_daily", row)
+
 	def test_plan_names_are_not_press_fixture_names(self):
 		names = {plan["name"] for plan in self.plans.PLANS}
 		self.assertEqual(names, set(NAMES.values()))

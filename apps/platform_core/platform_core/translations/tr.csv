@@ -704,6 +704,8 @@ Rows cannot carry their own tables.,Satırlar kendi alt tablolarını taşıyama
 You may not create {0}.,{0} oluşturma izniniz yok.,platform_core.ai
 Field {0} cannot be set.,{0} alanına değer verilemez.,platform_core.ai
 Field {0} is secret. A human enters it.,{0} alanı gizlidir. Bu değeri bir insan girer.,platform_core.ai
+Field {0} holds personal data. It cannot filter or sort.,{0} alanında kişisel veri vardır. Bu alanla süzme ve sıralama yapılmaz.,platform_core.ai
+Field {0} shows a masked value. Send the real value or leave the field out.,{0} alanı gizlenmiş değeri gösterir. Gerçek değeri gönderin ya da alanı göndermeyin.,platform_core.ai
 You may not write field {0}.,{0} alanına yazma izniniz yok.,platform_core.ai
 A row name must be an existing row of this document. New rows carry no name.,Satır adı bu kaydın var olan bir satırı olmalı. Yeni satır ad taşımaz.,platform_core.ai
 Row field {0} cannot be set.,Satırdaki {0} alanına değer verilemez.,platform_core.ai
@@ -1158,3 +1160,14 @@ Sort Direction,Sıralama Yönü,PLT Saved List View
 "Ascending or descending order.","Artan ya da azalan sıra.",PLT Saved List View
 The saved list view is not valid.,Kayıtlı liste görünümü geçerli değil.,shell.list_view
 The saved list view was not found.,Kayıtlı liste görünümü bulunamadı.,shell.list_view
+Only the platform team edits application help. Edit tenant help instead.,Uygulama yardımını yalnız platform ekibi düzenler. Kiracı yardımını düzenleyin.,
+Send the help topic to review before you publish it.,Yardım konusunu yayımlamadan önce incelemeye gönderin.,
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ajan veritabanı bu kayıt bağlantısını konuşmanın SHA-256 özeti altında 90 gün saklar.,PLT AI Action Log
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ajan veritabanı bu kayıt bağlantısını konuşmanın SHA-256 özeti altında 90 gün saklar.,PLT AI Action Proposal
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ajan veritabanı bu kayıt bağlantısını konuşmanın SHA-256 özeti altında 90 gün saklar.,PLT AI Usage Log
+PLT AI Settings,Yapay Zekâ Ayarları,
+AI availability for this site.,Bu sitenin yapay zekâ kullanım ayarı.,PLT AI Settings
+Disable AI,Yapay zekâyı kapat,PLT AI Settings
+Block new AI calls on this site.,Bu sitede yeni yapay zekâ çağrılarını engeller.,PLT AI Settings
+AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,platform_core.model_gateway
+The write was stopped because it matched these instruction patterns: {0}.,Yazma işlemi şu talimat kalıplarıyla eşleştiği için durduruldu: {0}.,platform_core.ai

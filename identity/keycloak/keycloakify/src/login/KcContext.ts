@@ -1,4 +1,9 @@
-import type { KcContext as KcContextBase } from "keycloakify/login/KcContext";
+import type { ExtendKcContext } from "keycloakify/login/KcContext";
 
-// Empty skeleton: no page-specific fields yet. The P4 work extends it.
-export type KcContext = KcContextBase;
+// IDPASS_TRIAL_URL: the trial page. The "create an account" link of the sign-in screen goes there (AJA-6227, Team B PO decision).
+export type KcContextExtension = { themeName: "atonota"; properties: { IDPASS_TRIAL_URL?: string } };
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export type KcContextExtensionPerPage = {};
+
+export type KcContext = ExtendKcContext<KcContextExtension, KcContextExtensionPerPage>;

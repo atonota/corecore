@@ -29,6 +29,7 @@ Depo bu kurala uymuyor. İmajda olay köprüsünden başka yedi eklenti var. Ayr
 | Sihirli bağlantı | Geçici istisna olsun. | Şifresiz giriş ürün özelliğidir. Hazır yayın yoktur. |
 | Hesap silme bağlantısı | Geçici istisna olsun. | G-152 temayı Keycloakify ile ister. O tema henüz yok. |
 | Apple ile giriş | Geçici istisna olsun. | Keycloak'ta yerleşik Apple sağlayıcısı yoktur. Kodu biz yazmadık. |
+| Giriş teması arşivi | Kalsın. Java eklentisi değildir. | G-152 bu temayı ister. Arşivde Java sınıfı yoktur. |
 
 Her eklentinin ayrıntısı aşağıdaki listededir. `dev/tests/test_keycloak_spi_decision.py` bu listeyi denetler. Test imajdaki her jar dosyasını arar. Depodaki her `META-INF/services` kaydını da arar. Listede olmayan yeni bir eklenti testi düşürür.
 
@@ -133,6 +134,17 @@ Her eklentinin ayrıntısı aşağıdaki listededir. `dev/tests/test_keycloak_sp
         "reason": "Keycloak has no built-in Apple provider. We use a pinned release jar and write no code for it.",
         "contract_test": "identity/keycloak/tests/test_extensions.py provider registration check",
         "exit": "Remove when Keycloak ships a built-in Apple provider."
+      },
+      {
+        "id": "login-theme-archive",
+        "spi": "none: theme files only, no Java class",
+        "provides": [],
+        "source": "repository",
+        "jar": "keycloak-theme-atonota.jar",
+        "recommendation": "keep_exception",
+        "reason": "This archive is the theme G-152 asks for, not a Java extension. The image check fails if it holds any class file.",
+        "contract_test": "identity/keycloak/bin/check-theme-image.sh, identity/keycloak/tests/test_theme_image.py and the Java class test in identity/keycloak/keycloakify",
+        "exit": "None needed. The archive stays while the login screens come from this theme."
       }
     ]
   }
@@ -184,6 +196,14 @@ Bu sağlayıcı geçici istisna olsun. Keycloakify teması gelince bağlantı te
 Keycloak'ta yerleşik Apple sağlayıcısı yok. Hazır bir yayın kullanılır. Sürüm ve SHA-256 özeti Dockerfile'da sabittir. Bu eklentinin kodunu biz yazmadık. Ama imajda bir SPI olduğu için listededir.
 
 Bu eklenti de geçici istisna olsun.
+
+### Giriş teması arşivi
+
+Bu arşiv idp pass giriş ekranlarının temasıdır. Arşiv Keycloakify ile derlenir. Arşivde yalnız tema dosyaları vardır. Java sınıfı yoktur. Bu yüzden arşiv bir SPI değildir.
+
+Arşiv imajın sağlayıcı klasörüne girer. Bu yüzden listede yer alır. G-152 bu temayı ister. Bu yüzden arşiv kalsın.
+
+İmaj denetimi arşivde Java sınıfı arar. Sınıf bulursa denetim hata verir (AJA-4522).
 
 ## Realm fark raporu
 

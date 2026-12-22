@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Command list of the operations bot",
+  "description": "Shape of deploy/jenkins/commands.yaml. Rules that compare two fields live in command_list.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "commands"],
+  "properties": {
+    "version": { "const": 1 },
+    "commands": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/command" }
+    }
+  },
+  "$defs": {
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "job", "risk", "fixed", "examples", "params", "confirm", "say"],
+      "properties": {
+        "id": {
+          "description": "Short name of the command. It is unique in the file.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "job": {
+          "description": "Path of the Jenkins job. It stays under corecore-ops/. A segment is a plain name or one enum parameter.",
+          "type": "string",
+          "pattern": "^corecore-ops(/([a-z0-9][a-z0-9-]*|\\{[A-Z][A-Z0-9_]*\\}))+$"
+        },
+        "risk": {
+          "description": "read changes nothing. change updates an environment. rollback returns an environment to an older release.",
+          "enum": ["read", "change", "rollback"]
+        },
+        "fixed": {
+          "description": "Shape of the fixed chat command. It works without the translator.",
+          "type": "string",
+          "pattern": "^/[a-z][a-z0-9]*( \\{[A-Z][A-Z0-9_]*\\})*$"
+        },
+        "examples": {
+          "description": "Example sentences for the translator.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/line" }
+        },
+        "params": {
+          "description": "Parameters of the job. There is no free text type.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]*$" },
+          "additionalProperties": { "$ref": "#/$defs/param" }
+        },
+        "confirm": {
+          "description": "never, always, or a condition on one parameter.",
+          "oneOf": [
+            { "enum": ["never", "always"] },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["when_param", "in"],
+              "properties": {
+                "when_param": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                "in": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": { "$ref": "#/$defs/enumValue" }
+                }
+              }
+            }
+          ]
+        },
+        "warning": {
+          "description": "Sentence the bot writes before it asks for confirmation.",
+          "$ref": "#/$defs/line"
+        },
+        "say": {
+          "description": "The four sentences of the bot. {reason} may appear only in failed.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["understood", "started", "done", "failed"],
+          "properties": {
+            "understood": { "$ref": "#/$defs/lineWithoutReason" },
+            "started": { "$ref": "#/$defs/lineWithoutReason" },
+            "done": { "$ref": "#/$defs/lineWithoutReason" },
+            "failed": { "$ref": "#/$defs/line" }
+          }
+        }
+      },
+      "if": {
+        "required": ["risk"],
+        "properties": { "risk": { "const": "rollback" } }
+      },
+      "then": {
+        "properties": { "confirm": { "const": "always" } }
+      }
+    },
+    "param": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "values"],
+          "properties": {
+            "type": { "const": "enum" },
+            "values": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/enumValue" }
+            },
+            "default": { "$ref": "#/$defs/enumValue" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "pattern"],
+          "properties": {
+            "type": { "const": "pattern" },
+            "pattern": {
+              "description": "A regular expression bound at both ends.",
+              "type": "string",
+              "pattern": "^\\^.+\\$$"
+            },
+            "default": { "type": "string", "minLength": 1, "pattern": "^[^\\s{}]+$" }
+          }
+        }
+      ]
+    },
+    "enumValue": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "line": {
+      "description": "One line of text.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^[^\\n\\r]+$"
+    },
+    "lineWithoutReason": {
+      "allOf": [
+        { "$ref": "#/$defs/line" },
+        { "not": { "pattern": "\\{reason\\}" } }
+      ]
+    }
+  }
+}

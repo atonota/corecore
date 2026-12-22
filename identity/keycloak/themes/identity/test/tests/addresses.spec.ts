@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { KC, screen } from './helpers';
 
@@ -12,7 +12,7 @@ import { KC, screen } from './helpers';
 
 type Digests = { part: { length: number; sha256: string }[]; word: string[] };
 
-const digestFile = fileURLToPath(new URL('../../../../../../dev/white_label/name-digests.json', import.meta.url));
+const digestFile = fileURLToPath(new URL('../../../../../../dev/white_label/name-digests.json', pathToFileURL(__filename)));
 const digests = JSON.parse(readFileSync(digestFile, 'utf8')) as Digests;
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
