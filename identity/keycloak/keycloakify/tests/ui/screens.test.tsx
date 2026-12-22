@@ -388,20 +388,14 @@ describe("P5: Doğrulama kodu kurulumu ve sıfırlama", () => {
     });
 
     test("kurulum: hata, boşluk temizleme, yükleniyor, vazgeçme ve başarılı durum", () => {
+        const baseTotp = mock("login-config-totp.ftl").totp;
         render(
             <KcPage
                 kcContext={mock("login-config-totp.ftl", {
                     isAppInitiatedAction: true,
                     totp: {
-                        totpSecretEncoded: "KVVF G2BY",
-                        qrUrl: "#qr",
-                        totpSecretQrCode: "iVBORw0KGgo=",
-                        manualUrl: "#manual",
-                        totpSecret: "secret",
-                        otpCredentials: [{ id: "1", userLabel: "Telefon" }],
-                        supportedApplications: ["totpAppFreeOTPName", "totpAppGoogleName"],
-                        policy: { algorithm: "HmacSHA1", digits: 6, lookAheadWindow: 1, type: "totp", period: 30, getAlgorithmKey: () => "SHA1" },
-                        username: "ada@example.com"
+                        ...baseTotp,
+                        otpCredentials: [{ id: "1", userLabel: "Telefon" }]
                     }
                 })}
             />
