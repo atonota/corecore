@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Gate 5c: tracked files may not grow past the file size limits (AJA-1339).
 
 The gate is dev/gates/file_size.py. These tests build small Git repositories with low limits and
@@ -27,7 +28,7 @@ LIMITS_PATH = ROOT / "dev" / "gates" / "limits.json"
 BASELINE_PATH = ROOT / "dev" / "gates" / "baseline" / "file-size.json"
 # The repository tests must not read the developer's Git settings.
 GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-SMALL_LIMITS = {"fileSize": {"status": "proposed", "maxLines": 5, "maxBytes": 100}}
+SMALL_LIMITS = {"fileSize": {"status": "proposed", "maxLines": 5, "maxBytes": 400}}
 LINE_MESSAGE = "The file has more lines than the line limit."
 BYTE_MESSAGE = "The file has more bytes than the byte limit."
 
@@ -84,7 +85,8 @@ class Sandbox:
         return path
 
     def write_json(self, relative: str, document) -> Path:
-        return self.write(relative, json.dumps(document, indent=2) + "\n")
+        # One line, so the settings files stay under the small line limit.
+        return self.write(relative, json.dumps(document) + "\n")
 
     def baseline(self, *entries: dict) -> None:
         self.write_json("dev/gates/baseline/file-size.json", list(entries))
@@ -154,7 +156,7 @@ class FileSizeGateTest(unittest.TestCase):
         self.assertIn("apps/tail.py", output)
 
     def test_new_file_over_the_byte_limit_fails(self):
-        self.repo.write("apps/wide.txt", "x" * 101)
+        self.repo.write("apps/wide.txt", "x" * 401)
         self.repo.track("apps/wide.txt")
         output = self.assert_gate(1)
         self.assertIn("apps/wide.txt", output)
@@ -166,7 +168,7 @@ class FileSizeGateTest(unittest.TestCase):
         self.assert_gate(0)
 
     def test_binary_file_bytes_are_counted(self):
-        self.repo.write("assets/photo.bin", b"\0" * 101)
+        self.repo.write("assets/photo.bin", b"\0" * 401)
         self.repo.track("assets/photo.bin")
         output = self.assert_gate(1)
         self.assertIn("assets/photo.bin", output)
@@ -212,15 +214,15 @@ class FileSizeGateTest(unittest.TestCase):
         self.assertIn("apps/old.py", output)
 
     def test_baseline_entry_does_not_cover_the_other_rule(self):
-        self.repo.write("apps/old.py", lines(30))
-        self.repo.baseline(entry("apps/old.py", "max-lines", 30))
+        self.repo.write("apps/old.py", lines(60))
+        self.repo.baseline(entry("apps/old.py", "max-lines", 60))
         self.repo.commit("old file")
         output = self.assert_gate(1)
         self.assertIn("max-bytes", output)
 
     def test_update_writes_the_baseline_list_format(self):
         self.repo.write("apps/long.py", lines(30))
-        self.repo.write("apps/wide.txt", "x" * 150)
+        self.repo.write("apps/wide.txt", "x" * 450)
         self.repo.track("apps/long.py", "apps/wide.txt")
         self.assert_gate(0, "--update")
         path = self.repo.root / "dev/gates/baseline/file-size.json"
@@ -228,13 +230,12 @@ class FileSizeGateTest(unittest.TestCase):
         self.assertEqual(
             json.loads(text),
             [
-                entry("apps/long.py", "max-bytes", 230),
                 entry("apps/long.py", "max-lines", 30),
-                entry("apps/wide.txt", "max-bytes", 150),
+                entry("apps/wide.txt", "max-bytes", 450),
             ],
         )
         # One entry per line, like the other reviewed baselines in this repository.
-        self.assertEqual(len(text.splitlines()), 5)
+        self.assertEqual(len(text.splitlines()), 4)
         self.assert_gate(0)
 
     def test_update_writes_an_empty_list_when_nothing_is_large(self):
@@ -244,7 +245,7 @@ class FileSizeGateTest(unittest.TestCase):
         self.assertEqual(path.read_text(encoding="utf-8"), "[]\n")
 
     def test_baseline_may_not_grow_against_the_target_commit(self):
-        base = self.repo.commit("empty baseline")
+        base = git(self.repo.root, "rev-parse", "HEAD").strip()
         self.repo.write("apps/long.py", lines(30))
         self.repo.track("apps/long.py")
         self.assert_gate(0, "--update")

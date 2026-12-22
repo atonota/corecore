@@ -248,6 +248,19 @@ Kapı, birleştirmeden önce koşan denetimdir. Committer her PR'ı birleştirme
 
    - Kapı fark bulursa ortak klasörü kendiniz değiştirmeyin. Farkı göreve yazın.
 
+2. Kapı 5c, dosya boyutu (AJA-1339):
+
+   ```bash
+   python3 -I dev/gates/file_size.py --base-ref origin/main
+   ```
+
+   - Betik yalnız Git'in izlediği dosyaları ölçer. Satır ve bayt sayısına bakar.
+   - Sınırlar `dev/gates/limits.json` dosyasındadır. Önerilen sınır 800 satır ve 512 KB değeridir.
+   - Proje sahibi sınıra henüz karar vermedi. Bu yüzden kapı yalnız büyümeyi reddeder.
+   - Bugün sınırı aşan dosyalar `dev/gates/baseline/file-size.json` listesindedir. Listedeki dosya büyüyemez. Listede olmayan dosya sınırı aşamaz.
+   - Dosya küçülürse listeyi `python3 -I dev/gates/file_size.py --update` komutuyla güncelleyin. Liste hedef dala göre büyüyemez.
+   - Betiğin testi depoyu da denetler. GitHub CI bu testi `dev-tests` denetiminde koşar.
+
 ## Yazım
 
 - Belgeleri ve raporları yalın Türkçe yazın. Kısa ve tam cümle kurun.
