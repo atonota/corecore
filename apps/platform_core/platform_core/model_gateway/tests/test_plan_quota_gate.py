@@ -33,26 +33,26 @@ class PlanQuotaGateTests(unittest.TestCase):
 			patch.object(ledger, "begin", return_value="fixture-log") as begin,
 		):
 			try:
-				result = gateway._reserve(None, self.target, self.request)
+				outcome = gateway._reserve(None, self.target, self.request)
 			except gateway.Denied as failure:
-				result = failure
-		return result, lock, quota, begin
+				outcome = failure
+		return outcome, lock, quota, begin
 
 	def test_spent_plan_quota_writes_no_usage_record(self):
-		result, lock, quota, begin = self.reserve(applies=True, check=gateway.Denied(429, "quota_exceeded"))
-		self.assertEqual((result.status, result.code), (429, "quota_exceeded"))
+		outcome, lock, quota, begin = self.reserve(applies=True, check=gateway.Denied(429, "quota_exceeded"))
+		self.assertEqual((outcome.status, outcome.code), (429, "quota_exceeded"))
 		quota.assert_called_once_with(gateway.input_token_bound(self.model, self.request) + 12)
 		self.assertIn(call("plan", gateway.frappe.local.site), lock.call_args_list)
 		begin.assert_not_called()
 
 	def test_call_within_the_plan_quota_reserves_the_attempt(self):
-		result, _lock, quota, begin = self.reserve(applies=True, check=None)
-		self.assertEqual(result, "fixture-log")
+		outcome, _lock, quota, begin = self.reserve(applies=True, check=None)
+		self.assertEqual(outcome, "fixture-log")
 		quota.assert_called_once()
 		begin.assert_called_once()
 
 	def test_site_without_a_plan_quota_takes_no_site_lock(self):
-		result, lock, _quota, begin = self.reserve(applies=False, check=None)
-		self.assertEqual(result, "fixture-log")
+		outcome, lock, _quota, begin = self.reserve(applies=False, check=None)
+		self.assertEqual(outcome, "fixture-log")
 		self.assertNotIn("plan", [entry.args[0] for entry in lock.call_args_list])
 		begin.assert_called_once()

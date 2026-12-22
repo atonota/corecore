@@ -60,10 +60,10 @@ def applies() -> bool:
 	return _quota_app()[0]
 
 
-def _limits(value) -> dict | None:
-	if not isinstance(value, dict):
+def _limits(quota) -> dict | None:
+	if not isinstance(quota, dict):
 		return None
-	limits = {field: value.get(field) for field in LIMIT_FIELDS}
+	limits = {field: quota.get(field) for field in LIMIT_FIELDS}
 	if any(type(limit) is not int or limit < 0 for limit in limits.values()):
 		return None
 	return limits
@@ -97,12 +97,12 @@ def month_usage(start) -> Usage:
 	"""
 	usage: Usage = {"messages": 0, "tokens": 0, "usage_unknown": 0}
 	records = ledger._usage({"attempted_at": [">=", start], "result": ["in", ledger.POTENTIALLY_BILLED]})
-	for item in records:
+	for attempt in records:
 		usage["messages"] += 1
-		if item.usage_known:
-			usage["tokens"] += item.input_tokens + item.output_tokens
-		elif item.reserved_tokens:
-			usage["tokens"] += item.reserved_tokens
+		if attempt.usage_known:
+			usage["tokens"] += attempt.input_tokens + attempt.output_tokens
+		elif attempt.reserved_tokens:
+			usage["tokens"] += attempt.reserved_tokens
 		else:
 			usage["usage_unknown"] += 1
 	return usage

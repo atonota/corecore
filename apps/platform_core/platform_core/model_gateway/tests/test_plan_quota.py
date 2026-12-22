@@ -147,7 +147,7 @@ class PlanQuotaTest(unittest.TestCase):
 		self.quota.reserve(1)
 
 	def test_inactive_app_state_denies_ai_use_before_counting(self):
-		for state, value in (
+		for state, flag in (
 			("installed", False),
 			("subscribed", False),
 			("enabled", False),
@@ -155,7 +155,7 @@ class PlanQuotaTest(unittest.TestCase):
 			("read_only", True),
 		):
 			with self.subTest(state=state):
-				self.plan = {"plan": "team", "state": {**ACTIVE, state: value}}
+				self.plan = {"plan": "team", "state": {**ACTIVE, state: flag}}
 				with self.assertRaises(PermissionDeniedError):
 					self.quota.reserve(1)
 		self.usage.assert_not_called()
@@ -196,10 +196,10 @@ class PlanQuotaTest(unittest.TestCase):
 
 	def test_status_requires_a_manager_and_reports_the_counter(self):
 		self.rows = [row(tokens_in=20, tokens_out=10), row(known=False, reserved=15), row(known=False)]
-		result = self.quota.status()
+		report = self.quota.status()
 		self.require_user.assert_called_once_with(managers_only=True)
 		self.assertEqual(
-			result,
+			report,
 			{
 				"applies": True,
 				"active": True,
@@ -227,25 +227,25 @@ class PlanQuotaTest(unittest.TestCase):
 	def test_status_without_a_quota_and_for_an_inactive_plan(self):
 		del self.config["platform_ai_quota_app"]
 		self.rows = [row(tokens_in=4, tokens_out=1)]
-		result = self.quota.status()
+		report = self.quota.status()
 		self.assertEqual(
-			(result["applies"], result["active"], result["plan"], result["monthly_tokens"]),
+			(report["applies"], report["active"], report["plan"], report["monthly_tokens"]),
 			(False, True, None, None),
 		)
-		self.assertEqual((result["used_messages"], result["used_tokens"]), (1, 5))
-		self.assertEqual((result["remaining_tokens"], result["exceeded"]), (None, False))
+		self.assertEqual((report["used_messages"], report["used_tokens"]), (1, 5))
+		self.assertEqual((report["remaining_tokens"], report["exceeded"]), (None, False))
 		self.config["platform_ai_quota_app"] = "assistant"
 		self.plan = {"plan": "team", "state": {**ACTIVE, "suspended": True}}
-		result = self.quota.status()
-		self.assertEqual((result["applies"], result["active"], result["plan"]), (True, False, "team"))
-		self.assertEqual((result["monthly_messages"], result["remaining_messages"]), (None, None))
-		self.assertFalse(result["exceeded"])
+		report = self.quota.status()
+		self.assertEqual((report["applies"], report["active"], report["plan"]), (True, False, "team"))
+		self.assertEqual((report["monthly_messages"], report["remaining_messages"]), (None, None))
+		self.assertFalse(report["exceeded"])
 
 	def test_remaining_quota_never_goes_below_zero(self):
 		self.rows = [row(tokens_in=150)]
-		result = self.quota.status()
-		self.assertEqual((result["remaining_tokens"], result["remaining_messages"]), (0, 2))
-		self.assertTrue(result["exceeded"])
+		report = self.quota.status()
+		self.assertEqual((report["remaining_tokens"], report["remaining_messages"]), (0, 2))
+		self.assertTrue(report["exceeded"])
 
 
 if __name__ == "__main__":
