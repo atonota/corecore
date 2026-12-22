@@ -61,6 +61,7 @@ def change_action(row) -> str:
 
 
 def _names(doctype: str, filters, field: str = "name") -> list:
+	# list-limit: the count is shown only when the first page is full. It needs every open name of the caller.
 	return frappe.get_list(doctype, filters=filters, pluck=field, limit_page_length=0)
 
 
@@ -92,6 +93,7 @@ def _pending() -> tuple[list[dict], int]:
 
 
 def _overlap_problems() -> list[dict]:
+	# list-limit: an overlap can hide in any active leave. The list holds only leaves that end today or later.
 	rows = frappe.get_list(
 		DOCTYPE,
 		# Past leaves cannot be fixed any more. Only leaves that end today or later count.
@@ -121,6 +123,7 @@ def _employee_problems() -> list[dict]:
 	# A user who cannot read employees sees no employee problem. The summary still answers.
 	if not frappe.has_permission(EMPLOYEE, "read"):
 		return []
+	# list-limit: the summary lists every employee without a joining date. The read right filters rows.
 	rows = frappe.get_list(
 		EMPLOYEE,
 		filters={"date_of_joining": ["is", "not set"]},
