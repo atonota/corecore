@@ -331,3 +331,20 @@ Denetim kaydına her mali istek için bir `operator_request` satırı düşer.
 Aynı istek için bir de `financial_request` satırı düşer.
 `hooks.py` dosyasında operatör kancası mali korumadan önce durur.
 Bir test bu sırayı korur.
+
+### Eski belirteç rolü geri getirmez
+
+ProPR, PR 78'de bir P1 bulgusu verdi. Mimar kararı AJA-5477 kaydındadır. İş AJA-5483 ile yapıldı.
+İki giriş aynı anda gelebilir. Eski belirteç sonra işlenirse kaldırılan rol geri gelebilirdi.
+
+`PTR Identity Link` ve `PLT Identity Link` türlerinde artık `last_token_iat` alanı vardır.
+Alan türü `Long Int` olur. Alan salt okunurdur.
+Alan, bağa uygulanan en yeni belirtecin `iat` değerini Unix saniyesi olarak tutar.
+
+Press'te `bind_operator`, personelde `_reconcile` bağ satırını kilitli okur.
+Belirtecin `iat` değeri eksikse ya da pozitif tam sayı değilse giriş reddedilir.
+Değer kayıttaki değerden küçükse giriş reddedilir. Bu iki durumda hiçbir kayıt yazılmaz.
+Değer kayıttakine eşitse giriş kabul edilir. `iat` değeri saniye duyarlıdır. Aynı kişinin iki dönüşü aynı değeri taşıyabilir.
+Rol kaydından sonra yeni değer bağa yazılır.
+Yazma, rol değişikliğiyle aynı işlemdedir. Son rol kaldırılınca yapılan kalıcı kayıttan önce gelir.
+Alan yeni eklendiğinde değeri 0 olur. İlk giriş değeri doldurur.

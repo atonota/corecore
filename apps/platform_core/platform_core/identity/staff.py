@@ -61,6 +61,28 @@ def verified_roles(claims: dict) -> set[str]:
 	return selected
 
 
+def token_issued_at(claims: dict) -> int:
+	"""AJA-5483: the iat claim of the verified ID token in Unix seconds. oidc_verify requires it."""
+	issued_at = claims.get("iat")
+	if type(issued_at) is not int or issued_at <= 0:
+		deny()
+	return issued_at
+
+
+def locked_link(user: str, claims: dict):
+	"""The identity link of this staff user, locked for this transaction and compared exactly."""
+	link = frappe.db.get_value(
+		"PLT Identity Link",
+		{"issuer": claims.get("iss"), "subject": claims.get("sub"), "user": user},
+		["name", "user", "issuer", "subject", "last_token_iat"],
+		as_dict=True,
+		for_update=True,
+	)
+	if not link or link.user != user or link.issuer != claims.get("iss") or link.subject != claims.get("sub"):
+		deny()
+	return link
+
+
 def resolve_staff_user(issuer: str, claims: dict) -> str:
 	"""Sign-ups remain closed; neither email nor token roles can create an account binding."""
 	revision = frappe.conf.get("platform_staff_helpdesk_revision")
@@ -130,6 +152,12 @@ def _reconcile(user: str, claims: dict, *, grant: bool) -> None:
 	if resolve_staff_user(claims.get("iss"), claims) != user:
 		deny()
 	roles = verified_roles(claims)
+	issued_at = token_issued_at(claims)
+	link = locked_link(user, claims)
+	if issued_at < (getattr(link, "last_token_iat", None) or 0):
+		# AJA-5483: a newer token of this identity was already applied under this lock. An older token
+		# that arrives later must not restore a role the newer token removed. Nothing is written.
+		deny()
 	# The caller holds the identity lock; locking the User row serializes HD Agent creation.
 	doc = frappe.get_doc("User", user, for_update=True)
 	if getattr(doc, "role_profiles", None) or getattr(doc, "role_profile_name", None):
@@ -160,6 +188,8 @@ def _reconcile(user: str, claims: dict, *, grant: bool) -> None:
 		if agent.is_active != active and (grant or not active):
 			agent.is_active = active
 			save_authorized(agent)
+	# AJA-5483: remember the newest applied token in the same transaction as the role change.
+	frappe.db.set_value("PLT Identity Link", link.name, "last_token_iat", issued_at, update_modified=False)
 
 	if not roles:
 		# Persist this verified identity revocation despite the callback refusal rollback.

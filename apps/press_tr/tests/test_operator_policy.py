@@ -13,6 +13,8 @@ SOURCE = Path(__file__).parents[1] / "press_tr/press_identity/operators.py"
 # Fake request values; they must never reach the audit record.
 API_FIXTURE = "fixture-secret"
 LOGIN_FIXTURE = "fixture-password"
+# Unix seconds of a verified ID token. Keycloak always signs iat; oidc_verify requires it.
+ISSUED_AT = 1_800_000_000
 
 
 def refuse(message, exception=PermissionError):
@@ -36,6 +38,8 @@ class OperatorPolicyTest(TestCase):
 		}
 		self.framework.session.user = "billing@example.test"
 		self.framework.get_roles.return_value = ["Press Ops Billing"]
+		# AJA-5483: issue time of the newest token this link has accepted; 0 for a new field.
+		self.stored_iat = 0
 		self.framework.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
 			(1, "System User")
 			if doctype == "User"
@@ -44,6 +48,7 @@ class OperatorPolicyTest(TestCase):
 				user="billing@example.test",
 				issuer="https://login.example.test/realms/platform",
 				subject="billing-sub",
+				last_token_iat=self.stored_iat,
 			)
 		)
 		self.framework.db.exists.return_value = False
@@ -130,6 +135,7 @@ class OperatorPolicyTest(TestCase):
 		claims = {
 			"iss": "https://login.example.test/realms/platform",
 			"sub": "billing-sub",
+			"iat": ISSUED_AT,
 			"groups": ["/platform-operator"],
 			"realm_access": {"roles": ["ops-billing"]},
 		}
@@ -175,6 +181,7 @@ class OperatorPolicyTest(TestCase):
 		claims = {
 			"iss": "https://login.example.test/realms/platform",
 			"sub": "billing-sub",
+			"iat": ISSUED_AT,
 			"groups": ["/platform-operator"],
 			"realm_access": {"roles": ["ops-billing"]},
 		}
@@ -267,6 +274,7 @@ class OperatorPolicyTest(TestCase):
 		claims = {
 			"iss": "https://login.example.test/realms/platform",
 			"sub": "billing-sub",
+			"iat": ISSUED_AT,
 			"email": "somebody-else@example.test",
 			"groups": ["/platform-operator"],
 			"realm_access": {"roles": ["ops-billing"]},
@@ -294,6 +302,7 @@ class OperatorPolicyTest(TestCase):
 				claims = {
 					"iss": "https://login.example.test/realms/platform",
 					"sub": "billing-sub",
+					"iat": ISSUED_AT,
 					"groups": ["/platform-operator"],
 					"realm_access": {"roles": realm_roles},
 				}
@@ -315,6 +324,7 @@ class OperatorPolicyTest(TestCase):
 		claims = {
 			"iss": "https://login.example.test/realms/platform",
 			"sub": "billing-sub",
+			"iat": ISSUED_AT,
 			"groups": [],
 			"realm_access": {"roles": []},
 		}
@@ -351,6 +361,7 @@ class OperatorPolicyTest(TestCase):
 		claims = {
 			"iss": "https://login.example.test/realms/platform",
 			"sub": "billing-sub",
+			"iat": ISSUED_AT,
 			"groups": [],
 			"realm_access": {"roles": []},
 		}
@@ -375,6 +386,7 @@ class OperatorPolicyTest(TestCase):
 		claims = {
 			"iss": "https://login.example.test/realms/platform",
 			"sub": "billing-sub",
+			"iat": ISSUED_AT,
 			"groups": ["/platform-operator"],
 			"realm_access": {"roles": ["ops-support"]},
 		}
@@ -405,3 +417,107 @@ class OperatorPolicyTest(TestCase):
 		row.set.assert_any_call("impersonate", 0)
 		for call in self.framework.get_all.call_args_list:
 			self.assertEqual(call.kwargs["filters"]["role"], "Press Ops Billing")
+
+	def signed_claims(self, issued_at, realm_roles=("ops-billing",), groups=("/platform-operator",)):
+		claims = {
+			"iss": "https://login.example.test/realms/platform",
+			"sub": "billing-sub",
+			"groups": list(groups),
+			"realm_access": {"roles": list(realm_roles)},
+		}
+		if issued_at is not None:
+			claims["iat"] = issued_at
+		return claims
+
+	def operator_user(self, roles=()):
+		doc = Mock(
+			enabled=1,
+			user_type="System User",
+			roles=[SimpleNamespace(role=role) for role in roles],
+			role_profiles=[],
+			role_profile_name=None,
+			flags=SimpleNamespace(ignore_permissions=False),
+		)
+		self.framework.get_doc.return_value = doc
+		return doc
+
+	def test_stale_token_cannot_restore_removed_role(self):
+		# AJA-5483: two sign-ins race. The newer token removed ops-billing and was stored first.
+		# The older token still carries the role and must not bring it back.
+		self.stored_iat = ISSUED_AT
+		self.operator_user()
+		account_module = Mock()
+		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": account_module}):
+			with self.assertRaises(PermissionError):
+				self.policy.bind_operator(self.signed_claims(ISSUED_AT - 1))
+		self.framework.get_doc.assert_not_called()
+		account_module.save_authorized_document.assert_not_called()
+		self.framework.db.set_value.assert_not_called()
+		self.framework.db.commit.assert_not_called()
+
+	def test_stale_check_reads_the_locked_identity_link(self):
+		# The stored issue time is read under the same row lock that serializes the two sign-ins.
+		self.operator_user()
+		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": Mock()}):
+			self.policy.bind_operator(self.signed_claims(ISSUED_AT))
+		reads = [
+			call for call in self.framework.db.get_value.call_args_list if call.args[0] == "PTR Identity Link"
+		]
+		self.assertTrue(reads)
+		self.assertIn("last_token_iat", reads[0].args[2])
+		self.assertIs(reads[0].kwargs.get("for_update"), True)
+
+	def test_newer_token_records_its_issue_time(self):
+		self.stored_iat = ISSUED_AT - 60
+		doc = self.operator_user()
+		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": Mock()}):
+			self.policy.bind_operator(self.signed_claims(ISSUED_AT))
+		doc.append.assert_called_once_with("roles", {"role": "Press Ops Billing"})
+		self.framework.db.set_value.assert_called_once_with(
+			"PTR Identity Link", "fixture-link", "last_token_iat", ISSUED_AT, update_modified=False
+		)
+
+	def test_token_from_the_same_second_is_accepted(self):
+		# iat has one-second resolution. Two callbacks of one person can carry the same value.
+		self.stored_iat = ISSUED_AT
+		self.operator_user()
+		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": Mock()}):
+			link = self.policy.bind_operator(self.signed_claims(ISSUED_AT))
+		self.assertEqual(link.user, "billing@example.test")
+
+	def test_revocation_stores_issue_time_before_its_commit(self):
+		# The last role removal commits before refusing. The issue time must be in that commit,
+		# otherwise an older token could still restore the role afterwards.
+		order = []
+		self.framework.db.set_value.side_effect = lambda *args, **kwargs: order.append("set_value")
+		self.framework.db.commit.side_effect = lambda: order.append("commit")
+		self.operator_user(["Press Ops Billing"])
+		with patch.dict(sys.modules, {"press_tr.press_identity.accounts": Mock()}):
+			with self.assertRaises(PermissionError):
+				self.policy.bind_operator(self.signed_claims(ISSUED_AT, realm_roles=(), groups=()))
+		self.assertEqual(order, ["set_value", "commit"])
+		self.framework.db.set_value.assert_called_once_with(
+			"PTR Identity Link", "fixture-link", "last_token_iat", ISSUED_AT, update_modified=False
+		)
+
+	def test_missing_or_malformed_issue_time_is_denied_before_writes(self):
+		for issued_at in [None, str(ISSUED_AT), float(ISSUED_AT), True, 0, -1]:
+			with self.subTest(issued_at=issued_at):
+				self.framework.get_doc.reset_mock()
+				self.operator_user()
+				with patch.dict(sys.modules, {"press_tr.press_identity.accounts": Mock()}):
+					with self.assertRaises(PermissionError):
+						self.policy.bind_operator(self.signed_claims(issued_at))
+				self.framework.get_doc.assert_not_called()
+				self.framework.db.set_value.assert_not_called()
+
+	def test_identity_link_doctype_stores_last_token_issue_time(self):
+		definition = json.loads(
+			(SOURCE.parent / "doctype/ptr_identity_link/ptr_identity_link.json").read_text(encoding="utf-8")
+		)
+		fields = {field["fieldname"]: field for field in definition["fields"]}
+		field = fields["last_token_iat"]
+		self.assertEqual(field["fieldtype"], "Long Int")
+		self.assertTrue(field["read_only"])
+		self.assertTrue(field["description"])
+		self.assertIn("last_token_iat", definition["field_order"])

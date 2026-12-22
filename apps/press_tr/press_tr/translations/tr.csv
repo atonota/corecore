@@ -4,6 +4,8 @@ Subject,Kalıcı kullanıcı kimliği,PTR Identity Link
 Permanent user identifier assigned by the issuer.,Kimlik sunucusu bu kalıcı değeri kullanıcıya verir.,PTR Identity Link
 User,Kullanıcı,PTR Identity Link
 Press user associated with this Keycloak identity.,Bu Keycloak kimliği bu Press kullanıcısına bağlıdır.,PTR Identity Link
+Last Token Issued At,Son belirteç zamanı,PTR Identity Link
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Bu bağa uygulanan en yeni doğrulanmış kimlik belirtecinin zamanı (iat, Unix saniyesi). Daha eski belirteçle giriş reddedilir. Böylece eski belirteç yeni belirtecin kaldırdığı rolü geri getiremez.",PTR Identity Link
 Identity Link,Kimlik bağı,PTR Keycloak Session
 Verified identity associated with the session.,Bu oturum doğrulanmış kimlik bağına aittir.,PTR Keycloak Session
 Keycloak Session ID,Keycloak oturum kimliği,PTR Keycloak Session

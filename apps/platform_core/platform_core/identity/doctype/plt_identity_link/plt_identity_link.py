@@ -16,6 +16,7 @@ class PLTIdentityLink(Document):
 		from frappe.types import DF
 
 		issuer: DF.Data
+		last_token_iat: DF.Int
 		subject: DF.Data
 		user: DF.Link
 	# end: auto-generated types

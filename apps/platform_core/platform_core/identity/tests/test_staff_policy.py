@@ -10,6 +10,8 @@ from unittest.mock import Mock, patch
 
 SOURCE = Path(__file__).parents[1] / "staff.py"
 ISSUER = "https://login.example.test/realms/platform"
+# Unix seconds of a verified ID token. Keycloak always signs iat; oidc_verify requires it.
+ISSUED_AT = 1_800_000_000
 
 
 def refuse(message, exception=PermissionError):
@@ -28,8 +30,16 @@ class StaffPolicyTest(TestCase):
 			"platform_staff_accounts": {"support@example.test": {"issuer": ISSUER, "subject": "support-sub"}},
 		}
 		self.link_subject = "support-sub"
+		# AJA-5483: issue time of the newest token this link has accepted; 0 for a new field.
+		self.stored_iat = 0
 		self.framework.db.get_value.side_effect = lambda doctype, *args, **kwargs: (
-			SimpleNamespace(user="support@example.test", issuer=ISSUER, subject=self.link_subject)
+			SimpleNamespace(
+				name="fixture-link",
+				user="support@example.test",
+				issuer=ISSUER,
+				subject=self.link_subject,
+				last_token_iat=self.stored_iat,
+			)
 			if doctype == "PLT Identity Link"
 			else (1, "System User")
 		)
@@ -38,6 +48,7 @@ class StaffPolicyTest(TestCase):
 		self.claims = {
 			"iss": ISSUER,
 			"sub": "support-sub",
+			"iat": ISSUED_AT,
 			"groups": ["/platform-operator"],
 			"realm_access": {"roles": ["ops-support"]},
 		}
@@ -254,3 +265,77 @@ class StaffPolicyTest(TestCase):
 		self.assertEqual(agent.is_active, 0)
 		self.user.remove.assert_called_once()
 		self.framework.db.commit.assert_called_once()
+
+	def test_stale_token_cannot_restore_removed_role(self):
+		# AJA-5483: two sign-ins race. The newer token removed ops-support and was stored first.
+		# The older token still carries the role and must not bring it back.
+		self.stored_iat = ISSUED_AT
+		claims = self.claims | {"iat": ISSUED_AT - 1}
+		for reconcile in [self.policy.synchronize_staff, self.policy.revoke_staff]:
+			with self.subTest(reconcile=reconcile.__name__):
+				with self.assertRaises(PermissionError):
+					reconcile("support@example.test", claims)
+		self.framework.get_doc.assert_not_called()
+		self.user.append.assert_not_called()
+		self.framework.db.set_value.assert_not_called()
+		self.framework.db.commit.assert_not_called()
+
+	def test_stale_check_reads_the_locked_identity_link(self):
+		self.policy.synchronize_staff("support@example.test", self.claims)
+		locked = [
+			call
+			for call in self.framework.db.get_value.call_args_list
+			if call.args[0] == "PLT Identity Link" and call.kwargs.get("for_update")
+		]
+		self.assertEqual(len(locked), 1)
+		self.assertIn("last_token_iat", locked[0].args[2])
+
+	def test_newer_token_records_its_issue_time(self):
+		self.stored_iat = ISSUED_AT - 60
+		self.policy.synchronize_staff("support@example.test", self.claims)
+		self.framework.db.set_value.assert_called_once_with(
+			"PLT Identity Link", "fixture-link", "last_token_iat", ISSUED_AT, update_modified=False
+		)
+
+	def test_token_from_the_same_second_is_accepted(self):
+		# iat has one-second resolution. Two callbacks of one person can carry the same value.
+		self.stored_iat = ISSUED_AT
+		self.policy.synchronize_staff("support@example.test", self.claims)
+		self.framework.db.set_value.assert_called_once()
+
+	def test_revocation_stores_issue_time_before_its_commit(self):
+		order = []
+		self.framework.db.set_value.side_effect = lambda *args, **kwargs: order.append("set_value")
+		self.framework.db.commit.side_effect = lambda: order.append("commit")
+		self.user.roles = [SimpleNamespace(role="Accounts Manager")]
+		with self.assertRaises(PermissionError):
+			self.policy.synchronize_staff("support@example.test", self.claims | {"groups": []})
+		self.assertEqual(order, ["set_value", "commit"])
+		order.clear()
+		self.policy.revoke_staff("support@example.test", self.claims)
+		self.assertEqual(order, ["set_value", "commit"])
+
+	def test_missing_or_malformed_issue_time_is_denied_before_writes(self):
+		for issued_at in [None, str(ISSUED_AT), float(ISSUED_AT), True, 0, -1]:
+			with self.subTest(issued_at=issued_at):
+				claims = dict(self.claims)
+				claims.pop("iat")
+				if issued_at is not None:
+					claims["iat"] = issued_at
+				with self.assertRaises(PermissionError):
+					self.policy.synchronize_staff("support@example.test", claims)
+		self.framework.get_doc.assert_not_called()
+		self.framework.db.set_value.assert_not_called()
+
+	def test_identity_link_doctype_stores_last_token_issue_time(self):
+		import json
+
+		folder = SOURCE.parent / "doctype/plt_identity_link"
+		definition = json.loads((folder / "plt_identity_link.json").read_text(encoding="utf-8"))
+		fields = {field["fieldname"]: field for field in definition["fields"]}
+		field = fields["last_token_iat"]
+		self.assertEqual(field["fieldtype"], "Long Int")
+		self.assertTrue(field["read_only"])
+		self.assertTrue(field["description"])
+		self.assertIn("last_token_iat", definition["field_order"])
+		self.assertIn("last_token_iat: DF.Int", (folder / "plt_identity_link.py").read_text(encoding="utf-8"))

@@ -61,6 +61,14 @@ def verified_roles(claims: dict) -> set[str]:
 	return {ROLE_MAP[role] for role in selected}
 
 
+def token_issued_at(claims: dict) -> int:
+	"""AJA-5483: the iat claim of the verified ID token in Unix seconds. oidc_verify requires it."""
+	issued_at = claims.get("iat")
+	if type(issued_at) is not int or issued_at <= 0:
+		deny()
+	return issued_at
+
+
 def exact_link(issuer, subject, user: str, *, for_update: bool = False):
 	"""The identity link of this user, with issuer and subject equal letter by letter."""
 	# AJA-3485: a database that ignores letter case can match a different subject. Python compares
@@ -68,7 +76,7 @@ def exact_link(issuer, subject, user: str, *, for_update: bool = False):
 	link = frappe.db.get_value(
 		"PTR Identity Link",
 		{"issuer": issuer, "subject": subject, "user": user},
-		["name", "user", "issuer", "subject"],
+		["name", "user", "issuer", "subject", "last_token_iat"],
 		as_dict=True,
 		for_update=for_update,
 	)
@@ -96,7 +104,12 @@ def bind_operator(claims: dict):
 	user = registered[0]
 	if user in service_users() or user in {"Guest", "Administrator"}:
 		deny()
+	issued_at = token_issued_at(claims)
 	link = exact_link(claims["iss"], claims["sub"], user, for_update=True)
+	if issued_at < (getattr(link, "last_token_iat", None) or 0):
+		# AJA-5483: a newer token of this identity was already applied under this row lock. An older
+		# token that arrives later must not restore a role the newer token removed. Nothing is written.
+		deny()
 	doc = frappe.get_doc("User", user, for_update=True)
 	if not doc.enabled or doc.user_type != "System User":
 		deny()
@@ -119,6 +132,8 @@ def bind_operator(claims: dict):
 		save_authorized_document(doc)
 	finally:
 		doc.flags.press_verified_roles = None
+	# AJA-5483: remember the newest applied token in the same transaction as the role change.
+	frappe.db.set_value("PTR Identity Link", link.name, "last_token_iat", issued_at, update_modified=False)
 	if not roles:
 		# Persist this verified identity revocation despite the callback refusal rollback.
 		# No business operation or new session has been started.

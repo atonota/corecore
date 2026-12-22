@@ -589,6 +589,7 @@ Destek rolünün adı `Agent` olur.
 Son rol kaldırılırsa eski roller temizlenir. Giriş reddedilir.
 Temizlik, başarısız girişin geri almasıyla kaybolmaz.
 Yönetilen personel hesapları rol profili kullanamaz.
+Eski belirteç kaldırılan rolü geri getiremez. Kimlik bağı en yeni belirtecin `iat` değerini `last_token_iat` alanında tutar. Daha eski `iat` taşıyan giriş reddedilir (AJA-5483).
 [Devir notu](handoff/operator-identity.md) ayarları ve canlı kabul denemelerini açıklar.
 
 ## 7. `identity_sync`
