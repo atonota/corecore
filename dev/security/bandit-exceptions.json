@@ -3299,11 +3299,11 @@
     "ignoreUntil": "2027-02-22"
   },
   {
-    "rule": "B607",
+    "rule": "B603",
     "file": "deploy/tests/test_brand.py",
     "code": "result = subprocess.run(",
-    "statementSha256": "b558d7e7a8c1ea5bc833c34cefe9289677214973a0269f52e6f325cd67fee399",
-    "reason": "Fixed bash program reads copied release fixtures through quoted positional arguments. Brand values remain data; executable lookup uses the trusted test runner PATH.",
+    "statementSha256": "819f36171ea4c994b783524772d1ba36c7a4a726352763d7ec470f0ac4435e66",
+    "reason": "Fixed bash program reads copied release fixtures through quoted positional arguments. Brand values remain data; bash runs from the full path that shutil.which returns.",
     "owner": "brand-settings",
     "ignoreUntil": "2027-02-22"
   },
@@ -3311,25 +3311,7 @@
     "rule": "B603",
     "file": "deploy/tests/test_brand.py",
     "code": "result = subprocess.run(",
-    "statementSha256": "b558d7e7a8c1ea5bc833c34cefe9289677214973a0269f52e6f325cd67fee399",
-    "reason": "Fixed bash program reads copied release fixtures through quoted positional arguments. Brand values remain data; executable lookup uses the trusted test runner PATH.",
-    "owner": "brand-settings",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B607",
-    "file": "deploy/tests/test_brand.py",
-    "code": "result = subprocess.run(",
-    "statementSha256": "cf1f188ec618b087b027ce15afa4fadd230a614c84067c87e7eeb5bde3ceb3f4",
-    "reason": "Fixed bash program loads a copied local reader through a quoted positional argument. The injection payload is fixture data and the test checks that its marker was not created.",
-    "owner": "brand-settings",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B603",
-    "file": "deploy/tests/test_brand.py",
-    "code": "result = subprocess.run(",
-    "statementSha256": "cf1f188ec618b087b027ce15afa4fadd230a614c84067c87e7eeb5bde3ceb3f4",
+    "statementSha256": "203b1f5616b015a2843bff3071601af9e006b9a8b35cd5df2271a530180b5184",
     "reason": "Fixed bash program loads a copied local reader through a quoted positional argument. The injection payload is fixture data and the test checks that its marker was not created.",
     "owner": "brand-settings",
     "ignoreUntil": "2027-02-22"
@@ -3344,19 +3326,10 @@
     "ignoreUntil": "2027-02-22"
   },
   {
-    "rule": "B607",
-    "file": "deploy/tests/test_brand.py",
-    "code": "result = subprocess.run(",
-    "statementSha256": "39327c82fda85fbbb00efbca706d26893c0cfac0de2feac0626f4e67bb21b98e",
-    "reason": "Fixed bash program reads a temporary offsite fixture through quoted positional arguments. The fixture credential is synthetic; no backup or network command runs.",
-    "owner": "brand-settings",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
     "rule": "B603",
     "file": "deploy/tests/test_brand.py",
     "code": "result = subprocess.run(",
-    "statementSha256": "39327c82fda85fbbb00efbca706d26893c0cfac0de2feac0626f4e67bb21b98e",
+    "statementSha256": "5062279188c3e73c851c6957cf2907ced016d02bbad305ab956bf2c7ed6aae15",
     "reason": "Fixed bash program reads a temporary offsite fixture through quoted positional arguments. The fixture credential is synthetic; no backup or network command runs.",
     "owner": "brand-settings",
     "ignoreUntil": "2027-02-22"
@@ -3389,29 +3362,11 @@
     "ignoreUntil": "2027-02-22"
   },
   {
-    "rule": "B607",
-    "file": "deploy/tests/test_brand_hardcode.py",
-    "code": "top = subprocess.run(",
-    "statementSha256": "9f19bc702a9f0cc116ad8b170e55e9d139b9b2eb6e7db2875dc12509b8c21bda",
-    "reason": "Fixed git rev-parse or ls-files arguments read repository metadata without a shell. The path comes from the checked-out test location; Git resolves through the trusted test runner PATH.",
-    "owner": "brand-settings",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
     "rule": "B603",
     "file": "deploy/tests/test_brand_hardcode.py",
     "code": "top = subprocess.run(",
-    "statementSha256": "9f19bc702a9f0cc116ad8b170e55e9d139b9b2eb6e7db2875dc12509b8c21bda",
-    "reason": "Fixed git rev-parse or ls-files arguments read repository metadata without a shell. The path comes from the checked-out test location; Git resolves through the trusted test runner PATH.",
-    "owner": "brand-settings",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B607",
-    "file": "deploy/tests/test_brand_hardcode.py",
-    "code": "out = subprocess.run(",
-    "statementSha256": "9cd96ab64e5af0698d7095bf7e94851340609a53338f5ea8f0fe8db9373eaa02",
-    "reason": "Fixed git rev-parse or ls-files arguments read repository metadata without a shell. The path comes from the checked-out test location; Git resolves through the trusted test runner PATH.",
+    "statementSha256": "dafc69d34eab69576c14e314655c3889431d4c02a039979555507f52ec1a640e",
+    "reason": "Fixed git rev-parse or ls-files arguments read repository metadata without a shell. The path comes from the checked-out test location; Git runs from the full path that shutil.which returns.",
     "owner": "brand-settings",
     "ignoreUntil": "2027-02-22"
   },
@@ -3419,8 +3374,8 @@
     "rule": "B603",
     "file": "deploy/tests/test_brand_hardcode.py",
     "code": "out = subprocess.run(",
-    "statementSha256": "9cd96ab64e5af0698d7095bf7e94851340609a53338f5ea8f0fe8db9373eaa02",
-    "reason": "Fixed git rev-parse or ls-files arguments read repository metadata without a shell. The path comes from the checked-out test location; Git resolves through the trusted test runner PATH.",
+    "statementSha256": "5de24b00b2b5ea185190bb3363954f4855fd858137850b8e4e58f415e719f214",
+    "reason": "Fixed git rev-parse or ls-files arguments read repository metadata without a shell. The path comes from the checked-out test location; Git runs from the full path that shutil.which returns.",
     "owner": "brand-settings",
     "ignoreUntil": "2027-02-22"
   },
@@ -4050,7 +4005,7 @@
     "file": "deploy/tests/test_repo_layout.py",
     "code": "return subprocess.run(command, capture_output=True, text=True, check=False)",
     "statementSha256": "44a1afa04c6bbcbbf8f5cef0eb4e30c4d6690ddd16a714c3dbd690b34c933102",
-    "reason": "Fixed read-only Git queries (grep and ls-files) read tracked files as a list without a shell. The arguments are constants of this test and the path comes from the checked-out test location; Git resolves through the trusted test runner PATH.",
+    "reason": "Fixed read-only Git queries (grep and ls-files) read tracked files as a list without a shell. The arguments are constants of this test and the path comes from the checked-out test location; Git runs from the full path that shutil.which returns.",
     "owner": "deploy",
     "ignoreUntil": "2027-02-22"
   },
