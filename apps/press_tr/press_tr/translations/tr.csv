@@ -315,3 +315,10 @@ Same response as the GET operation. Press clients may call the original address 
 The Press plan list with Turkish lira prices. The shape is the same as the GET response.,Türk lirası fiyatlı Press plan listesi. Yapısı GET yanıtıyla aynıdır.,press_tr.openapi
 The caller is not signed in to Press.,İstek sahibi Press'e giriş yapmamış.,press_tr.openapi
 The {0} value begins with a - sign. The backup tool reads such a value as an option. Generate a new key.,{0} değeri - işaretiyle başlıyor. Yedekleme aracı böyle bir değeri seçenek olarak okur. Yeni bir anahtar üretin.,press_tr
+You cannot open this page,Bu sayfayı açamazsınız,press_tr
+You do not have permission to see this page. Sign in with the right account and try again.,Bu sayfayı görme izniniz yok. Doğru hesapla giriş yapın ve yeniden deneyin.,press_tr
+Page not found,Sayfa bulunamadı,press_tr
+This address has no page. Check the address and try again.,Bu adreste sayfa yok. Adresi denetleyin ve yeniden deneyin.,press_tr
+Something went wrong,Bir sorun çıktı,press_tr
+The page could not be shown. Try again later.,Sayfa gösterilemedi. Biraz sonra yeniden deneyin.,press_tr
+Message,İleti,press_tr
