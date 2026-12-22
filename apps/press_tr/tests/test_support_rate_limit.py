@@ -31,8 +31,8 @@ class MemoryCache:
 	def get(self, key):
 		return self.values.get(key)
 
-	def setex(self, key, seconds, value):
-		self.values[key] = value
+	def setex(self, key, seconds, count):
+		self.values[key] = count
 
 	def incrby(self, key, amount):
 		self.values[key] = self.values.get(key, 0) + amount
@@ -71,12 +71,12 @@ class CheckTenantSessionLimitTest(unittest.TestCase):
 		return support.check_tenant_session(session_key="k" * 43, site=site)
 
 	def test_a_busy_site_does_not_end_the_sessions_of_another_site_on_the_same_server(self):
-		for _ in range(LIMIT):
+		for _attempt in range(LIMIT):
 			self.call("busy.example.test")
 		self.assertEqual(self.call("quiet.example.test"), {"ok": True})
 
 	def test_one_site_is_still_limited_to_1200_checks_a_minute(self):
-		for _ in range(LIMIT):
+		for _attempt in range(LIMIT):
 			self.call("busy.example.test")
 		with self.assertRaises(Limited):
 			self.call("busy.example.test")

@@ -35,8 +35,8 @@ class MemoryCache:
 	def get(self, key):
 		return self.values.get(key)
 
-	def setex(self, key, seconds, value):
-		self.values[key] = value
+	def setex(self, key, seconds, count):
+		self.values[key] = count
 
 	def incrby(self, key, amount):
 		self.values[key] = self.values.get(key, 0) + amount
@@ -53,7 +53,7 @@ def replay(endpoint, sites, per_site):
 	refused = 0
 	started = time.perf_counter()
 	# Requests of all sites arrive interleaved, as they do on a shared server.
-	for _ in range(per_site):
+	for _attempt in range(per_site):
 		for index in range(sites):
 			site = f"site-{index}.example.test"
 			framework.form_dict = frappe._dict(session_key="k" * 43, site=site)
@@ -77,9 +77,13 @@ def main():
 	):
 		framework.request.method = "POST"
 		framework.local.request_ip = SERVER_IP
-		framework.throw.side_effect = lambda *args: (_ for _ in ()).throw(Refused())
+
+		def refuse(*args):
+			raise Refused
+
+		framework.throw.side_effect = refuse
 		for sites, per_site in SCENARIOS:
-			old_refused, _ = replay(old, sites, per_site)
+			old_refused = replay(old, sites, per_site)[0]
 			new_refused, micros = replay(support.check_tenant_session, sites, per_site)
 			rows.append(
 				{
