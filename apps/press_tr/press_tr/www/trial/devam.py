@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 from frappe import _
 
 no_cache = 1

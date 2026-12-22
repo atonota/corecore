@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0
 const form = document.getElementById("trial-sign-in");
 
 form?.addEventListener("submit", async (event) => {

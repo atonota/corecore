@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Reject disposable email addresses (G-79). Keycloak rejects the same domains in its user profile."""
 
 from pathlib import Path

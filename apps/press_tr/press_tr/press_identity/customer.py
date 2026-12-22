@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Checks shared by the customer endpoints that change a team."""
 
 import secrets

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """G-79: the trial start, the team invitation and the disposable email rule.
 
 Expected behaviour comes from AJA-2287 and the G-79 requirement:

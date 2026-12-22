@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """G-79: a new person starts a trial without a session (design AJA-3547, decision AJA-3554).
 
 Expected behaviour comes from the AJA-3555 acceptance criteria:

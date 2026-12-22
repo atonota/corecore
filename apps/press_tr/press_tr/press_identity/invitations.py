@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Ask identity-sync for a team invitation preview (G-16, G-79).
 
 Press never executes an invitation. The approval layer sends the execute request with the

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """POST /v1/trial-signups (G-79, design in AJA-3547, decision in AJA-3554).
 
 A person without a session asks Press for a trial. Press calls this endpoint from a background

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 from email.errors import HeaderParseError
 from email.headerregistry import Address
 from functools import wraps

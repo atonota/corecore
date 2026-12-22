@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-79: Keycloak has no direct sign-up and rejects disposable email addresses. Keycloak is not needed.
 
 Self sign-up opens only through the Press trial flow (`press_tr.api.trial.start`). The realm
@@ -45,10 +46,10 @@ def environment_setting(name):
 
 def imported_registration(realm, environment):
     """Resolve `${NAME:default}` the way Keycloak's realm import does."""
-    value = realm["registrationAllowed"]
-    match = re.fullmatch(r"\$\{([A-Z_]+):(true|false)\}", value)
+    setting_text = realm["registrationAllowed"]
+    match = re.fullmatch(r"\$\{([A-Z_]+):(true|false)\}", setting_text)
     if match is None:
-        raise AssertionError(f"registrationAllowed must read {REGISTRATION_SETTING}: {value!r}")
+        raise AssertionError(f"registrationAllowed must read {REGISTRATION_SETTING}: {setting_text!r}")
     return environment.get(match.group(1), match.group(2)) == "true"
 
 

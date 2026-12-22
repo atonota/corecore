@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Render the three trial pages (G-79): the request form, the return page and the start page."""
 
 import sys

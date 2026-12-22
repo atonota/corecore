@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Trial requests of people without a session (G-79, design AJA-3547, decision AJA-3554).
 
 Keycloak registration is closed. The trial page sends the email and the product to
