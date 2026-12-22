@@ -36,7 +36,7 @@
 {"path": "dev/licenses/spdx-baseline.txt", "rule": "max-lines", "message": "The file has more lines than the line limit.", "count": 1235},
 {"path": "dev/naming/docs-rename.patch", "rule": "max-lines", "message": "The file has more lines than the line limit.", "count": 940},
 {"path": "dev/naming/rename-map.json", "rule": "max-lines", "message": "The file has more lines than the line limit.", "count": 6567},
-{"path": "dev/security/bandit-exceptions.json", "rule": "max-lines", "message": "The file has more lines than the line limit.", "count": 5157},
+{"path": "dev/security/bandit-exceptions.json", "rule": "max-lines", "message": "The file has more lines than the line limit.", "count": 5220},
 {"path": "dev/security/scans.py", "rule": "max-lines", "message": "The file has more lines than the line limit.", "count": 939},
 {"path": "dev/security/tenant-endpoints.json", "rule": "max-lines", "message": "The file has more lines than the line limit.", "count": 1250},
 {"path": "dev/tests/test_e2e_stack.py", "rule": "max-lines", "message": "The file has more lines than the line limit.", "count": 938},

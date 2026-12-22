@@ -5153,5 +5153,68 @@
     "reason": "The test finds gpg by name, as deploy/tests/test_backup_export_gpg.py does; the test is skipped when gpg is missing.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/gates/file_size.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/gates/file_size.py",
+    "code": "return subprocess.run([\"git\", \"-C\", str(root), *arguments], capture_output=True, check=False)",
+    "statementSha256": "34318700782c8fe8b56066ac4b0f9a9753b6b4db7220ddd800f1e3a0d2a8e167",
+    "reason": "The file size gate passes Git arguments as a list without a shell. The arguments are fixed ls-files, cat-file and show queries. Two values come from the command line: --root goes in as the value of git -C, and a --base-ref value that is empty or starts with a dash is rejected before any Git call.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/gates/file_size.py",
+    "code": "return subprocess.run([\"git\", \"-C\", str(root), *arguments], capture_output=True, check=False)",
+    "statementSha256": "34318700782c8fe8b56066ac4b0f9a9753b6b4db7220ddd800f1e3a0d2a8e167",
+    "reason": "The file size gate resolves Git through the runner PATH for read-only queries.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_file_size_gate.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_file_size_gate.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "f9ab9268ea39211e388658e01cbdbe86a52a042cd6f6ffe5519b58b70c24f027",
+    "reason": "The test builds a temporary Git repository. It passes fixed Git arguments as a list without a shell, with the global and system Git settings turned off.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_file_size_gate.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "f9ab9268ea39211e388658e01cbdbe86a52a042cd6f6ffe5519b58b70c24f027",
+    "reason": "The test resolves Git through the PATH only for its temporary repository.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_file_size_gate.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "0b27d5674360e6c9739886e7fa05b1783d4da562a4064ab58a81f18d9f9032bb",
+    "reason": "The test runs the gate with the current interpreter and a list of fixed arguments. It starts no shell. The only value is the path of its own temporary repository.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
   }
 ]
