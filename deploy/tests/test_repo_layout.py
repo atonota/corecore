@@ -31,6 +31,8 @@ KEPT = (
     # the old frappesetup history, where the files were under the old folder. Changing the path
     # would break the fingerprint.
     ("dev/security/.gitleaksignore", None, "old commit fingerprints"),
+    # The AJA-4563 ledger quotes the commit subjects of the old frappesetup backend branch as written.
+    ("docs/evidence/frappesetup-backend-mapping.json", None, "quoted old commit subjects"),
     # This test names the prefix it looks for.
     ("deploy/tests/test_repo_layout.py", None, "the test itself"),
     # The G-128 Press evidence link is pinned to an old frappesetup commit, where the file sat

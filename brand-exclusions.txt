@@ -14,3 +14,5 @@ README.md  # Documents product names and addresses. A separate test checks for t
 CLAUDE.md  # Mirrors AGENTS.md. The branch flow tests check that both guides match.
 docs/dagitim/dns-taslagi.md  # DNS record draft. The domain owner enters the names as written. test_dns_draft.py compares the identity names with the setting.
 deploy/environments/examples/  # Environment settings examples (AJA-7096). They show the domains as example values. test_environment_settings.py compares them with brand.env.
+docs/evidence/frappesetup-backend-mapping.json  # AJA-4563 commit eşlemesi. Eski depodaki commit başlıkları aynen kalır.
+docs/evidence/frappesetup-backend-mapping.md  # AJA-4563 commit eşlemesi. Eski depodaki commit başlıkları aynen kalır.
