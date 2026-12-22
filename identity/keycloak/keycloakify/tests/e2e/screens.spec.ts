@@ -4,10 +4,23 @@ import { expect, test } from "@playwright/test";
 const screens = ["login", "register", "reset", "update-password", "otp", "grant", "reauth"];
 const states = ["empty", "error", "loading", "success"];
 const widths = [320, 360, 375, 390, 768, 1280];
+// AJA-4508: pages that only inform or offer links. They have one state. The sign-out page also has a loading state.
+const pages: Array<[string, string[]]> = [
+    ["verify-email", ["empty"]],
+    ["page-expired", ["empty"]],
+    ["logout", ["empty", "loading"]],
+    ["error", ["empty"]],
+    ["info", ["empty"]]
+];
+
+const cases: Array<[string, string]> = [
+    ...screens.flatMap((name) => states.map((state): [string, string] => [name, state])),
+    ...pages.flatMap(([name, list]) => list.map((state): [string, string] => [name, state]))
+];
 
 for (const width of widths) {
-    for (const name of screens) {
-        for (const state of states) {
+    for (const [name, state] of cases) {
+        {
             test(`${name} ${state} ${width}`, async ({ page }) => {
                 await page.setViewportSize({ width, height: 800 });
                 await page.goto(`/dev/preview.html?screen=${name}&state=${state}`);
