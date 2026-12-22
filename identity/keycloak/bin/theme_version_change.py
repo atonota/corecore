@@ -38,12 +38,12 @@ def _search(pattern, text):
 
 def _json_value(text, *keys):
     try:
-        value = json.loads(text)
+        node = json.loads(text)
         for key in keys:
-            value = value[key]
+            node = node[key]
     except (TypeError, ValueError, KeyError):
         return MISSING
-    return value if isinstance(value, str) else MISSING
+    return node if isinstance(node, str) else MISSING
 
 
 def read_versions(read):
@@ -60,9 +60,9 @@ def read_versions(read):
 
 def _git_reader(root, commit):
     def read(path):
-        result = subprocess.run(["git", "-C", str(root), "show", f"{commit}:{path}"],
-                                capture_output=True, text=True, check=False)
-        return result.stdout if result.returncode == 0 else None
+        shown = subprocess.run(["git", "-C", str(root), "show", f"{commit}:{path}"],
+                               capture_output=True, text=True, check=False)
+        return shown.stdout if shown.returncode == 0 else None
     return read
 
 
@@ -78,9 +78,9 @@ def _tree_reader(root):
 def _commit_exists(root, commit):
     if not re.fullmatch(r"[0-9a-fA-F]{7,64}", commit) or set(commit) == {"0"}:
         return False
-    result = subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{commit}^{{commit}}"],
+    lookup = subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{commit}^{{commit}}"],
                             capture_output=True, check=False)
-    return result.returncode == 0
+    return lookup.returncode == 0
 
 
 def scope(root, base):
@@ -99,10 +99,10 @@ def main(argv=None):
     parser.add_argument("base")
     parser.add_argument("--root", default=Path(__file__).resolve().parents[3], type=Path)
     args = parser.parse_args(argv)
-    result, reasons = scope(args.root, args.base.strip())
+    word, reasons = scope(args.root, args.base.strip())
     for reason in reasons or ["no Keycloak or Keycloakify version line changed"]:
         print(reason, file=sys.stderr)
-    print(result)
+    print(word)
     return 0
 
 

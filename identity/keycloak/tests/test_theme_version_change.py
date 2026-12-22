@@ -65,10 +65,10 @@ class ThemeVersionChangeTest(unittest.TestCase):
         target.write_text(text, encoding="utf-8")
 
     def _scope(self, base=None):
-        result = subprocess.run([sys.executable, "-I", str(SCRIPT), base or self.base, "--root", str(self.repo)],
-                                capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        return result.stdout.strip(), result.stderr
+        run = subprocess.run([sys.executable, "-I", str(SCRIPT), base or self.base, "--root", str(self.repo)],
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return run.stdout.strip(), run.stderr
 
     def test_no_change_keeps_the_standard_scope(self):
         self.assertEqual(self._scope()[0], "standard")
