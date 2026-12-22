@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""G-90, G-18, G-35, G-127: run bench-free tests of platform_core in CI.
+"""G-90, G-18, G-35, G-127, G-92: run bench-free tests of platform_core in CI.
 
-The files are the privacy, model gateway, support session and subscription tests.
+The files are the privacy, model gateway, plan quota, support session and subscription tests.
 """
 
 import importlib.util
@@ -16,6 +16,7 @@ BENCH_FREE_TESTS = (
     "identity/tests/test_support_session.py",
     "privacy/tests/test_masking.py",
     "model_gateway/tests/test_metadata.py",
+    "model_gateway/tests/test_plan_quota.py",
     "model_gateway/tests/test_switch_schema.py",
     "model_gateway/tests/test_trace_storage.py",
     "test_subscription.py",

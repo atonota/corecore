@@ -1,7 +1,7 @@
 """Public Python interface for the model gateway."""
 
 from platform_core import conversation
-from platform_core.model_gateway import gateway, large_file, policy
+from platform_core.model_gateway import gateway, large_file, plan_quota, policy
 from platform_core.model_gateway.switch import require_enabled as require_enabled
 from platform_core.model_gateway.trace_storage import audit_references as audit_references
 from platform_core.model_gateway.trace_storage import register_event as register_event
@@ -18,6 +18,11 @@ session_id = conversation.session_id
 def complete(route, messages, tools=None, schema=None, limit=1024):
 	"""Complete a request on a configured route under the current user's permissions."""
 	return gateway.complete(route, messages, tools=tools, schema=schema, limit=limit)
+
+
+def plan_quota_status():
+	"""Return the site's plan-based monthly AI quota and its use. AI Manager or System Manager only."""
+	return plan_quota.status()
 
 
 def create_file_job(route, file, instruction, limit=1024):

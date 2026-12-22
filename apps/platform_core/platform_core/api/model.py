@@ -7,7 +7,7 @@ from typing import Literal, NotRequired, TypedDict
 import frappe
 
 from platform_core.identity import step_up
-from platform_core.model_gateway import api, connections, gateway, maintenance, policy, usage
+from platform_core.model_gateway import api, connections, gateway, maintenance, plan_quota, policy, usage
 
 
 class CompletionMessage(TypedDict):
@@ -169,6 +169,13 @@ def usage_summary() -> usage.UsageSummary | ErrorResponse:
 	if not frappe.has_permission("PLT AI Usage Log", "read"):
 		frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
 	return _respond(usage.summary)
+
+
+@frappe.whitelist(methods=["POST"])
+def plan_quota_status() -> plan_quota.QuotaStatus | ErrorResponse:
+	"""Read this tenant's plan-based monthly AI quota and its use this month (G-92)."""
+	frappe.only_for(sorted(policy.MANAGERS))
+	return _respond(api.plan_quota_status)
 
 
 # Defer annotations so Frappe leaves JSON values to the gateway's strict validators.

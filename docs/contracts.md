@@ -1004,6 +1004,27 @@ Gönderilmiş olabilecek çağrı `unknown` kalır. Yönetici gerçek ücreti do
 Aynı kullanım kaydının tekrar kapanması ikinci ücret oluşturmaz.
 Yeni bir HTTP isteği ayrı çağrıdır. Bu uç istek tekrarını tek çağrıya indirmez.
 
+#### Plan tabanlı yapay zekâ kotası (G-92)
+
+Kota değerlerini proje sahibi belirler. Değerler site ayarındadır. Kod yalnız sayar ve kapıyı uygular.
+
+- `platform_ai_quota_app`, yapay zekâ kullanımını ödeyen uygulamanın adıdır. Ad `platform_subscriptions` altındaki uygulamadır.
+- Planın kotası `platform_subscriptions.<uygulama>.plans.<plan>.ai_quota` altındadır.
+- Kotada iki alan vardır: `monthly_messages` ve `monthly_tokens`. İki değer de sıfır ya da pozitif tam sayıdır.
+- `platform_ai_quota_app` yazılmamışsa plan kotası yoktur. Geçidin eski davranışı sürer.
+- Ayar yazılmışsa çağrı etkin bir plan ister. Uygulama kurulu, abone ve açık olmalıdır. Askıda ve salt okunur durum çağrıyı durdurur.
+- Planın geçerli kotası yoksa çağrı 403 alır.
+- Sağlayıcının ücret almış olabileceği her çağrı bir mesaj sayılır. Kapanan çağrı bildirilen tokenları ekler. Açık çağrı ayrılan tokenları ekler.
+- Sayaç sitenin kayıtlarını ayın başından sayar. Yeni çağrı mesaj ya da token sınırını aşacaksa geçit 429 `quota_exceeded` döndürür. Kullanım kaydı yazılmaz.
+- Sayaç ve kayıt aynı site kilidi altında çalışır. Böylece eşzamanlı çağrılar sınırı birlikte aşamaz.
+
+Yönetici `platform_core.api.model.plan_quota_status` ucuna POST isteği gönderir.
+Uç insan oturumu ister. "PLT AI Manager" ve "System Manager" rolleri kullanabilir.
+Yanıt planı, sınırları, bu ayın kullanımını ve kalan kotayı verir. `exceeded` alanı kotanın bittiğini gösterir.
+Panel sınır uyarısını ve plan yükseltme önerisini bu yanıttan gösterebilir.
+
+Kredi yükleme ve Press kullanım kaydı bu işin dışındadır. Bu parça SA-15 ödeme bağına bağlıdır (O-74).
+
 #### Konuşma izinin 90 günlük saklaması (G-87, AJA-5650)
 
 Konuşma üst verisi kayıtlardaki `session_id` izidir. Bu iz 90 gün kalır.
