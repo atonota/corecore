@@ -78,8 +78,8 @@ class TargetQueryTests(unittest.TestCase):
 		# P-1 and P-3: the read never asks for more rows than names (AJA-1330).
 		rows = [SimpleNamespace(name="a"), SimpleNamespace(name="b")]
 		with patch.object(gateway.frappe, "get_all", return_value=rows) as get_all:
-			result = gateway._selection_rows("PLT AI API", ["a", "b", "a", "", None], ("enabled",))
-		self.assertEqual(set(result), {"a", "b"})
+			rows_by_name = gateway._selection_rows("PLT AI API", ["a", "b", "a", "", None], ("enabled",))
+		self.assertEqual(set(rows_by_name), {"a", "b"})
 		self.assertEqual(get_all.call_args.kwargs["filters"], {"name": ["in", ["a", "b"]]})
 		self.assertEqual(get_all.call_args.kwargs["limit"], 2)
 

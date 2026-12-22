@@ -3,7 +3,7 @@
 
 `frappe.get_all` reads every matching row when no limit is given. A table that
 grows can then make one request read the whole table. The gate scans the app
-code under backend/apps, without tests, and finds each call of
+code under apps, without tests, and finds each call of
 `frappe.get_all`, `frappe.get_list`, `frappe.db.get_all` and
 `frappe.db.get_list` (AJA-1330).
 
@@ -53,8 +53,8 @@ def _has_limit(node: ast.Call) -> bool:
     for keyword in node.keywords:
         if keyword.arg not in LIMIT_KEYWORDS:
             continue
-        value = keyword.value
-        if isinstance(value, ast.Constant) and value.value in (0, None):
+        limit_node = keyword.value
+        if isinstance(limit_node, ast.Constant) and limit_node.value in (0, None):
             return False
         return True
     return False
