@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# G-172: release checks of the public packages. Pass --base-ref <sha> or --publish as needed.
+# G-172: release checks of the public packages. Pass --publish for the release step.
 set -euo pipefail
 dev_dir="$(cd "$(dirname "$0")/.." && pwd)"
 exec "${PYTHON:-python3.14}" -B "$dev_dir/package_release.py" "$@"

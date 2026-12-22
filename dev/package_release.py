@@ -8,11 +8,11 @@ Every package in dev/public_packages.json must have:
 - a non-empty license file that the package build ships (pyproject "license-files").
 
 The version rule: the major number grows only for an incompatible change. An incompatible change
-is written under a "### Uyumsuz değişiklikler" (or "### Breaking changes") heading in the entry.
+is written under the incompatible change heading of the entry. BREAKING lists the accepted headings.
 Below 1.0.0 an incompatible change grows the minor number, as SemVer allows.
 
-The rule is checked between consecutive change note entries and, with --base-ref, against the
-version of the target commit.
+The first change note entry must be the current version, so every version change adds an entry.
+The rule is checked between each pair of consecutive change note entries.
 
 Publishing stays closed until the owner decides the distribution model (K-65). "--publish" runs
 every check and then refuses while "publish_allowed" is false. It never uploads anything itself.
@@ -21,7 +21,6 @@ every check and then refuses while "publish_allowed" is false. It never uploads 
 import argparse
 import json
 import re
-import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -129,44 +128,14 @@ def check_packages(root, manifest):
     return problems
 
 
-def base_version(root, base_ref, path):
-    """Return the pyproject version of path at base_ref, or None if the package is new there."""
-    run = subprocess.run(
-        ["git", "show", f"{base_ref}:{path}/pyproject.toml"],
-        cwd=root, capture_output=True, text=True, check=False,
-    )
-    if run.returncode != 0:
-        return None
-    return tomllib.loads(run.stdout).get("project", {}).get("version")
-
-
-def check_against_base(root, manifest, base_ref):
-    root = Path(root)
-    problems = []
-    for package in manifest.get("packages", []):
-        name = package.get("name", package["path"])
-        old = base_version(root, base_ref, package["path"])
-        project = read_pyproject(root / package["path"])
-        if old is None or project is None:
-            continue
-        new = project.get("version")
-        changelog_path = root / package["path"] / package.get("changelog", "CHANGELOG.md")
-        text = changelog_path.read_text(encoding="utf-8") if changelog_path.is_file() else ""
-        problems.extend(check_version_change(name, old, new, changelog_entry(text, new)))
-    return problems
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", default=str(ROOT), help="Repository root")
-    parser.add_argument("--base-ref", help="Target commit to compare versions with")
     parser.add_argument("--publish", action="store_true", help="Release step: check, then publish if allowed")
     args = parser.parse_args(argv)
 
     manifest = load_manifest(args.root)
     problems = check_packages(args.root, manifest)
-    if args.base_ref:
-        problems.extend(check_against_base(args.root, manifest, args.base_ref))
     for problem in problems:
         print(f"package-release: {problem}", file=sys.stderr)
     if problems:

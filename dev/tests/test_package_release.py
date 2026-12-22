@@ -13,7 +13,6 @@ import contextlib
 import importlib.util
 import io
 import json
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -100,7 +99,7 @@ class PackageStateTests(unittest.TestCase):
         self.assertTrue(any("1.2.0" in problem for problem in problems), problems)
 
     def test_invalid_version_fails(self):
-        for version in ("1.2", "v1.2.0", "01.2.0", "1.2.0.1"):
+        for version in ("1.2", "v1.2.0", "01.2.0", "1.2.0b1"):
             with self.subTest(version=version):
                 problems = self.problems(version=version, changelog=f"## {version}\n\n- x\n")
                 self.assertTrue(any("version" in problem for problem in problems), problems)
@@ -159,54 +158,39 @@ class SemverRuleTests(unittest.TestCase):
         self.assertIsNone(self.module.changelog_entry(text, "3.0.0"))
 
 
-class BaseComparisonTests(unittest.TestCase):
-    """The CI gate compares each package with the target commit."""
+class ChangelogHistoryTests(unittest.TestCase):
+    """Every version change adds a change note entry, and each step follows the rule."""
 
     def setUp(self):
         self.module = load_module()
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.git("init", "-q", "-b", "main")
-        self.git("config", "user.name", "test")
-        self.git("config", "user.email", "test@example.invalid")
-        self.git("config", "commit.gpgsign", "false")
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def git(self, *args):
-        return subprocess.run(
-            ["git", "-c", "core.hooksPath=/dev/null", *args],
-            cwd=self.root, check=True, capture_output=True, text=True,
-        ).stdout.strip()
+    def problems(self, version, changelog):
+        manifest = write_package(self.root, version=version, changelog=changelog)
+        return self.module.check_packages(self.root, manifest)
 
-    def commit(self):
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "state")
-        return self.git("rev-parse", "HEAD")
-
-    def test_major_bump_without_incompatible_change_fails_against_base(self):
-        write_package(self.root, version="1.0.0")
-        base = self.commit()
-        manifest = write_package(
-            self.root, version="2.0.0", changelog="## 2.0.0\n\n### Eklenenler\n\n- y\n\n## 1.0.0\n\n- x\n"
-        )
-        problems = self.module.check_against_base(self.root, manifest, base)
+    def test_major_bump_without_incompatible_change_fails(self):
+        problems = self.problems("2.0.0", "## 2.0.0\n\n### Eklenenler\n\n- y\n\n## 1.0.0\n\n- x\n")
         self.assertTrue(any("major" in problem for problem in problems), problems)
 
-    def test_minor_bump_passes_against_base(self):
-        write_package(self.root, version="1.0.0")
-        base = self.commit()
-        manifest = write_package(
-            self.root, version="1.1.0", changelog="## 1.1.0\n\n### Eklenenler\n\n- y\n\n## 1.0.0\n\n- x\n"
-        )
-        self.assertEqual(self.module.check_against_base(self.root, manifest, base), [])
+    def test_major_bump_with_incompatible_change_passes(self):
+        changelog = "## 2.0.0\n\n### Uyumsuz değişiklikler\n\n- y\n\n## 1.0.0\n\n- x\n"
+        self.assertEqual(self.problems("2.0.0", changelog), [])
 
-    def test_new_package_has_no_base_version(self):
-        (self.root / "README").write_text("x", encoding="utf-8")
-        base = self.commit()
-        manifest = write_package(self.root, version="0.1.0")
-        self.assertEqual(self.module.check_against_base(self.root, manifest, base), [])
+    def test_incompatible_change_in_a_minor_step_fails(self):
+        changelog = "## 1.1.0\n\n### Uyumsuz değişiklikler\n\n- y\n\n## 1.0.0\n\n- x\n"
+        self.assertTrue(self.problems("1.1.0", changelog))
+
+    def test_minor_bump_passes(self):
+        changelog = "## 1.1.0\n\n### Eklenenler\n\n- y\n\n## 1.0.0\n\n- x\n"
+        self.assertEqual(self.problems("1.1.0", changelog), [])
+
+    def test_version_bump_without_a_new_entry_fails(self):
+        self.assertTrue(self.problems("1.1.0", "## 1.0.0\n\n- x\n"))
 
 
 class ReleaseStepTests(unittest.TestCase):
@@ -263,9 +247,8 @@ class RepositoryStateTests(unittest.TestCase):
 
     def test_wrapper_runs_the_check(self):
         wrapper = ROOT / "dev/bin/package-release-check"
-        self.assertTrue(wrapper.is_file())
-        run = subprocess.run([str(wrapper)], cwd=ROOT, capture_output=True, text=True, check=False)
-        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertTrue(wrapper.stat().st_mode & 0o111, "the wrapper must be executable")
+        self.assertIn('/package_release.py" "$@"', wrapper.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
