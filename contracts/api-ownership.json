@@ -1217,7 +1217,7 @@
       "file": "apps/platform_core/platform_core/api/reseller.py",
       "owner_team": "platform-core",
       "status": "new-custom",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "methods": [
         "GET"
       ],
