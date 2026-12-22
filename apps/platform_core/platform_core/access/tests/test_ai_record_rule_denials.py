@@ -1,10 +1,11 @@
+# SPDX-License-Identifier: MIT
 """G-85: a refusal of the access rules on the AI tool layer is written to the AI action log.
 
 `test_surface_matrix.py` shows that the MCP tools give the decision of the list and the record
 under `PLT Access Rule` (G-121). These tests close the last item of section 6 of
 `docs/decisions/0002-ai-layer.md`: every refusal falls to `PLT AI Action Log` as `denied`,
 with the user, the agent token identity and the reason of the refusal. The expected codes come
-from `contracts/platform_core-yapay-zeka.openapi.yaml` (D-1).
+from `contracts/platform_core-ai.openapi.yaml` (D-1).
 
 The test calls the MCP endpoint over HTTP with an agent token only, as an agent does (D-6).
 The access module does not import the AI module. The log is read by its document type name.
@@ -25,7 +26,7 @@ from platform_core.access.tests.base import (
 )
 
 MCP_PATH = "/api/method/platform_core.api.ai.mcp"
-TOKEN_PATH = "/api/method/platform_core.api.ai.issue_agent_token"
+ISSUE_PATH = "/api/method/platform_core.api.ai.issue_agent_token"
 LOG_DOCTYPE = "PLT AI Action Log"
 LEVEL_1_FIELD = "salary_amount"
 # A salary value that cannot appear by chance in a record name or a date.
@@ -74,7 +75,7 @@ class TestAiRecordRuleDenials(AccessRuleTestCase):
 		session = frappe.cache.hget("session", sid)
 		session["data"]["csrf_token"] = frappe.generate_hash()
 		frappe.cache.hset("session", sid, session)
-		response = self.post(client, TOKEN_PATH, {}, {"X-Frappe-CSRF-Token": session["data"]["csrf_token"]})
+		response = self.post(client, ISSUE_PATH, {}, {"X-Frappe-CSRF-Token": session["data"]["csrf_token"]})
 		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
 		return response.json["message"]["token"]
 

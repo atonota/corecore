@@ -17,7 +17,7 @@ Yeni test dosyası şudur:
 
 Test MCP ucunu gerçek HTTP isteğiyle çağırır.
 İstek yalnız ajan belirtecini taşır. Oturum çerezi göndermez (D-6).
-Beklenen ret kodları `contracts/platform_core-yapay-zeka.openapi.yaml` dosyasındandır (D-1).
+Beklenen ret kodları `contracts/platform_core-ai.openapi.yaml` dosyasındandır (D-1).
 
 Test şu beş durumu sınar:
 
