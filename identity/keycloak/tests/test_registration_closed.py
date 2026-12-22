@@ -34,10 +34,38 @@ def email_attribute(realm):
     return {attribute["name"]: attribute for attribute in config["attributes"]}, config
 
 
+REGISTRATION_SETTING = "ATONOTA_REGISTRATION_ALLOWED"
+ENVIRONMENTS = DIRECTORY.parents[1] / "deploy" / "environments"
+
+
+def environment_setting(name):
+    text = (ENVIRONMENTS / f"{name}.env").read_text(encoding="utf-8")
+    return re.search(rf"(?m)^{REGISTRATION_SETTING}=(.*)$", text).group(1).strip()
+
+
+def imported_registration(realm, environment):
+    """Resolve `${NAME:default}` the way Keycloak's realm import does."""
+    value = realm["registrationAllowed"]
+    match = re.fullmatch(r"\$\{([A-Z_]+):(true|false)\}", value)
+    if match is None:
+        raise AssertionError(f"registrationAllowed must read {REGISTRATION_SETTING}: {value!r}")
+    return environment.get(match.group(1), match.group(2)) == "true"
+
+
 class RegistrationClosedTest(unittest.TestCase):
-    def test_direct_registration_is_closed(self):
+    # AJA-6699 Rule 7 (newer than G-79) keeps the switch in the deploy settings: alpha closes
+    # registration, the other environments keep it open. G-79 checks the switch really closes it.
+    def test_realm_reads_the_registration_setting(self):
+        self.assertEqual(read_realm()["registrationAllowed"], f"${{{REGISTRATION_SETTING}:true}}")
+
+    def test_direct_registration_is_closed_where_the_setting_is_false(self):
         realm = read_realm()
-        self.assertIs(realm["registrationAllowed"], False)
+        self.assertIs(imported_registration(realm, {REGISTRATION_SETTING: "false"}), False)
+        self.assertIs(imported_registration(realm, {REGISTRATION_SETTING: environment_setting("alpha")}), False)
+
+    def test_direct_registration_stays_open_only_when_the_setting_says_so(self):
+        realm = read_realm()
+        self.assertIs(imported_registration(realm, {REGISTRATION_SETTING: "true"}), True)
 
     def test_browser_flow_offers_no_registration_flow_override(self):
         # A client may not bring back the registration page through its own flow binding.
