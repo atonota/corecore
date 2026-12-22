@@ -385,12 +385,13 @@ class StackServesPress(unittest.TestCase):
         # the sign-in start, the sign-in return and the deletion request.
         "/api/method/account.sign_in",
         "/api/method/account.sign_in_complete",
-        "/api/method/press_tr.api.keycloak_backchannel_logout",
+        # B4b (AJA-5545): the identity server's logout notice, by its neutral public name.
+        "/api/method/account.signed_out",
         "/api/method/account.delete",
         # G-163 (O-55, item 7): a person who lost their key is not on Tailscale and cannot sign in.
         "/api/method/account.recover",
         # AJA-1753: iyzico is not on Tailscale. Its notification is signed and rate limited.
-        "/api/method/press_tr.api.billing.iyzico_webhook",
+        "/api/method/billing.payment_notice",
     }
 
     def press_block(self):

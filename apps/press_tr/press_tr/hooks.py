@@ -316,6 +316,10 @@ override_whitelisted_methods = {
 	"account.sign_in_complete": "press_tr.api.auth.keycloak_callback",
 	"account.delete": "press_tr.api.account.request_deletion",
 	"account.recover": "press_tr.api.account.request_recovery",
+	# B4b (AJA-5545): the identity server and the payment provider send their notices to neutral
+	# names too. The methods keep their rate limits and checks; only the address changes.
+	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.

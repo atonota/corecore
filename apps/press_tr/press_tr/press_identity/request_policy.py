@@ -83,6 +83,9 @@ PUBLIC_NAMES = {
 	"account.sign_in_complete": "press_tr.api.auth.keycloak_callback",
 	"account.delete": ACCOUNT_METHOD,
 	"account.recover": "press_tr.api.account.request_recovery",
+	# B4b (AJA-5545): server-to-server notices. Both methods are in GUEST_METHODS.
+	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
 }
 
 

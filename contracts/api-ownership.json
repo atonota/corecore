@@ -2091,6 +2091,22 @@
       "owner_team": "press-tr",
       "status": "new-custom",
       "version": "0.1.0"
+    },
+    {
+      "endpoint": "account.signed_out",
+      "target": "press_tr.api.keycloak_backchannel_logout",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.payment_notice",
+      "target": "press_tr.api.billing.iyzico_webhook",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
     }
   ]
 }

@@ -959,7 +959,7 @@
       ],
       "webOrigins": [],
       "attributes": {
-        "backchannel.logout.url": "${ATONOTA_PRESS_URL}/api/method/press_tr.api.keycloak_backchannel_logout",
+        "backchannel.logout.url": "${ATONOTA_PRESS_URL}/api/method/account.signed_out",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",
         "post.logout.redirect.uris": "${ATONOTA_PRESS_URL}/dashboard",

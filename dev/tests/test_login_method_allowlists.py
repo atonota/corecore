@@ -553,7 +553,7 @@ class ScannerSelfTests(unittest.TestCase):
         self.assertEqual(edge_path("press_tr.api.auth.get_login_url"), "/api/method/account.sign_in")
         self.assertEqual(
             edge_path("press_tr.api.keycloak_backchannel_logout"),
-            "/api/method/press_tr.api.keycloak_backchannel_logout",
+            "/api/method/account.signed_out",
         )
         self.assertIn("press_tr.api.identity.list_identities", assigned(SERVICE_FILE, "SERVICE_PARAMETERS"))
         self.assertIn(
