@@ -15,4 +15,6 @@ class TestSettingsSchema(unittest.TestCase):
 		self.assertEqual(
 			(flag["fieldname"], flag["fieldtype"], str(flag["default"])), ("disable_ai", "Check", "0")
 		)
-		self.assertEqual(settings["permissions"], [{"role": "System Manager", "read": 1, "write": 1, "create": 1}])
+		self.assertEqual(
+			settings["permissions"], [{"role": "System Manager", "read": 1, "write": 1, "create": 1}]
+		)

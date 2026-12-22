@@ -16,7 +16,6 @@ from platform_core.version_check import VersionConflictError
 from hrms_tr import leave, retention
 from hrms_tr.api import approve_leave, cancel_leave, get_home_summary, get_leave_approver, reject_leave
 
-
 # Employee fields that hold the person's name. Other record types copy them through a Link to Employee.
 EMPLOYEE_NAME_FIELDS = frozenset(("employee_name", "first_name", "middle_name", "last_name"))
 # Record types that the PO left outside the name cleanup, with the reason (O-80). None is approved yet.
@@ -714,7 +713,13 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		issuer, subject, user = self.make_account()
 		child_fields = {
 			"education": ("school_univ", "qualification", "class_per", "maj_opt_subj"),
-			"external_work_history": ("company_name", "designation", "address", "contact", "total_experience"),
+			"external_work_history": (
+				"company_name",
+				"designation",
+				"address",
+				"contact",
+				"total_experience",
+			),
 		}
 		rows = []
 		for label, owner in (("current", user), ("historical", user), ("namesake", None)):
@@ -724,7 +729,11 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			employee.db_insert()
 			for table, fields in child_fields.items():
 				values = dict.fromkeys(fields, "Synthetic Example Employee")
-				values.update({"level": "Graduate", "year_of_passing": 2000} if table == "education" else {"salary": 123})
+				values.update(
+					{"level": "Graduate", "year_of_passing": 2000}
+					if table == "education"
+					else {"salary": 123}
+				)
 				child = employee.append(table, values)
 				child.db_insert()
 				rows.append((owner, child, fields))
@@ -733,13 +742,13 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			row.reload()
 			for field in fields:
 				with self.subTest(table=row.doctype, owner=owner, field=field):
-					self.assertEqual(
-						row.get(field), "[REDACTED]" if owner else "Synthetic Example Employee"
-					)
+					self.assertEqual(row.get(field), "[REDACTED]" if owner else "Synthetic Example Employee")
 
 			if row.doctype == "Employee Education":
 				self.assertEqual(row.level, None if owner else "Graduate")
-				self.assertFalse(row.year_of_passing) if owner else self.assertEqual(row.year_of_passing, 2000)
+				self.assertFalse(row.year_of_passing) if owner else self.assertEqual(
+					row.year_of_passing, 2000
+				)
 			else:
 				self.assertFalse(row.salary) if owner else self.assertEqual(row.salary, 123)
 
@@ -768,9 +777,7 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		for owner, row, original in rows:
 			row.reload()
 			with self.subTest(doctype=row.doctype, owner=owner, status=row.docstatus):
-				self.assertEqual(
-					row.employee_name, "[REDACTED]" if owner else "Synthetic Example Employee"
-				)
+				self.assertEqual(row.employee_name, "[REDACTED]" if owner else "Synthetic Example Employee")
 				for field, expected_value in original.items():
 					if field != "employee_name":
 						self.assertEqual(row.get(field), expected_value, field)
@@ -782,24 +789,49 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		)
 		employee.db_insert()
 		application = frappe.get_doc(
-			doctype="Leave Application", name=f"{subject}-leave", employee=employee.name,
+			doctype="Leave Application",
+			name=f"{subject}-leave",
+			employee=employee.name,
 			employee_name="Synthetic Example Employee",
 		)
 		application.db_insert()
 		child_history = {
 			"changed": [["status", "Active", "Left"]],
-			"added": [["education", {"name": "old-row", "school_univ": "Synthetic Example Employee", "year_of_passing": 2000}]],
-			"removed": [["external_work_history", {"company_name": "Synthetic Example Employee", "salary": 123}]],
-			"row_changed": [["education", 0, "old-row", [["school_univ", "Old Synthetic", "Synthetic Example Employee"], ["year_of_passing", 1999, 2000]]]],
+			"added": [
+				[
+					"education",
+					{"name": "old-row", "school_univ": "Synthetic Example Employee", "year_of_passing": 2000},
+				]
+			],
+			"removed": [
+				["external_work_history", {"company_name": "Synthetic Example Employee", "salary": 123}]
+			],
+			"row_changed": [
+				[
+					"education",
+					0,
+					"old-row",
+					[
+						["school_univ", "Old Synthetic", "Synthetic Example Employee"],
+						["year_of_passing", 1999, 2000],
+					],
+				]
+			],
 		}
 		work_history = {
-			"changed": [["employee_name", "Old Synthetic", "Synthetic Example Employee"], ["status", "Open", "Approved"]]
+			"changed": [
+				["employee_name", "Old Synthetic", "Synthetic Example Employee"],
+				["status", "Open", "Approved"],
+			]
 		}
 		versions = []
 		for doc, history in ((employee, child_history), (application, work_history)):
 			version = frappe.get_doc(
-				doctype="Version", ref_doctype=doc.doctype, docname=doc.name,
-				owner="Administrator", data=json.dumps(history),
+				doctype="Version",
+				ref_doctype=doc.doctype,
+				docname=doc.name,
+				owner="Administrator",
+				data=json.dumps(history),
 			)
 			version.db_insert()
 			versions.append(version)
@@ -823,8 +855,10 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		rows = []
 		for parenttype, parentfield in (("Job Applicant", "education"), ("Employee", "unrelated_table")):
 			row = frappe.get_doc(
-				doctype="Employee Education", parent=employee.name,
-				parenttype=parenttype, parentfield=parentfield,
+				doctype="Employee Education",
+				parent=employee.name,
+				parenttype=parenttype,
+				parentfield=parentfield,
 				school_univ="Synthetic Other Employee",
 			)
 			row.db_insert()
@@ -841,8 +875,11 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		)
 		employee.db_insert()
 		version = frappe.get_doc(
-			doctype="Version", ref_doctype="Employee", docname=employee.name,
-			owner="Administrator", data=json.dumps({"added": [["education", "Synthetic Name"]]}),
+			doctype="Version",
+			ref_doctype="Employee",
+			docname=employee.name,
+			owner="Administrator",
+			data=json.dumps({"added": [["education", "Synthetic Name"]]}),
 		)
 		version.db_insert()
 		with self.assertRaises(frappe.ValidationError):
@@ -856,10 +893,16 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic"
 		)
 		employee.db_insert()
-		row = employee.append("internal_work_history", {
-			"branch": "Synthetic Branch", "department": "Synthetic Department",
-			"designation": "Synthetic Designation", "from_date": "2000-01-01", "to_date": "2001-01-01",
-		})
+		row = employee.append(
+			"internal_work_history",
+			{
+				"branch": "Synthetic Branch",
+				"department": "Synthetic Department",
+				"designation": "Synthetic Designation",
+				"from_date": "2000-01-01",
+				"to_date": "2001-01-01",
+			},
+		)
 		row.db_insert()
 		row.reload()
 		original = row.as_dict()
@@ -876,14 +919,23 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				)
 				employee.db_insert()
 				application = frappe.get_doc(
-					doctype="Leave Application", name=f"{subject}-leave",
-					employee=employee.name, employee_name="Synthetic Employee",
+					doctype="Leave Application",
+					name=f"{subject}-leave",
+					employee=employee.name,
+					employee_name="Synthetic Employee",
 				)
 				application.db_insert()
-				change = ["employee", "Synthetic Old", "Synthetic Employee"] if show_title else ["employee", None, employee.name]
+				change = (
+					["employee", "Synthetic Old", "Synthetic Employee"]
+					if show_title
+					else ["employee", None, employee.name]
+				)
 				version = frappe.get_doc(
-					doctype="Version", ref_doctype="Leave Application", docname=application.name,
-					owner="Administrator", data=json.dumps({"changed": [change]}),
+					doctype="Version",
+					ref_doctype="Leave Application",
+					docname=application.name,
+					owner="Administrator",
+					data=json.dumps({"changed": [change]}),
 				)
 				version.db_insert()
 				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
@@ -909,13 +961,26 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			for ref in hook_value:
 				if ref.get("doctype") != "Employee":
 					continue
-				ref.setdefault("child_tables", {}).update({
-					"missing_table": ["missing_field"], "education": ["missing_field"],
-				})
-				ref.setdefault("linked_name_copies", []).extend([
-					{"doctype": "Missing Synthetic Record", "link_field": "employee", "fields": ["employee_name"]},
-					{"doctype": "Leave Application", "link_field": "employee", "fields": ["missing_field"]},
-				])
+				ref.setdefault("child_tables", {}).update(
+					{
+						"missing_table": ["missing_field"],
+						"education": ["missing_field"],
+					}
+				)
+				ref.setdefault("linked_name_copies", []).extend(
+					[
+						{
+							"doctype": "Missing Synthetic Record",
+							"link_field": "employee",
+							"fields": ["employee_name"],
+						},
+						{
+							"doctype": "Leave Application",
+							"link_field": "employee",
+							"fields": ["missing_field"],
+						},
+					]
+				)
 			return hook_value
 
 		with patch.object(frappe, "get_hooks", side_effect=optional_schema):
@@ -936,17 +1001,18 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				]
 			}
 			version = frappe.get_doc(
-				doctype="Version", ref_doctype="Employee", docname=employee.name,
-				owner="Administrator", data=json.dumps(history),
+				doctype="Version",
+				ref_doctype="Employee",
+				docname=employee.name,
+				owner="Administrator",
+				data=json.dumps(history),
 			)
 			version.db_insert()
 			histories.append((owner, version, history))
 		self.delete_account(issuer, subject)
 		for owner, version, history in histories:
 			version.reload()
-			expected = (
-				{"row_changed": [["education", 0, "old-row", [["idx", 1, 2]]]]} if owner else history
-			)
+			expected = {"row_changed": [["education", 0, "old-row", [["idx", 1, 2]]]]} if owner else history
 			self.assertEqual(json.loads(version.data), expected)
 
 	def test_account_deletion_cleans_the_history_of_a_removed_child_row(self):
@@ -959,13 +1025,28 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
 		parent.db_insert()
 		history = {
-			"added": [["employees", {"name": "gone-row", "employee": employee.name, "employee_name": "Synthetic Gone"}]],
-			"row_changed": [["employees", 0, "gone-row", [["employee_name", "Synthetic Old", "Synthetic Gone"]]]],
-			"removed": [["employees", {"name": "gone-row", "employee": employee.name, "employee_name": "Synthetic Gone"}]],
+			"added": [
+				[
+					"employees",
+					{"name": "gone-row", "employee": employee.name, "employee_name": "Synthetic Gone"},
+				]
+			],
+			"row_changed": [
+				["employees", 0, "gone-row", [["employee_name", "Synthetic Old", "Synthetic Gone"]]]
+			],
+			"removed": [
+				[
+					"employees",
+					{"name": "gone-row", "employee": employee.name, "employee_name": "Synthetic Gone"},
+				]
+			],
 		}
 		version = frappe.get_doc(
-			doctype="Version", ref_doctype="Payroll Entry", docname=parent.name,
-			owner="Administrator", data=json.dumps(history),
+			doctype="Version",
+			ref_doctype="Payroll Entry",
+			docname=parent.name,
+			owner="Administrator",
+			data=json.dumps(history),
 		)
 		version.db_insert()
 		self.delete_account(issuer, subject)
@@ -986,7 +1067,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			employee.db_insert()
 			names[label] = employee.name
 		application = frappe.get_doc(
-			doctype="Leave Application", name=f"{subject}-leave", employee=names["other"],
+			doctype="Leave Application",
+			name=f"{subject}-leave",
+			employee=names["other"],
 			employee_name="Other Person",
 		)
 		application.db_insert()
@@ -995,25 +1078,51 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		row = parent.append("employees", {"employee": names["other"], "employee_name": "Other Person"})
 		row.db_insert()
 		histories = (
-			(application, {
-				"changed": [
-					["employee", names["current"], names["other"]],
-					["employee_name", "Synthetic Moved", "Other Person"],
-					["status", "Open", "Approved"],
-				]
-			}),
-			(parent, {
-				"added": [["employees", {"name": row.name, "employee": names["current"], "employee_name": "Synthetic Moved"}]],
-				"row_changed": [["employees", 0, row.name, [
-					["employee", names["current"], names["other"]], ["employee_name", "Synthetic Moved", "Other Person"],
-				]]],
-			}),
+			(
+				application,
+				{
+					"changed": [
+						["employee", names["current"], names["other"]],
+						["employee_name", "Synthetic Moved", "Other Person"],
+						["status", "Open", "Approved"],
+					]
+				},
+			),
+			(
+				parent,
+				{
+					"added": [
+						[
+							"employees",
+							{
+								"name": row.name,
+								"employee": names["current"],
+								"employee_name": "Synthetic Moved",
+							},
+						]
+					],
+					"row_changed": [
+						[
+							"employees",
+							0,
+							row.name,
+							[
+								["employee", names["current"], names["other"]],
+								["employee_name", "Synthetic Moved", "Other Person"],
+							],
+						]
+					],
+				},
+			),
 		)
 		versions = []
 		for doc, history in histories:
 			version = frappe.get_doc(
-				doctype="Version", ref_doctype=doc.doctype, docname=doc.name,
-				owner="Administrator", data=json.dumps(history),
+				doctype="Version",
+				ref_doctype=doc.doctype,
+				docname=doc.name,
+				owner="Administrator",
+				data=json.dumps(history),
 			)
 			version.db_insert()
 			versions.append(version)
@@ -1036,7 +1145,10 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 
 	def insert_history(self, doc, changes, minute, ensure_ascii=True):
 		version = frappe.get_doc(
-			doctype="Version", ref_doctype=doc.doctype, docname=doc.name, owner="Administrator",
+			doctype="Version",
+			ref_doctype=doc.doctype,
+			docname=doc.name,
+			owner="Administrator",
 			creation=f"2026-01-01 10:{minute:02d}:00",
 			data=json.dumps(
 				changes if isinstance(changes, dict) else {"changed": changes}, ensure_ascii=ensure_ascii
@@ -1052,14 +1164,20 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			with self.subTest(show_title=show_title):
 				issuer, subject, user = self.make_account()
 				# Frappe stores the history as UTF-8 JSON. A quote in a Turkish name is escaped, the letters are not.
-				moved, earlier = f'Synthetic "Taşınan" {subject}', f"Synthetic Earlier {subject}"
+				moved, earlier = f'Synthetic "Taşınan" {subject}', f"Synthetic Earlier {subject}"  # noqa: RUF001 - Turkish text is tested on purpose
 				current = frappe.get_doc(
-					doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+					doctype="Employee",
+					name=f"{subject}-current",
+					user_id=user,
+					first_name="Synthetic",
 					employee_name=moved,
 				)
 				current.db_insert()
 				other = frappe.get_doc(
-					doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name="Other Person"
+					doctype="Employee",
+					name=f"{subject}-other",
+					first_name="Other",
+					employee_name="Other Person",
 				)
 				other.db_insert()
 				# The person's name changed once. A record that moved before the change holds the earlier name.
@@ -1067,15 +1185,24 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				versions = []
 				for label, title in (("early", earlier), ("late", moved)):
 					application = frappe.get_doc(
-						doctype="Leave Application", name=f"{subject}-{label}", employee=other.name,
+						doctype="Leave Application",
+						name=f"{subject}-{label}",
+						employee=other.name,
 						employee_name="Other Person",
 					)
 					application.db_insert()
-					versions.append(self.insert_history(application, [
-						["employee", title, "Other Person"],
-						["employee_name", title, "Other Person"],
-						["status", "Open", "Approved"],
-					], 2, ensure_ascii=False))
+					versions.append(
+						self.insert_history(
+							application,
+							[
+								["employee", title, "Other Person"],
+								["employee_name", title, "Other Person"],
+								["status", "Open", "Approved"],
+							],
+							2,
+							ensure_ascii=False,
+						)
+					)
 				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
 					self.delete_account(issuer, subject)
 				for version in versions:
@@ -1101,12 +1228,16 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			employee.db_insert()
 			names[label] = employee.name
 		moved_away = frappe.get_doc(
-			doctype="Leave Application", name=f"{subject}-away", employee=names["other"],
+			doctype="Leave Application",
+			name=f"{subject}-away",
+			employee=names["other"],
 			employee_name="Other Fixed",
 		)
 		moved_away.db_insert()
 		moved_here = frappe.get_doc(
-			doctype="Leave Application", name=f"{subject}-here", employee=names["current"],
+			doctype="Leave Application",
+			name=f"{subject}-here",
+			employee=names["current"],
 			employee_name="Synthetic Back",
 		)
 		moved_here.db_insert()
@@ -1116,13 +1247,22 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		cases = (
 			(moved_away, [["employee_name", "Synthetic Old", "Synthetic Moved"]], 1, []),
 			(
-				moved_away, [away_move, ["employee_name", "Synthetic Moved", "Other Person"]], 2,
+				moved_away,
+				[away_move, ["employee_name", "Synthetic Moved", "Other Person"]],
+				2,
 				[away_move, ["employee_name", "[REDACTED]", "Other Person"]],
 			),
-			(moved_away, [other_fix, ["status", "Open", "Approved"]], 3, [other_fix, ["status", "Open", "Approved"]]),
+			(
+				moved_away,
+				[other_fix, ["status", "Open", "Approved"]],
+				3,
+				[other_fix, ["status", "Open", "Approved"]],
+			),
 			(moved_here, [other_fix], 1, [other_fix]),
 			(
-				moved_here, [here_move, ["employee_name", "Other Fixed", "Synthetic Back"]], 2,
+				moved_here,
+				[here_move, ["employee_name", "Other Fixed", "Synthetic Back"]],
+				2,
 				[here_move, ["employee_name", "Other Fixed", "[REDACTED]"]],
 			),
 			(moved_here, [["employee_name", "Synthetic Back", "Synthetic Last"]], 3, []),
@@ -1147,23 +1287,31 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				shared = f"Synthetic Same {subject}"
 				for name, owner, title in (
 					(
-						shared if case == "own record name" else f"{subject}-current", user,
+						shared if case == "own record name" else f"{subject}-current",
+						user,
 						"Synthetic Own" if case == "own record name" else shared,
 					),
 					(
-						shared if case == "record name" else f"{subject}-namesake", None,
+						shared if case == "record name" else f"{subject}-namesake",
+						None,
 						shared if case in ("title", "own record name") else "Synthetic Renamed",
 					),
 					(f"{subject}-other", None, "Other Person"),
 				):
 					employee = frappe.get_doc(
-						doctype="Employee", name=name, user_id=owner, first_name="Synthetic", employee_name=title
+						doctype="Employee",
+						name=name,
+						user_id=owner,
+						first_name="Synthetic",
+						employee_name=title,
 					)
 					employee.db_insert()
 					if case == "earlier title" and owner is None and title != "Other Person":
 						self.insert_history(employee, [["employee_name", shared, "Synthetic Renamed"]], 1)
 				application = frappe.get_doc(
-					doctype="Leave Application", name=f"{subject}-leave", employee=f"{subject}-other",
+					doctype="Leave Application",
+					name=f"{subject}-leave",
+					employee=f"{subject}-other",
 					employee_name="Other Person",
 				)
 				application.db_insert()
@@ -1181,7 +1329,10 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		titles = [f"Synthetic First {accounts[0][1]}", f"Synthetic Second {accounts[1][1]}", "Other Third"]
 		for (_issuer, subject, user), title in zip(accounts, titles, strict=False):
 			frappe.get_doc(
-				doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic",
+				doctype="Employee",
+				name=f"{subject}-employee",
+				user_id=user,
+				first_name="Synthetic",
 				employee_name=title,
 			).db_insert()
 		subject = accounts[0][1]
@@ -1194,27 +1345,37 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		row = parent.append("employees", {"employee": third.name, "employee_name": "Other Fixed"})
 		row.db_insert()
 		application = frappe.get_doc(
-			doctype="Leave Application", name=f"{subject}-leave", employee=third.name,
+			doctype="Leave Application",
+			name=f"{subject}-leave",
+			employee=third.name,
 			employee_name="Other Fixed",
 		)
 		application.db_insert()
 		third_fix = ["employee_name", titles[2], "Other Fixed"]
 		cases = (
 			([["employee_name", "Synthetic Old", titles[0]]], []),
-			([["employee", titles[0], titles[1]], ["employee_name", titles[0], titles[1]]],
-				[["employee", "[REDACTED]", "[REDACTED]"], ["employee_name", "[REDACTED]", "[REDACTED]"]]),
-			([["employee", titles[1], titles[2]], ["employee_name", titles[1], titles[2]]],
-				[["employee", "[REDACTED]", titles[2]], ["employee_name", "[REDACTED]", titles[2]]]),
+			(
+				[["employee", titles[0], titles[1]], ["employee_name", titles[0], titles[1]]],
+				[["employee", "[REDACTED]", "[REDACTED]"], ["employee_name", "[REDACTED]", "[REDACTED]"]],
+			),
+			(
+				[["employee", titles[1], titles[2]], ["employee_name", titles[1], titles[2]]],
+				[["employee", "[REDACTED]", titles[2]], ["employee_name", "[REDACTED]", titles[2]]],
+			),
 			([third_fix], [third_fix]),
 		)
 		versions = []
 		for minute, (changes, expected) in enumerate(cases, start=1):
 			versions.append((self.insert_history(application, changes, minute), "changed", expected))
-			versions.append((
-				self.insert_history(parent, {"row_changed": [["employees", 0, row.name, changes]]}, minute),
-				"row_changed",
-				[["employees", 0, row.name, expected]] if expected else [],
-			))
+			versions.append(
+				(
+					self.insert_history(
+						parent, {"row_changed": [["employees", 0, row.name, changes]]}, minute
+					),
+					"row_changed",
+					[["employees", 0, row.name, expected]] if expected else [],
+				)
+			)
 		for issuer, account_subject, _user in reversed(accounts):
 			# A deletion renews the cached Employee type, so each deletion sets the option again.
 			with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", 1):
@@ -1232,25 +1393,49 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				issuer, subject, user = self.make_account()
 				moved = f"Synthetic Moved {subject}"
 				current = frappe.get_doc(
-					doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+					doctype="Employee",
+					name=f"{subject}-current",
+					user_id=user,
+					first_name="Synthetic",
 					employee_name=moved,
 				)
 				current.db_insert()
 				other = frappe.get_doc(
-					doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name="Other Person"
+					doctype="Employee",
+					name=f"{subject}-other",
+					first_name="Other",
+					employee_name="Other Person",
 				)
 				other.db_insert()
 				application = frappe.get_doc(
-					doctype="Leave Application", name=f"{subject}-leave", employee=other.name,
+					doctype="Leave Application",
+					name=f"{subject}-leave",
+					employee=other.name,
 					employee_name="Other Person",
 				)
 				application.db_insert()
-				move = ["employee", moved, "Other Person"] if show_title else ["employee", current.name, other.name]
+				move = (
+					["employee", moved, "Other Person"]
+					if show_title
+					else ["employee", current.name, other.name]
+				)
 				status = ["status", "Open", "Approved"]
 				cases = (
-					([move, status], 1, [["employee", "[REDACTED]", "Other Person"] if show_title else move, status]),
-					([["employee_name", moved, "Other Person"]], 2, [["employee_name", "[REDACTED]", "Other Person"]]),
-					([["employee_name", "Other Person", "Other Fixed"]], 3, [["employee_name", "Other Person", "Other Fixed"]]),
+					(
+						[move, status],
+						1,
+						[["employee", "[REDACTED]", "Other Person"] if show_title else move, status],
+					),
+					(
+						[["employee_name", moved, "Other Person"]],
+						2,
+						[["employee_name", "[REDACTED]", "Other Person"]],
+					),
+					(
+						[["employee_name", "Other Person", "Other Fixed"]],
+						3,
+						[["employee_name", "Other Person", "Other Fixed"]],
+					),
 				)
 				versions = [
 					(self.insert_history(application, changes, minute), expected)
@@ -1271,15 +1456,23 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		shared = f"Synthetic Same {accounts[0][1]}"
 		for _issuer, subject, user in accounts:
 			frappe.get_doc(
-				doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic",
+				doctype="Employee",
+				name=f"{subject}-employee",
+				user_id=user,
+				first_name="Synthetic",
 				employee_name=shared,
 			).db_insert()
 		other = frappe.get_doc(
-			doctype="Employee", name=f"{accounts[0][1]}-other", first_name="Other", employee_name="Other Person"
+			doctype="Employee",
+			name=f"{accounts[0][1]}-other",
+			first_name="Other",
+			employee_name="Other Person",
 		)
 		other.db_insert()
 		application = frappe.get_doc(
-			doctype="Leave Application", name=f"{accounts[0][1]}-leave", employee=other.name,
+			doctype="Leave Application",
+			name=f"{accounts[0][1]}-leave",
+			employee=other.name,
 			employee_name="Other Person",
 		)
 		application.db_insert()
@@ -1302,7 +1495,10 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		issuer, subject, user = self.make_account()
 		title = f"Synthetic Person {subject}"
 		current = frappe.get_doc(
-			doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+			doctype="Employee",
+			name=f"{subject}-current",
+			user_id=user,
+			first_name="Synthetic",
 			employee_name=title,
 		)
 		current.db_insert()
@@ -1311,14 +1507,19 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		)
 		other.db_insert()
 		application = frappe.get_doc(
-			doctype="Leave Application", name=f"{subject}-leave", employee=other.name,
+			doctype="Leave Application",
+			name=f"{subject}-leave",
+			employee=other.name,
 			employee_name="Other Person",
 		)
 		application.db_insert()
 		broken = json.dumps({"comment": f"Approved after a call with {title}"})[:-1]
 		version = frappe.get_doc(
-			doctype="Version", ref_doctype="Leave Application", docname=application.name,
-			owner="Administrator", data=broken,
+			doctype="Version",
+			ref_doctype="Leave Application",
+			docname=application.name,
+			owner="Administrator",
+			data=broken,
 		)
 		version.db_insert()
 		self.delete_account(issuer, subject)
@@ -1334,18 +1535,30 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				issuer, subject, user = self.make_account()
 				title = f"Synthetic Stale {subject}"
 				current = frappe.get_doc(
-					doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+					doctype="Employee",
+					name=f"{subject}-current",
+					user_id=user,
+					first_name="Synthetic",
 					employee_name=title,
 				)
 				current.db_insert()
 				other = frappe.get_doc(
-					doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name="Other Person"
+					doctype="Employee",
+					name=f"{subject}-other",
+					first_name="Other",
+					employee_name="Other Person",
 				)
 				other.db_insert()
-				move = ["employee", title, "Other Person"] if show_title else ["employee", current.name, other.name]
+				move = (
+					["employee", title, "Other Person"]
+					if show_title
+					else ["employee", current.name, other.name]
+				)
 				stale, kept = (
 					frappe.get_doc(
-						doctype="Leave Application", name=f"{subject}-{suffix}", employee=other.name,
+						doctype="Leave Application",
+						name=f"{subject}-{suffix}",
+						employee=other.name,
 						employee_name=copied,
 					)
 					for suffix, copied in (("stale", title), ("kept", "Other Person"))
@@ -1356,11 +1569,19 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
 				parent.db_insert()
 				stale_row = parent.append("employees", {"employee": other.name, "employee_name": title})
-				kept_row = parent.append("employees", {"employee": other.name, "employee_name": "Other Person"})
+				kept_row = parent.append(
+					"employees", {"employee": other.name, "employee_name": "Other Person"}
+				)
 				for row in (stale_row, kept_row):
 					row.db_insert()
 				self.insert_history(
-					parent, {"row_changed": [["employees", row.idx, row.name, [move]] for row in (stale_row, kept_row)]}, 1
+					parent,
+					{
+						"row_changed": [
+							["employees", row.idx, row.name, [move]] for row in (stale_row, kept_row)
+						]
+					},
+					1,
 				)
 				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
 					self.delete_account(issuer, subject)
@@ -1371,7 +1592,8 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 					("Payroll Employee Detail", kept_row.name, "Other Person"),
 				):
 					self.assertEqual(
-						frappe.db.get_value(doctype, record, ["employee", "employee_name"]), (other.name, expected)
+						frappe.db.get_value(doctype, record, ["employee", "employee_name"]),
+						(other.name, expected),
 					)
 
 	def test_account_deletion_cleans_the_person_name_left_in_a_moved_child_row_history(self):
@@ -1383,19 +1605,31 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				issuer, subject, user = self.make_account()
 				title = f"Synthetic Left {subject}"
 				current = frappe.get_doc(
-					doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+					doctype="Employee",
+					name=f"{subject}-current",
+					user_id=user,
+					first_name="Synthetic",
 					employee_name=title,
 				)
 				current.db_insert()
 				other = frappe.get_doc(
-					doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name="Other Person"
+					doctype="Employee",
+					name=f"{subject}-other",
+					first_name="Other",
+					employee_name="Other Person",
 				)
 				other.db_insert()
-				move = ["employee", title, "Other Person"] if show_title else ["employee", current.name, other.name]
+				move = (
+					["employee", title, "Other Person"]
+					if show_title
+					else ["employee", current.name, other.name]
+				)
 				kept_move = ["employee", "[REDACTED]", "Other Person"] if show_title else move
 				payroll = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
 				payroll.db_insert()
-				renamed = payroll.append("employees", {"employee": other.name, "employee_name": "Other Person"})
+				renamed = payroll.append(
+					"employees", {"employee": other.name, "employee_name": "Other Person"}
+				)
 				renamed.db_insert()
 				gone, kept = f"{subject}-gone", f"{subject}-kept"
 				left = {"employee": other.name, "employee_name": title, "idx": 1}
@@ -1405,7 +1639,12 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 					# Added row: the next employee's link with the person's name.
 					(
 						{"added": [["employees", {"name": renamed.name, **left}], ["employees", other_row]]},
-						{"added": [["employees", {"name": renamed.name, **cleaned}], ["employees", other_row]]},
+						{
+							"added": [
+								["employees", {"name": renamed.name, **cleaned}],
+								["employees", other_row],
+							]
+						},
 					),
 					# Changed row: the link moves, the copied name stays.
 					(
@@ -1414,8 +1653,21 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 					),
 					# Changed row: the copied name changes in a later entry than the link.
 					(
-						{"row_changed": [["employees", 0, renamed.name, [["employee_name", title, "Other Person"]]]]},
-						{"row_changed": [["employees", 0, renamed.name, [["employee_name", "[REDACTED]", "Other Person"]]]]},
+						{
+							"row_changed": [
+								["employees", 0, renamed.name, [["employee_name", title, "Other Person"]]]
+							]
+						},
+						{
+							"row_changed": [
+								[
+									"employees",
+									0,
+									renamed.name,
+									[["employee_name", "[REDACTED]", "Other Person"]],
+								]
+							]
+						},
 					),
 					# Removed row: the next employee's link with the person's name (the reported finding).
 					(
@@ -1435,7 +1687,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				stale.db_insert()
 				versions.append(
 					(
-						self.insert_history(named_only, {"added": [["employees", {"name": stale.name, **left}]]}, 1),
+						self.insert_history(
+							named_only, {"added": [["employees", {"name": stale.name, **left}]]}, 1
+						),
 						{"added": [["employees", {"name": stale.name, **cleaned}]]},
 					)
 				)
@@ -1450,7 +1704,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 					(other.name, "[REDACTED]"),
 				)
 				self.assertEqual(
-					frappe.db.get_value("Payroll Employee Detail", renamed.name, ["employee", "employee_name"]),
+					frappe.db.get_value(
+						"Payroll Employee Detail", renamed.name, ["employee", "employee_name"]
+					),
 					(other.name, "Other Person"),
 				)
 
@@ -1460,12 +1716,18 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			with self.subTest(show_title=show_title):
 				issuer, subject, user = self.make_account()
 				current = frappe.get_doc(
-					doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+					doctype="Employee",
+					name=f"{subject}-current",
+					user_id=user,
+					first_name="Synthetic",
 					employee_name="Synthetic Moved",
 				)
 				current.db_insert()
 				other = frappe.get_doc(
-					doctype="Employee", name=f"{subject}-other", first_name="Other", employee_name="Other Person"
+					doctype="Employee",
+					name=f"{subject}-other",
+					first_name="Other",
+					employee_name="Other Person",
 				)
 				other.db_insert()
 				parent = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
@@ -1473,12 +1735,21 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				row = parent.append("employees", {"employee": other.name, "employee_name": "Other Fixed"})
 				row.db_insert()
 				# With a title in the link, the history names the person by title, not by record name.
-				move = ["employee", "Synthetic Moved", "Other Person"] if show_title else ["employee", current.name, other.name]
+				move = (
+					["employee", "Synthetic Moved", "Other Person"]
+					if show_title
+					else ["employee", current.name, other.name]
+				)
 				other_fix = ["employee_name", "Other Person", "Other Fixed"]
 				cases = (
-					([["employee_name", "Synthetic Old", "Synthetic Moved"], ["idx", 1, 2]], 1, [["idx", 1, 2]]),
 					(
-						[move, ["employee_name", "Synthetic Moved", "Other Person"]], 2,
+						[["employee_name", "Synthetic Old", "Synthetic Moved"], ["idx", 1, 2]],
+						1,
+						[["idx", 1, 2]],
+					),
+					(
+						[move, ["employee_name", "Synthetic Moved", "Other Person"]],
+						2,
 						[
 							["employee", "[REDACTED]", "Other Person"] if show_title else move,
 							["employee_name", "[REDACTED]", "Other Person"],
@@ -1488,7 +1759,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				)
 				versions = [
 					(
-						self.insert_history(parent, {"row_changed": [["employees", 0, row.name, changes]]}, minute),
+						self.insert_history(
+							parent, {"row_changed": [["employees", 0, row.name, changes]]}, minute
+						),
 						[["employees", 0, row.name, expected]] if expected else [],
 					)
 					for changes, minute, expected in cases
@@ -1520,7 +1793,10 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 	def make_moved_pair(self, subject, user, title, other_title="Other Person"):
 		"""The person's employee record and the employee that a moved record links to now."""
 		current = frappe.get_doc(
-			doctype="Employee", name=f"{subject}-current", user_id=user, first_name="Synthetic",
+			doctype="Employee",
+			name=f"{subject}-current",
+			user_id=user,
+			first_name="Synthetic",
 			employee_name=title,
 		)
 		current.db_insert()
@@ -1532,8 +1808,12 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 
 	def make_activity_cost(self, name, employee, employee_name, title):
 		cost = frappe.get_doc(
-			doctype="Activity Cost", name=name, employee=employee.name, employee_name=employee_name,
-			activity_type="Design", title=title,
+			doctype="Activity Cost",
+			name=name,
+			employee=employee.name,
+			employee_name=employee_name,
+			activity_type="Design",
+			title=title,
 		)
 		cost.db_insert()
 		return cost
@@ -1553,7 +1833,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 					composed[spec["doctype"], field] = separator
 		# The installed ERPNext writes the employee name, the separator and the activity type.
 		cost = frappe.new_doc("Activity Cost")
-		cost.update({"employee": "synthetic-employee", "employee_name": "Synthetic Name", "activity_type": "Design"})
+		cost.update(
+			{"employee": "synthetic-employee", "employee_name": "Synthetic Name", "activity_type": "Design"}
+		)
 		cost.set_title()
 		separator = composed.get(("Activity Cost", "title"))
 		self.assertEqual(separator, " for ")
@@ -1563,9 +1845,13 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		# AJA-6544 B-2: the person's record name is the display name of another employee. In a copied
 		# field it then names the other employee, so it stays in the record and in its history.
 		issuer, subject, user = self.make_account()
-		current, other = self.make_moved_pair(subject, user, "Synthetic Own", other_title=f"{subject}-current")
+		current, other = self.make_moved_pair(
+			subject, user, "Synthetic Own", other_title=f"{subject}-current"
+		)
 		application = frappe.get_doc(
-			doctype="Leave Application", name=f"{subject}-leave", employee=other.name,
+			doctype="Leave Application",
+			name=f"{subject}-leave",
+			employee=other.name,
 			employee_name=current.name,
 		)
 		application.db_insert()
@@ -1599,7 +1885,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			kept_move = ["employee", "[REDACTED]", "Other Person"] if show_title else move
 			stale, kept = (
 				frappe.get_doc(
-					doctype="Leave Application", name=f"{subject}-{suffix}", employee=other.name,
+					doctype="Leave Application",
+					name=f"{subject}-{suffix}",
+					employee=other.name,
 					employee_name=copied,
 				)
 				for suffix, copied in (("stale", own), ("kept", "Other Person"))
@@ -1609,7 +1897,11 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			cases = (
 				(stale, [move], [kept_move]),
 				(kept, [move], [kept_move]),
-				(kept, [["employee_name", own, "Other Person"]], [["employee_name", "[REDACTED]", "Other Person"]]),
+				(
+					kept,
+					[["employee_name", own, "Other Person"]],
+					[["employee_name", "[REDACTED]", "Other Person"]],
+				),
 			)
 			versions = [
 				(self.insert_history(record, changes, minute), expected)
@@ -1638,7 +1930,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			move = ["employee", own, "Other Person" if show_title else other.name]
 			kept_move = ["employee", "[REDACTED]", "Other Person"] if show_title else move
 			stale = self.make_activity_cost(f"{subject}-stale", other, "Other Person", f"{own} for Design")
-			cost = self.make_activity_cost(f"{subject}-cost", other, "Other Person", "Other Person for Review")
+			cost = self.make_activity_cost(
+				f"{subject}-cost", other, "Other Person", "Other Person for Review"
+			)
 			next_title = ["title", "Other Person for Design", "Other Person for Review"]
 			cases = (
 				(stale, [move], [kept_move]),
@@ -1659,7 +1953,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			with self.subTest(show_title=show_title, cell="current"):
 				for record, expected in ((stale, "[REDACTED]"), (cost, "Other Person for Review")):
 					self.assertEqual(
-						frappe.db.get_value("Activity Cost", record.name, ["employee", "employee_name", "title"]),
+						frappe.db.get_value(
+							"Activity Cost", record.name, ["employee", "employee_name", "title"]
+						),
 						(other.name, "Other Person", expected),
 					)
 			with self.subTest(show_title=show_title, cell="changed"):
@@ -1704,7 +2000,11 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				"changed": (
 					payroll,
 					{"row_changed": [["employees", 0, renamed.name, [name_change]]]},
-					{"row_changed": [["employees", 0, renamed.name, [["employee_name", "[REDACTED]", "Other Person"]]]]},
+					{
+						"row_changed": [
+							["employees", 0, renamed.name, [["employee_name", "[REDACTED]", "Other Person"]]]
+						]
+					},
 				),
 				"removed": (
 					payroll,
@@ -1726,7 +2026,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			with self.subTest(show_title=show_title, cell="current"):
 				for row, expected in ((stale, "[REDACTED]"), (renamed, "Other Person")):
 					self.assertEqual(
-						frappe.db.get_value("Payroll Employee Detail", row.name, ["employee", "employee_name"]),
+						frappe.db.get_value(
+							"Payroll Employee Detail", row.name, ["employee", "employee_name"]
+						),
 						(other.name, expected),
 					)
 			for cell, (version, expected) in versions.items():
@@ -1745,15 +2047,21 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			_current, other = self.make_moved_pair(subject, user, title)
 			leave_stale, leave_fixed, leave_kept = (
 				frappe.get_doc(
-					doctype="Leave Application", name=f"{subject}-{suffix}", employee=other.name,
+					doctype="Leave Application",
+					name=f"{subject}-{suffix}",
+					employee=other.name,
 					employee_name=copied,
 				)
 				for suffix, copied in (("stale", title), ("fixed", "Other Person"), ("kept", "Other Person"))
 			)
 			for record in (leave_stale, leave_fixed, leave_kept):
 				record.db_insert()
-			cost_stale = self.make_activity_cost(f"{subject}-cost-stale", other, "Other Person", f"{title} for Design")
-			cost_fixed = self.make_activity_cost(f"{subject}-cost-fixed", other, "Other Person", "Other Person for Design")
+			cost_stale = self.make_activity_cost(
+				f"{subject}-cost-stale", other, "Other Person", f"{title} for Design"
+			)
+			cost_fixed = self.make_activity_cost(
+				f"{subject}-cost-fixed", other, "Other Person", "Other Person for Design"
+			)
 			other_name = ["employee_name", "Other Earlier", "Other Person"]
 			other_title = ["title", "Other Person for Review", "Other Person for Design"]
 			cases = {
@@ -1792,7 +2100,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 					self.assertEqual(json.loads(version.data)["changed"], expected)
 			with self.subTest(show_title=show_title, cell="current full name"):
 				for record, expected in (
-					(leave_stale, "[REDACTED]"), (leave_fixed, "Other Person"), (leave_kept, "Other Person")
+					(leave_stale, "[REDACTED]"),
+					(leave_fixed, "Other Person"),
+					(leave_kept, "Other Person"),
 				):
 					self.assertEqual(
 						frappe.db.get_value("Leave Application", record.name, ["employee", "employee_name"]),
@@ -1801,7 +2111,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			with self.subTest(show_title=show_title, cell="current composed title"):
 				for record, expected in ((cost_stale, "[REDACTED]"), (cost_fixed, "Other Person for Design")):
 					self.assertEqual(
-						frappe.db.get_value("Activity Cost", record.name, ["employee", "employee_name", "title"]),
+						frappe.db.get_value(
+							"Activity Cost", record.name, ["employee", "employee_name", "title"]
+						),
 						(other.name, "Other Person", expected),
 					)
 
@@ -1852,8 +2164,14 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				rows[suffix] = (parent, row)
 			other_name = ["employee_name", "Other Earlier", "Other Person"]
 			cases = {
-				"stale": (["employee_name", "Other Earlier", title], ["employee_name", "Other Earlier", "[REDACTED]"]),
-				"fixed": (["employee_name", title, "Other Person"], ["employee_name", "[REDACTED]", "Other Person"]),
+				"stale": (
+					["employee_name", "Other Earlier", title],
+					["employee_name", "Other Earlier", "[REDACTED]"],
+				),
+				"fixed": (
+					["employee_name", title, "Other Person"],
+					["employee_name", "[REDACTED]", "Other Person"],
+				),
 				"kept": (other_name, other_name),
 			}
 			versions = {}
@@ -1870,7 +2188,11 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				with self.subTest(show_title=show_title, cell=f"history, {cell}"):
 					version.reload()
 					self.assertEqual(json.loads(version.data)["row_changed"], expected)
-			for cell, expected in (("stale", "[REDACTED]"), ("fixed", "Other Person"), ("kept", "Other Person")):
+			for cell, expected in (
+				("stale", "[REDACTED]"),
+				("fixed", "Other Person"),
+				("kept", "Other Person"),
+			):
 				with self.subTest(show_title=show_title, cell=f"current, {cell}"):
 					self.assertEqual(
 						frappe.db.get_value(
@@ -1889,17 +2211,27 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		_current, other = self.make_moved_pair(subject, user, title)
 		for label, employee_name in (("namesake", shared), ("longer", f"{title} for Design")):
 			frappe.get_doc(
-				doctype="Employee", name=f"{subject}-{label}", first_name="Synthetic", employee_name=employee_name
+				doctype="Employee",
+				name=f"{subject}-{label}",
+				first_name="Synthetic",
+				employee_name=employee_name,
 			).db_insert()
 		leaves = {}
 		for suffix, copied in (("stale", title), ("kept", "Other Person"), ("lower", title.lower())):
 			leaves[suffix] = frappe.get_doc(
-				doctype="Leave Application", name=f"{subject}-{suffix}", employee=other.name, employee_name=copied
+				doctype="Leave Application",
+				name=f"{subject}-{suffix}",
+				employee=other.name,
+				employee_name=copied,
 			)
 			leaves[suffix].db_insert()
 		costs = {
-			"stale": self.make_activity_cost(f"{subject}-cost-stale", other, "Other Person", f"{title} for Review"),
-			"kept": self.make_activity_cost(f"{subject}-cost-kept", other, "Other Person", "Other Person for Design"),
+			"stale": self.make_activity_cost(
+				f"{subject}-cost-stale", other, "Other Person", f"{title} for Review"
+			),
+			"kept": self.make_activity_cost(
+				f"{subject}-cost-kept", other, "Other Person", "Other Person for Design"
+			),
 			# "<title> for Design" is another employee's name, so this title belongs to that employee.
 			"longer": self.make_activity_cost(
 				f"{subject}-cost-longer", other, "Other Person", f"{title} for Design for Review"
@@ -1916,7 +2248,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		for suffix, expected in expected_leaves.items():
 			with self.subTest(cell=f"record, full name, {suffix}"):
 				self.assertEqual(
-					frappe.db.get_value("Leave Application", leaves[suffix].name, ["employee", "employee_name"]),
+					frappe.db.get_value(
+						"Leave Application", leaves[suffix].name, ["employee", "employee_name"]
+					),
 					(other.name, expected),
 				)
 		expected_costs = {
@@ -1927,7 +2261,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		for suffix, expected in expected_costs.items():
 			with self.subTest(cell=f"record, composed title, {suffix}"):
 				self.assertEqual(
-					frappe.db.get_value("Activity Cost", costs[suffix].name, ["employee", "employee_name", "title"]),
+					frappe.db.get_value(
+						"Activity Cost", costs[suffix].name, ["employee", "employee_name", "title"]
+					),
 					(other.name, "Other Person", expected),
 				)
 		for suffix, expected in (("stale", "[REDACTED]"), ("kept", "Other Person")):
@@ -1947,16 +2283,26 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				issuer, subject, user = self.make_account()
 				title = f"Synthetic Stale {subject}"
 				current, other = self.make_moved_pair(subject, user, title)
-				move = ["employee", title, "Other Person"] if show_title else ["employee", current.name, other.name]
-				stale = self.make_activity_cost(f"{subject}-stale", other, "Other Person", f"{title} for Design")
-				kept = self.make_activity_cost(f"{subject}-kept", other, "Other Person", "Other Person for Design")
+				move = (
+					["employee", title, "Other Person"]
+					if show_title
+					else ["employee", current.name, other.name]
+				)
+				stale = self.make_activity_cost(
+					f"{subject}-stale", other, "Other Person", f"{title} for Design"
+				)
+				kept = self.make_activity_cost(
+					f"{subject}-kept", other, "Other Person", "Other Person for Design"
+				)
 				for record in (stale, kept):
 					self.insert_history(record, [move], 1)
 				with patch.object(frappe.get_meta("Employee"), "show_title_field_in_link", show_title):
 					self.delete_account(issuer, subject)
 				for record, expected in ((stale, "[REDACTED]"), (kept, "Other Person for Design")):
 					self.assertEqual(
-						frappe.db.get_value("Activity Cost", record.name, ["employee", "employee_name", "title"]),
+						frappe.db.get_value(
+							"Activity Cost", record.name, ["employee", "employee_name", "title"]
+						),
 						(other.name, "Other Person", expected),
 					)
 
@@ -1968,8 +2314,14 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				issuer, subject, user = self.make_account()
 				moved = f"Synthetic Moved {subject}"
 				current, other = self.make_moved_pair(subject, user, moved)
-				cost = self.make_activity_cost(f"{subject}-cost", other, "Other Person", "Other Person for Review")
-				move = ["employee", moved, "Other Person"] if show_title else ["employee", current.name, other.name]
+				cost = self.make_activity_cost(
+					f"{subject}-cost", other, "Other Person", "Other Person for Review"
+				)
+				move = (
+					["employee", moved, "Other Person"]
+					if show_title
+					else ["employee", current.name, other.name]
+				)
 				next_title = ["title", "Other Person for Design", "Other Person for Review"]
 				cases = (
 					([move], [["employee", "[REDACTED]", "Other Person"] if show_title else move]),
@@ -1998,7 +2350,11 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				issuer, subject, user = self.make_account()
 				title = f"Synthetic Left {subject}"
 				current, other = self.make_moved_pair(subject, user, title)
-				move = ["employee", title, "Other Person"] if show_title else ["employee", current.name, other.name]
+				move = (
+					["employee", title, "Other Person"]
+					if show_title
+					else ["employee", current.name, other.name]
+				)
 				kept_move = ["employee", "[REDACTED]", "Other Person"] if show_title else move
 				composed, next_composed = f"{title} for Design", "Other Person for Design"
 				payroll = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
@@ -2019,8 +2375,16 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 						{"row_changed": [["employees", 0, gone, [kept_move, ["idx", 1, 2]]]]},
 					),
 					(
-						{"row_changed": [["employees", 0, gone, [["employee_name", composed, next_composed]]]]},
-						{"row_changed": [["employees", 0, gone, [["employee_name", "[REDACTED]", next_composed]]]]},
+						{
+							"row_changed": [
+								["employees", 0, gone, [["employee_name", composed, next_composed]]]
+							]
+						},
+						{
+							"row_changed": [
+								["employees", 0, gone, [["employee_name", "[REDACTED]", next_composed]]]
+							]
+						},
 					),
 					(
 						{"removed": [["employees", {"name": gone, **left}], ["employees", other_row]]},
@@ -2058,7 +2422,8 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			[["title", f"{longer} for Draft", f"{longer} for Design"]],
 		)
 		versions = [
-			(self.insert_history(cost, changes, minute), changes) for minute, changes in enumerate(cases, start=1)
+			(self.insert_history(cost, changes, minute), changes)
+			for minute, changes in enumerate(cases, start=1)
 		]
 		self.delete_account(issuer, subject)
 		for version, expected in versions:
@@ -2082,7 +2447,8 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 			[["title", f"{longer} for Draft", f"{longer} for Design"]],
 		)
 		versions = [
-			(self.insert_history(cost, changes, minute), changes) for minute, changes in enumerate(cases, start=1)
+			(self.insert_history(cost, changes, minute), changes)
+			for minute, changes in enumerate(cases, start=1)
 		]
 		self.delete_account(issuer, subject)
 		for version, expected in versions:
@@ -2101,23 +2467,32 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		employees = []
 		for _issuer, subject, user in accounts:
 			employee = frappe.get_doc(
-				doctype="Employee", name=f"{subject}-employee", user_id=user, first_name="Synthetic",
+				doctype="Employee",
+				name=f"{subject}-employee",
+				user_id=user,
+				first_name="Synthetic",
 				employee_name=shared,
 			)
 			employee.db_insert()
 			employees.append(employee)
 		other = frappe.get_doc(
-			doctype="Employee", name=f"{accounts[0][1]}-other", first_name="Other", employee_name="Other Person"
+			doctype="Employee",
+			name=f"{accounts[0][1]}-other",
+			first_name="Other",
+			employee_name="Other Person",
 		)
 		other.db_insert()
-		cost = self.make_activity_cost(f"{accounts[0][1]}-cost", other, "Other Person", f"{shared} for Design")
+		cost = self.make_activity_cost(
+			f"{accounts[0][1]}-cost", other, "Other Person", f"{shared} for Design"
+		)
 		cases = (
 			[["employee", employees[0].name, employees[1].name]],
 			[["employee", employees[1].name, other.name]],
 			[["title", f"{shared} for Draft", f"{shared} for Design"]],
 		)
 		versions = [
-			(self.insert_history(cost, changes, minute), changes) for minute, changes in enumerate(cases, start=1)
+			(self.insert_history(cost, changes, minute), changes)
+			for minute, changes in enumerate(cases, start=1)
 		]
 		for issuer, subject, _user in accounts:
 			self.delete_account(issuer, subject)
@@ -2135,10 +2510,14 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		cost = self.make_activity_cost(f"{subject}-cost", other, lower, f"{lower} for Design")
 		cases = (
 			[["employee", current.name, other.name]],
-			[["employee_name", lower, "Other Person"], ["title", f"{lower} for Draft", f"{lower} for Design"]],
+			[
+				["employee_name", lower, "Other Person"],
+				["title", f"{lower} for Draft", f"{lower} for Design"],
+			],
 		)
 		versions = [
-			(self.insert_history(cost, changes, minute), changes) for minute, changes in enumerate(cases, start=1)
+			(self.insert_history(cost, changes, minute), changes)
+			for minute, changes in enumerate(cases, start=1)
 		]
 		self.delete_account(issuer, subject)
 		for version, expected in versions:
@@ -2189,7 +2568,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 	def make_records_of(self, subject, employee, employee_name, suffix):
 		"""A leave application and a payroll entry with one row. Both link to `employee`."""
 		application = frappe.get_doc(
-			doctype="Leave Application", name=f"{subject}-{suffix}-leave", employee=employee.name,
+			doctype="Leave Application",
+			name=f"{subject}-{suffix}-leave",
+			employee=employee.name,
 			employee_name=employee_name,
 		)
 		application.db_insert()
@@ -2254,7 +2635,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		for index, shape in enumerate(self.MALFORMED_HISTORIES):
 			for record in records:
 				with self.subTest(shape=index, doctype=record.doctype):
-					self.assert_deletion_asks_for_repair(issuer, subject, record, self.named_history(shape, "note"))
+					self.assert_deletion_asks_for_repair(
+						issuer, subject, record, self.named_history(shape, "note")
+					)
 		for minute, shape in enumerate(self.ODD_VALUE_HISTORIES, start=1):
 			for record in records:
 				self.insert_history(record, self.named_history(shape, title), minute)
@@ -2268,7 +2651,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		current, _other = self.make_moved_pair(subject, user, title)
 		for index, shape in enumerate(self.MALFORMED_HISTORIES):
 			with self.subTest(shape=index):
-				self.assert_deletion_asks_for_repair(issuer, subject, current, self.named_history(shape, title))
+				self.assert_deletion_asks_for_repair(
+					issuer, subject, current, self.named_history(shape, title)
+				)
 		for minute, shape in enumerate(self.ODD_VALUE_HISTORIES, start=1):
 			self.insert_history(current, self.named_history(shape, title), minute)
 		self.delete_account(issuer, subject)
@@ -2291,7 +2676,10 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				# The next employee's title for the activity "Design for Review".
 				longer = self.make_activity_cost(f"{subject}-longer", other, short, f"{title} for Review")
 				stale = frappe.get_doc(
-					doctype="Leave Application", name=f"{subject}-stale", employee=other.name, employee_name=title
+					doctype="Leave Application",
+					name=f"{subject}-stale",
+					employee=other.name,
+					employee_name=title,
 				)
 				stale.db_insert()
 				payroll = frappe.get_doc(doctype="Payroll Entry", name=f"{subject}-payroll", docstatus=1)
@@ -2309,8 +2697,16 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 					(cost, [["title", title, draft]], None),
 					(cost, [["title", draft, title]], None),
 					(payroll, {"added": [["employees", {"name": row.name, **shown, "idx": 1}]]}, None),
-					(payroll, {"row_changed": [["employees", 0, row.name, [["employee_name", title, draft]]]]}, None),
-					(payroll, {"row_changed": [["employees", 1, gone, [["employee_name", draft, title]]]]}, None),
+					(
+						payroll,
+						{"row_changed": [["employees", 0, row.name, [["employee_name", title, draft]]]]},
+						None,
+					),
+					(
+						payroll,
+						{"row_changed": [["employees", 1, gone, [["employee_name", draft, title]]]]},
+						None,
+					),
 					(payroll, {"removed": [["employees", {"name": gone, **shown, "idx": 2}]]}, None),
 				)
 				versions = [
@@ -2329,12 +2725,16 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 				for record, expected in ((cost, title), (longer, f"{title} for Review")):
 					with self.subTest(show_title=show_title, cell=f"record, {expected}"):
 						self.assertEqual(
-							frappe.db.get_value("Activity Cost", record.name, ["employee", "employee_name", "title"]),
+							frappe.db.get_value(
+								"Activity Cost", record.name, ["employee", "employee_name", "title"]
+							),
 							(other.name, short, expected),
 						)
 				with self.subTest(show_title=show_title, cell="child row"):
 					self.assertEqual(
-						frappe.db.get_value("Payroll Employee Detail", row.name, ["employee", "employee_name"]),
+						frappe.db.get_value(
+							"Payroll Employee Detail", row.name, ["employee", "employee_name"]
+						),
 						(other.name, title),
 					)
 				with self.subTest(show_title=show_title, cell="plain copied name"):
@@ -2382,8 +2782,11 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		)
 		employee.db_insert()
 		application = frappe.get_doc(
-			doctype="Leave Application", name=f"{subject}-leave", employee=employee.name,
-			employee_name="Synthetic Employee", from_date="2026-01-01",
+			doctype="Leave Application",
+			name=f"{subject}-leave",
+			employee=employee.name,
+			employee_name="Synthetic Employee",
+			from_date="2026-01-01",
 		)
 		application.db_insert()
 		spec = {"doctype": "Leave Application", "link_field": "employee", "fields": ["from_date"]}
@@ -2402,7 +2805,9 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		applications = []
 		for index in range(2):
 			application = frappe.get_doc(
-				doctype="Leave Application", name=f"{subject}-leave-{index}", employee=employee.name,
+				doctype="Leave Application",
+				name=f"{subject}-leave-{index}",
+				employee=employee.name,
 				employee_name="Synthetic Employee",
 			)
 			application.db_insert()
@@ -2428,8 +2833,11 @@ class EmployeeAnonymizationTest(IntegrationTestCase):
 		count = 500
 		for index in range(count):
 			frappe.get_doc(
-				doctype="Attendance", name=f"{subject}-attendance-{index}", employee=employee.name,
-				employee_name="Synthetic Employee", docstatus=1,
+				doctype="Attendance",
+				name=f"{subject}-attendance-{index}",
+				employee=employee.name,
+				employee_name="Synthetic Employee",
+				docstatus=1,
 			).db_insert()
 		started = time.perf_counter()
 		self.delete_account(issuer, subject)

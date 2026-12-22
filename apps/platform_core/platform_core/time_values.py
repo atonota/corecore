@@ -15,10 +15,11 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timezone, tzinfo
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-
 _CALENDAR_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # Same pattern as the `Instant` schema in `contracts/platform_core-shell.openapi.yaml`.
-_INSTANT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-5][0-9])")
+_INSTANT = re.compile(
+	r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-5][0-9])"
+)
 # Python keeps microseconds. More digits would be cut without a warning, so they are rejected.
 _MAX_FRACTION_DIGITS = 6
 
@@ -135,7 +136,9 @@ def closing_payload(instant: datetime, time_zone: str) -> dict[str, str]:
 	local = _convert(stored, _zone(time_zone))
 	if local.utcoffset().seconds % 60:
 		# Old local mean time offsets carry seconds, such as +01:56:56. The `Instant` schema has none.
-		raise ValueError(f"{time_zone} offset on {local.date()} has seconds and cannot be shown as an Instant.")
+		raise ValueError(
+			f"{time_zone} offset on {local.date()} has seconds and cannot be shown as an Instant."
+		)
 	return {
 		"closes_at": stored.isoformat(),
 		"time_zone": time_zone,

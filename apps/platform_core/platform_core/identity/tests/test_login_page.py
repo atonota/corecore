@@ -126,7 +126,11 @@ class TestLoginPage(FrappeAPITestCase):
 			exists = frappe.get_app_path("platform_core", "public", path.split("/assets/platform_core/")[1])
 			self.assertTrue(frappe.utils.os.path.exists(exists), path)
 		# The login page and the panel share one font folder (AJA-4518). The old copy is gone.
-		self.assertFalse(frappe.utils.os.path.exists(frappe.get_app_path("platform_core", "public", "identity", "fonts")))
-		css = open(frappe.get_app_path("platform_core", "public", "identity", "login.css"), encoding="utf-8").read()
+		self.assertFalse(
+			frappe.utils.os.path.exists(frappe.get_app_path("platform_core", "public", "identity", "fonts"))
+		)
+		css = open(
+			frappe.get_app_path("platform_core", "public", "identity", "login.css"), encoding="utf-8"
+		).read()
 		self.assertIn("/assets/platform_core/panel/fonts/outfit-latin-wght-normal.woff2", css)
 		self.assertIn("/* tokens:start */", css)

@@ -150,7 +150,8 @@ class ScaffoldSiteTest(IntegrationTestCase):
 		compile_translations("hrms_tr", "tr", force=True)
 		compiled = get_translations_from_mo("tr", "hrms_tr")
 		self.assertEqual(
-			compiled.get("Your leave request was approved.:hrms_tr"), "İzin talebiniz onaylandı."
+			compiled.get("Your leave request was approved.:hrms_tr"),
+			"İzin talebiniz onaylandı.",  # noqa: RUF001 - Turkish text is tested on purpose
 		)
 
 		clear_cache()
@@ -182,7 +183,7 @@ class ScaffoldSiteTest(IntegrationTestCase):
 		frappe.local.lang = "tr"
 		sent = {}
 		for status, subject in (
-			("Approved", "İzin talebiniz onaylandı."),
+			("Approved", "İzin talebiniz onaylandı."),  # noqa: RUF001 - Turkish text is tested on purpose
 			("Rejected", "İzin talebiniz reddedildi."),
 		):
 			leave.status = status

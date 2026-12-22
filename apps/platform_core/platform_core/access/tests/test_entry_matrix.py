@@ -226,8 +226,8 @@ class TestEntryMatrix(AccessRuleTestCase):
 
 	def test_the_table_names_every_endpoint_of_the_engine(self):
 		"""A new endpoint must get its row here."""
-		from platform_core.api import access
 		from platform_core.access import link_search
+		from platform_core.api import access
 
 		endpoints = {
 			function.__name__

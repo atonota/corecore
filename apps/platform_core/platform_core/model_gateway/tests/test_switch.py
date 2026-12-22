@@ -16,9 +16,12 @@ class TestSiteSwitch(IntegrationTestCase):
 				(gateway.complete, ("fixture", [])),
 				(gateway.complete_chunk, ("fixture", "chunk", [], 8)),
 			):
-				with self.subTest(entry=entry.__name__), patch.object(
-					frappe.db, "get_singles_dict", wraps=frappe.db.get_singles_dict
-				) as settings_read:
+				with (
+					self.subTest(entry=entry.__name__),
+					patch.object(
+						frappe.db, "get_singles_dict", wraps=frappe.db.get_singles_dict
+					) as settings_read,
+				):
 					with self.assertRaises(frappe.PermissionError):
 						entry(*args)
 					settings_read.assert_called_once_with("PLT AI Settings")

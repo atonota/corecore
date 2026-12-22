@@ -32,7 +32,7 @@ def _mask_metadata(value):
 	return value
 
 
-class Denied(Exception):
+class Denied(Exception):  # noqa: N818 - other code catches this name
 	def __init__(self, status, code):
 		super().__init__(code)
 		self.status = status

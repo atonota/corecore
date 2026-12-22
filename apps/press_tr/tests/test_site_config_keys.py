@@ -114,7 +114,9 @@ class SiteConfigKeysTest(unittest.TestCase):
 			matches = []
 			for row in rows:
 				if all(
-					row.get(field) in expected[1] if isinstance(expected, list) else row.get(field) == expected
+					row.get(field) in expected[1]
+					if isinstance(expected, list)
+					else row.get(field) == expected
 					for field, expected in (filters or {}).items()
 				):
 					matches.append(row)

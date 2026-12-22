@@ -210,7 +210,9 @@ class TwoTabsAtTheSameTime(IyzicoCase):
 		# The process of the first request died before it saved the token.
 		self.checkout()
 		name = next(iter(self.payments()))
-		self.payments()[name].update(token=None, form_claim="dead", form_claim_until=NOW - timedelta(seconds=1))
+		self.payments()[name].update(
+			token=None, form_claim="dead", form_claim_until=NOW - timedelta(seconds=1)
+		)
 		self.fake.commit()
 
 		form = self.checkout()
@@ -230,6 +232,7 @@ class Receipt(IyzicoCase):
 
 	def test_failed_charge_queues_no_receipt(self):
 		form = self.checkout()
+
 		def broken(*args):
 			raise RuntimeError("ledger down")
 

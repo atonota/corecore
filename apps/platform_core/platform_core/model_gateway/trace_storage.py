@@ -83,7 +83,9 @@ def register_event(digest, reference, doctype, record_name):
 	def after_commit():
 		staged.discard(reference)
 		try:
-			committed = _site().db.exists(doctype, {"name": record_name, "session_id": reference}, cache=False)
+			committed = _site().db.exists(
+				doctype, {"name": record_name, "session_id": reference}, cache=False
+			)
 		except Exception as error:
 			# Keep the pending field when the tenant cannot confirm the committed row.
 			logging.getLogger(__name__).warning(
@@ -116,8 +118,10 @@ def audit_references(digest, doctype):
 			if reference in staged:
 				continue
 			record_name, deadline = json.loads(intent)
-			if reference not in references and _now() < deadline and _site().db.exists(
-				doctype, {"name": record_name, "session_id": reference}, cache=False
+			if (
+				reference not in references
+				and _now() < deadline
+				and _site().db.exists(doctype, {"name": record_name, "session_id": reference}, cache=False)
 			):
 				references[reference] = None
 		return list(references)
