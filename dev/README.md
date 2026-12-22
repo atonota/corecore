@@ -204,10 +204,13 @@ python3.14 -B -m unittest discover -s backend/dev/tests
 Eski Python sürümünde betik açık bir hata yazar ve 2 koduyla durur.
 
 `ruff` betiği üç uygulamayı denetler: platform_core, hrms_tr ve press_tr.
-Betik kapsayıcı açmaz. Sabit ruff sürümünü şu komut kurar ve çalıştırır:
+Betik kapsayıcı açmaz. Önce sabit ruff sürümünü ayrı bir ortama kurun.
+Kurulum `--require-hashes` ile paket özetlerini denetler:
 
 ```sh
-uv run --no-project --python 3.14 --with-requirements backend/dev/requirements-ruff.txt backend/dev/bin/ruff
+uv venv --python 3.14 "$TMPDIR/ruff-env"
+uv pip install --require-hashes --python "$TMPDIR/ruff-env" -r backend/dev/requirements-ruff.txt
+RUFF="$TMPDIR/ruff-env/bin/ruff" backend/dev/bin/ruff
 ```
 
 Sürüm farklıysa betik hata verir.

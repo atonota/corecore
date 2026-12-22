@@ -121,13 +121,13 @@ Yeni kapı eklerseniz bu tabloya da bir satır ekleyin.
 | `backend.Jenkinsfile` | `Gate: dev tests` | `.` | `uv run --no-project --offline --python 3.14 python -I -m unittest discover -s dev/tests` |
 | `backend.Jenkinsfile` | `Gate: security tool tests` | `.` | `uv run --no-project --offline --python 3.12 python -B -m unittest discover -s dev/security` |
 | `backend.Jenkinsfile` | `Gate: module boundaries` | `.` | `uv run --no-project --offline --python 3.14 dev/bin/module-boundaries` |
-| `backend.Jenkinsfile` | `Gate: ruff` | `.` | `uv run --no-project --offline --python 3.14 --with-requirements dev/requirements-ruff.txt dev/bin/ruff` |
+| `backend.Jenkinsfile` | `Gate: ruff` | `.` | `rm -rf "$WORKSPACE_TMP/ruff-env" && uv venv -q --python 3.14 "$WORKSPACE_TMP/ruff-env" && uv pip install -q --offline --require-hashes --python "$WORKSPACE_TMP/ruff-env" -r dev/requirements-ruff.txt && RUFF="$WORKSPACE_TMP/ruff-env/bin/ruff" dev/bin/ruff` |
 | `backend.Jenkinsfile` | `Gate: naming tests` | `.` | `uv run --no-project --offline --python 3.14 python -B -m unittest discover -s dev/naming/tests` |
-| `backend.Jenkinsfile` | `Gate: naming` | `.` | `uv run --no-project --offline --python 3.14 python -B dev/naming/check_new_names.py --base-ref backend` |
+| `backend.Jenkinsfile` | `Gate: naming` | `.` | `uv run --no-project --offline --python 3.14 python -B dev/naming/check_new_names.py --base-ref refs/heads/backend` |
 | `backend.Jenkinsfile` | `Gate: security audit` | `.` | `dev/bin/security-audit` |
 | `backend.Jenkinsfile` | `Gate: platform_core tests` | `.` | `dev/bin/test platform_core` |
 | `backend.Jenkinsfile` | `Gate: hrms_tr tests` | `.` | `dev/bin/test hrms_tr` |
-| `backend.Jenkinsfile` | `Gate: press_tr tests` | `.` | `dev/bin/press-tests` |
+| `backend.Jenkinsfile` | `Gate: press_tr tests` | `.` | `uv run --no-project --offline --python 3.14 dev/bin/press-tests` |
 | `web.Jenkinsfile` | `Gate: lint` | `web` | `npm run lint` |
 | `web.Jenkinsfile` | `Gate: typecheck` | `web` | `npm run typecheck` |
 | `web.Jenkinsfile` | `Gate: unit tests` | `web` | `npm test` |
@@ -138,6 +138,8 @@ Yeni kapı eklerseniz bu tabloya da bir satır ekleyin.
 `ruff` kapısı üç uygulamayı denetler: platform_core, hrms_tr ve press_tr. Sürüm `dev/requirements-ruff.txt` dosyasındadır.
 `naming` kapısı yeni ad bulgusunda düşer. Eski bulgular `dev/naming/baseline.json` listesindedir.
 `press_tr tests` kapısı geçici bir Press ortamı açar. Testten sonra ortamı ve birimlerini siler.
+Bu kapı ajanda `PANE_PORT` değişkenini ve Colima bağlamını ister.
+Kapı her koşuda Press imajını kurar. Bu yüzden PyPI, npm ve Docker Hub erişimi de gerekir.
 `promote.Jenkinsfile` kapı çalıştırmaz. Bu iş yalnız denetlenmiş sürümü taşır.
 
 Şu iki iş henüz Jenkins kapısı değildir:

@@ -20,7 +20,9 @@
 // atonota-deploy-ssh-alpha and atonota-deploy-ssh-beta (one key per environment and server user),
 // atonota-registry (GHCR user and token). The list is in docs/handoff/jenkins-credentials.md. Agents with label atonota-build: Docker, Python 3.9+, uv,
 // curl, ssh on the Tailscale network, Python 3.12 and 3.14 prepared with uv for the gates, ruff
-// from dev/requirements-ruff.txt in the uv cache (the gates run uv offline), and HTTPS access to github.com and
+// from dev/requirements-ruff.txt in the uv cache (the gates run uv offline), PANE_PORT and the Docker
+// context of dev/press/compose.sh for "Gate: press_tr tests" (the stage builds the Press image and
+// runs bench init, so it also needs PyPI, the npm registry and Docker Hub), and HTTPS access to github.com and
 // osv-vulnerabilities.storage.googleapis.com for the stage "Security tools".
 //
 // Every stage after the first one starts from an empty workspace and takes the scripts and the
@@ -138,9 +140,11 @@ pipeline {
                     }
                 }
                 // Lint and format check of platform_core, hrms_tr and press_tr with the pinned ruff.
+                // uv pip install checks the hashes of the lock. uv run --with-requirements does not.
+                // The environment stays outside the checkout, so the security audit does not scan it.
                 stage('Gate: ruff') {
                     steps {
-                        sh 'uv run --no-project --offline --python 3.14 --with-requirements dev/requirements-ruff.txt dev/bin/ruff'
+                        sh 'rm -rf "$WORKSPACE_TMP/ruff-env" && uv venv -q --python 3.14 "$WORKSPACE_TMP/ruff-env" && uv pip install -q --offline --require-hashes --python "$WORKSPACE_TMP/ruff-env" -r dev/requirements-ruff.txt && RUFF="$WORKSPACE_TMP/ruff-env/bin/ruff" dev/bin/ruff'
                     }
                 }
                 stage('Gate: naming tests') {
@@ -152,7 +156,7 @@ pipeline {
                 // stage "Checkout": the baseline may not grow against it.
                 stage('Gate: naming') {
                     steps {
-                        sh 'uv run --no-project --offline --python 3.14 python -B dev/naming/check_new_names.py --base-ref backend'
+                        sh 'uv run --no-project --offline --python 3.14 python -B dev/naming/check_new_names.py --base-ref refs/heads/backend'
                     }
                 }
                 stage('Gate: security audit') {
@@ -171,9 +175,13 @@ pipeline {
                     }
                 }
                 // The press_tr suite on a disposable Press stack. The script removes the stack at the end.
+                // run.sh calls python3.14 by name, so the stage runs under uv. The lock keeps two builds
+                // from sharing the Compose project fs-press-tr-test-<PANE_PORT>.
                 stage('Gate: press_tr tests') {
                     steps {
-                        sh 'dev/bin/press-tests'
+                        lock(resource: 'atonota-press-tests') {
+                            sh 'uv run --no-project --offline --python 3.14 dev/bin/press-tests'
+                        }
                     }
                 }
                 stage('Build release') {

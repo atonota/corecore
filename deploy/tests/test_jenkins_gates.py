@@ -168,6 +168,17 @@ class GateList(unittest.TestCase):
                 self.assertIn(stage, stages)
                 self.assertIn(script, stages[stage][0])
 
+    def test_press_tr_gate_runs_on_python_314_and_naming_uses_the_full_ref(self):
+        stages = dict(
+            (stage, commands) for stage, commands, _ in gate_stages((JENKINS / "backend.Jenkinsfile").read_text())
+        )
+        # run.sh calls python3.14 by name. uv run puts that interpreter on PATH.
+        self.assertIn("--python 3.14", stages["Gate: press_tr tests"][0])
+        # uv run --with-requirements ignores the hashes of the lock. uv pip install checks them.
+        self.assertIn("--require-hashes", stages["Gate: ruff"][0])
+        # A tag named "backend" must not replace the audit base branch.
+        self.assertIn("--base-ref refs/heads/backend", stages["Gate: naming"][0])
+
     def test_module_boundaries_gate_runs_on_python_314(self):
         stages = dict(
             (stage, commands) for stage, commands, _ in gate_stages((JENKINS / "backend.Jenkinsfile").read_text())

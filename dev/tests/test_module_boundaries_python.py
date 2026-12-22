@@ -97,6 +97,11 @@ class ModuleBoundariesPythonTests(unittest.TestCase):
         self.assertEqual(run.returncode, 2)
         self.assertIn("Python 3.14", run.stderr)
 
+    def test_an_interpreter_that_fails_the_probe_stops_clearly(self):
+        run = self.run_script(MODULE_BOUNDARIES_PYTHON=shutil.which("false"))
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("Python 3.14", run.stderr)
+
     def test_a_real_older_python_does_not_pass_silently(self):
         python = older_python()
         if python is None:
