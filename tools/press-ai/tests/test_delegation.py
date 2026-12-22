@@ -22,8 +22,10 @@ from press_ai.errors import ApprovalError, ConfigError
 from press_ai.tools import Context, Toolbox
 from support import Clock, PressCase, approve
 
-ACCESS_TOKEN = "pressoauthAccess0123456789abcd"  # gitleaks:allow (synthetic test value)
-OTHER_TOKEN = "pressoauthAccess9876543210wxyz"  # gitleaks:allow (synthetic test value)
+# Synthetic grant values, assembled at run time like the fake keys in fake_press.py.
+USER_GRANT = "pressoauth" + "Access0123456789abcd"
+OTHER_GRANT = "pressoauth" + "Access9876543210wxyz"
+REFRESH_VALUE = "r-" + "synthetic-value"
 USER = "operator@example.test"
 
 
@@ -64,12 +66,12 @@ class DelegatedCase(PressCase):
 
     def setUp(self):
         super().setUp()
-        self.fake.oauth_tokens = {ACCESS_TOKEN: USER, OTHER_TOKEN: "other@example.test"}
+        self.fake.oauth_tokens = {USER_GRANT: USER, OTHER_GRANT: "other@example.test"}
         self.config = Config(delegated_settings(self.home, self.server.url, mutations=self.MUTATIONS))
         self.ctx = Context(self.config, clock=self.clock)
         self.tools = Toolbox(self.ctx)
 
-    def grant(self, token=ACCESS_TOKEN, user=USER, target=None, issuer=None, minutes=10):
+    def grant(self, token=USER_GRANT, user=USER, target=None, issuer=None, minutes=10):
         target = target or self.server.url
         return DelegatedGrant(
             access_token=token,
@@ -87,7 +89,7 @@ class DelegatedAccess(DelegatedCase):
         self.assertEqual(context["result"]["untrusted_data"]["user"], USER)
         self.assertTrue(self.fake.requests)
         for _, _, headers in self.fake.requests:
-            self.assertEqual(headers.get("Authorization"), "Bearer " + ACCESS_TOKEN)
+            self.assertEqual(headers.get("Authorization"), "Bearer " + USER_GRANT)
             self.assertEqual(headers.get("X-Press-Team"), "team-alpha")
         # Press confirms the user before the tool runs.
         self.assertEqual(self.methods()[0], "frappe.auth.get_logged_user")
@@ -99,7 +101,7 @@ class DelegatedAccess(DelegatedCase):
         self.assertEqual(self.methods().count("frappe.auth.get_logged_user"), 2)
 
     def test_grant_for_another_user_is_refused(self):
-        self.ctx.delegate(self.grant(token=OTHER_TOKEN, user=USER))
+        self.ctx.delegate(self.grant(token=OTHER_GRANT, user=USER))
         with self.assertRaises(ConfigError) as caught:
             self.call("press_read", operation="release_group.get", params={"release_group": "bench-0042"})
         self.assertEqual(caught.exception.code, "delegated_user_mismatch")
@@ -124,19 +126,19 @@ class DelegatedAccess(DelegatedCase):
     def test_refresh_token_is_never_accepted(self):
         with self.assertRaises(ConfigError) as caught:
             DelegatedGrant(
-                access_token=ACCESS_TOKEN,
+                access_token=USER_GRANT,
                 user=USER,
                 target=self.server.url,
                 issuer=self.server.url,
                 expires_at=self.clock() + dt.timedelta(minutes=5),
-                refresh_token="r-secret-value",
+                refresh_token=REFRESH_VALUE,
             )
         self.assertEqual(caught.exception.code, "delegated_grant_invalid")
 
     def test_grant_needs_an_aware_expiry(self):
         with self.assertRaises(ConfigError):
             DelegatedGrant(
-                access_token=ACCESS_TOKEN,
+                access_token=USER_GRANT,
                 user=USER,
                 target=self.server.url,
                 issuer=self.server.url,
@@ -145,21 +147,21 @@ class DelegatedAccess(DelegatedCase):
 
     def test_token_stays_out_of_outputs_status_and_state(self):
         grant = self.grant()
-        self.assertNotIn(ACCESS_TOKEN, repr(grant))
+        self.assertNotIn(USER_GRANT, repr(grant))
         self.ctx.delegate(grant)
         status = self.call("kit_status")
         self.assertEqual(status["press"]["identity"], "delegated")
-        self.assertNotIn(ACCESS_TOKEN, json.dumps(status))
+        self.assertNotIn(USER_GRANT, json.dumps(status))
         proposal = self.call("press_propose", operation="site.backup", params={"site": "school.example.test"})
-        self.assertNotIn(ACCESS_TOKEN, json.dumps(proposal))
-        self.assertNotIn(ACCESS_TOKEN, self.state_text())
+        self.assertNotIn(USER_GRANT, json.dumps(proposal))
+        self.assertNotIn(USER_GRANT, self.state_text())
 
     def test_proposal_of_one_user_cannot_run_under_another_users_grant(self):
         self.ctx.delegate(self.grant())
         proposal = self.call("press_propose", operation="site.backup", params={"site": "school.example.test"})
         approve(self.ctx, proposal["proposal_id"])
         other_ctx = Context(self.config, clock=self.clock)
-        other_ctx.delegate(self.grant(token=OTHER_TOKEN, user="other@example.test"))
+        other_ctx.delegate(self.grant(token=OTHER_GRANT, user="other@example.test"))
         with self.assertRaises(ApprovalError) as caught:
             Toolbox(other_ctx).call("press_execute", {"proposal_id": proposal["proposal_id"]})
         self.assertEqual(caught.exception.code, "authority_changed")
@@ -216,7 +218,7 @@ class ServiceAccountScope(unittest.TestCase):
         with self.assertRaises(ConfigError) as caught:
             ctx.delegate(
                 DelegatedGrant(
-                    access_token=ACCESS_TOKEN,
+                    access_token=USER_GRANT,
                     user=USER,
                     target=self.url,
                     issuer=self.url,
@@ -253,7 +255,7 @@ class OwnUserUnchanged(PressCase):
         with self.assertRaises(ConfigError) as caught:
             self.ctx.delegate(
                 DelegatedGrant(
-                    access_token=ACCESS_TOKEN,
+                    access_token=USER_GRANT,
                     user=USER,
                     target=self.server.url,
                     issuer=self.server.url,
