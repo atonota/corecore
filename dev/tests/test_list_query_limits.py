@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Gate: every Frappe list query in the app code is bounded or explains why not (P-1, P-3).
 
 `frappe.get_all` reads every matching row when no limit is given. A table that

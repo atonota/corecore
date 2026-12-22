@@ -113,6 +113,7 @@ def set_user_role_profiles(user: object, role_profiles: object) -> dict:
 	names = _profile_names(role_profiles)
 	user = tenant_user(user)
 	# The profile roles are system data (exception to G-3).
+	# list-limit: the roles of the given profiles, a few per profile.
 	roles = set(
 		frappe.get_all(
 			"Has Role",
@@ -165,6 +166,7 @@ def get_user_role_profiles(user: object) -> dict:
 	user = tenant_user(user)
 	# The caller's right and the target were checked above (exception to G-3: a system read).
 	filters = {"parenttype": "User", "parent": user}
+	# list-limit: the role profiles and roles of one user. A cut list would show wrong rights.
 	return {
 		"user": user,
 		"role_profiles": sorted(

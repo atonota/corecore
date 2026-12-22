@@ -50,6 +50,7 @@ def ensure() -> None:
 
 def remove(app: str) -> None:
 	"""Delete the tracking setters that this step wrote for `app`. Other setters stay."""
+	# list-limit: the uninstall step must delete every setter of one app. A cut list would leave setters.
 	for name in frappe.get_all(
 		"Property Setter",
 		filters={

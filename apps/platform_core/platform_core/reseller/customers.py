@@ -31,6 +31,7 @@ def require(roles: tuple[str, ...]) -> None:
 def list_customers() -> list[dict]:
 	require(READERS)
 	# ignore-permissions: reseller roles have no DocType permission on Reseller Customer Link; query is scoped to the serving reseller tenant.
+	# list-limit: one reseller's customer links. Server paging is the task of G-150.
 	rows = frappe.get_all(
 		LINK,
 		filters={"reseller_tenant": reseller_tenant()},

@@ -41,6 +41,7 @@ LINK = "PLT Identity Link"
 
 def current_grants() -> list[dict]:
 	"""Every current grant, checked by the rules. A rule break stops the export."""
+	# list-limit: the export must hold every provider and organisation pair. A manager adds each pair.
 	pairs = frappe.get_all(
 		enterprise_membership.DOCTYPE,
 		fields=["provider_alias", "organization"],
@@ -85,6 +86,7 @@ def realm_role_entries() -> list[dict]:
 		return []
 	# The identity links are system data. `export_realm_roles` checks the caller's role
 	# (exception to G-3).
+	# list-limit: the export must hold every linked member. A cut list would take roles away.
 	links = frappe.get_all(
 		LINK,
 		filters={"user": ("in", sorted(roles_by_user)), "issuer": issuer},
@@ -113,6 +115,7 @@ def source_organizations() -> list[str]:
 	# The organisation ids are system data. `export_realm_roles` checks the caller's role
 	# (exception to G-3).
 	for doctype in (enterprise_membership.POLICY_DOCTYPE, enterprise_membership.MEMBERSHIP_DOCTYPE):
+		# list-limit: the apply step needs every organisation. A cut list would keep old roles.
 		found.update(frappe.get_all(doctype, pluck="organization", distinct=True))
 	return sorted(organization for organization in found if organization)
 

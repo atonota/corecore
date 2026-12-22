@@ -141,5 +141,6 @@ def after_install() -> None:
     # Installation is an administrator operation. No caller-selected company is queried.
     from tr_localization.company import install_tax_templates
 
+    # list-limit: every Turkish company needs its tax templates. A site has a few companies.
     for company in frappe.get_all("Company", filters={"country": "Türkiye"}, pluck="name"):
         install_tax_templates(frappe.get_doc("Company", company))
