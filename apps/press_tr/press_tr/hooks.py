@@ -310,6 +310,12 @@ extend_doctype_class = {
 
 override_whitelisted_methods = {
 	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
+	# White label B4 (AJA-5417): the customer's browser sees neutral names, not the app folder.
+	# The edge opens only these names (deploy/compose/site.caddy.template, O-55).
+	"account.sign_in": "press_tr.api.auth.get_login_url",
+	"account.sign_in_complete": "press_tr.api.auth.keycloak_callback",
+	"account.delete": "press_tr.api.account.request_deletion",
+	"account.recover": "press_tr.api.account.request_recovery",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.

@@ -388,7 +388,7 @@ Testler aşağıdaki seçicileri ve değerleri kullanır.
 
 | Seçici | Beklenen davranış |
 | --- | --- |
-| `#account-deletion` | Form, `POST /api/method/press_tr.api.account.request_deletion` ucuna bağlıdır. |
+| `#account-deletion` | Form, `POST /api/method/account.delete` adresine bağlıdır. Bu adres silme ucunun açık adıdır (AJA-5417). |
 | `#account-deletion[data-confirm="false"]` | Gönderme düğmesi yeniden giriş akışını başlatır. |
 | `#account-deletion[data-confirm="true"]` | Press bu değeri yeniden giriş doğrulandıktan sonra gösterir. |
 | `#account-deletion button[type=submit]` | Düğme, formun o adımdaki işlemini başlatır. |

@@ -67,8 +67,8 @@ Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden 
 
 | İstemci | Tür | Akış | Dönüş adresi | Çıkış bildirimi |
 | --- | --- | --- | --- | --- |
-| `site-tenant1` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<kiracı adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
-| `press` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<Press adresi>/api/method/press_tr.api.auth.keycloak_callback` | `<Press adresi>/api/method/press_tr.api.keycloak_backchannel_logout` |
+| `site-tenant1` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<kiracı adresi>/api/method/sign_in.complete` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `press` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<Press adresi>/api/method/account.sign_in_complete` | `<Press adresi>/api/method/press_tr.api.keycloak_backchannel_logout` |
 | `site-tenant1-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `identity-sync` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
@@ -508,6 +508,13 @@ Altı özellik kuralının ek kuralları şunlardır:
 Testler `apps/platform_core/platform_core/access/tests/test_setting_guards.py` dosyasındadır. `HR Settings` ve `Payroll Settings` testleri HRMS ister. Bu testler `test-hrms-tr.localhost` sitesinde koşar.
 
 ## 6. `press_tr` uçları
+
+Tarayıcının çağırdığı dört ucun açık bir adı vardır (AJA-5417). Kenar vekil yalnız açık adı açar. Açık adlar şunlardır:
+
+- `account.sign_in`, `press_tr.api.auth.get_login_url` ucuna gider.
+- `account.sign_in_complete`, `press_tr.api.auth.keycloak_callback` ucuna gider.
+- `account.delete`, `press_tr.api.account.request_deletion` ucuna gider.
+- `account.recover`, `press_tr.api.account.request_recovery` ucuna gider.
 
 | Yol | Yöntem | Kimlik | İşi |
 | --- | --- | --- | --- |

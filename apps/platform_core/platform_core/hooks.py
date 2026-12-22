@@ -64,6 +64,9 @@ override_whitelisted_methods = {
 	"frappe.client.validate_link_and_fetch": "platform_core.access.link_search.validate_link_and_fetch",
 	# The realtime room check. The list room is closed to a user whom an access rule narrows (G-121).
 	"frappe.realtime.has_permission": "platform_core.access.realtime.has_permission",
+	# White label B4 (AJA-5417): the browser sees neutral names for the sign-in start and return.
+	"sign_in.start": "platform_core.api.auth.start_login",
+	"sign_in.complete": "platform_core.api.auth.keycloak_callback",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).
@@ -449,6 +452,8 @@ website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "pan
 # Frappe calls every resolver hook in order and uses the result of the last one.
 # A later hook would replace this check, so this list keeps one entry.
 website_path_resolver = ["platform_core.config.desk_policy.resolve_website_path"]
+# White label B4 (AJA-5417): the sign-in page files under the neutral /sign-in/ address.
+page_renderer = ["platform_core.identity.sign_in_files.SignInFiles"]
 
 after_build = ["platform_core.shell.assets.remove_panel_source_maps"]
 

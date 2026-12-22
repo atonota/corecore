@@ -72,7 +72,7 @@ class PressRealmDriftTest(unittest.TestCase):
                 browser = server.clients[f"site-{name}"]
                 self.assertEqual(
                     browser["redirectUris"],
-                    [f"{origin}/api/method/platform_core.api.auth.keycloak_callback"],
+                    [f"{origin}/api/method/sign_in.complete"],
                 )
                 self.assertEqual(browser["optionalClientScopes"], [])
                 self.assertEqual(

@@ -875,14 +875,14 @@
       "rootUrl": "${ATONOTA_SITE_TENANT1_URL}",
       "baseUrl": "${ATONOTA_SITE_TENANT1_URL}/panel",
       "redirectUris": [
-        "${ATONOTA_SITE_TENANT1_URL}/api/method/platform_core.api.auth.keycloak_callback"
+        "${ATONOTA_SITE_TENANT1_URL}/api/method/sign_in.complete"
       ],
       "webOrigins": [],
       "attributes": {
         "backchannel.logout.url": "${ATONOTA_SITE_TENANT1_URL}/api/method/platform_core.api.keycloak_backchannel_logout",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",
-        "post.logout.redirect.uris": "${ATONOTA_SITE_TENANT1_URL}/panel##${ATONOTA_SITE_TENANT1_URL}/api/method/platform_core.api.auth.start_login?switch_account=1",
+        "post.logout.redirect.uris": "${ATONOTA_SITE_TENANT1_URL}/panel##${ATONOTA_SITE_TENANT1_URL}/api/method/sign_in.start?switch_account=1",
         "oauth2.device.authorization.grant.enabled": "false",
         "oidc.ciba.grant.enabled": "false",
         "use.refresh.tokens": "true",
@@ -953,7 +953,7 @@
       "rootUrl": "${ATONOTA_PRESS_URL}",
       "baseUrl": "${ATONOTA_PRESS_URL}/dashboard",
       "redirectUris": [
-        "${ATONOTA_PRESS_URL}/api/method/press_tr.api.auth.keycloak_callback"
+        "${ATONOTA_PRESS_URL}/api/method/account.sign_in_complete"
       ],
       "webOrigins": [],
       "attributes": {
@@ -1094,7 +1094,7 @@
       "rootUrl": "${ATONOTA_SITE_OPS_URL}",
       "baseUrl": "${ATONOTA_SITE_OPS_URL}/panel",
       "redirectUris": [
-        "${ATONOTA_SITE_OPS_URL}/api/method/platform_core.api.auth.keycloak_callback"
+        "${ATONOTA_SITE_OPS_URL}/api/method/sign_in.complete"
       ],
       "webOrigins": [],
       "attributes": {

@@ -155,7 +155,7 @@ class CreateTenantClientTest(unittest.TestCase):
         self.assertEqual(
             client["redirectUris"],
             [
-                "https://tenant.example.test/api/method/platform_core.api.auth.keycloak_callback",
+                "https://tenant.example.test/api/method/sign_in.complete",
             ],
         )
         self.assertNotIn("secret", client)
@@ -229,7 +229,7 @@ class CreateTenantClientTest(unittest.TestCase):
         self.assertEqual(posts, ["/admin/realms/platform/client-scopes"])
         self.assertEqual(server.optional, {"sync": {SCOPE_ID}, "press-service": {SCOPE_ID}})
 
-    SWITCH_ADDRESS = "https://tenant.example.test/api/method/platform_core.api.auth.start_login?switch_account=1"
+    SWITCH_ADDRESS = "https://tenant.example.test/api/method/sign_in.start?switch_account=1"
 
     def provision_client_without_switch_address(self, server):
         """A tenant client created before the account-switch return address existed."""

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """White label B4 (AJA-5417): the addresses a browser sees carry no infrastructure or folder name.
 
 A customer sees the sign-in start, the sign-in return and the files of the sign-in page in the
@@ -52,6 +53,7 @@ SERVER_TO_SERVER = {
     "/api/method/press_tr.api.billing.iyzico_webhook",
 }
 SIGN_IN_FILES = {"/sign-in/style.css", "/sign-in/script.js"}
+SIGN_IN_FONTS = {"/sign-in/fonts/outfit-latin.woff2", "/sign-in/fonts/outfit-latin-ext.woff2"}
 
 
 def forbidden(text: str) -> list[str]:
@@ -112,6 +114,20 @@ class PublicAliasTests(unittest.TestCase):
             with self.subTest(alias=alias):
                 self.assertEqual(overrides.get(alias), method)
 
+    def test_press_route_list_names_the_same_pairs(self):
+        policy = PRESS / "press_identity/request_policy.py"
+        tree = ast.parse(policy.read_text(encoding="utf-8"))
+        constants = {}
+        for statement in tree.body:
+            if isinstance(statement, ast.Assign) and isinstance(statement.targets[0], ast.Name):
+                name = statement.targets[0].id
+                if name in ("ACCOUNT_METHOD", "GUEST_METHODS", "PUBLIC_NAMES"):
+                    source = ast.unparse(statement.value).replace("ACCOUNT_METHOD", repr(constants.get("ACCOUNT_METHOD")))
+                    constants[name] = ast.literal_eval(source)
+        self.assertEqual(constants["PUBLIC_NAMES"], PRESS_ALIASES)
+        allowed = {*constants["GUEST_METHODS"], constants["ACCOUNT_METHOD"]}
+        self.assertLessEqual(set(PRESS_ALIASES.values()), allowed)
+
     def test_press_hooks_route_the_public_names(self):
         overrides = literal(PRESS / "hooks.py", "override_whitelisted_methods")
         for alias, method in PRESS_ALIASES.items():
@@ -126,11 +142,9 @@ class TenantAddressTests(unittest.TestCase):
 
     def test_sign_in_start_paths_are_neutral(self):
         self.assertEqual(literal(PLATFORM / "www/login.py", "START_PATH"), "/api/method/sign_in.start")
-        self.assertEqual(literal(PLATFORM / "identity/step_up.py", "START_LOGIN_PATH"), "/api/method/sign_in.start")
-        self.assertEqual(
-            literal(PLATFORM / "identity/helpers.py", "SWITCH_ACCOUNT_PATH"),
-            "/api/method/sign_in.start?switch_account=1",
-        )
+        self.assertEqual(literal(PLATFORM / "identity/helpers.py", "START_LOGIN_PATH"), "/api/method/sign_in.start")
+        helpers = (PLATFORM / "identity/helpers.py").read_text(encoding="utf-8")
+        self.assertIn('SWITCH_ACCOUNT_PATH = START_LOGIN_PATH + "?switch_account=1"', helpers)
 
     def test_no_identity_module_builds_an_internal_sign_in_address(self):
         for path in sorted((PLATFORM / "identity").glob("*.py")):
@@ -138,19 +152,23 @@ class TenantAddressTests(unittest.TestCase):
             with self.subTest(path=path.name):
                 self.assertNotIn('"/api/method/platform_core.api.auth.', text)
 
-    def test_login_page_loads_files_from_neutral_paths(self):
-        page = (PLATFORM / "www/login.html").read_text(encoding="utf-8")
-        files = set(re.findall(r'(?:href|src)="(/[^"]*)"', page))
-        self.assertEqual(files, SIGN_IN_FILES)
-        for address in files:
-            with self.subTest(address=address):
-                self.assertEqual(forbidden(address), [])
+    def test_login_pages_load_files_from_neutral_paths(self):
+        # The account-missing page is the error page of the sign-in return. It uses the same files.
+        for name in ("login.html", "tenant_account_missing.html"):
+            page = (PLATFORM / "www" / name).read_text(encoding="utf-8")
+            files = set(re.findall(r'(?:href|src)="(/[^"]*)"', page))
+            with self.subTest(page=name):
+                self.assertEqual(files, SIGN_IN_FILES)
+
+    def test_login_style_loads_fonts_from_neutral_paths(self):
+        style = (PLATFORM / "public/identity/login.css").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r'url\("([^"]*)"\)', style)), SIGN_IN_FONTS)
 
     def test_page_renderer_serves_the_sign_in_files(self):
         hooks = literal(PLATFORM / "hooks.py", "page_renderer")
         self.assertIn("platform_core.identity.sign_in_files.SignInFiles", hooks)
         files = literal(PLATFORM / "identity/sign_in_files.py", "FILES")
-        self.assertEqual({"/" + route for route in files}, SIGN_IN_FILES)
+        self.assertEqual({"/" + route for route in files}, SIGN_IN_FILES | SIGN_IN_FONTS)
         for route, source in files.items():
             with self.subTest(route=route):
                 self.assertTrue((PLATFORM / source).is_file(), source)
@@ -182,6 +200,25 @@ class PressAddressTests(unittest.TestCase):
         for method in PRESS_ALIASES.values():
             with self.subTest(method=method):
                 self.assertNotIn(f"/api/method/{method}", paths)
+
+
+class ContractTests(unittest.TestCase):
+    """`x-frappe-original` names the address a client calls for the operation's method."""
+
+    def test_press_contract_names_the_public_paths(self):
+        contract = (BACKEND / "contracts/press_tr.openapi.yaml").read_text(encoding="utf-8")
+        for alias, method in PRESS_ALIASES.items():
+            with self.subTest(alias=alias):
+                block = contract.split(f"  /api/method/{method}:\n", 1)[1].split("\n  /", 1)[0]
+                self.assertIn(f"x-frappe-original: [{alias}]\n", block)
+
+
+    def test_tenant_contract_names_the_public_paths(self):
+        contract = (BACKEND / "contracts/platform_core-identity.openapi.yaml").read_text(encoding="utf-8")
+        for alias, method in TENANT_ALIASES.items():
+            with self.subTest(alias=alias):
+                block = contract.split(f"  /{method}:\n", 1)[1].split("\n  /", 1)[0]
+                self.assertIn(f"x-frappe-original: [{alias}]\n", block)
 
 
 class RealmAddressTests(unittest.TestCase):

@@ -75,6 +75,15 @@ ADMIN_METHOD = (
 	"press_tr.pricing.create_price_revision",
 )
 ACCOUNT_METHOD = "press_tr.api.account.request_deletion"
+# White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
+# `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
+# them. Each method is in GUEST_METHODS or is ACCOUNT_METHOD, so a name opens no other method.
+PUBLIC_NAMES = {
+	"account.sign_in": "press_tr.api.auth.get_login_url",
+	"account.sign_in_complete": "press_tr.api.auth.keycloak_callback",
+	"account.delete": ACCOUNT_METHOD,
+	"account.recover": "press_tr.api.account.request_recovery",
+}
 
 
 def deny_request():
@@ -214,6 +223,8 @@ def before_request():
 		f"/api/method/{name}"
 		for name in (*SERVICE_PARAMETERS, *MACHINE_METHODS, *SUPPORT_METHODS, *ADMIN_METHOD, ACCOUNT_METHOD)
 	)
+	# White label B4 (AJA-5417): the browser calls the guest and account methods by public names.
+	routes.update(prefix + name for prefix in API_PREFIXES for name in PUBLIC_NAMES)
 	if path in routes and path not in ALLOWED_PATHS:
 		ALLOWED_PATHS.append(path)
 

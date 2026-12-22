@@ -79,6 +79,7 @@ paths:
           description: The caller is not signed in to Press.
   /api/method/press_tr.api.auth.get_login_url:
     post:
+      x-frappe-original: [account.sign_in]
       operationId: getLoginUrl
       summary: Get a single-use Keycloak login URL.
       description: Starts a rate-limited browser login. A separate random value in an HttpOnly SameSite=Lax cookie binds the state record to the initiating browser for 600 seconds. HTTPS uses a Secure cookie with the __Host- prefix.
@@ -105,6 +106,7 @@ paths:
           description: The Keycloak client or issuer is not configured.
   /api/method/press_tr.api.auth.keycloak_callback:
     get:
+      x-frappe-original: [account.sign_in_complete]
       operationId: completeLogin
       summary: Exchange the authorization code and open a Press session.
       description: Requires the initiating browser cookie and consumes the matching state record atomically before verifying Keycloak identity. May create a local user and a team. Does not start billing.
@@ -440,6 +442,7 @@ paths:
           description: Keycloak configuration or verification keys are unavailable.
   /api/method/press_tr.api.account.request_recovery:
     post:
+      x-frappe-original: [account.recover]
       operationId: requestAccountRecovery
       summary: Ask for account recovery after losing a strong key.
       description: Opens a recovery review record when the address belongs to a linked account. Email access alone never recovers an account. The request does not change credentials, send a sign-in link or open a session. A reviewer who is not the account owner approves or rejects the record. The answer is the same for every address. A background job looks up the account after the answer, so the answer time does not show whether an account exists.
@@ -478,6 +481,7 @@ paths:
           description: Recovery request limit reached.
   /api/method/press_tr.api.account.request_deletion:
     post:
+      x-frappe-original: [account.delete]
       operationId: requestAccountDeletion
       summary: Request deletion of your own Press account.
       description: Starts Keycloak reauthentication or submits an irreversible deletion request after explicit confirmation. The same browser session must have been reauthenticated within 300 seconds. The Keycloak authentication time may precede the start of reauthentication by up to five seconds. Invoices remain unchanged.

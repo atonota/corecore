@@ -172,6 +172,15 @@ class PressAccessTest(unittest.TestCase):
 				self.run_before_request(f"/api/method/{method}", allowed_paths)
 				self.assertEqual(allowed_paths, [f"/api/method/{method}"])
 
+	def test_public_names_are_documented_routes(self):
+		"""White label B4 (AJA-5417): the browser calls the customer methods by neutral names."""
+		for name in request_policy.PUBLIC_NAMES:
+			with self.subTest(name=name):
+				allowed_paths = []
+				self.run_before_request(f"/api/method/{name}", allowed_paths)
+				self.assertEqual(allowed_paths, [f"/api/method/{name}"])
+				self.assertTrue(self.press_auth_allows(f"/api/method/{name}", allowed_paths))
+
 	def test_documented_route_is_added_to_press_allowlist_once(self):
 		allowed_paths = []
 		path = "/api/method/press_tr.api.account.request_deletion"

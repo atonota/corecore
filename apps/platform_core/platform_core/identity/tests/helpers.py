@@ -35,7 +35,8 @@ TEST_SETTINGS = {
 }
 ISSUER = "http://identity.localhost:8660/realms/platform"
 LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
-CALLBACK = "/api/method/platform_core.api.auth.keycloak_callback"
+# White label B4 (AJA-5417): the public name of platform_core.api.auth.keycloak_callback.
+CALLBACK = "/api/method/sign_in.complete"
 LOGIN_COOKIE = "identity_login"
 
 AYSE = "ayse.ornek@example.test"

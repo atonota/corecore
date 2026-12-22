@@ -195,7 +195,7 @@ def tenant_authorize_with_pkce(state: str = "test-state", nonce: str = "test-non
 
 
 def tenant_callback_url() -> str:
-    return f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/platform_core.api.auth.keycloak_callback"
+    return f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/sign_in.complete"
 
 
 def tenant_authorize_url(state: str = "test-state", nonce: str = "test-nonce") -> str:
@@ -206,7 +206,7 @@ def tenant_authorize_url(state: str = "test-state", nonce: str = "test-nonce") -
             "client_id": "site-tenant1",
             "response_type": "code",
             "scope": "openid",
-            "redirect_uri": f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/platform_core.api.auth.keycloak_callback",
+            "redirect_uri": f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/sign_in.complete",
             "state": state,
             "nonce": nonce,
             "code_challenge": challenge,

@@ -380,12 +380,15 @@ class StackServesPress(unittest.TestCase):
         "/account-deletion/",
         "/assets/*",
         "/website_script.js",
-        "/api/method/press_tr.api.auth.get_login_url",
-        "/api/method/press_tr.api.auth.keycloak_callback",
+        # White label B4 (AJA-5417): the browser calls these methods by neutral public names.
+        # The press_tr hooks map account.sign_in, account.sign_in_complete and account.delete to
+        # the sign-in start, the sign-in return and the deletion request.
+        "/api/method/account.sign_in",
+        "/api/method/account.sign_in_complete",
         "/api/method/press_tr.api.keycloak_backchannel_logout",
-        "/api/method/press_tr.api.account.request_deletion",
+        "/api/method/account.delete",
         # G-163 (O-55, item 7): a person who lost their key is not on Tailscale and cannot sign in.
-        "/api/method/press_tr.api.account.request_recovery",
+        "/api/method/account.recover",
         # AJA-1753: iyzico is not on Tailscale. Its notification is signed and rate limited.
         "/api/method/press_tr.api.billing.iyzico_webhook",
     }

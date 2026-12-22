@@ -525,7 +525,7 @@ def configure_press(compose, environment):
 
 
 VITE_ORIGIN = "http://localhost:5180"
-TENANT_CALLBACK = "/api/method/platform_core.api.auth.keycloak_callback"
+TENANT_CALLBACK = "/api/method/sign_in.complete"
 TENANT_LOGIN_SETTINGS = ("ATONOTA_SITE_TENANT1_URL", "ATONOTA_SITE_TENANT1_SECRET")
 
 
@@ -723,7 +723,7 @@ def stack_realm(realm, environment):
         tenant = next(client for client in realm["clients"] if client["clientId"] == "site-tenant1")
         tenant["redirectUris"].append(origin + TENANT_CALLBACK)
         logout_uris = tenant["attributes"]["post.logout.redirect.uris"]
-        recovery = "/api/method/platform_core.api.auth.start_login?switch_account=1"
+        recovery = "/api/method/sign_in.start?switch_account=1"
         tenant["attributes"]["post.logout.redirect.uris"] = "##".join(
             (logout_uris, origin + "/panel", origin + recovery)
         )
