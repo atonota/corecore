@@ -251,6 +251,52 @@ class PriceRevisionTest(unittest.TestCase):
         with self.assertRaises(ValidationError):
             plan.get_price_per_day("TRY")
 
+    def daily_usage_record(self, team_currency):
+        """AJA-1887: follow Press v0.154.1 when it writes one day of a Site Plan subscription.
+
+        Press ``Team.before_insert`` gives every team outside India the USD currency, so a team
+        from Türkiye is USD. ``Subscription.create_usage_record`` then calls
+        ``plan.get_price_for_interval(interval, team.currency)`` and inserts a Usage Record.
+        Frappe 16.56.0 puts ``extend_doctype_class`` classes before the Press class in the MRO.
+        """
+
+        class PressPlan:
+            # Press v0.154.1 press/press/doctype/site_plan/plan.py
+            def get_price_for_interval(self, interval, currency):
+                price_per_day = self.get_price_per_day(currency)
+                if interval == "Daily":
+                    return price_per_day
+                if interval == "Monthly":
+                    return round(price_per_day * 30)
+                return None
+
+        class ExtendedSitePlan(self.pricing.SitePlanPricing, PressPlan):
+            pass
+
+        plan = ExtendedSitePlan()
+        plan.price_try, plan.price_usd, plan.period = 125.5, 6, 30
+        usage_record = Mock()
+        amount = plan.get_price_for_interval("Daily", team_currency)
+        usage_record.insert(amount=amount)
+        return usage_record
+
+    def test_usd_team_daily_usage_record_stops_with_a_clear_error(self):
+        self.assertEqual(self.daily_usage_record("TRY").insert.call_args.kwargs, {"amount": 4.18})
+        for currency in ("USD", "INR"):
+            with self.subTest(currency=currency):
+                with self.assertRaises(ValidationError) as error:
+                    self.daily_usage_record(currency)
+                # The scheduler only logs the error, so the log must name the team currency.
+                self.assertEqual(
+                    str(error.exception),
+                    f"Site plans only support Turkish lira. The team currency is {currency}.",
+                )
+        with self.assertRaises(ValidationError) as error:
+            self.daily_usage_record(None)
+        self.assertEqual(
+            str(error.exception), "Site plans only support Turkish lira. The team has no currency."
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
