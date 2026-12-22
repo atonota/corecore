@@ -79,11 +79,11 @@ class TestUploadSecurity(IntegrationTestCase):
 	def upload(self, headers, file_name, content, is_private="1"):
 		"""Send a real upload over HTTP (rule D-6)."""
 		frappe.db.commit()
-		data = {"file": (io.BytesIO(content), file_name), "is_private": is_private}
+		form = {"file": (io.BytesIO(content), file_name), "is_private": is_private}
 		return make_request(
 			target=get_test_client().post,
 			args=("/api/method/upload_file",),
-			kwargs={"data": data, "content_type": "multipart/form-data", "headers": headers},
+			kwargs={"data": form, "content_type": "multipart/form-data", "headers": headers},
 		)
 
 	def test_settings_are_applied(self):
@@ -163,22 +163,22 @@ class TestUploadSecurity(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("File", {"file_name": ("like", public_name[:-4] + "%")}))
 		private = self.upload(member, f"g48-{frappe.generate_hash()}.txt", b"private")
 		self.assertEqual(private.status_code, 200, private.get_data(as_text=True)[:200])
-		manager = self.token_user("System Manager")
-		allowed = self.upload(manager, f"g48-{frappe.generate_hash()}.txt", b"manager", is_private="0")
+		admin_headers = self.token_user("System Manager")
+		allowed = self.upload(admin_headers, f"g48-{frappe.generate_hash()}.txt", b"manager", is_private="0")
 		self.assertEqual(allowed.status_code, 200, allowed.get_data(as_text=True)[:200])
 
 	def test_program_named_as_a_document_is_rejected(self):
 		# AJA-38: Frappe checks only the extension. The content guard reads the first bytes.
 		turkey_setup.apply()
-		manager = self.token_user("System Manager")
+		admin_headers = self.token_user("System Manager")
 		for file_name in (f"g48-{frappe.generate_hash()}.pdf", f"g48-{frappe.generate_hash()}.txt"):
 			with self.subTest(file_name=file_name):
-				response = self.upload(manager, file_name, windows_program())
+				response = self.upload(admin_headers, file_name, windows_program())
 				self.assertEqual(response.status_code, 417, response.get_data(as_text=True)[:200])
 				self.assertIn("FileTypeNotAllowed", response.get_data(as_text=True))
 				self.assertFalse(frappe.db.exists("File", {"file_name": ("like", file_name[:-4] + "%")}))
 		file_name = f"g48-{frappe.generate_hash()}.pdf"
-		response = self.upload(manager, file_name, blank_pdf())
+		response = self.upload(admin_headers, file_name, blank_pdf())
 		self.assertEqual(response.status_code, 200, response.get_data(as_text=True)[:200])
 
 	def test_page_named_as_an_image_is_rejected(self):

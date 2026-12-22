@@ -80,9 +80,9 @@ class UploadGuardTests(unittest.TestCase):
             ),
         }
         stack = [patch.object(sys, "path", [str(APP), *sys.path]), patch.dict(sys.modules, modules)]
-        for item in stack:
-            item.start()
-            self.addCleanup(item.stop)
+        for patcher in stack:
+            patcher.start()
+            self.addCleanup(patcher.stop)
         sys.modules.pop("platform_core.upload_guard", None)
         self.guard = importlib.import_module("platform_core.upload_guard")
 
@@ -179,8 +179,8 @@ class UploadGuardTests(unittest.TestCase):
         doc.is_folder = 0
         doc.is_remote_file = False
         doc.decode = False
-        for key, value in values.items():
-            setattr(doc, key, value)
+        for field, field_value in values.items():
+            setattr(doc, field, field_value)
         return doc, calls
 
     def test_upload_with_wrong_bytes_is_refused_after_frappe_check(self):
