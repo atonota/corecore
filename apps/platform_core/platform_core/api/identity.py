@@ -118,6 +118,7 @@ def anonymize_user(issuer: object = None, subject: object = None) -> dict:
 
 
 # --- user management of the panel (G-98). The session's role is checked in `user_admin`. ---
+# The role check comes before the field check: a caller without the role gets 403, never 400 (AJA-2941).
 
 
 @frappe.whitelist(methods=["POST"])
@@ -126,6 +127,7 @@ def set_user_role_profiles(user: object = None, role_profiles: object = None) ->
 
 	“System Manager” and “Tenant Admin” only. A profile with a protected or desk role is refused.
 	"""
+	user_admin.require_manager()
 	_only("user", "role_profiles")
 	return user_admin.set_user_role_profiles(user, role_profiles)
 
@@ -136,6 +138,7 @@ def get_user_role_profiles(user: object = None) -> dict:
 
 	“System Manager” and “Tenant Admin” only. No other field of the user is given.
 	"""
+	user_admin.require_manager()
 	_only("user")
 	return user_admin.get_user_role_profiles(user)
 
@@ -154,5 +157,6 @@ def invite_user(
 	“System Manager” and “Tenant Admin” only. The run needs the digest of its preview.
 	Too many requests of one user in a short time get 429.
 	"""
+	user_admin.require_manager()
 	_only("email", "first_name", "last_name", "dry_run", "preview_digest")
 	return user_admin.invite_user(email, first_name, last_name, dry_run, preview_digest)
