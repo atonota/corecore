@@ -73,7 +73,7 @@ Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden 
 | `identity-sync` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-invite-preview` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
-| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/sign_in.complete` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `agent-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `mobile-app` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | `ATONOTA_MOBILE_REDIRECT_URI` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `account-console` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | Realm dosyasındaki Keycloak hesap sayfaları | Yok |
@@ -227,6 +227,11 @@ Kullanıcının kalıcı anahtarı `(iss, sub)` çiftidir (G-120). E-posta yaln�
 ## 5. `platform_core` uçları
 
 Adres biçimi `/api/method/<yol>` olur.
+
+Tarayıcı iki ucu açık adıyla çağırır (AJA-5417):
+
+- `sign_in.start`, `platform_core.api.auth.start_login` ucuna gider.
+- `sign_in.complete`, `platform_core.api.auth.keycloak_callback` ucuna gider.
 
 | Yol | Yöntem | Kimlik | İşi |
 | --- | --- | --- | --- |

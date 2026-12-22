@@ -224,7 +224,11 @@ def before_request():
 		for name in (*SERVICE_PARAMETERS, *MACHINE_METHODS, *SUPPORT_METHODS, *ADMIN_METHOD, ACCOUNT_METHOD)
 	)
 	# White label B4 (AJA-5417): the browser calls the guest and account methods by public names.
-	routes.update(prefix + name for prefix in API_PREFIXES for name in PUBLIC_NAMES)
+	# Each name gets the prefixes of its method: every prefix for a guest method, as above, and
+	# only /api/method/ for ACCOUNT_METHOD.
+	for name, method in PUBLIC_NAMES.items():
+		prefixes = API_PREFIXES if method in GUEST_METHODS else ("/api/method/",)
+		routes.update(prefix + name for prefix in prefixes)
 	if path in routes and path not in ALLOWED_PATHS:
 		ALLOWED_PATHS.append(path)
 

@@ -52,6 +52,12 @@ SERVER_TO_SERVER = {
     "/api/method/press_tr.api.keycloak_backchannel_logout",
     "/api/method/press_tr.api.billing.iyzico_webhook",
 }
+# Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
+MOVE_ADDRESSES = {
+    "/api/method/platform_core.api.auth.keycloak_callback",
+    "/api/method/platform_core.api.auth.start_login?switch_account=1",
+    "/api/method/press_tr.api.auth.keycloak_callback",
+}
 SIGN_IN_FILES = {"/sign-in/style.css", "/sign-in/script.js"}
 SIGN_IN_FONTS = {"/sign-in/fonts/outfit-latin.woff2", "/sign-in/fonts/outfit-latin-ext.woff2"}
 
@@ -222,23 +228,42 @@ class ContractTests(unittest.TestCase):
 
 
 class RealmAddressTests(unittest.TestCase):
-    def test_browser_return_addresses_are_neutral(self):
+    """The realm lists the neutral address first. The old address stays only for the move.
+
+    An existing client still holds the old address. The deploy keeps that realm, and
+    `create-tenant-client.py --update-redirects` adds only what the template has and a client lacks.
+    So the template keeps the old address too, until every client has the neutral one. The browser
+    never sees the old address, because the app sends only the neutral one.
+    """
+
+    def test_browser_return_addresses_are_neutral_or_kept_for_the_move(self):
         clients = realm_clients()
         for client_id in ("site-tenant1", "site-ops", "press"):
             client = clients[client_id]
             addresses = list(client.get("redirectUris") or [])
             addresses += (client.get("attributes", {}).get("post.logout.redirect.uris") or "").split("##")
             for address in filter(None, addresses):
+                path = address.split("}", 1)[-1]
                 with self.subTest(client=client_id, address=address):
-                    self.assertEqual(forbidden(address.split("}", 1)[-1]), [])
+                    if forbidden(path):
+                        self.assertIn(path, MOVE_ADDRESSES)
 
-    def test_tenant_and_press_return_to_their_public_names(self):
+    def test_tenant_and_press_return_to_their_public_names_first(self):
         clients = realm_clients()
-        self.assertEqual(
-            clients["site-tenant1"]["redirectUris"], ["${ATONOTA_SITE_TENANT1_URL}/api/method/sign_in.complete"]
-        )
-        self.assertEqual(clients["site-ops"]["redirectUris"], ["${ATONOTA_SITE_OPS_URL}/api/method/sign_in.complete"])
-        self.assertEqual(clients["press"]["redirectUris"], ["${ATONOTA_PRESS_URL}/api/method/account.sign_in_complete"])
+        expected = {
+            "site-tenant1": "${ATONOTA_SITE_TENANT1_URL}/api/method/sign_in.complete",
+            "site-ops": "${ATONOTA_SITE_OPS_URL}/api/method/sign_in.complete",
+            "press": "${ATONOTA_PRESS_URL}/api/method/account.sign_in_complete",
+        }
+        for client_id, address in expected.items():
+            with self.subTest(client=client_id):
+                self.assertEqual(clients[client_id]["redirectUris"][0], address)
+
+    def test_switch_account_address_is_neutral_first(self):
+        logout = realm_clients()["site-tenant1"]["attributes"]["post.logout.redirect.uris"].split("##")
+        neutral = "${ATONOTA_SITE_TENANT1_URL}/api/method/sign_in.start?switch_account=1"
+        old = "${ATONOTA_SITE_TENANT1_URL}/api/method/platform_core.api.auth.start_login?switch_account=1"
+        self.assertLess(logout.index(neutral), logout.index(old))
 
 
 if __name__ == "__main__":

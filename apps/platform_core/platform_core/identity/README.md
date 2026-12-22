@@ -142,6 +142,15 @@ Tarayıcının gördüğü adreslerde iç ad geçmez (AJA-5417). `hooks.py` dosy
 
 Giriş sayfası dosyaları da `/sign-in/` yolundan gelir. Bu yolu `identity/sign_in_files.py` dosyası sunar.
 
+Var olan kimlik istemcileri eski dönüş adresini tutar. Dağıtım, var olan realm'i yeniden yüklemez. Bu yüzden geçiş şu sırayla yapılır:
+
+1. DevOps sorumlusu her kiracı istemcisine yeni adresleri ekler. Komut: `identity/keycloak/bin/create-tenant-client.py <kiracı> <site adresi> <kimlik adresi> --update-redirects`.
+2. DevOps sorumlusu `site-tenant1`, `site-ops` ve `press` istemcilerine yeni adresleri yönetim ekranından ekler. Adresler realm dosyasında yazılıdır.
+3. Bu iki adım bitince uygulama yayınlanır.
+4. Bütün istemciler yeni adresi taşıyınca eski adresler realm dosyasından ve istemcilerden silinir. Bu iş ayrı bir PR ile yapılır.
+
+Realm dosyası geçiş boyunca iki adresi de taşır. Tarayıcı eski adresi görmez, çünkü uygulama yalnız yeni adresi gönderir.
+
 ## Yalnız Keycloak ile giriş
 
 Keycloak girişi yöneticide de çalışınca yerel girişi kapatın. Önce bir System Manager kullanıcısının Keycloak bağının çalıştığını deneyin. Sonra şu komutu çalıştırın:

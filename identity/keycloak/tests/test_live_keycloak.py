@@ -190,9 +190,13 @@ class RealmSettingsTest(unittest.TestCase):
 
     def test_redirect_uris_come_from_environment(self):
         tenant = admin("/clients?clientId=site-tenant1", self.admin_token).json()[0]
-        self.assertEqual(
+        tenant_url = get_environment_value("ATONOTA_SITE_TENANT1_URL")
+        self.assertCountEqual(
             tenant["redirectUris"],
-            [f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/sign_in.complete"],
+            [
+                f"{tenant_url}/api/method/sign_in.complete",
+                f"{tenant_url}/api/method/platform_core.api.auth.keycloak_callback",
+            ],
         )
         self.assertEqual(tenant["attributes"]["pkce.code.challenge.method"], "S256")
         self.assertEqual(
@@ -200,7 +204,14 @@ class RealmSettingsTest(unittest.TestCase):
             f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/platform_core.api.keycloak_backchannel_logout",
         )
         press = admin("/clients?clientId=press", self.admin_token).json()[0]
-        self.assertEqual(press["redirectUris"], [f"{get_environment_value('ATONOTA_PRESS_URL')}/api/method/account.sign_in_complete"])
+        press_url = get_environment_value("ATONOTA_PRESS_URL")
+        self.assertCountEqual(
+            press["redirectUris"],
+            [
+                f"{press_url}/api/method/account.sign_in_complete",
+                f"{press_url}/api/method/press_tr.api.auth.keycloak_callback",
+            ],
+        )
 
     def test_google_disabled(self):
         google = admin("/identity-provider/instances/google", self.admin_token).json()
