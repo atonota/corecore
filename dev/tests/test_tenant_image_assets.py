@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Check that the local tenant image builds the front-end assets of every app it installs.
 
 Frappe looks up `hrms.bundle.js` in sites/assets/assets.json. When an app is not built,
