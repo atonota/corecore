@@ -2082,8 +2082,8 @@
   {
     "rule": "B105",
     "file": "apps/platform_core/platform_core/mobile/store.py",
-    "code": "\"PLT Mobile Installation\", {\"name\": [\"in\", updates]}, {\"revoked\": 1, \"notification_token\": None}",
-    "statementSha256": "874b1d71df35b85a185ce7269c094f577ce08ba56e9575822609f180d13e1bfa",
+    "code": "{\"revoked\": 1, \"notification_token\": None},",
+    "statementSha256": "125ca8aa9332a416ace9de8aa89d0c4abea6acfd8eba7d914eb7e9aaf33f043c",
     "owner": "platform-core-mobil",
     "reason": "Revocation clears a notification token by assigning None.",
     "ignoreUntil": "2027-02-22"
@@ -5153,5 +5153,86 @@
     "reason": "The test finds gpg by name, as deploy/tests/test_backup_export_gpg.py does; the test is skipped when gpg is missing.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for development test subprocesses.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_press_tests_runner.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for development test subprocesses.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for development test subprocesses.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "probe = subprocess.run(",
+    "statementSha256": "2abb550e16613a01c549d18749276a919253c7a5a0cb8bb0f34b1d35d70db934",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "9dabc153f4333b6e1ec98ae6eae5357d090509d76c990b722c01cece5ec24f04",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "run = subprocess.run([python, \"-B\", str(CHECKER)], capture_output=True, text=True, check=False)",
+    "statementSha256": "b9c91f42012019adf321cec7863afbb1e7881e226b2246ceca28ad21c40278da",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_press_tests_runner.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "9d27db9bcdda7d489a51f781e388882db323988906665182a4fbd98097105913",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "return subprocess.run([str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)",
+    "statementSha256": "696020245f398e220c3d5a5f0fce23bb19b872e68528afd76fd921db222b4d6a",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "run = subprocess.run([str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)",
+    "statementSha256": "cb10da95771c11b151355704cd256dc15a7f0ed87aace9c43cd29c5fdcbb62cf",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
   }
 ]

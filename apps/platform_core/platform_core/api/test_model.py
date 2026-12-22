@@ -249,7 +249,9 @@ class TestModelHTTP(unittest.TestCase):
 		self.assertEqual(response.status_code, 200, response.json().get("exc_type"))
 		rows = self._usage_rows()
 		self.assertEqual(len(rows), 1)
-		self.assertIn(rows[0].session_id, audit_references(sha256(raw.encode()).hexdigest(), "PLT AI Usage Log"))
+		self.assertIn(
+			rows[0].session_id, audit_references(sha256(raw.encode()).hexdigest(), "PLT AI Usage Log")
+		)
 		self.assertNotIn(raw, json.dumps(rows, default=str))
 
 	def test_usage_log_has_no_session_without_the_conversation_header(self):

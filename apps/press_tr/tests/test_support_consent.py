@@ -238,7 +238,9 @@ class SupportConsentTest(unittest.TestCase):
 			with self.subTest(status=status), self.assertRaises(ConsentDenied):
 				self.validate(decided, request(**own), actor="owner@example.test")
 		with self.subTest(status="Revoked"), self.assertRaises(ConsentDenied):
-			self.validate(dict(accepted(**own), status="Revoked"), accepted(**own), actor="owner@example.test")
+			self.validate(
+				dict(accepted(**own), status="Revoked"), accepted(**own), actor="owner@example.test"
+			)
 
 	def test_only_customer_owner_can_change_duration_and_only_while_pending(self):
 		self.validate(request(allowed_for="6"), request(), actor="owner@example.test")

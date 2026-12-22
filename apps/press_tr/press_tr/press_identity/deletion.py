@@ -156,7 +156,12 @@ def send_key_removal_request(link, review_id: str, approved_at: int) -> int:
 		response = requests.post(
 			f"{service_url.rstrip('/')}/v1/recovery-key-removals",
 			headers={"Authorization": f"Bearer {token}"},
-			json={"issuer": link.issuer, "subject": link.subject, "review_id": review_id, "approved_at": approved_at},
+			json={
+				"issuer": link.issuer,
+				"subject": link.subject,
+				"review_id": review_id,
+				"approved_at": approved_at,
+			},
 			timeout=(DELETION_CONNECT_TIMEOUT, KEY_REMOVAL_TIMEOUT),
 			allow_redirects=False,
 			stream=True,

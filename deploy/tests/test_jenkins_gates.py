@@ -152,6 +152,28 @@ class GateList(unittest.TestCase):
             text = code((JENKINS / name).read_text())
             self.assertFalse("stage('Gates')" in text, name)
 
+    def test_backend_runs_ruff_press_tr_and_naming_gates(self):
+        # AJA-1317: ruff of the three apps, the press_tr suite and the naming check are Jenkins gates.
+        stages = dict(
+            (stage, commands) for stage, commands, _ in gate_stages((JENKINS / "backend.Jenkinsfile").read_text())
+        )
+        expected = {
+            "Gate: ruff": "dev/bin/ruff",
+            "Gate: press_tr tests": "dev/bin/press-tests",
+            "Gate: naming tests": "dev/naming/tests",
+            "Gate: naming": "dev/naming/check_new_names.py",
+        }
+        for stage, script in expected.items():
+            with self.subTest(stage=stage):
+                self.assertIn(stage, stages)
+                self.assertIn(script, stages[stage][0])
+
+    def test_module_boundaries_gate_runs_on_python_314(self):
+        stages = dict(
+            (stage, commands) for stage, commands, _ in gate_stages((JENKINS / "backend.Jenkinsfile").read_text())
+        )
+        self.assertIn("--python 3.14", stages["Gate: module boundaries"][0])
+
     def test_osv_setup_runs_right_before_the_first_gate(self):
         text = code((JENKINS / "backend.Jenkinsfile").read_text())
         stages = re.findall(r"stage\('([^']+)'\)", text)

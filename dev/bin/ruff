@@ -1,9 +1,27 @@
 #!/bin/bash
-set -euo pipefail
-DEV_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-# Build copies the current checkout; existing containers may still contain old code.
-"$DEV_DIR/bin/compose" build tenant-web
-"$DEV_DIR/bin/compose" run --rm --no-deps tenant-web env/bin/ruff check apps/platform_core
-"$DEV_DIR/bin/compose" run --rm --no-deps tenant-web env/bin/ruff format --check apps/platform_core
-"$DEV_DIR/bin/compose" run --rm --no-deps tenant-web env/bin/ruff check /workspace/dev
-"$DEV_DIR/bin/compose" run --rm --no-deps tenant-web env/bin/ruff format --check /workspace/dev
+# Lint and format check of platform_core, hrms_tr and press_tr with the pinned ruff version.
+# Ruff needs no Frappe bench, so it runs on the host. Install the pinned version with:
+#   python3.14 -m pip install --require-hashes -r dev/requirements-ruff.txt
+# RUFF names another ruff executable. dev/Dockerfile.tenant pins the same version.
+set -uo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+RUFF_VERSION="0.14.10"
+RUFF="${RUFF:-ruff}"
+APPS=(apps/platform_core apps/hrms_tr apps/press_tr)
+
+if ! found="$("$RUFF" --version 2>/dev/null)"; then
+	echo "ruff $RUFF_VERSION is missing. Install it: python3.14 -m pip install --require-hashes -r dev/requirements-ruff.txt" >&2
+	exit 2
+fi
+if [ "$found" != "ruff $RUFF_VERSION" ]; then
+	echo "This check needs ruff $RUFF_VERSION. Found: $found" >&2
+	exit 2
+fi
+
+cd "$ROOT" || exit 2
+status=0
+for app in "${APPS[@]}"; do
+	"$RUFF" check "$app" || status=1
+	"$RUFF" format --check "$app" || status=1
+done
+exit "$status"

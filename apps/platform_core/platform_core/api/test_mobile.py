@@ -3,7 +3,7 @@
 import json
 import os
 import unittest
-from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep, time
 from unittest.mock import patch
 from urllib.error import HTTPError

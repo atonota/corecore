@@ -6,8 +6,8 @@ from unittest.mock import patch
 import frappe
 from frappe.core.doctype.user.user import generate_keys
 
-from platform_core.model_gateway.api import audit_references
 from platform_core.ai.tests.base import API, DOCTYPE, MANAGER, MCP_PATH, USER_A, AiTestCase
+from platform_core.model_gateway.api import audit_references
 
 LATEST = "2026-07-28"
 

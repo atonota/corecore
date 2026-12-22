@@ -185,7 +185,6 @@ Bu betikler Keycloak veya Press parolası istemez.
 ```sh
 backend/dev/bin/start
 backend/dev/bin/test platform_core
-backend/dev/bin/ruff
 backend/dev/bin/stop
 ```
 
@@ -199,6 +198,26 @@ Bu komutlar modül sınırlarını, yapay zekâ kurallarını ve betik testlerin
 backend/dev/bin/module-boundaries
 backend/dev/bin/ai-readiness
 python3.14 -B -m unittest discover -s backend/dev/tests
+```
+
+`module-boundaries` Python 3.14 ister.
+Eski Python sürümünde betik açık bir hata yazar ve 2 koduyla durur.
+
+`ruff` betiği üç uygulamayı denetler: platform_core, hrms_tr ve press_tr.
+Betik kapsayıcı açmaz. Sabit ruff sürümünü şu komut kurar ve çalıştırır:
+
+```sh
+uv run --no-project --python 3.14 --with-requirements backend/dev/requirements-ruff.txt backend/dev/bin/ruff
+```
+
+Sürüm farklıysa betik hata verir.
+
+`press-tests` betiği press_tr testlerini geçici bir Press ortamında koşar.
+Betik `PANE_PORT` değişkenini ister. Parolaları her koşuda rastgele üretir.
+Test bitince betik ortamı ve birimlerini siler.
+
+```sh
+backend/dev/bin/press-tests
 ```
 
 Ortak ortam testi gerçek Compose yapılandırmasını çözer. Servisleri başlatmaz.

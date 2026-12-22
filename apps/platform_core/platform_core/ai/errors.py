@@ -5,7 +5,7 @@
 CONTEXT = "platform_core.ai"
 
 
-class ToolDenied(Exception):
+class ToolDenied(Exception):  # noqa: N818 - existing name; callers and tests import it
 	"""Denial of a tool call for a known reason.
 
 	The `code` value comes from the `DenyReason` list in the contract and is written to the log.

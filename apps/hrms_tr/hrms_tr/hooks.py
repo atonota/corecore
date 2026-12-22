@@ -184,7 +184,14 @@ user_data_fields = [
 		],
 		# O-80: the person's education and earlier jobs. Rows stay; internal_work_history is company data.
 		"child_tables": {
-			"education": ["school_univ", "qualification", "level", "year_of_passing", "class_per", "maj_opt_subj"],
+			"education": [
+				"school_univ",
+				"qualification",
+				"level",
+				"year_of_passing",
+				"class_per",
+				"maj_opt_subj",
+			],
 			"external_work_history": [
 				"company_name",
 				"designation",

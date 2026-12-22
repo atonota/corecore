@@ -97,9 +97,7 @@ def send_notification(*, recipient: str, event_key: str, notification: dict, arg
 	if frappe.db.exists("Email Queue", {"message_id": email_id}):
 		return False
 	locale = recipient_locale(recipient)
-	values = {
-		key: format_date(arg, locale) if isinstance(arg, date) else arg for key, arg in args.items()
-	}
+	values = {key: format_date(arg, locale) if isinstance(arg, date) else arg for key, arg in args.items()}
 	subject = frappe._(notification["subject"], lang=locale, context=TRANSLATION_CONTEXT)
 	message = frappe._(notification["message"], lang=locale, context=TRANSLATION_CONTEXT)
 	frappe.sendmail(

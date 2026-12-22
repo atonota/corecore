@@ -120,16 +120,24 @@ Yeni kapı eklerseniz bu tabloya da bir satır ekleyin.
 | `backend.Jenkinsfile` | `Gate: deploy tests` | `.` | `uv run --no-project --offline --python 3.14 python -I -m unittest discover -s deploy/tests` |
 | `backend.Jenkinsfile` | `Gate: dev tests` | `.` | `uv run --no-project --offline --python 3.14 python -I -m unittest discover -s dev/tests` |
 | `backend.Jenkinsfile` | `Gate: security tool tests` | `.` | `uv run --no-project --offline --python 3.12 python -B -m unittest discover -s dev/security` |
-| `backend.Jenkinsfile` | `Gate: module boundaries` | `.` | `dev/bin/module-boundaries` |
+| `backend.Jenkinsfile` | `Gate: module boundaries` | `.` | `uv run --no-project --offline --python 3.14 dev/bin/module-boundaries` |
+| `backend.Jenkinsfile` | `Gate: ruff` | `.` | `uv run --no-project --offline --python 3.14 --with-requirements dev/requirements-ruff.txt dev/bin/ruff` |
+| `backend.Jenkinsfile` | `Gate: naming tests` | `.` | `uv run --no-project --offline --python 3.14 python -B -m unittest discover -s dev/naming/tests` |
+| `backend.Jenkinsfile` | `Gate: naming` | `.` | `uv run --no-project --offline --python 3.14 python -B dev/naming/check_new_names.py --base-ref backend` |
 | `backend.Jenkinsfile` | `Gate: security audit` | `.` | `dev/bin/security-audit` |
 | `backend.Jenkinsfile` | `Gate: platform_core tests` | `.` | `dev/bin/test platform_core` |
 | `backend.Jenkinsfile` | `Gate: hrms_tr tests` | `.` | `dev/bin/test hrms_tr` |
+| `backend.Jenkinsfile` | `Gate: press_tr tests` | `.` | `dev/bin/press-tests` |
 | `web.Jenkinsfile` | `Gate: lint` | `web` | `npm run lint` |
 | `web.Jenkinsfile` | `Gate: typecheck` | `web` | `npm run typecheck` |
 | `web.Jenkinsfile` | `Gate: unit tests` | `web` | `npm test` |
 
 `.` depo kökü demektir. `web` klasörü `atonota-web` deposunun kopyasıdır.
 `deploy/tests` ve `dev/tests` testleri Python 3.14 ister. Python 3.9 bazı test dosyalarını açamaz.
+`module-boundaries` Python 3.14 ister. Eski Python sürümünde betik açık hata yazar ve 2 koduyla durur.
+`ruff` kapısı üç uygulamayı denetler: platform_core, hrms_tr ve press_tr. Sürüm `dev/requirements-ruff.txt` dosyasındadır.
+`naming` kapısı yeni ad bulgusunda düşer. Eski bulgular `dev/naming/baseline.json` listesindedir.
+`press_tr tests` kapısı geçici bir Press ortamı açar. Testten sonra ortamı ve birimlerini siler.
 `promote.Jenkinsfile` kapı çalıştırmaz. Bu iş yalnız denetlenmiş sürümü taşır.
 
 Şu iki iş henüz Jenkins kapısı değildir:

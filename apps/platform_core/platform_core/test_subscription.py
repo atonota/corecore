@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-
 # The five states of an app that is installed, subscribed and switched on, with nothing held back.
 ALL_OPEN = {
 	"installed": True,

@@ -215,14 +215,24 @@ class TestLoginReads(FrappeAPITestCase):
 		self.assertEqual(fake.calls, [("GET", SERVICE_URL + "/v1/login-providers", None, BEARER)])
 
 	def test_guest_reply_has_only_the_panel_fields(self):
-		self.serve(FakeIdentitySync({"/v1/login-providers": (200, {"providers": [{**LEAKY_REPLY["providers"][0]}]})}))
+		self.serve(
+			FakeIdentitySync({"/v1/login-providers": (200, {"providers": [{**LEAKY_REPLY["providers"][0]}]})})
+		)
 		response = h.request(h.new_client().get, PROVIDERS)
 		self.assertEqual(response.status_code, 200, response.data[:300])
 		message = response.json["message"]
 		self.assertEqual(set(message), {"providers"})
 		self.assertEqual([set(row) for row in message["providers"]], [{"alias", "display_name"}])
 		text = response.data.decode("utf-8")
-		for leak in ("config", "clientSecret", "fixture-secret-value", "userName", "linked", SERVICE_URL, BEARER):
+		for leak in (
+			"config",
+			"clientSecret",
+			"fixture-secret-value",
+			"userName",
+			"linked",
+			SERVICE_URL,
+			BEARER,
+		):
 			self.assertNotIn(leak, text)
 
 	def test_guest_reply_is_not_stored(self):

@@ -339,7 +339,9 @@ class TestApproval(AiTestCase):
 		name = self.make_record(USER_A, title="Eski")
 		client = self.login(USER_A)
 		proposal_id = self.propose_update(client, name, title="Yeni")["proposal_id"]
-		frappe.db.set_value("PLT AI Action Proposal", proposal_id, {"status": "consumed", "result": "unknown"})
+		frappe.db.set_value(
+			"PLT AI Action Proposal", proposal_id, {"status": "consumed", "result": "unknown"}
+		)
 
 		blocked = self.call_tool(
 			client, "plt_update_document", {"doctype": DOCTYPE, "name": name, "data": {"title": "Baska"}}
