@@ -131,6 +131,8 @@ ai_write_closed_doctypes = [
 	"Workspace",
 	# AJA-2633: the site's layer of a standard workspace changes only through the layout endpoints.
 	"Custom Workspace",
+	# AJA-5886: the Panel path switch of a SaaS owner changes only by a System Manager in the desk.
+	"PLT SaaS Connection",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
