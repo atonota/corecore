@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """AJA-1316: the field labels that the compliance report found without Turkish text.
 
 The desk translates a field label with the DocType name as context
@@ -66,9 +67,9 @@ def doctype_labels():
     for path in PACKAGE.glob("**/doctype/*/*.json"):
         if path.stem != path.parent.name:
             continue
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if data.get("doctype") == "DocType":
-            labels[data["name"]] = {field.get("label") for field in data.get("fields", [])}
+        definition = json.loads(path.read_text(encoding="utf-8"))
+        if definition.get("doctype") == "DocType":
+            labels[definition["name"]] = {field.get("label") for field in definition.get("fields", [])}
     return labels
 
 
@@ -99,7 +100,7 @@ class ReportLabelTranslationTests(unittest.TestCase):
     def test_the_new_rows_are_not_repeated(self):
         wanted = {(label, doctype) for doctype, expected in REPORT_LABELS.items() for label in expected}
         counts = Counter((row[0], row[2] if len(row) > 2 else "") for row in catalog_rows())
-        repeated = sorted(f"{context}: {source}" for (source, context) in wanted if counts[(source, context)] > 1)
+        repeated = sorted(f"{context}: {source}" for source, context in wanted if counts[source, context] > 1)
         self.assertEqual(repeated, [])
 
     def test_the_turkish_text_differs_from_the_english_label(self):

@@ -2,9 +2,9 @@
  "actions": [],
  "autoname": "EIDP-.#####",
  "creation": "2026-11-24 12:00:00.000000",
+ "description": "Approved exception for a corporate sign-in provider that does not send the email_verified claim (G-160, security opinion AJA-212). One provider and one organisation per record. A record never changes after approval and is never deleted: a change opens a new record that supersedes the old one, and a revocation record ends the exception. The record holds no secret.",
  "doctype": "DocType",
  "engine": "InnoDB",
- "description": "Approved exception for a corporate sign-in provider that does not send the email_verified claim (G-160, security opinion AJA-212). One provider and one organisation per record. A record never changes after approval and is never deleted: a change opens a new record that supersedes the old one, and a revocation record ends the exception. The record holds no secret.",
  "field_order": [
   "kind",
   "provider_alias",
@@ -25,57 +25,57 @@
  ],
  "fields": [
   {
+   "default": "grant",
+   "description": "A grant opens an exception. A revocation ends the current grant.",
    "fieldname": "kind",
    "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Kind",
    "options": "grant\nrevocation",
-   "default": "grant",
    "reqd": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "set_only_once": 1,
-   "description": "A grant opens an exception. A revocation ends the current grant."
+   "set_only_once": 1
   },
   {
+   "description": "The identity provider alias in Keycloak. Lowercase letters, digits and dashes.",
    "fieldname": "provider_alias",
    "fieldtype": "Data",
-   "label": "Provider Alias",
-   "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "search_index": 1,
+   "label": "Provider Alias",
    "length": 64,
-   "set_only_once": 1,
-   "description": "The identity provider alias in Keycloak. Lowercase letters, digits and dashes."
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
   },
   {
+   "description": "The provider's own https issuer. A shared issuer such as Microsoft's common is refused. Required for a grant.",
    "fieldname": "issuer",
    "fieldtype": "Data",
    "label": "Issuer",
    "length": 1000,
-   "set_only_once": 1,
-   "description": "The provider's own https issuer. A shared issuer such as Microsoft's common is refused. Required for a grant."
+   "set_only_once": 1
   },
   {
+   "description": "Keycloak organisation id of the organisation (the id in the platform realm, not its alias or name). It is the same value as the Keycloak Organization ID of the Press team (Team.custom_ptr_keycloak_org_id). The one organisation of this exception. The organisation record does not exist yet, so the field keeps this id.",
    "fieldname": "organization",
    "fieldtype": "Data",
-   "label": "Organization",
-   "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "search_index": 1,
+   "label": "Organization",
    "length": 140,
-   "set_only_once": 1,
-   "description": "Keycloak organisation id of the organisation (the id in the platform realm, not its alias or name). It is the same value as the Keycloak Organization ID of the Press team (Team.custom_ptr_keycloak_org_id). The one organisation of this exception. The organisation record does not exist yet, so the field keeps this id."
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
   },
   {
+   "description": "The record this one replaces. Empty only for the first record of a provider and organisation.",
    "fieldname": "supersedes",
    "fieldtype": "Link",
    "label": "Supersedes",
    "options": "PLT Enterprise IdP Exception",
-   "set_only_once": 1,
    "search_index": 1,
-   "description": "The record this one replaces. Empty only for the first record of a provider and organisation."
+   "set_only_once": 1
   },
   {
    "fieldname": "column_break_main",
@@ -83,27 +83,27 @@
    "label": ""
   },
   {
+   "description": "Why the provider does not send email_verified, or why the exception ends.",
    "fieldname": "reason",
    "fieldtype": "Small Text",
    "label": "Reason",
    "reqd": 1,
-   "set_only_once": 1,
-   "description": "Why the provider does not send email_verified, or why the exception ends."
+   "set_only_once": 1
   },
   {
+   "description": "The https address of the provider document. Required for a grant.",
    "fieldname": "provider_document",
    "fieldtype": "Data",
    "label": "Provider Document",
    "length": 1000,
-   "set_only_once": 1,
-   "description": "The https address of the provider document. Required for a grant."
+   "set_only_once": 1
   },
   {
+   "description": "Required for a grant. There is no default: the length is a product decision.",
    "fieldname": "expires_on",
    "fieldtype": "Datetime",
    "label": "Expires On",
-   "set_only_once": 1,
-   "description": "Required for a grant. There is no default: the length is a product decision."
+   "set_only_once": 1
   },
   {
    "fieldname": "section_domains",
@@ -111,11 +111,11 @@
    "label": "Allowed Domains"
   },
   {
+   "description": "The verified email domains that may sign in through this provider. Required for a grant.",
    "fieldname": "allowed_domains",
    "fieldtype": "Table",
    "label": "Allowed Domains",
-   "options": "PLT Enterprise IdP Domain",
-   "description": "The verified email domains that may sign in through this provider. Required for a grant."
+   "options": "PLT Enterprise IdP Domain"
   },
   {
    "fieldname": "section_approval",
@@ -123,35 +123,35 @@
    "label": "Approval"
   },
   {
+   "description": "Filled with the user who opened the record.",
    "fieldname": "requested_by",
    "fieldtype": "Link",
    "label": "Requested By",
    "options": "User",
-   "read_only": 1,
-   "description": "Filled with the user who opened the record."
+   "read_only": 1
   },
   {
+   "description": "Filled by the approval endpoint. Never the requester, never an agent.",
    "fieldname": "approved_by",
    "fieldtype": "Link",
    "label": "Approved By",
    "options": "User",
-   "read_only": 1,
-   "description": "Filled by the approval endpoint. Never the requester, never an agent."
+   "read_only": 1
   },
   {
+   "description": "The identity type of the approval request. Only a human session counts.",
    "fieldname": "approval_principal",
    "fieldtype": "Data",
    "label": "Approval Principal",
-   "read_only": 1,
    "length": 40,
-   "description": "The identity type of the approval request. Only a human session counts."
+   "read_only": 1
   },
   {
+   "description": "Filled by the approval endpoint with the time of the approval.",
    "fieldname": "approved_on",
    "fieldtype": "Datetime",
    "label": "Approved On",
-   "read_only": 1,
-   "description": "Filled by the approval endpoint with the time of the approval."
+   "read_only": 1
   }
  ],
  "in_create": 0,

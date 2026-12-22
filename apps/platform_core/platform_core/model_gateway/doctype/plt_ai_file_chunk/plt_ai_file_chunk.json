@@ -20,26 +20,26 @@
    "description": "Order of the chunk in the job, starting at zero.",
    "fieldname": "chunk_index",
    "fieldtype": "Int",
+   "in_list_view": 1,
    "label": "Chunk Index",
    "read_only": 1,
-   "reqd": 1,
-   "in_list_view": 1
+   "reqd": 1
   },
   {
    "description": "First PDF page in the chunk, starting at one.",
    "fieldname": "first_page",
    "fieldtype": "Int",
+   "in_list_view": 1,
    "label": "First Page",
-   "read_only": 1,
-   "in_list_view": 1
+   "read_only": 1
   },
   {
    "description": "Last PDF page in the chunk, starting at one.",
    "fieldname": "last_page",
    "fieldtype": "Int",
+   "in_list_view": 1,
    "label": "Last Page",
-   "read_only": 1,
-   "in_list_view": 1
+   "read_only": 1
   },
   {
    "description": "UTF-8 size of the chunk text in bytes. It stays after the text is removed.",
@@ -59,11 +59,11 @@
    "description": "Chunk state: planned, queued, running, done, or failed.",
    "fieldname": "status",
    "fieldtype": "Select",
+   "in_list_view": 1,
    "label": "Status",
-   "read_only": 1,
    "options": "planned\nqueued\nrunning\ndone\nfailed",
-   "reqd": 1,
-   "in_list_view": 1
+   "read_only": 1,
+   "reqd": 1
   },
   {
    "description": "Gateway error code of the last failed attempt.",
