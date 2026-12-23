@@ -8,6 +8,9 @@ services:
     build:
       context: ..
       dockerfile: test/Dockerfile
+      # Sources of the new login theme (AJA-4507). The Dockerfile reads them with COPY --from=keycloakify.
+      additional_contexts:
+        keycloakify: ../../../keycloakify
     # start-dev tema önbelleğini kapatır. Veritabanı container içindeki H2 dosyasıdır.
     command: ["start-dev", "--import-realm"]
     environment:
