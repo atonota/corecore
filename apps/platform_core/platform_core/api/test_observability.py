@@ -117,7 +117,9 @@ class TestRumCollectionPoint(IntegrationTestCase):
 	def test_invalid_navigation_types_are_refused_without_storing(self):
 		for navigation_type in ([], {}, 42):
 			with self.subTest(navigation_type=navigation_type):
-				response = self.send(self.anonymous(), self.beacon(OTHER_ROUTE, navigation_type=navigation_type))
+				response = self.send(
+					self.anonymous(), self.beacon(OTHER_ROUTE, navigation_type=navigation_type)
+				)
 				self.assertEqual(response.status_code, 417)
 		self.store.assert_not_called()
 

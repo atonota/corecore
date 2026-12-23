@@ -24,7 +24,9 @@ class TestReadTools(AiTestCase):
 		name_b = self.make_record(USER_B)
 		client_b = self.login(USER_B)
 
-		result = self.call_tool(client_b, "plt_list_documents", {"doctype": DOCTYPE, "fields": ["name", "title"]})
+		result = self.call_tool(
+			client_b, "plt_list_documents", {"doctype": DOCTYPE, "fields": ["name", "title"]}
+		)
 
 		self.assertFalse(result["isError"], result)
 		names = {row["name"] for row in result["structuredContent"]["documents"]}
@@ -54,7 +56,9 @@ class TestReadTools(AiTestCase):
 			client_a, "plt_list_documents", {"doctype": DOCTYPE, "fields": ["name", "internal_note"]}
 		)
 		filtered = self.call_tool(
-			client_a, "plt_list_documents", {"doctype": DOCTYPE, "filters": {"internal_note": "yalniz yonetici"}}
+			client_a,
+			"plt_list_documents",
+			{"doctype": DOCTYPE, "filters": {"internal_note": "yalniz yonetici"}},
 		)
 
 		self.assertNotIn("internal_note", document["structuredContent"]["document"])
@@ -176,6 +180,8 @@ class TestReadTools(AiTestCase):
 	def test_unknown_argument_is_rejected(self):
 		client_a = self.login(USER_A)
 
-		result = self.call_tool(client_a, "plt_get_document", {"doctype": DOCTYPE, "name": "x", "confirm": True})
+		result = self.call_tool(
+			client_a, "plt_get_document", {"doctype": DOCTYPE, "name": "x", "confirm": True}
+		)
 
 		self.assert_denied(result, "invalid_arguments")

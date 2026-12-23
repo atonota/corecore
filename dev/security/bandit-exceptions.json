@@ -5216,5 +5216,77 @@
     "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/mobile/store.py",
+    "code": "{\"revoked\": 1, \"notification_token\": None},",
+    "statementSha256": "125ca8aa9332a416ace9de8aa89d0c4abea6acfd8eba7d914eb7e9aaf33f043c",
+    "owner": "platform-core-mobil",
+    "reason": "Revocation clears a notification token by assigning None.",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "probe = subprocess.run(",
+    "statementSha256": "2abb550e16613a01c549d18749276a919253c7a5a0cb8bb0f34b1d35d70db934",
+    "reason": "The test probes a Python interpreter found from a fixed name list as an argument list without a shell (AJA-6069).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "9dabc153f4333b6e1ec98ae6eae5357d090509d76c990b722c01cece5ec24f04",
+    "reason": "The test runs the repository's own dev/bin/module-boundaries script as an argument list without a shell (AJA-6069).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "run = subprocess.run([python, \"-B\", str(CHECKER_PATH)], capture_output=True, text=True, check=False)",
+    "statementSha256": "c5b7a9f276d344ffd2281d221aa3e8ea3806ae1b4194cd04817256c1783f41fb",
+    "reason": "The test runs the repository's own dev/check_boundaries.py on a local Python interpreter as an argument list without a shell (AJA-6069).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "return subprocess.run([str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)",
+    "statementSha256": "696020245f398e220c3d5a5f0fce23bb19b872e68528afd76fd921db222b4d6a",
+    "reason": "The test runs the repository's own dev/bin/ruff script with a fake ruff executable as an argument list without a shell (AJA-6069).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "run = subprocess.run([str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)",
+    "statementSha256": "cb10da95771c11b151355704cd256dc15a7f0ed87aace9c43cd29c5fdcbb62cf",
+    "reason": "The test runs the repository's own dev/bin/ruff script with a missing RUFF path as an argument list without a shell (AJA-6069).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-27"
   }
 ]

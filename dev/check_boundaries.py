@@ -5,7 +5,11 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import sys
 from pathlib import Path
+
+# Sources use Python 3.14 syntax. An older parser reports wrong violations (AJA-6069).
+REQUIRED_PYTHON = (3, 14)
 
 
 def matches(name: str, prefix: str) -> bool:
@@ -277,7 +281,16 @@ def check(root: Path, policy: dict) -> list[str]:
     return sorted(set(errors)) + cycles(graph)
 
 
+def require_python(version: tuple[int, ...] = sys.version_info[:3]) -> None:
+    """Stop on a Python older than 3.14. Its parser reports wrong violations for 3.14 syntax."""
+    if tuple(version[:2]) < REQUIRED_PYTHON:
+        found = ".".join(str(part) for part in version[:3])
+        print(f"module-boundaries needs Python 3.14 or newer. This is Python {found}.", file=sys.stderr)
+        raise SystemExit(2)
+
+
 def main() -> int:
+    require_python()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--policy", type=Path, default=Path(__file__).with_name("module-boundaries.json"))

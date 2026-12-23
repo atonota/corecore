@@ -240,7 +240,9 @@ class TestToolDefinitionMeta(AiTestCase):
 		from platform_core.ai import registry
 		from platform_core.ai.tests.sample_tools import CountArguments, count_records
 
-		return registry.AiTool("plt_meta_probe", "A probe tool.", CountArguments, count_records, "app", **fields)
+		return registry.AiTool(
+			"plt_meta_probe", "A probe tool.", CountArguments, count_records, "app", **fields
+		)
 
 	def test_read_tool_without_roles_is_not_billable_and_needs_no_role(self):
 		from platform_core.ai import registry

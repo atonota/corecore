@@ -201,5 +201,18 @@ dev/bin/ai-readiness
 python3.14 -B -m unittest discover -s dev/tests
 ```
 
+`module-boundaries` Python 3.14 ister.
+Eski Python sürümünde betik açık bir hata yazar ve 2 koduyla durur.
+
+`ruff` betiği platform_core, press_tr ve dev klasörlerini denetler.
+Betik kapsayıcı açmaz. Önce belirtilen Ruff sürümünü kurun.
+
+```sh
+python3.14 -m pip install --require-hashes -r dev/requirements-ruff.txt
+dev/bin/ruff
+```
+
+Sürüm farklıysa betik hata verir. CI'daki `ruff` işi aynı betiği koşar.
+
 Ortak ortam testi gerçek Compose yapılandırmasını çözer. Servisleri başlatmaz.
 Tarayıcı testleri ayrı görevde yürütülür.
