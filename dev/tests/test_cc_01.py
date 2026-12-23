@@ -25,10 +25,10 @@ def load_bootstrap():
 class TwoSitesOneAppTests(unittest.TestCase):
     def setUp(self):
         self.bootstrap = load_bootstrap()
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
+        trial_area = tempfile.TemporaryDirectory()
+        self.addCleanup(trial_area.cleanup)
         # An empty trial area: sites A and B get their own folders under sites/.
-        self.bench = Path(temp.name)
+        self.bench = Path(trial_area.name)
         (self.bench / "sites").mkdir()
         (self.bench / "sites/apps.txt").write_text("frappe\n")
         package = self.bench / "apps/demo_app/demo_app"
