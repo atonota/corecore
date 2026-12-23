@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-51: PDF output uses the Chrome engine and never loads an outside address.
 
 The expected values come from G-51 in the decision site (src/data/requirements.json):

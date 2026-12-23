@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-51: the site makes PDFs with the Chrome engine.
 
 - Print Settings.pdf_generator is "chrome". A Print Format may still pick wkhtmltopdf until the

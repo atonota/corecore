@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-51 and G-146: the PDF renderer loads no outside address and no local file.
 
 install() runs before every request and every background job. It changes three Frappe 16
