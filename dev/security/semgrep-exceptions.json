@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "57a8426f48814826bdd24d1e03e0781bf8972d58bc29c49cd67037493fd4f7cd",
-      "reviewNote": "PR #443 on a9729b1c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/reseller/customers.py",
+      "sha256": "d875ba501a5aef45c3b6717a7650cb6edd311a2cd6354be82f9958c3e2ffa99a",
+      "reviewNote": "PR #459 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/hooks.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
