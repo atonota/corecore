@@ -12,12 +12,27 @@ The record never holds a session key or any other value of the session.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
+
 import frappe
 from frappe.utils import now_datetime
 
-from platform_core.identity import site_membership
 
 HISTORY_DOCTYPE = "PLT Role Change"
+_pending = ContextVar("saved_user_role_change", default=None)
+
+
+def may_record(history, user=None) -> bool:
+	"""Only the current save hook can create its own audit row."""
+	current = frappe.session.user
+	return (
+		_pending.get() is history
+		and history.is_new()
+		and bool(current)
+		and current == history.changed_by
+		and (user is None or user == current)
+	)
+
 
 
 def _roles(doc) -> set[str]:
@@ -36,11 +51,11 @@ def record_role_change(doc, method=None, *args, **kwargs) -> None:
 	new = _roles(doc)
 	if old == new:
 		return
-	# ignore-permissions: the system writes the history after a permitted User save; nobody else writes it.
-	frappe.get_doc(
+	organization = frappe.conf.get("keycloak_organization_id")
+	history = frappe.get_doc(
 		{
 			"doctype": HISTORY_DOCTYPE,
-			"organization": site_membership.site_organization(),
+			"organization": organization.strip() if isinstance(organization, str) else "",
 			"site": getattr(frappe.local, "site", None) or "",
 			"member": doc.name,
 			"changed_by": frappe.session.user,
@@ -50,4 +65,9 @@ def record_role_change(doc, method=None, *args, **kwargs) -> None:
 			"added_roles": _lines(new - old),
 			"removed_roles": _lines(old - new),
 		}
-	).insert(ignore_permissions=True)
+	)
+	context_token = _pending.set(history)
+	try:
+		history.insert()
+	finally:
+		_pending.reset(context_token)

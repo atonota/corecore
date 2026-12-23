@@ -39,7 +39,7 @@ def _has_real_frappe() -> bool:
 REAL_FRAPPE = _has_real_frappe()
 HISTORY = "PLT Role Change"
 PACKAGE = Path(__file__).resolve().parents[1]
-HOOK_PATH = "platform_core.identity.role_history.record_role_change"
+HOOK_PATH = "platform_core.access.role_history.record_role_change"
 
 SITE = "deneme-sirketi.example.test"
 COMPANY = "test-cc36-org"
@@ -212,6 +212,12 @@ class TestCC36RoleChangeHistory(unittest.TestCase):
 			frappe.set_user(ADMIN)
 		else:
 			frappe.session = _Dict(user=ADMIN, sid=ADMIN_SID)
+
+	def test_direct_creation_is_denied(self):
+		from platform_core.access.role_history import may_record
+
+		forged = types.SimpleNamespace(changed_by=frappe.session.user, is_new=lambda: True)
+		self.assertFalse(may_record(forged))
 
 	def test_role_history_is_read_only(self):
 		path = PACKAGE / "access/doctype/plt_role_change/plt_role_change.json"
