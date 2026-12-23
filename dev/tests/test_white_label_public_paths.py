@@ -54,6 +54,9 @@ PRESS_ALIASES = {
     "trial.request": "press_tr.api.trial.request_signup",
     "trial.start": "press_tr.api.trial.start",
     "team.invite": "press_tr.api.team.invite",
+    # CC-08: a team admin makes a single-use invitation link, and the invited person uses it.
+    "team.create_invitation": "press_tr.api.team.create_invitation",
+    "team.accept_invitation": "press_tr.api.team.accept_invitation",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {

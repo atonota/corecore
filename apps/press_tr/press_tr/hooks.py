@@ -334,6 +334,9 @@ override_whitelisted_methods = {
 	"trial.request": "press_tr.api.trial.request_signup",
 	"trial.start": "press_tr.api.trial.start",
 	"team.invite": "press_tr.api.team.invite",
+	# CC-08: the single-use team invitation link.
+	"team.create_invitation": "press_tr.api.team.create_invitation",
+	"team.accept_invitation": "press_tr.api.team.accept_invitation",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
@@ -345,6 +348,7 @@ ai_write_closed_doctypes = [
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
+	"PTR Team Invitation",
 ]
 
 fixtures = [

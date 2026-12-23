@@ -18,6 +18,10 @@
   code: ptr_trial_signup
   doctype: PTR Trial Signup
   definition_tr: Bu kayıt oturumu olmayan kişinin deneme isteğini tutar. Kayıt e-posta yerine anahtarlı özeti saklar.
+- term_tr: Press takım daveti
+  code: ptr_team_invitation
+  doctype: PTR Team Invitation
+  definition_tr: Bu kayıt bir e-posta adresini tek takıma bir kez davet eder. Kayıt anahtar yerine anahtarın özetini saklar.
 - term_tr: Press faturalama
   code: press_billing
   scope: press_tr module

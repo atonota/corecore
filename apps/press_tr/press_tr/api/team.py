@@ -2,9 +2,10 @@
 import frappe
 from frappe import _
 
-from press_tr.press_identity.customer import limit_user_requests, team_admin
+from press_tr.press_identity.customer import limit_user_requests, signed_in_customer, team_admin
 from press_tr.press_identity.disposable_email import reject_disposable
 from press_tr.press_identity.invitations import preview_invitation
+from press_tr.press_identity.team_invitations import TeamInvitations
 
 MAX_NAME_LENGTH = 150
 # The same limits as the `Email` schema of contracts/identity_sync.openapi.yaml.
@@ -14,6 +15,9 @@ MAX_DOMAIN = 189
 # all of Press as one address, so one customer must not use up the shared limit.
 INVITE_LIMIT = 20
 INVITE_LIMIT_SECONDS = 3600
+# CC-08: a wrong key is refused. The limit stops a person from guessing keys.
+ACCEPT_LIMIT = 20
+ACCEPT_LIMIT_SECONDS = 3600
 
 
 @frappe.whitelist(methods=["POST"])
@@ -29,6 +33,24 @@ def invite(email: str, first_name: str = "", last_name: str = "") -> dict:
 		frappe.throw(_("The name is too long.", context="press_tr"), frappe.ValidationError)
 	organization_id = getattr(team, "custom_ptr_keycloak_org_id", None)
 	return preview_invitation(email, first_name.strip(), last_name.strip(), organization_id)
+
+
+@frappe.whitelist(methods=["POST"])
+def create_invitation(email: str) -> dict:
+	"""CC-08: make one single-use invitation link to your own team for one email address."""
+	team = team_admin({"email"})
+	limit_user_requests("press_tr.api.team.create_invitation", INVITE_LIMIT, INVITE_LIMIT_SECONDS)
+	email = _valid_email(email)
+	reject_disposable(email)
+	return {"key": TeamInvitations().create(team.name, email)}
+
+
+@frappe.whitelist(methods=["POST"])
+def accept_invitation(key: str) -> dict:
+	"""CC-08: join the invited team once. The session user must own the invited, verified address."""
+	signed_in_customer({"key"})
+	limit_user_requests("press_tr.api.team.accept_invitation", ACCEPT_LIMIT, ACCEPT_LIMIT_SECONDS)
+	return {"team": TeamInvitations().accept(key, frappe.session.user)}
 
 
 def _valid_email(email) -> str:
