@@ -1,10 +1,10 @@
-# ProPR hat kuralları
+# ProPR ürün teslimi
 
 ProPR bu dosyayı başlattığı her işe ekler. Bu kurallar `AGENTS.md` dosyasındaki kurallarla birlikte geçerlidir.
 
 ## İşin kaynağı
 
-- Her iş tek bir gereksinim kalemidir. Kalemin kimliği işin başlığında yazar. Örneğin başlıkta "G-73" yazar.
+- Her iş tek bir gereksinim kalemidir. Kalemin kimliği işin başlığında yazar. Örneğin başlıkta "CC-107" yazar.
 - Yalnız o kalemi yapın. Başka kalemin işini bu işe katmayın.
 - Kalemin metni ve kabul ölçütü işin açıklamasındadır. Açıklamada olmayan bir özellik eklemeyin.
 
@@ -24,35 +24,14 @@ PR, `main` dalına açılan birleştirme isteğidir.
 - Kapsam dışı bir sorun görürseniz sorunu düzeltmeyin. Sorunu PR açıklamasında "Kapsam dışı bulgular" başlığına yazın.
 - İnceleme, test ya da kayıt için ayrı iş istemeyin. Bu adımlar aynı PR'ın parçasıdır.
 
-## Engel
+## Geliştirme ve doğrulama
 
-Engel, işin istenen biçimde bitmesini durduran şeydir. Örneğin gereken sunucu anahtarı ortamda yoktur.
-
-1. Küçültülmüş ya da sahte bir çözüm teslim etmeyin.
-2. Yaptığınız yarım değişikliği geri alın.
-3. Son mesajınızın son satırını `PROPR_BLOCKED:` ile başlatın.
-4. Bu satıra engeli ve gereken şeyi yazın.
-
-Örnek satır şudur:
-
-```text
-PROPR_BLOCKED: Deneme sunucusunun adresi ortamda yok. İş için bu adres gerekir.
-```
-
-## Hatlar
-
-İşler dört hatta yürür. Her hat aynı anda tek PR yürütür.
-
-| Hat | Konu | Klasörler |
-| --- | --- | --- |
-| Hat 1 | Altyapı ve yayın | `deploy/`, `dev/press/`, `apps/press_tr/` |
-| Hat 2 | Kimlik ve güvenlik | `identity/`, `libs/oidc_verify/`, `dev/security/`, `platform_core/identity/`, `platform_core/access/` |
-| Hat 3 | Panel | `corecore-web` deposu, bu depoda `platform_core/shell/` |
-| Hat 4 | Yapay zekâ ve uygulama çerçevesi | `platform_core/ai/`, `platform_core/model_gateway/`, `tools/press-ai/`, `apps/hrms_tr/`, `dev/hrms/`, `dev/ai_readiness/` |
-
-- Başka hattın klasörünü değiştirmeyin.
-- Başka hattın klasöründe değişiklik zorunluysa bunu engel olarak bildirin.
-- Ortak dosyada yalnız kendi satırlarınızı ekleyin. Örneğin `hooks.py` ortak bir dosyadır.
+1. Görevi bu ürün deposunda uygulayın. Takip sistemi, plan veya belge tek başına teslim değildir.
+2. Olağan teknik kararları geçerli kod ve kabul ölçütleriyle çözün. Riskli veya yetkisiz işlemi ayırın. Kalan kodu ve testleri bitirin.
+3. Sınıf, çağrı noktası, sözleşme ve test aynı işin parçalarıdır. Ortak dosyalarda yalnız ilgili satırları değiştirin.
+4. Gerçek bağlantı kullanılamıyorsa ürün kodunu koruyun, testte dış sınırı temsil edin. Canlı doğrulama yapılmış sayılmaz.
+5. Yazma yetkisi, dış onay ya da ana dal denetimi eksikse yerel kaydı veya açılan isteği koruyun. İsteğin bağlantısını ve doğrulanamayan adımı bildirin. Aynı işi tekrar açmayın.
+6. Yalnız hiçbir güvenli kodlama adımı kalmadıysa son satırda \`PROPR_BLOCKED:\` ile somut kanıtı ve devam koşulunu bildirin. Çalışmayı silmeyin.
 
 ## Birleştirme ve kimlik
 

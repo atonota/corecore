@@ -46,6 +46,7 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
             "language": SITE_LANGUAGE,
         }
         self.global_defaults = {"default_currency": "USD", "default_company": "Example"}
+        self.print_settings = {"pdf_generator": "chrome", "pdf_page_size": "A4"}
         self.defaults = {"currency": "USD", "lang": SITE_LANGUAGE}
         self.users = {"ayse@example.com": {"language": "tr"}}
         self.currency = {"enabled": 0}
@@ -54,6 +55,7 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
             for name, values in (
                 ("System Settings", self.system),
                 ("Global Defaults", self.global_defaults),
+                ("Print Settings", self.print_settings),
             )
         }
         self.clear_settings_cache = Mock()
@@ -282,3 +284,21 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
         self.assertEqual(self.users, {"ayse@example.com": {"language": "tr"}})
         doctypes = {call.args[0] for call in self.frappe.db.set_value.call_args_list}
         self.assertNotIn("User", doctypes)
+
+    # G-51: the PDF generator is a Print Settings field.
+
+    def test_migrate_switches_the_site_to_the_headless_browser(self):
+        self.print_settings["pdf_generator"] = "wkhtmltopdf"
+        self.run_hook("after_migrate")
+        self.assertEqual(self.print_settings["pdf_generator"], "chrome")
+
+    def test_wizard_completion_switches_the_site_to_the_headless_browser(self):
+        self.print_settings["pdf_generator"] = "wkhtmltopdf"
+        self.run_hook("setup_wizard_complete", {"country": "Türkiye"})
+        self.assertEqual(self.print_settings["pdf_generator"], "chrome")
+
+    def test_browser_path_and_other_print_settings_stay_untouched(self):
+        self.print_settings["pdf_generator"] = "wkhtmltopdf"
+        self.run_hook("after_migrate")
+        self.frappe.db.set_single_value.assert_any_call("Print Settings", {"pdf_generator": "chrome"})
+        self.assertEqual(self.print_settings, {"pdf_generator": "chrome", "pdf_page_size": "A4"})

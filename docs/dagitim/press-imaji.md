@@ -45,7 +45,7 @@ Kilidin girdisi `press-requirements.in` dosyasıdır. Kilit çözülürken taban
 Bazı sürümler Press'in istediğinden farklıdır. Her farkın nedeni `0005-dependency-pins.patch` yamasının başında yazılıdır. Önemli üç seçim şunlardır:
 
 1. Telegram paketi kurulmaz. Paket Python 3.12 ve sonrasında açılmaz. Telegram uyarıları bu imajda çalışmaz.
-2. Semgrep 1.79.0 kurulur. Press 1.159.0 ister. O sürüm Frappe 16'nın OpenTelemetry sürümüyle çakışır. Semgrep yalnız Marketplace uygulama denetiminde kullanılır. Bu denetim sınanmadı.
+2. Semgrep 1.79.0 sürümünü kendi kaynak paketinden derliyoruz. Yeni sürüm Frappe ile farklı OpenTelemetry sürümleri istiyor. Yerel paketin adı `1.79.0+press.1` oldu. Yalnız dosya eşleştirme bağımlılığı ve yerel sürüm etiketi değişiyor.
 3. Stripe 3.1.0 kurulur. Press 2.56 ister. 2.56 sürümü Python 3.12 ve sonrasında açılmaz. Ödeme akışı sınanmadı.
 4. Üç paket açık taraması yüzünden yükseldi. `dnspython` 2.9.2, `paramiko` 5.1.0 ve `setuptools` 84.2.1 kurulur. Ayrıntı "Açık taraması" bölümündedir.
 
@@ -73,7 +73,7 @@ Tarama ağsız çalışır. Yalnız yerel dosyaları okur. Aracı ve veritabanı
 | `dnspython` 1.16.0 | CVE-2023-29483 ve iki yeni hizmet engelleme açığı | 2.9.2 sürümüne yükseldi. Press `Resolver.query` işlevini kullanır. Bu işlev 2.9.2'de de vardır. |
 | `paramiko` 3.3.1 | Terrapin (CVE-2023-48795) ve SHA-1 RSA imzası (CVE-2026-44405) | 5.1.0 sürümüne yükseldi. Press kodu `paramiko` kullanmaz. Ansible eklentileri ve `docker` paketi kullanır. Yeni sürüm `invoke` paketini de getirdi. |
 | `setuptools` 80.9.0 | CVE-2026-59890 ve GHSA-xmj3-9gf7-h52w | 84.2.1 sürümüne yükseldi. Bu sürümde `pkg_resources` yoktur. İmajda bu modülü açan her satır `try` bloğu içindedir. |
-| `wcmatch` 8.5.2 | GHSA-53pm-wgxf-c6qf | İstisna kaydına yazıldı. Semgrep 1.79.0, `wcmatch~=8.3` ister. Semgrep yalnız kapalı Marketplace denetiminde çalışır. Kayıt `backend/dev/security/osv-exceptions-press.toml` dosyasındadır. Bu dosya yalnız Press kilidinde kullanılır. Bitiş tarihi 23 Şubat 2027 Salı günüdür. |
+| `wcmatch` 13.0.2 | GHSA-53pm-wgxf-c6qf ve GHSA-5fhc-4v76-7q52 | Semgrep kaynak paketini güncel sürümle derliyoruz. İstisna yok. |
 
 Yükseltmeler `0005` yamasıyla Press'in `pyproject.toml` dosyasına da yazıldı. Böylece `uv pip check` yine yalnız izinli iki satırı bildirir.
 
@@ -92,6 +92,21 @@ Yükseltmeler `0005` yamasıyla Press'in `pyproject.toml` dosyasına da yazıld�
 İstisnalar `backend/dev/security/osv-exceptions-press.toml` dosyasındadır. Her açığın karar kaydı `backend/dev/security/advisories/records/` klasöründedir. İstisnaların bitiş tarihi 5 Ocak 2027 Salı günüdür. O gün kapı yeniden düşer.
 
 Frappe `filelock` 4.3 sürümüne izin verince DevOps sorumlusu temel imajı yükseltir. Sonra 30 istisnayı ve kilitteki eski sürümü kaldırır. `test_scans.py` içindeki test, kilitteki sürüm değişince eski istisnaları yakalar.
+
+#### `Pillow` 13.0.0 istisnası
+
+22 Aralık 2026 Salı günü açık veritabanı yenilendi. Tarama `Pillow` 13.0.0 paketinde bir açık buldu. Açığın kimliği GHSA-rr9w-vmjp-9cg9 olur. Önem düzeyi orta düzeydir.
+
+`Pillow` temel imajdan gelir. Paketi Frappe ister. Açık yalnız `ImageMath` modülündedir. Açığı kapatan bir `Pillow` sürümü henüz yoktur.
+
+Karar 22 Aralık 2026 Salı günü alındı. Gerekçe şudur:
+
+- Frappe, ERPNext, Press ve bu depodaki uygulamalar `ImageMath` modülünü kullanmaz.
+- Bu yüzden açığın yolu imajda çalışmaz.
+
+İstisna `backend/dev/security/osv-exceptions-press.toml` dosyasındadır. Karar kaydı `backend/dev/security/advisories/records/GHSA-rr9w-vmjp-9cg9.json` dosyasındadır. İstisnanın bitiş tarihi 22 Ocak 2027 Cuma günüdür. O gün kapı yeniden düşer.
+
+Düzeltilmiş `Pillow` sürümü çıkınca DevOps sorumlusu kilitteki sürümü yükseltir. Sonra istisnayı kaldırır. `test_scans.py` içindeki test, kilitteki sürüm değişince eski istisnayı yakalar.
 
 ### Bağımlılık denetimi
 

@@ -40,6 +40,7 @@ Alt tablo erişimini bağlı olduğu üst kayıttan alır.
 | `PLT AI Model` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
 | `PLT AI Provider` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
 | `PLT AI Route` | 0 | PLT AI Manager, System Manager | create, delete, read, write |
+| `PLT AI Settings` | 0 | System Manager | create, read, write |
 | `PLT AI Usage Log` | 0 | PLT AI Manager, System Manager | read |
 | `PLT AI File Job` | 0 | PLT AI Manager, System Manager | read |
 | `PLT AI Route Target` | 0 | Yok | Yok |
@@ -54,6 +55,7 @@ Orkestratör, D-10, 22 Kasım 2026 Pazar
 | Python | `platform_core.model_gateway.api.complete` | Yetkili yol üzerinden model çağrısı yapar. |
 | Python ve Bench | `platform_core.model_gateway.api.purge_usage_logs(*, dry_run=False, names=None)` | Yalnız “System Manager” çağırabilir. İşlev `eligible`, `deleted` ve `names` alanlarını döndürür. |
 | HTTP | `platform_core.api.model.usage_summary` | Yöneticinin okuyabildiği kayıtların aylık tüketimini gösterir. |
+| HTTP | `platform_core.api.model.plan_quota_status` | Yöneticiye planın aylık yapay zekâ kotasını, bu ayın kullanımını ve kalan kotayı gösterir (G-92). |
 | HTTP | `platform_core.api.model.complete` | Oturum veya kullanıcı anahtarıyla model çağrısı yapar. |
 | HTTP | `platform_core.api.model.test_api` | Yöneticiye bağlantı denemesi sunar. |
 | HTTP | `platform_core.api.model.resolve_usage` | Yöneticinin doğruladığı tutarı kullanım kaydına işler. |

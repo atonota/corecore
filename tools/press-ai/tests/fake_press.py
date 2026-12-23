@@ -37,6 +37,9 @@ class FakePress:
         self.user = user
         self.auto_start_benches = True  # False: Deploy yalnız New Bench Queue açar, bench'ler sonra (start_bench)
         self.requests = []  # (method, args, headers)
+        # Press OAuth2 access tokens (Frappe "OAuth Bearer Token") -> user. Frappe accepts them as "Bearer <token>".
+        self.oauth_tokens = {}
+        self.request_user = user
         self.fail = {}      # method -> (status, exc_type, message)
         self.delay = {}     # method -> seconds
         self.counter = 0
@@ -159,7 +162,13 @@ class FakePress:
             self.requests.append((method, copy.deepcopy(args), dict(headers)))
         if method in self.delay:
             time.sleep(self.delay[method])
-        if headers.get("Authorization") != "token {}:{}".format(KEY, SECRET):
+        authorization = headers.get("Authorization") or ""
+        scheme, _, bearer = authorization.partition(" ")
+        if authorization == "token {}:{}".format(KEY, SECRET):
+            request_user = self.user
+        elif scheme == "Bearer" and bearer in self.oauth_tokens:
+            request_user = self.oauth_tokens[bearer]
+        else:
             return frappe_error(401, "AuthenticationError", "Invalid token")
         if method in self.fail:
             return frappe_error(*self.fail[method])
@@ -171,6 +180,7 @@ class FakePress:
         if method_callback is None:
             return frappe_error(404, "DoesNotExistError", "No such method " + method)
         with self.lock:
+            self.request_user = request_user
             header = headers.get("X-Press-Team")
             # Press: kullanıcı başlıktaki takımın üyesi değilse hata vermeden varsayılan takıma geçer
             # (press/utils/__init__.py get_current_team). System User başlığı olduğu gibi kullanır.
@@ -181,7 +191,7 @@ class FakePress:
             return method_callback(args)
 
     def m_frappe__auth__get_logged_user(self, a):
-        return ok(self.user)
+        return ok(self.request_user)
 
     def _group_or_403(self, name):
         group = self.groups.get(name)

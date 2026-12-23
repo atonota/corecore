@@ -164,7 +164,6 @@ Ret yanıtında `conflict` adlı bir alan vardır. İstemci çakışmayı bu ala
 
 Yanıtta kaydın alanları yoktur. İstemci kaydın son halini okuma ucuyla yükler.
 
-`hrms_tr` izin uçları eskiden düz `TimestampMismatchError` hatası veriyordu. Bu hatanın kodu 417'dir. AJA-1751 ile onay, geri çevirme ve iptal uçları `VersionConflictError` sınıfına geçti. Eski istemciler 417 kodunu bekleyebilir. Bu yüzden istemci bir süre daha iki hata adını da çakışma sayar.
 
 Kullanıcı şunu görür:
 
@@ -267,8 +266,6 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Destek kaydı: kayıtları görme | `platform_core.api.support.list_tickets` | okuma | hayır | gerekmez | gerekmez | planlanan |
 | Toplu işlem: satırları içe alma | `platform_core.api.bulk.start_import` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
 | Toplu işlem: hatalı satırları yeniden deneme | `platform_core.api.bulk.retry_failed_rows` | toplu işlem | hayır | gerekir | gerekmez | planlanan |
-| İzin: izni onaylama | `hrms_tr.api.approve_leave` | hedef durum | hayır | gerekmez | gerekir | var |
-| İzin: izni geri çevirme | `hrms_tr.api.reject_leave` | hedef durum | hayır | gerekmez | gerekir | var |
 
 İzin uçları hedef durum türündedir. Yine de sürüm koşulu alırlar. Kullanıcı eski bilgiyle karar vermemelidir.
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Page, type Response } from '@playwright/test';
 import { ensureFeaturesRealm, FEATURES_REALM, loginUrl, screen } from './helpers';
 
@@ -35,7 +35,7 @@ const SERVER_WORDS = new Set(['406d1fae05168e732b4e7d8b3dd9a7536e28af4cad087fe54
 
 /** Version of the identity server image. It is read from the first pinned FROM line of the test image. */
 const SERVER_VERSION = (() => {
-  const dockerfile = readFileSync(fileURLToPath(new URL('../Dockerfile', import.meta.url)), 'utf8');
+  const dockerfile = readFileSync(fileURLToPath(new URL('../Dockerfile', pathToFileURL(__filename))), 'utf8');
   const match = /^FROM\s+\S+:(\d+\.\d+\.\d+)@sha256:/m.exec(dockerfile);
   if (!match) throw new Error('The test image has no pinned server version.');
   return match[1];

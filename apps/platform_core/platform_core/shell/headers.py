@@ -8,6 +8,8 @@ from platform_core.shell.error_response import hide_guest_error_details
 CSP_RESTRICTIONS = "object-src 'none'; base-uri 'self'; form-action 'self'"
 BASE_CSP = f"frame-ancestors 'self'; {CSP_RESTRICTIONS}"
 STRICT_CSP = f"default-src 'self'; script-src 'self'; frame-ancestors 'none'; {CSP_RESTRICTIONS}"
+# G-145: report mode first. The enforcing policy takes this directive once reports stay at zero.
+TRUSTED_TYPES_REPORT_ONLY = "require-trusted-types-for 'script'"
 # G-75: sensor, capture and payment features stay off. Only same-origin Web Share stays on.
 PERMISSIONS_POLICY = (
 	"accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), "
@@ -27,6 +29,13 @@ def panel_csp(nonce: str) -> str:
 		f"default-src 'self'; script-src 'self'; style-src 'self' 'nonce-{nonce}'; "
 		f"frame-ancestors 'none'; {CSP_RESTRICTIONS}"
 	)
+
+
+def panel_headers(nonce: str) -> dict[str, str]:
+	return {
+		"Content-Security-Policy": panel_csp(nonce),
+		"Content-Security-Policy-Report-Only": TRUSTED_TYPES_REPORT_ONLY,
+	}
 
 
 def add_security_headers(response: Response | None, request: Request | None = None) -> None:

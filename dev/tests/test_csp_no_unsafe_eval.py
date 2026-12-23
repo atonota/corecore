@@ -34,24 +34,25 @@ class FakeResponse:
 		self.status_code = 200
 
 
-class TestNoUnsafeEval(unittest.TestCase):
-	def load_headers(self):
-		frappe = types.ModuleType("frappe")
-		frappe.local = types.SimpleNamespace(response_headers={}, path=None)
-		# headers.py imports the guest error rule, which imports the translation function.
-		frappe._ = lambda text, context=None: text
-		werkzeug = types.ModuleType("werkzeug")
-		wrappers = types.ModuleType("werkzeug.wrappers")
-		wrappers.Request = wrappers.Response = object
-		modules = {"frappe": frappe, "werkzeug": werkzeug, "werkzeug.wrappers": wrappers}
-		with mock.patch.dict(sys.modules, modules), mock.patch.object(sys, "path", [str(APP), *sys.path]):
-			sys.modules.pop("platform_core.shell.headers", None)
-			module = importlib.import_module("platform_core.shell.headers")
-			sys.modules.pop("platform_core.shell.headers", None)
-		return module, frappe
+def load_headers():
+	frappe = types.ModuleType("frappe")
+	frappe.local = types.SimpleNamespace(response_headers={}, path=None)
+	# headers.py imports the guest error rule, which imports the translation function.
+	frappe._ = lambda text, context=None: text
+	werkzeug = types.ModuleType("werkzeug")
+	wrappers = types.ModuleType("werkzeug.wrappers")
+	wrappers.Request = wrappers.Response = object
+	modules = {"frappe": frappe, "werkzeug": werkzeug, "werkzeug.wrappers": wrappers}
+	with mock.patch.dict(sys.modules, modules), mock.patch.object(sys, "path", [str(APP), *sys.path]):
+		sys.modules.pop("platform_core.shell.headers", None)
+		module = importlib.import_module("platform_core.shell.headers")
+		sys.modules.pop("platform_core.shell.headers", None)
+	return module, frappe
 
+
+class TestNoUnsafeEval(unittest.TestCase):
 	def test_panel_and_login_policies_restrict_scripts_without_eval(self):
-		headers, _unused = self.load_headers()
+		headers, _unused = load_headers()
 		for name, policy in (
 			("login", headers.STRICT_CSP),
 			("panel", headers.panel_csp("test-nonce")),
@@ -64,7 +65,7 @@ class TestNoUnsafeEval(unittest.TestCase):
 					self.assertNotIn(f"'{token}'", policy)
 
 	def test_sent_headers_do_not_allow_eval(self):
-		headers, frappe = self.load_headers()
+		headers, frappe = load_headers()
 		for path in ("login", "app"):
 			with self.subTest(path=path):
 				frappe.local.path = path
