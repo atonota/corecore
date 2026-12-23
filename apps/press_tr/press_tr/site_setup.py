@@ -70,6 +70,7 @@ class SetupRequests:
 	def reserve(self, *, name: str, team: str, request_id: str, company_name: str, attempt: str) -> bool:
 		"""Write the request as Processing and commit it. Return False when the row exists."""
 		try:
+			# ignore-permissions: the endpoint checked the team admin. Customers get no DocType permission.
 			frappe.get_doc(
 				{
 					"doctype": REQUEST_DOCTYPE,
@@ -194,7 +195,7 @@ class PressSiteService:
 			raise ServiceUnavailable(_("Company site setup is not configured.", context="press_tr"))
 		from press.api.site import new
 
-		result = new(
+		created = new(
 			{
 				"name": subdomain(company_name, team, request_id),
 				"group": setup["group"],
@@ -203,7 +204,7 @@ class PressSiteService:
 				"apps": list(setup.get("apps") or ["frappe"]),
 			}
 		)
-		return result["site"]
+		return created["site"]
 
 
 def clean_company_name(company_name) -> str:

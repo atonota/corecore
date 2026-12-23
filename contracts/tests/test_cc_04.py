@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0
+# SPDX-License-Identifier: MIT
 """CC-04: one setup request opens one company site (contracts/idempotency.md, sections 4 to 6).
 
 The test calls the Press endpoint `press_tr.api.site_setup.request_company_site`, as the panel does.
@@ -82,7 +82,7 @@ class Database:
 	def delete(self, doctype, filters):
 		with self._mutex:
 			row = self.rows.get(filters["name"])
-			if row and all(row.get(field) == value for field, value in filters.items() if field != "name"):
+			if row and all(row.get(field) == expected for field, expected in filters.items() if field != "name"):
 				del self.rows[filters["name"]]
 
 	def _release(self):
@@ -142,25 +142,25 @@ def fake_frappe(db):
 
 		def insert(self, ignore_permissions=False, set_name=None):
 			assert ignore_permissions and set_name
-			db.insert(set_name, {key: value for key, value in self.values.items() if key != "doctype"})
+			db.insert(set_name, {field: field_value for field, field_value in self.values.items() if field != "doctype"})
 			return self
 
 	frappe.throw = throw
 	frappe.get_doc = Doc
 	frappe.get_request_header = lambda name: getattr(frappe.local, "headers", {}).get(name)
 	frappe.db = db
-	utils = types.ModuleType("frappe.utils")
-	utils.now_datetime = datetime.now
-	utils.get_datetime = lambda value: value
-	utils.add_to_date = lambda value, seconds=0: value + timedelta(seconds=seconds)
-	frappe.utils = utils
-	return frappe, utils
+	frappe_utils = types.ModuleType("frappe.utils")
+	frappe_utils.now_datetime = datetime.now
+	frappe_utils.get_datetime = lambda moment: moment
+	frappe_utils.add_to_date = lambda moment, seconds=0: moment + timedelta(seconds=seconds)
+	frappe.utils = frappe_utils
+	return frappe, frappe_utils
 
 
 class CompanySiteEndpointTest(unittest.TestCase):
 	def setUp(self):
 		self.db = Database()
-		frappe, utils = fake_frappe(self.db)
+		frappe, frappe_utils = fake_frappe(self.db)
 		self.frappe = frappe
 		self.service = FakeSetupService(self.db)
 		werkzeug = types.ModuleType("werkzeug")
@@ -184,7 +184,7 @@ class CompanySiteEndpointTest(unittest.TestCase):
 		modules = {
 			"press_tr.api": api_package,
 			"frappe": frappe,
-			"frappe.utils": utils,
+			"frappe.utils": frappe_utils,
 			"werkzeug": werkzeug,
 			"werkzeug.exceptions": exceptions,
 			"press_tr.press_identity.customer": customer,
@@ -230,8 +230,8 @@ class CompanySiteEndpointTest(unittest.TestCase):
 			thread.join(10)
 
 		self.assertEqual(errors, [])
-		self.assertEqual([result["site"] for result in results], [S1, S1])
-		self.assertEqual(sorted(result["replayed"] for result in results), [False, True])
+		self.assertEqual([response["site"] for response in results], [S1, S1])
+		self.assertEqual(sorted(response["replayed"] for response in results), [False, True])
 		self.assertEqual(self.service.calls, [(TEAM, K1, "Acme Yazılım")])
 		self.assertEqual(self.service.committed_before_site, [True])
 		[row] = self.db.committed.values()
