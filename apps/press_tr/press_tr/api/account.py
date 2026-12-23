@@ -22,9 +22,27 @@ from press_tr.press_identity.recovery_keys import remove_recovered_keys as remov
 @frappe.whitelist(methods=["POST"])
 def request_deletion(confirm: bool = False) -> dict[str, str | bool]:
 	link = human_identity()
-	csrf_token = frappe.get_request_header("X-Frappe-CSRF-Token", "")
+	neutral_csrf = frappe.get_request_header("X-CSRF-Token")
+	legacy_csrf = frappe.get_request_header("X-Frappe-CSRF-Token")
+	if (
+		neutral_csrf is not None
+		and legacy_csrf is not None
+		and not secrets.compare_digest(neutral_csrf.encode("utf-8"), legacy_csrf.encode("utf-8"))
+	):
+		reject()
+	csrf_token = neutral_csrf if neutral_csrf is not None else (legacy_csrf or "")
 	saved_token = frappe.session.data.get("csrf_token")
-	if not csrf_token or not saved_token or not secrets.compare_digest(csrf_token, saved_token):
+	saved_bytes = saved_token.encode("utf-8") if isinstance(saved_token, str) else b""
+	if (
+		not csrf_token
+		or not saved_bytes
+		or not secrets.compare_digest(csrf_token.encode("utf-8"), saved_bytes)
+	):
+		reject()
+	body_csrf = frappe.form_dict.pop("csrf_token", None)
+	if body_csrf is not None and (
+		not isinstance(body_csrf, str) or not secrets.compare_digest(body_csrf.encode("utf-8"), saved_bytes)
+	):
 		reject()
 	if type(frappe.form_dict.get("confirm")) is not bool or set(frappe.form_dict) - {"cmd", "confirm"}:
 		reject()
