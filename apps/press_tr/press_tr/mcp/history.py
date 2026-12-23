@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """The `PTR MCP Call` history: one row for every call to the press_tr MCP server."""
 
 import functools

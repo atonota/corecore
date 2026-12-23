@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Commercial tools of the press_tr MCP server (G-27).
 
 A tool that changes billing or a site takes `confirm`. Without `confirm=True` it changes nothing

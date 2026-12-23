@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """`PLT Identity Deletion` record tests (M-5, docs/sozlesmeler.md section 7, rule 2)."""
 
 import frappe

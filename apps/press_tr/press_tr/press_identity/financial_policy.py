@@ -294,6 +294,7 @@ def written_types(sources: list[dict]) -> set[str]:
 
 def stored_parents(doctype: str, names: list[str]) -> tuple[set[str], bool]:
 	"""Parent types stored on the named rows, and whether every name was found."""
+	# list-limit: at most one row for each name the caller passed in.
 	rows = frappe.db.get_all(doctype, filters={"name": ["in", names]}, fields=["name", "parenttype"])
 	return {row["parenttype"] for row in rows}, {row["name"] for row in rows} >= set(names)
 

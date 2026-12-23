@@ -849,11 +849,12 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Uç en çok 1.000.000 satır atlar. Daha derin istek 417 alır.
   - Bu karar eski depoda O-64 numarasını taşıyordu. Bu depoda O-64 başka bir karara verildi. Karar 22 Aralık 2026 Salı günü AJA-2447 kapsamında O-85 oldu.
 
-- **O-82. Operatör kimliği ve personel girişi (AJA-98, AJA-2370).**
+- **O-86. Operatör kimliği ve personel girişi (AJA-98, AJA-2370).**
   - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 başka karara verildi. O-63 ve O-64 numaraları da başka kararlara verildi. O-71 numarası da AJA-2436 taşımasında başka karara verildi. Karar 29 Kasım 2026 Pazar günü O-72 oldu. Ana dal O-72 ile O-74 numaralarını başka kararlara verdi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu. `main` dalı O-75 ile O-78 numaralarını başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
   - `main` dalı 3 Aralık 2026 Perşembe günü O-79 numarasını yapay zekâ aracının kimlik kararına verdi. Karar aynı gün O-80 oldu.
   - `main` dalı O-80 numarasını hesap silmede çalışan adı kopyalarının temizliği kararına verdi. Karar 7 Aralık 2026 Pazartesi günü O-81 oldu.
   - `main` dalı 6 Aralık 2026 Pazar günü O-81 numarasını HRMS TR menüsü kararına verdi. Karar 13 Aralık 2026 Pazar günü O-82 oldu.
+  - `main` dalı O-82 numarasını G-132 vekil kimlik kararına verdi. O-84 ve O-85 de başka kararlara gitti. Proje kaydına göre O-83 numarasını açık bir PR kullanıyor. Karar 23 Aralık 2026 Çarşamba günü O-86 oldu.
 
 
 SAFe System Architect, AJA-197 görevinde rol eşlemesini belirledi.

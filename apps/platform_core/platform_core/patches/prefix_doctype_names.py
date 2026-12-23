@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Give three old DocTypes the PLT prefix and keep their records (AJA-1315).
 
 The patch runs before the model sync. `rename_doc` renames the table, so the rows stay.

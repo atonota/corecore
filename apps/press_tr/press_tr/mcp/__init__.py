@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Commercial MCP server of press_tr (G-27).
 
 The server runs beside Press's own `press.mcp.handler`. Its route is

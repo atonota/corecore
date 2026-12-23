@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Deletion record for one identity (project record O-27).
 
 Only the identity anonymization module writes these rows. The HMAC key comes

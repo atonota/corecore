@@ -166,6 +166,7 @@ def validate_user_roles(doc, method=None) -> None:
 			deny()
 		# AJA-3485: a managed role comes only from the verified Keycloak token. A desk edit can keep
 		# or remove a managed role, but only bind_operator may add one, and only the verified roles.
+		# list-limit: the roles of one user, limited to the fixed MANAGED_ROLES list.
 		stored = set(
 			frappe.get_all(
 				"Has Role",
@@ -245,6 +246,7 @@ def install_permissions() -> None:
 		setup_custom_perms(doctype)
 		add_permission(doctype, "Press Ops Billing")
 		# Reconcile our role exactly, including stale owner/higher-level rows from older installs.
+		# list-limit: the permission rows of one DocType for one role, one per permission level.
 		for name in frappe.get_all(
 			"Custom DocPerm", filters={"parent": doctype, "role": "Press Ops Billing"}, pluck="name"
 		):

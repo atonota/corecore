@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Who may call the press_tr MCP server, and from where."""
 
 import ipaddress

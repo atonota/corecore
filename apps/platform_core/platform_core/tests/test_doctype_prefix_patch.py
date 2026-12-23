@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The patch moves three old DocType names to the PLT prefix and keeps their records (AJA-1315)."""
 
 import json

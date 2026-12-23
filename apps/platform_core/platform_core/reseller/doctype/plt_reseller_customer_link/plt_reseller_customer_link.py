@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The “PLT Reseller Customer Link” record: one reseller tenant sees one customer tenant."""
 
 import frappe

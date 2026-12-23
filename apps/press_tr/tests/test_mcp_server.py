@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """G-27: the commercial press_tr MCP server.
 
 Acceptance (AJA-2499):
