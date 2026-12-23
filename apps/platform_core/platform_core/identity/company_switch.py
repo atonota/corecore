@@ -68,12 +68,12 @@ def _organization(organization: object) -> str:
 			_("Field {0} is required.", context="platform_core.identity").format("organization"),
 			frappe.ValidationError,
 		)
-	value = organization.strip()
-	if len(value) > MAX_ORGANIZATION:
+	organization_id = organization.strip()
+	if len(organization_id) > MAX_ORGANIZATION:
 		frappe.throw(
 			_("Field {0} is longer than {1} characters.", context="platform_core.identity").format(
 				"organization", MAX_ORGANIZATION
 			),
 			frappe.ValidationError,
 		)
-	return value
+	return organization_id

@@ -186,7 +186,7 @@ class TestCC72CompanySwitch(unittest.TestCase):
 		"""The member opens the target site. The session still names the membership read before."""
 		area.current = site
 		frappe.local.site = site
-		data = _Dict(
+		session_data = _Dict(
 			user=MEMBER,
 			creation=datetime.now().isoformat(sep=" "),
 			**{
@@ -195,7 +195,7 @@ class TestCC72CompanySwitch(unittest.TestCase):
 				site_membership.SESSION_FIELD: previous_membership,
 			},
 		)
-		session = _Dict(sid=SID, user=MEMBER, data=data)
+		session = _Dict(sid=SID, user=MEMBER, data=session_data)
 		frappe.local.session = session
 		frappe.local.session_obj = _SessionObject(session)
 		frappe.local.request = _Request()
@@ -211,11 +211,11 @@ class TestCC72CompanySwitch(unittest.TestCase):
 		area = self._area({FIRST_COMPANY: "active", SECOND_COMPANY: "active"})
 		session = self._open_site(area, SECOND_SITE, previous_membership=area.membership(FIRST_COMPANY))
 
-		result = self._switch(SECOND_COMPANY)
+		switched = self._switch(SECOND_COMPANY)
 
-		self.assertEqual(result["organization"], SECOND_COMPANY)
-		self.assertEqual(result["membership"], area.membership(SECOND_COMPANY))
-		self.assertEqual(result["bootstrap"], {"sidebar": [{"label": "B Sirketi Stock"}]})
+		self.assertEqual(switched["organization"], SECOND_COMPANY)
+		self.assertEqual(switched["membership"], area.membership(SECOND_COMPANY))
+		self.assertEqual(switched["bootstrap"], {"sidebar": [{"label": "B Sirketi Stock"}]})
 		# The old company context is cleared before the new menu loads.
 		self.assertEqual(
 			area.events,
