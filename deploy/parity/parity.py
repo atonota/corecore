@@ -137,6 +137,8 @@ def site_settings(site, secret):
         "host_name": lambda: f"https://{site}",
         "kimlik_deletion_hmac_key": lambda: secret(48),
         "mobile_cursor_key": lambda: secret(48),
+        # G-51: at most two PDFs render at once, the same value as production.
+        "chromium_max_concurrent": lambda: "2",
     }
     made_up = {}
     for entry in settings.parse_list(LISTS / "tenant-site.production.env.example"):
