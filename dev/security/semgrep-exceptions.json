@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "2f9268302d68a1ed0c99c04eb7192e076c6072048feac19278a1db6347bc9ec0",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal task/cc-05 dalına birleştirildi. Çakışma yalnız özet değerindeydi. Proje sahibinin onayıyla özet birleşmiş içerikle semgrep_exceptions.source_digest işleviyle yeniden hesaplandı. Bulgu listesi değişmedi. Bu dalın değiştirdiği incelenen dosyalar: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/accounts.py.",
+  "sha256": "d70cc7bf3bb4c70f0566eb9b9592361e43175377d090e1e996e1bea544e99079",
+  "reviewNote": "PR #89 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "57a8426f48814826bdd24d1e03e0781bf8972d58bc29c49cd67037493fd4f7cd",
-      "reviewNote": "PR #443 on a9729b1c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/reseller/customers.py",
+      "sha256": "7b39fe964d83a80c75624755bc3680387b10f0812123065274ddb9a96e536189",
+      "reviewNote": "PR #89 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/hooks.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
