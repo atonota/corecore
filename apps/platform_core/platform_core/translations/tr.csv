@@ -1312,3 +1312,14 @@ A suspicious instruction was found in the tool arguments. The call was stopped.,
 The record save parameters are invalid.,Kaydetme değerleri geçersiz.,shell.record_edit
 You cannot change one of these fields.,Bu alanlardan birini değiştiremezsiniz.,shell.record_edit
 Another member changed this record after you opened it. Open the latest version and save again.,Siz açtıktan sonra başka bir üye bu kaydı değiştirdi. Kaydın son halini açın ve yeniden kaydedin.,shell.record_edit
+PLT SaaS Connection,SaaS Bağlantısı,
+"Connection record of one SaaS owner in the identity product (decision note 0024, feature 3). It holds the Panel path switch and the client ids of the panels that may use it. One record per SaaS owner. Panels keep no copy of these values. No setting here closes the My account pages.","Bir SaaS sahibinin kimlik ürünündeki bağlantı kaydıdır (karar notu 0024, 3. özellik). Kayıt Panel yolu anahtarını tutar. Kayıt bu yolu kullanabilecek panellerin istemci kimliklerini de tutar. Her SaaS sahibi için tek kayıt vardır. Paneller bu değerlerin kopyasını tutmaz. Buradaki hiçbir ayar Hesabım sayfalarını kapatmaz.",PLT SaaS Connection
+SaaS Owner,SaaS Sahibi,PLT SaaS Connection
+"Keycloak organisation id of the SaaS owner, the firm that connects the identity product to its product. The same value as in PLT Organization Membership. One record per SaaS owner. It cannot be changed after the record is created.","SaaS sahibinin Keycloak kuruluş kimliğidir. SaaS sahibi, kimlik ürününü kendi ürününe bağlayan firmadır. Değer PLT Organization Membership kaydındakiyle aynıdır. Her SaaS sahibi için tek kayıt vardır. Kayıt açıldıktan sonra değer değişmez.",PLT SaaS Connection
+Panel Path Enabled,Panel Yolu Açık,PLT SaaS Connection
+Panel path switch. Off: only the My account pages manage the account. On: the listed panels may also call the account API for the signed-in user. Starts off.,Panel yolu anahtarıdır. Anahtar kapalıysa hesabı yalnız Hesabım sayfaları yönetir. Anahtar açıksa listedeki paneller de giriş yapan kullanıcı için hesap API'sini çağırabilir. Anahtar kapalı başlar.,PLT SaaS Connection
+Allowed Panel Client IDs,İzinli Panel İstemci Kimlikleri,PLT SaaS Connection
+JSON list of the client ids of the panels that may use the panel path. Starts as an empty list. Removing a client id closes the panel path for that panel.,Panel yolunu kullanabilecek panellerin istemci kimlikleridir. Değer bir JSON listesidir. Liste boş başlar. Bir istemci kimliği listeden çıkarılırsa o panelin panel yolu kapanır.,PLT SaaS Connection
+Allowed panel client ids must be a list of texts.,İzinli panel istemci kimlikleri bir metin listesi olmalıdır.,platform_core.identity
+Each allowed panel client id must be a non-empty text.,Her izinli panel istemci kimliği boş olmayan bir metin olmalıdır.,platform_core.identity
+SaaS owner is required.,SaaS sahibi gereklidir.,platform_core.identity

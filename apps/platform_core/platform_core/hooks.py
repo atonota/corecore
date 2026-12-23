@@ -155,6 +155,8 @@ ai_write_closed_doctypes = [
 	# G-97: tenant settings sync to System Settings and branding holds CSS and logo tokens.
 	"PLT Tenant Settings",
 	"PLT Tenant Branding",
+	# AJA-5886: the Panel path switch of a SaaS owner changes only by a System Manager in the desk.
+	"PLT SaaS Connection",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
