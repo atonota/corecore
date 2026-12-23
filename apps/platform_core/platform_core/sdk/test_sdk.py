@@ -12,35 +12,35 @@ class ModuleTest(unittest.TestCase):
 		module = Extension("demo", "notes", ("list",), "1.0.0")
 		a = Registry({"demo"}, {"demo"})
 		a.register(module)
-		self.assertEqual(a.resolve("demo.notes", "list", lambda *_: True), module)
+		self.assertEqual(a.resolve("demo.notes", "list", lambda *args: True), module)
 		for b in (Registry(set(), {"demo"}), Registry({"demo"}, set())):
 			with self.assertRaises(PermissionError):
 				b.register(module)
 			with self.assertRaises(PermissionError):
-				b.resolve("demo.notes", "list", lambda *_: True)
+				b.resolve("demo.notes", "list", lambda *args: True)
 
 	def test_permissions_rechecked(self):
 		reg = Registry({"sample"}, {"sample"})
-		item = Extension("sample", "test", ("open",), "1.0.0")
-		reg.register(item)
+		extension = Extension("sample", "test", ("open",), "1.0.0")
+		reg.register(extension)
 		with self.assertRaises(ValueError):
-			reg.register(item)
+			reg.register(extension)
 		with self.assertRaises(ValueError):
 			reg.register(Extension("sample", "../demo", ("open",), "1.0.0"))
 		with self.assertRaises(PermissionError):
-			reg.resolve("sample.test", "open", lambda *_: False)
+			reg.resolve("sample.test", "open", lambda *args: False)
 		with self.assertRaises(PermissionError):
-			reg.resolve("sample.test", "edit", lambda *_: True)
+			reg.resolve("sample.test", "edit", lambda *args: True)
 
 
 	def test_manifest_catalog(self):
-		item = {"name":"etiket", "actions":["list"], "version":"1.0.0"}
+		extension = {"name":"etiket", "actions":["list"], "version":"1.0.0"}
 		frappe = Obj(conf={"sdk_enabled_apps":["demo"]}, get_installed_apps=lambda: ["demo"],
-			get_hooks=Mock(return_value=[item]))
+			get_hooks=Mock(return_value=[extension]))
 		with patch.dict("sys.modules", {"frappe":frappe}):
 			self.assertEqual(Registry.current().catalog(), (Extension("demo","etiket",("list",),"1.0.0"),))
 			frappe.get_hooks.assert_called_once_with("sdk_modules", app_name="demo")
-			del item["version"]
+			del extension["version"]
 			with self.assertRaises(ValueError):
 				Registry.current()
 
@@ -52,16 +52,23 @@ class ModuleTest(unittest.TestCase):
 			self.assertEqual(reg.catalog(), ())
 
 
+def _fieldtype(name):
+	"""Frappe field type of a test field. "Password" is a field type name, not a secret."""
+	if name == "number":
+		return "Int"
+	return "Password" if name == "password" else "Data"
+
+
 class SchemaTest(unittest.TestCase):
 	def setUp(self):
 		names = ["title", "email", "password", "api_key", "hidden", "blocked", "number", "fixed"]
-		fields = [Obj(fieldname=n, fieldtype={"password":"Password", "number":"Int"}.get(n, "Data"),
+		fields = [Obj(fieldname=n, fieldtype=_fieldtype(n),
 			hidden=n == "hidden", read_only=n == "fixed") for n in names]
 		self.doc = Obj(doctype="Example", modified="v2", save=Mock())
-		self.frappe = Obj(session=Obj(user="member"), get_hooks=lambda *_: [], has_permission=Mock(return_value=True),
+		self.frappe = Obj(session=Obj(user="member"), get_hooks=lambda *args: [], has_permission=Mock(return_value=True),
 			conf={"sdk_ai_fields": {"Example": names}})
-		api = Obj(get_meta=lambda _: Obj(fields=fields, istable=False, custom=True),
-			readable=lambda _: set(names) - {"blocked"}, writable=lambda _: set(names),
+		api = Obj(get_meta=lambda doctype: Obj(fields=fields, istable=False, custom=True),
+			readable=lambda doctype: set(names) - {"blocked"}, writable=lambda doctype: set(names),
 			is_personal=lambda f: f.fieldname == "email")
 		self.enterContext(patch.dict("sys.modules", {"frappe":self.frappe}))
 		self.enterContext(patch("platform_core.ai.fields", api, create=True))
@@ -96,7 +103,7 @@ class SchemaTest(unittest.TestCase):
 			preview(self.doc, {**reply, "confirm":True}, "v2")
 		with self.assertRaises(PermissionError):
 			preview(self.doc, {**reply, "field":"hidden"}, "v2")
-		self.frappe.has_permission.side_effect = lambda _, ptype, doc: ptype == "read"
+		self.frappe.has_permission.side_effect = lambda doctype, ptype, doc: ptype == "read"
 		with self.assertRaises(PermissionError):
 			preview(self.doc, reply, "v2")
 		self.doc.save.assert_not_called()

@@ -124,7 +124,7 @@ paths:
       security: []
       responses:
         "302":
-          description: Redirected to the Press dashboard after sign-in or to account deletion after reauthentication.
+          description: Redirected to the Press dashboard after sign-in, to the trial start page `/trial/baslat/` when the address has an open trial request (G-79), or to account deletion after reauthentication.
           headers:
             Location:
               schema:
@@ -578,6 +578,171 @@ paths:
                         enum: [not_configured, upstream_failed, unknown]
         "403":
           description: The caller has no write permission, owns the account, uses a token or the review is not approved.
+  /api/method/press_tr.api.trial.request_signup:
+    post:
+      operationId: requestTrialSignup
+      summary: Ask for a trial without a session.
+      description: A new person asks for a trial on the Press trial page (G-79, design AJA-3547). Keycloak registration stays closed. Press rejects a disposable address before any work. Then Press keeps a pending trial request with a keyed digest of the address and asks Identity Sync in a background job (`POST /v1/trial-signups`). Identity Sync opens a Keycloak account without a password or sends the link again. The answer is the same for every address, so it does not show whether an account exists. One IP address may send 5 requests in one hour. One address gets at most 3 links in one hour. All trial requests together stop at 200 in one day. The site setting `press_trial_signup_daily_limit` changes this value. Over the address or daily limit the answer stays the same and no link is sent. The endpoint is closed until the site setting `press_trial_privacy_notice_url` names the privacy notice. Logs and records never carry the address.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, product, consent]
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                  description: Email address of the new person.
+                product:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: The name of a published Product Trial.
+                consent:
+                  const: true
+                  description: The person accepted the privacy notice shown on the trial page.
+      responses:
+        "200":
+          description: The request was received. The answer does not show whether an account exists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [received]
+                    additionalProperties: false
+                    properties:
+                      received:
+                        const: true
+        "403":
+          description: The request carries a field that is not in the schema.
+        "404":
+          description: The trial product does not exist or is not published.
+        "417":
+          description: The address is malformed or disposable, or the privacy notice was not accepted. The answer looks only at the text and the domain, never at accounts.
+        "429":
+          description: The IP address sent more than 5 requests in one hour.
+        "503":
+          description: The privacy notice or the trial key is not configured, or the request could not be kept. Trial sign-up is closed for this request.
+  /api/method/press_tr.api.trial.start:
+    post:
+      operationId: startTrial
+      summary: Start a trial site request for your own team.
+      description: Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request. A successful call closes the open trial request of the session address for this product.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [product]
+              properties:
+                product:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: The name of a published Product Trial.
+      responses:
+        "200":
+          description: The trial site request of the team.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [name, site, status, product_trial]
+                    properties:
+                      name:
+                        type: string
+                      site:
+                        type: [string, "null"]
+                      status:
+                        type: string
+                      product_trial:
+                        type: string
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "404":
+          description: The trial product does not exist or is not published.
+        "417":
+          description: The email address of the session is a disposable address.
+  /api/method/press_tr.api.team.invite:
+    post:
+      operationId: inviteTeamMember
+      summary: Preview an invitation to your own team.
+      description: Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                first_name:
+                  type: string
+                  maxLength: 150
+                last_name:
+                  type: string
+                  maxLength: 150
+      responses:
+        "200":
+          description: The digest of the invitation preview from Identity Sync. The answer has the same shape whether or not the address has an account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [preview_digest]
+                    properties:
+                      preview_digest:
+                        type: string
+                        pattern: "^[0-9a-f]{64}$"
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "417":
+          description: The email address is invalid or disposable.
+        "429":
+          description: The user reached the invitation preview limit. Press did not call Keycloak or Identity Sync.
+        "502":
+          description: Keycloak or Identity Sync did not accept the service request.
+        "503":
+          description: The invitation service or the Keycloak organization of the team is not configured.
   /api/method/press_tr.api.maintenance.cleanup_expired_sessions:
     post:
       operationId: cleanupExpiredPressSessions

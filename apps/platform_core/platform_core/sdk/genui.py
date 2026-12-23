@@ -10,19 +10,19 @@ def components(doc, response: list[dict] | None = None) -> list[dict]:
 		return [dict(node, type="field", mode="manual") for node in fields.values()]
 	if not isinstance(response, list):
 		raise ValueError("Expected a component list")
-	result = []
+	components = []
 	seen = set()
-	for item in response:
-		if not isinstance(item, dict) or set(item) != {"field", "type"} or item["type"] != "text":
+	for component in response:
+		if not isinstance(component, dict) or set(component) != {"field", "type"} or component["type"] != "text":
 			raise ValueError("Unsupported component")
-		name = item["field"]
+		name = component["field"]
 		if not isinstance(name, str) or name in seen:
 			raise ValueError("Invalid field")
 		if name not in fields or fields[name]["mode"] != "suggest":
 			raise PermissionError("Field unavailable")
 		seen.add(name)
-		result.append(dict(fields[name], type="text"))
-	return result
+		components.append(dict(fields[name], type="text"))
+	return components
 
 
 def generate(doc, provider) -> list[dict]:

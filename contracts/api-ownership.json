@@ -59,6 +59,18 @@
       "access": "guest"
     },
     {
+      "endpoint": "platform_core.api.access.create_record_link",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/access.py",
+      "owner_team": "erisim-kurali",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.access.explain_permission",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/access.py",
@@ -107,7 +119,43 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.access.open_record_link",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/access.py",
+      "owner_team": "erisim-kurali",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.access.remove_role_permission",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/access.py",
+      "owner_team": "erisim-kurali",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.access.request_record_access",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/access.py",
+      "owner_team": "erisim-kurali",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.access.revoke_record_link",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/access.py",
       "owner_team": "erisim-kurali",
@@ -983,6 +1031,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.model.plan_quota_status",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/model.py",
+      "owner_team": "platform-core-gecit",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.model.provider_catalog",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/model.py",
@@ -1161,6 +1221,18 @@
         "GET"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.shell.record_preview_image",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/shell.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
     },
     {
       "endpoint": "platform_core.api.tour.get_tour_progress",
@@ -1668,6 +1740,42 @@
       "endpoint": "press_tr.api.support.site_status",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/support.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.team.invite",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/team.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.trial.request_signup",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/trial.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
+    },
+    {
+      "endpoint": "press_tr.api.trial.start",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/trial.py",
       "owner_team": "press-tr",
       "status": "new-custom",
       "version": "0.1.0",

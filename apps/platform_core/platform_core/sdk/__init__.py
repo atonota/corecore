@@ -49,10 +49,10 @@ class Registry:
 		enabled = frappe.conf.get("sdk_enabled_apps")
 		registry = cls(set(frappe.get_installed_apps()), set(enabled) if isinstance(enabled, list) else set())
 		for app in sorted(registry._allowed):
-			for item in frappe.get_hooks("sdk_modules", app_name=app) or []:
-				if not isinstance(item, dict) or not isinstance(item.get("actions"), (list, tuple)):
+			for module_hook in frappe.get_hooks("sdk_modules", app_name=app) or []:
+				if not isinstance(module_hook, dict) or not isinstance(module_hook.get("actions"), (list, tuple)):
 					raise ValueError("Geçersiz modül tanımı")
-				registry.register(Extension(app, item["name"], tuple(item["actions"]), item.get("version", "")))
+				registry.register(Extension(app, module_hook["name"], tuple(module_hook["actions"]), module_hook.get("version", "")))
 		return registry
 
 
