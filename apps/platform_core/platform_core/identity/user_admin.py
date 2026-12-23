@@ -16,6 +16,9 @@ The Website User of the invited person is made when the person signs in for the 
 The access module may not be imported here (`dev/module-boundaries.json`). Its guards still run on
 every user save (`tenant_admin.guard_user`): the two protected roles and roles that are not plain
 are never given. This module refuses a profile with a desk role before the save.
+
+CC-33: a tenant always keeps one active “Tenant Admin”. A role change that takes the role from the
+last enabled holder is refused, so the tenant is never left without a person who manages its users.
 """
 
 import re
@@ -49,6 +52,12 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 
 class InvitationChanged(frappe.ValidationError):
 	"""The plan changed after the preview. A new preview is needed."""
+
+	http_status_code = 409
+
+
+class LastTenantAdmin(frappe.ValidationError):
+	"""The change would take the “Tenant Admin” role from the tenant's last active admin (CC-33)."""
 
 	http_status_code = 409
 
@@ -104,10 +113,44 @@ def _profile_names(value: object) -> list[str]:
 	return names
 
 
+def _keep_last_tenant_admin(user: str, roles_after: set[str]) -> None:
+	"""Refuses the change when it takes the role from the last enabled “Tenant Admin” (CC-33).
+
+	The rows of the role's holders are locked until the transaction ends. Two changes at the same
+	time then count the same holders one after the other, so they cannot both remove an admin.
+	"""
+	if TENANT_ADMIN in roles_after:
+		return
+	# The holders of the role are system data (exception to G-3). The caller was checked before.
+	# `frappe.get_all` takes no lock in Frappe 16, `frappe.db.get_values` does.
+	holders = set(
+		frappe.db.get_values(
+			"Has Role",
+			{"parenttype": "User", "parentfield": "roles", "role": TENANT_ADMIN},
+			"parent",
+			for_update=True,
+			pluck=True,
+		)
+	)
+	if user not in holders:
+		return
+	others = sorted(holders - {user, "Administrator", "Guest"})
+	if frappe.get_all("User", filters={"name": ("in", others or [""]), "enabled": 1}, pluck="name", limit=1):
+		return
+	frappe.throw(
+		_(
+			"The tenant needs at least one active Tenant Admin. This change would remove the last one.",
+			context="platform_core.identity",
+		),
+		LastTenantAdmin,
+	)
+
+
 def set_user_role_profiles(user: object, role_profiles: object) -> dict:
 	"""Gives a tenant user exactly these role profiles. The user's roles follow the profiles.
 
-	Frappe keeps the roles when the list is empty: only the profile links go.
+	Frappe keeps the roles when the list is empty: only the profile links go. A non-empty list
+	replaces the roles with the roles of the profiles. The last active “Tenant Admin” keeps the role.
 	"""
 	require_manager()
 	names = _profile_names(role_profiles)
@@ -138,6 +181,8 @@ def set_user_role_profiles(user: object, role_profiles: object) -> dict:
 				desk[0]
 			)
 		)
+	if names:
+		_keep_last_tenant_admin(user, roles)
 	doc = frappe.get_doc("User", user)
 	doc.set("role_profiles", [{"role_profile": name} for name in names])
 	previous = doc.flags.ignore_permissions
