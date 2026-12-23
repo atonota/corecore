@@ -152,7 +152,7 @@ class StepUpCase(FrappeAPITestCase):
 	def _set_session_values(self, **values) -> None:
 		"""Changes the session record the client's cookie points at and drops the cached copy."""
 		h.refresh()
-		sid = self.client.get_cookie("sid").value
+		sid = self.client.get_cookie("sid", domain=frappe.local.site).value
 		sessions = frappe.qb.DocType("Sessions")
 		raw = frappe.qb.from_(sessions).select(sessions.sessiondata).where(sessions.sid == sid).run()[0][0]
 		session_data = frappe.parse_json(raw or "{}")

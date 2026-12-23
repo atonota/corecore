@@ -412,7 +412,13 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
     9. Giriş yapmış müşteri denemeyi başlatır ve takımına kişi çağırır (G-79). `trial.start` ve `team.invite` bu iki ucun açık adıdır (AJA-5545). İç adları `press_tr.api.trial.start` ve `press_tr.api.team.invite` olur.
   - API yolları `/api/method/` önekiyle açılır. `/api/v1/` ve `/api/v2/` önekleri açılmaz.
   - Beyaz etiket kuralı 22 Aralık 2026 Salı günü eklendi (AJA-5417). Tarayıcı 3, 4, 6 ve 7. maddedeki uçları açık adlarıyla çağırır. `press_tr` kancası her açık adı iç uca bağlar. Kenar vekil iç adı müşteriye açmaz.
-  - Aynı gün iki sunucu bildirimi de açık ad aldı (AJA-5545). Keycloak oturum kapatma bildirimini `account.signed_out` adına gönderir. iyzico ödeme bildirimini `billing.payment_notice` adına gönderir. Bu ad `press_tr.api.billing.iyzico_webhook` ucunun açık adıdır. Kenar vekil iki ucun iç adına 404 döner. DevOps sorumlusu yayından sonra iki adresi de değiştirir. Keycloak'ta `press` istemcisinin çıkış bildirimi adresi değişir. iyzico üye işyeri panelinde bildirim adresi değişir.
+  - Hüseyin Cengiz geçişte eski üç dönüş adresini açık tutar. Sunucu isteği aynı doğrulama adımlarından geçirir.
+    1. Hüseyin Cengiz yeni adreslerle giriş ve çıkışı doğrular.
+    2. Keycloak çıkış adresini `account.signed_out` olarak değiştirir.
+    3. iyzico bildirim adresini `billing.payment_notice` olarak değiştirir.
+    4. Test ödemesinin yalnız bir kez işlendiğini denetler.
+    5. Sorun çıkarsa sağlayıcılarda eski adresleri geri yükler.
+    6. Bekleyen girişler ve bildirimler bitince eski eşlemeleri kaldırır.
   - Deneme sayfalarının üç ucu 23 Aralık 2026 Çarşamba günü açık ad aldı (AJA-5545). Sayfaların formları bu adları kullanır. İç adlar kenar vekilde 404 döner.
   - Çıkış bildirimi ve ödeme bildirimi eski adreslerini korur. Bu iki çağrıyı tarayıcı yapmaz. Adresleri kimlik sunucusu ve ödeme sağlayıcısı tutar.
   - Öteki bütün yollar yalnız Tailscale adreslerinden açılır. Örneğin `/app`, `/desk`, `/dashboard` ve `/api/resource/` böyledir. Tailscale adresleri `100.64.0.0/10` ve `fd7a:115c:a1e0::/48` aralıklarıdır. Başka istek 404 alır.

@@ -243,6 +243,12 @@ class PriceRevisionTest(unittest.TestCase):
             self.activate_revision(date(2026, 12, 22))
         self.frappe.db.set_value.assert_not_called()
 
+    def test_price_increase_preserves_existing_downgrade_policy(self):
+        self.original.allow_downgrading_from_other_plan = 0
+        self.successor.allow_downgrading_from_other_plan = 0
+        self.change()
+        self.assertEqual(self.successor.allow_downgrading_from_other_plan, 0)
+
     def test_new_plan_accepts_subscribers_when_the_price_drops(self):
         self.original.allow_downgrading_from_other_plan = 0
         self.change(try_price="80", usd_price="4")

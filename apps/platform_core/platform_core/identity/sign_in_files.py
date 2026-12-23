@@ -25,7 +25,7 @@ FILES = {
 }
 MEDIA_TYPES = {".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2"}
 # The file changes only with a release. A short cache keeps a release visible soon.
-CACHE_CONTROL = "public, max-age=3600"
+CACHE_CONTROL = "private, no-store"
 APP_ROOT = Path(__file__).resolve().parents[1]
 
 

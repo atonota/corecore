@@ -202,7 +202,8 @@ def create_price_revision(plan: str, name: str, price_try: str, price_usd: str, 
 	successor.enabled = 0
 	successor.legacy_plan = 0
 	# Press calls a move to a cheaper plan a downgrade. Without this flag a price cut blocks the move.
-	successor.allow_downgrading_from_other_plan = 1
+	if lira < Decimal(str(original.price_try or 0)):
+		successor.allow_downgrading_from_other_plan = 1
 	successor.insert(set_name=name)
 
 	subject = _("Site plan price change", lang="tr", context="press_tr")

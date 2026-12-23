@@ -45,7 +45,7 @@ class TestResellerCustomerPaging(IntegrationTestCase):
 			first_name="pr.bayi.6867",
 			send_welcome_email=0,
 			role_profiles=[{"role_profile": "Reseller Admin"}],
-		).insert(ignore_permissions=True)
+		).insert()
 		update_password(RESELLER, FAKE_LOGIN_TEXT)
 		rows = [(cls.site, customer) for customer in OWN] + [(OTHER_RESELLER, OTHER_CUSTOMER)]
 		for reseller, customer in rows:
@@ -55,7 +55,7 @@ class TestResellerCustomerPaging(IntegrationTestCase):
 				customer_tenant=customer,
 				customer_name=customer,
 				site_status="Active",
-			).insert(ignore_permissions=True)
+			).insert()
 		# Committed on purpose: the request uses another connection.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
 
@@ -72,7 +72,7 @@ class TestResellerCustomerPaging(IntegrationTestCase):
 	def clean(cls):
 		frappe.db.delete(LINK, {"customer_tenant": ("in", [*OWN, OTHER_CUSTOMER])})
 		if frappe.db.exists("User", RESELLER):
-			frappe.delete_doc("User", RESELLER, force=True, ignore_permissions=True)
+			frappe.delete_doc("User", RESELLER, force=True)
 
 	def get(self, query=None):
 		client = get_test_client(use_cookies=True)
@@ -138,6 +138,6 @@ class TestResellerCustomerPaging(IntegrationTestCase):
 				self.assertNotIn(OWN[0].encode(), response.data)
 
 	def test_the_link_table_has_the_index_of_the_list_query(self):
-		rows = frappe.db.sql(f"SHOW INDEX FROM `tab{LINK}` WHERE Key_name = %s", INDEX, as_dict=True)
+		rows = frappe.db.sql("SHOW INDEX FROM `tabReseller Customer Link` WHERE Key_name = %s", INDEX, as_dict=True)
 		columns = [row.Column_name for row in sorted(rows, key=lambda row: row.Seq_in_index)]
 		self.assertEqual(columns, ["reseller_tenant", "customer_tenant"])

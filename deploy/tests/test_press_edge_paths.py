@@ -77,10 +77,16 @@ class PressEdgePathTests(unittest.TestCase):
         def packed(text: str) -> str:
             return base64.b64encode(text.encode()).decode()
 
+        migrated = {
+            f"/api/method/{names[alias]}": f"/api/method/{alias}"
+            for alias in ("account.signed_out", "billing.payment_notice")
+        }
+        callback = f"/api/method/{names['account.sign_in_complete']}"
         probes = "\n".join(
             f'echo "PATH {path}"; wget -S -O - --post-data "" http://localhost:8080{path} 2>&1; echo'
             for path in (*public, *internal)
         )
+        probes += f'\necho "PATH GET-CALLBACK"; wget -S -O - http://localhost:8080{callback} 2>&1; echo'
         script = f"""
 mkdir -p /etc/caddy/sites
 echo {packed((COMPOSE / "Caddyfile").read_text(encoding="utf-8"))} | base64 -d > /etc/caddy/Caddyfile
@@ -101,14 +107,18 @@ echo LOG; tail -n 5 /tmp/caddy.log
         for chunk in run.stdout.split("PATH ")[1:]:
             path, _, answer = chunk.partition("\n")
             answers[path.strip()] = answer
-        self.assertEqual(set(answers), {*public, *internal}, run.stdout + run.stderr)
+        self.assertEqual(set(answers), {*public, *internal, "GET-CALLBACK"}, run.stdout + run.stderr)
         for path in public:
             with self.subTest(public=path):
                 self.assertIn(" 200 OK", answers[path], run.stdout + run.stderr)
                 # The edge passes the public name on. The Press app maps it to the method.
                 self.assertIn(f"upstream {path}", answers[path])
+        self.assertIn("upstream /api/method/account.sign_in_complete", answers["GET-CALLBACK"])
         for path in internal:
             with self.subTest(internal=path):
+                if path in migrated:
+                    self.assertIn(f"upstream {migrated[path]}", answers[path])
+                    continue
                 self.assertIn(" 404 Not Found", answers[path], run.stdout + run.stderr)
                 self.assertNotIn("upstream", answers[path])
 
