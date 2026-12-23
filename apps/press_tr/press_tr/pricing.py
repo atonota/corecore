@@ -91,13 +91,25 @@ def move_subscriptions_on_activation(doc, method=None):
 	)
 	for name in subscriptions:
 		subscription = frappe.get_doc("Subscription", name, for_update=True)
-		if (
+		if not (
 			subscription.enabled
 			and subscription.plan_type == "Site Plan"
 			and subscription.plan == previous_plan
 		):
+			continue
+		if subscription.document_type == "Site":
+			# Press records a Site Plan Change, moves the subscription and sends the new limits to the site.
+			frappe.get_doc("Site", subscription.document_name, for_update=True).change_plan(doc.name)
+		else:
 			subscription.plan = doc.name
 			subscription.save()
+
+	# The old plan keeps its price history but is no longer offered (G-9).
+	frappe.db.set_value(
+		"Site Plan",
+		previous_plan,
+		{"enabled": 0, "legacy_plan": 1, "allow_downgrading_from_other_plan": 1},
+	)
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -122,8 +134,17 @@ def get_panel_plans() -> list[dict]:
 
 class SitePlanPricing:
 	def get_price_per_day(self, currency):
+		# AJA-1887: Press's daily Usage Record job only logs this error, so it names the team currency.
+		if not currency:
+			frappe.throw(
+				_("Site plans only support Turkish lira. The team has no currency.", context="press_tr")
+			)
 		if currency != CURRENCY:
-			frappe.throw(_("Site plans only support Turkish lira.", context="press_tr"))
+			frappe.throw(
+				_(
+					"Site plans only support Turkish lira. The team currency is {0}.", context="press_tr"
+				).format(currency)
+			)
 		if self.price_usd and not self.price_try:
 			frappe.throw(_("Set a Turkish lira price for this paid plan.", context="press_tr"))
 		return frappe.utils.rounded((self.price_try or 0) / self.period, 2)
@@ -180,6 +201,9 @@ def create_price_revision(plan: str, name: str, price_try: str, price_usd: str, 
 	successor.price_previous_plan = original.name
 	successor.enabled = 0
 	successor.legacy_plan = 0
+	# Press calls a move to a cheaper plan a downgrade. Without this flag a price cut blocks the move.
+	if lira < Decimal(str(original.price_try or 0)):
+		successor.allow_downgrading_from_other_plan = 1
 	successor.insert(set_name=name)
 
 	subject = _("Site plan price change", lang="tr", context="press_tr")

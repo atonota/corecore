@@ -380,17 +380,22 @@ class StackServesPress(unittest.TestCase):
         "/account-deletion/",
         "/assets/*",
         "/website_script.js",
-        "/api/method/press_tr.api.auth.get_login_url",
-        "/api/method/press_tr.api.auth.keycloak_callback",
-        "/api/method/press_tr.api.keycloak_backchannel_logout",
-        "/api/method/press_tr.api.account.request_deletion",
+        # White label B4 (AJA-5417): the browser calls these methods by neutral public names.
+        # The press_tr hooks map account.sign_in, account.sign_in_complete and account.delete to
+        # the sign-in start, the sign-in return and the deletion request.
+        "/api/method/account.sign_in",
+        "/api/method/account.sign_in_complete",
+        # B4b (AJA-5545): the identity server's logout notice, by its neutral public name.
+        "/api/method/account.signed_out",
+        "/api/method/account.delete",
         # G-163 (O-55, item 7): a person who lost their key is not on Tailscale and cannot sign in.
-        "/api/method/press_tr.api.account.request_recovery",
+        "/api/method/account.recover",
         # G-79: self sign-up opens only through the trial flow, so a signed-in customer reaches it.
-        "/api/method/press_tr.api.trial.start",
-        "/api/method/press_tr.api.team.invite",
+        # AJA-5545: the start and the invitation are called by their neutral public names.
+        "/api/method/trial.start",
+        "/api/method/team.invite",
         # CC-04: a signed-in team owner or team admin opens a company site.
-        "/api/method/press_tr.api.site_setup.request_company_site",
+        "/api/method/site_setup.request",
         # G-79 (O-55, item 8): a new person has no session and is not on Tailscale. The three trial
         # pages and the guest request are open. Each page is named, there is no `/trial/*` wildcard.
         "/trial",
@@ -399,9 +404,9 @@ class StackServesPress(unittest.TestCase):
         "/trial/devam/",
         "/trial/baslat",
         "/trial/baslat/",
-        "/api/method/press_tr.api.trial.request_signup",
+        "/api/method/trial.request",
         # AJA-1753: iyzico is not on Tailscale. Its notification is signed and rate limited.
-        "/api/method/press_tr.api.billing.iyzico_webhook",
+        "/api/method/billing.payment_notice",
     }
 
     def test_trial_settings_are_documented_for_production(self):

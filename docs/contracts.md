@@ -67,13 +67,13 @@ Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden 
 
 | İstemci | Tür | Akış | Dönüş adresi | Çıkış bildirimi |
 | --- | --- | --- | --- | --- |
-| `site-tenant1` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<kiracı adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
-| `press` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<Press adresi>/api/method/press_tr.api.auth.keycloak_callback` | `<Press adresi>/api/method/press_tr.api.keycloak_backchannel_logout` |
+| `site-tenant1` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<kiracı adresi>/api/method/sign_in.complete` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `press` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<Press adresi>/api/method/account.sign_in_complete` | `<Press adresi>/api/method/account.signed_out` |
 | `site-tenant1-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `identity-sync` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-invite-preview` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
-| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/sign_in.complete` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `agent-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `mobile-app` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | `ATONOTA_MOBILE_REDIRECT_URI` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `account-console` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | Realm dosyasındaki Keycloak hesap sayfaları | Yok |
@@ -227,6 +227,11 @@ Kullanıcının kalıcı anahtarı `(iss, sub)` çiftidir (G-120). E-posta yaln�
 ## 5. `platform_core` uçları
 
 Adres biçimi `/api/method/<yol>` olur.
+
+Tarayıcı iki ucu açık adıyla çağırır (AJA-5417):
+
+- `sign_in.start`, `platform_core.api.auth.start_login` ucuna gider.
+- `sign_in.complete`, `platform_core.api.auth.keycloak_callback` ucuna gider.
 
 | Yol | Yöntem | Kimlik | İşi |
 | --- | --- | --- | --- |
@@ -509,11 +514,18 @@ Testler `apps/platform_core/platform_core/access/tests/test_setting_guards.py` d
 
 ## 6. `press_tr` uçları
 
+Tarayıcının çağırdığı dört ucun açık bir adı vardır (AJA-5417). Kenar vekil yalnız açık adı açar. Açık adlar şunlardır:
+
+- `account.sign_in`, `press_tr.api.auth.get_login_url` ucuna gider.
+- `account.sign_in_complete`, `press_tr.api.auth.keycloak_callback` ucuna gider.
+- `account.delete`, `press_tr.api.account.request_deletion` ucuna gider.
+- `account.recover`, `press_tr.api.account.request_recovery` ucuna gider.
+
 | Yol | Yöntem | Kimlik | İşi |
 | --- | --- | --- | --- |
 | `press_tr.api.auth.get_login_url` | POST | Misafir, istek sınırlı | Keycloak giriş adresini üretir. |
 | `press_tr.api.auth.keycloak_callback` | GET | Misafir, `state` ve kod | Kodu belirteçle değiştirir. Kullanıcıyı `(iss, sub)` ile bulur. Takım yoksa açar (G-12). |
-| `press_tr.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Press oturumlarını kapatır. |
+| `press_tr.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Press oturumlarını kapatır. Keycloak bu ucu `account.signed_out` açık adıyla çağırır (AJA-5545). |
 | `press_tr.api.account.request_recovery` | POST | Misafir, yalnız e-posta adresi | Bağlı hesap varsa bir kurtarma inceleme kaydı açar. Kaydı yanıttan sonra bir arka plan işi açar. Yanıt süresi her adreste aynı kalır. Saatte 5 istek sınırı vardır. Her adrese aynı yanıtı verir (G-163). |
 | `press_tr.api.account.remove_recovered_keys` | POST | Desk oturumu, `Recovery Reviewer` rolü ve kayıtta yazma izni olan, hesap sahibi olmayan kişi. `Administrator` hesabı reddedilir | Onaylı kurtarma kaydında eski anahtarları identity-sync ile siler. Kayıt "Completed" ya da "Removal Failed" olur (AJA-420). |
 | `press_tr.api.identity.ensure_team` | POST | Servis belirteci, `azp=identity-sync` | Takımı ve üyeliği hazırlar. Aynı istek iki kez gelirse aynı sonucu döner. |
@@ -1130,6 +1142,42 @@ Arayüz paketi ortak renk, yazı ve boşluk değerlerini
 Bu ucun OpenAPI tanımı `contracts/platform_core-app-modules.openapi.yaml` dosyasındadır.
 
 [Arayüz devir notu](handoff/app-module-manifest.md)
+
+### Modülü kapatma ve açma (CC-53)
+
+Site yöneticisi bir modülü veri kaybetmeden kapatabilir. Modül sonra yeniden açılabilir.
+
+`POST /api/method/platform_core.api.app_modules.set_module_state`
+
+- İstek `module` ve `enabled` alanlarını taşır. Örneğin `{"module": "notlar", "enabled": false}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Sunucu kapalı modülleri sitenin `site_config.json` dosyasına yazar. Anahtar `closed_app_modules` olur.
+- Her site kendi listesini tutar. Bir sitedeki karar öteki siteyi etkilemez.
+- Sunucu listeyi kilit altında yeniden okur. Böylece aynı anda gelen iki değişiklik de korunur.
+- Bütün modüller açılınca boş liste yazılır. Boş liste ortak site ayarındaki listeyi de geçersiz kılar.
+- Sunucu modülün kayıtlarını değiştirmez ve silmez. Kayıtlar modülün kendi DocType tablolarında durur.
+- `frappe` ve `platform_core` kapatılamaz. Kurulu olmayan uygulama da reddedilir.
+
+Modül işlemleri tek bir giriş ucundan geçer.
+
+`POST /api/method/platform_core.api.app_modules.call`
+
+- İstek `module`, `action` ve `params` alanlarını taşır. `params` bir nesnedir.
+- Modül işlemlerini `hooks.py` dosyasındaki `app_module_actions` sözlüğüne yazar.
+- Örneğin `app_module_actions = {"create": "notlar.api.create"}` yazılır.
+- İşlem yolu modülün kendi adıyla başlamalıdır. Başka uygulamanın işlevi reddedilir.
+- Sunucu önce oturumu denetler. Sonra modülün açık olduğunu denetler.
+- Modül kapalıysa sunucu `PermissionError` döndürür. Modülün kodu çalışmaz ve yeni kayıt oluşmaz.
+- İşlev `frappe.whitelist` ile açılmış olmalıdır. Açılmamış işlev reddedilir.
+- Portal kullanıcısı yalnız `website_user_allowed_methods` listesindeki işlevleri çağırır.
+- Sunucu işlevin tanımadığı değerleri atar. `ignore_permissions` ve `flags` değerlerini de atar.
+- Modül açıkken işlemi modülün kendi işlevi çalıştırır. Kayıt izinlerini bu işlev denetler.
+
+Kapalı modül başka yollardan da kapalıdır.
+
+- Sunucu kapalı modülün işlevine doğrudan gelen çağrıyı reddeder. Örneğin `/api/method/notlar.api.create` reddedilir.
+- Sunucu kapalı modülün DocType tablolarına yeni kayıt eklemez. Bu kural form, REST ve iç çağrı için geçerlidir.
+- Kurulum, göç ve yama sırasında bu kural uygulanmaz. Böylece modül güncellenebilir.
 
 ## 13. Dil ve bildirim
 

@@ -16,7 +16,8 @@ from frappe.tests.test_api import FrappeAPITestCase
 from platform_core.identity import provider_setup
 from platform_core.identity.tests import helpers as h
 
-START = "/api/method/platform_core.api.auth.start_login"
+# White label B4 (AJA-5417): the public name of platform_core.api.auth.start_login.
+START = "/api/method/sign_in.start"
 AUTHORIZE = "http://identity.localhost:8660/realms/platform/protocol/openid-connect/auth?"
 
 
@@ -118,6 +119,26 @@ class TestLoginPage(FrappeAPITestCase):
 		self.assertIn("not configured", html)
 		self.assertNotIn(START, html)
 
+	def test_sign_in_files_are_served_from_the_neutral_path(self):
+		"""White label B4 (AJA-5417): the page loads its files from /sign-in/, not from the app folder."""
+		html = h.request(self.client.get, "/login", headers={"Accept-Language": "en"}).data.decode()
+		self.assertIn('href="/sign-in/style.css"', html)
+		self.assertIn('src="/sign-in/script.js"', html)
+		self.assertNotIn("/assets/platform_core/", html)
+		for path, media_type in (
+			("/sign-in/style.css", "text/css"),
+			("/sign-in/script.js", "text/javascript"),
+			("/sign-in/fonts/outfit-latin.woff2", "font/woff2"),
+			("/sign-in/fonts/outfit-latin-ext.woff2", "font/woff2"),
+		):
+			with self.subTest(path=path):
+				response = h.request(self.client.get, path)
+				self.assertEqual(response.status_code, 200)
+				self.assertEqual(response.mimetype, media_type)
+				self.assertTrue(response.data)
+		# Only the fixed routes are served. A neighbour file of the folder is not reachable.
+		self.assertEqual(h.request(self.client.get, "/sign-in/login.css").status_code, 404)
+
 	def test_assets_are_served_from_the_app(self):
 		for path in (
 			"/assets/platform_core/identity/login.css",
@@ -128,5 +149,5 @@ class TestLoginPage(FrappeAPITestCase):
 		# The login page and the panel share one font folder (AJA-4518). The old copy is gone.
 		self.assertFalse(frappe.utils.os.path.exists(frappe.get_app_path("platform_core", "public", "identity", "fonts")))
 		css = open(frappe.get_app_path("platform_core", "public", "identity", "login.css"), encoding="utf-8").read()
-		self.assertIn("/assets/platform_core/panel/fonts/outfit-latin-wght-normal.woff2", css)
+		self.assertIn("/sign-in/fonts/outfit-latin.woff2", css)
 		self.assertIn("/* tokens:start */", css)

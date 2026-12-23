@@ -88,7 +88,10 @@ def email_verified(claims: dict) -> bool:
 	return isinstance(verified, str) and verified.strip().lower() == "true"
 
 
-CALLBACK_PATH = "/api/method/platform_core.api.auth.keycloak_callback"
+# White label B4 (AJA-5417): public names from `override_whitelisted_methods` in hooks.py.
+CALLBACK_PATH = "/api/method/sign_in.complete"
+START_LOGIN_PATH = "/api/method/sign_in.start"
+SWITCH_ACCOUNT_PATH = START_LOGIN_PATH + "?switch_account=1"
 _SLASHES = re.compile(r"/+")
 
 

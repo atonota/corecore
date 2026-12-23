@@ -44,12 +44,12 @@ class TrialPageCase(unittest.TestCase):
 
 
 class RequestPageTest(TrialPageCase):
-	PRODUCTS = [SimpleNamespace(name="erp", title="ERP"), SimpleNamespace(name="crm", title="CRM")]
+	PRODUCTS = (SimpleNamespace(name="erp", title="ERP"), SimpleNamespace(name="crm", title="CRM"))
 
 	def test_form_asks_for_email_product_and_consent(self):
 		output = self.render("index.html", products=self.PRODUCTS, privacy_notice_url=NOTICE)
 
-		self.assertIn('action="/api/method/press_tr.api.trial.request_signup"', output)
+		self.assertIn('action="/api/method/trial.request"', output)
 		self.assertIn('type="email"', output)
 		self.assertIn('autocomplete="email"', output)
 		self.assertEqual(output.count('type="radio"'), 2)
@@ -105,7 +105,7 @@ class ReturnPageTest(TrialPageCase):
 class StartPageTest(TrialPageCase):
 	def test_start_page_shows_the_product_and_the_button(self):
 		output = self.render("baslat.html", product="erp", product_title="ERP", start_csrf_token='t"><x')
-		self.assertIn('action="/api/method/press_tr.api.trial.start"', output)
+		self.assertIn('action="/api/method/trial.start"', output)
 		self.assertIn('name="product" value="erp"', output)
 		self.assertIn("ERP", output)
 		self.assertIn("Start the trial", output)
@@ -156,7 +156,9 @@ class PageContextTest(unittest.TestCase):
 		):
 			baslat.get_context(context)
 		pending.assert_called_once_with("kisi@example.test")
-		self.assertEqual((context.product, context.product_title, context.start_csrf_token), ("erp", "ERP", "csrf"))
+		self.assertEqual(
+			(context.product, context.product_title, context.start_csrf_token), ("erp", "ERP", "csrf")
+		)
 
 
 if __name__ == "__main__":

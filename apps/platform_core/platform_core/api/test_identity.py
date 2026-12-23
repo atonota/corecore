@@ -85,7 +85,7 @@ class TestListIdentities(FrappeAPITestCase):
 
 	def test_list_identities_foreign_data_denied(self):
 		admin = h.new_client()
-		admin.set_cookie("sid", self.sid)
+		admin.set_cookie("sid", self.sid, domain=frappe.local.site)
 		with h.SiteSettings({"identity_service_azp": ["identity-sync", "another-service"]}):
 			for response, status in (
 				(self.call(with_token=False, client=admin), 403),
@@ -197,4 +197,31 @@ class TestUserAdminEndpoints(ua.TenantUsersCase):
 		self.assertEqual(other_organization.status_code, 400)
 		self.assertEqual(plain_user.status_code, 403)
 		self.assertNotIn("message", plain_user.json)
+		self.assertEqual(fake.calls, [])
+
+	def test_unauthorized_caller_with_an_unknown_field_gets_403(self):
+		"""AJA-2941: the role check comes before the field check. An extra field does not turn 403 into 400."""
+		fake = self.serve(ua.FakeIdentitySync())
+		client = self.login(ua.MEMBER)
+		requests = {
+			"set_user_role_profiles": lambda: self.send(
+				client,
+				ua.API + "set_user_role_profiles",
+				{"user": ua.MEMBER, "role_profiles": [ua.PROFILE], "extra": "x"},
+			),
+			"get_user_role_profiles": lambda: self.send(
+				client,
+				ua.API + "get_user_role_profiles",
+				method="GET",
+				query={"user": ua.MEMBER, "extra": "x"},
+			),
+			"invite_user": lambda: self.invite(client, dry_run=True, extra="x"),
+		}
+		for endpoint, request in requests.items():
+			with self.subTest(endpoint=endpoint):
+				response = request()
+
+				self.assertEqual(response.status_code, 403, response.data[:500])
+				self.assertNotIn("message", response.json)
+		self.assertNotIn(ua.PLAIN_ROLE, frappe.get_roles(ua.MEMBER))
 		self.assertEqual(fake.calls, [])

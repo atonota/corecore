@@ -368,7 +368,8 @@ You can assign the plan when its price starts.,Fiyat başladığında aboneyi bu
 Add an email address for each subscriber team before changing the price.,Fiyatı değiştirmeden önce her abone ekibine e-posta adresi ekleyin.,press_tr
 Previous Plan,Önceki Plan,Site Plan
 You cannot change the previous plan.,Önceki planı değiştiremezsiniz.,press_tr
-Site plans only support Turkish lira.,Site planlarında yalnız Türk lirası kullanabilirsiniz.,press_tr
+Site plans only support Turkish lira. The team has no currency.,Site planlarında yalnız Türk lirası kullanabilirsiniz. Takımın para birimi kayıtlı değil.,press_tr
+Site plans only support Turkish lira. The team currency is {0}.,Site planlarında yalnız Türk lirası kullanabilirsiniz. Takımın para birimi {0} olarak kayıtlı.,press_tr
 Copy a Site Plan with a new Turkish lira price.,Site planını yeni Türk lirası fiyatıyla kopyalar.,press_tr.openapi
 Requires System Manager and Site Plan create permission. Creates a disabled successor and records a notice for each active subscriber team in the same transaction. Each team must have an email address. Email is queued in the transaction and sent after commit. The effective date must be at least 30 calendar days from the site date.,System Manager rolü ve Site Plan oluşturma izni gerekir. İşlem kapalı bir yeni plan açar. Aynı işlemde her etkin abone ekibi için bir bildirim kaydeder. Her ekibin bir e-posta adresi olmalıdır. E-posta işlem içinde sıraya girer ve kayıttan sonra gider. Başlangıç tarihi site tarihinden en az 30 takvim günü sonra olmalıdır.,press_tr.openapi
 The new Site Plan name.,Yeni site planının adı.,press_tr.openapi
@@ -415,3 +416,4 @@ Lock Expires At,Kilit bitiş zamanı,PTR Site Setup Request
 After this time another request may take over a setup that stopped midway.,Bu zamandan sonra yarıda kalan kurulumu başka bir istek devralabilir.,PTR Site Setup Request
 Site,Site,PTR Site Setup Request
 Site that the setup service opened for this request.,Kurulum hizmetinin bu istek için açtığı site.,PTR Site Setup Request
+You do not have permission to write panel settings.,Panel ayarlarını değiştirme yetkiniz yok.,press_tr

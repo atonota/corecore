@@ -218,7 +218,7 @@ Ardından dosyanın özetini güncelleyin.
 Kayıt denetimini depo kökünde çalıştırın.
 
 ```sh
-~/.local/bin/python3.14 -B -m unittest discover -s backend/dev/tests -p test_press_patch_registry.py
+~/.local/bin/python3.14 -B -m unittest discover -s dev/tests -p test_press_patch_registry.py
 ```
 
 Bu denetim yerel dosyaları okur. Press imajını çalıştırmaz.
@@ -226,7 +226,7 @@ Bu denetim yerel dosyaları okur. Press imajını çalıştırmaz.
 ## Üretim imajındaki karşılıklar
 
 Öneriler üretim imajında yama dizisi olarak uygulandı (O-52).
-Yamalar `backend/deploy/images/press-patches/` klasöründedir.
+Yamalar `deploy/images/press-patches/` klasöründedir.
 Öneri 4'ün bağımlılık kararları `0005-dependency-pins.patch` yamasının başında yazılıdır.
 Tam bağımlılık denetimi bu imajda iki bilinen satırla geçer.
 Ayrıntı [Press imajı belgesindedir](dagitim/press-imaji.md).

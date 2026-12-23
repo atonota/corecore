@@ -9,7 +9,7 @@ const fullPreview = process.env.E2E_FULL_BROWSER_FIXTURES === '1';
 
 const LOGGED_USER = '/api/method/frappe.auth.get_logged_user';
 const PRESS_ACCOUNT = '/api/method/press.api.account.get';
-const CALLBACK = '/api/method/platform_core.api.auth.keycloak_callback';
+const CALLBACK = '/api/method/sign_in.complete';
 const IDLE_MS = 60 * 60 * 1000;
 
 async function loggedUser(request: APIRequestContext) {

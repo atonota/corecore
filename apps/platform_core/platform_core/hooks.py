@@ -19,6 +19,8 @@ before_request = [
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
+	# CC-53: a direct call into a closed module is refused before Frappe runs it.
+	"platform_core.shell.app_modules.guard_closed_module_request",
 	# G-53: users without the Platform Operator role go from /app and /desk to the panel.
 	"platform_core.config.desk_policy.before_request",
 	# G-146: Frappe paths that fetch a user-supplied address use the shared guard.
@@ -67,6 +69,9 @@ override_whitelisted_methods = {
 	"frappe.client.validate_link_and_fetch": "platform_core.access.link_search.validate_link_and_fetch",
 	# The realtime room check. The list room is closed to a user whom an access rule narrows (G-121).
 	"frappe.realtime.has_permission": "platform_core.access.realtime.has_permission",
+	# White label B4 (AJA-5417): the browser sees neutral names for the sign-in start and return.
+	"sign_in.start": "platform_core.api.auth.start_login",
+	"sign_in.complete": "platform_core.api.auth.keycloak_callback",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).
@@ -185,6 +190,8 @@ website_user_allowed_methods = [
 	"platform_core.api.access.request_record_access",
 	"platform_core.subscription.feature_decision",
 	"platform_core.api.app_modules.get_manifest",
+	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.
+	"platform_core.api.app_modules.call",
 	"platform_core.api.collection.group_summary",
 	# G-70: the list export keeps record rules and never writes hidden or password fields.
 	"platform_core.api.collection.export_list",
@@ -284,6 +291,8 @@ doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	"*": {
+		# CC-53: a closed module gets no new record from any entry. Its existing records stay.
+		"before_insert": ["platform_core.shell.app_modules.refuse_closed_module_insert"],
 		"before_validate": ["platform_core.subscription.guard_document"],
 		"validate": [
 			"platform_core.html_sanitize.sanitize_rich_text",
@@ -503,6 +512,8 @@ website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "pan
 # Frappe calls every resolver hook in order and uses the result of the last one.
 # A later hook would replace this check, so this list keeps one entry.
 website_path_resolver = ["platform_core.config.desk_policy.resolve_website_path"]
+# White label B4 (AJA-5417): the sign-in page files under the neutral /sign-in/ address.
+page_renderer = ["platform_core.identity.sign_in_files.SignInFiles"]
 
 after_build = ["platform_core.shell.assets.remove_panel_source_maps"]
 
@@ -515,7 +526,11 @@ extend_doctype_class = {
 	"Report": ["platform_core.access.reports.GuardedReport"],
 	"Prepared Report": ["platform_core.access.reports.GuardedPreparedReport"],
 	"Auto Email Report": ["platform_core.access.reports.GuardedAutoEmailReport"],
-	"File": ["platform_core.access.reports.GuardedFile"],
+	"File": [
+		"platform_core.access.reports.GuardedFile",
+		# G-48: an upload whose bytes do not match its name is refused (AJA-38).
+		"platform_core.upload_guard.UploadContentGuard",
+	],
 	# G-62: a “Tenant Admin” profile change reaches its users.
 	"Role Profile": ["platform_core.access.tenant_admin.GuardedRoleProfile"],
 	# G-97: the delete guard of a field runs before Frappe deletes the settings of the field.

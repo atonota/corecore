@@ -494,7 +494,7 @@ def switch_account_url() -> str:
 		settings.public_url,
 		settings.realm,
 		settings.client_id,
-		get_url("/api/method/platform_core.api.auth.start_login?switch_account=1"),
+		get_url(helpers.SWITCH_ACCOUNT_PATH),
 	)
 
 

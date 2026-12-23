@@ -228,7 +228,7 @@ class RealmBacklogLiveTest(unittest.TestCase):
         self.assertIn(service.status, (400, 401), safe_detail(service))
 
     def test_press_client_refuses_login_without_pkce(self):
-        redirect = f"{get_environment_value('ATONOTA_PRESS_URL')}/api/method/press_tr.api.auth.keycloak_callback"
+        redirect = f"{get_environment_value('ATONOTA_PRESS_URL')}/api/method/account.sign_in_complete"
         assert_refused_without_pkce(self, _authorize("press", redirect))
 
     def test_tenant_service_client_gets_identity_sync_audience(self):

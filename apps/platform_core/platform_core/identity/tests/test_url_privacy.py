@@ -164,7 +164,7 @@ class TestIdentityUrlPrivacy(TestCase):
 		self.assertTrue(all(len(values) == 1 for values in query.values()))
 		self.assertEqual(
 			query["redirect_uri"],
-			["https://tenant.example.test/api/method/platform_core.api.auth.keycloak_callback"],
+			["https://tenant.example.test/api/method/sign_in.complete"],
 		)
 		self.assertEqual(query["scope"], ["openid"])
 		if forced:
