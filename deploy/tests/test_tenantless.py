@@ -515,7 +515,7 @@ elif name == "curl":
                 {"issuer": f"https://{self.hosts['ATONOTA_ID_HOST']}/realms/platform"}, separators=(",", ":")),
             "/admin/": "404",
             f"https://{self.hosts['ATONOTA_ID_API_HOST']}/": "404",
-            "/api/method/ping": '{"message":"pong"}',
+            "/api/method/ping": "404 0",
             f"https://{self.site}/panel": "302 /login",
         }
         answers.update(changes)
@@ -552,9 +552,11 @@ elif name == "curl":
         self.assertFalse(any(UPSTREAM in call[-1] for call in calls))
 
     def test_health_fails_when_the_site_does_not_answer(self):
-        finished = self.run_script("health", **{"/api/method/ping": "Bad Gateway"})
-        self.assertNotEqual(finished.returncode, 0)
-        self.assertIn("/api/method/ping", finished.stderr)
+        for bad_answer in ("Bad Gateway", '{"message":"pong"}', "404 1"):
+            with self.subTest(bad_answer=bad_answer):
+                finished = self.run_script("health", **{"/api/method/ping": bad_answer})
+                self.assertNotEqual(finished.returncode, 0)
+                self.assertIn("expected empty 404", finished.stderr)
 
     def test_health_fails_when_the_panel_does_not_ask_for_sign_in(self):
         finished = self.run_script("health", **{f"https://{self.site}/panel": "200 "})
@@ -685,9 +687,11 @@ class ServerScripts(unittest.TestCase):
 
     def test_status_reports_the_release(self):
         self.install()
+        self.log.unlink()
         finished = self.run_remote("alpha", "status", "backend")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         self.assertEqual(finished.stdout.strip(), self.id(1))
+        self.assert_no_tenant_call()
 
     def test_status_sees_a_stopped_service(self):
         self.install()
