@@ -70,8 +70,26 @@ def _needed(rule: dict) -> bool:
 	return False
 
 
+def _state_rows(fields, *, user=None):
+	filters = {"user": user} if user else {}
+	while True:
+		rows = frappe.get_all(
+			DOCTYPE, filters=filters, fields=["name", *fields],
+			order_by="name asc", limit_page_length=200, for_update=user is not None,
+		)
+		yield from rows
+		if len(rows) < 200:
+			return
+		filters["name"] = (">", rows[-1].name)
+
+
 def _states(user: str) -> dict:
-	rows = frappe.get_all(DOCTYPE, filters={"user": user}, fields=STATE_FIELDS)
+	# Serialize both first impressions and dismissals, including when no state row exists yet.
+	if not user or user == "Guest" or user != frappe.session.user:
+		raise frappe.PermissionError
+	if not frappe.db.get_value("User", user, "name", for_update=True):
+		raise frappe.PermissionError
+	rows = _state_rows(STATE_FIELDS, user=user)
 	return {
 		row.rule_id: {
 			"rule_id": row.rule_id,
@@ -104,7 +122,7 @@ def _write_state(user: str, state: dict) -> None:
 		"dismissed": int(state["dismissed"]),
 		"completed": int(state["completed"]),
 	}
-	owner = frappe.db.get_value(DOCTYPE, name, "user")
+	owner = frappe.db.get_value(DOCTYPE, name, "user", for_update=True)
 	if owner is None:
 		doc = frappe.new_doc(DOCTYPE)
 		doc.update({"user": user, "rule_id": state["rule_id"], **values})
@@ -113,12 +131,12 @@ def _write_state(user: str, state: dict) -> None:
 		token = _pending.set(doc)
 		try:
 			doc.insert(set_name=name)
-		except frappe.DuplicateEntryError:
-			return
 		finally:
 			_pending.reset(token)
 	elif owner == user:
 		frappe.db.set_value(DOCTYPE, name, values)
+	else:
+		raise frappe.PermissionError
 
 
 def _public(rule: dict) -> dict:
@@ -166,7 +184,7 @@ def dismiss_suggestion(user: str, rule_id: object) -> dict:
 def read_activation_report() -> dict:
 	"""Count users per rule. Names no user. System Manager only."""
 	frappe.only_for(REPORT_ROLE)
-	rows = frappe.get_all(DOCTYPE, fields=["rule_id", "impressions", "dismissed", "completed"])
+	rows = _state_rows(["rule_id", "impressions", "dismissed", "completed"])
 	states = [
 		{
 			"rule_id": row.rule_id,

@@ -30,7 +30,7 @@ LEFT_OUT = {
     "PLT Mobile Installation": (
         "live session id and notification token; revoke_user_installations deletes the rows"
     ),
-    "Reseller Customer Request": "reseller business record; the person is only requester or approver",
+    "PLT Reseller Customer Request": "reseller business record; the person is only requester or approver",
 }
 
 # Fields that must never reach a download file.

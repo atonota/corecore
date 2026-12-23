@@ -209,6 +209,26 @@ class TestDiscoveryEndpoints(IntegrationTestCase):
 			frappe.db.get_value(DOCTYPE, {"rule_id": RULE_ID, "user": MANAGER}, "impressions"), 1
 		)
 
+	def test_parallel_first_impression_and_dismissal(self):
+		from concurrent.futures import ThreadPoolExecutor
+		from threading import Barrier
+
+		client = self.login(MANAGER)
+		site = frappe.local.site
+		barrier = Barrier(2)
+		frappe.db.commit()
+
+		def post(endpoint, body):
+			environ = {"path": API + endpoint, "method": "POST", "json": body, "headers": {"Accept": "application/json"}}
+			barrier.wait(timeout=15)
+			return make_request(client.open, args=(), kwargs=environ, site=site).status_code
+
+		with ThreadPoolExecutor(max_workers=2) as pool:
+			show = pool.submit(post, "list_suggestions", {})
+			dismiss = pool.submit(post, "dismiss_suggestion", {"rule_id": RULE_ID})
+			self.assertEqual((show.result(), dismiss.result()), (200, 200))
+		self.assertEqual(self.ids(self.suggestions(client)), [])
+
 	def test_a_dismissed_suggestion_never_returns(self):
 		manager_client = self.login(MANAGER)
 		self.assertEqual(self.ids(self.suggestions(manager_client)), [RULE_ID])
