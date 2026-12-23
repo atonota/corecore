@@ -232,7 +232,9 @@ class TestCC36RoleChangeHistory(unittest.TestCase):
 		self.assertIn(HOOK_PATH, _user_on_update_hooks())
 
 	def test_cc_36_a_edit_role_shows_company_accounts_time_and_roles(self):
-		started = datetime.now() - timedelta(seconds=1)
+		from frappe.utils import now_datetime
+
+		started = now_datetime() - timedelta(seconds=1)
 		doc = self.company.open(MEMBER)
 		self.company.pick_role(doc, EDITOR_ROLE)
 		self.company.save(doc)
@@ -249,7 +251,7 @@ class TestCC36RoleChangeHistory(unittest.TestCase):
 		if isinstance(changed_at, str):
 			changed_at = datetime.fromisoformat(changed_at)
 		self.assertGreaterEqual(changed_at, started)
-		self.assertLessEqual(changed_at, datetime.now() + timedelta(seconds=1))
+		self.assertLessEqual(changed_at, now_datetime() + timedelta(seconds=1))
 		self.assertEqual(change["old_roles"], VIEWER_ROLE)
 		self.assertEqual(change["new_roles"], EDITOR_ROLE)
 		self.assertEqual(change["added_roles"], EDITOR_ROLE)
