@@ -28,6 +28,7 @@ paths:
         The server returns only the `id` and `title` of each entry. Other keys in a hook entry are dropped.
         Tools come from the `ai_tools` registry. The server lists only the tools the user's roles may see.
         A list is empty when the app declares nothing.
+        `generated_at` is the UTC instant when the server built the manifest.
 
         The response is never cached. It carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
         Only GET is accepted. The request has no parameters and no body.
@@ -58,6 +59,7 @@ paths:
                   value:
                     message:
                       version: 1
+                      generated_at: "2026-12-23T09:00:00+00:00"
                       apps:
                         - name: sample
                           screens:
@@ -92,12 +94,18 @@ components:
     Manifest:
       type: object
       additionalProperties: false
-      required: [version, apps]
+      required: [version, generated_at, apps]
       properties:
         version:
           type: integer
           const: 1
           description: Version of the manifest shape.
+        generated_at:
+          type: string
+          format: date-time
+          description: |
+            UTC instant when the server built the manifest. The value always has the `+00:00` offset.
+            The time comes from the clock object given to the manifest service. The service never falls back to another time source.
         apps:
           type: array
           description: Apps installed on the current site, sorted by name.
