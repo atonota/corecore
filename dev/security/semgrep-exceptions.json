@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "861a3075bb9e8600fcf02cd05d84095ae437e1524f814768ca8258cf0c8f94e1",
-      "reviewNote": "PR #511 with main 3e14bd15. Checked the hook changes in apps/platform_core/platform_core/hooks.py. No finding, reviewed location or rule changed relative to main.",
+      "sha256": "7c828e942e1226ea8b268b9edcc6c84ba6aaacd4f37f3474c12df31866ebf85f",
+      "reviewNote": "Integration of #512 with 1fc38240. Changed only hook registration in apps/platform_core/platform_core/hooks.py. Reviewed finding locations and rules unchanged.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
