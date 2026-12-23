@@ -99,13 +99,12 @@ def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	return set_state(module, _flag(enabled))
 
 
-# CC-55: frappe.only_for limits this to the System Manager. It reads files and writes nothing.
+# CC-55: check_permission limits this to the System Manager and to apps on the bench. It writes nothing.
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
 def check_module_install(module: str) -> dict:
 	"""Compare a module's supported core range with this site's core before install. Writes nothing."""
 	require_session()
-	frappe.only_for("System Manager")
-	if not isinstance(module, str) or module not in frappe.get_all_apps():
-		raise frappe.PermissionError
-	return compatibility_service().check(module)
+	service = compatibility_service()
+	service.check_permission(module)
+	return service.check(module)

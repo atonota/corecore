@@ -27,19 +27,19 @@ class IncompatibleModuleError(frappe.ValidationError):
 	"""The module does not support the core version of this site."""
 
 
-def _table(data, key: str) -> dict:
-	value = data.get(key) if isinstance(data, dict) else None
-	return value if isinstance(value, dict) else {}
+def _table(parent, key: str) -> dict:
+	child = parent.get(key) if isinstance(parent, dict) else None
+	return child if isinstance(child, dict) else {}
 
 
 def declared_core_range(app: str) -> str | None:
 	"""Return the core range in the app's `pyproject.toml`, or None when it cannot be read."""
 	try:
 		path = Path(frappe.get_app_source_path(app, "pyproject.toml"))
-		data = tomllib.loads(path.read_text(encoding="utf-8"))
+		project = tomllib.loads(path.read_text(encoding="utf-8"))
 	except (ImportError, OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
 		return None
-	declared = _table(_table(_table(data, "tool"), "bench"), "frappe-dependencies").get(CORE_APP)
+	declared = _table(_table(_table(project, "tool"), "bench"), "frappe-dependencies").get(CORE_APP)
 	return declared.strip() if isinstance(declared, str) and declared.strip() else None
 
 
@@ -50,6 +50,12 @@ class CoreCompatibility:
 		self._core_version = core_version
 		self._read_range = read_range
 
+	def check_permission(self, app: str) -> None:
+		"""Only the System Manager may compare, and only an app on this bench."""
+		frappe.only_for("System Manager")
+		if not isinstance(app, str) or app not in frappe.get_all_apps():
+			raise frappe.PermissionError
+
 	def _supports(self, supported_range: str) -> bool:
 		try:
 			return SpecifierSet(supported_range).contains(Version(self._core_version), prereleases=True)
@@ -59,27 +65,29 @@ class CoreCompatibility:
 	def check(self, app: str) -> dict:
 		"""Return the comparison. It writes nothing."""
 		supported_range = self._read_range(app)
-		result = {
+		comparison = {
 			"module": app,
 			"core_version": self._core_version,
 			"supported_range": supported_range,
 			"compatible": bool(supported_range) and self._supports(supported_range),
 		}
-		if result["compatible"]:
-			return result
+		if comparison["compatible"]:
+			return comparison
 		if supported_range:
-			result["message"] = _(
+			comparison["message"] = _(
 				"Module {0} works only with core versions {1}. This site's core version is {2}."
 			).format(app, supported_range, self._core_version)
 		else:
-			result["message"] = _("Module {0} does not declare which core versions it supports.").format(app)
-		return result
+			comparison["message"] = _("Module {0} does not declare which core versions it supports.").format(
+				app
+			)
+		return comparison
 
 	def ensure(self, app: str) -> None:
 		"""Raise IncompatibleModuleError when the module does not support this core."""
-		result = self.check(app)
-		if not result["compatible"]:
-			raise IncompatibleModuleError(result["message"])
+		comparison = self.check(app)
+		if not comparison["compatible"]:
+			raise IncompatibleModuleError(comparison["message"])
 
 
 def core_compatibility() -> CoreCompatibility:

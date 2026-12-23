@@ -89,7 +89,7 @@ class _Bench:
 class TestCompatibleModule(TestCase):
 	"""CC-55-A: a module for the 16 range is accepted on core 16.2."""
 
-	def test_cc_55_a_range_16_is_accepted_on_core_16_2(self):
+	def test_cc_55_a_range_16_accepts_core_16_2_release(self):
 		bench = _Bench(self, "modern_notes", ">=16.0.0,<17.0.0", "16.2.0")
 		with ExitStack() as stack:
 			bench.enter(stack)
