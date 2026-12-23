@@ -1,0 +1,150 @@
+#!/usr/bin/env python3.14
+"""Build Git-root Press app trees from a corecore commit and a Vite build."""
+import argparse
+import hashlib
+import io
+import json
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+APPS = ("tr_localization", "platform_core", "hrms_tr")
+CONTRACTS = ("ai", "identity", "access", "model-gateway")
+APT = ["tesseract-ocr", "tesseract-ocr-tur", "tesseract-ocr-eng"]
+REPO = "git+https://github.com/atonota/corecore"
+GIT = shutil.which("git")
+SECRET = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}")
+
+
+def full_commit(value):
+    if not re.fullmatch(r"[0-9a-f]{40}", value):
+        raise argparse.ArgumentTypeError("expected a full 40-character Git commit")
+    return value
+
+
+def git(*args):
+    if GIT is None:
+        raise OSError("git executable not found")
+    return subprocess.check_output([GIT, "-C", ROOT, *args])
+
+
+def extract(commit, subtree, destination):
+    with tarfile.open(fileobj=io.BytesIO(git("archive", commit + ":" + subtree))) as archive:
+        for member in archive:
+            if not (member.isfile() or member.isdir()):
+                raise ValueError(f"unsupported archive entry: {member.name}")
+            archive.extract(member, destination, filter="data")
+
+
+def snapshot(directory):
+    inventory = {}
+    for path in sorted(directory.rglob("*")):
+        name = path.name.lower()
+        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            raise ValueError(f"unsupported entry: {path.relative_to(directory)}")
+        if (name in {".env", ".git", "id_rsa", "id_ed25519"} or name.startswith(".env.")
+                or path.suffix.lower() in {".key", ".pem", ".pfx", ".p12"}):
+            raise ValueError(f"secret file: {path.relative_to(directory)}")
+        relative = path.relative_to(directory)
+        if path.is_dir():
+            inventory[relative] = None
+        else:
+            content = path.read_bytes()
+            if SECRET.search(content):
+                raise ValueError(f"secret content: {relative}")
+            inventory[relative] = (hashlib.sha256(content).digest(), path.stat().st_mode & 0o111)
+    return inventory
+
+
+def edit_metadata(path, commit):
+    text = path.read_text()
+    oidc = f"oidc_verify @ {REPO}@{commit}#subdirectory=libs/oidc_verify"
+    login = f"atonota_login @ {REPO}@{commit}#subdirectory=identity/atonota_login"
+    text, count = re.subn(r'(?m)^([ \t]*)"oidc_verify==[^"]+",\s*$',
+                          lambda m: f'{m[1]}"{oidc}",\n{m[1]}"{login}",', text)
+    if count != 1:
+        raise ValueError("expected one pinned oidc_verify dependency")
+    text, count = re.subn(r'(?m)^(\[deploy\.dependencies\.apt\]\n)packages = \[\]$',
+                          lambda m: m[1] + "packages = " + json.dumps(APT), text)
+    metadata = tomllib.loads(text)
+    deps = metadata["project"]["dependencies"]
+    if count != 1 or [d for d in deps if re.match(r"(oidc[-_]verify|atonota[-_]login)\b", d)] != [oidc, login]:
+        raise ValueError("unexpected platform_core dependency metadata")
+    path.write_text(text)
+
+
+def copy_panel(source, destination):
+    snapshot(source)
+    manifest = json.loads((source / ".vite/manifest.json").read_text())
+    entry = manifest["index.html"]
+    if entry.get("isEntry") is not True:
+        raise ValueError("Vite manifest lacks the index.html entry")
+    assets = source / "assets"
+    for chunk in manifest.values():
+        for field in ("imports", "dynamicImports"):
+            links = chunk.get(field, [])
+            if not isinstance(links, list) or any(
+                not isinstance(link, str) or link not in manifest for link in links
+            ):
+                raise ValueError("Vite manifest references an unknown chunk")
+        for name in [chunk["file"], *chunk.get("css", []), *chunk.get("assets", [])]:
+            if (not isinstance(name, str) or ".." in name
+                    or not re.fullmatch(r"assets/[A-Za-z0-9][A-Za-z0-9._-]*", name)
+                    or not (source / name).is_file()):
+                raise ValueError("Vite manifest references an invalid or missing asset")
+    shutil.copytree(assets, destination / "assets")
+    (destination / ".vite").mkdir()
+    shutil.copyfile(source / ".vite/manifest.json", destination / ".vite/manifest.json")
+
+
+def pack(args):
+    if git("cat-file", "-t", args.core_commit).strip() != b"commit":
+        raise ValueError("corecore source must be a Git commit")
+    output = args.output.absolute()
+    if output.is_symlink():
+        raise ValueError("output cannot be a symlink")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".press-", dir=output.parent) as scratch:
+        tree = Path(scratch) / "trees"
+        for app in APPS:
+            root = tree / app
+            root.mkdir(parents=True)
+            extract(args.core_commit, "apps/" + app, root)
+            provenance = {"corecore": args.core_commit, "corecore-web": args.web_commit}
+            (root / "PRESS_SOURCE.json").write_text(json.dumps(provenance, indent=2) + "\n")
+        platform = tree / "platform_core"
+        contracts = platform / "contracts"
+        contracts.mkdir(exist_ok=True)
+        for contract in CONTRACTS:
+            name = f"platform_core-{contract}.openapi.yaml"
+            (contracts / name).write_bytes(git("show", f"{args.core_commit}:contracts/{name}"))
+        edit_metadata(platform / "pyproject.toml", args.core_commit)
+        copy_panel(args.panel_dist, platform / "platform_core/public/panel")
+        expected = snapshot(tree)
+        if output.exists():
+            if output.is_dir() and snapshot(output) == expected:
+                return
+            raise ValueError("output differs from the requested trees; use a fresh output path")
+        tree.rename(output)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--core-commit", required=True, type=full_commit)
+    parser.add_argument("--web-commit", required=True, type=full_commit)
+    parser.add_argument("--panel-dist", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args(argv)
+    try:
+        pack(args)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"Press pack: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
