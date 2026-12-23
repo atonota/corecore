@@ -5216,5 +5216,41 @@
     "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "tools/app_template/scaffold.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The template generator imports subprocess only to invoke Ruff formatting without a shell.",
+    "owner": "app-template",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "tools/app_template/scaffold.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "6cb25074fc6e6bca8d3ded470887925aadb9f272d497aa5497569bf28915e197",
+    "reason": "Formats the generated staging directory with a resolved Ruff command list and no shell.",
+    "owner": "app-template",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_app_template.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The template test suite imports subprocess to run the local generator CLI, unittest, and Ruff without a shell.",
+    "owner": "app-template",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_app_template.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "830b6ec2221758fbab6f35c048b91e2a0c1ba531d4af6a8f392ce1a7b3355e39",
+    "reason": "Runs the test Python interpreter or resolved Ruff binary with a fixed argument list in a temporary workspace and no shell.",
+    "owner": "app-template",
+    "ignoreUntil": "2027-02-27"
   }
 ]

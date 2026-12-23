@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: $app_license
+"""Idempotent post-install hooks and translated label lookup."""
+
+import frappe
+from frappe import _
+
+APP_ROLES = (
+    {
+        "role_name": $default_role_json,
+        "desk_access": 0,
+    },
+)
+
+
+def get_app_label() -> str:
+    """Return the translated sample label using Frappe's contextless lookup."""
+    return _($sample_label_json)
+
+
+def ensure_roles() -> None:
+    """Create missing application roles without duplicating existing records."""
+    for role_spec in APP_ROLES:
+        role_name = role_spec["role_name"]
+        if not frappe.db.exists("Role", role_name):
+            frappe.get_doc(
+                {
+                    "doctype": "Role",
+                    "role_name": role_name,
+                    "desk_access": role_spec["desk_access"],
+                }
+            ).insert()
+
+
+def after_install() -> None:
+    """Run idempotent post-install setup."""
+    ensure_roles()
+
+
+def after_migrate() -> None:
+    """Re-apply idempotent setup after site migrations."""
+    ensure_roles()
