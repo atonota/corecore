@@ -78,7 +78,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 	return {
 		"frappe": frappe,
 		"frappe.rate_limiter": _module("frappe.rate_limiter", rate_limit=decorator),
-		"frappe.utils": _module("frappe.utils", validate_email_address=lambda value: value),
+		"frappe.utils": _module("frappe.utils", validate_email_address=lambda address: address),
 		"platform_core.api": api,
 		"platform_core.identity": identity,
 		"platform_core.identity.site_settings": _module("platform_core.identity.site_settings", issuer=None),
@@ -210,12 +210,14 @@ class FakeSite:
 
 	def get_values(self, doctype, filters, fieldname, for_update=False, pluck=False):
 		"""`frappe.db.get_values` with one field. The lock is recorded."""
-		assert pluck is True and isinstance(fieldname, str), (fieldname, pluck)
+		if pluck is not True or not isinstance(fieldname, str):
+			raise AssertionError(f"unexpected get_values {fieldname} {pluck}")
 		self.locked.append((doctype, for_update))
 		return self.get_all(doctype, filters=filters, pluck=fieldname)
 
 	def get_value(self, doctype, name, fields):
-		assert doctype == "User" and fields == ["name", "user_type"], (doctype, fields)
+		if doctype != "User" or fields != ["name", "user_type"]:
+			raise AssertionError(f"unexpected get_value {doctype} {fields}")
 		user = self.users.get(name)
 		return (name, user["user_type"]) if user else None
 
@@ -272,9 +274,9 @@ class LastTenantAdminCase(unittest.TestCase):
 class TestCC33(LastTenantAdminCase):
 	def test_cc_33_a_first_admin_becomes_member_and_second_admin_still_manages(self):
 		"""CC-33-A: the first admin is made a member. The second admin manages the members."""
-		result = self.call(SYSTEM_MANAGER, FIRST_ADMIN, [MEMBER_PROFILE])
+		changed = self.call(SYSTEM_MANAGER, FIRST_ADMIN, [MEMBER_PROFILE])
 
-		self.assertEqual(result["roles"], [MEMBER_ROLE])
+		self.assertEqual(changed["roles"], [MEMBER_ROLE])
 		self.assertNotIn(TENANT_ADMIN, self.roles(FIRST_ADMIN))
 		self.assertIn(TENANT_ADMIN, self.roles(SECOND_ADMIN))
 
@@ -312,17 +314,17 @@ class TestCC33(LastTenantAdminCase):
 		"""A change that keeps the role on the last admin is not a removal."""
 		self.site.users[FIRST_ADMIN]["roles"] = {MEMBER_ROLE}
 
-		result = self.call(SYSTEM_MANAGER, SECOND_ADMIN, [ADMIN_PROFILE, EDITOR_PROFILE])
+		changed = self.call(SYSTEM_MANAGER, SECOND_ADMIN, [ADMIN_PROFILE, EDITOR_PROFILE])
 
-		self.assertEqual(result["roles"], sorted({TENANT_ADMIN, EDITOR_ROLE}))
+		self.assertEqual(changed["roles"], sorted({TENANT_ADMIN, EDITOR_ROLE}))
 
 	def test_cc_33_empty_profile_list_keeps_the_roles(self):
 		"""Frappe keeps the roles of an empty profile list, so the last admin is not touched."""
 		self.site.users[FIRST_ADMIN]["roles"] = {MEMBER_ROLE}
 
-		result = self.call(SYSTEM_MANAGER, SECOND_ADMIN, [])
+		changed = self.call(SYSTEM_MANAGER, SECOND_ADMIN, [])
 
-		self.assertEqual(result["roles"], [TENANT_ADMIN])
+		self.assertEqual(changed["roles"], [TENANT_ADMIN])
 
 
 if __name__ == "__main__":
