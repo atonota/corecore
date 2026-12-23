@@ -1,5 +1,6 @@
 """Build the application manifest from the current site's installed apps."""
 
+import math
 import re
 import sys
 import unicodedata
@@ -210,6 +211,113 @@ def refuse_closed_module_insert(doc, method=None) -> None:
 		_deny()
 
 
+# CC-56: a module declares its setup steps in `app_module_setup_steps`, for example
+# `app_module_setup_steps = {"default-tags": "notes.setup.create_default_tags"}`.
+# The key is the step's fixed id. The core writes one success record per step in the site database.
+SETUP_HOOK = "app_module_setup_steps"
+# The success records are DefaultValue rows under this parent. The core adds no business doctype.
+SETUP_LEDGER_PARENT = "__app_module_setup"
+
+
+def _setup_key(app: str, step_id: str) -> str:
+	return f"{app}:{step_id}"
+
+
+class SetupLedger:
+	"""Success records of module setup steps in the current site's database."""
+
+	def is_done(self, app: str, step_id: str) -> bool:
+		# A step that has never run has no ledger row to lock. Serialize its first
+		# run on an existing site row, even if workers do not share a filesystem.
+		if not frappe.db.get_value("DocType", "DefaultValue", "name", for_update=True):
+			_deny()
+		# A locking read sees the latest committed row, even inside an older transaction.
+		filters = {"parent": SETUP_LEDGER_PARENT, "defkey": _setup_key(app, step_id)}
+		return bool(frappe.db.get_value("DefaultValue", filters, "name", for_update=True))
+
+	def mark_done(self, app: str, step_id: str) -> None:
+		# The endpoint already allowed only the System Manager. The row is a core setup record.
+		frappe.get_doc(
+			{
+				"doctype": "DefaultValue",
+				"parent": SETUP_LEDGER_PARENT,
+				"parenttype": "__default",
+				"parentfield": "system_defaults",
+				"defkey": _setup_key(app, step_id),
+				"defvalue": "done",
+			}
+		).db_insert()
+
+	def commit(self) -> None:
+		frappe.db.commit()
+
+	def rollback(self) -> None:
+		frappe.db.rollback()
+
+
+def _setup_steps(app: str) -> list[tuple[str, str]]:
+	"""Return the declared steps in order. A step that points outside the module is refused."""
+	declared = frappe.get_hooks(SETUP_HOOK, app_name=app)
+	if not isinstance(declared, dict):
+		return []
+	steps = []
+	seen: set[str] = set()
+	for raw_id, path in declared.items():
+		if isinstance(path, list):
+			path = path[-1] if path else None
+		if not isinstance(raw_id, str) or not isinstance(path, str) or not path.startswith(f"{app}."):
+			_deny()
+		step_id = normalize_entry_id(raw_id)
+		if not step_id or step_id in seen:
+			continue
+		seen.add(step_id)
+		steps.append((step_id, path))
+	return steps
+
+
+class ModuleSetup:
+	"""Run the setup steps of one module once. The ledger comes through the constructor."""
+
+	def __init__(self, ledger: SetupLedger) -> None:
+		if ledger is None:
+			raise TypeError("ModuleSetup needs a setup ledger.")
+		self._ledger = ledger
+
+	def run(self, app: str) -> dict:
+		if (
+			not isinstance(app, str)
+			or app in ALWAYS_OPEN
+			or app not in _installed()
+			or app in closed_modules()
+		):
+			_deny()
+		steps = []
+		for step_id, path in _setup_steps(app):
+			function = frappe.get_attr(path)
+			if getattr(function, "__module__", "").partition(".")[0] != app:
+				_deny()
+			steps.append((step_id, function))
+		results = []
+		# Two calls at the same time wait for each other. The second one sees the success record.
+		with filelock(CLOSED_KEY):
+			if app in _app_names(frappe.get_site_config(cached=False).get(CLOSED_KEY)):
+				_deny()
+			for step_id, function in steps:
+				if self._ledger.is_done(app, step_id):
+					results.append({"id": step_id, "status": "skipped"})
+					continue
+				try:
+					function()
+					self._ledger.mark_done(app, step_id)
+					self._ledger.commit()
+				except BaseException:
+					# An interrupted step leaves no success record and none of its own writes.
+					self._ledger.rollback()
+					raise
+				results.append({"id": step_id, "status": "ran"})
+		return {"module": app, "steps": results}
+
+
 # CC-57: each module keeps its own settings. A module declares its setting names and defaults in
 # the `app_module_settings` dict of its own hooks.py. A stored value lives in site_config.json under
 # a key that carries the site and the module name, for example "alfa.example:notes:color".
@@ -221,7 +329,9 @@ MAX_TEXT_LENGTH = 140
 def _plain_value(setting_value) -> bool:
 	if isinstance(setting_value, str):
 		return len(setting_value) <= MAX_TEXT_LENGTH
-	return setting_value is None or isinstance(setting_value, bool | int | float)
+	if isinstance(setting_value, float):
+		return math.isfinite(setting_value)
+	return setting_value is None or isinstance(setting_value, bool | int)
 
 
 def _declared_settings(app: str) -> dict:

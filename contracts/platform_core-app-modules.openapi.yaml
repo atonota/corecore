@@ -342,6 +342,77 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.run_module_setup:
+    post:
+      tags: [modules]
+      operationId: runAppModuleSetup
+      summary: Runs the setup steps of a module on the current site. Each step runs once (CC-56).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module declares its steps in the `app_module_setup_steps` hook, for example
+        `app_module_setup_steps = {"default-tags": "notes.setup.create_default_tags"}`.
+        The key is the fixed id of the step. The server trims it and writes it in lower case.
+        The step function must belong to the module itself. A step of another app is refused.
+        After a step succeeds, the server writes one success record for it in the site database.
+        A step with a success record does not run again. The response marks it `skipped`.
+        Two calls at the same time wait for each other under a site lock. The step runs once.
+        When a step stops with an error, the server rolls back its writes and writes no success record.
+        The error is returned. The next call runs that step again. Earlier successful steps stay done.
+        A closed module, `frappe`, `platform_core` and an app that is not installed are refused.
+        Only POST is accepted. The call can be repeated safely, so no `Idempotency-Key` header is needed.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+            examples:
+              setup:
+                value: {module: notes}
+      responses:
+        "200":
+          description: The result of each declared step, in the declared order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, steps]
+                    properties:
+                      module: {type: string}
+                      steps:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [id, status]
+                          properties:
+                            id: {type: string, description: Fixed id of the step.}
+                            status:
+                              type: string
+                              enum: [ran, skipped]
+                              description: "`ran` means the step ran now. `skipped` means it had already succeeded."
+        "403":
+          description: No session, no System Manager role, a closed, core or unknown module, or a step outside the module. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "500":
+          description: A step stopped with an error. Its writes are rolled back and no success record is written.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
   /api/method/platform_core.api.app_modules.set_module_setting:
     post:
       tags: [modules]

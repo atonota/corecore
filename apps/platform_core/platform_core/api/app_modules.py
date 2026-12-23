@@ -11,6 +11,8 @@ from platform_core.shell.app_modules import (
 	AppManifestService,
 	InstalledModule,
 	ModuleSettings,
+	ModuleSetup,
+	SetupLedger,
 	SystemClock,
 	closed_modules,
 	set_state,
@@ -100,16 +102,6 @@ def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	return set_state(module, _flag(enabled))
 
 
-# CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.
-@frappe.whitelist(methods=["POST"])
-def set_module_setting(module: str, key: str, setting_value: str | int | float | bool | None = None) -> dict:
-	"""Store one declared setting of a module on the current site. System Manager only."""
-	require_session()
-	target = InstalledModule(module)
-	target.check_permission("configure")
-	return ModuleSettings(module, frappe.local.site).set(key, setting_value)
-
-
 # CC-55: check_permission limits this to the System Manager and to apps on the bench. It writes nothing.
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
@@ -119,3 +111,27 @@ def check_module_install(module: str) -> dict:
 	service = compatibility_service()
 	service.check_permission(module)
 	return service.check(module)
+
+
+def module_setup() -> ModuleSetup:
+	"""Build the production setup service with the site database ledger."""
+	return ModuleSetup(SetupLedger())
+
+
+# CC-56: frappe.only_for limits this to the System Manager. A step that already succeeded is skipped.
+@frappe.whitelist(methods=["POST"])
+def run_module_setup(module: str) -> dict:
+	"""Run the setup steps of a module on the current site. Each step runs once. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return module_setup().run(module)
+
+
+# CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.
+@frappe.whitelist(methods=["POST"])
+def set_module_setting(module: str, key: str, setting_value: str | int | float | bool | None = None) -> dict:
+	"""Store one declared setting of a module on the current site. System Manager only."""
+	require_session()
+	target = InstalledModule(module)
+	target.check_permission("configure")
+	return ModuleSettings(module, frappe.local.site).set(key, setting_value)
