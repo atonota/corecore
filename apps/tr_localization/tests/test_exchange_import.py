@@ -10,6 +10,14 @@ from test_localization import FrappeFixture
 
 
 class ExchangeImportTest(FrappeFixture):
+    def test_missing_exchange_table_stops_before_network(self):
+        self.frappe.db.table_exists.return_value = False
+        api = self.load("api.exchange")
+        with patch.object(api, "fetch_rates") as fetch, self.assertRaises(ValueError):
+            api.import_rates()
+        fetch.assert_not_called()
+        self.frappe.get_doc.assert_not_called()
+
     def test_import_denies_wrong_role_before_network_even_with_create_permission(self):
         self.frappe.session.user = "sales@example.test"
         self.frappe.only_for.side_effect = PermissionError

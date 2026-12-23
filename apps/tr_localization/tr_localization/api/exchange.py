@@ -38,6 +38,8 @@ def import_rates() -> dict:
     """Import into the authenticated site's native Currency Exchange records."""
     if frappe.session.user == "Guest":
         frappe.throw(_("Sign in to import exchange rates."), frappe.PermissionError)
+    if not frappe.db.table_exists("Currency Exchange"):
+        frappe.throw(_("Currency Exchange is not installed."))
     frappe.only_for(("System Manager", "Accounts Manager"))
     if not frappe.has_permission("Currency Exchange", ptype="create"):
         frappe.throw(_("Currency Exchange create permission is required."), frappe.PermissionError)

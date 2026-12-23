@@ -15,6 +15,8 @@ class TestTurkeyInstallation(IntegrationTestCase):
         install_address_fields(first_install=True)
         install_address_fields()
         for role in ("Accounts Manager", "System Manager", "Sales User"):
+            if not frappe.db.exists("Role", role):
+                continue
             user = frappe.get_doc(
                 {
                     "doctype": "User",

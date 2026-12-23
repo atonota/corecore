@@ -1,29 +1,18 @@
-# Backend ajan talimatları
+# Corecore ürün geliştirme
 
-Bu klasör platformun sunucu kodunu tutar. Deponun kökündeki `AGENTS.md` karar sitesini anlatır. Backend işinde önce bu dosyayı uygulayın.
+Bu depo Frappe 16 üzerinde çalışan SaaS (Software as a Service — hizmet olarak yazılım) SDK (Software Development Kit — yazılım geliştirme kiti) kodunu içerir. CC kimlikli iş burada uygulanır. Kimlik sağlayıcısı ayrı idpass ürünüdür. İş uygulamaları eklentiyle bağlanır.
 
-## Okuma sırası
+## Çalışma sırası
 
-1. Bu dosyayı okuyun.
-2. [Proje kaydını](PROJE-KAYDI.md) okuyun. Seviye MVP'dir.
-3. [Sözleşmeleri](docs/sozlesmeler.md) okuyun. Bileşenler bu adlarla konuşur.
-4. Kod standartlarını okuyun. Standartlar `docs/standards/` klasöründedir.
-   - Bu dosyalar proje sahibinin son kararıdır (D-15). Yalnız Frappe 16.x kullanın. Dosyalardaki Frappe 15 notlarını uygulamayın. Frappe 16'nın hazır özelliklerini tercih edin.
-   - Telefon eşitlemesi ve giriş işinde `mobile.md` dosyasını da okuyun.
-   - Python kodunda `frappe-python-standartlari.md` dosyasını uygulayın.
-   - Öteki dosyalarda `frappe-python-disi-standartlari.md` dosyasını uygulayın.
-   - Giriş temasında `headless-frontend-standartlari.md` dosyasının güvenlik ve erişilebilirlik kurallarını da uygulayın.
-5. Karar sitesinin ilgili sayfasını okuyun. Sayfalar `src/content/docs/` klasöründedir.
-   - Keycloak için `rail-4-keycloak.md` dosyasını okuyun.
-   - Press için `rail-1-press.md` dosyasını okuyun.
-   - Kiracı sitesi için `rail-2-gelistirme.md` ve `rail-2-yapilandirma.md` dosyalarını okuyun.
-   - Yapay zekâ için `rail-5-ai.md` ve `ai-*.md` dosyalarını okuyun. `ai-bakis.md` dosyası özet kararları verir.
-
-Karar sitesi proje kaydıyla çelişebilir. Bu durumda proje kaydını uygulayın. Çelişkiyi raporunuza yazın.
+1. Verilen tek görevin iki kabul ölçütünü okuyun. İlgili kodu, çağrı noktasını ve yakın testi bulun. Eski görev takibi, karar sitesi ve başka depolar ön koşul değildir.
+2. Gerekli sözleşme için docs/contracts.md ve ilgili docs/standards dosyasını kullanın. Eski proje kaydı geçmiş kararları açıklar. Güncel ürün talebi kapsamı belirler.
+3. Eksik davranış için önce başarısız test yazın. Ürün davranışını erişilebilir bir uygulama yolunda gerçekleştirin. Olumlu ve olumsuz testi çalıştırın. Yalnız plan, belge, yorum, durum ya da örnek veri değişikliği teslim sayılmaz.
+4. İki davranış zaten varsa uygulama yolunu ve çalıştırılan iki testi gösterin. Benzer dosya veya görev başlığı yeterli kanıt değildir.
+5. Eksik dış servisi yalnız testte temsil edin. Gerçek bağlantı testini ayrı bildirin. Uzak yazma, yayın ve onay eksikliği yerelde kod geliştirmeyi durdurmaz. Değişiklikleri koruyun.
 
 ## Klasörler ve sahipleri
 
-Her klasörün tek sahibi vardır. Başka işin klasörünü değiştirmeyin. Değişiklik gerekirse raporunuzda isteyin.
+Aşağıdaki liste yön bulmak içindir. Bir davranış için gerekli sınıfı, çağıranı, sözleşmeyi ve testini aynı değişiklikte güncelleyin. Korumalı dosya incelemesi ve yetki sınırları geçerlidir. Ortak dosyalarda diğer değişiklikleri koruyun.
 
 | Klasör | İçerik | Sahip iş |
 | --- | --- | --- |
@@ -45,7 +34,6 @@ Her klasörün tek sahibi vardır. Başka işin klasörünü değiştirmeyin. De
 | `apps/platform_core/platform_core/access/`, `api/access.py` | Erişim kuralı motoru | erisim-kurali |
 | `dev/guvenlik/`, `dev/bin/guvenlik-denetimi`, `dev/security/`, `dev/bin/security-full`, `dev/bin/dast-scan`, `dev/bin/release-report`, `dev/bin/security-scorecard` | Güvenlik kapısı ve elle başlatılan taramalar | security-tooling |
 | `apps/platform_core/platform_core/mobile/`, `api/mobile.py` | Telefon eşitlemesinin sunucu tarafı | platform-core-mobil |
-| `apps/hrms_tr/`, `dev/hrms/` | HRMS TR uygulaması ve ilk dikey dilim | ilk-dikey-dilim |
 | `e2e/` | Uçtan uca entegrasyon testleri | integration-e2e |
 | `dev/naming/` | Geçmiş adların düzeltilmesi | naming-history-fix |
 | `dev/ai_readiness/`, `dev/bin/ai-readiness` | Yapay zekâ uygunluk kapısı | ai-readiness-gate |
@@ -62,10 +50,10 @@ Her liste kancası dosyada yalnız bir kez atanır. Örneğin `auth_hooks` ya da
 
 ### Seviye ve test
 
-- Seviye MVP'dir. MVP kurallarını uygulayın. Örneğin modül sınırını otomatik denetleyin (B-10).
+- Görevin aşamasına uygun davranışı uygulayın. Örneğin modül sınırını otomatik denetleyin (B-10).
 - Önce sözleşmeyi yazın (SZ-3). Uç değişince `contracts/` dosyasını da değiştirin.
 - Önce testi yazın (D-2). Testin beklenen nedenle başarısız olduğunu görün ve kaydedin.
-- Beklenen sonucu sözleşmeden ya da karar sitesinden alın (D-1). Değişen koddan kopyalamayın.
+- Beklenen sonucu sözleşme ve kabul ölçütlerinden alın (D-1). Değişen koddan kopyalamayın.
 - Yetkiyi gerçek giriş yolunda sınayın (D-6). Ret durumunu da sınayın.
 
 ### Süre ve efor yasağı
@@ -107,7 +95,6 @@ Bütün kod adları İngilizce ve yalnız ASCII olur (D-12, proje sahibinin Kara
 - Görünen metni İngilizce yazın. Python'da `frappe._`, JavaScript'te `__()` kullanın. DocType JSON etiketleri de İngilizce olur. Türkçesi çeviri dosyasına girer.
 - Var olan adları elle değiştirmeyin. Eski adları naming-history-fix işinin ortak betiği değiştirir. PO bu iş için ayrı bir görev açar. Geliştirici betiği o görevde kendi dalında çalıştırır.
 - Proje sahibi bir ürün adını bu depoda yasakladı (D-13). Ad bu projeyle ilgili değildir. Adı hiçbir dosyaya, commit mesajına, imaj ya da container adına yazmayın.
-- İK uygulamasının teknik adı `hrms_tr` olur. Görünen adı “HRMS TR” olur. Yapay zekâ uygunluk kapısı yasaklı adı yakalar.
 
 ### Yapay zekâ erişimi
 
@@ -175,16 +162,6 @@ kimlik-realm işi 22 Kasım 2026 Pazar günü bu sorunları buldu. Çözümler �
 - PR'ı kendiniz birleştirmeyin. PR'ı ProPR birleştirir.
 - Commit mesajını yalın Türkçe yazın. Yapay zekâ imzası ve ortak yazar satırı eklemeyin.
 
-### Alt ajanlar
-
-Proje sahibi çok sayıda paralel ajan istedi. Bu yüzden alt ajan kullanabilirsiniz. Alt ajan, sizin başlattığınız yardımcı ajandır.
-
-- Birbirine bağlı olmayan işleri alt ajanlara bölün. Örneğin araştırma, test yazma ve bağımsız inceleme böyledir.
-- İki alt ajana aynı dosyayı yazdırmayın.
-- Alt ajanın sonucunu kendiniz doğrulayın. Testleri kendiniz çalıştırın.
-- Alt ajan da bu dosyadaki kurallara uyar.
-- Alt ajan sizin hesabınızın kullanım hakkını harcar. Gereksiz alt ajan açmayın.
-
 ### Yeni paket ve araç
 
 - Önce Frappe'nin ve kurulu paketlerin hazır yolunu arayın (A-1, T-1).
@@ -194,18 +171,16 @@ Proje sahibi çok sayıda paralel ajan istedi. Bu yüzden alt ajan kullanabilirs
 
 ### Frappe davranışı
 
-- Frappe ile ilgili her iddiayı kaynak kodda doğrulayın. Kaynağı container içindeki kurulumdan okuyun.
+- Frappe davranışını kurulu sürümün kaynağıyla doğrulayın. Kurulum yoksa yerel sözleşme testlerini çalıştırın ve entegrasyonu ayrıca belirtin.
 - Doğrulanan davranışı raporda dosya ve satırla yazın.
 - Frappe'nin ve Press'in kodunu değiştirmeyin (M-4). Kanca ve kendi uygulamanızı kullanın.
 
 ## Standart akış
 
-Bu akış proje sahibinin 11 Aralık 2026 Cuma günkü kararıdır. İşler ProPR'da yürür. ProPR işi başlatan, PR'ı açan ve inceleyen araçtır. PR, `main` dalına açılan birleştirme isteğidir.
+Görev bağımsız olarak Claude, Temporal veya ProPR ile yürütülebilir. PR (Pull Request — değişiklik isteği) bir ürün davranışını ve testlerini taşır.
 
-Her geliştirme işi şu sırayla yürür:
-
-1. İşin kaynağı gereksinim kalemidir. ProPR planı her kalemi tek bir iş olarak verir.
-2. İşler dört hatta yürür. Her hat aynı anda tek PR yürütür.
+1. Atanmış işin dalını bulun. Mevcut dalı veya isteği tekrar kullanın.
+2. Görev dosyasında verilen yol örnektir. Başka bir işin bitmesini beklemeden ilgili modülün açık sözleşmesine bağlanın.
 3. Ajan önce düşen testi yazar. Sonra kodu yazar.
 4. GitHub CI, PR üzerinde koşar.
 5. İnceleme ve düzeltme aynı PR'da yapılır. İnceleme için ayrı iş açılmaz.
@@ -216,7 +191,7 @@ Her geliştirme işi şu sırayla yürür:
 ProPR için şu kurallar da geçerlidir:
 
 - Korunan dosyaların listesi `.propr/workflow.yml` dosyasındadır. Örneğin `.github/` klasörü korunur.
-- Ayrıntılı hat kuralları `.propr/instructions.md` dosyasındadır. ProPR bu dosyayı her işe ekler.
+- Teslim kuralları `.propr/instructions.md` dosyasındadır. ProPR bu dosyayı her işe ekler.
 - ProPR'ın commit kimliği `karacaismail` olur (AJA-1489).
 
 ## Rapor ve soru
@@ -225,7 +200,7 @@ ProPR için şu kurallar da geçerlidir:
 - PR açıklamasına her denetimin komutunu ve sonucunu yazın. Sonuç `pass`, `fail`, `not_run` ya da `not_applicable` olur.
 - Proje sahibi kararları ajana bıraktı (D-10). Karar gerekiyorsa en güvenli ve en yalın seçeneği seçin.
 - Kararı gerekçesiyle PR açıklamasına yazın. Gerekiyorsa `docs/kararlar/` klasörüne karar notu da yazın.
-- İş ilerleyemiyorsa engeli bildirin. Engelin biçimi `.propr/instructions.md` dosyasındadır.
+- Yerelde hiçbir güvenli geliştirme adımı kalmadıysa somut engeli bildirin. Engelin biçimi `.propr/instructions.md` dosyasındadır.
 
 ## Birleştirme kapıları
 

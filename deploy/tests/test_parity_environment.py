@@ -69,7 +69,8 @@ class PinTest(unittest.TestCase):
         for key in ("PARITY_FRAPPE_VERSION", "PARITY_ERPNEXT_VERSION"):
             self.assertRegex(self.pins[key], r"^16\.\d+\.\d+$")
         tenant = read(DEPLOY / "images/tenant.Dockerfile")
-        self.assertEqual(self.pins["PARITY_HRMS_TAG"], re.search(r"--branch (v[\d.]+) \S+hrms", tenant).group(1))
+        self.assertNotIn("PARITY_HRMS_TAG", self.pins)
+        self.assertNotIn("hrms", tenant.lower())
 
     def test_press_follows_the_alpha_setting(self):
         alpha = settings.parse_env(DEPLOY / "environments/alpha.env")
