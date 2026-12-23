@@ -87,7 +87,7 @@ class DomainRoutingTest(unittest.TestCase):
 			spec.loader.exec_module(module)
 		return getattr(module, function_name)
 
-	def open_request(self, host: str, site: str, site_header: str | None = None):
+	def open_request(self, host: str, site: str, site_header: str | None = None, peer="127.0.0.1"):
 		"""Frappe has picked `site` for this request. The hook now runs."""
 		if hasattr(self.frappe.local, "request_site"):
 			del self.frappe.local.request_site
@@ -96,7 +96,9 @@ class DomainRoutingTest(unittest.TestCase):
 			headers["X-Frappe-Site-Name"] = site_header
 		self.frappe.local.site = site
 		self.frappe.local.request = Request(
-			EnvironBuilder(path="/api/method/ping", headers=headers).get_environ()
+			EnvironBuilder(
+				path="/api/method/ping", headers=headers, environ_base={"REMOTE_ADDR": peer}
+			).get_environ()
 		)
 		self.hook()
 
@@ -125,11 +127,11 @@ class DomainRoutingTest(unittest.TestCase):
 	def test_a_site_cannot_claim_another_sites_folder_name(self):
 		self.sites.add("site-c", domains=["site-a", "a.example.test"])
 		self.assert_refused("site-a", "site-c", site_header="site-c")
-		# Site A keeps its own folder name and its own domain.
+		# A folder has one owner. A duplicated alias cannot select either site.
 		self.open_request("site-a", "site-a")
 		self.assertEqual(self.frappe.local.request_site, "site-a")
-		self.open_request("a.example.test", "site-a")
-		self.assertEqual(self.frappe.local.request_site, "site-a")
+		self.assert_refused("a.example.test", "site-a")
+		self.assert_refused("a.example.test", "site-c", site_header="site-c")
 
 	def test_site_name_and_host_name_are_registered_names(self):
 		self.sites.add("site-d.example.test", host_name="https://panel.d.example.test")
@@ -147,7 +149,26 @@ class DomainRoutingTest(unittest.TestCase):
 		self.open_request("yeni.example.test", "site-b")
 		self.assertEqual(self.frappe.local.request_site, "site-b")
 
+	def test_header_cannot_register_an_address(self):
+		for host in ("8.8.8.8", "10.0.0.5", "localhost", "127.0.0.1", "[::1]"):
+			with self.subTest(host=host):
+				self.assert_refused(host, "site-a", site_header="site-a")
+		self.sites.add("site-c", site_header_hosts=["8.8.8.8", "localhost"])
+		self.assert_refused("8.8.8.8", "site-c", site_header="site-c")
+		self.assert_refused("127.0.0.1", "site-c", site_header="site-c")
+		self.sites.add("site-d", site_header_hosts="localhost")
+		self.assert_refused("localhost", "site-d", site_header="site-d")
+
 	def test_internal_callers_name_the_site_by_header(self):
+		self.sites.write(
+			self.sites.path / "site-a" / "site_config.json",
+			{
+				"site_header_peers": ["127.0.0.1"],
+				"site_header_hosts": ["127.0.0.1", "localhost", "::1", "10.0.0.5"],
+			},
+		)
+		with self.assertRaises(NotFound):
+			self.open_request("localhost", "site-a", site_header="site-a", peer="8.8.8.8")
 		# Browser tests, socket.io and port-per-site benches call a loopback address.
 		for host in ("127.0.0.1:8000", "localhost:8000", "[::1]:8000", "10.0.0.5"):
 			with self.subTest(host=host):

@@ -111,6 +111,10 @@ class FieldTypeClassifier:
 		return self._rules.get(cleaned_type, _UNKNOWN_RULE)
 
 
+def _enabled(value: object) -> bool:
+	return value is True or (type(value) is int and value == 1)
+
+
 class SiteFieldApprovalPolicy:
 	"""Resolve per-site DocType field approvals; undefined fields on governed DocTypes fail closed."""
 
@@ -162,9 +166,8 @@ class SiteFieldApprovalPolicy:
 			allowed_caps = frozenset(field_entry)
 			return bool(allowed_caps), allowed_caps
 		if isinstance(field_entry, dict):
-			if (
-				field_entry.get("approved", True) is False
-				or field_entry.get("outbound_allowed", True) is False
+			if not _enabled(field_entry.get("approved", True)) or not _enabled(
+				field_entry.get("outbound_allowed", True)
 			):
 				return False, frozenset()
 			declared_caps = field_entry.get("capabilities")
@@ -203,7 +206,9 @@ class FieldPolicyService:
 		rule = self.classifier.classify(getattr(field, "fieldtype", None))
 		if not rule.approved:
 			return FieldAiPolicy(rule.category, (), False, False)
-		if getattr(field, "ai_approved", True) is False or getattr(field, "ai_outbound", True) is False:
+		if not _enabled(getattr(field, "ai_approved", True)) or not _enabled(
+			getattr(field, "ai_outbound", True)
+		):
 			return FieldAiPolicy(rule.category, (), False, False)
 		fieldname = getattr(field, "fieldname", None) or ""
 		granted, cap_filter = self.approvals.grant(doctype, fieldname)
@@ -228,22 +233,9 @@ class FieldPolicyService:
 		return self.assign(doctype, field, can_read_field=True, can_write_field=False).outbound_allowed
 
 	def allows_write(self, doctype: str, field) -> bool:
-		if policy.is_secret_field(field):
-			return False
+		assigned = self.assign(doctype, field, can_read_field=True, can_write_field=True)
 		rule = self.classifier.classify(getattr(field, "fieldtype", None))
-		if not rule.approved:
-			return False
-		if getattr(field, "ai_approved", True) is False or getattr(field, "ai_outbound", True) is False:
-			return False
-		fieldname = getattr(field, "fieldname", None) or ""
-		granted, cap_filter = self.approvals.grant(doctype, fieldname)
-		if not granted:
-			return False
-		if cap_filter is None:
-			return True
-		if "read" not in cap_filter:
-			return False
-		return bool(set(rule.write_capabilities) & cap_filter)
+		return bool(set(rule.write_capabilities).intersection(assigned.capabilities))
 
 
 def field_policy_service() -> FieldPolicyService:
@@ -309,6 +301,11 @@ def allows_report_column(source: "Meta", fieldname: str, fieldtype: str) -> bool
 	source_field = source.get_field(fieldname)
 	if source_field is not None:
 		return service.allows_outbound(getattr(source, "name", "") or "", source_field)
+	if not isinstance(fieldname, str) or not fieldname.strip():
+		return False
+	granted, capabilities = service.approvals.grant(getattr(source, "name", "") or "", fieldname)
+	if not granted or (capabilities is not None and "read" not in capabilities):
+		return False
 	cleaned_type = fieldtype.strip()
 	if cleaned_type:
 		return service.classifier.classify(cleaned_type).approved

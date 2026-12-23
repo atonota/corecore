@@ -57,10 +57,12 @@ CLOSED_TEAM_TIERS = ("Power", "Elite")
 
 
 def disable_cloud_defaults():
+	rows, closed = _team_tier_changes()
+	enabled = _enabled_clusters()
 	disable_press_site_plans()
 	stop_legacy_signup_job()
-	apply_team_tiers()
-	close_unused_clusters()
+	apply_team_tiers(rows, closed)
+	close_unused_clusters(enabled)
 
 
 def disable_press_site_plans():
@@ -94,13 +96,17 @@ def stop_legacy_signup_job():
 		)
 
 
-def apply_team_tiers():
-	table = frappe.conf.get(TEAM_TIERS_KEY) or DEFAULT_TEAM_TIERS
+def _team_tier_changes():
+	table = frappe.conf.get(TEAM_TIERS_KEY, DEFAULT_TEAM_TIERS)
 	tiers = frappe.get_all("Team Tier", pluck="name")
 	rows = _validated_team_tiers(table, tiers)
 	closed = sorted(set(tiers) - set(rows))
 	if closed and frappe.get_all("Team", filters=[["Team", "tier", "in", closed]], pluck="name"):
 		frappe.throw(frappe._("A Team still uses a closed Team Tier. Move the Team to another tier first."))
+	return rows, closed
+
+
+def apply_team_tiers(rows, closed):
 	for tier, values in rows.items():
 		frappe.db.set_value("Team Tier", tier, values, update_modified=False)
 	if closed:
@@ -130,22 +136,27 @@ def _validated_team_tiers(table, tiers):
 	return rows
 
 
-def close_unused_clusters():
-	"""Hide unused Clusters and disable their Server Plans.
-
-	Cloud Region has no enabled field, so the region record is kept as it is. A Server Plan
-	without a Cluster is not tied to a region and stays unchanged. This step only closes records:
-	removing a name from the list later does not reopen its Cluster or plans.
-	"""
+def _enabled_clusters():
 	enabled = frappe.conf.get(ENABLED_CLUSTERS_KEY)
-	if not enabled:
+	if enabled is None or enabled == []:
 		return
 	if not isinstance(enabled, list) or not all(isinstance(name, str) and name for name in enabled):
 		frappe.throw(frappe._("The enabled Cluster list must be a list of Cluster names."))
 	# A wrong name would match every Cluster with "not in" and close them all.
 	if not all(frappe.db.exists("Cluster", name) for name in enabled):
 		frappe.throw(frappe._("The enabled Cluster list has a name that is not a Cluster."))
+	return enabled
 
+
+def close_unused_clusters(enabled):
+	"""Hide unused Clusters and disable their Server Plans.
+
+	Cloud Region has no enabled field, so the region record is kept as it is. A Server Plan
+	without a Cluster is not tied to a region and stays unchanged. This step only closes records:
+	removing a name from the list later does not reopen its Cluster or plans.
+	"""
+	if not enabled:
+		return
 	clusters = frappe.get_all("Cluster", filters=[["Cluster", "name", "not in", enabled]], pluck="name")
 	if clusters:
 		frappe.db.set_value(

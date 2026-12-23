@@ -39,7 +39,9 @@ class _Site:
 	def __init__(self):
 		self.tables = {"DocType": {ITEM: {}, COLLECTION: {}}, ITEM: {}, COLLECTION: {}}
 		self.metas = {
-			ITEM: Obj(issingle=False, fields=[_field("title", "Data"), _field("collection", "Link", COLLECTION)]),
+			ITEM: Obj(
+				issingle=False, fields=[_field("title", "Data"), _field("collection", "Link", COLLECTION)]
+			),
 			COLLECTION: Obj(issingle=False, fields=[_field("title", "Data")]),
 		}
 
@@ -108,7 +110,10 @@ class CC02LinkTest(unittest.TestCase):
 			self.site.save(ITEM, "Ö3", collection="Ö0")
 
 	def test_dynamic_link_reads_target_from_named_field(self):
-		self.site.metas[ITEM].fields += [_field("kind", "Link", "DocType"), _field("ref", "Dynamic Link", "kind")]
+		self.site.metas[ITEM].fields += [
+			_field("kind", "Link", "DocType"),
+			_field("ref", "Dynamic Link", "kind"),
+		]
 		self.site.tables["DocType"]["DocType"] = {}
 		self.site.metas["DocType"] = Obj(issingle=False, fields=[])
 		self.site.save(ITEM, "Ö4", kind=COLLECTION, ref="K2")
@@ -132,7 +137,11 @@ class CC02LinkTest(unittest.TestCase):
 		with self.assertRaises(LinkError):
 			self.site.save(ITEM, "Ö10", settings="K1")
 		self.site.metas[COLLECTION].is_virtual = True
-		self.site.save(ITEM, "Ö11", collection="K9")
+		self.site.frappe.DoesNotExistError = KeyError
+		self.site.frappe.get_doc = lambda target, name: {"K1": Obj(doctype=target, name="K1")}[name]
+		with self.assertRaises(LinkError):
+			self.site.save(ITEM, "Ö11", collection="K9")
+		self.site.save(ITEM, "Ö11", collection="K1")
 
 	def test_empty_link_and_ignore_flag_are_allowed(self):
 		self.site.save(ITEM, "Ö8", title="Ö8")

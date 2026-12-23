@@ -131,13 +131,15 @@ class FixtureCleanupTest(unittest.TestCase):
 		self.assertEqual(len(self.fixture_names), 686)
 
 		self.records = {
-			"Site Plan": {name: {"enabled": 1} for name in self.fixture_names} | {"local-plan": {"enabled": 1}},
+			"Site Plan": {name: {"enabled": 1} for name in self.fixture_names}
+			| {"local-plan": {"enabled": 1}},
 			"Scheduled Job Type": {
 				SIGNUP_METHOD: {"method": SIGNUP_METHOD, "stopped": 0},
 				"press.other_job": {"method": "press.other_job", "stopped": 0},
 			},
 			"Team Tier": {
-				tier: {"amount": 100.0, "last_invoice_amount": 0.0, "paying_user_since": 0} for tier in PRESS_TIERS
+				tier: {"amount": 100.0, "last_invoice_amount": 0.0, "paying_user_since": 0}
+				for tier in PRESS_TIERS
 			},
 			"Cluster": {"used": {"public": 1}, "unused": {"public": 1}},
 			"Server Plan": {
@@ -294,11 +296,19 @@ class FixtureCleanupTest(unittest.TestCase):
 		self.assertEqual(set(self.records["Cloud Region"]), {"used-region", "unused-region"})
 		self.assertNotIn("Cloud Region", self.db.writes)
 
+	def test_invalid_tiers_stop_before_any_write(self):
+		for invalid in ({}, [], False, None):
+			self.conf["press_tr_team_tiers"] = invalid
+			with self.assertRaises(ValueError):
+				self.cleanup()
+			self.assertEqual(self.db.writes, [])
+
 	def test_unknown_cluster_name_is_rejected_before_any_cluster_changes(self):
 		# A typo would match every Cluster with "not in" and close them all.
 		self.conf["press_tr_enabled_clusters"] = ["used", "typo-cluster"]
 		with self.assertRaises(ValueError):
 			self.cleanup()
+		self.assertEqual(self.db.writes, [])
 		self.assertTrue(all(row["public"] == 1 for row in self.records["Cluster"].values()))
 		self.assertTrue(all(row["enabled"] == 1 for row in self.records["Server Plan"].values()))
 
@@ -333,7 +343,11 @@ class TeamTierConditionTextTest(unittest.TestCase):
 
 	def test_note_table_lists_only_press_conditions(self):
 		note = HANDOFF_NOTE.read_text(encoding="utf-8")
-		rows = [line for line in note.splitlines() if line.startswith(("| Beginner", "| Growth", "| Inter", "| Adv"))]
+		rows = [
+			line
+			for line in note.splitlines()
+			if line.startswith(("| Beginner", "| Growth", "| Inter", "| Adv"))
+		]
 		self.assertEqual(tuple(rows), HANDOFF_TIER_ROWS)
 
 	def test_default_table_sets_no_paying_months(self):

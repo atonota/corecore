@@ -16,16 +16,15 @@ The registered site table is the bench sites folder. A site answers to:
 A folder name always belongs to its own folder. No other site can claim it.
 
 `pin_request_site` runs in `before_request`, right after the G-40 guard and the Server-Timing
-clock. It reads only the open site's own `site_config.json`, so the cost does not grow with the
-number of sites. It fixes the answer on `frappe.local.request_site` for the rest of the request.
+clock. Domain aliases require a scan of the other sites to reject duplicate ownership. It fixes the answer on `frappe.local.request_site` for the rest of the request.
 Any other host gets a bare 404 that names no site.
 
 Frappe has already loaded the site and its session before the hook runs. The two earlier hooks
 read no site records. The request gets no page and no data from the site.
 
-One exception keeps internal callers working. A request to a localhost name or an IP address
-that names the open site in X-Frappe-Site-Name is served. Browser tests, socket.io and benches
-that give each site its own port call this way. No public domain name matches this rule.
+Internal callers must opt in per site. Set site_header_peers to trusted peer IPs and site_header_hosts in site_config.json to the
+exact internal host names used by the bench, for example ["127.0.0.1", "::1"]. The reverse
+proxy must replace any client-supplied site header. Never trust a public IP as an internal host.
 """
 
 import ipaddress
@@ -64,14 +63,16 @@ def normalize_host(raw: object) -> str | None:
 
 
 def is_internal_host(host: str) -> bool:
-	"""True for an IP address or a localhost name. A public domain name is never internal."""
+	"""Only local names, loopback addresses and private unicast addresses qualify."""
 	if host == "localhost" or host.endswith(".localhost"):
 		return True
 	try:
-		ipaddress.ip_address(host)
+		address = ipaddress.ip_address(host)
 	except ValueError:
 		return False
-	return True
+	return address.is_loopback or (
+		address.is_private and not (address.is_unspecified or address.is_multicast or address.is_reserved)
+	)
 
 
 def registered_names(config: Mapping) -> set[str]:
@@ -117,7 +118,9 @@ def is_site_folder(sites_path: str | Path, name: str) -> bool:
 		return True
 
 
-def site_for_host(sites_path: str | Path, site: str, host: object, site_header: object = None) -> str | None:
+def site_for_host(
+	sites_path: str | Path, site: str, host: object, site_header: object = None, peer: str | None = None
+) -> str | None:
 	"""Return `site` when the open site may answer this host. Return None otherwise."""
 	name = normalize_host(host)
 	if not name:
@@ -125,12 +128,28 @@ def site_for_host(sites_path: str | Path, site: str, host: object, site_header: 
 	if name == site.lower():
 		return site
 	if is_internal_host(name):
-		# Only the explicit site header of an internal caller selects the site here.
+		config = read_site_config(sites_path, site)
+		peers = config.get("site_header_peers")
+		if not peer or not isinstance(peers, list) or peer not in peers:
+			return None
+		allowed = config.get("site_header_hosts")
+		if not isinstance(allowed, list) or name not in allowed:
+			return None
 		return site if isinstance(site_header, str) and site_header.strip() == site else None
 	if is_site_folder(sites_path, name):
 		# The name is another site's folder name. That site owns it.
 		return None
-	return site if name in registered_names(read_site_config(sites_path, site)) else None
+	if name not in registered_names(read_site_config(sites_path, site)):
+		return None
+	try:
+		for other in Path(sites_path).iterdir():
+			if other.name == site or other.is_symlink() or not is_site_folder(sites_path, other.name):
+				continue
+			if name in registered_names(read_site_config(sites_path, other.name)):
+				return None
+	except OSError:
+		return None
+	return site
 
 
 def pin_request_site() -> None:
@@ -140,7 +159,13 @@ def pin_request_site() -> None:
 		return
 	# The same host that Frappe reads (frappe.utils.get_request_host).
 	host = request.host or request.headers.get("Host", "")
-	site = site_for_host(frappe.local.sites_path, frappe.local.site, host, request.headers.get(SITE_HEADER))
+	site = site_for_host(
+		frappe.local.sites_path,
+		frappe.local.site,
+		host,
+		request.headers.get(SITE_HEADER),
+		request.remote_addr,
+	)
 	if site is None:
 		# The web server opened the default site for an unknown domain, or another site's domain.
 		raise NotFound()

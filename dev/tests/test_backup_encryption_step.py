@@ -166,10 +166,12 @@ class BackupEncryptionStepTests(unittest.TestCase):
                 written = [("config", KEY_NAME), ("setting", "encrypt_backup", 1), ("cache",)]
                 self.assertEqual(self.events, written)
 
-    def test_key_that_begins_with_a_dash_is_replaced(self):
-        self.load_step(held=DASH_FIRST).apply()
-        self.assertEqual(self.own_config()[KEY_NAME], base64.urlsafe_b64encode(PLAIN_BYTES).decode())
-        self.assertEqual(self.singles[SETTING], 1)
+    def test_existing_dash_key_is_preserved_for_operator_recovery(self):
+        step = self.load_step(held=DASH_FIRST)
+        with self.assertRaises(step.frappe.ValidationError):
+            step.apply()
+        self.assertEqual(self.own_config()[KEY_NAME], DASH_FIRST)
+        self.assertEqual(self.events, [])
 
     def test_key_that_may_have_encrypted_a_backup_stays(self):
         self.assertTrue("-" in SIGNS_INSIDE and "_" in SIGNS_INSIDE)
@@ -234,8 +236,9 @@ class BackupEncryptionStepTests(unittest.TestCase):
         self.assertLess(shared.index("First keep that key"), shared.index("Remove it from"))
         self.assertIn("kept backups", shared)
         # The key that every site could read goes to no site: each site gets a new key of its own.
-        self.assertLess(shared.index("Do not copy it into a site_config.json"),
-                        shared.index("Remove it from"))
+        self.assertLess(
+            shared.index("Do not copy it into a site_config.json"), shared.index("Remove it from")
+        )
         self.assertIn("from every site_config.json that holds a copy of it", shared)
         self.assertIn("a new key of its own for each site", shared)
         self.assertNotIn("move the key", shared)
@@ -283,8 +286,10 @@ class BackupEncryptionStepTests(unittest.TestCase):
                 step = self.load_step(held=held)
                 self.own_file.chmod(0o644)
                 kept = self.own_config()
-                with patch.object(step.os, "chmod", side_effect=PermissionError("made-up")), \
-                        self.assertRaises(step.frappe.ValidationError) as stopped:
+                with (
+                    patch.object(step.os, "chmod", side_effect=PermissionError("made-up")),
+                    self.assertRaises(step.frappe.ValidationError) as stopped,
+                ):
                     step.apply()
                 self.assertEqual(str(stopped.exception), step.OPEN_KEY_FILE)
                 self.assertNotIn(PLAIN_FIRST, str(stopped.exception))
@@ -306,8 +311,10 @@ class BackupEncryptionStepTests(unittest.TestCase):
         self.assertEqual(os.umask(USUAL_MASK), USUAL_MASK)
         self.empty_site()
         step = self.load_step()
-        with patch.object(step, "update_site_config", side_effect=OSError("made-up")), \
-                self.assertRaises(OSError):
+        with (
+            patch.object(step, "update_site_config", side_effect=OSError("made-up")),
+            self.assertRaises(OSError),
+        ):
             step.apply()
         self.assertEqual(os.umask(USUAL_MASK), USUAL_MASK)
         self.assertEqual(self.singles[SETTING], 0)

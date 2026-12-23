@@ -235,13 +235,13 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		run=lambda **_kw: {"columns": [], "result": []},
 	)
 
-	class ValidationFailure(ValueError):
+	class ValidationFailureError(ValueError):
 		pass
 
 	class MissingRecordError(LookupError):
 		pass
 
-	def raise_frappe_error(message, exc=ValidationFailure):
+	def raise_frappe_error(message, exc=ValidationFailureError):
 		raise exc(message)
 
 	frappe_root = _make_module(
@@ -249,7 +249,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		_=lambda text, context=None, **_kw: text,
 		whitelist=passthrough_decorator,
 		PermissionError=PermissionError,
-		ValidationError=ValidationFailure,
+		ValidationError=ValidationFailureError,
 		DoesNotExistError=MissingRecordError,
 		conf={},
 		local=SimpleNamespace(site="cc107.localhost", module_app={}),
@@ -344,9 +344,7 @@ def _load_product_modules():
 	)
 
 
-frappe_mod, ai_api, field_rules, tool_registry, schema_check, ai_store, ai_proposals = (
-	_load_product_modules()
-)
+frappe_mod, ai_api, field_rules, tool_registry, schema_check, ai_store, ai_proposals = _load_product_modules()
 
 
 class FakeField(SimpleNamespace):
@@ -632,6 +630,22 @@ class CC107Sandbox:
 class TestCC107FieldAiPolicies(unittest.TestCase):
 	"""CC-107-A and CC-107-B: field classification, capability lists and fail-closed outbound transfer."""
 
+	def test_explicit_denials_and_computed_columns(self):
+		service = field_rules.field_policy_service()
+		for flag in (False, 0, "false", None):
+			for attr in ("ai_outbound", "ai_approved"):
+				field = FakeField("note", "Data")
+				setattr(field, attr, flag)
+				self.assertFalse(service.allows_outbound("Private", field))
+			for key in ("approved", "outbound_allowed"):
+				config = {"ai_field_policies": {"Private": {"total": {key: flag}}}}
+				with patch.object(frappe_mod, "conf", config, create=True):
+					meta = SimpleNamespace(name="Private", get_field=lambda name: None)
+					self.assertFalse(field_rules.allows_report_column(meta, "total", "Data"))
+					self.assertFalse(field_rules.allows_report_column(meta, "alias", "Data"))
+		for field in (FakeField("note", "Data", read_only=1), FakeField("file", "Attach")):
+			self.assertFalse(service.allows_write("Private", field))
+
 	def test_cc_107_a_text_and_number_fields_have_distinct_capability_lists(self):
 		"""CC-107-A: text and number fields are classified by type and get distinct capability lists."""
 		meta = FakeMeta(
@@ -696,9 +710,7 @@ class TestCC107FieldAiPolicies(unittest.TestCase):
 		self.assertEqual(len({tuple(entry_caps) for entry_caps in capability_lists}), 4)
 		self.assertTrue(all(entry["outbound_allowed"] for entry in schema_body["fields"]))
 
-		read_reply = sandbox.call_mcp_tool(
-			"plt_get_document", {"doctype": meta.name, "name": "CC107-A-001"}
-		)
+		read_reply = sandbox.call_mcp_tool("plt_get_document", {"doctype": meta.name, "name": "CC107-A-001"})
 		self.assertFalse(read_reply["isError"], read_reply)
 		document = read_reply["structuredContent"]["document"]
 		self.assertEqual(document["summary"], "Initial contract note")
@@ -759,9 +771,7 @@ class TestCC107FieldAiPolicies(unittest.TestCase):
 		self.assertFalse(by_name["quantum_state"]["writable"])
 
 		# Reading the record must never transfer the unapproved undefined field to the model.
-		read_reply = sandbox.call_mcp_tool(
-			"plt_get_document", {"doctype": meta.name, "name": "CC107-B-001"}
-		)
+		read_reply = sandbox.call_mcp_tool("plt_get_document", {"doctype": meta.name, "name": "CC107-B-001"})
 		self.assertFalse(read_reply["isError"], read_reply)
 		self.assertEqual(read_reply["structuredContent"]["document"]["headline"], "Approved public headline")
 		self.assertNotIn("quantum_state", read_reply["structuredContent"]["document"])
@@ -828,9 +838,7 @@ class TestCC107FieldAiPolicies(unittest.TestCase):
 		self.assertFalse(by_name["unapproved_draft"]["readable"])
 		self.assertFalse(by_name["unapproved_draft"]["writable"])
 
-		read_reply = sandbox.call_mcp_tool(
-			"plt_get_document", {"doctype": meta.name, "name": "CC107-B-002"}
-		)
+		read_reply = sandbox.call_mcp_tool("plt_get_document", {"doctype": meta.name, "name": "CC107-B-002"})
 		self.assertFalse(read_reply["isError"], read_reply)
 		self.assertEqual(read_reply["structuredContent"]["document"]["approved_title"], "Visible title")
 		self.assertNotIn("unapproved_draft", read_reply["structuredContent"]["document"])
@@ -879,11 +887,14 @@ class TestCC107FieldAiPolicies(unittest.TestCase):
 				}
 			],
 		)
-		with patch.object(frappe_mod, "conf", sandbox.site_config, create=True), patch.object(
-			frappe_mod,
-			"get_meta",
-			lambda doctype: child_meta if doctype == child_meta.name else parent_meta,
-			create=True,
+		with (
+			patch.object(frappe_mod, "conf", sandbox.site_config, create=True),
+			patch.object(
+				frappe_mod,
+				"get_meta",
+				lambda doctype: child_meta if doctype == child_meta.name else parent_meta,
+				create=True,
+			),
 		):
 			cleaned_parent = field_rules.clean(
 				sandbox.documents["CC107-B-003"].as_dict(),

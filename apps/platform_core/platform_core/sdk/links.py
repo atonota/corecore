@@ -51,7 +51,11 @@ def _exists(frappe, target, linked_name):
 	meta = frappe.get_meta(target)
 	# A virtual DocType has no table. Its controller answers for its own records.
 	if getattr(meta, "is_virtual", False):
-		return True
+		try:
+			linked = frappe.get_doc(target, linked_name)
+		except frappe.DoesNotExistError:
+			return False
+		return linked.name == linked_name and linked.doctype == target
 	# A single DocType has one record, named after the DocType itself.
 	if meta.issingle:
 		return linked_name == target

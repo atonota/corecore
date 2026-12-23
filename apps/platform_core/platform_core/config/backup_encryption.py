@@ -7,8 +7,8 @@ key in 64 begins with "-". GnuPG reads that key as an option and stops, and Frap
 the backup unencrypted under a file name that says it is encrypted.
 
 `apply` runs on install and after every migration. It writes the key first and turns the setting
-on after that, so no backup starts with the setting on and no key. Only a missing key and a key
-that begins with "-" get a new value: no backup was ever encrypted with either. Every other key
+on after that, so no backup starts with the setting on and no key. Only a missing key gets
+a new value. If a key starts with a dash, the operator must recover it first. Every existing key
 stays, because backups that exist may open only with it. The key goes to no log and no message.
 Frappe takes an empty or false value for a missing key, and so does `apply`.
 
@@ -138,8 +138,10 @@ def own_key_state() -> str:
 	"""
 	with open(frappe.get_site_path("site_config.json"), encoding="utf-8") as stream:
 		key = json.load(stream).get(KEY_NAME)
-	if encrypts_nothing(key) and (not key or isinstance(key, str)):
+	if not key:
 		return NO_KEY
+	if isinstance(key, str) and key.startswith("-"):
+		return UNUSABLE
 	if key == common_file_key():
 		return SHARED
 	return USABLE if has_the_written_form(key) else UNUSABLE
