@@ -3264,7 +3264,9 @@ paths:
         A company address is the subdomain of a future company site, for example `acme-yazilim`.
         The server first normalizes the address. It trims spaces and lowers the letters.
         Turkish letters become ASCII letters. For example "ı" and "İ" become "i".
-        Spaces, underscores and repeated hyphens become one hyphen.
+        Accents are dropped, so "é" becomes "e".
+        Spaces, underscores, Unicode dashes and repeated hyphens become one hyphen.
+        Any other non-ASCII character is refused, never deleted. For example "Ωmega" gets 400.
         The result has 3 to 63 lowercase letters, digits and hyphens. A dot is refused.
         Platform names such as `www`, `api` and `panel` are refused.
 

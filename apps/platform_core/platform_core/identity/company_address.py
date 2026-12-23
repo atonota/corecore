@@ -75,7 +75,8 @@ class FrappeAddressStore:
 		return True
 
 	def owner(self, address: str) -> str | None:
-		return frappe.db.get_value(DOCTYPE, address, "application")
+		# A locking read sees the row that a parallel request has just committed, not an old snapshot.
+		return frappe.db.get_value(DOCTYPE, address, "application", for_update=True)
 
 
 class CompanyAddresses:
@@ -100,29 +101,34 @@ class CompanyAddresses:
 		)
 
 
-def normalize_address(value: object) -> str:
+def normalize_address(raw_address: object) -> str:
 	"""The subdomain form of an address: lowercase ASCII letters, digits and single hyphens.
 
 	Example: " ACME  Yazilim " and "acme_yazilim" both become "acme-yazilim".
 	A dot is refused: the address is one label, not a full host name.
 	"""
-	if not isinstance(value, str) or not value.strip():
+	if not isinstance(raw_address, str) or not raw_address.strip():
 		frappe.throw(
 			_("Field {0} is required.", context="platform_core.identity").format("address"), InvalidInput
 		)
-	if len(value) > MAX_RAW_ADDRESS:
+	if len(raw_address) > MAX_RAW_ADDRESS:
 		frappe.throw(_("Company address is not valid.", context="platform_core.identity"), InvalidInput)
-	text = unicodedata.normalize("NFKC", value).strip().translate(TURKISH_LETTERS)
-	text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
-	address = SEPARATORS.sub("-", text).strip("-")
+	text = unicodedata.normalize("NFKC", raw_address).strip().translate(TURKISH_LETTERS)
+	# Unicode dashes such as the en dash count as hyphens. Accents are dropped, so "é" becomes "e".
+	text = "".join("-" if unicodedata.category(char) == "Pd" else char for char in text)
+	text = "".join(char for char in unicodedata.normalize("NFKD", text) if not unicodedata.combining(char))
+	# Any other non-ASCII character is refused, never deleted: "Ωmega" must not become "mega".
+	if not text.isascii():
+		frappe.throw(_("Company address is not valid.", context="platform_core.identity"), InvalidInput)
+	address = SEPARATORS.sub("-", text.lower()).strip("-")
 	if not MIN_ADDRESS <= len(address) <= MAX_ADDRESS or not LABEL.fullmatch(address) or address in RESERVED:
 		frappe.throw(_("Company address is not valid.", context="platform_core.identity"), InvalidInput)
 	return address
 
 
-def clean_application(value: object) -> str:
-	if isinstance(value, str) and 0 < len(value.strip()) <= MAX_APPLICATION:
-		return value.strip()
+def clean_application(raw_application: object) -> str:
+	if isinstance(raw_application, str) and 0 < len(raw_application.strip()) <= MAX_APPLICATION:
+		return raw_application.strip()
 	frappe.throw(
 		_("Field {0} is required.", context="platform_core.identity").format("application"), InvalidInput
 	)

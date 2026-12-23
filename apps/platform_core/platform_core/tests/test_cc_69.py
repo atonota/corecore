@@ -36,6 +36,8 @@ class _Database:
 	def __init__(self):
 		self.committed: dict[str, dict] = {}
 		self.inserts = 0
+		# Plain reads may see an old snapshot under REPEATABLE READ. The owner check must lock.
+		self.snapshot_reads = 0
 		self._local = threading.local()
 		self._guard = threading.Lock()
 		self._key_locks: dict[str, threading.Lock] = {}
@@ -48,7 +50,8 @@ class _Database:
 		return self._local.rows
 
 	def insert(self, doctype: str, name: str, row: dict) -> None:
-		assert doctype == DOCTYPE
+		if doctype != DOCTYPE:
+			raise AssertionError(f"unexpected DocType {doctype}")
 		self.inserts += 1
 		if name in self._pending:
 			self.refuse(doctype, name)
@@ -69,8 +72,11 @@ class _Database:
 		frappe.local.message_log.append({"message": f"{doctype} {name} already exists"})
 		raise frappe.DuplicateEntryError(doctype, name)
 
-	def get_value(self, doctype, name, fieldname="name", *args, **kwargs):
-		assert doctype == DOCTYPE
+	def get_value(self, doctype, name, fieldname="name", *args, for_update=False, **kwargs):
+		if doctype != DOCTYPE:
+			raise AssertionError(f"unexpected DocType {doctype}")
+		if not for_update:
+			self.snapshot_reads += 1
 		row = self._pending.get(name)
 		if row is None:
 			with self._guard:
@@ -89,7 +95,7 @@ class _Database:
 	def commit(self):
 		with self._guard:
 			for name, row in self._pending.items():
-				self.committed[name] = {key: value for key, value in row.items() if key != "_lock"}
+				self.committed[name] = {field: stored for field, stored in row.items() if field != "_lock"}
 		for row in self._pending.values():
 			row["_lock"].release()
 		self._local.rows = {}
@@ -104,7 +110,8 @@ class _Doc:
 		self._values = values
 
 	def insert(self, ignore_permissions=False, set_name=None):
-		assert ignore_permissions
+		if not ignore_permissions:
+			raise AssertionError("the reservation insert must skip the role check")
 		self._database.insert(self._values["doctype"], set_name, self._values)
 		return self
 
@@ -175,6 +182,7 @@ class CompanyAddressTest(TestCase):
 		reply = self.sandbox.call("basvuru-a", f"Acme {YAZILIM}")
 		self.assertEqual(reply, {"address": "acme-yazilim", "application": "basvuru-a", "replayed": True})
 		self.assertEqual(frappe.local.message_log, [])
+		self.assertEqual(self.sandbox.db.snapshot_reads, 0)
 		self.assertEqual(self.sandbox.db.rows(), {"acme-yazilim": "basvuru-a"})
 
 	def test_two_applications_at_the_same_moment_get_one_address(self):
@@ -194,8 +202,8 @@ class CompanyAddressTest(TestCase):
 		for thread in threads:
 			thread.join(5)
 
-		winners = [name for name, result in results.items() if isinstance(result, dict)]
-		losers = [name for name, result in results.items() if isinstance(result, CompanyAddressTaken)]
+		winners = [name for name, outcome in results.items() if isinstance(outcome, dict)]
+		losers = [name for name, outcome in results.items() if isinstance(outcome, CompanyAddressTaken)]
 		self.assertEqual(len(winners), 1)
 		self.assertEqual(len(losers), 1)
 		self.assertEqual(self.sandbox.db.rows(), {"acme-yazilim": winners[0]})
@@ -215,6 +223,8 @@ class CompanyAddressTest(TestCase):
 			"I\u015f\u0131k Ödeme": "isik-odeme",
 			"  şirket_42  ": "sirket-42",
 			"-ab-c-": "ab-c",
+			"ACME\u2013Yaz\u0131l\u0131m": "acme-yazilim",
+			"Caf\u00e9 Bah\u00e7e": "cafe-bahce",
 		}
 		for raw, expected in cases.items():
 			with self.subTest(raw=raw):
@@ -233,6 +243,9 @@ class CompanyAddressTest(TestCase):
 			None,
 			42,
 			"x" * 300,
+			"\u03a9mega",
+			"Stra\u00dfe",
+			"acme\U0001f680",
 		):
 			with self.subTest(raw=raw), self.assertRaises(InvalidInput):
 				self.sandbox.call("basvuru-a", raw)

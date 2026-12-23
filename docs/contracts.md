@@ -269,7 +269,10 @@ Sunucu adresi önce düzenler:
 
 1. Baştaki ve sondaki boşluğu siler.
 2. Harfleri küçültür. Türkçe harfleri İngilizce harfe çevirir. Örneğin "ı" ve "İ" harfi "i" olur.
-3. Boşluğu, alt çizgiyi ve art arda gelen tireleri tek tireye çevirir.
+3. Harfin üstündeki işareti siler. Örneğin "é" harfi "e" olur.
+4. Boşluğu, alt çizgiyi, uzun tireyi ve art arda gelen tireleri tek tireye çevirir.
+
+Sunucu başka bir ASCII dışı karakteri silmez. Bu karakter varsa adresi reddeder. Örneğin "Ωmega" adresi 400 yanıtı alır.
 
 Sonuçta yalnız küçük harf, rakam ve tire kalır. Uzunluk 3 ile 63 karakter arasındadır. Noktalı adres reddedilir. `www`, `api` ve `panel` gibi platform adları da reddedilir.
 

@@ -151,6 +151,8 @@ ai_write_closed_doctypes = [
 	"PLT Record Access Request",
 	# CC-36: the role history is written only by the User save event.
 	"PLT Role Change",
+	# CC-69: a company address is written only by the reserve_company_address endpoint.
+	"PLT Company Address",
 	# G-97: the customization types change only through the panel's guarded paths.
 	"Custom Field",
 	"Property Setter",
