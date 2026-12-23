@@ -582,4 +582,6 @@ before_job = [
 	"platform_core.net.frappe_egress.install",
 	# G-51: queued print jobs make PDFs too.
 	"platform_core.net.pdf_guard.install",
+	# CC-60: a job of a closed module is refused before it starts.
+	"platform_core.shell.app_modules.refuse_closed_module_job",
 ]

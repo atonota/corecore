@@ -202,6 +202,46 @@ class LocalModuleDispatcher:
 		"""Check and run one command in this process. Server code of a module may call this too."""
 		return self.run(self.check_permission(command), command)
 
+	def enqueue(self, command: ModuleCommand) -> dict:
+		"""Queue one checked command as a background job. The job record keeps the module id."""
+		self.check_permission(command)
+		frappe.enqueue(
+			MODULE_JOB,
+			job_name=f"{command.module}.{command.action}",
+			enqueue_after_commit=True,
+			module=command.module,
+			action=command.action,
+			params=dict(command.params),
+		)
+		return {"module": command.module, "action": command.action, "status": "queued"}
+
+
+# CC-60: a module may be closed while its job waits in the queue. The worker reads the state again.
+MODULE_JOB = "platform_core.shell.app_modules.run_module_job"
+
+
+def _closed_now() -> set[str]:
+	"""Read the closed list from the site file again, not from the config read at job start."""
+	return _app_names(frappe.get_site_config(cached=False).get(CLOSED_KEY))
+
+
+def run_module_job(module: str, action: str, params: dict | None = None):
+	"""Run a queued module command. A job of a closed module is skipped and touches no record."""
+	if not isinstance(module, str) or module in _closed_now():
+		return {"module": module, "action": action, "status": "skipped"}
+	return LocalModuleDispatcher().dispatch(ModuleCommand(module, action, params or {}))
+
+
+def refuse_closed_module_job(method: str | None = None, kwargs: dict | None = None, **_ignored) -> None:
+	"""`before_job` hook: stop a job of a closed module before Frappe starts it.
+
+	A module may queue its own function with frappe.enqueue. The function's dotted path starts
+	with the module name. The worker calls every `before_job` hook before the job function.
+	"""
+	app = str(method or "").partition(".")[0]
+	if app and app in _closed_now():
+		_deny()
+
 
 def set_state(app: str, enabled: bool) -> dict:
 	"""Close or open a module on the current site. No record of the module is changed or deleted."""
