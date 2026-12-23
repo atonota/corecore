@@ -26,6 +26,7 @@
     "apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.json",
     "apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.py",
     "apps/press_tr/press_tr/press_identity/identity.py",
+    "apps/press_tr/press_tr/press_identity/invitation_email.py",
     "apps/press_tr/press_tr/press_identity/invitations.py",
     "apps/press_tr/press_tr/press_identity/machine_routes.py",
     "apps/press_tr/press_tr/press_identity/oidc.py",
@@ -47,8 +48,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "1fee63e4b422a55a246d67d9eb3f1316a97dcdb9aca16e09eae03e4285eb48e6",
-  "reviewNote": "PR #528 on 012d3b45. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/pricing.py",
+  "sha256": "a984dcfd4a89605e0ee49ad5fb682db02394a57805130749a83bb25004632090",
+  "reviewNote": "CC-48 on task/cc-48. Re-reviewed apps/press_tr/press_tr/api/team.py: the invite permission check is unchanged and the reviewed statement moved from line 19 to line 20. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -179,8 +180,8 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/team.py",
-      "line": 19,
-      "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the listed form fields. It then requires the team owner or an admin. limit_user_requests() then allows 20 calls an hour per signed-in user, not per IP address; above the limit the call ends with 429 before Keycloak or identity-sync is called. The call only previews an invitation. No application record is read or written here."
+      "line": 20,
+      "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the listed form fields. It then requires the team owner or an admin. limit_user_requests() then allows 20 calls an hour per signed-in user, not per IP address; above the limit the call ends with 429 before Keycloak or identity-sync is called. The call only previews an invitation and then queues one invitation e-mail to the invited address with a temporary cache token (CC-48). No membership is opened and no application record is read or written here."
     },
     {
       "rule": "frappe-missing-permission",
