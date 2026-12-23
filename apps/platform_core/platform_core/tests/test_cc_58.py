@@ -58,9 +58,9 @@ class _Site:
 		real_dispatch = app_modules.LocalModuleDispatcher.dispatch
 		site = self
 
-		def recording_dispatch(dispatcher, command):
+		def recording_dispatch(dispatcher, command, handler):
 			site.commands.append(command)
-			return real_dispatch(dispatcher, command)
+			return real_dispatch(dispatcher, command, handler)
 
 		with ExitStack() as stack:
 			enter = stack.enter_context
@@ -133,7 +133,7 @@ class TestModuleActionInProcess(TestCase):
 		self.assertEqual(site.handler_calls, [])
 		self.assertEqual(site.tags, [])
 		self.assertEqual(site.outbound, [])
-		self.assertEqual([command.action for command in site.commands], ["remove_all_tags"])
+		self.assertEqual(site.commands, [])
 
 	def test_command_rejects_a_value_that_is_not_text(self):
 		for module, action in ((None, "add_tag"), (MODULE, 3), (["etiket"], "add_tag")):
