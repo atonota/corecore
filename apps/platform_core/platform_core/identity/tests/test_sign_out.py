@@ -10,6 +10,7 @@ from platform_core.identity import provider_setup
 from platform_core.identity.tests import helpers as h
 
 ENDPOINT = "/api/method/platform_core.api.keycloak_backchannel_logout"
+LOGOUT = "/api/method/platform_core.api.auth.logout"
 SID = "11111111-1111-4111-8111-111111111111"
 OTHER_DEVICE_SID = "77777777-7777-4777-8777-777777777777"
 
@@ -143,6 +144,23 @@ class TestBackChannelLogout(FrappeAPITestCase):
 		for client in devices.values():
 			self.assertEqual(h.logged_user(client), "Guest")
 		self.assertEqual(h.logged_user(mehmet), h.MEHMET)
+
+	def test_local_sign_out_then_back_channel_token_spares_the_other_device(self):
+		"""CC-07. The first device signs out on this site. Keycloak then sends the logout token of that
+		device's sid. The index is already empty, but the token must not fall back to `sub` and close
+		the second device."""
+		h.login_with_keycloak(self.client, h.userinfo("sub-ayse", h.AYSE, sid=SID))
+		other_device = h.new_client()
+		h.login_with_keycloak(other_device, h.userinfo("sub-ayse", h.AYSE, sid=OTHER_DEVICE_SID))
+		self.assertEqual(h.session_count(h.AYSE), 2)
+		response = h.request(self.client.post, LOGOUT, headers=h.csrf_headers(self.client))
+		self.assertEqual(response.status_code, 200, response.data[:300])
+		self.assertEqual(h.logged_user(self.client), "Guest")
+		response = self.send(self.key.sign(h.logout_payload(sub="sub-ayse", sid=SID)))
+		self.assertEqual(response.status_code, 200, response.data[:300])
+		self.assertEqual(response.json["message"], {"closed_sessions": 0})
+		self.assertEqual(h.logged_user(other_device), h.AYSE)
+		self.assertEqual(h.session_count(h.AYSE), 1)
 
 	def test_unknown_identity_returns_200_and_closes_nothing(self):
 		h.login_with_keycloak(self.client, h.userinfo("sub-ayse", h.AYSE, sid=SID))

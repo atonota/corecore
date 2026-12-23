@@ -227,6 +227,7 @@ Geçmiş verisini destek kaydına veya günlüğe kopyalamayın. Sorunu izlemek 
 
 - Çıkış adresinde `id_token_hint` yoktur. Kimlik belirteci girişten sonra saklanmaz. Keycloak çıkış onay ekranı gösterebilir.
 - Arka kanal çıkışında `sid` eşleşmezse `sub` yedeği devreye girer. Yedek yalnız belirteçten önce açılmış oturumları kapatır.
+- Site oturumu kendi çıkış ucuyla kapatırsa aynı `sid` için `sub` yedeği çalışmaz. Böylece üyenin öteki cihazları açık kalır (CC-07).
 - Kimlik servis belirteci beş kimlik ucunda ve `revoke_user_installations` ucunda geçerlidir.
 - `list_identities` yalnız identity-sync belirtecini kabul eder. Her sayfa en çok 500 kimlik döner.
 - Her satır kimliği veren sunucuyu, kullanıcı kimliğini ve hesabın açık olup olmadığını içerir.
