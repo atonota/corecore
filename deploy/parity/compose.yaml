@@ -11,6 +11,11 @@ services:
     env_file: !override ["${PARITY_TENANT_DB_ENV:?run deploy/parity/parity.py}"]
 
   tenant-web:
+    environment:
+      TENANT_EGRESS_SMTP_HOST: mailpit
+      TENANT_EGRESS_SMTP_PORT: "1025"
+    depends_on:
+      mailpit: {condition: service_started}
     env_file: !override ["${PARITY_TENANT_ENV:?run deploy/parity/parity.py}"]
     volumes: !override
       - tenant-sites:/home/frappe/frappe-bench/sites
@@ -18,6 +23,11 @@ services:
       - panel-web:/srv/panel:ro
 
   tenant-socket:
+    environment:
+      TENANT_EGRESS_SMTP_HOST: mailpit
+      TENANT_EGRESS_SMTP_PORT: "1025"
+    depends_on:
+      mailpit: {condition: service_started}
     env_file: !override ["${PARITY_TENANT_ENV:?run deploy/parity/parity.py}"]
     volumes: !override
       - tenant-sites:/home/frappe/frappe-bench/sites
@@ -25,6 +35,11 @@ services:
       - panel-web:/srv/panel:ro
 
   tenant-worker:
+    environment:
+      TENANT_EGRESS_SMTP_HOST: mailpit
+      TENANT_EGRESS_SMTP_PORT: "1025"
+    depends_on:
+      mailpit: {condition: service_started}
     env_file: !override ["${PARITY_TENANT_ENV:?run deploy/parity/parity.py}"]
     volumes: !override
       - tenant-sites:/home/frappe/frappe-bench/sites
@@ -32,6 +47,11 @@ services:
       - panel-web:/srv/panel:ro
 
   tenant-scheduler:
+    environment:
+      TENANT_EGRESS_SMTP_HOST: mailpit
+      TENANT_EGRESS_SMTP_PORT: "1025"
+    depends_on:
+      mailpit: {condition: service_started}
     env_file: !override ["${PARITY_TENANT_ENV:?run deploy/parity/parity.py}"]
     volumes: !override
       - tenant-sites:/home/frappe/frappe-bench/sites
@@ -87,6 +107,8 @@ services:
       - caddy-config:/config
     depends_on: [tenant-frontend]
     networks:
+      internal:
+        aliases: ["${ATONOTA_ID_HOST:?}"]
       edge:
         aliases:
           - ${ATONOTA_BASE_HOST:?}

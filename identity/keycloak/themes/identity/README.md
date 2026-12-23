@@ -324,6 +324,53 @@ Realm'i test başlarken `tests/helpers.ts` kurar. Kaynak `realm/theme-test-realm
 
 Playwright 4 işçiyle koşar. Temiz ortamda dört işçi realm'i aynı anda kurmak ister. Kurulumu yalnız bir işçi tamamlar. Keycloak öteki işçilere 409 ya da 500 yanıtı verir. Bu yüzden kurulum hata yanıtına bakmaz. Kurulum sonucu sunucuda arar. Sonuç henüz yoksa kurulum kısa süre bekler ve yeniden bakar.
 
+## Yeni giriş temasıyla deneme
+
+Bu bölüm AJA-4507 işinde yazıldı. İş, Keycloakify karar notunun P3 parçasıdır.
+
+Deneme imajı iki giriş temasını da taşır:
+
+- `identity` bugünkü temadır.
+- `atonota` yeni temadır. Keycloakify ile yazıldı. Kaynağı `identity/keycloak/keycloakify` klasöründedir.
+
+Keycloakify, Keycloak ekranlarını React ile yazmayı sağlayan bir araçtır. İmaj yeni temanın arşivini derleme sırasında üretir. Arşiv `/opt/keycloak/providers/` klasörüne girer.
+
+Deneme realm'inin teması `IDENTITY_LOGIN_THEME` değişkeninden gelir. Değişken yoksa tema `identity` olur. Yeni temayı seçmek için ortamı şöyle açın:
+
+```bash
+IDENTITY_LOGIN_THEME=atonota identity/keycloak/themes/identity/test/bin/theme-dev.sh up
+```
+
+Betik değeri `test/.env` dosyasına yazar. Testler değeri bu dosyadan okur. Betik başka bir değeri kabul etmez.
+
+Realm dosyası bugünkü temayı seçer. Ortam açılınca betik temayı Keycloak'ın yönetim aracıyla değiştirir. Betik `master` dışındaki bütün realm'leri değiştirir. Testlerin kurduğu realm'ler de seçilen temayı alır.
+
+- Testlerin hepsi iki temada da koşar.
+- `tests/server-trace.spec.ts` yeni temanın kapısıdır. Kapı, birleştirmeden önce geçmesi gereken denetimdir.
+- `tests/security.spec.ts` içindeki iki XSS denemesi de iki temada koşar.
+- CI'daki `new-theme-tests` işi bu iki dosyayı yeni temayla koşar.
+- Öteki testlerin çoğu bugünkü temanın kimlik adlarını okur. Bazıları yeni temada henüz olmayan sayfaları açar. Bu testler P4, P5 ve P6 parçalarında yeni temaya uyar.
+
+### Keycloak izi
+
+Kişi giriş ekranına bakınca Keycloak'ı tanımamalıdır. `tests/server-trace.spec.ts` dört ekranı tarar:
+
+1. giriş,
+2. hatalı giriş,
+3. kayıt,
+4. parola sıfırlama.
+
+Test her ekranda dört yere bakar:
+
+1. her öğenin sınıf adı ve kimliği,
+2. sayfanın kullandığı stil dosyalarının adresi ve kuralları,
+3. sayfanın yüklediği her dosyanın adresi,
+4. görünen yazı, sayfa başlığı ve alanların ipucu yazıları.
+
+Yasak adlar `tests/banned-words.ts` dosyasında yalnız SHA-256 özetiyle durur. Liste `tests/white-label.spec.ts` testinin listesiyle aynıdır. Stil dosyalarındaki açıklama satırları taranmaz, çünkü ekranda görünmez.
+
+Bugünkü tema bu testte düşer. Örneğin sayfa hazır bileşen setinin stil kurallarını yükler. Yeni tema testi geçer.
+
 ## Testler
 
 Testler Playwright ile yazıldı. Tarayıcılar Chromium ve WebKit'tir. Firefox testi yoktur.
@@ -367,7 +414,9 @@ NODE_PATH="$PWD/e2e/node_modules" e2e/node_modules/.bin/playwright test -c ident
 | `tests/features-realm.spec.ts` | İkinci deneme realm'inin kurulumu, aynı anda başlayan dört çağrıda hata vermez. Test kendi geçici realm'ini kurar ve sonunda siler. |
 | `tests/realm-settings.spec.ts` | Keycloak'ın silme eylemi yanlışlıkla açılsa da konsol onu sunmaz. Test bu yanlış ayarı ayrı bir realm'de kurar. Adı `theme-test-delete-action-on` olur. Asıl deneme realm'inin ayarını hiçbir test değiştirmez. |
 | `tests/identity-safety.spec.ts` | Türkçe kurtarma ekranı ve klavye, kişisel verinin adreslere taşınmaması ve başarısız girişte zararlı içeriğin kaçışı |
-| `tests/security.spec.ts` | Güvenlik başlıkları, XSS denemeleri, tarayıcı deposu ve kaynak denetimi |
+| `tests/security.spec.ts` | Güvenlik başlıkları, XSS denemeleri, tarayıcı deposu ve kaynak denetimi. XSS denemeleri iki temada da koşar. |
+| `tests/server-trace.spec.ts` | Dört giriş ekranında Keycloak izi aranır. Bugünkü temada düşer, yeni temada geçer. |
+| `tests/banned-words.ts` | Yasak ad tarayıcısı. `white-label.spec.ts` ve `server-trace.spec.ts` kullanır. |
 | `tests/brand.spec.ts` | Marka adı değişkenden gelir: giriş, e-posta, hesap konsolu ve kaynak denetimi |
 | `tests/password-autocomplete.spec.ts` | Parola formlarında kullanıcı adı alanı ve `autocomplete` değerleri |
 | `tests/visual.spec.ts` | Bağımsız inceleme için ekran görüntüsü üretimi. Görüntü alınırken parola alanı boş olmalıdır. |

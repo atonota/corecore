@@ -38,7 +38,7 @@ def subscription_update_hook() -> None:
 		frappe.cache.delete_value(_cache_key(app, previous))
 
 
-def meta_changed(doc=None, method=None) -> None:
+def meta_changed(doc=None, method=None, *event_args, **event_kwargs) -> None:
 	frappe.db.after_commit.add(subscription_update_hook)
 
 

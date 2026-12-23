@@ -14,3 +14,9 @@ class PLTOrganizationMembership(Document):
 
 	def validate(self):
 		enterprise_membership.membership_validate(self)
+
+	def on_update(self):
+		enterprise_membership.membership_on_update(self)
+
+	def on_trash(self):
+		enterprise_membership.membership_on_trash(self)

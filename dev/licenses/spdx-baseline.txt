@@ -246,9 +246,6 @@ apps/platform_core/platform_core/identity/atonota/__init__.py
 apps/platform_core/platform_core/identity/atonota/decision_api.py
 apps/platform_core/platform_core/identity/atonota/verification_api.py
 apps/platform_core/platform_core/identity/doctype/__init__.py
-apps/platform_core/platform_core/identity/doctype/platform_identity_deletion/__init__.py
-apps/platform_core/platform_core/identity/doctype/platform_identity_deletion/platform_identity_deletion.py
-apps/platform_core/platform_core/identity/doctype/platform_identity_deletion/test_platform_identity_deletion.py
 apps/platform_core/platform_core/identity/doctype/plt_enterprise_idp_domain/__init__.py
 apps/platform_core/platform_core/identity/doctype/plt_enterprise_idp_domain/plt_enterprise_idp_domain.py
 apps/platform_core/platform_core/identity/doctype/plt_enterprise_idp_exception/__init__.py
@@ -435,10 +432,6 @@ apps/platform_core/platform_core/public/panel/panel-focus.bundle.js
 apps/platform_core/platform_core/reseller/__init__.py
 apps/platform_core/platform_core/reseller/customers.py
 apps/platform_core/platform_core/reseller/doctype/__init__.py
-apps/platform_core/platform_core/reseller/doctype/reseller_customer_link/__init__.py
-apps/platform_core/platform_core/reseller/doctype/reseller_customer_link/reseller_customer_link.py
-apps/platform_core/platform_core/reseller/doctype/reseller_customer_request/__init__.py
-apps/platform_core/platform_core/reseller/doctype/reseller_customer_request/reseller_customer_request.py
 apps/platform_core/platform_core/reseller/tests/__init__.py
 apps/platform_core/platform_core/reseller/tests/test_reseller_contract.py
 apps/platform_core/platform_core/reseller/tests/test_reseller_operator.py
