@@ -40,6 +40,9 @@ paths:
         "200":
           description: The manifest of the current site.
           headers:
+            X-Manifest-Generated-At:
+              description: UTC instant when the server built this version 1 manifest.
+              schema: {type: string, format: date-time}
             Cache-Control:
               description: Always `private, no-store`.
               schema: {type: string}

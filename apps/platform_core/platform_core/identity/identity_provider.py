@@ -54,7 +54,11 @@ class VerifiedIdentity:
 			raise IdentityNotVerifiedError(
 				400, _("The identity provider did not send a subject.", context="platform_core.identity")
 			)
-		if not isinstance(self.claims, Mapping) or self.claims.get("sub") != self.subject:
+		if (
+			not isinstance(self.claims, Mapping)
+			or self.claims.get("sub") != self.subject
+			or self.claims.get("iss", self.issuer) != self.issuer
+		):
 			raise IdentityNotVerifiedError(
 				400,
 				_("The identity provider sent an inconsistent identity.", context="platform_core.identity"),

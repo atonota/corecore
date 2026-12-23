@@ -37,6 +37,12 @@ NAME_HASH = "88ccab686a7b6a5c5615cf91f96036853635b6a7c3bc29521dd1622f882af9e0"
 
 KEPT = {"X-Keep": "1", "Set-Cookie": "sid=abc"}
 
+# Headers that tell the infrastructure without the name (AJA-5464). "Via" carries the name of the
+# edge software, which adds it to every proxied response. The other two are known traces of the
+# application framework: the page name and the cache flag of its page cache. The service keeps
+# using its cache; only the response leaving the edge loses the flag.
+INFRA = {"Via": "1.1 Caddy", "X-Page-Name": "index", "X-From-Cache": "True"}
+
 
 def _name() -> str:
     """Returns the hashed name, found among the words of the edge files."""
@@ -48,12 +54,14 @@ def _name() -> str:
 
 
 def _service_headers(name: str) -> dict:
-    """Headers a service behind the edge may send: four carry the name, two must pass."""
+    """Headers a service behind the edge may send: four carry the name, three tell the
+    infrastructure and two must pass."""
     return {
         f"X-{name.title()}-Request-Id": "abc",
         f"{name.title()}-Version": "16",
         f"X-Other-{name.upper()}": "1",
         "Link": f"</assets/{name}/dist/x.css>; rel=preload; as=style",
+        **INFRA,
         **KEPT,
     }
 
@@ -86,6 +94,8 @@ class EdgeHeadersTest(unittest.TestCase):
             self.assertNotIn(name, header.lower(), "the edge let a header pass whose name carries the hashed name")
             self.assertNotIn(name, content.lower(), f"the edge let {header} pass with the hashed name in its content")
         lower = {header.lower() for header in answer}
+        for header in INFRA:
+            self.assertNotIn(header.lower(), lower, f"the edge let {header} pass")
         for header in KEPT:
             self.assertIn(header.lower(), lower, f"the edge removed {header}")
 

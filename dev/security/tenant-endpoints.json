@@ -417,6 +417,15 @@
       "evidence": "In website_user_allowed_methods for the G-70 list export (contracts/platform_core-collection.openapi.yaml). No call found in atonota/corecore-web main 58e85fc on 6 December 2026."
     },
     {
+      "route": "/api/method/platform_core.api.collection.list_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the O-85 list page (contracts/platform_core-collection.openapi.yaml). No call found in atonota/corecore-web main ddb489e on 22 December 2026."
+    },
+    {
       "route": "/api/method/platform_core.api.collection.group_summary",
       "methods": [
         "GET"
@@ -613,6 +622,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts, src/views/record/adapter.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.meta.get_schema",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-78 shared schema: field names, types and labels after the get_doctype permission check (contracts/platform_core-shell.openapi.yaml). No client call yet."
     },
     {
       "route": "/api/method/platform_core.api.meta.validate_mobile_policy",
@@ -910,6 +928,15 @@
       "access": "guest",
       "source": "none",
       "evidence": "Browser measurement beacon of G-149 (docs/handoff/g149-measurement.md, contracts/platform_core-observability.openapi.yaml). No call found in the panel repository on 3 December 2026 (main 957a18b)."
+    },
+    {
+      "route": "/api/method/platform_core.api.record_identity.resolve_record",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
     },
     {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
