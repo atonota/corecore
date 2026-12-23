@@ -227,6 +227,31 @@ class NamingGateTests(unittest.TestCase):
         )
         self.assertEqual(len(findings), 5)
 
+    def test_reports_ascii_turkish_code_names_without_glossary(self):
+        # AJA-1315: these ASCII Turkish names stayed in libs/oidc_verify and identity/keycloak.
+        names = (
+            "KODLAR",
+            "_anahtarlari_ayikla",
+            "_yakinda",
+            "_iat_denetle",
+            "beklenen",
+            "simdi",
+            "AKIS",
+            "saglayicilar",
+            "kuruluslar",
+            "ssh_tunel",
+        )
+        self.write(
+            self.root / "libs/sample.py",
+            "".join(f"{name} = 1\n" for name in names) + "signing_key = expected_claims = 1\n",
+        )
+        status, findings = self.gate_findings()
+        self.assertEqual(status, 1)
+        self.assertEqual(
+            sorted(item["line"] for item in findings if item["rule"] == "turkish-name"),
+            list(range(1, len(names) + 1)),
+        )
+
     def test_doctype_copy_uses_glossary_for_ascii_turkish(self):
         self.write(self.app / "docs/glossary.yaml", "- term_tr: Müşteri Talebi\n  doctype: PLT Example\n")
         self.record(

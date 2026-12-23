@@ -15,7 +15,7 @@ import threading
 import time
 import unittest
 
-from keys import ISSUER, Anahtar, FakeJwks, access_payload
+from keys import ISSUER, FakeJwks, SigningKeyPair, access_payload
 
 from oidc_verify import JwksCache, JwksUnavailable, TokenError, verify_access_token
 
@@ -64,7 +64,7 @@ class _TricklingJwksHandler(http.server.BaseHTTPRequestHandler):
 
 
 class _ServerMixin:
-    def serve(self, key: Anahtar, *, trickle: bool = True) -> tuple[type, str]:
+    def serve(self, key: SigningKeyPair, *, trickle: bool = True) -> tuple[type, str]:
         body = json.dumps({"keys": [key.jwk()]}).encode("utf-8")
         handler = type("Handler", (_TricklingJwksHandler,), {"body": body, "trickle": trickle})
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -103,7 +103,7 @@ class DownloadDeadlineTest(_ServerMixin, unittest.TestCase):
             JwksCache("https://identity.example/certs", wait_timeout=-1)
 
     def test_cold_cache_gives_up_at_total_timeout_and_releases_lock(self):
-        key = Anahtar("kid-1")
+        key = SigningKeyPair("kid-1")
         handler, url = self.serve(key)
         cache = JwksCache(url, ttl_seconds=600, timeout=0.3, total_timeout=0.6, min_refresh_seconds=0)
         token = key.sign(access_payload())
@@ -119,7 +119,7 @@ class DownloadDeadlineTest(_ServerMixin, unittest.TestCase):
         self.assertEqual(self.access(token, cache)["azp"], "identity-sync")
 
     def test_warm_cache_serves_cached_kid_during_slow_refresh_and_keeps_keys(self):
-        key = Anahtar("kid-1")
+        key = SigningKeyPair("kid-1")
         handler, url = self.serve(key, trickle=False)
         now = [1000.0]
         cache = JwksCache(
@@ -165,7 +165,7 @@ class DownloadDeadlineTest(_ServerMixin, unittest.TestCase):
         self.assertFalse(cache._refresh_lock.locked())
 
     def test_expired_stale_window_with_slow_server_fails_within_bound(self):
-        key = Anahtar("kid-1")
+        key = SigningKeyPair("kid-1")
         handler, url = self.serve(key, trickle=False)
         now = [1000.0]
         cache = JwksCache(
@@ -193,7 +193,7 @@ class BoundedWaitTest(_ServerMixin, unittest.TestCase):
     """Callers that need a refresh but find one in flight wait at most `wait_timeout`."""
 
     def test_simultaneous_refresh_starts_fetch_once(self):
-        key = Anahtar("kid-1")
+        key = SigningKeyPair("kid-1")
         inner = FakeJwks(key)
         in_fetch = threading.Event()
         proceed = threading.Event()
@@ -233,8 +233,8 @@ class BoundedWaitTest(_ServerMixin, unittest.TestCase):
         self.assertFalse(cache._refresh_lock.locked())
 
     def test_unknown_kid_caller_gives_up_at_wait_timeout(self):
-        key = Anahtar("kid-1")
-        new_key = Anahtar("kid-2")
+        key = SigningKeyPair("kid-1")
+        new_key = SigningKeyPair("kid-2")
         inner = FakeJwks(key)
         in_fetch = threading.Event()
         release = threading.Event()
@@ -278,7 +278,7 @@ class BoundedWaitTest(_ServerMixin, unittest.TestCase):
         self.assertEqual(self.access(token, cache)["azp"], "identity-sync")
 
     def test_expired_cached_kid_waiter_falls_back_to_stale_key_on_wait_timeout(self):
-        key = Anahtar("kid-1")
+        key = SigningKeyPair("kid-1")
         inner = FakeJwks(key)
         in_fetch = threading.Event()
         release = threading.Event()
@@ -313,7 +313,7 @@ class BoundedWaitTest(_ServerMixin, unittest.TestCase):
         self.assertFalse(cache._refresh_lock.locked())
 
     def test_fetcher_exception_releases_lock(self):
-        inner = FakeJwks(Anahtar("kid-1"))
+        inner = FakeJwks(SigningKeyPair("kid-1"))
         inner.error = RuntimeError("boom")
         cache = JwksCache(JWKS_URL, ttl_seconds=600, fetcher=inner, min_refresh_seconds=0)
         with self.assertRaises(JwksUnavailable):

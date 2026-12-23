@@ -18,8 +18,8 @@ DOCTYPE_DIR = APP_DIR / "reseller" / "doctype"
 API_FILE = APP_DIR / "api" / "reseller.py"
 CONTRACT_FILE = BACKEND_DIR / "contracts" / "platform_core-reseller.openapi.yaml"
 
-LINK = "Reseller Customer Link"
-REQUEST = "Reseller Customer Request"
+LINK = "PLT Reseller Customer Link"
+REQUEST = "PLT Reseller Customer Request"
 OPERATOR = "Platform Operator"
 RESELLER_ROLES = ("Reseller Admin", "Reseller Assistant")
 PANEL_ROLES = ("Tenant Admin", "Tenant Admin Assistant", *RESELLER_ROLES)

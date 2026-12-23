@@ -290,7 +290,7 @@ def _http_fetcher(
     return fetch
 
 
-def _anahtarlari_ayikla(jwks_payload: object) -> dict[str, object]:
+def _extract_signing_keys(jwks_payload: object) -> dict[str, object]:
     """Extract RS256 signing keys. Skip malformed entries and reject a malformed key set."""
     if not isinstance(jwks_payload, dict) or not isinstance(jwks_payload.get("keys"), list):
         raise ValueError("Unexpected JWKS body format")
@@ -369,8 +369,8 @@ class JwksCache:
             return False
         return (self._clock() - self._loaded_at) >= self.ttl_seconds + self.max_stale_seconds
 
-    def _yakinda(self, an: float | None) -> bool:
-        return an is not None and (self._clock() - an) < self._min_refresh
+    def _refreshed_recently(self, moment: float | None) -> bool:
+        return moment is not None and (self._clock() - moment) < self._min_refresh
 
     def _lookup(self, kid: str) -> tuple[object | None, bool, int]:
         with self._state_lock:
@@ -404,12 +404,14 @@ class JwksCache:
                 if self._generation != seen_generation:
                     # Another thread already fetched while this one waited for the lock.
                     return True
-                if self._yakinda(self._failed_at) or (forced and self._yakinda(self._forced_at)):
+                if self._refreshed_recently(self._failed_at) or (
+                    forced and self._refreshed_recently(self._forced_at)
+                ):
                     return False
                 if forced:
                     self._forced_at = self._clock()
             try:
-                keys = _anahtarlari_ayikla(self._fetch())
+                keys = _extract_signing_keys(self._fetch())
             except Exception:
                 # Callers may supply a fetcher. Keep cached keys regardless of which error it raises.
                 with self._state_lock:

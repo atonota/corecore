@@ -36,7 +36,7 @@ from platform_core.identity.exceptions import (
 	IdentityNotFound,
 )
 
-DELETION = "Platform Identity Deletion"
+DELETION = "PLT Identity Deletion"
 DISABLED = "Disabled"
 ANONYMIZED = "Anonymized"
 PROTECTED_USERS = ("Administrator", "Guest")

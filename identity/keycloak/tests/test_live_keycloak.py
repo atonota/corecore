@@ -84,8 +84,8 @@ class ServiceTokenTest(unittest.TestCase):
             admin(f"/users/{u['id']}", admin_token, method="DELETE")
         created = admin("/users", token, method="POST", body={"username": user, "email": user, "enabled": True})
         self.assertEqual(created.status, 201, safe_detail(created))
-        kuruluslar = admin("/organizations?search=deneme-kurulus&exact=true", admin_token).json()
-        for k in kuruluslar:
+        organizations = admin("/organizations?search=deneme-kurulus&exact=true", admin_token).json()
+        for k in organizations:
             admin(f"/organizations/{k['id']}", admin_token, method="DELETE")
         organization_response = admin("/organizations", token, method="POST",
                         body={"name": "deneme-kurulus", "alias": "deneme-kurulus", "domains": [{"name": "deneme-kurulus.example.test"}]})
@@ -131,7 +131,7 @@ class RealmSettingsTest(unittest.TestCase):
         assert response.status == 200, safe_detail(response)
         cls.realm = response.json()
 
-    def test_marka_dil_tema(self):
+    def test_brand_locale_and_theme(self):
         r = self.realm
         self.assertEqual(r["displayName"], get_environment_value("IDENTITY_BRAND_NAME"))
         # Review 1, minor finding 2: the passkey window shows the brand, not the "${...}" placeholder.
@@ -172,11 +172,11 @@ class RealmSettingsTest(unittest.TestCase):
     def test_totp_and_passkey_enabled(self):
         self.assertEqual(self.realm["otpPolicyType"], "totp")
         self.assertTrue(self.realm["webAuthnPolicyPasswordlessPasskeysEnabled"])
-        eylemler = {e["alias"]: e for e in admin("/authentication/required-actions", self.admin_token).json()}
-        self.assertTrue(eylemler["CONFIGURE_TOTP"]["enabled"])
-        self.assertTrue(eylemler["webauthn-register-passwordless"]["enabled"])
-        yurutmeler = admin("/authentication/flows/browser/executions", self.admin_token).json()
-        otp = [y for y in yurutmeler if y.get("providerId") == "auth-otp-form"]
+        required_actions = {e["alias"]: e for e in admin("/authentication/required-actions", self.admin_token).json()}
+        self.assertTrue(required_actions["CONFIGURE_TOTP"]["enabled"])
+        self.assertTrue(required_actions["webauthn-register-passwordless"]["enabled"])
+        executions = admin("/authentication/flows/browser/executions", self.admin_token).json()
+        otp = [y for y in executions if y.get("providerId") == "auth-otp-form"]
         self.assertEqual(len(otp), 1)
         self.assertEqual(otp[0]["requirement"], "ALTERNATIVE")
 

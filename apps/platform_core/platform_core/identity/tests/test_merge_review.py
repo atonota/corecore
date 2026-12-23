@@ -26,7 +26,7 @@ from platform_core.identity.tests import helpers as h
 FAKE_SUBJECT = "sub-gizli-ornek-4711"
 FAKE_EMAIL = "gizli.ornek.4711@example.test"
 LINK = "PLT Identity Link"
-DELETION = "Platform Identity Deletion"
+DELETION = "PLT Identity Deletion"
 
 
 _REAL_LOCK = anonymization.lock_identity

@@ -51,7 +51,7 @@ DENIED = (
 	"GET platform_core.api.reseller.list_customers",
 	"POST platform_core.api.reseller.request_customer",
 	"POST platform_core.api.reseller.approve_customer_request",
-	"POST Reseller Customer Link",
+	"POST PLT Reseller Customer Link",
 )
 
 

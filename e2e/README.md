@@ -61,7 +61,7 @@ Komut o zaman hiçbir hesabı değiştirmez.
 
 Dosyada iki örnek bayi vardır.
 Her bayinin bir örnek müşterisi vardır.
-Komut her bağ için bir “Reseller Customer Link” kaydı açar.
+Komut her bağ için bir “PLT Reseller Customer Link” kaydı açar.
 Bu kayıt bayi kiracısını müşteri kiracısına bağlar.
 Birinci bayi yığının kiracısıdır: `tenant1.localhost`.
 Bayi hesapları bu kiracıda oturum açar.
@@ -72,7 +72,7 @@ Bu kayıt bir şeyi göstermek için vardır.
 Birinci bayi ikinci bayinin müşterisini görmez.
 Müşteri adları ve adresleri örnektir.
 Adresler `.example.test` ile biter.
-Kiracıda “Reseller Customer Link” türü yoksa komut durur.
+Kiracıda “PLT Reseller Customer Link” türü yoksa komut durur.
 
 Komutu iki kez çalıştırabilirsiniz.
 İkinci koşu aynı kayıtları bulur ve hata vermez.

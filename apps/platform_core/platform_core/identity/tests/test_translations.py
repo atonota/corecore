@@ -18,7 +18,7 @@ from frappe.tests import IntegrationTestCase
 
 CONTEXT = "platform_core.identity"
 LINK = "PLT Identity Link"
-DOCTYPES = (LINK, "Platform Identity Deletion")
+DOCTYPES = (LINK, "PLT Identity Deletion")
 APP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PY_SOURCES = ("identity", "api/auth.py", "api/identity.py", "api/__init__.py", "www/login.py")
 TEMPLATE = os.path.join(APP, "www", "login.html")

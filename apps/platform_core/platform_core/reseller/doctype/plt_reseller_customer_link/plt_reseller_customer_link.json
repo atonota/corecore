@@ -13,7 +13,7 @@
  ],
  "fields": [
   {
-   "description": "Site name of the reseller tenant, for example bayi.example.test.",
+   "description": "Site name of the reseller tenant, for example reseller.example.test.",
    "fieldname": "reseller_tenant",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -23,7 +23,7 @@
    "reqd": 1
   },
   {
-   "description": "Site name of the customer tenant, for example musteri.example.test. One customer tenant belongs to one reseller only.",
+   "description": "Site name of the customer tenant, for example customer.example.test. One customer tenant belongs to one reseller only.",
    "fieldname": "customer_tenant",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -58,7 +58,7 @@
  "modified": "2026-11-25 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Reseller",
- "name": "Reseller Customer Link",
+ "name": "PLT Reseller Customer Link",
  "naming_rule": "Random",
  "owner": "Administrator",
  "permissions": [

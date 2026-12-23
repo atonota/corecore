@@ -8,7 +8,7 @@ An account with user_type "Website User" keeps only its listed roles (G-53). An 
 the tenant administrator "System Manager"; this run takes that role away again.
 An account with a role_profile gets that Role Profile, and the profile gives its role (G-168,
 G-169, G-170). The four panel role accounts work this way. None of them holds "System Manager".
-Each sample reseller link becomes one "Reseller Customer Link" row, found by its customer tenant.
+Each sample reseller link becomes one "PLT Reseller Customer Link" row, found by its customer tenant.
 A second run finds the same rows and changes nothing.
 Every listed role and profile must already exist on the tenant, and so must the link type.
 A missing one stops the run before any change.
@@ -25,7 +25,7 @@ from frappe.utils import add_days, today
 SITE = "tenant1.localhost"
 COMPANY = "Review Synthetic"
 LINK = "PLT Identity Link"
-RESELLER_LINK = "Reseller Customer Link"
+RESELLER_LINK = "PLT Reseller Customer Link"
 RESELLER_FIELDS = ("reseller_tenant", "customer_name", "site_status")
 
 
@@ -108,7 +108,7 @@ def require_roles(accounts, links):
         raise SystemExit(
             "These do not exist on " + SITE + ": " + ", ".join(missing) + ". "
             "Migrate the tenant so its apps create them (platform_core creates the panel roles, "
-            "their role profiles and the Reseller Customer Link type), "
+            "their role profiles and the PLT Reseller Customer Link type), "
             "then run review-accounts again. No account was changed."
         )
 

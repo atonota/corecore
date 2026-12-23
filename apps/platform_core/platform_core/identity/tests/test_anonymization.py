@@ -36,7 +36,7 @@ NAMESAKE = "adas.musteri@example.test"
 SUBJECT = "sub-silinecek"
 FULL_NAME = "Ayse Ornekoglu"
 LINK = "PLT Identity Link"
-DELETION = "Platform Identity Deletion"
+DELETION = "PLT Identity Deletion"
 
 
 def expected_hash() -> str:

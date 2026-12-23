@@ -191,8 +191,8 @@ start_services() {
 TUNNEL_PID="$SCRIPT_DIR/.tunnel.pid"
 
 # Opens one ssh connection to the Colima VM that carries the given ports to this Mac.
-# Usage: ssh_tunel <pid file> <port>... Colima's own connection is not touched.
-ssh_tunel() {
+# Usage: open_ssh_tunnel <pid file> <port>... Colima's own connection is not touched.
+open_ssh_tunnel() {
   local pid_file="$1"; shift
   local lima_name="${COLIMA_LIMA_AD:-$LIMA_DEFAULT}"
   local ssh_conf="$HOME/.colima/_lima/$lima_name/ssh.config"
@@ -221,7 +221,7 @@ open_tunnel() {
     echo "The tunnel is already open (pid $(cat "$TUNNEL_PID"))."
     return
   fi
-  ssh_tunel "$TUNNEL_PID" "$KC_PORT" "$MAILPIT_UI_PORT"
+  open_ssh_tunnel "$TUNNEL_PID" "$KC_PORT" "$MAILPIT_UI_PORT"
   sleep 2
   if ! kill -0 "$(cat "$TUNNEL_PID")" 2>/dev/null; then
     echo "Could not open the tunnel." >&2
@@ -305,7 +305,7 @@ case "$command" in
     echo "Plain HTTP event address refused: $PROD_HTTP_REFUSED"
     prod_run "$prod_name" "https://identity-sync.example.test/v1/events" -p "127.0.0.1:$prod_port:8080"
     # Colima's port forwarding does not carry new ports (AGENTS.md, known issue 2).
-    curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:$prod_port/" 2>/dev/null || ssh_tunel "$prod_tunnel_pid" "$prod_port"
+    curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:$prod_port/" 2>/dev/null || open_ssh_tunnel "$prod_tunnel_pid" "$prod_port"
     prod_ready=no
     for _ in $(seq 1 90); do
       if prod_status="$(curl -fs -o /dev/null --max-time 2 -w '%{http_code}' \
