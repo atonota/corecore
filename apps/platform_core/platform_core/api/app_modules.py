@@ -10,6 +10,8 @@ from platform_core.sdk import Registry
 from platform_core.shell.app_modules import (
 	AppManifestService,
 	InstalledModule,
+	LocalModuleDispatcher,
+	ModuleCommand,
 	ModuleSetup,
 	SetupLedger,
 	SystemClock,
@@ -23,6 +25,11 @@ from platform_core.shell.http import require_session
 def compatibility_service() -> CoreCompatibility:
 	"""Build the production core compatibility service."""
 	return core_compatibility()
+
+
+def module_dispatcher() -> LocalModuleDispatcher:
+	"""Build the production dispatcher. It runs module handlers in this process."""
+	return LocalModuleDispatcher()
 
 
 def manifest_service() -> AppManifestService:
@@ -80,15 +87,14 @@ def _flag(enabled: bool | int | str) -> bool:
 
 
 # CC-53: every module call passes this entry. A closed module is refused before its code runs.
+# CC-58: the request becomes a typed command. The registered handler runs in this process.
 # The module's own handler checks the session user against its records.
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["POST"])
 def call(module: str, action: str, params: dict | str | None = None):
 	"""Run an action of an open module on the current site."""
 	require_session()
-	target = InstalledModule(module)
-	function = target.check_permission("call", action)
-	return frappe.call(function, **_params(params))
+	return module_dispatcher().dispatch(ModuleCommand(module, action, _params(params)))
 
 
 # frappe.only_for limits this to the System Manager. It changes site config, not a document.

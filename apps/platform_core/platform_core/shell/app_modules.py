@@ -1,7 +1,10 @@
 """Build the application manifest from the current site's installed apps."""
 
 import unicodedata
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from types import MappingProxyType
 from typing import Protocol
 
 import frappe
@@ -161,6 +164,32 @@ class InstalledModule:
 		if not is_system_user() and not website_method_allowed(function):
 			_deny()
 		return function
+
+
+# CC-58: a module action runs in this process. The request becomes one typed command first.
+@dataclass(frozen=True, slots=True)
+class ModuleCommand:
+	"""One request for an action of an installed module. The values cannot change after it is built."""
+
+	module: str
+	action: str
+	params: Mapping[str, object] = field(default_factory=dict)
+
+	def __post_init__(self) -> None:
+		if not isinstance(self.module, str) or not isinstance(self.action, str):
+			_deny()
+		if not isinstance(self.params, Mapping) or not all(isinstance(key, str) for key in self.params):
+			_deny()
+		object.__setattr__(self, "params", MappingProxyType(dict(self.params)))
+
+
+class LocalModuleDispatcher:
+	"""Run the registered handler of a module directly. No HTTP request leaves the server."""
+
+	def dispatch(self, command: ModuleCommand):
+		function = InstalledModule(command.module).check_permission("call", command.action)
+		# get_newargs drops values the handler does not accept, and also ignore_permissions and flags.
+		return function(**frappe.get_newargs(function, dict(command.params)))
 
 
 def set_state(app: str, enabled: bool) -> dict:

@@ -1201,6 +1201,10 @@ Modül işlemleri tek bir giriş ucundan geçer.
 - Portal kullanıcısı yalnız `website_user_allowed_methods` listesindeki işlevleri çağırır.
 - Sunucu işlevin tanımadığı değerleri atar. `ignore_permissions` ve `flags` değerlerini de atar.
 - Modül açıkken işlemi modülün kendi işlevi çalıştırır. Kayıt izinlerini bu işlev denetler.
+- Sunucu isteği önce türü belli bir komut nesnesine çevirir (CC-58).
+- Sonra modülün kayıtlı işlevini aynı sunucu sürecinde doğrudan çağırır.
+- Sunucu bu iş için başka bir sunucuya HTTP isteği göndermez.
+- Bilinmeyen işlem reddedilir. Bu durumda hiçbir dış sunucu çağrılmaz.
 
 Kapalı modül başka yollardan da kapalıdır.
 
