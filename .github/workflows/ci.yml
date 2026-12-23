@@ -10,7 +10,8 @@
 #   6. deploy-tests       deploy/tests
 #   7. press-ai           tools/press-ai/tests
 #   8. contract           press-ai check-contract, the OpenAPI tests, the customization schema tests
-#                         that need no Frappe bench, and the command list rules of deploy/jenkins
+#                         that need no Frappe bench, the command list rules of deploy/jenkins and
+#                         the account API tests with its forbidden-field contract test (AJA-5859)
 #   9. keycloak-theme     Keycloakify theme archive build, Java class test and Keycloak image build (AJA-4522)
 #  10. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
 #  11. e2e-tests          e2e/tests Python tests (AJA-5641)
@@ -245,6 +246,10 @@ jobs:
       # validators installed above (AJA-6802).
       - name: Command list rules
         run: python3.14 -B -m unittest discover -s deploy/jenkins/tests -v
+      # The account API (AJA-5859) uses only the standard library. Its contract test fails when the
+      # contract or a reply carries a password hash, a secret, a recovery code or a session token.
+      - name: Account API tests
+        run: python3.14 -B -m unittest discover -s identity/account_api/tests -t identity/account_api -v
 
   # Decision 0021, P2: Node, Maven and JDK 21 run only inside the "theme-build" stage of the Keycloak
   # Dockerfile. Base images are pinned by digest there. The script builds the "prod" target, which runs

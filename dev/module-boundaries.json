@@ -35,6 +35,9 @@
     "identity_sync": [
       "oidc_verify"
     ],
+    "account_api": [
+      "oidc_verify"
+    ],
     "oidc_verify": [],
     "atonota_login": [],
     "platform_core.reseller": [],
