@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "0fb38a97e902c43ca2ef532d9fd0569592e0ec040f44238ee19bdbd3df3df9da",
-      "reviewNote": "PR #269 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/api/access.py, apps/platform_core/platform_core/hooks.py",
+      "sha256": "72923bf92194d80fdb9c9977e8fa448ee4d03532f44f8eaaa04b052e412888e5",
+      "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -306,25 +306,25 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 542,
+          "line": 560,
           "reason": "Saves the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on save and refuses protected roles, standard roles and closed types."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 545,
+          "line": 563,
           "reason": "Inserts the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs before insert and refuses protected roles, standard roles and closed types."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 563,
+          "line": 581,
           "reason": "Deletes the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on trash."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 594,
+          "line": 612,
           "reason": "Saves the users of a Role Profile that guard_role_profile allowed to hold only plain roles (G-62). Administrator and users with any role that is not plain are skipped. guard_user still runs on each save."
         },
         {
