@@ -8,7 +8,7 @@ from unittest.mock import patch
 import frappe
 
 from platform_core import hooks
-from platform_core.api.app_modules import get_manifest
+from platform_core.api.app_modules import call_action, get_manifest
 
 METHOD = "platform_core.api.app_modules.get_manifest"
 
@@ -129,6 +129,32 @@ class TestAppModules(TestCase):
 		self.assertNotIn("foreign", repr(manifest))
 		self.assertNotIn("tenant", repr(manifest))
 		self.assertNotIn("foreign_app", [call.kwargs["app_name"] for call in get_hooks.call_args_list])
+
+	def test_call_action_guest_denied(self):
+		guest = frappe._dict(user="Guest", sid="Guest")
+		with (
+			patch.object(frappe.local, "session", guest),
+			patch.object(frappe.local, "session_obj", guest, create=True),
+			patch.object(frappe.local, "request", SimpleNamespace(cookies={}), create=True),
+			patch.object(frappe.local, "response_headers", {}),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch("platform_core.api.app_modules.Registry.current") as current,
+		):
+			with self.assertRaises(frappe.PermissionError):
+				unwrap(call_action)("own.notes", "list_notes")
+		current.assert_not_called()
+
+	def test_call_action_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch.object(frappe, "conf", frappe._dict(sdk_enabled_apps=["own_app", "foreign_app"])),
+			patch.object(frappe, "get_hooks", return_value=[]),
+			patch.object(frappe, "get_attr") as load,
+		):
+			with self.assertRaises(frappe.PermissionError):
+				unwrap(call_action)("foreign_app.notes", "list_notes")
+		load.assert_not_called()
 
 	def test_endpoint_registration(self):
 		self.assertNotIn(get_manifest, frappe.guest_methods)
