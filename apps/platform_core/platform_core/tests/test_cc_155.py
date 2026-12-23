@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Turkish number text is read as an exact decimal (CC-155).
 
 The tests call the shell module's public API, as other platform_core modules do.
