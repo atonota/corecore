@@ -487,6 +487,8 @@ after_request = [
 	"platform_core.observability.server_timing.add_server_timing",
 	# G-173: a deprecated stable endpoint tells its caller the removal version.
 	"platform_core.api_stability.deprecation.add_deprecation_headers",
+	# AJA-7004 (B3-2): the framework's info cookies stay inside the server; "sid" is untouched.
+	"platform_core.identity.info_cookies.drop_info_cookies",
 ]
 
 # Panel client routes (platform-core-kabuk): every /panel/<path> renders the /panel page.
