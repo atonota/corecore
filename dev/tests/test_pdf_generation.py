@@ -251,6 +251,21 @@ class InstallTests(unittest.TestCase):
         self.pdf.get_chrome_pdf("Standard", ALLOWED_DOCUMENT, {}, None, "chrome")
         self.chrome.assert_called_once()
 
+    def test_page_without_external_reader_denies_network_fallback(self):
+        del self.page.read_external_resource
+        send = Mock()
+        self.page.Page = type("Page", (), {"send": send, "intercept_request_for_local_resources": Mock()})
+        self.page.read_local_resource = Mock()
+        self.guard.install()
+        self.guard.install()
+        page = self.page.Page()
+        page.send("Fetch.continueRequest", {"requestId": "one"}, return_future=True)
+        send.assert_called_once_with(
+            page, "Fetch.failRequest", {"requestId": "one", "errorReason": "AccessDenied"}, True
+        )
+        page.send("Fetch.fulfillRequest", {"requestId": "two"})
+        send.assert_called_with(page, "Fetch.fulfillRequest", {"requestId": "two"}, False)
+
     def test_missing_entry_point_stops_install(self):
         # A Frappe upgrade may rename an entry point. Then the path would stay open.
         del self.page.read_external_resource

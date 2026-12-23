@@ -7,7 +7,8 @@ entry points:
 - frappe.utils.pdf.get_chrome_pdf checks the document first (Chrome engine).
 - frappe.utils.pdf.get_pdf checks the document first (wkhtmltopdf, kept by some Print Formats).
 - frappe.utils.pdf_generator.page.read_external_resource reads nothing. Frappe's Chrome page
-  hands every outside request to it, so a request that a script makes is refused as well.
+  hands every outside request to it. On versions using the local reader only, Page.send
+  blocks Chrome's network fallback instead.
 
 check_html() refuses a document when an element would load anything other than a site file,
 an inline data: source or about:blank. Plain hyperlinks stay allowed: the renderer does not
@@ -179,17 +180,43 @@ def _guard_wkhtmltopdf(original):
 	return get_pdf
 
 
+def _guard_page_send(original):
+	@functools.wraps(original)
+	def send(self, method, params=None, return_future=False):
+		# In Frappe 16.56 local resources use fulfillRequest. Only the fallback
+		# asks Chrome to continue on the network, including redirects and scripts.
+		if method == "Fetch.continueRequest":
+			method = "Fetch.failRequest"
+			params = {"requestId": params["requestId"], "errorReason": "AccessDenied"}
+		return original(self, method, params, return_future)
+
+	send.__pdf_guard__ = True
+	return send
+
+
 def install(*_args, **_kwargs):
 	"""Replace the Frappe entry points. Safe to call many times (before_request, before_job)."""
 	pdf = importlib.import_module("frappe.utils.pdf")
 	page = importlib.import_module("frappe.utils.pdf_generator.page")
-	entry_points = ((pdf, "get_chrome_pdf"), (pdf, "get_pdf"), (page, "read_external_resource"))
+	entry_points = ((pdf, "get_chrome_pdf"), (pdf, "get_pdf"))
+	external = callable(getattr(page, "read_external_resource", None))
+	if not external:
+		page_class = getattr(page, "Page", None)
+		if not (
+			callable(getattr(page_class, "intercept_request_for_local_resources", None))
+			and callable(getattr(page_class, "send", None))
+			and callable(getattr(page, "read_local_resource", None))
+		):
+			raise RuntimeError("G-51 PDF guard cannot intercept renderer requests")
+		if not getattr(page_class.send, "__pdf_guard__", False):
+			page_class.send = _guard_page_send(page_class.send)
 	# A Frappe upgrade may rename an entry point. Then the path would stay open, so stop here.
 	for module, name in entry_points:
-		if not hasattr(module, name):
+		if not callable(getattr(module, name, None)):
 			raise RuntimeError(f"G-51 PDF guard cannot find {module.__name__}.{name}")
 	if not getattr(pdf.get_chrome_pdf, "__pdf_guard__", False):
 		pdf.get_chrome_pdf = _guard_chrome(pdf.get_chrome_pdf)
 	if not getattr(pdf.get_pdf, "__pdf_guard__", False):
 		pdf.get_pdf = _guard_wkhtmltopdf(pdf.get_pdf)
-	page.read_external_resource = refuse_external_resource
+	if external:
+		page.read_external_resource = refuse_external_resource
