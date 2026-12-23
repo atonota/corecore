@@ -7,7 +7,13 @@ from frappe.rate_limiter import rate_limit
 
 from platform_core.ai.registry import app_tool_references
 from platform_core.sdk import Registry
-from platform_core.shell.app_modules import AppManifestService, SystemClock, call_action as dispatch_action, closed_modules, set_state
+from platform_core.shell.app_modules import (
+	AppManifestService,
+	InstalledModule,
+	SystemClock,
+	closed_modules,
+	set_state,
+)
 from platform_core.shell.http import require_session
 
 
@@ -72,7 +78,9 @@ def _flag(enabled: bool | int | str) -> bool:
 def call(module: str, action: str, params: dict | str | None = None):
 	"""Run an action of an open module on the current site."""
 	require_session()
-	return dispatch_action(module, action, _params(params))
+	target = InstalledModule(module)
+	function = target.check_permission("call", action)
+	return frappe.call(function, **_params(params))
 
 
 # frappe.only_for limits this to the System Manager. It changes site config, not a document.
@@ -80,5 +88,6 @@ def call(module: str, action: str, params: dict | str | None = None):
 def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	"""Close or open a module on the current site. The module's records stay. System Manager only."""
 	require_session()
-	frappe.only_for("System Manager")
+	target = InstalledModule(module)
+	target.check_permission("configure")
 	return set_state(module, _flag(enabled))
