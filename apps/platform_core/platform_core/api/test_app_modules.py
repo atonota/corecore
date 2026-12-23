@@ -151,10 +151,12 @@ class TestAppModules(TestCase):
 			patch.object(frappe.local, "response_headers", {}),
 			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
 			patch("platform_core.api.app_modules.Registry.current") as current,
+			patch("platform_core.api.app_modules.InstalledModule") as target,
 		):
 			with self.assertRaises(frappe.PermissionError):
 				unwrap(endpoint)(*args)
 		current.assert_not_called()
+		target.assert_not_called()
 
 	def test_call_foreign_data_denied(self):
 		with (
@@ -179,13 +181,14 @@ class TestAppModules(TestCase):
 	def test_member_cannot_close_an_installed_module(self):
 		with (
 			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
-			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]) as installed,
 			patch.object(frappe, "only_for", side_effect=frappe.PermissionError) as check,
 			patch("platform_core.api.app_modules.set_state") as save,
 			self.assertRaises(frappe.PermissionError),
 		):
 			unwrap(set_module_state)("own_app", False)
 		check.assert_called_once_with("System Manager")
+		installed.assert_not_called()
 		save.assert_not_called()
 
 	def test_call_action_foreign_data_denied(self):

@@ -140,10 +140,11 @@ class InstalledModule:
 
 	def check_permission(self, operation: str, action: str | None = None):
 		app = self.app
+		if operation == "configure":
+			frappe.only_for("System Manager")
 		if not isinstance(app, str) or app in ALWAYS_OPEN or app not in _installed():
 			_deny()
 		if operation == "configure":
-			frappe.only_for("System Manager")
 			return
 		if operation != "call" or app in closed_modules():
 			_deny()
