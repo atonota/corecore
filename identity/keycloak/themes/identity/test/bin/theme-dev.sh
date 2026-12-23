@@ -4,7 +4,7 @@
 #   up    Starts the containers with the existing image. Waits until Keycloak is ready.
 #   build Builds the image. The disk is short of space, so run it only when the image is missing.
 #   sync  Copies the theme files into the running container. No rebuild is needed.
-#         "sync login", "sync email", "sync account" or "sync common" copies only that part.
+#         "sync login", "sync account" or "sync common" copies only that part.
 #   tunnel Brings the Keycloak and Mailpit ports to this computer over an ssh tunnel.
 #   tunnel-close Closes the tunnel.
 #   down  Closes the tunnel and the containers. Does not delete volumes.
@@ -198,7 +198,7 @@ case "${1:-}" in
   sync)
     ensure_env_file
     cid="$(compose ps -q keycloak)"
-    # The second value copies only one part: sync login or sync email.
+    # The second value copies only one part: sync login or sync account.
     case "${2:-}" in
       "" | login | email | account | common) ;;
       *)
@@ -206,13 +206,15 @@ case "${1:-}" in
         exit 2
         ;;
     esac
-    parts=(login email account common)
+    if [[ "${2:-}" == email ]]; then
+      echo "Rebuild the theme image to refresh the email archive." >&2
+      exit 1
+    fi
+    parts=(login account common)
     if [[ -n "${2:-}" ]]; then parts=("$2"); fi
     for part in "${parts[@]}"; do
       docker exec -u 0 "$cid" rm -rf "/opt/keycloak/themes/identity/$part"
       source="$theme/$part"
-      # AJA-4511: the email theme lives in the Keycloakify archive source.
-      if [[ "$part" == email ]]; then source="$theme/../../keycloakify/src/email"; fi
       docker cp "$source" "$cid:/opt/keycloak/themes/identity/$part"
     done
     ;;

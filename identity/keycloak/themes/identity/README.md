@@ -109,7 +109,7 @@ Görsel dilin ana kararları şunlardır:
 
 ## E-posta teması
 
-E-posta teması Keycloakify arşivine taşındı (AJA-4511). Kaynak klasör `identity/keycloak/keycloakify/src/email` klasörüdür. Realm'deki tema adı `atonota` olur. Deneme ortamı aynı dosyaları `identity` adıyla kopyalar. Tema dört e-postayı kapsar:
+E-posta teması Keycloakify arşivine taşındı (AJA-4511). Kaynak klasör `identity/keycloak/keycloakify/src/email` klasörüdür. Realm'deki tema adı `atonota` olur. Deneme ortamı da aynı arşivi kullanır. Eski kurulumlar `identity` adıyla aynı şablonları kullanabilir. Tema dört e-postayı kapsar:
 
 | E-posta | Şablon |
 | --- | --- |
@@ -300,7 +300,7 @@ Komutları deponun kökünden çalıştırın. Container ortamı Colima'dır ve 
 2. Ortamı açın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh up`
 3. Portları bu bilgisayara taşıyın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh tunnel`
 4. Tema dosyası değişince dosyaları kopyalayın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh sync`
-   Yalnız bir bölümü kopyalamak için `sync login`, `sync email` ya da `sync account` yazın.
+   Tek bölümü kopyalamak için `sync login` veya `sync account` yazın. E-posta değişince tema imajını yeniden derleyin.
 5. İş bitince ortamı kapatın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh down`
 
 Ortamı `colima` profilinde açmak için komutun önüne `FS_COLIMA_PROFILE=default` yazın. Önce `colima ssh -- free -g` ile en az 2 GB boş bellek ölçün.
