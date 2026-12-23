@@ -429,3 +429,6 @@ Message,İleti,press_tr
 Another request is opening this site. Try again.,Bu site şu anda açılıyor. Yeniden deneyin.,press_tr
 Only the owner of this site's company can become its first admin.,Bu sitenin ilk yöneticisi yalnız sitenin şirket sahibi olabilir.,press_tr
 You do not have permission to write panel settings.,Panel ayarlarını değiştirme yetkiniz yok.,press_tr
+Row {0}: Hour must be between 0 and 23,Satır {0}: Saat 0 ile 23 arasında olmalı.,press_tr
+Row {0}: Select at least one day for {1},Satır {0}: {1} için en az bir gün seçin.,press_tr
+Row {0}: {1} already has a schedule at hour {2},Satır {0}: {1} için saat {2} zaten planlı.,press_tr
