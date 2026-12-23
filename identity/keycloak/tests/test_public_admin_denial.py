@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 import runpy
 import unittest
 from unittest.mock import Mock, call

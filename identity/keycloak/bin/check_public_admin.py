@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Check that the public Keycloak proxy denies both administrative routes."""
 
 import argparse
