@@ -9,7 +9,13 @@ from unittest.mock import patch
 import frappe
 
 from platform_core import hooks
-from platform_core.api.app_modules import call, call_action, get_manifest, set_module_state
+from platform_core.api.app_modules import (
+	call,
+	call_action,
+	check_module_install,
+	get_manifest,
+	set_module_state,
+)
 
 METHOD = "platform_core.api.app_modules.get_manifest"
 FIXED_NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
@@ -190,6 +196,43 @@ class TestAppModules(TestCase):
 		check.assert_called_once_with("System Manager")
 		installed.assert_not_called()
 		save.assert_not_called()
+
+	def test_check_module_install_guest_denied(self):
+		guest = frappe._dict(user="Guest", sid="Guest")
+		with (
+			patch.object(frappe.local, "session", guest),
+			patch.object(frappe.local, "session_obj", guest, create=True),
+			patch.object(frappe.local, "request", SimpleNamespace(cookies={}), create=True),
+			patch.object(frappe.local, "response_headers", {}),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch("platform_core.api.app_modules.compatibility_service") as service,
+		):
+			with self.assertRaises(frappe.PermissionError):
+				unwrap(check_module_install)("own_app")
+		service.assert_not_called()
+
+	def test_check_module_install_foreign_data_denied(self):
+		# A System Manager asks about an app that is not on this site's bench. Nothing is read.
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="admin@example.test"),
+			patch.object(frappe, "only_for"),
+			patch.object(frappe, "get_all_apps", return_value=["frappe", "platform_core", "own_app"]),
+			patch.object(frappe, "get_app_source_path") as source,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(check_module_install)("foreign_app")
+		source.assert_not_called()
+
+	def test_member_cannot_check_a_module_install(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "only_for", side_effect=frappe.PermissionError) as check,
+			patch.object(frappe, "get_app_source_path") as source,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(check_module_install)("own_app")
+		check.assert_called_once_with("System Manager")
+		source.assert_not_called()
 
 	def test_call_action_foreign_data_denied(self):
 		with (
