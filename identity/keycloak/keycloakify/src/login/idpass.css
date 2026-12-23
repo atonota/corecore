@@ -466,3 +466,42 @@ body {
     outline: 2px solid CanvasText;
   }
 }
+
+/* ---------- Sign-out choices (AJA-4508, G-163) ----------
+ * Each choice is its own block: a small heading, one sentence and one action.
+ * Space and a surface tone set the blocks apart. There is no border.
+ */
+
+.at-scopes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.at-scope {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-xs);
+  padding: var(--at-space-md);
+  border-radius: var(--at-radius);
+  background: var(--at-color-bg-panel-alt);
+}
+
+.at-scope-title {
+  margin: 0;
+  font-size: var(--at-font-h3);
+  font-weight: var(--at-font-weight-lg);
+  line-height: var(--at-line-height-tight);
+}
+
+/* On the block surface a plain button would vanish. It takes the card surface instead. */
+.at-scope .at-button:not([data-primary]) {
+  background: var(--at-color-bg-panel);
+}
+
+.at-scope .at-button:not([data-primary]):hover {
+  background: var(--at-color-bg-button-hover);
+}

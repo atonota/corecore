@@ -66,6 +66,14 @@ export function Box(props: { kind: "error" | "info" | "success"; children: React
     );
 }
 
+/** A message the server sent with the page. Errors are alerts. Warnings and information are status messages. */
+export function ServerMessage(props: { message: KcContext["message"] }) {
+    const summary = props.message?.summary?.trim();
+    if (!props.message || !summary) return null;
+    const kind = props.message.type === "error" ? "error" : props.message.type === "success" ? "success" : "info";
+    return <Box kind={kind}>{summary}</Box>;
+}
+
 type FieldProps = {
     name?: string;
     label: string;

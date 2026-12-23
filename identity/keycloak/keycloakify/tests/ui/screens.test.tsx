@@ -342,6 +342,214 @@ describe("Ekran 6: Yeniden giriş (hassas iş kuralı, 2 Aralık 2026)", () => {
     });
 });
 
+// AJA-4508 (decision note 0021, P4): the remaining basic pages. Written before the pages.
+// Every page runs the infrastructure trace check of P3 (expectNoInfraTrace).
+describe("Ekran 7: E-posta doğrulama", () => {
+    test("adres yazılır ve yeniden gönderme bağlantısı vardır", () => {
+        render(
+            <KcPage
+                kcContext={mock("login-verify-email.ftl", {
+                    user: { email: "ada@example.com" },
+                    url: { loginAction: "/login-actions/required-action?execution=VERIFY_EMAIL" },
+                    message: { type: "warning", summary: "Hesabınızı kullanmak için e-posta adresinizi doğrulayın." }
+                })}
+            />
+        );
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("E-posta adresinizi doğrulayın");
+        expect(screen.getByText("ada@example.com adresine bir e-posta gönderdik. E-postadaki düğmeye basın.")).toBeTruthy();
+        expect(screen.getByRole("status").textContent).toBe("Hesabınızı kullanmak için e-posta adresinizi doğrulayın.");
+        expect(screen.getByText("E-posta gelmedi mi?")).toBeTruthy();
+        const resend = screen.getByRole("link", { name: "E-postayı yeniden gönderin" });
+        expect(resend.getAttribute("href")).toBe("/login-actions/required-action?execution=VERIFY_EMAIL");
+        expect(screen.queryByRole("alert")).toBeNull();
+        expectNoInfraTrace();
+    });
+
+    test("adres bilinmezse genel metin görünür", () => {
+        render(<KcPage kcContext={mock("login-verify-email.ftl", { user: undefined })} />);
+        expect(screen.getByText("Size bir e-posta gönderdik. E-postadaki düğmeye basın.")).toBeTruthy();
+    });
+
+    test("İngilizce metin", () => {
+        render(<KcPage kcContext={mock("login-verify-email.ftl", { user: { email: "ada@example.com" } }, "en")} />);
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Verify your email address");
+        expect(screen.getByRole("link", { name: "Send the email again" })).toBeTruthy();
+    });
+});
+
+describe("Ekran 8: Süresi dolan sayfa", () => {
+    test("iki seçenek tam cümleyle ve doğru adrese gider", () => {
+        render(
+            <KcPage
+                kcContext={mock("login-page-expired.ftl", {
+                    url: { loginRestartFlowUrl: "/login-actions/restart?x=1", loginAction: "/login-actions/authenticate?x=2" }
+                })}
+            />
+        );
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sayfanın süresi doldu");
+        expect(screen.getByText("Bu sayfanın süresi doldu. Ne yapmak istersiniz?")).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Baştan başlayın" }).getAttribute("href")).toBe("/login-actions/restart?x=1");
+        expect(screen.getByRole("link", { name: "Kaldığınız yerden devam edin" }).getAttribute("href")).toBe("/login-actions/authenticate?x=2");
+        expectNoInfraTrace();
+    });
+
+    test("İngilizce metin", () => {
+        render(<KcPage kcContext={mock("login-page-expired.ftl", {}, "en")} />);
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("This page has expired");
+        expect(screen.getByRole("link", { name: "Start again" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Continue where you left off" })).toBeTruthy();
+    });
+});
+
+describe("Ekran 9: Çıkış", () => {
+    const logout = {
+        url: { logoutConfirmAction: "/realms/platform/protocol/openid-connect/logout/logout-confirm", resourcesPath: "/resources/abc/login/atonota" },
+        realm: { name: "platform" },
+        logoutConfirm: { code: "kod-123", skipLink: false },
+        client: { baseUrl: "https://app.example.test/" }
+    };
+
+    test("üç seçenek ayrı ayrı sorulur, bu oturum formla kapanır (G-163)", () => {
+        render(<KcPage kcContext={mock("logout-confirm.ftl", logout)} />);
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Oturumu kapatın");
+        expect(screen.getByText("Hangi oturumu kapatmak istiyorsunuz?")).toBeTruthy();
+        expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Bu oturum", "Başka bir oturum", "Bütün cihazlar"]);
+        expect(form().getAttribute("action")).toBe(logout.url.logoutConfirmAction);
+        expect(form().getAttribute("method")?.toLowerCase()).toBe("post");
+        expect((form().querySelector('input[name="session_code"]') as HTMLInputElement).value).toBe("kod-123");
+        expect(submitButton().getAttribute("name")).toBe("confirmLogout");
+        expect(submitButton().textContent).toBe("Bu oturumu kapatın");
+        // No choice is preselected: there is no radio button and no checked box.
+        expect(document.querySelector("input:checked")).toBeNull();
+        const devices = "/realms/platform/account/account-security/device-activity";
+        expect(screen.getByRole("link", { name: "Başka bir oturumu kapatın" }).getAttribute("href")).toBe(devices);
+        expect(screen.getByRole("link", { name: "Bütün cihazlarda oturumu kapatın" }).getAttribute("href")).toBe(devices);
+        expect(screen.getByRole("link", { name: "Uygulamaya dönün" }).getAttribute("href")).toBe("https://app.example.test/");
+        expectNoInfraTrace();
+    });
+
+    test("yükleniyor durumu: düğme kilitlenir", () => {
+        render(<KcPage kcContext={mock("logout-confirm.ftl", logout)} />);
+        fireEvent.submit(form());
+        expectLoading("Oturum kapatılıyor…", "Oturumunuzu kapatıyoruz.");
+        expectSecondSubmitBlocked();
+    });
+
+    test("skipLink açıksa uygulama bağlantısı görünmez", () => {
+        render(<KcPage kcContext={mock("logout-confirm.ftl", { ...logout, logoutConfirm: { code: "k", skipLink: true } })} />);
+        expect(screen.queryByRole("link", { name: "Uygulamaya dönün" })).toBeNull();
+    });
+
+    test("İngilizce metin", () => {
+        render(<KcPage kcContext={mock("logout-confirm.ftl", logout, "en")} />);
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign out");
+        expect(submitButton().textContent).toBe("Sign out of this session");
+    });
+});
+
+describe("Ekran 10: Hata sayfası", () => {
+    test("sunucunun iletisi uyarı olarak görünür ve uygulamaya dönülür", () => {
+        render(
+            <KcPage
+                kcContext={mock("error.ftl", {
+                    message: { type: "error", summary: "Bu bağlantı çalışmıyor. Uygulamaya dönüp yeniden deneyin." },
+                    client: { baseUrl: "https://app.example.test/" },
+                    skipLink: false
+                })}
+            />
+        );
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Bir sorun oldu");
+        expect(screen.getByRole("alert").textContent).toBe("Bu bağlantı çalışmıyor. Uygulamaya dönüp yeniden deneyin.");
+        expect(screen.getByRole("link", { name: "Uygulamaya dönün" }).getAttribute("href")).toBe("https://app.example.test/");
+        expectNoInfraTrace();
+    });
+
+    test("uygulama adresi yoksa ya da skipLink açıksa bağlantı görünmez", () => {
+        render(<KcPage kcContext={mock("error.ftl", { client: { baseUrl: "https://app.example.test/" }, skipLink: true })} />);
+        expect(screen.queryByRole("link", { name: "Uygulamaya dönün" })).toBeNull();
+        cleanup();
+        render(<KcPage kcContext={mock("error.ftl", { client: undefined })} />);
+        expect(screen.queryByRole("link", { name: "Uygulamaya dönün" })).toBeNull();
+    });
+
+    test("sunucu iletisi HTML olarak işlenmez", () => {
+        render(<KcPage kcContext={mock("error.ftl", { message: { type: "error", summary: "<b>x</b>" } })} />);
+        expect(screen.getByRole("alert").textContent).toBe("<b>x</b>");
+        expect(screen.getByRole("alert").querySelector("b")).toBeNull();
+    });
+
+    test("İngilizce metin", () => {
+        render(<KcPage kcContext={mock("error.ftl", {}, "en")} />);
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Something went wrong");
+    });
+});
+
+describe("Ekran 11: Bilgi sayfası", () => {
+    test("başlık bilinen anahtardan gelir, ileti ve bağlantı görünür", () => {
+        render(
+            <KcPage
+                kcContext={mock("info.ftl", {
+                    messageHeader: "emailVerifiedMessageHeader",
+                    message: { type: "info", summary: "E-posta adresiniz doğrulandı." },
+                    skipLink: false,
+                    pageRedirectUri: "https://app.example.test/panel",
+                    actionUri: undefined,
+                    requiredActions: undefined
+                })}
+            />
+        );
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("E-posta adresiniz doğrulandı");
+        expect(screen.getByRole("status").textContent).toBe("E-posta adresiniz doğrulandı.");
+        expect(screen.getByRole("link", { name: "Uygulamaya dönün" }).getAttribute("href")).toBe("https://app.example.test/panel");
+        expectNoInfraTrace();
+    });
+
+    test("yapılacak işler ayrı bir liste olarak yazılır, devam bağlantısı işe gider", () => {
+        render(
+            <KcPage
+                kcContext={mock("info.ftl", {
+                    messageHeader: undefined,
+                    message: { type: "info", summary: "Şu işlemleri yapın:" },
+                    requiredActions: ["VERIFY_EMAIL", "UPDATE_PASSWORD", "unknown-action"],
+                    skipLink: false,
+                    pageRedirectUri: undefined,
+                    actionUri: "/login-actions/action-token?key=x"
+                })}
+            />
+        );
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Bilgi");
+        const items = within(screen.getByRole("list")).getAllByRole("listitem").map((li) => li.textContent);
+        expect(items).toEqual(["E-posta adresinizi doğrulayın", "Yeni parola belirleyin", "Hesabınızla ilgili bir işlem"]);
+        expect(screen.getByRole("link", { name: "Devam edin" }).getAttribute("href")).toBe("/login-actions/action-token?key=x");
+    });
+
+    test("çıkıştan sonra uygulama adresine dönülür, skipLink açıksa bağlantı yoktur", () => {
+        render(
+            <KcPage
+                kcContext={mock("info.ftl", {
+                    messageHeader: undefined,
+                    message: { type: "success", summary: "Oturumu kapattınız" },
+                    skipLink: false,
+                    pageRedirectUri: undefined,
+                    actionUri: undefined,
+                    client: { baseUrl: "https://app.example.test/" }
+                })}
+            />
+        );
+        expect(screen.getByRole("link", { name: "Uygulamaya dönün" }).getAttribute("href")).toBe("https://app.example.test/");
+        cleanup();
+        render(<KcPage kcContext={mock("info.ftl", { skipLink: true, pageRedirectUri: "https://app.example.test/" })} />);
+        expect(screen.queryByRole("link", { name: "Uygulamaya dönün" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "Devam edin" })).toBeNull();
+    });
+
+    test("İngilizce metin", () => {
+        render(<KcPage kcContext={mock("info.ftl", { messageHeader: undefined, requiredActions: ["CONFIGURE_TOTP"] }, "en")} />);
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Information");
+        expect(screen.getByText("Set up the authenticator app")).toBeTruthy();
+    });
+});
+
 describe("Ortak düzen", () => {
     test("marka küçük i harfiyle ve realm'in görünen adıyla görünür, dil bağlantısı vardır", () => {
         render(<KcPage kcContext={mock("login.ftl")} />);

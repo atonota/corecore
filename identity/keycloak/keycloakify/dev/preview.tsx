@@ -41,6 +41,40 @@ function context() {
                 { ...grant, ...success, ...(state === "error" ? { message: { type: "error", summary: "x" } } : {}) },
                 lang
             );
+        // AJA-4508: basic pages of decision note 0021, P4. Long texts on purpose: the page must not overflow at 320 px.
+        case "verify-email":
+            return mock(
+                "login-verify-email.ftl",
+                { user: { email: longEmail }, message: { type: "warning", summary: lang === "en" ? "Verify your email address to use your account." : "Hesabınızı kullanmak için e-posta adresinizi doğrulayın." } },
+                lang
+            );
+        case "page-expired":
+            return mock("login-page-expired.ftl", {}, lang);
+        case "logout":
+            return mock(
+                "logout-confirm.ftl",
+                { logoutConfirm: { code: "c", skipLink: false }, client: { baseUrl: "#uygulama" }, realm: { name: "platform" } },
+                lang
+            );
+        case "error":
+            return mock(
+                "error.ftl",
+                { message: { type: "error", summary: "Bu bağlantı çalışmıyor. Uygulamaya dönüp yeniden deneyin." }, client: { baseUrl: "#uygulama" }, skipLink: false },
+                lang
+            );
+        case "info":
+            return mock(
+                "info.ftl",
+                {
+                    messageHeader: undefined,
+                    message: { type: "info", summary: "Şu işlemleri yapın:" },
+                    requiredActions: ["VERIFY_EMAIL", "UPDATE_PASSWORD", "CONFIGURE_TOTP"],
+                    skipLink: false,
+                    pageRedirectUri: undefined,
+                    actionUri: "#devam"
+                },
+                lang
+            );
         case "reauth":
             if (!params.has("kc_action")) window.history.replaceState(null, "", `${window.location.pathname}?${params}&kc_action=UPDATE_PASSWORD`);
             return mock(
