@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "6ecc09a2f1f68e7837b77cc2788f49e54e7c8e3a3cd66a80b3a81ac9ad4603bb",
-      "reviewNote": "PR #527 on 91cf2383. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/access/hooks.py",
+      "sha256": "8d82d9ad1f167205c96d7d11fb73923586f5b30c77a35443d6e335ea7200cc0f",
+      "reviewNote": "PR #271 on 5029a019. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/api/reseller.py, apps/platform_core/platform_core/reseller/customers.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -438,19 +438,19 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/reseller.py",
-          "line": 17,
+          "line": 20,
           "reason": "Calls customers.require for the two reseller roles; the lookup is filtered by the serving reseller site, other customers get 403."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/reseller.py",
-          "line": 23,
+          "line": 26,
           "reason": "Calls customers.require, which allows only Reseller Admin; name and e-mail are validated server side."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/reseller.py",
-          "line": 29,
+          "line": 32,
           "reason": "Calls customers.require, which allows only Platform Operator; the endpoint is not on the Website User method list."
         },
         {
@@ -564,13 +564,13 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 34,
+          "line": 56,
           "reason": "Runs after the reseller role check and is filtered by the serving reseller site; returns only the link fields."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 80,
+          "line": 105,
           "reason": "Runs after the Reseller Admin check; reseller site, status and requester are set by the server, not the caller."
         },
         {
