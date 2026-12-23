@@ -31,6 +31,9 @@ LEFT_OUT = {
         "live session id and notification token; revoke_user_installations deletes the rows"
     ),
     "PLT Reseller Customer Request": "reseller business record; the person is only requester or approver",
+    "PLT Role Change": (
+        "access audit record of the company site (CC-36); deleting it would erase who changed whose roles"
+    ),
 }
 
 # Fields that must never reach a download file.

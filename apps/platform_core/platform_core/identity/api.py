@@ -10,7 +10,7 @@ import re
 import frappe
 from frappe import _
 
-from platform_core.identity import helpers, jwks, site_settings
+from platform_core.identity import helpers, jwks, site_membership, site_settings
 from platform_core.identity.exceptions import KeycloakKeysUnavailable, ServiceTokenRejected
 from platform_core.identity.mcp_tokens import mcp_oauth_config, verify_mcp_token
 
@@ -20,6 +20,11 @@ LINK = "PLT Identity Link"
 DEFAULT_MOBILE_AZP = ("mobile",)
 INSTALLATION_HEADER = "X-Platform-Installation"
 INSTALLATION_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}")
+
+
+def site_organization() -> str:
+	"""The Keycloak organisation id of this site's company, or an empty text (CC-36)."""
+	return site_membership.site_organization()
 
 
 def mobile_azp() -> frozenset[str]:

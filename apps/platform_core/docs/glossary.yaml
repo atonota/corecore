@@ -135,6 +135,10 @@
   code: plt_record_access_request
   doctype: PLT Record Access Request
   definition_tr: Bu kayıt bir kullanıcının bir kayda erişim isteğini saklar.
+- term_tr: Rol değişikliği
+  code: plt_role_change
+  doctype: PLT Role Change
+  definition_tr: Bu kayıt bir üyenin kaydedilen rol değişikliğini saklar.
 - term_tr: Bağlantı kaydı
   code: plt_saas_connection
   doctype: PLT SaaS Connection

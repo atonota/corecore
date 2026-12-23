@@ -291,8 +291,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "b98f1342e9580a87fb426a99046e62619163a3efc42d698d289d1caf8266efee",
-      "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
+      "sha256": "042e55bb522e3e29a30b2a2e3a2887b3b4078229f8677f57f74db34a3875d45e",
+      "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files. CC-36 adds the reviewed role history insert.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -311,6 +311,12 @@
           "path": "apps/platform_core/platform_core/access/link_search.py",
           "line": 137,
           "reason": "Checks DocType select permission and rejects custom queries on governed types before link validation."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/role_history.py",
+          "line": 40,
+          "reason": "Inserts the PLT Role Change history row from the User on_update event after a permitted User save (CC-36). The type has no create or write permission for any role, so only this event writes it. The row holds the site company, the member, the saver, the time and role names, never a session value."
         },
         {
           "rule": "frappe-missing-permission",
