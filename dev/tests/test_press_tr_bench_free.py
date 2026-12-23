@@ -11,6 +11,7 @@ BENCH_FREE_MODULES = (
     "test_account_deletion_white_label",
     "test_app_release",
     "test_backup_keys",
+    "test_cc_13",
     "test_cc_05",
     "test_exchange_rates",
     "test_invoice_email",
