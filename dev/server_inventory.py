@@ -121,8 +121,8 @@ def render(inventory, domain, cloud=()):
         if doctype not in NO_CLUSTER:
             fields["cluster"] = CLUSTERS[on_cloud]
             used_clusters.add(on_cloud)
-        for key, value in server["fields"].items():
-            fields[key] = f"{value}.{domain}" if key in LINKS else value
+        for key, setting in server["fields"].items():
+            fields[key] = f"{setting}.{domain}" if key in LINKS else setting
         records.append({"doctype": doctype, "name": f"{hostname}.{domain}", "fields": fields})
 
     clusters = [
