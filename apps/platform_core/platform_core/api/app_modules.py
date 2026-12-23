@@ -10,6 +10,7 @@ from platform_core.sdk import Registry
 from platform_core.shell.app_modules import (
 	AppManifestService,
 	InstalledModule,
+	ModuleSettings,
 	ModuleSetup,
 	SetupLedger,
 	SystemClock,
@@ -124,3 +125,14 @@ def run_module_setup(module: str) -> dict:
 	require_session()
 	InstalledModule(module).check_permission("configure")
 	return module_setup().run(module)
+
+
+# CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.
+# setting_value has no default. A request without it fails before anything is stored. An explicit null is a value.
+@frappe.whitelist(methods=["POST"])
+def set_module_setting(module: str, key: str, setting_value: str | int | float | bool | None) -> dict:
+	"""Store one declared setting of a module on the current site. System Manager only."""
+	require_session()
+	target = InstalledModule(module)
+	target.check_permission("configure")
+	return ModuleSettings(module, frappe.local.site).set(key, setting_value)

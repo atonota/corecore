@@ -147,6 +147,7 @@
       "platform_core.shell.app_modules.AppManifestService",
       "platform_core.shell.app_modules.SystemClock",
       "platform_core.shell.app_modules.InstalledModule",
+      "platform_core.shell.app_modules.ModuleSettings",
       "platform_core.shell.app_modules.ModuleSetup",
       "platform_core.shell.app_modules.SetupLedger",
       "platform_core.shell.app_modules.closed_modules",
