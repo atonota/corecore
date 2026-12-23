@@ -104,6 +104,8 @@ EXPECTED = {
     "platform_core.api.identity.set_enabled": SERVICE,
     "platform_core.api.identity.change_email": SERVICE,
     "platform_core.api.identity.anonymize_user": SERVICE,
+    # CC-69 company address. Only the System Manager reserves an address for an application.
+    "platform_core.api.identity.reserve_company_address": ADMIN,
     # The tenant admin panel invites users, reads and assigns Role Profiles (G-98, AJA-791, AJA-913).
     "platform_core.api.identity.invite_user": PANEL,
     "platform_core.api.identity.set_user_role_profiles": PANEL,

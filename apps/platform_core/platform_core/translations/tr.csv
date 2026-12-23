@@ -1353,3 +1353,13 @@ This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_co
 "The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
 The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
 Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_core.shell
+This company address is already reserved by another application.,Bu şirket adresi başka bir başvuruya ayrıldı.,platform_core.identity
+Company address is not valid.,Şirket adresi geçerli değil.,platform_core.identity
+PLT Company Address,Şirket adresi,PLT Company Address
+"One company address (the subdomain of a future company site) reserved for one application. The address is normalized and is the record name, so the database refuses a second reservation of the same address. Only the reserve_company_address endpoint writes it.",Gelecekteki şirket sitesinin alt alan adı bir başvuruya ayrılır. Adres düzenlenmiş biçimde kayıt adı olur. Bu yüzden veritabanı aynı adresin ikinci kaydını kabul etmez. Bu kaydı yalnız reserve_company_address ucu yazar.,PLT Company Address
+Address,Adres,PLT Company Address
+"Normalized subdomain, for example acme-yazilim: lowercase ASCII letters, digits and single hyphens, 3 to 63 characters. It is also the record name.","Düzenlenmiş alt alan adı. Örneğin acme-yazilim. Adres küçük harf, rakam ve tek tire içerir. Uzunluğu 3 ile 63 karakter arasındadır. Adres kaydın adıdır.",PLT Company Address
+Application,Başvuru,PLT Company Address
+Identifier of the application that holds the address. Only this application gets the address.,Adresi alan başvurunun kimliği. Adresi yalnız bu başvuru alır.,PLT Company Address
+Reserved At,Ayrılma zamanı,PLT Company Address
+Date and time when the address was reserved.,Adresin ayrıldığı tarih ve saat.,PLT Company Address

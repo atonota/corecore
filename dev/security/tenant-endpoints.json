@@ -669,6 +669,15 @@
       "evidence": "identity-sync service token only (platform_core/identity/service_token.py)."
     },
     {
+      "route": "/api/method/platform_core.api.identity.reserve_company_address",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-69). Reserves one normalized company address for one application. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.identity.set_enabled",
       "methods": [
         "POST"
