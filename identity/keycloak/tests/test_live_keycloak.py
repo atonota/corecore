@@ -205,11 +205,13 @@ class RealmSettingsTest(unittest.TestCase):
         )
         press = admin("/clients?clientId=press", self.admin_token).json()[0]
         press_url = get_environment_value("ATONOTA_PRESS_URL")
+        # G-79: the trial email link returns to the Press `/trial/devam/` page.
         self.assertCountEqual(
             press["redirectUris"],
             [
                 f"{press_url}/api/method/account.sign_in_complete",
                 f"{press_url}/api/method/press_tr.api.auth.keycloak_callback",
+                f"{press_url}/trial/devam/",
             ],
         )
 

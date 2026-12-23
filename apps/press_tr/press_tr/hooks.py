@@ -320,6 +320,10 @@ override_whitelisted_methods = {
 	# names too. The methods keep their rate limits and checks; only the address changes.
 	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
 	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
+	# AJA-5545: the trial pages post to neutral names (G-79).
+	"trial.request": "press_tr.api.trial.request_signup",
+	"trial.start": "press_tr.api.trial.start",
+	"team.invite": "press_tr.api.team.invite",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.

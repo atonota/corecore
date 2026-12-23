@@ -49,6 +49,11 @@ PRESS_ALIASES = {
     # B4b (AJA-5545): server-to-server notices. The identity server and the payment provider call them.
     "account.signed_out": "press_tr.api.keycloak_backchannel_logout",
     "billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
+    # G-79 (AJA-5545): the trial pages post here. A new person asks for a trial as a guest, and a
+    # signed-in person starts the trial or invites a team member.
+    "trial.request": "press_tr.api.trial.request_signup",
+    "trial.start": "press_tr.api.trial.start",
+    "team.invite": "press_tr.api.team.invite",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {
@@ -125,11 +130,11 @@ class PublicAliasTests(unittest.TestCase):
         for statement in tree.body:
             if isinstance(statement, ast.Assign) and isinstance(statement.targets[0], ast.Name):
                 name = statement.targets[0].id
-                if name in ("ACCOUNT_METHOD", "GUEST_METHODS", "PUBLIC_NAMES"):
+                if name in ("ACCOUNT_METHOD", "CUSTOMER_METHODS", "GUEST_METHODS", "PUBLIC_NAMES"):
                     source = ast.unparse(statement.value).replace("ACCOUNT_METHOD", repr(constants.get("ACCOUNT_METHOD")))
                     constants[name] = ast.literal_eval(source)
         self.assertEqual(constants["PUBLIC_NAMES"], PRESS_ALIASES)
-        allowed = {*constants["GUEST_METHODS"], constants["ACCOUNT_METHOD"]}
+        allowed = {*constants["GUEST_METHODS"], *constants["CUSTOMER_METHODS"]}
         self.assertLessEqual(set(PRESS_ALIASES.values()), allowed)
 
     def test_press_hooks_route_the_public_names(self):
@@ -188,6 +193,13 @@ class PressAddressTests(unittest.TestCase):
         page = (PRESS / "www/account-deletion.html").read_text(encoding="utf-8")
         actions = re.findall(r'action="([^"]*)"', page)
         self.assertEqual(actions, ["/api/method/account.delete"])
+
+    def test_trial_forms_post_to_neutral_paths(self):
+        # AJA-5545: the trial pages came after B4. Their forms post to the public names too.
+        for page, action in (("index.html", "/api/method/trial.request"), ("baslat.html", "/api/method/trial.start")):
+            source = (PRESS / "www/trial" / page).read_text(encoding="utf-8")
+            with self.subTest(page=page):
+                self.assertEqual(re.findall(r'action="([^"]*)"', source), [action])
 
     def test_customer_edge_paths_are_neutral(self):
         # B4b (AJA-5545): every path of the list is scanned, the server-to-server notices too.
