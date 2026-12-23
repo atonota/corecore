@@ -344,7 +344,7 @@ doc_events = {
 		"on_update": [
 			"platform_core.shell.cache.invalidate_permissions",
 			# CC-36: a saved role change goes to the role history.
-			"platform_core.identity.role_history.record_role_change",
+			"platform_core.access.role_history.record_role_change",
 		],
 		"on_trash": [
 			"platform_core.shell.cache.invalidate_permissions",
