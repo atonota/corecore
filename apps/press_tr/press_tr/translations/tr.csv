@@ -394,4 +394,6 @@ This address has no page. Check the address and try again.,Bu adreste sayfa yok.
 Something went wrong,Bir sorun çıktı,press_tr
 The page could not be shown. Try again later.,Sayfa gösterilemedi. Biraz sonra yeniden deneyin.,press_tr
 Message,İleti,press_tr
+Another request is opening this site. Try again.,Bu site şu anda açılıyor. Yeniden deneyin.,press_tr
+Only the owner of this site's company can become its first admin.,Bu sitenin ilk yöneticisi yalnız sitenin şirket sahibi olabilir.,press_tr
 You do not have permission to write panel settings.,Panel ayarlarını değiştirme yetkiniz yok.,press_tr
