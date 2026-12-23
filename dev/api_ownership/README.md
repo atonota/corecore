@@ -75,3 +75,55 @@ python3.14 -I -m unittest discover -s dev/api_ownership
 
 Kodda Python 3.12 sözdizimi var. Bu yüzden Python 3.9 ile tarama hata verir.
 `dev/tests/test_api_ownership_registry.py` aynı denetimi gerçek kodda koşar.
+
+## Kararlı API sözleşmesi (G-173)
+
+Kayıttaki her uç `stability` alanını taşıyabilir.
+Alan iki değerden birini alır: `stable` ya da `experimental`.
+Alan yoksa uç deneyseldir. Deneysel uç her sürümde değişebilir.
+
+Kararlı uç bir büyük sürüm boyunca uyumsuz değişmez.
+Kararlı ucun sürümü en az `1.0.0` olur.
+Kararlı ucun imza geçmişi `contracts/api-stability.json` dosyasındadır.
+İmza dört bilgiden oluşur: parametreler, ek anahtar kabulü, yöntemler ve erişim.
+
+Denetim şu durumlarda düşer:
+
+1. Koddaki imza geçmişin son kaydından farklı.
+2. Kayıttaki sürüm geçmişin son sürümünden farklı.
+3. İki kayıt arasında uyumsuz değişiklik var ve büyük sürüm artmadı.
+4. Kararlı uç işaretlenmeden silindi.
+5. Kullanımdan kalkacak uç `docs/api-changelog.md` notunda yok.
+6. Çalışma anı dosyası sözleşmeyle aynı değil.
+
+Uyumsuz değişikliğe şu örnekler girer:
+
+- Bir parametre silinir.
+- İsteğe bağlı parametre zorunlu olur.
+- Yeni zorunlu parametre eklenir.
+- Bir HTTP yöntemi silinir.
+- Misafir erişimi kalkar.
+
+Yeni isteğe bağlı parametre uyumludur. Küçük sürüm artışı yeter.
+
+Kararlı ucu değiştiren kişi şu adımları izler:
+
+1. Geçmişin sonuna yeni sürümle bir kayıt ekler.
+2. Aynı sürümü `contracts/api-ownership.json` kaydına yazar.
+
+Kararlı ucu kaldıran kişi şu adımları izler:
+
+1. Uca `deprecated` notunu ekler.
+2. Not `since`, `date`, `removal` ve `replacement` alanlarını taşır.
+3. Notu `docs/api-changelog.md` dosyasına yazar.
+4. Çalışma anı dosyasını günceller.
+5. Sonraki büyük sürümde geçmişe `{"version": "2.0.0", "removed": true}` kaydını ekler.
+
+Çalışma anı dosyası `apps/platform_core/platform_core/api_stability/deprecations.json` yoludur.
+Uç çağrılınca yanıt `Deprecation` ve `X-API-Deprecation` başlıklarını taşır.
+
+Denetimi depo kökünden şu komutla koşun:
+
+```bash
+python3.14 -I dev/api_ownership/stability_check.py .
+```

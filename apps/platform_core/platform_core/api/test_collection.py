@@ -7,11 +7,13 @@ rules, so a person never exports a record or a field they cannot read in the lis
 import csv
 import io
 import json
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 import frappe
 
 from platform_core.shell import list_export
+from platform_core.shell.collection import InvalidSummaryQuery, invalid_query
 from platform_core.tests.shell_http_fixture import (
 	CHILD_DOCTYPE,
 	PRIVILEGED,
@@ -25,6 +27,7 @@ SUMMARY_PATH = "/api/method/platform_core.api.collection.group_summary"
 EXPORT_DOCTYPE = "Shell Export Test"
 ORGANIZATION_DOCTYPE = "Shell Export Org"
 EXPORT_PATH = "/api/method/platform_core.api.collection.export_list"
+LIST_PATH = "/api/method/platform_core.api.collection.list_records"
 OWN_ORGANIZATION = "Shell Export Org A"
 OTHER_ORGANIZATION = "Shell Export Org B"
 HIDDEN_VALUE = "hidden-value-7c1e"
@@ -122,6 +125,27 @@ class TestCollectionSummary(ShellHTTPFixture):
 		)
 		self.assertEqual(status, 200)
 		self.assertEqual(response["message"]["groups"], [{"value": "A", "count": 1, "aggregate": 900}])
+
+	def test_collection_error_uses_turkish_catalog_and_accepts_a_longer_message(self):
+		source = "The collection summary parameters are invalid."
+		context = "shell.collection"
+		with patch.object(frappe.local, "lang", "tr"):
+			with self.assertRaises(InvalidSummaryQuery) as caught:
+				invalid_query()
+		translated = "Koleksiyon özeti için girilen bilgiler geçersiz."
+		self.assertEqual(str(caught.exception), translated)
+
+		long_message = translated + " " + "ş" * ((len(translated) * 2 + 4) // 5)
+		with patch("frappe._", return_value=long_message) as translate:
+			with self.assertRaises(InvalidSummaryQuery) as caught:
+				invalid_query()
+		translate.assert_called_once_with(source, context=context)
+		self.assertEqual(str(caught.exception), long_message)
+
+	def test_collection_keeps_change_tracking_enabled(self):
+		for doctype in ("PLT Access Rule", "PLT Identity Link"):
+			with self.subTest(doctype=doctype):
+				self.assertTrue(frappe.get_meta(doctype).track_changes)
 
 	def test_collection_rate_limit_is_per_account(self):
 		key = frappe.cache.make_key(f"rl:platform_core.api.collection.group_summary:{READER}") + b":60"
@@ -321,7 +345,11 @@ class TestListExport(ShellHTTPFixture):
 		self.assertIn("attachment", headers["Content-Disposition"])
 		self.assertEqual(headers.get("X-Export-Truncated"), "0")
 		rows = self.table(body)
-		self.assertEqual(rows[0], ["ID", "Title", "Organization"])
+		language = frappe.db.get_value("User", READER, "language") or frappe.db.get_single_value(
+			"System Settings", "language"
+		)
+		expected_id = "Kimlik" if language == "tr" else frappe._("ID", lang=language, context="shell.list_export")
+		self.assertEqual(rows[0], [expected_id, "Title", "Organization"])
 
 	def test_export_list_foreign_data_denied(self):
 		status, _unused_headers, body = self.export(self.reader_sid)
@@ -444,6 +472,40 @@ class TestListExport(ShellHTTPFixture):
 		status, _unused_headers, body = self.export(None)
 		self.assertEqual(status, 403, body)
 		self.assertNotIn(b"Own first", body)
+
+	def list_records(self, sid, **params):
+		query = {
+			"doctype": EXPORT_DOCTYPE,
+			"fields": json.dumps(["title"]),
+			"filters": json.dumps({"title": ["in", ["Own first", "Other organization row"]]}),
+			**params,
+		}
+		status, _unused_headers, body = self.request(f"{LIST_PATH}?{urlencode(query)}", sid)
+		return status, json.loads(body)
+
+	def test_list_records_foreign_data_denied(self):
+		# The record rule hides the other organization's row; a filter cannot widen it (O-85).
+		status, response = self.list_records(self.reader_sid)
+		self.assertEqual(status, 200, response)
+		self.assertEqual(response["message"], [{"title": "Own first"}])
+
+		status, response = self.list_records(
+			self.reader_sid, filters=json.dumps({"organization": OTHER_ORGANIZATION})
+		)
+		self.assertEqual(status, 200, response)
+		self.assertEqual(response["message"], [])
+
+		for fieldname in ("api_secret", "masked_code", "private_amount"):
+			with self.subTest(fieldname=fieldname):
+				status, _response = self.list_records(
+					self.reader_sid, fields=json.dumps(["title", fieldname])
+				)
+				self.assertEqual(status, 403)
+
+	def test_list_records_guest_denied(self):
+		status, response = self.list_records(None)
+		self.assertEqual(status, 403, response)
+		self.assertNotIn("Own first", json.dumps(response))
 
 	def test_invalid_parameters_are_refused(self):
 		for overrides in (

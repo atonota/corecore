@@ -31,7 +31,7 @@ Kodu ve yerel testleri ekip bitirdi. Canlı denemeyi DevOps sorumlusu yapar. Bu 
 
 ### Ortak adlar
 
-Prod adları `backend/deploy/environments/prod.env` dosyasındadır:
+Prod adları `deploy/environments/prod.env` dosyasındadır:
 
 | Ad | Değer |
 | --- | --- |
@@ -41,11 +41,11 @@ Prod adları `backend/deploy/environments/prod.env` dosyasındadır:
 | İlk kiracı sitesi | `demo.app.atonota.net` |
 | Press anahtarı | `ATONOTA_PRESS_ENABLED=0` |
 
-rc ortamında platform adları `rc.atonota.net` tabanıyla kurulur. Kimlik adları `rc.idpass.dev` tabanıyla kurulur. Örneğin giriş adresi `login.rc.idpass.dev` olur. Harita `backend/docs/dagitim/ortamlar.md` dosyasındadır.
+rc ortamında platform adları `rc.atonota.net` tabanıyla kurulur. Kimlik adları `rc.idpass.dev` tabanıyla kurulur. Örneğin giriş adresi `login.rc.idpass.dev` olur. Harita `docs/dagitim/ortamlar.md` dosyasındadır.
 
 ### Sunucuda bench komutu
 
-Kiracı sitesinde `bench` komutu kapsayıcının içinde çalışır. Komutun biçimi `backend/deploy/remote/common.sh` içindeki `stack` işlevinden gelir.
+Kiracı sitesinde `bench` komutu kapsayıcının içinde çalışır. Komutun biçimi `deploy/remote/common.sh` içindeki `stack` işlevinden gelir.
 
 Önce sunucuda şu kısaltmayı tanımlayın:
 
@@ -149,7 +149,7 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
 
 ### Bugünkü durum
 
-- G-13 görev panosunda "Sürüyor" durumundadır. Kod kanıtı `backend/deploy/tests/test_panel_session.py` dosyasıdır.
+- G-13 görev panosunda "Sürüyor" durumundadır. Kod kanıtı `deploy/tests/test_panel_session.py` dosyasıdır.
 - Canlı madde açıktır. Panel adresinde oturum çerezi ve anlık olay denenmedi.
 - Panel ayrı bir `panel.` adında değildir. Panel her kiracının `/panel` yoludur. Kaynak `ortamlar.md` dosyasıdır.
 - Press rc ve prod'da kapalıdır (`ATONOTA_PRESS_ENABLED=0`, engel E-2). Bu yüzden Press tarafının canlı denemesi bugün yapılamaz.
@@ -195,9 +195,9 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
 
 ### Bugünkü durum
 
-- AtonotA Login Keycloak üzerinde çalışır. Kod `backend/identity/atonota_login/` klasöründedir.
+- AtonotA Login Keycloak üzerinde çalışır. Kod `identity/atonota_login/` klasöründedir.
 - Açık kayıtlar `google`, `apple` ve `linkedin` kayıtlarıdır. `facebook` ve `x` kayıtları kapalıdır (`"active": false`).
-- Platform panellerinin işi `backend/docs/handoff/atonota-login-platforms.md` belgesindedir.
+- Platform panellerinin işi `docs/handoff/atonota-login-platforms.md` belgesindedir.
 - Gerçek platform hesapları henüz yoktur. Kaynak görev panosunun notudur.
 - Google, Apple ve LinkedIn geliştirici hesaplarını hesap sorumlusu açar. Bu karar 26 Kasım 2026 Perşembe günü verildi.
 
@@ -228,7 +228,7 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
 
 5. Platform dönüş adreslerini alın.
    - Ayar: yok.
-   - Komut: `backend/identity/atonota_login/bin/atonota-login redirects --env prod`
+   - Komut: `identity/atonota_login/bin/atonota-login redirects --env prod`
    - Kabul: komut her platform için bir adres yazar. Örnek `https://login.idpass.dev/realms/platform/broker/google/endpoint` olur.
 
 6. Platform panellerine dönüş adresini yazın.
@@ -238,7 +238,7 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
 
 7. Platformları Keycloak'ta açın.
    - Ayar: `KC_BOOTSTRAP_ADMIN_USERNAME`, `KC_BOOTSTRAP_ADMIN_PASSWORD` ve platform değişkenleri ortamda dolu olmalı. Keycloak yeni değerlerle başlatılmış olmalı.
-   - Komut: `KC_PUBLIC_URL=https://login.idpass.dev backend/identity/atonota_login/bin/atonota-login apply --from-env --remote-host login.idpass.dev`
+   - Komut: `KC_PUBLIC_URL=https://login.idpass.dev identity/atonota_login/bin/atonota-login apply --from-env --remote-host login.idpass.dev`
    - Kabul: komut hatasız biter. Komut hiçbir sırrı ekrana yazmaz. Bu komut onaylı değişikliktir.
 
 8. Giriş sayfasındaki düğmeleri sayın.
@@ -258,7 +258,7 @@ Belgedeki `stack exec -T tenant-web bench ...` komutları bu kısaltmayı kullan
 
 11. Sağlık betiğini koşun.
     - Ayar: Jenkins'in prod anahtarları hazır olmalı.
-    - Komut: `backend/deploy/bin/health prod <paket klasörü>`
+    - Komut: `deploy/bin/health prod <paket klasörü>`
     - Kabul: betik hatasız biter. Press denetimi `not_run` yazar, çünkü `ATONOTA_PRESS_ENABLED=0` değeridir.
 
 ## Teslim

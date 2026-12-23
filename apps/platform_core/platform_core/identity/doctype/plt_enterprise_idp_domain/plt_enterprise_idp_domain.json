@@ -1,10 +1,10 @@
 {
  "actions": [],
  "creation": "2026-11-24 12:00:00.000000",
+ "description": "One allowed e-mail domain of a corporate provider exception (G-160). The domain is proven by a DNS TXT record. Only the record name is kept, not its value.",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
- "description": "One allowed e-mail domain of a corporate provider exception (G-160). The domain is proven by a DNS TXT record. Only the record name is kept, not its value.",
  "field_order": [
   "domain",
   "verification_method",
@@ -13,40 +13,40 @@
  ],
  "fields": [
   {
+   "description": "Lowercase full domain name. No wildcard, no public mail domain.",
    "fieldname": "domain",
    "fieldtype": "Data",
-   "label": "Domain",
    "in_list_view": 1,
-   "reqd": 1,
+   "label": "Domain",
    "length": 253,
-   "description": "Lowercase full domain name. No wildcard, no public mail domain."
+   "reqd": 1
   },
   {
+   "default": "dns-txt",
+   "description": "How the organisation proved that it owns the domain. Only a DNS TXT record is accepted.",
    "fieldname": "verification_method",
    "fieldtype": "Select",
-   "label": "Verification Method",
    "in_list_view": 1,
-   "reqd": 1,
+   "label": "Verification Method",
    "options": "dns-txt",
-   "default": "dns-txt",
-   "description": "How the organisation proved that it owns the domain. Only a DNS TXT record is accepted."
+   "reqd": 1
   },
   {
+   "description": "When the DNS TXT record was checked. It must be before the approval.",
    "fieldname": "verified_on",
    "fieldtype": "Datetime",
-   "label": "Verified On",
    "in_list_view": 1,
-   "reqd": 1,
-   "description": "When the DNS TXT record was checked. It must be before the approval."
+   "label": "Verified On",
+   "reqd": 1
   },
   {
+   "description": "The name of the DNS TXT record. Its value is not written here.",
    "fieldname": "verification_record",
    "fieldtype": "Data",
-   "label": "Verification Record",
    "in_list_view": 1,
-   "reqd": 1,
+   "label": "Verification Record",
    "length": 253,
-   "description": "The name of the DNS TXT record. Its value is not written here."
+   "reqd": 1
   }
  ],
  "index_web_pages_for_search": 0,

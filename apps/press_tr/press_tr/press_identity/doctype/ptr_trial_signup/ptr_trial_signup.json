@@ -1,0 +1,79 @@
+{
+ "autoname": "hash",
+ "description": "Records a trial request of a person without a session (G-79). It keeps a keyed digest of the email, never the address.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "email_digest",
+  "product",
+  "status",
+  "link_status",
+  "expires_at"
+ ],
+ "fields": [
+  {
+   "description": "Keyed digest of the email address. Only the site key turns an address into this value.",
+   "fieldname": "email_digest",
+   "fieldtype": "Data",
+   "label": "Email Digest",
+   "length": 64,
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Trial product the person chose on the trial page.",
+   "fieldname": "product",
+   "fieldtype": "Link",
+   "label": "Product",
+   "options": "Product Trial",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "default": "Pending",
+   "description": "Pending until the trial starts. Started after a successful trial start. Expired after the expiry time.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Pending\nStarted\nExpired",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "default": "Queued",
+   "description": "Queued until the background job asks identity-sync. Sent when identity-sync accepted the request. Failed otherwise.",
+   "fieldname": "link_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Link Status",
+   "options": "Queued\nSent\nFailed",
+   "read_only": 1
+  },
+  {
+   "description": "After this time the request no longer leads the person to the trial start page.",
+   "fieldname": "expires_at",
+   "fieldtype": "Datetime",
+   "label": "Expires At",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "module": "Press Identity",
+ "name": "PTR Trial Signup",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  }
+ ],
+ "track_changes": 0
+}

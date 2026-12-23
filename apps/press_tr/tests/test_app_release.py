@@ -36,17 +36,17 @@ class AppSourceTest(unittest.TestCase):
 				self.assertEqual(source.branch, "version-16")
 
 	def test_known_source_is_accepted(self):
-		source = app_release.APP_SOURCES["erpnext"]
+		source = app_release.APP_SOURCES["frappe"]
 		self.assertIs(
-			app_release.validate_app_source("erpnext", source.repository_url, source.branch), source
+			app_release.validate_app_source("frappe", source.repository_url, source.branch), source
 		)
 
 	def test_unknown_app_wrong_repository_and_wrong_branch_are_rejected(self):
-		source = app_release.APP_SOURCES["erpnext"]
+		source = app_release.APP_SOURCES["frappe"]
 		cases = {
 			"unknown app": ("unknown_app", source.repository_url, source.branch),
-			"other repository": ("erpnext", "https://github.com/example/erpnext", source.branch),
-			"other branch": ("erpnext", source.repository_url, "develop"),
+			"other repository": ("frappe", "https://github.com/example/frappe", source.branch),
+			"other branch": ("frappe", source.repository_url, "develop"),
 		}
 		for name, args in cases.items():
 			with self.subTest(case=name), self.assertRaises(app_release.ReleaseRuleError):

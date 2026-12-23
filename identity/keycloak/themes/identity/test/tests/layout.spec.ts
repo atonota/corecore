@@ -105,22 +105,32 @@ test('@matrix recovery codes stay on one line and within their column', async ({
 });
 
 async function measureLayout(page: Page, percent: number) {
-  // The sign-in button can appear before WebKit finishes loading the new document.
-  await page.waitForLoadState('load');
-  const measurement = await page.waitForFunction((fontSize) => {
-    const root = document.documentElement;
-    root.style.setProperty('font-size', `${fontSize}%`, 'important');
-    // Flush layout after changing the root size so any newly needed fonts start loading.
-    const size = {
-      scroll: root.scrollWidth,
-      client: root.clientWidth,
-      root: Number.parseFloat(getComputedStyle(root).fontSize),
-    };
-    return document.fonts.status === 'loaded' && size;
-  }, percent);
-  const size = await measurement.jsonValue();
-  if (!size) throw new Error('The document did not settle before measuring its layout.');
-  return size;
+  // WebKit can replace the document right after the measurement resolves, for example on the
+  // passkey screen. The handle then belongs to a destroyed context, so measure the new document.
+  const attempts = 3;
+  for (let attempt = 1; ; attempt += 1) {
+    // The sign-in button can appear before WebKit finishes loading the new document.
+    await page.waitForLoadState('load');
+    try {
+      const measurement = await page.waitForFunction((fontSize) => {
+        const root = document.documentElement;
+        root.style.setProperty('font-size', `${fontSize}%`, 'important');
+        // Flush layout after changing the root size so any newly needed fonts start loading.
+        const size = {
+          scroll: root.scrollWidth,
+          client: root.clientWidth,
+          root: Number.parseFloat(getComputedStyle(root).fontSize),
+        };
+        return document.fonts.status === 'loaded' && size;
+      }, percent);
+      const size = await measurement.jsonValue();
+      if (!size) throw new Error('The document did not settle before measuring its layout.');
+      return size;
+    } catch (error) {
+      const replaced = error instanceof Error && error.message.includes('Execution context was destroyed');
+      if (!replaced || attempt === attempts) throw error;
+    }
+  }
 }
 
 test('kök yazı ölçümü sayfa yüklenince oluşan taşmayı görür', async ({ page }) => {
@@ -161,6 +171,25 @@ test('kök yazı ölçümü sayfa yüklenince oluşan taşmayı görür', async 
   ]);
   expect(size.root).toBe(20);
   expect(size.scroll).toBeGreaterThan(size.client);
+});
+
+// AJA-5908: The sign-in page has a passkey button too (#authenticateWebAuthnButton).
+// The passkey-sign-in step must not finish because it sees that button on the old page. It waits for the passkey page itself.
+test('passkey-sign-in adımı giriş formunun yanıtını bekler', async ({ page }) => {
+  // WebKit can start sending the sign-in form after the click has returned (CI run 46860110620).
+  // The page does the same here on purpose: it sends the form 1.5 seconds late.
+  // A step that looks at the old page finishes before the form is sent.
+  await page.addInitScript(() => {
+    document.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || form.id !== 'at-form-login' || event.defaultPrevented) return;
+      event.preventDefault();
+      setTimeout(() => form.submit(), 1_500);
+    });
+  });
+  await screen('passkey-sign-in').open(page);
+  // The page is read once, without waiting. When the step ends, the passkey page must be open.
+  expect(await page.evaluate(() => document.body.dataset.pageId)).toBe('login-webauthn-authenticate');
 });
 
 // Kullanıcı kök yazı boyutunu büyütebilir. Yerleşim taşmamalı ve kontroller görünür kalmalıdır.

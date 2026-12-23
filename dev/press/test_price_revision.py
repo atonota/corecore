@@ -53,7 +53,7 @@ class PriceRevisionTest(unittest.TestCase):
             throw=reject,
             utils=SimpleNamespace(getdate=lambda day=None: day or date(2026, 11, 23), rounded=round),
         )
-        self.frappe.db = SimpleNamespace(get_value=Mock(return_value=date(2026, 12, 23)))
+        self.frappe.db = SimpleNamespace(get_value=Mock(return_value=date(2026, 12, 23)), set_value=Mock())
         self.contacts = Mock(return_value=["subscriber@example.test"])
         self.notice = Mock()
         self.frappe.get_doc.side_effect = [self.original, self.notice, self.notice]
@@ -192,7 +192,7 @@ class PriceRevisionTest(unittest.TestCase):
         subscription.save.assert_not_called()
 
     def test_active_subscribers_move_on_the_start_day(self):
-        subscriber = Mock(plan="old", plan_type="Site Plan", enabled=1)
+        subscriber = Mock(plan="old", plan_type="Site Plan", enabled=1, document_type="Team")
         already_changed = Mock(plan="unrelated", plan_type="Site Plan", enabled=1)
         self.frappe.get_all.return_value = ["active", "changed"]
         self.frappe.get_doc.side_effect = [subscriber, already_changed]
@@ -214,6 +214,47 @@ class PriceRevisionTest(unittest.TestCase):
         subscriber.save.assert_called_once_with()
         self.assertEqual(already_changed.plan, "unrelated")
         already_changed.save.assert_not_called()
+
+    def test_site_subscribers_move_through_site_plan_change(self):
+        subscription = Mock(
+            plan="old", plan_type="Site Plan", enabled=1, document_type="Site", document_name="a.example"
+        )
+        site = Mock()
+        self.frappe.get_all.return_value = ["active"]
+        self.frappe.get_doc.side_effect = [subscription, site]
+        self.activate_revision(date(2026, 12, 23))
+        self.assertEqual(self.frappe.get_doc.call_args_list[1], call("Site", "a.example", for_update=True))
+        # Press writes the Site Plan Change record and moves the subscription itself.
+        site.change_plan.assert_called_once_with("new")
+        subscription.save.assert_not_called()
+        self.assertEqual(subscription.plan, "old")
+
+    def test_old_plan_becomes_legacy_on_the_start_day(self):
+        self.frappe.get_all.return_value = []
+        self.activate_revision(date(2026, 12, 23))
+        self.frappe.db.set_value.assert_called_once_with(
+            "Site Plan",
+            "old",
+            {"enabled": 0, "legacy_plan": 1, "allow_downgrading_from_other_plan": 1},
+        )
+
+    def test_old_plan_stays_open_the_day_before_start(self):
+        with self.assertRaises(ValidationError):
+            self.activate_revision(date(2026, 12, 22))
+        self.frappe.db.set_value.assert_not_called()
+
+    def test_price_increase_preserves_existing_downgrade_policy(self):
+        self.original.allow_downgrading_from_other_plan = 0
+        self.successor.allow_downgrading_from_other_plan = 0
+        self.change()
+        self.assertEqual(self.successor.allow_downgrading_from_other_plan, 0)
+
+    def test_new_plan_accepts_subscribers_when_the_price_drops(self):
+        self.original.allow_downgrading_from_other_plan = 0
+        self.change(try_price="80", usd_price="4")
+        # Press calls a move to a cheaper plan a downgrade and needs this flag on the new plan.
+        self.assertEqual(self.successor.allow_downgrading_from_other_plan, 1)
+        self.assertEqual(self.successor.legacy_plan, 0)
 
     def test_panel_plan_returns_currency_and_price_in_try(self):
         press_site = SimpleNamespace(get_site_plans=Mock(return_value=[Record(name="new", price_usd=6)]))
@@ -239,7 +280,12 @@ class PriceRevisionTest(unittest.TestCase):
             hooks.override_whitelisted_methods["press.api.site.get_site_plans"],
             "press_tr.pricing.get_panel_plans",
         )
-        self.assertEqual(hooks.doc_events["Site Plan"]["validate"], "press_tr.pricing.reject_price_edit")
+        self.assertEqual(
+            hooks.doc_events["Site Plan"]["validate"],
+            ["press_tr.pricing.reject_price_edit", "press_tr.pricing.require_usd_equivalent"],
+        )
+        # G-10: Press writes USD or INR on a new team. press_tr runs after Press and writes TRY.
+        self.assertEqual(hooks.doc_events["Team"]["before_insert"], "press_tr.pricing.set_team_currency")
         self.assertIn("press_tr.pricing.SitePlanPricing", hooks.extend_doctype_class["Site Plan"])
         self.assertEqual(
             hooks.doc_events["Subscription"]["validate"], "press_tr.pricing.reject_early_subscription"
@@ -250,6 +296,88 @@ class PriceRevisionTest(unittest.TestCase):
         plan.price_try, plan.price_usd, plan.period = None, 6, 30
         with self.assertRaises(ValidationError):
             plan.get_price_per_day("TRY")
+
+    def test_new_team_from_turkey_opens_in_lira(self):
+        # Press's own Team.before_insert has already written USD for every country except India.
+        for country in ("Türkiye", "Turkey"):
+            team = Record(country=country, currency="USD")
+            self.pricing.set_team_currency(team)
+            with self.subTest(country=country):
+                self.assertEqual(team.currency, "TRY")
+
+    def test_new_team_from_another_country_keeps_press_currency(self):
+        for country, currency in (("Germany", "USD"), ("India", "INR"), (None, "USD")):
+            team = Record(country=country, currency=currency)
+            self.pricing.set_team_currency(team)
+            with self.subTest(country=country):
+                self.assertEqual(team.currency, currency)
+
+    def test_every_lira_plan_has_a_usd_equivalent(self):
+        # Press's paid app gates and team tiers read price_usd, so the two prices go together.
+        for price_try, price_usd in (
+            (100, 0),
+            (100, None),
+            (0, 5),
+            (None, 5),
+            (100, -1),
+            (-1, 50),
+            (1, "NaN"),
+            ("Infinity", 1),
+            (1, "bad"),
+        ):
+            plan = Record(price_try=price_try, price_usd=price_usd)
+            with self.subTest(price_try=price_try, price_usd=price_usd), self.assertRaises(ValidationError):
+                self.pricing.require_usd_equivalent(plan)
+        for price_try, price_usd in ((125.5, 6), (0, 0), (None, None)):
+            plan = Record(price_try=price_try, price_usd=price_usd)
+            with self.subTest(price_try=price_try, price_usd=price_usd):
+                self.pricing.require_usd_equivalent(plan)
+
+    def daily_usage_record(self, team_currency):
+        """AJA-1887: follow Press v0.154.1 when it writes one day of a Site Plan subscription.
+
+        Press ``Team.before_insert`` gives every team outside India the USD currency, so a team
+        from Turkey is USD. ``Subscription.create_usage_record`` then calls
+        ``plan.get_price_for_interval(interval, team.currency)`` and inserts a Usage Record.
+        Frappe 16.56.0 puts ``extend_doctype_class`` classes before the Press class in the MRO.
+        """
+
+        class PressPlan:
+            # Press v0.154.1 press/press/doctype/site_plan/plan.py
+            def get_price_for_interval(self, interval, currency):
+                price_per_day = self.get_price_per_day(currency)
+                if interval == "Daily":
+                    return price_per_day
+                if interval == "Monthly":
+                    return round(price_per_day * 30)
+                return None
+
+        class ExtendedSitePlan(self.pricing.SitePlanPricing, PressPlan):
+            pass
+
+        plan = ExtendedSitePlan()
+        plan.price_try, plan.price_usd, plan.period = 125.5, 6, 30
+        usage_record = Mock()
+        amount = plan.get_price_for_interval("Daily", team_currency)
+        usage_record.insert(amount=amount)
+        return usage_record
+
+    def test_usd_team_daily_usage_record_stops_with_a_clear_error(self):
+        self.assertEqual(self.daily_usage_record("TRY").insert.call_args.kwargs, {"amount": 4.18})
+        for currency in ("USD", "INR"):
+            with self.subTest(currency=currency):
+                with self.assertRaises(ValidationError) as error:
+                    self.daily_usage_record(currency)
+                # The scheduler only logs the error, so the log must name the team currency.
+                self.assertEqual(
+                    str(error.exception),
+                    f"Site plans only support Turkish lira. The team currency is {currency}.",
+                )
+        with self.assertRaises(ValidationError) as error:
+            self.daily_usage_record(None)
+        self.assertEqual(
+            str(error.exception), "Site plans only support Turkish lira. The team has no currency."
+        )
 
 
 if __name__ == "__main__":

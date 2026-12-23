@@ -10,6 +10,7 @@ TESTS_DIR = Path(__file__).resolve().parents[2] / "apps" / "press_tr" / "tests"
 BENCH_FREE_MODULES = (
     "test_app_release",
     "test_backup_keys",
+    "test_cc_05",
     "test_exchange_rates",
     "test_invoice_email",
     "test_iyzico_webhook",
@@ -21,6 +22,7 @@ BENCH_FREE_MODULES = (
     "test_press_core_guard",
     "test_press_patch_list",
     "test_site_config_keys",
+    "test_status_pages",
     "test_support_consent",
     "test_support_service",
     "test_support_tenant_session",

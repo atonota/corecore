@@ -102,7 +102,7 @@ class EnvironmentTests(unittest.TestCase):
         self.assertNotIn("run-tests", log)
 
     def test_test_command_runs_the_tests_when_the_site_allows_them(self):
-        for app in ("platform_core", "hrms_tr"):
+        for app in ("platform_core", "tr_localization"):
             with self.subTest(app=app):
                 result, log = self.run_test_command(app, 0)
                 self.assertEqual(result.returncode, 0, result.stderr)

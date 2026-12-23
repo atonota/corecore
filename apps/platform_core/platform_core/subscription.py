@@ -13,6 +13,8 @@ import requests
 CACHE_SECONDS = 60
 _CACHE_PREFIX = "platform_core:subscription"
 _GENERATION_KEY = f"{_CACHE_PREFIX}:generation"
+# Frappe skips validation hooks for these site maintenance steps only.
+_MAINTENANCE_FLAGS = ("in_migrate", "in_install", "in_patch")
 _PRESS_METHOD = "/api/method/press.api.developer.marketplace.get_subscription_info"
 
 
@@ -132,17 +134,27 @@ def _decision(app: str, feature: str, operation: str) -> dict:
 	plan_rules = settings.get("plans", {}).get(plan)
 	trial_ended = managed and _trial_ended(app, settings, plan)
 	read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
+	# A cached plan cannot grant access after suspension or a rejected subscription key.
 	entitled = bool(enabled and subscribed and plan_rules and feature in plan_rules.get("features", ()))
 
 	# Export still needs the application's ordinary session and record checks.
-	allowed = {
+	operations = {
 		"read": entitled,
 		"write": entitled and not read_only,
 		"export": managed,
-	}.get(operation, False)
+	}
+	read_only_reason = None
+	if managed and suspended:
+		read_only_reason = "suspended"
+	elif trial_ended:
+		read_only_reason = "trial_ended"
+	elif read_only:
+		read_only_reason = "plan"
 
 	return {
-		"allowed": allowed,
+		"allowed": operations.get(operation, False),
+		"operations": operations,
+		"read_only_reason": read_only_reason,
 		"plan": plan,
 		"state": {
 			"installed": installed,
@@ -174,6 +186,22 @@ def require_feature(app: str, feature: str, *, operation: str = "write"):
 	return decorate
 
 
+def guard_document(doc, method=None, *args, **kwargs) -> None:
+	"""Refuse a record write while the record type's application is not writable.
+
+	`platform_subscriptions.<app>.doctypes` maps a record type to its feature. Deletion is not
+	gated: retention jobs and personal data erasure must work in a read-only application.
+	"""
+	if any(getattr(frappe.flags, flag, False) for flag in _MAINTENANCE_FLAGS):
+		return
+	for app, settings in _settings().items():
+		feature = (settings.get("doctypes") or {}).get(doc.doctype)
+		if feature and not has_feature(app, feature):
+			raise frappe.PermissionError(
+				frappe._("This application is read-only. Upgrade the plan to change records.")
+			)
+
+
 # Only the current site's plan and application flags are exposed.
 @frappe.whitelist(methods=["GET"])
 def feature_decision(app: str, feature: str, operation: str = "write") -> dict:
@@ -187,3 +215,12 @@ def feature_decision(app: str, feature: str, operation: str = "write") -> dict:
 		frappe.throw(frappe._("You cannot read this app's records."), frappe.PermissionError)
 	frappe.local.response_headers["Cache-Control"] = "private, no-store"
 	return _decision(app, feature, operation)
+
+
+def plan_state(app: str) -> dict:
+	"""Return the site's plan and the five app states without a feature check (G-92).
+
+	Trusted server code only. It applies no session or record permission.
+	"""
+	decision = _decision(app, "", "read")
+	return {"plan": decision["plan"], "state": decision["state"]}

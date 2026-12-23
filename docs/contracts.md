@@ -20,7 +20,6 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
 | `contracts/platform_core-access.openapi.yaml` | erisim-kurali | Etkin |
 | `contracts/platform_core-mobile.openapi.yaml` | platform-core-mobil | Etkin |
-| `contracts/hrms_tr.openapi.yaml` | ilk-dikey-dilim | Etkin |
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
@@ -33,6 +32,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
 
@@ -67,13 +67,13 @@ Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden 
 
 | İstemci | Tür | Akış | Dönüş adresi | Çıkış bildirimi |
 | --- | --- | --- | --- | --- |
-| `site-tenant1` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<kiracı adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
-| `press` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<Press adresi>/api/method/press_tr.api.auth.keycloak_callback` | `<Press adresi>/api/method/press_tr.api.keycloak_backchannel_logout` |
+| `site-tenant1` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<kiracı adresi>/api/method/sign_in.complete` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `press` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<Press adresi>/api/method/account.sign_in_complete` | `<Press adresi>/api/method/account.signed_out` |
 | `site-tenant1-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `identity-sync` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-invite-preview` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
-| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/sign_in.complete` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `agent-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `mobile-app` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | `ATONOTA_MOBILE_REDIRECT_URI` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `account-console` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | Realm dosyasındaki Keycloak hesap sayfaları | Yok |
@@ -227,6 +227,11 @@ Kullanıcının kalıcı anahtarı `(iss, sub)` çiftidir (G-120). E-posta yaln�
 ## 5. `platform_core` uçları
 
 Adres biçimi `/api/method/<yol>` olur.
+
+Tarayıcı iki ucu açık adıyla çağırır (AJA-5417):
+
+- `sign_in.start`, `platform_core.api.auth.start_login` ucuna gider.
+- `sign_in.complete`, `platform_core.api.auth.keycloak_callback` ucuna gider.
 
 | Yol | Yöntem | Kimlik | İşi |
 | --- | --- | --- | --- |
@@ -509,11 +514,18 @@ Testler `apps/platform_core/platform_core/access/tests/test_setting_guards.py` d
 
 ## 6. `press_tr` uçları
 
+Tarayıcının çağırdığı dört ucun açık bir adı vardır (AJA-5417). Kenar vekil yalnız açık adı açar. Açık adlar şunlardır:
+
+- `account.sign_in`, `press_tr.api.auth.get_login_url` ucuna gider.
+- `account.sign_in_complete`, `press_tr.api.auth.keycloak_callback` ucuna gider.
+- `account.delete`, `press_tr.api.account.request_deletion` ucuna gider.
+- `account.recover`, `press_tr.api.account.request_recovery` ucuna gider.
+
 | Yol | Yöntem | Kimlik | İşi |
 | --- | --- | --- | --- |
 | `press_tr.api.auth.get_login_url` | POST | Misafir, istek sınırlı | Keycloak giriş adresini üretir. |
 | `press_tr.api.auth.keycloak_callback` | GET | Misafir, `state` ve kod | Kodu belirteçle değiştirir. Kullanıcıyı `(iss, sub)` ile bulur. Takım yoksa açar (G-12). |
-| `press_tr.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Press oturumlarını kapatır. |
+| `press_tr.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Press oturumlarını kapatır. Keycloak bu ucu `account.signed_out` açık adıyla çağırır (AJA-5545). |
 | `press_tr.api.account.request_recovery` | POST | Misafir, yalnız e-posta adresi | Bağlı hesap varsa bir kurtarma inceleme kaydı açar. Kaydı yanıttan sonra bir arka plan işi açar. Yanıt süresi her adreste aynı kalır. Saatte 5 istek sınırı vardır. Her adrese aynı yanıtı verir (G-163). |
 | `press_tr.api.account.remove_recovered_keys` | POST | Desk oturumu, `Recovery Reviewer` rolü ve kayıtta yazma izni olan, hesap sahibi olmayan kişi. `Administrator` hesabı reddedilir | Onaylı kurtarma kaydında eski anahtarları identity-sync ile siler. Kayıt "Completed" ya da "Removal Failed" olur (AJA-420). |
 | `press_tr.api.identity.ensure_team` | POST | Servis belirteci, `azp=identity-sync` | Takımı ve üyeliği hazırlar. Aynı istek iki kez gelirse aynı sonucu döner. |
@@ -581,6 +593,7 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - Telefon kurulumu kayıt anında belirteçteki `sid` değerini saklar. Kurulum iptal edilince `platform_core` bu ucu çağırır. Aynı `sid` ile gelen belirteç de reddedilir (Proje kaydı O-25).
 - `POST /v1/recovery-key-removals` ucu onaylı kurtarmadan sonra eski güçlü anahtarları siler (AJA-420). Ucu yalnız Press çağırır. Gövde `issuer`, `subject`, `review_id` ve `approved_at` alanlarını taşır. Uç yalnız onaydan önce kurulan geçiş anahtarlarını ve donanım anahtarlarını siler. Sonra kullanıcının Keycloak oturumlarını kapatır. Uç tekrar edilebilir.
 - `POST /v1/account-deletions` ucu hesap silme isteğini kaydeder (Proje kaydı O-27). Ucu yalnız Press çağırır. Belirteç `azp=press-service` ve `aud=identity-sync` taşır. Gövde `issuer`, `subject` ve `reauthenticated_at` alanlarını taşır.
+- `POST /v1/trial-signups` ucu deneme hesabı açar (G-79, AJA-3547). Ucu yalnız Press'in arka plan işi çağırır. Belirteç `azp=press-service` ve `aud=identity-sync` taşır. Gövde yalnız `email` ve `request_id` alanlarını taşır. Uç parolasız ve e-postası doğrulanmamış bir Keycloak hesabı açar. Ya da doğrulanmamış hesaba bağlantıyı yeniden gönderir. Uç var olan hesabı değiştirmez. Uç onay katmanından geçmez. İstisna 10. bölümdedir.
 - Müşteri silme isteğini Press'te verir. Press önce kullanıcıyı Keycloak'ta yeniden doğrular (`prompt=login`, `max_age=0`). `reauthenticated_at` bu doğrulamanın zamanıdır. identity-sync 300 saniyeden eski doğrulamayı reddeder.
 - Press bağlantıyı 10 saniye, yanıtı varsayılan olarak 45 saniye bekler.
 - `press_deletion_request_timeout` yanıt süresini değiştirir. Sayı 0'dan büyük ve en çok 90 olmalıdır.
@@ -656,7 +669,6 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `mobile_allow_development_http` | Kapalı | Yalnız geliştirmede açılır. `developer_mode` da açık olmalıdır. Mobil iptal isteği yalnız yerel kimlik servisine HTTP ile gider. Keycloak belirteç adresi HTTPS kalır. |
 | `identity_brand_name` | `<PRODUCT_NAME>` | Düğme metni bundan üretilir |
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
-| `hrms_tr_retention_days` | Ayar verilmez | Hukuk sorumlusu süreyi gün olarak belirler. |
 
 ### Parola ve oturum ayarları (G-43)
 
@@ -685,12 +697,10 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 
 ### Kişisel veri silme yolları
 
-Aşağıdaki tablo, HRMS TR, Press TR ve Platform Core kayıtlarında kişisel verinin nasıl silindiğini gösterir.
+Aşağıdaki tablo, Press TR ve Platform Core kayıtlarında kişisel verinin nasıl silindiğini gösterir.
 
 | Kişisel veri | Silme yolu |
 | --- | --- |
-| HRMS TR çalışan kartı | `user_data_fields` kancası kartı `user_id` ile bulur. Adlar, e-posta, telefon, acil durum kişisi, yakınlık, adresler ve biyografi anonimleşir. Pasaport numarası ve düzenlenme yeri anonimleşir. Banka adı, hesap numarası, IBAN, sağlık notu, sigorta numarası ve aile bilgisi anonimleşir. Doğum tarihi, pasaport tarihleri, devam cihazı kimliği, kan grubu ve medeni durum alanları boşalır. Sistem fotoğraf alanını boşaltır ve bağlı dosya kaydını siler. Dosyanın diskten silinmesi ve yükleme bağlantısının temizlenmesi 7. bölümdeki kurallara uyar. Sistem, seçili kart alanlarının eski ve yeni değerlerini İK'nın yazdığı geçmişten de temizler. Eğitim ve önceki iş satırları kalır, satırlardaki kişisel alanlar temizlenir. Şirket içi görev geçmişi değişmez (O-80). |
-| HRMS TR iş kayıtları | Hesap silme kayıtları korur. İzin, devam ve bordrodaki çalışan adı kopyaları temizlenir. Tarihler, tutarlar ve durumlar değişmez (O-80). `hrms_tr.retention.purge` yalnız süresi dolan taslak ve iptal edilmiş izinleri siler (O-39). |
 | Press TR kimlik bağı (`PTR Identity Link`) | `user_data_fields` kancası kaydı `user` alanıyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme kaydı silmez. Sistem ham `subject` değerini HMAC özetiyle değiştirir. Kullanıcı bağı anonim adrese geçer (G-52). |
 | Press TR kurtarma incelemesi (`PTR Recovery Review`) | Kanca kaydı `identity_link.user` yoluyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme yalnız `review_note` alanını boşaltır. Durum, inceleyen ve tarihler karar kaydı olarak kalır. Sistem geçmiş kayıtlarını silmez. Geçmişte yalnız not alanının eski ve yeni değeri boşalır (G-52). |
 | Press TR Keycloak oturumu (`PTR Keycloak Session`) | Kayıt kancada yoktur, çünkü canlı oturum kimliği taşır. İndirme dosyasına oturum kimliği girmez. Hesap silmenin ilk adımı bu kayıtları siler (G-52). |
@@ -753,6 +763,27 @@ Proje sahibinin kararı şudur: Her şey yapay zekâyla yönetilebilir olacak. K
 7. Kuyruğa alınma başarı sayılmaz. Başarı kaydın son durumundan okunur. Sonucu bilinmeyen iş “unknown” kalır. Aynı hedefe kör tekrar yapılmaz.
 8. Frappe uygulamalarına model sağlayıcısı kitaplığı eklenmez. Kodda model adı yazılmaz.
 9. Dış arayüz açık standartlardır: MCP ve OpenAPI. MCP, modellerin araç kullandığı açık protokoldür. Her sağlayıcının istemcisi bağlanabilir.
+
+### Onay katmanından geçmeyen uçlar
+
+Bazı yazma uçları onay katmanından geçmez. Bu uçlarda onayı işin sahibi kendisi verir. Liste şudur:
+
+1. `POST /v1/account-deletions` ucu hesabı siler (O-27). Onay, hesap sahibinin yeni girişidir. Giriş 300 saniyeden eski olamaz.
+2. `POST /v1/trial-signups` ucu deneme hesabı açar (G-79). Onay, e-posta sahibinin bağlantıyı açmasıdır. Kararı Team SAFe System Architect 30 Kasım 2026 Pazartesi günü verdi. Kayıt AJA-3554 işindedir.
+
+Deneme ucunun istisnası yalnız şu koşullarla geçerlidir:
+
+1. Ucu yalnız `IDENTITY_SYNC_TRIAL_AZP` listesindeki istemci çağırır. Varsayılan değer `press-service` olur.
+2. Bu liste silme listesiyle istemci paylaşabilir. Yürütme, önizleme, oturum ve operatör listeleriyle istemci paylaşamaz. Paylaşırsa servis açılmaz.
+3. Gövde yalnız `email` ve `request_id` alanlarını alır. Başka alan gelirse servis 400 döner.
+4. Aynı `request_id` ikinci kez gelirse servis işi tekrar yapmaz. Servis ilk sonucu döner.
+5. Uç yeni hesaba rol, grup ve Organization üyeliği vermez. Uç parola da koymaz.
+6. Uç var olan hesabı değiştirmez. Yalnız doğrulanmamış hesaba bağlantıyı yeniden gönderir. Bu hesabın Organization üyeliği ve kimlik bilgisi olmamalıdır. Örneğin davet edilen hesap bağlantı almaz.
+7. Uç yapay zekâ katmanında araç olarak bildirilmez. Sözleşmede `x-ai-tool: false` yazar.
+8. Servis her çağrıyı günlüğe yazar. Günlükte açık e-posta durmaz. Günlükte anahtarlı özet durur.
+9. `execute-actions-email` isteği `lifespan` değerini her zaman açıkça verir. Varsayılan değer 3600 saniyedir.
+
+Her koşulun testi `identity/identity_sync/tests/test_trial_signups.py` dosyasındadır.
 
 ### Araç türleri
 
@@ -1004,6 +1035,27 @@ Gönderilmiş olabilecek çağrı `unknown` kalır. Yönetici gerçek ücreti do
 Aynı kullanım kaydının tekrar kapanması ikinci ücret oluşturmaz.
 Yeni bir HTTP isteği ayrı çağrıdır. Bu uç istek tekrarını tek çağrıya indirmez.
 
+#### Plan tabanlı yapay zekâ kotası (G-92)
+
+Kota değerlerini proje sahibi belirler. Değerler site ayarındadır. Kod yalnız sayar ve kapıyı uygular.
+
+- `platform_ai_quota_app`, yapay zekâ kullanımını ödeyen uygulamanın adıdır. Ad `platform_subscriptions` altındaki uygulamadır.
+- Planın kotası `platform_subscriptions.<uygulama>.plans.<plan>.ai_quota` altındadır.
+- Kotada iki alan vardır: `monthly_messages` ve `monthly_tokens`. İki değer de sıfır ya da pozitif tam sayıdır.
+- `platform_ai_quota_app` yazılmamışsa plan kotası yoktur. Geçidin eski davranışı sürer.
+- Ayar yazılmışsa çağrı etkin bir plan ister. Uygulama kurulu, abone ve açık olmalıdır. Askıda ve salt okunur durum çağrıyı durdurur.
+- Planın geçerli kotası yoksa çağrı 403 alır.
+- Sağlayıcının ücret almış olabileceği her çağrı bir mesaj sayılır. Kapanan çağrı bildirilen tokenları ekler. Açık çağrı ayrılan tokenları ekler.
+- Sayaç sitenin kayıtlarını ayın başından sayar. Yeni çağrı mesaj ya da token sınırını aşacaksa geçit 429 `quota_exceeded` döndürür. Kullanım kaydı yazılmaz.
+- Sayaç ve kayıt aynı site kilidi altında çalışır. Böylece eşzamanlı çağrılar sınırı birlikte aşamaz.
+
+Yönetici `platform_core.api.model.plan_quota_status` ucuna POST isteği gönderir.
+Uç insan oturumu ister. "PLT AI Manager" ve "System Manager" rolleri kullanabilir.
+Yanıt planı, sınırları, bu ayın kullanımını ve kalan kotayı verir. `exceeded` alanı kotanın bittiğini gösterir.
+Panel sınır uyarısını ve plan yükseltme önerisini bu yanıttan gösterebilir.
+
+Kredi yükleme ve Press kullanım kaydı bu işin dışındadır. Bu parça SA-15 ödeme bağına bağlıdır (O-74).
+
 #### Konuşma izinin 90 günlük saklaması (G-87, AJA-5650)
 
 Konuşma üst verisi kayıtlardaki `session_id` izidir. Bu iz 90 gün kalır.
@@ -1052,6 +1104,7 @@ Frappe, aşağıdaki veriyi yanıtın `message` alanına koyar.
 {
   "message": {
     "version": 1,
+    "generated_at": "2026-12-23T09:00:00+00:00",
     "apps": [
       {
         "name": "sample",
@@ -1067,10 +1120,16 @@ Frappe, aşağıdaki veriyi yanıtın `message` alanına koyar.
 Sunucu yalnız o sitede kurulu uygulamaları ada göre sıralar.
 Tanım yoksa ilgili liste boş gelir.
 
+`generated_at` alanı listenin üretildiği anı UTC olarak verir.
+Liste hizmeti saati kurucusundan alır. Saat verilmezse hizmet hata verir.
+Hizmet bu durumda sistem saatine kendiliğinden geçmez.
+
 - Uygulama, ekranları `hooks.py` dosyasındaki `app_module_screens` listesine yazar.
 - Uygulama, yardım konularını `app_module_help_topics` listesine yazar.
 - Her listede `id` ve `title` boş olmayan metinlerdir.
 - Her `id`, kendi listesinde benzersiz olmalıdır.
+- Sunucu her `id` değerini tek biçime getirir. Baştaki ve sondaki boşluğu siler, harfleri küçültür. Örneğin " Etiket " ve "ETİKET" değerleri "etiket" olur.
+- Sunucu aynı listede aynı `id` değerini ikinci kez kabul etmez. İlk tanım kalır, sonraki tanım listeye girmez.
 - Ekran ve yardım başlıkları, giriş yapan herkese açık olmalıdır.
 - Sunucu, araç adlarını mevcut `ai_tools` kaydından alır.
 - Sunucu, kullanıcının rolüne açık olan uygulama araçlarını listeler.
@@ -1083,6 +1142,42 @@ Arayüz paketi ortak renk, yazı ve boşluk değerlerini
 Bu ucun OpenAPI tanımı `contracts/platform_core-app-modules.openapi.yaml` dosyasındadır.
 
 [Arayüz devir notu](handoff/app-module-manifest.md)
+
+### Modülü kapatma ve açma (CC-53)
+
+Site yöneticisi bir modülü veri kaybetmeden kapatabilir. Modül sonra yeniden açılabilir.
+
+`POST /api/method/platform_core.api.app_modules.set_module_state`
+
+- İstek `module` ve `enabled` alanlarını taşır. Örneğin `{"module": "notlar", "enabled": false}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Sunucu kapalı modülleri sitenin `site_config.json` dosyasına yazar. Anahtar `closed_app_modules` olur.
+- Her site kendi listesini tutar. Bir sitedeki karar öteki siteyi etkilemez.
+- Sunucu listeyi kilit altında yeniden okur. Böylece aynı anda gelen iki değişiklik de korunur.
+- Bütün modüller açılınca boş liste yazılır. Boş liste ortak site ayarındaki listeyi de geçersiz kılar.
+- Sunucu modülün kayıtlarını değiştirmez ve silmez. Kayıtlar modülün kendi DocType tablolarında durur.
+- `frappe` ve `platform_core` kapatılamaz. Kurulu olmayan uygulama da reddedilir.
+
+Modül işlemleri tek bir giriş ucundan geçer.
+
+`POST /api/method/platform_core.api.app_modules.call`
+
+- İstek `module`, `action` ve `params` alanlarını taşır. `params` bir nesnedir.
+- Modül işlemlerini `hooks.py` dosyasındaki `app_module_actions` sözlüğüne yazar.
+- Örneğin `app_module_actions = {"create": "notlar.api.create"}` yazılır.
+- İşlem yolu modülün kendi adıyla başlamalıdır. Başka uygulamanın işlevi reddedilir.
+- Sunucu önce oturumu denetler. Sonra modülün açık olduğunu denetler.
+- Modül kapalıysa sunucu `PermissionError` döndürür. Modülün kodu çalışmaz ve yeni kayıt oluşmaz.
+- İşlev `frappe.whitelist` ile açılmış olmalıdır. Açılmamış işlev reddedilir.
+- Portal kullanıcısı yalnız `website_user_allowed_methods` listesindeki işlevleri çağırır.
+- Sunucu işlevin tanımadığı değerleri atar. `ignore_permissions` ve `flags` değerlerini de atar.
+- Modül açıkken işlemi modülün kendi işlevi çalıştırır. Kayıt izinlerini bu işlev denetler.
+
+Kapalı modül başka yollardan da kapalıdır.
+
+- Sunucu kapalı modülün işlevine doğrudan gelen çağrıyı reddeder. Örneğin `/api/method/notlar.api.create` reddedilir.
+- Sunucu kapalı modülün DocType tablolarına yeni kayıt eklemez. Bu kural form, REST ve iç çağrı için geçerlidir.
+- Kurulum, göç ve yama sırasında bu kural uygulanmaz. Böylece modül güncellenebilir.
 
 ## 13. Dil ve bildirim
 

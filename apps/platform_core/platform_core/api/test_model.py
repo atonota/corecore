@@ -122,6 +122,16 @@ class TestModelHTTP(unittest.TestCase):
 		self.assertEqual(response.status_code, 403)
 		self.assertNotIn("team", response.json())
 
+	def test_plan_quota_status_guest_denied(self):
+		response = self._maintenance("guest", "plan_quota_status", {})
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("used_messages", response.json())
+
+	def test_plan_quota_status_foreign_data_denied(self):
+		response = self._maintenance("regular", "plan_quota_status", {})
+		self.assertEqual(response.status_code, 403)
+		self.assertNotIn("used_messages", response.json())
+
 	def test_usage_summary_manager_reads_local_totals(self):
 		self.assertEqual(self.complete("manager").status_code, 200)
 		response = self._maintenance("manager", "usage_summary", {})
