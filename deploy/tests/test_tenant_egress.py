@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Check production endpoint selection without network access."""
 
 import importlib.util

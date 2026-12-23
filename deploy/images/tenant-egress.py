@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Install the tenant process namespace's default-deny outbound policy."""
 
 import ipaddress

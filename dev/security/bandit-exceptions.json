@@ -1,4 +1,22 @@
 [
+    {
+      "rule": "B404",
+      "file": "deploy/press/pack",
+      "code": "import subprocess",
+      "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+      "reason": "Import for the Press packer, which reads a pinned commit through git archive and git show.",
+      "owner": "press-pack",
+      "ignoreUntil": "2027-03-08"
+    },
+    {
+      "rule": "B603",
+      "file": "deploy/press/pack",
+      "code": "return subprocess.check_output([GIT, \"-C\", ROOT, *args])",
+      "statementSha256": "00e70c7c931cce5a687c2b351bb7db965bd999a663389b00097da611b6390da9",
+      "reason": "Packer runs the git executable found on PATH without a shell; the commit argument is a validated 40-character hash.",
+      "owner": "press-pack",
+      "ignoreUntil": "2027-03-08"
+    },
   {
     "rule": "B404",
     "file": "dev/bootstrap.py",
@@ -4976,12 +4994,12 @@
   {
     "rule": "B108",
     "file": "deploy/live/secret_files.py",
-    "code": "SEARCHED_FOLDERS = [\"/home/frappe\", \"/tmp\", \"/var/tmp\", \"/var/log\", \"/run\"]",
-    "statementSha256": "f2d84aa0d15748b8f9622afedec85346edca5b537d81b2ee1b942219de33047f",
-    "reason": "The trial only reads the temporary folders of a tenant container to search them for secrets; it creates no file there.",
+    "code": "SEARCHED_FOLDERS = [\"/home/frappe\", \"/tmp\", \"/var/tmp\", \"/var/log\", \"/run\", \"/dev/shm\"]",
+    "statementSha256": "d9ce299f9df69ca1dbf1f99aaeabc2ffdd8023db4bbaf3e14a6e5ac74b4adb49",
+    "reason": "The trial only reads the temporary and shared memory folders of a tenant container to search them for secrets; it creates no file there.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27",
-    "occurrences": 2
+    "occurrences": 3
   },
   {
     "rule": "B404",
@@ -5059,8 +5077,26 @@
     "rule": "B108",
     "file": "deploy/parity/tests/test_secret_files.py",
     "code": "f\"/tmp/env/planted-{mark}.log\",",
-    "statementSha256": "37b83424a7c52def86af74f5863f23bcbdb8b35a8083c34f5bf9f11f85f7323c",
+    "statementSha256": "c0e6f49073c32148f51b5ef4562e870b68ee909b4ea1988e2eb11e01e4e21da4",
     "reason": "The test plants a made-up file in the temporary folder of the disposable tenant container to prove that the trial reads it; the host never opens this path.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B108",
+    "file": "deploy/parity/tests/test_secret_files.py",
+    "code": "f\"/dev/shm/planted-{mark}.txt\"]",
+    "statementSha256": "c0e6f49073c32148f51b5ef4562e870b68ee909b4ea1988e2eb11e01e4e21da4",
+    "reason": "The test plants a made-up file in the shared memory folder of the disposable tenant container to prove that the trial reads it; the host never opens this path.",
+    "owner": "parity-environment",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B108",
+    "file": "deploy/tests/test_live_secret_files.py",
+    "code": "self.assertIn(\"/dev/shm\", secret_files.SEARCHED_FOLDERS)",
+    "statementSha256": "4f552bff40a46524ebac835ab31b9e7dae9730da17f22e1a76d3eee9abd9fc14",
+    "reason": "The test only checks that the list of searched folders names the shared memory folder; it opens no path.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
   },
@@ -5102,57 +5138,57 @@
   },
   {
     "rule": "B404",
-    "file": "deploy/images/tenant-egress.py",
+    "file": "deploy/jenkins/tests/test_request_check.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
-    "reason": "Used only for the fixed firewall and unprivileged configuration commands.",
-    "owner": "Team B DevOps",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B603",
-    "file": "deploy/images/tenant-egress.py",
-    "code": "subprocess.run([\"/usr/sbin/nft\", \"-f\", \"-\"], input=\"\\n\".join(rules) + \"\\n\", text=True, check=True)",
-    "statementSha256": "2708baeddd8165a864753e939d3dbf4fcc399d714823700ec3b09cfd3e35079a",
-    "reason": "Runs the absolute firewall binary without a shell, passing validated IPv4 addresses and TCP ports on stdin.",
-    "owner": "Team B DevOps",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B603",
-    "file": "deploy/images/tenant-egress.py",
-    "code": "output = subprocess.check_output([*DROP_PRIVILEGES, PYTHON, \"-I\", SCRIPT, \"resolve\"])",
-    "statementSha256": "aae4cb08e5b9a17107c8defec041a66153f4ddea274683acef18ba9bb3311814",
-    "reason": "Calls fixed absolute binaries without a shell and drops privileges before reading site configuration.",
-    "owner": "Team B DevOps",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B606",
-    "file": "deploy/images/tenant-egress.py",
-    "code": "os.execv(DROP_PRIVILEGES[0], [*DROP_PRIVILEGES, \"/usr/local/bin/entrypoint.sh\", *arguments])",
-    "statementSha256": "1c0c9ea6cd87d09c788a8efedc8ac973bd796e6732ac4f5cab7d152a6cb543d9",
-    "reason": "Replaces the bootstrap process with the fixed unprivileged launcher. The command is supplied by the deployment operator.",
-    "owner": "Team B DevOps",
-    "ignoreUntil": "2027-02-22"
+    "reason": "Test imports subprocess to run the Jenkins step scripts it checks.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
   },
   {
     "rule": "B404",
-    "file": "deploy/tests/test_tenant_egress_live.py",
+    "file": "deploy/jenkins/tests/test_seed.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
-    "reason": "Used only to launch the fixed policy script inside the disposable test namespace.",
-    "owner": "Team B DevOps",
-    "ignoreUntil": "2027-02-22"
+    "reason": "Test imports subprocess to run the Jenkins step scripts it checks.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
   },
   {
     "rule": "B603",
-    "file": "deploy/tests/test_tenant_egress_live.py",
-    "code": "subprocess.run(",
-    "statementSha256": "fb8503829d82105051359ea7325390dd56e61a06aaaa4dc377e8b769c51d8512",
-    "reason": "Runs the policy script by an absolute path with a synthetic address and the test listener port.",
-    "owner": "Team B DevOps",
-    "ignoreUntil": "2027-02-22"
+    "file": "deploy/jenkins/tests/test_seed.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "15a530e0444898daedfa2dec009fd3a1c95165578597bdab3324af0d1cd676dd",
+    "reason": "Test runs the repository's own Jenkins step script with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/jenkins/tests/test_request_check.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "0a3ac07333d16ab2f45c0dafeafb1249f8b2453f83582648aa65d9e0c98a44b7",
+    "reason": "Test runs the repository's own Jenkins step script with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/jenkins/tests/test_request_check.py",
+    "code": "done = subprocess.run(",
+    "statementSha256": "24260c16e5a02c203e90ecd0933afcded1598595a3a9278fb95c2f86d561c5d0",
+    "reason": "Test runs the repository's own Jenkins step script with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/jenkins/tests/test_request_check.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "e32a284edfb2d1628a2dcc26af697701e586c00f3148a7dc386b206fde832dbd",
+    "reason": "Test runs the repository's own Jenkins step script with a fixed argument list and no shell.",
+    "owner": "canli-dagitim",
+    "ignoreUntil": "2027-02-23"
   },
   {
     "rule": "B404",
@@ -5270,5 +5306,59 @@
     "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/images/tenant-egress.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Used only for the fixed firewall and unprivileged configuration commands.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/images/tenant-egress.py",
+    "code": "subprocess.run([\"/usr/sbin/nft\", \"-f\", \"-\"], input=\"\\n\".join(rules) + \"\\n\", text=True, check=True)",
+    "statementSha256": "2708baeddd8165a864753e939d3dbf4fcc399d714823700ec3b09cfd3e35079a",
+    "reason": "Runs the absolute firewall binary without a shell, passing validated IPv4 addresses and TCP ports on stdin.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/images/tenant-egress.py",
+    "code": "output = subprocess.check_output([*DROP_PRIVILEGES, PYTHON, \"-I\", SCRIPT, \"resolve\"])",
+    "statementSha256": "aae4cb08e5b9a17107c8defec041a66153f4ddea274683acef18ba9bb3311814",
+    "reason": "Calls fixed absolute binaries without a shell and drops privileges before reading site configuration.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B606",
+    "file": "deploy/images/tenant-egress.py",
+    "code": "os.execv(DROP_PRIVILEGES[0], [*DROP_PRIVILEGES, \"/usr/local/bin/entrypoint.sh\", *arguments])",
+    "statementSha256": "1c0c9ea6cd87d09c788a8efedc8ac973bd796e6732ac4f5cab7d152a6cb543d9",
+    "reason": "Replaces the bootstrap process with the fixed unprivileged launcher. The command is supplied by the deployment operator.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_tenant_egress_live.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Used only to launch the fixed policy script inside the disposable test namespace.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_tenant_egress_live.py",
+    "code": "subprocess.run(",
+    "statementSha256": "fb8503829d82105051359ea7325390dd56e61a06aaaa4dc377e8b769c51d8512",
+    "reason": "Runs the policy script by an absolute path with a synthetic address and the test listener port.",
+    "owner": "Team B DevOps",
+    "ignoreUntil": "2027-02-22"
   }
 ]

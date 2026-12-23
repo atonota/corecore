@@ -311,6 +311,8 @@ doc_events = {
 	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
 	# G-10: a new Turkish team opens in Turkish lira.
 	"Team": {"before_insert": "press_tr.pricing.set_team_currency"},
+	# CC-05: a ready trial site gets its first admin, the owner of its company.
+	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
 }
 extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Exercise the tenant output policy in a disposable Linux network namespace."""
 
 import os
