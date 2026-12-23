@@ -83,6 +83,8 @@ COPY --chown=1000:0 realm/platform-realm.json /opt/keycloak/data/import/platform
 COPY --chown=1000:0 realm/password-blacklists/common-passwords.txt /opt/keycloak/data/password-blacklists/common-passwords.txt
 # Themes (themes/README.md). The identity theme belongs to the kimlik-tema work stream. The test folder is excluded by .dockerignore.
 COPY --chown=1000:0 themes/ /opt/keycloak/themes/
+# Existing realms can still request the previous theme until their next configuration import.
+COPY --chown=1000:0 keycloakify/src/email/ /opt/keycloak/themes/identity/email/
 COPY --from=login-style-build --chown=1000:0 /out/ /opt/keycloak/themes/identity/login/resources/
 
 # The development target also carries sample users. The production image is taken from the prod target.

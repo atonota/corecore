@@ -14,7 +14,7 @@
   "supportedLocales": ["tr", "en"],
   "defaultLocale": "tr",
   "loginTheme": "identity",
-  "emailTheme": "identity",
+  "emailTheme": "atonota",
   "accountTheme": "identity",
   "passwordPolicy": "length(12)",
   "webAuthnPolicyPasswordlessPasskeysEnabled": true,
