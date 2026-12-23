@@ -15,6 +15,7 @@ from platform_core.api.app_modules import (
 	check_module_install,
 	get_manifest,
 	run_module_setup,
+	set_module_setting,
 	set_module_state,
 )
 
@@ -145,6 +146,19 @@ class TestAppModules(TestCase):
 
 	def test_set_module_state_guest_denied(self):
 		self._guest_denied(set_module_state, "own_app", True)
+
+	def test_set_module_setting_guest_denied(self):
+		self._guest_denied(set_module_setting, "own_app", "color", "red")
+
+	def test_set_module_setting_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch("platform_core.api.app_modules.ModuleSettings") as settings,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(set_module_setting)("foreign_app", "color", "red")
+		settings.assert_not_called()
 
 	def test_run_module_setup_guest_denied(self):
 		with patch("platform_core.api.app_modules.module_setup") as setup:

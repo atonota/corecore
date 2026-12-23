@@ -1231,6 +1231,34 @@ Site yöneticisi modülün kurulum adımlarını çalıştırır. Aynı çağrı
 - Sonraki çağrı yarıda kalan adımı yeniden çalıştırır. Önceki başarılı adımlar yeniden çalışmaz.
 - Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
 
+### Modül ayarlarını ayırma (CC-57)
+
+Her modül kendi ayarlarını tutar. İki modül aynı ayar adını kullanabilir.
+
+Modül ayar adlarını ve varsayılan değerlerini kendi `hooks.py` dosyasına yazar.
+Örneğin `app_module_settings = {"color": "#111111"}` yazılır.
+
+Modülün kodu ayarı şöyle okur: `module_settings().get("color")`.
+
+- `module_settings` işlevi `platform_core.shell.app_modules` dosyasındadır.
+- İşlev modülü, çağıran kodun paket adından bulur. Modül başka modülün adını veremez.
+- Kurulu olmayan, kapalı ya da çekirdek uygulama okuyamaz. Sunucu `PermissionError` döndürür.
+- Modül bir adı tanımlamadıysa okuma `None` döndürür. Başka modülün varsayılanı verilmez.
+
+Site yöneticisi bir ayarı şu uçla değiştirir.
+
+`POST /api/method/platform_core.api.app_modules.set_module_setting`
+
+- İstek `module`, `key` ve `setting_value` alanlarını taşır.
+- Örneğin `{"module": "notlar", "key": "color", "setting_value": "#aa0000"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Sunucu yalnız modülün tanımladığı adı kabul eder. Başka ad `ValidationError` alır.
+- Değer en çok 140 karakterlik metin, sayı, doğru, yanlış ya da boş olur.
+- Sunucu değeri sitenin `site_config.json` dosyasına yazar. Ana anahtar `app_module_settings` olur.
+- Kayıt anahtarı site ve modül adını taşır. Örneğin `alfa.example:notlar:color` yazılır.
+- Sunucu başka sitenin anahtarını okumaz.
+- Sunucu dosyayı kilit altında yeniden okur. Böylece öteki modüllerin ayarları korunur.
+
 ## 13. Dil ve bildirim
 
 Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.
