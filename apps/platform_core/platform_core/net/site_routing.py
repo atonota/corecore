@@ -97,17 +97,14 @@ def registered_names(config: Mapping) -> set[str]:
 	return names
 
 
-def read_site_config(sites_path: str | Path, site: str) -> Mapping:
-	"""The site's own site_config.json, without common_site_config.json. A broken file is empty."""
+def read_site_config(sites_path: str | Path, site: str) -> Mapping | None:
+	"""Distinguish an unreadable site from a valid site without aliases."""
 	try:
 		text = (Path(sites_path) / site / SITE_CONFIG).read_text(encoding="utf-8")
-	except OSError:
-		return {}
-	try:
 		config = json.loads(text)
-	except ValueError:
-		return {}
-	return config if isinstance(config, Mapping) else {}
+	except (OSError, ValueError):
+		return None
+	return config if isinstance(config, Mapping) else None
 
 
 def is_site_folder(sites_path: str | Path, name: str) -> bool:
@@ -128,7 +125,7 @@ def site_for_host(
 	if name == site.lower():
 		return site
 	if is_internal_host(name):
-		config = read_site_config(sites_path, site)
+		config = read_site_config(sites_path, site) or {}
 		peers = config.get("site_header_peers")
 		if not peer or not isinstance(peers, list) or peer not in peers:
 			return None
@@ -139,13 +136,14 @@ def site_for_host(
 	if is_site_folder(sites_path, name):
 		# The name is another site's folder name. That site owns it.
 		return None
-	if name not in registered_names(read_site_config(sites_path, site)):
+	if name not in registered_names(read_site_config(sites_path, site) or {}):
 		return None
 	try:
 		for other in Path(sites_path).iterdir():
 			if other.name == site or other.is_symlink() or not is_site_folder(sites_path, other.name):
 				continue
-			if name in registered_names(read_site_config(sites_path, other.name)):
+			other_config = read_site_config(sites_path, other.name)
+			if other_config is None or name in registered_names(other_config):
 				return None
 	except OSError:
 		return None

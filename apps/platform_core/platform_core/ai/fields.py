@@ -111,8 +111,8 @@ class FieldTypeClassifier:
 		return self._rules.get(cleaned_type, _UNKNOWN_RULE)
 
 
-def _enabled(value: object) -> bool:
-	return value is True or (type(value) is int and value == 1)
+def _enabled(flag: object) -> bool:
+	return flag is True or (type(flag) is int and flag == 1)
 
 
 class SiteFieldApprovalPolicy:

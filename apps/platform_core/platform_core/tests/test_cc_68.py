@@ -189,10 +189,11 @@ class DomainRoutingTest(unittest.TestCase):
 			with self.subTest(host=host):
 				self.assert_refused(host, "site-a")
 
-	def test_a_broken_config_of_another_site_does_not_break_routing(self):
+	def test_a_broken_config_blocks_ambiguous_aliases_only(self):
 		(self.sites.path / "site-e").mkdir()
 		(self.sites.path / "site-e" / "site_config.json").write_text("{not json", encoding="utf-8")
-		self.open_request("a.example.test", "site-a")
+		self.assert_refused("a.example.test", "site-a")
+		self.open_request("site-a", "site-a")
 		self.assertEqual(self.frappe.local.request_site, "site-a")
 
 	def test_requests_without_http_context_are_left_alone(self):
