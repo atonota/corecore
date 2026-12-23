@@ -14,6 +14,7 @@ The error message names the field only. The key value is never written to a mess
 
 import base64
 import binascii
+import hashlib
 import json
 import re
 
@@ -115,16 +116,29 @@ class CompanyBackupCipher:
 		self.decrypt = decrypt
 		self.frappe = frappe_module
 
+	@staticmethod
+	def _manifest(site_name, parts):
+		"""Bind each stored file to this site's encrypted record set."""
+		return json.dumps(
+			{
+				"site": site_name,
+				"part": RECORDS_PART,
+				"files": {name: hashlib.sha256(token.encode()).hexdigest() for name, token in parts.items()},
+			},
+			sort_keys=True,
+		)
+
 	def seal(self, site_name, job_name, records, files):
 		key = self.keys.key_for(site_name)
+		parts = {
+			name: self._seal_part(key, job_name, FILE_PART_PREFIX + name, content)
+			for name, content in files.items()
+		}
 		return {
 			"format": BACKUP_FORMAT,
 			"job": job_name,
-			"records": self._seal_part(key, job_name, RECORDS_PART, records),
-			"files": {
-				file_name: self._seal_part(key, job_name, FILE_PART_PREFIX + file_name, content)
-				for file_name, content in files.items()
-			},
+			"records": self._seal_part(key, job_name, self._manifest(site_name, parts), records),
+			"files": parts,
 		}
 
 	def open(self, site_name, sealed):
@@ -132,12 +146,18 @@ class CompanyBackupCipher:
 			self._fail()
 		key = self.keys.key_for(site_name)
 		job_name = sealed.get("job")
+		parts = sealed.get("files")
+		if not isinstance(parts, dict) or not all(
+			isinstance(name, str) and isinstance(token, str) for name, token in parts.items()
+		):
+			self._fail()
+		manifest = self._manifest(site_name, parts)
 		return {
 			"job": job_name,
-			"records": self._open_part(key, job_name, RECORDS_PART, sealed.get("records")),
+			"records": self._open_part(key, job_name, manifest, sealed.get("records")),
 			"files": {
-				file_name: self._open_part(key, job_name, FILE_PART_PREFIX + file_name, token)
-				for file_name, token in (sealed.get("files") or {}).items()
+				name: self._open_part(key, job_name, FILE_PART_PREFIX + name, token)
+				for name, token in parts.items()
 			},
 		}
 

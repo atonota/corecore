@@ -21,6 +21,7 @@ import ast
 import copy
 import importlib
 import importlib.util
+import json
 import sys
 import types
 import unittest
@@ -38,7 +39,7 @@ def _has_real_frappe() -> bool:
 REAL_FRAPPE = _has_real_frappe()
 HISTORY = "PLT Role Change"
 PACKAGE = Path(__file__).resolve().parents[1]
-HOOK_PATH = "platform_core.access.role_history.record_role_change"
+HOOK_PATH = "platform_core.identity.role_history.record_role_change"
 
 SITE = "deneme-sirketi.example.test"
 COMPANY = "test-cc36-org"
@@ -214,6 +215,14 @@ class TestCC36RoleChangeHistory(unittest.TestCase):
 			frappe.set_user(ADMIN)
 		else:
 			frappe.session = _Dict(user=ADMIN, sid=ADMIN_SID)
+
+	def test_role_history_is_read_only(self):
+		path = PACKAGE / "access/doctype/plt_role_change/plt_role_change.json"
+		permissions = json.loads(path.read_text(encoding="utf-8"))["permissions"]
+		self.assertTrue(permissions)
+		for row in permissions:
+			for action in ("write", "create", "delete"):
+				self.assertEqual(row[action], 0)
 
 	def test_role_history_runs_on_user_update(self):
 		self.assertIn(HOOK_PATH, _user_on_update_hooks())

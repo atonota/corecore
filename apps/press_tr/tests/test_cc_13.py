@@ -170,6 +170,22 @@ class CompanyBackupEncryptionTest(unittest.TestCase):
 		self.assertEqual(opened["records"], self.records)
 		self.assertEqual(opened["files"], {"invoice-scan.pdf": self.test_file.read_bytes()})
 
+	def test_reject_incomplete_file_set(self):
+		for missing in (None, {}):
+			sealed = self.seal()
+			if missing is None:
+				del sealed["files"]
+			else:
+				sealed["files"] = missing
+			with self.assertRaises(ValidationFailed):
+				self.backup_keys.decrypt_backup_job("a.example.test", sealed)
+
+	def test_shared_key_does_not_authorize_another_site(self):
+		self.sites["b.example.test"].configuration[0].value = self.keys["a.example.test"]
+		sealed = self.seal()
+		with self.assertRaises(ValidationFailed):
+			self.backup_keys.decrypt_backup_job("b.example.test", sealed)
+
 	def test_other_company_key_cannot_open(self):
 		"""CC-13-B: the key of another company does not open the backup."""
 		sealed = self.seal()
