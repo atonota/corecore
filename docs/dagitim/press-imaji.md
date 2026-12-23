@@ -93,6 +93,21 @@ Yükseltmeler `0005` yamasıyla Press'in `pyproject.toml` dosyasına da yazıld�
 
 Frappe `filelock` 4.3 sürümüne izin verince DevOps sorumlusu temel imajı yükseltir. Sonra 30 istisnayı ve kilitteki eski sürümü kaldırır. `test_scans.py` içindeki test, kilitteki sürüm değişince eski istisnaları yakalar.
 
+#### `Pillow` 13.0.0 istisnası
+
+22 Aralık 2026 Salı günü açık veritabanı yenilendi. Tarama `Pillow` 13.0.0 paketinde bir açık buldu. Açığın kimliği GHSA-rr9w-vmjp-9cg9 olur. Önem düzeyi orta düzeydir.
+
+`Pillow` temel imajdan gelir. Paketi Frappe ister. Açık yalnız `ImageMath` modülündedir. Açığı kapatan bir `Pillow` sürümü henüz yoktur.
+
+Karar 22 Aralık 2026 Salı günü alındı. Gerekçe şudur:
+
+- Frappe, ERPNext, Press ve bu depodaki uygulamalar `ImageMath` modülünü kullanmaz.
+- Bu yüzden açığın yolu imajda çalışmaz.
+
+İstisna `backend/dev/security/osv-exceptions-press.toml` dosyasındadır. Karar kaydı `backend/dev/security/advisories/records/GHSA-rr9w-vmjp-9cg9.json` dosyasındadır. İstisnanın bitiş tarihi 22 Ocak 2027 Cuma günüdür. O gün kapı yeniden düşer.
+
+Düzeltilmiş `Pillow` sürümü çıkınca DevOps sorumlusu kilitteki sürümü yükseltir. Sonra istisnayı kaldırır. `test_scans.py` içindeki test, kilitteki sürüm değişince eski istisnayı yakalar.
+
 ### Bağımlılık denetimi
 
 Derleme `uv pip check` komutunu çalıştırır. Komut yalnız iki satır bildirebilir. Satırlar `press-pip-check.allowed` dosyasındadır. Başka her satır derlemeyi durdurur. Eksik bir satır da derlemeyi durdurur.

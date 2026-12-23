@@ -122,6 +122,15 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
     },
     {
+      "route": "/api/method/platform_core.api.access.create_record_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.access.explain_permission",
       "methods": [
         "GET"
@@ -158,6 +167,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.access.open_record_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.access.remove_role_permission",
       "methods": [
         "POST"
@@ -165,6 +183,24 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-62 panel; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.request_record_access",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.revoke_record_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
     },
     {
       "route": "/api/method/platform_core.api.access.set_field_level",
@@ -833,6 +869,15 @@
       "evidence": "Large file jobs (G-156); no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.model.plan_quota_status",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "Plan-based monthly AI quota for a site manager (G-92). No frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.model.provider_catalog",
       "methods": [
         "POST"
@@ -966,6 +1011,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.record_preview_image",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "spa",
+      "evidence": "The guest preview card of /panel references it in og:image (apps/platform_core/platform_core/shell/record_preview.py, apps/platform_core/platform_core/www/panel.html) for G-130."
     },
     {
       "route": "/api/method/platform_core.api.tour.get_tour_progress",
