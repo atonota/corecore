@@ -33,6 +33,7 @@ import frappe
 from frappe.utils import cint, cstr, now_datetime, time_diff_in_seconds
 
 from platform_core.shell.api import forget_user_bootstrap
+from platform_core.site_guard import bind_current_session, verify_current_request
 
 # System Settings validates hh:mm. Frappe's session parser expects hh:mm:ss.
 SYSTEM_SETTINGS_IDLE_TIMEOUT = "01:00"
@@ -166,6 +167,7 @@ def _fresh_sign_in_demanded(user: str) -> bool:
 
 def on_session_creation(login_manager=None) -> None:
 	"""`on_session_creation` hook (frappe/auth.py:246): a new session counts as activity."""
+	bind_current_session()
 	if not frappe.flags.identity_sign_in_pending:
 		mark_activity(frappe.session.sid, frappe.session.user)
 
@@ -247,6 +249,7 @@ def before_request() -> None:
 	session = getattr(frappe.local, "session", None)
 	if request is None or session is None:
 		return
+	verify_current_request(after_auth=False)
 	sid, user = session.get("sid"), session.get("user")
 	# Important finding 1 in the merge review: check cookie sessions even with an Authorization header.
 	# Token identities (service and mobile) carry no session record: their sid is "Guest", or the user
