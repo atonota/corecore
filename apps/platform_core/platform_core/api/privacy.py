@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """HTTP entry point for the KVKK personal data download request (G-97, AJA-2493).
 
 Contract: `contracts/platform_core-identity.openapi.yaml`.

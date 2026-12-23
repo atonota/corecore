@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """KVKK personal data download request of the signed-in user (G-97, AJA-2493).
 
 Frappe's `Personal Data Download Request` gives the `All` role only read access to its own record,

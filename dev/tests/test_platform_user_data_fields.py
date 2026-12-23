@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-97 KVKK: platform_core declares its personal data records in the `user_data_fields` hook (AJA-2493).
 
 Frappe builds the personal data download file from this hook (personal_data_download_request.get_user_data).
