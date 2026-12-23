@@ -869,6 +869,15 @@
       "evidence": "Large file jobs (G-156); no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.model.plan_quota_status",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "Plan-based monthly AI quota for a site manager (G-92). No frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.model.provider_catalog",
       "methods": [
         "POST"
