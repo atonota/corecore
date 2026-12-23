@@ -148,6 +148,15 @@ class SubscriptionTest(unittest.TestCase):
 		self.assertFalse(self.gate.has_feature("example", "export_report", operation="export"))
 		self.frappe.get_installed_apps.assert_called_with(_ensure_on_bench=True)
 
+	def test_plan_state_reports_plan_and_states_without_a_feature(self):
+		# G-92: the AI quota reads the plan from the same snapshot as the feature gate.
+		self.assertEqual(self.gate.plan_state("example"), {"plan": "pro", "state": ALL_OPEN})
+		self.clock = 1060
+		self.assertTrue(self.gate.plan_state("example")["state"]["read_only"])
+		self.frappe.get_installed_apps.return_value = []
+		self.assertEqual(self.gate.plan_state("example")["plan"], None)
+		self.assertFalse(self.gate.plan_state("example")["state"]["installed"])
+
 	def test_feature_decision_guest_denied(self):
 		self.frappe.session.user = "Guest"
 		with self.assertRaises(PermissionDeniedError):

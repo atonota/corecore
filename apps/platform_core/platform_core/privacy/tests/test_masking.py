@@ -3,6 +3,7 @@
 The tests need no Frappe site and no other platform module.
 """
 
+import time
 import unittest
 
 from platform_core.privacy import masking
@@ -52,6 +53,58 @@ class TestSharedDictionary(unittest.TestCase):
 		self.assertEqual(masking.mask_value(4840847211), REDACTED)
 		self.assertIsNone(masking.mask_value(None))
 		self.assertEqual(masking.mask_value(""), "")
+
+	def test_valid_cards_with_adjacent_digits_are_masked(self):
+		for raw, expected in (
+			("995555555555554444", f"99{REDACTED}"),
+			("95555555555554444", f"9{REDACTED}"),
+			("994111111111111111", f"99{REDACTED}"),
+			("99378282246310005", f"99{REDACTED}"),
+			("999792000000000003", f"99{REDACTED}"),
+			("994111 1111 1111 1111", f"99{REDACTED}"),
+			("995500-0000-0000-0004", f"99{REDACTED}"),
+			("555555555555444499", f"{REDACTED}99"),
+			("55555555555544449", f"{REDACTED}9"),
+			("411111111111111199", f"{REDACTED}99"),
+			("37828224631000599", f"{REDACTED}99"),
+			("4111 1111 1111 111199", f"{REDACTED}99"),
+			("5500-0000-0000-000499", f"{REDACTED}99"),
+			("99555555555555444488", f"99{REDACTED}88"),
+			("8894111111111111111456", f"889{REDACTED}456"),
+			("1234111111111111111456", f"12{REDACTED}456"),
+			("995500-0000-0000-000488", f"99{REDACTED}88"),
+		):
+			with self.subTest(raw=raw):
+				self.assertEqual(masking.mask_text(raw), expected)
+		concatenated = masking.mask_text("41111111111111115555555555554444")
+		for fragment in ("4111", "5555", "4444"):
+			self.assertNotIn(fragment, concatenated)
+
+	def test_non_luhn_long_numbers_are_not_masked(self):
+		for plain in (
+			"Order 12345678901234567890",
+			"995555555555554445",
+			"555555555555444599",
+			"994111111111111112",
+			"411111111111111299",
+			"4111 1111 1111 1112",
+			"202612220000123456",
+			"00000000000000000001",
+			"98765432109876543210",
+			"55555555-5555-4555-8555-555555555555",
+		):
+			with self.subTest(plain=plain):
+				self.assertEqual(masking.mask_text(plain), plain)
+
+	def test_long_input_with_adjacent_digits_stays_fast(self):
+		prefix_block = "9" * 40_000
+		suffix_block = "4" * 40_000
+		long_payload = f"{prefix_block} 995555555555554444 {suffix_block}"
+		started = time.perf_counter()
+		masked = masking.mask_text(long_payload)
+		elapsed = time.perf_counter() - started
+		self.assertEqual(masked, f"{prefix_block} 99{REDACTED} {suffix_block}")
+		self.assertLess(elapsed, 1.0)
 
 
 if __name__ == "__main__":

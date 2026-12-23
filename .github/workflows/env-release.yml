@@ -63,7 +63,7 @@ jobs:
 
 
           ENVIRONMENTS = ("alpha", "beta", "rc", "prod")
-          APPS = {"frappe", "erpnext", "hrms", "platform_core", "hrms_tr", "tr_localization"}
+          APPS = {"frappe", "erpnext", "platform_core", "tr_localization"}
           SHA = r"[0-9a-f]{40}"
           NUMBER = r"[1-9][0-9]{0,18}"
           PENDING = "Complete the pending release in this environment first"
