@@ -36,13 +36,6 @@
   },
   {
     "doctype": "Site Config Key",
-    "name": "hrms_tr_retention_days",
-    "key": "hrms_tr_retention_days",
-    "type": "Number",
-    "internal": 1
-  },
-  {
-    "doctype": "Site Config Key",
     "name": "identity_brand_name",
     "key": "identity_brand_name",
     "type": "String",

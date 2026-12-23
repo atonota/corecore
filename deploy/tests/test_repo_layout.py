@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 JENKINS = ROOT / "deploy" / "jenkins"
-JENKINSFILES = ("backend.Jenkinsfile", "promote.Jenkinsfile", "web.Jenkinsfile")
+JENKINSFILES = ("backend.Jenkinsfile", "promote.Jenkinsfile")
 # The repositories moved to a new organisation and got new names (AJA-4582).
 BACKEND_REPOSITORY = "atonota/corecore"
 FRONTEND_REPOSITORY = "atonota/corecore-web"
@@ -73,11 +73,7 @@ OLD_FOLDER_PART = r"""/ *["']backend["'] */|join\([^)]*["']backend["']"""
 # Each entry: (folder, Jenkinsfile, text of the step that writes the folder).
 JENKINS_OUTPUT = (
     ("release", "backend.Jenkinsfile", "deploy/bin/build-release release/release.json"),
-    ("release", "web.Jenkinsfile", "deploy/bin/build-web web release"),
     ("source", "backend.Jenkinsfile", "backend source"),
-    ("source", "web.Jenkinsfile", "web source"),
-    ("web", "web.Jenkinsfile", "dir('web')"),
-    ("alpha-web", "web.Jenkinsfile", "fetch-current alpha web alpha-web"),
     ("server", "promote.Jenkinsfile", "${params.KIND} server"),
     ("archive", "promote.Jenkinsfile", "target: 'archive'"),
     ("resumed", "promote.Jenkinsfile", "resumed/release.json"),
@@ -105,10 +101,8 @@ class JenkinsfilePathTests(unittest.TestCase):
                 self.assertIn("python3 -I deploy/release.py ", text)
                 self.assertIn("includes: 'deploy/**,brand.env'", text)
 
-    def test_web_job_fetches_the_frontend_repository(self):
-        text = (JENKINS / "web.Jenkinsfile").read_text(encoding="utf-8")
-        self.assertIn(f"git url: 'https://github.com/{FRONTEND_REPOSITORY}.git'", text)
-        self.assertNotIn("atonota-web.git", text)
+    def test_no_separate_frontend_job(self):
+        self.assertEqual({path.name for path in JENKINS.glob("*.Jenkinsfile")}, set(JENKINSFILES))
 
     def test_jenkins_setup_notes_name_the_new_repositories(self):
         for name in JENKINSFILES:
@@ -120,13 +114,6 @@ class JenkinsfilePathTests(unittest.TestCase):
                     self.assertNotIn(old_name, text)
                 # The name ends here: atonota/corecore-web does not count as atonota/corecore.
                 self.assertRegex(text, re.escape(BACKEND_REPOSITORY) + r"(?![\w-])")
-
-    def test_web_job_notes_name_the_frontend_repository(self):
-        text = (JENKINS / "web.Jenkinsfile").read_text(encoding="utf-8")
-        self.assertIn(f"Web delivery line of {FRONTEND_REPOSITORY}.", text)
-        self.assertIn(f"a push to {FRONTEND_REPOSITORY} main", text)
-        self.assertIn(f"checks out {FRONTEND_REPOSITORY} itself", text)
-
 
 class ReleaseLabelTests(unittest.TestCase):
     def test_image_source_label_names_the_backend_repository(self):

@@ -169,7 +169,6 @@ Kural şudur:
 1. Jenkins işleri hat dosyasını doğrudan `atonota/corecore` deposundan okur. Hat dosyaları `deploy/jenkins/` klasöründedir.
 2. Dağıtım betikleri de aynı depodan gelir. Betikler `deploy/` klasöründedir.
 3. Hiçbir Jenkins işi başka bir depodaki kopyayı okumaz. Örneğin eski geliştirme deposundaki kopya kullanılmaz.
-4. Arayüz işi arayüz kodunu arayüz deposundan alır. Arayüz işinin hat dosyası yine `deploy/jenkins/web.Jenkinsfile` dosyasıdır.
 5. Jenkins işlerini açan işin kabul ölçütü bu kuralı taşır (AJA-1048).
 6. Orkestratör dört işin depo adresini okur. Eski bir depo adı varsa orkestratör adı düzeltir (AJA-4566).
 
@@ -668,7 +667,6 @@ Arka uç tarafı hazırdır. Arayüz tarafındaki ayar ayrı bir iştir (E-3).
 | Dosya | Ne yapar | Nasıl başlar |
 | --- | --- | --- |
 | `backend.Jenkinsfile` | Arka uç paketini derler. Paketi alpha'ya ve beta'ya koyar | Ana dala push |
-| `web.Jenkinsfile` | Arayüz paketini derler. Paketi alpha'ya ve beta'ya koyar | `atonota-web` ana dalına push |
 | `promote.Jenkinsfile` | Paketi rc'ye ya da prod'a taşır. Bir ortamı geri döndürür. Yarıda kalan taşımayı sürdürür | Elle |
 
 ### Jenkins klasörleri ve anahtarlar

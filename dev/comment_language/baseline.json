@@ -1,8 +1,7 @@
 {
   "note": "Turkish code comments allowed per file (Decision 44). The numbers may only go down. Translate a comment, then run: python3 dev/comment_language/check_comments.py --update-baseline",
-  "total": 570,
+  "total": 568,
   "files": {
-    "apps/hrms_tr/hrms_tr/tests/test_panel_roles.py": 1,
     "apps/platform_core/platform_core/access/tests/test_role_reseller_assistant.py": 2,
     "apps/platform_core/platform_core/access/tests/test_role_tenant_admin.py": 1,
     "apps/platform_core/platform_core/access/tests/test_role_tenant_admin_assistant.py": 3,
@@ -22,7 +21,6 @@
     "deploy/environments/prod.env": 19,
     "deploy/environments/rc.env": 18,
     "deploy/jenkins/backend.Jenkinsfile": 1,
-    "deploy/jenkins/web.Jenkinsfile": 1,
     "deploy/release.py": 1,
     "deploy/remote/settings.py": 1,
     "deploy/settings/identity-sync.production.env.example": 31,
