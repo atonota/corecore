@@ -23,7 +23,11 @@ IDENTITY_LINK = "PTR Identity Link"
 RECOVERY_REVIEW = "PTR Recovery Review"
 # Keycloak session rows hold live session ids. A download file must not carry them.
 # Anonymization deletes these rows in close_account.
-LEFT_OUT = {"PTR Keycloak Session": "live session ids, deleted by close_account"}
+# MCP call rows are the service-account server audit log, not customer personal data.
+LEFT_OUT = {
+	"PTR Keycloak Session": "live session ids, deleted by close_account",
+	"PTR MCP Call": "service-account MCP audit log, not customer data",
+}
 
 
 def doctype_definitions() -> dict[str, dict]:
