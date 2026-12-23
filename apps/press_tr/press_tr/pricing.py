@@ -122,8 +122,17 @@ def get_panel_plans() -> list[dict]:
 
 class SitePlanPricing:
 	def get_price_per_day(self, currency):
+		# AJA-1887: Press's daily Usage Record job only logs this error, so it names the team currency.
+		if not currency:
+			frappe.throw(
+				_("Site plans only support Turkish lira. The team has no currency.", context="press_tr")
+			)
 		if currency != CURRENCY:
-			frappe.throw(_("Site plans only support Turkish lira.", context="press_tr"))
+			frappe.throw(
+				_(
+					"Site plans only support Turkish lira. The team currency is {0}.", context="press_tr"
+				).format(currency)
+			)
 		if self.price_usd and not self.price_try:
 			frappe.throw(_("Set a Turkish lira price for this paid plan.", context="press_tr"))
 		return frappe.utils.rounded((self.price_try or 0) / self.period, 2)
