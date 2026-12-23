@@ -98,13 +98,18 @@ def save_record(user: str) -> dict[str, str]:
 	version = short_text(form.get("version"), MAX_VERSION_LENGTH)
 	values = read_values(form.get("values"))
 	check_writable(doctype, user, values)
-	return update_with_version(
-		doctype,
-		name,
-		version,
-		values,
-		message=frappe._(
-			"Another member changed this record after you opened it. Open the latest version and save again.",
-			context="shell.record_edit",
-		),
-	)
+	try:
+		return update_with_version(
+			doctype,
+			name,
+			version,
+			values,
+			message=frappe._(
+				"Another member changed this record after you opened it. Open the latest version and save again.",
+				context="shell.record_edit",
+			),
+		)
+	except frappe.PermissionError:
+		# The detailed permission message may identify another organization.
+		frappe.clear_messages()
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)

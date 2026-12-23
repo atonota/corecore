@@ -67,8 +67,8 @@ class TestCollectionSummary(ShellHTTPFixture):
 					},
 				],
 				permissions=[
-					{"role": "Kabuk Test Reader", "read": 1},
-					{"role": "Kabuk Test Privileged", "read": 1},
+					{"role": "Kabuk Test Reader", "read": 1, "write": 0},
+					{"role": "Kabuk Test Privileged", "read": 1, "write": 1},
 					{"role": "Kabuk Test Privileged", "read": 1, "permlevel": 1},
 				],
 			).insert()
@@ -264,8 +264,8 @@ class TestListExport(ShellHTTPFixture):
 					},
 				],
 				permissions=[
-					{"role": "Kabuk Test Reader", "read": 1},
-					{"role": "Kabuk Test Privileged", "read": 1},
+					{"role": "Kabuk Test Reader", "read": 1, "write": 0},
+					{"role": "Kabuk Test Privileged", "read": 1, "write": 1},
 					{"role": "Kabuk Test Privileged", "read": 1, "permlevel": 1},
 				],
 			).insert()
@@ -536,11 +536,20 @@ class TestListExport(ShellHTTPFixture):
 		self.assertNotIn(b"Own first", body)
 		self.assertEqual(frappe.db.get_value(EXPORT_DOCTYPE, name, "bucket"), "A")
 
+	def test_save_record_writer_own_organization(self):
+		status, body, name = self.save_record(self.privileged_sid, "Own first", {"bucket": "A"})
+		self.assertEqual(status, 200, body)
+		self.assertEqual(json.loads(body)["message"]["name"], name)
+
 	def test_save_record_foreign_data_denied(self):
 		# The reader has no write right. The other organization's row is outside the record rule too.
-		for title in ("Own first", "Other organization row"):
-			with self.subTest(title=title):
-				status, body, name = self.save_record(self.reader_sid, title, {"bucket": "Z"})
+		for sid, title in (
+			(self.reader_sid, "Own first"),
+			(self.reader_sid, "Other organization row"),
+			(self.privileged_sid, "Other organization row"),
+		):
+			with self.subTest(title=title, writer=sid == self.privileged_sid):
+				status, body, name = self.save_record(sid, title, {"bucket": "Z"})
 				self.assertEqual(status, 403, body)
 				self.assertNotIn(b"current_version", body)
 				self.assertNotIn(OTHER_ORGANIZATION.encode(), body)
