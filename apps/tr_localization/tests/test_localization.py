@@ -27,6 +27,7 @@ def fake_frappe():
     frappe._ = lambda message, context=None: message
     frappe.ValidationError = ValueError
     frappe.PermissionError = PermissionError
+    frappe.DuplicateEntryError = type("DuplicateEntryError", (ValueError,), {})
     frappe.session = SimpleNamespace(user="Administrator")
     frappe.conf = {"trl_address_catalogue_ready": True}
     frappe.throw = Mock(side_effect=ValueError)
