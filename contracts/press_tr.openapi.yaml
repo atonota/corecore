@@ -79,6 +79,7 @@ paths:
           description: The caller is not signed in to Press.
   /api/method/press_tr.api.auth.get_login_url:
     post:
+      x-frappe-original: [account.sign_in]
       operationId: getLoginUrl
       summary: Get a single-use Keycloak login URL.
       description: Starts a rate-limited browser login. A separate random value in an HttpOnly SameSite=Lax cookie binds the state record to the initiating browser for 600 seconds. HTTPS uses a Secure cookie with the __Host- prefix.
@@ -105,6 +106,7 @@ paths:
           description: The Keycloak client or issuer is not configured.
   /api/method/press_tr.api.auth.keycloak_callback:
     get:
+      x-frappe-original: [account.sign_in_complete]
       operationId: completeLogin
       summary: Exchange the authorization code and open a Press session.
       description: Requires the initiating browser cookie and consumes the matching state record atomically before verifying Keycloak identity. May create a local user and a team. Does not start billing.
@@ -140,6 +142,7 @@ paths:
           description: Keycloak configuration or verification keys are unavailable.
   /api/method/press_tr.api.keycloak_backchannel_logout:
     post:
+      x-frappe-original: [account.signed_out]
       operationId: closeSessions
       summary: Close sessions associated with a verified Keycloak logout token.
       description: Revokes matching Press sessions and deletes their session mappings. This is destructive and does not incur charges.
@@ -167,6 +170,7 @@ paths:
           description: Keycloak configuration or verification keys are unavailable.
   /api/method/press_tr.api.billing.iyzico_webhook:
     post:
+      x-frappe-original: [billing.payment_notice]
       operationId: receiveIyzicoNotification
       summary: Receive one signed iyzico payment notification.
       description: iyzico calls this endpoint without a session. A wrong or missing signature changes nothing. The same notification is processed once. A charge is made only after iyzico's own query says SUCCESS with the expected amount.
@@ -440,6 +444,7 @@ paths:
           description: Keycloak configuration or verification keys are unavailable.
   /api/method/press_tr.api.account.request_recovery:
     post:
+      x-frappe-original: [account.recover]
       operationId: requestAccountRecovery
       summary: Ask for account recovery after losing a strong key.
       description: Opens a recovery review record when the address belongs to a linked account. Email access alone never recovers an account. The request does not change credentials, send a sign-in link or open a session. A reviewer who is not the account owner approves or rejects the record. The answer is the same for every address. A background job looks up the account after the answer, so the answer time does not show whether an account exists.
@@ -478,6 +483,7 @@ paths:
           description: Recovery request limit reached.
   /api/method/press_tr.api.account.request_deletion:
     post:
+      x-frappe-original: [account.delete]
       operationId: requestAccountDeletion
       summary: Request deletion of your own Press account.
       description: Starts Keycloak reauthentication or submits an irreversible deletion request after explicit confirmation. The same browser session must have been reauthenticated within 300 seconds. The Keycloak authentication time may precede the start of reauthentication by up to five seconds. Invoices remain unchanged.
@@ -580,6 +586,7 @@ paths:
           description: The caller has no write permission, owns the account, uses a token or the review is not approved.
   /api/method/press_tr.api.trial.request_signup:
     post:
+      x-frappe-original: [trial.request]
       operationId: requestTrialSignup
       summary: Ask for a trial without a session.
       description: A new person asks for a trial on the Press trial page (G-79, design AJA-3547). Keycloak registration stays closed. Press rejects a disposable address before any work. Then Press keeps a pending trial request with a keyed digest of the address and asks Identity Sync in a background job (`POST /v1/trial-signups`). Identity Sync opens a Keycloak account without a password or sends the link again. The answer is the same for every address, so it does not show whether an account exists. One IP address may send 5 requests in one hour. One address gets at most 3 links in one hour. All trial requests together stop at 200 in one day. The site setting `press_trial_signup_daily_limit` changes this value. Over the address or daily limit the answer stays the same and no link is sent. The endpoint is closed until the site setting `press_trial_privacy_notice_url` names the privacy notice. Logs and records never carry the address.
@@ -633,6 +640,7 @@ paths:
           description: The privacy notice or the trial key is not configured, or the request could not be kept. Trial sign-up is closed for this request.
   /api/method/press_tr.api.trial.start:
     post:
+      x-frappe-original: [trial.start]
       operationId: startTrial
       summary: Start a trial site request for your own team.
       description: Self sign-up opens only through this trial flow. Keycloak registration is closed (G-79). The team owner or a team admin calls it from a signed-in Press session. A disposable email address is rejected. A second call returns the same open request. A successful call closes the open trial request of the session address for this product.
@@ -687,6 +695,7 @@ paths:
           description: The email address of the session is a disposable address.
   /api/method/press_tr.api.team.invite:
     post:
+      x-frappe-original: [team.invite]
       operationId: inviteTeamMember
       summary: Preview an invitation to your own team.
       description: Press asks Identity Sync for an invitation preview of the organization of the team (G-16, G-79). Press never executes the invitation. Only the approval layer executes it with the preview digest. A disposable email address is rejected before Identity Sync is called. One user may ask for 20 previews in 3600 seconds.

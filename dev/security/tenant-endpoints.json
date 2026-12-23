@@ -282,6 +282,24 @@
       "evidence": "In website_user_allowed_methods; only the frontend contract lists it (contracts/openapi/platform_core-app-modules.openapi.yaml). No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.call",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-53). Runs an action of an open module. Contract: contracts/platform_core-app-modules.openapi.yaml. No frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.set_module_state",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-53). Closes or opens a module without deleting its records. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.atonota_login.evaluate",
       "methods": [
         "POST"

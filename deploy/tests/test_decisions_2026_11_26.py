@@ -26,6 +26,7 @@ NOTES = [HANDOFF / name for name in (
 )] + [BACKEND / "dev" / "press" / "provisioning-handoff.md"]
 ENVIRONMENTS = BACKEND / "docs" / "dagitim" / "ortamlar.md"
 NO_SCHEDULE = "Geliştirme Mac'inde zamanlanmış iş kurulmaz."
+SERVERS_ON = "Frappe zamanlayıcısı ve düzenli yedek sunucularda açıktır"
 IPV6 = ("IPv6 ağ ayarı önce deneme sunucusunda yapılır. "
         "Sonuç doğrulanınca prod ortamına uygulanır (AJA-507).")
 
@@ -46,13 +47,15 @@ class Decisions20261126Tests(unittest.TestCase):
             with self.subTest(platform=platform):
                 section = next((part for part in sections if part.startswith(platform)), None)
                 self.assertIsNotNone(section)
-                self.assertIn("hesap sorumlusu", section)
+                # The whole sentence is checked, so a reversed decision fails.
+                self.assertIn(f"{platform} geliştirici hesabını hesap sorumlusu açar.", section)
 
     def test_decision_2_no_schedule_on_the_development_mac(self):
         for path in (ENVIRONMENTS, BACKEND / "PROJECT-RECORD.md"):
             with self.subTest(file=path.name):
                 text = read(path)
                 self.assertIn(NO_SCHEDULE, text)
+                self.assertIn(SERVERS_ON, text)
                 self.assertNotIn("Düzenli yedek yoktur", text)
 
     def test_decision_3_prod_holds_only_trial_data(self):

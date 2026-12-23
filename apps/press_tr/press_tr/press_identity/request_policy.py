@@ -80,6 +80,23 @@ ADMIN_METHOD = (
 ACCOUNT_METHOD = "press_tr.api.account.request_deletion"
 # Methods for a signed-in customer. Each one checks its own caller.
 CUSTOMER_METHODS = (ACCOUNT_METHOD, "press_tr.api.trial.start", "press_tr.api.team.invite")
+# White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
+# `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
+# them. Each method is in GUEST_METHODS or in CUSTOMER_METHODS, so a name opens no other method.
+PUBLIC_NAMES = {
+	"account.sign_in": "press_tr.api.auth.get_login_url",
+	"account.sign_in_complete": "press_tr.api.auth.keycloak_callback",
+	"account.delete": ACCOUNT_METHOD,
+	"account.recover": "press_tr.api.account.request_recovery",
+	# B4b (AJA-5545): server-to-server notices. Both methods are in GUEST_METHODS.
+	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
+	# G-79 (AJA-5545): the trial pages. The request is a guest method, the other two are in
+	# CUSTOMER_METHODS.
+	"trial.request": "press_tr.api.trial.request_signup",
+	"trial.start": "press_tr.api.trial.start",
+	"team.invite": "press_tr.api.team.invite",
+}
 
 
 def deny_request():
@@ -225,6 +242,12 @@ def before_request():
 			*CUSTOMER_METHODS,
 		)
 	)
+	# White label B4 (AJA-5417): the browser calls the guest and account methods by public names.
+	# Each name gets the prefixes of its method: every prefix for a guest method, as above, and
+	# only /api/method/ for a signed-in customer method.
+	for name, method in PUBLIC_NAMES.items():
+		prefixes = API_PREFIXES if method in GUEST_METHODS else ("/api/method/",)
+		routes.update(prefix + name for prefix in prefixes)
 	if path in routes and path not in ALLOWED_PATHS:
 		ALLOWED_PATHS.append(path)
 

@@ -233,6 +233,11 @@ paths:
                       consent: {type: string}
                       expires_in: {type: integer, minimum: 1}
         '403': {description: The session ended or the consent no longer holds.}
+        '429':
+          description: >-
+            More than 1200 checks in 60 seconds from one address for one site. The counter is
+            "<request ip>:<site>", so sites on the same tenant server do not share it. The tenant
+            treats this refusal like any other and ends the session.
 components:
   securitySchemes:
     cookieSession:

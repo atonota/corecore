@@ -345,7 +345,11 @@ class TestListExport(ShellHTTPFixture):
 		self.assertIn("attachment", headers["Content-Disposition"])
 		self.assertEqual(headers.get("X-Export-Truncated"), "0")
 		rows = self.table(body)
-		self.assertEqual(rows[0], ["ID", "Title", "Organization"])
+		language = frappe.db.get_value("User", READER, "language") or frappe.db.get_single_value(
+			"System Settings", "language"
+		)
+		expected_id = "Kimlik" if language == "tr" else frappe._("ID", lang=language, context="shell.list_export")
+		self.assertEqual(rows[0], [expected_id, "Title", "Organization"])
 
 	def test_export_list_foreign_data_denied(self):
 		status, _unused_headers, body = self.export(self.reader_sid)

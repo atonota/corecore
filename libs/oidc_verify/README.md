@@ -2,7 +2,7 @@
 
 Keycloak belirteçlerini doğrulayan ortak kitaplık. `platform_core` ve `press_tr` aynı kodu kullanır. Kitaplık Frappe'ye bağlı değildir. Python 3.11 ve sonrasında çalışır.
 
-Arayüz `backend/docs/sozlesmeler.md` dosyasının 3. bölümünde sabitlendi:
+Arayüz `docs/sozlesmeler.md` dosyasının 3. bölümünde sabitlendi:
 
 ```python
 from oidc_verify import JwksCache, TokenError, verify_access_token, verify_id_token, verify_logout_token
@@ -57,12 +57,12 @@ Seçilen aralık `PyJWT>=2.13.0,<3` ve `cryptography>=50.0.0,<51` biçimindedir.
 Birim testleri yerelde üretilen RSA anahtarlarını kullanır. Ağ gerekmez.
 
 ```bash
-cd backend/libs/oidc_verify
+cd libs/oidc_verify
 uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -e .
 cd tests && ../.venv/bin/python -I -m unittest discover -s .
 ```
 
-Canlı Keycloak testi `KC_PUBLIC_URL`, `KC_PORT` ve `ATONOTA_IDENTITY_SYNC_SECRET` değişkenlerini ister. Test, `KC_PORT` ile belirtilen yerel porta bağlanır. Değişkenler yoksa test atlanır. Keycloak ortamı `backend/identity/keycloak/README.md` dosyasında anlatılır.
+Canlı Keycloak testi `KC_PUBLIC_URL`, `KC_PORT` ve `ATONOTA_IDENTITY_SYNC_SECRET` değişkenlerini ister. Test, `KC_PORT` ile belirtilen yerel porta bağlanır. Değişkenler yoksa test atlanır. Keycloak ortamı `identity/keycloak/README.md` dosyasında anlatılır.
 
 ## Hazır çözümle karşılaştırma
 

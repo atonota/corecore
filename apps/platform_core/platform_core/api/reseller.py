@@ -9,9 +9,12 @@ from platform_core.reseller import customers
 
 
 @frappe.whitelist(methods=["GET"])
-def list_customers() -> list[dict]:
-	"""Returns the customers linked to the reseller tenant. “Reseller Admin” and “Reseller Assistant”."""
-	return customers.list_customers()
+def list_customers(start: object = 0, page_length: object = customers.MAX_PAGE_LENGTH) -> list[dict]:
+	"""Returns one page of the customers linked to the reseller tenant (G-150).
+
+	“Reseller Admin” and “Reseller Assistant”.
+	"""
+	return customers.list_customers(start, page_length)
 
 
 @frappe.whitelist(methods=["GET"])

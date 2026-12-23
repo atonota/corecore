@@ -47,7 +47,7 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "f114ff6fca88935ac4b2c5278d6ef2d59230963686c1ef2f24aeda82865320ad",
+  "sha256": "2f9268302d68a1ed0c99c04eb7192e076c6072048feac19278a1db6347bc9ec0",
   "reviewNote": "23 Aralık 2026. Güncel ana dal task/cc-05 dalına birleştirildi. Çakışma yalnız özet değerindeydi. Proje sahibinin onayıyla özet birleşmiş içerikle semgrep_exceptions.source_digest işleviyle yeniden hesaplandı. Bulgu listesi değişmedi. Bu dalın değiştirdiği incelenen dosyalar: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/accounts.py.",
   "findings": [
     {
@@ -263,15 +263,15 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/pricing.py",
-      "line": 103,
+      "line": 115,
       "reason": "Wraps press.api.site.get_site_plans through override_whitelisted_methods (AJA-136, decision AJA-5920). A signed-in Press dashboard account calls the Press address over Tailscale only; the method is on no guest, account or admin list and off the customer edge (O-55). The Press function chooses the plans for the caller. This method only reads price_try of those plans and writes no record."
     }
   ],
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "6ecc09a2f1f68e7837b77cc2788f49e54e7c8e3a3cd66a80b3a81ac9ad4603bb",
-      "reviewNote": "PR #527 on 91cf2383. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/access/hooks.py",
+      "sha256": "57a8426f48814826bdd24d1e03e0781bf8972d58bc29c49cd67037493fd4f7cd",
+      "reviewNote": "PR #443 on a9729b1c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/reseller/customers.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -414,19 +414,19 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 123,
+          "line": 124,
           "reason": "Refuses unknown fields, then delegates to user_admin.set_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 133,
+          "line": 135,
           "reason": "Refuses unknown fields, then delegates to user_admin.get_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer. Only the role profile and role names are returned, no other User field (AJA-913)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 143,
+          "line": 146,
           "reason": "Refuses unknown fields, then delegates to user_admin.invite_user, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The organization comes from site config, and identity-sync checks it is the caller's own. A run needs the digest of its preview. A per-user rate_limit of 20 requests in 600 seconds stops invitation floods (AJA-890)."
         },
         {
@@ -438,19 +438,19 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/reseller.py",
-          "line": 17,
+          "line": 20,
           "reason": "Calls customers.require for the two reseller roles; the lookup is filtered by the serving reseller site, other customers get 403."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/reseller.py",
-          "line": 23,
+          "line": 26,
           "reason": "Calls customers.require, which allows only Reseller Admin; name and e-mail are validated server side."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/reseller.py",
-          "line": 29,
+          "line": 32,
           "reason": "Calls customers.require, which allows only Platform Operator; the endpoint is not on the Website User method list."
         },
         {
@@ -564,13 +564,13 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 34,
+          "line": 56,
           "reason": "Runs after the reseller role check and is filtered by the serving reseller site; returns only the link fields."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 80,
+          "line": 105,
           "reason": "Runs after the Reseller Admin check; reseller site, status and requester are set by the server, not the caller."
         },
         {

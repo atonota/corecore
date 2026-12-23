@@ -116,7 +116,7 @@ class TokenAccessMatrixTest(unittest.TestCase):
         return {
             "site-tenant1": (tenant_callback_url(), get_environment_value("ATONOTA_SITE_TENANT1_SECRET")),
             "press": (
-                f"{get_environment_value('ATONOTA_PRESS_URL')}/api/method/press_tr.api.auth.keycloak_callback",
+                f"{get_environment_value('ATONOTA_PRESS_URL')}/api/method/account.sign_in_complete",
                 get_environment_value("ATONOTA_PRESS_SECRET"),
             ),
             "mobile-app": (get_environment_value("ATONOTA_MOBILE_REDIRECT_URI"), None),

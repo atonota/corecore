@@ -256,7 +256,7 @@ Ad verme raporu `naming_rules_report.md` dosyasındadır. Rapor 22 Kasım 2026 P
 2. Ad denetim araçları hiçbir projede kurulu değil. Bu araçlar raporun AV-71 ve AV-72 kurallarındadır.
 3. Rapor gerçek okurla denenmedi.
 
-Raporun dört açık kararı vardı. frappesetup projesinde Claude üçünü kapattı. Kararlar `backend/PROJE-KAYDI.md` dosyasında D-14 maddesindedir:
+Raporun dört açık kararı vardı. frappesetup projesinde Claude üçünü kapattı. Kararlar `PROJE-KAYDI.md` dosyasında D-14 maddesindedir:
 
 - Uygulama ön ekleri `PLT`, `PTR` ve `HRT` oldu.
 - Keycloak rol adları küçük harf ve tireyle yazılır.

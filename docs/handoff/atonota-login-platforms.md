@@ -35,7 +35,7 @@ Açma komutunun biçimi şudur:
 
 ```bash
 KC_PUBLIC_URL=https://login.idpass.dev \
-  backend/identity/atonota_login/bin/atonota-login apply --from-env --remote-host login.idpass.dev
+  identity/atonota_login/bin/atonota-login apply --from-env --remote-host login.idpass.dev
 ```
 
 Komut yönetici adını ve parolasını `KC_BOOTSTRAP_ADMIN_USERNAME` ve `KC_BOOTSTRAP_ADMIN_PASSWORD` değişkenlerinden okur. Platform sırlarını da ortamdan okur. Komut hiçbir sırrı ekrana yazmaz. Uzak sunucuda bu komut onaylı bir değişikliktir. Önce ortamın sorumlusundan onay alın.
@@ -56,7 +56,7 @@ https://login.<kimlik tabanı>/realms/platform/broker/<platform>/endpoint
 Kimlik tabanı `IDENTITY_DOMAIN` ayarından gelir. Prod ortamında kimlik tabanı `idpass.dev` olur. alpha ortamında `alpha.idpass.dev` olur. Bütün adresleri şu komut yazar:
 
 ```bash
-backend/identity/atonota_login/bin/atonota-login redirects --env all
+identity/atonota_login/bin/atonota-login redirects --env all
 ```
 
 Her ortam için platform panelinde ayrı istemci açın. Böylece alpha'nın sırrı prod'da çalışmaz.

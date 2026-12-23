@@ -105,7 +105,7 @@ Klon sığ olmamalıdır. Bu yüzden `--depth` kullanılmaz.
 `--filter=blob:none`, dosya içeriklerini gerekince indirir. Commit geçmişini daraltmaz.
 
 ```sh
-export PRESS_AUDIT_EVIDENCE="$PWD/backend/docs/evidence/press-python314-versions.json"
+export PRESS_AUDIT_EVIDENCE="$PWD/docs/evidence/press-python314-versions.json"
 mkdir -p "$PWD/.pane/scratch/press-py314"
 export PRESS_AUDIT_DIR="$(mktemp -d "$PWD/.pane/scratch/press-py314/version-audit.XXXXXX")"
 
@@ -247,11 +247,11 @@ Başlangıçta kullanılabilir bellek 49 GiB oldu. Boş disk 87 GB oldu.
 ```sh
 docker --context colima-factory build \
   --build-arg PRESS_REVISION=d7d1cd2ae8352b8a78f0aefb210f9ea6d83cc410 \
-  -f backend/dev/press/Dockerfile.unpatched \
+  -f dev/press/Dockerfile.unpatched \
   -t fs-pd-press-py314:probe .
 
 docker --context colima-factory compose \
-  -f backend/dev/press/compose.unpatched.yaml run --rm probe
+  -f dev/press/compose.unpatched.yaml run --rm probe
 ```
 
 | Denetim | Sonuç |

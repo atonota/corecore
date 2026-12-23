@@ -102,6 +102,10 @@ Bilet ucu dakikada 30 isteğe izin verir.
 Denetim ucu dakikada 1200 isteğe izin verir.
 Bir kiracı sunucusu destek kullanıcısının her isteğini sorar.
 Bu yüzden denetim ucunun sınırı yüksektir.
+Press bu sınırı her site için ayrı sayar.
+Sayaç adı istek adresini ve site adını taşır.
+Böylece aynı sunucudaki siteler sınırı paylaşmaz.
+Bu düzeltme AJA-3138 işinde yapıldı.
 
 ## Uçlar
 

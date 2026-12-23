@@ -120,7 +120,11 @@ class DebtClosedTests(unittest.TestCase):
 	def test_login_page_uses_the_panel_font_folder(self):
 		css = FRAPPE_LOGIN.read_text(encoding="utf-8")
 		self.assertNotIn("/assets/platform_core/identity/fonts/", css)
-		self.assertIn("/assets/platform_core/panel/fonts/outfit-latin-wght-normal.woff2", css)
+		# White label B4 (AJA-5417): the page asks for the font under /sign-in/. The renderer reads
+		# the file from the panel font folder, so the two pages still share one font folder.
+		self.assertIn("/sign-in/fonts/outfit-latin.woff2", css)
+		renderer = (PUBLIC.parent / "identity" / "sign_in_files.py").read_text(encoding="utf-8")
+		self.assertIn('"public/panel/fonts/outfit-latin-wght-normal.woff2"', renderer)
 		self.assertFalse((PUBLIC / "identity" / "fonts").exists())
 		self.assertIn("apps/platform_core/platform_core/public/panel/fonts/", NOTICES.read_text(encoding="utf-8"))
 

@@ -7,7 +7,7 @@
 {% set notice = privacy_notice_url | default("") %}
 {% if trial_products and notice %}
 <p>{{ _("Write your email address and choose a product. We send you a link to set your password.", context="press_tr") | e }}</p>
-<form id="trial-request" method="post" action="/api/method/press_tr.api.trial.request_signup"
+<form id="trial-request" method="post" action="/api/method/trial.request"
     data-sent="{{ _("We sent a link to your email address.", context="press_tr") | e }}"
     data-invalid="{{ _("Check your email address and accept the privacy notice.", context="press_tr") | e }}"
     data-limited="{{ _("Too many requests. Try again in one hour.", context="press_tr") | e }}"

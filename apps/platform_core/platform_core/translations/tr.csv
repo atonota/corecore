@@ -1245,3 +1245,46 @@ The identity provider sent an inconsistent identity.,Kimlik sunucusu tutarsız b
 The identity provider did not verify the sign-in.,Kimlik sunucusu girişi doğrulamadı.,platform_core.identity
 This identity belongs to a different organisation.,Bu kimlik başka bir kuruma ait.,platform_core.identity
 This request is not valid for this site.,Bu istek bu site için geçerli değil.,platform_core.site_guard
+OAuth Client ID,OAuth İstemci Kimliği,PLT AI API
+Weight,Ağırlık,PLT AI API
+Provider,Sağlayıcı,PLT AI Account
+Byte Count,Bayt Sayısı,PLT AI File Chunk
+Provider,Sağlayıcı,PLT AI Model
+Provider Name,Sağlayıcı Adı,PLT AI Provider
+Provider,Sağlayıcı,PLT AI Usage Log
+Domain,Alan Adı,PLT Enterprise IdP Domain
+Verification Method,Doğrulama Yöntemi,PLT Enterprise IdP Domain
+Verification Record,Doğrulama Kaydı,PLT Enterprise IdP Domain
+Verified On,Doğrulama Zamanı,PLT Enterprise IdP Domain
+Allowed Domains,İzinli Alan Adları,PLT Enterprise IdP Exception
+Approval Principal,Onaylayanın Kimlik Türü,PLT Enterprise IdP Exception
+Expires On,Bitiş Zamanı,PLT Enterprise IdP Exception
+Kind,Tür,PLT Enterprise IdP Exception
+Organization,Kuruluş,PLT Enterprise IdP Exception
+Provider Alias,Sağlayıcı Takma Adı,PLT Enterprise IdP Exception
+Provider Document,Sağlayıcı Belgesi,PLT Enterprise IdP Exception
+Reason,Gerekçe,PLT Enterprise IdP Exception
+Supersedes,Yerine Geçtiği Kayıt,PLT Enterprise IdP Exception
+Attempt ID,Deneme Kimliği,PLT Idempotency Key
+Endpoint,Uç,PLT Idempotency Key
+Finished At,Bitiş Zamanı,PLT Idempotency Key
+Idempotency Key,Yineleme Anahtarı,PLT Idempotency Key
+Lock Expires At,Kilit Bitiş Zamanı,PLT Idempotency Key
+Organization,Kuruluş,PLT Idempotency Key
+Request Digest,İstek Özeti,PLT Idempotency Key
+Response Status,Yanıt Durumu,PLT Idempotency Key
+Result Document Type,Sonuç Kayıt Türü,PLT Idempotency Key
+Result Name,Sonuç Kaydının Adı,PLT Idempotency Key
+Calls,Çağrı Sayısı,PLT MCP Call Budget
+Case ID,Vaka Kimliği,PLT Verification Case
+Decided Attempt,Kararı Veren Deneme,PLT Verification Case
+Latest Attempt,Son Deneme,PLT Verification Case
+Outcome,Sonuç,PLT Verification Case
+Attempt,Deneme,PLT Verification Notice
+Case ID,Vaka Kimliği,PLT Verification Notice
+Event ID,Olay Kimliği,PLT Verification Notice
+Outcome,Sonuç,PLT Verification Notice
+The content of the file does not match the {0} file type.,Dosyanın içeriği {0} dosya türüne uymuyor.,
+This module is not available.,Bu modül kullanılamıyor.,platform_core.shell
+Module parameters must be an object.,Modül değerleri bir nesne olmalı.,platform_core.api
+The enabled value must be true or false.,Açık değeri true ya da false olmalı.,platform_core.api
