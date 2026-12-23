@@ -8,6 +8,11 @@ file list: the file name and the name of the record it belongs to.
 
 The engine adds one condition to the file list. A file attached to a governed document type is
 listed only if its record passes the list rule of the user. Other files are left to Frappe.
+
+A private file attached to a record is opened only for a user who may read the record (CC-35).
+Frappe lets the owner of a file, and anyone the file is shared with, read it without asking the
+record (`frappe/core/doctype/file/file.py`, `has_permission`). So the record is asked again on
+every download and on every read of the file document. Public files are left to Frappe.
 """
 
 import frappe
@@ -16,6 +21,24 @@ from pypika.terms import Criterion
 from platform_core.access import engine, rules
 
 FILE = "File"
+
+
+def record_allows_read(file, user: str | None = None) -> bool:
+	"""May the user read the record a private file is attached to? `True` if the rule does not apply."""
+	if not file.get("is_private"):
+		return True
+	doctype, name = file.get("attached_to_doctype"), file.get("attached_to_name")
+	if not doctype or not name:
+		return True
+	user = user or frappe.session.user
+	if user == "Administrator":
+		return True
+	try:
+		return bool(frappe.has_permission(doctype, "read", doc=name, user=user))
+	except frappe.DoesNotExistError:
+		# The record was deleted. Nobody can read it, so nobody gets its private file.
+		frappe.clear_last_message()
+		return False
 
 
 def list_criterion(user: str) -> Criterion | None:

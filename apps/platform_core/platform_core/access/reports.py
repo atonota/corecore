@@ -28,7 +28,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from platform_core.access import rules
+from platform_core.access import files, rules
 
 ADMIN_ROLE = "System Manager"
 PREPARED_REPORT = "Prepared Report"
@@ -373,6 +373,9 @@ class GuardedFile:
 
 	def is_downloadable(self):
 		if self._is_closed_prepared_report():
+			return False
+		# Frappe's check lets the owner and share holders skip the record. Ask the record first (CC-35).
+		if not files.record_allows_read(self):
 			return False
 		return super().is_downloadable()
 

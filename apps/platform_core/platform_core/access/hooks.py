@@ -26,6 +26,13 @@ def has_permission(doc, ptype: str | None = None, user: str | None = None, debug
 		return not reports.touches_governed(doc.report_name)
 	if doc.doctype == "File" and doc.get("attached_to_doctype") == reports.PREPARED_REPORT:
 		return not reports.prepared_report_closed(doc.get("attached_to_name"))
+	if (
+		doc.doctype == files.FILE
+		and rules.operation_of(ptype) == "read"
+		and not files.record_allows_read(doc, user)
+	):
+		# The file form, its preview and its content need read access on the record (CC-35).
+		return False
 	if not rules.is_governed(doc.doctype):
 		return True
 	return engine.decide(doc, ptype, user)
