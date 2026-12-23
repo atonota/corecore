@@ -110,6 +110,7 @@ class FakeSetupService:
 		self.fail_once = fail_once
 		self.calls = []
 		self.committed_before_site = []
+		self.configured = []
 
 	def create_site(self, *, team, request_id, company_name):
 		# The request number must be committed before the site opens.
@@ -122,6 +123,10 @@ class FakeSetupService:
 			self.fail_once = False
 			raise RuntimeError("setup failed")
 		return S1 if request_id == K1 else f"site-{len(self.calls)}.example.test"
+
+	def configure_site(self, *, site, team, request_id, company_name):
+		# CC-71: the initial settings step. It records the site it configured.
+		self.configured.append(site)
 
 
 def fake_frappe(db):

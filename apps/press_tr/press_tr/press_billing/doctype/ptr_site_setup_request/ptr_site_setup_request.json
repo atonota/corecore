@@ -46,7 +46,7 @@
   },
   {
    "default": "Processing",
-   "description": "Processing while the site opens. Done after the setup service returned the site.",
+   "description": "Processing while the setup runs. Done after the site opened and its initial settings were written (CC-71).",
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -71,7 +71,7 @@
    "read_only": 1
   },
   {
-   "description": "Site that the setup service opened for this request.",
+   "description": "Site that the setup service opened for this request. Set when the site step ends, so a retry runs only the settings step (CC-71).",
    "fieldname": "site",
    "fieldtype": "Link",
    "in_list_view": 1,
