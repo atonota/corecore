@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Check the local policy and the scheduling behavior of an optional Press checkout."""
 
 import csv
