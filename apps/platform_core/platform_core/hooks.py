@@ -16,6 +16,8 @@ before_request = [
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
+	# CC-53: a direct call into a closed module is refused before Frappe runs it.
+	"platform_core.shell.app_modules.guard_closed_module_request",
 	# G-53: users without the Platform Operator role go from /app and /desk to the panel.
 	"platform_core.config.desk_policy.before_request",
 	# G-146: Frappe paths that fetch a user-supplied address use the shared guard.
@@ -267,6 +269,8 @@ clear_cache = [
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	"*": {
+		# CC-53: a closed module gets no new record from any entry. Its existing records stay.
+		"before_insert": ["platform_core.shell.app_modules.refuse_closed_module_insert"],
 		"validate": ["platform_core.html_sanitize.sanitize_rich_text"],
 		"before_update_after_submit": ["platform_core.html_sanitize.sanitize_rich_text_after_submit"],
 	},

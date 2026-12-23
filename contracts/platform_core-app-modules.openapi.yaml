@@ -95,6 +95,12 @@ paths:
         The module declares its actions in the `app_module_actions` hook, for example
         `{"create": "notes.api.create"}`. An action path must start with the module name.
         An undeclared action, or a path into another app, gets 403 and `PermissionError`.
+        The function must be whitelisted with `frappe.whitelist`. A function that is not whitelisted gets 403.
+        A portal user reaches only functions on the `website_user_allowed_methods` list. Others get 403.
+        The server drops arguments the function does not take. It also drops `ignore_permissions` and `flags`.
+        A closed module is closed on other entries too. A direct call such as
+        `/api/method/notes.api.create` gets 403, and no new record of the module's doctypes is inserted.
+        Install, migrate and patch runs may still write the module's doctypes.
         The module's own function runs the action and checks the record permissions of the session user.
         The module's records live in the module's own doctypes. The core does not store them.
         Only POST is accepted. The limit is 120 requests per minute per signed-in user.
@@ -152,6 +158,8 @@ paths:
         Only the System Manager role may call this endpoint. The server checks the session first.
         The server writes the closed modules to the `closed_app_modules` list of the site's `site_config.json`.
         Each site keeps its own list. The decision of one site does not change another site.
+        The server reads the list again under a lock, so two changes at the same time both stay.
+        When all modules are open, the server writes an empty list. It overrides a list in `common_site_config.json`.
         The server does not change or delete any record of the module. Opening the module again shows the same records.
         `frappe` and `platform_core` cannot be closed. An app that is not installed is refused.
         Only POST is accepted.

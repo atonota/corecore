@@ -8,6 +8,7 @@ The module stores stand in for the doctypes each module owns. The core never wri
 
 from contextlib import ExitStack
 from inspect import unwrap
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -15,6 +16,7 @@ import frappe
 
 from platform_core import hooks
 from platform_core.api.app_modules import call, set_module_state
+from platform_core.shell import app_modules
 
 MODULES = ("belge", "etiket", "notlar")
 CLOSED_KEY = "closed_app_modules"
@@ -27,41 +29,45 @@ class _Site:
 		self.config: dict = {}
 		self.stores: dict[str, list[dict]] = {app: [] for app in MODULES}
 		self.handler_calls: list[tuple[str, str]] = []
+		self.system_user = True
+		self.website_methods: set = set()
+		self.functions = {}
+		for app in MODULES:
+			self.functions[f"{app}.api.create"] = self._create(app)
+			self.functions[f"{app}.api.list_records"] = self._list(app)
+		self.whitelisted = list(self.functions.values())
 
-	def module_function(self, app: str, action: str):
-		def run(**params):
-			self.handler_calls.append((app, action))
-			if action == "create":
-				record = {"title": params["title"]}
-				self.stores[app].append(record)
-				return record
+	def _create(self, app: str):
+		def create(title: str):
+			self.handler_calls.append((app, "create"))
+			record = {"title": title}
+			self.stores[app].append(record)
+			return record
+
+		return create
+
+	def _list(self, app: str):
+		def list_records():
+			self.handler_calls.append((app, "list"))
 			return list(self.stores[app])
 
-		return run
+		return list_records
 
 	def hooks(self, hook: str, app_name: str | None = None):
 		if hook == "app_module_actions" and app_name in MODULES:
-			return {
-				"create": [f"{app_name}.api.create"],
-				"list": [f"{app_name}.api.list_records"],
-			}
+			return {"create": [f"{app_name}.api.create"], "list": [f"{app_name}.api.list_records"]}
 		return {}
 
-	def get_attr(self, path: str):
-		app, _separator, function = path.partition(".api.")
-		return self.module_function(app, "create" if function == "create" else "list")
-
 	def update_site_config(self, key, new_value, validate=True):
-		if new_value == "None":
-			self.config.pop(key, None)
-		else:
-			self.config[key] = new_value
+		self.config[key] = new_value
 
 	def enter(self, stack: ExitStack) -> None:
 		stack.enter_context(patch("platform_core.api.app_modules.require_session"))
 		stack.enter_context(patch("platform_core.api.app_modules.frappe.only_for"))
 		stack.enter_context(patch.object(frappe.local, "conf", frappe._dict(self.config)))
 		stack.enter_context(patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)))
+		stack.enter_context(patch.object(frappe.local, "session", frappe._dict(user="member@example.com")))
+		stack.enter_context(patch.object(frappe, "whitelisted", self.whitelisted))
 		stack.enter_context(
 			patch(
 				"platform_core.shell.app_modules.frappe.get_installed_apps",
@@ -73,10 +79,25 @@ class _Site:
 		stack.enter_context(patch("platform_core.api.app_modules._", lambda message, **kwargs: message))
 		stack.enter_context(patch("platform_core.shell.app_modules.frappe.get_hooks", side_effect=self.hooks))
 		stack.enter_context(
-			patch("platform_core.shell.app_modules.frappe.get_attr", side_effect=self.get_attr)
+			patch("platform_core.shell.app_modules.frappe.get_attr", side_effect=self.functions.__getitem__)
+		)
+		stack.enter_context(
+			patch(
+				"platform_core.shell.app_modules.frappe.get_site_config",
+				side_effect=lambda **kwargs: frappe._dict(self.config),
+			)
 		)
 		stack.enter_context(
 			patch("platform_core.shell.app_modules.update_site_config", side_effect=self.update_site_config)
+		)
+		stack.enter_context(
+			patch("platform_core.shell.app_modules.is_system_user", side_effect=lambda: self.system_user)
+		)
+		stack.enter_context(
+			patch(
+				"platform_core.shell.app_modules.website_method_allowed",
+				side_effect=lambda function: function in self.website_methods,
+			)
 		)
 
 	def request(self, function, **kwargs):
@@ -84,6 +105,12 @@ class _Site:
 		with ExitStack() as stack:
 			self.enter(stack)
 			return unwrap(function)(**kwargs)
+
+	def run(self, function, *args, **kwargs):
+		"""Run a hook of the core in one request of this site."""
+		with ExitStack() as stack:
+			self.enter(stack)
+			return function(*args, **kwargs)
 
 
 class TestCloseModuleWithoutDataLoss(TestCase):
@@ -100,7 +127,7 @@ class TestCloseModuleWithoutDataLoss(TestCase):
 				self.site.request(set_module_state, module=app, enabled=False),
 				{"module": app, "enabled": False},
 			)
-		self.assertEqual(sorted(self.site.config[CLOSED_KEY]), list(MODULES))
+		self.assertEqual(self.site.config[CLOSED_KEY], list(MODULES))
 		self.assertEqual(sum(len(records) for records in self.site.stores.values()), 3)
 
 		for app in MODULES:
@@ -108,7 +135,7 @@ class TestCloseModuleWithoutDataLoss(TestCase):
 				self.site.request(set_module_state, module=app, enabled=True),
 				{"module": app, "enabled": True},
 			)
-		self.assertNotIn(CLOSED_KEY, self.site.config)
+		self.assertEqual(self.site.config[CLOSED_KEY], [])
 
 		for app in MODULES:
 			self.assertEqual(self.site.request(call, module=app, action="list"), [{"title": f"{app} record"}])
@@ -120,13 +147,59 @@ class TestCloseModuleWithoutDataLoss(TestCase):
 		self.site.handler_calls.clear()
 
 		with self.assertRaises(frappe.PermissionError):
-			self.site.request(call, module="notlar", action="create", params='{"title": "Yeni"}')
+			self.site.request(call, module="notlar", action="create", params='{"title": "New"}')
 
 		self.assertEqual(self.site.stores["notlar"], [])
 		self.assertEqual(self.site.handler_calls, [])
 		# The other modules stay open and keep working.
 		self.site.request(call, module="etiket", action="create", params={"title": "Open module"})
 		self.assertEqual(self.site.stores["etiket"], [{"title": "Open module"}])
+
+
+class TestClosedModuleOtherEntries(TestCase):
+	"""A closed module is also closed for direct method calls and for new records from any entry."""
+
+	def setUp(self):
+		self.site = _Site()
+		self.site.config[CLOSED_KEY] = ["notlar"]
+
+	def _direct(self, path: str, cmd: str | None = None):
+		request = SimpleNamespace(path=path)
+		form = frappe._dict(cmd=cmd) if cmd else frappe._dict()
+		with (
+			patch.object(frappe.local, "request", request, create=True),
+			patch.object(frappe.local, "form_dict", form),
+		):
+			self.site.run(app_modules.guard_closed_module_request)
+
+	def test_direct_method_call_into_a_closed_module_is_refused(self):
+		for path, cmd in (
+			("/api/method/notlar.api.create", None),
+			("/api/v2/method/notlar.api.create", None),
+			("/", "notlar.api.create"),
+		):
+			with self.subTest(path=path, cmd=cmd), self.assertRaises(frappe.PermissionError):
+				self._direct(path, cmd)
+		self._direct("/api/method/etiket.api.create")
+		self._direct("/api/method/platform_core.api.app_modules.set_module_state")
+
+	def test_new_record_of_a_closed_module_is_refused(self):
+		doc = SimpleNamespace(doctype="Note")
+		with patch("platform_core.shell.app_modules.frappe.get_doctype_app", return_value="notlar"):
+			with self.assertRaises(frappe.PermissionError):
+				self.site.run(app_modules.refuse_closed_module_insert, doc)
+		with patch("platform_core.shell.app_modules.frappe.get_doctype_app", return_value="etiket"):
+			self.site.run(app_modules.refuse_closed_module_insert, doc)
+
+	def test_migration_may_still_write_a_closed_module(self):
+		doc = SimpleNamespace(doctype="Note")
+		with (
+			ExitStack() as stack,
+			patch("platform_core.shell.app_modules.frappe.get_doctype_app", return_value="notlar"),
+		):
+			self.site.enter(stack)
+			frappe.local.flags.in_migrate = True
+			app_modules.refuse_closed_module_insert(doc)
 
 
 class TestModuleCallEntry(TestCase):
@@ -145,11 +218,37 @@ class TestModuleCallEntry(TestCase):
 				self.site.request(set_module_state, module=module, enabled=False)
 		self.assertEqual(self.site.config, {})
 
+	def test_closing_keeps_a_list_closed_by_another_request(self):
+		self.site.request(set_module_state, module="belge", enabled=False)
+		self.site.request(set_module_state, module="etiket", enabled=False)
+		self.assertEqual(self.site.config[CLOSED_KEY], ["belge", "etiket"])
+
 	def test_handler_outside_the_module_is_refused(self):
 		self.site.hooks = lambda hook, app_name=None: {"create": ["etiket.api.create"]}
 		with self.assertRaises(frappe.PermissionError):
 			self.site.request(call, module="notlar", action="create", params={"title": "x"})
 		self.assertEqual(self.site.handler_calls, [])
+
+	def test_handler_that_is_not_whitelisted_is_refused(self):
+		self.site.whitelisted.remove(self.site.functions["notlar.api.create"])
+		with self.assertRaises(frappe.PermissionError):
+			self.site.request(call, module="notlar", action="create", params={"title": "x"})
+		self.assertEqual(self.site.handler_calls, [])
+
+	def test_portal_user_reaches_only_website_methods(self):
+		self.site.system_user = False
+		with self.assertRaises(frappe.PermissionError):
+			self.site.request(call, module="notlar", action="create", params={"title": "x"})
+		self.assertEqual(self.site.handler_calls, [])
+		self.site.website_methods.add(self.site.functions["notlar.api.create"])
+		self.site.request(call, module="notlar", action="create", params={"title": "x"})
+		self.assertEqual(self.site.stores["notlar"], [{"title": "x"}])
+
+	def test_unknown_and_permission_arguments_are_dropped(self):
+		params = {"title": "x", "ignore_permissions": True, "extra": 1}
+		self.assertEqual(
+			self.site.request(call, module="notlar", action="create", params=params), {"title": "x"}
+		)
 
 	def test_session_is_checked_before_the_state(self):
 		with ExitStack() as stack:
@@ -166,3 +265,8 @@ class TestModuleCallEntry(TestCase):
 		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[set_module_state], ["POST"])
 		self.assertIn("platform_core.api.app_modules.call", hooks.website_user_allowed_methods)
 		self.assertNotIn("platform_core.api.app_modules.set_module_state", hooks.website_user_allowed_methods)
+		self.assertIn("platform_core.shell.app_modules.guard_closed_module_request", hooks.before_request)
+		self.assertIn(
+			"platform_core.shell.app_modules.refuse_closed_module_insert",
+			hooks.doc_events["*"]["before_insert"],
+		)
