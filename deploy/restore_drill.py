@@ -74,12 +74,14 @@ DRILL_ROOT = "/home/frappe/frappe-bench/sites/restore-drill"
 DEV_COMPOSE = Path(__file__).resolve().parents[1] / "dev" / "bin" / "compose"
 
 # Frappe 16 restores only into an existing site, so an empty site comes first.
-# An empty trial site named by --target already exists and is used as it is.
+# Existing sites are never replaced. Only a successful creation gives us cleanup ownership.
 # The site's database user may log in from any container of the stack, as in dev/bootstrap.py.
-RESTORE = (
-    'set -e; [ -d "sites/$1" ] || bench new-site "$1" --db-type mariadb --db-host tenant-db '
+CREATE = (
+    'set -e; test ! -e "sites/$1"; test ! -L "sites/$1"; exec bench new-site "$1" --db-type mariadb --db-host tenant-db '
     "--mariadb-user-host-login-scope % "
-    '--db-root-password "$MARIADB_ROOT_PASSWORD" --admin-password "$ADMIN_PASSWORD"; '
+    '--db-root-password "$MARIADB_ROOT_PASSWORD" --admin-password "$ADMIN_PASSWORD"'
+)
+RESTORE = (
     'exec bench --site "$1" --force restore "$2" --with-public-files "$3" '
     '--with-private-files "$4" --db-root-password "$MARIADB_ROOT_PASSWORD" '
     '--admin-password "$ADMIN_PASSWORD"'
@@ -154,12 +156,15 @@ def file_sha256(run: Runner, site: str, file_url: str | None) -> str | None:
     return printed[0] if printed else None
 
 
-def remove_attachment(run: Runner, site: str, file_name: str) -> bool:
+def remove_attachment(run: Runner, site: str, file_name: str, marker: str) -> bool:
     """Delete the marker's attachment. True only when a lookup shows that none is left."""
+    original = find_attachment(run, site, file_name)
     for _ in range(2):
         name = find_attachment(run, site, file_name)
         if not name:
             return True
+        if name != original or find_attachment(run, site, file_name, "attached_to_name") != marker:
+            return False
         execute(run, site, "frappe.client.delete", "--args", ["File", name])
     return not find_attachment(run, site, file_name)
 
@@ -177,13 +182,19 @@ def check_target(run: Runner, target: str) -> dict:
             "empty": not any(records.values())}
 
 
-def remove_marker(run: Runner, site: str, title: str, file_name: str | None = None) -> bool:
+def remove_marker(run: Runner, site: str, title: str, file_name: str, marker: str | None) -> bool:
     """Delete the marker note and its attachment. True only when lookups find neither."""
-    attachment_gone = remove_attachment(run, site, file_name) if file_name else True
+    # The insert may have committed before the connection failed. The run owns this unique title.
+    marker = marker or find_marker(run, site, title)
+    if not marker:
+        return not find_attachment(run, site, file_name)
+    attachment_gone = remove_attachment(run, site, file_name, marker)
     for _ in range(2):
         name = find_marker(run, site, title)
         if not name:
-            return True
+            return attachment_gone
+        if name != marker or not attachment_gone:
+            return False
         execute(run, site, "frappe.client.delete", "--args", ["Note", name])
     # The last delete may have removed the note, so it is looked up once more.
     return not find_marker(run, site, title) and attachment_gone
@@ -289,7 +300,9 @@ def run_drill(
         raise DrillError("Only tenant1.localhost and test-*.localhost sites are accepted")
     if target is not None:
         check_trial_target(target)
-    token = token or secrets.token_hex(4)
+    token = token or secrets.token_hex(16)
+    if not re.fullmatch("[a-f0-9]{8,32}", token):
+        raise DrillError("Invalid drill identifier")
     drill_site = target or f"restore-drill-{token}.localhost"
     folder = f"{DRILL_ROOT}/{token}"
     marker_title = f"restore-drill-{token}"
@@ -322,6 +335,9 @@ def run_drill(
     backup_taken = False
     restore_started = False
     marker_written = False
+    marker = None
+    lock = folder + ".lock"
+    owns_lock = False
 
     def fail(error: Exception) -> None:
         report["error"] = report["error"] or str(error) or type(error).__name__
@@ -332,6 +348,14 @@ def run_drill(
         if not report["checks"]["target"]["empty"]:
             raise DrillError(f"The target {drill_site} is not empty: "
                              f"{report['checks']['target']['records']}")
+        if report["checks"]["target"]["exists"]:
+            raise DrillError("The restore target already exists. Use a new trial name")
+        run(["sh", "-c", 'set -e; mkdir -p -- "$1"; mkdir -- "$2"', "sh", DRILL_ROOT, lock])
+        owns_lock = True
+        run(["sh", "-c", 'mkdir -- "$1"', "sh", folder])
+        backup_taken = True
+        if find_marker(run, site, marker_title) or find_attachment(run, site, attachment_name):
+            raise DrillError("A drill marker already exists")
         marker_written = True
         # bench may print more lines after the answer, so the name is looked up by the title.
         execute(
@@ -350,7 +374,6 @@ def run_drill(
         source_url = find_attachment(run, site, attachment_name, "file_url")
         if file_sha256(run, site, source_url) != report["checks"]["attachment"]["source_sha256"]:
             raise DrillError("The marker attachment was not stored on the source site")
-        backup_taken = True
         source_counts = backup_idle_source(run, site, folder)
         files = classify(run(["sh", "-c", 'ls -1 "$1"', "sh", folder]).split())
         report["parts"] = [part for part in PARTS if part in files]
@@ -366,6 +389,7 @@ def run_drill(
         missing = [part for part in PARTS if part not in files]
         if missing:
             raise DrillError(f"The backup has no {', '.join(missing)} part")
+        run(["sh", "-c", CREATE, "sh", drill_site])
         restore_started = True
         run(["sh", "-c", RESTORE, "sh", drill_site, *(f"{folder}/{files[part]}" for part in PARTS)])
         report["checks"]["counts"] = {
@@ -406,10 +430,15 @@ def run_drill(
         ("drill_site_dropped", drop_drill_site),
         ("backup_removed", delete_backup_folder),
         ("marker_removed", lambda: remove_marker(
-            run, site, marker_title, attachment_name) if marker_written else True),
+            run, site, marker_title, attachment_name, marker) if marker_written else True),
     ):
         try:
             report["cleanup"][key] = step()
+        except Exception as error:
+            fail(error)
+    if owns_lock:
+        try:
+            run(["rmdir", "--", lock])
         except Exception as error:
             fail(error)
     report["finished_at"] = utc_text(now)
@@ -458,7 +487,7 @@ def main(
     parser = argparse.ArgumentParser(description="G-37 restore drill on the local stack")
     parser.add_argument("--site", default="tenant1.localhost")
     parser.add_argument("--result", type=Path, required=True)
-    parser.add_argument("--target", help="an existing empty restore-drill-*.localhost site")
+    parser.add_argument("--target", help="a new restore-drill-*.localhost name, or an existing site for preflight only")
     parser.add_argument("--preflight-only", action="store_true",
                         help="only check that --target is empty; write to no site")
     args = parser.parse_args(argv)

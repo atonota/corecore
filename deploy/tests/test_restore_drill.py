@@ -83,6 +83,13 @@ class FakeBench:
                 "20261128_090000-tenant1_localhost-site_config_backup.json",
             ]
             return "\n".join(names) + "\n"
+        if argv[:2] == ["sh", "-c"] and "bench new-site" in argv[2]:
+            if argv[4] in self.sites:
+                raise restore_drill.DrillError("trial site exists")
+            self.sites[argv[4]] = {"DocType": 0, "User": 0, "Note": set(), "File": {}}
+            return ""
+        if argv[:2] == ["sh", "-c"] and "mkdir" in argv[2]:
+            return ""
         if argv[:2] == ["sh", "-c"] and " restore " in argv[2]:
             site, database = argv[4], argv[5]
             path = database.rsplit("/", 1)[0]
@@ -108,6 +115,8 @@ class FakeBench:
         if argv[:2] == ["sh", "-c"] and "drop-site" in argv[2]:
             # The real command exits with 0 when the site folder does not exist.
             self.sites.pop(argv[4], None)
+            return ""
+        if argv[:1] == ["rmdir"]:
             return ""
         if argv[:2] == ["rm", "-rf"]:
             self.backups.pop(argv[3], None)
@@ -293,7 +302,6 @@ class RestoreDrillTests(unittest.TestCase):
 
     def test_failed_restore_is_reported_and_the_drill_site_is_dropped(self):
         bench = FakeBench(fail_on="--force restore")
-        bench.sites[DRILL] = {"DocType": 0, "User": 0, "Note": set(), "File": {}}  # half-created
         report = drill(bench)
         self.assertEqual(report["status"], "fail")
         self.assertIn("restore", report["error"])
@@ -314,6 +322,14 @@ class RestoreDrillTests(unittest.TestCase):
                 self.assertIn('"$MARIADB_ROOT_PASSWORD"', text)
             self.assertNotIn("--admin-password ", " ".join(call[:2]))
 
+    def test_existing_source_marker_is_never_removed(self):
+        bench = FakeBench()
+        bench.titles["n-old"] = f"restore-drill-{DRILL_ID}"
+        report = drill(bench)
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
+        self.assertFalse(any("frappe.client.delete" in call for call in bench.calls))
+
     def test_marker_is_found_by_its_title_when_bench_prints_extra_lines(self):
         bench = FakeBench(noisy_insert=True)
         report = drill(bench)
@@ -329,7 +345,13 @@ class RestoreDrillTests(unittest.TestCase):
         self.assertEqual(bench.sites[SOURCE]["Note"], {"n-old"})
 
     def test_marker_removed_is_not_true_when_the_marker_cannot_be_looked_up(self):
-        bench = FakeBench(fail_on=("frappe.client.insert", "frappe.db.get_value"))
+        class LostConnection(FakeBench):
+            def __call__(self, argv):
+                if "frappe.client.insert" in argv:
+                    self.fail_on = ("frappe.client.insert", "frappe.db.get_value")
+                return super().__call__(argv)
+
+        bench = LostConnection()
         report = drill(bench)
         self.assertEqual(report["status"], "fail")
         self.assertFalse(report["cleanup"]["marker_removed"])
