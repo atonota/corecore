@@ -33,6 +33,7 @@ class _Database:
 	"""Committed rows are shared. Each thread's uncommitted rows stay private to that thread."""
 
 	def __init__(self):
+		self.setup_locks = 0
 		self.committed: dict[str, list[dict]] = {"DefaultValue": [], "Note Tag": []}
 		self._pending = threading.local()
 		self._guard = threading.Lock()
@@ -46,6 +47,9 @@ class _Database:
 		self._staged().setdefault(doctype, []).append(row)
 
 	def get_value(self, doctype, filters, fieldname="name", for_update=False):
+		if doctype == "DocType" and filters == "DefaultValue" and for_update:
+			self.setup_locks += 1
+			return "DefaultValue"
 		with self._guard:
 			rows = [*self.committed.get(doctype, []), *self._staged().get(doctype, [])]
 		for row in rows:
@@ -108,6 +112,7 @@ class _Site:
 		stack.enter_context(patch("platform_core.api.app_modules.require_session"))
 		stack.enter_context(patch("platform_core.shell.app_modules.frappe.only_for"))
 		stack.enter_context(patch.object(frappe, "db", self.db))
+		stack.enter_context(patch.object(frappe, "get_site_config", return_value=self.config))
 		stack.enter_context(
 			patch(
 				"platform_core.shell.app_modules.frappe.get_doc",
@@ -156,6 +161,23 @@ class TestRepeatModuleSetup(TestCase):
 		}
 		self.addCleanup(lambda: [setattr(frappe.local, name, previous) for name, previous in saved.items()])
 		self.site.patch_globals(self.stack)
+
+	def test_setup_rechecks_the_site_after_waiting_for_the_state_lock(self):
+		with (
+			patch("platform_core.shell.app_modules.filelock") as lock,
+			patch.object(frappe, "get_site_config", return_value={"closed_app_modules": [MODULE]}),
+			self.assertRaises(frappe.PermissionError),
+		):
+			self.site.request(module=MODULE)
+		lock.assert_called_once_with("closed_app_modules")
+		self.assertEqual(self.site.step_runs, 0)
+		self.assertEqual(self.site.ledger(), [])
+
+	def test_setup_locks_the_shared_database_row_before_each_check(self):
+		self.site.request(module=MODULE)
+		self.site.request(module=MODULE)
+		self.assertEqual(self.site.db.setup_locks, 2)
+		self.assertEqual(self.site.step_runs, 1)
 
 	def test_cc_56_a_two_setup_calls_at_the_same_time_write_one_setup_record(self):
 		"""CC-56-A: two setup calls arrive together. The step runs once. One setup record exists."""

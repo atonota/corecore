@@ -276,6 +276,72 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.check_module_install:
+    get:
+      tags: [modules]
+      operationId: checkAppModuleInstall
+      summary: Compares a module's supported core versions with the site's core before install (CC-55).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The module must be an app on the bench of the site. Another name gets 403 and `PermissionError`.
+        The server reads the module's `pyproject.toml`. The range is `[tool.bench.frappe-dependencies] frappe`.
+        The server compares the range with the running core version, for example `16.2.0`.
+        A module without a readable range is not compatible.
+        The same check runs as a `before_app_install` hook in every install of a module.
+        Frappe calls the hook before it adds module definitions or syncs doctypes.
+        An incompatible module stops there with 417 and `IncompatibleModuleError`. The site gets no record of it.
+        This endpoint only reads. It does not install and does not change the site.
+        Only GET is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      parameters:
+        - name: module
+          in: query
+          required: true
+          description: App name of the module on the bench, for example `notes`.
+          schema: {type: string, minLength: 1}
+      responses:
+        "200":
+          description: The comparison. `message` is present only when the module is not compatible.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, core_version, supported_range, compatible]
+                    properties:
+                      module: {type: string}
+                      core_version: {type: string, description: The running core version of the site.}
+                      supported_range: {type: [string, "null"], description: The range the module declares. `null` when none can be read.}
+                      compatible: {type: boolean}
+                      message: {type: string, description: Translated reason when the module is not compatible.}
+              examples:
+                compatible:
+                  value:
+                    message: {module: notes, core_version: 16.2.0, supported_range: ">=16.0.0,<17.0.0", compatible: true}
+                incompatible:
+                  value:
+                    message:
+                      module: legacy_notes
+                      core_version: 16.2.0
+                      supported_range: ">=15.0.0,<16.0.0"
+                      compatible: false
+                      message: "Module legacy_notes works only with core versions >=15.0.0,<16.0.0. This site's core version is 16.2.0."
+        "403":
+          description: No session, no System Manager role, or the module is not an app on the bench. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
   /api/method/platform_core.api.app_modules.run_module_setup:
     post:
       tags: [modules]

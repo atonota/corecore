@@ -189,6 +189,8 @@ EXPECTED = {
     "platform_core.api.app_modules.call_action": ADMIN,
     "platform_core.api.app_modules.call": PANEL,
     "platform_core.api.app_modules.set_module_state": ADMIN,
+    # CC-55 install check. `frappe.only_for("System Manager")` guards it. It writes nothing.
+    "platform_core.api.app_modules.check_module_install": ADMIN,
     # CC-56 module setup. Only the System Manager runs it. It is not on the Website User list.
     "platform_core.api.app_modules.run_module_setup": ADMIN,
     # G-97 customization. A signed-in panel manager changes field labels, hidden flags and

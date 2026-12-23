@@ -214,7 +214,6 @@ def refuse_closed_module_insert(doc, method=None) -> None:
 SETUP_HOOK = "app_module_setup_steps"
 # The success records are DefaultValue rows under this parent. The core adds no business doctype.
 SETUP_LEDGER_PARENT = "__app_module_setup"
-SETUP_LOCK = "app_module_setup"
 
 
 def _setup_key(app: str, step_id: str) -> str:
@@ -225,6 +224,10 @@ class SetupLedger:
 	"""Success records of module setup steps in the current site's database."""
 
 	def is_done(self, app: str, step_id: str) -> bool:
+		# A step that has never run has no ledger row to lock. Serialize its first
+		# run on an existing site row, even if workers do not share a filesystem.
+		if not frappe.db.get_value("DocType", "DefaultValue", "name", for_update=True):
+			_deny()
 		# A locking read sees the latest committed row, even inside an older transaction.
 		filters = {"parent": SETUP_LEDGER_PARENT, "defkey": _setup_key(app, step_id)}
 		return bool(frappe.db.get_value("DefaultValue", filters, "name", for_update=True))
@@ -293,7 +296,9 @@ class ModuleSetup:
 			steps.append((step_id, function))
 		results = []
 		# Two calls at the same time wait for each other. The second one sees the success record.
-		with filelock(SETUP_LOCK):
+		with filelock(CLOSED_KEY):
+			if app in _app_names(frappe.get_site_config(cached=False).get(CLOSED_KEY)):
+				_deny()
 			for step_id, function in steps:
 				if self._ledger.is_done(app, step_id):
 					results.append({"id": step_id, "status": "skipped"})

@@ -80,6 +80,9 @@ override_whitelisted_methods = {
 # Mobile sync tables must exist before the sequence row is created.
 # The access rule engine switches off Auto Email Reports on governed data in the same two hooks.
 # The AI access layer turns off Frappe's built-in MCP endpoint.
+# CC-55: a module that does not support this core version is refused before the install writes.
+before_app_install = ["platform_core.shell.core_compatibility.refuse_incompatible_install"]
+
 after_install = [
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",
