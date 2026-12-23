@@ -1211,6 +1211,9 @@ paths:
         2. If there is no match and `sub` is present, the sessions of the user in the `(iss, sub)` link close.
            This fallback path closes only sessions opened before the `iat` value of the token.
            Sessions opened after the notice stay open.
+           There is no fallback when this site already signed out the session of that `sid` through
+           `platform_core.api.auth.logout`. The token then closes nothing, and the member's other
+           devices stay signed in (CC-07).
 
         The `aud` value is this site's client or a phone client in the `kimlik_mobil_azp` setting.
         A phone token closes only the phone session. It must carry `sid`.

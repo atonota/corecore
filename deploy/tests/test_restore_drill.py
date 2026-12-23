@@ -5,6 +5,7 @@ check what the drill concludes from each answer, not only the order of the comma
 The last test checks the result of the real drill on the local stack (docs/evidence).
 """
 
+import hashlib
 import importlib.util
 import io
 import json
@@ -34,8 +35,8 @@ class FakeBench:
 
     def __init__(self, *, lose_marker=False, lose_user=False, files=None, fail_on=(),
                  raise_on=None, noisy_insert=False, insert_then_fail=False, new_users=0,
-                 ignored_deletes=0):
-        self.sites = {SOURCE: {"DocType": 400, "User": 3, "Note": {"n-old"}}}
+                 ignored_deletes=0, corrupt_attachment=False):
+        self.sites = {SOURCE: {"DocType": 400, "User": 3, "Note": {"n-old"}, "File": {}}}
         self.titles = {"n-old": "an older note"}
         self.backups = {}
         self.calls = []
@@ -54,6 +55,8 @@ class FakeBench:
         self.new_users = new_users
         # The first deletes exit without an error but leave the note in place.
         self.ignored_deletes = ignored_deletes
+        # The restored copy of the attachment holds other bytes than the source copy.
+        self.corrupt_attachment = corrupt_attachment
 
     def __call__(self, argv):
         self.calls.append(list(argv))
@@ -88,8 +91,20 @@ class FakeBench:
                 copy["Note"] = {"n-old"}
             if self.lose_user:
                 copy["User"] -= 1
+            if self.corrupt_attachment:
+                for record in copy["File"].values():
+                    record["content"] = "changed bytes\n"
             self.sites[site] = copy
             return f"Site {site} has been restored with files\n"
+        if argv[:2] == ["sh", "-c"] and argv[2] == restore_drill.SITE_EXISTS:
+            return "present\n" if argv[4] in self.sites else "absent\n"
+        if argv[:2] == ["sh", "-c"] and argv[2] == restore_drill.FILE_SHA256:
+            site, url = argv[4], argv[5]
+            for record in self.sites[site]["File"].values():
+                if record["file_url"] == url:
+                    digest = hashlib.sha256(record["content"].encode()).hexdigest()
+                    return f"{digest}  sites/{site}{url}\n"
+            raise restore_drill.DrillError(f"sha256sum: sites/{site}{url}: No such file")
         if argv[:2] == ["sh", "-c"] and "drop-site" in argv[2]:
             # The real command exits with 0 when the site folder does not exist.
             self.sites.pop(argv[4], None)
@@ -101,12 +116,25 @@ class FakeBench:
 
     @staticmethod
     def copy(site):
-        return {"DocType": site["DocType"], "User": site["User"], "Note": set(site["Note"])}
+        return {
+            "DocType": site["DocType"], "User": site["User"], "Note": set(site["Note"]),
+            "File": {name: dict(record) for name, record in site.get("File", {}).items()},
+        }
 
     def execute(self, site, method, rest):
         records = self.sites[site]
         if method == "frappe.client.insert":
             doc = json.loads(rest[1])["doc"]
+            if doc["doctype"] == "File":
+                if doc["attached_to_name"] not in records["Note"] or doc.get("is_private") != 1:
+                    raise AssertionError(f"unexpected file {doc}")
+                name = f"f-{len(records['File']) + 1}"
+                records["File"][name] = {
+                    "name": name, "file_name": doc["file_name"], "attached_to_doctype": doc["attached_to_doctype"],
+                    "attached_to_name": doc["attached_to_name"], "content": doc["content"],
+                    "file_url": f"/private/files/{doc['file_name']}",
+                }
+                return json.dumps({"name": name, "doctype": "File"}) + "\n"
             if doc["doctype"] != "Note" or not doc["title"].startswith("restore-drill-"):
                 raise AssertionError(f"unexpected insert {doc}")
             records["Note"].add("n-marker")
@@ -116,6 +144,12 @@ class FakeBench:
             answer = json.dumps({"name": "n-marker", "doctype": "Note"}) + "\n"
             return answer + "Warning: a newer bench is available\n" if self.noisy_insert else answer
         args = json.loads(rest[1])
+        if method == "frappe.db.get_value" and args[0] == "File":
+            names = sorted(
+                name for name, record in records["File"].items()
+                if all(record.get(field) == wanted for field, wanted in args[1].items())
+            )
+            return f"{records['File'][names[0]][args[2]]}\n" if names else ""
         if method == "frappe.db.get_value":
             if args[0] != "Note" or args[2] != "name":
                 raise AssertionError(f"unexpected get_value {args}")
@@ -123,11 +157,20 @@ class FakeBench:
             # bench execute prints a string result without quotes.
             return f"{names[0]}\n" if names else ""
         if method == "frappe.db.count":
-            counted = len(records["Note"]) if args[0] == "Note" else records[args[0]]
+            if args[0] in ("Note", "File"):
+                counted = len(records[args[0]])
+            elif args[0] == "User" and len(args) > 1:
+                # Only the users beyond Administrator and Guest are counted.
+                counted = max(records["User"] - 2, 0)
+            else:
+                counted = records[args[0]]
             # bench execute prints nothing for a falsy result such as 0.
             return f"{counted}\n" if counted else ""
         if method == "frappe.db.exists":
             return f"{args[1]}\n" if args[1] in records["Note"] else ""
+        if method == "frappe.client.delete" and args[0] == "File":
+            records["File"].pop(args[1], None)
+            return ""
         if method == "frappe.client.delete":
             if self.ignored_deletes:
                 self.ignored_deletes -= 1
@@ -169,7 +212,9 @@ class RestoreDrillTests(unittest.TestCase):
             {"drill_site_dropped": True, "backup_removed": True, "marker_removed": True},
         )
         # The source is as before and the drill site and backup are gone.
-        self.assertEqual(bench.sites, {SOURCE: {"DocType": 400, "User": 3, "Note": {"n-old"}}})
+        self.assertEqual(
+            bench.sites, {SOURCE: {"DocType": 400, "User": 3, "Note": {"n-old"}, "File": {}}},
+        )
         self.assertEqual(bench.backups, {})
 
     def test_missing_marker_fails_the_drill_and_still_cleans_up(self):
@@ -248,7 +293,7 @@ class RestoreDrillTests(unittest.TestCase):
 
     def test_failed_restore_is_reported_and_the_drill_site_is_dropped(self):
         bench = FakeBench(fail_on="--force restore")
-        bench.sites[DRILL] = {"DocType": 0, "User": 0, "Note": set()}  # half-created by restore
+        bench.sites[DRILL] = {"DocType": 0, "User": 0, "Note": set(), "File": {}}  # half-created
         report = drill(bench)
         self.assertEqual(report["status"], "fail")
         self.assertIn("restore", report["error"])
