@@ -79,18 +79,9 @@ __PRESS_HOST__ {
 		method POST
 		path /api/method/press_tr.api.billing.iyzico_webhook
 	}
-	handle @old_sign_in {
-		rewrite * /api/method/account.sign_in_complete
-		reverse_proxy __ENV__-press:8080
-	}
-	handle @old_logout {
-		rewrite * /api/method/account.signed_out
-		reverse_proxy __ENV__-press:8080
-	}
-	handle @old_payment {
-		rewrite * /api/method/billing.payment_notice
-		reverse_proxy __ENV__-press:8080
-	}
+	rewrite @old_sign_in /api/method/account.sign_in_complete
+	rewrite @old_logout /api/method/account.signed_out
+	rewrite @old_payment /api/method/billing.payment_notice
 	handle @press_customer {
 		reverse_proxy __ENV__-press:8080
 	}
