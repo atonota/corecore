@@ -2,7 +2,6 @@
   "about": "G-143: every /api/method endpoint of a tenant site and the client that calls it. Check: dev/security/tenant_endpoints.py. The apps are the ones the tenant image installs.",
   "apps": [
     "platform_core",
-    "hrms_tr",
     "tr_localization"
   ],
   "excluded_apps": {
@@ -14,74 +13,10 @@
     "mobile": "The phone app or the installed web app (PWA) calls it for offline sync.",
     "integration": "Another server calls it: Keycloak, the identity-sync service or the verification provider.",
     "desk": "An operator calls it from Frappe Desk. The panel does not call it.",
-    "override": "It replaces a Frappe or HRMS method through override_whitelisted_methods. Clients call the original path.",
+    "override": "It replaces a Frappe method through override_whitelisted_methods. Clients call the original path.",
     "none": "No caller was found on 28 November 2026. Keep it off the edge allow list until a caller is shown."
   },
   "endpoints": [
-    {
-      "route": "/api/method/hrms_tr.api.approve_leave",
-      "methods": [
-        "POST"
-      ],
-      "access": "authenticated",
-      "source": "spa",
-      "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
-    },
-    {
-      "route": "/api/method/hrms_tr.api.cancel_leave",
-      "methods": [
-        "POST"
-      ],
-      "access": "authenticated",
-      "source": "spa",
-      "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
-    },
-    {
-      "route": "/api/method/hrms_tr.api.get_home_summary",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated",
-      "source": "spa",
-      "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
-    },
-    {
-      "route": "/api/method/hrms_tr.api.get_leave_approver",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated",
-      "source": "none",
-      "evidence": "In website_user_allowed_methods; no frontend call found."
-    },
-    {
-      "route": "/api/method/hrms_tr.api.get_leave_request_context",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated",
-      "source": "spa",
-      "evidence": "metafrappe/frontend main f90be99: src/views/record/adapter.ts"
-    },
-    {
-      "route": "/api/method/hrms_tr.api.reject_leave",
-      "methods": [
-        "POST"
-      ],
-      "access": "authenticated",
-      "source": "spa",
-      "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
-    },
-    {
-      "route": "/api/method/hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "methods": [
-        "GET",
-        "POST"
-      ],
-      "access": "authenticated",
-      "source": "override",
-      "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
-    },
     {
       "route": "/api/method/platform_core.access.link_search.search_link",
       "methods": [

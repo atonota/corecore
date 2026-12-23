@@ -191,7 +191,7 @@ class TestCC06SiteBoundSession(unittest.TestCase):
 			user=MEMBER,
 			data=frappe._dict(
 				user=MEMBER,
-				creation=datetime.now().isoformat(sep=" "),
+				creation=session_policy.now_datetime().isoformat(sep=" "),
 				keycloak_iss="https://kimlik.example.test/realms/platform",
 				keycloak_sub="uye-kimligi-1",
 			),

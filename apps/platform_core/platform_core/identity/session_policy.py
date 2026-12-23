@@ -130,11 +130,15 @@ def mark_activity(sid: str | None, user: str) -> None:
 	frappe.cache.set_value(_user_key(user), int(time.time()), expires_in_sec=IDLE_SECONDS)
 
 
-def forget_session(sid: str | None, user: str | None) -> None:
+def forget_session(sid: str | None, user: str | None, *, forget_bootstrap: bool = True) -> None:
 	"""Deletes the server-side data a closed session leaves behind (O-73).
 
 	Removes the activity key of the session and the shell bootstrap cache of the user. The user activity
 	key stays: other sessions of the same user read it. Every sign-out path calls this function.
+
+	A caller that closes several sessions of one user passes `forget_bootstrap=False` and calls
+	`forget_user_cache` once per user afterwards. The bootstrap cleanup searches the shared Redis, so it
+	must not repeat for every session (AJA-3292).
 
 	A cache failure is logged, not raised. Sign-out must still close the session, and the keys expire on
 	their own: the activity key after the idle limit, the bootstrap cache after 60 seconds.
@@ -145,6 +149,12 @@ def forget_session(sid: str | None, user: str | None) -> None:
 			frappe.cache.delete_value(_session_key(sid))
 		except Exception:
 			frappe.log_error(title="Session activity key cleanup failed")
+	if forget_bootstrap:
+		forget_user_cache(user)
+
+
+def forget_user_cache(user: str | None) -> None:
+	"""Deletes the shell bootstrap cache of the user. A cache failure is logged, not raised."""
 	if user and user != "Guest":
 		try:
 			forget_user_bootstrap(user)

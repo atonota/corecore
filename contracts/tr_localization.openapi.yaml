@@ -20,6 +20,8 @@ paths:
         Inserted and unchanged count quotes, while skipped_currency_count counts currencies.
         If all currencies are skipped, the bulletin date is still returned with zero writes.
         Conflicting records fail the request. Frappe owns the transaction.
+        Two parallel imports of the same bulletin both succeed and write each quote once.
+        The losing request counts that quote as unchanged.
         This endpoint does not schedule another import.
       security:
         - cookieAuth: []

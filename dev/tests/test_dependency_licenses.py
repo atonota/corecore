@@ -140,10 +140,10 @@ test = ["ignored"]
         self.assertEqual(pending, 0)
 
     def test_part_license_comes_from_parts(self):
-        self.part = "apps/hrms_tr"
+        self.part = "apps/press_tr"
         (self.root / self.part).mkdir(parents=True)
         self.manifest("pyproject.toml", '[project]\ndependencies=["lib"]')
-        self.registry(lib="GPL-3.0-only")
+        self.registry(lib="AGPL-3.0-only")
         self.assertEqual(self.check(), ([], 0))
 
     def test_variable_name_is_one_problem(self):

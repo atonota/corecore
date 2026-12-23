@@ -19,12 +19,12 @@ KEY = b"k" * 32
 TAG = "beta/2026-12-03.1"
 # Computed outside this code base:
 #   printf '%s' "$MESSAGE" | openssl dgst -sha256 -mac HMAC -macopt hexkey:6b6b...6b (32 bytes)
-# MESSAGE is the 643 byte JSON text that the module documentation describes for this record.
-SIGNATURE = "b2bbb94127ab2dd2a3542ad2f7aba1249e8252be626865d2f4d2cc3466ec24cd"
+# MESSAGE is the 540 byte JSON text that the module documentation describes for this record.
+SIGNATURE = "2db671100845d59d67b554ecaa6c97e131f4e195f70409f988fbfd9da96f751e"
 
 
 def record(**changes):
-    apps = ("frappe", "erpnext", "hrms", "platform_core", "hrms_tr", "tr_localization")
+    apps = ("frappe", "erpnext", "platform_core", "tr_localization")
     release_record = {
         "environment": "beta",
         "source_commit": SHA,

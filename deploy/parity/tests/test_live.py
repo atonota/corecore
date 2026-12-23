@@ -95,13 +95,13 @@ print(json.dumps({"read": read.stdout.strip(), "languages": languages.stdout.spl
 
 SITE_PROBE = r"""
 import json, os, sys
-import frappe, erpnext, hrms
+import frappe, erpnext
 site = sys.argv[1]
 os.chdir("/home/frappe/frappe-bench/sites")
 frappe.init(site)
 frappe.connect()
 print(json.dumps({
-    "frappe": frappe.__version__, "erpnext": erpnext.__version__, "hrms": hrms.__version__,
+    "frappe": frappe.__version__, "erpnext": erpnext.__version__,
     "installed": frappe.get_installed_apps(),
     "apps_txt": open("/home/frappe/frappe-bench/sites/apps.txt").read().split(),
     "site_keys": sorted(json.load(open(f"/home/frappe/frappe-bench/sites/{site}/site_config.json"))),
@@ -179,7 +179,6 @@ class VersionTest(LiveCase):
     def test_framework_versions(self):
         self.assertEqual(self.report["frappe"], self.pins["PARITY_FRAPPE_VERSION"])
         self.assertEqual(self.report["erpnext"], self.pins["PARITY_ERPNEXT_VERSION"])
-        self.assertEqual("v" + self.report["hrms"], self.pins["PARITY_HRMS_TAG"])
 
     def test_press_is_off_as_in_alpha(self):
         self.assertEqual(self.pins["ATONOTA_PRESS_ENABLED"], "0")
