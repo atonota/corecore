@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "0deedfd6d1d3dad1bfc1a6ecf0c03d1f0df0614acf3cdec35dfb46004aa2aae3",
-      "reviewNote": "PR #292 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/access/tenant_admin.py",
+      "sha256": "5dd21c41f42de4b50502bcd688ccc37074d5295f9a76d609c917a7e103e09637",
+      "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",

@@ -957,6 +957,15 @@
       "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
     },
     {
+      "route": "/api/method/platform_core.api.privacy.request_personal_data",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "atonota/corecore-web PR 125 (1c43e81): src/modules/data-transfer/client.ts"
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"
