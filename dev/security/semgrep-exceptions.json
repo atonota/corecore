@@ -45,10 +45,13 @@
     "libs/oidc_verify/src/oidc_verify/__init__.py",
     "libs/oidc_verify/src/oidc_verify/errors.py",
     "libs/oidc_verify/src/oidc_verify/jwks.py",
-    "libs/oidc_verify/src/oidc_verify/verification.py"
+    "libs/oidc_verify/src/oidc_verify/verification.py",
+    "apps/press_tr/press_tr/api/site_setup.py",
+    "apps/press_tr/press_tr/site_setup.py",
+    "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "943a737d58ae93e76d08709bd9bf75db8e2bdee0cfe2947cd12488a856529482",
-  "reviewNote": "PR #470 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/api/account.py",
+  "sha256": "8bbd9dda765cdf7a9fd21ded0f8eb3940a83dbef4432a2d22faebb9a33c80602",
+  "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -85,24 +88,6 @@
       "path": "apps/press_tr/press_tr/api/identity.py",
       "line": 50,
       "reason": "Validates the Identity Sync service identity and issuer before provisioning."
-    },
-    {
-      "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 172,
-      "reason": "Validates the Identity Sync service identity and issuer before membership removal."
-    },
-    {
-      "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 249,
-      "reason": "Validates the Identity Sync service identity and issuer before anonymization."
-    },
-    {
-      "rule": "frappe-missing-permission",
-      "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 275,
-      "reason": "Validates the Identity Sync service identity and issuer before identity inventory."
     },
     {
       "rule": "frappe-missing-permission",
@@ -219,36 +204,6 @@
       "reason": "iyzico calls this notification endpoint without a session (G-125, SA-6). handle_notification first checks the X-IYZ-SIGNATURE-V3 HMAC over the raw body with the site's iyzico secret key and refuses a wrong or missing signature with 401 before any record is read or written. The payment record is then found by the signed token and must match the signed conversationId, otherwise 422. The charge happens only after iyzico's own server side query says SUCCESS with the expected amount. A per-IP rate_limit of 600 requests in 60 seconds sits below the decorator (AJA-1753)."
     },
     {
-      "rule": "frappe-ignore-permissions",
-      "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 158,
-      "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
-    },
-    {
-      "rule": "frappe-ignore-permissions",
-      "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 283,
-      "reason": "Writes the webhook log only after read_notification verified the iyzico HMAC signature over the raw body. The caller is iyzico without a session. The unique name iyziReferenceCode refuses duplicates (AJA-1753)."
-    },
-    {
-      "rule": "frappe-ignore-permissions",
-      "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 344,
-      "reason": "settle_payment marks the locked payment record Failed only after iyzico's own server side query answered FAILURE for the signed token and conversationId (AJA-1753)."
-    },
-    {
-      "rule": "frappe-ignore-permissions",
-      "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 353,
-      "reason": "settle_payment moves the locked payment record to Review when iyzico's server side answer has another amount or currency; no credit is written (AJA-1753)."
-    },
-    {
-      "rule": "frappe-ignore-permissions",
-      "path": "apps/press_tr/press_tr/iyzico.py",
-      "line": 372,
-      "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
-    },
-    {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/support.py",
       "line": 57,
@@ -262,29 +217,83 @@
     },
     {
       "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/identity.py",
+      "line": 173,
+      "reason": "Validates the Identity Sync service identity and issuer before membership removal."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/identity.py",
+      "line": 250,
+      "reason": "Validates the Identity Sync service identity and issuer before anonymization."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/identity.py",
+      "line": 276,
+      "reason": "Validates the Identity Sync service identity and issuer before identity inventory."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 159,
+      "reason": "start_checkout inserts the payment record of the caller's own team; the team, the amount and the server-generated name come from the server side caller, not from a document the user picks. No endpoint exposes it yet (create_iyzico_checkout_form is planned and must check team membership). The DocType is closed to AI writes in hooks.py (AJA-1753)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 284,
+      "reason": "Writes the webhook log only after read_notification verified the iyzico HMAC signature over the raw body. The caller is iyzico without a session. The unique name iyziReferenceCode refuses duplicates (AJA-1753)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 345,
+      "reason": "settle_payment marks the locked payment record Failed only after iyzico's own server side query answered FAILURE for the signed token and conversationId (AJA-1753)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 354,
+      "reason": "settle_payment moves the locked payment record to Review when iyzico's server side answer has another amount or currency; no credit is written (AJA-1753)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/iyzico.py",
+      "line": 373,
+      "reason": "settle_payment writes the SA-11 fields and SUCCESS once on the locked payment record, only after iyzico's server side query said SUCCESS with the expected amount and currency (AJA-1753)."
+    },
+    {
+      "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/pricing.py",
-      "line": 115,
+      "line": 116,
       "reason": "Wraps press.api.site.get_site_plans through override_whitelisted_methods (AJA-136, decision AJA-5920). A signed-in Press dashboard account calls the Press address over Tailscale only; the method is on no guest, account or admin list and off the customer edge (O-55). The Press function chooses the plans for the caller. This method only reads price_try of those plans and writes no record."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/site_setup.py",
+      "line": 8,
+      "reason": "CC-04. team_admin() requires a signed-in human identity, a matching CSRF token and only the company_name form field. It then requires the team owner or an admin, and the team comes from the session, never from the body. The request number from the Idempotency-Key header is valid only with that team, so a caller never reaches another team's setup request or site."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/site_setup.py",
+      "line": 74,
+      "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/mcp/history.py",
+      "line": 64,
+      "reason": "Inserts one PTR MCP Call history row. The history DocType gives no role create right, so only this server code adds a row. The user and address come from the current session, and only a System User is recorded."
     }
   ],
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "0deedfd6d1d3dad1bfc1a6ecf0c03d1f0df0614acf3cdec35dfb46004aa2aae3",
-      "reviewNote": "PR #292 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/access/tenant_admin.py",
+      "sha256": "311cb86c821137fb81a6565a2216f7a30f468f10cc2e3c6edfc379c4b52aa29e",
+      "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
       "findings": [
-        {
-          "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/access/customization.py",
-          "line": 252,
-          "reason": "Inserts the label or hidden Property Setter of set_field_property after require_manager, _require_property, _require_type and _require_open_field (G-97). The endpoint writes every other value of the record itself and refuses system fields, fields above level 0 for hidden and fixture records. guard_property_setter still runs and lets the write pass only inside _write."
-        },
-        {
-          "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/access/customization.py",
-          "line": 272,
-          "reason": "Deletes the label or hidden Property Setter of remove_field_property after require_manager, _require_property, _require_type and the fixture record check (G-97). Only a record of the two properties is looked up, so a permlevel record is never deleted here."
-        },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/access/link_search.py",
@@ -302,30 +311,6 @@
           "path": "apps/platform_core/platform_core/access/link_search.py",
           "line": 137,
           "reason": "Checks DocType select permission and rejects custom queries on governed types before link validation."
-        },
-        {
-          "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 560,
-          "reason": "Saves the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on save and refuses protected roles, standard roles and closed types."
-        },
-        {
-          "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 563,
-          "reason": "Inserts the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs before insert and refuses protected roles, standard roles and closed types."
-        },
-        {
-          "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 581,
-          "reason": "Deletes the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on trash."
-        },
-        {
-          "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 612,
-          "reason": "Saves the users of a Role Profile that guard_role_profile allowed to hold only plain roles (G-62). Administrator and users with any role that is not plain are skipped. guard_user still runs on each save."
         },
         {
           "rule": "frappe-missing-permission",
@@ -533,12 +518,6 @@
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/identity/user_admin.py",
-          "line": 145,
-          "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer) and a check that the chosen Role Profiles hold no protected or desk role (G-98). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
-        },
-        {
-          "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/identity/terms_acceptance.py",
           "line": 76,
           "reason": "publish_version is a server-side helper. It has no whitelist endpoint and no caller on a request path (AJA-1781). It inserts only a PLT Terms Version from two trimmed text values, and returns the old record when the version exists. The DocType grants only read to System Manager, so the insert must skip the role check. An endpoint that calls it later must check the caller itself."
@@ -563,27 +542,9 @@
         },
         {
           "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 56,
-          "reason": "Runs after the reseller role check and is filtered by the serving reseller site; returns only the link fields."
-        },
-        {
-          "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/reseller/customers.py",
-          "line": 105,
-          "reason": "Runs after the Reseller Admin check; reseller site, status and requester are set by the server, not the caller."
-        },
-        {
-          "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/setup/audited_doctypes.py",
           "line": 37,
           "reason": "Install and migrate step, not a request path; inserts only a system-generated Property Setter that turns track_changes on for a type an installed app lists in its audited_doctypes hook (G-64, AJA-3164)."
-        },
-        {
-          "rule": "frappe-ignore-permissions",
-          "path": "apps/platform_core/platform_core/setup/audited_doctypes.py",
-          "line": 64,
-          "reason": "Called only from the listing app's after_uninstall step (hrms_tr.setup), only once hrms_tr is no longer installed. Deletes only system-generated track_changes Property Setters of that app's modules (G-64, AJA-3164)."
         },
         {
           "rule": "frappe-ignore-permissions",
@@ -608,6 +569,78 @@
           "path": "apps/platform_core/platform_core/shell/list_view.py",
           "line": 113,
           "reason": "G-70 save path behind api/list_view.py. Guests are refused, the user is always frappe.session.user, the caller must read the DocType through shell.metadata.get_doctype, and the view is validated by list_view_rules. Users hold no direct right on PLT Saved List View, so the insert of the caller's own view skips the DocType check."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/customization.py",
+          "line": 253,
+          "reason": "Inserts the label or hidden Property Setter of set_field_property after require_manager, _require_property, _require_type and _require_open_field (G-97). The endpoint writes every other value of the record itself and refuses system fields, fields above level 0 for hidden and fixture records. guard_property_setter still runs and lets the write pass only inside _write."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/customization.py",
+          "line": 273,
+          "reason": "Deletes the label or hidden Property Setter of remove_field_property after require_manager, _require_property, _require_type and the fixture record check (G-97). Only a record of the two properties is looked up, so a permlevel record is never deleted here."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/identity/user_admin.py",
+          "line": 146,
+          "reason": "Saves the User only after require_manager, tenant_user (a Website User linked to this site's issuer) and a check that the chosen Role Profiles hold no protected or desk role (G-98). guard_user still runs on validate and refuses protected, standard and “Tenant Admin” roles."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/reseller/customers.py",
+          "line": 57,
+          "reason": "Runs after the reseller role check and is filtered by the serving reseller site; returns only the link fields."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/reseller/customers.py",
+          "line": 106,
+          "reason": "Runs after the Reseller Admin check; reseller site, status and requester are set by the server, not the caller."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/setup/audited_doctypes.py",
+          "line": 65,
+          "reason": "Called only from the listing app's after_uninstall step (hrms_tr.setup), only once hrms_tr is no longer installed. Deletes only system-generated track_changes Property Setters of that app's modules (G-64, AJA-3164)."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
+          "line": 561,
+          "reason": "Saves the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on save and refuses protected roles, standard roles and closed types."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
+          "line": 564,
+          "reason": "Inserts the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs before insert and refuses protected roles, standard roles and closed types."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
+          "line": 582,
+          "reason": "Deletes the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on trash."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/access/tenant_admin.py",
+          "line": 614,
+          "reason": "Saves the users of a Role Profile that guard_role_profile allowed to hold only plain roles (G-62). Administrator and users with any role that is not plain are skipped. guard_user still runs on each save."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/identity/staff.py",
+          "line": 129,
+          "reason": "Inserts the staff record. save_authorized writes only the staff record of a user that _reconcile resolved first: resolve_staff_user checks the verified OIDC claims, the exact issuer and subject prebinding and an enabled System User. Staff roles have no create or write right on this record."
+        },
+        {
+          "rule": "frappe-ignore-permissions",
+          "path": "apps/platform_core/platform_core/identity/staff.py",
+          "line": 132,
+          "reason": "Saves the staff record. save_authorized writes only the staff record of a user that _reconcile resolved first: resolve_staff_user checks the verified OIDC claims, the exact issuer and subject prebinding and an enabled System User. Staff roles have no create or write right on this record."
         }
       ],
       "files": [
@@ -644,7 +677,8 @@
         "apps/platform_core/platform_core/shell/help.py",
         "apps/platform_core/platform_core/shell/help_content.py",
         "apps/platform_core/platform_core/shell/list_view.py",
-        "apps/platform_core/platform_core/shell/tour.py"
+        "apps/platform_core/platform_core/shell/tour.py",
+        "apps/platform_core/platform_core/identity/staff.py"
       ]
     }
   ]
