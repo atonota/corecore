@@ -18,7 +18,6 @@ JENKINS = ROOT / "deploy" / "jenkins"
 JENKINSFILES = ("backend.Jenkinsfile", "promote.Jenkinsfile")
 # The repositories moved to a new organisation and got new names (AJA-4582).
 BACKEND_REPOSITORY = "atonota/corecore"
-FRONTEND_REPOSITORY = "atonota/corecore-web"
 # The names before the move. Jenkins matches the repository address, so they must be gone.
 MOVED_NAMES = ("metafrappe/backend", "metafrappe/frontend")
 # A path that starts with backend/. Words such as atonota-backend/ or deploy/backend/ do not count.
@@ -112,7 +111,7 @@ class JenkinsfilePathTests(unittest.TestCase):
                 self.assertNotIn("karacaismail/atonota-web", text)
                 for old_name in MOVED_NAMES:
                     self.assertNotIn(old_name, text)
-                # The name ends here: atonota/corecore-web does not count as atonota/corecore.
+                # Require the complete repository name.
                 self.assertRegex(text, re.escape(BACKEND_REPOSITORY) + r"(?![\w-])")
 
 class ReleaseLabelTests(unittest.TestCase):
@@ -124,12 +123,12 @@ class ReleaseLabelTests(unittest.TestCase):
 
 
 class AdvisorySourceTests(unittest.TestCase):
-    def test_frontend_dependency_source_names_the_frontend_repository(self):
+    def test_local_dependency_source_names_the_repository(self):
         path = ROOT / "dev" / "security" / "advisories" / "sources.json"
         sources = json.loads(path.read_text(encoding="utf-8"))["sources"]
         repositories = {source["component"]: source["repository"] for source in sources}
         self.assertEqual(
-            repositories["frontend-dependencies"], f"https://github.com/{FRONTEND_REPOSITORY}"
+            repositories["frontend-dependencies"], f"https://github.com/{BACKEND_REPOSITORY}"
         )
 
 
