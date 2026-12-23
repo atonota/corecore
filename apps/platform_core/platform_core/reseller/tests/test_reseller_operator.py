@@ -22,8 +22,8 @@ except ImportError:
 	frappe = None
 	IntegrationTestCase = unittest.TestCase
 
-LINK = "Reseller Customer Link"
-REQUEST = "Reseller Customer Request"
+LINK = "PLT Reseller Customer Link"
+REQUEST = "PLT Reseller Customer Request"
 API = "/api/method/platform_core.api.reseller."
 REST = "/api/v2/document/"
 FAKE_LOGIN_TEXT = "Sahte-Parola-833-bayi!"

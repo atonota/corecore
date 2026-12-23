@@ -175,6 +175,11 @@ class SubscriptionTest(unittest.TestCase):
 		self.gate.subscription_update_hook()
 		self.assertTrue(self.gate.has_feature("example", "export_report"))
 
+	def test_doctype_rename_invalidates_after_commit(self):
+		self.frappe.db = SimpleNamespace(after_commit=Mock())
+		self.gate.meta_changed(Mock(), "after_rename", "Old", "New", False)
+		self.frappe.db.after_commit.add.assert_called_once_with(self.gate.subscription_update_hook)
+
 	def test_metadata_invalidates_after_commit_and_removes_old_plan(self):
 		self.assertTrue(self.gate.has_feature("example", "export_report"))
 		previous_key = next(iter(self.entries))

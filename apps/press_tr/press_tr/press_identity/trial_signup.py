@@ -216,6 +216,7 @@ def finish_pending(email: str, product: str) -> None:
 	digest = _known_digest(email)
 	if digest is None:
 		return
+	# list-limit: every open request of one address for the started product must close.
 	for name in frappe.get_all(
 		TRIAL_SIGNUP,
 		filters={"email_digest": digest, "product": product, "status": PENDING},
@@ -233,6 +234,7 @@ def forget(email: str) -> None:
 	digest = _known_digest(email)
 	if digest is None:
 		return
+	# list-limit: account deletion must clear every cached address of this email digest.
 	for name in frappe.get_all(TRIAL_SIGNUP, filters={"email_digest": digest}, pluck="name"):
 		frappe.cache.delete(_address_key(name))
 	frappe.db.delete(TRIAL_SIGNUP, {"email_digest": digest})

@@ -97,6 +97,7 @@ def list_workspaces() -> dict:
 	"""Every shared workspace of the site, in the order the shell shows them."""
 	tenant_admin.require_manager()
 	# Only the shared pages and only the columns of the list are read (exception to G-3).
+	# list-limit: the shared workspaces of one site. A manager adds each one by hand.
 	pages = frappe.get_all("Workspace", filters={"public": 1}, fields=PAGE_FIELDS, limit=0)
 	rows = [_row(page) for page in pages]
 	rows.sort(key=lambda row: (row["sequence_id"], row["name"]))
