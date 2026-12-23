@@ -1,0 +1,5 @@
+# Direct test dependencies of the identity_sync gate (AJA-3492). dev/requirements-identity-sync-tests.txt
+# is the hashed lock of this file. The versions follow the Frappe 16 image named in
+# libs/oidc_verify/pyproject.toml.
+PyJWT==2.15.1
+cryptography==50.0.2

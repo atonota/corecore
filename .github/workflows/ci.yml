@@ -1,4 +1,4 @@
-# Backend CI: runs the twelve backend gates on every pull request and on every push to main.
+# Backend CI: runs the fourteen backend gates on every pull request and on every push to main.
 # Each gate is its own job. The gate list is checked by dev/tests/test_ci_workflow.py.
 #
 #   1. module-boundaries  dev/bin/module-boundaries
@@ -15,8 +15,12 @@
 #  10. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
 #  11. e2e-tests          e2e/tests Python tests (AJA-5641)
 #  12. login-screens      unit, archive and browser tests of the new sign-in screens (AJA-6228)
+#  13. press-tr           the press_tr tests that need no Press bench (AJA-3492)
+#  14. identity-sync      the identity_sync unit tests with the libs/oidc_verify token check (AJA-3492)
 #
 # "platform_core tests" and "tr_localization tests" build a Frappe bench. Jenkins keeps running them.
+# The press_tr tests that import frappe or call a running Press site need the Press bench too.
+# dev/bin/press-tr-unit-tests lists them. Jenkins runs the whole press_tr folder on a bench.
 #
 # Temporary Path 1 (AJA-2624) is over. No gate has a skip path any more.
 # press-ai (AJA-2622) and the press-ai contract check (AJA-2623) always run since PR #28 merged.
@@ -353,6 +357,44 @@ jobs:
           path: identity/keycloak/keycloakify/playwright-report/
           retention-days: 14
 
+  # AJA-3492: the press_tr tests ran only on a Press bench, so a broken test stayed hidden in CI.
+  # dev/bin/press-tr-unit-tests runs every test file except the listed bench files. A new test file
+  # runs by default. Jinja2 and wrapt come from a hashed lock file.
+  press-tr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - name: Install press_tr test dependencies
+        run: python3.14 -m pip install --require-hashes -r dev/requirements-press-tr-tests.txt
+      - name: press_tr unit tests
+        run: python3.14 -B dev/bin/press-tr-unit-tests
+
+  # AJA-3492: the identity_sync unit tests. Without libs/oidc_verify, PyJWT and cryptography the
+  # token tests skip and look green, so the job installs them and puts the library on PYTHONPATH.
+  identity-sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14'
+      - name: Install identity_sync test dependencies
+        run: python3.14 -m pip install --require-hashes -r dev/requirements-identity-sync-tests.txt
+      - name: identity_sync unit tests
+        working-directory: identity/identity_sync
+        env:
+          PYTHONPATH: ${{ github.workspace }}/libs/oidc_verify/src
+        run: python3.14 -B -W error -m unittest discover -s tests -t . -v
+
   build-and-test:
     name: build-and-test
     if: always()
@@ -369,6 +411,8 @@ jobs:
       - keycloak-theme
       - theme-tests
       - login-screens
+      - press-tr
+      - identity-sync
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

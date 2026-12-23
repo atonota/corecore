@@ -5216,5 +5216,32 @@
     "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/bin/press-tr-unit-tests",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for the press_tr test runner. It starts only the current Python interpreter.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/bin/press-tr-unit-tests",
+    "code": "status = subprocess.run(unittest_command(unit), cwd=tests_dir, env=env, check=False).returncode",
+    "statementSha256": "5bf417b67c013e5fd54aae5058c0b0fad2112f14d42bd28dc758c208b384bcaf",
+    "reason": "Runs the current Python interpreter with unittest and fixed test module names from the repository. No shell.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/bin/press-tr-unit-tests",
+    "code": "result = subprocess.run(",
+    "statementSha256": "a5078d9776febf986eeaf92f3f345978955b7b39bfd31baf144141bb40cde0a4",
+    "reason": "Runs the current Python interpreter with unittest and one fixed test module name from the repository. No shell.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
   }
 ]
