@@ -579,7 +579,7 @@ class CC107Sandbox:
 		test_cache = SimpleNamespace(
 			make_key=lambda key: key.encode(),
 			get=counters.get,
-			setex=lambda key, _seconds, value: counters.update({key: value}),
+			setex=lambda key, _seconds, count: counters.update({key: count}),
 			incrby=increment,
 		)
 		patches = (
