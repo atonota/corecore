@@ -334,7 +334,7 @@ def build_app_tool(app: str, declaration: dict, taken: set[str]) -> AiTool:
 	short_name = declaration.get("name")
 	if not isinstance(short_name, str) or not APP_TOOL_NAME.match(short_name):
 		raise ValueError(f"tool name {short_name!r} does not match the pattern")
-	prefix = {"platform_core": "plt", "press_tr": "ptr", "hrms_tr": "hrt"}.get(app, app)
+	prefix = {"platform_core": "plt", "press_tr": "ptr"}.get(app, app)
 	name = f"{prefix}_{short_name}"
 	if name in taken:
 		raise ValueError(f"tool name {name} is already taken")

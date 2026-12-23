@@ -156,14 +156,18 @@ class SecurityScanTests(unittest.TestCase):
         with patch.object(scans.platform, "system", return_value="Windows"):
             self.assertIsNone(scans.osv_pinned_sum())
 
-    def test_wcmatch_exception_applies_only_to_the_press_lock(self):
-        # Review 2, small finding 2: one config for every lock would also hide wcmatch elsewhere.
+    def test_press_uses_fixed_wcmatch_without_exceptions(self):
+        # Both glob advisories must be fixed by the installed version, never by an exception.
         import tomllib
 
         general = tomllib.loads((scans.ROOT / scans.OSV_CONFIG).read_text())
         press = tomllib.loads((scans.ROOT / scans.PRESS_OSV_CONFIG).read_text())
         self.assertEqual(general.get("IgnoredVulns", []), [])
-        self.assertIn("GHSA-53pm-wgxf-c6qf", {item["id"] for item in press["IgnoredVulns"]})
+        identifiers = {item["id"] for item in press["IgnoredVulns"]}
+        self.assertFalse(identifiers & {"GHSA-53pm-wgxf-c6qf", "GHSA-5fhc-4v76-7q52"})
+        lock = (scans.ROOT / scans.PRESS_LOCK).read_text()
+        self.assertIn("wcmatch==13.0.2 ", lock)
+        self.assertIn("bracex==3.4 ", lock)
         locks = scans.dependency_locks(scans.git("ls-files", "-z").split("\0"))
         with_wcmatch = {lock for lock in locks
                         if re.search(r"(?mi)^\W*wcmatch\b", (scans.ROOT / lock).read_text())}

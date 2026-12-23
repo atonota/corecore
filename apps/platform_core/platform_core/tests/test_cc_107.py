@@ -495,6 +495,7 @@ class CC107Sandbox:
 		)
 		fake_local = SimpleNamespace(
 			site=self.site,
+			conf={**self.site_config, "db_name": self.site},
 			module_app={frappe_mod.scrub(self.meta.module): "cc107_sample"},
 			request_ip="127.0.0.1",
 			mcp_oauth=None,
