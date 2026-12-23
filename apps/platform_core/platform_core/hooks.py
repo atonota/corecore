@@ -265,7 +265,11 @@ clear_cache = [
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	"*": {
-		"validate": ["platform_core.html_sanitize.sanitize_rich_text"],
+		"validate": [
+			"platform_core.html_sanitize.sanitize_rich_text",
+			# CC-02: a link must point to an existing record of the type in the field schema.
+			"platform_core.sdk.links.check_links",
+		],
 		"before_update_after_submit": ["platform_core.html_sanitize.sanitize_rich_text_after_submit"],
 	},
 	"User": {
