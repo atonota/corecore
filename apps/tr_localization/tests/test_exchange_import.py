@@ -110,7 +110,7 @@ class ExchangeImportTest(FrappeFixture):
     def test_combined_record_does_not_hide_an_unrelated_duplicate(self):
         api = self.load("api.exchange")
         self.frappe.db.exists.side_effect = lambda doctype, filters: doctype == "Currency"
-        self.frappe.db.get_value.side_effect = lambda _, filters, *args, **kw: (
+        self.frappe.db.get_value.side_effect = lambda doctype, filters, *args, **kw: (
             self.rate["exchange_rate"] if filters["for_selling"] else None
         )
         name = "2026-11-20-USD-TRY-Buying"
