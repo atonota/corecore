@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Keep the framework's info cookies inside the server (AJA-5430).
 
 After sign-in the framework writes five readable info cookies next to "sid": the system user

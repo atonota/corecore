@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The framework's five info cookies do not leave the tenant site (AJA-5430).
 
 After sign-in the framework writes five readable info cookies next to "sid". The set is
