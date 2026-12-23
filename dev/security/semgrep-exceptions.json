@@ -45,9 +45,11 @@
     "libs/oidc_verify/src/oidc_verify/__init__.py",
     "libs/oidc_verify/src/oidc_verify/errors.py",
     "libs/oidc_verify/src/oidc_verify/jwks.py",
-    "libs/oidc_verify/src/oidc_verify/verification.py"
+    "libs/oidc_verify/src/oidc_verify/verification.py",
+    "apps/press_tr/press_tr/api/site_setup.py",
+    "apps/press_tr/press_tr/site_setup.py"
   ],
-  "sha256": "79b1a2a19ffbe986f809ad623576cfc38a48fe40597091adce70a4c16890c62c",
+  "sha256": "7691febe401926958c8ef9e72e25b8bad1a9cd5ffb420c16e47c96f3f88825e7",
   "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
@@ -265,6 +267,18 @@
       "path": "apps/press_tr/press_tr/pricing.py",
       "line": 116,
       "reason": "Wraps press.api.site.get_site_plans through override_whitelisted_methods (AJA-136, decision AJA-5920). A signed-in Press dashboard account calls the Press address over Tailscale only; the method is on no guest, account or admin list and off the customer edge (O-55). The Press function chooses the plans for the caller. This method only reads price_try of those plans and writes no record."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/site_setup.py",
+      "line": 8,
+      "reason": "CC-04. team_admin() requires a signed-in human identity, a matching CSRF token and only the company_name form field. It then requires the team owner or an admin, and the team comes from the session, never from the body. The request number from the Idempotency-Key header is valid only with that team, so a caller never reaches another team's setup request or site."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/site_setup.py",
+      "line": 74,
+      "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
     }
   ],
   "additionalReviews": [

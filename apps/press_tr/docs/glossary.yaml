@@ -50,6 +50,10 @@
   code: ptr_iyzico_webhook_log
   doctype: PTR Iyzico Webhook Log
   definition_tr: Bu kayıt imzalı bir iyzico bildirimini tutar. Aynı bildirim ikinci kez işlenmez.
+- term_tr: şirket sitesi kurulum isteği
+  code: ptr_site_setup_request
+  doctype: PTR Site Setup Request
+  definition_tr: Bu kayıt bir ekibin şirket sitesi kurulum isteğini tutar. Aynı istek numarası ikinci site açmaz.
 - term_tr: iyzico ödemesi
   code: iyzico
   scope: press_tr module

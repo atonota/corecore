@@ -345,6 +345,8 @@ override_whitelisted_methods = {
 	"trial.request": "press_tr.api.trial.request_signup",
 	"trial.start": "press_tr.api.trial.start",
 	"team.invite": "press_tr.api.team.invite",
+	# CC-04: the panel opens a company site through a neutral name.
+	"site_setup.request": "press_tr.api.site_setup.request_company_site",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
@@ -357,6 +359,7 @@ ai_write_closed_doctypes = [
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
 	"PTR MCP Call",
+	"PTR Site Setup Request",
 ]
 
 fixtures = [

@@ -757,6 +757,71 @@ paths:
           description: Keycloak or Identity Sync did not accept the service request.
         "503":
           description: The invitation service or the Keycloak organization of the team is not configured.
+  /api/method/press_tr.api.site_setup.request_company_site:
+    post:
+      x-frappe-original: [site_setup.request]
+      operationId: requestCompanySite
+      summary: Open one company site for one setup request of your team.
+      description: The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [company_name]
+              properties:
+                company_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+      responses:
+        "200":
+          description: The site of this request number. replayed is true when an earlier request opened the site.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [request_id, site, replayed]
+                    properties:
+                      request_id:
+                        type: string
+                      site:
+                        type: string
+                      replayed:
+                        type: boolean
+        "400":
+          description: The Idempotency-Key header is missing or is not a lowercase UUID 4.
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "409":
+          description: The first request with this number still runs. Ask again with the same number after 2 seconds.
+        "417":
+          description: The company name is empty or longer than 140 characters.
+        "422":
+          description: The same request number came with another company name. Press opened no site.
+        "503":
+          description: The company site setup is not configured.
   /api/method/press_tr.api.maintenance.cleanup_expired_sessions:
     post:
       operationId: cleanupExpiredPressSessions
