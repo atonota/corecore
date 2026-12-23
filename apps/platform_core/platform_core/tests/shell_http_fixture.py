@@ -5,7 +5,6 @@ The tests commit fixtures because real HTTP requests use separate transactions.
 """
 
 import http.client
-import json
 import os
 import secrets
 import unittest
