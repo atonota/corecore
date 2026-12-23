@@ -22,7 +22,7 @@ from unittest.mock import patch
 
 PRESS_TR = Path(__file__).resolve().parents[1]
 REQUEST_DOCTYPE = "PTR Site Setup Request"
-KEY = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
+REQUEST_NUMBER = "3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b"
 TEAM = "team-cc-71"
 COMPANY = "Acme Software"
 SITE = "acme-yazilim.example.test"
@@ -54,7 +54,8 @@ class SetupTable:
 		self.rows[name] = Row(values)
 
 	def get_value(self, doctype, name, fields, as_dict=False, for_update=False):
-		assert doctype == REQUEST_DOCTYPE and as_dict
+		if doctype != REQUEST_DOCTYPE or not as_dict:
+			raise AssertionError("The table reads only setup requests as dicts.")
 		row = self.rows.get(name)
 		return Row({field: row.get(field) for field in fields}) if row else None
 
@@ -91,7 +92,8 @@ class TemporarySiteProvider:
 		return SITE
 
 	def configure_site(self, *, site, team, request_id, company_name):
-		assert site == SITE
+		if site != SITE:
+			raise AssertionError(f"Unexpected site {site}.")
 		self._run("settings")
 
 
@@ -184,15 +186,15 @@ class InterruptedSetupTest(unittest.TestCase):
 			self.addCleanup(patcher.stop)
 
 	def call(self):
-		self.frappe.local.headers = {"Idempotency-Key": KEY}
+		self.frappe.local.headers = {"Idempotency-Key": REQUEST_NUMBER}
 		return self.endpoint.request_company_site(company_name=COMPANY)
 
 	def seed(self, *, site, lock_seconds):
 		"""A request row as an earlier setup left it, committed to the table."""
-		name = self.setup.request_name(TEAM, KEY)
+		name = self.setup.request_name(TEAM, REQUEST_NUMBER)
 		self.table.rows[name] = Row(
 			team=TEAM,
-			request_id=KEY,
+			request_id=REQUEST_NUMBER,
 			company_name=COMPANY,
 			status="Processing",
 			attempt_id="earlier-attempt",
@@ -209,7 +211,7 @@ class InterruptedSetupTest(unittest.TestCase):
 		response = self.call()
 
 		self.assertEqual(self.provider.steps, ["settings"])
-		self.assertEqual(response, {"request_id": KEY, "site": SITE, "replayed": False})
+		self.assertEqual(response, {"request_id": REQUEST_NUMBER, "site": SITE, "replayed": False})
 		row = self.table.committed[name]
 		self.assertEqual((row.status, row.site), ("Done", SITE))
 		# The finished setup is not run again.
@@ -267,7 +269,7 @@ class InterruptedSetupTest(unittest.TestCase):
 			}
 		)
 		self.setup.PressSiteService().configure_site(
-			site=SITE, team=TEAM, request_id=KEY, company_name=COMPANY
+			site=SITE, team=TEAM, request_id=REQUEST_NUMBER, company_name=COMPANY
 		)
 		self.assertEqual(written, [{"identity_brand_name": "Atonota"}])
 
@@ -275,7 +277,7 @@ class InterruptedSetupTest(unittest.TestCase):
 		self.frappe.get_doc = lambda *args: self.fail("No site settings are configured.")
 		self.frappe.conf = Row(press_tr_company_site={"group": "bench-1", "plan": "tr-start"})
 		self.setup.PressSiteService().configure_site(
-			site=SITE, team=TEAM, request_id=KEY, company_name=COMPANY
+			site=SITE, team=TEAM, request_id=REQUEST_NUMBER, company_name=COMPANY
 		)
 
 
