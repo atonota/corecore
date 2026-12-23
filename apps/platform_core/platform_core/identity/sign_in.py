@@ -294,6 +294,8 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 	adopt_token_locale(user, claims)
 	frappe.local.session.data.update(helpers.session_claims(claims, settings.issuer))
 	frappe.local.session.data.update(session_policy.session_auth_time(claims))
+	# CC-06: the verified identity becomes a session of this site's member. Other sites refuse it.
+	frappe.local.session.data.update(session_policy.site_binding(user))
 	# G-163 item 3: the encrypted refresh token lets each cookie request ask Keycloak about its session.
 	frappe.local.session.data.update(keycloak_session.session_values(tokens.get("refresh_token")))
 	frappe.local.session.data["session_expiry"] = session_policy.IDLE_TIMEOUT
