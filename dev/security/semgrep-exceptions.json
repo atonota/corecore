@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "103b98978d124e8b3cd0860afa62b21fe2482b62c19fe2a4352f12878f75ac5f",
-  "reviewNote": "PR #111 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/request_policy.py",
+  "sha256": "6e452b76ae785dfb8e9524827de537796be4e1588f0d91c1edfcb11e61aa1b26",
+  "reviewNote": "PR #111 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/request_policy.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -125,7 +125,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/accounts.py",
-      "line": 35,
+      "line": 39,
       "reason": "Internal callers save only the linked account or the site selected during authorized anonymization."
     },
     {
