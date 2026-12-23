@@ -10,7 +10,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.test_api import FrappeAPITestCase
 
-from platform_core.identity import provider_setup, session_policy
+from platform_core.identity import provider_setup, session_policy, sign_out
 from platform_core.identity.tests import helpers as h
 from platform_core.shell.api import BOOTSTRAP_KEY_PREFIX, get_bootstrap
 
@@ -217,6 +217,28 @@ class TestSessionCleanup(FrappeAPITestCase):
 		self.assert_bootstrap_cleared_once(
 			h.logout_payload(sub="sub-ayse", sid="88888888-8888-4888-8888-888888888888")
 		)
+
+	def test_partial_logout_clears_the_cache_of_the_closed_session(self):
+		with (
+			patch.object(sign_out, "delete_session", side_effect=[None, RuntimeError("second session")]),
+			patch.object(session_policy, "forget_session"),
+			patch.object(sign_out.keycloak_session, "forget"),
+			patch.object(session_policy, "forget_user_cache") as clear,
+			self.assertRaisesRegex(RuntimeError, "second session"),
+		):
+			sign_out._close_sessions([("first", LOGOUT_EMPLOYEE), ("second", "other@example.test")])
+		clear.assert_called_once_with(LOGOUT_EMPLOYEE)
+
+	def test_keycloak_cleanup_error_keeps_the_user_cache_cleanup(self):
+		with (
+			patch.object(sign_out, "delete_session"),
+			patch.object(session_policy, "forget_session"),
+			patch.object(sign_out.keycloak_session, "forget", side_effect=RuntimeError("link")),
+			patch.object(session_policy, "forget_user_cache") as clear,
+			self.assertRaisesRegex(RuntimeError, "link"),
+		):
+			sign_out._close_sessions([("first", LOGOUT_EMPLOYEE)])
+		clear.assert_called_once_with(LOGOUT_EMPLOYEE)
 
 	def test_back_channel_logout_closes_every_session_when_the_cache_cleanup_fails(self):
 		# The token jti is spent before the loop. Keycloak cannot resend it, so no session may stay open.

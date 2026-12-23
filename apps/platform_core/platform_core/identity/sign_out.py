@@ -153,13 +153,15 @@ def _close_sessions(sessions: list[tuple[str, str]]) -> int:
 	adds load (AJA-3292).
 	"""
 	users = {}
-	for sid, user in sessions:
-		delete_session(sid, user=user, reason=LOGOUT_REASON)
-		session_policy.forget_session(sid, user, forget_bootstrap=False)
-		keycloak_session.forget(sid)
-		users[user] = None
-	for user in users:
-		session_policy.forget_user_cache(user)
+	try:
+		for sid, user in sessions:
+			delete_session(sid, user=user, reason=LOGOUT_REASON)
+			users[user] = None
+			session_policy.forget_session(sid, user, forget_bootstrap=False)
+			keycloak_session.forget(sid)
+	finally:
+		for user in users:
+			session_policy.forget_user_cache(user)
 	return len(sessions)
 
 
