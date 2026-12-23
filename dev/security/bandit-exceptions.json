@@ -1,4 +1,22 @@
 [
+    {
+      "rule": "B404",
+      "file": "deploy/press/pack",
+      "code": "import subprocess",
+      "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+      "reason": "Import for the Press packer, which reads a pinned commit through git archive and git show.",
+      "owner": "press-pack",
+      "ignoreUntil": "2027-03-08"
+    },
+    {
+      "rule": "B603",
+      "file": "deploy/press/pack",
+      "code": "return subprocess.check_output([GIT, \"-C\", ROOT, *args])",
+      "statementSha256": "00e70c7c931cce5a687c2b351bb7db965bd999a663389b00097da611b6390da9",
+      "reason": "Packer runs the git executable found on PATH without a shell; the commit argument is a validated 40-character hash.",
+      "owner": "press-pack",
+      "ignoreUntil": "2027-03-08"
+    },
   {
     "rule": "B404",
     "file": "dev/bootstrap.py",
