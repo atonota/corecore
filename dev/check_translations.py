@@ -17,10 +17,7 @@ APPS = ROOT / "apps"
 MESSAGE_FUNCTIONS = {"throw", "msgprint"}
 MESSAGE_KEYWORDS = {"msg", "title"}
 SKIPPED_PARTS = {"tests", "patches", "node_modules", "__pycache__"}
-# Known literal messages, keyed by file. AJA-2447 found them; their lane owns the fix.
-PENDING = {
-    "apps/press_tr/press_tr/panel_settings.py": {"You do not have permission to write panel settings."},
-}
+PENDING: dict[str, set[str]] = {}
 
 
 def is_literal_text(node: ast.AST) -> bool:
