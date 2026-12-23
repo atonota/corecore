@@ -797,6 +797,46 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   Yerel testler gerçek Press denemesi yerine geçmez.
   - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-74 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
   - `main` dalı O-75 ile O-78 arasındaki numaraları başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
+- **O-82. Kişisel adlı kayıtlar bağlantıda vekil kimlikle anılır (G-132).**
+  - Bazı kayıtların adı kişisel veridir. Örneğin User kaydının adı e-postadır. Contact ve Employee kaydının adı kişi adı taşıyabilir.
+  - Kayıt adı adres çubuğuna girerse kişisel veri tarayıcı geçmişine ve sunucu günlüğüne yazılır. Bu yüzden bağlantılar kayıt adını taşımaz.
+  - Bu üç türün her kaydı bir vekil kimlik alır. Vekil kimlik, kayda verilen rastgele ve kalıcı bir koddur. Alanın adı `custom_plt_surrogate_id` olur.
+  - Sistem kimliği Python `secrets` modülüyle üretir. Kimlik 128 rastgele bit taşır. Kimlik kaydın içeriğinden türetilmez.
+  - Kimlik `rid_` ile başlar. Sonra `a` ile `p` arasında 32 harf gelir. Kimlikte rakam ve `@` işareti yoktur. Bu yüzden kimlik e-postaya, telefona, TCKN'ye ve VKN'ye benzemez.
+  - Kayıt kaydedilince ya da yeniden adlandırılınca kimlik aynı kalır. Kopya yeni kimlik alır. Kullanıcı kimliği değiştiremez. Veritabanında tekil indeks vardır.
+  - Kimliği bilmek yetki vermez. Okuma ucu `platform_core.api.record_identity.resolve_record` adını taşır. Uç, oturumdaki kullanıcının o kayıttaki okuma iznini Frappe'nin izin sistemiyle denetler.
+  - İzinli kullanıcı kaydın adını alır. Kayıt adı kişisel veri olabilir. Ekran bu adı adrese yazmaz, yalnız veri isteğinde kullanır.
+  - Öteki her durumda yanıt tek bir "bulunamadı" yanıtıdır (G-130). Durum kodu 404 olur. Oturumsuz istek, izinsiz kullanıcı ve kapsam dışı belge türü bu yanıtı alır. Bozuk kimlik ve olmayan kimlik de bu yanıtı alır.
+  - Aynı kullanıcı için var olan ve olmayan kimliğin yanıtı aynıdır. Durum kodu, gövde ve başlıklar aynıdır. Böylece yanıt kaydın var olup olmadığını belli etmez.
+  - "Bulunamadı" yanıtı kayıt adını, istenen kimliği ve hata ayrıntısını taşımaz.
+  - Uç oturumsuz isteğe açıktır. Neden şudur: Frappe oturumsuz isteğe kendi 403 yanıtını verir. Bu yanıt ucun var olduğunu ve yanıtın farklı olduğunu gösterirdi. Uç oturumsuz istekte veritabanına bakmaz.
+  - Uç yalnız okur ve yalnız GET isteğini kabul eder. Sınır, kullanıcı başına 60 saniyede 240 istektir. Oturumsuz istekte sınır adres başına sayılır.
+  - Genel `is_safe_redirect` doğrulayıcısı değişmedi. Giriş sonrası dönüş yolunu tarayıcı getirir. Yolda e-posta varsa sorun yolu üreten ekrandadır (AJA-81).
+  - Sözleşme `contracts/platform_core-record-identity.openapi.yaml` dosyasıdır. Ekran tarafına kalan işler [devir notundadır](docs/handoff/g132-surrogate-id.md).
+  - G-132 bu kararla kapanmaz. Ekran, adreslerde vekil kimliği kullanınca kapanır.
+  - O-74 ile O-80 arasındaki numaralar `main` dalında ya da açık PR'larda başka kararlara verildi. Bu yüzden karar 3 Aralık 2026 Perşembe günü O-81 oldu.
+  - `main` dalı O-81 numarasını başka bir karara verdi. Karar O-82 oldu.
+
+- **O-84. Dil ve sayfalama kanıtı mevcut Frappe yollarını kullanır (G-73, G-150).**
+  - Tarih biçimi için dil ayarı önceliklidir. Dil ayarı boşsa site ayarı geçerlidir.
+  - Sayı biçimini site ayarı belirler.
+  - Liste testi her sayfayı sunucudan ayrı ister.
+  - Alt tablo testi yalnız seçilen üst kaydın satırlarını ister.
+  - Bu karar eski depoda O-58, sonra O-63 numarasını taşıyordu. Bu depoda O-63 ile O-81 arasındaki numaralar başka kararlara verildi. Açık PR'lar O-82 ve O-83 numaralarını kullanıyor. Karar 22 Aralık 2026 Salı günü AJA-2447 kapsamında O-84 oldu.
+
+- **O-85. Liste ucu bir sayfada en çok 20 satır döndürür (G-150).**
+  - Uç `platform_core.api.collection.list_records` adını taşır.
+  - İstek daha büyük sayfa isterse sunucu sayfayı 20 satırda keser. İstek hata almaz.
+  - Frappe liste sorgusu kendi başına üst sınır koymaz.
+  - 20 sayısı Frappe liste görünümünün varsayılan sayfa boyutudur. Bu yüzden normal istek değişmez.
+  - Uç izinler için `frappe.get_list` kullanır. Uç istenen, süzülen ve sıralanan her alanın okuma iznini ayrıca denetler.
+  - Alt tablo yalnız tek üst kaydın içinde okunur. İstek `parent`, `parenttype` ve `parentfield` süzgecini vermelidir. Eksik süzgeç 417 alır.
+  - Kullanıcı üst türü, üst kaydı ve tablo alanını okuyamıyorsa istek 403 alır.
+  - Üst kayıt yoksa istek yine 403 alır. Böylece kayıt adları yoklanamaz.
+  - Bazı kayıt türleri yalnız kayıt başına izin kancası taşır. Bu türlerin liste koşulu yoktur. Uç bu türleri 403 ile reddeder. Liste dışa aktarımı da aynı kuralı uygular.
+  - Sıralamanın sonuna `name` eklenir. Böylece iki sayfa aynı satırı göstermez.
+  - Uç en çok 1.000.000 satır atlar. Daha derin istek 417 alır.
+  - Bu karar eski depoda O-64 numarasını taşıyordu. Bu depoda O-64 başka bir karara verildi. Karar 22 Aralık 2026 Salı günü AJA-2447 kapsamında O-85 oldu.
 
 ## Karar sitesine işlenecek farklar
 

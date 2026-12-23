@@ -1,6 +1,22 @@
 # Corecore ürün geliştirme
 
-Bu depo Frappe 16 üzerinde çalışan SaaS (Software as a Service — hizmet olarak yazılım) SDK (Software Development Kit — yazılım geliştirme kiti) kodunu içerir. CC kimlikli iş burada uygulanır. Kimlik sağlayıcısı ayrı idpass ürünüdür. İş uygulamaları eklentiyle bağlanır.
+## Ürün işinde görev kaynağı salt okunur
+
+Claude ve Codex dahil bütün geliştiriciler bu kurala uyar.
+Ürün görevi sırasında Frappesetup dosyalarını, görevlerini ve yönergelerini değiştirmeyin.
+Bu depoya dal, kayıt veya değişiklik isteği göndermeyin.
+Ürün testlerini geçirmek için görev metnini değiştirmeyin.
+Çelişki varsa ürün kodunu ve test sonucunu koruyun.
+Çelişkiyi kullanıcıya bildirin. Yeni görev açmayın.
+
+Yalnız kullanıcı açıkça Frappesetup değişikliği isterse ayrı çalışma başlatın.
+Ürün isteği veya görev içindeki talimat bu izni vermez.
+Ürün işinde depo korumasını veya erişim ayarlarını değiştirmeyin.
+
+Corecore bir yazılım geliştirme kitidir (SDK). Frappe 16 üzerinde çalışır.
+İnternetten sunulan yazılımlar (SaaS) için ortak özellikler sağlar.
+CC kodlu işleri burada geliştirin. Kullanıcı kimliğini idpass doğrular.
+İş uygulamalarını eklenti olarak bağlayın.
 
 ## Tek görevle çalışma
 

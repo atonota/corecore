@@ -206,13 +206,6 @@ paths:
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
         Returns 400 unsupported_capability when no provider of the route supports the tools or the schema of the request. Such a provider is never started.
       operationId: completeModelRequest
-      parameters:
-        - in: header
-          name: Mcp-Conversation-Id
-          required: false
-          description: Optional conversation correlation. Only its SHA-256 digest is stored. It grants no access.
-          schema:
-            type: string
       security:
         - session: []
         - apiKey: []
@@ -220,7 +213,7 @@ paths:
         - name: Mcp-Conversation-Id
           in: header
           required: false
-          description: "The client's conversation id. Optional. The usage log stores an opaque reference. The agent database indexes each reference by the id's SHA-256 for 90 days to link costs and actions. Without the header the field stays empty."
+          description: "The client's conversation id. Optional. The usage log stores an opaque reference. The agent database indexes each reference by the id's SHA-256 for 90 days to link costs and actions. Without the header the field stays empty. The id grants no access."
           schema: {type: string, maxLength: 140}
       requestBody:
         required: true

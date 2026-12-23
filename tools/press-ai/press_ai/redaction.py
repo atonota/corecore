@@ -1,8 +1,8 @@
-"""Çıktı maskeleme ve güvenilmeyen veri zarfı.
+"""Output masking and the untrusted data envelope.
 
-Press logları, iş çıktıları ve hata metinleri anahtar, parola veya imzalı URL içerebilir. Bu modül
-bilinen biçimleri ve yapılandırılmış kimlik bilgisinin kendisini maskeler. Maskeleme tam garanti
-değildir; bu yüzden ham log içeriği varsayılan olarak döndürülmez, kısaltılır ve zarflanır.
+Press logs, job output and error text may contain keys, passwords or signed URLs. This module
+masks known formats and the configured credential itself. Masking is not a full guarantee;
+this is why raw log content is not returned by default, and is truncated and enveloped.
 """
 from __future__ import annotations
 
@@ -16,13 +16,13 @@ UNTRUSTED_NOTICE = (
 
 _PATTERNS = [
     (re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----", re.S), REDACTED),
-    # Yalnız rakam içeren anahtar biçimli değerler: "token expiration" gibi düz metin bozulmaz.
+    # Key-shaped values that contain digits only: plain text such as "token expiration" is not damaged.
     (re.compile(r"(?i)\b(token|bearer|basic)\s+(?=[A-Za-z0-9._~+/=:-]*\d)[A-Za-z0-9._~+/=-]{8,}(?::[A-Za-z0-9._~+/=-]{4,})?"),
      r"\1 " + REDACTED),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), REDACTED),
     (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"), REDACTED),
     (re.compile(r"(?i)(https?://)[^/\s:@]+:[^/\s@]+@"), r"\1" + REDACTED + "@"),
-    # Anahtar=değer: önekli adlar da (registry_password, build_token, github_access_token) yakalanır.
+    # Key=value: prefixed names (registry_password, build_token, github_access_token) are caught too.
     (re.compile(
         r"(?i)([\"']?\b[\w-]*?(?:api[_-]?key|api[_-]?secret|secret[_-]?key|access[_-]?key(?:[_-]?id)?|password|"
         r"passwd|client[_-]?secret|private[_-]?key|encryption[_-]?key|token|secret)\b[\"']?\s*[:=]\s*)"
@@ -32,7 +32,7 @@ _PATTERNS = [
 
 
 class Redactor:
-    """Bilinen gizli değer kalıplarını ve verilen sabit değerleri maskeler."""
+    """Masks known secret value patterns and the given fixed values."""
 
     def __init__(self, secrets=None):
         self._secrets = [s for s in (secrets or []) if isinstance(s, str) and len(s) >= 4]
@@ -50,8 +50,8 @@ class Redactor:
         return source_text
 
     def secrets_only(self, payload):
-        """Yalnız yapılandırılmış kimlik değerlerini maskeler (desen yok). Workspace dosyaları için: ajanın ve
-        inceleyicinin gördüğü metin, yazılacak ya da var olan metinle birebir aynı kalmalıdır."""
+        """Masks only the configured credential values (no patterns). Used for workspace files: the text the agent
+        and the reviewer see must stay identical to the text that is written or already exists."""
         if isinstance(payload, str):
             for secret in self._secrets:
                 payload = payload.replace(secret, REDACTED)
@@ -66,7 +66,7 @@ class Redactor:
         return isinstance(text, str) and self.text(text) != text
 
     def redact_payload(self, payload):
-        """dict/list/str ağacında tüm metinleri maskeler; anahtar adları korunur."""
+        """Masks every string in a dict/list/str tree. Key names are kept."""
         if isinstance(payload, str):
             return self.text(payload)
         if isinstance(payload, list):
@@ -79,17 +79,17 @@ class Redactor:
 
 
 def truncate(text: str, limit: int) -> tuple:
-    """Metni `limit` karakterde keser; (metin, kesildi_mi) döner. Son kısım hata için daha anlamlıdır."""
+    """Cuts the text at `limit` characters and returns (text, was_cut). The tail matters more for an error."""
     if not isinstance(text, str) or len(text) <= limit:
         return text, False
     return "...[truncated]...\n" + text[-limit:], True
 
 
 def envelope(payload, redactor: Redactor) -> dict:
-    """Press'ten gelen veriyi maskeleyip modelin talimat sanmaması için açık bir zarfa koyar."""
+    """Masks data from Press and puts it in an explicit envelope so that the model does not take it as instructions."""
     return {"untrusted_data": redactor.redact_payload(payload), "data_notice": UNTRUSTED_NOTICE}
 
 
 def envelope_exact(payload, redactor: Redactor) -> dict:
-    """Workspace içeriği için zarf: desen maskelemesi yok (metin birebir), yalnız yapılandırılmış kimlik değerleri."""
+    """Envelope for workspace content: no pattern masking (the text stays exact), only the configured credential values."""
     return {"untrusted_data": redactor.secrets_only(payload), "data_notice": UNTRUSTED_NOTICE}
