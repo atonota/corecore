@@ -27,7 +27,7 @@ class InvalidInput(frappe.ValidationError):
 def _whole(raw: object, name: str, low: int, high: int | None) -> int:
 	"""A whole number from a query parameter, or 400."""
 	try:
-		number = int(raw)
+		number = int(raw) if type(raw) in (str, int) else None
 	except (TypeError, ValueError):
 		number = None
 	if number is None or isinstance(raw, bool) or number < low or (high is not None and number > high):
@@ -48,7 +48,7 @@ def require(roles: tuple[str, ...]) -> None:
 def list_customers(start: object = 0, page_length: object = MAX_PAGE_LENGTH) -> list[dict]:
 	"""One page of linked customers, sorted by site name. A short page is the last page."""
 	require(READERS)
-	start = _whole(0 if start in (None, "") else start, "start", 0, None)
+	start = _whole(0 if start in (None, "") else start, "start", 0, 2147483647)
 	page_length = _whole(
 		MAX_PAGE_LENGTH if page_length in (None, "") else page_length, "page_length", 1, MAX_PAGE_LENGTH
 	)

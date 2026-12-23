@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Static checks of the paged customer list (G-150, AJA-6867).
 
 Written before the code (D-2). The tests read files only, so they run without Frappe:

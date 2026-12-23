@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "cf01782fdd79c0a029df0b809e2914f24350f5d0cae21cb9d6b13e963708cbb1",
-      "reviewNote": "PR #498 on 92b05f9b. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/api/identity.py, apps/platform_core/platform_core/identity/user_admin.py",
+      "sha256": "435bbcb159557d5d0dcb70a5218d96e8483de71e1561d3585f1f2ca58b496a82",
+      "reviewNote": "PR #271 on 465d5d4e. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/reseller/customers.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",

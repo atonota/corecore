@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Server-side paging of `list_customers` (G-150, AJA-6867).
 
 Written before the code (D-2). The tests send real requests through the WSGI application of
@@ -75,10 +76,20 @@ class TestResellerCustomerPaging(IntegrationTestCase):
 
 	def get(self, query=None):
 		client = get_test_client(use_cookies=True)
-		login = {"path": "/api/method/login", "method": "POST", "headers": {"Content-Type": "application/json"}}
+		login = {
+			"base_url": f"http://{self.site}",
+			"path": "/api/method/login",
+			"method": "POST",
+			"headers": {"Content-Type": "application/json"},
+		}
 		login["data"] = json.dumps({"usr": RESELLER, "pwd": FAKE_LOGIN_TEXT})
 		self.assertEqual(make_request(client.open, args=(), kwargs=login, site=self.site).status_code, 200)
-		kwargs = {"path": API, "method": "GET", "headers": {"Accept": "application/json"}}
+		kwargs = {
+			"base_url": f"http://{self.site}",
+			"path": API,
+			"method": "GET",
+			"headers": {"Accept": "application/json"},
+		}
 		if query:
 			kwargs["query_string"] = query
 		return make_request(client.open, args=(), kwargs=kwargs, site=self.site)
@@ -105,6 +116,12 @@ class TestResellerCustomerPaging(IntegrationTestCase):
 			listed += self.tenants(self.get({"start": start, "page_length": 1}))
 		self.assertEqual(listed, list(OWN))
 
+	def test_fractional_offset_cannot_be_truncated(self):
+		from platform_core.reseller.customers import InvalidInput, _whole
+
+		with self.assertRaises(InvalidInput):
+			_whole(1.2, "start", 0, 2147483647)
+
 	def test_a_wrong_page_is_refused_with_400(self):
 		for query in (
 			{"page_length": 0},
@@ -112,6 +129,8 @@ class TestResellerCustomerPaging(IntegrationTestCase):
 			{"page_length": "on"},
 			{"start": -1},
 			{"start": "x"},
+			{"start": "2147483648"},
+			{"start": "1.2"},
 		):
 			with self.subTest(query=query):
 				response = self.get(query)

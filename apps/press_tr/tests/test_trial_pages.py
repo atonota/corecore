@@ -44,7 +44,7 @@ class TrialPageCase(unittest.TestCase):
 
 
 class RequestPageTest(TrialPageCase):
-	PRODUCTS = [SimpleNamespace(name="erp", title="ERP"), SimpleNamespace(name="crm", title="CRM")]
+	PRODUCTS = (SimpleNamespace(name="erp", title="ERP"), SimpleNamespace(name="crm", title="CRM"))
 
 	def test_form_asks_for_email_product_and_consent(self):
 		output = self.render("index.html", products=self.PRODUCTS, privacy_notice_url=NOTICE)
@@ -156,7 +156,9 @@ class PageContextTest(unittest.TestCase):
 		):
 			baslat.get_context(context)
 		pending.assert_called_once_with("kisi@example.test")
-		self.assertEqual((context.product, context.product_title, context.start_csrf_token), ("erp", "ERP", "csrf"))
+		self.assertEqual(
+			(context.product, context.product_title, context.start_csrf_token), ("erp", "ERP", "csrf")
+		)
 
 
 if __name__ == "__main__":

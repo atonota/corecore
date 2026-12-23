@@ -85,7 +85,7 @@ class TestListIdentities(FrappeAPITestCase):
 
 	def test_list_identities_foreign_data_denied(self):
 		admin = h.new_client()
-		admin.set_cookie("sid", self.sid)
+		admin.set_cookie("sid", self.sid, domain=frappe.local.site)
 		with h.SiteSettings({"identity_service_azp": ["identity-sync", "another-service"]}):
 			for response, status in (
 				(self.call(with_token=False, client=admin), 403),

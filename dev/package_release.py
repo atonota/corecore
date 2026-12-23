@@ -22,8 +22,9 @@ import argparse
 import json
 import re
 import sys
-import tomllib
 from pathlib import Path
+
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "dev/public_packages.json"
@@ -48,7 +49,7 @@ def changelog_entries(text):
     entries = []
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-        entries.append((match.group(1), text[match.end():end]))
+        entries.append((match.group(1), text[match.end() : end]))
     return entries
 
 
@@ -146,7 +147,10 @@ def main(argv=None):
             blocker = manifest.get("blocked_by", "an open decision")
             print(f"package-release: publishing is closed until {blocker} is decided", file=sys.stderr)
             return 1
-        print("package-release: publishing has no upload step yet; add it with the K-65 decision", file=sys.stderr)
+        print(
+            "package-release: publishing has no upload step yet; add it with the K-65 decision",
+            file=sys.stderr,
+        )
         return 1
     return 0
 
