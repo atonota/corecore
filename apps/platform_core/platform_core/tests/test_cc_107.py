@@ -501,7 +501,7 @@ class CC107Sandbox:
 			yz_agent=None,
 			yz_client_info=None,
 		)
-		fake_session = SimpleNamespace(user=self.user, data={"csrf_token": "cc107-csrf"})
+		fake_session = SimpleNamespace(user=self.user, data={})
 		fake_db = SimpleNamespace(
 			transaction_writes=0,
 			commit=lambda: None,
