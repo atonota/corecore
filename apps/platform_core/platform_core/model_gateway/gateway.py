@@ -77,8 +77,8 @@ class Target:
 		)
 
 
-def _json(value):
-	return json.loads(value) if isinstance(value, str) else value or []
+def _json(encoded):
+	return json.loads(encoded) if isinstance(encoded, str) else encoded or []
 
 
 def _valid_name(name):
@@ -460,17 +460,30 @@ def route_targets(route):
 	return route, _route_targets(route.targets)
 
 
+def _turn_setting(key, minimum, maximum):
+	configured = frappe.conf.get(key, maximum)
+	if type(configured) is not int or not minimum <= configured <= maximum:
+		raise Denied(503, "gateway_unavailable")
+	return configured
+
+
 def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None, provider_class=None):
 	"""Complete a request on a route.
 
 	provider_class replaces the configured provider class. It must be a
 	providers.ModelProvider subclass. Without it each target uses its adapter.
 	"""
-	deadline = monotonic() + MAX_ROUTE_SECONDS
+	started = monotonic()
 	policy.require_user()
 	require_enabled()
 	_require_clean_transaction()
 	request = policy.parse(messages, tools, schema, limit)
+	minimum_seconds = ceil(RESPONSE_OVERHEAD_SECONDS + 1 + CONNECT_SECONDS + FINALIZATION_SECONDS)
+	turn_seconds = _turn_setting("model_gateway_turn_max_seconds", minimum_seconds, MAX_ROUTE_SECONDS)
+	output_cap = _turn_setting("model_gateway_turn_max_output_tokens", 1, policy.MAX_OUTPUT)
+	if request.limit > output_cap:
+		raise Denied(400, "turn_output_limit_exceeded")
+	deadline = started + turn_seconds
 	route, targets = route_targets(route)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
