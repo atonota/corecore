@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "925d55220279d1dd5e21517e4f494603d7a788c6f14a0abee5d22e2e4a88c5dc",
-  "reviewNote": "PR #224 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/api/__init__.py, apps/press_tr/press_tr/api/identity.py, apps/press_tr/press_tr/press_identity/deletion.py, apps/press_tr/press_tr/press_identity/identity.py, apps/press_tr/press_tr/press_identity/recovery.py, apps/press_tr/press_tr/press_identity/recovery_keys.py",
+  "sha256": "2aac4ba243bb40f414b4d6a25b178d8a9c633349e0fbfaa9dec03280b7851cac",
+  "reviewNote": "PR #224 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/api/__init__.py, apps/press_tr/press_tr/api/identity.py, apps/press_tr/press_tr/press_identity/deletion.py, apps/press_tr/press_tr/press_identity/identity.py, apps/press_tr/press_tr/press_identity/recovery.py, apps/press_tr/press_tr/press_identity/recovery_keys.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -125,7 +125,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/accounts.py",
-      "line": 35,
+      "line": 39,
       "reason": "Internal callers save only the linked account or the site selected during authorized anonymization."
     },
     {
@@ -271,7 +271,7 @@
     {
       "scope": "apps/platform_core/platform_core",
       "sha256": "de6bb50683a2c3bf8df2b7af5629ab51e9c442496af7b28b0e2c4ad2cbb83a5e",
-      "reviewNote": "PR #224 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/api/test_reseller.py",
+      "reviewNote": "PR #224 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/api/test_reseller.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
