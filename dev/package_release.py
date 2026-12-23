@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Release checks for the public corecore packages (G-172).
+"""Release checks for the public SDK packages (G-172).
 
 Every package in dev/public_packages.json must have:
 - a SemVer version (MAJOR.MINOR.PATCH) in its pyproject.toml,

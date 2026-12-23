@@ -61,8 +61,6 @@ HOST_NAME = re.compile(r"(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[
 # The mail sender of the sign-in product (AJA-7096): one address. release.py has the same rule.
 MAIL_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
                           r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+")
-# The tenant of the one site of every environment before the last (plan AJA-6767, H-9).
-DEMO_TENANT = "demo"
 # Lists the deployment does not check yet, with the reason in docs/dagitim/ortamlar.md.
 NOT_CHECKED = ("press-site",)
 ENVIRONMENTS = ("alpha", "beta", "rc", "prod")
@@ -231,9 +229,11 @@ def check_files(env, lists, etc, press=False, offsite_required=False, tenantless
                 edge_mode="public"):
     known_environment(env)
     problems = []
-    # Only the last environment serves customers. The others have one site, the demo tenant.
-    if env != ENVIRONMENTS[-1] and (len(sites) > 1 or any(not site.startswith(f"{DEMO_TENANT}.") for site in sites)):
-        problems.append(f"{env} has one site, the {DEMO_TENANT} tenant; found {len(sites)} site names")
+    # Only the last environment serves customers. The others have one site, the sample tenant.
+    # release.py names that site from brand.env (decision 0024, section 3.1, rule 5), so the
+    # server counts the sites and holds no tenant name of its own.
+    if env != ENVIRONMENTS[-1] and len(sites) > 1:
+        problems.append(f"{env} has one site, the sample tenant; found {len(sites)} site names")
     for name, target in LISTS.items():
         if target.kind != "env":
             continue

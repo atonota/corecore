@@ -27,7 +27,7 @@ OTHER_COMPANY_ISSUER = "http://identity.localhost:8660/realms/baska-sirket"
 
 
 class LocalSampleProvider(identity_provider.IdentityProvider):
-	"""Local stand-in for idpass or a compatible provider. It never calls the network.
+	"""Local stand-in for the configured identity provider. It never calls the network.
 
 	`accounts` maps a code to the verified claims of one account. Any other code is an unverified
 	response. `issuer` is the provider address the verified identity reports.

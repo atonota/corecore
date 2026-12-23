@@ -1,0 +1,8 @@
+# Retired brand names (decision 0024, section 5, rule 6).
+# The brand test reads them from here. Test code writes no brand name.
+# A name with a space or a dot must stand only in historical records.
+# The single word name stays in technical names until the T parts of section 8.3 rename them.
+# The brand test still refuses it in AGENTS.md and README.md.
+atonota
+atonota.net
+AtonotA Login

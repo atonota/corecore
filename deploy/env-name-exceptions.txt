@@ -5,7 +5,7 @@
 #   path::text of the line  # reason (one line, written with its spaces trimmed)
 # Put two spaces before the reason. An unused exception fails the test.
 # Test: deploy/tests/test_environment_settings.py
-deploy/release.py::ORDER = ("alpha", "beta", "rc", "prod")  # The environment list. Other rules take the names from it.
+deploy/brand.py::ENVIRONMENTS = ("alpha", "beta", "rc", "prod")  # The environment list. release.py takes it as ORDER; a brand prefix may not take a name.
 deploy/release.py::PRESS_ENVIRONMENTS = ("alpha", "beta")  # List of the environments that may run Press (blocker E-2).
 deploy/remote/settings.py::ENVIRONMENTS = ("alpha", "beta", "rc", "prod")  # Environment list on the server. The script runs there on its own.
 deploy/remote/settings.py::"rc": {"identity_keycloak_only": "1"},  # List of the environments that accept only Keycloak sign-in (G-163).

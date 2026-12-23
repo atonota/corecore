@@ -27,7 +27,6 @@ POST_BROKER_FLOW = "atonota-post-broker"
 # The post-broker flow refuses a social sign-in of a user who holds this realm role (G-160).
 # The membership layer in Frappe decides who needs it; `atonota-login apply` writes it.
 ENTERPRISE_SSO_ROLE = "enterprise-sso-required"
-LOGIN_HOST_PREFIX = "login."
 
 ALIAS = re.compile(r"[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?")
 PROVIDER_ID = re.compile(r"[a-z][a-z0-9-]{0,62}")
@@ -258,13 +257,18 @@ def read_env_file(path: Path) -> dict:
 
 
 def login_host(environment: Mapping[str, str]) -> str:
-    """The login host of an environment, checked against the login.<identity base> rule (AJA-4396)."""
+    """The login host of an environment, checked against the <prefix>.<identity base> rule (AJA-4396).
+
+    The prefix is the IDENTITY_LOGIN_PREFIX setting of the environment (decision 0024, section 3.1)."""
     base = environment.get("ATONOTA_ID_BASE_HOST", "")
     host = environment.get("ATONOTA_ID_HOST", "")
+    prefix = environment.get("IDENTITY_LOGIN_PREFIX", "")
     if not HOST.fullmatch(base):
         raise RegistryError("ATONOTA_ID_BASE_HOST is not a host name.")
-    if host != LOGIN_HOST_PREFIX + base:
-        raise RegistryError("ATONOTA_ID_HOST must be login.<ATONOTA_ID_BASE_HOST>.")
+    if not prefix or "." in prefix:
+        raise RegistryError("IDENTITY_LOGIN_PREFIX must be one DNS label.")
+    if host != f"{prefix}.{base}":
+        raise RegistryError("ATONOTA_ID_HOST must be <IDENTITY_LOGIN_PREFIX>.<ATONOTA_ID_BASE_HOST>.")
     return host
 
 

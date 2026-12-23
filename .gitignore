@@ -7,6 +7,7 @@
 
 # Tracked public settings that use the .env extension. They hold no secrets.
 !/brand.env
+!/examples/brand/brand.env
 !/deploy/environments/?*.env
 !/deploy/parity/release.env
 !/dev/security/tool-versions.env

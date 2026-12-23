@@ -1,6 +1,6 @@
 # API değişiklik notu
 
-Bu not corecore uçlarının sürüm değişikliklerini anlatır. Uç, dışarıdan çağrılan sunucu işlevidir.
+Bu not SDK uçlarının sürüm değişikliklerini anlatır. Uç, dışarıdan çağrılan sunucu işlevidir.
 
 ## Kararlılık düzeyleri
 

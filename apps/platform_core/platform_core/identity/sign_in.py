@@ -447,7 +447,7 @@ def create_link(issuer: str, subject: str, user: str) -> str:
 
 
 def identity_provider_for(settings) -> identity_provider.IdentityProvider:
-	"""The identity provider of this site (CC-198). Sites use Keycloak with the idpass theme."""
+	"""The identity provider of this site (CC-198). Sites use Keycloak with the configured login theme."""
 	return identity_provider.KeycloakIdentityProvider(
 		settings, exchange_code, ExchangeFailedError, callback_url()
 	)

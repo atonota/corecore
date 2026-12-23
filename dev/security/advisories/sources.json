@@ -102,7 +102,7 @@
     },
     {
       "component": "frontend-dependencies",
-      "name": "Corecore npm dependencies (local package lock files)",
+      "name": "SDK npm dependencies (local package lock files)",
       "repository": "https://github.com/atonota/corecore",
       "advisory_feeds": [
         "https://github.com/advisories?query=ecosystem%3Anpm",

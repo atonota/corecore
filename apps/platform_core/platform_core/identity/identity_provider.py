@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """The identity provider behind one interface (CC-198).
 
-idpass or a compatible provider proves who a person is. This app decides the rest: the site
+The configured provider proves who a person is. This app decides the rest: the site
 membership comes from the local identity link and the user account (`sign_in.resolve_user`).
 
 The sign-in callback only takes a `VerifiedIdentity` from an `IdentityProvider`. Any other answer,
@@ -68,7 +68,7 @@ class VerifiedIdentity:
 
 
 class IdentityProvider(ABC):
-	"""Interface of idpass or a compatible identity provider."""
+	"""Interface of the configured identity provider."""
 
 	@abstractmethod
 	def verify(self, code: str, attempt: dict) -> VerifiedIdentity:
@@ -80,7 +80,7 @@ class IdentityProvider(ABC):
 
 
 class KeycloakIdentityProvider(IdentityProvider):
-	"""The provider of the sites: Keycloak with the idpass login theme.
+	"""The provider of the sites: Keycloak with the configured login theme.
 
 	`exchange` is the code exchange, `(settings, code, verifier, redirect_uri) -> dict`. It raises
 	`exchange_error` when the token endpoint gives no token.

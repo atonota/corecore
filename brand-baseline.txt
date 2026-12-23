@@ -1,0 +1,36 @@
+# Brand findings of 22 December 2026 (decision 0024, section 5, rule 5, AJA-4623).
+# Each line holds a count and a path. The count is the number of lines that carry a brand value.
+# The list only shrinks. A new finding fails deploy/tests/test_brand_hardcode.py.
+# When a finding is fixed, lower its count or remove its line.
+2 apps/press_tr/press_tr/templates/emails/ptr_base.html
+1 apps/press_tr/press_tr/translations/tr.csv
+1 apps/press_tr/tests/test_outbound_email_hooks.py
+1 apps/press_tr/tests/test_transactional_email.py
+13 deploy/host/hardening.yml
+2 deploy/host/inventory.example.yml
+2 deploy/jenkins/command_list.py
+2 deploy/jenkins/commands.schema.json
+3 deploy/jenkins/commands.yaml
+9 deploy/jenkins/tests/test_command_list.py
+1 deploy/settings/site-upstream.production.env.example
+1 deploy/tests/test_env_release.py
+6 deploy/tests/test_host_hardening.py
+2 deploy/tests/test_product_domain_wording.py
+2 deploy/tests/test_tenantless.py
+1 design/shared/targets.json
+2 docs/standards/gilt-kapsami.md
+2 docs/standards/radius.md
+1 e2e/tests/test_stack_review_accounts.py
+2 identity/keycloak/keycloakify/README.md
+1 identity/keycloak/keycloakify/dev/mock.ts
+1 identity/keycloak/keycloakify/dev/preview.tsx
+3 identity/keycloak/keycloakify/src/kc.gen.tsx
+2 identity/keycloak/keycloakify/src/login/KcContext.ts
+1 identity/keycloak/keycloakify/src/login/focus.ts
+1 identity/keycloak/keycloakify/src/login/pages/Login.tsx
+1 identity/keycloak/keycloakify/src/login/ui.tsx
+3 identity/keycloak/keycloakify/tests/styles.test.js
+1 identity/keycloak/keycloakify/tests/ui/screens.test.tsx
+1 identity/keycloak/keycloakify/vite.config.ts
+13 identity/keycloak/themes/identity/login/messages/messages_en.properties
+13 identity/keycloak/themes/identity/login/messages/messages_tr.properties

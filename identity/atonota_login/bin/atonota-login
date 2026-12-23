@@ -40,6 +40,7 @@ from atonota_login import keycloak_apply, platforms  # noqa: E402
 
 BACKEND = PRODUCT.parents[1]
 sys.path.insert(0, str(BACKEND / "deploy"))
+from brand import load_brand  # noqa: E402
 from release import load_environments  # noqa: E402
 
 REALM_FILE = BACKEND / "identity" / "keycloak" / "realm" / "platform-realm.json"
@@ -117,9 +118,11 @@ def redirects(arguments, registry):
         except (OSError, ValueError) as error:
             raise platforms.RegistryError(str(error)) from error
         names = sorted(environments) if arguments.env == "all" else [arguments.env]
+        # The login prefix is a brand setting (decision 0024, section 3.1, rule 6).
+        prefix = {"IDENTITY_LOGIN_PREFIX": load_brand()["IDENTITY_LOGIN_PREFIX"]}
         table = {}
         for name in names:
-            for alias, uri in platforms.environment_redirects(environments[name], registry).items():
+            for alias, uri in platforms.environment_redirects({**environments[name], **prefix}, registry).items():
                 table[f"{name} {alias}"] = uri
     print(json.dumps(table, indent=2) if arguments.json else "\n".join(f"{k}: {v}" for k, v in table.items()))
     return 0

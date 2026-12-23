@@ -5216,5 +5216,59 @@
     "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_brand_prefixes.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test-only subprocess import. The test runs a copy of kc-dev.sh with a stand-in docker command.",
+    "owner": "brand-settings",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_brand_hardcode.py",
+    "code": "base = subprocess.run([\"git\", \"-C\", str(self.root), \"merge-base\", \"HEAD\", target],",
+    "statementSha256": "a2f2b504156c7c2b2a52bf411c3734c6326ad056bcf6d8846b8e3781c2d69e9a",
+    "reason": "Fixed git merge-base and git show arguments read the brand baseline of the target branch without a shell. Git resolves through the trusted test runner PATH.",
+    "owner": "brand-settings",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/tests/test_brand_hardcode.py",
+    "code": "base = subprocess.run([\"git\", \"-C\", str(self.root), \"merge-base\", \"HEAD\", target],",
+    "statementSha256": "a2f2b504156c7c2b2a52bf411c3734c6326ad056bcf6d8846b8e3781c2d69e9a",
+    "reason": "Fixed git merge-base and git show arguments read the brand baseline of the target branch without a shell. Git resolves through the trusted test runner PATH.",
+    "owner": "brand-settings",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_brand_hardcode.py",
+    "code": "previous = subprocess.run([\"git\", \"-C\", str(self.root), \"show\", f\"{base.stdout.strip()}:{rel}\"],",
+    "statementSha256": "2ff4a65af88bd7bd5b9ac02184a2d9355a220758405b420e9ccfe31f3b874d38",
+    "reason": "Fixed git merge-base and git show arguments read the brand baseline of the target branch without a shell. Git resolves through the trusted test runner PATH.",
+    "owner": "brand-settings",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/tests/test_brand_hardcode.py",
+    "code": "previous = subprocess.run([\"git\", \"-C\", str(self.root), \"show\", f\"{base.stdout.strip()}:{rel}\"],",
+    "statementSha256": "2ff4a65af88bd7bd5b9ac02184a2d9355a220758405b420e9ccfe31f3b874d38",
+    "reason": "Fixed git merge-base and git show arguments read the brand baseline of the target branch without a shell. Git resolves through the trusted test runner PATH.",
+    "owner": "brand-settings",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_brand_prefixes.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "acc553a36d152640fa3389c610cd3e2a7b32ac8a2f900cfe2db728893733bebc",
+    "reason": "The test runs a temporary copy of kc-dev.sh through the bash found by shutil.which, with a fixed argument list, no shell and a stand-in docker command.",
+    "owner": "brand-settings",
+    "ignoreUntil": "2027-02-22"
   }
 ]

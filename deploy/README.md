@@ -6,14 +6,24 @@ Bu klasördeki kod henüz gerçek sunucuda çalışmadı.
 
 ## Marka ayarı
 
-Ürün adı ve kök alan adı `brand.env` dosyasından gelir.
-Dosya yalnız `PRODUCT_NAME` ve `BRAND_DOMAIN` anahtarlarını taşır.
+Ürün adı ve iki kök alan adı `brand.env` dosyasından gelir.
+Bu dosya adres ön eklerini de içerir.
 Bu dosyaya gizli bilgi yazmayın.
+
+Altı adres öneki de bu dosyada ayarlanabilir.
+Önekler karar 0024 belgesinin 3.1 bölümündedir.
+Dosyada yazılmayan önek varsayılan değerini alır.
+Varsayılan değerler yalnız `deploy/brand.py` dosyasında yazılıdır.
+Önek tek bir DNS parçasıdır. Örneğin `signin` geçerlidir, `sign.in` geçersizdir.
+Önek bir ortam adı olamaz. Örneğin `beta` reddedilir.
+Örnek marka `examples/brand/brand.env` dosyasındadır.
+Bu dosyadaki bütün önekler varsayılandan farklıdır.
 
 Ortam dosyaları `ATONOTA_HOST_LABEL` anahtarını taşır.
 Değer alpha, beta ve rc için ortamın adıdır.
 Prod için değer boştur.
-`release.py`, bu etiketten ve kök alan adından beş adres üretir.
+`release.py`, bu etiketten, kök alan adlarından ve öneklerden beş adres üretir.
+Adresleri yalnız `release.py` birleştirir. Öteki kodlar hazır adresi okur.
 Adresler ana adres, giriş adresi, Press adresi, kiracı bölgesi ve örnek kiracı adresidir.
 
 Çözülen ayarı şu komut gösterir:

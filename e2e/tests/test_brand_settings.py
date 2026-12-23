@@ -64,7 +64,7 @@ class BrandSettingsTest(unittest.TestCase):
         scanner = runpy.run_path(str(BACKEND / "deploy/tests/test_brand_hardcode.py"))
         for name in FILES:
             with self.subTest(file=name):
-                hits = scanner["find_hits"](BACKEND, [name], LOAD_BRAND(), [])
+                hits = scanner["find_hits"](BACKEND, [name], scanner["full_values"](LOAD_BRAND()), [])
                 self.assertEqual(hits, [])
 
     def test_tenant_login_uses_the_configured_product_name(self):
