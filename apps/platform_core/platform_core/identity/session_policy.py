@@ -24,6 +24,11 @@
   every user, employee or customer (docs/sozlesmeler.md section 3). The open Keycloak cookie must not skip
   this step: the login restarts with `prompt=login`, and the forced attempt accepts only an `auth_time`
   from that attempt. Customer durations apply only to Press.
+- A cookie session belongs to the site that opened it (CC-06). Each company has its own Frappe site.
+  Sign-in writes the site name and the signed-in member into the session data. `before_request` compares
+  both values with the current site and the session user on every request. A session without them, or
+  with another site's values, ends with 401 `SessionExpired`. So a session copied to another company's
+  site, for example in a restored backup, cannot read that site's records.
 """
 
 import re
@@ -64,6 +69,10 @@ AT_MOST_FIELDS = frozenset(
 	}
 )
 ACTIVITY_PREFIX = "kimlik_activity"
+# CC-06: session data fields that tie a cookie session to one site and one member of that site.
+SITE_FIELD = "platform_site"
+MEMBER_FIELD = "platform_member"
+SITE_MISMATCH = "Session of another site"
 # Session data field with the Keycloak `auth_time` of the sign-in that opened the session.
 AUTH_TIME_FIELD = "keycloak_auth_time"
 AUTH_TIME_LEEWAY = 30
@@ -174,8 +183,51 @@ def _fresh_sign_in_demanded(user: str) -> bool:
 	return frappe.cache.get_value(_fresh_sign_in_key(user), expires=True, use_local_cache=False) is not None
 
 
+def site_binding(user: str) -> dict:
+	"""Session data that ties a new session to this site and to its signed-in member (CC-06)."""
+	return {SITE_FIELD: frappe.local.site, MEMBER_FIELD: user}
+
+
+def bound_to_site(session_data, user: str | None) -> bool:
+	"""True when the session data names the current site and the session user as its member (CC-06)."""
+	site = getattr(frappe.local, "site", None)
+	values = session_data or {}
+	return bool(site and user) and values.get(SITE_FIELD) == site and values.get(MEMBER_FIELD) == user
+
+
+def session_member() -> dict:
+	"""The site and the member of the current cookie session (CC-06).
+
+	The values come only from a session bound to this site. Any other session gets 401 `SessionExpired`.
+	`issuer` and `subject` name the verified identity of a Keycloak sign-in. Other sign-ins leave them empty.
+	"""
+	session = getattr(frappe.local, "session", None) or {}
+	session_data = session.get("data") or {}
+	user = session.get("user")
+	if not user or user == "Guest" or not bound_to_site(session_data, user):
+		raise frappe.SessionExpired
+	return {
+		"site": session_data[SITE_FIELD],
+		"user": session_data[MEMBER_FIELD],
+		"issuer": session_data.get("keycloak_iss"),
+		"subject": session_data.get("keycloak_sub"),
+	}
+
+
 def on_session_creation(login_manager=None) -> None:
-	"""`on_session_creation` hook (frappe/auth.py:246): a new session counts as activity."""
+	"""`on_session_creation` hook (frappe/auth.py:247): binds the new session to this site.
+
+	Frappe stores the session record before this hook runs (frappe/sessions.py:345). So the hook writes
+	the binding into the stored record at once. A new session also counts as activity.
+	"""
+	session = getattr(frappe.local, "session", None)
+	user = session.get("user") if session else None
+	if user and user != "Guest":
+		session.data.update(site_binding(user))
+		# The Keycloak sign-in writes its own session values and stores the record itself (sign_in.py).
+		session_obj = getattr(frappe.local, "session_obj", None)
+		if session_obj is not None and not frappe.flags.identity_sign_in_pending:
+			session_obj.update(force=True)
 	if not frappe.flags.identity_sign_in_pending:
 		mark_activity(frappe.session.sid, frappe.session.user)
 
@@ -263,6 +315,9 @@ def before_request() -> None:
 	# name for Frappe API keys (frappe/auth.py validate_auth_via_api_keys).
 	if not sid or sid == "Guest" or not user or user == "Guest" or sid == user:
 		return
+	# CC-06: a session opened on another company's site ends before it can touch this site.
+	if not bound_to_site(session.get("data"), user):
+		end_session(sid, user, SITE_MISMATCH)
 	# G-163 review: Frappe also takes the session id from the `sid` form field (frappe/sessions.py:228).
 	# Such a request is checked like a cookie request.
 	if _lifespan_reached():
