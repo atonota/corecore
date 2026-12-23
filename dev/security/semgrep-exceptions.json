@@ -7,6 +7,7 @@
     "apps/press_tr/press_tr/api/billing.py",
     "apps/press_tr/press_tr/api/identity.py",
     "apps/press_tr/press_tr/api/maintenance.py",
+    "apps/press_tr/press_tr/api/site_setup.py",
     "apps/press_tr/press_tr/api/support.py",
     "apps/press_tr/press_tr/api/team.py",
     "apps/press_tr/press_tr/api/trial.py",
@@ -36,6 +37,7 @@
     "apps/press_tr/press_tr/press_identity/sessions.py",
     "apps/press_tr/press_tr/press_identity/trial_signup.py",
     "apps/press_tr/press_tr/pricing.py",
+    "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/support/__init__.py",
     "apps/press_tr/press_tr/support/policy.py",
     "apps/press_tr/press_tr/support/service.py",
@@ -47,8 +49,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "2f9268302d68a1ed0c99c04eb7192e076c6072048feac19278a1db6347bc9ec0",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal task/cc-05 dalına birleştirildi. Çakışma yalnız özet değerindeydi. Proje sahibinin onayıyla özet birleşmiş içerikle semgrep_exceptions.source_digest işleviyle yeniden hesaplandı. Bulgu listesi değişmedi. Bu dalın değiştirdiği incelenen dosyalar: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/accounts.py.",
+  "sha256": "2174d4e8ee1e87b7789544b793f1e175bc3354ae90d873c4054b621f5db2005f",
+  "reviewNote": "23 Aralık 2026. Güncel ana dal task/cc-04 dalına birleştirildi. Çakışma yalnız özet değerindeydi. Proje sahibinin onayıyla özet birleşmiş içerikle semgrep_exceptions.source_digest işleviyle yeniden hesaplandı. Bulgu listesi değişmedi. Bu dalın değiştirdiği incelenen dosyalar: apps/press_tr/press_tr/api/site_setup.py, apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/request_policy.py, apps/press_tr/press_tr/site_setup.py.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -219,6 +221,12 @@
       "reason": "iyzico calls this notification endpoint without a session (G-125, SA-6). handle_notification first checks the X-IYZ-SIGNATURE-V3 HMAC over the raw body with the site's iyzico secret key and refuses a wrong or missing signature with 401 before any record is read or written. The payment record is then found by the signed token and must match the signed conversationId, otherwise 422. The charge happens only after iyzico's own server side query says SUCCESS with the expected amount. A per-IP rate_limit of 600 requests in 60 seconds sits below the decorator (AJA-1753)."
     },
     {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/site_setup.py",
+      "line": 8,
+      "reason": "CC-04. team_admin() requires a signed-in human identity, a matching CSRF token and only the company_name form field. It then requires the team owner or an admin, and the team comes from the session, never from the body. The request number from the Idempotency-Key header is valid only with that team, so a caller never reaches another team's setup request or site."
+    },
+    {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/iyzico.py",
       "line": 158,
@@ -265,6 +273,12 @@
       "path": "apps/press_tr/press_tr/pricing.py",
       "line": 115,
       "reason": "Wraps press.api.site.get_site_plans through override_whitelisted_methods (AJA-136, decision AJA-5920). A signed-in Press dashboard account calls the Press address over Tailscale only; the method is on no guest, account or admin list and off the customer edge (O-55). The Press function chooses the plans for the caller. This method only reads price_try of those plans and writes no record."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/site_setup.py",
+      "line": 74,
+      "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
     }
   ],
   "additionalReviews": [

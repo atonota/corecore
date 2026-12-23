@@ -394,6 +394,8 @@ class StackServesPress(unittest.TestCase):
         # AJA-5545: the start and the invitation are called by their neutral public names.
         "/api/method/trial.start",
         "/api/method/team.invite",
+        # CC-04: a signed-in team owner or team admin opens a company site.
+        "/api/method/site_setup.request",
         # G-79 (O-55, item 8): a new person has no session and is not on Tailscale. The three trial
         # pages and the guest request are open. Each page is named, there is no `/trial/*` wildcard.
         "/trial",
