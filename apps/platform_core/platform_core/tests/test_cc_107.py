@@ -16,6 +16,7 @@ import sys
 import types
 import typing
 import unittest
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -491,6 +492,7 @@ class CC107Sandbox:
 			is_json=True,
 			accept_mimetypes={"application/json": True},
 			body=rpc_body,
+			get_data=lambda: rpc_body,
 			headers={"Content-Type": "application/json", "Accept": "application/json"},
 		)
 		fake_local = SimpleNamespace(
@@ -566,8 +568,11 @@ class CC107Sandbox:
 			}
 			return envelope, proposal_doc
 
-		with (
+		patches = (
 			patch.object(frappe_mod, "request", fake_request, create=True),
+			patch("platform_core.ai.fields._", lambda text, **options: text),
+			patch("platform_core.ai.tools.write._", lambda text, **options: text),
+			patch("platform_core.ai.mcp._", lambda text, **options: text),
 			patch.object(frappe_mod, "local", fake_local, create=True),
 			patch.object(frappe_mod, "session", fake_session, create=True),
 			patch.object(frappe_mod, "conf", self.site_config, create=True),
@@ -588,9 +593,17 @@ class CC107Sandbox:
 			patch.object(frappe_mod, "clear_messages", lambda: None, create=True),
 			patch.object(ai_store, "insert_log", insert_log, create=True),
 			patch.object(ai_proposals, "open_proposal", open_proposal),
+			patch.multiple(
+				"platform_core.ai.timestamps",
+				now_datetime=lambda: FIXED_INSTANT.replace(tzinfo=None),
+				get_system_timezone=lambda: "UTC",
+			),
 			patch("platform_core.ai.mcp.require_enabled", lambda: None),
 			patch("platform_core.ai.mcp.agent_token.spend_call", lambda: True),
-		):
+		)
+		with ExitStack() as stack:
+			for item in patches:
+				stack.enter_context(item)
 			http_response = ai_api.mcp()
 		self.assert_valid_envelope(http_response)
 		return http_response.json["result"]
