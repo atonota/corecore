@@ -217,6 +217,9 @@ website_user_allowed_methods = [
 	"platform_core.api.tour.save_tour_progress",
 	# G-97 KVKK (AJA-2493): each user asks only for a copy of their own personal data.
 	"platform_core.api.privacy.request_personal_data",
+	# G-140: each user reads and dismisses only their own suggestions. The report is for the System Manager.
+	"platform_core.api.discovery.list_suggestions",
+	"platform_core.api.discovery.dismiss_suggestion",
 	# G-70: each user reads and changes only their own saved list views.
 	"platform_core.api.list_view.get_saved_views",
 	"platform_core.api.list_view.save_saved_view",
@@ -329,6 +332,8 @@ doc_events = {
 			"platform_core.mobile.store.delete_user_state",
 			# G-139: tour progress is personal data of the user.
 			"platform_core.shell.tour.delete_user_progress",
+			# G-140: discovery states are personal data of the user.
+			"platform_core.shell.discovery.delete_user_states",
 			# G-70: saved list views are personal data of the user.
 			"platform_core.shell.list_view.delete_user_views",
 		],
