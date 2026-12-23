@@ -291,8 +291,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "311cb86c821137fb81a6565a2216f7a30f468f10cc2e3c6edfc379c4b52aa29e",
-      "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+      "sha256": "2248b5e89b2a8f0b3e288d3f2b21be89f985d414826bbabe9aa9c9cadce439fa",
+      "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
