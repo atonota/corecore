@@ -1266,6 +1266,31 @@ Site yöneticisi bir ayarı şu uçla değiştirir.
 - Sunucu başka sitenin anahtarını okumaz.
 - Sunucu dosyayı kilit altında yeniden okur. Böylece öteki modüllerin ayarları korunur.
 
+### Modül olayını kayıt kesinleşince yayınlama (CC-59)
+
+Modül bir işi bitirince olay yayınlar. Örneğin etiket modülü "tag_added" olayını yayınlar.
+
+Modülün kodu olayı şöyle yayınlar: `publish_module_event("tag_added", {"record": "NOTE-0001"})`.
+
+- `publish_module_event` işlevi `platform_core.shell.app_modules` dosyasındadır.
+- İşlev modülü, çağıran kodun paket adından bulur. Modül başka modülün adıyla olay yayınlayamaz.
+- Kurulu olmayan, kapalı ya da çekirdek uygulama olay yayınlayamaz. Sunucu `PermissionError` döndürür.
+- Olay adı küçük harfle başlar. Ad yalnız küçük harf, rakam ve alt çizgi taşır.
+- Olay verisi bir nesnedir. Dinleyici veriyi değiştiremez.
+
+Sunucu olayı işlem süresince bellekte tutar. İşlem, veritabanı kaydının kesinleşmesini bekleyen iş birimidir.
+
+- Kayıt kesinleşirse sunucu olayı her dinleyiciye bir kez iletir.
+- Kayıt geri alınırsa sunucu olayı siler. Dinleyiciye olay ulaşmaz.
+- Bir kayıt noktasına geri dönmek olayı silmez. Bu durumda dış işlemin sonucu geçerlidir.
+
+Dinleyen modül olayları kendi `hooks.py` dosyasına yazar.
+Örneğin `module_event_listeners = {"etiket.tag_added": "rapor.events.on_tag_added"}` yazılır.
+
+- Dinleyici yolu dinleyen modülün kendi adıyla başlamalıdır. Başka uygulamanın işlevi atlanır.
+- Kapalı modülün dinleyicisi olay almaz.
+- Bir dinleyici hata verirse sunucu hatayı kaydeder. Sonra sıradaki dinleyiciye geçer.
+
 ## 13. Dil ve bildirim
 
 Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.

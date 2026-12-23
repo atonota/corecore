@@ -7,6 +7,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from types import MappingProxyType
 from typing import Protocol
 
@@ -536,3 +537,95 @@ def module_settings() -> ModuleSettingsReader:
 	if not _readable(app):
 		_deny()
 	return ModuleSettingsReader(app, frappe.local.site)
+
+
+# CC-59: a module event waits in memory until the transaction commits.
+EVENT_LISTENERS_HOOK = "module_event_listeners"
+EVENT_NAME = re.compile("[a-z][a-z0-9_]{0,63}")
+
+
+@dataclass(frozen=True, slots=True)
+class ModuleEvent:
+	"""One thing that happened in a module. The values cannot change after it is built."""
+
+	module: str
+	name: str
+	payload: Mapping[str, object] = field(default_factory=dict)
+
+	def __post_init__(self) -> None:
+		if not isinstance(self.module, str) or not isinstance(self.name, str):
+			_deny()
+		if not EVENT_NAME.fullmatch(self.name):
+			frappe.throw(_("The event name is not valid."), frappe.ValidationError)
+		if not isinstance(self.payload, Mapping) or not all(isinstance(key, str) for key in self.payload):
+			frappe.throw(_("Event payload must be an object."), frappe.ValidationError)
+		object.__setattr__(self, "payload", MappingProxyType(dict(self.payload)))
+
+	@property
+	def key(self) -> str:
+		"""The name listeners use, for example "etiket.tag_added"."""
+		return f"{self.module}.{self.name}"
+
+
+def _listener_paths(app: str, key: str) -> list[str]:
+	"""Return the listeners app `app` declares for the event. Each path must be the app's own code."""
+	declared = frappe.get_hooks(EVENT_LISTENERS_HOOK, app_name=app)
+	paths = declared.get(key) if isinstance(declared, dict) else None
+	if isinstance(paths, str):
+		paths = [paths]
+	if not isinstance(paths, list):
+		return []
+	return [path for path in paths if isinstance(path, str) and path.startswith(f"{app}.")]
+
+
+class ModuleEventBus:
+	"""Hold module events for the open transaction. Hand them to listeners only after a commit.
+
+	Each event is queued on the transaction's after_commit list. A rollback empties that list,
+	so the event of a rolled back record never reaches a listener.
+	A rollback to a savepoint keeps the list. The outer transaction decides.
+	"""
+
+	def __init__(self, transaction) -> None:
+		self.transaction = transaction
+
+	def publish(self, event: ModuleEvent) -> ModuleEvent:
+		"""Keep the event in memory until the transaction commits."""
+		if not isinstance(event, ModuleEvent) or self.transaction is None:
+			_deny()
+		self.transaction.after_commit.add(partial(self.deliver, event))
+		return event
+
+	def listeners(self, event: ModuleEvent) -> list:
+		"""Return the listeners of the event in installed, open modules, in install order."""
+		closed = closed_modules()
+		found = []
+		for app in frappe.get_installed_apps(_ensure_on_bench=True):
+			if app in closed:
+				continue
+			for path in _listener_paths(app, event.key):
+				function = frappe.get_attr(path)
+				if getattr(function, "__module__", "").partition(".")[0] == app:
+					found.append(function)
+		return found
+
+	def deliver(self, event: ModuleEvent) -> None:
+		"""Give the committed event to each listener once. A failing listener does not stop the others."""
+		for listener in self.listeners(event):
+			try:
+				listener(event)
+			except Exception:
+				# The record is already committed. The error is logged and the next listener runs.
+				frappe.log_error(title=f"Module event listener failed: {event.key}")
+
+
+def publish_module_event(name: str, payload: Mapping[str, object] | None = None) -> ModuleEvent:
+	"""Publish an event of the module whose code calls this function.
+
+	The caller cannot name another module. The core reads the package name of the calling code.
+	Listeners receive the event only after the current transaction commits.
+	"""
+	app = _calling_app(1)
+	if not _readable(app):
+		_deny()
+	return ModuleEventBus(frappe.db).publish(ModuleEvent(app, name, payload or {}))
