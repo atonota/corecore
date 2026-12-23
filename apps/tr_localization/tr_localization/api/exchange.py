@@ -60,6 +60,21 @@ def matches_existing_rate(rate: dict, *, for_update: bool = False) -> bool:
 @frappe.whitelist(methods=["POST"])
 def import_rates() -> dict:
     """Import into the authenticated site's native Currency Exchange records."""
+    check_import_access()
+    rates = fetch_rates()
+    clean_transaction = frappe.db.transaction_writes == 0
+    try:
+        return store_rates(rates)
+    except frappe.QueryDeadlockError as error:
+        # MariaDB 1020 rolls back the whole transaction, including its savepoints.
+        if not clean_transaction or not error.__cause__ or error.__cause__.args[:1] != (1020,):
+            raise
+        frappe.db.rollback()
+        check_import_access()
+        return store_rates(rates)
+
+
+def check_import_access() -> None:
     if frappe.session.user == "Guest":
         frappe.throw(_("Sign in to import exchange rates."), frappe.PermissionError)
     if not frappe.db.table_exists("Currency Exchange"):
@@ -67,7 +82,9 @@ def import_rates() -> dict:
     frappe.only_for(("System Manager", "Accounts Manager"))
     if not frappe.has_permission("Currency Exchange", ptype="create"):
         frappe.throw(_("Currency Exchange create permission is required."), frappe.PermissionError)
-    rates = fetch_rates()
+
+
+def store_rates(rates: list[dict]) -> dict:
     pending, unchanged = [], 0
     skipped_currencies = set()
     for rate in rates:

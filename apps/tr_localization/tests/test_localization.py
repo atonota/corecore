@@ -27,6 +27,7 @@ def fake_frappe():
     frappe._ = lambda message, context=None: message
     frappe.ValidationError = ValueError
     frappe.PermissionError = PermissionError
+    frappe.QueryDeadlockError = type("QueryDeadlockError", (Exception,), {})
     frappe.DuplicateEntryError = type("DuplicateEntryError", (ValueError,), {})
     frappe.session = SimpleNamespace(user="Administrator")
     frappe.conf = {"trl_address_catalogue_ready": True}

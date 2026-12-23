@@ -107,6 +107,36 @@ class ExchangeImportTest(FrappeFixture):
         self.assertEqual([type(error) for error in errors], [ValueError])
         self.frappe.throw.assert_called_with("An existing exchange rate conflicts with the bulletin.")
 
+    def test_snapshot_conflict_replays_the_entire_bulletin_once(self):
+        api = self.load("api.exchange")
+        self.frappe.db.transaction_writes = 0
+        self.frappe.db.exists.side_effect = lambda doctype, filters: doctype == "Currency"
+        error = self.frappe.QueryDeadlockError()
+        error.__cause__ = RuntimeError(1020, "stale snapshot")
+        rows = [dict(self.rate, from_currency="EUR"), dict(self.rate)]
+        self.frappe.get_doc.return_value.insert.side_effect = [None, error, None, None]
+        with patch.object(api, "fetch_rates", return_value=rows) as fetch:
+            self.assertEqual(api.import_rates()["inserted"], 2)
+        fetch.assert_called_once()
+        self.frappe.db.rollback.assert_called_once_with()
+        self.assertEqual(self.frappe.has_permission.call_count, 2)
+        self.assertEqual(self.frappe.get_doc.call_count, 4)
+        self.frappe.db.commit.assert_not_called()
+
+    def test_foreign_writes_other_errors_and_second_conflict_are_not_retried(self):
+        api = self.load("api.exchange")
+        self.frappe.db.exists.side_effect = lambda doctype, filters: doctype == "Currency"
+        for earlier, code, retries in [(1, 1020, 0), (0, 1213, 0), (0, 1020, 1)]:
+            self.frappe.db.transaction_writes = earlier
+            error = self.frappe.QueryDeadlockError()
+            error.__cause__ = RuntimeError(code)
+            self.frappe.get_doc.return_value.insert.side_effect = error
+            self.frappe.db.rollback.reset_mock()
+            with patch.object(api, "fetch_rates", return_value=[dict(self.rate)]):
+                with self.assertRaises(self.frappe.QueryDeadlockError):
+                    api.import_rates()
+            self.assertEqual(self.frappe.db.rollback.call_count, retries)
+
     def test_combined_record_does_not_hide_an_unrelated_duplicate(self):
         api = self.load("api.exchange")
         self.frappe.db.exists.side_effect = lambda doctype, filters: doctype == "Currency"
