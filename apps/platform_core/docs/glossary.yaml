@@ -135,6 +135,10 @@
   code: plt_record_access_request
   doctype: PLT Record Access Request
   definition_tr: Bu kayıt bir kullanıcının bir kayda erişim isteğini saklar.
+- term_tr: Bağlantı kaydı
+  code: plt_saas_connection
+  doctype: PLT SaaS Connection
+  definition_tr: Bu kayıt bir SaaS sahibinin Panel yolu anahtarını ve izinli panellerini saklar.
 - term_tr: Koşul sürümü
   code: plt_terms_version
   doctype: PLT Terms Version

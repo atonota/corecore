@@ -1,0 +1,64 @@
+{
+ "actions": [],
+ "autoname": "field:saas_owner",
+ "creation": "2026-12-22 18:00:00.000000",
+ "description": "Connection record of one SaaS owner in the identity product (decision note 0024, feature 3). It holds the Panel path switch and the client ids of the panels that may use it. One record per SaaS owner. Panels keep no copy of these values. No setting here closes the My account pages.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "saas_owner",
+  "panel_path_enabled",
+  "allowed_panel_client_ids"
+ ],
+ "fields": [
+  {
+   "description": "Keycloak organisation id of the SaaS owner, the firm that connects the identity product to its product. The same value as in PLT Organization Membership. One record per SaaS owner. It cannot be changed after the record is created.",
+   "fieldname": "saas_owner",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "SaaS Owner",
+   "length": 140,
+   "reqd": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "default": "0",
+   "description": "Panel path switch. Off: only the My account pages manage the account. On: the listed panels may also call the account API for the signed-in user. Starts off.",
+   "fieldname": "panel_path_enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Panel Path Enabled"
+  },
+  {
+   "default": "[]",
+   "description": "JSON list of the client ids of the panels that may use the panel path. Starts as an empty list. Removing a client id closes the panel path for that panel.",
+   "fieldname": "allowed_panel_client_ids",
+   "fieldtype": "JSON",
+   "label": "Allowed Panel Client IDs"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Identity",
+ "name": "PLT SaaS Connection",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "saas_owner",
+ "track_changes": 1
+}
