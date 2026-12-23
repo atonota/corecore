@@ -103,13 +103,12 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 	closed = 0
 	sid = claims.get("sid")
 	if helpers.is_session_id(sid):
+		owned = []
 		for frappe_sid in sign_in.frappe_sids_for(sid):
 			owner = _session_owner(frappe_sid)
 			if owner:
-				delete_session(frappe_sid, user=owner, reason=LOGOUT_REASON)
-				session_policy.forget_session(frappe_sid, owner)
-				keycloak_session.forget(frappe_sid)
-				closed += 1
+				owned.append((frappe_sid, owner))
+		closed += _close_sessions(owned)
 		sign_in.forget_keycloak_session(sid)
 
 	subject = claims.get("sub")
@@ -118,7 +117,7 @@ def handle_logout_token(logout_token: object, close_mobile_session=None) -> dict
 			"PLT Identity Link", {"issuer": settings.issuer, "subject": subject}, "user"
 		)
 		if user:
-			closed += _close(sessions_for_user_before, user, int(claims["iat"]))
+			closed += _close_sessions(sessions_for_user_before(user, int(claims["iat"])))
 
 	return {"closed_sessions": closed}
 
@@ -147,14 +146,21 @@ def _mark_used_or_reject(claims: dict) -> None:
 		_reject(_("Logout token rejected: {0}", context="platform_core.identity").format("replayed"))
 
 
-def _close(finder, *args) -> int:
-	closed = 0
-	for sid, user in finder(*args):
+def _close_sessions(sessions: list[tuple[str, str]]) -> int:
+	"""Closes the sessions and clears the bootstrap cache once per user, not once per session.
+
+	The bootstrap cleanup searches the shared Redis. Repeating it for every session of one user only
+	adds load (AJA-3292).
+	"""
+	users = {}
+	for sid, user in sessions:
 		delete_session(sid, user=user, reason=LOGOUT_REASON)
-		session_policy.forget_session(sid, user)
+		session_policy.forget_session(sid, user, forget_bootstrap=False)
 		keycloak_session.forget(sid)
-		closed += 1
-	return closed
+		users[user] = None
+	for user in users:
+		session_policy.forget_user_cache(user)
+	return len(sessions)
 
 
 def _session_owner(frappe_sid: str) -> str | None:
