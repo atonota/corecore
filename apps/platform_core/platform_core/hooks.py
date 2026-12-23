@@ -13,6 +13,9 @@ before_request = [
 	"platform_core.development_access.guard_development_endpoints",
 	# G-149: start the Server-Timing clock right after the G-40 guard, before the other hooks.
 	"platform_core.observability.server_timing.start_request_timer",
+	# CC-68: fix the site from the registered domain table before any hook reads site data.
+	# No fallback to the first site. Only the G-40 refusal and the clock run earlier.
+	"platform_core.net.site_routing.pin_request_site",
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
