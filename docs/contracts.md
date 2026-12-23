@@ -1110,6 +1110,8 @@ Tanım yoksa ilgili liste boş gelir.
 - Uygulama, yardım konularını `app_module_help_topics` listesine yazar.
 - Her listede `id` ve `title` boş olmayan metinlerdir.
 - Her `id`, kendi listesinde benzersiz olmalıdır.
+- Sunucu her `id` değerini tek biçime getirir. Baştaki ve sondaki boşluğu siler, harfleri küçültür. Örneğin " Etiket " ve "ETİKET" değerleri "etiket" olur.
+- Sunucu aynı listede aynı `id` değerini ikinci kez kabul etmez. İlk tanım kalır, sonraki tanım listeye girmez.
 - Ekran ve yardım başlıkları, giriş yapan herkese açık olmalıdır.
 - Sunucu, araç adlarını mevcut `ai_tools` kaydından alır.
 - Sunucu, kullanıcının rolüne açık olan uygulama araçlarını listeler.
