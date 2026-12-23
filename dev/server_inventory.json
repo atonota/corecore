@@ -1,0 +1,63 @@
+{
+  "requirement": "G-3",
+  "press_ref": "Press v0.154.1 (7a4384d5)",
+  "note": "Press records for the Hetzner servers. server_inventory.py adds the domain, the cluster and the provider. The DevOps owner enters IP addresses and passwords in Press; they are never written here.",
+  "servers": [
+    {
+      "doctype": "Proxy Server",
+      "hostname": "n1",
+      "title": "Proxy",
+      "fields": {"is_primary": 1}
+    },
+    {
+      "doctype": "Database Server",
+      "hostname": "m1",
+      "title": "Database",
+      "fields": {"is_primary": 1}
+    },
+    {
+      "doctype": "Server",
+      "hostname": "f1",
+      "title": "Application",
+      "fields": {
+        "is_primary": 1,
+        "use_for_new_sites": 1,
+        "use_for_build": 0,
+        "platform": "x86_64",
+        "proxy_server": "n1",
+        "database_server": "m1"
+      }
+    },
+    {
+      "doctype": "Server",
+      "hostname": "f2",
+      "title": "Build",
+      "fields": {
+        "is_primary": 1,
+        "use_for_new_sites": 0,
+        "use_for_build": 1,
+        "platform": "x86_64",
+        "proxy_server": "n1",
+        "database_server": "m1"
+      }
+    },
+    {
+      "doctype": "Registry Server",
+      "hostname": "r1",
+      "title": "Registry",
+      "fields": {}
+    },
+    {
+      "doctype": "Monitor Server",
+      "hostname": "monitor1",
+      "title": "Monitor",
+      "fields": {}
+    },
+    {
+      "doctype": "Log Server",
+      "hostname": "log1",
+      "title": "Log",
+      "fields": {}
+    }
+  ]
+}
