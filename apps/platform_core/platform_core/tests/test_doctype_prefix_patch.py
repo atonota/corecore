@@ -28,6 +28,12 @@ def doctype_names_on_disk() -> set[str]:
 
 
 class TestPrefixPatchRules(unittest.TestCase):
+	def test_anonymization_uses_migrated_deletion_doctype(self):
+		from platform_core.identity.anonymization_scope import DELETION
+
+		self.assertEqual(DELETION, RENAMES["Platform Identity Deletion"])
+
+
 	def test_patch_runs_before_model_sync(self):
 		patches = (APP / "patches.txt").read_text(encoding="utf-8")
 		before_sync, after_sync = patches.split("[post_model_sync]", 1)
