@@ -172,6 +172,15 @@ class SiteSettingsTest(unittest.TestCase):
         self.parity = load_parity()
         self.entries = settings.parse_list(DEPLOY / "settings/tenant-site.production.env.example")
 
+    def test_sdk_defaults_are_optional_and_grant_nothing(self):
+        entries = {entry.key: entry for entry in self.entries}
+        for key in ("sdk_enabled_apps", "sdk_ai_fields"):
+            with self.subTest(key=key):
+                self.assertTrue(entries[key].optional)
+        template = read(DEPLOY / "settings/tenant-site.production.env.example")
+        self.assertIn("sdk_enabled_apps=[]", template.splitlines())
+        self.assertIn("sdk_ai_fields={}", template.splitlines())
+
     def test_required_keys_are_all_written(self):
         values = self.parity.site_settings("demo.app.parity.test", lambda size: "x" * size)
         present = {key: (made_up if isinstance(made_up, str) else None) for key, made_up in values.items()}
