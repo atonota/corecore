@@ -1,16 +1,9 @@
 # OSV exceptions for deploy/images/press-requirements.lock.txt only (review 2, small finding 2).
 # scans.py uses this file only when it scans the Press lock. Other locks use osv-exceptions.toml,
-# so a wcmatch in another lock is still reported. test_scans.py checks that wcmatch is only here.
+# so these exceptions never apply to other applications.
 # Each [[IgnoredVulns]] entry must have an id and a reason that opens with "Owner: <role>.".
 # OSV-Scanner refuses unknown keys, so there is no owner key (scans.py osv_exception_valid).
 # Set ignoreUntil and OSV's effectiveUntil to the same date.
-
-[[IgnoredVulns]]
-# wcmatch 8.5.2 (review 1, finding 3).
-id = "GHSA-53pm-wgxf-c6qf"
-reason = "Owner: press-tr. semgrep 1.79.0 pins wcmatch~=8.3; Press uses semgrep only for the Marketplace app audit, which stays off. Remove when Press moves to a semgrep that resolves with Frappe 16 (patch 0005, O-52)."
-ignoreUntil = 2027-02-23
-effectiveUntil = 2027-02-23
 
 # filelock 4.2.10 (AJA-7174, 2026-12-06). The package comes from the base image: Frappe 16 pins
 # filelock~=4.2.4, and every 4.2 release has open advisories. The fix is 4.3.0. The lock keeps the

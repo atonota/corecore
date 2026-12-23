@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: platform_core application module manifest
   version: 0.1.0
-  summary: Read-only list of the modules installed on the current tenant site.
+  summary: List of the modules installed on the current tenant site, and the call path to their public actions.
   description: |
     This contract describes the application module manifest of the `platform_core` app (G-103).
     The rules are in section 12 of the `docs/contracts.md` file.
@@ -80,6 +80,73 @@ paths:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "429":
           description: The signed-in user sent more than 120 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.call_action:
+    post:
+      tags: [modules]
+      operationId: callAppModuleAction
+      summary: Runs one public action of an enabled module on the current site.
+      description: |
+        The endpoint needs an open Frappe session. A request without a session gets 403 and `PermissionError`.
+        The module must be installed on the site of the request.
+        The site config must list the module's app in `sdk_enabled_apps`.
+        The app declares the module in its `sdk_modules` hook with a `module_class` path.
+        The module class extends `platform_core.sdk.Module` and lists its public methods in `actions`.
+        The server calls the method only when both the hook and the class list the action.
+        Names that start with `_`, undeclared methods and the base class methods are never called.
+        The class `permitted(action)` method checks the user and the record on the server. Its default answer is no.
+        Every refused call gets 403 and `PermissionError`. The response does not say why.
+        Only POST is accepted. The limit is 60 requests per minute per signed-in user. Over the limit the server returns 429.
+        The action owns its data changes. This endpoint adds no change of its own.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module, action]
+              properties:
+                module:
+                  type: string
+                  pattern: "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+                  description: Module key as `<app>.<module>`, for example `sample.notes`.
+                action:
+                  type: string
+                  pattern: "^[a-z][a-z0-9_]*$"
+                  description: Public action name from the module class, for example `list_notes`.
+            examples:
+              list:
+                value: {module: sample.notes, action: list_notes}
+      responses:
+        "200":
+          description: The value the module action returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    description: Action result. Its shape belongs to the module.
+              examples:
+                list:
+                  value:
+                    message:
+                      - {name: NOTE-1}
+                      - {name: NOTE-2}
+        "403":
+          description: No session, a disabled or unknown module, an undeclared or private action, or a refused permission. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 60 requests in 60 seconds.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}

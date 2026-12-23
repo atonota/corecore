@@ -20,7 +20,6 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
 | `contracts/platform_core-access.openapi.yaml` | erisim-kurali | Etkin |
 | `contracts/platform_core-mobile.openapi.yaml` | platform-core-mobil | Etkin |
-| `contracts/hrms_tr.openapi.yaml` | ilk-dikey-dilim | Etkin |
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
@@ -657,7 +656,6 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `mobile_allow_development_http` | Kapalı | Yalnız geliştirmede açılır. `developer_mode` da açık olmalıdır. Mobil iptal isteği yalnız yerel kimlik servisine HTTP ile gider. Keycloak belirteç adresi HTTPS kalır. |
 | `identity_brand_name` | `<PRODUCT_NAME>` | Düğme metni bundan üretilir |
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
-| `hrms_tr_retention_days` | Ayar verilmez | Hukuk sorumlusu süreyi gün olarak belirler. |
 
 ### Parola ve oturum ayarları (G-43)
 
@@ -686,12 +684,10 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 
 ### Kişisel veri silme yolları
 
-Aşağıdaki tablo, HRMS TR, Press TR ve Platform Core kayıtlarında kişisel verinin nasıl silindiğini gösterir.
+Aşağıdaki tablo, Press TR ve Platform Core kayıtlarında kişisel verinin nasıl silindiğini gösterir.
 
 | Kişisel veri | Silme yolu |
 | --- | --- |
-| HRMS TR çalışan kartı | `user_data_fields` kancası kartı `user_id` ile bulur. Adlar, e-posta, telefon, acil durum kişisi, yakınlık, adresler ve biyografi anonimleşir. Pasaport numarası ve düzenlenme yeri anonimleşir. Banka adı, hesap numarası, IBAN, sağlık notu, sigorta numarası ve aile bilgisi anonimleşir. Doğum tarihi, pasaport tarihleri, devam cihazı kimliği, kan grubu ve medeni durum alanları boşalır. Sistem fotoğraf alanını boşaltır ve bağlı dosya kaydını siler. Dosyanın diskten silinmesi ve yükleme bağlantısının temizlenmesi 7. bölümdeki kurallara uyar. Sistem, seçili kart alanlarının eski ve yeni değerlerini İK'nın yazdığı geçmişten de temizler. Eğitim ve önceki iş satırları kalır, satırlardaki kişisel alanlar temizlenir. Şirket içi görev geçmişi değişmez (O-80). |
-| HRMS TR iş kayıtları | Hesap silme kayıtları korur. İzin, devam ve bordrodaki çalışan adı kopyaları temizlenir. Tarihler, tutarlar ve durumlar değişmez (O-80). `hrms_tr.retention.purge` yalnız süresi dolan taslak ve iptal edilmiş izinleri siler (O-39). |
 | Press TR kimlik bağı (`PTR Identity Link`) | `user_data_fields` kancası kaydı `user` alanıyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme kaydı silmez. Sistem ham `subject` değerini HMAC özetiyle değiştirir. Kullanıcı bağı anonim adrese geçer (G-52). |
 | Press TR kurtarma incelemesi (`PTR Recovery Review`) | Kanca kaydı `identity_link.user` yoluyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme yalnız `review_note` alanını boşaltır. Durum, inceleyen ve tarihler karar kaydı olarak kalır. Sistem geçmiş kayıtlarını silmez. Geçmişte yalnız not alanının eski ve yeni değeri boşalır (G-52). |
 | Press TR Keycloak oturumu (`PTR Keycloak Session`) | Kayıt kancada yoktur, çünkü canlı oturum kimliği taşır. İndirme dosyasına oturum kimliği girmez. Hesap silmenin ilk adımı bu kayıtları siler (G-52). |
@@ -1119,6 +1115,8 @@ Hizmet bu durumda sistem saatine kendiliğinden geçmez.
 - Uygulama, yardım konularını `app_module_help_topics` listesine yazar.
 - Her listede `id` ve `title` boş olmayan metinlerdir.
 - Her `id`, kendi listesinde benzersiz olmalıdır.
+- Sunucu her `id` değerini tek biçime getirir. Baştaki ve sondaki boşluğu siler, harfleri küçültür. Örneğin " Etiket " ve "ETİKET" değerleri "etiket" olur.
+- Sunucu aynı listede aynı `id` değerini ikinci kez kabul etmez. İlk tanım kalır, sonraki tanım listeye girmez.
 - Ekran ve yardım başlıkları, giriş yapan herkese açık olmalıdır.
 - Sunucu, araç adlarını mevcut `ai_tools` kaydından alır.
 - Sunucu, kullanıcının rolüne açık olan uygulama araçlarını listeler.
