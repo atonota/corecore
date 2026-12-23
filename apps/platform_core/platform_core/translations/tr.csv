@@ -1241,6 +1241,21 @@ Disable AI,Yapay zekâyı kapat,PLT AI Settings
 Block new AI calls on this site.,Bu sitede yeni yapay zekâ çağrılarını engeller.,PLT AI Settings
 AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,platform_core.model_gateway
 The write was stopped because it matched these instruction patterns: {0}.,Yazma işlemi şu talimat kalıplarıyla eşleştiği için durduruldu: {0}.,platform_core.ai
+PLT Discovery State,Keşif Durumu,PLT Discovery State
+"State of one user for one discovery suggestion. The discovery engine counts the days the suggestion was shown, and records whether the user dismissed it or did the suggested task. Users change it only through the discovery API.","Bir kullanıcının bir keşif önerisindeki durumu. Keşif motoru önerinin gösterildiği günleri sayar. Kullanıcının öneriyi kapatıp kapatmadığını da kaydeder. Kullanıcının önerilen işi yapıp yapmadığını da kaydeder. Kullanıcılar bu kaydı yalnız keşif arayüzüyle değiştirir.",PLT Discovery State
+User,Kullanıcı,PLT Discovery State
+Rule ID,Kural Kimliği,PLT Discovery State
+Impressions,Gösterim Günü,PLT Discovery State
+Last Shown On,Son Gösterim Tarihi,PLT Discovery State
+Dismissed,Kapatıldı,PLT Discovery State
+Completed,Yapıldı,PLT Discovery State
+"User who owns this state. The record is deleted with the user.","Bu durumun sahibi olan kullanıcı. Kullanıcı silinince kayıt da silinir.",PLT Discovery State
+"Identifier of the discovery rule an application declared. Example: define-leave-types.","Bir uygulamanın bildirdiği keşif kuralının kimliği. Örnek: define-leave-types.",PLT Discovery State
+"Number of different days the suggestion was shown to the user. The suggestion stops after the limit.","Önerinin kullanıcıya gösterildiği farklı günlerin sayısı. Sınır dolunca öneri artık gösterilmez.",PLT Discovery State
+"Last day the suggestion was shown to the user.","Önerinin kullanıcıya son gösterildiği gün.",PLT Discovery State
+"The user closed the suggestion. It is never shown to this user again.","Kullanıcı öneriyi kapattı. Öneri bu kullanıcıya bir daha gösterilmez.",PLT Discovery State
+"The user did the suggested task after seeing the suggestion. This counts as an activation.","Kullanıcı öneriyi gördükten sonra önerilen işi yaptı. Bu iş etkinleşme sayılır.",PLT Discovery State
+The suggestion is not valid.,Öneri geçerli değil.,shell.discovery
 The plan of this site does not include AI use.,Bu sitenin planı yapay zekâ kullanımını kapsamıyor.,platform_core.model_gateway
 "{0}: {1} could not be found in {2}.","{0}: {1}, {2} içinde bulunamadı.",platform_core.sdk
 The identity provider did not send an issuer.,Kimlik sunucusu kendi adresini göndermedi.,platform_core.identity

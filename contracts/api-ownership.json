@@ -1319,6 +1319,42 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.discovery.list_suggestions",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/discovery.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.discovery.dismiss_suggestion",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/discovery.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.discovery.get_activation_report",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/discovery.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.list_view.get_saved_views",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/list_view.py",
@@ -1353,6 +1389,18 @@
         "GET"
       ],
       "access": "guest"
+    },
+    {
+      "endpoint": "platform_core.api.privacy.request_personal_data",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/privacy.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     },
     {
       "endpoint": "platform_core.identity.enterprise_membership.approve_exception",

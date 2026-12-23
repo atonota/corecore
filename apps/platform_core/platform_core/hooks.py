@@ -157,6 +157,7 @@ ai_write_closed_doctypes = [
 # G-56: the AI action log keeps its decision record; the network address and client text of the person are cleared.
 # G-70: a saved list view keeps the label, search text and filter value the user typed.
 user_data_fields = [
+	{"doctype": "PLT Discovery State", "filter_by": "user"},
 	{
 		"doctype": "PLT AI Action Log",
 		"filter_by": "user",
@@ -169,6 +170,15 @@ user_data_fields = [
 		"redact_fields": ["label", "search", "filter_value"],
 		"clear_fields": ["search", "filter_value"],
 	},
+	# G-97 KVKK (AJA-2493): Frappe's personal data download reads the same list.
+	# Entries without redact_fields only replace the user's e-mail and full name in deletion.
+	# dev/tests/test_platform_user_data_fields.py names the records left out and why.
+	{"doctype": "PLT Tour Progress", "filter_by": "user"},
+	{"doctype": "PLT Terms Acceptance", "filter_by": "user"},
+	{"doctype": "PLT Organization Membership", "filter_by": "user"},
+	{"doctype": "PLT Identity Link", "filter_by": "user"},
+	{"doctype": "PLT Mobile Account State", "filter_by": "account"},
+	{"doctype": "PLT AI Usage Log", "filter_by": "user"},
 ]
 # Website User method allow list (docs/sozlesmeler.md). Identity adds only the method a portal user calls.
 website_user_allowed_methods = [
@@ -206,6 +216,11 @@ website_user_allowed_methods = [
 	# G-139: each user reads and writes only their own tour progress.
 	"platform_core.api.tour.get_tour_progress",
 	"platform_core.api.tour.save_tour_progress",
+	# G-97 KVKK (AJA-2493): each user asks only for a copy of their own personal data.
+	"platform_core.api.privacy.request_personal_data",
+	# G-140: each user reads and dismisses only their own suggestions. The report is for the System Manager.
+	"platform_core.api.discovery.list_suggestions",
+	"platform_core.api.discovery.dismiss_suggestion",
 	# G-70: each user reads and changes only their own saved list views.
 	"platform_core.api.list_view.get_saved_views",
 	"platform_core.api.list_view.save_saved_view",
@@ -318,6 +333,8 @@ doc_events = {
 			"platform_core.mobile.store.delete_user_state",
 			# G-139: tour progress is personal data of the user.
 			"platform_core.shell.tour.delete_user_progress",
+			# G-140: discovery states are personal data of the user.
+			"platform_core.shell.discovery.delete_user_states",
 			# G-70: saved list views are personal data of the user.
 			"platform_core.shell.list_view.delete_user_views",
 		],
@@ -523,6 +540,7 @@ has_permission = {"*": "platform_core.access.hooks.has_permission"}
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
 extend_doctype_class = {
+	"Personal Data Download Request": ["platform_core.identity.personal_data.OwnDownload"],
 	"Report": ["platform_core.access.reports.GuardedReport"],
 	"Prepared Report": ["platform_core.access.reports.GuardedPreparedReport"],
 	"Auto Email Report": ["platform_core.access.reports.GuardedAutoEmailReport"],

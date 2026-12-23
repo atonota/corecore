@@ -507,6 +507,33 @@
       "evidence": "In website_user_allowed_methods for the G-97 customization panel; no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.discovery.dismiss_suggestion",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "G-140 discovery endpoint for the panel help panel and home page; frontend call not written yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.discovery.get_activation_report",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "G-140 activation report for the System Manager; frappe.only_for guards it; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.discovery.list_suggestions",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "G-140 discovery endpoint for the panel help panel and home page; frontend call not written yet."
+    },
+    {
       "route": "/api/method/platform_core.api.help.get_component_help",
       "methods": [
         "GET"
@@ -955,6 +982,15 @@
       "access": "guest",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.privacy.request_personal_data",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "spa",
+      "evidence": "atonota/corecore-web PR 125 (1c43e81): src/modules/data-transfer/client.ts"
     },
     {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",

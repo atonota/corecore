@@ -1,0 +1,96 @@
+{
+ "actions": [],
+ "autoname": "Prompt",
+ "creation": "2026-12-22 12:00:00.000000",
+ "description": "State of one user for one discovery suggestion. The discovery engine counts the days the suggestion was shown, and records whether the user dismissed it or did the suggested task. Users change it only through the discovery API.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "rule_id",
+  "impressions",
+  "last_shown_on",
+  "dismissed",
+  "completed"
+ ],
+ "fields": [
+  {
+   "description": "User who owns this state. The record is deleted with the user.",
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "User",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Identifier of the discovery rule an application declared. Example: define-leave-types.",
+   "fieldname": "rule_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Rule ID",
+   "length": 80,
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "default": "0",
+   "description": "Number of different days the suggestion was shown to the user. The suggestion stops after the limit.",
+   "fieldname": "impressions",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Impressions",
+   "read_only": 1
+  },
+  {
+   "description": "Last day the suggestion was shown to the user.",
+   "fieldname": "last_shown_on",
+   "fieldtype": "Date",
+   "label": "Last Shown On",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "The user closed the suggestion. It is never shown to this user again.",
+   "fieldname": "dismissed",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Dismissed",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "The user did the suggested task after seeing the suggestion. This counts as an activation.",
+   "fieldname": "completed",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Completed",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-22 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shell",
+ "name": "PLT Discovery State",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}
