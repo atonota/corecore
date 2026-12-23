@@ -46,7 +46,6 @@
     "identity/keycloak/tests/test_live_keycloak.py": 7,
     "identity/keycloak/tests/test_realm_files.py": 6,
     "identity/keycloak/themes/identity/account/resources/css/identity-account.css": 19,
-    "identity/keycloak/themes/identity/email/html/template.ftl": 7,
     "identity/keycloak/themes/identity/login/login-config-totp.ftl": 1,
     "identity/keycloak/themes/identity/login/login-page-expired.ftl": 1,
     "identity/keycloak/themes/identity/login/login-verify-email.ftl": 1,

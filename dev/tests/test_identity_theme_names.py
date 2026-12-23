@@ -20,6 +20,9 @@ ROOT = Path(__file__).resolve().parents[2]
 DIGESTS = ROOT / "dev" / "white_label" / "name-digests.json"
 THEMES = ROOT / "identity" / "keycloak" / "themes"
 REALMS = ROOT / "identity" / "keycloak" / "realm"
+# The Keycloakify archive (AJA-4511) carries a theme too. Its name is set in the build config.
+ARCHIVE_CONFIG = ROOT / "identity" / "keycloak" / "keycloakify" / "vite.config.ts"
+ARCHIVE_EMAIL = ROOT / "identity" / "keycloak" / "keycloakify" / "src" / "email"
 # Theme types whose files a browser or a mail reader can load.
 SERVED_TYPES = ("login", "account", "email", "common")
 # Realm settings that pick a theme a customer sees. The admin console is for operators only and keeps
@@ -57,6 +60,13 @@ def banned_hits(text: str, parts: dict[int, set[str]], words: set[str]) -> list[
 
 def theme_dirs() -> list[Path]:
 	return sorted(path for path in THEMES.iterdir() if path.is_dir())
+
+
+def archive_theme_name() -> str:
+	found = re.search(r'themeName:\s*"([^"]+)"', ARCHIVE_CONFIG.read_text(encoding="utf-8"))
+	if found is None:
+		raise AssertionError(f"{ARCHIVE_CONFIG.relative_to(ROOT)} sets no themeName")
+	return found.group(1)
 
 
 def properties(path: Path) -> dict[str, str]:
@@ -102,16 +112,23 @@ class ThemeNameTest(unittest.TestCase):
 	def test_realm_files_pick_a_neutral_theme(self):
 		realm_files = sorted(REALMS.glob("*.json")) + sorted(THEMES.glob("*/test/realm/*.json"))
 		names = {theme.name for theme in theme_dirs()}
+		archive = archive_theme_name()
 		checked = 0
 		for path in realm_files:
 			realm = json.loads(path.read_text(encoding="utf-8"))
 			if not isinstance(realm, dict):
 				continue
 			for key in CUSTOMER_THEME_KEYS:
-				if key in realm:
-					checked += 1
-					self.assert_clean(realm[key], f"{path.relative_to(ROOT)} {key}")
-					self.assertIn(realm[key], names, f"{path.relative_to(ROOT)} {key} names a theme folder")
+				if key not in realm:
+					continue
+				checked += 1
+				if key == "emailTheme" and realm[key] == archive:
+					# AJA-4511: the email theme ships in the archive. An email theme name reaches a reader only
+					# through the address of a theme resource. The archive email theme serves no resource.
+					self.assertFalse((ARCHIVE_EMAIL / "resources").exists(), "the archive email theme serves files")
+					continue
+				self.assert_clean(realm[key], f"{path.relative_to(ROOT)} {key}")
+				self.assertIn(realm[key], names, f"{path.relative_to(ROOT)} {key} names a theme folder")
 		self.assertGreaterEqual(checked, 6)
 
 	def test_theme_properties_build_neutral_addresses(self):

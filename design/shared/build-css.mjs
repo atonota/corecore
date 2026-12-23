@@ -5,6 +5,9 @@
 // The section sits between `/* tokens:start */` and `/* tokens:end */`. Only that section changes.
 // Values come from design/shared/tokens.json, a byte-for-byte copy of the panel file.
 // Targets, selectors and local variable names are in design/shared/targets.json.
+// A target with "format": "ftl" is an email template (AJA-4511). Its section sits between
+// `<#-- tokens:start -->` and `<#-- tokens:end -->` and holds one FreeMarker assign block.
+// Email readers draw px values only, so that section keeps the px values of the copy.
 //
 // Usage:
 //   node design/shared/build-css.mjs           rewrites the sections
@@ -18,8 +21,28 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..', '..');
 const START = '/* tokens:start */';
 const END = '/* tokens:end */';
-const NOTE =
-  '/* Generated section. Do not edit by hand. design/shared/build-css.mjs writes it from design/shared/tokens.json. */';
+const NOTE_TEXT =
+  'Generated section. Do not edit by hand. design/shared/build-css.mjs writes it from design/shared/tokens.json.';
+const NOTE = `/* ${NOTE_TEXT} */`;
+const FTL_START = '<#-- tokens:start -->';
+const FTL_END = '<#-- tokens:end -->';
+
+/** The start and end markers of a target's generated section. */
+function markers(target) {
+  return target.format === 'ftl' ? [FTL_START, FTL_END] : [START, END];
+}
+
+/** A FreeMarker string literal. Values hold no line break, so only the quote and the backslash need escapes. */
+function ftlString(value) {
+  if (/[\r\n]/.test(value)) throw new Error(`FTL değerinde satır sonu var: ${value}`);
+  return `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
+}
+
+/** One assign block with the light values. An email has no dark mode and no pointer or motion setting. */
+function renderFtl(target, tokens) {
+  const body = Object.entries(target.map).map(([name, key]) => `${target.indent}${name} = ${ftlString(tokens.light[key])}`);
+  return [FTL_START, `<#-- ${NOTE_TEXT} -->`, '<#assign', ...body, '>', FTL_END].join('\n');
+}
 
 /** Turns a px font or space value into rem, so the user's browser text size is kept. 1rem = 16px. */
 function toRem(value) {
@@ -57,6 +80,10 @@ function media(target, query, selector, section) {
 export function renderSection(target, tokens) {
   const missing = Object.values(target.map ?? {}).filter((key) => !(key in tokens.light));
   if (missing.length) throw new Error(`${target.file}: ortak dosyada olmayan ad: ${missing.join(', ')}`);
+  if (target.format === 'ftl') {
+    if (!target.map) throw new Error(`${target.file}: FTL hedefi ad eşlemesi (map) ister.`);
+    return renderFtl(target, tokens);
+  }
   const parts = [rule(target, target.root, tokens.light)];
   if (target.dark?.selector) parts.push(rule(target, target.dark.selector, tokens.dark));
   if (target.dark?.media) parts.push(media(target, target.dark.media, target.root, tokens.dark));
@@ -65,11 +92,11 @@ export function renderSection(target, tokens) {
   return [START, NOTE, parts.filter(Boolean).join('\n\n'), END].join('\n');
 }
 
-export function rewrite(css, section, file) {
-  const start = css.indexOf(START);
-  const end = css.indexOf(END);
-  if (start < 0 || end < start) throw new Error(`${file}: ${START} ve ${END} işaretleri bulunamadı.`);
-  return css.slice(0, start) + section + css.slice(end + END.length);
+export function rewrite(css, section, file, [startMark, endMark] = [START, END]) {
+  const start = css.indexOf(startMark);
+  const end = css.indexOf(endMark);
+  if (start < 0 || end < start) throw new Error(`${file}: ${startMark} ve ${endMark} işaretleri bulunamadı.`);
+  return css.slice(0, start) + section + css.slice(end + endMark.length);
 }
 
 function main() {
@@ -80,7 +107,7 @@ function main() {
   for (const target of targets) {
     const path = resolve(root, target.file);
     const css = readFileSync(path, 'utf8');
-    const next = rewrite(css, renderSection(target, tokens), target.file);
+    const next = rewrite(css, renderSection(target, tokens), target.file, markers(target));
     if (next === css) continue;
     if (check) stale.push(target.file);
     else writeFileSync(path, next);
