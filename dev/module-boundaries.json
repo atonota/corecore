@@ -149,6 +149,8 @@
       "platform_core.shell.app_modules.InstalledModule",
       "platform_core.shell.app_modules.closed_modules",
       "platform_core.shell.app_modules.set_state",
+      "platform_core.shell.core_compatibility.CoreCompatibility",
+      "platform_core.shell.core_compatibility.core_compatibility",
       "platform_core.shell.http.require_session"
     ]
   }

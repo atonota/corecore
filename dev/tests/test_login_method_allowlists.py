@@ -189,6 +189,8 @@ EXPECTED = {
     "platform_core.api.app_modules.call_action": ADMIN,
     "platform_core.api.app_modules.call": PANEL,
     "platform_core.api.app_modules.set_module_state": ADMIN,
+    # CC-55 install check. `frappe.only_for("System Manager")` guards it. It writes nothing.
+    "platform_core.api.app_modules.check_module_install": ADMIN,
     # G-97 customization. A signed-in panel manager changes field labels, hidden flags and
     # workspace layouts. The endpoints refuse everyone but the two manager roles (AJA-2633).
     "platform_core.api.customization.list_field_properties": PANEL,

@@ -14,7 +14,13 @@ from platform_core.shell.app_modules import (
 	closed_modules,
 	set_state,
 )
+from platform_core.shell.core_compatibility import CoreCompatibility, core_compatibility
 from platform_core.shell.http import require_session
+
+
+def compatibility_service() -> CoreCompatibility:
+	"""Build the production core compatibility service."""
+	return core_compatibility()
 
 
 def manifest_service() -> AppManifestService:
@@ -91,3 +97,15 @@ def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	target = InstalledModule(module)
 	target.check_permission("configure")
 	return set_state(module, _flag(enabled))
+
+
+# CC-55: frappe.only_for limits this to the System Manager. It reads files and writes nothing.
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def check_module_install(module: str) -> dict:
+	"""Compare a module's supported core range with this site's core before install. Writes nothing."""
+	require_session()
+	frappe.only_for("System Manager")
+	if not isinstance(module, str) or module not in frappe.get_all_apps():
+		raise frappe.PermissionError
+	return compatibility_service().check(module)
