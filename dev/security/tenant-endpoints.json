@@ -300,6 +300,15 @@
       "evidence": "In website_user_allowed_methods (CC-53). Runs an action of an open module. Contract: contracts/platform_core-app-modules.openapi.yaml. No frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.check_module_install",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-55). Reads the module's supported core range before install. Writes nothing. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.set_module_state",
       "methods": [
         "POST"
