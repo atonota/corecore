@@ -286,6 +286,8 @@ website_user_allowed_methods = [
 	"platform_core.api.identity.set_user_role_profiles",
 	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
+	# CC-72: the member switches company. The server reads the membership of this site's company again.
+	"platform_core.api.identity.switch_company",
 	# `atonota_login` action decisions (G-161, G-166). The server collects the evidence; roles are not read.
 	"platform_core.api.atonota_login.evaluate",
 	"platform_core.api.atonota_login.open_paid_plan",

@@ -863,6 +863,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.identity.switch_company",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/identity.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.keycloak_backchannel_logout",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/__init__.py",

@@ -36,13 +36,13 @@
   },
   {
    "default": "active",
-   "description": "active: the user is a member now. ended: the membership is over and gives nothing.",
+   "description": "active: the user is a member now. suspended: the membership is paused and gives nothing until an administrator sets it to active again. ended: the membership is over and gives nothing.",
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "active\nended",
+   "options": "active\nsuspended\nended",
    "reqd": 1
   },
   {
