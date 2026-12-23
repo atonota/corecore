@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-153: the limits of a tenant's customizations (AJA-7050). Written before the code (D-2).
 
 G-97 already keeps a tenant field on a business type and names it with the `custom_` prefix

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-153: export, import and the upgrade report of a tenant's own customizations (AJA-7050).
 
 A tenant customizes its site with two records. A “Custom Field” adds a field to a business type.
