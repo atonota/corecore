@@ -1757,15 +1757,6 @@
   },
   {
     "rule": "B404",
-    "file": "dev/hrms/test_compose.py",
-    "code": "import subprocess",
-    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
-    "reason": "The import alone starts no subprocess; call sites are reviewed separately.",
-    "owner": "ilk-dikey-dilim",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B404",
     "file": "dev/press/test_development_contract.py",
     "code": "import subprocess",
     "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
@@ -1825,15 +1816,6 @@
     "statementSha256": "a8cab5a2fa33ed2ddf3342fdff16f622f0a87d7af840df338ed2e559c0f198db",
     "reason": "The test invokes a fixture command with separate argument tokens and without a host shell.",
     "owner": "press-tr",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B603",
-    "file": "dev/hrms/test_compose.py",
-    "code": "return subprocess.run(",
-    "statementSha256": "d5e570bcd7575e3de2257bd4f4dc12393134762479486a1bb3f112c7f88b5868",
-    "reason": "The test invokes a fixture command with separate argument tokens and without a host shell.",
-    "owner": "ilk-dikey-dilim",
     "ignoreUntil": "2027-02-22"
   },
   {
@@ -2184,15 +2166,6 @@
     "code": "self.assertEqual(fixtures.keycloak_request(43820, \"/health\", token=\"test-only-token\"), {\"ready\": True})",
     "statementSha256": "aa79f102039f780b383a407d724772fa42e7839a5042b7d63c79a3badaef09b2",
     "owner": "integration-e2e",
-    "reason": "The test supplies a fixed synthetic credential to its fixture.",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B106",
-    "file": "identity/identity_sync/tests/fakes.py",
-    "code": "client_secret=\"test-client-secret\",",
-    "statementSha256": "cfaab6803fb3f1c23661d83f093d45256036ded04dd19479849b46a199a2cb13",
-    "owner": "identity-sync",
     "reason": "The test supplies a fixed synthetic credential to its fixture.",
     "ignoreUntil": "2027-02-22"
   },
@@ -2945,42 +2918,6 @@
     "statementSha256": "86714ae5288231353a68946f343ec637261ce7cdd772a4ea8a1e431a4158a9eb",
     "reason": "Only a fixed count of question-mark placeholders is interpolated. All data values are passed as query parameters.",
     "owner": "identity-sync",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B404",
-    "file": "dev/hrms/contract.py",
-    "code": "import subprocess",
-    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
-    "reason": "The import alone starts no subprocess; call sites are reviewed separately.",
-    "owner": "ilk-dikey-dilim",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B603",
-    "file": "dev/hrms/contract.py",
-    "code": "return subprocess.run([*prefix, *args], check=True, text=True, capture_output=True, **kwargs).stdout",
-    "statementSha256": "7075b27c1e56782384d7bdcebb556ae631f23b464281a247ffd19142e12fd0f5",
-    "reason": "Runs the reviewed Compose wrapper with separate argument tokens and without a host shell.",
-    "owner": "ilk-dikey-dilim",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B603",
-    "file": "dev/hrms/contract.py",
-    "code": "process = subprocess.Popen(",
-    "statementSha256": "01e8d8c0cdb5ec8d45e11a1761c3de420e6e11aab4de5114eb3ec26a62e7277b",
-    "reason": "Starts the loopback relay through the reviewed Compose wrapper with fixed arguments and no host shell.",
-    "owner": "ilk-dikey-dilim",
-    "ignoreUntil": "2027-02-22"
-  },
-  {
-    "rule": "B108",
-    "file": "dev/hrms/contract.py",
-    "code": "default=\"/tmp/hrms_tr-manifest.json\",",
-    "statementSha256": "b79379ef6070fc2330d4c362f9b4bcc21b673c8cfaf495678c768fbac74db49a",
-    "reason": "Default seed manifest path inside the web container, as written by seed.py; the host never writes it.",
-    "owner": "ilk-dikey-dilim",
     "ignoreUntil": "2027-02-22"
   },
   {
@@ -4559,6 +4496,24 @@
     "ignoreUntil": "2027-02-27"
   },
   {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_trial_and_invite.py",
+    "code": "facade.session = SimpleNamespace(user=user, data={\"csrf_token\": \"token-1\"}, sid=\"sid-1\")",
+    "statementSha256": "5f50f5ec040cfe267b443937996d0be0c160c0b1c078a4cc49fd675b002e3b6f",
+    "reason": "Not a secret: a fixed sample CSRF token of the Frappe stand-in session in a unit test (AJA-2287, AJA-4063). The test compares it with the request header. No site and no network is used.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_trial_and_invite.py",
+    "code": "identity_sync_url=\"https://identity-sync.example.test\", press_service_client_secret=\"client-secret\"",
+    "statementSha256": "95d14e10ce5ebfbfbcac7ebb0f067ce4fd97a48ca3f68de32f2da8ef6073859c",
+    "reason": "Not a secret: a sample site config value of the Frappe stand-in in a unit test (AJA-2287, AJA-4063). The test patches service_token and requests.post, so the value reaches no service.",
+    "owner": "press-tr",
+    "ignoreUntil": "2027-02-27"
+  },
+  {
     "rule": "B404",
     "file": "dev/comment_language/check_comments.py",
     "code": "import subprocess",
@@ -4593,6 +4548,96 @@
     "reason": "The gate test runs Git in a temporary repository with separate arguments and no shell.",
     "owner": "comment-language-gate",
     "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B101",
+    "file": "identity/identity_sync/tests/test_trial_signups.py",
+    "code": "assert isinstance(body, dict)",
+    "statementSha256": "53d1d438e1f7a236390d14f7954e680d3372ff46474f647c39956dcf5de6f8cc",
+    "owner": "identity-sync",
+    "reason": "The fake Keycloak handler asserts the request body type inside the test.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_trial_pages.py",
+    "code": "for context in ({}, {\"product\": None, \"start_csrf_token\": \"t\"}):",
+    "statementSha256": "fb8078b1ed1879240801f9ea63e6829641a7c7c2116bd9087652a00ce19b5ba4",
+    "owner": "press-tr",
+    "reason": "The template test passes a fixed fake CSRF token to the page.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_trial_signup.py",
+    "code": "\"press_service_client_secret\": \"client-secret\",",
+    "statementSha256": "ac206cae59ce929064a2c8a355c233aa459a657ad5855128e5e3fb4d8443bfcc",
+    "owner": "press-tr",
+    "reason": "The test supplies a fixed synthetic credential to its fixture.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/press_tr/tests/test_trial_signup.py",
+    "code": "facade.session = SimpleNamespace(user=\"owner@example.test\", data={\"csrf_token\": \"t\"})",
+    "statementSha256": "df299c7c757f88950eb0bce4f65bddfda70fad44054481478404c4a214ea9cc0",
+    "owner": "press-tr",
+    "reason": "The mocked session holds a fixed fake CSRF token.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B105",
+    "file": "identity/identity_sync/tests/test_trial_signups.py",
+    "code": "{\"email\": NEW_EMAIL, \"request_id\": REQUEST_ID, \"password\": \"gizli\"},",
+    "statementSha256": "6628a82113a2d64aa2f728120702f440a60b1a6df0312ca7470c6013a9197e99",
+    "owner": "identity-sync",
+    "reason": "The test sends a forbidden password field and expects the request to be refused.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_trial_pages.py",
+    "code": "output = self.render(\"baslat.html\", product=\"erp\", product_title=\"ERP\", start_csrf_token='t\"><x')",
+    "statementSha256": "1977a543ae3fbcf0fbacfd594c3ac44b9ecad67769f32bb12a4e946030e97b3e",
+    "owner": "press-tr",
+    "reason": "The template test passes a fake CSRF token with markup to check that the page escapes it.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B106",
+    "file": "apps/press_tr/tests/test_trial_pages.py",
+    "code": "started = self.render(\"baslat.html\", product=\"erp\", start_csrf_token=\"t\")",
+    "statementSha256": "d36c86deda5bda73cf0f1259e2c721a8b046ec2af663894bfa8f7b050c4db5a8",
+    "owner": "press-tr",
+    "reason": "The template test passes a fixed fake CSRF token to the page.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B106",
+    "file": "identity/identity_sync/tests/fakes.py",
+    "code": "client_secret=\"test-client-secret\",",
+    "statementSha256": "aaa7455e77a43a7e8ea9e023cd1930601045e91f6f6ae8368c661081ed10a19d",
+    "owner": "identity-sync",
+    "reason": "The test supplies a fixed synthetic credential to its fixture.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B108",
+    "file": "identity/identity_sync/tests/test_trial_signups.py",
+    "code": "ENV = environment(\"http://identity.localhost:6110/\", \"http://press.localhost:6113\", \"http://tenant1.localhost:6111\", \"/tmp/x.sqlite3\")",
+    "statementSha256": "7827814091f9af574cd2ca649987c6405365d863fe00204b1f8ad6739cfa9581",
+    "owner": "identity-sync",
+    "reason": "The configuration test passes a fixed placeholder database path. No file is created there.",
+    "ignoreUntil": "2027-03-01"
+  },
+  {
+    "rule": "B701",
+    "file": "apps/press_tr/tests/test_trial_pages.py",
+    "code": "environment = Environment(",
+    "statementSha256": "3f38445d545bd564b57133fc39aaf2c6e69edf510b5bb7ec21fcce42f21ba67f",
+    "owner": "press-tr",
+    "reason": "The isolated template test deliberately disables default escaping to verify the application template escapes its values explicitly.",
+    "ignoreUntil": "2027-03-01"
   },
   {
     "rule": "B105",
@@ -4725,8 +4770,8 @@
     "rule": "B603",
     "file": "dev/tests/test_shared_design_tokens.py",
     "code": "return subprocess.run(",
-    "statementSha256": "2968bba17979c30bd17c8b5b39c023a83da17b60a2c78b4dd18c6897725a732f",
-    "reason": "Fixed argument lists: the node executable with a repository script, or git inside a temporary fixture repository. No shell, no user input.",
+    "statementSha256": "5e1a5fb88c89a109731e27a861c30e9f28f5d7e24e6d5035ece074ee61d5269f",
+    "reason": "Fixed argument list: the node executable with a repository script. No shell, no user input. The git fixture call was removed on 23 December 2026.",
     "owner": "kimlik-tema",
     "ignoreUntil": "2027-02-22"
   },
@@ -5153,5 +5198,32 @@
     "reason": "The test finds gpg by name, as deploy/tests/test_backup_export_gpg.py does; the test is skipped when gpg is missing.",
     "owner": "parity-environment",
     "ignoreUntil": "2027-02-27"
+  },
+  {
+    "rule": "B404",
+    "file": "deploy/tests/test_monitoring_rules.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run promtool when it is installed.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "deploy/tests/test_monitoring_rules.py",
+    "code": "promtool = subprocess.run(",
+    "statementSha256": "8c0355459433933bc019767ad77ad77ab1affc0b328742a2990b0aacee576247",
+    "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B607",
+    "file": "deploy/tests/test_monitoring_rules.py",
+    "code": "promtool = subprocess.run(",
+    "statementSha256": "8c0355459433933bc019767ad77ad77ab1affc0b328742a2990b0aacee576247",
+    "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
+    "owner": "backup-restore",
+    "ignoreUntil": "2027-03-02"
   }
 ]

@@ -10,7 +10,7 @@ The allow lists are these:
   `platform_core.shell.native_metadata` refuses every other method to a Website User.
 - Press guest: `GUEST_METHODS` in `press_tr/press_identity/request_policy.py` and the
   `@press_customer` paths in `deploy/compose/site.caddy.template`.
-- Press signed-in customer: `ACCOUNT_METHOD` in `request_policy.py` and the same Caddy paths.
+- Press signed-in customer: `CUSTOMER_METHODS` in `request_policy.py` and the same Caddy paths.
 - Press service (identity-sync): `SERVICE_PARAMETERS` in `press_tr/press_identity/service.py`.
 - Press administrator: `ADMIN_METHOD` in `request_policy.py`. It answers only on Tailscale.
 - Press support consent (G-18): `API_METHODS` in `press_tr/support/service.py`. A signed-in Press
@@ -123,6 +123,11 @@ EXPECTED = {
     "press_tr.api.keycloak_backchannel_logout": GUEST,
     "press_tr.api.account.request_deletion": PANEL,
     "press_tr.api.account.request_recovery": GUEST,
+    # G-79: a new person asks for a trial without a session. Rate limited, same answer for every address.
+    "press_tr.api.trial.request_signup": GUEST,
+    # G-79: a signed-in team owner or team admin starts a trial or previews an invitation.
+    "press_tr.api.trial.start": PANEL,
+    "press_tr.api.team.invite": PANEL,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
@@ -415,7 +420,7 @@ class LoginMethodAllowListTests(unittest.TestCase):
                     self.assertNotIn(method, guests)
 
     def test_press_customer_methods_pass_the_edge_and_the_route_list(self):
-        account = as_set(assigned(REQUEST_POLICY, "ACCOUNT_METHOD"))
+        account = as_set(assigned(REQUEST_POLICY, "CUSTOMER_METHODS"))
         edge = caddy_customer_paths()
         for method in self.methods:
             if EXPECTED.get(method) == PANEL and method.startswith("press_tr."):

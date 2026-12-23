@@ -20,7 +20,7 @@ class DeployStashIncludesBrandEnv(unittest.TestCase):
         self.assertTrue((ROOT / "brand.env").is_file())
 
     def test_every_deploy_stash_includes_brand_env(self):
-        found = 0
+        found = set()
         for path in sorted(JENKINS.glob("*.Jenkinsfile")):
             text = path.read_text(encoding="utf-8")
             if "stash name: 'deploy'" not in text:
@@ -28,12 +28,12 @@ class DeployStashIncludesBrandEnv(unittest.TestCase):
             matches = STASH.findall(text)
             self.assertTrue(matches, f"{path.name}: deploy stash has no includes")
             for includes in matches:
-                found += 1
+                found.add(path.name)
                 patterns = [p.strip() for p in includes.split(",")]
                 with self.subTest(file=path.name):
                     self.assertIn("brand.env", patterns)
                     self.assertIn("deploy/**", patterns)
-        self.assertGreaterEqual(found, 3)
+        self.assertTrue({"backend.Jenkinsfile", "promote.Jenkinsfile"} <= found)
 
 
 if __name__ == "__main__":
