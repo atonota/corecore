@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The second factor of a prod request keeps its rules (AJA-7351, plan AJA-6767 section 8).
 
 deploy/jenkins/second_factor.py checks the six digit number of the owner's phone (RFC 6238).

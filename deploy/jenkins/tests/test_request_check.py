@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The shared first step of every operations job keeps its rules (AJA-7351, plan AJA-6767 sections 6 and 8).
 
 deploy/jenkins/request_check.py checks the signed request of the bot before a job does anything:

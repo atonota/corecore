@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Second factor of a prod request (AJA-7351, plan AJA-6767 section 8).
 
 A prod promotion and a prod rollback need a six digit number from the owner's phone. The number

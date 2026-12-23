@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """The seed job keeps its rules (AJA-7351, plan AJA-6767 sections 6 and 14).
 
 deploy/jenkins/seed.py reads the command list of one main commit, publishes it as JSON and plans

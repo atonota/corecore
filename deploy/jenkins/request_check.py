@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Shared first step of every operations job (AJA-7351, plan AJA-6767 sections 6 and 8).
 
 The bot starts a Jenkins job with a signed request. A job runs this check before it opens a key
