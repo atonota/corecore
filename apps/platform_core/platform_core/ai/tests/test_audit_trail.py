@@ -238,7 +238,9 @@ class ConversationTrailTests(unittest.TestCase):
 				patch.object(audit_trail, "audit_references", lookup),
 				patch.object(audit_trail.frappe, "only_for"),
 				patch.object(audit_trail.frappe, "has_permission", side_effect=refuse),
-				patch.object(audit_trail.frappe, "get_list", side_effect=frappe.PermissionError(audit_trail.LOG)) as get_list,
+				patch.object(
+					audit_trail.frappe, "get_list", side_effect=frappe.PermissionError(audit_trail.LOG)
+				) as get_list,
 			):
 				with self.assertRaises(frappe.PermissionError) as raised:
 					audit_trail.conversation_trail(SESSION)

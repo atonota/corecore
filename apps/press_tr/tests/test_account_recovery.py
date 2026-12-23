@@ -12,6 +12,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 from unittest.mock import Mock, patch
 
 APP = Path(__file__).resolve().parents[1] / "press_tr"
@@ -426,7 +427,7 @@ class RecoveryRecordFreezeTest(unittest.TestCase):
 	so the controller check is the only guard. These tests replay that path.
 	"""
 
-	STORED = {
+	STORED: ClassVar[dict] = {
 		"identity_link": "link-1",
 		"status": "Approved",
 		"requested_at": "2026-11-20 10:00:00",
@@ -571,7 +572,8 @@ class RecoveryRouteTest(unittest.TestCase):
 		self.assertEqual(doc["module"], "Press Identity")
 		# AJA-420 adds the two key removal states after Approved. Rejected and Completed are final.
 		self.assertEqual(
-			fields["status"]["options"].split("\n"), ["Open", "Approved", "Rejected", "Removal Failed", "Completed"]
+			fields["status"]["options"].split("\n"),
+			["Open", "Approved", "Rejected", "Removal Failed", "Completed"],
 		)
 		self.assertEqual(fields["status"]["default"], "Open")
 		self.assertEqual(fields["identity_link"]["options"], "PTR Identity Link")

@@ -1,0 +1,109 @@
+#!/bin/bash
+# Run every rule gate with one command (AJA-1342). The committer runs it before each merge.
+#
+#   dev/bin/rule-gates                         all gates, in the fixed order
+#   dev/bin/rule-gates file-size naming        only these gates, still in the fixed order
+#   dev/bin/rule-gates --base-ref REF          target commit of the baseline checks (default origin/main)
+#   dev/bin/rule-gates --list                  print the gate names
+#
+# A failed gate does not stop the others. At the end the script lists the failed gates with their
+# exit codes and exits with 1 if at least one gate failed, also when a gate could not finish (2).
+# A bad argument stops the script with 2 before any gate runs.
+# RULE_GATES_PYTHON names the Python for the Python gates (default python3.14). The gates need
+# Python 3.14; Jenkins runs this script under "uv run --python 3.14".
+set -uo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+PYTHON="${RULE_GATES_PYTHON:-python3.14}"
+BASE_REF="origin/main"
+GATES=(module-boundaries naming ruff permission-reasons file-size baseline-shrink security-audit)
+
+usage() {
+	echo "Usage: dev/bin/rule-gates [--base-ref REF] [--list] [gate ...]" >&2
+	echo "Gates: ${GATES[*]}" >&2
+	exit 2
+}
+
+run_gate() {
+	case "$1" in
+	module-boundaries) dev/bin/module-boundaries ;;
+	naming) "$PYTHON" -B dev/naming/check_new_names.py --base-ref "$BASE_REF" ;;
+	ruff) dev/bin/ruff ;;
+	permission-reasons) "$PYTHON" -B -m unittest dev/tests/test_ignore_permissions_gate.py ;;
+	file-size) "$PYTHON" -I dev/gates/file_size.py --base-ref "$BASE_REF" ;;
+	baseline-shrink) "$PYTHON" -I dev/gates/baseline_shrink.py --base-ref "$BASE_REF" ;;
+	security-audit)
+		# security-audit compares HEAD with refs/heads/backend. Jenkins and CI create that branch.
+		# A fresh clone has none, so say how to create it instead of a bare merge-base error.
+		if ! git rev-parse --verify -q 'refs/heads/backend^{commit}' >/dev/null; then
+			echo "security-audit needs the local branch refs/heads/backend at the target commit." >&2
+			echo "Create it, for example: git update-ref refs/heads/backend $BASE_REF" >&2
+			return 2
+		fi
+		dev/bin/security-audit
+		;;
+	esac
+}
+
+selected=()
+while (($#)); do
+	case "$1" in
+	--list)
+		printf '%s\n' "${GATES[@]}"
+		exit 0
+		;;
+	--base-ref)
+		(($# >= 2)) || usage
+		BASE_REF="$2"
+		shift 2
+		;;
+	--base-ref=*)
+		BASE_REF="${1#--base-ref=}"
+		shift
+		;;
+	-h | --help) usage ;;
+	*)
+		known=0
+		for gate in "${GATES[@]}"; do
+			[[ "$1" == "$gate" ]] && known=1
+		done
+		if ((!known)); then
+			echo "Unknown rule gate: $1" >&2
+			usage
+		fi
+		selected+=("$1")
+		shift
+		;;
+	esac
+done
+if [[ -z "$BASE_REF" || "$BASE_REF" == -* ]]; then
+	echo "Bad target commit: '$BASE_REF'" >&2
+	exit 2
+fi
+
+cd "$ROOT" || exit 2
+run=()
+for gate in "${GATES[@]}"; do
+	if ((${#selected[@]} == 0)) || [[ " ${selected[*]} " == *" $gate "* ]]; then
+		run+=("$gate")
+	fi
+done
+
+failed=()
+for gate in "${run[@]}"; do
+	echo "==> Rule gate: $gate"
+	run_gate "$gate"
+	status=$?
+	if ((status != 0)); then
+		echo "<== Rule gate $gate failed with exit $status."
+		failed+=("$gate (exit $status)")
+	else
+		echo "<== Rule gate $gate passed."
+	fi
+done
+
+if ((${#failed[@]})); then
+	echo "Failed rule gates: ${#failed[@]} of ${#run[@]}"
+	printf '  %s\n' "${failed[@]}"
+	exit 1
+fi
+echo "All ${#run[@]} rule gates passed."

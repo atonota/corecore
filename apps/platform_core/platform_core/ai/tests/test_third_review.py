@@ -34,9 +34,7 @@ class TestAppPrepareIsNotTheLayersCheck(AiTestCase):
 		arguments = {"name": name, "title": "New"}
 
 		with with_strict_tools():
-			proposal = self.call_tool(client, "plt_effect_in_prepare", arguments)[
-				"structuredContent"
-			]
+			proposal = self.call_tool(client, "plt_effect_in_prepare", arguments)["structuredContent"]
 			outcome = self.approve(client, proposal["proposal_id"]).json["message"]
 			again = self.call_tool(client, "plt_effect_in_prepare", arguments)
 
@@ -57,25 +55,19 @@ class TestVersionedPreviewIsComplete(AiTestCase):
 		aimed_here = {"tool": "plt_versioned_without_version", "target_name": name}
 
 		with with_strict_tools():
-			result = self.call_tool(
-				client, "plt_versioned_without_version", {"name": name, "title": "New"}
-			)
+			result = self.call_tool(client, "plt_versioned_without_version", {"name": name, "title": "New"})
 
 		self.assert_denied(result, "invalid_preview")
 		self.assertEqual(frappe.db.count("PLT AI Action Proposal", aimed_here), 0)
 		self.assertEqual(frappe.db.count("PLT AI Action Proposal", {"args_json": ("like", f"%{name}%")}), 0)
-		self.assertEqual(
-			self.last_log(tool="plt_versioned_without_version").deny_reason, "invalid_preview"
-		)
+		self.assertEqual(self.last_log(tool="plt_versioned_without_version").deny_reason, "invalid_preview")
 
 	def test_versioned_tool_that_loses_its_target_is_stopped_before_execution(self):
 		name = self.make_record(USER_A, title="Old")
 		client = self.login(USER_A)
 
 		with with_strict_tools():
-			proposal = self.call_tool(
-				client, "plt_versioned_sometimes", {"name": name, "title": "New"}
-			)
+			proposal = self.call_tool(client, "plt_versioned_sometimes", {"name": name, "title": "New"})
 			proposal_id = proposal["structuredContent"]["proposal_id"]
 			digest = self.digest_of(client, proposal_id)
 			frappe.db.set_value(DOCTYPE, name, "amount", 99, update_modified=False)

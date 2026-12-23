@@ -2,7 +2,15 @@
 
 import frappe
 
-from platform_core.access.tests.base import ADMIN, DOCTYPE, EMPLOYEE_1, HR, MANAGER_1, NO_RULE, AccessRuleTestCase
+from platform_core.access.tests.base import (
+	ADMIN,
+	DOCTYPE,
+	EMPLOYEE_1,
+	HR,
+	MANAGER_1,
+	NO_RULE,
+	AccessRuleTestCase,
+)
 
 QUERY_REPORT = "ER Test Sorgu Raporu"
 RUN = "/api/method/frappe.desk.query_report.run"

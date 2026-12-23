@@ -1,0 +1,51 @@
+#!/bin/bash
+# Runs the press_tr suite on a disposable Press stack (AJA-1317). Jenkins runs this script in the
+# stage "Gate: press_tr tests".
+#
+# Steps: build the Press web image, install the bench and the press.localhost site, copy
+# apps/press_tr into the container, run apps/press_tr/tests/run.sh, then remove the stack and its
+# volumes. The database and admin passwords are random for each run. They live only in a private
+# temporary env file, which the script deletes at the end.
+#
+# PANE_PORT picks the port range and names the Compose project fs-press-tr-test-<PANE_PORT>.
+# FS_COLIMA_PROFILE picks the Docker context, as in dev/press/compose.sh.
+set -euo pipefail
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+if [[ ! "${PANE_PORT:-}" =~ ^[1-9][0-9]{3,4}$ ]] || (( PANE_PORT > 65526 )); then
+	printf '%s\n' 'PANE_PORT must be an integer from 1000 to 65526.' >&2
+	exit 2
+fi
+cd "$ROOT"
+
+# The project name and the env file reach only the Compose calls. run.sh also runs the dev/press
+# host tests, and those tests read COMPOSE_PROJECT_NAME.
+project="fs-press-tr-test-${PANE_PORT}"
+env_file="$(mktemp "${TMPDIR:-/tmp}/press-tests-env.XXXXXX")"
+chmod 600 "$env_file"
+
+compose() {
+	COMPOSE_PROJECT_NAME="$project" PRESS_ENV_FILE="$env_file" bash "$ROOT/dev/press/compose.sh" "$@"
+}
+cleanup() {
+	compose down -v --remove-orphans || true
+	rm -f "$env_file"
+}
+trap cleanup EXIT
+
+random_secret() {
+	od -An -N24 -tx1 /dev/urandom | tr -d ' \n'
+}
+{
+	printf 'PTR_DB_PASSWORD=%s\n' "$(random_secret)"
+	printf 'PTR_ADMIN_PASSWORD=%s\n' "$(random_secret)"
+} > "$env_file"
+
+compose up -d --build --wait
+compose exec -T --user root web \
+	install -d -o frappe -g frappe /home/frappe/benches /home/frappe/benches/source
+compose cp apps/press_tr web:/home/frappe/benches/source/
+compose exec -T web bash -s < dev/press/install.sh
+
+PRESS_TEST_COMPOSE_PROJECT="$project" \
+	PRESS_TEST_PANEL_URL="${PRESS_TEST_PANEL_URL:-https://panel.example.test/}" \
+	sh apps/press_tr/tests/run.sh

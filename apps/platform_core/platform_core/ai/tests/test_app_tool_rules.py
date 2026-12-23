@@ -47,7 +47,8 @@ class TestAppToolValidation(AiTestCase):
 		self.assert_denied(result, "invalid_arguments")
 		# The tool's own text is not returned. It may carry a field value.
 		self.assertEqual(
-			result["structuredContent"]["error"]["message"], answer_text("The tool refused the input.", USER_A)
+			result["structuredContent"]["error"]["message"],
+			answer_text("The tool refused the input.", USER_A),
 		)
 		log = self.last_log(tool="plt_checked_title")
 		self.assertEqual((log.decision, log.deny_reason), ("denied", "invalid_arguments"))
@@ -131,14 +132,14 @@ class TestAppToolValidation(AiTestCase):
 
 class TestReportGate(AiTestCase):
 	@property
-	def ARGUMENTS(self) -> dict:
+	def arguments(self) -> dict:
 		return {"report": REPORT, "filters": {"user": MANAGER, "doctype": DOCTYPE}}
 
 	def test_report_tool_is_closed_while_the_gate_is_missing(self):
 		manager = self.login(MANAGER)
 
 		with with_report_guard(None), patch("frappe.desk.query_report.run") as run:
-			result = self.call_tool(manager, "plt_run_report", self.ARGUMENTS)
+			result = self.call_tool(manager, "plt_run_report", self.arguments)
 
 		self.assert_denied(result, "report_gate_unavailable")
 		run.assert_not_called()
@@ -153,7 +154,7 @@ class TestReportGate(AiTestCase):
 			frappe.throw("The report cannot apply the access rules.", frappe.PermissionError)
 
 		with with_report_guard(refuse), patch("frappe.desk.query_report.run") as run:
-			result = self.call_tool(manager, "plt_run_report", self.ARGUMENTS)
+			result = self.call_tool(manager, "plt_run_report", self.arguments)
 
 		self.assert_denied(result, "permission")
 		run.assert_not_called()
@@ -163,7 +164,7 @@ class TestReportGate(AiTestCase):
 		manager = self.login(MANAGER)
 
 		with with_report_guard(lambda report_name, user=None: None):
-			result = self.call_tool(manager, "plt_run_report", self.ARGUMENTS)
+			result = self.call_tool(manager, "plt_run_report", self.arguments)
 
 		self.assertFalse(result["isError"], result)
 		self.assertIn("rows", result["structuredContent"])

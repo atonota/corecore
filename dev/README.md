@@ -201,5 +201,40 @@ dev/bin/ai-readiness
 python3.14 -B -m unittest discover -s dev/tests
 ```
 
+`module-boundaries` Python 3.14 ister.
+Eski Python sürümünde betik açık bir hata yazar ve 2 koduyla durur.
+
+`ruff` betiği platform_core, press_tr ve dev klasörlerini denetler.
+Betik kapsayıcı açmaz. Önce sabit ruff sürümünü ayrı bir ortama kurun.
+Kurulum `--require-hashes` ile paket özetlerini denetler:
+
+```sh
+uv venv --python 3.14 "$TMPDIR/ruff-env"
+uv pip install --require-hashes --python "$TMPDIR/ruff-env" -r dev/requirements-ruff.txt
+RUFF="$TMPDIR/ruff-env/bin/ruff" dev/bin/ruff
+```
+
+Sürüm farklıysa betik hata verir.
+
+`press-tests` betiği press_tr testlerini geçici bir Press ortamında koşar.
+Betik `PANE_PORT` değişkenini ister. Parolaları her koşuda rastgele üretir.
+Test bitince betik ortamı ve birimlerini siler.
+
+```sh
+dev/bin/press-tests
+```
+
+`rule-gates` betiği bütün kural kapılarını tek komutla koşar.
+Committer bu betiği her birleştirmeden önce koşar.
+Bir kapı düşerse betik öteki kapıları yine koşar.
+Betik sonda düşen kapıların listesini yazar. En az bir kapı düştüyse 1 koduyla çıkar.
+Kapı listesi ve sırası kökteki `AGENTS.md` dosyasının "Birleştirme kapıları" bölümündedir.
+
+```sh
+dev/bin/rule-gates
+dev/bin/rule-gates --list
+dev/bin/rule-gates file-size
+```
+
 Ortak ortam testi gerçek Compose yapılandırmasını çözer. Servisleri başlatmaz.
 Tarayıcı testleri ayrı görevde yürütülür.

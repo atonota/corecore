@@ -5216,5 +5216,248 @@
     "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B105",
+    "file": "apps/platform_core/platform_core/mobile/store.py",
+    "code": "{\"revoked\": 1, \"notification_token\": None},",
+    "statementSha256": "125ca8aa9332a416ace9de8aa89d0c4abea6acfd8eba7d914eb7e9aaf33f043c",
+    "owner": "platform-core-mobil",
+    "reason": "Revocation clears a notification token by assigning None.",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for development test subprocesses.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_press_tests_runner.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for development test subprocesses.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for development test subprocesses.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "probe = subprocess.run(",
+    "statementSha256": "2abb550e16613a01c549d18749276a919253c7a5a0cb8bb0f34b1d35d70db934",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "9dabc153f4333b6e1ec98ae6eae5357d090509d76c990b722c01cece5ec24f04",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_module_boundaries_python.py",
+    "code": "run = subprocess.run([python, \"-B\", str(CHECKER)], capture_output=True, text=True, check=False)",
+    "statementSha256": "b9c91f42012019adf321cec7863afbb1e7881e226b2246ceca28ad21c40278da",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_press_tests_runner.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "9d27db9bcdda7d489a51f781e388882db323988906665182a4fbd98097105913",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "return subprocess.run([str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)",
+    "statementSha256": "696020245f398e220c3d5a5f0fce23bb19b872e68528afd76fd921db222b4d6a",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_ruff_gate.py",
+    "code": "run = subprocess.run([str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)",
+    "statementSha256": "cb10da95771c11b151355704cd256dc15a7f0ed87aace9c43cd29c5fdcbb62cf",
+    "reason": "Test runs a fixed development script or a Python found on this machine, with an argument list and no shell (AJA-1317).",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-02-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/gates/file_size.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/gates/file_size.py",
+    "code": "return subprocess.run([\"git\", \"-C\", str(root), *arguments], capture_output=True, check=False)",
+    "statementSha256": "34318700782c8fe8b56066ac4b0f9a9753b6b4db7220ddd800f1e3a0d2a8e167",
+    "reason": "The file size gate passes Git arguments as a list without a shell. The arguments are fixed ls-files, cat-file and show queries. Two values come from the command line: --root goes in as the value of git -C, and a --base-ref value that is empty or starts with a dash is rejected before any Git call.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/gates/file_size.py",
+    "code": "return subprocess.run([\"git\", \"-C\", str(root), *arguments], capture_output=True, check=False)",
+    "statementSha256": "34318700782c8fe8b56066ac4b0f9a9753b6b4db7220ddd800f1e3a0d2a8e167",
+    "reason": "The file size gate resolves Git through the runner PATH for read-only queries.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_file_size_gate.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_file_size_gate.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "f9ab9268ea39211e388658e01cbdbe86a52a042cd6f6ffe5519b58b70c24f027",
+    "reason": "The test builds a temporary Git repository. It passes fixed Git arguments as a list without a shell, with the global and system Git settings turned off.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_file_size_gate.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "f9ab9268ea39211e388658e01cbdbe86a52a042cd6f6ffe5519b58b70c24f027",
+    "reason": "The test resolves Git through the PATH only for its temporary repository.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_file_size_gate.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "0b27d5674360e6c9739886e7fa05b1783d4da562a4064ab58a81f18d9f9032bb",
+    "reason": "The test runs the gate with the current interpreter and a list of fixed arguments. It starts no shell. The only value is the path of its own temporary repository.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/gates/baseline_shrink.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_baseline_shrink_gate.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B404",
+    "file": "dev/tests/test_rule_gates.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "The import alone starts no process; Bandit checks the call sites separately.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/gates/baseline_shrink.py",
+    "code": "return subprocess.run([\"git\", \"-C\", str(root), *arguments], capture_output=True, check=False)",
+    "statementSha256": "34318700782c8fe8b56066ac4b0f9a9753b6b4db7220ddd800f1e3a0d2a8e167",
+    "reason": "The baseline shrink gate passes Git arguments as a list without a shell. The arguments are fixed cat-file and show queries. --root goes in as the value of git -C, and a --base-ref value that is empty or starts with a dash is rejected before any Git call.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_baseline_shrink_gate.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "f7c49867d3d75c426b30b856d7c6a019a1ec31d750f5545604c81c6be34bfeff",
+    "reason": "The test builds a temporary Git repository. It passes fixed Git arguments as a list without a shell, with the global and system Git settings turned off.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_rule_gates.py",
+    "code": "return subprocess.run(",
+    "statementSha256": "26f50f3d4a10ec700d29d03259b0596381b0fb3271b9d6ae93b0813b22fa753b",
+    "reason": "The test runs its own copy of dev/bin/rule-gates in a temporary tree of fake gates, with an argument list and no shell.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/gates/baseline_shrink.py",
+    "code": "return subprocess.run([\"git\", \"-C\", str(root), *arguments], capture_output=True, check=False)",
+    "statementSha256": "34318700782c8fe8b56066ac4b0f9a9753b6b4db7220ddd800f1e3a0d2a8e167",
+    "reason": "The baseline shrink gate resolves Git through the runner PATH for read-only queries.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_baseline_shrink_gate.py",
+    "code": "completed = subprocess.run(",
+    "statementSha256": "f7c49867d3d75c426b30b856d7c6a019a1ec31d750f5545604c81c6be34bfeff",
+    "reason": "The test resolves Git through the PATH only for its temporary repository.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_rule_gates.py",
+    "code": "subprocess.run([\"git\", \"-C\", str(root), *arguments], capture_output=True, check=True, env=GIT_ENV)",
+    "statementSha256": "9e94a9a1ff355df8b37d168959061ab907111da961bece652813690f29e8eb38",
+    "reason": "The test builds a temporary Git repository for the fake gates. It passes fixed Git arguments as a list without a shell, with the global and system Git settings turned off.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
+  },
+  {
+    "rule": "B607",
+    "file": "dev/tests/test_rule_gates.py",
+    "code": "subprocess.run([\"git\", \"-C\", str(root), *arguments], capture_output=True, check=True, env=GIT_ENV)",
+    "statementSha256": "9e94a9a1ff355df8b37d168959061ab907111da961bece652813690f29e8eb38",
+    "reason": "The test resolves Git through the PATH only for its temporary repository.",
+    "owner": "dev-ortam",
+    "ignoreUntil": "2027-03-22"
   }
 ]

@@ -121,11 +121,15 @@ def _seed(suffix, credential, role, cleanup):
 
 	provider = insert("PLT AI Provider", provider_name=f"Local {suffix}", adapter="ollama")
 	accounts = [
-		insert("PLT AI Account", provider=provider, account_name=f"{position} account {suffix}", currency="USD")
+		insert(
+			"PLT AI Account", provider=provider, account_name=f"{position} account {suffix}", currency="USD"
+		)
 		for position in ("First", "Second")
 	]
 	model_id = f"fixture-model-{suffix}"
-	model = insert("PLT AI Model", provider=provider, model_id=model_id, context_size=4096, cost_currency="USD")
+	model = insert(
+		"PLT AI Model", provider=provider, model_id=model_id, context_size=4096, cost_currency="USD"
+	)
 	apis = [
 		insert(
 			"PLT AI API",
@@ -154,7 +158,9 @@ def _seed(suffix, credential, role, cleanup):
 		required_role=role,
 	)
 	locked_provider = insert("PLT AI Provider", provider_name=f"Credential {suffix}", adapter="openai")
-	locked_account = insert("PLT AI Account", provider=locked_provider, account_name=f"Private account {suffix}")
+	locked_account = insert(
+		"PLT AI Account", provider=locked_provider, account_name=f"Private account {suffix}"
+	)
 
 	def credential_api(display):
 		return insert(
