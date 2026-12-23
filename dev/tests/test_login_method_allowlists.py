@@ -129,6 +129,8 @@ EXPECTED = {
     # G-79: a signed-in team owner or team admin starts a trial or previews an invitation.
     "press_tr.api.trial.start": PANEL,
     "press_tr.api.team.invite": PANEL,
+    # CC-04: a signed-in team owner or team admin opens a company site.
+    "press_tr.api.site_setup.request_company_site": PANEL,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
@@ -139,6 +141,8 @@ EXPECTED = {
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
+    # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
+    "press_tr.mcp.serve_request": ADMIN,
     # Site plan prices (AJA-136). Only a System Manager creates a price revision, in Desk.
     "press_tr.pricing.create_price_revision": ADMIN,
     # The dashboard reads the plans through press.api.site.get_site_plans (AJA-5920).

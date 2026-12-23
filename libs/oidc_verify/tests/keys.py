@@ -13,7 +13,7 @@ ISSUER = "http://identity.localhost:5070/realms/platform"
 LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
 
 
-class Anahtar:
+class SigningKeyPair:
     def __init__(self, kid: str):
         self.kid = kid
         self.private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -35,19 +35,19 @@ class Anahtar:
         return jwt.encode(payload, self.private_pem, algorithm=alg, headers=headers)
 
 
-def jwks(*keys: Anahtar) -> dict:
+def jwks(*keys: SigningKeyPair) -> dict:
     return {"keys": [a.jwk() for a in keys]}
 
 
 def access_payload(**overrides) -> dict:
-    simdi = int(time.time())
+    now = int(time.time())
     payload = {
         "iss": ISSUER,
         "sub": "service-account-identity-sync",
         "aud": "site-tenant1",
         "azp": "identity-sync",
-        "iat": simdi,
-        "exp": simdi + 300,
+        "iat": now,
+        "exp": now + 300,
         "typ": "Bearer",
     }
     payload.update(overrides)
@@ -55,15 +55,15 @@ def access_payload(**overrides) -> dict:
 
 
 def identity_payload(**overrides) -> dict:
-    simdi = int(time.time())
+    now = int(time.time())
     payload = {
         "iss": ISSUER,
         "sub": "f0d6f4d2-0000-4000-8000-000000000001",
         "aud": "press",
         "azp": "press",
-        "iat": simdi,
-        "exp": simdi + 300,
-        "auth_time": simdi,
+        "iat": now,
+        "exp": now + 300,
+        "auth_time": now,
         "nonce": "n-123",
         "sid": "s-123",
         "typ": "ID",
@@ -75,12 +75,12 @@ def identity_payload(**overrides) -> dict:
 
 
 def logout_payload(**overrides) -> dict:
-    simdi = int(time.time())
+    now = int(time.time())
     payload = {
         "iss": ISSUER,
         "aud": "press",
-        "iat": simdi,
-        "exp": simdi + 120,
+        "iat": now,
+        "exp": now + 120,
         "jti": "j-123",
         "sub": "f0d6f4d2-0000-4000-8000-000000000001",
         "sid": "s-123",
@@ -94,12 +94,12 @@ def logout_payload(**overrides) -> dict:
 class FakeJwks:
     """Fake fetcher for JwksCache. Tracks call count without using the network.
 
-    Each call raises `error` when set. `ham` adds extra raw JWK entries to the key set.
+    Each call raises `error` when set. `raw_entries` adds extra raw JWK entries to the key set.
     """
 
-    def __init__(self, *keys: Anahtar):
+    def __init__(self, *keys: SigningKeyPair):
         self.keys = list(keys)
-        self.ham: list[dict] = []
+        self.raw_entries: list[dict] = []
         self.error: Exception | None = None
         self.call_count = 0
 
@@ -108,5 +108,5 @@ class FakeJwks:
         if self.error is not None:
             raise self.error
         jwks_payload = jwks(*self.keys)
-        jwks_payload["keys"] = list(self.ham) + jwks_payload["keys"]
+        jwks_payload["keys"] = list(self.raw_entries) + jwks_payload["keys"]
         return jwks_payload

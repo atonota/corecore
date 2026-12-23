@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: AGPL-3.0
+"""One company site per setup request (CC-04, contracts/idempotency.md sections 4 to 6).
+
+The client sends a request number in the `Idempotency-Key` header. The number is valid together
+with the team. The server writes the number and the company name as a "PTR Site Setup Request"
+and commits it before the site exists. Then it asks the setup service for the site.
+
+- The same number and the same company name return the first site again. No second site opens.
+- A request that comes while the first one still runs waits for the first site.
+- The same number with another company name is refused with 422.
+- When the setup fails, the server deletes the request, so a retry starts again.
+
+The setup service gets the request number too. `PressSiteService` derives the site name from it,
+so even a retry after a lost request cannot open a second site.
+"""
+
+import hashlib
+import re
+import time
+import unicodedata
+import uuid
+from typing import Protocol
+
+import frappe
+from frappe import _
+from frappe.utils import add_to_date, get_datetime, now_datetime
+from werkzeug.exceptions import ServiceUnavailable
+
+REQUEST_DOCTYPE = "PTR Site Setup Request"
+HEADER = "Idempotency-Key"
+PROCESSING, DONE = "Processing", "Done"
+UUID4 = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+MAX_COMPANY_NAME = 140
+# The first request holds the number this long. After it the request counts as stopped midway.
+LOCK_SECONDS = 120
+# A second request waits this long for the first site, then it gets 409 and asks again.
+WAIT_SECONDS = 30
+POLL_SECONDS = 0.5
+RETRY_AFTER_SECONDS = 2
+SUBDOMAIN_PREFIX = 20
+TURKISH_LETTERS = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+
+
+class SiteSetupKeyMissingError(frappe.ValidationError):
+	"""The request has no request number, or the number is not a lowercase UUID 4."""
+
+	http_status_code = 400
+
+
+class SiteSetupKeyReusedError(frappe.ValidationError):
+	"""The same request number came with another company name."""
+
+	http_status_code = 422
+
+
+class SiteSetupInProgressError(frappe.ValidationError):
+	"""The first request with this number still runs. The client asks again after 2 seconds."""
+
+	http_status_code = 409
+
+
+class SiteService(Protocol):
+	def create_site(self, *, team: str, request_id: str, company_name: str) -> str:
+		"""Open the company site and return its name."""
+
+
+class SetupRequests:
+	"""The "PTR Site Setup Request" table. Each write is its own short committed transaction."""
+
+	def reserve(self, *, name: str, team: str, request_id: str, company_name: str, attempt: str) -> bool:
+		"""Write the request as Processing and commit it. Return False when the row exists."""
+		try:
+			# ignore-permissions: the endpoint checked the team admin. Customers get no DocType permission.
+			frappe.get_doc(
+				{
+					"doctype": REQUEST_DOCTYPE,
+					"team": team,
+					"request_id": request_id,
+					"company_name": company_name,
+					"status": PROCESSING,
+					"attempt_id": attempt,
+					"lock_expires_at": add_to_date(now_datetime(), seconds=LOCK_SECONDS),
+				}
+			).insert(ignore_permissions=True, set_name=name)
+		except frappe.DuplicateEntryError:
+			frappe.db.rollback()
+			return False
+		frappe.db.commit()
+		return True
+
+	def read(self, name: str) -> dict | None:
+		"""Read the latest committed row. A new transaction does not see an old snapshot."""
+		frappe.db.rollback()
+		return frappe.db.get_value(
+			REQUEST_DOCTYPE,
+			name,
+			["company_name", "status", "attempt_id", "lock_expires_at", "site"],
+			as_dict=True,
+		)
+
+	def take_over(self, name: str, attempt: str) -> bool:
+		"""Take a request whose lock ran out. The row lock lets only one request take it."""
+		frappe.db.rollback()
+		row = frappe.db.get_value(
+			REQUEST_DOCTYPE, name, ["status", "lock_expires_at"], as_dict=True, for_update=True
+		)
+		if not row or row.status != PROCESSING or get_datetime(row.lock_expires_at) > now_datetime():
+			frappe.db.rollback()
+			return False
+		lock = add_to_date(now_datetime(), seconds=LOCK_SECONDS)
+		frappe.db.set_value(
+			REQUEST_DOCTYPE, name, {"attempt_id": attempt, "lock_expires_at": lock}, update_modified=False
+		)
+		frappe.db.commit()
+		return True
+
+	def finish(self, name: str, attempt: str, site: str) -> bool:
+		"""Write the site and mark the request Done, only while this attempt still holds it."""
+		row = frappe.db.get_value(REQUEST_DOCTYPE, name, ["attempt_id"], as_dict=True, for_update=True)
+		if not row or row.attempt_id != attempt:
+			frappe.db.rollback()
+			return False
+		frappe.db.set_value(REQUEST_DOCTYPE, name, {"status": DONE, "site": site})
+		frappe.db.commit()
+		return True
+
+	def release(self, name: str, attempt: str) -> None:
+		"""Delete the failed request of this attempt, so a retry starts again."""
+		frappe.db.rollback()
+		frappe.db.delete(REQUEST_DOCTYPE, {"name": name, "attempt_id": attempt, "status": PROCESSING})
+		frappe.db.commit()
+
+
+class CompanySiteSetup:
+	"""Open at most one site for one request number of one team."""
+
+	def __init__(self, requests: SetupRequests, sites: SiteService, *, wait_seconds: float = WAIT_SECONDS):
+		self.requests = requests
+		self.sites = sites
+		self.wait_seconds = wait_seconds
+
+	def request_site(self, *, team: str, request_id, company_name) -> dict:
+		if not isinstance(request_id, str) or not UUID4.fullmatch(request_id):
+			frappe.throw(_("Something went wrong. Reload the page.", context="press_tr"), SiteSetupKeyMissingError)
+		company_name = clean_company_name(company_name)
+		name = request_name(team, request_id)
+		deadline = time.monotonic() + self.wait_seconds
+		while True:
+			attempt = uuid.uuid4().hex
+			if self.requests.reserve(
+				name=name, team=team, request_id=request_id, company_name=company_name, attempt=attempt
+			):
+				return self._open(name, attempt, request_id, company_name, team)
+			row = self.requests.read(name)
+			if row is None:
+				# The first request failed and deleted its row in the meantime. Reserve again.
+				continue
+			if row.company_name != company_name:
+				frappe.throw(
+					_(
+						"This action was sent with different details. Reload the page and try again.",
+						context="press_tr",
+					),
+					SiteSetupKeyReusedError,
+				)
+			if row.status == DONE:
+				return {"request_id": request_id, "site": row.site, "replayed": True}
+			if get_datetime(row.lock_expires_at) <= now_datetime() and self.requests.take_over(name, attempt):
+				return self._open(name, attempt, request_id, company_name, team)
+			if time.monotonic() >= deadline:
+				frappe.throw(_("Processing", context="press_tr"), SiteSetupInProgressError)
+			time.sleep(POLL_SECONDS)
+
+	def _open(self, name: str, attempt: str, request_id: str, company_name: str, team: str) -> dict:
+		try:
+			site = self.sites.create_site(team=team, request_id=request_id, company_name=company_name)
+		except BaseException:
+			self.requests.release(name, attempt)
+			raise
+		if not self.requests.finish(name, attempt, site):
+			# Another request took the number over after the lock ran out. Its site is the result.
+			frappe.throw(_("Processing", context="press_tr"), SiteSetupInProgressError)
+		return {"request_id": request_id, "site": site, "replayed": False}
+
+
+class PressSiteService:
+	"""Open the site through Press. `press_tr_company_site` in the site config holds the setup.
+
+	Example: {"group": "bench-0001", "plan": "tr-start", "cluster": "Default", "apps": ["frappe"]}
+	"""
+
+	def create_site(self, *, team: str, request_id: str, company_name: str) -> str:
+		setup = frappe.conf.get("press_tr_company_site")
+		if not isinstance(setup, dict) or not setup.get("group") or not setup.get("plan"):
+			raise ServiceUnavailable(_("Company site setup is not configured.", context="press_tr"))
+		from press.api.site import new
+
+		created = new(
+			{
+				"name": subdomain(company_name, team, request_id),
+				"group": setup["group"],
+				"plan": setup["plan"],
+				"cluster": setup.get("cluster"),
+				"apps": list(setup.get("apps") or ["frappe"]),
+			}
+		)
+		return created["site"]
+
+
+def clean_company_name(company_name) -> str:
+	if isinstance(company_name, str):
+		company_name = " ".join(company_name.split())
+		if 0 < len(company_name) <= MAX_COMPANY_NAME:
+			return company_name
+	frappe.throw(_("Enter the company name.", context="press_tr"), frappe.ValidationError)
+
+
+def request_name(team: str, request_id: str) -> str:
+	"""Row name of a request. Team and number together are unique, so the name is their digest."""
+	return hashlib.sha256(f"{team}\n{request_id}".encode()).hexdigest()
+
+
+def subdomain(company_name: str, team: str, request_id: str) -> str:
+	"""A readable site name that the request number fixes. The same request gets the same name."""
+	ascii_name = unicodedata.normalize("NFKD", company_name.translate(TURKISH_LETTERS))
+	ascii_name = ascii_name.encode("ascii", "ignore").decode().lower()
+	words = re.sub(r"[^a-z0-9]+", "-", ascii_name).strip("-")[:SUBDOMAIN_PREFIX].strip("-") or "site"
+	return f"{words}-{request_name(team, request_id)[:8]}"

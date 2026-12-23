@@ -83,6 +83,7 @@ def move_subscriptions_on_activation(doc, method=None):
 
 	# This save hook moves every active subscriber, not only rows the saving user may read.
 	# Each row is then reloaded under a lock and checked again before the move.
+	# list-limit: every subscriber of the old plan must move. A cut list would leave subscribers behind.
 	subscriptions = frappe.get_all(
 		"Subscription",
 		filters={"plan_type": "Site Plan", "plan": previous_plan, "enabled": 1},
@@ -120,6 +121,7 @@ def get_panel_plans() -> list[dict]:
 	if not plans:
 		return plans
 	# Press already chose these plans for the caller. This query reads only their lira price.
+	# list-limit: the names come from the plans Press already chose for the caller.
 	prices = frappe.get_all(
 		"Site Plan",
 		filters={"name": ["in", [plan.name for plan in plans]]},
@@ -182,6 +184,7 @@ def create_price_revision(plan: str, name: str, price_try: str, price_usd: str, 
 		frappe.throw(_("Enter a price that differs from the current price.", context="press_tr"))
 
 	# Use the full subscriber list for this system operation. The caller receives only the new plan name.
+	# list-limit: every team on the plan must get the price notice.
 	teams = frappe.get_all(
 		"Subscription",
 		filters={"plan_type": "Site Plan", "plan": original.name, "enabled": 1},

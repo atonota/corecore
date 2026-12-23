@@ -94,5 +94,5 @@
       "site_status": "Pending"
     }
   ],
-  "reseller_links_note": "Two sample resellers with one sample customer each, kept as Reseller Customer Link rows on the stack's tenant site. tenant1.localhost is the reseller the reseller review accounts sign in to. bayi-iki.example.test is a second reseller recorded only as link data, so the review can see that one reseller never lists the customer of another."
+  "reseller_links_note": "Two sample resellers with one sample customer each, kept as PLT Reseller Customer Link rows on the stack's tenant site. tenant1.localhost is the reseller the reseller review accounts sign in to. bayi-iki.example.test is a second reseller recorded only as link data, so the review can see that one reseller never lists the customer of another."
 }

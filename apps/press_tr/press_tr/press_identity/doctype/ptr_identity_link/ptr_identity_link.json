@@ -6,7 +6,8 @@
  "field_order": [
   "issuer",
   "subject",
-  "user"
+  "user",
+  "last_token_iat"
  ],
  "fields": [
   {
@@ -33,6 +34,15 @@
    "options": "User",
    "reqd": 1,
    "unique": 1
+  },
+  {
+   "default": "0",
+   "description": "Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.",
+   "fieldname": "last_token_iat",
+   "fieldtype": "Long Int",
+   "label": "Last Token Issued At",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "module": "Press Identity",
