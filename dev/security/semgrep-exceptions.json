@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "0ef4db45fca3693ff899e0387c9a6edd5a35d918f0ba49a6734c66e43af2a1fe",
-  "reviewNote": "PR #231 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: libs/oidc_verify/src/oidc_verify/errors.py, libs/oidc_verify/src/oidc_verify/jwks.py, libs/oidc_verify/src/oidc_verify/verification.py",
+  "sha256": "7185cd6350aba314237d26931e2233c5530c1ffc8a8a3f8bd72030da634527c2",
+  "reviewNote": "PR #231 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: libs/oidc_verify/src/oidc_verify/errors.py, libs/oidc_verify/src/oidc_verify/jwks.py, libs/oidc_verify/src/oidc_verify/verification.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -125,7 +125,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/accounts.py",
-      "line": 35,
+      "line": 39,
       "reason": "Internal callers save only the linked account or the site selected during authorized anonymization."
     },
     {
@@ -271,7 +271,7 @@
     {
       "scope": "apps/platform_core/platform_core",
       "sha256": "6d0f0f7d6a78da4fe60656b913f671f815d94d52646a409cf53d43d89f819d87",
-      "reviewNote": "PR #231 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/api/test_reseller.py, apps/platform_core/platform_core/hooks.py, apps/platform_core/platform_core/reseller/customers.py",
+      "reviewNote": "PR #231 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/api/test_reseller.py, apps/platform_core/platform_core/hooks.py, apps/platform_core/platform_core/reseller/customers.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
