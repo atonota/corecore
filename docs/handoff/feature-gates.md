@@ -59,18 +59,15 @@ Bu sayı, UTC ile 1 Ocak 1970'ten beri geçen saniyedir.
 - Kapı `bench migrate`, kurulum ve yama sırasında çalışmaz.
 - `doctypes` ayarı olmayan uygulamada kayıt kapısı çalışmaz. Ayar site ayar dosyasındadır. Kiracı bu ayarı değiştiremez.
 
-## Salt okunur durum
+## Okuma ve yazma izinleri
 
-Uygulama üç durumda salt okunur olur:
+Deneme süresi biterse sunucu yazmayı kapatır. Gerekçe alanında `trial_ended` değeri görünür.
+Plan yalnız okumaya izin verirse gerekçe `plan` olur.
+Bu iki durumda plandaki özellikler okunabilir. Yazma isteği 403 döner.
 
-1. Deneme süresi biter. Yanıttaki `read_only_reason` değeri `trial_ended` olur.
-2. Plan, `read_only` işaretli bir plana düşer. Değer `plan` olur.
-3. Abonelik askıya alınır. Değer `suspended` olur.
-
-Salt okunur uygulamada okuma ve dışa aktarma açık kalır. Yazma isteği 403 döner.
-
-Press, askıdaki aboneliğin planını söylemez. Kod bu durumda son bilinen planı kullanır.
-Son bilinen plan yoksa okuma da kapalı kalır. Dışa aktarma yine açıktır.
+Abonelik askıya alınırsa sunucu okumayı ve yazmayı kapatır.
+Gerekçe `suspended` olur. Eski plan erişim vermez.
+Dışa aktarma için oturumu ve kayıt iznini ayrıca denetleyin.
 
 Arayüz tek çağrıda `operations` alanını okur. Alan okuma, yazma ve dışa aktarma kararını birlikte verir.
 `operations.read` açık ve `operations.write` kapalıysa arayüz yükseltme çağrısını gösterir.
@@ -86,7 +83,7 @@ Arayüz tek çağrıda `operations` alanını okur. Alan okuma, yazma ve dışa 
 4. 60 saniye sonra özellik kararını yeniden okuyun.
 5. Deneme süresini bitirin ve yazmanın kapandığını doğrulayın. Okuma açık kalmalıdır.
 6. Aboneliği askıya alın ve yazma isteği gönderin.
-7. Sunucunun 403 döndürdüğünü doğrulayın. Aynı kaydı okuyabildiğinizi de doğrulayın.
+7. Sunucunun 403 döndürdüğünü doğrulayın. Okuma isteğinin de reddedildiğini doğrulayın.
 8. Yetkili hesapla veri dışa aktarın.
 9. Yetkisiz hesabın aynı veriyi alamadığını doğrulayın.
 

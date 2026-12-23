@@ -506,7 +506,7 @@ class FeatureGateWiringTest(unittest.TestCase):
 		self.assertEqual(decision["operations"], {"read": False, "write": False, "export": True})
 		self.assertIsNone(decision["read_only_reason"])
 
-	# Trial end, plan downgrade and suspension make the application read-only.
+	# An enabled subscription can be read-only. Suspension closes the feature.
 
 	def test_trial_end_makes_the_app_read_only(self):
 		self.end_trial()
@@ -517,17 +517,25 @@ class FeatureGateWiringTest(unittest.TestCase):
 		self.downgrade_plan()
 		self.assert_read_only("plan")
 
-	def test_suspension_makes_the_app_read_only_with_the_last_plan(self):
+	def test_suspension_cannot_restore_access_from_the_last_plan(self):
 		self.decision()
 		self.suspend()
-		self.assert_read_only("suspended")
+		decision = self.decision()
+		self.assertEqual(decision["operations"], {"read": False, "write": False, "export": True})
+		self.assertEqual(decision["read_only_reason"], "suspended")
+		self.assertFalse(self.gate.has_feature("example", "export_report", operation="read"))
+		self.assert_record_write_forbidden()
 		self.assertTrue(self.decision()["state"]["suspended"])
 		# Suspension does not open a feature the last plan never had.
 		self.assertFalse(self.gate.has_feature("example", "overview", operation="read"))
 
-	def test_press_reply_with_disabled_subscription_makes_the_app_read_only(self):
+	def test_disabled_subscription_closes_access_even_with_a_plan(self):
 		self.response["enabled"] = 0
-		self.assert_read_only("suspended")
+		decision = self.decision()
+		self.assertEqual(decision["operations"], {"read": False, "write": False, "export": True})
+		self.assertEqual(decision["read_only_reason"], "suspended")
+		self.assertFalse(self.gate.has_feature("example", "export_report", operation="read"))
+		self.assert_record_write_forbidden()
 
 	def test_suspension_without_a_known_plan_keeps_reading_closed(self):
 		self.suspend()
@@ -536,7 +544,7 @@ class FeatureGateWiringTest(unittest.TestCase):
 		self.assertEqual(decision["read_only_reason"], "suspended")
 		self.assert_record_write_forbidden()
 
-	def test_last_plan_stays_on_its_own_site(self):
+	def test_previous_site_plan_cannot_enable_access(self):
 		self.decision()
 		self.frappe.local.site = "another.example.test"
 		self.post.return_value.status_code = 401
@@ -596,6 +604,6 @@ class FeatureGateWiringTest(unittest.TestCase):
 				self.assertIn("platform_core.subscription.guard_document", every_type.get(event, []))
 		# Retention and erasure must stay possible in a read-only application.
 		self.assertNotIn("platform_core.subscription.guard_document", every_type.get("on_trash", []))
-		self.assertIn(
+		self.assertNotIn(
 			"platform_core:subscription:last_plan:", ast.literal_eval(values["persistent_cache_keys"])
 		)

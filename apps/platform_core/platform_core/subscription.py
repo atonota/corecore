@@ -13,7 +13,6 @@ import requests
 CACHE_SECONDS = 60
 _CACHE_PREFIX = "platform_core:subscription"
 _GENERATION_KEY = f"{_CACHE_PREFIX}:generation"
-_LAST_PLAN_PREFIX = f"{_CACHE_PREFIX}:last_plan"
 # Frappe skips validation hooks for these site maintenance steps only.
 _MAINTENANCE_FLAGS = ("in_migrate", "in_install", "in_patch")
 _PRESS_METHOD = "/api/method/press.api.developer.marketplace.get_subscription_info"
@@ -97,15 +96,8 @@ def _plan_snapshot(app: str) -> tuple[str | None, bool, bool]:
 			# A fetch crossing an invalidation cannot grant access.
 			return None, False, False
 		ttl = CACHE_SECONDS if snapshot is not None else 5
-		plan, subscribed, suspended = snapshot or (None, False, False)
-		last_plan_key = f"{_LAST_PLAN_PREFIX}:{app}"
-		if suspended and plan is None:
-			# Press hides the plan of a disabled subscription. Reading follows the last known plan.
-			plan = frappe.cache.get_value(last_plan_key, use_local_cache=False)
-		snapshot = (plan, subscribed, suspended)
+		snapshot = snapshot or (None, False, False)
 		frappe.cache.set_value(key, snapshot, expires_in_sec=ttl)
-		if subscribed:
-			frappe.cache.set_value(last_plan_key, plan)
 	return snapshot
 
 
@@ -142,15 +134,13 @@ def _decision(app: str, feature: str, operation: str) -> dict:
 	plan_rules = settings.get("plans", {}).get(plan)
 	trial_ended = managed and _trial_ended(app, settings, plan)
 	read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
-	# A suspended application stays readable, so the user can see the data and the upgrade call.
-	entitled = bool(
-		enabled and (subscribed or suspended) and plan_rules and feature in plan_rules.get("features", ())
-	)
+	# A cached plan cannot grant access after suspension or a rejected subscription key.
+	entitled = bool(enabled and subscribed and plan_rules and feature in plan_rules.get("features", ()))
 
 	# Export still needs the application's ordinary session and record checks.
 	operations = {
 		"read": entitled,
-		"write": entitled and subscribed and not read_only,
+		"write": entitled and not read_only,
 		"export": managed,
 	}
 	read_only_reason = None

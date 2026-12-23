@@ -24,13 +24,7 @@ before_request = [
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
 # Keep the idle clock across site cache clears. Frappe matches prefixes.
-# G-106: a suspended application reads with its last known plan, also after a cache clear.
-persistent_cache_keys = [
-	"kimlik_activity:",
-	"kimlik_kc_check:",
-	"kimlik_kc_refresh:",
-	"platform_core:subscription:last_plan:",
-]
+persistent_cache_keys = ["kimlik_activity:", "kimlik_kc_check:", "kimlik_kc_refresh:"]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [
 	"platform_core.identity.service_token.validate",

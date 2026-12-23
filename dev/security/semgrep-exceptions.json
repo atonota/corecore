@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "e76db68dfd20f402b8a2e9554f1b829b194d27ca97a6d3295ea7dfdaf1f1a293",
-      "reviewNote": "PR #320 with main 3e14bd15. Checked the hook changes in apps/platform_core/platform_core/hooks.py. No finding, reviewed location or rule changed relative to main.",
+      "sha256": "432f9fc683579ec0aa7a2791df8bda76126ed9432168923d9eb7045cc4786ca8",
+      "reviewNote": "PR #320. Checked the document gate hooks after removing the cached plan fallback. No new finding, exception or rule.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
