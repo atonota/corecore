@@ -177,6 +177,8 @@ website_user_allowed_methods = [
 	# G-70: the list export keeps record rules and never writes hidden or password fields.
 	"platform_core.api.collection.export_list",
 	"platform_core.api.meta.get_doctype",
+	# CC-78: the shared schema reuses the same DocType and field permission check.
+	"platform_core.api.meta.get_schema",
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",

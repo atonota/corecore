@@ -671,6 +671,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts, src/views/record/adapter.ts"
     },
     {
+      "route": "/api/method/platform_core.api.meta.get_schema",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-78 shared schema: field names, types and labels after the get_doctype permission check (contracts/platform_core-shell.openapi.yaml). No client call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.meta.validate_mobile_policy",
       "methods": [
         "GET"
