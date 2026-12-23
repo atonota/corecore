@@ -157,7 +157,7 @@ Betik altı adım koşar:
 1. Betik ortamın çalışan kapsayıcılarını bulur.
 2. Betik sır dosyalarını okur. Her dosyanın izni `0600` olmalıdır.
 3. Betik siteye uydurma bir parola ve uydurma bir belirteç gönderir. Betik site dosyalarını tarayıcı gibi ister. Site bu dosyaları vermemelidir.
-4. Betik kiracı kapsayıcılarındaki dosyaları okur. Site, log, ev ve geçici klasörler okunur.
+4. Betik kiracı kapsayıcılarındaki dosyaları okur. Site, log, ev ve geçici klasörler okunur. Betik `/dev/shm` klasörünü de okur.
 5. Betik çalışan programların argümanlarını ve ortam değişkenlerini okur.
 6. Betik her kapsayıcının çıktısını ve ayarını okur.
 
@@ -169,7 +169,14 @@ Betik 4. adımda yalnız iki klasörü okumaz:
 Betik klasörü tam yoluyla atlar. Betik klasörü adına bakarak atlamaz.
 Örneğin betik `sites/<site>/public/files/assets` klasörünü okur.
 Bir bağ aranan klasörlerin dışını gösterebilir. Betik o zaman bağın gösterdiği yeri de okur.
+Bir bağ atlanan iki klasörün içini de gösterebilir. Betik bağın gösterdiği yeri yine okur.
+Örneğin `sites/assets/frappe` bağı `apps/frappe/frappe/public` klasörünü gösterir.
+Site bu klasörü `/assets/frappe/` adresinden herkese verir. Bu yüzden betik bu klasörü okur.
 Betik okumadığı her klasörü çıktıda `not read` satırıyla yazar.
+
+Bench hesabı bazı klasörleri okuyamaz. Betik bu klasörleri `closed to the bench account` satırıyla yazar.
+Bench hesabı kapalı klasörün üst klasörüne yazabiliyorsa betik bulgu yazar.
+Bulgunun adı `unreadable folder` olur. Örneğin `logs` altındaki izni `000` olan klasör bulgudur.
 
 Betik yalnız sırrın adını ve yerini yazar. Betik sır değerini hiç yazmaz.
 Sonuç `PASS` ise betik 0 ile biter. Sonuç `FAIL` ise betik 1 ile biter.
@@ -179,6 +186,7 @@ Sonuç `PASS` ise betik 0 ile biter. Sonuç `FAIL` ise betik 1 ile biter.
 Aynı adımlar canlıya eş yerel ortamda testle koşar. Test `deploy/parity/tests/test_secret_files.py` dosyasıdır.
 Test gerçek yönetici parolasıyla giriş yapar. Sonra dosyaları okur.
 Test bir de sırrı bilerek bir log dosyasına yazar. Betik bu sırrı bulmalıdır.
+Test sırrı sunulan `public` klasörüne, `/dev/shm` klasörüne ve kapalı bir klasöre de yazar.
 
 Komutlar şunlardır:
 

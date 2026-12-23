@@ -115,7 +115,7 @@ class SessionLifetimeLiveTest(unittest.TestCase):
         _, challenge = pkce_pair()
         query = urllib.parse.urlencode({**extra,
             "client_id": "press", "response_type": "code", "scope": "openid", "state": "s", "nonce": "n",
-            "redirect_uri": f"{get_environment_value('ATONOTA_PRESS_URL')}/api/method/press_tr.api.auth.keycloak_callback",
+            "redirect_uri": f"{get_environment_value('ATONOTA_PRESS_URL')}/api/method/account.sign_in_complete",
             "code_challenge": challenge, "code_challenge_method": "S256"})
         return f"{get_environment_value('KC_PUBLIC_URL')}/realms/platform/protocol/openid-connect/auth?{query}"
 

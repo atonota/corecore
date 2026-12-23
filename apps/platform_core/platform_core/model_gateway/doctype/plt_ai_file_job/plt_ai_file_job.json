@@ -24,8 +24,8 @@
    "fieldname": "route",
    "fieldtype": "Link",
    "label": "Route",
-   "read_only": 1,
    "options": "PLT AI Route",
+   "read_only": 1,
    "reqd": 1
   },
   {
@@ -33,8 +33,8 @@
    "fieldname": "source_file",
    "fieldtype": "Link",
    "label": "Source File",
-   "read_only": 1,
    "options": "File",
+   "read_only": 1,
    "reqd": 1
   },
   {
@@ -57,11 +57,11 @@
    "description": "Job state: preparing, planned, queued, running, completed, or failed.",
    "fieldname": "status",
    "fieldtype": "Select",
-   "label": "Status",
-   "read_only": 1,
-   "options": "preparing\nplanned\nqueued\nrunning\ncompleted\nfailed",
-   "reqd": 1,
    "in_list_view": 1,
+   "label": "Status",
+   "options": "preparing\nplanned\nqueued\nrunning\ncompleted\nfailed",
+   "read_only": 1,
+   "reqd": 1,
    "search_index": 1
   },
   {
@@ -75,9 +75,9 @@
    "description": "Number of chunks, known before the job starts.",
    "fieldname": "chunk_count",
    "fieldtype": "Int",
+   "in_list_view": 1,
    "label": "Chunk Count",
-   "read_only": 1,
-   "in_list_view": 1
+   "read_only": 1
   },
   {
    "description": "Whether every route target has known prices in one currency.",
@@ -91,24 +91,24 @@
    "fieldname": "estimated_cost",
    "fieldtype": "Currency",
    "label": "Estimated Cost",
-   "read_only": 1,
-   "options": "currency"
+   "options": "currency",
+   "read_only": 1
   },
   {
    "description": "Currency of the estimate.",
    "fieldname": "currency",
    "fieldtype": "Link",
    "label": "Currency",
-   "read_only": 1,
-   "options": "Currency"
+   "options": "Currency",
+   "read_only": 1
   },
   {
    "description": "Chunks cut at page boundaries to fit the smallest context size of the route.",
    "fieldname": "chunks",
    "fieldtype": "Table",
    "label": "Chunks",
-   "read_only": 1,
-   "options": "PLT AI File Chunk"
+   "options": "PLT AI File Chunk",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,

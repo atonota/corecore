@@ -77,6 +77,125 @@ paths:
           $ref: '#/components/responses/AuthenticationError'
         '403':
           $ref: '#/components/responses/PermissionError'
+  /api/method/platform_core.api.model.plan_quota_status:
+    post:
+      summary: Read the plan-based monthly AI quota
+      description: >
+        G-92. Requires an AI Manager or System Manager cookie session. Reads this tenant site's plan
+        quota and its use from the start of the current month through the request timestamp.
+        The limits come from the plan settings of the site. Each model call that a provider may have
+        billed counts as one message. A settled call adds its reported tokens and an open call adds its
+        reserved tokens. When the quota is spent, completion returns 429 quota_exceeded. When the plan
+        cannot pay for AI use, completion returns 403. Does not return prompts, costs or credentials.
+      operationId: readPlanQuota
+      security:
+        - session: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        '200':
+          description: The plan quota and the site's use this month
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [applies, active, plan, period_start, as_of, monthly_messages, monthly_tokens,
+                      used_messages, used_tokens, usage_unknown, remaining_messages, remaining_tokens, exceeded]
+                    properties:
+                      applies:
+                        type: boolean
+                        description: True when the site configuration names the app whose plan pays for AI use
+                      active:
+                        type: boolean
+                        description: False when the quota applies but the plan cannot pay for AI use
+                      plan:
+                        type: [string, 'null']
+                        description: Current plan name of the paying app, null when unknown
+                      period_start:
+                        type: string
+                        description: Site-local month start as an ISO datetime without timezone
+                      as_of:
+                        type: string
+                        description: Site-local query time as an ISO datetime without timezone
+                      monthly_messages:
+                        type: [integer, 'null']
+                        minimum: 0
+                        description: Monthly message limit of the plan, null without an active quota
+                      monthly_tokens:
+                        type: [integer, 'null']
+                        minimum: 0
+                        description: Monthly token limit of the plan, null without an active quota
+                      used_messages:
+                        type: integer
+                        minimum: 0
+                        description: Model calls this month that a provider may have billed
+                      used_tokens:
+                        type: integer
+                        minimum: 0
+                        description: Reported tokens of settled calls plus reserved tokens of open calls
+                      usage_unknown:
+                        type: integer
+                        minimum: 0
+                        description: Calls with neither reported nor reserved tokens
+                      remaining_messages:
+                        type: [integer, 'null']
+                        minimum: 0
+                        description: Messages left this month, null without an active quota
+                      remaining_tokens:
+                        type: [integer, 'null']
+                        minimum: 0
+                        description: Tokens left this month, null without an active quota
+                      exceeded:
+                        type: boolean
+                        description: True when the message or token quota is spent
+              examples:
+                active:
+                  value:
+                    message:
+                      applies: true
+                      active: true
+                      plan: team
+                      period_start: '2026-12-01T00:00:00'
+                      as_of: '2026-12-22T14:30:05'
+                      monthly_messages: 3
+                      monthly_tokens: 100
+                      used_messages: 1
+                      used_tokens: 30
+                      usage_unknown: 0
+                      remaining_messages: 2
+                      remaining_tokens: 70
+                      exceeded: false
+                notConfigured:
+                  value:
+                    message:
+                      applies: false
+                      active: true
+                      plan: null
+                      period_start: '2026-12-01T00:00:00'
+                      as_of: '2026-12-22T14:30:05'
+                      monthly_messages: null
+                      monthly_tokens: null
+                      used_messages: 0
+                      used_tokens: 0
+                      usage_unknown: 0
+                      remaining_messages: null
+                      remaining_tokens: null
+                      exceeded: false
+        '401':
+          $ref: '#/components/responses/AuthenticationError'
+        '403':
+          $ref: '#/components/responses/PermissionError'
   /api/method/platform_core.api.model.complete:
     post:
       summary: Generate a model response
@@ -85,14 +204,8 @@ paths:
         Selects an eligible API for the active tenant and route. Checks permissions, quota,
         and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges.
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
+        Returns 400 unsupported_capability when no provider of the route supports the tools or the schema of the request. Such a provider is never started.
       operationId: completeModelRequest
-      parameters:
-        - in: header
-          name: Mcp-Conversation-Id
-          required: false
-          description: Optional conversation correlation. Only its SHA-256 digest is stored. It grants no access.
-          schema:
-            type: string
       security:
         - session: []
         - apiKey: []
@@ -100,7 +213,7 @@ paths:
         - name: Mcp-Conversation-Id
           in: header
           required: false
-          description: "The client's conversation id. Optional. The usage log stores an opaque reference. The agent database indexes each reference by the id's SHA-256 for 90 days to link costs and actions. Without the header the field stays empty."
+          description: "The client's conversation id. Optional. The usage log stores an opaque reference. The agent database indexes each reference by the id's SHA-256 for 90 days to link costs and actions. Without the header the field stays empty. The id grants no access."
           schema: {type: string, maxLength: 140}
       requestBody:
         required: true
@@ -1019,7 +1132,7 @@ components:
                     transaction_active, attempt_in_progress, attempt_already_settled, quota_exceeded, gateway_busy,
                     endpoint_unavailable, gateway_unavailable, provider_unavailable, provider_timeout, preview_required, preview_invalid,
                     unknown_provider, invalid_fields, catalog_unavailable, unsupported_file, job_not_planned,
-                    chunk_not_found, chunk_not_failed]
+                    chunk_not_found, chunk_not_failed, unsupported_capability]
                 fields:
                   type: array
                   description: Names of the connection fields that failed validation

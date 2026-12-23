@@ -2,7 +2,6 @@
   "about": "G-143: every /api/method endpoint of a tenant site and the client that calls it. Check: dev/security/tenant_endpoints.py. The apps are the ones the tenant image installs.",
   "apps": [
     "platform_core",
-    "hrms_tr",
     "tr_localization"
   ],
   "excluded_apps": {
@@ -14,74 +13,10 @@
     "mobile": "The phone app or the installed web app (PWA) calls it for offline sync.",
     "integration": "Another server calls it: Keycloak, the identity-sync service or the verification provider.",
     "desk": "An operator calls it from Frappe Desk. The panel does not call it.",
-    "override": "It replaces a Frappe or HRMS method through override_whitelisted_methods. Clients call the original path.",
+    "override": "It replaces a Frappe method through override_whitelisted_methods. Clients call the original path.",
     "none": "No caller was found on 28 November 2026. Keep it off the edge allow list until a caller is shown."
   },
   "endpoints": [
-    {
-      "route": "/api/method/hrms_tr.api.approve_leave",
-      "methods": [
-        "POST"
-      ],
-      "access": "authenticated",
-      "source": "spa",
-      "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
-    },
-    {
-      "route": "/api/method/hrms_tr.api.cancel_leave",
-      "methods": [
-        "POST"
-      ],
-      "access": "authenticated",
-      "source": "spa",
-      "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
-    },
-    {
-      "route": "/api/method/hrms_tr.api.get_home_summary",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated",
-      "source": "spa",
-      "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
-    },
-    {
-      "route": "/api/method/hrms_tr.api.get_leave_approver",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated",
-      "source": "none",
-      "evidence": "In website_user_allowed_methods; no frontend call found."
-    },
-    {
-      "route": "/api/method/hrms_tr.api.get_leave_request_context",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated",
-      "source": "spa",
-      "evidence": "metafrappe/frontend main f90be99: src/views/record/adapter.ts"
-    },
-    {
-      "route": "/api/method/hrms_tr.api.reject_leave",
-      "methods": [
-        "POST"
-      ],
-      "access": "authenticated",
-      "source": "spa",
-      "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
-    },
-    {
-      "route": "/api/method/hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "methods": [
-        "GET",
-        "POST"
-      ],
-      "access": "authenticated",
-      "source": "override",
-      "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
-    },
     {
       "route": "/api/method/platform_core.access.link_search.search_link",
       "methods": [
@@ -122,6 +57,15 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
     },
     {
+      "route": "/api/method/platform_core.api.access.create_record_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.access.explain_permission",
       "methods": [
         "GET"
@@ -158,6 +102,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.access.open_record_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.access.remove_role_permission",
       "methods": [
         "POST"
@@ -165,6 +118,24 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-62 panel; no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.request_record_access",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.revoke_record_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
     },
     {
       "route": "/api/method/platform_core.api.access.set_field_level",
@@ -293,6 +264,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.call_action",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-51 module action call path; only the contract lists it (contracts/platform_core-app-modules.openapi.yaml). No frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.app_modules.get_manifest",
       "methods": [
         "GET"
@@ -300,6 +280,24 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods; only the frontend contract lists it (contracts/openapi/platform_core-app-modules.openapi.yaml). No frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.call",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods (CC-53). Runs an action of an open module. Contract: contracts/platform_core-app-modules.openapi.yaml. No frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.app_modules.set_module_state",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-53). Closes or opens a module without deleting its records. No panel call."
     },
     {
       "route": "/api/method/platform_core.api.atonota_login.evaluate",
@@ -435,6 +433,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-70 list export (contracts/platform_core-collection.openapi.yaml). No call found in atonota/corecore-web main 58e85fc on 6 December 2026."
+    },
+    {
+      "route": "/api/method/platform_core.api.collection.list_records",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the O-85 list page (contracts/platform_core-collection.openapi.yaml). No call found in atonota/corecore-web main ddb489e on 22 December 2026."
     },
     {
       "route": "/api/method/platform_core.api.collection.group_summary",
@@ -635,6 +642,15 @@
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts, src/views/record/adapter.ts"
     },
     {
+      "route": "/api/method/platform_core.api.meta.get_schema",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-78 shared schema: field names, types and labels after the get_doctype permission check (contracts/platform_core-shell.openapi.yaml). No client call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.meta.validate_mobile_policy",
       "methods": [
         "GET"
@@ -833,6 +849,15 @@
       "evidence": "Large file jobs (G-156); no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.model.plan_quota_status",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "Plan-based monthly AI quota for a site manager (G-92). No frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.model.provider_catalog",
       "methods": [
         "POST"
@@ -923,6 +948,15 @@
       "evidence": "Browser measurement beacon of G-149 (docs/handoff/g149-measurement.md, contracts/platform_core-observability.openapi.yaml). No call found in the panel repository on 3 December 2026 (main 957a18b)."
     },
     {
+      "route": "/api/method/platform_core.api.record_identity.resolve_record",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the G-132 surrogate record ID lookup (docs/handoff/g132-surrogate-id.md, contracts/platform_core-record-identity.openapi.yaml). No frontend call found yet."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"
@@ -966,6 +1000,15 @@
       "access": "authenticated",
       "source": "spa",
       "evidence": "metafrappe/frontend main f90be99: src/api/client.ts"
+    },
+    {
+      "route": "/api/method/platform_core.api.shell.record_preview_image",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest",
+      "source": "spa",
+      "evidence": "The guest preview card of /panel references it in og:image (apps/platform_core/platform_core/shell/record_preview.py, apps/platform_core/platform_core/www/panel.html) for G-130."
     },
     {
       "route": "/api/method/platform_core.api.tour.get_tour_progress",

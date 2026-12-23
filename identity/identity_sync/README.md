@@ -39,7 +39,7 @@ Organization, Keycloak'ta bir müşteri kuruluşunu temsil eden kayıttır. Kura
 
 ## Komutlar
 
-Komutları `backend/identity/identity_sync` klasöründe çalıştırın. Her komut elle başlar. Zamanlanmış iş yoktur (Proje kaydı D-6).
+Komutları `identity/identity_sync` klasöründe çalıştırın. Her komut elle başlar. Zamanlanmış iş yoktur (Proje kaydı D-6).
 
 | Komut | İşi | HTTP karşılığı |
 | --- | --- | --- |
@@ -89,6 +89,23 @@ Yapay zekâ bu servisin yazma uçlarını doğrudan yürütemez. Kural ortak sö
 7. Servis planı yeniden hesaplar. Plan değiştiyse servis 409 ve `preview_changed` döner ve iş yapmaz.
 8. Servis yalnız onaylanan planı yürütür. Servis her olaydan hemen önce planı bir kez daha denetler.
 9. Servis çağıranı, onay kimliğini, özeti ve sonucu günlüğe yazar.
+
+İki uç bu akıştan geçmez. Bu uçlarda onayı işin sahibi verir. Kural ortak sözleşmenin 10. bölümündedir.
+
+- `POST /v1/account-deletions` ucunda onay, hesap sahibinin yeni girişidir.
+- `POST /v1/trial-signups` ucunda onay, e-posta sahibinin bağlantıyı açmasıdır (G-79). Kararın kaydı AJA-3554 işindedir.
+
+Deneme ucunun kuralları şunlardır:
+
+1. Ucu yalnız `IDENTITY_SYNC_TRIAL_AZP` listesindeki istemci çağırır. Varsayılan değer `press-service` olur.
+2. Bu liste silme listesiyle istemci paylaşabilir. Öteki listelerle istemci paylaşamaz. Paylaşırsa servis açılmaz.
+3. Gövde yalnız `email` ve `request_id` alanlarını alır. Başka alan gelirse servis 400 döner.
+4. Aynı `request_id` ikinci kez gelirse servis işi tekrar yapmaz. Servis bir gün boyunca ilk sonucu döner.
+5. Adres Keycloak'ta yoksa servis parolasız bir hesap açar. Hesabın rolü, grubu ve Organization üyeliği yoktur.
+6. E-postası doğrulanmamış açık hesap bağlantıyı yeniden alır. Bu hesabın Organization üyeliği ve kimlik bilgisi olmamalıdır. Öteki hesaplar hiçbir şey almaz. Örneğin davet edilen hesap bağlantı almaz. Davet bağlantısı tek kullanımlık kod da ister.
+7. Bağlantı `VERIFY_EMAIL` ve `UPDATE_PASSWORD` adımlarını taşır. Bağlantının ömrünü `IDENTITY_SYNC_TRIAL_LINK_LIFESPAN` ayarı verir. Varsayılan değer 3600 saniyedir.
+8. `IDENTITY_SYNC_TRIAL_REDIRECT_URI` ayarı doluysa Keycloak kişiyi Press'in `/trial/devam/` sayfasına gönderir. Press istemcisinin adını `IDENTITY_SYNC_TRIAL_CLIENT_ID` ayarı verir. Varsayılan değer `press` olur.
+9. Uç yapay zekâ aracı değildir. Günlük açık e-postayı yazmaz. Günlük anahtarlı özeti yazar.
 
 Özet yazılacak her şeyi kapsar: her işin adını, hedefini ve bütün alan değerlerini. Örneğin e-posta önizlemeden sonra değişirse özet tutmaz.
 
@@ -462,6 +479,7 @@ Bu tablo her ucu her çağıran türüyle gösterir. Tabloyu `tests/test_access_
 | `POST /v1/linked-accounts` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/linked-accounts/unlink` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/recovery-key-removals` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
+| `POST /v1/trial-signups` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/account-deletions` | 401 | 401 | 403 | 401 | 401 | 403 | 200 |
 | `POST /v1/events` | 401 | 401 | 401 | 401 | 401 | 401 | 202, imzayla |
 | `GET /healthz` | 200 | 200 | 200 | 200 | 200 | 200 | 200 |
@@ -550,7 +568,7 @@ Bu test sahte kiracı kullanır. Telefon sunucusunun iç uygulaması bu paketin 
 
 ## Testler
 
-Testleri `backend/identity/identity_sync` klasöründe çalıştırın:
+Testleri `identity/identity_sync` klasöründe çalıştırın:
 
 ```bash
 python3 -I -W error -m unittest discover -s tests -t .
@@ -558,7 +576,7 @@ python3 -I -W error -m unittest discover -s tests -t .
 
 Testler ağa çıkmaz. Sahte sunucular Keycloak, Press ve kiracı sitesi yerine geçer. Örnek kullanıcılar uydurmadır ve `example.test` alan adını kullanır.
 
-Bu komut 16 testi atlar. Atlanan testler gerçek belirteç doğrulamasını sınar ve `oidc_verify` kitaplığını ister. Kitaplık `backend/libs/oidc_verify` klasörüne gelince şu komutu çalıştırın:
+Bu komut 16 testi atlar. Atlanan testler gerçek belirteç doğrulamasını sınar ve `oidc_verify` kitaplığını ister. Kitaplık `libs/oidc_verify` klasörüne gelince şu komutu çalıştırın:
 
 ```bash
 PYTHONPATH=../../libs/oidc_verify/src uv run --no-project --with 'pyjwt>=2.13,<3' --with 'cryptography>=50,<51' python -m unittest discover -s tests -t .
@@ -570,7 +588,7 @@ Bu komutta hiçbir test atlanmamalıdır. Testler RSA anahtarını kendisi üret
 
 Servisin container dosyası bu klasördeki `Dockerfile` dosyasıdır. İmaj servisi `oidc_verify` kitaplığıyla kurar.
 
-Kitaplık `backend/libs/oidc_verify` klasöründedir. Bu yüzden derlemeyi `backend` klasöründen başlatın:
+Kitaplık `libs/oidc_verify` klasöründedir. Bu yüzden derlemeyi `backend` klasöründen başlatın:
 
 ```bash
 docker --context colima-factory build -f identity/identity_sync/Dockerfile -t fs-identity-sync .

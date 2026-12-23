@@ -116,7 +116,7 @@ class TestGetAuthenticationContract(AccessRuleTestCase):
 					continue
 				with self.subTest(path=path, method=method):
 					client = self.login(ADMIN)
-					sid = client.get_cookie("sid").value
+					sid = client.get_cookie("sid", domain=self.site).value
 					if method == "POST":
 						# Opening the real panel creates the session's CSRF token, as in a browser.
 						# Frappe skips persisting that token in test mode (sessions.py:211).
@@ -147,9 +147,27 @@ class TestGetAuthenticationContract(AccessRuleTestCase):
 					self.assertFalse(frappe.db.exists("Sessions", {"sid": sid}))
 					self.assert_session_expired_contract(path, method, response)
 
+	def test_guest_denial_matches_the_record_link_contracts(self):
+		# Shared contract SZ-8: no session is 403. Each record link path documents that answer.
+		record = next(iter(self.records.values()))
+		requests = {
+			"create_record_link": {"doctype": DOCTYPE, "name": record},
+			"open_record_link": {"token": "a" * 43},
+			"revoke_record_link": {"link_id": "a" * 32},
+			"request_record_access": {"doctype": DOCTYPE, "name": record},
+		}
+		for endpoint, body in requests.items():
+			path = f"/platform_core.api.access.{endpoint}"
+			with self.subTest(path=path):
+				status, content_type, payload = self.request_http(path, body, method="POST")
+				self.assertEqual(status, 403)
+				self.assertEqual(content_type, "application/json")
+				self.assertIn("403", self.contract["paths"][path]["post"]["responses"])
+				self.assertNotIn(record, json.dumps(payload))
+
 	def test_guest_expired_session_and_unauthorized_user_match_get_contract(self):
 		client = self.login(DESK_ONLY)
-		unauthorized_sid = client.get_cookie("sid").value
+		unauthorized_sid = client.get_cookie("sid", domain=self.site).value
 		query = {"doctype": DOCTYPE}
 		record = next(iter(self.records.values()))
 		requests = {
@@ -190,7 +208,7 @@ class TestGetAuthenticationContract(AccessRuleTestCase):
 	def test_missing_document_type_is_denied_without_disclosing_existence(self):
 		# The access contract treats missing and unreadable document types alike.
 		for user in (DESK_ONLY, ADMIN):
-			sid = self.login(user).get_cookie("sid").value
+			sid = self.login(user).get_cookie("sid", domain=self.site).value
 			for doctype in ("", "Access Contract Missing DocType"):
 				self.assertFalse(frappe.db.exists("DocType", doctype))
 				for path, query in (

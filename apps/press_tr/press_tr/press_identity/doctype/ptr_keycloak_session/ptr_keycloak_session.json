@@ -1,42 +1,42 @@
 {
-  "doctype": "DocType",
-  "description": "Maps a Keycloak session to a Press session so that Press can revoke it on logout.",
-  "name": "PTR Keycloak Session",
-  "module": "Press Identity",
-  "autoname": "hash",
-  "engine": "InnoDB",
-  "field_order": [
-    "identity_link",
-    "keycloak_sid",
-    "press_sid"
-  ],
-  "fields": [
-    {
-      "fieldname": "identity_link",
-      "label": "Identity Link",
-      "fieldtype": "Link",
-      "description": "Verified identity associated with the session.",
-      "reqd": 1,
-      "options": "PTR Identity Link",
-      "search_index": 1
-    },
-    {
-      "fieldname": "keycloak_sid",
-      "label": "Keycloak Session ID",
-      "fieldtype": "Data",
-      "description": "Keycloak session identifier used to match logout requests.",
-      "reqd": 1,
-      "length": 255,
-      "search_index": 1
-    },
-    {
-      "fieldname": "press_sid",
-      "label": "Press Session ID",
-      "fieldtype": "Password",
-      "description": "Secret Press session identifier used only to revoke the session.",
-      "reqd": 1,
-      "permlevel": 1
-    }
-  ],
-  "permissions": []
+ "autoname": "hash",
+ "description": "Maps a Keycloak session to a Press session so that Press can revoke it on logout.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "identity_link",
+  "keycloak_sid",
+  "press_sid"
+ ],
+ "fields": [
+  {
+   "description": "Verified identity associated with the session.",
+   "fieldname": "identity_link",
+   "fieldtype": "Link",
+   "label": "Identity Link",
+   "options": "PTR Identity Link",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Keycloak session identifier used to match logout requests.",
+   "fieldname": "keycloak_sid",
+   "fieldtype": "Data",
+   "label": "Keycloak Session ID",
+   "length": 255,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Secret Press session identifier used only to revoke the session.",
+   "fieldname": "press_sid",
+   "fieldtype": "Password",
+   "label": "Press Session ID",
+   "permlevel": 1,
+   "reqd": 1
+  }
+ ],
+ "module": "Press Identity",
+ "name": "PTR Keycloak Session",
+ "permissions": []
 }

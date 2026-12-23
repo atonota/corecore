@@ -35,8 +35,7 @@ class ReleaseGroupPinsTest(unittest.TestCase):
             "NVM": "0.39.x",
         })
         self.assertEqual(group["app_branches"], {
-            **dict.fromkeys(("frappe", "erpnext", "hrms", "payments", "webshop"), "version-16"),
-            "frappe/crm": "main",
+            "frappe": "version-16",
         })
         self.assertEqual(group["environment_variables"], {
             "TZ": "Europe/Istanbul",

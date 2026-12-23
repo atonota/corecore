@@ -29,10 +29,26 @@ LIVE = os.environ.get("PARITY_LIVE") == "1"
 BENCH = "/home/frappe/frappe-bench"
 PARTS = ("database", "private", "public")
 
+# Reads what RESTORE needs and writes nothing: the backup switch, and whether the site holds a key.
+# It never prints the key.
+STATE = r"""
+import json, os, sys
+site = json.loads(sys.argv[1])["site"]
+os.chdir("/home/frappe/frappe-bench/sites")
+import frappe
+frappe.init(site)
+frappe.connect()
+with open(os.path.join(site, "site_config.json")) as stream:
+    had_key = "backup_encryption_key" in json.load(stream)
+if os.path.lexists(os.path.join(site, "site_config.json.trial-key")):
+    raise RuntimeError("Recover the interrupted trial before running again")
+switch = int(frappe.db.get_single_value("System Settings", "encrypt_backup") or 0)
+print("\n" + json.dumps({"switch": switch, "had_key": had_key}))
+"""
 # Prepares the real site: one note in the database, one public and one private file, the backup
-# switch and, when a key is given, the backup key. It prints what the site held before, without
-# the key itself, so that RESTORE can put everything back.
-PREPARE = r"""
+# switch and, when a key is given, the backup key. RESTORE puts everything back.
+KEY_HELPERS = Path(__file__).with_name("trial_key.py").read_text()
+PREPARE = KEY_HELPERS + r"""
 import json, os, sys
 task = json.loads(sys.argv[1])
 site = task["site"]
@@ -40,7 +56,8 @@ os.chdir("/home/frappe/frappe-bench/sites")
 import frappe
 frappe.init(site)
 frappe.connect()
-before = {"switch": int(frappe.db.get_single_value("System Settings", "encrypt_backup") or 0)}
+if task.get("key"):
+    begin_trial(os.path.join(site, "site_config.json"), task["owner"], task["key"])
 frappe.db.set_single_value("System Settings", "encrypt_backup", task["switch"])
 note = frappe.get_doc({"doctype": "Note", "title": task["marks"]["database"], "content": task["marks"]["database"]})
 note.insert(ignore_permissions=True)
@@ -49,22 +66,8 @@ frappe.clear_cache()
 for part in ("public", "private"):
     with open(os.path.join(site, part, "files", task["file"]), "w") as stream:
         stream.write(task["marks"][part] + "\n")
-path = os.path.join(site, "site_config.json")
-with open(path) as stream:
-    held = json.load(stream)
-before["had_key"] = "backup_encryption_key" in held
-if task.get("key"):
-    # The former key stays in the container; the test never reads it.
-    if before["had_key"]:
-        with open(path + ".trial-key", "w") as stream:
-            os.chmod(path + ".trial-key", 0o600)
-            stream.write(held["backup_encryption_key"])
-    held["backup_encryption_key"] = task["key"]
-    with open(path, "w") as stream:
-        json.dump(held, stream, indent=1)
-print("\n" + json.dumps(before))
 """
-RESTORE = r"""
+RESTORE = KEY_HELPERS + r"""
 import json, os, sys
 task = json.loads(sys.argv[1])
 site = task["site"]
@@ -72,29 +75,57 @@ os.chdir("/home/frappe/frappe-bench/sites")
 import frappe
 frappe.init(site)
 frappe.connect()
-frappe.db.set_single_value("System Settings", "encrypt_backup", task["before"]["switch"])
-for name in frappe.get_all("Note", filters={"title": task["marks"]["database"]}, pluck="name"):
-    frappe.delete_doc("Note", name, force=True, ignore_permissions=True)
-frappe.db.commit()
-frappe.clear_cache()
+def restore_settings():
+    frappe.db.set_single_value("System Settings", "encrypt_backup", task["before"]["switch"])
+    for name in frappe.get_all("Note", filters={"title": task["marks"]["database"]}, pluck="name"):
+        frappe.delete_doc("Note", name, force=True, ignore_permissions=True)
+    frappe.db.commit()
+    frappe.clear_cache()
+if "owner" in task:
+    finish_trial(os.path.join(site, "site_config.json"), task["owner"], restore_settings)
+else:
+    restore_settings()
 for part in ("public", "private"):
     planted = os.path.join(site, part, "files", task["file"])
     if os.path.isfile(planted):
         os.remove(planted)
-path = os.path.join(site, "site_config.json")
-with open(path) as stream:
-    held = json.load(stream)
-if os.path.isfile(path + ".trial-key"):
-    with open(path + ".trial-key") as stream:
-        held["backup_encryption_key"] = stream.read()
-    os.remove(path + ".trial-key")
-elif not task["before"]["had_key"]:
-    held.pop("backup_encryption_key", None)
-with open(path, "w") as stream:
-    json.dump(held, stream, indent=1)
 left = os.path.isdir("deploy-backups") and sorted(name for name in os.listdir("deploy-backups") if name.startswith("trial-"))
 print("\n" + json.dumps({"left": left or []}))
 """
+
+# Reads the backup key of each site before any backup is taken: Frappe writes a missing key at
+# the first backup, so a later reading cannot tell who wrote it. It prints true or false for each
+# site and never the key.
+INSTALLED = r"""
+import json, os, sys
+os.chdir("/home/frappe/frappe-bench/sites")
+usable = {}
+for site in json.loads(sys.argv[1]):
+    import frappe
+    from platform_core.config import backup_encryption as policy
+    frappe.init(site)
+    try:
+        frappe.connect()
+        enabled = frappe.db.get_single_value("System Settings", "encrypt_backup")
+        pending = os.path.lexists(os.path.join(site, "site_config.json.trial-key"))
+        usable[site] = int(enabled or 0) == 1 and not pending and policy.own_key_state() == policy.USABLE
+    finally:
+        frappe.destroy()
+print("\n" + json.dumps(usable))
+"""
+
+# What INSTALLED answered before any class of this file ran. The classes that prepare a site take
+# a backup of every site, and that backup gives a site without a key its first key.
+BEFORE_ANY_BACKUP = {}
+
+
+def setUpModule():
+    if LIVE:
+        sites = parity.sites()
+        results = last_line(parity.run_python("tenant-web", INSTALLED, json.dumps(sites)))
+        if not sites or results != dict.fromkeys(sites, True):
+            raise RuntimeError("Recover missing or unsafe backup keys before testing")
+        BEFORE_ANY_BACKUP.update(results)
 
 
 def last_line(output):
@@ -119,6 +150,29 @@ def kinds(report):
     return sorted({finding["kind"] for finding in report["findings"]})
 
 
+def state_of(site):
+    return last_line(parity.run_python("tenant-web", STATE, json.dumps({"site": site})))
+
+
+def restore(task):
+    """Put the switch and the key of the site back as `task["before"]` says, and take out what was planted."""
+    kept = {name: held for name, held in task.items() if name != "key"}
+    parity.run_python("tenant-web", RESTORE, json.dumps(kept))
+
+
+def prepare(task, undo_later):
+    """Prepare the real site for `task`.
+
+    The state of the site is read before anything is written, and the undoing is handed to
+    `undo_later` at once. A preparation that fails half way is then undone to that state too.
+    """
+    if task.get("key"):
+        task["owner"] = uuid.uuid4().hex
+    task["before"] = state_of(task["site"])
+    undo_later(restore, task)
+    parity.run_python("tenant-web", PREPARE, json.dumps(task))
+
+
 class PreparedSite(unittest.TestCase):
     """The real site with known text in it; everything goes back to its former state afterwards."""
 
@@ -133,17 +187,10 @@ class PreparedSite(unittest.TestCase):
         cls.key = new_key(cls.key_first)
         cls.task = {"site": cls.site, "switch": cls.switch, "marks": cls.marks, "key": cls.key,
                     "file": f"g49-trial-{mark}.txt"}
-        cls.addClassCleanup(cls.restore)
-        cls.task["before"] = last_line(parity.run_python("tenant-web", PREPARE, json.dumps(cls.task)))
+        prepare(cls.task, cls.addClassCleanup)
         cls.report = trial(marks=cls.marks)
         cls.text = "\n".join(backup_encryption.lines(cls.report))
         cls.checked = cls.report["sites"][cls.site]
-
-    @classmethod
-    def restore(cls):
-        task = {key: text for key, text in cls.task.items() if key != "key"}
-        task.setdefault("before", {"switch": 0, "had_key": True})
-        cls.left = last_line(parity.run_python("tenant-web", RESTORE, json.dumps(task)))["left"]
 
 
 @unittest.skipUnless(LIVE, "needs the open environment: deploy/parity/parity.py test")
@@ -244,6 +291,77 @@ class DashKeyTest(PreparedSite):
             self.assertFalse(entry["encrypted"], part)
         self.assertTrue(self.text.endswith("FAIL"), self.text)
         self.assertNotIn(self.key, self.text)
+
+
+@unittest.skipUnless(LIVE, "needs the open environment: deploy/parity/parity.py test")
+class FailedPreparationTest(unittest.TestCase):
+    """A preparation that stops half way is undone to the switch and the key that the site held."""
+
+    def test_site_whose_switch_was_off_has_it_off_again_after_a_preparation_that_failed(self):
+        site = parity.sites()[0]
+        mark = uuid.uuid4().hex
+        marks = {part: f"g49-{part}-{mark}" for part in PARTS}
+        # No key is given, so neither preparation touches the backup key of the site.
+        switch_off = {"site": site, "switch": 0, "marks": marks, "file": f"g49-trial-{mark}.txt"}
+        prepare(switch_off, self.addCleanup)
+        self.assertEqual(state_of(site)["switch"], 0)
+
+        # The second preparation turns the switch on, and then it cannot write its file.
+        failing = {**switch_off, "switch": 1, "file": f"g49-no-folder-{mark}/trial.txt"}
+        # The state that the first preparation read is not handed on: this one reads its own.
+        del failing["before"]
+        undoing = []
+        with self.assertRaises(parity.subprocess.CalledProcessError):
+            prepare(failing, lambda *call: undoing.append(call))
+        self.assertEqual(state_of(site)["switch"], 1)
+        self.assertEqual(failing["before"], {"switch": 0, "had_key": switch_off["before"]["had_key"]})
+
+        (undo, task), = undoing
+        undo(task)
+        self.assertEqual(state_of(site), failing["before"])
+
+
+@unittest.skipUnless(LIVE, "needs the open environment: deploy/parity/parity.py test")
+class InstalledSiteTest(unittest.TestCase):
+    """The real site as its installation or last migration left it. This class prepares nothing.
+
+    platform_core writes the backup key and turns the switch on (config/backup_encryption.py).
+    A site that was installed before that step existed needs one "bench migrate" first.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.site = parity.sites()[0]
+        cls.usable = dict(BEFORE_ANY_BACKUP)
+        without = sorted(site for site, has_key in cls.usable.items() if not has_key)
+        if without:
+            # No backup is taken here: the backup itself would give these sites a key.
+            names = ", ".join(without)
+            raise AssertionError(f"no usable backup key before the first backup of this file: {names}")
+        cls.report = trial()
+        cls.checked = cls.report["sites"][cls.site]
+
+    def test_every_site_holds_a_usable_key_before_a_backup_is_taken(self):
+        self.assertEqual(self.usable, {site: True for site in parity.sites()})
+
+    def test_trial_passes_with_no_preparation(self):
+        self.assertEqual(self.report["findings"], [])
+        record = "\n".join(backup_encryption.lines(self.report))
+        self.assertTrue(record.endswith("PASS"), record)
+
+    def test_switch_is_on(self):
+        self.assertEqual(self.checked["switch"], 1)
+
+    def test_backup_has_three_encrypted_parts(self):
+        self.assertEqual(sorted(self.checked["parts"]), sorted(PARTS))
+        for part, entry in self.checked["parts"].items():
+            with self.subTest(part=part):
+                self.assertTrue(entry["encrypted"], entry["file"])
+                self.assertTrue(entry["opened"], entry["file"])
+                self.assertTrue(entry["form"], entry["file"])
+
+    def test_trial_removes_the_files_it_made(self):
+        self.assertFalse(self.report["left"])
 
 
 @unittest.skipUnless(LIVE, "needs the open environment: deploy/parity/parity.py test")

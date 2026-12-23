@@ -9,8 +9,9 @@ The allow lists are these:
 - Tenant panel account (a Frappe Website User): `website_user_allowed_methods` in the app hooks.
   `platform_core.shell.native_metadata` refuses every other method to a Website User.
 - Press guest: `GUEST_METHODS` in `press_tr/press_identity/request_policy.py` and the
-  `@press_customer` paths in `deploy/compose/site.caddy.template`.
-- Press signed-in customer: `ACCOUNT_METHOD` in `request_policy.py` and the same Caddy paths.
+  `@press_customer` paths in `deploy/compose/site.caddy.template`. A method with a neutral public
+  name in the `press_tr` override hook is opened at the edge by that name (AJA-5417).
+- Press signed-in customer: `CUSTOMER_METHODS` in `request_policy.py` and the same Caddy paths.
 - Press service (identity-sync): `SERVICE_PARAMETERS` in `press_tr/press_identity/service.py`.
 - Press administrator: `ADMIN_METHOD` in `request_policy.py`. It answers only on Tailscale.
 - Press support consent (G-18): `API_METHODS` in `press_tr/support/service.py`. A signed-in Press
@@ -123,6 +124,11 @@ EXPECTED = {
     "press_tr.api.keycloak_backchannel_logout": GUEST,
     "press_tr.api.account.request_deletion": PANEL,
     "press_tr.api.account.request_recovery": GUEST,
+    # G-79: a new person asks for a trial without a session. Rate limited, same answer for every address.
+    "press_tr.api.trial.request_signup": GUEST,
+    # G-79: a signed-in team owner or team admin starts a trial or previews an invitation.
+    "press_tr.api.trial.start": PANEL,
+    "press_tr.api.team.invite": PANEL,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.
@@ -164,11 +170,19 @@ EXPECTED = {
     # G-138 field help. A signed-in panel account reads the help of one field.
     "platform_core.api.help.get_field_help": PANEL,
     "platform_core.api.help.get_component_help": PANEL,
+    # G-132 surrogate ID lookup. A panel account calls it. A guest gets the same "not found"
+    # answer as a reader without permission, so the method is open to guests too (O-82).
+    "platform_core.api.record_identity.resolve_record": PUBLIC,
     # G-138 help coverage report. `frappe.only_for("System Manager")` guards it, so only an
     # administrator calls it. It stays off the Website User list.
     "platform_core.api.help.get_help_coverage": ADMIN,
     # G-103 application module manifest. A signed-in panel account reads its installed apps.
     "platform_core.api.app_modules.get_manifest": PANEL,
+    # CC-51 module action call. A signed-in desk account runs one public action of a module.
+    # The module class checks the user and the record. It is not on the Website User list.
+    "platform_core.api.app_modules.call_action": ADMIN,
+    "platform_core.api.app_modules.call": PANEL,
+    "platform_core.api.app_modules.set_module_state": ADMIN,
     # G-97 customization. A signed-in panel manager changes field labels, hidden flags and
     # workspace layouts. The endpoints refuse everyone but the two manager roles (AJA-2633).
     "platform_core.api.customization.list_field_properties": PANEL,
@@ -347,6 +361,20 @@ def caddy_customer_paths() -> set[str]:
     return paths
 
 
+def press_public_names() -> dict[str, str]:
+    """Method -> its neutral public name from the `press_tr` override hook (AJA-5417).
+
+    A key that names a Press method replaces that method, so it is no public name.
+    """
+    overrides = assigned(PRESS / "hooks.py", "override_whitelisted_methods")
+    return {target: name for name, target in overrides.items() if not name.startswith("press.")}
+
+
+def edge_path(method: str) -> str:
+    """The address the edge opens for a Press method: its public name when it has one."""
+    return f"/api/method/{press_public_names().get(method, method)}"
+
+
 def dashboard_list_problems(
     method: str, overrides: set[str], edge: set[str], policy_lists: dict[str, set[str]]
 ) -> list[str]:
@@ -407,7 +435,7 @@ class LoginMethodAllowListTests(unittest.TestCase):
             with self.subTest(method=method):
                 if EXPECTED.get(method) == GUEST:
                     self.assertIn(method, guests)
-                    self.assertIn(f"/api/method/{method}", edge)
+                    self.assertIn(edge_path(method), edge)
                 elif EXPECTED.get(method) == TENANT:
                     self.assertIn(method, guests)
                     self.assertNotIn(f"/api/method/{method}", edge)
@@ -415,13 +443,13 @@ class LoginMethodAllowListTests(unittest.TestCase):
                     self.assertNotIn(method, guests)
 
     def test_press_customer_methods_pass_the_edge_and_the_route_list(self):
-        account = as_set(assigned(REQUEST_POLICY, "ACCOUNT_METHOD"))
+        account = as_set(assigned(REQUEST_POLICY, "CUSTOMER_METHODS"))
         edge = caddy_customer_paths()
         for method in self.methods:
             if EXPECTED.get(method) == PANEL and method.startswith("press_tr."):
                 with self.subTest(method=method):
                     self.assertIn(method, account)
-                    self.assertIn(f"/api/method/{method}", edge)
+                    self.assertIn(edge_path(method), edge)
 
     def test_press_service_and_admin_methods_stay_behind_their_lists(self):
         service = set(assigned(SERVICE_FILE, "SERVICE_PARAMETERS"))
@@ -534,7 +562,12 @@ class ScannerSelfTests(unittest.TestCase):
 
     def test_lists_are_read(self):
         self.assertIn("platform_core.api.auth.logout", website_user_methods())
-        self.assertIn("/api/method/press_tr.api.auth.get_login_url", caddy_customer_paths())
+        self.assertIn("/api/method/account.sign_in", caddy_customer_paths())
+        self.assertEqual(edge_path("press_tr.api.auth.get_login_url"), "/api/method/account.sign_in")
+        self.assertEqual(
+            edge_path("press_tr.api.keycloak_backchannel_logout"),
+            "/api/method/account.signed_out",
+        )
         self.assertIn("press_tr.api.identity.list_identities", assigned(SERVICE_FILE, "SERVICE_PARAMETERS"))
         self.assertIn(
             "press_tr.pricing.get_panel_plans",

@@ -285,7 +285,7 @@ paths:
 
         `login_url` contains these: `state`, `nonce`, `code_challenge`,
         `code_challenge_method=S256` and `redirect_uri`.
-        The `redirect_uri` value is `<site>/api/method/platform_core.api.auth.keycloak_callback`.
+        The `redirect_uri` value is `<site>/api/method/sign_in.complete`, the public name of `keycloak_callback` (AJA-5417).
         The server generates `state`, `nonce` and the PKCE verifier. The server keeps them for 600 seconds.
 
         The response gives a browser value with the `Set-Cookie` header. In development the cookie name is `kimlik_login`.
@@ -347,7 +347,7 @@ paths:
                 atonota:
                   value:
                     message:
-                      login_url: "http://kimlik.localhost:8660/realms/platform/protocol/openid-connect/auth?client_id=site-kiraci1&response_type=code&scope=openid&redirect_uri=http%3A%2F%2Fkiraci1.localhost%3A8661%2Fapi%2Fmethod%2Fplatform_core.api.auth.keycloak_callback&state=a1b2c3d4e5f6a7b8&nonce=c9d8e7f6a5b4c3d2&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
+                      login_url: "http://kimlik.localhost:8660/realms/platform/protocol/openid-connect/auth?client_id=site-kiraci1&response_type=code&scope=openid&redirect_uri=http%3A%2F%2Fkiraci1.localhost%3A8661%2Fapi%2Fmethod%2Fsign_in.complete&state=a1b2c3d4e5f6a7b8&nonce=c9d8e7f6a5b4c3d2&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
                       brand_name: <PRODUCT_NAME>
                       label: Sign in with <PRODUCT_NAME>
         "400":
@@ -381,11 +381,13 @@ paths:
 
   /platform_core.api.auth.start_login:
     get:
+      x-frappe-original: [sign_in.start]
       tags: [login]
       operationId: startLogin
       summary: Starts the sign-in flow and redirects the browser to Keycloak.
       description: |
         The “Sign in with {0}” button on the sign-in page goes to this endpoint. The user has not signed in yet.
+        The browser calls this endpoint by its public name `/api/method/sign_in.start` (AJA-5417, white label).
         This endpoint is a browser flow. The response is a redirect or an HTML page.
         Sign-in error pages show a title and a short explanation. Rate-limit responses can also be JSON.
 
@@ -475,11 +477,11 @@ paths:
             Location:
               description: |
                 Keycloak authorization address. The address carries `state`, `nonce`, `code_challenge`, `code_challenge_method=S256` and `redirect_uri`.
-                The `redirect_uri` value is the `keycloak_callback` endpoint of this site.
+                The `redirect_uri` value is the `keycloak_callback` endpoint of this site, by its public name `/api/method/sign_in.complete` (AJA-5417).
               schema: {type: string, format: uri}
               examples:
                 atonota:
-                  value: "http://identity.localhost:8660/realms/platform/protocol/openid-connect/auth?client_id=site-tenant1&response_type=code&scope=openid&redirect_uri=http%3A%2F%2Ftenant1.localhost%3A8661%2Fapi%2Fmethod%2Fplatform_core.api.auth.keycloak_callback&state=a1b2c3d4e5f6a7b8&nonce=c9d8e7f6a5b4c3d2&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
+                  value: "http://identity.localhost:8660/realms/platform/protocol/openid-connect/auth?client_id=site-tenant1&response_type=code&scope=openid&redirect_uri=http%3A%2F%2Ftenant1.localhost%3A8661%2Fapi%2Fmethod%2Fsign_in.complete&state=a1b2c3d4e5f6a7b8&nonce=c9d8e7f6a5b4c3d2&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
             Set-Cookie:
               description: |
                 Cookie that binds the sign-in flow to the browser. In development its name is `kimlik_login`. On HTTPS it is `__Host-kimlik_login`.
@@ -508,11 +510,13 @@ paths:
 
   /platform_core.api.auth.keycloak_callback:
     get:
+      x-frappe-original: [sign_in.complete]
       tags: [login]
       operationId: keycloakCallback
       summary: Receives the browser that returns from Keycloak and opens a Frappe session.
       description: |
         Keycloak sends the browser back to this endpoint. The user has signed in at Keycloak.
+        The browser returns to its public name `/api/method/sign_in.complete` (AJA-5417, white label).
         This endpoint is a browser flow. The response is an HTML page or a redirect.
         Sign-in error pages show a title and a short explanation. Rate-limit responses can also be JSON.
 
@@ -3056,7 +3060,15 @@ paths:
         A user of the tenant is a Website User with an identity link to the site's issuer.
         Any other user gets 403: a user of another tenant, a desk user, the Administrator or a missing user.
         The answer does not tell whether the person exists.
-        The endpoint changes no record. An unknown query field gets 400.
+        The endpoint changes no record.
+        The role check comes first: a caller without one of the two roles gets 403, even with an unknown field.
+        A manager who sends an unknown query field gets 400.
+
+        `role_profiles` gives only the rows of the user's `role_profiles` table.
+        `roles` gives the assigned roles: only the rows of the user's `roles` table.
+        Another child table of User with the same row type is not read.
+        Frappe drops a disabled role from every user when the role is disabled and on each user save.
+        A disabled role is still listed if its row was written past Frappe, because Frappe still counts that row.
       x-yikici: false
       security:
         - frappeSession: []
@@ -3081,10 +3093,16 @@ paths:
                     required: [user, role_profiles, roles]
                     properties:
                       user: {type: string}
-                      role_profiles: {type: array, items: {type: string}}
-                      roles: {type: array, items: {type: string}}
+                      role_profiles:
+                        type: array
+                        description: The role profiles in the user's `role_profiles` table.
+                        items: {type: string}
+                      roles:
+                        type: array
+                        description: The assigned roles, the rows of the user's `roles` table.
+                        items: {type: string}
         "400":
-          description: An unknown query field. `exc_type` is `InvalidInput`.
+          description: A manager sent an unknown query field. `exc_type` is `InvalidInput`.
         "403":
           description: The caller has neither of the two manager roles, or the user is not a user of this tenant.
 
@@ -3411,7 +3429,7 @@ components:
           description: |
             Keycloak authorization address. The browser goes to this address.
             The address carries `state`, `nonce`, `code_challenge`, `code_challenge_method=S256` and `redirect_uri`.
-            The `redirect_uri` value is the `keycloak_callback` endpoint of this site.
+            The `redirect_uri` value is the `keycloak_callback` endpoint of this site, by its public name `/api/method/sign_in.complete` (AJA-5417).
         brand_name:
           type: string
           description: Brand name. It comes from the `kimlik_marka_adi` setting.

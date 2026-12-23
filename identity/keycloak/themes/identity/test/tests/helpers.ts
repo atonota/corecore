@@ -297,6 +297,11 @@ export const screens: Screen[] = [
       const email = await createUser({ webauthn: true });
       await openLogin(page);
       await submitPassword(page, email);
+      // The sign-in page has its own passkey button with the same id (Keycloak's passkeys.ftl).
+      // WebKit can send the form after the click has returned, so that button is still on screen here.
+      // The step waits for the passkey page itself and for its "load" event (AJA-5908).
+      await expect(page.locator('body[data-page-id="login-webauthn-authenticate"]')).toBeAttached({ timeout: 20_000 });
+      await page.waitForLoadState('load');
       await expect(page.locator('#authenticateWebAuthnButton')).toBeVisible();
     },
   },

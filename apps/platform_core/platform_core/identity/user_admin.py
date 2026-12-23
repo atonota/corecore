@@ -164,14 +164,14 @@ def get_user_role_profiles(user: object) -> dict:
 	require_manager()
 	user = tenant_user(user)
 	# The caller's right and the target were checked above (exception to G-3: a system read).
-	filters = {"parenttype": "User", "parent": user}
-	return {
-		"user": user,
-		"role_profiles": sorted(
-			frappe.get_all("User Role Profile", filters=filters, pluck="role_profile", limit=0)
-		),
-		"roles": sorted(frappe.get_all("Has Role", filters=filters, pluck="role", limit=0)),
-	}
+	# Each query reads one child table. Another table of User with the same row type is not read.
+	owner = {"parenttype": "User", "parent": user}
+	profiles = frappe.get_all(
+		"User Role Profile", filters={**owner, "parentfield": "role_profiles"}, pluck="role_profile", limit=0
+	)
+	# The assigned roles: the rows of the Roles table. Frappe drops a disabled role from the users.
+	roles = frappe.get_all("Has Role", filters={**owner, "parentfield": "roles"}, pluck="role", limit=0)
+	return {"user": user, "role_profiles": sorted(profiles), "roles": sorted(roles)}
 
 
 # --- invitation ---

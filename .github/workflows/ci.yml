@@ -16,8 +16,7 @@
 #  11. e2e-tests          e2e/tests Python tests (AJA-5641)
 #  12. login-screens      unit, archive and browser tests of the new sign-in screens (AJA-6228)
 #
-# "platform_core tests" and "hrms_tr tests" build a Frappe bench. Jenkins keeps running them.
-# dev/hrms/test_contract.py imports frappe, so it also stays in Jenkins.
+# "platform_core tests" and "tr_localization tests" build a Frappe bench. Jenkins keeps running them.
 #
 # Temporary Path 1 (AJA-2624) is over. No gate has a skip path any more.
 # press-ai (AJA-2622) and the press-ai contract check (AJA-2623) always run since PR #28 merged.

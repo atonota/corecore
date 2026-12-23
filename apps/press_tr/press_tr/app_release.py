@@ -51,12 +51,10 @@ APP_SOURCES = {
 	source.app: source
 	for source in (
 		AppSource("frappe", "https://github.com/frappe/frappe"),
-		AppSource("erpnext", "https://github.com/frappe/erpnext"),
-		AppSource("hrms", "https://github.com/frappe/hrms"),
 	)
 }
 
-_GROUP_APPS = ("frappe", "erpnext", "hrms")
+_GROUP_APPS = ("frappe",)
 
 RELEASE_GROUPS = {
 	group.name: group

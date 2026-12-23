@@ -190,9 +190,13 @@ class RealmSettingsTest(unittest.TestCase):
 
     def test_redirect_uris_come_from_environment(self):
         tenant = admin("/clients?clientId=site-tenant1", self.admin_token).json()[0]
-        self.assertEqual(
+        tenant_url = get_environment_value("ATONOTA_SITE_TENANT1_URL")
+        self.assertCountEqual(
             tenant["redirectUris"],
-            [f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/platform_core.api.auth.keycloak_callback"],
+            [
+                f"{tenant_url}/api/method/sign_in.complete",
+                f"{tenant_url}/api/method/platform_core.api.auth.keycloak_callback",
+            ],
         )
         self.assertEqual(tenant["attributes"]["pkce.code.challenge.method"], "S256")
         self.assertEqual(
@@ -200,7 +204,16 @@ class RealmSettingsTest(unittest.TestCase):
             f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/platform_core.api.keycloak_backchannel_logout",
         )
         press = admin("/clients?clientId=press", self.admin_token).json()[0]
-        self.assertEqual(press["redirectUris"], [f"{get_environment_value('ATONOTA_PRESS_URL')}/api/method/press_tr.api.auth.keycloak_callback"])
+        press_url = get_environment_value("ATONOTA_PRESS_URL")
+        # G-79: the trial email link returns to the Press `/trial/devam/` page.
+        self.assertCountEqual(
+            press["redirectUris"],
+            [
+                f"{press_url}/api/method/account.sign_in_complete",
+                f"{press_url}/api/method/press_tr.api.auth.keycloak_callback",
+                f"{press_url}/trial/devam/",
+            ],
+        )
 
     def test_google_disabled(self):
         google = admin("/identity-provider/instances/google", self.admin_token).json()
@@ -230,7 +243,7 @@ class RealmSettingsTest(unittest.TestCase):
         # D-6: the real authorize endpoint must refuse a tenant login request that carries no code_challenge.
         query = urllib.parse.urlencode({
             "client_id": "site-tenant1", "response_type": "code", "scope": "openid", "state": "s",
-            "redirect_uri": f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/platform_core.api.auth.keycloak_callback",
+            "redirect_uri": f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/sign_in.complete",
         })
         response = get_without_redirect(f"{get_environment_value('KC_PUBLIC_URL')}/realms/platform/protocol/openid-connect/auth?{query}")
         assert_refused_without_pkce(self, response)
@@ -240,7 +253,7 @@ class RealmSettingsTest(unittest.TestCase):
         challenge = base64.urlsafe_b64encode(hashlib.sha256(b"aja1777-dil-denetimi-dogrulayici-0000000000").digest()).rstrip(b"=").decode()
         query = urllib.parse.urlencode({
             "client_id": "site-tenant1", "response_type": "code", "scope": "openid", "state": "s",
-            "redirect_uri": f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/platform_core.api.auth.keycloak_callback",
+            "redirect_uri": f"{get_environment_value('ATONOTA_SITE_TENANT1_URL')}/api/method/sign_in.complete",
             "code_challenge": challenge, "code_challenge_method": "S256",
         })
         response = get_without_redirect(f"{get_environment_value('KC_PUBLIC_URL')}/realms/platform/protocol/openid-connect/auth?{query}")

@@ -38,6 +38,12 @@
 		# headers, such as the CSRF token, still reach the service.
 		-*frappe*
 		-Link
+		# AJA-5464: "Via" names the edge software, which adds it to every proxied response. The
+		# page name and cache flag headers are known traces of the framework. The service still
+		# uses its page cache; only the response that leaves the edge loses these headers.
+		-Via
+		-X-Page-Name
+		-X-From-Cache
 	}
 	header ?X-Frame-Options SAMEORIGIN
 	header ?Content-Security-Policy "frame-ancestors 'self'"

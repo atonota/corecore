@@ -38,7 +38,8 @@ def callback_url():
 		raise ServiceUnavailable(
 			_("Set the Press site address before enabling Keycloak.", context="press_tr")
 		)
-	return origin.rstrip("/") + "/api/method/press_tr.api.auth.keycloak_callback"
+	# White label B4 (AJA-5417): the public name from `override_whitelisted_methods` in hooks.py.
+	return origin.rstrip("/") + "/api/method/account.sign_in_complete"
 
 
 @lru_cache(maxsize=32)

@@ -29,7 +29,6 @@ EXCLUDED = ("dev/naming", "docs/standards")
 REDIRECTS = {"PROJE-KAYDI.md", "docs/sozlesmeler.md"}
 GLOSSARY_APPS = {
     "press_tr": "apps/press_tr",
-    "hrms_tr": "apps/hrms_tr",
     "mobile_test_app": "dev/mobile_test_app",
 }
 COPY_KEYS = r"label|description|summary|help_text|message|placeholder|title"

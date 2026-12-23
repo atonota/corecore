@@ -5,7 +5,7 @@ Keycloak sign-in and identity synchronization for Press on Frappe 16.
 ## Installation
 
 Use the isolated environment in [Press development setup](../../dev/press/README.md).
-The Press image builds the shared `oidc_verify` wheel from `backend/libs/oidc_verify`.
+The Press image builds the shared `oidc_verify` wheel from `libs/oidc_verify`.
 The Bench setup installs that wheel together with `press_tr`.
 The package exports `JwksUnavailable`. The login callback, logout notification and service routes require it.
 
@@ -65,7 +65,7 @@ callback through the `press_tr_bridge` stdout callback plugin. The `before_job` 
 `before_request` hooks activate it. For `bench` commands that run plays directly, export
 `ANSIBLE_STDOUT_CALLBACK=press_tr_bridge` and point `ANSIBLE_CALLBACK_PLUGINS` at
 `press_tr/ansible_bridge/callback_plugins`. Plays with `async` tasks still fail inside Press;
-see `backend/docs/decisions/0018-press-ansible-python314.md`.
+see `docs/decisions/0018-press-ansible-python314.md`.
 
 A System Manager can run `press_tr.api.maintenance.cleanup_expired_sessions` with
 an authenticated POST to remove expired Press session mappings.
@@ -79,7 +79,7 @@ Tests can run with `innodb_snapshot_isolation` enabled or disabled.
 ## Local HTTP tests
 
 Start and migrate a disposable Press Compose project first. Use a unique Compose
-project name with `backend/dev/press/compose.sh -p <project>`. Set
+project name with `dev/press/compose.sh -p <project>`. Set
 `keycloak_client_id` to `press` and use a fake client secret.
 Set the test issuer public URL to `http://keycloak.example.test`, its internal URL
 to `http://127.0.0.1:3205`, and its realm to `platform`.
@@ -97,7 +97,7 @@ The suite creates fictional users, teams and sessions.
 
 ```sh
 PRESS_TEST_COMPOSE_PROJECT=press-test PRESS_TEST_PANEL_URL=https://panel.example.test/ \
-  sh backend/apps/press_tr/tests/run.sh
+  sh apps/press_tr/tests/run.sh
 ```
 
 ## License

@@ -56,7 +56,7 @@ class TestSetup(FrappeAPITestCase):
 		self.assertEqual(doc.authorize_url, "/protocol/openid-connect/auth")
 		self.assertEqual(doc.access_token_url, "/protocol/openid-connect/token")
 		self.assertEqual(doc.api_endpoint, "/protocol/openid-connect/userinfo")
-		self.assertEqual(doc.redirect_url, "/api/method/platform_core.api.auth.keycloak_callback")
+		self.assertEqual(doc.redirect_url, "/api/method/sign_in.complete")
 		self.assertEqual(doc.client_id, "site-tenant1")
 		self.assertEqual(frappe.parse_json(doc.auth_url_data), {"response_type": "code", "scope": "openid"})
 		self.assertEqual(doc.get_password("client_secret"), "test-client-secret-fake")

@@ -2,7 +2,7 @@
 
 import re
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 import frappe
 from babel.dates import format_date
@@ -14,6 +14,8 @@ CURRENCY = "TRY"
 PRICE_FIELDS = ("price_try", "price_usd", "price_inr")
 PRICE_PATTERN = re.compile(r"[0-9]{1,12}(?:\.[0-9]{1,2})?")
 NOTICE_TYPE = "Site Plan Price Change"
+# Frappe 15 renamed the country record. Keep the previous English spelling too.
+TURKEY_COUNTRY_NAMES = frozenset(("Türkiye", "Turkey"))
 
 
 def parse_price(price_text: str) -> Decimal:
@@ -34,6 +36,36 @@ def reject_price_edit(doc, method=None):
 		frappe.throw(_("You cannot change the price start date.", context="press_tr"))
 	if effective_date and doc.enabled and frappe.utils.getdate(effective_date) > frappe.utils.getdate():
 		frappe.throw(_("You can enable the plan when its price starts.", context="press_tr"))
+
+
+def set_team_currency(doc, method=None):
+	# Press's Team.before_insert writes INR or USD first. This hook runs after it.
+	if doc.get("country") in TURKEY_COUNTRY_NAMES:
+		doc.currency = CURRENCY
+
+
+def require_usd_equivalent(doc, method=None):
+	# Press's paid app gates and team tiers read price_usd, so a lira plan keeps a dollar price.
+	def amount(field: str) -> Decimal:
+		raw = doc.get(field)
+		return Decimal("0") if raw in (None, "") else Decimal(str(raw))
+
+	try:
+		lira, dollars = amount("price_try"), amount("price_usd")
+		valid = (
+			lira.is_finite()
+			and dollars.is_finite()
+			and ((lira == dollars == 0) or (lira > 0 and dollars > 0))
+		)
+	except InvalidOperation:
+		valid = False
+	if not valid:
+		frappe.throw(
+			_(
+				"Enter a USD equivalent for a paid plan. Use zero for both prices on a free plan.",
+				context="press_tr",
+			)
+		)
 
 
 def reject_early_subscription(doc, method=None):
@@ -59,13 +91,25 @@ def move_subscriptions_on_activation(doc, method=None):
 	)
 	for name in subscriptions:
 		subscription = frappe.get_doc("Subscription", name, for_update=True)
-		if (
+		if not (
 			subscription.enabled
 			and subscription.plan_type == "Site Plan"
 			and subscription.plan == previous_plan
 		):
+			continue
+		if subscription.document_type == "Site":
+			# Press records a Site Plan Change, moves the subscription and sends the new limits to the site.
+			frappe.get_doc("Site", subscription.document_name, for_update=True).change_plan(doc.name)
+		else:
 			subscription.plan = doc.name
 			subscription.save()
+
+	# The old plan keeps its price history but is no longer offered (G-9).
+	frappe.db.set_value(
+		"Site Plan",
+		previous_plan,
+		{"enabled": 0, "legacy_plan": 1, "allow_downgrading_from_other_plan": 1},
+	)
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -90,8 +134,17 @@ def get_panel_plans() -> list[dict]:
 
 class SitePlanPricing:
 	def get_price_per_day(self, currency):
+		# AJA-1887: Press's daily Usage Record job only logs this error, so it names the team currency.
+		if not currency:
+			frappe.throw(
+				_("Site plans only support Turkish lira. The team has no currency.", context="press_tr")
+			)
 		if currency != CURRENCY:
-			frappe.throw(_("Site plans only support Turkish lira.", context="press_tr"))
+			frappe.throw(
+				_(
+					"Site plans only support Turkish lira. The team currency is {0}.", context="press_tr"
+				).format(currency)
+			)
 		if self.price_usd and not self.price_try:
 			frappe.throw(_("Set a Turkish lira price for this paid plan.", context="press_tr"))
 		return frappe.utils.rounded((self.price_try or 0) / self.period, 2)
@@ -148,6 +201,9 @@ def create_price_revision(plan: str, name: str, price_try: str, price_usd: str, 
 	successor.price_previous_plan = original.name
 	successor.enabled = 0
 	successor.legacy_plan = 0
+	# Press calls a move to a cheaper plan a downgrade. Without this flag a price cut blocks the move.
+	if lira < Decimal(str(original.price_try or 0)):
+		successor.allow_downgrading_from_other_plan = 1
 	successor.insert(set_name=name)
 
 	subject = _("Site plan price change", lang="tr", context="press_tr")

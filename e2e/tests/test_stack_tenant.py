@@ -1,6 +1,6 @@
 """MVP test 2, row 5e: the shared stack prepares the tenant for the Press deletion chain.
 
-The stack installs HRMS TR on the tenant that Press is bound to, writes the tenant's Keycloak
+The stack installs the SDK on the tenant that Press is bound to, writes the tenant's Keycloak
 settings, and seeds one synthetic deletion fixture. Secrets travel on stdin, never on a command line.
 """
 
@@ -77,7 +77,7 @@ class StackTenantTest(unittest.TestCase):
         self.assertGreaterEqual(len(fresh["kimlik_deletion_hmac_key"]), 32)
         self.assertNotEqual(fresh["kimlik_deletion_hmac_key"], namespace["merge_settings"]({}, {})["kimlik_deletion_hmac_key"])
 
-    def test_up_installs_hrms_tr_and_configures_the_tenant_before_press(self):
+    def test_up_installs_sdk_and_configures_the_tenant_before_press(self):
         namespace = runpy.run_path(str(STACK))
         environment = stack_environment()
         commands = []
@@ -106,7 +106,7 @@ class StackTenantTest(unittest.TestCase):
         bootstrap = next(command for command in commands if "/workspace/dev/bootstrap.py" in command)
         self.assertEqual(bootstrap[bootstrap.index("/workspace/dev/bootstrap.py") + 1], "tenant1.localhost")
         apps = [bootstrap[index + 1] for index, item in enumerate(bootstrap) if item == "--app"]
-        self.assertEqual(apps, ["erpnext", "platform_core", "hrms", "hrms_tr"])
+        self.assertEqual(apps, ["platform_core", "tr_localization"])
         tenant_script = (PREVIEW / "configure-stack-tenant.py").read_text()
         press_script = (PREVIEW / "configure-stack-press.py").read_text()
         tenant_index = next(index for index, command in enumerate(commands) if tenant_script in command)
