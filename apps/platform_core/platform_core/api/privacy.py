@@ -14,11 +14,12 @@ from platform_core.shell.http import require_session
 
 
 # The service creates a request only for the session user. Unknown keys such as `user` are refused.
-@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=3600, user_based=True, ip_based=False, methods=["POST"])
 @safe_errors
 def request_personal_data() -> dict:
 	"""Ask for a copy of the signed-in user's personal data. Frappe mails the link to the user."""
 	user = require_session()
+	frappe.get_doc("User", user).check_permission("read")
 	login_accounts.reject_parameters()
 	return personal_data.request_download(user)

@@ -1,20 +1,33 @@
 # SPDX-License-Identifier: MIT
-"""KVKK personal data download request of the signed-in user (G-97, AJA-2493).
+"""Only the document constructed for this session may request its own download."""
 
-Frappe's `Personal Data Download Request` gives the `All` role only read access to its own record,
-so a panel account cannot create it. This module creates the record for the session user.
-The person never comes from the request. Frappe then builds the file and mails a signed link
-to the user's own address. The `All` role reads only its own record (`if_owner`).
-"""
+from contextvars import ContextVar
 
 import frappe
 
 DOCTYPE = "Personal Data Download Request"
+_pending = ContextVar("personal_download", default=None)
+
+
+class OwnDownload:
+	def has_permission(self, permtype="read", *, debug=False, user=None):
+		if permtype == "create" and _pending.get() is self:
+			current = frappe.session.user
+			return bool(
+				current and current != "Guest" and current == self.user == self.owner
+				and (user is None or user == current) and self.is_new()
+				and frappe.has_permission("User", "read", doc=current, user=current)
+			)
+		return super().has_permission(permtype, debug=debug, user=user)
 
 
 def request_download(user: str) -> dict:
-	"""Create a download request for `user`, the session user. Returns only the record name."""
+	if not user or user == "Guest" or user != frappe.session.user:
+		raise frappe.PermissionError
 	doc = frappe.get_doc({"doctype": DOCTYPE, "user": user})
-	# ignore-permissions: the caller passes only the session user. Frappe grants the `All` role no create right here.
-	doc.insert(ignore_permissions=True)
+	token = _pending.set(doc)
+	try:
+		doc.insert()
+	finally:
+		_pending.reset(token)
 	return {"name": doc.name}

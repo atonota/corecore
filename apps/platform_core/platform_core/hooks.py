@@ -157,6 +157,7 @@ ai_write_closed_doctypes = [
 # G-56: the AI action log keeps its decision record; the network address and client text of the person are cleared.
 # G-70: a saved list view keeps the label, search text and filter value the user typed.
 user_data_fields = [
+	{"doctype": "PLT Discovery State", "filter_by": "user"},
 	{
 		"doctype": "PLT AI Action Log",
 		"filter_by": "user",
@@ -539,6 +540,7 @@ has_permission = {"*": "platform_core.access.hooks.has_permission"}
 # The access rule engine's link search overrides are in override_whitelisted_methods above.
 # The report gate. Each extension class calls super(), so extensions of other apps keep running.
 extend_doctype_class = {
+	"Personal Data Download Request": ["platform_core.identity.personal_data.OwnDownload"],
 	"Report": ["platform_core.access.reports.GuardedReport"],
 	"Prepared Report": ["platform_core.access.reports.GuardedPreparedReport"],
 	"Auto Email Report": ["platform_core.access.reports.GuardedAutoEmailReport"],

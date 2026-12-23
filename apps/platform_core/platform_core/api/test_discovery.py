@@ -45,7 +45,7 @@ class TestDiscoveryEndpoints(IntegrationTestCase):
 		cls.password = secrets.token_urlsafe(30)
 		for email, user_type in ((PANEL, "Website User"), (MANAGER, "System User"), (OTHER, "System User")):
 			if frappe.db.exists("User", email):
-				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+				frappe.delete_doc("User", email, force=True)
 			user = frappe.get_doc(
 				{
 					"doctype": "User",
@@ -55,7 +55,7 @@ class TestDiscoveryEndpoints(IntegrationTestCase):
 					"send_welcome_email": 0,
 					"new_password": cls.password,
 				}
-			).insert(ignore_permissions=True)
+			).insert()
 			if user_type == "System User":
 				user.add_roles("System Manager")
 		frappe.db.commit()
@@ -66,7 +66,7 @@ class TestDiscoveryEndpoints(IntegrationTestCase):
 		frappe.db.delete(DOCTYPE, {"rule_id": RULE_ID})
 		for email in (PANEL, MANAGER, OTHER):
 			if frappe.db.exists("User", email):
-				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+				frappe.delete_doc("User", email, force=True)
 		frappe.db.commit()
 		super().tearDownClass()
 
@@ -91,7 +91,7 @@ class TestDiscoveryEndpoints(IntegrationTestCase):
 		if query:
 			kwargs["query_string"] = query
 		# Committed on purpose: the request uses another connection.
-		frappe.db.commit()  # nosemgrep: frappe-request-commit
+		frappe.db.commit()
 		try:
 			return make_request(client.open, args=(), kwargs=kwargs, site=frappe.local.site)
 		finally:

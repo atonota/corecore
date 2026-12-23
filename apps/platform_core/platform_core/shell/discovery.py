@@ -95,6 +95,8 @@ def _fresh(rule_id: str) -> dict:
 
 
 def _write_state(user: str, state: dict) -> None:
+	if not user or user == "Guest" or user != frappe.session.user:
+		raise frappe.PermissionError
 	name = state_name(user, state["rule_id"])
 	values = {
 		"impressions": state["impressions"],
@@ -106,12 +108,15 @@ def _write_state(user: str, state: dict) -> None:
 	if owner is None:
 		doc = frappe.new_doc(DOCTYPE)
 		doc.update({"user": user, "rule_id": state["rule_id"], **values})
+		from platform_core.shell.doctype.plt_discovery_state.plt_discovery_state import _pending
+
+		token = _pending.set(doc)
 		try:
-			# ignore-permissions: the API checked the session. Users have no direct permission on this DocType.
-			doc.insert(set_name=name, ignore_permissions=True)
+			doc.insert(set_name=name)
 		except frappe.DuplicateEntryError:
-			# A parallel answer wrote the record first. Its state is as good as this one.
 			return
+		finally:
+			_pending.reset(token)
 	elif owner == user:
 		frappe.db.set_value(DOCTYPE, name, values)
 

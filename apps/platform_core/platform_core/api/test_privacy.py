@@ -41,7 +41,7 @@ class TestPersonalDataRequest(IntegrationTestCase):
 		cls.delete_requests()
 		for email in PEOPLE:
 			if frappe.db.exists("User", email):
-				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+				frappe.delete_doc("User", email, force=True)
 			frappe.get_doc(
 				{
 					"doctype": "User",
@@ -51,7 +51,7 @@ class TestPersonalDataRequest(IntegrationTestCase):
 					"send_welcome_email": 0,
 					"new_password": cls.password,
 				}
-			).insert(ignore_permissions=True)
+			).insert()
 		frappe.db.commit()
 
 	@classmethod
@@ -60,7 +60,7 @@ class TestPersonalDataRequest(IntegrationTestCase):
 		cls.delete_requests()
 		for email in PEOPLE:
 			if frappe.db.exists("User", email):
-				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+				frappe.delete_doc("User", email, force=True)
 		frappe.db.commit()
 		super().tearDownClass()
 
@@ -84,7 +84,7 @@ class TestPersonalDataRequest(IntegrationTestCase):
 			headers["Content-Type"] = "application/json"
 			kwargs["data"] = json.dumps(body)
 		# Committed on purpose: the request uses another connection.
-		frappe.db.commit()  # nosemgrep: frappe-request-commit
+		frappe.db.commit()
 		try:
 			with patch.object(
 				PersonalDataDownloadRequest, "generate_file_and_send_mail", autospec=True
