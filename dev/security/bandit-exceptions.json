@@ -5306,5 +5306,14 @@
     "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B603",
+    "file": "dev/tests/test_secret_hygiene.py",
+    "code": "return subprocess.run([str(hook)], cwd=root, env=env, capture_output=True, text=True, timeout=60)",
+    "statementSha256": "1aed723a7de1aa29ac658f56e09dd64959d68331c62c364b76dd833e6c1104bf",
+    "reason": "Test runs the hook it installed in its own temporary repository, as Git does, with a recording stand-in first on PATH. No shell, 60 second limit. Test code is not served.",
+    "owner": "secret-hygiene",
+    "ignoreUntil": "2027-02-27"
   }
 ]
