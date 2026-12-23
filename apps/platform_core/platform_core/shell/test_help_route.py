@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """AJA-6323 acceptance: page help by route pattern (F9) and the tenant support link (F8).
 
 Requirement G-138: a help topic can also target a route pattern. A field or page
