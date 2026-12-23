@@ -7,8 +7,9 @@ FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5ab
 # The image keeps the bench user; only this step runs as root.
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-tur tesseract-ocr-eng \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-tur tesseract-ocr-eng nftables \
     && rm -rf /var/lib/apt/lists/*
+COPY --chmod=0644 deploy/images/tenant-egress.py /usr/local/lib/tenant-egress.py
 USER frappe
 COPY --chown=1000:0 libs/oidc_verify /tmp/oidc_verify
 # atonota_login decision code (G-161). Frappe imports the package; the code is not copied into the app.
