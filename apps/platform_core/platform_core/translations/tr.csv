@@ -1288,3 +1288,4 @@ The content of the file does not match the {0} file type.,Dosyanın içeriği {0
 This module is not available.,Bu modül kullanılamıyor.,platform_core.shell
 Module parameters must be an object.,Modül değerleri bir nesne olmalı.,platform_core.api
 The enabled value must be true or false.,Açık değeri true ya da false olmalı.,platform_core.api
+A suspicious instruction was found in the tool arguments. The call was stopped.,Araç girdisinde şüpheli bir talimat var. Sunucu çağrıyı durdurdu.,platform_core.ai
