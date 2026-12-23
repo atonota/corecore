@@ -79,6 +79,18 @@ class TestBootstrapCache(IntegrationTestCase):
 		self.bootstrap_during(other_worker_logout)
 		self.assertEqual(self.real_bootstrap_keys(user), [])
 
+	def test_logout_does_not_run_redis_keys(self):
+		# KEYS walks every key of every site on the shared Redis and blocks it (AJA-3292).
+		user = frappe.session.user
+		self.bootstrap_during(lambda: None)
+		self.assertTrue(self.real_bootstrap_keys(user))
+
+		with patch.object(frappe.cache, "keys", wraps=frappe.cache.keys) as keys:
+			forget_user_bootstrap(user)
+
+		keys.assert_not_called()
+		self.assertEqual(self.real_bootstrap_keys(user), [])
+
 	def test_generation_eviction_during_bootstrap_build_removes_late_write(self):
 		user = frappe.session.user
 		self.bootstrap_during(lambda: frappe.cache.delete_value(BOOTSTRAP_GENERATION_KEY, user=user))

@@ -152,15 +152,6 @@ GOV.UK kılavuzu genel bir kılavuzdur. Ürün için ayrıca şunlar yazılmalı
 
 Bu bölüm 27 Kasım 2026 Cuma günkü kodu anlatır.
 
-### Ayrı arayüz (corecore-web)
-
-- Dil bağlamı var. GILT 1 işi bitti.
-- Desteklenen diller yalnız `tr` ve `en` kodlarıdır. Bölge bilgisi yoktur. `en-GB` ile `en-US` ayrılamaz.
-- Yedek dil `tr` olarak yazılı. Bu değer `src/app/locale/language.ts` dosyasındadır.
-- Bazı yerlerde dil sabit yazılı. Örneğin `src/shell/messages.ts` dosyasında `Intl.NumberFormat('tr-TR')` var.
-- Arama, bazı yerlerde metni her zaman Türkçe kurala göre küçültüyor. Örneğin `src/components/controls/dropdown-items.ts` dosyasında `toLocaleLowerCase('tr')` var.
-- Ölçü birimi tercihi yoktur.
-
 ### Backend açılış verisi
 
 Açılış verisini `platform_core/shell/bootstrap.py` dosyası hazırlar.
@@ -366,16 +357,6 @@ Açılış verisi tam yerel ayarı gönderir. Arayüz yerel ayarı kendisi tahmi
 
 ## 10. Ayrı arayüz ve Keycloak teması ne yapmalı?
 
-### Ayrı arayüz (corecore-web)
-
-1. Dil kodu yerine tam yerel ayar etiketi kullanır.
-2. Desteklenen dilleri veri dosyasından okur.
-3. Yedek dili `en-GB` yapar.
-4. Kaynak katalog olarak `en-GB` kataloğunu kullanır.
-5. Birim tablosunu ve birim biçimleyicisini kurar.
-6. Arama ve sıralamada kullanıcının dilini kullanır.
-7. Kullanıcı ayarları ekranında dil, bölge, saat dilimi ve ölçü sistemi seçilir.
-
 ### Keycloak giriş teması
 
 1. Varsayılan dili İngilizce yapar.
@@ -472,17 +453,15 @@ Proje sahibi "tüm codebase ingilizce olmalı" dedi. Karar 40 yalnız kod adlar�
 
 Denetim şu yerlerde çalışır:
 
-1. corecore-web deposunda denetim ayrı bir `lint:comments` betiğidir. O deponun `lint` komutu bu betiği de çalıştırır. CI aynı komutu çalıştırır.
-2. corecore deposunda denetim Frappe uygulamaları için yeni bir CI adımıdır. Bugünkü CI bu uygulamaları denetlemiyor. Adımı uygulayan takım ekler.
-3. Committer inceleme listesine bir satır eklenir. Satırda "Yeni Türkçe yorum yok" yazar.
+1. corecore deposunda denetim Frappe uygulamaları için yeni bir CI adımıdır. Bugünkü CI bu uygulamaları denetlemiyor. Adımı uygulayan takım ekler.
+2. Committer inceleme listesine bir satır eklenir. Satırda "Yeni Türkçe yorum yok" yazar.
 
 Denetim Git hook'u olarak kurulmaz. Böylece yazar koruması ve hook ayarları değişmez.
 
-ESLint ve öteki araçlar bütün dosyayı okur. Bu araçlar Git farkını bilmez. corecore-web deposunda bugün Türkçe harfli yaklaşık 1059 yorum satırı var. Araç tek başına çalışırsa denetim hemen düşer. Bu yüzden denetimi bir sarmalayıcı betik yürütür.
 
 Sarmalayıcı betik şu adımları izler:
 
-1. Betik hedef dalı bulur. corecore-web için hedef dal `main` dalıdır. corecore için hedef dal da `main` dalıdır.
+1. Betik hedef dalı bulur. corecore için hedef dal `main` dalıdır.
 2. Betik farkı alır. Komut `git diff --unified=0 <hedef dal>...HEAD` komutudur.
 3. Betik farktan her dosyanın yeni satır numaralarını çıkarır.
 4. Betik yorumları dilin kendi aracıyla bulur. TypeScript için ESLint yorumları okur. Python için `tokenize` modülü yorumları okur. `ast` modülü docstring metinlerini okur. Keycloak şablonlarında `<#-- -->` ve `<!-- -->` yorumları okunur.
