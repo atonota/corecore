@@ -234,13 +234,15 @@ class TestFieldHelp(IntegrationTestCase):
 				"layer": "Tenant",
 				"target_type": "Route",
 				"route_pattern": "/app/todo/:name",
-				"status": "Published",
+				"status": "In Review",
 				"content": "Open a task to edit it.",
 				"tour_url": "/tours/todo",
 				"doc_url": "https://docs.example.test/todo",
 				"support_url": "/support/todo",
 			}
 		).insert()
+		record.status = "Published"
+		record.save()
 		frappe.local.conf[SUPPORT_URL_KEY] = "/support/new"
 		frappe.set_user(USER)
 		answer = get_route_help("/app/todo/TD-0001", USER, "en")
