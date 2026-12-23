@@ -417,7 +417,7 @@ class CodeScan(unittest.TestCase):
         self.assertEqual(len(unresolved), 1)
 
     def test_tenant_site_settings(self):
-        self.check_site_list("tenant-site", ("platform_core", "hrms_tr"))
+        self.check_site_list("tenant-site", ("platform_core",))
 
     def test_tenant_site_identity_settings_are_required(self):
         # site_settings.REQUIRED stops the login when one is missing.

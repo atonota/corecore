@@ -1,7 +1,6 @@
 """G-64: sold apps turn on change tracking through one hook (AJA-3164). Written before the code.
 
 These checks read the source only, so GitHub CI runs them without a Frappe bench.
-The running-site checks are in `hrms_tr/tests/test_audited_doctypes.py`.
 """
 
 import ast
@@ -9,10 +8,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-HRMS_TR_HOOKS = ROOT / "apps/hrms_tr/hrms_tr/hooks.py"
 PLATFORM_HOOKS = ROOT / "apps/platform_core/platform_core/hooks.py"
 STEP = ROOT / "apps/platform_core/platform_core/setup/audited_doctypes.py"
-HRMS_TR_SETUP = ROOT / "apps/hrms_tr/hrms_tr/setup.py"
 ENSURE = "platform_core.setup.audited_doctypes.ensure"
 AUDITED = ["Leave Application", "Employee", "Leave Type", "Leave Allocation", "Attendance Request"]
 
@@ -29,9 +26,6 @@ def assignments(path):
 
 
 class AuditedDoctypeHookTest(unittest.TestCase):
-    def test_hrms_tr_lists_the_five_sold_types(self):
-        self.assertEqual(assignments(HRMS_TR_HOOKS)["audited_doctypes"], AUDITED)
-
     def test_platform_core_runs_the_step_after_migrate_and_install(self):
         hooks = assignments(PLATFORM_HOOKS)
         self.assertIn(ENSURE, hooks["after_migrate"])
@@ -47,11 +41,6 @@ class AuditedDoctypeHookTest(unittest.TestCase):
         for name in [*AUDITED, "hrms_tr", "HRMS TR", "hrms"]:
             with self.subTest(name=name):
                 self.assertNotIn(name, source)
-
-    def test_hrms_tr_removes_its_setters_on_uninstall(self):
-        source = HRMS_TR_SETUP.read_text(encoding="utf-8")
-        self.assertIn("platform_core.setup.audited_doctypes.remove", source)
-
 
 if __name__ == "__main__":
     unittest.main()
