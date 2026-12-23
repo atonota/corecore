@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: platform_core application module manifest
   version: 0.1.0
-  summary: Read-only list of the modules installed on the current tenant site.
+  summary: The modules installed on the current tenant site, module calls and module state.
   description: |
     This contract describes the application module manifest of the `platform_core` app (G-103).
     The rules are in section 12 of the `docs/contracts.md` file.
@@ -78,6 +78,123 @@ paths:
               schema: {$ref: "#/components/schemas/FrappeError"}
         "429":
           description: The signed-in user sent more than 120 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.call:
+    post:
+      tags: [modules]
+      operationId: callAppModule
+      summary: Runs an action of an open module on the current site (CC-53).
+      description: |
+        The endpoint needs an open Frappe session. The server checks the session first.
+        Then the server checks that the module is installed on the site of the request and is open.
+        A module is closed when its name is in the `closed_app_modules` list of `site_config.json`.
+        A closed, unknown or core module gets 403 and `PermissionError`. The module code does not run.
+        So a closed module writes no new record.
+        The module declares its actions in the `app_module_actions` hook, for example
+        `{"create": "notes.api.create"}`. An action path must start with the module name.
+        An undeclared action, or a path into another app, gets 403 and `PermissionError`.
+        The module's own function runs the action and checks the record permissions of the session user.
+        The module's records live in the module's own doctypes. The core does not store them.
+        Only POST is accepted. The limit is 120 requests per minute per signed-in user.
+      x-yikici: true
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module, action]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+                action: {type: string, minLength: 1, description: Action name from the module's `app_module_actions` hook.}
+                params:
+                  type: object
+                  description: Keyword arguments for the module's function. A JSON string of an object is accepted too.
+                  additionalProperties: true
+            examples:
+              create:
+                value: {module: notes, action: create, params: {title: First note}}
+      responses:
+        "200":
+          description: The value the module's function returned, in the `message` field.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: {description: Module-defined result.}
+        "403":
+          description: No session, the module is closed, unknown or a core app, or the action is not declared. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The `params` value is not an object. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "429":
+          description: The signed-in user sent more than 120 requests in 60 seconds.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.set_module_state:
+    post:
+      tags: [modules]
+      operationId: setAppModuleState
+      summary: Closes or opens a module on the current site without losing its records (CC-53).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        The server writes the closed modules to the `closed_app_modules` list of the site's `site_config.json`.
+        Each site keeps its own list. The decision of one site does not change another site.
+        The server does not change or delete any record of the module. Opening the module again shows the same records.
+        `frappe` and `platform_core` cannot be closed. An app that is not installed is refused.
+        Only POST is accepted.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module, enabled]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+                enabled: {type: boolean, description: "`false` closes the module. `true` opens it again."}
+            examples:
+              close:
+                value: {module: notes, enabled: false}
+      responses:
+        "200":
+          description: The new state of the module.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, enabled]
+                    properties:
+                      module: {type: string}
+                      enabled: {type: boolean}
+        "403":
+          description: No session, no System Manager role, or the module is a core app or not installed. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The `enabled` value is not true or false. The `exc_type` value is `ValidationError`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}

@@ -173,6 +173,8 @@ website_user_allowed_methods = [
 	"platform_core.api.access.request_record_access",
 	"platform_core.subscription.feature_decision",
 	"platform_core.api.app_modules.get_manifest",
+	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.
+	"platform_core.api.app_modules.call",
 	"platform_core.api.collection.group_summary",
 	# G-70: the list export keeps record rules and never writes hidden or password fields.
 	"platform_core.api.collection.export_list",
