@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-64: the “Tenant Admin” reads the AI Action Log of its own site in the panel (AJA-6873).
 
 The type stays readable only by a System Manager. The endpoint gives a page of rows to the two

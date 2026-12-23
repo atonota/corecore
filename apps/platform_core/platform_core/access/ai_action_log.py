@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-64: the “Tenant Admin” reads the AI Action Log of its own site (AJA-6873).
 
 The AI access layer writes one “PLT AI Action Log” row for each step of an AI call and for each
