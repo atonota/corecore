@@ -98,15 +98,15 @@ class _Site:
 			{
 				"method": method,
 				"job_name": kwargs.get("job_name") or method,
-				"kwargs": {key: value for key, value in kwargs.items() if key not in options},
+				"kwargs": {name: argument for name, argument in kwargs.items() if name not in options},
 			}
 		)
 
 	def get_site_config(self, *args, **kwargs):
 		return frappe._dict(self.config)
 
-	def update_site_config(self, key, value, *args, **kwargs):
-		self.config[key] = value
+	def update_site_config(self, key, config_value, *args, **kwargs):
+		self.config[key] = config_value
 
 	def _context(self, stack: ExitStack, user: str) -> None:
 		enter = stack.enter_context
