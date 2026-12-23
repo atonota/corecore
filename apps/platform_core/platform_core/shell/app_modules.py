@@ -4,7 +4,7 @@ import math
 import re
 import sys
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from types import MappingProxyType
@@ -189,10 +189,18 @@ class ModuleCommand:
 class LocalModuleDispatcher:
 	"""Run the registered handler of a module directly. No HTTP request leaves the server."""
 
-	def dispatch(self, command: ModuleCommand, function: Callable):
-		"""The endpoint resolves and authorizes the handler before dispatch."""
+	def check_permission(self, command: ModuleCommand):
+		"""Return the module's registered handler, or refuse an unknown, closed or foreign action."""
+		return InstalledModule(command.module).check_permission("call", command.action)
+
+	def run(self, module_action, command: ModuleCommand):
+		"""Call the checked handler directly with the command's values."""
 		# get_newargs drops values the handler does not accept, and also ignore_permissions and flags.
-		return function(**frappe.get_newargs(function, dict(command.params)))
+		return module_action(**frappe.get_newargs(module_action, dict(command.params)))
+
+	def dispatch(self, command: ModuleCommand):
+		"""Check and run one command in this process. Server code of a module may call this too."""
+		return self.run(self.check_permission(command), command)
 
 
 def set_state(app: str, enabled: bool) -> dict:

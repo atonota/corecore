@@ -96,9 +96,9 @@ def call(module: str, action: str, params: dict | str | None = None):
 	"""Run an action of an open module on the current site."""
 	require_session()
 	command = ModuleCommand(module, action, _params(params))
-	target = InstalledModule(command.module)
-	handler = target.check_permission("call", command.action)
-	return module_dispatcher().dispatch(command, handler)
+	dispatcher = module_dispatcher()
+	module_action = dispatcher.check_permission(command)
+	return dispatcher.run(module_action, command)
 
 
 # frappe.only_for limits this to the System Manager. It changes site config, not a document.

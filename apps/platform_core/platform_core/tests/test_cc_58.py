@@ -55,12 +55,12 @@ class _Site:
 
 	def request(self, **kwargs):
 		"""One HTTP request to the module call entry of this site."""
-		real_dispatch = app_modules.LocalModuleDispatcher.dispatch
+		real_check = app_modules.LocalModuleDispatcher.check_permission
 		site = self
 
-		def recording_dispatch(dispatcher, command, handler):
+		def recording_check(dispatcher, command):
 			site.commands.append(command)
-			return real_dispatch(dispatcher, command, handler)
+			return real_check(dispatcher, command)
 
 		with ExitStack() as stack:
 			enter = stack.enter_context
@@ -95,7 +95,7 @@ class _Site:
 			enter(patch.object(socket.socket, "connect", self._outbound))
 			enter(patch.object(socket, "create_connection", self._outbound))
 			enter(patch.object(requests.Session, "request", self._outbound))
-			enter(patch.object(app_modules.LocalModuleDispatcher, "dispatch", recording_dispatch))
+			enter(patch.object(app_modules.LocalModuleDispatcher, "check_permission", recording_check))
 			return unwrap(call)(**kwargs)
 
 
@@ -133,7 +133,7 @@ class TestModuleActionInProcess(TestCase):
 		self.assertEqual(site.handler_calls, [])
 		self.assertEqual(site.tags, [])
 		self.assertEqual(site.outbound, [])
-		self.assertEqual(site.commands, [])
+		self.assertEqual([command.action for command in site.commands], ["remove_all_tags"])
 
 	def test_command_rejects_a_value_that_is_not_text(self):
 		for module, action in ((None, "add_tag"), (MODULE, 3), (["etiket"], "add_tag")):
