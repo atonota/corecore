@@ -1344,3 +1344,6 @@ Added Roles,Eklenen roller,PLT Role Change
 "Roles the change gave, one role on each line.",Değişiklikle verilen roller. Her satırda bir rol bulunur.,PLT Role Change
 Removed Roles,Kaldırılan roller,PLT Role Change
 "Roles the change took away, one role on each line.",Değişiklikle geri alınan roller. Her satırda bir rol bulunur.,PLT Role Change
+Only a private file address can be requested.,Yalnız özel dosya adresi istenebilir.,platform_core.access
+"The request must name a member, not Administrator.","İstek bir üyeyi adlandırmalı, Administrator olamaz.",platform_core.access
+The user {0} does not exist.,{0} kullanıcısı yok.,platform_core.access

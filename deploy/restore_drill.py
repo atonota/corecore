@@ -7,9 +7,17 @@ drops the temporary site, removes the backup and deletes the marker.
 Run it while nobody else writes to the source site. The record counts are read before
 and after the backup. If they differ, the backup is taken again, at most three times.
 
-Frappe keeps one "Deleted Document" row for the deleted marker note on the source site
+CC-15: the drill also checks that a restored private file keeps its permission. It adds two
+members and a private file to the source site and shares the file with one member only. Each
+member then requests the file by its direct address (/private/files/...), on the source site
+and on the restored site. The permitted member must get the same bytes as the source file.
+The other member must be refused. The request runs platform_core.access.restored_file, which
+takes the same permission gate as that address. The backup format is not changed.
+
+Frappe keeps one "Deleted Document" row for each record the drill deletes on the source site
 (frappe/model/delete_doc.py, add_to_deleted_document, Frappe 16.56.0). The drill does
-not remove that row.
+not remove those rows. Frappe may also create a Contact for each member from its job queue
+(frappe/core/doctype/user/user.py, User.on_update); deleting the member only unlinks it.
 
 It runs each step in a one-off tenant-web container of this checkout's stack
 (dev/bin/compose, so PANE_PORT must be set). Database passwords are read inside
@@ -72,6 +80,10 @@ FILE_SHA256 = 'exec sha256sum -- "sites/$1$2"'
 PRIVATE_FILE_URL = re.compile(r"/private/files/[A-Za-z0-9._-]+")
 DRILL_ROOT = "/home/frappe/frappe-bench/sites/restore-drill"
 DEV_COMPOSE = Path(__file__).resolve().parents[1] / "dev" / "bin" / "compose"
+# CC-15: the member the file is shared with, and the member without read permission.
+MEMBER_ROLES = ("reader", "outsider")
+PRIVATE_FILE_PREFIX = "/private/files/"
+REQUEST_FILE = "platform_core.access.restored_file.request_private_file"
 
 # Frappe 16 restores only into an existing site, so an empty site comes first.
 # Existing sites are never replaced. Only a successful creation gives us cleanup ownership.
@@ -97,6 +109,7 @@ OUTPUT_START = "restore-drill-output-starts"
 START_THEN_RUN = 'printf "%s\\n" "$0"; exec "$@"'
 
 Runner = Callable[[list[str]], str]
+CLEANUP_KEYS = ("drill_site_dropped", "backup_removed", "marker_removed", "file_removed", "members_removed")
 
 
 class DrillError(Exception):
@@ -137,9 +150,25 @@ def count(run: Runner, site: str, doctype: str) -> int:
     return int(printed) if printed else 0
 
 
+def find_record(run: Runner, site: str, doctype: str, filters: dict) -> str | None:
+    """Return the name of the record that matches. The filters hold the drill's random token."""
+    return execute(run, site, "frappe.db.get_value", "--args", [doctype, filters, "name"])
+
+
 def find_marker(run: Runner, site: str, title: str) -> str | None:
-    """Return the name of the note with this title. The title holds the drill's random token."""
-    return execute(run, site, "frappe.db.get_value", "--args", ["Note", {"title": title}, "name"])
+    """Return the name of the note with this title."""
+    return find_record(run, site, "Note", {"title": title})
+
+
+def remove_record(run: Runner, site: str, doctype: str, filters: dict) -> bool:
+    """Delete the record. True only when a lookup shows that none is left."""
+    for _ in range(2):
+        name = find_record(run, site, doctype, filters)
+        if not name:
+            return True
+        execute(run, site, "frappe.client.delete", "--args", [doctype, name])
+    # The last delete may have removed the record, so it is looked up once more.
+    return not find_record(run, site, doctype, filters)
 
 
 def find_attachment(run: Runner, site: str, file_name: str, field: str = "name") -> str | None:
@@ -198,6 +227,56 @@ def remove_marker(run: Runner, site: str, title: str, file_name: str, marker: st
         execute(run, site, "frappe.client.delete", "--args", ["Note", name])
     # The last delete may have removed the note, so it is looked up once more.
     return not find_marker(run, site, title) and attachment_gone
+
+
+def member_email(token: str, role: str) -> str:
+    return f"restore-drill-{token}-{role}@example.com"
+
+
+def add_shared_file(run: Runner, site: str, token: str, file_name: str, content: str) -> str:
+    """Add two members and a private file that only the reader may open. Return its address."""
+    for role in MEMBER_ROLES:
+        execute(
+            run, site, "frappe.client.insert", "--kwargs",
+            {"doc": {"doctype": "User", "email": member_email(token, role),
+                     "first_name": f"Restore drill {role}", "send_welcome_email": 0}},
+        )
+    execute(
+        run, site, "frappe.client.insert", "--kwargs",
+        {"doc": {"doctype": "File", "file_name": file_name, "is_private": 1, "content": content}},
+    )
+    name = find_record(run, site, "File", {"file_name": file_name})
+    file_url = name and execute(run, site, "frappe.db.get_value", "--args", ["File", name, "file_url"])
+    if not file_url or not file_url.startswith(PRIVATE_FILE_PREFIX):
+        raise DrillError("The private drill file was not created")
+    execute(
+        run, site, "frappe.share.add_docshare", "--kwargs",
+        {"doctype": "File", "name": name, "user": member_email(token, "reader"), "read": 1},
+    )
+    return file_url
+
+
+def request_file(run: Runner, site: str, file_url: str, token: str) -> dict[str, dict]:
+    """Request the file by its direct address as each member and return the answers."""
+    answers = {}
+    for role in MEMBER_ROLES:
+        printed = execute(run, site, REQUEST_FILE, "--kwargs",
+                          {"file_url": file_url, "user": member_email(token, role)})
+        try:
+            answer = json.loads(printed) if printed else None
+        except ValueError:
+            answer = None
+        if not isinstance(answer, dict):
+            raise DrillError(f"The file request of the {role} on {site} gave no answer")
+        answers[role] = answer
+    return answers
+
+
+def remove_members(run: Runner, site: str, token: str) -> bool:
+    # Each member is removed even when the other one cannot be.
+    removed = [remove_record(run, site, "User", {"name": member_email(token, role)})
+               for role in MEMBER_ROLES]
+    return all(removed)
 
 
 def backup_idle_source(run: Runner, site: str, folder: str) -> dict[str, int]:
@@ -306,8 +385,10 @@ def run_drill(
     drill_site = target or f"restore-drill-{token}.localhost"
     folder = f"{DRILL_ROOT}/{token}"
     marker_title = f"restore-drill-{token}"
-    attachment_name = f"restore-drill-{token}.txt"
+    attachment_name = f"restore-attachment-{token}.txt"
     attachment_text = f"G-37 restore drill attachment {token}\n"
+    file_name = f"restore-drill-{token}.txt"
+    file_content = f"G-37 restore drill file {token}\n"
     report = {
         "requirement": "G-37",
         "kind": "restore-drill",
@@ -328,8 +409,13 @@ def run_drill(
                 "restored_sha256": None,
                 "matches": False,
             },
+            "file_access": {
+                "expected_sha256": hashlib.sha256(file_content.encode()).hexdigest(),
+                "source": {},
+                "restored": {},
+            },
         },
-        "cleanup": {"drill_site_dropped": False, "backup_removed": False, "marker_removed": False},
+        "cleanup": {key: False for key in CLEANUP_KEYS},
         "error": None,
     }
     backup_taken = False
@@ -356,6 +442,10 @@ def run_drill(
         backup_taken = True
         if find_marker(run, site, marker_title) or find_attachment(run, site, attachment_name):
             raise DrillError("A drill marker already exists")
+        if find_record(run, site, "File", {"file_name": file_name}) or any(
+            find_record(run, site, "User", {"name": member_email(token, role)}) for role in MEMBER_ROLES
+        ):
+            raise DrillError("A drill member or shared file already exists")
         marker_written = True
         # bench may print more lines after the answer, so the name is looked up by the title.
         execute(
@@ -374,6 +464,8 @@ def run_drill(
         source_url = find_attachment(run, site, attachment_name, "file_url")
         if file_sha256(run, site, source_url) != report["checks"]["attachment"]["source_sha256"]:
             raise DrillError("The marker attachment was not stored on the source site")
+        file_url = add_shared_file(run, site, token, file_name, file_content)
+        report["checks"]["file_access"]["source"] = request_file(run, site, file_url, token)
         source_counts = backup_idle_source(run, site, folder)
         files = classify(run(["sh", "-c", 'ls -1 "$1"', "sh", folder]).split())
         report["parts"] = [part for part in PARTS if part in files]
@@ -410,6 +502,7 @@ def run_drill(
             run, drill_site, find_attachment(run, drill_site, attachment_name, "file_url"),
         )
         attachment["matches"] = attachment["restored_sha256"] == attachment["source_sha256"]
+        report["checks"]["file_access"]["restored"] = request_file(run, drill_site, file_url, token)
     except Exception as error:
         # An unexpected error must not skip the cleanup or the result file.
         fail(error)
@@ -425,12 +518,15 @@ def run_drill(
         return True
 
     # Each cleanup step runs even when an earlier one fails in any way.
-    # The marker is searched even when its insert failed: the note may still have been saved.
+    # The marker, file and members are searched even when their insert failed:
+    # they may still have been saved. The file goes first, so its sharing goes with it.
     for key, step in (
         ("drill_site_dropped", drop_drill_site),
         ("backup_removed", delete_backup_folder),
         ("marker_removed", lambda: remove_marker(
             run, site, marker_title, attachment_name, marker) if marker_written else True),
+        ("file_removed", lambda: remove_record(run, site, "File", {"file_name": file_name}) if marker_written else True),
+        ("members_removed", lambda: remove_members(run, site, token) if marker_written else True),
     ):
         try:
             report["cleanup"][key] = step()
@@ -444,6 +540,21 @@ def run_drill(
     report["finished_at"] = utc_text(now)
     report["status"] = "fail" if evaluate(report) else "pass"
     return report
+
+
+def file_access_problems(access: dict) -> list[str]:
+    """CC-15: the reader gets the source bytes and the outsider is refused, on both sites."""
+    problems = []
+    expected = access.get("expected_sha256")
+    for side in ("source", "restored"):
+        answers = access.get(side) or {}
+        reader = answers.get("reader")
+        if not expected or reader != {"allowed": True, "sha256": expected}:
+            problems.append(f"the permitted member does not get the source file on the {side} site: {reader}")
+        outsider = answers.get("outsider")
+        if outsider != {"allowed": False}:
+            problems.append(f"the member without read permission is not refused on the {side} site: {outsider}")
+    return problems
 
 
 def evaluate(report: dict) -> list[str]:
@@ -470,9 +581,9 @@ def evaluate(report: dict) -> list[str]:
         attachment = checks.get("attachment") or {}
         if attachment.get("restored") is not True or attachment.get("matches") is not True:
             problems.append("the attachment differs in the restored site")
+    problems.extend(file_access_problems(checks.get("file_access") or {}))
     cleanup = report.get("cleanup", {})
-    if not cleanup or not all(cleanup.get(key) is True for key in
-                              ("drill_site_dropped", "backup_removed", "marker_removed")):
+    if not cleanup or not all(cleanup.get(key) is True for key in CLEANUP_KEYS):
         problems.append("cleanup is incomplete")
     return problems
 
