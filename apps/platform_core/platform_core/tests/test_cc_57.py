@@ -317,14 +317,14 @@ class TestWriteChecksUnderTheLock(TestCase):
 	def setUp(self):
 		self.site = _Site({"belge": {"color": "#111111"}, "etiket": {"color": "#222222"}})
 
-	def _set(self, app="belge", site=SITE, lock=None, only_for=None, name="color", value="#aa0000"):
+	def _set(self, app="belge", site=SITE, lock=None, only_for=None, name="color", candidate_setting="#aa0000"):
 		with ExitStack() as stack:
 			self.site.enter(stack)
 			if lock is not None:
 				stack.enter_context(patch("platform_core.shell.app_modules.filelock", lock))
 			if only_for is not None:
 				stack.enter_context(patch.object(frappe, "only_for", only_for))
-			return app_modules.ModuleSettings(app, site).set(name, value)
+			return app_modules.ModuleSettings(app, site).set(name, candidate_setting)
 
 	def test_direct_write_without_the_role_is_refused(self):
 		def only_for(role, *args, **kwargs):

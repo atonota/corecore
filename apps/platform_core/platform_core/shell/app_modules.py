@@ -415,10 +415,6 @@ class ModuleSettings:
 		self.app = app
 		self.site = site
 
-	def get(self, name: str):
-		"""Return the stored value or the module's own default. An undeclared name returns None."""
-		return _read_setting(self.site, self.app, name)
-
 	def _check_write(self) -> None:
 		"""Allow only the System Manager, on the current site, for an installed module."""
 		InstalledModule(self.app).check_permission("configure")
