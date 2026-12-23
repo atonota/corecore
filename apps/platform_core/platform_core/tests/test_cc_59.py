@@ -96,7 +96,7 @@ class _Site:
 		with ExitStack() as stack:
 			enter = stack.enter_context
 			enter(patch("platform_core.api.app_modules.require_session"))
-			enter(patch.object(frappe.local, "db", self.db, create=True))
+			enter(patch.object(frappe.local, "db", self.db))
 			enter(patch.object(frappe.local, "conf", frappe._dict()))
 			enter(patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)))
 			enter(patch.object(frappe.local, "session", frappe._dict(user="member@example.com")))
@@ -119,14 +119,14 @@ class _Site:
 			)
 			enter(patch("platform_core.shell.app_modules.is_system_user", return_value=True))
 			try:
-				result = unwrap(call)(**kwargs)
+				response = unwrap(call)(**kwargs)
 			except Exception:
 				self.db.rollback()
 				raise
 			# The listener has nothing while the transaction is open.
 			self.received_before_commit = list(self.received)
 			self.db.commit()
-			return result
+			return response
 
 
 class TestModuleEventAfterCommit(TestCase):
