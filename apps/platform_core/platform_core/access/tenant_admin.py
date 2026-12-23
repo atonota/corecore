@@ -314,6 +314,9 @@ CUSTOM_FIELD_EMPTY = ("fetch_from", "depends_on", "mandatory_depends_on", "read_
 # These settings stay off. An application sets `is_system_generated`. A virtual field runs code.
 # `ignore_xss_filter` turns off the markup filter of the field.
 CUSTOM_FIELD_OFF = ("is_system_generated", "is_virtual", "ignore_xss_filter")
+# G-153 (AJA-7050): the most fields a tenant adds to one type. Every new field is a column of
+# the type's table, and the type is shared with the applications' upgrades.
+CUSTOM_FIELD_LIMIT = 50
 # The only workspace fields the holder changes.
 WORKSPACE_FIELDS = frozenset({"is_hidden", "sequence_id"})
 # Derived from the link target on every save, so a stale stored value is not a change.
@@ -366,6 +369,21 @@ def guard_custom_field(doc, method=None, *args, **kwargs) -> None:
 			_deny(_("Only a System Manager can set {0} on a field.").format(key))
 	if cint(doc.permlevel):
 		_deny(_("Only a System Manager can set {0} on a field.").format("permlevel"))
+	if before is None or before.dt != doc.dt:
+		_require_room(doc)
+
+
+def _require_room(doc) -> None:
+	"""G-153: a new field, or a field moved to another type, fits under `CUSTOM_FIELD_LIMIT`.
+
+	Only the tenant's own fields count. A field an application installed does not use the room.
+	"""
+	filters = {"dt": doc.dt, "is_system_generated": 0}
+	if doc.name and not doc.is_new():
+		filters["name"] = ("!=", doc.name)
+	# The count of the type's fields is system data (exception to G-3).
+	if frappe.db.count("Custom Field", filters) >= CUSTOM_FIELD_LIMIT:
+		_deny(_("A type can have at most {0} custom fields.").format(CUSTOM_FIELD_LIMIT))
 
 
 class GuardedCustomField:
