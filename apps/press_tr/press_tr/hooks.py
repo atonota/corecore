@@ -87,6 +87,7 @@ required_apps = ["press"]
 # The role is not a fixture: Frappe rewrites every fixture on each migrate (AJA-857).
 # G-10: the read-only Invoice fields keep the Turkish lira rate of the invoice day.
 after_install = [
+	"press_tr.plans.sync_email_quota_fields",
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
@@ -95,6 +96,7 @@ after_install = [
 # G-8: Frappe imports Press fixtures before after_migrate, so the cleanup runs on every migrate.
 # Keep one list: a second after_migrate assignment would drop the steps above it.
 after_migrate = [
+	"press_tr.plans.sync_email_quota_fields",
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
@@ -314,7 +316,10 @@ doc_events = {
 }
 extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
-	"Site": ["press_tr.support.service.SiteSupportPolicy"],
+	"Site": [
+		"press_tr.support.service.SiteSupportPolicy",
+		"press_tr.outbound_email.site_policy.SiteEmailPolicy",
+	],
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],
 }
 
@@ -386,6 +391,7 @@ fixtures = [
 					"model_gateway_endpoints",
 					"model_gateway_user_requests_per_minute",
 					"panel_manifest_path",
+					"outbound_email_policy",
 					"plan_limit",
 					"platform_panel_url",
 					"server_script_enabled",

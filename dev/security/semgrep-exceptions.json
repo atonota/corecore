@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "1fee63e4b422a55a246d67d9eb3f1316a97dcdb9aca16e09eae03e4285eb48e6",
-  "reviewNote": "PR #528 on 012d3b45. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/pricing.py",
+  "sha256": "58d68ab23f56d60d116002a138664ecfb86a659b917dd96b08ae3f29fabc8aed",
+  "reviewNote": "PR #230 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/pyproject.toml",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "57a8426f48814826bdd24d1e03e0781bf8972d58bc29c49cd67037493fd4f7cd",
-      "reviewNote": "PR #443 on a9729b1c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/reseller/customers.py",
+      "sha256": "696726dee6b343e136918e4a3dbbf5fc35fbdfc6638ddc94bc520555d1edcf94",
+      "reviewNote": "PR #230 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/hooks.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",

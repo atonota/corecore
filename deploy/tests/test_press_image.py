@@ -207,7 +207,7 @@ class PressLock(unittest.TestCase):
     def test_lock_covers_press_tr_requirements(self):
         metadata = (BACKEND / "apps/press_tr/pyproject.toml").read_text()
         block = re.search(r"(?ms)^dependencies = \[(.*?)\]", metadata).group(1)
-        needed = requirement_names(block.replace('"', "").replace(",", "\n")) - {"oidc-verify"}
+        needed = requirement_names(block.replace('"', "").replace(",", "\n")) - {"oidc-verify", "outbound-mail"}
         self.assertEqual(needed - requirement_names((IMAGES / "press-requirements.in").read_text()), set())
 
     def test_telegram_client_is_not_installed(self):

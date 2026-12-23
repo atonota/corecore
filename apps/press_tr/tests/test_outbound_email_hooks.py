@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "libs/outbound_mail/src"))
 
 
 class FakeCache:
@@ -33,7 +34,8 @@ def fake_frappe(conf=None, in_test=False, testing_email=False):
 	module = types.ModuleType("frappe")
 	module.conf = conf or {}
 	module.local = types.SimpleNamespace(site="tenant-a.example.test")
-	module.flags = types.SimpleNamespace(in_test=in_test, testing_email=testing_email)
+	module.in_test = in_test
+	module.flags = types.SimpleNamespace(in_test=False, testing_email=testing_email)
 	module.cache = FakeCache()
 	module._ = lambda message, context=None: {"Your sites have been suspended on Frappe Cloud": message}.get(
 		message, "Siteleriniz durduruldu"
@@ -69,7 +71,7 @@ class HooksTest(unittest.TestCase):
 	def test_queue_delivery_passes_account_policy_and_site_to_the_rules(self):
 		policy = {"enabled": True, "quota": {"feature": "outbound_email_daily", "plan": "p", "limit": 5}}
 		hooks = self.load(fake_frappe({"outbound_email_policy": policy}))
-		with patch.object(hooks.delivery, "deliver") as deliver:
+		with patch.object(hooks.queue.delivery, "deliver") as deliver:
 			hooks.send_queued(
 				self.queue(), "corecore <notice@tenant.example.test>", "reader@example.test", b"m"
 			)
@@ -84,22 +86,24 @@ class HooksTest(unittest.TestCase):
 	def test_missing_policy_denies_delivery(self):
 		hooks = self.load(fake_frappe())
 		with (
-			patch.object(hooks.delivery.smtplib, "SMTP") as smtp,
-			self.assertRaises(hooks.delivery.DeliveryDenied),
+			patch.object(hooks.queue.delivery.smtplib, "SMTP") as smtp,
+			self.assertRaises(hooks.queue.delivery.DeliveryDenied),
 		):
 			hooks.send_queued(self.queue(), "notice@tenant.example.test", "reader@example.test", b"m")
 		smtp.assert_not_called()
 
 	def test_test_runs_keep_frappe_test_behaviour(self):
 		hooks = self.load(fake_frappe(in_test=True))
-		with patch.object(hooks.delivery, "deliver") as deliver:
+		with patch.object(hooks.queue.delivery, "deliver") as deliver:
 			hooks.send_queued(self.queue(), "notice@tenant.example.test", "reader@example.test", b"m")
 		deliver.assert_not_called()
 
 	def test_daily_quota_counter_is_per_site_and_stops_after_the_limit(self):
 		frappe = fake_frappe()
 		hooks = self.load(frappe)
-		results = [hooks.reserve_daily(site="tenant-a", plan="p", limit=2) for attempt in range(3)]
+		results = [
+			hooks.queue.reserve_daily(frappe, site="tenant-a", plan="p", limit=2) for attempt in range(3)
+		]
 		self.assertEqual(results, [True, True, False])
 		(key,) = frappe.cache.values
 		self.assertTrue(key.startswith(b"db-a|outbound_email_daily:"))

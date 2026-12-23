@@ -74,6 +74,16 @@ class TransactionalEmailTest(unittest.TestCase):
 				"125,00 TRY",
 			),
 			(
+				"payment_failed_partner",
+				{
+					"amount": "125,00 TRY",
+					"account_update_link": "https://panel.example.test/billing",
+					"payment_link": "https://panel.example.test/pay",
+				},
+				"Ödemeniz alınamadı",
+				"125,00 TRY",
+			),
+			(
 				"suspended_sites",
 				{"sites": ["site.example.test"]},
 				"Siteleriniz durduruldu",
@@ -210,7 +220,14 @@ class TransactionalEmailTest(unittest.TestCase):
 		for name, (_subject, _required, links) in KINDS.items():
 			source = (TEMPLATES / f"{name}.html").read_text()
 			with self.subTest(template=name):
-				self.assertIn(f'{{% set checked = ptr_email_args("{name}") %}}', source)
+				if name == "payment_failed_partner":
+					self.assertIn('{% extends "templates/emails/payment_failed.html" %}', source)
+					self.assertIn('{% set payment_template = "payment_failed_partner" %}', source)
+					source = (TEMPLATES / "payment_failed.html").read_text()
+				if name in {"payment_failed", "payment_failed_partner"}:
+					self.assertIn('ptr_email_args(payment_template|default("payment_failed"))', source)
+				else:
+					self.assertIn(f'{{% set checked = ptr_email_args("{name}") %}}', source)
 				self.assertEqual(
 					sorted(re.findall(r'href="\{\{ ([^|} ]+)', source)),
 					sorted("checked." + link for link in links),

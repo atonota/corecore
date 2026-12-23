@@ -33,6 +33,7 @@ PARTS = {
     "identity/keycloak/magic-link-fork": ("LICENSE", APACHE, False, True),
     "identity/keycloak/themes/identity/test": ("LICENSE", MIT, False, False),
     "libs/oidc_verify": ("LICENSE", MIT, True, False),
+    "libs/outbound_mail": ("LICENSE", AGPL, False, False),
 }
 
 # Parts whose license is frozen pending a decision; they are not checked for LICENSE-CONTENT.
