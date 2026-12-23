@@ -110,15 +110,21 @@ class _Store:
 		return self.get_value(doctype, filters) is not None
 
 	def set_value(self, doctype, name, values):
-		assert doctype == "PTR Team Invitation"
+		_expect(doctype == "PTR Team Invitation", doctype)
 		self.invitations[name].update(values)
 
 	def get_doc(self, doctype, name=None, for_update=False):
 		if isinstance(doctype, dict):
-			assert doctype["doctype"] == "PTR Team Invitation", doctype
+			_expect(doctype["doctype"] == "PTR Team Invitation", doctype)
 			return _Invitation(self, doctype)
-		assert doctype == "Team"
+		_expect(doctype == "Team", doctype)
 		return self.teams[name]
+
+
+def _expect(condition, detail):
+	"""The stand-in serves only the rows of this task. Any other call is a test error."""
+	if not condition:
+		raise AssertionError(detail)
 
 
 def _matches(row, filters):

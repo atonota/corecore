@@ -413,3 +413,4 @@ Join a team with a single-use invitation link.,Tek kullanımlık davet bağlant�
 The person is a member of the invited team. The invitation is used.,Kişi davet edilen takımın üyesidir. Davet kullanılmıştır.,press_tr.openapi
 "The invitation cannot be used. It is unknown or used, or the session user does not have the verified invited address.",Davet kullanılamaz. Davet bilinmiyor ya da kullanılmış olabilir. Oturumdaki kullanıcının doğrulanmış adresi davet edilen adres olmayabilir.,press_tr.openapi
 The user reached the invitation key limit. Press added no member.,Kullanıcı davet anahtarı sınırına ulaştı. Press üye eklemedi.,press_tr.openapi
+You do not have permission to write panel settings.,Panel ayarlarını değiştirme yetkiniz yok.,press_tr
