@@ -21,6 +21,19 @@ Karar notu `frappesetup` deposundadır: [0021-keycloakify-login-screens.md](http
 4. `npm run test:e2e:hizli` komutu ekranları 320 px genişlikte ve Chromium'da dener. Yerelde komutu ortak test kilidiyle koşun. Tam matrisi (Chromium ve WebKit, altı genişlik) CI'daki `login-screens` işi koşar.
 5. `npm run audit` komutuyla bilinen açıkları denetleyin. Komut `npm audit` olur. Komut geliştirme bağımlılıklarını da tarar. Arşivi Vite üretir.
 
+## E-posta teması
+
+E-posta teması bu arşive taşındı (AJA-4511). Bu iş karar notunun P7 parçasıdır.
+
+- Şablonlar `src/email` klasöründedir. Keycloakify bu klasörü arşive olduğu gibi koyar.
+- Şablonlar FTL olarak kalır. FTL, Keycloak'ın kullandığı şablon dilidir. E-posta React ile yazılmaz ve betik çalıştırmaz.
+- Realm'de e-posta temasının adı `atonota` olur.
+- Renk ve yazı değerleri ortak tasarım dosyasından gelir. Dosya `design/shared/tokens.json` dosyasıdır.
+- `node design/shared/build-css.mjs` komutu değerleri `html/template.ftl` dosyasına yazar. Komutu deponun kökünden çalıştırın.
+- `tests/email.test.js` testi üç şeyi ölçer. E-postada altyapı adı geçmez. Renkler panelin değerleriyle aynıdır. Arşivde e-posta teması vardır.
+
+Örnek: panelin vurgu rengi değişirse e-posta düğmesi de aynı rengi alır.
+
 ## Ekranlar
 
 | Ekran | Sayfa | Dosya |

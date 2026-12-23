@@ -11,6 +11,7 @@ services:
       # Sources of the new login theme (AJA-4507). The Dockerfile reads them with COPY --from=keycloakify.
       additional_contexts:
         keycloakify: ../../../keycloakify
+        email: ../../../keycloakify/src/email
     # start-dev disables the theme cache. The database is an H2 file inside the container.
     command: ["start-dev", "--import-realm"]
     environment:

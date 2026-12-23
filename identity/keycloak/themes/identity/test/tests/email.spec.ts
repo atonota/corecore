@@ -9,7 +9,7 @@ import { KC, MAILPIT, REALM, admin, createUser, loginUrl, screen } from './helpe
 // Each test opens its own made-up recipient and looks only for that recipient's mail.
 // Expected texts come from the task document and the plain Turkish writing rules.
 
-const emailDir = fileURLToPath(new URL('../../email/', pathToFileURL(__filename)));
+const emailDir = fileURLToPath(new URL('../../../../keycloakify/src/email/', pathToFileURL(__filename)));
 // When set, a 320 and a 600 pixel screenshot of each email is written to this folder.
 const shotDir = process.env.KC_THEME_EMAIL_SCREENSHOTS;
 // The magic link extension is not installed in the theme test environment.
@@ -515,7 +515,7 @@ test('email colours are the light design tokens of the login theme', () => {
   expect(darkStart).toBeGreaterThan(lightStart);
   const lightBlock = css.slice(lightStart, darkStart);
   const token = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-fA-F]{3,8})`).exec(lightBlock)?.[1].toLowerCase();
-  const template = readFileSync(`${root}email/html/template.ftl`, 'utf8');
+  const template = readFileSync(join(emailDir, 'html', 'template.ftl'), 'utf8');
   const value = (name: string) => new RegExp(`${name} = "(#[0-9a-fA-F]{3,8})"`).exec(template)?.[1].toLowerCase();
   // The email button text is the text token. The theme button text is see-through black, which email cannot draw.
   // The brand dot is the primary colour, like the brand mark of the sign-in screen (AJA-1125).

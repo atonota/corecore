@@ -210,7 +210,10 @@ case "${1:-}" in
     if [[ -n "${2:-}" ]]; then parts=("$2"); fi
     for part in "${parts[@]}"; do
       docker exec -u 0 "$cid" rm -rf "/opt/keycloak/themes/identity/$part"
-      docker cp "$theme/$part" "$cid:/opt/keycloak/themes/identity/$part"
+      source="$theme/$part"
+      # AJA-4511: the email theme lives in the Keycloakify archive source.
+      if [[ "$part" == email ]]; then source="$theme/../../keycloakify/src/email"; fi
+      docker cp "$source" "$cid:/opt/keycloak/themes/identity/$part"
     done
     ;;
   tunnel)

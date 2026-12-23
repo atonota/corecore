@@ -74,6 +74,26 @@
         "panel-focus-width": "focus-indicator-size",
         "panel-target-height": "hit-target"
       }
+    },
+    {
+      "file": "identity/keycloak/keycloakify/src/email/html/template.ftl",
+      "format": "ftl",
+      "indent": "  ",
+      "map": {
+        "pageBg": "color-bg-layout",
+        "cardBg": "color-bg-panel",
+        "ink": "color-text",
+        "quiet": "color-text-quiet",
+        "linkInk": "color-link",
+        "buttonBg": "color-primary",
+        "buttonInk": "color-text",
+        "brandDot": "color-primary",
+        "fontStack": "font-ui",
+        "fontBody": "font-body",
+        "fontSmall": "font-min",
+        "fontTitle": "font-h1",
+        "fontBrand": "font-h3"
+      }
     }
   ]
 }

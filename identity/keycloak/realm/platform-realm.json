@@ -18,7 +18,7 @@
   "loginTheme": "identity",
   "accountTheme": "identity",
   "adminTheme": "keycloak.v2",
-  "emailTheme": "identity",
+  "emailTheme": "atonota",
   "registrationAllowed": "${ATONOTA_REGISTRATION_ALLOWED:true}",
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
