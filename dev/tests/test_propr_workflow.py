@@ -1,7 +1,8 @@
-"""ProPR must not set up GitHub auto-merge in this repository (AJA-7367).
+"""ProPR merges a labelled pull request by itself, only when it is green and up to date.
 
-GitHub auto-merge was switched off on 8 December 2026. The Committer merges with the
-decision script. The rule file must say the same, and it must keep its protected paths.
+The project owner decided this on 12 December 2026. It replaces the rule of 8 December 2026
+(AJA-7367), where a merge agent merged with a decision script. GitHub auto-merge stays off:
+with ``require_up_to_date`` ProPR never arms it. The protected paths wait for the owner.
 """
 
 import re
@@ -11,7 +12,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".propr" / "workflow.yml"
 
-PROTECTED_PATHS = [".github/**", ".propr/**"]
+PROTECTED_PATHS = [
+    ".github/**",
+    ".propr/**",
+    ".sops.yaml",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "dev/security/**",
+    "dev/name_guard/**",
+    "dev/comment_language/**",
+]
 
 
 def auto_merge_block(text):
@@ -32,22 +42,31 @@ class ProprWorkflowTest(unittest.TestCase):
         self.text = WORKFLOW.read_text(encoding="utf-8")
         self.block = auto_merge_block(self.text)
 
-    def test_auto_merge_is_disabled(self):
-        enabled = [line.strip() for line in self.block if re.match(r"\s+enabled\s*:", line)]
-        self.assertEqual(enabled, ["enabled: false"])
+    def setting(self, key):
+        return [line.strip() for line in self.block if re.match(rf"\s+{key}\s*:", line)]
+
+    def test_auto_merge_is_enabled(self):
+        self.assertEqual(self.setting("enabled"), ["enabled: true"])
+
+    def test_merge_waits_for_an_up_to_date_branch(self):
+        # Without this ProPR would arm GitHub auto-merge and merge a branch that is behind main.
+        self.assertEqual(self.setting("require_up_to_date"), ["require_up_to_date: true"])
+
+    def test_merge_keeps_the_commits_of_the_branch(self):
+        # A squash would replace the locally checked commits with one made on the server.
+        self.assertEqual(self.setting("method"), ["method: merge"])
 
     def test_protected_paths_are_unchanged(self):
         paths = [m.group(1) for line in self.block if (m := re.match(r'\s+-\s+"([^"]+)"\s*$', line))]
         self.assertEqual(paths, PROTECTED_PATHS)
         self.assertTrue(any(re.match(r"\s+protected_paths\s*:\s*$", line) for line in self.block))
 
-    def test_comments_do_not_promise_auto_merge(self):
+    def test_comments_name_the_decision(self):
         comments = "\n".join(line for line in self.text.splitlines() if line.lstrip().startswith("#"))
-        # The old header said that ProPR sets up GitHub auto-merge on labelled pull requests.
-        self.assertNotIn("otomatik birleştirmesini kurar", comments)
-        self.assertNotRegex(comments, r"(?i)\b(sets up|enables|turns on) (GitHub )?auto-merge")
-        self.assertIn("ProPR does not set up auto-merge.", comments)
-        self.assertIn("The Committer merges with the decision script.", comments)
+        self.assertIn("decided on 12 December 2026", comments)
+        self.assertIn("GitHub auto-merge stays off.", comments)
+        self.assertIn("waits for the project owner", comments)
+        self.assertNotIn("The Committer merges with the decision script.", comments)
 
 
 if __name__ == "__main__":

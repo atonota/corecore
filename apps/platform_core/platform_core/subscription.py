@@ -225,3 +225,12 @@ def feature_decision(app: str, feature: str, operation: str = "write") -> dict:
 		frappe.throw(frappe._("You cannot read this app's records."), frappe.PermissionError)
 	frappe.local.response_headers["Cache-Control"] = "private, no-store"
 	return _decision(app, feature, operation)
+
+
+def plan_state(app: str) -> dict:
+	"""Return the site's plan and the five app states without a feature check (G-92).
+
+	Trusted server code only. It applies no session or record permission.
+	"""
+	decision = _decision(app, "", "read")
+	return {"plan": decision["plan"], "state": decision["state"]}

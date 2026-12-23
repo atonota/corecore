@@ -51,7 +51,8 @@ class TestFieldHelp(IntegrationTestCase):
 		frappe.set_user("Administrator")
 
 	def add_topic(self, fieldname, status="Published", **values):
-		return frappe.get_doc(
+		# A topic is published only after its review, so a published topic is saved twice.
+		record = frappe.get_doc(
 			{
 				"doctype": "PLT Help Topic",
 				"title": f"Help for {fieldname}",
@@ -59,11 +60,68 @@ class TestFieldHelp(IntegrationTestCase):
 				"target_type": "Field",
 				"document_type": DOCTYPE,
 				"fieldname": fieldname,
-				"status": status,
+				"status": "In Review" if status == "Published" else status,
 				"content": f"Tenant help for {fieldname}.",
 				**values,
 			}
 		).insert()
+		if status == "Published":
+			record.status = status
+			record.save()
+		return record
+
+	def new_topic(self, status):
+		return frappe.get_doc(
+			{
+				"doctype": "PLT Help Topic",
+				"title": "Review flow",
+				"layer": "Tenant",
+				"target_type": "Field",
+				"document_type": DOCTYPE,
+				"fieldname": OPEN_FIELD,
+				"status": status,
+				"content": "Tenant help for the review flow.",
+			}
+		)
+
+	def test_new_topic_cannot_start_as_published(self):
+		with self.assertRaises(frappe.ValidationError):
+			self.new_topic("Published").insert()
+		self.assertFalse(frappe.db.exists("PLT Help Topic", {"title": "Review flow"}))
+
+	def test_draft_topic_cannot_be_published_without_a_review(self):
+		record = self.new_topic("Draft").insert()
+		record.status = "Published"
+		with self.assertRaises(frappe.ValidationError):
+			record.save()
+		self.assertEqual(frappe.db.get_value("PLT Help Topic", record.name, "status"), "Draft")
+		frappe.set_user(USER)
+		self.assertEqual(get_field_help(DOCTYPE, OPEN_FIELD, USER, "en")["source"], "description")
+
+	def test_reviewed_topic_is_published_and_stays_published_when_edited(self):
+		record = self.new_topic("Draft").insert()
+		record.status = "In Review"
+		record.save()
+		record.status = "Published"
+		record.save()
+		record.content = "Edited after publishing."
+		record.save()
+		self.assertEqual(frappe.db.get_value("PLT Help Topic", record.name, "status"), "Published")
+
+	def test_archived_topic_needs_a_new_review_before_it_is_published_again(self):
+		record = self.add_topic(OPEN_FIELD)
+		record.status = "Archived"
+		record.save()
+		record.status = "Published"
+		with self.assertRaises(frappe.ValidationError):
+			record.save()
+		# The refused save changed the record in memory. The stored record is read again.
+		record.reload()
+		self.assertEqual(record.status, "Archived")
+		record.status = "In Review"
+		record.save()
+		record.status = "Published"
+		record.save()
 
 	def test_topic_fills_the_application_of_its_document_type(self):
 		record = self.add_topic(OPEN_FIELD)

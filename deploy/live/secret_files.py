@@ -250,6 +250,15 @@ class Docker:
             raise TrialError(f"docker {' '.join(arguments[:2])} failed: {finished.stderr.strip()[-400:]}")
         return finished
 
+    def run_bytes(self, *arguments, bytes_input):
+        """Run docker and return the bytes that it printed: no line end and no byte is changed."""
+        finished = subprocess.run([*self.command, *arguments], capture_output=True, input=bytes_input,
+                                  check=False)
+        if finished.returncode != 0:
+            complaint = finished.stderr.decode("utf-8", "replace").strip()[-400:]
+            raise TrialError(f"docker {' '.join(arguments[:2])} failed: {complaint}")
+        return finished.stdout
+
     def python(self, container, code, task):
         """Run code with the bench Python of a container; the task goes in on stdin, not as an argument."""
         return json.loads(self.run("exec", "-i", container, BENCH_PYTHON, "-I", "-c", code,

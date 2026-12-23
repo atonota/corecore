@@ -71,7 +71,9 @@ def install_identity_permissions(first_install: bool = False) -> None:
     """
     from frappe.permissions import add_permission, setup_custom_perms
 
-    roles = ("Accounts Manager", "System Manager")
+    roles = ("System Manager",)
+    if frappe.db.exists("Role", "Accounts Manager"):
+        roles += ("Accounts Manager",)
     meta = frappe.get_meta("Address")
     if any(
         f.permlevel == IDENTITY_LEVEL and f.fieldname != "custom_trl_identity_number" for f in meta.fields
@@ -136,10 +138,3 @@ def after_migrate() -> None:
 def after_install() -> None:
     configure_currency()
     install_address_fields(first_install=True)
-    if not frappe.db.exists("Tax Category", "TRL Exempt"):
-        frappe.get_doc({"doctype": "Tax Category", "title": "TRL Exempt"}).insert()
-    # Installation is an administrator operation. No caller-selected company is queried.
-    from tr_localization.company import install_tax_templates
-
-    for company in frappe.get_all("Company", filters={"country": "Türkiye"}, pluck="name"):
-        install_tax_templates(frappe.get_doc("Company", company))

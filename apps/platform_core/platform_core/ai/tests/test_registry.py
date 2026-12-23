@@ -182,6 +182,105 @@ class TestAiToolsHook(AiTestCase):
 
 		self.assert_denied(result, "permission")
 
+	def test_sample_tool_is_listed_when_its_app_is_installed(self):
+		from platform_core.ai import registry
+
+		frappe.set_user(USER_A)
+		with (
+			with_sample_tools(),
+			patch.object(frappe.local, "yz_tools", None, create=True),
+		):
+			names = {tool["name"] for tool in registry.definitions()}
+
+		self.assertIn("plt_count_records", names)
+		self.assertIn("plt_set_title", names)
+
+	def test_uninstalled_app_tool_is_not_listed_while_builtin_tools_remain(self):
+		from platform_core.ai import registry
+
+		frappe.set_user(USER_A)
+		with (
+			with_sample_tools(),
+			patch.object(frappe.local, "yz_tools", None, create=True),
+			patch.object(frappe, "get_installed_apps", return_value=["frappe"]),
+			patch.object(registry, "_report_once") as report,
+		):
+			names = {tool["name"] for tool in registry.definitions()}
+
+		self.assertNotIn("plt_count_records", names)
+		self.assertNotIn("plt_set_title", names)
+		self.assertIn("plt_search_doctypes", names)
+		self.assertEqual(names, {tool.name for tool in registry.builtin_tools() if tool.visible()})
+		report.assert_called_once()
+		self.assertEqual(report.call_args.args[0], "ai_tools: platform_core is not installed on this site")
+
+	def test_uninstalled_app_declaration_function_is_not_called(self):
+		from platform_core.ai import registry
+
+		frappe.set_user(USER_A)
+		with (
+			with_sample_tools(),
+			patch.object(frappe.local, "yz_tools", None, create=True),
+			patch.object(frappe, "get_installed_apps", return_value=["frappe"]),
+			patch.object(registry, "_report_once") as report,
+			patch(HOOK) as declare,
+			patch.object(frappe, "get_attr", wraps=frappe.get_attr) as get_attr,
+		):
+			registry.definitions()
+
+		report.assert_called_once()
+		declare.assert_not_called()
+		self.assertNotIn(HOOK, [call.args[0] for call in get_attr.call_args_list])
+
+
+class TestToolDefinitionMeta(AiTestCase):
+	"""A tool definition carries its billable flag and the roles it needs (G-84)."""
+
+	def make_tool(self, **fields):
+		from platform_core.ai import registry
+		from platform_core.ai.tests.sample_tools import CountArguments, count_records
+
+		return registry.AiTool("plt_meta_probe", "A probe tool.", CountArguments, count_records, "app", **fields)
+
+	def test_read_tool_without_roles_is_not_billable_and_needs_no_role(self):
+		from platform_core.ai import registry
+
+		meta = self.make_tool().definition()["_meta"]
+
+		self.assertEqual(meta, {registry.META_BILLABLE: False, registry.META_REQUIRED_ROLES: []})
+
+	def test_roles_are_listed_in_sorted_order(self):
+		from platform_core.ai import registry
+
+		meta = self.make_tool(kind="write", roles=("Zeta Role", "Alpha Role")).definition()["_meta"]
+
+		self.assertEqual(meta[registry.META_REQUIRED_ROLES], ["Alpha Role", "Zeta Role"])
+		self.assertIs(meta[registry.META_BILLABLE], False)
+
+	def test_tool_registered_as_billable_is_billable(self):
+		from platform_core.ai import registry
+		from platform_core.ai.tests import sample_tools
+
+		declaration = next(entry for entry in sample_tools.declare() if entry["name"] == "set_title")
+		tool = registry.build_app_tool("platform_core", declaration, set())
+
+		self.assertIs(tool.definition()["_meta"][registry.META_BILLABLE], True)
+
+	def test_every_listed_tool_carries_the_meta_object(self):
+		from platform_core.ai import registry
+
+		with with_sample_tools():
+			tools = self.rpc(self.login(MANAGER), "tools/list").json["result"]["tools"]
+
+		names = {tool["name"] for tool in tools}
+		self.assertTrue({"plt_search_doctypes", "plt_create_document", "plt_set_title"} <= names, names)
+		for tool in tools:
+			meta = tool["_meta"]
+			self.assertEqual(sorted(meta), sorted([registry.META_BILLABLE, registry.META_REQUIRED_ROLES]))
+			self.assertIsInstance(meta[registry.META_BILLABLE], bool, tool["name"])
+			self.assertEqual(meta[registry.META_REQUIRED_ROLES], sorted(meta[registry.META_REQUIRED_ROLES]))
+			self.assertTrue(all(isinstance(role, str) for role in meta[registry.META_REQUIRED_ROLES]))
+
 
 class TestStaticRules(AiTestCase):
 	def test_no_model_provider_library_in_the_app(self):
@@ -221,7 +320,8 @@ class TestStaticRules(AiTestCase):
 		imports = re.compile(r"^\s*(?:from|import)\s+platform_core\.(\w+)", re.MULTILINE)
 		# `api` holds public endpoint modules. The gap analysis test checks which of them are used.
 		# The shared boundary gate also checks that callers use only identity's public API.
-		allowed = {"ai", "model_gateway", "access", "api", "identity"}
+		# This set must stay aligned with `platform_core.ai` dependencies in `dev/module-boundaries.json`.
+		allowed = {"ai", "model_gateway", "access", "api", "identity", "privacy"}
 		outward = {
 			f"{path.name}: {module}"
 			for path in [*python_files(LAYER, tests=True), APP_ROOT / "api" / "ai.py"]
@@ -312,6 +412,7 @@ class TestContract(AiTestCase):
 				sorted(schema.get("properties", {})),
 				sorted(schema.get("required", [])),
 				bool(tool["annotations"].get("readOnlyHint")),
+				tool["_meta"],
 			)
 		actual = {
 			tool.name: (
@@ -320,6 +421,7 @@ class TestContract(AiTestCase):
 				sorted(tool.input_schema["properties"]),
 				sorted(tool.input_schema.get("required", [])),
 				tool.kind == "read",
+				tool.definition()["_meta"],
 			)
 			for tool in registry.builtin_tools()
 		}

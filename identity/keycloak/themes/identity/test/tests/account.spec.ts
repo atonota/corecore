@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { focusDiff, strayFocusDiff } from './focus-diff';
@@ -8,8 +8,8 @@ import { createFeaturesUser, createUser, ensureFeaturesRealm, FEATURES_REALM, KC
 // Tests of the Atonota account console theme.
 // The console is the stock Keycloak React application. The theme only adds styles, a focus script and messages.
 
-const accountCssPath = fileURLToPath(new URL('../../account/resources/css/identity-account.css', import.meta.url));
-const loginCssPath = fileURLToPath(new URL('../../login/resources/css/identity.css', import.meta.url));
+const accountCssPath = fileURLToPath(new URL('../../account/resources/css/identity-account.css', pathToFileURL(__filename)));
+const loginCssPath = fileURLToPath(new URL('../../login/resources/css/identity.css', pathToFileURL(__filename)));
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
 
 /** `features: true` opens the page in the features realm, where groups, organizations and linked accounts are on. */
@@ -201,7 +201,7 @@ test('IC-3: the Turkish bundle has the same keys and placeholders as the English
   const load = async (locale: string) => new Map(((await (await request.get(`${KC}/resources/${REALM}/account/${locale}`)).json()) as Entry[]).map((entry) => [entry.key, entry.value]));
   const en = await load('en');
   const tr = await load('tr');
-  const own = readFileSync(fileURLToPath(new URL('../../account/messages/messages_tr.properties', import.meta.url)), 'utf8')
+  const own = readFileSync(fileURLToPath(new URL('../../account/messages/messages_tr.properties', pathToFileURL(__filename))), 'utf8')
     .split('\n')
     .filter((line) => line.includes('=') && !line.startsWith('#'))
     .map((line) => line.slice(0, line.indexOf('=')).trim());
@@ -628,7 +628,7 @@ test.describe('account style source', () => {
   });
 
   test('account tokens carry the shared copy values (AJA-4518)', () => {
-    const repoRoot = fileURLToPath(new URL('../../../../../../', import.meta.url));
+    const repoRoot = fileURLToPath(new URL('../../../../../../', pathToFileURL(__filename)));
     const tokens = JSON.parse(readFileSync(`${repoRoot}design/shared/tokens.json`, 'utf8')) as { light: Record<string, string> };
     const block = tokenBlock(accountCssPath);
     for (const name of ['color-primary', 'color-link', 'focus-indicator-size', 'font-ui']) {
@@ -668,7 +668,7 @@ for (const scheme of ['light', 'dark'] as const) {
         content:
           '* { caret-color: transparent !important; } html, body, #app, .pf-v5-c-page { height: auto !important; } .pf-v5-c-page__main { overflow: visible !important; }',
       });
-      const out = fileURLToPath(new URL(`../reference/${info.project.name}/`, import.meta.url));
+      const out = fileURLToPath(new URL(`../reference/${info.project.name}/`, pathToFileURL(__filename)));
       await page.screenshot({ path: `${out}account-${target.name}-${scheme}.png`, fullPage: true });
     });
   }

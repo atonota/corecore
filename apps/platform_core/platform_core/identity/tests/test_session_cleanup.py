@@ -10,7 +10,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.test_api import FrappeAPITestCase
 
-from platform_core.identity import provider_setup, session_policy
+from platform_core.identity import provider_setup, session_policy, sign_out
 from platform_core.identity.tests import helpers as h
 from platform_core.shell.api import BOOTSTRAP_KEY_PREFIX, get_bootstrap
 
@@ -194,6 +194,52 @@ class TestSessionCleanup(FrappeAPITestCase):
 		h.request(self.client.post, LOGOUT, headers=h.csrf_headers(self.client))
 		self.assertEqual(read(BOOTSTRAP_KEY, user=h.MEHMET), {"user": h.MEHMET})
 
+	def assert_bootstrap_cleared_once(self, payload: dict) -> None:
+		with patch.object(
+			session_policy, "forget_user_bootstrap", wraps=session_policy.forget_user_bootstrap
+		) as cleanup:
+			response = self.back_channel(payload)
+		self.assertEqual(response.json["message"], {"closed_sessions": 2}, response.data[:300])
+		# The cache search runs once per user, not once per closed session (AJA-3292).
+		cleanup.assert_called_once_with(h.AYSE)
+		self.assertIsNone(read(BOOTSTRAP_KEY, user=h.AYSE))
+
+	def test_back_channel_logout_by_sid_clears_the_bootstrap_cache_once(self):
+		self.sign_in(self.client)
+		self.sign_in(h.new_client())
+		self.assertEqual(h.session_count(h.AYSE), 2)
+		self.assert_bootstrap_cleared_once(h.logout_payload(sub="sub-ayse", sid=SID))
+
+	def test_back_channel_logout_by_subject_clears_the_bootstrap_cache_once(self):
+		self.sign_in(self.client, sid=None)
+		self.sign_in(h.new_client(), sid=None)
+		self.assertEqual(h.session_count(h.AYSE), 2)
+		self.assert_bootstrap_cleared_once(
+			h.logout_payload(sub="sub-ayse", sid="88888888-8888-4888-8888-888888888888")
+		)
+
+	def test_partial_logout_clears_the_cache_of_the_closed_session(self):
+		with (
+			patch.object(sign_out, "delete_session", side_effect=[None, RuntimeError("second session")]),
+			patch.object(session_policy, "forget_session"),
+			patch.object(sign_out.keycloak_session, "forget"),
+			patch.object(session_policy, "forget_user_cache") as clear,
+			self.assertRaisesRegex(RuntimeError, "second session"),
+		):
+			sign_out._close_sessions([("first", LOGOUT_EMPLOYEE), ("second", "other@example.test")])
+		clear.assert_called_once_with(LOGOUT_EMPLOYEE)
+
+	def test_keycloak_cleanup_error_keeps_the_user_cache_cleanup(self):
+		with (
+			patch.object(sign_out, "delete_session"),
+			patch.object(session_policy, "forget_session"),
+			patch.object(sign_out.keycloak_session, "forget", side_effect=RuntimeError("link")),
+			patch.object(session_policy, "forget_user_cache") as clear,
+			self.assertRaisesRegex(RuntimeError, "link"),
+		):
+			sign_out._close_sessions([("first", LOGOUT_EMPLOYEE)])
+		clear.assert_called_once_with(LOGOUT_EMPLOYEE)
+
 	def test_back_channel_logout_closes_every_session_when_the_cache_cleanup_fails(self):
 		# The token jti is spent before the loop. Keycloak cannot resend it, so no session may stay open.
 		self.sign_in(self.client)
@@ -205,6 +251,42 @@ class TestSessionCleanup(FrappeAPITestCase):
 
 		self.assertEqual(response.json["message"], {"closed_sessions": 2}, response.data[:300])
 		self.assertEqual(h.session_count(h.AYSE), 0)
+
+	def test_platform_logout_closes_the_session_when_the_cache_cleanup_fails(self):
+		frappe_sid = self.sign_in(self.client)
+		self.assertEqual(h.session_count(h.AYSE), 1)
+
+		with patch.object(
+			session_policy, "forget_user_bootstrap", side_effect=ConnectionError("cache")
+		) as cleanup:
+			response = h.request(self.client.post, LOGOUT, headers=h.csrf_headers(self.client))
+
+		cleanup.assert_any_call(h.AYSE)
+		self.assertEqual(response.status_code, 200, response.data[:300])
+		self.assertEqual(h.session_count(h.AYSE), 0)
+		self.client.set_cookie("sid", frappe_sid)
+		self.assertEqual(h.logged_user(self.client), "Guest")
+
+	def test_idle_logout_closes_the_session_when_the_cache_cleanup_fails(self):
+		frappe_sid = self.sign_in(self.client)
+		self.assertEqual(h.session_count(h.AYSE), 1)
+		frappe.cache.set_value(
+			session_policy._session_key(frappe_sid),
+			int(time.time()) - session_policy.IDLE_SECONDS - 1,
+			expires_in_sec=session_policy.IDLE_SECONDS,
+		)
+
+		with patch.object(
+			session_policy, "forget_user_bootstrap", side_effect=ConnectionError("cache")
+		) as cleanup:
+			response = h.request(self.client.get, "/api/method/frappe.auth.get_logged_user")
+
+		cleanup.assert_any_call(h.AYSE)
+		self.assertEqual(response.status_code, 401, response.data[:300])
+		self.assertEqual(response.json.get("exc_type"), "SessionExpired")
+		self.assertEqual(h.session_count(h.AYSE), 0)
+		self.client.set_cookie("sid", frappe_sid)
+		self.assertEqual(h.logged_user(self.client), "Guest")
 
 	def test_native_logout_closes_the_session_when_the_cache_cleanup_fails(self):
 		frappe_sid = self.sign_in(self.client)

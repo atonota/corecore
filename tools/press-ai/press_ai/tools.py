@@ -7,6 +7,7 @@ import os
 from . import SERVER_NAME, __version__, app_tools, press_ops
 from . import credentials as _credentials
 from .contract import FAMILIES, STATUSES, Contract
+from .delegation import DelegatedGrant
 from .errors import ConfigError, KitError
 from .press_client import PressClient
 from .proposals import ProposalStore
@@ -29,6 +30,7 @@ class Context:
         self._contract = None
         self._store = None
         self._client = None
+        self._grant = None
         self._sitemap = None
 
     @property
@@ -43,9 +45,39 @@ class Context:
             self._store = ProposalStore(self.config.approval, self.clock, self.redactor)
         return self._store
 
+    def delegate(self, grant: DelegatedGrant) -> None:
+        """Hold the user's Press OAuth2 grant in memory for this process (identity mode `delegated`)."""
+        press = self.config.press
+        if press is None or press.identity != "delegated":
+            raise ConfigError("press.identity is not delegated; a user grant is not accepted",
+                              code="delegated_mode_off")
+        if not isinstance(grant, DelegatedGrant):
+            raise ConfigError("Only a Press OAuth2 grant is accepted", code="delegated_not_press_grant")
+        grant.check(press.base_url, self.clock())
+        self._grant = grant
+        self._client = None
+
+    def delegated_user(self) -> str | None:
+        return self._grant.user if self._grant is not None else None
+
+    def _delegated_press(self) -> PressClient:
+        grant = self._grant
+        if grant is None:
+            raise ConfigError("No Press grant for this user; the user must authorise in Press (a Keycloak login "
+                              "is not a Press grant)", code="delegated_grant_required")
+        grant.check(self.config.press.base_url, self.clock())
+        if self._client is None:
+            self._client = PressClient(self.config.press, grant, self.redactor)
+        # Press must confirm the grant's user on every tool call; another user's token is refused.
+        if self._client.call("frappe.auth.get_logged_user", http_method="GET") != grant.user:
+            raise ConfigError("Press reports another user for this grant", code="delegated_user_mismatch")
+        return self._client
+
     def press(self) -> PressClient:
         if self.config.press is None:
             raise ConfigError("Press is not configured (no press section in the config file)")
+        if self.config.press.identity == "delegated":
+            return self._delegated_press()
         if self._client is None:
             creds = _credentials.load(self.config.press.credentials_spec, self.config.forbidden_roots)
             self._client = PressClient(self.config.press, creds, self.redactor)

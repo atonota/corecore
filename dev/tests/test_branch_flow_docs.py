@@ -77,15 +77,14 @@ class BranchFlowDocsTests(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertNotIn("`backend` dalı", rule)
 
-    def test_guides_give_the_temporary_gh_merge_path(self):
+    def test_guides_give_the_merge_rule(self):
         for name in GUIDES:
             text = (ROOT / name).read_text(encoding="utf-8")
             with self.subTest(doc=name):
-                self.assertIn(
-                    "ProPR'ın birleştirme erişimi bağlanana kadar Committer, "
-                    "karar betiğinin yazdığı `gh` komutunu çalıştırır.",
-                    text,
-                )
+                self.assertIn("ProPR, testi geçen ve güncel olan PR'ı kendisi birleştirir.", text)
+                self.assertIn("Korunan dosyayı değiştiren PR'ı proje sahibi birleştirir.", text)
+                self.assertIn("Hiçbir ajan `gh pr merge` komutunu kullanmaz.", text)
+                self.assertNotIn("karar betiğinin yazdığı `gh` komutunu çalıştırır", text)
 
     def test_guides_explain_po(self):
         for name in GUIDES:
@@ -94,6 +93,14 @@ class BranchFlowDocsTests(unittest.TestCase):
                 first = re.search(r"\bPO\b", text)
                 self.assertIsNotNone(first)
                 self.assertTrue(text.startswith("PO (ürün sahibi)", first.start()))
+
+    def test_direct_product_work_has_no_scheduler_prerequisite(self):
+        for name in GUIDES:
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("İş kuyruğu zorunlu değildir.", text)
+            self.assertIn("platform_core.sdk.test_sdk", text)
+            self.assertNotIn("tests/consistency.spec.ts", text)
+            self.assertNotIn("Pane panelinde", text)
 
     def test_guides_stay_identical(self):
         self.assertEqual(

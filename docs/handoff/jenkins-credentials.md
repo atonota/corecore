@@ -36,7 +36,7 @@ Gizli değerleri gruba da yazmayın.
 Uzak sunucudaki her değişikliği bir kişi onaylar. Bu notta bu kişiye ortam onaylayıcısı denir.
 Ortam onaylayıcısının adı depoya yazılmaz.
 Jenkins'te onay düğmesini `atonota-deployers` ve `atonota-release-managers` grupları görür.
-prod onayı yalnız `atonota-release-managers` grubundadır.
+rc ve prod onayı yalnız `atonota-release-managers` grubundadır. rc, prod ile aynı sunucudadır (HZ-42).
 DevOps sorumlusu ortam onaylayıcısını bu gruplara ekler.
 
 Uzak sunucuya giden adımlar şunlardır:
@@ -59,7 +59,6 @@ Jenkins, iş dosyasını ve dağıtım betiklerini bu depodan okur.
 | `atonota-delivery/atonota-backend` | `atonota/corecore` | `deploy/jenkins/backend.Jenkinsfile` |
 | `atonota-delivery/atonota-promote` | `atonota/corecore` | `deploy/jenkins/promote.Jenkinsfile` |
 | `atonota-release/atonota-promote` | `atonota/corecore` | `deploy/jenkins/promote.Jenkinsfile` |
-| `atonota-delivery/atonota-web` | `atonota/corecore` | `deploy/jenkins/web.Jenkinsfile` |
 
 ## Kurulum sırası
 

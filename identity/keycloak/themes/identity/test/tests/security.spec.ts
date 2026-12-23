@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { createUser, KC, loginUrl, openLogin, REALM, screen, submitPassword } from './helpers';
 
 // Security checks of the themes (frontend standard GV-1..GV-8, security requirements: XSS tests).
 // The themes add no endpoint and no data access. They only render what Keycloak provides.
 
-const themeRoot = fileURLToPath(new URL('../../', import.meta.url));
+const themeRoot = fileURLToPath(new URL('../../', pathToFileURL(__filename)));
 const sourceFiles = (pattern: RegExp): string[] => {
   const files: string[] = [];
   const walk = (dir: string) => {

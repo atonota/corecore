@@ -49,6 +49,36 @@ Bu akış AJA-1548 kararından gelir. Her iş aşağıdaki sırayla ilerler.
 
 QA, yorumu ve inceleme sonucunu PR'da arar. Biri eksikse QA işi geliştiriciye geri verir. Geliştirici bir bulguyu düzeltmezse nedenini PR'a yazar.
 
+## İnceleme turu kuralları
+
+Bu bölüm `kurallar.md` 1.2.9 sürümünden gelir. Kuralların sahibi "Team SAFe RTE" ajanıdır. Business Owner kuralları 4 Aralık 2026 Cuma günü onayladı.
+
+Tur, ProPR'ın bir PR'da yaptığı tek incelemedir. Bulgu, incelemenin yazdığı sorundur. P0 en ağır bulgudur. P3 en hafif bulgudur.
+
+### R-2. Düzeltmeler toplanır
+
+1. Geliştirici bir turun bulgularını birlikte düzeltir.
+2. Aynı commit için yeniden inceleme başlatılmaz.
+3. Aynı engel sürüyorsa ekip mevcut kaydı kullanır.
+
+Geliştirici her gönderimden sonra yeni inceleme istemez. Örneğin bir tur 4 bulgu yazdı. Geliştirici dört bulguyu da düzeltir. Sonra dalı bir kez gönderir.
+
+### R-1. İnceleme turu sınırı
+
+1. Karar betiği geçmiş turları sayar.
+2. Üçüncü turda yalnız P3 bulgusu kalırsa yeni tur açılmaz. Geliştirici bu bulguları ayrı işe yazar.
+3. Dördüncü turda ciddi bulgu sürerse "Team SAFe RTE" engeli inceler.
+
+### Geçmiş turları denetleme
+
+Geliştirici düzeltmeye başlamadan önce geçmiş turları şu komutla görür:
+
+```bash
+python3 -I <metaops>/birlestirme/pr_karar.py review <sahip/depo> --pr <numara>
+```
+
+Komut inceleme başlatmaz. Komut yalnız geçmiş turları gösterir.
+
 ## Birleştirme kuralı
 
 Bu bölüm `kurallar.md` 1.0.2 sürümünden gelir. Kural dosyası metaops deposunda `birlestirme/kurallar.md` yolundadır. Aşağıdaki `<metaops>`, bu deponun yerel klasörüdür. Kullanıcı kuralları 29 Kasım 2026 Pazar günü onayladı.

@@ -42,7 +42,7 @@ Giriş sayfası ortak stil ve betik dosyalarını ayrı bir adresten yükler. Ke
 
 Marka adı temaya yazılmaz. Marka adı tek bir değişkenden gelir: `IDENTITY_BRAND_NAME`.
 
-Değişkenin değeri `backend/brand.env` dosyasındadır. Değer o dosyadaki `PRODUCT_NAME` satırıdır. Ad değişince yalnız o satırı değiştirin.
+Değişkenin değeri `brand.env` dosyasındadır. Değer o dosyadaki `PRODUCT_NAME` satırıdır. Ad değişince yalnız o satırı değiştirin.
 
 - Geliştirmede `bin/kc-dev.sh` betiği değeri o dosyadan okur.
 - `.env` dosyasında başka bir ad yazılıysa betik durur. O satırı silin.
@@ -198,7 +198,7 @@ Eklentiyi Keycloak'a kurmak için kimlik-realm işi şunları yapmalıdır:
 
 Eklenti kurulu değilse hesap konsolu 404 yanıtı verir. Bu, bilerek seçilmiş güvenli davranıştır: tema eklentisiz çalışırsa görünürlük kuralı sessizce kaybolurdu.
 
-Eklenti Keycloak'ın iç sınıflarını genişletir. Keycloak başlarken bunu bir uyarıyla bildirir. Keycloak sürümü değişince eklentiyi yeniden derleyin ve testleri çalıştırın. Karar notu `backend/docs/kararlar/` klasöründedir.
+Eklenti Keycloak'ın iç sınıflarını genişletir. Keycloak başlarken bunu bir uyarıyla bildirir. Keycloak sürümü değişince eklentiyi yeniden derleyin ve testleri çalıştırın. Karar notu `docs/kararlar/` klasöründedir.
 
 Hesap konsolunun bilinen sınırları şunlardır:
 
@@ -295,13 +295,13 @@ Giriş ekranlarında parola alanı `current-password` taşır. Yeni parola alanl
 
 Komutları deponun kökünden çalıştırın. Container ortamı Colima'dır ve bağlam `colima-factory` olur.
 
-1. İmaj yoksa önce derleyin: `backend/identity/keycloak/themes/identity/test/bin/theme-dev.sh build`
+1. İmaj yoksa önce derleyin: `identity/keycloak/themes/identity/test/bin/theme-dev.sh build`
    `colima-factory` diski dardır. İmaj varsa yeniden derlemeyin. Tema değişince `sync` komutunu kullanın.
-2. Ortamı açın: `backend/identity/keycloak/themes/identity/test/bin/theme-dev.sh up`
-3. Portları bu bilgisayara taşıyın: `backend/identity/keycloak/themes/identity/test/bin/theme-dev.sh tunnel`
-4. Tema dosyası değişince dosyaları kopyalayın: `backend/identity/keycloak/themes/identity/test/bin/theme-dev.sh sync`
+2. Ortamı açın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh up`
+3. Portları bu bilgisayara taşıyın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh tunnel`
+4. Tema dosyası değişince dosyaları kopyalayın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh sync`
    Yalnız bir bölümü kopyalamak için `sync login`, `sync email` ya da `sync account` yazın.
-5. İş bitince ortamı kapatın: `backend/identity/keycloak/themes/identity/test/bin/theme-dev.sh down`
+5. İş bitince ortamı kapatın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh down`
 
 Ortamı `colima` profilinde açmak için komutun önüne `FS_COLIMA_PROFILE=default` yazın. Önce `colima ssh -- free -g` ile en az 2 GB boş bellek ölçün.
 
@@ -328,9 +328,22 @@ Playwright 4 işçiyle koşar. Temiz ortamda dört işçi realm'i aynı anda kur
 
 Testler Playwright ile yazıldı. Tarayıcılar Chromium ve WebKit'tir. Firefox testi yoktur.
 
+Paketler `e2e/package.json` dosyasından gelir. Paketleri depo kökünden kurun.
+
 ```bash
-cd backend/identity/keycloak/themes/identity/test
-npx playwright test
+npm ci --prefix e2e
+```
+
+Tarayıcılar bilgisayarda yoksa bir kez kurun.
+
+```bash
+e2e/node_modules/.bin/playwright install chromium webkit
+```
+
+Testleri depo kökünden çalıştırın. `NODE_PATH` değişkeni Node'a `e2e/node_modules` klasörünü gösterir.
+
+```bash
+NODE_PATH="$PWD/e2e/node_modules" e2e/node_modules/.bin/playwright test -c identity/keycloak/themes/identity/test/playwright.config.ts
 ```
 
 | Dosya | Sınadığı şey |
@@ -364,19 +377,19 @@ Yerleşim testleri yedi görünümde koşar: 320, 360, 375, 390, yatay telefon, 
 Ekran görüntülerini şu komut üretir:
 
 ```bash
-VISUAL=1 npx playwright test visual --project=chromium-320 --project=webkit-desktop
+VISUAL=1 NODE_PATH="$PWD/e2e/node_modules" e2e/node_modules/.bin/playwright test -c identity/keycloak/themes/identity/test/playwright.config.ts visual --project=chromium-320 --project=webkit-desktop
 ```
 
 Hesap konsolu görüntülerini şu komut üretir:
 
 ```bash
-VISUAL=1 npx playwright test account -g screenshot --project=chromium-320 --project=webkit-desktop
+VISUAL=1 NODE_PATH="$PWD/e2e/node_modules" e2e/node_modules/.bin/playwright test -c identity/keycloak/themes/identity/test/playwright.config.ts account -g screenshot --project=chromium-320 --project=webkit-desktop
 ```
 
 Tür denetimi için `test/tsconfig.json` dosyası vardır. Depoda TypeScript paketi kurulu değildir. Bu bilgisayarda kurulu bir `tsc` ile şu komut çalışır:
 
 ```bash
-tsc -p backend/identity/keycloak/themes/identity/test/tsconfig.json
+tsc -p identity/keycloak/themes/identity/test/tsconfig.json
 ```
 
 Görüntüler `test/reference/` klasörüne yazılır. Bu görüntüler macOS'ta üretildi. Görüntüler otomatik karşılaştırma kapısı değildir. Görüntüyü üreten kişi kendi görüntüsünü onaylamaz.

@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 TENANT = "Tenant"
 APP = "App"
 PUBLISHED = "Published"
+IN_REVIEW = "In Review"
 FIELD = "Field"
 COMPONENT = "Component"
 ROUTE = "Route"
@@ -178,6 +179,29 @@ def target_errors(topic: Mapping, *, field_exists: bool = False, field_is_custom
 	if kind == ROUTE:
 		return [] if _text(topic.get("route_pattern")) else ["route_pattern"]
 	return ["target_type"]
+
+
+def layer_errors(layer: str | None, stored_layer: str | None, *, platform_editor: bool) -> list[str]:
+	"""List the layer problems of a save. `stored_layer` is None for a new topic.
+
+	Application content belongs to the platform. Another editor, such as the tenant
+	administrator, writes tenant content only and cannot move a topic between the layers.
+	"""
+	if platform_editor:
+		return []
+	if layer != TENANT or stored_layer not in (None, TENANT):
+		return ["app_layer_closed"]
+	return []
+
+
+def publish_errors(status: str | None, stored_status: str | None) -> list[str]:
+	"""List the review problems of a save. `stored_status` is None for a new topic.
+
+	A topic becomes published only from the review state. A published topic stays published.
+	"""
+	if status == PUBLISHED and stored_status not in (IN_REVIEW, PUBLISHED):
+		return ["publish_without_review"]
+	return []
 
 
 def _ratio(part: int, total: int) -> float | None:
