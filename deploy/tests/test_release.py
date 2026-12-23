@@ -63,7 +63,7 @@ class EnvironmentFiles(unittest.TestCase):
             self.assertEqual(settings["ATONOTA_BASE_HOST"], base)
             # The identity product has its own domain; platform hosts keep BRAND_DOMAIN (AJA-4396).
             self.assertEqual(settings["ATONOTA_ID_BASE_HOST"], id_base)
-            self.assertEqual(settings["ATONOTA_ID_HOST"], f"login.{id_base}")
+            self.assertEqual(settings["ATONOTA_ID_HOST"], f"pass.{id_base}")
             self.assertEqual(settings["ATONOTA_ID_API_HOST"], f"api.{id_base}")
             self.assertEqual(settings["ATONOTA_PRESS_HOST"], f"press.{base}")
             self.assertEqual(settings["ATONOTA_TENANT_ZONE"], f"app.{base}")
@@ -75,7 +75,7 @@ class EnvironmentFiles(unittest.TestCase):
         prod = release.load_environments()["prod"]
         identity = release.load_brand()["IDENTITY_DOMAIN"]
         self.assertEqual(prod["ATONOTA_ID_BASE_HOST"], identity)
-        self.assertEqual(prod["ATONOTA_ID_HOST"], "login." + identity)
+        self.assertEqual(prod["ATONOTA_ID_HOST"], "pass." + identity)
         self.assertEqual(prod["ATONOTA_ID_API_HOST"], "api." + identity)
 
     def test_identity_hosts_are_not_under_the_platform_domain(self):
