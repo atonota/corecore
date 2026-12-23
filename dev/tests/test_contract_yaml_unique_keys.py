@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Reject a repeated mapping key in the YAML contracts (AJA-7172).
 
 A YAML loader keeps only the last value of a repeated key and reports nothing.

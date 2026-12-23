@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """G-3 Hetzner server inventory as Press records.
 
 The expected values come from the G-3 requirement text and from the Press

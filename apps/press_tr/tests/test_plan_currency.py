@@ -109,7 +109,9 @@ class LiraPricingHooksTest(unittest.TestCase):
 			self.hooks.override_whitelisted_methods["press.api.site.get_site_plans"],
 			"press_tr.pricing.get_panel_plans",
 		)
-		self.assertIn("press_tr.pricing.require_usd_equivalent", self.hooks.doc_events["Site Plan"]["validate"])
+		self.assertIn(
+			"press_tr.pricing.require_usd_equivalent", self.hooks.doc_events["Site Plan"]["validate"]
+		)
 		self.assertEqual(self.hooks.doc_events["Team"]["before_insert"], "press_tr.pricing.set_team_currency")
 
 	def test_invoice_fields_are_created_on_install_and_migrate(self):

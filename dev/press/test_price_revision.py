@@ -282,5 +282,6 @@ class PriceRevisionTest(unittest.TestCase):
             with self.subTest(price_try=price_try, price_usd=price_usd):
                 self.pricing.require_usd_equivalent(plan)
 
+
 if __name__ == "__main__":
     unittest.main()

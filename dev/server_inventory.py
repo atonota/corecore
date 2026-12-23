@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Server inventory for G-3: the Hetzner servers as Press records.
 
 server_inventory.json lists the servers. This script checks the list and prints

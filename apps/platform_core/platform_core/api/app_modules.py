@@ -23,7 +23,6 @@ def get_manifest() -> dict:
 	return manifest_service().read(app_tool_references())
 
 
-
 # require_session authenticates the session. The module class checks user and record permissions.
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
