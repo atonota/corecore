@@ -74,9 +74,6 @@ class _StandInUser(_Dict):
 	def get_doc_before_save(self):
 		return self.get("_before")
 
-	def is_new(self):
-		return self.get("_before") is None and not self.get("_saved")
-
 
 def _install_frappe_stand_in() -> None:
 	frappe = sys.modules.get("frappe") or types.ModuleType("frappe")
@@ -122,7 +119,7 @@ def _user_on_update_hooks() -> list[str]:
 
 
 def _call(path: str, doc) -> None:
-	module, _, function = path.rpartition(".")
+	module, function = path.rsplit(".", 1)
 	getattr(importlib.import_module(module), function)(doc, "on_update")
 
 

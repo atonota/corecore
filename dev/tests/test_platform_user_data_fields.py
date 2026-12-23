@@ -52,6 +52,7 @@ EXPECTED = [
     },
     {"doctype": "PLT Tour Progress", "filter_by": "user"},
     {"doctype": "PLT Terms Acceptance", "filter_by": "user"},
+    {"doctype": "PLT Role Change", "filter_by": "member", "redact_fields": ["changed_by"]},
     {"doctype": "PLT Organization Membership", "filter_by": "user"},
     {"doctype": "PLT Identity Link", "filter_by": "user"},
     {"doctype": "PLT Mobile Account State", "filter_by": "account"},
