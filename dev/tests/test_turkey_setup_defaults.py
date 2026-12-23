@@ -35,6 +35,7 @@ WHITELIST = {"allowed_file_extensions": "\n".join(ext.upper() for ext in ALLOWED
 BRAND = "Atonota"
 # Decision 44 (AJA-3656): the site language stays as the site was created; the hook never writes it.
 SITE_LANGUAGE = "en-GB"
+TENANT_SETTINGS = "PLT Tenant Settings"
 UNTOUCHED = ("Accounts Settings", "Selling Settings", "Buying Settings")
 
 
@@ -50,6 +51,8 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
         self.defaults = {"currency": "USD", "lang": SITE_LANGUAGE}
         self.users = {"ayse@example.com": {"language": "tr"}}
         self.currency = {"enabled": 0}
+        # G-97: None means the PLT Tenant Settings DocType is not installed yet.
+        self.tenant_settings = None
         self.documents = {
             name: Mock(get=values.get, update=values.update)
             for name, values in (
@@ -62,6 +65,8 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
         self.set_language = Mock(side_effect=lambda lang: self.defaults.update(lang=lang))
         self.frappe = SimpleNamespace(
             db=SimpleNamespace(
+                exists=Mock(side_effect=self.doctype_exists),
+                get_singles_dict=Mock(side_effect=lambda doctype: dict(self.tenant_settings or {})),
                 get_default=self.defaults.get,
                 set_default=Mock(side_effect=lambda key, value: self.defaults.update({key: value})),
                 set_single_value=Mock(side_effect=self.set_single_value),
@@ -74,6 +79,9 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
             get_installed_apps=Mock(return_value=["frappe", "erpnext", "platform_core"]),
             conf={"identity_brand_name": BRAND},
         )
+
+    def doctype_exists(self, doctype, name):
+        return doctype == "DocType" and name == TENANT_SETTINGS and self.tenant_settings is not None
 
     def set_single_value(self, doctype, values):
         self.documents[doctype].update(values)
@@ -302,3 +310,20 @@ class TurkeySetupDefaultsTests(unittest.TestCase):
         self.run_hook("after_migrate")
         self.frappe.db.set_single_value.assert_any_call("Print Settings", {"pdf_generator": "chrome"})
         self.assertEqual(self.print_settings, {"pdf_generator": "chrome", "pdf_page_size": "A4"})
+
+    def test_migrate_keeps_time_zone_saved_in_tenant_settings(self):
+        # G-97: a Tenant Admin choice survives migrate; unsaved fields still get the defaults.
+        self.tenant_settings = {"time_zone": "Europe/Berlin", "date_format": ""}
+        self.system["time_zone"] = "Europe/Berlin"
+        self.defaults["time_zone"] = "Europe/Berlin"
+        self.run_hook("after_migrate")
+        self.assertEqual(self.system["time_zone"], "Europe/Berlin")
+        self.assertEqual(self.defaults["time_zone"], "Europe/Berlin")
+        self.assertEqual(self.system["date_format"], "dd.mm.yyyy")
+        self.frappe.db.get_singles_dict.assert_called_once_with(TENANT_SETTINGS)
+
+    def test_wizard_ignores_saved_tenant_settings(self):
+        self.tenant_settings = {"time_zone": "Europe/Berlin"}
+        self.run_hook("setup_wizard_complete", {"country": "Türkiye"})
+        self.assertEqual(self.system["time_zone"], "Europe/Istanbul")
+        self.frappe.db.get_singles_dict.assert_not_called()

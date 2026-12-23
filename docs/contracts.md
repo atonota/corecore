@@ -32,6 +32,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-observability.openapi.yaml` | platform-core-olcum | Etkin |
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
 
@@ -1091,6 +1092,7 @@ Frappe, aşağıdaki veriyi yanıtın `message` alanına koyar.
 {
   "message": {
     "version": 1,
+    "generated_at": "2026-12-23T09:00:00+00:00",
     "apps": [
       {
         "name": "sample",
@@ -1105,6 +1107,10 @@ Frappe, aşağıdaki veriyi yanıtın `message` alanına koyar.
 
 Sunucu yalnız o sitede kurulu uygulamaları ada göre sıralar.
 Tanım yoksa ilgili liste boş gelir.
+
+`generated_at` alanı listenin üretildiği anı UTC olarak verir.
+Liste hizmeti saati kurucusundan alır. Saat verilmezse hizmet hata verir.
+Hizmet bu durumda sistem saatine kendiliğinden geçmez.
 
 - Uygulama, ekranları `hooks.py` dosyasındaki `app_module_screens` listesine yazar.
 - Uygulama, yardım konularını `app_module_help_topics` listesine yazar.

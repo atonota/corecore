@@ -12,6 +12,7 @@ Design: AJA-1059 plan, section 3.
 
 import json
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -21,6 +22,8 @@ BACKEND = Path(__file__).resolve().parents[2]
 BRAND_ENV = BACKEND / "brand.env"
 EXCLUSIONS = BACKEND / "brand-exclusions.txt"
 KEYS = ("PRODUCT_NAME", "BRAND_DOMAIN", "IDENTITY_DOMAIN")
+# A full path to git keeps the calls free of a PATH lookup (Bandit B607).
+GIT = shutil.which("git")
 
 
 def read_brand(path):
@@ -132,12 +135,14 @@ def missing_exclusions(root, files, entries):
 
 
 def tracked_files():
+    if not GIT:
+        raise RuntimeError("git was not found on PATH; the brand scan needs git to list tracked files.")
     top = subprocess.run(
-        ["git", "-C", str(BACKEND), "rev-parse", "--show-toplevel"],
+        [GIT, "-C", str(BACKEND), "rev-parse", "--show-toplevel"],
         check=True, capture_output=True, text=True,
     ).stdout.strip()
     out = subprocess.run(
-        ["git", "-C", top, "ls-files", "-z"],
+        [GIT, "-C", top, "ls-files", "-z"],
         check=True, capture_output=True, text=True,
     ).stdout
     return Path(top), [f for f in out.split("\0") if f]

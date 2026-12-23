@@ -5,8 +5,13 @@ from frappe.rate_limiter import rate_limit
 
 from platform_core.ai.registry import app_tool_references
 from platform_core.sdk import Registry
-from platform_core.shell.app_modules import read_manifest
+from platform_core.shell.app_modules import AppManifestService, SystemClock
 from platform_core.shell.http import require_session
+
+
+def manifest_service() -> AppManifestService:
+	"""Build the production manifest service with the real system clock."""
+	return AppManifestService(SystemClock())
 
 
 # require_session authenticates the site's session cookie. No record selector is accepted.
@@ -15,7 +20,12 @@ from platform_core.shell.http import require_session
 def get_manifest() -> dict:
 	"""Return public module metadata for the current site and user's visible tools."""
 	require_session()
-	return read_manifest(app_tool_references())
+	manifest = manifest_service().read(app_tool_references())
+	generated_at = manifest.pop("generated_at")
+	headers = getattr(frappe.local, "response_headers", None)
+	if headers is not None:
+		headers["X-Manifest-Generated-At"] = generated_at
+	return manifest
 
 
 # require_session authenticates the session. The module class checks user and record permissions.

@@ -140,6 +140,7 @@ def userinfo(sub: str, email: str, email_verified: bool = True, sid: str | None 
 
 def request(method, *args, **kwargs):
 	"""Runs a test-client request in a separate thread."""
+	kwargs.setdefault("base_url", f"http://{frappe.local.site}")
 	return make_request(target=method, args=args, kwargs=kwargs)
 
 
@@ -257,7 +258,7 @@ def logged_user(client) -> str:
 def csrf_token_of(client) -> str | None:
 	"""CSRF token stored in the session the client's `sid` cookie points at."""
 	refresh()
-	cookie = client.get_cookie("sid")
+	cookie = client.get_cookie("sid", domain=frappe.local.site)
 	if not cookie:
 		return None
 	sessions = frappe.qb.DocType("Sessions")
