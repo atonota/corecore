@@ -1,7 +1,7 @@
 **
 !deploy/images/press-patches/*.patch
 !deploy/images/press-requirements.lock.txt
-!deploy/images/press-build-requirements.txt
+!deploy/images/semgrep/requirements.txt
 !deploy/images/build_semgrep.py
 !deploy/images/press-pip-check.allowed
 !apps/
