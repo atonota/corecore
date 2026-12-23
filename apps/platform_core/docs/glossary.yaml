@@ -139,6 +139,10 @@
   code: plt_saas_connection
   doctype: PLT SaaS Connection
   definition_tr: Bu kayıt bir SaaS sahibinin Panel yolu anahtarını ve izinli panellerini saklar.
+- term_tr: Rol değişikliği
+  code: plt_role_change
+  doctype: PLT Role Change
+  definition_tr: Bu kayıt bir üyenin kaydedilen rol değişikliğini saklar.
 - term_tr: Koşul sürümü
   code: plt_terms_version
   doctype: PLT Terms Version
