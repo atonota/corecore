@@ -9,7 +9,7 @@ from platform_core.sdk import Extension, Registry, preview, schema
 
 class ModuleTest(unittest.TestCase):
 	def test_isolation(self):
-		module = Extension("demo", "notes", ("list",))
+		module = Extension("demo", "notes", ("list",), "1.0.0")
 		a = Registry({"demo"}, {"demo"})
 		a.register(module)
 		self.assertEqual(a.resolve("demo.notes", "list", lambda *_: True), module)
@@ -21,16 +21,35 @@ class ModuleTest(unittest.TestCase):
 
 	def test_permissions_rechecked(self):
 		reg = Registry({"sample"}, {"sample"})
-		item = Extension("sample", "test", ("open",))
+		item = Extension("sample", "test", ("open",), "1.0.0")
 		reg.register(item)
 		with self.assertRaises(ValueError):
 			reg.register(item)
 		with self.assertRaises(ValueError):
-			reg.register(Extension("sample", "../demo", ("open",)))
+			reg.register(Extension("sample", "../demo", ("open",), "1.0.0"))
 		with self.assertRaises(PermissionError):
 			reg.resolve("sample.test", "open", lambda *_: False)
 		with self.assertRaises(PermissionError):
 			reg.resolve("sample.test", "edit", lambda *_: True)
+
+
+	def test_manifest_catalog(self):
+		item = {"name":"etiket", "actions":["list"], "version":"1.0.0"}
+		frappe = Obj(conf={"sdk_enabled_apps":["demo"]}, get_installed_apps=lambda: ["demo"],
+			get_hooks=Mock(return_value=[item]))
+		with patch.dict("sys.modules", {"frappe":frappe}):
+			self.assertEqual(Registry.current().catalog(), (Extension("demo","etiket",("list",),"1.0.0"),))
+			frappe.get_hooks.assert_called_once_with("sdk_modules", app_name="demo")
+			del item["version"]
+			with self.assertRaises(ValueError):
+				Registry.current()
+
+	def test_reject_invalid_versions(self):
+		for version in ["", "latest", "1", "1.0", "01.0.0", None]:
+			reg = Registry({"demo"}, {"demo"})
+			with self.assertRaises(ValueError):
+				reg.register(Extension("demo", "etiket", ("list",), version))
+			self.assertEqual(reg.catalog(), ())
 
 
 class SchemaTest(unittest.TestCase):

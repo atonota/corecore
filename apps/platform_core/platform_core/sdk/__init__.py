@@ -11,6 +11,7 @@ class Extension:
 	app: str
 	name: str
 	actions: tuple[str, ...]
+	version: str
 
 
 class Registry:
@@ -23,6 +24,8 @@ class Registry:
 	def register(self, entry: Extension) -> None:
 		if entry.app not in self._allowed:
 			raise PermissionError(entry.app)
+		if not isinstance(entry.version, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", entry.version):
+			raise ValueError("Modül sürümü gerekli")
 		if not all(re.fullmatch("[a-z][a-z0-9_]*", key) for key in (entry.app, entry.name, *entry.actions)):
 			raise ValueError(entry.name)
 		key = f"{entry.app}.{entry.name}"
@@ -36,6 +39,9 @@ class Registry:
 			raise PermissionError(key)
 		return entry
 
+	def catalog(self) -> tuple[Extension, ...]:
+		return tuple(self._entries[k] for k in sorted(self._entries))
+
 	@classmethod
 	def current(cls):
 		import frappe
@@ -44,7 +50,9 @@ class Registry:
 		registry = cls(set(frappe.get_installed_apps()), set(enabled) if isinstance(enabled, list) else set())
 		for app in sorted(registry._allowed):
 			for item in frappe.get_hooks("sdk_modules", app_name=app) or []:
-				registry.register(Extension(app, item["name"], tuple(item["actions"])))
+				if not isinstance(item, dict) or not isinstance(item.get("actions"), (list, tuple)):
+					raise ValueError("Geçersiz modül tanımı")
+				registry.register(Extension(app, item["name"], tuple(item["actions"]), item.get("version", "")))
 		return registry
 
 
