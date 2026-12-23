@@ -31,28 +31,28 @@ def check_links(doc, method=None):
 
 
 def _check(frappe, row, field):
-	value = row.get(field.fieldname)
+	linked_name = row.get(field.fieldname)
 	target = field.options if field.fieldtype == "Link" else row.get(field.options)
 	if (
-		isinstance(value, str)
+		isinstance(linked_name, str)
 		and isinstance(target, str)
 		and target
 		and frappe.db.exists("DocType", target)
-		and _exists(frappe, target, value)
+		and _exists(frappe, target, linked_name)
 	):
 		return
 	frappe.throw(
-		frappe._("{0}: {1} could not be found in {2}.").format(field.fieldname, value, target or "-"),
+		frappe._("{0}: {1} could not be found in {2}.").format(field.fieldname, linked_name, target or "-"),
 		frappe.LinkValidationError,
 	)
 
 
-def _exists(frappe, target, value):
+def _exists(frappe, target, linked_name):
 	meta = frappe.get_meta(target)
 	# A virtual DocType has no table. Its controller answers for its own records.
 	if getattr(meta, "is_virtual", False):
 		return True
 	# A single DocType has one record, named after the DocType itself.
 	if meta.issingle:
-		return value == target
-	return bool(frappe.db.exists(target, value))
+		return linked_name == target
+	return bool(frappe.db.exists(target, linked_name))
