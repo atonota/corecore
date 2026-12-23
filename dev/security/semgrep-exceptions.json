@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "0deedfd6d1d3dad1bfc1a6ecf0c03d1f0df0614acf3cdec35dfb46004aa2aae3",
-      "reviewNote": "PR #292 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/access/tenant_admin.py",
+      "sha256": "758fbe028905afb387fdaa496b1ec37ef8ffc0cee731c2eca3f05e4a7d445049",
+      "reviewNote": "CC-34 on 5358a0ea. Semgrep 1.186.0 found nothing in the changed files. No additional exceptions. Updated files: apps/platform_core/platform_core/hooks.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
