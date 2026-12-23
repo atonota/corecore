@@ -59,9 +59,26 @@ def writes(bench, site):
 
 
 class EmptyTrialSiteRestoreTests(unittest.TestCase):
+    def test_existing_trial_site_is_never_replaced_or_dropped(self):
+        bench = sample_bench()
+        before = bench.copy(bench.sites[EMPTY_TARGET])
+        code, report = call_main(bench, "--target", EMPTY_TARGET)
+        self.assertEqual(code, 1)
+        self.assertEqual(bench.sites[EMPTY_TARGET], before)
+        self.assertFalse(writes(bench, EMPTY_TARGET))
+        self.assertFalse(writes(bench, SOURCE))
+
+    def test_creation_failure_never_drops_a_concurrent_site(self):
+        bench = sample_bench(fail_on="bench new-site")
+        del bench.sites[EMPTY_TARGET]
+        code, report = call_main(bench, "--target", EMPTY_TARGET)
+        self.assertEqual(code, 1)
+        self.assertFalse(any("drop-site" in " ".join(call) for call in bench.calls))
+
     def test_cc_14_a_item_and_attachment_open_on_the_new_site(self):
         bench = sample_bench()
         before = bench.copy(bench.sites[SOURCE])
+        del bench.sites[EMPTY_TARGET]
         code, report = call_main(bench, "--target", EMPTY_TARGET)
 
         self.assertEqual(code, 0, report)
@@ -85,6 +102,7 @@ class EmptyTrialSiteRestoreTests(unittest.TestCase):
 
     def test_cc_14_a_changed_attachment_bytes_fail_the_drill(self):
         bench = sample_bench(corrupt_attachment=True)
+        del bench.sites[EMPTY_TARGET]
         code, report = call_main(bench, "--target", EMPTY_TARGET)
         self.assertEqual(code, 1)
         self.assertFalse(report["checks"]["attachment"]["matches"])
