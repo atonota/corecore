@@ -295,8 +295,21 @@ doc_events = {
 	# G-7: Press never calls Agent.complete_setup_wizard, so press_tr starts it once per new site.
 	"Site": {
 		"validate": "press_tr.backup_keys.validate_site_keys",
-		"on_update": "press_tr.setup_wizard.start_setup_wizard",
+		"on_update": ["press_tr.setup_wizard.start_setup_wizard", "press_tr.job_status.runtime.on_record"],
 	},
+	"Agent Job": {
+		"after_insert": "press_tr.job_status.runtime.on_record",
+		"on_update": "press_tr.job_status.runtime.on_record",
+	},
+	"Agent Job Callback": {"after_insert": "press_tr.job_status.runtime.after_callback"},
+	"Site Update": {"on_update": "press_tr.job_status.runtime.on_record"},
+	"Deploy Candidate Build": {"on_update": "press_tr.job_status.runtime.on_record"},
+	"New Bench Queue": {"on_update": "press_tr.job_status.runtime.on_record"},
+	"Bench": {
+		"after_insert": "press_tr.job_status.runtime.on_record",
+		"on_update": "press_tr.job_status.runtime.on_record",
+	},
+	"Press Webhook": {"validate": "press_tr.job_status.runtime.validate_webhook"},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
 	"Invoice": {
@@ -335,6 +348,7 @@ override_whitelisted_methods = {
 	"trial.start": "press_tr.api.trial.start",
 	"team.invite": "press_tr.api.team.invite",
 }
+after_job = ["press_tr.job_status.runtime.after_press_job"]
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
 scheduler_events = {"daily": ["press_tr.exchange_rates.update_rate"]}
@@ -345,6 +359,8 @@ ai_write_closed_doctypes = [
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
+	"PTR Job Status State",
+	"PTR Job Status Outbox",
 ]
 
 fixtures = [

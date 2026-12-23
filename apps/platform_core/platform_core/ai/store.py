@@ -1,7 +1,7 @@
 """The only place that writes the layer's own records.
 
 `ignore_permissions` and direct database reads exist only in this file (G-4).
-Reason: "AI Action Log" and "AI Action Proposal" are system records. The end user has no
+Reason: "AI Action Log", "AI Action Proposal" and "Press Event Inbox" are system records. The end user has no
 permission on these types. The user does not choose the target record. Rows returned to
 the user are filtered here by the `user` field. A test checks that this exception does not
 spread to another file.
@@ -18,6 +18,7 @@ from frappe.utils import add_days, now_datetime
 LOG = "PLT AI Action Log"
 PROPOSAL = "PLT AI Action Proposal"
 MCP_BUDGET = "PLT MCP Call Budget"
+PRESS_EVENT_INBOX = "PLT Press Event Inbox"
 MCP_ADMISSION_PREFIX = "mcp_oauth_admitted:"
 MCP_BUDGET_RETENTION_SECONDS = 86400
 
@@ -47,6 +48,17 @@ def _insert_traced(doctype: str, values: dict) -> Document:
 		doc.insert()
 	register_event(digest, reference, doctype, doc.name)
 	return doc
+
+
+def insert_press_event(event_id: str, payload: str) -> None:
+	"""Store one verified Press status event in the private inbox (O-57).
+
+	The caller checks the HMAC signature and the strict event schema first. The end user
+	does not choose or read this record. The event ID is the primary key, so a retry is a no-op.
+	"""
+	document = frappe.get_doc({"doctype": PRESS_EVENT_INBOX, "event_id": event_id, "payload": payload})
+	with _as_system(document) as doc:
+		doc.insert(ignore_if_duplicate=True)
 
 
 def insert_log(values: dict) -> str:
