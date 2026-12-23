@@ -407,6 +407,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.app_modules.run_module_setup",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/app_modules.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.app_modules.set_module_setting",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/app_modules.py",

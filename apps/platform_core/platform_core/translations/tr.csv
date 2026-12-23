@@ -1347,7 +1347,7 @@ Removed Roles,Kaldırılan roller,PLT Role Change
 Only a private file address can be requested.,Yalnız özel dosya adresi istenebilir.,platform_core.access
 "The request must name a member, not Administrator.","İstek bir üyeyi adlandırmalı, Administrator olamaz.",platform_core.access
 The user {0} does not exist.,{0} kullanıcısı yok.,platform_core.access
-This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_core.shell
-"The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
 Module {0} works only with core versions {1}. This site's core version is {2}.,{0} modülü yalnız {1} çekirdek sürümleriyle çalışır. Bu sitenin çekirdek sürümü {2}.,platform_core.shell
 Module {0} does not declare which core versions it supports.,{0} modülü hangi çekirdek sürümleriyle çalıştığını bildirmiyor.,platform_core.shell
+This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_core.shell
+"The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
