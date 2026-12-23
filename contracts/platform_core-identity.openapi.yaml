@@ -169,6 +169,10 @@ x-site-settings:
       note: |
         The Keycloak id of the tenant's organization. The invitation endpoint (G-98) sends it to identity-sync.
         It never comes from the request. If it is empty, the invitation endpoint returns 503 and makes no call.
+        It also names the company of the site for the membership check (CC-10). A cookie session needs an
+        active `PLT Organization Membership` record of this organization. When that membership ends or is
+        deleted, the next request of the open session gets 401 and `SessionExpired`. Other companies' sites stay open.
+        If it is empty, no membership is checked.
     - key: identity_brand_name
       example: <PRODUCT_NAME>
       required: true

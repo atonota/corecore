@@ -29,6 +29,10 @@
   both values with the current site and the session user on every request. A session without them, or
   with another site's values, ends with 401 `SessionExpired`. So a session copied to another company's
   site, for example in a restored backup, cannot read that site's records.
+- A cookie session also needs the membership of the site's company (CC-10, `site_membership`). Sign-in
+  writes the active membership record into the session data. `before_request` checks the membership
+  again on every request. A session of a member whose membership ended or was deleted ends with 401
+  `SessionExpired`. Memberships of other companies, and their sites, stay open.
 """
 
 import re
@@ -37,6 +41,7 @@ import time
 import frappe
 from frappe.utils import cint, cstr, now_datetime, time_diff_in_seconds
 
+from platform_core.identity import site_membership
 from platform_core.shell.api import forget_user_bootstrap
 from platform_core.site_guard import bind_current_session, verify_current_request
 
@@ -75,6 +80,7 @@ ACTIVITY_PREFIX = "kimlik_activity"
 SITE_FIELD = "platform_site"
 MEMBER_FIELD = "platform_member"
 SITE_MISMATCH = "Session of another site"
+MEMBERSHIP_ENDED = "Company membership ended"
 # Session data field with the Keycloak `auth_time` of the sign-in that opened the session.
 AUTH_TIME_FIELD = "keycloak_auth_time"
 AUTH_TIME_LEEWAY = 30
@@ -215,8 +221,11 @@ def _fresh_sign_in_demanded(user: str) -> bool:
 
 
 def site_binding(user: str) -> dict:
-	"""Session data that ties a new session to this site and to its signed-in member (CC-06)."""
-	return {SITE_FIELD: frappe.local.site, MEMBER_FIELD: user}
+	"""Session data that ties a new session to this site and to its signed-in member (CC-06).
+
+	On a site with a company it also names the member's active membership record (CC-10).
+	"""
+	return {SITE_FIELD: frappe.local.site, MEMBER_FIELD: user, **site_membership.session_values(user)}
 
 
 def bound_to_site(session_data, user: str | None) -> bool:
@@ -352,6 +361,9 @@ def before_request() -> None:
 	# CC-06: a session opened on another company's site ends before it can touch this site.
 	if not bound_to_site(session.get("data"), user):
 		end_session(sid, user, SITE_MISMATCH)
+	# CC-10: the membership of this site's company is read again on every request.
+	if site_membership.membership_ended(user, session.get("data")):
+		end_session(sid, user, MEMBERSHIP_ENDED)
 	# G-163 review: Frappe also takes the session id from the `sid` form field (frappe/sessions.py:228).
 	# Such a request is checked like a cookie request.
 	if _lifespan_reached():
