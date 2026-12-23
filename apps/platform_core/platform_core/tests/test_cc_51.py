@@ -8,7 +8,7 @@ from unittest.mock import patch
 import frappe
 
 from platform_core.api.app_modules import call_action
-from platform_core.sdk import Module
+from platform_core.sdk import Extension, Module, Registry
 
 MODULE_CLASS = "cc_sample.notes.Notes"
 
@@ -78,4 +78,43 @@ class TestCC51(TestCase):
 
 		with self.assertRaises(PermissionError):
 			Closed().call("list_notes")
+		self.assertEqual(calls, [])
+
+	def test_registration_cannot_override_the_permission_check(self):
+		calls = []
+
+		class Custom(Module):
+			def call(self, action):
+				calls.append(action)
+
+			@classmethod
+			def interface(cls):
+				return frozenset({"clear"})
+
+			def permitted(self, action):
+				return True
+
+			def clear(self):
+				calls.append("clear")
+
+		registry = Registry({"cc_sample"}, {"cc_sample"}, lambda path: Custom)
+		registry.register(Extension("cc_sample", "notes", ("clear",), "1.0.0", MODULE_CLASS))
+		with self.assertRaises(PermissionError):
+			registry.check_permission("cc_sample.notes", "clear")()
+		self.assertEqual(calls, [])
+
+	def test_non_boolean_permission_does_not_grant_access(self):
+		calls = []
+
+		class Invalid(Module):
+			actions = ("clear",)
+
+			def permitted(self, action):
+				return "false"
+
+			def clear(self):
+				calls.append("clear")
+
+		with self.assertRaises(PermissionError):
+			Invalid().call("clear")
 		self.assertEqual(calls, [])

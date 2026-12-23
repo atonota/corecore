@@ -29,20 +29,28 @@ class Module:
 
 	@classmethod
 	def interface(cls) -> frozenset[str]:
-		names = tuple(cls.actions) if isinstance(cls.actions, (tuple, list)) else ()
-		return frozenset(
-			name
-			for name in names
-			if isinstance(name, str) and _NAME.fullmatch(name) and name not in _RESERVED
-			and callable(getattr(cls, name, None))
-		)
+		return _public_actions(cls)
 
 	def call(self, action: str, *args, **kwargs):
-		if not isinstance(action, str) or action not in type(self).interface():
-			raise PermissionError(action)
-		if not self.permitted(action):
-			raise PermissionError(action)
-		return getattr(self, action)(*args, **kwargs)
+		return _authorized_method(self, action)(*args, **kwargs)
+
+
+def _public_actions(cls: type[Module]) -> frozenset[str]:
+	names = tuple(cls.actions) if isinstance(cls.actions, (tuple, list)) else ()
+	return frozenset(
+		name
+		for name in names
+		if isinstance(name, str) and _NAME.fullmatch(name) and name not in _RESERVED
+		and callable(getattr(cls, name, None))
+	)
+
+
+def _authorized_method(instance: Module, action: str) -> Callable:
+	if not isinstance(action, str) or action not in _public_actions(type(instance)):
+		raise PermissionError(action)
+	if instance.permitted(action) is not True:
+		raise PermissionError(action)
+	return getattr(instance, action)
 
 
 _RESERVED = frozenset(name for name in dir(Module) if not name.startswith("_"))
@@ -74,19 +82,19 @@ class Registry:
 
 	def resolve(self, key: str, action: str, permitted: Callable[[str, str], bool]) -> Extension:
 		entry = self._entries.get(key)
-		if not entry or action not in entry.actions or not permitted(key, action):
+		if not entry or action not in entry.actions or permitted(key, action) is not True:
 			raise PermissionError(key)
 		return entry
 
-	def invoke(self, key: str, action: str, permitted: Callable[[str, str], bool], *args, **kwargs):
-		"""Forward the call only to the public interface of the module class."""
-		entry = self.resolve(key, action, permitted)
-		if not entry.module_class or self._loader is None:
+	def check_permission(self, key: str, action: str) -> Callable:
+		"""Check the registered hook, class action list and current user's permission together."""
+		entry = self._entries.get(key)
+		if not entry or action not in entry.actions or not entry.module_class or self._loader is None:
 			raise PermissionError(key)
 		module_class = self._loader(entry.module_class)
 		if not isinstance(module_class, type) or not issubclass(module_class, Module):
 			raise PermissionError(key)
-		return module_class().call(action, *args, **kwargs)
+		return _authorized_method(module_class(), action)
 
 	def catalog(self) -> tuple[Extension, ...]:
 		return tuple(self._entries[k] for k in sorted(self._entries))

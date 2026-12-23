@@ -19,7 +19,7 @@ def get_manifest() -> dict:
 
 
 # require_session authenticates the session. The module class checks user and record permissions.
-@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
 def call_action(module: str, action: str):
 	"""Run one public action of an enabled module on the current site."""
@@ -27,6 +27,8 @@ def call_action(module: str, action: str):
 	if not isinstance(module, str) or not isinstance(action, str):
 		raise frappe.PermissionError
 	try:
-		return Registry.current().invoke(module, action, lambda key, name: True)
+		registry = Registry.current()
+		method = registry.check_permission(module, action)
+		return method()
 	except PermissionError as error:
 		raise frappe.PermissionError from error
