@@ -87,6 +87,7 @@ def purchase(
 	issued_on: datetime.date,
 	book: InvoiceBook,
 	buyer_tax_id: str | None = None,
+	rules_timed_out: bool = False,
 ) -> dict[str, Any]:
 	"""Price the lines, then issue the invoice. Raises PurchaseBlockedError when the tax is unknown."""
 	if not isinstance(idempotency_key, str) or not KEY_PATTERN.fullmatch(idempotency_key):
@@ -103,6 +104,7 @@ def purchase(
 		discount=discount,
 		rules=rules,
 		buyer_tax_id=buyer_tax_id,
+		rules_timed_out=rules_timed_out,
 	)
 	blocked = _blocked(priced["lines"])
 	if blocked is not None:
