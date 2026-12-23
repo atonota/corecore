@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "885944d2aa5e69525e0edafb7437275981dc3bedf6ea3c807b64020c225c4d2c",
-  "reviewNote": "PR #284 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py",
+  "sha256": "3b0b5f53962a4ab095fc5227210fc973fdf32e8aeae264ce6e07805a8a449c15",
+  "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -167,13 +167,13 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/account.py",
-      "line": 50,
+      "line": 68,
       "reason": "Guest recovery request is POST-only and rate limited, rejects extra fields and non-text input, gives the same answer for every address and only queues one background job. The request never looks up the account."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/account.py",
-      "line": 63,
+      "line": 81,
       "reason": "Desk-only reviewer step after an approved recovery (AJA-420). It requires a browser session without token or impersonation, checks CSRF and rejects extra fields. The caller must hold the Recovery Reviewer role itself, so Administrator and a System Manager without the role are refused before any record is read (AJA-1139). The caller also needs write permission on PTR Recovery Review and must not be the account owner. Only an Approved or Removal Failed record reaches identity-sync, under a row lock."
     },
     {
@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "57a8426f48814826bdd24d1e03e0781bf8972d58bc29c49cd67037493fd4f7cd",
-      "reviewNote": "PR #443 on a9729b1c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/reseller/customers.py",
+      "sha256": "0deedfd6d1d3dad1bfc1a6ecf0c03d1f0df0614acf3cdec35dfb46004aa2aae3",
+      "reviewNote": "PR #292 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/access/tenant_admin.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -306,25 +306,25 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 542,
+          "line": 560,
           "reason": "Saves the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on save and refuses protected roles, standard roles and closed types."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 545,
+          "line": 563,
           "reason": "Inserts the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs before insert and refuses protected roles, standard roles and closed types."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 563,
+          "line": 581,
           "reason": "Deletes the Custom DocPerm row after require_manager, a type and role key check and _require_open (G-62). guard_custom_docperm still runs on trash."
         },
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/access/tenant_admin.py",
-          "line": 594,
+          "line": 612,
           "reason": "Saves the users of a Role Profile that guard_role_profile allowed to hold only plain roles (G-62). Administrator and users with any role that is not plain are skipped. guard_user still runs on each save."
         },
         {
