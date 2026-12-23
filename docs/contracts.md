@@ -45,7 +45,7 @@ Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden 
 - Kimlik ürününün adı `PRODUCT_NAME` ayarından gelir.
 - Düğme metni `<PRODUCT_NAME> ile oturum aç` olur.
 - Kimlik ürününün alan adı `IDENTITY_DOMAIN` ayarından gelir. Ayar `brand.env` dosyasındadır.
-- Giriş adresi üretimde `https://login.<IDENTITY_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://login.<ortam>.<IDENTITY_DOMAIN>` olur (Proje kaydı O-78).
+- Giriş adresi üretimde `https://pass.<IDENTITY_DOMAIN>` olur. alpha, beta ve rc ortamlarında adres `https://pass.<ortam>.<IDENTITY_DOMAIN>` olur (AJA-6687, bölüm 4).
 - Kimlik geçidinin adresi üretimde `https://api.<IDENTITY_DOMAIN>` olur. Öteki ortamlarda adres `https://api.<ortam>.<IDENTITY_DOMAIN>` olur. Geçit bugün her yola 404 verir.
 - Kod marka adını ve alan adını ayardan okur. Kodda sabit yazmayın.
 

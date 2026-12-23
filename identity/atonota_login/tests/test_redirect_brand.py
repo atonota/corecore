@@ -53,7 +53,7 @@ class BrandRedirectTest(unittest.TestCase):
                     base = "example-id.test" if environment == "prod" else f"{environment}.example-id.test"
                     for alias in self.aliases:
                         expected[f"{environment} {alias}"] = (
-                            f"https://login.{base}/realms/platform/broker/{alias}/endpoint"
+                            f"https://pass.{base}/realms/platform/broker/{alias}/endpoint"
                         )
                 self.assertEqual(json.loads(result.stdout), expected)
 

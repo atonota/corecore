@@ -36,11 +36,12 @@ class HandoffIdentityHostTests(unittest.TestCase):
     def test_login_dns_record_uses_the_identity_zone(self):
         line = line_with(PLATFORMS, "Alan adı sorumlusu kaydı")
         self.assertIn("kaydı `IDENTITY_DOMAIN` ayarının belirlediği DNS bölgesine", line)
+        self.assertIn(f"`pass.{identity_domain()}` kaydını", line)
         self.assertIn(f"`{identity_domain()}` bölgesine", line)
 
     def test_rc_login_host_follows_the_identity_domain(self):
         line = line_with(HARDENING, "RC adresi")
-        self.assertIn(f"`login.rc.{identity_domain()}`", line)
+        self.assertIn(f"`pass.rc.{identity_domain()}`", line)
 
     def test_no_old_login_spelling(self):
         for path in (PLATFORMS, HARDENING):
