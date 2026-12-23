@@ -1,6 +1,6 @@
 """The seven G-17 e-mail kinds. This module does not import Frappe.
 
-Each kind has its own template in `templates/emails/`. Six templates use the Press template name, so Frappe's
+Each kind has its own template in `templates/emails/`. Seven templates use the Press template name, so Frappe's
 Jinja loader reads the press_tr file first and Press code stays unchanged (M-4). `ptr_invoice` is new: Press
 v0.154.1 sends no invoice e-mail of its own.
 
@@ -31,6 +31,8 @@ KINDS = {
 	"payment_method_invalid": ("Update your card details", ("amount", "billing_link"), ("billing_link",)),
 	"invite_team_member": ("You have been invited to a team", ("invited_by", "link"), ("link",)),
 }
+
+KINDS["payment_failed_partner"] = KINDS["payment_failed"]
 
 # Subjects written in Press v0.154.1 code. A Press upgrade must check this list again (O-69).
 PRESS_SUBJECTS = (
