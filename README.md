@@ -23,8 +23,9 @@ python3 -B -m unittest platform_core.sdk.test_sdk platform_core.sdk.test_genui
 
 Örneğin bir çalışan idpass ile giriş yapabilir. corecore, çalışanın üyesi olmadığı şirketin kayıtlarını açmaz.
 
-İlk kullanılabilir sürümde corecore kendi Frappe hesaplarını kullanır.
-[Ortak giriş bağlantısı](https://karacaismail.github.io/frappesetup/corecore/#post-mvp) sonraki aşamaya aittir.
+Kullanıcı kimliğini [idpass](https://github.com/atonota/idpass) doğrular.
+Frappe siteye bağlı oturumu yönetir. corecore üyeliği ve izinleri denetler.
+Geliştirme sırasında kimlik doğrulama yanıtını yalnız testte taklit edin.
 Görevler her üründe beş aşamaya ayrılır. Bir aşamadan tek bir görev seçin.
 Görevin amacı, uygulama adımları ve iki kabul ölçütü aynı sayfadadır.
 Örneğin [üye daveti](https://karacaismail.github.io/frappesetup/tasks/CC-08/) corecore kapsamındadır.
@@ -44,7 +45,7 @@ Plan ürünün hedeflerini anlatır. Tamamlanan değişiklikleri depo geçmişin
 | --- | --- |
 | Üyelik ve erişim kurallarını inceleyin. | [Şirket uygulaması](apps/platform_core/platform_core/) |
 | Şirket kurulumunu ve planları inceleyin. | [Press eklentisi](apps/press_tr/) |
-| Giriş ekranını ve kimlik ayarlarını inceleyin. | [Keycloak](identity/keycloak/) |
+| Giriş ekranını ve kimlik ayarlarını inceleyin. | [idpass](https://github.com/atonota/idpass) |
 | Kullanıcı bilgilerinin nasıl aktarıldığını inceleyin. | [Hesap eşitleme](identity/identity_sync/) |
 | Uygulamanın aldığı ve gönderdiği verileri inceleyin. | [İstek ve yanıt tanımları](contracts/) |
 
