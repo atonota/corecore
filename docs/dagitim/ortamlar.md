@@ -234,6 +234,7 @@ Proje sahibi 26 Kasım 2026 Perşembe günü şu kararları verdi:
 
 - Gerçek müşteri verisi için karar yoktur. Bu yüzden prod ortamına yalnız deneme verisi girer.
 - IPv6 ağ ayarı önce deneme sunucusunda yapılır. Sonuç doğrulanınca prod ortamına uygulanır (AJA-507).
+  - Çözüm planı [IPv6 istemci adresi belgesindedir](ipv6-istemci-adresi.md). Plandaki canlı adımlar proje sahibinin onayını bekler.
 - Frappe zamanlayıcısı ve düzenli yedek sunucularda açılır. Bu onay yalnız sunucular içindir. Geliştirme Mac'inde zamanlanmış iş kurulmaz.
 
 ## Alan adı haritası
