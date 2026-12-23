@@ -1,14 +1,18 @@
 openapi: 3.1.0
 info:
   title: Platform Core help API
-  version: 0.2.0
+  version: 0.3.0
   description: |
-    Field help for the signed-in tenant user (G-138). The G-137 help panel reads this contract.
+    Field, component and page help for the signed-in tenant user (G-138). The G-137 help panel
+    reads this contract.
     Help topics are "PLT Help Topic" records. Only published topics are returned.
     Fallback order is tenant content, application content, the Frappe field description,
     then a generic answer with the request_help action.
     Each selected topic supplies its own optional tour_url, doc_url and support_url.
-    Missing or blank links are null. Links never come from tenant settings or another fallback topic.
+    Missing or blank links are null. Links never come from another fallback topic.
+    When no help topic applies (field source description or none, page source none), support_url
+    is the tenant's general support link. The site config key shell_support_url of each tenant site
+    holds it. A blank or unsafe value gives null. The code holds no fixed support address.
     Only HTTPS URLs or same-site relative paths can be saved. Other schemes, network-path
     references (//host), backslashes, credentials and control characters are rejected.
 servers:
@@ -181,6 +185,84 @@ paths:
           description: A parameter is missing, invalid or not supported.
         '429':
           description: The account exceeded 240 requests per 60 seconds.
+  /platform_core.api.help.get_route_help:
+    get:
+      operationId: getRouteHelp
+      summary: Read the page help of one route on the current tenant site
+      description: |
+        Requires a browser session on the current site. Reads only published Route topics
+        from that site's database. A topic applies when its route_pattern matches the route.
+        In a pattern, "*" and ":name" match exactly one path segment. Trailing slashes,
+        the query string and the fragment of the route are ignored. Ranking: tenant before
+        application, then the pattern with more literal segments, then the field-help
+        language, version and recency rules. Topic roles must match the current user.
+        Without a topic the answer has source none, the request_help action and the tenant
+        support link. Changes no record.
+      parameters:
+        - name: route
+          in: query
+          required: true
+          description: Path of the page, starting with a slash. No whitespace.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 500
+            pattern: '^/'
+          example: /app/sales-invoice/SINV-0001
+        - name: language
+          in: query
+          schema:
+            type: string
+            maxLength: 20
+      responses:
+        '200':
+          description: The selected page help, or the generic answer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    $ref: '#/components/schemas/RouteHelp'
+              examples:
+                tenant:
+                  value:
+                    message:
+                      route: /app/sales-invoice/SINV-0001
+                      route_pattern: /app/sales-invoice/:name
+                      source: tenant
+                      topic: HT-00002
+                      title: Sales invoice
+                      content: Check the customer and the due date before you submit.
+                      message: null
+                      actions: []
+                      tour_url: /tours/invoice
+                      doc_url: https://docs.example.test/invoice
+                      support_url: /support/invoice
+                none:
+                  value:
+                    message:
+                      route: /app/sales-invoice/SINV-0001
+                      route_pattern: null
+                      source: none
+                      topic: null
+                      title: null
+                      content: null
+                      message: No help is available for this page.
+                      actions: [request_help]
+                      tour_url: null
+                      doc_url: null
+                      support_url: https://support.example.test/new
+        '401':
+          description: The supplied session has expired or is invalid.
+        '403':
+          description: A browser session on the current site is required.
+        '417':
+          description: A parameter is missing, invalid or not supported.
+        '429':
+          description: The account exceeded 240 requests per 60 seconds.
   /platform_core.api.help.get_help_coverage:
     get:
       operationId: getHelpCoverage
@@ -329,6 +411,42 @@ components:
           $ref: '#/components/schemas/HelpURL'
         support_url:
           $ref: '#/components/schemas/HelpURL'
+    RouteHelp:
+      type: object
+      required: [route, route_pattern, source, topic, title, content, message, actions, tour_url, doc_url, support_url]
+      additionalProperties: false
+      properties:
+        route:
+          type: string
+        route_pattern:
+          type: [string, 'null']
+          description: Pattern of the selected topic. Null for none.
+        source:
+          type: string
+          enum: [tenant, app, none]
+        topic:
+          type: [string, 'null']
+        title:
+          type: [string, 'null']
+        content:
+          type: [string, 'null']
+          description: Plain text, never markup. Null for none.
+        message:
+          type: [string, 'null']
+          description: Translated "No help is available for this page." text, only for none.
+        actions:
+          type: array
+          items:
+            type: string
+            enum: [request_help]
+          description: request_help appears only for none.
+        tour_url:
+          $ref: '#/components/schemas/HelpURL'
+        doc_url:
+          $ref: '#/components/schemas/HelpURL'
+        support_url:
+          $ref: '#/components/schemas/HelpURL'
+          description: The topic's link, or the tenant support link for none.
     Coverage:
       type: object
       required: [app, total, with_topic, with_description_only, covered, without_help, ratio, topic_ratio, missing]

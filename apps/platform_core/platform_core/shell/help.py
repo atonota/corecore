@@ -11,9 +11,11 @@ from platform_core.shell.help_content import (
 	FIELD,
 	HELP_URL_FIELDS,
 	PUBLISHED,
+	ROUTE,
 	coverage_report,
 	resolve_component_help,
 	resolve_field_help,
+	resolve_route_help,
 )
 from platform_core.shell.metadata import get_doctype
 
@@ -29,6 +31,7 @@ TOPIC_FIELDS = [
 	"document_type",
 	"fieldname",
 	"component_id",
+	"route_pattern",
 	"app",
 	"language",
 	"version",
@@ -36,6 +39,9 @@ TOPIC_FIELDS = [
 	*HELP_URL_FIELDS,
 ]
 MAX_NAME = 140
+MAX_ROUTE = 500
+# Site config key of the tenant's general support link (F8). Each tenant site sets its own value.
+SUPPORT_URL_KEY = "shell_support_url"
 
 
 def _invalid() -> None:
@@ -47,6 +53,16 @@ def _app_version(app: str) -> str | None:
 		return str(frappe.get_attr(f"{app}.__version__"))
 	except (AttributeError, ImportError):
 		return None
+
+
+def _support_url() -> str | None:
+	"""The tenant's general support link from site config. The resolver drops blank or unsafe values."""
+	return frappe.conf.get(SUPPORT_URL_KEY) or None
+
+
+def _app_versions(topics: list[dict]) -> dict[str, str | None]:
+	installed_apps = set(frappe.get_installed_apps())
+	return {app: _app_version(app) for app in {topic.get("app") for topic in topics} if app in installed_apps}
 
 
 def _published_topics(doctypes: list[str], fieldname: str | None = None) -> list[dict]:
@@ -98,6 +114,7 @@ def get_field_help(doctype: str, fieldname: str, user: str, language: str | None
 		language=language or frappe.local.lang or "en",
 		version=_app_version(frappe.get_doctype_app(name)),
 		roles=frappe.get_roles(user),
+		support_url=_support_url(),
 	)
 	if answer["message"]:
 		answer["message"] = frappe._(answer["message"], context="shell.help")
@@ -111,17 +128,41 @@ def get_component_help(component_id: str, user: str, language: str | None = None
 	if language is not None and (not isinstance(language, str) or len(language) > 20):
 		_invalid()
 	topics = _topics_with_roles({"status": PUBLISHED, "target_type": COMPONENT, "component_id": component_id})
-	installed_apps = set(frappe.get_installed_apps())
-	versions = {
-		app: _app_version(app) for app in {topic.get("app") for topic in topics} if app in installed_apps
-	}
 	return resolve_component_help(
 		component_id=component_id,
 		topics=topics,
 		language=language or frappe.local.lang or "en",
-		versions=versions,
+		versions=_app_versions(topics),
 		roles=frappe.get_roles(user),
 	)
+
+
+def get_route_help(route: str, user: str, language: str | None = None) -> dict:
+	"""Read the page help of one route on the request's site (F9), or the generic answer (F8)."""
+	if (
+		not isinstance(route, str)
+		or not route.startswith("/")
+		or len(route) > MAX_ROUTE
+		or any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in route)
+	):
+		frappe.throw(
+			frappe._("A valid page route is required.", context="shell.help"), frappe.ValidationError
+		)
+	if language is not None and (not isinstance(language, str) or len(language) > 20):
+		_invalid()
+	# Route patterns use placeholders, so the match runs in Python over published route topics.
+	topics = _topics_with_roles({"status": PUBLISHED, "target_type": ROUTE})
+	answer = resolve_route_help(
+		route=route,
+		topics=topics,
+		language=language or frappe.local.lang or "en",
+		versions=_app_versions(topics),
+		roles=frappe.get_roles(user),
+		support_url=_support_url(),
+	)
+	if answer["message"]:
+		answer["message"] = frappe._(answer["message"], context="shell.help")
+	return answer
 
 
 def get_help_coverage(app: str) -> dict:

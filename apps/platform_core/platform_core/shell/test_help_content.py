@@ -48,6 +48,7 @@ def resolve(
 	language="tr",
 	version="16.1.0",
 	roles=("Accounts User",),
+	support_url=None,
 ):
 	return resolve_field_help(
 		doctype=DOCTYPE,
@@ -58,6 +59,7 @@ def resolve(
 		language=language,
 		version=version,
 		roles=roles,
+		support_url=support_url,
 	)
 
 
