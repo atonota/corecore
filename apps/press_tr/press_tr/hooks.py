@@ -313,6 +313,7 @@ doc_events = {
 	"Team": {"before_insert": "press_tr.pricing.set_team_currency"},
 }
 extend_doctype_class = {
+	"Scheduled Deploy Settings": ["press_tr.scheduled_deploy.ScheduledDeploySettingsPolicy"],
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
 	"Site": ["press_tr.support.service.SiteSupportPolicy"],
 	"Site Plan": ["press_tr.pricing.SitePlanPricing"],

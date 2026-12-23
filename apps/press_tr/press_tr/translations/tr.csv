@@ -391,3 +391,6 @@ Something went wrong,Bir sorun çıktı,press_tr
 The page could not be shown. Try again later.,Sayfa gösterilemedi. Biraz sonra yeniden deneyin.,press_tr
 Message,İleti,press_tr
 You do not have permission to write panel settings.,Panel ayarlarını değiştirme yetkiniz yok.,press_tr
+Row {0}: Hour must be between 0 and 23,Satır {0}: Saat 0 ile 23 arasında olmalı.,press_tr
+Row {0}: Select at least one day for {1},Satır {0}: {1} için en az bir gün seçin.,press_tr
+Row {0}: {1} already has a schedule at hour {2},Satır {0}: {1} için saat {2} zaten planlı.,press_tr
