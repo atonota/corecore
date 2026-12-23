@@ -164,11 +164,13 @@ class Session:
 			raise (exception or Exception)(message)
 
 		def get_doc(doctype, name, for_update=False):
-			assert (doctype, name, for_update) == (DOCTYPE, table.name, True)
+			if (doctype, name, for_update) != (DOCTYPE, table.name, True):
+				raise AssertionError((doctype, name, for_update))
 			return FakeDoc(table)
 
 		def permitted(doctype, parenttype=None, user=None, permission_type=None, ignore_virtual=False):
-			assert (doctype, user, permission_type) == (DOCTYPE, self.user, "write")
+			if (doctype, user, permission_type) != (DOCTYPE, self.user, "write"):
+				raise AssertionError((doctype, user, permission_type))
 			return ["title", "notes"]
 
 		self.response = {}
@@ -193,6 +195,25 @@ class Session:
 
 
 class TestCC34(unittest.TestCase):
+	def test_reject_large_text_and_object_before_save(self):
+		table = FakeTable("CC34-D", {"title": "Original"})
+		text = "ç" * (record_edit.MAX_VALUES_BYTES // 2)
+		for values in ({"title": text}, '{"title":"' + text + '"}'):
+			with self.subTest(kind=type(values)), self.assertRaises(record_edit.InvalidSaveRequest):
+				Session(FIRST_MEMBER, table).save(values)
+		self.assertEqual(table.saves, 0)
+
+	def test_read_only_fields_are_never_writable(self):
+		table = FakeTable("CC34-E", {"title": "Original"})
+		meta = FakeMeta()
+		for flag, kind in ((1, "Data"), (0, "Read Only")):
+			field = meta.get_field("title")
+			field.read_only, field.fieldtype = flag, kind
+			with patch.dict(Session.save.__globals__, {"FakeMeta": lambda: meta}):
+				with self.subTest(kind=kind), self.assertRaises(record_edit.InvalidSaveRequest):
+					Session(FIRST_MEMBER, table).save({"title": "Changed"})
+		self.assertEqual(table.saves, 0)
+
 	def test_cc_34_a_first_member_saves_new_title_and_version_changes(self):
 		"""CC-34-A: the first member changes the title of the version they opened."""
 		table = FakeTable("CC34-A-0001", {"title": "Trial A draft", "notes": "first notes"})
