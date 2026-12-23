@@ -6,9 +6,7 @@ the site. A `PLT Organization Membership` record holds a user's membership of on
 
 1. Sign-in writes the active membership record of the site's company into the session data.
 2. `session_policy.before_request` checks the membership again on every request. The session ends with
-   401 `SessionExpired` when the user has no active membership of the site's company and either
-   - the session was opened with a membership record, or
-   - the user has an ended membership record of the site's company.
+   401 `SessionExpired` when the user has no active membership of the site's company.
 3. When a membership ends or its record is deleted, `close_membership` voids the saved permissions of
    the member. On the site of that company it also closes the member's sessions.
 4. Deleting an active record leaves an ended record of the same user and company
@@ -62,13 +60,8 @@ def membership_ended(user: str | None, session_data) -> bool:
 	organization = site_organization()
 	if not organization or not user or user in EXEMPT_USERS:
 		return False
-	if active_membership(user, organization):
-		return False
-	if (session_data or {}).get(SESSION_FIELD):
-		return True
-	return bool(
-		frappe.db.exists(MEMBERSHIP_DOCTYPE, {"user": user, "organization": organization, "status": ENDED})
-	)
+	# A removed history row never grants access to the current company.
+	return not active_membership(user, organization)
 
 
 def close_membership(doc) -> None:

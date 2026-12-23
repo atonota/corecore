@@ -391,6 +391,19 @@ class TestCC10MembershipEndsOnlyThatCompany(unittest.TestCase):
 		self.assertEqual(frappe.local.session.user, "Guest")
 		self.assertEqual(self.memberships.status(self.second), "active")
 
+	def test_only_second_company_remains_after_first_history_is_purged(self):
+		self._admin_on_first_site(self.memberships.end)
+		if REAL_FRAPPE:
+			frappe.db.delete(MEMBERSHIP, {"name": self.first})
+		else:
+			del frappe.db.rows[self.first]
+		stored = self._sign_in(FIRST_SITE, FIRST_COMPANY, FIRST_SID)
+		with self.assertRaises(frappe.SessionExpired):
+			self._request(FIRST_SITE, FIRST_COMPANY, FIRST_SID, stored)
+		second = self._sign_in(SECOND_SITE, SECOND_COMPANY, SECOND_SID)
+		self._request(SECOND_SITE, SECOND_COMPANY, SECOND_SID, second)
+		self.assertEqual(self.deleted, [(FIRST_SID, MEMBER, session_policy.MEMBERSHIP_ENDED)])
+
 	def test_new_session_after_end_is_refused_too(self):
 		self._admin_on_first_site(self.memberships.end)
 		stored = self._sign_in(FIRST_SITE, FIRST_COMPANY, FIRST_SID)
