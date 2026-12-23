@@ -1,7 +1,7 @@
 // Merkezi klavye odak kipi.
-// Kip kapalı başlar. Yalnız Tab ve Shift+Tab kipi açar. İşaretçi ve dokunma kipi kapatır.
-// Odak göstergeleri identity.css içinde bu duruma ve :focus-visible koşuluna bağlıdır.
-// Bu betik odağı taşımaz, blur() çağırmaz ve hiçbir tuşu engellemez.
+// The mode starts off. Only Tab and Shift+Tab turn it on. Pointer and touch turn it off.
+// In identity.css the focus indicators depend on this state and on :focus-visible.
+// This script does not move focus, does not call blur() and does not block any key.
 (function () {
   var root = document.documentElement;
   root.setAttribute('data-at-js', '');
@@ -23,10 +23,10 @@
   document.addEventListener('pointerdown', pointerMode, true);
   document.addEventListener('touchstart', pointerMode, { capture: true, passive: true });
 
-  // Açılış kipi (AJA-1293). Koyu tema sınıfını ayrı bir betik ekler. WebKit sayfayı o betikten önce çizer.
-  // Geçiş açılışta çalışırsa renkler 200 ms soluk kalır. identity.css bu işaret gelene kadar geçiş süresini sıfırlar.
-  // İşaret "load" olayından iki kare sonra gelir. Böylece koyu tema renkleri geçişsiz çizilmiş olur.
-  // Sonraki hover ve odak geçişleri merkezi süre tokenıyla çalışır.
+  // Page-load mode (AJA-1293). A separate script adds the dark theme class. WebKit paints the page before that script runs.
+  // If the transition runs on load, the colours stay faded for 200 ms. identity.css keeps the duration at zero until this marker arrives.
+  // The marker arrives two frames after the "load" event. By then the dark theme colours are painted without a transition.
+  // Later hover and focus transitions use the central duration token.
   function motionReady() {
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
