@@ -204,6 +204,7 @@ paths:
         Selects an eligible API for the active tenant and route. Checks permissions, quota,
         and the route data policy before dispatch. External dispatch masks content when the route permits it. Attempts may incur provider charges.
         Tool calls are returned as data for the caller to authorize and execute. Selection and provider attempts share a 60-second deadline.
+        Returns 400 unsupported_capability when no provider of the route supports the tools or the schema of the request. Such a provider is never started.
       operationId: completeModelRequest
       parameters:
         - in: header
@@ -1138,7 +1139,7 @@ components:
                     transaction_active, attempt_in_progress, attempt_already_settled, quota_exceeded, gateway_busy,
                     endpoint_unavailable, gateway_unavailable, provider_unavailable, provider_timeout, preview_required, preview_invalid,
                     unknown_provider, invalid_fields, catalog_unavailable, unsupported_file, job_not_planned,
-                    chunk_not_found, chunk_not_failed]
+                    chunk_not_found, chunk_not_failed, unsupported_capability]
                 fields:
                   type: array
                   description: Names of the connection fields that failed validation
