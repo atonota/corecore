@@ -535,7 +535,7 @@ class TestAiToolLayer(SurfaceMatrixTestCase):
 
 	def agent(self, user: str):
 		client = self.login(user)
-		sid = client.get_cookie("sid").value
+		sid = client.get_cookie("sid", domain=self.site).value
 		session = frappe.cache.hget("session", sid)
 		session["data"]["csrf_token"] = frappe.generate_hash()
 		frappe.cache.hset("session", sid, session)
@@ -553,6 +553,7 @@ class TestAiToolLayer(SurfaceMatrixTestCase):
 		from frappe.tests.test_api import make_request
 
 		kwargs = {
+			"base_url": f"http://{self.site}",
 			"path": path,
 			"method": "POST",
 			"headers": {"Accept": "application/json", "Content-Type": "application/json", **headers},

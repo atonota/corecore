@@ -13,13 +13,17 @@ form?.addEventListener("submit", async (event) => {
 	restart.hidden = true;
 
 	try {
+		const csrfToken = form.elements.csrf_token.value;
 		const response = await fetch(form.action, {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
-				"X-Frappe-CSRF-Token": form.elements.csrf_token.value,
+				"X-CSRF-Token": csrfToken,
 			},
-			body: JSON.stringify({ confirm: form.dataset.confirm === "true" }),
+			body: JSON.stringify({
+				confirm: form.dataset.confirm === "true",
+				csrf_token: csrfToken,
+			}),
 		});
 		if (!response.ok) {
 			throw new Error();

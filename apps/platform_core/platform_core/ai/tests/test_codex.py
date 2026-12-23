@@ -6,7 +6,6 @@ import frappe
 from frappe.utils import add_to_date, now_datetime
 
 from platform_core.ai.tests.base import (
-	API,
 	CHILD_DOCTYPE,
 	DESK_USER,
 	DOCTYPE,
@@ -452,7 +451,7 @@ class TestSessionBoundToken(AiTestCase):
 	def test_token_of_an_expired_session_is_rejected(self):
 		client = self.login(USER_A)
 		token = self.issue_token(client)
-		sid = client.get_cookie("sid").value
+		sid = client.get_cookie("sid", domain=self.site).value
 		long_ago = add_to_date(now_datetime(), days=-400)
 		self.age_session(sid, long_ago)
 
@@ -465,7 +464,7 @@ class TestSessionBoundToken(AiTestCase):
 	def test_token_of_a_session_past_its_end_is_rejected(self):
 		client = self.login(USER_A)
 		token = self.issue_token(client)
-		sid = client.get_cookie("sid").value
+		sid = client.get_cookie("sid", domain=self.site).value
 		session = frappe.cache.hget("session", sid)
 		session["data"]["session_end"] = "2020-01-01T00:00:00+00:00"
 		frappe.cache.hset("session", sid, session)

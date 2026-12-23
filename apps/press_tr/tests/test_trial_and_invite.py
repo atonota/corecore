@@ -12,16 +12,18 @@ The tests need Frappe but no site and no Press source. Press modules are stand-i
 
 import sys
 import unittest
+from importlib import import_module
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
 
 import frappe
 import requests
+import yaml
 from werkzeug.exceptions import BadGateway, ServiceUnavailable
 
 try:
-	import press
+	import_module("press")
 except ImportError:
 	# A fast run without the Press bench. press_tr imports the Team class when it loads.
 	for name in ("press", "press.api", "press.press", "press.press.doctype", "press.press.doctype.team"):
@@ -711,10 +713,10 @@ class ContractAndRouteTest(unittest.TestCase):
 		self.assertNotIn("previews:", invite)
 
 	def test_contract_lists_both_endpoints(self):
-		text = CONTRACT.read_text(encoding="utf-8")
+		paths = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["paths"]
 		for route, operation in ((TRIAL_ROUTE, "startTrial"), (INVITE_ROUTE, "inviteTeamMember")):
 			with self.subTest(route=route):
-				self.assertIn(f"  {route}:\n    post:\n      operationId: {operation}\n", text)
+				self.assertEqual(paths[route]["post"]["operationId"], operation)
 
 
 if __name__ == "__main__":
