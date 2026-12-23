@@ -47,7 +47,8 @@ ADMIN = "cc36.yonetici@example.test"
 MEMBER = "cc36.uye@example.test"
 VIEWER_ROLE = "CC36 Viewer"
 EDITOR_ROLE = "CC36 Editor"
-ADMIN_ROLE = "Tenant Admin"
+# Direct saves on User require System Manager. Tenant Admin uses the restricted role API.
+ADMIN_ROLE = "System Manager"
 ADMIN_SID = "cc36sid" + "s" * 25
 
 
