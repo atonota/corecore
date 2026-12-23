@@ -10,6 +10,8 @@ from platform_core.sdk import Registry
 from platform_core.shell.app_modules import (
 	AppManifestService,
 	InstalledModule,
+	ModuleSetup,
+	SetupLedger,
 	SystemClock,
 	closed_modules,
 	set_state,
@@ -91,3 +93,17 @@ def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	target = InstalledModule(module)
 	target.check_permission("configure")
 	return set_state(module, _flag(enabled))
+
+
+def module_setup() -> ModuleSetup:
+	"""Build the production setup service with the site database ledger."""
+	return ModuleSetup(SetupLedger())
+
+
+# CC-56: frappe.only_for limits this to the System Manager. A step that already succeeded is skipped.
+@frappe.whitelist(methods=["POST"])
+def run_module_setup(module: str) -> dict:
+	"""Run the setup steps of a module on the current site. Each step runs once. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return module_setup().run(module)

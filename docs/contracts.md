@@ -1208,6 +1208,25 @@ Kapalı modül başka yollardan da kapalıdır.
 - Sunucu kapalı modülün DocType tablolarına yeni kayıt eklemez. Bu kural form, REST ve iç çağrı için geçerlidir.
 - Kurulum, göç ve yama sırasında bu kural uygulanmaz. Böylece modül güncellenebilir.
 
+### Modül kurulumunu güvenle tekrarlama (CC-56)
+
+Site yöneticisi modülün kurulum adımlarını çalıştırır. Aynı çağrı tekrar gelirse başarılı adım yeniden çalışmaz.
+
+`POST /api/method/platform_core.api.app_modules.run_module_setup`
+
+- İstek `module` alanını taşır. Örneğin `{"module": "notlar"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül kurulum adımlarını `app_module_setup_steps` sözlüğüne yazar.
+- Örneğin `app_module_setup_steps = {"default-tags": "notlar.setup.create_default_tags"}` yazılır.
+- Sözlüğün anahtarı adımın sabit kimliğidir. Sunucu kimliğin boşluklarını atar ve küçük harfe çevirir.
+- Adımın işlevi modülün kendi kodunda olmalıdır. Başka uygulamanın işlevi reddedilir.
+- Adım başarılı olunca sunucu bir başarı kaydı yazar. Kayıt sitenin veritabanında durur.
+- Başarı kaydı olan adım yeniden çalışmaz. Yanıtta bu adımın durumu `skipped` olur.
+- Aynı anda gelen iki çağrı site kilidinde sırayla bekler. Bu yüzden adım bir kez çalışır.
+- Adım hatayla durursa sunucu adımın yazdıklarını geri alır. Başarı kaydı yazılmaz.
+- Sonraki çağrı yarıda kalan adımı yeniden çalıştırır. Önceki başarılı adımlar yeniden çalışmaz.
+- Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
+
 ## 13. Dil ve bildirim
 
 Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.

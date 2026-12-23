@@ -309,6 +309,15 @@
       "evidence": "System Manager only (CC-53). Closes or opens a module without deleting its records. No panel call."
     },
     {
+      "route": "/api/method/platform_core.api.app_modules.run_module_setup",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "desk",
+      "evidence": "System Manager only (CC-56). Runs the setup steps of a module once; a step with a success record is skipped. No panel call."
+    },
+    {
       "route": "/api/method/platform_core.api.atonota_login.evaluate",
       "methods": [
         "POST"

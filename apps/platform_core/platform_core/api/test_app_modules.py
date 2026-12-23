@@ -9,7 +9,7 @@ from unittest.mock import patch
 import frappe
 
 from platform_core import hooks
-from platform_core.api.app_modules import call, call_action, get_manifest, set_module_state
+from platform_core.api.app_modules import call, call_action, get_manifest, run_module_setup, set_module_state
 
 METHOD = "platform_core.api.app_modules.get_manifest"
 FIXED_NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
@@ -139,6 +139,11 @@ class TestAppModules(TestCase):
 	def test_set_module_state_guest_denied(self):
 		self._guest_denied(set_module_state, "own_app", True)
 
+	def test_run_module_setup_guest_denied(self):
+		with patch("platform_core.api.app_modules.module_setup") as setup:
+			self._guest_denied(run_module_setup, "own_app")
+		setup.assert_not_called()
+
 	def test_call_action_guest_denied(self):
 		self._guest_denied(call_action, "own.notes", "list_notes")
 
@@ -177,6 +182,16 @@ class TestAppModules(TestCase):
 		):
 			unwrap(set_module_state)("foreign_app", True)
 		save.assert_not_called()
+
+	def test_run_module_setup_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch("platform_core.api.app_modules.module_setup") as setup,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(run_module_setup)("foreign_app")
+		setup.assert_not_called()
 
 	def test_member_cannot_close_an_installed_module(self):
 		with (
