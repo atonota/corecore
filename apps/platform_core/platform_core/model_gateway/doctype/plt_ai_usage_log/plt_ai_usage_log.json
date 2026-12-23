@@ -244,8 +244,8 @@
    "fieldname": "file_job",
    "fieldtype": "Link",
    "label": "File Job",
-   "read_only": 1,
    "options": "PLT AI File Job",
+   "read_only": 1,
    "search_index": 1
   },
   {

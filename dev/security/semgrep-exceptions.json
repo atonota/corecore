@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "6c131d7b63a87e2dbd729fc4dc98a33eea577a389312976697b65e8bcc50b62e",
-  "reviewNote": "PR #273 on 9489e964. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/pricing.py",
+  "sha256": "5434504840d26402495f30b1655c889d091d4bdb48891f886fe33a50ab4a5f10",
+  "reviewNote": "PR #483 on e0a3290d. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/press_identity/doctype/ptr_identity_link/ptr_identity_link.json, apps/press_tr/press_tr/press_identity/doctype/ptr_keycloak_session/ptr_keycloak_session.json, apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.json",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
