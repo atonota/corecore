@@ -1,13 +1,8 @@
 {
- "doctype": "DocType",
- "description": "One company site setup request of a team (CC-04). A repeated request finds this record and gets the same site.",
- "name": "PTR Site Setup Request",
- "module": "Press Billing",
  "autoname": "Prompt",
+ "description": "One company site setup request of a team (CC-04). A repeated request finds this record and gets the same site.",
+ "doctype": "DocType",
  "engine": "InnoDB",
- "track_changes": 0,
- "sort_field": "creation",
- "sort_order": "DESC",
  "field_order": [
   "team",
   "request_id",
@@ -19,80 +14,85 @@
  ],
  "fields": [
   {
-   "fieldname": "team",
-   "label": "Team",
-   "fieldtype": "Link",
    "description": "Team that sent the setup request. The request number is valid only together with this team.",
-   "read_only": 1,
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
    "options": "Team",
+   "read_only": 1,
    "reqd": 1,
-   "set_only_once": 1,
-   "in_list_view": 1
+   "set_only_once": 1
   },
   {
-   "fieldname": "request_id",
-   "label": "Request ID",
-   "fieldtype": "Data",
    "description": "Request number from the Idempotency-Key header. A lowercase UUID 4.",
+   "fieldname": "request_id",
+   "fieldtype": "Data",
+   "label": "Request ID",
+   "length": 36,
    "read_only": 1,
    "reqd": 1,
-   "set_only_once": 1,
-   "length": 36
+   "set_only_once": 1
   },
   {
-   "fieldname": "company_name",
-   "label": "Company Name",
-   "fieldtype": "Data",
    "description": "Company name of the first request. The same number with another name is refused.",
-   "read_only": 1,
-   "reqd": 1,
-   "set_only_once": 1,
-   "length": 140
-  },
-  {
-   "fieldname": "status",
-   "label": "Status",
-   "fieldtype": "Select",
-   "description": "Processing while the site opens. Done after the setup service returned the site.",
-   "read_only": 1,
-   "options": "Processing\nDone",
-   "default": "Processing",
-   "reqd": 1,
-   "in_list_view": 1
-  },
-  {
-   "fieldname": "attempt_id",
-   "label": "Attempt ID",
+   "fieldname": "company_name",
    "fieldtype": "Data",
-   "description": "Token of the request that holds the setup now. Only this request may finish it.",
+   "label": "Company Name",
+   "length": 140,
    "read_only": 1,
-   "length": 32
+   "reqd": 1,
+   "set_only_once": 1
   },
   {
-   "fieldname": "lock_expires_at",
-   "label": "Lock Expires At",
-   "fieldtype": "Datetime",
-   "description": "After this time another request may take over a setup that stopped midway.",
+   "default": "Processing",
+   "description": "Processing while the site opens. Done after the setup service returned the site.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Processing\nDone",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Token of the request that holds the setup now. Only this request may finish it.",
+   "fieldname": "attempt_id",
+   "fieldtype": "Data",
+   "label": "Attempt ID",
+   "length": 32,
    "read_only": 1
   },
   {
-   "fieldname": "site",
-   "label": "Site",
-   "fieldtype": "Link",
+   "description": "After this time another request may take over a setup that stopped midway.",
+   "fieldname": "lock_expires_at",
+   "fieldtype": "Datetime",
+   "label": "Lock Expires At",
+   "read_only": 1
+  },
+  {
    "description": "Site that the setup service opened for this request.",
-   "read_only": 1,
+   "fieldname": "site",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Site",
    "options": "Site",
-   "in_list_view": 1
+   "read_only": 1
   }
  ],
+ "module": "Press Billing",
+ "name": "PTR Site Setup Request",
  "permissions": [
   {
-   "role": "System Manager",
-   "read": 1,
-   "write": 0,
    "create": 0,
    "delete": 0,
-   "report": 1
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
   }
- ]
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 0
 }
