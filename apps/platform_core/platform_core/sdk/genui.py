@@ -23,3 +23,16 @@ def components(doc, response: list[dict] | None = None) -> list[dict]:
 		seen.add(name)
 		result.append(dict(fields[name], type="text"))
 	return result
+
+
+def generate(doc, provider) -> list[dict]:
+	"""Send only permitted field names. The adapter enforces the timeout."""
+	names = tuple(node["field"] for node in schema(doc) if node["mode"] == "suggest")
+	if not names:
+		return components(doc)
+	try:
+		response = provider(names)
+	except TimeoutError:
+		return components(doc)
+	# Recheck access after the provider call, including after a timeout.
+	return components(doc, response)

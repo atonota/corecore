@@ -45,3 +45,28 @@ class ComponentSchemaTest(unittest.TestCase):
 		self.schema.return_value[0]["mode"] = "manual"
 		with self.assertRaises(PermissionError):
 			components(self.doc, [self.title])
+
+	def test_timeout_and_minimum_context(self):
+		from unittest.mock import Mock
+		from platform_core.sdk.genui import generate
+
+		provider = Mock(side_effect=TimeoutError)
+		self.schema.return_value.append({"field":"fixed", "editable":False, "mode":"manual"})
+		self.assertEqual([n["mode"] for n in generate(self.doc, provider)], ["manual", "manual"])
+		provider.assert_called_once_with(("title",))
+
+	def test_no_model_call_without_permission(self):
+		from unittest.mock import Mock
+		from platform_core.sdk.genui import generate
+
+		self.schema.return_value = []
+		provider = Mock()
+		self.assertEqual(generate(self.doc, provider), [])
+		provider.assert_not_called()
+
+	def test_access_revoked_during_generation(self):
+		from platform_core.sdk.genui import generate
+
+		self.schema.side_effect = [self.schema.return_value, []]
+		with self.assertRaises(PermissionError):
+			generate(self.doc, lambda names: [self.title])
