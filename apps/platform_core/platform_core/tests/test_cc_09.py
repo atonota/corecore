@@ -26,8 +26,8 @@ ROLE_READER = "CC09 Reader"
 ROLE_EDITOR = "CC09 Editor"
 READER = "cc09.reader@example.test"
 EDITOR = "cc09.editor@example.test"
-RECORD_TITLE = "O1"
-CHANGED_TITLE = "O1 changed"
+RECORD_TITLE = "Record O1"
+CHANGED_TITLE = "Record O1 changed"
 # Both rules select the record by the same titles. Only the write flag differs between them.
 O1_FILTER = f'[["title", "in", ["{RECORD_TITLE}", "{CHANGED_TITLE}"]]]'
 
