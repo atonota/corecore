@@ -276,6 +276,73 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
+  /api/method/platform_core.api.app_modules.set_module_setting:
+    post:
+      tags: [modules]
+      operationId: setAppModuleSetting
+      summary: Stores one setting of one module on the current site (CC-57).
+      description: |
+        Only the System Manager role may call this endpoint. The server checks the session first.
+        A module declares its setting names and defaults in the `app_module_settings` dict of its own `hooks.py`.
+        The server accepts only a name that this module declares. A name of another module is refused.
+        The server writes the value to the `app_module_settings` object of the site's `site_config.json`.
+        The stored key carries the site and the module name, for example `alfa.example:notes:color`.
+        So two modules may use the same name. Each module reads only its own value.
+        A module reads its settings with `platform_core.shell.app_modules.module_settings()`.
+        That function finds the module from the calling code. It never returns another module's default.
+        `frappe` and `platform_core` have no settings here. An app that is not installed is refused.
+        Only POST is accepted.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [module, key, setting_value]
+              properties:
+                module: {type: string, minLength: 1, description: Installed app name of the module.}
+                key: {type: string, pattern: "^[a-z][a-z0-9_]{0,63}$", description: Setting name that the module declares.}
+                setting_value:
+                  description: New value. Text of at most 140 characters, a number, true, false or null.
+                  oneOf:
+                    - {type: string, maxLength: 140}
+                    - {type: number}
+                    - {type: boolean}
+                    - {type: "null"}
+            examples:
+              color:
+                value: {module: notes, key: color, setting_value: "#aa0000"}
+      responses:
+        "200":
+          description: The stored setting.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [module, key, value]
+                    properties:
+                      module: {type: string}
+                      key: {type: string}
+                      value: {description: The stored value.}
+        "403":
+          description: No session, no System Manager role, or the module is a core app or not installed. The `exc_type` value is `PermissionError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+        "417":
+          description: The module does not declare this name, or the value is not a short plain value. The `exc_type` value is `ValidationError`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
 components:
   securitySchemes:
     frappeSession:

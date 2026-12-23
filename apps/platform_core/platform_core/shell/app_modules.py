@@ -1,5 +1,7 @@
 """Build the application manifest from the current site's installed apps."""
 
+import re
+import sys
 import unicodedata
 from datetime import UTC, datetime
 from typing import Protocol
@@ -206,3 +208,80 @@ def refuse_closed_module_insert(doc, method=None) -> None:
 		return
 	if app in closed:
 		_deny()
+
+
+# CC-57: each module keeps its own settings. A module declares its setting names and defaults in
+# the `app_module_settings` dict of its own hooks.py. A stored value lives in site_config.json under
+# a key that carries the site and the module name, for example "alfa.example:notes:color".
+SETTINGS_KEY = "app_module_settings"
+SETTING_NAME = re.compile("[a-z][a-z0-9_]{0,63}")
+MAX_TEXT_LENGTH = 140
+
+
+def _plain_value(setting_value) -> bool:
+	if isinstance(setting_value, str):
+		return len(setting_value) <= MAX_TEXT_LENGTH
+	return setting_value is None or isinstance(setting_value, bool | int | float)
+
+
+def _declared_settings(app: str) -> dict:
+	"""Return the defaults that the module itself declares. Another app's declaration is never read."""
+	declared = frappe.get_hooks(SETTINGS_KEY, app_name=app)
+	if not isinstance(declared, dict):
+		return {}
+	defaults = {}
+	for name, values in declared.items():
+		# Frappe turns each dict value into a list. The last declaration wins, as for other hooks.
+		default = values[-1] if isinstance(values, list) and values else None
+		if isinstance(name, str) and SETTING_NAME.fullmatch(name) and _plain_value(default):
+			defaults[name] = default
+	return defaults
+
+
+def setting_key(site: str, app: str, name: str) -> str:
+	"""Return the stored key of one setting of one module on one site."""
+	return f"{site}:{app}:{name}"
+
+
+class ModuleSettings:
+	"""Read and change the settings of one module on one site."""
+
+	def __init__(self, app: str, site: str) -> None:
+		self.app = app
+		self.site = site
+
+	def get(self, name: str):
+		"""Return the stored value or the module's own default. An undeclared name returns None."""
+		defaults = _declared_settings(self.app)
+		if not isinstance(name, str) or name not in defaults:
+			return None
+		stored = frappe.conf.get(SETTINGS_KEY)
+		key = setting_key(self.site, self.app, name)
+		if isinstance(stored, dict) and key in stored and _plain_value(stored[key]):
+			return stored[key]
+		return defaults[name]
+
+	def set(self, name: str, setting_value) -> dict:
+		"""Store one declared setting of this module. Settings of other modules stay as they are."""
+		if not isinstance(name, str) or name not in _declared_settings(self.app):
+			frappe.throw(_("This module has no such setting."), frappe.ValidationError)
+		if not _plain_value(setting_value):
+			frappe.throw(_("The setting value must be short text, a number or true or false."), frappe.ValidationError)
+		with filelock(SETTINGS_KEY):
+			stored = frappe.get_site_config(cached=False).get(SETTINGS_KEY)
+			settings = dict(stored) if isinstance(stored, dict) else {}
+			settings[setting_key(self.site, self.app, name)] = setting_value
+			update_site_config(SETTINGS_KEY, settings, validate=False)
+		return {"module": self.app, "key": name, "value": setting_value}
+
+
+def module_settings() -> ModuleSettings:
+	"""Return the settings of the module whose code calls this function.
+
+	The caller cannot name another module. The core reads the package name of the calling code.
+	"""
+	caller = sys._getframe(1).f_globals.get("__name__", "")
+	app = caller.partition(".")[0] if isinstance(caller, str) else ""
+	if not app or app in ALWAYS_OPEN or app not in _installed() or app in closed_modules():
+		_deny()
+	return ModuleSettings(app, frappe.local.site)

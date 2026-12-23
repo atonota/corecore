@@ -10,6 +10,7 @@ from platform_core.sdk import Registry
 from platform_core.shell.app_modules import (
 	AppManifestService,
 	InstalledModule,
+	ModuleSettings,
 	SystemClock,
 	closed_modules,
 	set_state,
@@ -91,3 +92,13 @@ def set_module_state(module: str, enabled: bool | int | str) -> dict:
 	target = InstalledModule(module)
 	target.check_permission("configure")
 	return set_state(module, _flag(enabled))
+
+
+# CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.
+@frappe.whitelist(methods=["POST"])
+def set_module_setting(module: str, key: str, setting_value: str | int | float | bool | None = None) -> dict:
+	"""Store one declared setting of a module on the current site. System Manager only."""
+	require_session()
+	target = InstalledModule(module)
+	target.check_permission("configure")
+	return ModuleSettings(module, frappe.local.site).set(key, setting_value)
