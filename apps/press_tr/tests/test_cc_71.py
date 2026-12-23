@@ -63,7 +63,7 @@ class SetupTable:
 
 	def delete(self, doctype, filters):
 		row = self.rows.get(filters["name"])
-		if row and all(row.get(field) == value for field, value in filters.items() if field != "name"):
+		if row and all(row.get(field) == expected for field, expected in filters.items() if field != "name"):
 			del self.rows[filters["name"]]
 
 	def commit(self):
@@ -125,25 +125,27 @@ def fake_frappe(table):
 			self.values = dict(values)
 
 		def insert(self, ignore_permissions=False, set_name=None):
-			table.insert(set_name, {key: value for key, value in self.values.items() if key != "doctype"})
+			table.insert(
+				set_name, {key: field_value for key, field_value in self.values.items() if key != "doctype"}
+			)
 			return self
 
 	frappe.throw = throw
 	frappe.get_doc = Doc
 	frappe.get_request_header = lambda name: frappe.local.headers.get(name)
 	frappe.db = table
-	utils = types.ModuleType("frappe.utils")
-	utils.now_datetime = datetime.now
-	utils.get_datetime = lambda moment: moment
-	utils.add_to_date = lambda moment, seconds=0: moment + timedelta(seconds=seconds)
-	return frappe, utils
+	frappe_utils = types.ModuleType("frappe.utils")
+	frappe_utils.now_datetime = datetime.now
+	frappe_utils.get_datetime = lambda moment: moment
+	frappe_utils.add_to_date = lambda moment, seconds=0: moment + timedelta(seconds=seconds)
+	return frappe, frappe_utils
 
 
 class InterruptedSetupTest(unittest.TestCase):
 	def setUp(self):
 		self.table = SetupTable()
 		self.provider = TemporarySiteProvider()
-		frappe, utils = fake_frappe(self.table)
+		frappe, frappe_utils = fake_frappe(self.table)
 		self.frappe = frappe
 		exceptions = types.ModuleType("werkzeug.exceptions")
 		exceptions.ServiceUnavailable = type("ServiceUnavailable", (Exception,), {"code": 503})
@@ -155,7 +157,7 @@ class InterruptedSetupTest(unittest.TestCase):
 			sys.modules,
 			{
 				"frappe": frappe,
-				"frappe.utils": utils,
+				"frappe.utils": frappe_utils,
 				"werkzeug": types.ModuleType("werkzeug"),
 				"werkzeug.exceptions": exceptions,
 				"press_tr.api": api_package,
@@ -173,11 +175,11 @@ class InterruptedSetupTest(unittest.TestCase):
 		self.setup = importlib.import_module("press_tr.site_setup")
 		self.endpoint = importlib.import_module("press_tr.api.site_setup")
 		self.clock = Clock()
-		for target, value in (
+		for target, replacements in (
 			(self.endpoint, {"PressSiteService": lambda: self.provider}),
 			(self.setup, {"time": self.clock}),
 		):
-			patcher = patch.multiple(target, **value)
+			patcher = patch.multiple(target, **replacements)
 			patcher.start()
 			self.addCleanup(patcher.stop)
 
@@ -204,10 +206,10 @@ class InterruptedSetupTest(unittest.TestCase):
 		# The site step finished earlier. The settings step stopped midway and its lock ran out.
 		name = self.seed(site=SITE, lock_seconds=-1)
 
-		result = self.call()
+		response = self.call()
 
 		self.assertEqual(self.provider.steps, ["settings"])
-		self.assertEqual(result, {"request_id": KEY, "site": SITE, "replayed": False})
+		self.assertEqual(response, {"request_id": KEY, "site": SITE, "replayed": False})
 		row = self.table.committed[name]
 		self.assertEqual((row.status, row.site), ("Done", SITE))
 		# The finished setup is not run again.

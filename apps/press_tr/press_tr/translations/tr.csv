@@ -431,7 +431,7 @@ Something went wrong,Bir sorun çıktı,press_tr
 The page could not be shown. Try again later.,Sayfa gösterilemedi. Biraz sonra yeniden deneyin.,press_tr
 Message,İleti,press_tr
 Open one company site for one setup request of your team.,Ekibiniz için bir kurulum isteğiyle tek şirket sitesi açın.,press_tr.openapi
-"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site.","İstek numarası Idempotency-Key başlığında gelir (CC-04, contracts/idempotency.md). Press numarayı site açılmadan önce ekip ve şirket adıyla kaydeder. Tekrar gelen istek ilk siteyi döndürür. Press ikinci site açmaz. İlk istek sürerken gelen istek ilk siteyi bekler.",press_tr.openapi
+"The Idempotency-Key header carries the request number (CC-04, contracts/idempotency.md). Press writes the number with the team and the company name before the site opens. A repeated request returns the first site and opens no second site. A request that comes while the first one runs waits for the first site. The setup has two steps, site and initial settings (CC-71). When the settings step failed, a repeated request runs only that step.","İstek numarası Idempotency-Key başlığında gelir (CC-04, contracts/idempotency.md). Press numarayı site açılmadan önce ekip ve şirket adıyla kaydeder. Tekrar gelen istek ilk siteyi döndürür. Press ikinci site açmaz. İlk istek sürerken gelen istek ilk siteyi bekler. Kurulumun iki adımı vardır: site ve ilk ayarlar (CC-71). Ayar adımı düştüyse tekrar gelen istek yalnız bu adımı çalıştırır.",press_tr.openapi
 The site of this request number. replayed is true when an earlier request opened the site.,Bu istek numarasının sitesi. Siteyi önceki bir istek açtıysa replayed değeri true olur.,press_tr.openapi
 The Idempotency-Key header is missing or is not a lowercase UUID 4.,Idempotency-Key başlığı yok ya da küçük harfli bir UUID 4 değil.,press_tr.openapi
 The first request with this number still runs. Ask again with the same number after 2 seconds.,Bu numarayla gelen ilk istek sürüyor. 2 saniye sonra aynı numarayla yeniden sorun.,press_tr.openapi
@@ -449,13 +449,13 @@ Request number from the Idempotency-Key header. A lowercase UUID 4.,Idempotency-
 Company Name,Şirket adı,PTR Site Setup Request
 Company name of the first request. The same number with another name is refused.,İlk isteğin şirket adı. Aynı numara başka adla gelirse istek reddedilir.,PTR Site Setup Request
 Status,Durum,PTR Site Setup Request
-Processing while the site opens. Done after the setup service returned the site.,Site açılırken Processing olur. Kurulum hizmeti siteyi döndürünce Done olur.,PTR Site Setup Request
+Processing while the setup runs. Done after the site opened and its initial settings were written (CC-71).,Kurulum sürerken Processing olur. Site açılıp ilk ayarları yazılınca Done olur (CC-71).,PTR Site Setup Request
 Attempt ID,Deneme kimliği,PTR Site Setup Request
 Token of the request that holds the setup now. Only this request may finish it.,Kurulumu şu an tutan isteğin kimliği. Kurulumu yalnız bu istek bitirebilir.,PTR Site Setup Request
 Lock Expires At,Kilit bitiş zamanı,PTR Site Setup Request
 After this time another request may take over a setup that stopped midway.,Bu zamandan sonra yarıda kalan kurulumu başka bir istek devralabilir.,PTR Site Setup Request
 Site,Site,PTR Site Setup Request
-Site that the setup service opened for this request.,Kurulum hizmetinin bu istek için açtığı site.,PTR Site Setup Request
+"Site that the setup service opened for this request. Set when the site step ends, so a retry runs only the settings step (CC-71).","Kurulum hizmetinin bu istek için açtığı site. Site adımı bitince yazılır. Bu yüzden yeniden deneme yalnız ayar adımını çalıştırır (CC-71).",PTR Site Setup Request
 Another request is opening this site. Try again.,Bu site şu anda açılıyor. Yeniden deneyin.,press_tr
 Only the owner of this site's company can become its first admin.,Bu sitenin ilk yöneticisi yalnız sitenin şirket sahibi olabilir.,press_tr
 You do not have permission to write panel settings.,Panel ayarlarını değiştirme yetkiniz yok.,press_tr
