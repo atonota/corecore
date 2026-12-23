@@ -1155,10 +1155,17 @@ x-mcp-results:
         type: array
         items:
           type: object
-          required: [fieldname, fieldtype, reqd, read_only, permlevel, secret, readable, writable]
+          required: [fieldname, fieldtype, category, capabilities, outbound_allowed, reqd, read_only, permlevel, secret, readable, writable]
           properties:
             fieldname: {type: string}
             fieldtype: {type: string}
+            category:
+              type: string
+              enum: [text, number, boolean, choice, temporal, reference, table, structured, attachment, secret, unknown]
+            capabilities:
+              type: array
+              items: {type: string}
+            outbound_allowed: {type: boolean}
             label: {type: string}
             description: {type: string}
             options: {type: string}

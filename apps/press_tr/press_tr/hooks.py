@@ -92,11 +92,14 @@ after_install = [
 	"press_tr.pricing_schema.sync_pricing_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
+# G-8: Frappe imports Press fixtures before after_migrate, so the cleanup runs on every migrate.
+# Keep one list: a second after_migrate assignment would drop the steps above it.
 after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.localization.register_localization",
+	"press_tr.fixture_cleanup.disable_cloud_defaults",
 ]
 
 # Uninstallation
@@ -289,18 +292,25 @@ doc_events = {
 		"on_update": "press_tr.support.service.audit_support_access",
 	},
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
-	"Site": {"validate": "press_tr.backup_keys.validate_site_keys"},
+	# G-7: Press never calls Agent.complete_setup_wizard, so press_tr starts it once per new site.
+	"Site": {
+		"validate": "press_tr.backup_keys.validate_site_keys",
+		"on_update": "press_tr.setup_wizard.start_setup_wizard",
+	},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
 	"Invoice": {
 		"validate": "press_tr.exchange_rates.set_invoice_rate",
 		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
 	},
+	# G-10: a Turkish lira plan keeps a US dollar price for Press's own checks.
 	"Site Plan": {
-		"validate": "press_tr.pricing.reject_price_edit",
+		"validate": ["press_tr.pricing.reject_price_edit", "press_tr.pricing.require_usd_equivalent"],
 		"on_update": "press_tr.pricing.move_subscriptions_on_activation",
 	},
 	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
+	# G-10: a new Turkish team opens in Turkish lira.
+	"Team": {"before_insert": "press_tr.pricing.set_team_currency"},
 }
 extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],

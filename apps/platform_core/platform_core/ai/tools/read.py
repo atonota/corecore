@@ -158,7 +158,9 @@ def run_report(report: str, filters: dict[str, Any] | None = None, limit: int = 
 	columns, keep = [], []
 	for index, column in enumerate(data.get("columns") or []):
 		fieldname, fieldtype, label = _column(column)
-		if not _secret_column(source, fieldname, fieldtype, label):
+		if not _secret_column(source, fieldname, fieldtype, label) and field_rules.allows_report_column(
+			source, fieldname, fieldtype
+		):
 			keep.append((index, fieldname, personal_column(source, fieldname, fieldtype)))
 			columns.append(column)
 
