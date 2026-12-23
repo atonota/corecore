@@ -51,7 +51,7 @@ def ensure() -> None:
 def ensure_profiles(records: list[dict], app: str = "platform_core") -> None:
 	"""Inserts every missing Role Profile of `records` and leaves an existing one alone.
 
-	Other apps call this step through `frappe.get_attr`, for example `hrms_tr.role_profiles`.
+	Other apps call this step through `frappe.get_attr`.
 	"""
 	for record in records:
 		if not frappe.db.exists("Role Profile", record["name"]):

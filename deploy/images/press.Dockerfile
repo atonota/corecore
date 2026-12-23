@@ -31,6 +31,19 @@ RUN set -eu; mkdir -p /wheels; \
     echo "e13fd3768216a788189e0667521e1435a273a4129119a8453085d897fc34aac8  /tmp/dockerfile-3.2.0.tar.gz" | sha256sum -c -; \
     PATH="/usr/local/go/bin:$PATH" GO111MODULE=off uv build --wheel --out-dir /wheels /tmp/dockerfile-3.2.0.tar.gz
 
+# Build the locked Semgrep sources with the maintained glob library.
+FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84 AS semgrep-wheel
+COPY --chown=1000:0 deploy/images/build_semgrep.py deploy/images/press-requirements.lock.txt deploy/images/semgrep/requirements.txt /tmp/source/
+RUN set -eu; \
+    env/bin/python -m pip install --no-deps --require-hashes -r /tmp/source/requirements.txt; \
+    cd /tmp/source; \
+    curl -fsSLo source.tar.gz https://files.pythonhosted.org/packages/45/61/9ee9e601ddc9f9073708d4e6886d0c7021b59b3180b6cb53c0bd01b393d9/semgrep-1.79.0.tar.gz; \
+    if [ "$(uname -m)" = aarch64 ]; then \
+        curl -fsSLo arm.whl https://files.pythonhosted.org/packages/fd/84/3b6afc829f54b331f47d55c565096ef74a98d96d794612d2e5330062d373/semgrep-1.79.0-cp38.cp39.cp310.cp311.py37.py38.py39.py310.py311-none-musllinux_1_0_aarch64.manylinux2014_aarch64.whl; \
+    fi; \
+    /home/frappe/frappe-bench/env/bin/python build_semgrep.py; \
+    /home/frappe/frappe-bench/env/bin/python -m pip wheel --no-build-isolation --no-deps --no-index -w /tmp/semgrep-wheel ./semgrep-1.79.0
+
 FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84 AS press
 # uv keeps no download cache in the layers. An ARG reaches every RUN but not the final image.
 ARG UV_NO_CACHE=1
@@ -51,6 +64,7 @@ RUN git clone --depth 1 --branch "$PRESS_TAG" https://github.com/frappe/press.gi
 # Python packages from the hashed lock. Base image packages keep their versions (the lock was
 # resolved with them as constraints). frappe-mcp comes from one Git commit with --no-deps.
 COPY --chown=1000:0 deploy/images/press-requirements.lock.txt deploy/images/press-pip-check.allowed /tmp/press-deps/
+COPY --from=semgrep-wheel --chown=1000:0 /tmp/semgrep-wheel /tmp/press-deps/semgrep
 COPY --from=dockerfile-wheel --chown=1000:0 /wheels /tmp/press-deps/wheels
 RUN set -eu; lock=/tmp/press-deps/press-requirements.lock.txt; \
     if [ -n "$(ls /tmp/press-deps/wheels)" ]; then \
@@ -58,7 +72,16 @@ RUN set -eu; lock=/tmp/press-deps/press-requirements.lock.txt; \
         awk '/^dockerfile==/{skip=1; next} skip && /^ /{next} {skip=0; print}' "$lock" > /tmp/press-deps/lock.txt; \
         lock=/tmp/press-deps/lock.txt; \
     fi; \
+    awk '/^semgrep==1[.]79[.]0 /{skip=1; next} skip && /^ /{next} {skip=0; print}' "$lock" > /tmp/press-deps/runtime.txt; \
+    lock=/tmp/press-deps/runtime.txt; \
     uv pip install --python env/bin/python --no-deps --require-hashes -r "$lock"; \
+    uv pip install --python env/bin/python --no-deps /tmp/press-deps/semgrep/semgrep-1.79.0+press.1-*.whl; \
+    env/bin/python -c 'from pathlib import Path; from wcmatch import glob; p=Path(".app/src/a.py"); raise SystemExit(glob.globfilter([p,Path("a.js")], "**/*.py", flags=glob.GLOBSTAR|glob.DOTGLOB)!=[p])'; \
+    mkdir -p /tmp/check/.app; \
+    echo 'print(41)' > /tmp/check/.app/sample.py; \
+    env/bin/semgrep --disable-version-check --metrics off --no-git-ignore --include='**/*.py' -e 'print(...)' -l python --json /tmp/check/.app/sample.py > /tmp/check/result.json; \
+    env/bin/python -c 'import json; r=json.load(open("/tmp/check/result.json")); raise SystemExit(bool(r["errors"]) or len(r["results"]) != 1)'; \
+    rm -rf /tmp/check /tmp/press-deps/semgrep; \
     git init -q /tmp/frappe-mcp; \
     git -C /tmp/frappe-mcp fetch -q --depth 1 https://github.com/frappe/mcp "$FRAPPE_MCP_COMMIT"; \
     git -C /tmp/frappe-mcp checkout -q --detach FETCH_HEAD; \
