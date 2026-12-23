@@ -27,6 +27,13 @@ ALLOWED_NAMES = {
     f"{PLATFORM}/access/tests/test_report_rules.py": {
         "Auto Email Report": "Test that the guard refuses this record.",
     },
+    # G-8 (AJA-5909): the cleanup only sets "stopped" on the legacy signup job. It adds no schedule.
+    "apps/press_tr/press_tr/fixture_cleanup.py": {
+        "Scheduled Job Type": "after_migrate step that stops the legacy signup job.",
+    },
+    "apps/press_tr/tests/test_fixture_cleanup.py": {
+        "Scheduled Job Type": "Test that the legacy signup job is stopped and other jobs stay.",
+    },
 }
 
 # Files that may replace frappe.get_hooks inside a test and restore it.

@@ -22,7 +22,7 @@ async function mailbox(request: APIRequestContext, email: string) {
 }
 
 async function observe(page: Page, state: string) {
-  const callback = localUrl('tenant1.localhost', 1) + '/api/method/platform_core.api.auth.keycloak_callback';
+  const callback = localUrl('tenant1.localhost', 1) + '/api/method/sign_in.complete';
   let authorized = false;
   let issuedCode = false;
   page.on('request', (request) => {
@@ -54,7 +54,7 @@ async function requestLink(page: Page, request: APIRequestContext, email: string
   const challenge = createHash('sha256').update(randomBytes(32).toString('base64url')).digest('base64url');
   entry.search = new URLSearchParams({
     client_id: 'site-tenant1', response_type: 'code', scope: 'openid', state,
-    redirect_uri: localUrl('tenant1.localhost', 1) + '/api/method/platform_core.api.auth.keycloak_callback',
+    redirect_uri: localUrl('tenant1.localhost', 1) + '/api/method/sign_in.complete',
     code_challenge: challenge, code_challenge_method: 'S256',
   }).toString();
   await page.goto(entry.toString());

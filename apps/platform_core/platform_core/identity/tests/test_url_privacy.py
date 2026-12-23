@@ -103,6 +103,7 @@ class TestIdentityUrlPrivacy(TestCase):
 			local=SimpleNamespace(request=request, cookie_manager=Mock(), login_manager=Mock()),
 			request=request,
 			cache=self.cache,
+			db=SimpleNamespace(get_single_value=lambda *args: "01:00"),
 			session=SimpleNamespace(user=EMAIL, sid=FRAPPE_SID, data={}),
 			log_error=Mock(),
 			throw=refuse,
@@ -163,7 +164,7 @@ class TestIdentityUrlPrivacy(TestCase):
 		self.assertTrue(all(len(values) == 1 for values in query.values()))
 		self.assertEqual(
 			query["redirect_uri"],
-			["https://tenant.example.test/api/method/platform_core.api.auth.keycloak_callback"],
+			["https://tenant.example.test/api/method/sign_in.complete"],
 		)
 		self.assertEqual(query["scope"], ["openid"])
 		if forced:
@@ -197,7 +198,7 @@ class TestIdentityUrlPrivacy(TestCase):
 		with (
 			patch.object(sign_in, "exchange_code", return_value={"id_token": OPAQUE_JWT}),
 			patch("oidc_verify.verify_id_token", return_value=claims),
-			patch.object(sign_in.jwks, "jwks_cache", return_value=object()),
+			patch("platform_core.identity.jwks.jwks_cache", return_value=object()),
 			patch.object(sign_in, "resolve_user", return_value=EMAIL),
 			patch.object(sign_in.session_policy, "check_fresh_authentication", return_value="force"),
 		):

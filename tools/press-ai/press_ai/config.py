@@ -1,7 +1,7 @@
-"""Yapılandırma dosyasını yükler ve yetki sınırlarını doğrular.
+"""Loads the configuration file and validates the authority limits.
 
-Yapılandırma insan tarafından yazılır; MCP araçları onu değiştiremez. Bölümler isteğe bağlıdır:
-`press` yoksa Press araçları, `workspace` yoksa uygulama araçları `not_configured` döner.
+The configuration is written by a human; MCP tools cannot change it. Sections are optional:
+without `press` the Press tools, and without `workspace` the app tools, return `not_configured`.
 """
 from __future__ import annotations
 
@@ -18,14 +18,16 @@ PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CONTRACTS_DIR = os.path.join(PACKAGE_ROOT, "contracts")
 DEFAULT_STATE_DIR = "~/.local/state/press-ai"
 _TEAM = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._@-]{0,139}")
+IDENTITIES = ("own_user", "service_account", "delegated")
 _TOP_KEYS = {"press", "workspace", "approval", "references", "contracts_dir"}
 
 
 def _repo_root() -> str:
-    """Paketin içinde bulunduğu depo kökü (tools/press-ai → iki üst dizin); depo değilse paketin kendisi.
+    """Repository root that contains the package (tools/press-ai → two directories up); the package itself if not a repository.
 
-    Secret ve onay durumu bu kökün altına yazılamaz; paket başka yere kopyalandığında geniş bir üst
-    dizin (ör. ev dizini) yanlışlıkla yasaklı sayılmasın diye kök yalnız bir depo işaretiyle kabul edilir."""
+    Secrets and approval state cannot be written under this root. The root is accepted only with a repository marker,
+    so that a broad parent directory (e.g. the home directory) is not wrongly treated as forbidden when the package is
+    copied elsewhere."""
     candidate = os.path.dirname(os.path.dirname(PACKAGE_ROOT))
     if os.path.exists(os.path.join(candidate, ".git")):
         return candidate
@@ -51,8 +53,8 @@ def _loopback(host: str) -> bool:
 
 class PressConfig:
     def __init__(self, settings: dict):
-        allowed = {"base_url", "principal", "team", "credentials", "timeout_seconds", "enabled_mutations",
-                   "allow_insecure_loopback"}
+        allowed = {"base_url", "principal", "identity", "team", "credentials", "timeout_seconds",
+                   "enabled_mutations", "allow_insecure_loopback"}
         unknown = set(settings) - allowed
         if unknown:
             raise ConfigError("unknown press keys: " + ", ".join(sorted(unknown)))
@@ -83,6 +85,7 @@ class PressConfig:
             raise ConfigError("press.team is required for the team principal")
         self.team = team
         self.credentials_spec = _credentials.validate_spec(settings.get("credentials"))
+        self.identity = self._identity(settings.get("identity", "own_user"), principal, self.credentials_spec)
         timeout = settings.get("timeout_seconds", 30)
         if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 1 <= timeout <= 120:
             raise ConfigError("press.timeout_seconds must be between 1 and 120")
@@ -92,11 +95,26 @@ class PressConfig:
             raise ConfigError("press.enabled_mutations must be a list of operation ids")
         self.enabled_mutations = list(dict.fromkeys(enabled))
         if principal == "operator" and self.enabled_mutations and not team:
-            # System User @protected'ı atlar; sahiplik ön koşulları ancak bir takıma göre anlamlıdır.
+            # System User bypasses @protected; ownership preconditions only make sense relative to a team.
             raise ConfigError("press.team is required when the operator principal has enabled mutations")
 
+    @staticmethod
+    def _identity(identity, principal, spec) -> str:
+        """Whose authority the agent uses (G-27, G-28; docs/handoff/ai-identity.md)."""
+        if identity not in IDENTITIES:
+            raise ConfigError("press.identity must be own_user, service_account or delegated")
+        if identity == "service_account" and principal != "operator":
+            raise ConfigError("The service account serves only the operator (operations) tools",
+                              code="service_account_operations_only")
+        if identity == "delegated" and principal != "team":
+            raise ConfigError("A delegated user grant serves only the team (user) tools",
+                              code="delegated_user_tools_only")
+        if (identity == "delegated") != (spec["source"] == "delegated_grant"):
+            raise ConfigError("press.identity delegated needs credentials source delegated_grant, and only it")
+        return identity
+
     def summary(self) -> dict:
-        return {"base_host": self.host, "principal": self.principal, "team": self.team,
+        return {"base_host": self.host, "principal": self.principal, "identity": self.identity, "team": self.team,
                 "credentials_source": self.credentials_spec["source"], "timeout_seconds": self.timeout,
                 "enabled_mutations": self.enabled_mutations}
 
@@ -136,7 +154,7 @@ class ApprovalConfig:
                 raise ConfigError("approval.state_dir must live outside the repository and workspace")
         self.state_dir = state
         if settings.get("approver_uid") is not None:
-            # Ayrı OS hesabıyla onay bu sürümde uygulanmadı ve test edilmedi; yarım bir sınır sunulmaz.
+            # Approval from a separate OS account is not implemented or tested in this version. A half boundary is not offered.
             raise ConfigError("approval.approver_uid is not supported: approvals run as the same OS user as the "
                               "server (a speed bump, not a security boundary)")
         self.approval_ttl = self._ttl(settings, "approval_ttl_seconds", 900)

@@ -69,7 +69,8 @@ class PinTest(unittest.TestCase):
         for key in ("PARITY_FRAPPE_VERSION", "PARITY_ERPNEXT_VERSION"):
             self.assertRegex(self.pins[key], r"^16\.\d+\.\d+$")
         tenant = read(DEPLOY / "images/tenant.Dockerfile")
-        self.assertEqual(self.pins["PARITY_HRMS_TAG"], re.search(r"--branch (v[\d.]+) \S+hrms", tenant).group(1))
+        self.assertNotIn("PARITY_HRMS_TAG", self.pins)
+        self.assertNotIn("hrms", tenant.lower())
 
     def test_press_follows_the_alpha_setting(self):
         alpha = settings.parse_env(DEPLOY / "environments/alpha.env")
@@ -170,6 +171,15 @@ class SiteSettingsTest(unittest.TestCase):
     def setUp(self):
         self.parity = load_parity()
         self.entries = settings.parse_list(DEPLOY / "settings/tenant-site.production.env.example")
+
+    def test_sdk_defaults_are_optional_and_grant_nothing(self):
+        entries = {entry.key: entry for entry in self.entries}
+        for key in ("sdk_enabled_apps", "sdk_ai_fields"):
+            with self.subTest(key=key):
+                self.assertTrue(entries[key].optional)
+        template = read(DEPLOY / "settings/tenant-site.production.env.example")
+        self.assertIn("sdk_enabled_apps=[]", template.splitlines())
+        self.assertIn("sdk_ai_fields={}", template.splitlines())
 
     def test_required_keys_are_all_written(self):
         values = self.parity.site_settings("demo.app.parity.test", lambda size: "x" * size)

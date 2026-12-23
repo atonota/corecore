@@ -2,7 +2,7 @@
 
 import json
 import secrets
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from math import ceil
 from time import monotonic, time
@@ -13,7 +13,7 @@ from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
-from platform_core.model_gateway import adapters, ledger, policy, routing
+from platform_core.model_gateway import adapters, ledger, plan_quota, policy, providers, routing
 from platform_core.model_gateway.policy import Denied
 from platform_core.model_gateway.switch import require_enabled
 
@@ -233,7 +233,14 @@ def _set_health(api, status):
 	frappe.db.set_value("PLT AI API", api, "health_status", status, update_modified=False)
 
 
-def _attempt(candidate, target, request, timeout, deadline, log):
+def _provider_class(target, provider_class):
+	# An adapter without its own class uses the HTTP adapters, as before.
+	return provider_class or providers.for_adapter(
+		getattr(getattr(target, "provider", None), "adapter", None)
+	)
+
+
+def _attempt(candidate, target, request, timeout, deadline, log, provider_class=None):
 	started = monotonic()
 	outcome = "not_sent"
 	usage = None
@@ -248,24 +255,25 @@ def _attempt(candidate, target, request, timeout, deadline, log):
 		endpoint = target.endpoint()
 		# Beyond this point an unexpected interruption can leave delivery uncertain.
 		outcome = "unknown"
-		result = adapters.complete(
+		client = providers.ProviderClient(_provider_class(target, provider_class))
+		result = client.complete(
 			endpoint,
 			target.model.model_id,
-			request.messages,
-			request.limit,
-			tools=request.tools,
-			schema=request.schema,
+			request,
 			timeout=timeout,
 			connect_timeout=CONNECT_SECONDS,
 			deadline=deadline,
 			before_post=owns_reservation,
-		)
+		).as_dict()
 		outcome, usage = "success", result["usage"]
 		if target.api.health_status != "healthy":
 			_set_health(target.api.name, "healthy")
 		return result, False, None
 	except adapters.GatewayError as failure:
 		code = failure_code = failure.code
+		if code == "unsupported_capability":
+			outcome = "not_sent"
+			raise Denied(400, code) from None
 		if code in {"reservation_lost", "endpoint_unavailable"}:
 			outcome = "not_sent"
 			error = "gateway_unavailable" if code == "reservation_lost" else code
@@ -338,7 +346,9 @@ def _reserve(route, target, request, tag=None, session=None):
 	user = frappe.session.user
 	# SQL row locks fence the accounting transaction even if a cache lease expires.
 	# Keep their order stable and release them before any provider call.
-	with scoped_lock("account", target.account.name), scoped_lock("user", user):
+	# The plan quota is site-wide, so its check needs one lock for the whole site (G-92).
+	plan_lock = scoped_lock("plan", frappe.local.site) if plan_quota.applies() else nullcontext()
+	with scoped_lock("account", target.account.name), scoped_lock("user", user), plan_lock:
 		frappe.db.commit()  # nosemgrep
 		try:
 			account = lock_row(
@@ -367,6 +377,7 @@ def _reserve(route, target, request, tag=None, session=None):
 				raise Denied(503, "provider_unavailable")
 			if not ledger.api_quota(api, tokens) or not ledger.site_quota(user):
 				raise Denied(429, "quota_exceeded")
+			plan_quota.reserve(tokens)
 			return ledger.begin(
 				route.name if route else None,
 				api,
@@ -384,7 +395,7 @@ def _reserve(route, target, request, tag=None, session=None):
 			raise
 
 
-def _dispatch(route, targets, request, deadline, tag=None, session=None):
+def _dispatch(route, targets, request, deadline, tag=None, session=None, provider_class=None):
 	# Leave time for the usage write and the HTTP response after provider I/O.
 	provider_deadline = deadline - FINALIZATION_SECONDS
 	failed_apis = set()
@@ -408,9 +419,15 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None):
 			if timeout > provider_deadline - monotonic() - CONNECT_SECONDS:
 				last_denial = Denied(503, "provider_unavailable")
 				continue
+			# A provider without a needed capability is skipped before any reservation.
+			if not _provider_class(current, provider_class).supports(request):
+				last_denial = Denied(400, "unsupported_capability")
+				continue
 			outbound = policy.outbound(current.base_url, current.oauth_url, route, request)
 			log = _reserve(route, current, outbound, tag, session)
-			result, retry, code = _attempt(candidate, current, outbound, timeout, provider_deadline, log)
+			result, retry, code = _attempt(
+				candidate, current, outbound, timeout, provider_deadline, log, provider_class
+			)
 		except Denied as failure:
 			if failure.code in {"gateway_unavailable", "provider_timeout"}:
 				raise
@@ -443,7 +460,12 @@ def route_targets(route):
 	return route, _route_targets(route.targets)
 
 
-def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None):
+def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None, provider_class=None):
+	"""Complete a request on a route.
+
+	provider_class replaces the configured provider class. It must be a
+	providers.ModelProvider subclass. Without it each target uses its adapter.
+	"""
 	deadline = monotonic() + MAX_ROUTE_SECONDS
 	policy.require_user()
 	require_enabled()
@@ -453,7 +475,9 @@ def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None):
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
 	try:
-		return _dispatch(route, targets, request, deadline, tag, session=session)
+		return _dispatch(
+			route, targets, request, deadline, tag, session=session, provider_class=provider_class
+		)
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
 

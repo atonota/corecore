@@ -63,7 +63,8 @@ def redeem_tenant_session(ticket: str, site: str) -> dict:
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 # One tenant server checks every request of its support users, so this limit is higher.
-@rate_limit(limit=1200, seconds=60)
+# Many sites share one server and its address, so the counter is "<ip>:<site>" (AJA-3138).
+@rate_limit(key="site", limit=1200, seconds=60)
 def check_tenant_session(session_key: str, site: str) -> dict:
 	"""Recheck the consent behind one open tenant support session."""
 	return service.check_tenant_session(session_key, site)

@@ -1,10 +1,12 @@
-"""Press kimlik bilgisini yükler; değer hiçbir araç çıktısına, loga veya repr'a girmez.
+"""Loads the Press credential; the value never enters any tool output, log or repr.
 
-Desteklenen kaynaklar:
-- `file`: kullanıcıya ait, 0600, sembolik bağ olmayan JSON dosyası `{"api_key": "...", "api_secret": "..."}`;
-  repo veya workspace içinde olamaz.
-- `keychain`: macOS `security find-generic-password -s <service> -a <account> -w`; saklanan değer `key:secret`.
-- `env`: adı verilen iki ortam değişkeni. MCP istemci yapılandırmasına secret yazmayı teşvik ettiği için en zayıf yoldur.
+Supported sources:
+- `file`: a JSON file `{"api_key": "...", "api_secret": "..."}` owned by the user, mode 0600, not a symbolic link;
+  it cannot be inside the repository or the workspace.
+- `keychain`: macOS `security find-generic-password -s <service> -a <account> -w`; the stored value is `key:secret`.
+- `env`: two named environment variables. The weakest option, because it encourages writing secrets into the MCP client configuration.
+- `delegated_grant`: nothing is read from disk. The Press OAuth2 grant is handed to the running process
+  (`Context.delegate`) and stays in memory; see `delegation.py`.
 """
 from __future__ import annotations
 
@@ -49,7 +51,7 @@ def _inside(path: str, root: str) -> bool:
 
 
 def validate_spec(spec: dict) -> dict:
-    """Yapılandırmadaki kaynak tanımını doğrular; secret okumaz."""
+    """Validates the source definition in the configuration; does not read the secret."""
     if not isinstance(spec, dict):
         raise ConfigError("press.credentials must be an object")
     source = spec.get("source")
@@ -74,12 +76,18 @@ def validate_spec(spec: dict) -> dict:
             if not isinstance(spec[key], str) or not _ENV_NAME.fullmatch(spec[key]):
                 raise ConfigError("env variable name has an invalid format")
         return dict(spec)
-    raise ConfigError("press.credentials.source must be file, keychain or env")
+    if source == "delegated_grant":
+        if set(spec) != {"source"}:
+            raise ConfigError("delegated_grant credentials need exactly {source}")
+        return {"source": "delegated_grant"}
+    raise ConfigError("press.credentials.source must be file, keychain, env or delegated_grant")
 
 
 def load(spec: dict, forbidden_roots=()) -> Credentials:
-    """Doğrulanmış kaynaktan kimlik bilgisini okur. Hata iletileri değer içermez."""
+    """Reads the credential from the validated source. Error messages contain no values."""
     source = spec["source"]
+    if source == "delegated_grant":
+        raise ConfigError("A delegated grant is never loaded from storage", code="delegated_grant_required")
     if source == "file":
         path = spec["path"]
         for root in forbidden_roots:

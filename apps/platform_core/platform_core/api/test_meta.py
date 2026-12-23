@@ -35,6 +35,33 @@ class TestMetadataHTTP(ShellHTTPFixture):
 		fields = json.loads(body)["message"]["schema"]["fields"]
 		self.assertNotIn("private_note", {field["fieldname"] for field in fields})
 
+	def shared_schema(self, sid, *, doctype=DOCTYPE):
+		return self.request(
+			"/api/method/platform_core.api.meta.get_schema?" + urlencode({"doctype": doctype}), sid
+		)
+
+	def test_get_schema_guest_denied(self):
+		status, _unused_headers, _unused_body = self.shared_schema(self.reader_sid)
+		self.assertEqual(status, 200)
+		status, _unused_headers, body = self.shared_schema(None)
+		self.assertEqual(status, 403)
+		self.assertNotIn(b"fieldtype", body)
+
+	def test_get_schema_foreign_data_denied(self):
+		status, _unused_headers, body = self.shared_schema(self.desk_sid)
+		self.assertEqual(status, 200)
+		self.assertIn("private_note", [f["fieldname"] for f in json.loads(body)["message"]["fields"]])
+		status, headers, body = self.shared_schema(self.reader_sid)
+		self.assertEqual(status, 200)
+		schema = json.loads(body)["message"]
+		self.assertEqual(schema["doctype"], DOCTYPE)
+		self.assertNotIn("private_note", [f["fieldname"] for f in schema["fields"]])
+		for field in schema["fields"]:
+			self.assertEqual(list(field), ["fieldname", "fieldtype", "label"])
+		self.assertEqual(headers["Cache-Control"], "private, no-store")
+		status, _unused_headers, _unused_body = self.shared_schema(self.reader_sid, doctype=PROTECTED_DOCTYPE)
+		self.assertEqual(status, 403)
+
 	def test_website_and_desk_users_get_different_fields_and_etags(self):
 		low_status, low_headers, low_body = self.metadata(self.reader_sid)
 		high_status, high_headers, high_body = self.metadata(self.desk_sid)

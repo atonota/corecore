@@ -1,11 +1,25 @@
 """HTTP entry point for the application module manifest."""
 
 import frappe
+from frappe import _
+from frappe.utils import sbool
 from frappe.rate_limiter import rate_limit
 
 from platform_core.ai.registry import app_tool_references
-from platform_core.shell.app_modules import read_manifest
+from platform_core.sdk import Registry
+from platform_core.shell.app_modules import (
+	AppManifestService,
+	InstalledModule,
+	SystemClock,
+	closed_modules,
+	set_state,
+)
 from platform_core.shell.http import require_session
+
+
+def manifest_service() -> AppManifestService:
+	"""Build the production manifest service with the real system clock."""
+	return AppManifestService(SystemClock())
 
 
 # require_session authenticates the site's session cookie. No record selector is accepted.
@@ -14,4 +28,66 @@ from platform_core.shell.http import require_session
 def get_manifest() -> dict:
 	"""Return public module metadata for the current site and user's visible tools."""
 	require_session()
-	return read_manifest(app_tool_references())
+	manifest = manifest_service().read(app_tool_references())
+	generated_at = manifest.pop("generated_at")
+	headers = getattr(frappe.local, "response_headers", None)
+	if headers is not None:
+		headers["X-Manifest-Generated-At"] = generated_at
+	return manifest
+
+
+# require_session authenticates the session. The module class checks user and record permissions.
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
+def call_action(module: str, action: str):
+	"""Run one public action of an enabled module on the current site."""
+	require_session()
+	if not isinstance(module, str) or not isinstance(action, str):
+		raise frappe.PermissionError
+	try:
+		if module.partition(".")[0] in closed_modules():
+			raise frappe.PermissionError
+		registry = Registry.current()
+		method = registry.check_permission(module, action)
+		return method()
+	except PermissionError as error:
+		raise frappe.PermissionError from error
+
+
+def _params(params: dict | str | None) -> dict:
+	if params in (None, ""):
+		return {}
+	parsed = frappe.parse_json(params) if isinstance(params, str) else params
+	if not isinstance(parsed, dict) or not all(isinstance(key, str) for key in parsed):
+		frappe.throw(_("Module parameters must be an object."), frappe.ValidationError)
+	return parsed
+
+
+def _flag(enabled: bool | int | str) -> bool:
+	if isinstance(enabled, str) and enabled.lower() in {"0", "1", "true", "false"}:
+		enabled = sbool(enabled)
+	if isinstance(enabled, int) and enabled in (0, 1):
+		return bool(enabled)
+	frappe.throw(_("The enabled value must be true or false."), frappe.ValidationError)
+
+
+# CC-53: every module call passes this entry. A closed module is refused before its code runs.
+# The module's own handler checks the session user against its records.
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["POST"])
+def call(module: str, action: str, params: dict | str | None = None):
+	"""Run an action of an open module on the current site."""
+	require_session()
+	target = InstalledModule(module)
+	function = target.check_permission("call", action)
+	return frappe.call(function, **_params(params))
+
+
+# frappe.only_for limits this to the System Manager. It changes site config, not a document.
+@frappe.whitelist(methods=["POST"])
+def set_module_state(module: str, enabled: bool | int | str) -> dict:
+	"""Close or open a module on the current site. The module's records stay. System Manager only."""
+	require_session()
+	target = InstalledModule(module)
+	target.check_permission("configure")
+	return set_state(module, _flag(enabled))

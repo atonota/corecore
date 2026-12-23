@@ -6,7 +6,8 @@
  "engine": "InnoDB",
  "field_order": [
   "logo",
-  "primary_color"
+  "primary_color",
+  "accent_color"
  ],
  "fields": [
   {
@@ -20,23 +21,23 @@
    "fieldname": "primary_color",
    "fieldtype": "Color",
    "label": "Primary Color"
+  },
+  {
+   "description": "Optional accent color of the tenant as six hexadecimal digits, for example #b35c1e. Empty means the product accent color.",
+   "fieldname": "accent_color",
+   "fieldtype": "Color",
+   "label": "Accent Color"
   }
  ],
+ "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-03 12:00:00.000000",
+ "modified": "2026-12-23 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Shell",
  "name": "PLT Tenant Branding",
  "owner": "Administrator",
- "permissions": [
-  {
-   "create": 1,
-   "read": 1,
-   "role": "System Manager",
-   "write": 1
-  }
- ],
+ "permissions": [],
  "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",

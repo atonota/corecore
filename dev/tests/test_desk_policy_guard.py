@@ -36,6 +36,10 @@ class DeskPolicyGuardTests(unittest.TestCase):
     def setUp(self):
         self.singles = {}
         self.writes = []
+        self.backup_steps = 0
+
+    def backup_step(self):
+        self.backup_steps += 1
 
     def get_single(self, doctype, field):
         return self.singles.get((doctype, field))
@@ -66,6 +70,8 @@ class DeskPolicyGuardTests(unittest.TestCase):
             routing: _module(routing, RequestRedirect=RedirectError),
             "werkzeug.utils": _module("werkzeug.utils", redirect=lambda url, code=302: (url, code)),
         }
+        # `desk_policy` imports the G-49 step, and that step imports this module.
+        stand_ins["frappe.installer"] = _module("frappe.installer", update_site_config=None)
         for name in list(stand_ins):
             while "." in name:
                 name, _ = name.rsplit(".", 1)
@@ -80,7 +86,10 @@ class DeskPolicyGuardTests(unittest.TestCase):
         for name in list(sys.modules):
             if name == "platform_core" or name.startswith("platform_core."):
                 sys.modules.pop(name, None)
-        return importlib.import_module("platform_core.config.desk_policy")
+        policy = importlib.import_module("platform_core.config.desk_policy")
+        # G-49 runs inside `apply`. Its own test without a site is test_backup_encryption_step.py.
+        policy.backup_encryption.apply = self.backup_step
+        return policy
 
     def test_is_desk_path_returns_true_for_desk_paths(self):
         policy = self.load_policy()
@@ -129,6 +138,7 @@ class DeskPolicyGuardTests(unittest.TestCase):
     def test_apply_writes_four_settings_only_on_first_call(self):
         policy = self.load_policy()
         policy.apply()
+        self.assertEqual(self.backup_steps, 1)
         self.assertEqual(len(self.writes), 2)
         self.assertEqual(sum(len(values) for _, values in self.writes), 4)
         get_val = policy.frappe.db.get_single_value
@@ -138,6 +148,7 @@ class DeskPolicyGuardTests(unittest.TestCase):
         self.assertEqual(get_val("Website Settings", "home_page"), "panel")
         policy.apply()
         self.assertEqual(len(self.writes), 2)
+        self.assertEqual(self.backup_steps, 2)
 
 
 if __name__ == "__main__":

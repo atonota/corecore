@@ -155,6 +155,7 @@ class CreateTenantClientTest(unittest.TestCase):
         self.assertEqual(
             client["redirectUris"],
             [
+                "https://tenant.example.test/api/method/sign_in.complete",
                 "https://tenant.example.test/api/method/platform_core.api.auth.keycloak_callback",
             ],
         )
@@ -229,7 +230,7 @@ class CreateTenantClientTest(unittest.TestCase):
         self.assertEqual(posts, ["/admin/realms/platform/client-scopes"])
         self.assertEqual(server.optional, {"sync": {SCOPE_ID}, "press-service": {SCOPE_ID}})
 
-    SWITCH_ADDRESS = "https://tenant.example.test/api/method/platform_core.api.auth.start_login?switch_account=1"
+    SWITCH_ADDRESS = "https://tenant.example.test/api/method/sign_in.start?switch_account=1"
 
     def provision_client_without_switch_address(self, server):
         """A tenant client created before the account-switch return address existed."""
@@ -274,6 +275,33 @@ class CreateTenantClientTest(unittest.TestCase):
         self.assertEqual(payload.keys(), before.keys() - {"secret"})
         self.assertIn(self.SWITCH_ADDRESS, str(output.call_args_list))
 
+    # White label B4 (AJA-5417): a client made before the neutral names holds only the old addresses.
+    NEUTRAL_RETURN = "https://tenant.example.test/api/method/sign_in.complete"
+    OLD_RETURN = "https://tenant.example.test/api/method/platform_core.api.auth.keycloak_callback"
+    OLD_SWITCH = "https://tenant.example.test/api/method/platform_core.api.auth.start_login?switch_account=1"
+
+    def provision_client_with_old_addresses(self, server):
+        self.assertEqual(self.run_command(server=server)[0], 0)
+        client = server.clients["site-acme"]
+        client["redirectUris"] = [self.OLD_RETURN]
+        addresses = client["attributes"]["post.logout.redirect.uris"].split("##")
+        addresses = [address for address in addresses if address not in (self.SWITCH_ADDRESS, self.OLD_SWITCH)]
+        client["attributes"]["post.logout.redirect.uris"] = "##".join([*addresses, self.OLD_SWITCH])
+        server.calls.clear()
+        return json.loads(json.dumps(client))
+
+    def test_update_redirects_adds_the_neutral_addresses_to_an_old_client(self):
+        server = FakeKeycloak()
+        before = self.provision_client_with_old_addresses(server)
+        self.assertNotIn(self.NEUTRAL_RETURN, before["redirectUris"])
+
+        code, _, output, _ = self.run_command([*ARGS, "--update-redirects"], server=server)
+        self.assertEqual(code, 0, str(output.call_args_list))
+        after = server.clients["site-acme"]
+        self.assertEqual(after["redirectUris"], [self.OLD_RETURN, self.NEUTRAL_RETURN])
+        self.assertIn(self.SWITCH_ADDRESS, after["attributes"]["post.logout.redirect.uris"].split("##"))
+        self.assertEqual(after["secret"], before["secret"])
+
     def test_update_redirects_requires_update_confirmation(self):
         code, opener, _, prompt = self.run_command([*ARGS, "--update-redirects"], reply="CREATE site-acme")
         self.assertEqual(code, 2)
@@ -307,14 +335,14 @@ class CreateTenantClientTest(unittest.TestCase):
     def test_update_redirects_adds_a_missing_login_callback_too(self):
         server = FakeKeycloak()
         self.assertEqual(self.run_command(server=server)[0], 0)
-        (callback,) = server.clients["site-acme"]["redirectUris"]
+        callbacks = list(server.clients["site-acme"]["redirectUris"])
         server.clients["site-acme"]["redirectUris"] = []
         server.calls.clear()
 
         self.assertEqual(self.run_command(server=server)[0], 1)
         self.assertEqual(server.clients["site-acme"]["redirectUris"], [])
         self.assertEqual(self.run_command([*ARGS, "--update-redirects"], server=server)[0], 0)
-        self.assertEqual(server.clients["site-acme"]["redirectUris"], [callback])
+        self.assertEqual(server.clients["site-acme"]["redirectUris"], callbacks)
 
     def test_update_redirects_refuses_an_address_outside_the_template(self):
         server = FakeKeycloak()
