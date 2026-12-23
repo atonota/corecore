@@ -27,7 +27,7 @@ class InvalidInput(frappe.ValidationError):
 def _whole(raw: object, name: str, low: int, high: int | None) -> int:
 	"""A whole number from a query parameter, or 400."""
 	try:
-		number = int(raw) if type(raw) in (str, int) else None
+		number = int(raw) if type(raw) is int or (type(raw) is str and raw.isdecimal()) else None
 	except (TypeError, ValueError):
 		number = None
 	if number is None or isinstance(raw, bool) or number < low or (high is not None and number > high):
