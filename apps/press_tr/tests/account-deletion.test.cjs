@@ -1,8 +1,11 @@
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
+
+const FRAMEWORK_NAME_DIGEST = "88ccab686a7b6a5c5615cf91f96036853635b6a7c3bc29521dd1622f882af9e0";
 
 const script = fs.readFileSync(
 	path.join(__dirname, "../press_tr/www/account-deletion.js"),
@@ -18,8 +21,9 @@ function browserFixture() {
 	let calls = 0;
 	const destinations = [];
 	const requestUrls = [];
+	const requestOptions = [];
 	const form = {
-		addEventListener: (_event, handler) => { submit = handler; },
+		addEventListener: (_event, listener) => { submit = listener; },
 		action: "https://press.example.test/api/method/fixture.deletion",
 		dataset: { confirm: "true", error: "Failure", success: "Success", pending: "In progress", refresh: "Refresh" },
 		elements: { csrf_token: { value: "fixture" } },
@@ -34,16 +38,17 @@ function browserFixture() {
 		document: { getElementById: (id) => elements[id] },
 		window: { location: { assign: (url) => destinations.push(url) } },
 		URL,
-		fetch: (url) => {
+		fetch: (url, options) => {
 			calls += 1;
 			requestUrls.push(url);
+			requestOptions.push(options);
 			return new Promise((resolve) => { nextResponse = resolve; });
 		},
 	});
 
 	const event = { preventDefault() {} };
 	return {
-		button, status, restart, destinations, requestUrls,
+		button, status, restart, destinations, requestUrls, requestOptions,
 		submit: () => submit(event),
 		respond: (response) => nextResponse(response),
 		calls: () => calls,
@@ -76,6 +81,31 @@ test("uses the deletion action from the rendered form", async () => {
 	respond({ ok: false });
 	await pending;
 	assert.deepEqual(requestUrls, ["https://press.example.test/api/method/fixture.deletion"]);
+});
+
+test("sends the CSRF token with the neutral header and body field without naming the framework", async () => {
+	const { submit, respond, requestOptions } = browserFixture();
+	const pending = submit();
+	respond({ ok: true, json: async () => ({ message: { submitted: true } }) });
+	await pending;
+	assert.equal(requestOptions.length, 1);
+	assert.equal(requestOptions[0].method, "POST");
+	assert.deepEqual({ ...requestOptions[0].headers }, {
+		"Content-Type": "application/json",
+		"X-CSRF-Token": "fixture",
+	});
+	const headerWords = Object.keys(requestOptions[0].headers)
+		.join(" ")
+		.toLowerCase()
+		.match(/[a-z0-9]+/g) ?? [];
+	for (const word of headerWords) {
+		const digest = crypto.createHash("sha256").update(word).digest("hex");
+		assert.notEqual(digest, FRAMEWORK_NAME_DIGEST);
+	}
+	assert.deepEqual(JSON.parse(requestOptions[0].body), {
+		confirm: true,
+		csrf_token: "fixture",
+	});
 });
 
 test("rejects unrecognized messages and untrusted destination types", async () => {
