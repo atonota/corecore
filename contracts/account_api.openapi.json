@@ -1,0 +1,354 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "account_api",
+    "version": "0.1.0",
+    "summary": "Account API of the identity product: a person's own sessions",
+    "description": "Decision note 0024, feature 1 (AJA-5859). Every route is versioned. The person comes only from the verified token's (iss, sub) pair; a person named in the body or query is ignored. Service account tokens are refused. Every call checks the token's audience, panel client, route scope and that its session is still open. Every reply carries Cache-Control: no-store. Every call is written to the audit log with panel, person, action and time. The API never returns a password hash, verification secret, recovery code or session token, and it has no route that lists many users. It calls the identity server only on the inner network with its own narrow service client.",
+    "x-status": "uygulandi"
+  },
+  "paths": {
+    "/v1/sessions": {
+      "get": {
+        "operationId": "listOwnSessions",
+        "summary": "The caller's own open sessions: device type, time and approximate place.",
+        "security": [
+          {
+            "panelUserToken": [
+              "account.sessions.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's open sessions.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, invalid, from another issuer or panel, or its session has ended (`unauthorized`, `session_ended`).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token belongs to a service account (`service_account`) or lacks this route's scope (`insufficient_scope`).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The identity server could not be reached (`upstream_failed`).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/revoke": {
+      "post": {
+        "operationId": "revokeOwnSession",
+        "summary": "End one of the caller's own sessions. No fresh sign-in is needed.",
+        "security": [
+          {
+            "panelUserToken": [
+              "account.sessions.revoke"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The session is ended.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body has no valid `session_id` (`bad_request`).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session is not an open session of the caller (`not_found`).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, invalid, from another issuer or panel, or its session has ended (`unauthorized`, `session_ended`).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token belongs to a service account (`service_account`) or lacks this route's scope (`insufficient_scope`).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The identity server could not be reached (`upstream_failed`).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "headers": {
+      "NoStore": {
+        "description": "Replies are never cached.",
+        "schema": {
+          "type": "string",
+          "const": "no-store"
+        }
+      }
+    },
+    "securitySchemes": {
+      "panelUserToken": {
+        "type": "oauth2",
+        "description": "A person's access token from a panel client. aud is the account API; azp is a configured panel client.",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://login.example.invalid/realms/idpass/protocol/openid-connect/auth",
+            "tokenUrl": "https://login.example.invalid/realms/idpass/protocol/openid-connect/token",
+            "scopes": {
+              "account.sessions.read": "List one's own sessions.",
+              "account.sessions.revoke": "End one's own session."
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Session": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "current",
+          "device_type",
+          "started_at",
+          "last_seen_at",
+          "approximate_location"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Session id. Used only to end the session; it is not a credential."
+          },
+          "current": {
+            "type": "boolean",
+            "description": "True for the session of the calling token."
+          },
+          "device_type": {
+            "type": "string",
+            "enum": [
+              "web",
+              "mobile",
+              "desktop",
+              "unknown"
+            ]
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_seen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "approximate_location": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Network of the address (/24 for IPv4, /48 for IPv6), never the full address.",
+            "examples": [
+              "203.0.113.0/24"
+            ]
+          }
+        }
+      },
+      "SessionList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sessions"
+        ],
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            }
+          }
+        }
+      },
+      "RevokeRequest": {
+        "type": "object",
+        "required": [
+          "session_id"
+        ],
+        "description": "Only session_id is read. Any other field, for example a user id, is ignored.",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+          }
+        }
+      },
+      "RevokeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session_id",
+          "revoked"
+        ],
+        "properties": {
+          "session_id": {
+            "type": "string"
+          },
+          "revoked": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "unauthorized",
+              "session_ended",
+              "service_account",
+              "insufficient_scope",
+              "bad_request",
+              "not_found",
+              "method_not_allowed",
+              "too_large",
+              "upstream_failed"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
