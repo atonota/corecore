@@ -1351,3 +1351,5 @@ Module {0} works only with core versions {1}. This site's core version is {2}.,{
 Module {0} does not declare which core versions it supports.,{0} modülü hangi çekirdek sürümleriyle çalıştığını bildirmiyor.,platform_core.shell
 This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_core.shell
 "The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
+The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
+Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_core.shell
