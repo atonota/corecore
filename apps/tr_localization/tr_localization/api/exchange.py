@@ -60,7 +60,9 @@ def matches_existing_rate(rate: dict, *, for_update: bool = False) -> bool:
 @frappe.whitelist(methods=["POST"])
 def import_rates() -> dict:
     """Import into the authenticated site's native Currency Exchange records."""
-    check_import_access()
+    check_import_role()
+    if not frappe.has_permission("Currency Exchange", ptype="create"):
+        frappe.throw(_("Currency Exchange create permission is required."), frappe.PermissionError)
     rates = fetch_rates()
     clean_transaction = frappe.db.transaction_writes == 0
     try:
@@ -70,18 +72,18 @@ def import_rates() -> dict:
         if not clean_transaction or not error.__cause__ or error.__cause__.args[:1] != (1020,):
             raise
         frappe.db.rollback()
-        check_import_access()
+        check_import_role()
+        if not frappe.has_permission("Currency Exchange", ptype="create"):
+            frappe.throw(_("Currency Exchange create permission is required."), frappe.PermissionError)
         return store_rates(rates)
 
 
-def check_import_access() -> None:
+def check_import_role() -> None:
     if frappe.session.user == "Guest":
         frappe.throw(_("Sign in to import exchange rates."), frappe.PermissionError)
     if not frappe.db.table_exists("Currency Exchange"):
         frappe.throw(_("Currency Exchange is not installed."))
     frappe.only_for(("System Manager", "Accounts Manager"))
-    if not frappe.has_permission("Currency Exchange", ptype="create"):
-        frappe.throw(_("Currency Exchange create permission is required."), frappe.PermissionError)
 
 
 def store_rates(rates: list[dict]) -> dict:

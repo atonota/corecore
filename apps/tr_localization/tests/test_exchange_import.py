@@ -123,6 +123,21 @@ class ExchangeImportTest(FrappeFixture):
         self.assertEqual(self.frappe.get_doc.call_count, 4)
         self.frappe.db.commit.assert_not_called()
 
+    def test_revoked_create_permission_stops_retry(self):
+        api = self.load("api.exchange")
+        self.frappe.db.transaction_writes = 0
+        self.frappe.has_permission.side_effect = [True, False]
+        self.frappe.throw.side_effect = PermissionError
+        error = self.frappe.QueryDeadlockError()
+        error.__cause__ = RuntimeError(1020, "stale snapshot")
+        with patch.object(api, "fetch_rates", return_value=[self.rate]), patch.object(
+            api, "store_rates", side_effect=error
+        ) as store:
+            with self.assertRaises(PermissionError):
+                api.import_rates()
+        store.assert_called_once()
+        self.frappe.db.rollback.assert_called_once_with()
+
     def test_foreign_writes_other_errors_and_second_conflict_are_not_retried(self):
         api = self.load("api.exchange")
         self.frappe.db.exists.side_effect = lambda doctype, filters: doctype == "Currency"
