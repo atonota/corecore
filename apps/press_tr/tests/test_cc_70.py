@@ -29,6 +29,12 @@ class Row(dict):
 	__getattr__ = dict.get
 
 
+def expect(condition: bool, message: str) -> None:
+	"""Stop the test when a stand-in gets a call that the product code must never make."""
+	if not condition:
+		raise AssertionError(message)
+
+
 class InMemoryTable:
 	"""The committed rows of one DocType. Writes count only after commit, like a transaction."""
 
@@ -57,18 +63,18 @@ class InMemoryTable:
 		rows[name] = dict(values)
 
 	def get_value(self, doctype, name, fields, as_dict=False, for_update=False):
-		assert doctype == REQUEST_DOCTYPE, doctype
+		expect(doctype == REQUEST_DOCTYPE, doctype)
 		row = self._rows().get(name)
 		if row is None:
 			return None
 		return Row({field: row.get(field) for field in fields})
 
 	def set_value(self, doctype, name, values, update_modified=True):
-		assert doctype == REQUEST_DOCTYPE, doctype
+		expect(doctype == REQUEST_DOCTYPE, doctype)
 		self._rows()[name].update(values)
 
 	def delete(self, doctype, filters):
-		assert doctype == REQUEST_DOCTYPE, doctype
+		expect(doctype == REQUEST_DOCTYPE, doctype)
 		rows = self._rows()
 		row = rows.get(filters["name"])
 		if row and all(row.get(key) == expected for key, expected in filters.items() if key != "name"):
@@ -118,10 +124,10 @@ class SetupProgressTest(unittest.TestCase):
 
 		def get_doc(values):
 			def insert(ignore_permissions=False, set_name=None):
-				assert ignore_permissions and set_name
+				expect(bool(ignore_permissions and set_name), "insert needs ignore_permissions and a name")
 				self.table.insert(set_name, {k: v for k, v in values.items() if k != "doctype"})
 
-			assert values["doctype"] == REQUEST_DOCTYPE
+			expect(values["doctype"] == REQUEST_DOCTYPE, values["doctype"])
 			return SimpleNamespace(insert=insert)
 
 		framework.get_doc = get_doc

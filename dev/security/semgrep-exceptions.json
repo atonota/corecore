@@ -50,8 +50,8 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "8bbd9dda765cdf7a9fd21ded0f8eb3940a83dbef4432a2d22faebb9a33c80602",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+  "sha256": "54d5b49e65f2bbf6ffd3059e6b132c1063a51ef76bd346911553a36ad2770a6e",
+  "reviewNote": "23 Aralık 2026. CC-70 kurulum adımları için site_setup dosyaları yeniden incelendi. Yeni uç bulgusu eklendi. Kayıt bulgusunun satırı güncellendi. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -276,9 +276,15 @@
       "reason": "CC-04. team_admin() requires a signed-in human identity, a matching CSRF token and only the company_name form field. It then requires the team owner or an admin, and the team comes from the session, never from the body. The request number from the Idempotency-Key header is valid only with that team, so a caller never reaches another team's setup request or site."
     },
     {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/site_setup.py",
+      "line": 21,
+      "reason": "CC-70. company_site_progress only reads. team_admin() requires a signed-in human identity, a matching CSRF token and only the request_id field, then the team owner or an admin. The team comes from the session. The row name is the digest of that team and the request number, and the row team is checked again, so a number of another team gets the same not found answer as an unknown number and no setup detail."
+    },
+    {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/site_setup.py",
-      "line": 74,
+      "line": 87,
       "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
     },
     {
