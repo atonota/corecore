@@ -5306,5 +5306,86 @@
     "reason": "Test runs promtool only when it is installed, with a fixed argv of repository rule files and no shell.",
     "owner": "backup-restore",
     "ignoreUntil": "2027-03-02"
+  },
+  {
+    "rule": "B607",
+    "file": "identity/keycloak/bin/theme_version_change.py",
+    "code": "shown = subprocess.run([\"git\", \"-C\", str(root), \"show\", f\"{commit}:{path}\"],",
+    "statementSha256": "eb82f83ee3d6ac4aeccde1a7bd24bd66b9a99973a72b246163cce574e0e921fa",
+    "reason": "Reads one file of a commit with git show. The commit was checked by _commit_exists (hex pattern and git cat-file) first. Fixed argument list, no shell.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B607",
+    "file": "identity/keycloak/bin/theme_version_change.py",
+    "code": "lookup = subprocess.run([\"git\", \"-C\", str(root), \"cat-file\", \"-e\", f\"{commit}^{{commit}}\"],",
+    "statementSha256": "2fad688591d24693705a9a3b1c0767e1ba221acd9f02413bd3eb811c59be5183",
+    "reason": "Checks that a commit exists with git cat-file -e. The commit text must match a 7 to 64 character hex pattern first. Fixed argument list, no shell.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "identity/keycloak/tests/test_theme_version_change.py",
+    "code": "return subprocess.run([\"git\", \"-C\", str(self.repo), *args], check=True, capture_output=True, text=True,",
+    "statementSha256": "ca1daf55460d405409e9f8b53f28ebc6ed42e0adc97798f700cd7df1b380f9ba",
+    "reason": "Test helper runs git in its own temporary repository with a fixed PATH, an empty global config and no shell. Test code is not served.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B607",
+    "file": "identity/keycloak/tests/test_theme_version_change.py",
+    "code": "return subprocess.run([\"git\", \"-C\", str(self.repo), *args], check=True, capture_output=True, text=True,",
+    "statementSha256": "ca1daf55460d405409e9f8b53f28ebc6ed42e0adc97798f700cd7df1b380f9ba",
+    "reason": "Test helper starts git from a fixed PATH inside its own temporary repository. Test code is not served.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "identity/keycloak/tests/test_theme_version_change.py",
+    "code": "run = subprocess.run([sys.executable, \"-I\", str(SCRIPT), base or self.base, \"--root\", str(self.repo)],",
+    "statementSha256": "e04bccf980d889dde07991cfabdf26564c2b25e81d20fe32fd191fab6804e28c",
+    "reason": "Test runs the repository's own theme_version_change script with the current Python, a fixed argument list and no shell. Test code is not served.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "identity/keycloak/bin/theme_version_change.py",
+    "code": "shown = subprocess.run([\"git\", \"-C\", str(root), \"show\", f\"{commit}:{path}\"],",
+    "statementSha256": "eb82f83ee3d6ac4aeccde1a7bd24bd66b9a99973a72b246163cce574e0e921fa",
+    "reason": "Runs git show for one file of a commit that _commit_exists checked first (hex pattern and git cat-file). Fixed argument list, no shell.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B603",
+    "file": "identity/keycloak/bin/theme_version_change.py",
+    "code": "lookup = subprocess.run([\"git\", \"-C\", str(root), \"cat-file\", \"-e\", f\"{commit}^{{commit}}\"],",
+    "statementSha256": "2fad688591d24693705a9a3b1c0767e1ba221acd9f02413bd3eb811c59be5183",
+    "reason": "Runs git cat-file -e on a commit text that must match a 7 to 64 character hex pattern first. Fixed argument list, no shell.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "identity/keycloak/tests/test_theme_version_change.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Test imports subprocess to run git and the theme_version_change script it checks. Test code is not served.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-23"
+  },
+  {
+    "rule": "B404",
+    "file": "identity/keycloak/bin/theme_version_change.py",
+    "code": "import subprocess",
+    "statementSha256": "51fb82e631da1ad4601b6eb0680fdf522b8d498c85382f7601aa0d97124d6193",
+    "reason": "Import for the theme version check, which reads two commits through git show and git cat-file with fixed argument lists.",
+    "owner": "kimlik-tema",
+    "ignoreUntil": "2027-02-23"
   }
 ]
