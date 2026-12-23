@@ -817,6 +817,27 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - O-74 ile O-80 arasındaki numaralar `main` dalında ya da açık PR'larda başka kararlara verildi. Bu yüzden karar 3 Aralık 2026 Perşembe günü O-81 oldu.
   - `main` dalı O-81 numarasını başka bir karara verdi. Karar O-82 oldu.
 
+- **O-84. Dil ve sayfalama kanıtı mevcut Frappe yollarını kullanır (G-73, G-150).**
+  - Tarih biçimi için dil ayarı önceliklidir. Dil ayarı boşsa site ayarı geçerlidir.
+  - Sayı biçimini site ayarı belirler.
+  - Liste testi her sayfayı sunucudan ayrı ister.
+  - Alt tablo testi yalnız seçilen üst kaydın satırlarını ister.
+  - Bu karar eski depoda O-58, sonra O-63 numarasını taşıyordu. Bu depoda O-63 ile O-81 arasındaki numaralar başka kararlara verildi. Açık PR'lar O-82 ve O-83 numaralarını kullanıyor. Karar 22 Aralık 2026 Salı günü AJA-2447 kapsamında O-84 oldu.
+
+- **O-85. Liste ucu bir sayfada en çok 20 satır döndürür (G-150).**
+  - Uç `platform_core.api.collection.list_records` adını taşır.
+  - İstek daha büyük sayfa isterse sunucu sayfayı 20 satırda keser. İstek hata almaz.
+  - Frappe liste sorgusu kendi başına üst sınır koymaz.
+  - 20 sayısı Frappe liste görünümünün varsayılan sayfa boyutudur. Bu yüzden normal istek değişmez.
+  - Uç izinler için `frappe.get_list` kullanır. Uç istenen, süzülen ve sıralanan her alanın okuma iznini ayrıca denetler.
+  - Alt tablo yalnız tek üst kaydın içinde okunur. İstek `parent`, `parenttype` ve `parentfield` süzgecini vermelidir. Eksik süzgeç 417 alır.
+  - Kullanıcı üst türü, üst kaydı ve tablo alanını okuyamıyorsa istek 403 alır.
+  - Üst kayıt yoksa istek yine 403 alır. Böylece kayıt adları yoklanamaz.
+  - Bazı kayıt türleri yalnız kayıt başına izin kancası taşır. Bu türlerin liste koşulu yoktur. Uç bu türleri 403 ile reddeder. Liste dışa aktarımı da aynı kuralı uygular.
+  - Sıralamanın sonuna `name` eklenir. Böylece iki sayfa aynı satırı göstermez.
+  - Uç en çok 1.000.000 satır atlar. Daha derin istek 417 alır.
+  - Bu karar eski depoda O-64 numarasını taşıyordu. Bu depoda O-64 başka bir karara verildi. Karar 22 Aralık 2026 Salı günü AJA-2447 kapsamında O-85 oldu.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:

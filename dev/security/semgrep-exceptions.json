@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "9656173aa06a4031c3e21d1399b98bb82faeac951f3deea434bf65be2ded2aa1",
-      "reviewNote": "Integration of #455 with f8673fce. Changed only hook registration in apps/platform_core/platform_core/hooks.py. Reviewed finding locations and rules unchanged.",
+      "sha256": "a013696cf81e76ca79d2db3fc9c8c0737a68efb497320b5c015b03253474defe",
+      "reviewNote": "Integration of #450 with a05d1d98. Changed only hook registration in apps/platform_core/platform_core/hooks.py. Reviewed finding locations and rules unchanged.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
