@@ -163,11 +163,13 @@ class Session:
 			raise (exception or Exception)(message)
 
 		def get_doc(doctype, name, for_update=False):
-			assert (doctype, name, for_update) == (DOCTYPE, table.name, True)
+			if (doctype, name, for_update) != (DOCTYPE, table.name, True):
+				raise AssertionError((doctype, name, for_update))
 			return FakeDoc(table)
 
 		def permitted(doctype, parenttype=None, user=None, permission_type=None, ignore_virtual=False):
-			assert (doctype, user, permission_type) == (DOCTYPE, self.user, "write")
+			if (doctype, user, permission_type) != (DOCTYPE, self.user, "write"):
+				raise AssertionError((doctype, user, permission_type))
 			return ["title", "notes"]
 
 		self.response = {}
