@@ -79,18 +79,18 @@ class JenkinsJobSources(unittest.TestCase):
     def test_conflicting_source_row_is_rejected_with_or_without_leading_pipe(self):
         text = NOTE.read_text(encoding="utf-8")
         last_row = (
-            "| `atonota-delivery/atonota-web` | `atonota/corecore` | "
-            "`deploy/jenkins/web.Jenkinsfile` |"
+            "| `atonota-delivery/atonota-backend` | `atonota/corecore` | "
+            "`deploy/jenkins/backend.Jenkinsfile` |"
         )
         conflict = (
-            "`atonota-delivery/atonota-backend` | `atonota/corecore-web` | "
+            "`atonota-delivery/atonota-backend` | `example/other` | "
             "`deploy/jenkins/backend.Jenkinsfile` |"
         )
         self.assertIn(last_row, text)
         for prefix in ("| ", ""):
             with self.subTest(leading_pipe=bool(prefix)):
                 modified = text.replace(last_row, f"{last_row}\n{prefix}{conflict}", 1)
-                with self.assertRaisesRegex(AssertionError, "atonota/corecore-web"):
+                with self.assertRaisesRegex(AssertionError, "example/other"):
                     self.assert_jenkins_job_sources(modified)
 
     def test_source_row_with_extra_edge_pipe_is_rejected(self):
@@ -137,8 +137,6 @@ class JenkinsJobSources(unittest.TestCase):
                  "deploy/jenkins/promote.Jenkinsfile"),
                 ("atonota-release/atonota-promote", "atonota/corecore",
                  "deploy/jenkins/promote.Jenkinsfile"),
-                ("atonota-delivery/atonota-web", "atonota/corecore",
-                 "deploy/jenkins/web.Jenkinsfile"),
             ],
         )
 
