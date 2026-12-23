@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """CC-14: the backup is tested on an empty trial site.
 
 The drill is called the way a developer calls it: through restore_drill.main.

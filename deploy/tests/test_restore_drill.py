@@ -147,7 +147,7 @@ class FakeBench:
         if method == "frappe.db.get_value" and args[0] == "File":
             names = sorted(
                 name for name, record in records["File"].items()
-                if all(record.get(key) == value for key, value in args[1].items())
+                if all(record.get(field) == wanted for field, wanted in args[1].items())
             )
             return f"{records['File'][names[0]][args[2]]}\n" if names else ""
         if method == "frappe.db.get_value":
