@@ -595,8 +595,8 @@ TENANT_SETTINGS = (
     "ATONOTA_SITE_TENANT1_SERVICE_SECRET",
     "IDENTITY_BRAND_NAME",
 )
-# The apps of the tenant that Press is bound to. HRMS TR is part of the MVP (MVP test 2, row 5e).
-TENANT_APPS = ("erpnext", "platform_core", "hrms", "hrms_tr")
+# The apps of the tenant that Press is bound to.
+TENANT_APPS = ("platform_core", "tr_localization")
 
 
 def require_tenant_settings(environment):

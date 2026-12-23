@@ -67,4 +67,4 @@ Sürüm farkı kayıtla çözülür. DevOps sorumlusu beş gereksinimin doğrula
 Press'in canlıya çıkış engeli O-9 kararındadır. Bu engel, hazırlıkta sunucu kurma akışı geçince kapanır.
 
 - [Proje kaydı](../../PROJECT-RECORD.md)
-- [Press uygulama notu](../tasks/press-tr.md)
+- [Press uygulama notu](../../apps/press_tr/README.md)
