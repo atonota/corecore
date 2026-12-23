@@ -2,7 +2,7 @@
 
 import re
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 import frappe
 from babel.dates import format_date
@@ -14,6 +14,8 @@ CURRENCY = "TRY"
 PRICE_FIELDS = ("price_try", "price_usd", "price_inr")
 PRICE_PATTERN = re.compile(r"[0-9]{1,12}(?:\.[0-9]{1,2})?")
 NOTICE_TYPE = "Site Plan Price Change"
+# Frappe 15 renamed the country record. Keep the previous English spelling too.
+TURKEY_COUNTRY_NAMES = frozenset(("Türkiye", "Turkey"))
 
 
 def parse_price(price_text: str) -> Decimal:
@@ -34,6 +36,36 @@ def reject_price_edit(doc, method=None):
 		frappe.throw(_("You cannot change the price start date.", context="press_tr"))
 	if effective_date and doc.enabled and frappe.utils.getdate(effective_date) > frappe.utils.getdate():
 		frappe.throw(_("You can enable the plan when its price starts.", context="press_tr"))
+
+
+def set_team_currency(doc, method=None):
+	# Press's Team.before_insert writes INR or USD first. This hook runs after it.
+	if doc.get("country") in TURKEY_COUNTRY_NAMES:
+		doc.currency = CURRENCY
+
+
+def require_usd_equivalent(doc, method=None):
+	# Press's paid app gates and team tiers read price_usd, so a lira plan keeps a dollar price.
+	def amount(field: str) -> Decimal:
+		raw = doc.get(field)
+		return Decimal("0") if raw in (None, "") else Decimal(str(raw))
+
+	try:
+		lira, dollars = amount("price_try"), amount("price_usd")
+		valid = (
+			lira.is_finite()
+			and dollars.is_finite()
+			and ((lira == dollars == 0) or (lira > 0 and dollars > 0))
+		)
+	except InvalidOperation:
+		valid = False
+	if not valid:
+		frappe.throw(
+			_(
+				"Enter a USD equivalent for a paid plan. Use zero for both prices on a free plan.",
+				context="press_tr",
+			)
+		)
 
 
 def reject_early_subscription(doc, method=None):

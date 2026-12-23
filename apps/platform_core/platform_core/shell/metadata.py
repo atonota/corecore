@@ -78,6 +78,26 @@ def get_doctype(doctype: str, user: str, *, surface: str = "web") -> dict:
 	}
 
 
+def shared_schema(payload: dict) -> dict:
+	"""Convert authorized metadata to the fixed-key definition object.
+
+	Field order follows the DocType. Hidden fields, such as system fields, never appear.
+	"""
+	schema = payload["schema"]
+	return {
+		"doctype": schema["name"],
+		"fields": [
+			{
+				"fieldname": field["fieldname"],
+				"fieldtype": field["fieldtype"],
+				"label": field.get("label") or "",
+			}
+			for field in schema["fields"]
+			if not field.get("hidden")
+		],
+	}
+
+
 def compact_metadata(payload: dict) -> dict:
 	"""Keep the DocType identity without exposing an incomplete form."""
 	schema = payload["schema"]

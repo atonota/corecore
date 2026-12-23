@@ -13,7 +13,7 @@ WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/env-release.
 SHA = "a" * 40
 OLD_SHA = "b" * 40
 DATE = "2026-12-03"
-APP_NAMES = ("frappe", "erpnext", "hrms", "platform_core", "hrms_tr", "tr_localization")
+APP_NAMES = ("frappe", "erpnext", "platform_core", "tr_localization")
 MANIFEST = {
     "source_environment": "alpha",
     "completed_at": "2026-12-02T22:00:00Z",

@@ -1,6 +1,7 @@
 """Prepare only this Compose project's development and test sites."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -60,12 +61,53 @@ def configure() -> None:
     apps_path.write_text("\n".join(dict.fromkeys([a for a in apps if a] + ["platform_core"])) + "\n")
 
 
+# MariaDB database names this script accepts.
+DB_NAME_PATTERN = r"[a-z_][a-z0-9_]{0,63}"
+
+
+def default_db_name(site: str) -> str:
+    """Return a stable database name of its own for each site."""
+    return "_" + hashlib.sha1(site.encode(), usedforsecurity=False).hexdigest()[:16]
+
+
+def check_db_name_free(site: str, db_name: str) -> None:
+    """Stop when another site in this bench already uses the database name."""
+    for config_path in sorted((BENCH / "sites").glob("*/site_config.json")):
+        other = config_path.parent.name
+        if other == site:
+            continue
+        try:
+            used = json.loads(config_path.read_text()).get("db_name")
+        except (OSError, ValueError):
+            continue
+        if used == db_name:
+            raise SystemExit(
+                f"Database {db_name!r} already belongs to site {other!r}: give {site!r} its own database."
+            )
+
+
+def app_version(app: str) -> str:
+    """Read the version of an app as installed in this bench."""
+    init = BENCH / "apps" / app / app / "__init__.py"
+    text = init.read_text() if init.exists() else ""
+    found = re.search(r"""^__version__\s*=\s*["']([^"']+)["']""", text, re.M)
+    if not found:
+        raise SystemExit(f"App {app!r} has no __version__ in {init}.")
+    return found.group(1)
+
+
 # User creation limit per minute on throwaway test sites (AJA-7149).
 TEST_USER_LIMIT = 10000
 
 
-def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> None:
+def prepare(
+    site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE, db_name: str | None = None
+) -> dict:
+    """Create or finish a site and return its database name and app versions."""
     check_time_zone(time_zone)
+    db_name = db_name or default_db_name(site)
+    if not re.fullmatch(DB_NAME_PATTERN, db_name):
+        raise SystemExit(f"Invalid database name {db_name!r}.")
     import frappe
     from frappe.commands.site import new_site
 
@@ -76,6 +118,8 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
     # It holds the first chosen time zone, because a resumed run may not pass one.
     pending = Path(f"{site}.locale-pending")
     if not path.exists():
+        # Each site keeps its own database; a shared name stops before anything is created.
+        check_db_name_free(site, db_name)
         # Keep an earlier choice when new-site stopped before writing site_config.json.
         if not pending.exists():
             pending.write_text(time_zone + "\n")
@@ -87,6 +131,8 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
                 "mariadb",
                 "--db-host",
                 "tenant-db",
+                "--db-name",
+                db_name,
                 "--mariadb-user-host-login-scope",
                 "%",
                 "--db-root-password",
@@ -118,7 +164,13 @@ def prepare(site: str, apps: list[str], time_zone: str = DEFAULT_TIME_ZONE) -> N
     os.chdir(BENCH)
     for app in apps:
         subprocess.run(["bench", "--site", site, "install-app", app], check=True)
-    print(f"Prepared {site}; allow_tests={site.startswith('test-')}")
+    report = {
+        "site": site,
+        "db_name": config.get("db_name", db_name),
+        "apps": {app: app_version(app) for app in apps},
+    }
+    print(f"Prepared {site}; allow_tests={site.startswith('test-')}; {json.dumps(report)}")
+    return report
 
 
 def main() -> None:
@@ -126,16 +178,19 @@ def main() -> None:
     parser.add_argument("site")
     parser.add_argument("--app", action="append", default=[])
     parser.add_argument("--time-zone", default=DEFAULT_TIME_ZONE, help="IANA name, e.g. Europe/Istanbul")
+    parser.add_argument("--db-name", help="Database of this site only; default is derived from the site name")
     args = parser.parse_args()
     if args.site != "tenant1.localhost" and not re.fullmatch(r"test-[a-z0-9-]+\.localhost", args.site):
         parser.error("Only tenant1.localhost and test-*.localhost are allowed")
     if any(not re.fullmatch(r"[a-z][a-z0-9_]*", app) for app in args.app):
         parser.error("Invalid app name")
+    if args.db_name is not None and not re.fullmatch(DB_NAME_PATTERN, args.db_name):
+        parser.error("Invalid database name")
     try:
         check_time_zone(args.time_zone)
     except SystemExit as error:
         parser.error(str(error))
-    prepare(args.site, args.app, args.time_zone)
+    prepare(args.site, args.app, args.time_zone, args.db_name)
 
 
 if __name__ == "__main__":

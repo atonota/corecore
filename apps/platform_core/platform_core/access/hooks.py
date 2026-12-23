@@ -16,6 +16,11 @@ def has_permission(doc, ptype: str | None = None, user: str | None = None, debug
 	user = user or frappe.session.user
 	if user == "Administrator":
 		return True
+	if doc.doctype in {
+		"PLT Tenant Settings",
+		"PLT Tenant Branding",
+	} and "Tenant Admin" not in frappe.get_roles(user):
+		return False
 	if doc.doctype == reports.PREPARED_REPORT:
 		# Prepared Report is switched off for reports that touch governed data.
 		return not reports.touches_governed(doc.report_name)

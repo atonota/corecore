@@ -171,11 +171,17 @@ EXPECTED = {
     # G-138 field help. A signed-in panel account reads the help of one field.
     "platform_core.api.help.get_field_help": PANEL,
     "platform_core.api.help.get_component_help": PANEL,
+    # G-132 surrogate ID lookup. A panel account calls it. A guest gets the same "not found"
+    # answer as a reader without permission, so the method is open to guests too (O-82).
+    "platform_core.api.record_identity.resolve_record": PUBLIC,
     # G-138 help coverage report. `frappe.only_for("System Manager")` guards it, so only an
     # administrator calls it. It stays off the Website User list.
     "platform_core.api.help.get_help_coverage": ADMIN,
     # G-103 application module manifest. A signed-in panel account reads its installed apps.
     "platform_core.api.app_modules.get_manifest": PANEL,
+    # CC-51 module action call. A signed-in desk account runs one public action of a module.
+    # The module class checks the user and the record. It is not on the Website User list.
+    "platform_core.api.app_modules.call_action": ADMIN,
     # G-97 customization. A signed-in panel manager changes field labels, hidden flags and
     # workspace layouts. The endpoints refuse everyone but the two manager roles (AJA-2633).
     "platform_core.api.customization.list_field_properties": PANEL,

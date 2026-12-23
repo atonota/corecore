@@ -13,6 +13,8 @@ import frappe
 from frappe.database.database import savepoint
 from frappe.utils import get_datetime, now_datetime
 
+from platform_core.site_guard import verify_current_request
+
 LINK = "PLT Record Link"
 REQUEST = "PLT Record Access Request"
 LIFETIME = timedelta(days=7)
@@ -89,6 +91,7 @@ def _audit(event, reference_type, reference_name, user):
 
 
 def create(doctype, name):
+	verify_current_request(after_auth=True)
 	user = frappe.session.user
 	target = _target(doctype, name)
 	if not _can_share(target, user):
@@ -127,6 +130,7 @@ def _gone(link):
 
 
 def open_link(token):
+	verify_current_request(after_auth=True)
 	link = _by_token(token)
 	if link:
 		if _gone(link):
@@ -138,6 +142,7 @@ def open_link(token):
 
 
 def revoke(link_id):
+	verify_current_request(after_auth=True)
 	if not ID_SHAPE.fullmatch(link_id):
 		return _reply(404, status="unavailable")
 	user = frappe.session.user
@@ -159,6 +164,7 @@ def revoke(link_id):
 
 
 def request_access(token, doctype, name):
+	verify_current_request(after_auth=True)
 	user = frappe.session.user
 	link = None
 	if token is not None:

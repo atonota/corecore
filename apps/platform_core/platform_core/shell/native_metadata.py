@@ -11,6 +11,8 @@ from frappe.modules.utils import load_doctype_module
 from frappe.permissions import is_system_user
 from werkzeug.exceptions import HTTPException
 
+from platform_core.site_guard import verify_current_request
+
 V1_RPC = v1.handle_rpc_call
 V2_RPC = v2.handle_rpc_call
 V2_LOGOUT = v2.logout
@@ -30,7 +32,10 @@ def guard_website_rpc_before_request() -> None:
 def guard_native_metadata() -> None:
 	request = frappe.local.request
 	command = frappe.form_dict.get("cmd")
-	if request.method == "OPTIONS" or (not command and not request.path.startswith("/api/")):
+	if request.method == "OPTIONS":
+		return
+	verify_current_request(after_auth=True)
+	if not command and not request.path.startswith("/api/"):
 		return
 	if is_system_user():
 		return
