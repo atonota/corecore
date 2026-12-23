@@ -22,7 +22,13 @@ from frappe import _
 from frappe.translate import get_all_languages
 from frappe.utils import get_url
 
-from platform_core.identity import helpers, jwks, keycloak_session, session_policy, site_settings
+from platform_core.identity import (
+	helpers,
+	identity_provider,
+	keycloak_session,
+	session_policy,
+	site_settings,
+)
 from platform_core.identity.exceptions import (
 	InvalidRedirect,
 	KeycloakLoginNotConfigured,
@@ -36,7 +42,6 @@ STATE_TTL = 600
 COOKIE_NAME = "identity_login"
 SECURE_COOKIE_NAME = "__Host-identity_login"
 EXCHANGE_TIMEOUT = 10
-LEEWAY = 30
 # G-163 item 1: users with this role sign in only with `acr=admin` (passkey or hardware key at Keycloak).
 ADMIN_ROLE = "System Manager"
 
@@ -190,41 +195,23 @@ def complete_callback(code: str | None, state: str | None, error: str | None = N
 			503, _("Sign in with the identity provider is not configured.", context="platform_core.identity")
 		) from error
 
+	provider = identity_provider_for(settings)
 	try:
-		tokens = exchange_code(settings, code, record["verifier"], callback_url())
-	except ExchangeFailedError as error:
+		identity = provider.verify(code, record)
+	except identity_provider.IdentityNotVerifiedError as refusal:
+		raise SignInRefusedError(refusal.status, refusal.message) from refusal
+	if not isinstance(identity, identity_provider.VerifiedIdentity):
+		# CC-198: only a verified identity object of the provider interface opens a session.
 		raise SignInRefusedError(
-			503, _("The identity provider could not be reached.", context="platform_core.identity")
-		) from error
-	id_token = tokens.get("id_token") if isinstance(tokens, dict) else None
-	if not isinstance(id_token, str) or not id_token:
-		raise SignInRefusedError(
-			400,
-			_("The identity provider did not return an identity token.", context="platform_core.identity"),
+			400, _("The identity provider did not verify the sign-in.", context="platform_core.identity")
 		)
-
-	from oidc_verify import TokenError, verify_id_token
-
-	try:
-		claims = verify_id_token(
-			id_token,
-			cache=jwks.jwks_cache(settings.jwks_url),
-			issuer=settings.issuer,
-			client_id=settings.client_id,
-			nonce=record["nonce"],
-			leeway=LEEWAY,
+	if not hmac.compare_digest(identity.issuer, settings.issuer):
+		# CC-198: the identity must come from the provider of this company's site.
+		raise SignInRefusedError(
+			403, _("This identity belongs to a different organisation.", context="platform_core.identity")
 		)
-	except TokenError as error:
-		raise SignInRefusedError(
-			400,
-			_("The identity token is not valid ({0}).", context="platform_core.identity").format(error.code),
-		) from error
-	except Exception as error:
-		if not jwks.is_keys_unavailable(error):
-			raise
-		raise SignInRefusedError(
-			503, _("The identity provider keys are not available.", context="platform_core.identity")
-		) from error
+	claims = dict(identity.claims)
+	tokens = dict(identity.tokens)
 
 	if record.get("link_subject") and not hmac.compare_digest(
 		str(claims.get("sub", "")), record["link_subject"]
@@ -456,6 +443,13 @@ def create_link(issuer: str, subject: str, user: str) -> str:
 		)
 	raise SignInRefusedError(
 		403, _("This identity is linked to a different user.", context="platform_core.identity")
+	)
+
+
+def identity_provider_for(settings) -> identity_provider.IdentityProvider:
+	"""The identity provider of this site (CC-198). Sites use Keycloak with the idpass theme."""
+	return identity_provider.KeycloakIdentityProvider(
+		settings, exchange_code, ExchangeFailedError, callback_url()
 	)
 
 

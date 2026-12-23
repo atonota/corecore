@@ -1202,3 +1202,7 @@ AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,platform_core.model_
 The write was stopped because it matched these instruction patterns: {0}.,Yazma işlemi şu talimat kalıplarıyla eşleştiği için durduruldu: {0}.,platform_core.ai
 The plan of this site does not include AI use.,Bu sitenin planı yapay zekâ kullanımını kapsamıyor.,platform_core.model_gateway
 "{0}: {1} could not be found in {2}.","{0}: {1}, {2} içinde bulunamadı.",platform_core.sdk
+The identity provider did not send an issuer.,Kimlik sunucusu kendi adresini göndermedi.,platform_core.identity
+The identity provider sent an inconsistent identity.,Kimlik sunucusu tutarsız bir kimlik gönderdi.,platform_core.identity
+The identity provider did not verify the sign-in.,Kimlik sunucusu girişi doğrulamadı.,platform_core.identity
+This identity belongs to a different organisation.,Bu kimlik başka bir kuruma ait.,platform_core.identity
