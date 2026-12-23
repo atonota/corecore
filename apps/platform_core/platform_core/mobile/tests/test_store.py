@@ -171,4 +171,6 @@ if frappe is not None:
 			self.assertFalse(frappe.db.exists("PLT Mobile Change", {"target_installation": installation}))
 			self.assertTrue(frappe.db.exists("PLT Mobile Installation", other_installation))
 			self.assertTrue(frappe.db.exists("PLT Mobile Delivery", {"installation_id": other_installation}))
-			self.assertTrue(frappe.db.exists("PLT Mobile Change", {"target_installation": other_installation}))
+			self.assertTrue(
+				frappe.db.exists("PLT Mobile Change", {"target_installation": other_installation})
+			)

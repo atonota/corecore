@@ -29,7 +29,11 @@ class GatewayMetadataTests(unittest.TestCase):
 		self.assertTrue(all(len(row) in (2, 3) for row in rows))
 		keys = {(row[0], row[2] if len(row) == 3 else "") for row in rows}
 		self.assertEqual(len(rows), len(keys))
-		for label, context in (("Base URL", "PLT AI API"), ("Enabled", "PLT AI Route"), ("Route", "PLT AI Usage Log")):
+		for label, context in (
+			("Base URL", "PLT AI API"),
+			("Enabled", "PLT AI Route"),
+			("Route", "PLT AI Usage Log"),
+		):
 			self.assertIn((label, context), keys)
 			self.assertNotIn((label, ""), keys)
 

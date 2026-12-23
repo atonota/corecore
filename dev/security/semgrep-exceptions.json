@@ -47,19 +47,19 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "1fee63e4b422a55a246d67d9eb3f1316a97dcdb9aca16e09eae03e4285eb48e6",
-  "reviewNote": "PR #528 on 012d3b45. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/pricing.py",
+  "sha256": "925d55220279d1dd5e21517e4f494603d7a788c6f14a0abee5d22e2e4a88c5dc",
+  "reviewNote": "PR #224 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/api/__init__.py, apps/press_tr/press_tr/api/identity.py, apps/press_tr/press_tr/press_identity/deletion.py, apps/press_tr/press_tr/press_identity/identity.py, apps/press_tr/press_tr/press_identity/recovery.py, apps/press_tr/press_tr/press_identity/recovery_keys.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
       "path": "apps/press_tr/press_tr/api/__init__.py",
-      "line": 34,
+      "line": 38,
       "reason": "The contract exempts signature-verified logout notifications from endpoint rate limiting. Rejected notifications are limited to 120 per minute."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/__init__.py",
-      "line": 34,
+      "line": 38,
       "reason": "Verifies the signed logout notification and restricts revocation to matched sessions."
     },
     {
@@ -83,25 +83,25 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 50,
+      "line": 56,
       "reason": "Validates the Identity Sync service identity and issuer before provisioning."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 172,
+      "line": 178,
       "reason": "Validates the Identity Sync service identity and issuer before membership removal."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 249,
+      "line": 255,
       "reason": "Validates the Identity Sync service identity and issuer before anonymization."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 275,
+      "line": 281,
       "reason": "Validates the Identity Sync service identity and issuer before identity inventory."
     },
     {
@@ -113,7 +113,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/api/__init__.py",
-      "line": 93,
+      "line": 97,
       "reason": "Deletes only session mappings selected by the verified logout notification."
     },
     {
@@ -143,19 +143,19 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/identity.py",
-      "line": 52,
+      "line": 56,
       "reason": "Checks that the current non-guest user owns the identity link before writing the session mapping."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/identity.py",
-      "line": 96,
+      "line": 100,
       "reason": "Only the verified login callback and authorized service provisioning create identity links."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/identity.py",
-      "line": 149,
+      "line": 153,
       "reason": "Verified login and service provisioning create a team under its validated local owner."
     },
     {
@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "57a8426f48814826bdd24d1e03e0781bf8972d58bc29c49cd67037493fd4f7cd",
-      "reviewNote": "PR #443 on a9729b1c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/reseller/customers.py",
+      "sha256": "de6bb50683a2c3bf8df2b7af5629ab51e9c442496af7b28b0e2c4ad2cbb83a5e",
+      "reviewNote": "PR #224 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/api/test_reseller.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -474,7 +474,7 @@
         {
           "rule": "frappe-ignore-permissions",
           "path": "apps/platform_core/platform_core/api/test_reseller.py",
-          "line": 116,
+          "line": 118,
           "reason": "Test helper inserts a foreign reseller request; test code is not served."
         },
         {

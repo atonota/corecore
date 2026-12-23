@@ -16,11 +16,11 @@ except ModuleNotFoundError as error:
 	raise unittest.SkipTest("Frappe is required for request boundary tests") from error
 
 
-class Deadlock(Exception):
+class Deadlock(Exception):  # noqa: N818 - stands in for the frappe exception of the same name
 	pass
 
 
-class Timeout(Exception):
+class Timeout(Exception):  # noqa: N818 - stands in for the requests exception of the same name
 	pass
 
 

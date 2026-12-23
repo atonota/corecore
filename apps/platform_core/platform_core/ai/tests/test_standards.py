@@ -293,7 +293,9 @@ class TestStaticStandards(AiTestCase):
 		contract = yaml.safe_load(CONTRACT.read_text())
 
 		self.assertEqual([tag["name"] for tag in contract["tags"]], ["mcp", "token", "proposal", "admin"])
-		self.assertEqual(sorted(contract["components"]["securitySchemes"]), ["agentToken", "humanSession", "mcpOAuth"])
+		self.assertEqual(
+			sorted(contract["components"]["securitySchemes"]), ["agentToken", "humanSession", "mcpOAuth"]
+		)
 
 	def test_every_fixed_user_text_of_the_endpoint_is_translatable(self):
 		"""M-8: a text the user reads goes through the translation function."""
