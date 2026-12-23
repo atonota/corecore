@@ -5,6 +5,8 @@ Desteklenen kaynaklar:
   repo veya workspace içinde olamaz.
 - `keychain`: macOS `security find-generic-password -s <service> -a <account> -w`; saklanan değer `key:secret`.
 - `env`: adı verilen iki ortam değişkeni. MCP istemci yapılandırmasına secret yazmayı teşvik ettiği için en zayıf yoldur.
+- `delegated_grant`: nothing is read from disk. The Press OAuth2 grant is handed to the running process
+  (`Context.delegate`) and stays in memory; see `delegation.py`.
 """
 from __future__ import annotations
 
@@ -74,12 +76,18 @@ def validate_spec(spec: dict) -> dict:
             if not isinstance(spec[key], str) or not _ENV_NAME.fullmatch(spec[key]):
                 raise ConfigError("env variable name has an invalid format")
         return dict(spec)
-    raise ConfigError("press.credentials.source must be file, keychain or env")
+    if source == "delegated_grant":
+        if set(spec) != {"source"}:
+            raise ConfigError("delegated_grant credentials need exactly {source}")
+        return {"source": "delegated_grant"}
+    raise ConfigError("press.credentials.source must be file, keychain, env or delegated_grant")
 
 
 def load(spec: dict, forbidden_roots=()) -> Credentials:
     """Doğrulanmış kaynaktan kimlik bilgisini okur. Hata iletileri değer içermez."""
     source = spec["source"]
+    if source == "delegated_grant":
+        raise ConfigError("A delegated grant is never loaded from storage", code="delegated_grant_required")
     if source == "file":
         path = spec["path"]
         for root in forbidden_roots:

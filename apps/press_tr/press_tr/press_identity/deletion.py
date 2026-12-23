@@ -115,15 +115,19 @@ def mark_deletion_status(status: str) -> None:
 	)
 
 
-def service_token(service_secret: str) -> str:
-	"""A Keycloak token of the Press service client for identity-sync. Press never gets an admin token."""
+def service_token(service_secret: str, client_id: str = "press-service") -> str:
+	"""A Keycloak token of a Press service client for identity-sync. Press never gets an admin token.
+
+	identity-sync puts every client in one list. Account deletion uses press-service, and the
+	invitation preview uses press-invite-preview (AJA-3546, AJA-4834).
+	"""
 	from oidc_verify import verify_access_token
 
 	try:
 		response = requests.post(
 			server_endpoint("token"),
 			data={"grant_type": "client_credentials", "scope": "aud-identity-sync"},
-			auth=("press-service", service_secret),
+			auth=(client_id, service_secret),
 			timeout=10,
 			allow_redirects=False,
 		)
@@ -132,7 +136,7 @@ def service_token(service_secret: str) -> str:
 		token = response.json().get("access_token")
 		if not isinstance(token, str) or not token:
 			raise BadGateway()
-		verify(verify_access_token, token, audience="identity-sync", allowed_azp={"press-service"})
+		verify(verify_access_token, token, audience="identity-sync", allowed_azp={client_id})
 	except (requests.RequestException, ValueError, AttributeError):
 		raise BadGateway() from None
 	return token

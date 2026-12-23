@@ -11,7 +11,8 @@ This module holds no tax rate. The caller passes a rule table:
 
     {"<country>": {"<tax class>": {"status": ..., "reason": ..., "rate": "<percent>"}}}
 
-`rules=None` means the tax rule service could not be reached.
+`rules=None` means the tax rule service could not be reached. With `rules_timed_out=True` the
+service was too slow: the reason code is then TAX_SERVICE_TIMEOUT, not TAX_SERVICE_UNAVAILABLE.
 
 Amounts are Decimal and leave as decimal text. A float never takes part.
 """
@@ -84,6 +85,7 @@ def _tax_line(
 	country_rules: Mapping[str, Any] | None,
 	service_down: bool,
 	buyer_tax_id: str | None,
+	timed_out: bool = False,
 ) -> dict[str, Any]:
 	out: dict[str, Any] = {
 		"line_id": str(line["line_id"]),
@@ -94,7 +96,8 @@ def _tax_line(
 		"gross": None,
 	}
 	if service_down:
-		return {**out, **_status("service_unavailable", "TAX_SERVICE_UNAVAILABLE")}
+		reason = "TAX_SERVICE_TIMEOUT" if timed_out else "TAX_SERVICE_UNAVAILABLE"
+		return {**out, **_status("service_unavailable", reason)}
 	if country_rules is None:
 		return {**out, **_status("not_calculated", "TAX_UNSUPPORTED_COUNTRY")}
 
@@ -128,9 +131,12 @@ def quote(
 	rules: Mapping[str, Mapping[str, Any]] | None,
 	buyer_tax_id: str | None = None,
 	language: str | None = None,
+	rules_timed_out: bool = False,
 ) -> dict[str, Any]:
 	"""Return a quote result that follows the tax result contract. Writes nothing."""
 	del language  # The language never decides the tax (contracts/tax-result.md).
+	if rules_timed_out and rules is not None:
+		raise ValueError("a timed-out rule service has no rule table")
 	country = (billing_country or "").strip().upper()
 	if not (country.isascii() and country.isalpha() and len(country) == 2):
 		# The contract needs two capital ASCII letters on every result.
@@ -147,7 +153,7 @@ def quote(
 	shares = split_discount(nets, _cents(discount))
 	country_rules = None if rules is None else rules.get(country)
 	out_lines = [
-		_tax_line(line, net - share, currency, country_rules, rules is None, buyer_tax_id)
+		_tax_line(line, net - share, currency, country_rules, rules is None, buyer_tax_id, rules_timed_out)
 		for line, net, share in zip(lines, nets, shares, strict=True)
 	]
 

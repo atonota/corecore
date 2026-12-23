@@ -337,7 +337,6 @@ fixtures = [
 					"backup_encryption_key",
 					"encryption_key",
 					"host_name",
-					"hrms_tr_retention_days",
 					"identity_brand_name",
 					"identity_keycloak_only",
 					"identity_service_azp",

@@ -232,8 +232,8 @@ class SpdxCheck(unittest.TestCase):
         self.assertIn("AGPL-3.0", found[0])
 
     def test_wrong_license_fails_even_for_a_baseline_file(self):
-        self.baseline("apps/hrms_tr/hrms_tr/api.py")
-        self.write("apps/hrms_tr/hrms_tr/api.py", MIT_HEADER)
+        self.baseline("apps/press_tr/press_tr/api.py")
+        self.write("apps/press_tr/press_tr/api.py", MIT_HEADER)
         self.assertEqual(len(self.problems()), 1)
 
     # Rule 6: a stale baseline line fails.

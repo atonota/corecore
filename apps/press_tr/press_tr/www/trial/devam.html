@@ -1,0 +1,14 @@
+{% extends "templates/web.html" %}
+
+{% block page_content %}
+<section class="trial-content">
+<h1>{{ _("Sign in to start your trial", context="press_tr") | e }}</h1>
+<p>{{ _("Your email address is verified.", context="press_tr") | e }}</p>
+<p>{{ _("Sign in with your email address and your new password.", context="press_tr") | e }}</p>
+<form id="trial-sign-in" method="post" action="/api/method/press_tr.api.auth.get_login_url"
+    data-error="{{ _("The sign-in could not start. Try again.", context="press_tr") | e }}">
+    <button type="submit" class="btn btn-primary">{{ _("Sign in", context="press_tr") | e }}</button>
+</form>
+<p role="status" id="trial-sign-in-status"></p>
+</section>
+{% endblock %}

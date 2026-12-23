@@ -14,8 +14,15 @@ Callers:
 - System Manager.
 """
 
-import frappe
+import secrets
+from datetime import timedelta
+from hashlib import sha256
+from uuid import uuid4
 
+import frappe
+from frappe.utils import now_datetime
+
+from platform_core.access.record_links import LINK, REQUEST
 from platform_core.access.test_link_search import UNSAFE_QUERY, register_for_test
 from platform_core.access.tests.base import (
 	ADMIN,
@@ -53,6 +60,14 @@ EXPECTED = {
 	"search_widget, custom function": (403, 403, 403, 403, 403),
 	"validate_link_and_fetch": (403, 403, 403, 200, 200),
 	"validate_link_and_fetch, custom function": (403, 403, 403, 403, 403),
+	# G-131: a private link only locates a record. The caller's own read and share permission
+	# decides. Only the rule holder reads and shares the record; a role without a rule reads
+	# nothing, so the System Manager gets the same 404 as the other callers.
+	"create_record_link": (403, 404, 404, 200, 404),
+	"open_record_link": (403, 404, 404, 200, 404),
+	"revoke_record_link": (403, 404, 404, 200, 404),
+	# The same acknowledgement for every signed-in caller. It grants nothing and names nothing.
+	"request_record_access": (403, 202, 202, 202, 202),
 }
 
 # The rule record itself, through Frappe's own document endpoints. Only a System Manager holds
@@ -85,6 +100,7 @@ class TestEntryMatrix(AccessRuleTestCase):
 		register_for_test(self, UNSAFE_QUERY)
 		self.record = self.records[HR] if HR in self.records else next(iter(self.records.values()))
 		self.addCleanup(self.restore_levels)
+		self.addCleanup(self.remove_record_links)
 
 	def restore_levels(self) -> None:
 		"""The two write endpoints succeed for a System Manager. Put the type back as it was."""
@@ -95,6 +111,34 @@ class TestEntryMatrix(AccessRuleTestCase):
 		frappe.clear_cache(doctype=DOCTYPE)
 		# Committed on purpose: the next request uses another connection.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
+
+	def remove_record_links(self) -> None:
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+		links = frappe.get_all(LINK, filters={"target_type": DOCTYPE}, pluck="name")
+		requests = frappe.get_all(REQUEST, filters={"target_type": DOCTYPE}, pluck="name")
+		for doctype, names in ((LINK, links), (REQUEST, requests)):
+			if names:
+				frappe.db.delete("Activity Log", {"reference_doctype": doctype, "reference_name": ("in", names)})
+				frappe.db.delete(doctype, {"name": ("in", names)})
+		# Committed on purpose: the requests used another connection.
+		frappe.db.commit()  # nosemgrep: frappe-request-commit
+
+	def private_link(self) -> tuple[str, str]:
+		"""A new link from the rule holder to the record, so no row depends on an earlier one."""
+		token = secrets.token_urlsafe(32)
+		link_id = uuid4().hex
+		frappe.get_doc(
+			doctype=LINK,
+			name=link_id,
+			owner=HR,
+			token_hash=sha256(token.encode("ascii")).hexdigest(),
+			target_type=DOCTYPE,
+			target_name=self.record,
+			target_created_at=frappe.db.get_value(DOCTYPE, self.record, "creation"),
+			expires_at=now_datetime() + timedelta(days=7),
+		).db_insert()
+		return link_id, token
 
 	def call(self, client, endpoint: str):
 		search = {"doctype": DOCTYPE, "txt": "", "page_length": 500}
@@ -148,7 +192,21 @@ class TestEntryMatrix(AccessRuleTestCase):
 			"search_widget, custom function": ("POST", SEARCH_WIDGET, {"body": {**search, **custom}}),
 			"validate_link_and_fetch": ("POST", VALIDATE_LINK, {"body": link}),
 			"validate_link_and_fetch, custom function": ("POST", VALIDATE_LINK, {"body": {**link, **custom}}),
+			"create_record_link": (
+				"POST",
+				ACCESS + "create_record_link",
+				{"body": {"doctype": DOCTYPE, "name": self.record}},
+			),
+			"request_record_access": (
+				"POST",
+				ACCESS + "request_record_access",
+				{"body": {"doctype": DOCTYPE, "name": self.record}},
+			),
 		}
+		if endpoint in ("open_record_link", "revoke_record_link"):
+			link_id, token = self.private_link()
+			field = {"open_record_link": {"token": token}, "revoke_record_link": {"link_id": link_id}}
+			requests[endpoint] = ("POST", ACCESS + endpoint, {"body": field[endpoint]})
 		method, path, arguments = requests[endpoint]
 		return self.send(client, method, path, **arguments)
 
@@ -161,7 +219,7 @@ class TestEntryMatrix(AccessRuleTestCase):
 					response = self.call(clients[caller], endpoint)
 					body = response.get_data(as_text=True)
 					self.assertEqual(response.status_code, expected, f"{endpoint} as {caller}")
-					if expected == 403:
+					if expected in (403, 404):
 						for name in self.records.values():
 							self.assertFalse(name in body, "the response carries a value it must not carry")
 				if endpoint.startswith("set_"):
