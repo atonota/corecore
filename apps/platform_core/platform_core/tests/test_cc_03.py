@@ -105,7 +105,7 @@ class _IsolatedCompanyCatalog:
 		active_site = header_site or target_site
 		session_entry = self._sessions.get(sid)
 		if session_entry is not None:
-			_, session_user = session_entry
+			_recorded_site, session_user = session_entry
 			bound_site = self._store.bound_site(sid)
 			active_sid = sid
 		else:
@@ -463,10 +463,12 @@ class TestCrossCompanyRecordIsolationWSGI(unittest.TestCase):
 					selected = list(fields) if fields else ["name", "title"]
 					rows = []
 					for stored in self.records_by_site.get(active_site, {}).values():
-						data = {"name": stored.name, "title": stored.title, "owner": stored.owner}
-						if isinstance(filters, dict) and any(data.get(k) != v for k, v in filters.items()):
+						row_fields = {"name": stored.name, "title": stored.title, "owner": stored.owner}
+						if isinstance(filters, dict) and any(
+							row_fields.get(k) != v for k, v in filters.items()
+						):
 							continue
-						rows.append({key: data[key] for key in selected if key in data})
+						rows.append({key: row_fields[key] for key in selected if key in row_fields})
 					return _FakeListQuery(rows)
 
 				def _get_list(doctype: str, fields=None, filters=None, **_kwargs):

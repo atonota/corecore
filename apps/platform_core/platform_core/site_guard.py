@@ -34,11 +34,11 @@ TRANSLATION_CONTEXT = "platform_core.site_guard"
 DENIAL_MESSAGE = "This request is not valid for this site."
 
 
-def normalize_site_name(value: object) -> str:
+def normalize_site_name(raw_site: object) -> str:
 	"""Return a lowercase hostname or site identifier without port."""
-	if not isinstance(value, str):
+	if not isinstance(raw_site, str):
 		return ""
-	text = value.strip().lower()
+	text = raw_site.strip().lower()
 	if not text:
 		return ""
 	if text.startswith("["):
@@ -140,9 +140,9 @@ class FrappeSessionSiteStore:
 		if not session_id or session_id == "Guest" or not normalized_site:
 			return
 		session = getattr(frappe.local, "session", None)
-		data = getattr(session, "data", None) if session is not None else None
-		if isinstance(data, dict):
-			data[SESSION_SITE_FIELD] = normalized_site
+		session_payload = getattr(session, "data", None) if session is not None else None
+		if isinstance(session_payload, dict):
+			session_payload[SESSION_SITE_FIELD] = normalized_site
 		session_obj = getattr(frappe.local, "session_obj", None)
 		obj_data = getattr(getattr(session_obj, "data", None), "data", None)
 		if isinstance(obj_data, dict):
@@ -164,9 +164,9 @@ class FrappeSessionSiteStore:
 		if not session_id or session_id == "Guest":
 			return ""
 		session = getattr(frappe.local, "session", None)
-		data = getattr(session, "data", None) if session is not None else None
-		if isinstance(data, dict):
-			direct = normalize_site_name(data.get(SESSION_SITE_FIELD))
+		session_payload = getattr(session, "data", None) if session is not None else None
+		if isinstance(session_payload, dict):
+			direct = normalize_site_name(session_payload.get(SESSION_SITE_FIELD))
 			if direct:
 				return direct
 		cache = getattr(frappe, "cache", None)
