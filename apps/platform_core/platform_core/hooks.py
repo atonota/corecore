@@ -123,7 +123,7 @@ fixtures = [{"dt": "Role", "filters": [["name", "=", "PLT AI Manager"]]}]
 # O-28: the identity link changes only through the identity endpoints, never through generic AI writes.
 ai_write_closed_doctypes = [
 	"PLT Identity Link",
-	"Platform Identity Deletion",
+	"PLT Identity Deletion",
 	"PLT AI API",
 	"PLT AI Account",
 	"PLT Mobile Revoked Session",
@@ -137,8 +137,8 @@ ai_write_closed_doctypes = [
 	"PLT AI File Job",
 	"PLT AI File Chunk",
 	# G-169: only the Platform Operator changes reseller links, never a generic AI write.
-	"Reseller Customer Link",
-	"Reseller Customer Request",
+	"PLT Reseller Customer Link",
+	"PLT Reseller Customer Request",
 	# G-131: record links and access requests change only through the access service.
 	"PLT Record Link",
 	"PLT Record Access Request",

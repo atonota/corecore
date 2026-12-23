@@ -194,6 +194,7 @@ def list_field_properties(doctype: str) -> dict:
 	_require_type(doctype)
 	locked = fixture_keys()
 	# Only the two properties are read. A `permlevel` record is never returned (exception to G-3).
+	# list-limit: two properties of one DocType's fields. A DocType has a fixed field count.
 	rows = frappe.get_all(
 		"Property Setter",
 		filters={"doc_type": doctype, "doctype_or_field": "DocField", "property": ("in", list(PROPERTIES))},

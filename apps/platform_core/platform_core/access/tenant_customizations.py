@@ -53,6 +53,7 @@ def _tenant_fields(doctype: str | None = None) -> list[dict]:
 	if doctype:
 		filters["dt"] = doctype
 	# The tenant's own fields. The caller's right was checked before (exception to G-3).
+	# list-limit: only the tenant's own fields; each type holds at most tenant_admin.CUSTOM_FIELD_LIMIT (50).
 	return frappe.get_all(
 		"Custom Field", filters=filters, fields=list(FIELD_KEYS), order_by="dt asc, idx asc, fieldname asc"
 	)
@@ -68,6 +69,7 @@ def _tenant_properties(doctype: str | None = None) -> list[dict]:
 		filters["doc_type"] = doctype
 	locked = customization.fixture_keys()
 	# Only the label and hidden settings. A `permlevel` record is never read (exception to G-3).
+	# list-limit: only the label and hidden settings of the tenant's own fields, which CUSTOM_FIELD_LIMIT caps.
 	rows = frappe.get_all(
 		"Property Setter",
 		filters=filters,
@@ -179,6 +181,7 @@ def upgrade_report() -> dict:
 		tenant_admin._deny(_("Only a System Manager can read the upgrade report."))
 	rows = _tenant_fields()
 	# The count of every type's tenant fields is system data (exception to G-3).
+	# list-limit: one short type name per custom field, counted for the upgrade report.
 	counts = dict(Counter(frappe.get_all("Custom Field", filters={"is_system_generated": 0}, pluck="dt")))
 	fields = [
 		{

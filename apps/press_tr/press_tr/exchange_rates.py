@@ -238,6 +238,7 @@ def _record(source: str, day: date, rate: Decimal) -> dict:
 
 
 def _mail_admins(title: str, message: str) -> None:
+	# list-limit: every operator must get the alert. Operators are a few users.
 	users = frappe.get_all(
 		"Has Role", filters={"role": OPERATOR_ROLE, "parenttype": "User"}, fields=["parent"]
 	)

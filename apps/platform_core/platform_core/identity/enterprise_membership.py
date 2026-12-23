@@ -116,6 +116,7 @@ def check_or_throw(function, record: dict) -> dict:
 
 def _effective(filters: dict) -> list:
 	"""Approved grants and revocations, newest first. A request waiting for approval does not count."""
+	# list-limit: the whole chain is needed to find the current record. A manager adds each row.
 	rows = frappe.get_all(
 		DOCTYPE,
 		filters=filters,
@@ -340,6 +341,7 @@ def active_organizations(user: str) -> list[str]:
 	if not user or user == "Guest":
 		return []
 	# Membership proof is system data. A member has no read right on the records (exception to G-3).
+	# list-limit: the role check needs every active membership of one user. A manager adds each one.
 	return frappe.get_all(
 		MEMBERSHIP_DOCTYPE,
 		filters={"user": user, "status": ACTIVE},
@@ -369,6 +371,7 @@ def realm_roles_by_user() -> dict[str, list[str]]:
 	"""
 	# The export reads every membership as system data. The export command checks the caller's
 	# role (exception to G-3).
+	# list-limit: the export must hold every active member. A cut list would take roles away.
 	memberships = frappe.get_all(
 		MEMBERSHIP_DOCTYPE,
 		filters={"status": ACTIVE},
@@ -378,6 +381,7 @@ def realm_roles_by_user() -> dict[str, list[str]]:
 	if not organizations:
 		return {}
 	# The sign-in policies are system data, read for the same export (exception to G-3).
+	# list-limit: one policy per organisation. A cut list would drop a required sign-in role.
 	required = set(
 		frappe.get_all(
 			POLICY_DOCTYPE,

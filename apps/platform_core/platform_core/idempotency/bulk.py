@@ -77,6 +77,7 @@ def run_bulk_job(
 	scope = checked_scope(endpoint=endpoint, key=key, organization=organization, account=account)
 	row_keys = checked_row_keys(rows)
 	name = open_job(scope, digest({"rows": rows}), len(rows))
+	# list-limit: the rows of one job. The request already holds every row, so the count is known.
 	finished = set(frappe.get_all(ROW_DOCTYPE, filters={"job": name, "status": DONE}, pluck="row_key"))
 	for row_key, row in zip(row_keys, rows, strict=True):
 		if row_key in finished:
@@ -92,6 +93,7 @@ def job_status(*, endpoint: str, key: str | None, organization: str, account: st
 	job = frappe.db.get_value(JOB_DOCTYPE, name, ["status", "total_rows"], as_dict=True)
 	if job is None:
 		frappe.throw(_("Not found"), frappe.DoesNotExistError)
+	# list-limit: the failed rows of one job. A job has at most the rows of one request.
 	failed_row_keys = frappe.get_all(
 		ROW_DOCTYPE, filters={"job": name, "status": FAILED}, pluck="row_key", order_by="row_key asc"
 	)

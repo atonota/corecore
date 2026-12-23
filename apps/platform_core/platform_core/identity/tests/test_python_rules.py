@@ -55,10 +55,10 @@ class TestPythonRules(FrappeAPITestCase):
 	@staticmethod
 	def _clear_deletion(subject: str):
 		filters = {"name": anonymization.identity_hash(h.ISSUER, subject)}
-		record = frappe.db.get_value("Platform Identity Deletion", filters, ["user", "state"], as_dict=True)
+		record = frappe.db.get_value("PLT Identity Deletion", filters, ["user", "state"], as_dict=True)
 		if record and record.state == anonymization.ANONYMIZED:
 			frappe.delete_doc("User", record.user, force=True, ignore_permissions=True, ignore_missing=True)
-		frappe.db.delete("Platform Identity Deletion", filters)
+		frappe.db.delete("PLT Identity Deletion", filters)
 
 	@classmethod
 	def _cleanup(cls):
