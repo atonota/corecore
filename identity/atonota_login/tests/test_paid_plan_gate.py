@@ -4,7 +4,7 @@ Expected rules, from the plan decision (AJA-18) and the task AJA-585:
 - The Starter plan costs 49 US dollars a month. The Growth plan costs 199 US dollars a month.
   These are the prices of the sign-in product, decided on 2 December 2026 (G-166, AJA-5993).
 - The Enterprise plan has no price. The screen text source is "Contact us for pricing."; the
-  Turkish screen shows "Fiyat için bize ulaşın" from the translation file.
+  Turkish screen reads the same message from the translation file.
   A customer cannot buy it alone. A person opens an Enterprise tenant.
 - Prices are kept in US dollars. The lira amount is another task (AJA-581), so no rate is here.
 - A customer without a payment card cannot take a paid plan (Team Tier table).
