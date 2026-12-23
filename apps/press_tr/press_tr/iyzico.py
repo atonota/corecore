@@ -127,6 +127,7 @@ def call_iyzico(path, body):
 
 
 def find_payment(filters):
+	# list-limit: the filters name one payment. More than one row is not expected.
 	names = frappe.get_all(PAYMENT_DOCTYPE, filters=filters, pluck="name")
 	return names[0] if names else None
 
