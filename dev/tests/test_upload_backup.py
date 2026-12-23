@@ -71,6 +71,16 @@ class UploadBackupTest(unittest.TestCase):
             restored = hashlib.sha256((self.restored / relative).read_bytes()).hexdigest()
             self.assertEqual(restored, original, relative)
 
+    def test_corrupt_or_missing_backup_never_completes_restore(self):
+        self.assertEqual(self.run_cli("backup", self.site, self.backup).returncode, 0)
+        target = self.backup / next(iter(self.files))
+        target.write_bytes(b"changed")
+        for state in ("changed", "deleted"):
+            if state == "deleted":
+                target.unlink()
+            self.assertNotEqual(self.run_cli("restore", self.backup, self.restored).returncode, 0)
+            self.assertFalse(self.restored.exists())
+
     def test_restore_preserves_existing_destination(self):
         backup_run = self.run_cli("backup", self.site, self.backup)
         self.assertEqual(backup_run.returncode, 0, backup_run.stderr)

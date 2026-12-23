@@ -3,11 +3,8 @@ import { test } from 'node:test';
 import { localUrl } from '../local.ts';
 
 test('the local origin accepts the same port format and bounds as the shell runner', (context) => {
-  const previous = process.env.PANE_PORT;
-  context.after(() => {
-    if (previous === undefined) delete process.env.PANE_PORT;
-    else process.env.PANE_PORT = previous;
-  });
+  restoreSettingsAfter(context);
+  useSettings({ E2E_TARGET_DOMAIN: undefined });
 
   for (const port of ['1e4', '0x1000', ' 43820 ', '04382', '65527']) {
     process.env.PANE_PORT = port;

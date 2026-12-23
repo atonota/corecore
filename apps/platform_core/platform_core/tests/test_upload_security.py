@@ -83,7 +83,12 @@ class TestUploadSecurity(IntegrationTestCase):
 		return make_request(
 			target=get_test_client().post,
 			args=("/api/method/upload_file",),
-			kwargs={"data": form, "content_type": "multipart/form-data", "headers": headers},
+			kwargs={
+				"base_url": f"http://{frappe.local.site}",
+				"data": form,
+				"content_type": "multipart/form-data",
+				"headers": headers,
+			},
 		)
 
 	def test_settings_are_applied(self):
@@ -112,7 +117,11 @@ class TestUploadSecurity(IntegrationTestCase):
 		response = make_request(
 			target=get_test_client().post,
 			args=("/api/method/upload_file",),
-			kwargs={"data": upload, "content_type": "multipart/form-data"},
+			kwargs={
+				"base_url": f"http://{frappe.local.site}",
+				"data": upload,
+				"content_type": "multipart/form-data",
+			},
 		)
 		self.assertEqual(response.status_code, 403, response.get_data(as_text=True)[:200])
 		self.assertFalse(frappe.db.exists("File", {"file_name": file_name}))
