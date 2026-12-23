@@ -3,11 +3,11 @@
 
 The hook runs where Frappe calls it: the `before_request` list of hooks.py. Each test
 builds its own temporary sites folder (the temporary site provider). No live site is created.
+Requests are real Werkzeug requests, so `request.host` behaves as in production.
 The tests replace `frappe` with a small stand-in, so they run with plain `unittest` too.
 """
 
 import ast
-import importlib
 import importlib.util
 import json
 import sys
@@ -18,6 +18,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from werkzeug.exceptions import NotFound
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 
 APP = Path(__file__).resolve().parents[1]
 HOOKS = APP / "hooks.py"
@@ -34,22 +36,22 @@ class TemporarySites:
 	def __init__(self):
 		self._folder = tempfile.TemporaryDirectory(prefix="cc-68-")
 		self.path = Path(self._folder.name)
-		# Frappe's own fallback: with serve_default_site, an unknown host gets the default site.
-		self._write(
+		# The bench web server's fallback: with serve_default_site, an unknown host gets this site.
+		self.write(
 			self.path / "common_site_config.json", {"serve_default_site": True, "default_site": "site-a"}
 		)
 		(self.path / "assets").mkdir()
 
 	def add(self, site: str, **config) -> None:
 		(self.path / site).mkdir()
-		self._write(self.path / site / "site_config.json", {"db_name": f"_{site}", **config})
+		self.write(self.path / site / "site_config.json", {"db_name": f"_{site}", **config})
 
 	def close(self) -> None:
 		self._folder.cleanup()
 
 	@staticmethod
-	def _write(path: Path, data: dict) -> None:
-		path.write_text(json.dumps(data), encoding="utf-8")
+	def write(path: Path, settings: dict) -> None:
+		path.write_text(json.dumps(settings), encoding="utf-8")
 
 
 def before_request_hooks() -> list[str]:
@@ -69,15 +71,15 @@ class DomainRoutingTest(unittest.TestCase):
 		self.sites.add("site-a", domains=["a.example.test"])
 		self.sites.add("site-b", domains=[{"domain": "b.example.test", "ssl": False}])
 		self.frappe = SimpleNamespace(local=SimpleNamespace(sites_path=str(self.sites.path)))
-		self.hook = self.load_first_hook()
+		self.hook = self.load_hook()
 
-	def load_first_hook(self):
+	def load_hook(self):
 		"""Import the hook exactly as Frappe does: the dotted path from hooks.py."""
 		hooks = before_request_hooks()
 		self.assertEqual(hooks.count(PIN_HOOK), 1)
 		# Only the G-40 refusal and the Server-Timing clock may run before the site is fixed.
 		self.assertEqual(hooks[: hooks.index(PIN_HOOK)], EARLIER_HOOKS)
-		module_name, _, function_name = PIN_HOOK.rpartition(".")
+		module_name, _separator, function_name = PIN_HOOK.rpartition(".")
 		spec = importlib.util.find_spec(module_name)
 		self.assertIsNotNone(spec, f"{module_name} does not exist")
 		module = importlib.util.module_from_spec(spec)
@@ -85,11 +87,23 @@ class DomainRoutingTest(unittest.TestCase):
 			spec.loader.exec_module(module)
 		return getattr(module, function_name)
 
-	def open_request(self, host: str, site: str):
-		"""Frappe has picked `site` for this Host header. The hook now runs."""
+	def open_request(self, host: str, site: str, site_header: str | None = None):
+		"""Frappe has picked `site` for this request. The hook now runs."""
+		if hasattr(self.frappe.local, "request_site"):
+			del self.frappe.local.request_site
+		headers = {"Host": host}
+		if site_header is not None:
+			headers["X-Frappe-Site-Name"] = site_header
 		self.frappe.local.site = site
-		self.frappe.local.request = SimpleNamespace(host=host, headers={"Host": host})
+		self.frappe.local.request = Request(
+			EnvironBuilder(path="/api/method/ping", headers=headers).get_environ()
+		)
 		self.hook()
+
+	def assert_refused(self, host: str, site: str, site_header: str | None = None):
+		with self.assertRaises(NotFound):
+			self.open_request(host, site, site_header)
+		self.assertFalse(hasattr(self.frappe.local, "request_site"))
 
 	def test_cc_68_a_registered_domain_opens_only_site_a(self):
 		self.open_request("a.example.test", "site-a")
@@ -100,25 +114,22 @@ class DomainRoutingTest(unittest.TestCase):
 		self.assertEqual(self.frappe.local.request_site, "site-a")
 
 		# A forged site header put site B behind A's domain. Site B's context must not open.
-		del self.frappe.local.request_site
-		with self.assertRaises(NotFound):
-			self.open_request("a.example.test", "site-b")
-		self.assertFalse(hasattr(self.frappe.local, "request_site"))
+		self.assert_refused("a.example.test", "site-b", site_header="site-b")
 
 	def test_cc_68_b_unregistered_domain_never_falls_back_to_first_site(self):
-		# Frappe fell back to the default (first) site because no site has this name.
-		with self.assertRaises(NotFound):
-			self.open_request("kayitsiz.example.test", "site-a")
-		self.assertFalse(hasattr(self.frappe.local, "request_site"))
+		# The web server fell back to the default (first) site because no site has this name.
+		self.assert_refused("kayitsiz.example.test", "site-a")
+		# A public address with no site header is not a site either.
+		self.assert_refused("192.0.2.10", "site-a")
 
-		with self.assertRaises(NotFound):
-			self.open_request("192.0.2.10", "site-a")
-		self.assertFalse(hasattr(self.frappe.local, "request_site"))
-
-	def test_a_domain_claimed_by_two_sites_opens_neither(self):
-		self.sites.add("site-c", domains=["a.example.test"])
-		with self.assertRaises(NotFound):
-			self.open_request("a.example.test", "site-a")
+	def test_a_site_cannot_claim_another_sites_folder_name(self):
+		self.sites.add("site-c", domains=["site-a", "a.example.test"])
+		self.assert_refused("site-a", "site-c", site_header="site-c")
+		# Site A keeps its own folder name and its own domain.
+		self.open_request("site-a", "site-a")
+		self.assertEqual(self.frappe.local.request_site, "site-a")
+		self.open_request("a.example.test", "site-a")
+		self.assertEqual(self.frappe.local.request_site, "site-a")
 
 	def test_site_name_and_host_name_are_registered_names(self):
 		self.sites.add("site-d.example.test", host_name="https://panel.d.example.test")
@@ -128,14 +139,40 @@ class DomainRoutingTest(unittest.TestCase):
 		self.assertEqual(self.frappe.local.request_site, "site-d.example.test")
 
 	def test_a_new_domain_counts_from_the_next_request(self):
-		with self.assertRaises(NotFound):
-			self.open_request("yeni.example.test", "site-b")
-		self.sites._write(
+		self.assert_refused("yeni.example.test", "site-b")
+		self.sites.write(
 			self.sites.path / "site-b" / "site_config.json",
 			{"db_name": "_site-b", "domains": ["b.example.test", "yeni.example.test"]},
 		)
 		self.open_request("yeni.example.test", "site-b")
 		self.assertEqual(self.frappe.local.request_site, "site-b")
+
+	def test_internal_callers_name_the_site_by_header(self):
+		# Browser tests, socket.io and port-per-site benches call a loopback address.
+		for host in ("127.0.0.1:8000", "localhost:8000", "[::1]:8000", "10.0.0.5"):
+			with self.subTest(host=host):
+				self.open_request(host, "site-a", site_header="site-a")
+				self.assertEqual(self.frappe.local.request_site, "site-a")
+		# Without the header, the default site never answers an internal address.
+		self.assert_refused("127.0.0.1:8000", "site-a")
+		# The header must name the site that Frappe opened.
+		self.assert_refused("127.0.0.1:8000", "site-a", site_header="site-b")
+
+	def test_malformed_hosts_are_refused(self):
+		for host in (
+			"evil.example\\@a.example.test",
+			"a.example.test#x",
+			"a.example.test/x",
+			"a..example.test",
+		):
+			with self.subTest(host=host):
+				self.assert_refused(host, "site-a")
+
+	def test_a_broken_config_of_another_site_does_not_break_routing(self):
+		(self.sites.path / "site-e").mkdir()
+		(self.sites.path / "site-e" / "site_config.json").write_text("{not json", encoding="utf-8")
+		self.open_request("a.example.test", "site-a")
+		self.assertEqual(self.frappe.local.request_site, "site-a")
 
 	def test_requests_without_http_context_are_left_alone(self):
 		self.frappe.local.site = "site-a"
