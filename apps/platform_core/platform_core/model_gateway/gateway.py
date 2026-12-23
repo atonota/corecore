@@ -77,8 +77,8 @@ class Target:
 		)
 
 
-def _json(encoded):
-	return json.loads(encoded) if isinstance(encoded, str) else encoded or []
+def _json(value):
+	return json.loads(value) if isinstance(value, str) else value or []
 
 
 def _valid_name(name):
