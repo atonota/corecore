@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ceb0c773dbf0bf79184c187a81857ca6c5a00fcd19ff86a25d613777cd4e430b",
-      "reviewNote": "PR #476 on c6488bd4. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/hooks.py",
+      "sha256": "cf01782fdd79c0a029df0b809e2914f24350f5d0cae21cb9d6b13e963708cbb1",
+      "reviewNote": "PR #498 on 92b05f9b. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/api/identity.py, apps/platform_core/platform_core/identity/user_admin.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
@@ -414,19 +414,19 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 123,
+          "line": 124,
           "reason": "Refuses unknown fields, then delegates to user_admin.set_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 133,
+          "line": 135,
           "reason": "Refuses unknown fields, then delegates to user_admin.get_user_role_profiles, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The target must be a Website User linked to this site's issuer. Only the role profile and role names are returned, no other User field (AJA-913)."
         },
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/api/identity.py",
-          "line": 143,
+          "line": 146,
           "reason": "Refuses unknown fields, then delegates to user_admin.invite_user, whose first step require_manager refuses everyone but System Manager, Administrator and “Tenant Admin” (G-98). The organization comes from site config, and identity-sync checks it is the caller's own. A run needs the digest of its preview. A per-user rate_limit of 20 requests in 600 seconds stops invitation floods (AJA-890)."
         },
         {

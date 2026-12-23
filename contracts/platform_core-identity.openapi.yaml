@@ -3060,7 +3060,15 @@ paths:
         A user of the tenant is a Website User with an identity link to the site's issuer.
         Any other user gets 403: a user of another tenant, a desk user, the Administrator or a missing user.
         The answer does not tell whether the person exists.
-        The endpoint changes no record. An unknown query field gets 400.
+        The endpoint changes no record.
+        The role check comes first: a caller without one of the two roles gets 403, even with an unknown field.
+        A manager who sends an unknown query field gets 400.
+
+        `role_profiles` gives only the rows of the user's `role_profiles` table.
+        `roles` gives the assigned roles: only the rows of the user's `roles` table.
+        Another child table of User with the same row type is not read.
+        Frappe drops a disabled role from every user when the role is disabled and on each user save.
+        A disabled role is still listed if its row was written past Frappe, because Frappe still counts that row.
       x-yikici: false
       security:
         - frappeSession: []
@@ -3085,10 +3093,16 @@ paths:
                     required: [user, role_profiles, roles]
                     properties:
                       user: {type: string}
-                      role_profiles: {type: array, items: {type: string}}
-                      roles: {type: array, items: {type: string}}
+                      role_profiles:
+                        type: array
+                        description: The role profiles in the user's `role_profiles` table.
+                        items: {type: string}
+                      roles:
+                        type: array
+                        description: The assigned roles, the rows of the user's `roles` table.
+                        items: {type: string}
         "400":
-          description: An unknown query field. `exc_type` is `InvalidInput`.
+          description: A manager sent an unknown query field. `exc_type` is `InvalidInput`.
         "403":
           description: The caller has neither of the two manager roles, or the user is not a user of this tenant.
 
