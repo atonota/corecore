@@ -50,6 +50,7 @@ __PRESS_HOST__ {
 		path /api/method/press_tr.api.trial.start /api/method/press_tr.api.team.invite
 		path /trial /trial/ /trial/devam /trial/devam/ /trial/baslat /trial/baslat/
 		path /api/method/press_tr.api.trial.request_signup
+		path /api/method/press_tr.api.site_setup.request_company_site
 		path /api/method/press_tr.api.account.request_recovery /api/method/press_tr.api.billing.iyzico_webhook
 	}
 	@press_private remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48

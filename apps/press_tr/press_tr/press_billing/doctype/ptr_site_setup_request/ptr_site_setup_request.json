@@ -1,0 +1,98 @@
+{
+ "doctype": "DocType",
+ "description": "One company site setup request of a team (CC-04). A repeated request finds this record and gets the same site.",
+ "name": "PTR Site Setup Request",
+ "module": "Press Billing",
+ "autoname": "Prompt",
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "field_order": [
+  "team",
+  "request_id",
+  "company_name",
+  "status",
+  "attempt_id",
+  "lock_expires_at",
+  "site"
+ ],
+ "fields": [
+  {
+   "fieldname": "team",
+   "label": "Team",
+   "fieldtype": "Link",
+   "description": "Team that sent the setup request. The request number is valid only together with this team.",
+   "read_only": 1,
+   "options": "Team",
+   "reqd": 1,
+   "set_only_once": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "request_id",
+   "label": "Request ID",
+   "fieldtype": "Data",
+   "description": "Request number from the Idempotency-Key header. A lowercase UUID 4.",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1,
+   "length": 36
+  },
+  {
+   "fieldname": "company_name",
+   "label": "Company Name",
+   "fieldtype": "Data",
+   "description": "Company name of the first request. The same number with another name is refused.",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1,
+   "length": 140
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "description": "Processing while the site opens. Done after the setup service returned the site.",
+   "read_only": 1,
+   "options": "Processing\nDone",
+   "default": "Processing",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "attempt_id",
+   "label": "Attempt ID",
+   "fieldtype": "Data",
+   "description": "Token of the request that holds the setup now. Only this request may finish it.",
+   "read_only": 1,
+   "length": 32
+  },
+  {
+   "fieldname": "lock_expires_at",
+   "label": "Lock Expires At",
+   "fieldtype": "Datetime",
+   "description": "After this time another request may take over a setup that stopped midway.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "site",
+   "label": "Site",
+   "fieldtype": "Link",
+   "description": "Site that the setup service opened for this request.",
+   "read_only": 1,
+   "options": "Site",
+   "in_list_view": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0,
+   "report": 1
+  }
+ ]
+}

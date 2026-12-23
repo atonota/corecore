@@ -1834,6 +1834,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.api.site_setup.request_company_site",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/site_setup.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.team.invite",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/team.py",

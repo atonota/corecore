@@ -79,7 +79,13 @@ ADMIN_METHOD = (
 )
 ACCOUNT_METHOD = "press_tr.api.account.request_deletion"
 # Methods for a signed-in customer. Each one checks its own caller.
-CUSTOMER_METHODS = (ACCOUNT_METHOD, "press_tr.api.trial.start", "press_tr.api.team.invite")
+CUSTOMER_METHODS = (
+	ACCOUNT_METHOD,
+	"press_tr.api.trial.start",
+	"press_tr.api.team.invite",
+	# CC-04: a team owner or team admin opens a company site with a request number.
+	"press_tr.api.site_setup.request_company_site",
+)
 
 
 def deny_request():

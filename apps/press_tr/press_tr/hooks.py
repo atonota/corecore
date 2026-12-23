@@ -321,6 +321,7 @@ ai_write_closed_doctypes = [
 	"PTR Exchange Rate",
 	"PTR Iyzico Payment Record",
 	"PTR Iyzico Webhook Log",
+	"PTR Site Setup Request",
 ]
 
 fixtures = [
