@@ -72,6 +72,11 @@ CREATE TABLE IF NOT EXISTS job_repeats (
     last_at REAL NOT NULL,
     claimed_until REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS trial_signups (
+    request_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS used_approvals (
     approval_id TEXT PRIMARY KEY,
     preview_digest TEXT NOT NULL,
@@ -617,6 +622,21 @@ class Store:
             last_failed_at=last,
             state=state,
         )
+
+    def trial_signup(self, request_id: str) -> str | None:
+        """The result of a finished trial request (G-79), or `None`. The record names no person."""
+        row = self._db.execute("SELECT status FROM trial_signups WHERE request_id = ?", (request_id,)).fetchone()
+        return str(row[0]) if row else None
+
+    def record_trial_signup(self, request_id: str, status: str, *, keep_seconds: float) -> None:
+        """Keep the result, so a repeated request does no work. Old results are removed here."""
+        now = self._clock()
+        with self._transaction():
+            self._db.execute("DELETE FROM trial_signups WHERE created_at < ?", (now - keep_seconds,))
+            self._db.execute(
+                "INSERT OR IGNORE INTO trial_signups (request_id, status, created_at) VALUES (?, ?, ?)",
+                (request_id, status, now),
+            )
 
     def claim_signature(self, signature: str, *, now: float, expires_at: float) -> bool:
         """Record a signature as used. Return `False` if it was used before.

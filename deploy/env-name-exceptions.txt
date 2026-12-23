@@ -14,3 +14,4 @@ deploy/remote/common.sh::alpha | beta) ;;  # List of the environments that may r
 deploy/bin/lib.sh::case "$env" in alpha | beta | rc | prod) ;; *) fail "unknown environment: $env" ;; esac  # Environment list on the Jenkins side.
 deploy/operations-monitoring.example.json  # A settings example. The real values are on the server.
 deploy/jenkins/  # Plan AJA-6767 items 12, 15, 16 and 17 rewrite the Jenkins jobs. The new jobs take the environment as a parameter.
+deploy/monitoring/prometheus/alerts.rules.json::"expr": "time() - platform_offsite_backup_last_success_timestamp_seconds{env=~\"rc|prod\"} > 26 * 3600",  # List of the environments that need the offsite backup copy (docs/dagitim/ortamlar.md).

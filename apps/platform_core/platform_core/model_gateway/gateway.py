@@ -2,7 +2,7 @@
 
 import json
 import secrets
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from math import ceil
 from time import monotonic, time
@@ -13,7 +13,7 @@ from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
-from platform_core.model_gateway import adapters, ledger, policy, routing
+from platform_core.model_gateway import adapters, ledger, plan_quota, policy, routing
 from platform_core.model_gateway.policy import Denied
 from platform_core.model_gateway.switch import require_enabled
 
@@ -340,7 +340,9 @@ def _reserve(route, target, request, tag=None, session=None):
 	user = frappe.session.user
 	# SQL row locks fence the accounting transaction even if a cache lease expires.
 	# Keep their order stable and release them before any provider call.
-	with scoped_lock("account", target.account.name), scoped_lock("user", user):
+	# The plan quota is site-wide, so its check needs one lock for the whole site (G-92).
+	plan_lock = scoped_lock("plan", frappe.local.site) if plan_quota.applies() else nullcontext()
+	with scoped_lock("account", target.account.name), scoped_lock("user", user), plan_lock:
 		frappe.db.commit()  # nosemgrep
 		try:
 			account = lock_row(
@@ -369,6 +371,7 @@ def _reserve(route, target, request, tag=None, session=None):
 				raise Denied(503, "provider_unavailable")
 			if not ledger.api_quota(api, tokens) or not ledger.site_quota(user):
 				raise Denied(429, "quota_exceeded")
+			plan_quota.reserve(tokens)
 			return ledger.begin(
 				route.name if route else None,
 				api,
