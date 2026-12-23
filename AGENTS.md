@@ -2,45 +2,46 @@
 
 Bu depo Frappe 16 üzerinde çalışan SaaS (Software as a Service — hizmet olarak yazılım) SDK (Software Development Kit — yazılım geliştirme kiti) kodunu içerir. CC kimlikli iş burada uygulanır. Kimlik sağlayıcısı ayrı idpass ürünüdür. İş uygulamaları eklentiyle bağlanır.
 
-## Çalışma sırası
+## Tek görevle çalışma
 
-1. Verilen tek görevin iki kabul ölçütünü okuyun. İlgili kodu, çağrı noktasını ve yakın testi bulun. Eski görev takibi, karar sitesi ve başka depolar ön koşul değildir.
-2. Gerekli sözleşme için docs/contracts.md ve ilgili docs/standards dosyasını kullanın. Eski proje kaydı geçmiş kararları açıklar. Güncel ürün talebi kapsamı belirler.
-3. Eksik davranış için önce başarısız test yazın. Ürün davranışını erişilebilir bir uygulama yolunda gerçekleştirin. Olumlu ve olumsuz testi çalıştırın. Yalnız plan, belge, yorum, durum ya da örnek veri değişikliği teslim sayılmaz.
-4. İki davranış zaten varsa uygulama yolunu ve çalıştırılan iki testi gösterin. Benzer dosya veya görev başlığı yeterli kanıt değildir.
-5. Eksik dış servisi yalnız testte temsil edin. Gerçek bağlantı testini ayrı bildirin. Uzak yazma, yayın ve onay eksikliği yerelde kod geliştirmeyi durdurmaz. Değişiklikleri koruyun.
+İş kuyruğu zorunlu değildir. Tek bir CC formuyla başlayın.
+Aşama, geliştirme sırasını belirlemez. Yeni iş kaydı açmayın.
 
-## Klasörler ve sahipleri
+1. Formdaki iki kabul ölçütünü okuyun.
+2. İlgili kodu ve çağrıldığı yeri bulun.
+3. İki örneği ayrı test verileriyle deneyin.
+4. Eksik davranış için önce başarısız testi gösterin.
+5. Davranışı ürün koduna bağlayın. İki testi tekrarlayın.
+6. Kod zaten çalışıyorsa iki testin sonucunu gösterin.
+7. Değişiklik varsa tek PR açın. Test sonuçlarını ekleyin.
 
-Aşağıdaki liste yön bulmak içindir. Bir davranış için gerekli sınıfı, çağıranı, sözleşmeyi ve testini aynı değişiklikte güncelleyin. Korumalı dosya incelemesi ve yetki sınırları geçerlidir. Ortak dosyalarda diğer değişiklikleri koruyun.
+Görev metnini değiştirmek teslim sayılmaz. Eksik hizmeti yalnız testte temsil edin.
+Gerçek hizmeti sınamadıysanız bunu belirtin. Gönderim engelinde dalı koruyun.
 
-| Klasör | İçerik | Sahip iş |
-| --- | --- | --- |
-| `dev/` | Geliştirme ortamı, betikler, ortak compose dosyası | dev-ortam |
-| `dev/compose.keycloak.yaml` | Keycloak ve onun veritabanı | kimlik-realm |
-| `dev/compose.press.yaml` | Press bench'i | press-tr |
-| `apps/platform_core/` iskeleti | `hooks.py`, `pyproject.toml`, `modules.txt` | dev-ortam |
-| `apps/platform_core/platform_core/identity/` | Giriş, çıkış, kimlik bağı, servis belirteci | platform-core-kimlik |
-| `platform_core/api/__init__.py`, `api/auth.py`, `api/identity.py` | Kimlik uçları | platform-core-kimlik |
-| `apps/platform_core/platform_core/shell/` | Açılış verisi ve DocType tanımı | platform-core-kabuk |
-| `platform_core/api/shell.py`, `api/meta.py`, `www/panel.*` | Kabuk uçları ve `/panel` sayfası | platform-core-kabuk |
-| `apps/platform_core/platform_core/ai/` | Yapay zekâ erişim katmanı | platform-core-yz |
-| `apps/platform_core/platform_core/model_gateway/`, `api/model.py` | Sağlayıcı kaydı ve model geçidi | platform-core-gecit |
-| `apps/press_tr/` | Press'in Türkiye uygulaması | press-tr |
-| `identity/keycloak/realm/` | Realm tanımı | kimlik-realm |
-| `identity/keycloak/themes/identity/` | idp pass giriş teması | kimlik-tema |
-| `identity/identity_sync/` | Kullanıcı eşitleme servisi | identity-sync |
-| `libs/oidc_verify/` | Ortak belirteç doğrulama kitaplığı | kimlik-realm |
-| `apps/platform_core/platform_core/access/`, `api/access.py` | Erişim kuralı motoru | erisim-kurali |
-| `dev/guvenlik/`, `dev/bin/guvenlik-denetimi`, `dev/security/`, `dev/bin/security-full`, `dev/bin/dast-scan`, `dev/bin/release-report`, `dev/bin/security-scorecard` | Güvenlik kapısı ve elle başlatılan taramalar | security-tooling |
-| `apps/platform_core/platform_core/mobile/`, `api/mobile.py` | Telefon eşitlemesinin sunucu tarafı | platform-core-mobil |
-| `e2e/` | Uçtan uca entegrasyon testleri | integration-e2e |
-| `dev/naming/` | Geçmiş adların düzeltilmesi | naming-history-fix |
-| `dev/ai_readiness/`, `dev/bin/ai-readiness` | Yapay zekâ uygunluk kapısı | ai-readiness-gate |
-| `contracts/` | Uçların OpenAPI sözleşmeleri | Her uç kendi sahibinde |
-| `docs/`, `AGENTS.md`, `PROJE-KAYDI.md` | Talimat, kayıt ve sözleşme | PO (ürün sahibi), değişiklik PR ile girer |
+Kullanıcı kimliğini idpass doğrular. Frappe site oturumunu yönetir.
+corecore şirket üyeliğini ve kayıt izinlerini denetler.
+İş uygulamalarını çekirdeğe eklemeyin. Modülleri sitenin izin listesine göre açın.
+Küreselleştirme, uluslararasılaştırma, yerelleştirme ve çeviri birlikte GILT kapsamını oluşturur.
+Davranışı `docs/standards/gilt-kapsami.md` ve `contracts/locales.json` ile karşılaştırın.
 
-`hooks.py` ortak bir dosyadır. Yalnız kendi işinizin satırlarını ekleyin. Var olan satırları değiştirmeyin.
+Modül testlerini depo kökünden çalıştırın.
+
+```bash
+(cd apps/platform_core && python3.14 -B -m unittest platform_core.sdk.test_sdk platform_core.sdk.test_genui)
+```
+
+## Kodun yeri
+
+- `apps/platform_core/platform_core/sdk/` modül ve alan sözleşmelerini içerir.
+- `apps/platform_core/platform_core/identity/` idpass bağlantısını yönetir.
+- `apps/platform_core/platform_core/access/` kayıt izinlerini denetler.
+- `apps/platform_core/platform_core/model_gateway/` model çağrılarını yönetir.
+- `apps/tr_localization/` Türkiye ayarlarını içerir.
+- `apps/press_tr/` site ve abonelik işlemlerini kapsar.
+- `contracts/` istek ve yanıtları tanımlar. Uç değişirse sözleşmeyi güncelleyin.
+- PO (ürün sahibi) korunan dosya değişikliklerini inceler.
+
+Ortak `hooks.py` dosyasında yalnız görevin gerektirdiği satırları değiştirin.
 
 Her liste kancası dosyada yalnız bir kez atanır. Örneğin `auth_hooks` ya da `ai_write_closed_doctypes` böyledir. Kanca dosyada varsa kendi değerinizi o listeye ekleyin. Yeni bir atama satırı yazmayın. Python'da son atama öncekileri siler ve Git bunu çakışma saymaz. Birleştirme önizlemesi aynı adın iki kez atanmasını yakalar.
 
@@ -58,7 +59,7 @@ Her liste kancası dosyada yalnız bir kez atanır. Örneğin `auth_hooks` ya da
 
 ### Süre ve efor yasağı
 
-- Fazlara ve görevlere süre, hafta, story point ya da efor tahmini yazılmaz. Sıra yalnız bağımlılıkla anlatılır. Deponun kökündeki `tests/consistency.spec.ts` site dosyalarını denetler.
+- Fazlara ve görevlere süre, hafta, story point ya da efor tahmini yazılmaz.
 - Ürün kuralı olan süreler bu yasağın dışındadır. Örneğin log saklama günleri, 14 günlük deneme sitesi, oturum süresi ve K-26 yama hedefleri böyledir.
 
 ### Veri ve sırlar
@@ -109,39 +110,19 @@ Proje sahibi her şeyin yapay zekâyla yönetilebilir olmasını istedi (D-9). A
 ### Container kuralları
 
 - Container ortamı Colima'dır. Docker Desktop kullanmayın.
-- Komutlarda `docker --context colima-factory` ya da `docker --context colima` kullanın. Hangisinin kullanılacağı “Disk dar” maddesindedir.
+- Komutlarda `docker --context colima-factory` ya da `docker --context colima` kullanın.
 - Başka projenin container'ına dokunmayın. Onları durdurmayın, silmeyin ve yeniden başlatmayın.
 - Compose proje adını `fs-<iş adı>` biçiminde verin. Örneğin `fs-kimlik-realm` yazın.
 - Ana bilgisayar portlarını yalnız `127.0.0.1` adresine bağlayın.
-- Port tabanını `PANE_PORT` değişkeninden alın. Her Pane'in kendi 10 portluk aralığı vardır.
+- Gerekirse kullanılmayan yerel portu `PANE_PORT` ile belirtin.
 - İşiniz bitince kendi container'larınızı `docker compose down` ile kapatın. Birimleri silmeyin.
 
-### Bilinen ortam sorunları
+### Deneme ortamı
 
-kimlik-realm işi 22 Kasım 2026 Pazar günü bu sorunları buldu. Çözümler öteki projelere dokunmaz.
-
-1. **Klasör bağlama çalışmaz.** Bu not proje sahibinin Mac'indeki yerel `factory` profilini anlatır. Bu profil yalnız bir klasörü görür. O klasör depo klasörü değildir. Depo klasörünü bağlarsanız container'da boş klasör görünür. Kendi bilgisayarınızda bağlı klasörleri profil ayarı gösterir. Ayar `~/.colima/<profil>/colima.yaml` dosyasının `mounts` bölümündedir. Kodu imaja `COPY` ile koyun ya da `docker cp` ile kopyalayın. Örnek: `backend/identity/keycloak/Dockerfile`.
-2. **Yeni portlar bilgisayara açılmaz.** Profilin port yönlendirmesi bozuk. Portu bilgisayara ayrı bir ssh tüneliyle taşıyın. Örnek: `backend/identity/keycloak/bin/kc-dev.sh tunel`.
-3. **`docker pull` hata verebilir.** Docker ayarındaki şifre yardımcısı eksik. İmajı boş bir `DOCKER_CONFIG` klasörüyle çekin. Kullanıcının Docker ayarını değiştirmeyin.
-4. **Disk dar.** `colima-factory` profilinin Docker diski 22 Kasım 2026 Pazar günü %99 doldu. Kullanılmayan derleme önbelleği silindi. Boş yer yaklaşık 8 GB'tır.
-   - Büyük imaj kurmadan önce `colima ssh -p factory -- df -h /var/lib/docker` ile boş yeri ölçün.
-   - Frappe için yeni temel imaj üretmeyin. `frappe/erpnext:v16.55.0` ve `press-local-bench:latest` imajlarını temel alın.
-   - Kendi eski `fs-*` imajlarınızı ve derleme önbelleğinizi silin. Başka projenin imajına dokunmayın.
-   - Boş yer 5 GB'ın altına inerse raporlayın. Gerekirse `colima` profili kullanılır. O profilde 64 GB boş disk ama 8 GB bellek var.
-   - 22 Kasım 2026 Pazar günü orkestratör ölü imaj ve birimleri sildi. Boş yer 5,7 GB oldu.
-   - Aynı gün boş yer 2,3 GB'a düştü. Orkestratör geçici birimleri ve kullanılmayan önbelleği sildi. Boş yer 4,2 GB oldu. Geçici site için rastgele adlı birim açmayın. Bir deneme bitince kendi geçici birimini silin.
-   - Aynı gün saat 10:15'te boş yer 718 MB'a düştü. Disk öteki projelerle ortaktır. Dolarsa öteki projelerin container'ları da bozulur.
-   - Aynı gün proje sahibi `factory` profilindeki eski uygulamaları sildi. Boş yer 61 GB oldu. Derleme önbelleği de boşaldı. İlk derleme bu yüzden uzun sürer.
-   - `colima-factory` profilinde yeniden imaj derleyebilir ve site açabilirsiniz. Önce boş yeri ölçün. Boş yer 10 GB'ın altına inerse yeni ortamı `colima` profilinde açın.
-   - Port başına ayrı imaj etiketi biriktirmeyin. Örneğin `fs-kiraci-dev:3820` gibi etiketler birikiyordu. İşiniz bitince kendi etiketinizi silin.
-   - `colima` (default) profilinde 57 GB boş disk ve yaklaşık 5 GB boş bellek var. `frappe/erpnext:v16.55.0` imajı orada da var.
-   - Profili `FS_COLIMA_PROFILE=default` değişkeni seçer. `dev/bin/compose` ve `dev/bin/tunnel` bu değişkeni okur. Kendi betiğinizde `docker --context colima` kullanın.
-   - `colima` profilinde başlatmadan önce `colima ssh -- free -g` ile en az 2 GB boş bellek ölçün. Bellek yoksa bekleyin ve başka bölümü yapın.
-   - Bir deneme bitince kendi geçici sitesini ve birimlerini silin. Bir işin en çok bir sitesi açık kalır.
-   - Her `up` imajı yeniden derlemesin. İmaj varsa yeniden kullanın.
-   - Press gereken ağır ortamı `colima` profilinde açın. Önce `colima ssh -- free -g` ile en az 3 GB boş bellek ölçün.
-5. **Colima'yı yeniden başlatmayın.** Kalıcı çözüm `colima restart factory` ister. Bu komut başka projelerin container'larını yeniden başlatır.
-
+Mevcut hizmetleri yeniden başlatmayın. Yalnız kendi deneme ortamınızı kapatın.
+Klasör paylaşımı çalışmıyorsa kodu deneme imajına kopyalayın.
+Büyük bir imaj kurmadan önce disk alanını kontrol edin.
+Site verilerini ve diğer projelerin birimlerini silmeyin.
 
 ### Tarayıcı testi
 
@@ -151,15 +132,9 @@ kimlik-realm işi 22 Kasım 2026 Pazar günü bu sorunları buldu. Çözümler �
 ### Git
 
 - Yalnız kendi dalınızda çalışın. `main` ve `backend` dallarına yazmayın.
-- Pane panelinde commit için şu biçimi kullanın:
-
-  ```bash
-  env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL git commit -m "mesaj"
-  ```
-
 - `--no-verify` kullanmayın. Yazar korumasını ve `core.hooksPath` ayarını değiştirmeyin.
 - Dalınızı GitHub'a gönderin. Sonra `main` dalına PR açın. Sıra aşağıdaki “Standart akış” bölümündedir.
-- PR'ı kendiniz birleştirmeyin. PR'ı ProPR birleştirir.
+- PR'ı kendiniz birleştirmeyin. Otomatik akış etkinse PR'ı ProPR birleştirir.
 - Commit mesajını yalın Türkçe yazın. Yapay zekâ imzası ve ortak yazar satırı eklemeyin.
 
 ### Yeni paket ve araç
@@ -177,7 +152,7 @@ kimlik-realm işi 22 Kasım 2026 Pazar günü bu sorunları buldu. Çözümler �
 
 ## Standart akış
 
-Görev bağımsız olarak Claude, Temporal veya ProPR ile yürütülebilir. PR (Pull Request — değişiklik isteği) bir ürün davranışını ve testlerini taşır.
+Görevi doğrudan yerel çalışma kopyasında yürütün. PR (Pull Request — değişiklik isteği) bir ürün davranışını ve testlerini taşır.
 
 1. Atanmış işin dalını bulun. Mevcut dalı veya isteği tekrar kullanın.
 2. Görev dosyasında verilen yol örnektir. Başka bir işin bitmesini beklemeden ilgili modülün açık sözleşmesine bağlanın.
@@ -186,9 +161,11 @@ Görev bağımsız olarak Claude, Temporal veya ProPR ile yürütülebilir. PR (
 5. İnceleme ve düzeltme aynı PR'da yapılır. İnceleme için ayrı iş açılmaz.
 6. Hiçbir ajan `main` dalına doğrudan push etmez. Hiçbir ajan PR'ı kendisi birleştirmez.
 7. Hiçbir ajan yeni iş kaydı açmaz.
-8. ProPR, testi geçen ve güncel olan PR'ı kendisi birleştirir. Korunan dosyayı değiştiren PR'ı proje sahibi birleştirir. Hiçbir ajan `gh pr merge` komutunu kullanmaz.
+8. Yalnız otomatik akış seçildiyse aşağıdaki kural uygulanır.
 
-ProPR için şu kurallar da geçerlidir:
+ProPR, testi geçen ve güncel olan PR'ı kendisi birleştirir. Korunan dosyayı değiştiren PR'ı proje sahibi birleştirir. Hiçbir ajan `gh pr merge` komutunu kullanmaz.
+
+Otomatik akışa özel kurallar
 
 - Korunan dosyaların listesi `.propr/workflow.yml` dosyasındadır. Örneğin `.github/` klasörü korunur.
 - Teslim kuralları `.propr/instructions.md` dosyasındadır. ProPR bu dosyayı her işe ekler.
@@ -200,7 +177,7 @@ ProPR için şu kurallar da geçerlidir:
 - PR açıklamasına her denetimin komutunu ve sonucunu yazın. Sonuç `pass`, `fail`, `not_run` ya da `not_applicable` olur.
 - Proje sahibi kararları ajana bıraktı (D-10). Karar gerekiyorsa en güvenli ve en yalın seçeneği seçin.
 - Kararı gerekçesiyle PR açıklamasına yazın. Gerekiyorsa `docs/kararlar/` klasörüne karar notu da yazın.
-- Yerelde hiçbir güvenli geliştirme adımı kalmadıysa somut engeli bildirin. Engelin biçimi `.propr/instructions.md` dosyasındadır.
+- Yerelde hiçbir güvenli geliştirme adımı kalmadıysa somut engeli bildirin. Dalı, son kaydı ve doğrulanamayan adımı belirtin.
 
 ## Birleştirme kapıları
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Frappe uygulamaları için siteye özel modül ve alan sözleşmeleri."""
+"""Site-specific module and field contracts for Frappe applications."""
 
 import re
 from dataclasses import dataclass
@@ -15,7 +15,7 @@ class Extension:
 
 
 class Registry:
-	"""Her istek için yeni örnek. Kurulu uygulamalar dışından kod yüklemez."""
+	"""Build a per-request registry from installed applications only."""
 
 	def __init__(self, installed: set[str], enabled: set[str]):
 		self._allowed = installed & enabled
@@ -63,7 +63,7 @@ class FieldPolicy:
 	allowed: frozenset[str]
 
 	def describe(self, field, sensitive: bool) -> dict | None:
-		"""Yalnız izinli alanların arayüz şeması. Kayıt değerlerini taşımaz."""
+		"""Return an authorised field descriptor without record values."""
 		name = field.fieldname
 		if not name or name not in self.readable or field.hidden or sensitive:
 			return None
@@ -73,7 +73,7 @@ class FieldPolicy:
 
 
 def schema(doc) -> list[dict]:
-	"""Güvenilir sunucu belgesinden üret. İstemcinin gönderdiği izinleri kullanma."""
+	"""Read permissions from the server document, never from the client."""
 	import frappe
 	from platform_core.ai import fields, policy
 
@@ -99,7 +99,7 @@ def schema(doc) -> list[dict]:
 
 
 def preview(doc, reply: dict, expected_version: str) -> dict:
-	"""Model çıktısını yalnızca önizle. Onay ve kayıt mevcut öneri akışına aittir."""
+	"""Preview the output. The existing suggestion flow handles approval and persistence."""
 	if not expected_version or str(doc.modified) != expected_version:
 		raise ValueError("Kayıt değişti")
 	if not isinstance(reply, dict) or set(reply) != {"field", "text"}:
