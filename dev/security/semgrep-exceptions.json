@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "5434504840d26402495f30b1655c889d091d4bdb48891f886fe33a50ab4a5f10",
-  "reviewNote": "PR #483 on e0a3290d. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/press_identity/doctype/ptr_identity_link/ptr_identity_link.json, apps/press_tr/press_tr/press_identity/doctype/ptr_keycloak_session/ptr_keycloak_session.json, apps/press_tr/press_tr/press_identity/doctype/ptr_recovery_review/ptr_recovery_review.json",
+  "sha256": "a76082c9a5e1cc2450feab2d1b90bea43e3c2f39c71662810295a2017256caf4",
+  "reviewNote": "PR #476 on c6488bd4. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/oidc.py, apps/press_tr/press_tr/press_identity/request_policy.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "8d82d9ad1f167205c96d7d11fb73923586f5b30c77a35443d6e335ea7200cc0f",
-      "reviewNote": "PR #271 on 5029a019. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/api/reseller.py, apps/platform_core/platform_core/reseller/customers.py",
+      "sha256": "ceb0c773dbf0bf79184c187a81857ca6c5a00fcd19ff86a25d613777cd4e430b",
+      "reviewNote": "PR #476 on c6488bd4. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/hooks.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",

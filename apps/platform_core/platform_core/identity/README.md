@@ -37,7 +37,7 @@ Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis be
 ## Giriş akışı
 
 1. Uygulama `get_login_url` ucunu çağırır. Sunucu rastgele bir tarayıcı değeri üretir. Değer `HttpOnly` çerezde durur. Sunucu `state`, PKCE doğrulayıcısı ve `nonce` değerlerini 600 saniye saklar.
-2. Tarayıcı Keycloak'ta oturum açar. Keycloak `platform_core.api.auth.keycloak_callback` ucuna döner.
+2. Tarayıcı Keycloak'ta oturum açar. Keycloak tarayıcıyı `/api/method/sign_in.complete` adresine döndürür. Bu adres `platform_core.api.auth.keycloak_callback` ucunun açık adıdır (AJA-5417).
 3. Dönüş ucu `state` kaydını tek işlemle okur ve siler. Çerezdeki değerin özeti kayıtla eşleşmezse giriş reddedilir.
 4. Dönüş ucu kodu PKCE doğrulayıcısıyla değiştirir. Kimlik belirtecini `oidc_verify.verify_id_token` ile doğrular. `nonce` değerini denetler. Bu adımı `identity_provider.py` içindeki sağlayıcı yapar. Sağlayıcı doğrulanmış kimlik nesnesi döndürür. Nesne gelmezse ya da başka kurumun sağlayıcısından gelirse oturum açılmaz.
 5. Kullanıcı `(iss, sub)` çiftiyle bulunur. İlk bağ yalnız doğrulanmış e-postayla kurulur. Bilinmeyen e-posta ile kayıt açılmaz.
@@ -134,7 +134,23 @@ Aynı iş HTTP ile de yapılır. Uç `platform_core.api.auth.setup_keycloak_logi
 
 Komut iki kez çalışınca zarar vermez. Kayıt adı `keycloak` kalır. Görünen ad `identity_brand_name` ayarından gelir.
 
-Keycloak istemcisinin dönüş adresi `<site>/api/method/platform_core.api.auth.keycloak_callback` olmalıdır. Realm tanımı kimlik-realm işinindir.
+Keycloak istemcisinin dönüş adresi `<site>/api/method/sign_in.complete` olmalıdır. Realm tanımı kimlik-realm işinindir.
+
+Tarayıcının gördüğü adreslerde iç ad geçmez (AJA-5417). `hooks.py` dosyasındaki `override_whitelisted_methods` kancası iki açık ad tanımlar:
+
+- `sign_in.start`, `platform_core.api.auth.start_login` ucuna gider.
+- `sign_in.complete`, `platform_core.api.auth.keycloak_callback` ucuna gider.
+
+Giriş sayfası dosyaları da `/sign-in/` yolundan gelir. Bu yolu `identity/sign_in_files.py` dosyası sunar.
+
+Var olan kimlik istemcileri eski dönüş adresini tutar. Dağıtım, var olan realm'i yeniden yüklemez. Bu yüzden geçiş şu sırayla yapılır:
+
+1. DevOps sorumlusu her kiracı istemcisine yeni adresleri ekler. Komut: `identity/keycloak/bin/create-tenant-client.py <kiracı> <site adresi> <kimlik adresi> --update-redirects`.
+2. DevOps sorumlusu `site-tenant1`, `site-ops` ve `press` istemcilerine yeni adresleri yönetim ekranından ekler. Adresler realm dosyasında yazılıdır.
+3. Bu iki adım bitince uygulama yayınlanır.
+4. Bütün istemciler yeni adresi taşıyınca eski adresler realm dosyasından ve istemcilerden silinir. Bu iş ayrı bir PR ile yapılır.
+
+Realm dosyası geçiş boyunca iki adresi de taşır. Tarayıcı eski adresi görmez, çünkü uygulama yalnız yeni adresi gönderir.
 
 ## Yalnız Keycloak ile giriş
 

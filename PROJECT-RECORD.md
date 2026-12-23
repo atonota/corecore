@@ -396,20 +396,25 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Kenar vekil müşteriye yalnız şu yolları açar:
     1. `/account-deletion` hesap silme sayfasıdır.
     2. `/assets/*` ve `/website_script.js` sayfanın dosyalarıdır.
-    3. `press_tr.api.auth.get_login_url` Keycloak girişini başlatır.
-    4. `press_tr.api.auth.keycloak_callback` Keycloak'tan dönüşü karşılar.
-    5. `press_tr.api.keycloak_backchannel_logout` Keycloak'ın oturum kapatma bildirimini alır. Bildirim imzalıdır. Keycloak bu bildirimi genel adresten gönderir.
-    6. `press_tr.api.account.request_deletion` silme isteğini alır.
-    7. `press_tr.api.account.request_recovery` hesap kurtarma isteğini alır (G-163). Bu yol 24 Kasım 2026 Salı günü eklendi. Gerekçe şudur. Anahtarını kaybeden kişi giriş yapamaz ve Tailscale ağında değildir. Yol kapalı kalırsa kurtarma akışı başlayamaz. Yöntem yalnız POST kabul eder. Bir adresten saatte en çok 5 istek gelebilir. Yöntem yalnız e-posta adresi alır ve her adrese aynı yanıtı verir. Yöntem yalnız bir inceleme kaydı açar. Anahtar değiştirmez, oturum açmaz, bağlantı göndermez. Bu sınırın IPv6 için bir açığı var. Caddy, IPv6 ile gelen kişiyi Docker ağ geçidi adresinden görür. Bu yüzden bütün IPv6 kullanıcıları aynı 5 isteklik sınırı paylaşır. Bir saldırgan bu 5 isteği harcarsa IPv6 kullanıcıları bir saat kurtarma isteği gönderemez. Bu açığı `docs/decisions/0003-keycloak-extensions.md` dosyası da yazar. Düzeltme bu kararın parçası değildir. Düzeltme ayrı bir altyapı işidir. DevOps sorumlusu bu işi AJA-507 görevinde yapar.
+    3. `account.sign_in` Keycloak girişini başlatır. Bu ad `press_tr.api.auth.get_login_url` ucunun açık adıdır (AJA-5417).
+    4. `account.sign_in_complete` Keycloak'tan dönüşü karşılar. Bu ad `press_tr.api.auth.keycloak_callback` ucunun açık adıdır.
+    5. `account.signed_out` Keycloak'ın oturum kapatma bildirimini alır. Bu ad `press_tr.api.keycloak_backchannel_logout` ucunun açık adıdır (AJA-5545). Bildirim imzalıdır. Keycloak bu bildirimi genel adresten gönderir.
+    6. `account.delete` silme isteğini alır. Bu ad `press_tr.api.account.request_deletion` ucunun açık adıdır.
+    7. `account.recover` hesap kurtarma isteğini alır (G-163). Bu ad `press_tr.api.account.request_recovery` ucunun açık adıdır. Bu yol 24 Kasım 2026 Salı günü eklendi. Gerekçe şudur. Anahtarını kaybeden kişi giriş yapamaz ve Tailscale ağında değildir. Yol kapalı kalırsa kurtarma akışı başlayamaz. Yöntem yalnız POST kabul eder. Bir adresten saatte en çok 5 istek gelebilir. Yöntem yalnız e-posta adresi alır ve her adrese aynı yanıtı verir. Yöntem yalnız bir inceleme kaydı açar. Anahtar değiştirmez, oturum açmaz, bağlantı göndermez. Bu sınırın IPv6 için bir açığı var. Caddy, IPv6 ile gelen kişiyi Docker ağ geçidi adresinden görür. Bu yüzden bütün IPv6 kullanıcıları aynı 5 isteklik sınırı paylaşır. Bir saldırgan bu 5 isteği harcarsa IPv6 kullanıcıları bir saat kurtarma isteği gönderemez. Bu açığı `docs/decisions/0003-keycloak-extensions.md` dosyası da yazar. Düzeltme bu kararın parçası değildir. Düzeltme ayrı bir altyapı işidir. DevOps sorumlusu bu işi AJA-507 görevinde yapar.
     8. Deneme yolu açıktır (G-79). Bu yol 30 Kasım 2026 Pazartesi günü eklendi. İş AJA-3555 işidir.
        - Gerekçe şudur. Keycloak kayıt sayfası kapalıdır. Yeni kişinin oturumu yoktur. Kişi Tailscale ağında da değildir.
        - Açılan sayfalar `/trial/`, `/trial/devam/` ve `/trial/baslat/` sayfalarıdır. Her sayfa sonundaki eğik çizgiyle ve eğik çizgisiz açılır.
-       - `press_tr.api.trial.request_signup` deneme isteğini alır. Yöntem yalnız POST kabul eder.
+       - `trial.request` deneme isteğini alır. Bu ad `press_tr.api.trial.request_signup` ucunun açık adıdır (AJA-5545). Yöntem yalnız POST kabul eder.
        - Bir adresten saatte en çok 5 istek gelebilir. Bir e-posta adresine saatte en çok 3 bağlantı gider. Bütün istekler günde 200 istekte durur.
        - Yöntem her adrese aynı yanıtı verir. Hesabı identity-sync arka planda açar. Hesabın parolası yoktur.
        - O-55'in 7. maddesindeki IPv6 açığı bu yol için de geçerlidir. Bütün IPv6 kullanıcıları aynı 5 isteklik sınırı paylaşır.
        - Joker yol eklenmedi. `/trial/*` yolu açık değildir.
+    9. Giriş yapmış müşteri denemeyi başlatır ve takımına kişi çağırır (G-79). `trial.start` ve `team.invite` bu iki ucun açık adıdır (AJA-5545). İç adları `press_tr.api.trial.start` ve `press_tr.api.team.invite` olur.
   - API yolları `/api/method/` önekiyle açılır. `/api/v1/` ve `/api/v2/` önekleri açılmaz.
+  - Beyaz etiket kuralı 22 Aralık 2026 Salı günü eklendi (AJA-5417). Tarayıcı 3, 4, 6 ve 7. maddedeki uçları açık adlarıyla çağırır. `press_tr` kancası her açık adı iç uca bağlar. Kenar vekil iç adı müşteriye açmaz.
+  - Aynı gün iki sunucu bildirimi de açık ad aldı (AJA-5545). Keycloak oturum kapatma bildirimini `account.signed_out` adına gönderir. iyzico ödeme bildirimini `billing.payment_notice` adına gönderir. Bu ad `press_tr.api.billing.iyzico_webhook` ucunun açık adıdır. Kenar vekil iki ucun iç adına 404 döner. DevOps sorumlusu yayından sonra iki adresi de değiştirir. Keycloak'ta `press` istemcisinin çıkış bildirimi adresi değişir. iyzico üye işyeri panelinde bildirim adresi değişir.
+  - Deneme sayfalarının üç ucu 23 Aralık 2026 Çarşamba günü açık ad aldı (AJA-5545). Sayfaların formları bu adları kullanır. İç adlar kenar vekilde 404 döner.
+  - Çıkış bildirimi ve ödeme bildirimi eski adreslerini korur. Bu iki çağrıyı tarayıcı yapmaz. Adresleri kimlik sunucusu ve ödeme sağlayıcısı tutar.
   - Öteki bütün yollar yalnız Tailscale adreslerinden açılır. Örneğin `/app`, `/desk`, `/dashboard` ve `/api/resource/` böyledir. Tailscale adresleri `100.64.0.0/10` ve `fd7a:115c:a1e0::/48` aralıklarıdır. Başka istek 404 alır.
   - Yerel ağ aralıkları özel sayılmaz. Gerekçe şudur. Docker, IPv6 ile gelen genel isteği `172.16.0.0/12` içinden bir adresle gösterebilir.
   - Tailscale dışından gelen istekte iki ek ret vardır. Birincisi `cmd` sorgu alanıdır. Frappe 16 `cmd` alanını yoldan önce işler. Bu alan açık bir yoldan her yönteme ulaşırdı. İkincisi ham yoldaki `..`, `//`, `%2e`, `%2f` ve `%5c` dizileridir.

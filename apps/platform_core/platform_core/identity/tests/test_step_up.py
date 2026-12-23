@@ -247,7 +247,7 @@ class TestStepUpReview(StepUpCase):
 	def _forced_attempt(self, acr: str = "admin") -> dict:
 		response = h.request(
 			self.client.get,
-			"/api/method/platform_core.api.auth.start_login",
+			"/api/method/sign_in.start",
 			query_string={"prompt": "login", "max_age": "0", "acr_values": acr},
 		)
 		self.assertEqual(response.status_code, 302, response.data[:300])

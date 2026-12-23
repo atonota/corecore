@@ -11,7 +11,7 @@
 <p role="status">{{ _("Your deletion request was submitted.", context="press_tr") | e }}</p>
 {% elif deletion_csrf_token | default(false) %}
 {% set is_reauthenticated = reauthenticated | default(false) %}
-<form id="account-deletion" method="post" action="/api/method/press_tr.api.account.request_deletion"
+<form id="account-deletion" method="post" action="/api/method/account.delete"
     data-confirm="{{ 'true' if is_reauthenticated else 'false' }}"
     data-success="{{ _("Your deletion request was submitted.", context="press_tr") | e }}"
     data-pending="{{ _("Account deletion is in progress.", context="press_tr") | e }}"

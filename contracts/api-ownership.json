@@ -2050,6 +2050,94 @@
       "owner_team": "press-tr",
       "status": "upstream-patch",
       "version": "0.1.0"
+    },
+    {
+      "endpoint": "sign_in.start",
+      "target": "platform_core.api.auth.start_login",
+      "app": "platform_core",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "sign_in.complete",
+      "target": "platform_core.api.auth.keycloak_callback",
+      "app": "platform_core",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "account.sign_in",
+      "target": "press_tr.api.auth.get_login_url",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "account.sign_in_complete",
+      "target": "press_tr.api.auth.keycloak_callback",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "account.delete",
+      "target": "press_tr.api.account.request_deletion",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "account.recover",
+      "target": "press_tr.api.account.request_recovery",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "account.signed_out",
+      "target": "press_tr.api.keycloak_backchannel_logout",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "billing.payment_notice",
+      "target": "press_tr.api.billing.iyzico_webhook",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "trial.request",
+      "target": "press_tr.api.trial.request_signup",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "trial.start",
+      "target": "press_tr.api.trial.start",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "team.invite",
+      "target": "press_tr.api.team.invite",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
     }
   ]
 }

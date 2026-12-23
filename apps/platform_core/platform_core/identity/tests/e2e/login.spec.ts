@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-const START = "/api/method/platform_core.api.auth.start_login";
+const START = "/api/method/sign_in.start";
 
 // The product name comes from PRODUCT_NAME or from brand.env (AJA-1061).
 // The site must use the same value in its identity_brand_name setting.
@@ -122,7 +122,7 @@ test.describe("tenant /login with the Keycloak-only gate on", () => {
 		// Chromium does not route the target of a redirect. So the start_login answer itself is caught:
 		// the real 302 is fetched, its Location is kept, and the browser gets the real Set-Cookie header.
 		let authorize = "";
-		await page.route(/\/api\/method\/platform_core\.api\.auth\.start_login/, async (route) => {
+		await page.route(/\/api\/method\/sign_in\.start/, async (route) => {
 			const response = await route.fetch({ maxRedirects: 0 });
 			expect(response.status()).toBe(302);
 			const headers = response.headers();
@@ -133,13 +133,13 @@ test.describe("tenant /login with the Keycloak-only gate on", () => {
 		});
 		await page.goto("/login?redirect-to=/panel");
 		await page.getByRole("link", { name: LABEL }).click();
-		await page.waitForURL(/start_login/);
+		await page.waitForURL(/sign_in\.start/);
 		expect(authorize).toMatch(/\/realms\/platform\/protocol\/openid-connect\/auth\?/);
 		const url = new URL(authorize);
 		expect(url.searchParams.get("code_challenge_method")).toBe("S256");
 		expect(url.searchParams.get("state")?.length ?? 0).toBeGreaterThanOrEqual(32);
 		expect(url.searchParams.get("nonce")?.length ?? 0).toBeGreaterThanOrEqual(32);
-		expect(url.searchParams.get("redirect_uri")).toContain("/api/method/platform_core.api.auth.keycloak_callback");
+		expect(url.searchParams.get("redirect_uri")).toContain("/api/method/sign_in.complete");
 		const cookie = (await context.cookies()).find((c) => c.name === "identity_login");
 		expect(cookie?.httpOnly).toBeTruthy();
 		expect(cookie?.sameSite).toBe("Lax");

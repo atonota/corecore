@@ -49,7 +49,7 @@ class RequestPageTest(TrialPageCase):
 	def test_form_asks_for_email_product_and_consent(self):
 		output = self.render("index.html", products=self.PRODUCTS, privacy_notice_url=NOTICE)
 
-		self.assertIn('action="/api/method/press_tr.api.trial.request_signup"', output)
+		self.assertIn('action="/api/method/trial.request"', output)
 		self.assertIn('type="email"', output)
 		self.assertIn('autocomplete="email"', output)
 		self.assertEqual(output.count('type="radio"'), 2)
@@ -105,7 +105,7 @@ class ReturnPageTest(TrialPageCase):
 class StartPageTest(TrialPageCase):
 	def test_start_page_shows_the_product_and_the_button(self):
 		output = self.render("baslat.html", product="erp", product_title="ERP", start_csrf_token='t"><x')
-		self.assertIn('action="/api/method/press_tr.api.trial.start"', output)
+		self.assertIn('action="/api/method/trial.start"', output)
 		self.assertIn('name="product" value="erp"', output)
 		self.assertIn("ERP", output)
 		self.assertIn("Start the trial", output)

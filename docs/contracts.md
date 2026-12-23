@@ -67,13 +67,13 @@ Dil ve bildirim sözleşmesinin dört JSON dosyası uç tanımlamaz. Bu yüzden 
 
 | İstemci | Tür | Akış | Dönüş adresi | Çıkış bildirimi |
 | --- | --- | --- | --- | --- |
-| `site-tenant1` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<kiracı adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
-| `press` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<Press adresi>/api/method/press_tr.api.auth.keycloak_callback` | `<Press adresi>/api/method/press_tr.api.keycloak_backchannel_logout` |
+| `site-tenant1` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<kiracı adresi>/api/method/sign_in.complete` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `press` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<Press adresi>/api/method/account.sign_in_complete` | `<Press adresi>/api/method/account.signed_out` |
 | `site-tenant1-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `identity-sync` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `press-invite-preview` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
-| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/platform_core.api.auth.keycloak_callback` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
+| `site-ops` | Gizli sırlı | Yetkilendirme kodu ve PKCE (S256) | `<operasyon sitesi adresi>/api/method/sign_in.complete` | `<operasyon sitesi adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `agent-service` | Servis hesabı | İstemci kimlik bilgisi | Yok | Yok |
 | `mobile-app` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | `ATONOTA_MOBILE_REDIRECT_URI` | `<kiracı adresi>/api/method/platform_core.api.keycloak_backchannel_logout` |
 | `account-console` | Açık istemci | Yetkilendirme kodu ve PKCE (S256) | Realm dosyasındaki Keycloak hesap sayfaları | Yok |
@@ -227,6 +227,11 @@ Kullanıcının kalıcı anahtarı `(iss, sub)` çiftidir (G-120). E-posta yaln�
 ## 5. `platform_core` uçları
 
 Adres biçimi `/api/method/<yol>` olur.
+
+Tarayıcı iki ucu açık adıyla çağırır (AJA-5417):
+
+- `sign_in.start`, `platform_core.api.auth.start_login` ucuna gider.
+- `sign_in.complete`, `platform_core.api.auth.keycloak_callback` ucuna gider.
 
 | Yol | Yöntem | Kimlik | İşi |
 | --- | --- | --- | --- |
@@ -509,11 +514,18 @@ Testler `apps/platform_core/platform_core/access/tests/test_setting_guards.py` d
 
 ## 6. `press_tr` uçları
 
+Tarayıcının çağırdığı dört ucun açık bir adı vardır (AJA-5417). Kenar vekil yalnız açık adı açar. Açık adlar şunlardır:
+
+- `account.sign_in`, `press_tr.api.auth.get_login_url` ucuna gider.
+- `account.sign_in_complete`, `press_tr.api.auth.keycloak_callback` ucuna gider.
+- `account.delete`, `press_tr.api.account.request_deletion` ucuna gider.
+- `account.recover`, `press_tr.api.account.request_recovery` ucuna gider.
+
 | Yol | Yöntem | Kimlik | İşi |
 | --- | --- | --- | --- |
 | `press_tr.api.auth.get_login_url` | POST | Misafir, istek sınırlı | Keycloak giriş adresini üretir. |
 | `press_tr.api.auth.keycloak_callback` | GET | Misafir, `state` ve kod | Kodu belirteçle değiştirir. Kullanıcıyı `(iss, sub)` ile bulur. Takım yoksa açar (G-12). |
-| `press_tr.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Press oturumlarını kapatır. |
+| `press_tr.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Press oturumlarını kapatır. Keycloak bu ucu `account.signed_out` açık adıyla çağırır (AJA-5545). |
 | `press_tr.api.account.request_recovery` | POST | Misafir, yalnız e-posta adresi | Bağlı hesap varsa bir kurtarma inceleme kaydı açar. Kaydı yanıttan sonra bir arka plan işi açar. Yanıt süresi her adreste aynı kalır. Saatte 5 istek sınırı vardır. Her adrese aynı yanıtı verir (G-163). |
 | `press_tr.api.account.remove_recovered_keys` | POST | Desk oturumu, `Recovery Reviewer` rolü ve kayıtta yazma izni olan, hesap sahibi olmayan kişi. `Administrator` hesabı reddedilir | Onaylı kurtarma kaydında eski anahtarları identity-sync ile siler. Kayıt "Completed" ya da "Removal Failed" olur (AJA-420). |
 | `press_tr.api.identity.ensure_team` | POST | Servis belirteci, `azp=identity-sync` | Takımı ve üyeliği hazırlar. Aynı istek iki kez gelirse aynı sonucu döner. |

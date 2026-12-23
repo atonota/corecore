@@ -28,7 +28,7 @@ DEFAULT_MAX_AGE = 300
 # Keycloak's clock can run a little ahead of the tenant site.
 CLOCK_LEEWAY = 30
 ERROR_CODE = "reauthentication_required"
-START_LOGIN_PATH = "/api/method/platform_core.api.auth.start_login"
+START_LOGIN_PATH = helpers.START_LOGIN_PATH
 
 
 @dataclass(frozen=True)
