@@ -1,5 +1,7 @@
 """Field level: a restricted field is not returned and cannot be written (G-61)."""
 
+import json
+
 import frappe
 
 from platform_core.access.tests.base import (
@@ -37,6 +39,38 @@ class TestFieldLevel(AccessRuleTestCase):
 		self.assertFalse(
 			str(SALARY) in response.get_data(as_text=True), "the response carries a value it must not carry"
 		)
+
+	def export(self, client, fields):
+		"""The list export of the data transfer page (G-97, AJA-2493)."""
+		return self.send(
+			client,
+			"POST",
+			"/api/method/frappe.desk.reportview.export_query",
+			body={
+				"doctype": DOCTYPE,
+				"fields": json.dumps([f"`tab{DOCTYPE}`.`{field}`" for field in fields]),
+				"file_format_type": "CSV",
+				"title": DOCTYPE,
+				"page_length": 500,
+			},
+		)
+
+	def test_restricted_field_is_not_exported(self):
+		"""The export either drops the field or refuses the request. The value is never in the file."""
+		client = self.login(EMPLOYEE_1)
+
+		response = self.export(client, ("name", "salary_amount"))
+
+		self.assertIn(response.status_code, (200, 403))
+		self.assertNotIn(str(SALARY), response.get_data(as_text=True))
+
+	def test_role_with_level_access_exports_the_field(self):
+		client = self.login(HR)
+
+		response = self.export(client, ("name", "salary_amount"))
+
+		self.assertEqual(response.status_code, 200)
+		self.assertIn(str(SALARY), response.get_data(as_text=True))
 
 	def test_restricted_field_cannot_be_used_as_a_filter(self):
 		"""A filter must not leak the value: filtering by a field without permission returns no record."""
