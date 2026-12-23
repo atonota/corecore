@@ -52,7 +52,7 @@ EMPTY_TYPES = frozenset(("Date", "Datetime", "Time", "Attach", "Attach Image", "
 ATTACH_TYPES = frozenset(("Attach", "Attach Image"))
 NUMBER_TYPES = frozenset(("Int", "Float", "Currency", "Percent", "Check", "Rating", "Duration"))
 # The deletion record keeps the keyed digests of titles that the person shared with another record.
-DELETION = "Platform Identity Deletion"
+DELETION = "PLT Identity Deletion"
 KEY_SETTING = "kimlik_deletion_hmac_key"
 
 

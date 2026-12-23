@@ -47,7 +47,7 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "b71a79a4b9de885ed0b83501f2da3e193b575432eaf199f0bdcbb3de0914f796",
+  "sha256": "af62f676dd78d44b960b79c3b75ad5a71ccc2a35f306a418979ccef3cdcd8675",
   "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
@@ -270,8 +270,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "0deedfd6d1d3dad1bfc1a6ecf0c03d1f0df0614acf3cdec35dfb46004aa2aae3",
-      "reviewNote": "PR #292 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/access/tenant_admin.py",
+      "sha256": "e8ae785c9b858b6482bb9f53c388bec1561e8e6db7dab88b10d9b786402491bc",
+      "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
