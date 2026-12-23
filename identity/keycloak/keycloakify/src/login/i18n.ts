@@ -14,6 +14,7 @@ export const { useI18n, ofTypeI18n } = i18nBuilder
     .withThemeName<ThemeName>()
     .withCustomTranslations({
         en: {
+            atDisposableEmail: "Use a permanent email address. Temporary email addresses are not accepted.",
             atLocaleLabel: "Language",
             loginAccountTitle: "Sign in",
             loginTitle: "Sign in with {0}",
@@ -254,6 +255,7 @@ export const { useI18n, ofTypeI18n } = i18nBuilder
             atEmptyPassword: "The password field is empty. Enter your password."
         },
         tr: {
+            atDisposableEmail: "Kalıcı bir e-posta adresi yazın. Geçici e-posta adresleri kabul edilmez.",
             atLocaleLabel: "Dil seçimi",
             loginAccountTitle: "Giriş yapın",
             loginTitle: "{0} ile giriş yapın",
