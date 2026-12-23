@@ -52,11 +52,15 @@ class TestFixedClockObject(TestCase):
 				"platform_core.api.app_modules.manifest_service",
 				side_effect=lambda: AppManifestService(clock),
 			),
+			patch("platform_core.api.app_modules.frappe") as api_frappe,
 			patch("platform_core.shell.app_modules.SystemClock.now") as system_now,
 		):
 			manifest = unwrap(get_manifest)()
 
-		self.assertEqual(manifest["generated_at"], "2026-12-23T09:30:00+00:00")
+		self.assertEqual(set(manifest), {"apps", "version"})
+		api_frappe.local.response_headers.__setitem__.assert_called_once_with(
+			"X-Manifest-Generated-At", "2026-12-23T09:30:00+00:00"
+		)
 		self.assertEqual(clock.calls, 1)
 		system_now.assert_not_called()
 		self.assertEqual(

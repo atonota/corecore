@@ -210,6 +210,11 @@ class FrappeSiteRuntime:
 		cookies = getattr(request, "cookies", None) or {}
 		form_dict = getattr(frappe, "form_dict", None) or {}
 		raw_host = getattr(request, "host", None) or headers.get("Host", "")
+		host_site = normalize_site_name(raw_host)
+		# The routing hook resolved the host against the site directory, never a client parameter.
+		pinned = normalize_site_name(getattr(frappe.local, "request_site", None))
+		if host_site not in LOOPBACK_HOSTS and pinned and pinned == self.active_site():
+			host_site = pinned
 		command = str(form_dict.get("cmd") or args.get("cmd") or "")
 		query_site_value = args.get("site")
 		if query_site_value is None and is_document_or_list_request(
@@ -231,7 +236,7 @@ class FrappeSiteRuntime:
 			method=str(getattr(request, "method", "GET") or "GET").upper(),
 			path=str(getattr(request, "path", "") or ""),
 			command=command,
-			host_site=normalize_site_name(raw_host),
+			host_site=host_site,
 			header_site=normalize_site_name(headers.get(SITE_HEADER)),
 			query_site=normalize_site_name(query_site_value),
 			edge_forwarded=any(name in headers for name in EDGE_HEADERS),

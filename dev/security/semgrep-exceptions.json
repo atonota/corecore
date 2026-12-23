@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "081bdc7318e10af31f5b20359e803935e8046b88096befba0a7e79a13020cbbe",
-  "reviewNote": "PR #274 on c886df08. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/pricing.py",
+  "sha256": "7e6563dd2f61272e4f414362ae8996057cd788ac06a999b7a90b60f10aebeac9",
+  "reviewNote": "PR #527 on 91cf2383. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/pricing.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -263,15 +263,15 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/pricing.py",
-      "line": 92,
+      "line": 103,
       "reason": "Wraps press.api.site.get_site_plans through override_whitelisted_methods (AJA-136, decision AJA-5920). A signed-in Press dashboard account calls the Press address over Tailscale only; the method is on no guest, account or admin list and off the customer edge (O-55). The Press function chooses the plans for the caller. This method only reads price_try of those plans and writes no record."
     }
   ],
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "a03c2ff34a58144165b73aeefc2d016bba077791ca7551f33ea4c4777975911c",
-      "reviewNote": "Integration of #463 with a371ad42. Changed only hook registration in apps/platform_core/platform_core/hooks.py. Reviewed finding locations and rules unchanged.",
+      "sha256": "6ecc09a2f1f68e7837b77cc2788f49e54e7c8e3a3cd66a80b3a81ac9ad4603bb",
+      "reviewNote": "PR #527 on 91cf2383. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/access/hooks.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",

@@ -185,6 +185,7 @@ class TestTenantSettingsAndBranding(IntegrationTestCase):
 			kwargs["query_string"] = query
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
 		try:
+			kwargs.setdefault("base_url", f"http://{self.site}")
 			return make_request(client.open, args=(), kwargs=kwargs, site=self.site)
 		finally:
 			frappe.db.rollback()

@@ -273,7 +273,17 @@ class PriceRevisionTest(unittest.TestCase):
 
     def test_every_lira_plan_has_a_usd_equivalent(self):
         # Press's paid app gates and team tiers read price_usd, so the two prices go together.
-        for price_try, price_usd in ((100, 0), (100, None), (0, 5), (None, 5)):
+        for price_try, price_usd in (
+            (100, 0),
+            (100, None),
+            (0, 5),
+            (None, 5),
+            (100, -1),
+            (-1, 50),
+            (1, "NaN"),
+            ("Infinity", 1),
+            (1, "bad"),
+        ):
             plan = Record(price_try=price_try, price_usd=price_usd)
             with self.subTest(price_try=price_try, price_usd=price_usd), self.assertRaises(ValidationError):
                 self.pricing.require_usd_equivalent(plan)

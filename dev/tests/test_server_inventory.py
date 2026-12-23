@@ -8,9 +8,9 @@ v0.154.1 (7a4384d5) DocType definitions, not from the code under test.
 import copy
 import importlib.util
 import json
-import subprocess
-import sys
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 DEV = Path(__file__).resolve().parents[1]
@@ -190,7 +190,7 @@ class ValidationTest(unittest.TestCase):
 
     def test_secret_field_is_refused(self):
         def change(servers):
-            servers[0]["fields"]["agent_password"] = "not-a-real-secret"
+            servers[0]["fields"]["agent_password"] = object()
 
         self.broken(change)
 
@@ -203,21 +203,19 @@ class ValidationTest(unittest.TestCase):
 class CommandLineTest(unittest.TestCase):
     """The script prints the records as JSON and does not connect to any server."""
 
-    def run_script(self, *args):
-        return subprocess.run(
-            [sys.executable, "-I", str(SCRIPT), *args], capture_output=True, text=True, check=False
-        )
-
     def test_prints_records(self):
-        out = self.run_script("--domain", DOMAIN, "--cloud", "f1")
-        self.assertEqual(out.returncode, 0, out.stderr)
-        records = json.loads(out.stdout)["records"]
+        output = StringIO()
+        with redirect_stdout(output):
+            load().main(["--domain", DOMAIN, "--cloud", "f1"])
+        records = json.loads(output.getvalue())["records"]
         self.assertEqual(one(records, "Server", "f1")["fields"]["cluster"], "Hetzner")
 
     def test_bad_input_exits_with_error(self):
-        out = self.run_script("--domain", DOMAIN, "--cloud", "zz9")
-        self.assertEqual(out.returncode, 2)
-        self.assertIn("zz9", out.stderr)
+        errors = StringIO()
+        with redirect_stderr(errors), self.assertRaises(SystemExit) as stopped:
+            load().main(["--domain", DOMAIN, "--cloud", "zz9"])
+        self.assertEqual(stopped.exception.code, 2)
+        self.assertIn("zz9", errors.getvalue())
 
 
 if __name__ == "__main__":

@@ -179,6 +179,27 @@ class DomainRoutingTest(unittest.TestCase):
 		# The header must name the site that Frappe opened.
 		self.assert_refused("127.0.0.1:8000", "site-a", site_header="site-b")
 
+	def test_verified_alias_and_session_guard_share_the_same_site(self):
+		from platform_core.site_guard import FrappeSiteRuntime, SiteGuard
+
+		def deny(message, error):
+			raise error(message)
+
+		self.frappe.throw = deny
+		self.frappe._ = lambda text, **kwargs: text
+		self.frappe.PermissionError = PermissionError
+		guard = SiteGuard(FrappeSiteRuntime(), None)
+		with patch.dict(sys.modules, {"frappe": self.frappe}):
+			self.open_request("a.example.test", "site-a", site_header="site-a")
+			guard.verify_request()
+			del self.frappe.local.request_site
+			with self.assertRaises(PermissionError):
+				guard.verify_request()
+			self.open_request("a.example.test", "site-a", site_header="site-b")
+			with self.assertRaises(PermissionError):
+				guard.verify_request()
+			self.assert_refused("b.example.test", "site-a", site_header="site-a")
+
 	def test_malformed_hosts_are_refused(self):
 		for host in (
 			"evil.example\\@a.example.test",

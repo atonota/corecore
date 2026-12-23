@@ -37,10 +37,11 @@ def is_info_cookie(name: str) -> bool:
 
 
 def drop_info_cookies(response=None, request=None) -> None:
-	"""Remove the info cookies from the pending cookie jar, both new values and expirations."""
+	"""Remove the info cookies from the pending cookie jar, expiring only those received."""
 	cookie_jar = getattr(frappe.local, "cookie_manager", None)
 	if cookie_jar is None:
 		return
 	for name in [name for name in cookie_jar.cookies if is_info_cookie(name)]:
 		del cookie_jar.cookies[name]
-	cookie_jar.to_delete = [name for name in cookie_jar.to_delete if not is_info_cookie(name)]
+	old_names = [name for name in (getattr(request, "cookies", None) or {}) if is_info_cookie(name)]
+	cookie_jar.to_delete = [name for name in cookie_jar.to_delete if not is_info_cookie(name)] + old_names

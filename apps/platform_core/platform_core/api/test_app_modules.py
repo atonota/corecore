@@ -45,7 +45,6 @@ class TestAppModules(TestCase):
 				unwrap(get_manifest)(),
 				{
 					"version": 1,
-					"generated_at": "2026-12-23T09:00:00+00:00",
 					"apps": [
 						{"name": "bare", "screens": [], "help_topics": [], "tools": []},
 						{

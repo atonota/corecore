@@ -2,7 +2,7 @@
 
 import re
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 import frappe
 from babel.dates import format_date
@@ -14,7 +14,7 @@ CURRENCY = "TRY"
 PRICE_FIELDS = ("price_try", "price_usd", "price_inr")
 PRICE_PATTERN = re.compile(r"[0-9]{1,12}(?:\.[0-9]{1,2})?")
 NOTICE_TYPE = "Site Plan Price Change"
-# Frappe 15 renamed the country record to "Türkiye". Older sites may still hold "Turkey".
+# Frappe 15 renamed the country record. Keep the previous English spelling too.
 TURKEY_COUNTRY_NAMES = frozenset(("Türkiye", "Turkey"))
 
 
@@ -46,9 +46,20 @@ def set_team_currency(doc, method=None):
 
 def require_usd_equivalent(doc, method=None):
 	# Press's paid app gates and team tiers read price_usd, so a lira plan keeps a dollar price.
-	lira = doc.get("price_try") or 0
-	dollars = doc.get("price_usd") or 0
-	if bool(lira) != bool(dollars):
+	def amount(field: str) -> Decimal:
+		raw = doc.get(field)
+		return Decimal("0") if raw in (None, "") else Decimal(str(raw))
+
+	try:
+		lira, dollars = amount("price_try"), amount("price_usd")
+		valid = (
+			lira.is_finite()
+			and dollars.is_finite()
+			and ((lira == dollars == 0) or (lira > 0 and dollars > 0))
+		)
+	except InvalidOperation:
+		valid = False
+	if not valid:
 		frappe.throw(
 			_(
 				"Enter a USD equivalent for a paid plan. Use zero for both prices on a free plan.",

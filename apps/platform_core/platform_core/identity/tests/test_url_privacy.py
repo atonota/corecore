@@ -103,6 +103,7 @@ class TestIdentityUrlPrivacy(TestCase):
 			local=SimpleNamespace(request=request, cookie_manager=Mock(), login_manager=Mock()),
 			request=request,
 			cache=self.cache,
+			db=SimpleNamespace(get_single_value=lambda *args: "01:00"),
 			session=SimpleNamespace(user=EMAIL, sid=FRAPPE_SID, data={}),
 			log_error=Mock(),
 			throw=refuse,

@@ -163,6 +163,12 @@ class TestCC198IdentityProviderInterface(FrappeAPITestCase):
 
 
 class TestVerifiedIdentity(FrappeAPITestCase):
+	def test_foreign_issuer_is_refused(self):
+		with self.assertRaises(identity_provider.IdentityNotVerifiedError):
+			identity_provider.VerifiedIdentity(
+				issuer=h.ISSUER, subject="cc198-sub", claims={"sub": "cc198-sub", "iss": OTHER_COMPANY_ISSUER}
+			)
+
 	def test_identity_without_subject_is_refused(self):
 		with self.assertRaises(identity_provider.IdentityNotVerifiedError):
 			identity_provider.VerifiedIdentity(issuer=h.ISSUER, subject=" ", claims={}, tokens={})

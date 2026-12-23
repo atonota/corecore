@@ -20,7 +20,12 @@ def manifest_service() -> AppManifestService:
 def get_manifest() -> dict:
 	"""Return public module metadata for the current site and user's visible tools."""
 	require_session()
-	return manifest_service().read(app_tool_references())
+	manifest = manifest_service().read(app_tool_references())
+	generated_at = manifest.pop("generated_at")
+	headers = getattr(frappe.local, "response_headers", None)
+	if headers is not None:
+		headers["X-Manifest-Generated-At"] = generated_at
+	return manifest
 
 
 # require_session authenticates the session. The module class checks user and record permissions.

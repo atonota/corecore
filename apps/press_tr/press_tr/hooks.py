@@ -309,7 +309,7 @@ doc_events = {
 		"on_update": "press_tr.pricing.move_subscriptions_on_activation",
 	},
 	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
-	# G-10: a new team from Türkiye opens in Turkish lira.
+	# G-10: a new Turkish team opens in Turkish lira.
 	"Team": {"before_insert": "press_tr.pricing.set_team_currency"},
 }
 extend_doctype_class = {
