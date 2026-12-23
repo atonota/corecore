@@ -438,6 +438,12 @@ The first request with this number still runs. Ask again with the same number af
 The company name is empty or longer than 140 characters.,Şirket adı boş ya da 140 karakterden uzun.,press_tr.openapi
 The same request number came with another company name. Press opened no site.,Aynı istek numarası başka bir şirket adıyla geldi. Press site açmadı.,press_tr.openapi
 The company site setup is not configured.,Şirket sitesi kurulumu ayarlanmamış.,press_tr.openapi
+Show the setup steps of one setup request of your team.,Ekibinizin bir kurulum başvurusunun adımlarını gösterin.,press_tr.openapi
+"CC-70. The team owner or a team admin sends the request number of an earlier setup request. Press returns the last successful step and the current step. The site name comes only after the setup finished. A number of another team gets the same 404 answer as an unknown number, so no setup detail is shared. The endpoint changes no record.","CC-70. Ekip sahibi ya da ekip yöneticisi önceki kurulum başvurusunun numarasını gönderir. Press başarıyla biten son adımı ve şu anki adımı döndürür. Site adı yalnız kurulum bitince gelir. Başka ekibin numarası, bilinmeyen numarayla aynı 404 yanıtını alır. Böylece hiçbir kurulum ayrıntısı paylaşılmaz. Bu uç hiçbir kaydı değiştirmez.",press_tr.openapi
+"The steps of this request. step is the number of current_step, from 1 to step_count.",Bu başvurunun adımları. step değeri current_step adımının sırasıdır. Değer 1 ile step_count arasındadır.,press_tr.openapi
+Only when status is Done.,Yalnız status değeri Done olunca gelir.,press_tr.openapi
+A human Press session of the team owner or a team admin is required. Other query fields are refused too.,Ekip sahibinin ya da ekip yöneticisinin insan Press oturumu gerekir. Başka sorgu alanları da reddedilir.,press_tr.openapi
+The team has no setup request with this number. A number of another team gets the same answer.,Ekibin bu numarayla kurulum başvurusu yok. Başka ekibin numarası da aynı yanıtı alır.,press_tr.openapi
 Processing,İşleniyor,press_tr
 Company site setup is not configured.,Şirket sitesi kurulumu ayarlanmamış.,press_tr
 Enter the company name.,Şirket adını yazın.,press_tr
@@ -450,6 +456,8 @@ Company Name,Şirket adı,PTR Site Setup Request
 Company name of the first request. The same number with another name is refused.,İlk isteğin şirket adı. Aynı numara başka adla gelirse istek reddedilir.,PTR Site Setup Request
 Status,Durum,PTR Site Setup Request
 Processing while the site opens. Done after the setup service returned the site.,Site açılırken Processing olur. Kurulum hizmeti siteyi döndürünce Done olur.,PTR Site Setup Request
+Last Step,Son adım,PTR Site Setup Request
+Last setup step that succeeded (CC-70). The team owner sees it with the progress endpoint.,Kurulumun başarıyla biten son adımı (CC-70). Ekip sahibi bu adımı ilerleme ucunda görür.,PTR Site Setup Request
 Attempt ID,Deneme kimliği,PTR Site Setup Request
 Token of the request that holds the setup now. Only this request may finish it.,Kurulumu şu an tutan isteğin kimliği. Kurulumu yalnız bu istek bitirebilir.,PTR Site Setup Request
 Lock Expires At,Kilit bitiş zamanı,PTR Site Setup Request
@@ -464,3 +472,7 @@ Row {0}: Select at least one day for {1},Satır {0}: {1} için en az bir gün se
 Row {0}: {1} already has a schedule at hour {2},Satır {0}: {1} için saat {2} zaten planlı.,press_tr
 "The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.","{0} sitesinde geçerli bir backup_encryption_key yok. Önce anahtarı site ayarlarına ekleyin.",press_tr
 "This backup cannot be opened with the key of this site. Choose the site that made the backup.","Bu yedek bu sitenin anahtarıyla açılamaz. Yedeği oluşturan siteyi seçin.",press_tr
+Request Saved,Başvuru kaydedildi,press_tr
+Site Ordered,Site istendi,press_tr
+Setup Finished,Kurulum bitti,press_tr
+This setup request was not found.,Bu kurulum başvurusu bulunamadı.,press_tr

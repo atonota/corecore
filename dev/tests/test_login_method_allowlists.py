@@ -131,6 +131,8 @@ EXPECTED = {
     "press_tr.api.team.invite": PANEL,
     # CC-04: a signed-in team owner or team admin opens a company site.
     "press_tr.api.site_setup.request_company_site": PANEL,
+    # CC-70: the same owner or admin reads the steps of the own setup request.
+    "press_tr.api.site_setup.company_site_progress": PANEL,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.

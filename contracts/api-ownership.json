@@ -1953,6 +1953,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "press_tr.api.site_setup.company_site_progress",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/site_setup.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.team.invite",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/team.py",
@@ -2310,6 +2322,14 @@
     {
       "endpoint": "site_setup.request",
       "target": "press_tr.api.site_setup.request_company_site",
+      "app": "press_tr",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "site_setup.progress",
+      "target": "press_tr.api.site_setup.company_site_progress",
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",

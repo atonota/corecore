@@ -347,6 +347,8 @@ override_whitelisted_methods = {
 	"team.invite": "press_tr.api.team.invite",
 	# CC-04: the panel opens a company site through a neutral name.
 	"site_setup.request": "press_tr.api.site_setup.request_company_site",
+	# CC-70: the panel shows the setup progress through a neutral name.
+	"site_setup.progress": "press_tr.api.site_setup.company_site_progress",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.

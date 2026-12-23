@@ -10,6 +10,10 @@ and commits it before the site exists. Then it asks the setup service for the si
 - The same number with another company name is refused with 422.
 - When the setup fails, the server deletes the request, so a retry starts again.
 
+CC-70: the request keeps its last successful step. The team owner or admin asks for the progress
+with the request number and sees the current step. A number of another team gets the same "not
+found" answer as a number that never existed, so no setup detail leaves the team.
+
 The setup service gets the request number too. `PressSiteService` derives the site name from it,
 so even a retry after a lost request cannot open a second site.
 """
@@ -29,6 +33,9 @@ from werkzeug.exceptions import ServiceUnavailable
 REQUEST_DOCTYPE = "PTR Site Setup Request"
 HEADER = "Idempotency-Key"
 PROCESSING, DONE = "Processing", "Done"
+# CC-70: the setup steps in order. The request saves the last one that succeeded.
+REQUEST_SAVED, SITE_ORDERED, SETUP_FINISHED = "Request Saved", "Site Ordered", "Setup Finished"
+STEPS = (REQUEST_SAVED, SITE_ORDERED, SETUP_FINISHED)
 UUID4 = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 MAX_COMPANY_NAME = 140
 # The first request holds the number this long. After it the request counts as stopped midway.
@@ -59,6 +66,12 @@ class SiteSetupInProgressError(frappe.ValidationError):
 	http_status_code = 409
 
 
+class SiteSetupNotFoundError(frappe.DoesNotExistError):
+	"""The team has no setup request with this number. A number of another team counts as unknown."""
+
+	http_status_code = 404
+
+
 class SiteService(Protocol):
 	def create_site(self, *, team: str, request_id: str, company_name: str) -> str:
 		"""Open the company site and return its name."""
@@ -78,6 +91,7 @@ class SetupRequests:
 					"request_id": request_id,
 					"company_name": company_name,
 					"status": PROCESSING,
+					"last_step": REQUEST_SAVED,
 					"attempt_id": attempt,
 					"lock_expires_at": add_to_date(now_datetime(), seconds=LOCK_SECONDS),
 				}
@@ -94,7 +108,7 @@ class SetupRequests:
 		return frappe.db.get_value(
 			REQUEST_DOCTYPE,
 			name,
-			["company_name", "status", "attempt_id", "lock_expires_at", "site"],
+			["team", "company_name", "status", "last_step", "attempt_id", "lock_expires_at", "site"],
 			as_dict=True,
 		)
 
@@ -114,13 +128,29 @@ class SetupRequests:
 		frappe.db.commit()
 		return True
 
+	def save_step(self, name: str, attempt: str, step: str) -> bool:
+		"""Commit a successful step, only while this attempt still holds the request (CC-70).
+
+		No rollback runs here: the setup service may have written the site in this transaction.
+		"""
+		row = frappe.db.get_value(
+			REQUEST_DOCTYPE, name, ["attempt_id", "status"], as_dict=True, for_update=True
+		)
+		if not row or row.attempt_id != attempt or row.status != PROCESSING:
+			return False
+		frappe.db.set_value(REQUEST_DOCTYPE, name, {"last_step": step}, update_modified=False)
+		frappe.db.commit()
+		return True
+
 	def finish(self, name: str, attempt: str, site: str) -> bool:
 		"""Write the site and mark the request Done, only while this attempt still holds it."""
 		row = frappe.db.get_value(REQUEST_DOCTYPE, name, ["attempt_id"], as_dict=True, for_update=True)
 		if not row or row.attempt_id != attempt:
 			frappe.db.rollback()
 			return False
-		frappe.db.set_value(REQUEST_DOCTYPE, name, {"status": DONE, "site": site})
+		frappe.db.set_value(
+			REQUEST_DOCTYPE, name, {"status": DONE, "site": site, "last_step": SETUP_FINISHED}
+		)
 		frappe.db.commit()
 		return True
 
@@ -177,10 +207,45 @@ class CompanySiteSetup:
 		except BaseException:
 			self.requests.release(name, attempt)
 			raise
+		# The setup service accepted the site. If the worker stops now, the request shows this step.
+		self.requests.save_step(name, attempt, SITE_ORDERED)
 		if not self.requests.finish(name, attempt, site):
 			# Another request took the number over after the lock ran out. Its site is the result.
 			frappe.throw(_("Processing", context="press_tr"), SiteSetupInProgressError)
 		return {"request_id": request_id, "site": site, "replayed": False}
+
+	def progress(self, *, team: str, request_id) -> dict:
+		"""Return the steps of one setup request of `team` (CC-70).
+
+		The row name is the digest of the team and the number, so the number of another team finds
+		no row. The team on the row is checked again. Both cases end with the same answer.
+		"""
+		row = None
+		if isinstance(request_id, str) and UUID4.fullmatch(request_id):
+			row = self.requests.read(request_name(team, request_id))
+		if not row or row.team != team:
+			frappe.throw(
+				_("This setup request was not found.", context="press_tr"), SiteSetupNotFoundError
+			)
+		done = row.status == DONE
+		last_step = SETUP_FINISHED if done else (row.last_step if row.last_step in STEPS else REQUEST_SAVED)
+		last_index = STEPS.index(last_step)
+		current_index = last_index if done else min(last_index + 1, len(STEPS) - 1)
+		progress = {
+			"request_id": request_id,
+			"status": row.status,
+			"last_step": last_step,
+			"current_step": STEPS[current_index],
+			"step": current_index + 1,
+			"step_count": len(STEPS),
+			"steps": [
+				{"name": step, "label": _(step, context="press_tr"), "done": index <= last_index}
+				for index, step in enumerate(STEPS)
+			],
+		}
+		if done:
+			progress["site"] = row.site
+		return progress
 
 
 class PressSiteService:
