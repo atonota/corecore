@@ -412,8 +412,8 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
     9. Giriş yapmış müşteri denemeyi başlatır ve takımına kişi çağırır (G-79). `trial.start` ve `team.invite` bu iki ucun açık adıdır (AJA-5545). İç adları `press_tr.api.trial.start` ve `press_tr.api.team.invite` olur.
   - API yolları `/api/method/` önekiyle açılır. `/api/v1/` ve `/api/v2/` önekleri açılmaz.
   - Beyaz etiket kuralı 22 Aralık 2026 Salı günü eklendi (AJA-5417). Tarayıcı 3, 4, 6 ve 7. maddedeki uçları açık adlarıyla çağırır. `press_tr` kancası her açık adı iç uca bağlar. Kenar vekil iç adı müşteriye açmaz.
-  - Hüseyin Cengiz geçişte eski üç dönüş adresini açık tutar. Sunucu isteği aynı doğrulama adımlarından geçirir.
-    1. Hüseyin Cengiz yeni adreslerle giriş ve çıkışı doğrular.
+  - Dağıtım sorumlusu geçişte eski üç dönüş adresini açık tutar. Sunucu isteği aynı doğrulama adımlarından geçirir.
+    1. Dağıtım sorumlusu yeni adreslerle giriş ve çıkışı doğrular.
     2. Keycloak çıkış adresini `account.signed_out` olarak değiştirir.
     3. iyzico bildirim adresini `billing.payment_notice` olarak değiştirir.
     4. Test ödemesinin yalnız bir kez işlendiğini denetler.
