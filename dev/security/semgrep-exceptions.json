@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "2f9268302d68a1ed0c99c04eb7192e076c6072048feac19278a1db6347bc9ec0",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal task/cc-05 dalına birleştirildi. Çakışma yalnız özet değerindeydi. Proje sahibinin onayıyla özet birleşmiş içerikle semgrep_exceptions.source_digest işleviyle yeniden hesaplandı. Bulgu listesi değişmedi. Bu dalın değiştirdiği incelenen dosyalar: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/accounts.py.",
+  "sha256": "885944d2aa5e69525e0edafb7437275981dc3bedf6ea3c807b64020c225c4d2c",
+  "reviewNote": "PR #284 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
