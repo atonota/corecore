@@ -50,7 +50,7 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "81f90437ab7eb784a63b7672c0e6994016bd42ec9c30e00b0eba47dd2e330829",
+  "sha256": "214f12aac61b795f3adf494ce9428c9582263d86f733e369e19dd6826876ba9a",
   "reviewNote": "PR #537 on 177748da. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/accounts.py",
   "findings": [
     {
@@ -170,13 +170,13 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/account.py",
-      "line": 50,
+      "line": 68,
       "reason": "Guest recovery request is POST-only and rate limited, rejects extra fields and non-text input, gives the same answer for every address and only queues one background job. The request never looks up the account."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/account.py",
-      "line": 63,
+      "line": 81,
       "reason": "Desk-only reviewer step after an approved recovery (AJA-420). It requires a browser session without token or impersonation, checks CSRF and rejects extra fields. The caller must hold the Recovery Reviewer role itself, so Administrator and a System Manager without the role are refused before any record is read (AJA-1139). The caller also needs write permission on PTR Recovery Review and must not be the account owner. Only an Approved or Removal Failed record reaches identity-sync, under a row lock."
     },
     {

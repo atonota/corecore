@@ -491,10 +491,11 @@ paths:
         - pressSession: []
       parameters:
         - in: header
-          name: X-Frappe-CSRF-Token
+          name: X-CSRF-Token
           required: true
           schema:
             type: string
+            minLength: 1
       requestBody:
         required: true
         content:
@@ -507,6 +508,10 @@ paths:
                 confirm:
                   type: boolean
                   description: Send false to start reauthentication and true to confirm deletion.
+                csrf_token:
+                  type: string
+                  minLength: 1
+                  description: Session CSRF token sent with the neutral header.
       responses:
         "200":
           description: Returns a Keycloak login URL or the latest known deletion request state.

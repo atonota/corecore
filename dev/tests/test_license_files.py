@@ -25,6 +25,7 @@ PARTS = {
     "apps/tr_localization": ("license.txt", MIT, False, False),
     "dev/mobile_test_app": ("license.txt", MIT, False, False),
     "e2e": ("LICENSE", MIT, True, False),
+    "identity/account_api": ("LICENSE", MIT, False, False),
     "identity/atonota_login": ("LICENSE", MIT, False, False),
     "identity/identity_sync": ("LICENSE", MIT, True, False),
     "identity/keycloak": ("LICENSE", MIT, True, True),
