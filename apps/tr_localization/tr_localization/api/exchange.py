@@ -48,6 +48,8 @@ def matches_existing_rate(rate: dict, *, for_update: bool = False) -> bool:
             continue
         existing = frappe.db.get_value("Currency Exchange", candidate, "exchange_rate", for_update=for_update)
         if existing is None:
+            if for_update and candidate is filters:
+                return False
             continue
         if Decimal(str(existing)) != rate["exchange_rate"]:
             frappe.throw(_("An existing exchange rate conflicts with the bulletin."))
@@ -80,10 +82,13 @@ def import_rates() -> dict:
     for rate in pending:
         # Native autoname makes a parallel import of the same bulletin a duplicate key.
         frappe.db.savepoint(IMPORT_SAVEPOINT)
+        doc = frappe.get_doc({"doctype": "Currency Exchange", **rate})
         try:
-            frappe.get_doc({"doctype": "Currency Exchange", **rate}).insert()
-        except frappe.DuplicateEntryError:
+            doc.insert()
+        except frappe.DuplicateEntryError as error:
             frappe.db.rollback(save_point=IMPORT_SAVEPOINT)
+            if not doc.name or error.args[:2] != ("Currency Exchange", doc.name):
+                raise
             if not matches_existing_rate(rate, for_update=True):
                 raise
             unchanged += 1

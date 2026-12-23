@@ -57,9 +57,11 @@ class ExchangeImportTest(FrappeFixture):
                         )
                     store[key(values)] = stored_rate if stored_rate is not None else values["exchange_rate"]
 
-            return SimpleNamespace(insert=insert)
+            return SimpleNamespace(insert=insert, name="2026-11-20-USD-TRY-Buying")
 
-        def get_value(doctype, filters, fieldname, **kwargs):
+        def get_value(doctype, filters, fieldname, *, for_update=False):
+            if not for_update:
+                return None
             with lock:
                 return store.get(key(filters))
 
@@ -104,6 +106,20 @@ class ExchangeImportTest(FrappeFixture):
         self.assertEqual(len(results), 1)
         self.assertEqual([type(error) for error in errors], [ValueError])
         self.frappe.throw.assert_called_with("An existing exchange rate conflicts with the bulletin.")
+
+    def test_combined_record_does_not_hide_an_unrelated_duplicate(self):
+        api = self.load("api.exchange")
+        self.frappe.db.exists.side_effect = lambda doctype, filters: doctype == "Currency"
+        self.frappe.db.get_value.side_effect = lambda _, filters, *args, **kw: (
+            self.rate["exchange_rate"] if filters["for_selling"] else None
+        )
+        name = "2026-11-20-USD-TRY-Buying"
+        self.frappe.get_doc.return_value.name = name
+        with patch.object(api, "fetch_rates", return_value=[dict(self.rate)]):
+            for table, row in (("Other", name), ("Currency Exchange", "other"), ("Currency Exchange", name)):
+                self.frappe.get_doc.return_value.insert.side_effect = self.frappe.DuplicateEntryError(table, row)
+                with self.subTest(table=table, row=row), self.assertRaises(self.frappe.DuplicateEntryError):
+                    api.import_rates()
 
     def test_import_denies_wrong_role_before_network_even_with_create_permission(self):
         self.frappe.session.user = "sales@example.test"
