@@ -1,18 +1,114 @@
-.account-deletion-content {
+.account-deletion-page {
+	color-scheme: light dark;
+	--deletion-font: "Outfit Variable", Outfit, system-ui, sans-serif;
 	--deletion-control-size: 2.75rem;
+	--deletion-surface: #ffffff;
+	--deletion-backdrop: #f3f5f7;
+	--deletion-ink: #17202a;
+	--deletion-primary: #0b5d6b;
+	--deletion-primary-ink: #ffffff;
+	--deletion-danger: #b42318;
+	--deletion-danger-ink: #ffffff;
+	--deletion-motion: 160ms cubic-bezier(0.65, 0, 0.35, 1);
+	margin: 0;
+	min-block-size: 100dvh;
+	display: grid;
+	place-items: center;
+	padding: 1rem;
+	background: var(--deletion-backdrop);
+	color: var(--deletion-ink);
+	font-family: var(--deletion-font);
+	font-size: 1rem;
+	line-height: 1.5;
+	-webkit-text-size-adjust: 100%;
+}
+
+@media (any-pointer: coarse) {
+	.account-deletion-page {
+		--deletion-control-size: 3rem;
+	}
+}
+
+@media (prefers-color-scheme: dark) {
+	.account-deletion-page {
+		--deletion-surface: #0f1419;
+		--deletion-backdrop: #1a2129;
+		--deletion-ink: #e8edf2;
+		--deletion-primary: #6fd3e0;
+		--deletion-primary-ink: #0b1a1e;
+		--deletion-danger: #f97066;
+		--deletion-danger-ink: #1f0a08;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.account-deletion-page {
+		--deletion-motion: 0ms linear;
+	}
+}
+
+.account-deletion-content {
+	box-sizing: border-box;
+	inline-size: min(100%, 32rem);
+	display: grid;
+	gap: 1rem;
+	padding: 1.5rem 1.25rem;
+	border-radius: 0.5rem;
+	background: var(--deletion-surface);
+	overflow-wrap: break-word;
+}
+
+.account-deletion-content h1 {
+	margin: 0;
+	font-size: 1.5rem;
+	line-height: 1.25;
 }
 
 .account-deletion-content :is(p, button, a) {
+	margin: 0;
 	font-size: 1rem;
+	color: inherit;
+}
+
+#account-deletion {
+	display: grid;
+	gap: 0.75rem;
+	justify-items: start;
 }
 
 #account-deletion :is(button, a:not([hidden])) {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	min-block-size: var(--deletion-control-size);
 }
 
-#account-deletion :is(button, a):focus-visible {
+#account-deletion button {
+	padding-inline: 1rem;
+	border: 0;
+	border-radius: 0.5rem;
+	font-family: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	transition: opacity var(--deletion-motion);
+}
+
+#account-deletion button:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+#account-deletion .btn-primary {
+	background: var(--deletion-primary);
+	color: var(--deletion-primary-ink);
+}
+
+#account-deletion .btn-danger {
+	background: var(--deletion-danger);
+	color: var(--deletion-danger-ink);
+}
+
+.account-deletion-content :is(button, a):focus-visible {
 	outline: none;
 	box-shadow: none;
 	text-decoration: underline;
@@ -20,8 +116,12 @@
 }
 
 @media (forced-colors: active) {
-	#account-deletion :is(button, a):focus-visible {
+	.account-deletion-content :is(button, a):focus-visible {
 		outline: 2px solid CanvasText;
 		text-decoration: none;
+	}
+
+	#account-deletion button {
+		border: 1px solid ButtonText;
 	}
 }
