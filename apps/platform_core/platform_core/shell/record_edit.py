@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: MIT
+"""Save a form only when the member read the latest version of the record (CC-34).
+
+The form sends the record's `modified` value as `version` (contracts/idempotency.md, section 7).
+`update_with_version` locks the record, checks the write right and compares the versions. An old
+form changes nothing; the member is told to open the latest version. Changes are never merged.
+"""
+
+import json
+import re
+from typing import Any
+
+import frappe
+from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
+
+from platform_core.version_check import update_with_version
+
+FIELD_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+MAX_NAME_LENGTH = 140
+MAX_VERSION_LENGTH = 32
+MAX_VALUES = 100
+MAX_VALUES_BYTES = 65_536
+TABLE_FIELDTYPES = {"Table", "Table MultiSelect"}
+SCALAR_TYPES = (str, int, float, bool, type(None))
+
+
+class InvalidSaveRequest(frappe.ValidationError):
+	http_status_code = 400
+
+
+def invalid() -> None:
+	frappe.throw(
+		frappe._("The record save parameters are invalid.", context="shell.record_edit"),
+		InvalidSaveRequest,
+	)
+
+
+def short_text(value: object, limit: int) -> str:
+	if not isinstance(value, str) or not value.strip() or len(value) > limit:
+		invalid()
+	return value.strip()
+
+
+def read_values(raw: object) -> dict[str, Any]:
+	"""The form values arrive as a JSON object, or as its text in a form-encoded request."""
+	if isinstance(raw, str):
+		if len(raw) > MAX_VALUES_BYTES:
+			invalid()
+		try:
+			raw = json.loads(raw)
+		except (ValueError, RecursionError):
+			invalid()
+	if not isinstance(raw, dict) or not raw or len(raw) > MAX_VALUES:
+		invalid()
+	for fieldname, value in raw.items():
+		if not isinstance(fieldname, str) or not FIELD_PATTERN.match(fieldname):
+			invalid()
+		if not isinstance(value, SCALAR_TYPES):
+			invalid()
+	return raw
+
+
+def check_writable(doctype: str, user: str, values: dict[str, Any]) -> None:
+	"""Allow only plain fields of this DocType that the member may write."""
+	meta = frappe.get_meta(doctype)
+	if meta.istable:
+		invalid()
+	for fieldname in values:
+		field = meta.get_field(fieldname)
+		if not field or field.fieldtype in TABLE_FIELDTYPES or field.fieldtype in NO_VALUE_FIELDS:
+			invalid()
+	writable = set(get_permitted_fields(doctype, user=user, permission_type="write", ignore_virtual=True))
+	if not writable.issuperset(values):
+		frappe.throw(
+			frappe._("You cannot change one of these fields.", context="shell.record_edit"),
+			frappe.PermissionError,
+		)
+
+
+def save_record(user: str) -> dict[str, str]:
+	"""Save the changed fields of one record. Return its name and its new version."""
+	form = frappe.form_dict
+	doctype = short_text(form.get("doctype"), MAX_NAME_LENGTH)
+	name = short_text(form.get("name"), MAX_NAME_LENGTH)
+	version = short_text(form.get("version"), MAX_VERSION_LENGTH)
+	values = read_values(form.get("values"))
+	check_writable(doctype, user, values)
+	return update_with_version(
+		doctype,
+		name,
+		version,
+		values,
+		message=frappe._(
+			"Another member changed this record after you opened it. Open the latest version and save again.",
+			context="shell.record_edit",
+		),
+	)

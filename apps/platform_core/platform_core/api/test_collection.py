@@ -318,6 +318,9 @@ class TestListExport(ShellHTTPFixture):
 				masked_code=MASK_CODE,
 				assigned_user=assigned_user,
 			).insert()
+			if title == "Other organization row":
+				cls.other_row = record.name
+				cls.other_version = str(record.modified)
 			cls.addClassCleanup(cls.remove_fixture, record.doctype, record.name)
 		frappe.db.commit()
 		frappe.clear_cache()
@@ -501,6 +504,23 @@ class TestListExport(ShellHTTPFixture):
 					self.reader_sid, fields=json.dumps(["title", fieldname])
 				)
 				self.assertEqual(status, 403)
+
+	def _try_foreign_save(self, sid):
+		return self.request(
+			"/api/method/platform_core.api.collection.save_record", sid, method="POST",
+			data={"doctype": EXPORT_DOCTYPE, "name": self.other_row, "version": self.other_version,
+			      "values": json.dumps({"title": "Forbidden edit"})},
+		)
+
+	def test_save_record_guest_denied(self):
+		status, _, body = self._try_foreign_save(None)
+		self.assertEqual(status, 403, body)
+
+	def test_save_record_foreign_data_denied(self):
+		status, _, body = self._try_foreign_save(self.reader_sid)
+		self.assertEqual(status, 403, body)
+		frappe.db.rollback()
+		self.assertEqual(frappe.db.get_value(EXPORT_DOCTYPE, self.other_row, "title"), "Other organization row")
 
 	def test_list_records_guest_denied(self):
 		status, response = self.list_records(None)
