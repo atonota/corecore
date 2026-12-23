@@ -237,3 +237,13 @@ id = "GHSA-rr9w-vmjp-9cg9"
 reason = "Owner: devops. Pillow 13.0.0 comes from the base image and no fixed release exists on 2026-12-22. Needs a PIL.ImageMath expression on attacker-controlled images; no code in the image calls ImageMath. Record: dev/security/advisories/records/GHSA-rr9w-vmjp-9cg9.json. Remove when Pillow ships a fixed release."
 ignoreUntil = 2027-01-21
 effectiveUntil = 2027-01-21
+
+# wcmatch 8.5.2 (2026-12-23). A second ReDoS advisory for the same package. The fix is wcmatch
+# 13.0.0, but semgrep 1.79.0 pins wcmatch~=8.3. test_scans.py ties the exception to the lock.
+
+[[IgnoredVulns]]
+# wcmatch 8.5.2: polynomial-time ReDoS with several ** (GLOBSTAR) parts
+id = "GHSA-5fhc-4v76-7q52"
+reason = "Owner: press-tr. wcmatch 8.5.2 comes from semgrep 1.79.0, which pins wcmatch~=8.3; the fix is 13.0.0. Press uses semgrep only for the Marketplace app audit, which stays off. Record: dev/security/advisories/records/GHSA-5fhc-4v76-7q52.json. Remove when Press moves to a semgrep that allows wcmatch 13 (patch 0005, O-52)."
+ignoreUntil = 2027-01-22
+effectiveUntil = 2027-01-22
