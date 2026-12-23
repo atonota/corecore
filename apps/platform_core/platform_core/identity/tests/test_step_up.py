@@ -152,7 +152,7 @@ class StepUpCase(FrappeAPITestCase):
 	def _set_session_values(self, **values) -> None:
 		"""Changes the session record the client's cookie points at and drops the cached copy."""
 		h.refresh()
-		sid = self.client.get_cookie("sid").value
+		sid = self.client.get_cookie("sid", domain=frappe.local.site).value
 		sessions = frappe.qb.DocType("Sessions")
 		raw = frappe.qb.from_(sessions).select(sessions.sessiondata).where(sessions.sid == sid).run()[0][0]
 		session_data = frappe.parse_json(raw or "{}")
@@ -247,7 +247,7 @@ class TestStepUpReview(StepUpCase):
 	def _forced_attempt(self, acr: str = "admin") -> dict:
 		response = h.request(
 			self.client.get,
-			"/api/method/platform_core.api.auth.start_login",
+			"/api/method/sign_in.start",
 			query_string={"prompt": "login", "max_age": "0", "acr_values": acr},
 		)
 		self.assertEqual(response.status_code, 302, response.data[:300])

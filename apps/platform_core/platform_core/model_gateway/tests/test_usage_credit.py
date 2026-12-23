@@ -27,8 +27,19 @@ class OutboundPrivacyTests(unittest.TestCase):
 			self.assertNotIn(fragment, masked)
 		self.assertEqual(policy.mask_text("4111 1111 1111 1111 123"), "[REDACTED] 123")
 
+	def test_card_with_adjacent_digits_is_masked_and_non_luhn_numbers_stay(self):
+		for raw, expected in (
+			("995555555555554444", "99[REDACTED]"),
+			("555555555555444499", "[REDACTED]99"),
+			("99555555555555444488", "99[REDACTED]88"),
+			("Order 12345678901234567890", "Order 12345678901234567890"),
+			("995555555555554445", "995555555555554445"),
+		):
+			with self.subTest(raw=raw):
+				self.assertEqual(policy.mask_text(raw), expected)
+
 	def test_numeric_personal_data_is_rejected_before_reservation_or_dispatch(self):
-		for number in (12345678901, 12345678901.0):
+		for number in (12345678901, 12345678901.0, 995555555555554444):
 			with self.subTest(value_type=type(number).__name__):
 				request = policy.parse(
 					[{"role": "user", "content": "Use the schema."}],

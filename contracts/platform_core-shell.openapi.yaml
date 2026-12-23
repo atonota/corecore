@@ -11,6 +11,31 @@
     }
   ],
   "paths": {
+    "/api/method/platform_core.api.shell.record_preview_image": {
+      "get": {
+        "operationId": "recordPreviewImage",
+        "summary": "Get the generic record preview image",
+        "description": "Serves the same static PNG to every caller. The image contains no record data. This endpoint accepts guest requests.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Generic preview image.",
+            "headers": {
+              "Cache-Control": {"schema": {"type": "string", "const": "public, max-age=3600"}},
+              "X-Content-Type-Options": {"schema": {"type": "string", "const": "nosniff"}}
+            },
+            "content": {
+              "image/png": {
+                "schema": {"type": "string", "format": "binary"}
+              }
+            }
+          },
+          "429": {
+            "description": "The caller exceeded the preview request limit."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.meta.validate_mobile_policy": {
       "get": {
         "operationId": "validateMobilePolicy",
@@ -254,6 +279,139 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/method/platform_core.api.meta.get_schema": {
+      "get": {
+        "operationId": "getSharedSchema",
+        "summary": "Read the shared schema of a DocType",
+        "description": "Uses the same DocType read and field permission checks as getDocType. Returns a fixed-key definition object: the DocType name and its visible fields in DocType order. Each field has exactly fieldname, fieldtype and label. Hidden fields, such as system fields, never appear. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds.",
+        "parameters": [
+          {
+            "name": "doctype",
+            "in": "query",
+            "required": true,
+            "description": "Exact DocType name. A non-empty string of at most 140 characters.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          {
+            "name": "surface",
+            "in": "query",
+            "description": "Public shell requests use web. Mobile metadata is only available inside the verified mobile API route; a request parameter cannot widen scope.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "web",
+                "mobile"
+              ],
+              "default": "web"
+            }
+          },
+          {
+            "name": "_lang",
+            "in": "query",
+            "description": "Optional Frappe display language for the labels.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shared schema for the current user.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "description": "Fixed-key definition object.",
+                      "required": [
+                        "doctype",
+                        "fields"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "doctype": {
+                          "type": "string",
+                          "description": "DocType name."
+                        },
+                        "fields": {
+                          "type": "array",
+                          "description": "Visible fields in DocType order.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "fieldname",
+                              "fieldtype",
+                              "label"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "fieldname": {
+                                "type": "string",
+                                "description": "Field name."
+                              },
+                              "fieldtype": {
+                                "type": "string",
+                                "description": "Frappe field type."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Translated label. Empty when the field has no label."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "message": {
+                    "doctype": "Sample Record",
+                    "fields": [
+                      {
+                        "fieldname": "title",
+                        "fieldtype": "Data",
+                        "label": "Title"
+                      },
+                      {
+                        "fieldname": "amount",
+                        "fieldtype": "Currency",
+                        "label": "Amount"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No session, no DocType read permission or a hidden DocType."
+          },
+          "417": {
+            "description": "Invalid or unknown request parameter."
           }
         }
       }

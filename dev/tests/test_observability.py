@@ -107,6 +107,8 @@ class TestServerTiming(ObservabilityTestCase):
             "/api/method/login",
             "/api/v2/method/login",
             "/api/method/platform_core.api.auth.keycloak_callback",
+            # White label B4 (AJA-5417): the browser returns to the neutral public name.
+            "/api/method/sign_in.complete",
         ):
             with self.subTest(path=path):
                 timing.start_request_timer()

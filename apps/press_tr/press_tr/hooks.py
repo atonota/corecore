@@ -92,11 +92,14 @@ after_install = [
 	"press_tr.pricing_schema.sync_pricing_fields",
 ]
 # G-65: registration runs again after the operator creates both Marketplace App records.
+# G-8: Frappe imports Press fixtures before after_migrate, so the cleanup runs on every migrate.
+# Keep one list: a second after_migrate assignment would drop the steps above it.
 after_migrate = [
 	"press_tr.press_identity.recovery.ensure_reviewer_role",
 	"press_tr.invoice_schema.sync_invoice_fields",
 	"press_tr.pricing_schema.sync_pricing_fields",
 	"press_tr.localization.register_localization",
+	"press_tr.fixture_cleanup.disable_cloud_defaults",
 ]
 
 # Uninstallation
@@ -289,18 +292,27 @@ doc_events = {
 		"on_update": "press_tr.support.service.audit_support_access",
 	},
 	# G-49: Press's own key format check never runs, so press_tr checks it on every Site save.
-	"Site": {"validate": "press_tr.backup_keys.validate_site_keys"},
+	# G-7: Press never calls Agent.complete_setup_wizard, so press_tr starts it once per new site.
+	"Site": {
+		"validate": "press_tr.backup_keys.validate_site_keys",
+		"on_update": "press_tr.setup_wizard.start_setup_wizard",
+	},
 	# G-10: an issued invoice keeps the Turkish lira rate of its day.
 	# G-17: an issued invoice sends the ptr_invoice e-mail once.
 	"Invoice": {
 		"validate": "press_tr.exchange_rates.set_invoice_rate",
 		"on_update": "press_tr.outbound_email.invoice.send_invoice_email",
 	},
+	# G-10: a Turkish lira plan keeps a US dollar price for Press's own checks.
 	"Site Plan": {
-		"validate": "press_tr.pricing.reject_price_edit",
+		"validate": ["press_tr.pricing.reject_price_edit", "press_tr.pricing.require_usd_equivalent"],
 		"on_update": "press_tr.pricing.move_subscriptions_on_activation",
 	},
 	"Subscription": {"validate": "press_tr.pricing.reject_early_subscription"},
+	# G-10: a new Turkish team opens in Turkish lira.
+	"Team": {"before_insert": "press_tr.pricing.set_team_currency"},
+	# CC-05: a ready trial site gets its first admin, the owner of its company.
+	"Product Trial Request": {"on_update": "press_tr.press_identity.accounts.on_trial_request_update"},
 }
 extend_doctype_class = {
 	"Account Request": ["press_tr.press_identity.accounts.AccountRequestPolicy"],
@@ -310,6 +322,20 @@ extend_doctype_class = {
 
 override_whitelisted_methods = {
 	"press.api.site.get_site_plans": "press_tr.pricing.get_panel_plans",
+	# White label B4 (AJA-5417): the customer's browser sees neutral names, not the app folder.
+	# The edge opens only these names (deploy/compose/site.caddy.template, O-55).
+	"account.sign_in": "press_tr.api.auth.get_login_url",
+	"account.sign_in_complete": "press_tr.api.auth.keycloak_callback",
+	"account.delete": "press_tr.api.account.request_deletion",
+	"account.recover": "press_tr.api.account.request_recovery",
+	# B4b (AJA-5545): the identity server and the payment provider send their notices to neutral
+	# names too. The methods keep their rate limits and checks; only the address changes.
+	"account.signed_out": "press_tr.api.keycloak_backchannel_logout",
+	"billing.payment_notice": "press_tr.api.billing.iyzico_webhook",
+	# AJA-5545: the trial pages post to neutral names (G-79).
+	"trial.request": "press_tr.api.trial.request_signup",
+	"trial.start": "press_tr.api.trial.start",
+	"team.invite": "press_tr.api.team.invite",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.
@@ -337,7 +363,6 @@ fixtures = [
 					"backup_encryption_key",
 					"encryption_key",
 					"host_name",
-					"hrms_tr_retention_days",
 					"identity_brand_name",
 					"identity_keycloak_only",
 					"identity_service_azp",

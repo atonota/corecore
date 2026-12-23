@@ -12,8 +12,11 @@ import frappe
 
 HEADER = "Server-Timing"
 START_KEY = "plt_request_started"
-SIGN_IN_PATH = re.compile(r"/api/(?:v[12]/)?method/(?:login|platform_core\.api\.auth\.keycloak_callback)/?")
-SIGN_IN_COMMANDS = ("login", "platform_core.api.auth.keycloak_callback")
+# The sign-in return answers on its internal name and on its public name (AJA-5417, hooks.py).
+SIGN_IN_PATH = re.compile(
+	r"/api/(?:v[12]/)?method/(?:login|platform_core\.api\.auth\.keycloak_callback|sign_in\.complete)/?"
+)
+SIGN_IN_COMMANDS = ("login", "platform_core.api.auth.keycloak_callback", "sign_in.complete")
 
 
 def format_server_timing(metrics: dict[str, float]) -> str:

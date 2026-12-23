@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+{#-
+  Product status page of the Press host (white label, AJA-5457). The "404", "message" and "error"
+  pages extend this file, and press_tr/status_pages.py fills status_title and status_text.
+  The page is whole on its own: it extends no stock template, loads no script and no shared file,
+  and names no software. The style is inline, so the edge does not have to open another path.
+-#}
+<html lang="{{ lang | default('en') | e }}" dir="ltr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex">
+	<meta name="referrer" content="no-referrer">
+	<title>{{ status_title | e }}</title>
+	<style>
+		:root {
+			color-scheme: light dark;
+			--status-font: "Outfit", system-ui, sans-serif;
+			--status-text-size: 1rem;
+			--status-title-size: clamp(1.5rem, 1.2rem + 1.5vw, 2rem);
+			--status-line: 1.5;
+			--status-space-page: 1.5rem;
+			--status-space-gap: 0.75rem;
+			--status-measure: 34rem;
+			--status-surface: #f7f6f2;
+			--status-ink: #1c1d21;
+			--status-ink-muted: #4a4c55;
+		}
+
+		@media (prefers-color-scheme: dark) {
+			:root {
+				--status-surface: #16171b;
+				--status-ink: #f1f0ec;
+				--status-ink-muted: #c3c4cb;
+			}
+		}
+
+		body {
+			margin: 0;
+			min-block-size: 100vh;
+			display: grid;
+			place-items: center;
+			padding: var(--status-space-page);
+			box-sizing: border-box;
+			background: var(--status-surface);
+			color: var(--status-ink);
+			font-family: var(--status-font);
+			font-size: var(--status-text-size);
+			line-height: var(--status-line);
+		}
+
+		.status-page {
+			display: grid;
+			gap: var(--status-space-gap);
+			max-inline-size: var(--status-measure);
+		}
+
+		.status-page__title {
+			margin: 0;
+			font-size: var(--status-title-size);
+			line-height: 1.2;
+		}
+
+		.status-page__text {
+			margin: 0;
+			color: var(--status-ink-muted);
+		}
+	</style>
+</head>
+<body>
+	<main class="status-page" aria-labelledby="status-title">
+		<h1 class="status-page__title" id="status-title">{{ status_title | e }}</h1>
+		{% if status_text %}
+		<p class="status-page__text">{{ status_text | e }}</p>
+		{% endif %}
+	</main>
+</body>
+</html>

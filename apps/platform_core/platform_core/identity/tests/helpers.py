@@ -35,7 +35,8 @@ TEST_SETTINGS = {
 }
 ISSUER = "http://identity.localhost:8660/realms/platform"
 LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
-CALLBACK = "/api/method/platform_core.api.auth.keycloak_callback"
+# White label B4 (AJA-5417): the public name of platform_core.api.auth.keycloak_callback.
+CALLBACK = "/api/method/sign_in.complete"
 LOGIN_COOKIE = "identity_login"
 
 AYSE = "ayse.ornek@example.test"
@@ -140,6 +141,7 @@ def userinfo(sub: str, email: str, email_verified: bool = True, sid: str | None 
 
 def request(method, *args, **kwargs):
 	"""Runs a test-client request in a separate thread."""
+	kwargs.setdefault("base_url", f"http://{frappe.local.site}")
 	return make_request(target=method, args=args, kwargs=kwargs)
 
 
@@ -257,7 +259,7 @@ def logged_user(client) -> str:
 def csrf_token_of(client) -> str | None:
 	"""CSRF token stored in the session the client's `sid` cookie points at."""
 	refresh()
-	cookie = client.get_cookie("sid")
+	cookie = client.get_cookie("sid", domain=frappe.local.site)
 	if not cookie:
 		return None
 	sessions = frappe.qb.DocType("Sessions")
