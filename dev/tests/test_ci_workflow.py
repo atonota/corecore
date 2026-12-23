@@ -1,4 +1,4 @@
-"""Check that the GitHub CI runs the eleven backend gates and that build-and-test waits for them."""
+"""Check that the GitHub CI runs the thirteen backend gates and that build-and-test waits for them."""
 
 import os
 from pathlib import Path
@@ -28,6 +28,8 @@ NEW_THEME_GATE_COMMAND = (
 
 # The Press bench suite does not run in GitHub CI. This file needs only the standard library.
 TRANSLATION_CONTRACT_COMMAND = "python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py"
+# AJA-5859: the account API tests hold its forbidden-field contract test. They need only the standard library.
+ACCOUNT_API_COMMAND = "python3.14 -B -m unittest discover -s identity/account_api/tests -t identity/account_api -v"
 
 # G-38: an existing bench must show the new shared value through `bench show-config`.
 # The pinned tenant base image holds the bench. The script runs it with "--pull never".
@@ -65,6 +67,12 @@ GATES = {
         "python3.14 -B -m unittest discover -s dev/press -p test_openapi_contract.py",
         "python3.14 -B -m unittest discover -s dev/mobile_test_app/tests -p test_contract_examples.py",
         TRANSLATION_CONTRACT_COMMAND,
+        ACCOUNT_API_COMMAND,
+    ),
+    "press-install": (
+        "python3.14 -B -I -m unittest discover -s deploy/press/tests",
+        '"$pip" --isolated install "$RUNNER_TEMP/press-trees/$app"',
+        '"$pip" --isolated freeze',
     ),
     "theme-tests": (
         "npm ci --ignore-scripts",
@@ -96,7 +104,7 @@ GATES = {
 }
 MANDATORY_JOBS = (
     "module-boundaries", "security", "ai-readiness", "dev-tests", "naming", "deploy-tests", "press-ai",
-    "keycloak-theme", "e2e-tests",
+    "keycloak-theme", "e2e-tests", "press-install",
 )
 MANDATORY_CONTRACT_COMMANDS = (
     "python3.14 -B -m unittest discover -s dev/tests -p test_gateway_openapi.py",
