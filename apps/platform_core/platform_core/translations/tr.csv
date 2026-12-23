@@ -484,6 +484,8 @@ Links one identity at the identity provider (issuer and subject) to one Frappe u
 "Identity provider address as written in the token's iss claim, for example https://idp.example.test/realms/platform. Together with Subject it is unique.",Belirtecin iss alanındaki kimlik sunucusu adresi. Örnek: https://idp.example.test/realms/platform. Kullanıcı kimliğiyle birlikte tekildir.,PLT Identity Link
 Stable user identifier at the identity provider (the sub claim). Together with Issuer it is unique. It never changes when the e-mail changes.,Kimlik sunucusundaki değişmeyen kullanıcı kimliği (sub alanı). Verenle birlikte tekildir. E-posta değişince bu değer değişmez.,PLT Identity Link
 The Frappe user this identity signs in as. One user has at most one link.,Bu kimliğin oturum açtığı Frappe kullanıcısı. Bir kullanıcının en çok bir bağı olur.,PLT Identity Link
+Last Token Issued At,Son belirteç zamanı,PLT Identity Link
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Bu bağa uygulanan en yeni doğrulanmış kimlik belirtecinin zamanı (iat, Unix saniyesi). Daha eski belirteçle giriş reddedilir. Böylece eski belirteç yeni belirtecin kaldırdığı rolü geri getiremez.",PLT Identity Link
 The deletion key is not configured: {0},Silme anahtarı kurulu değil: {0},platform_core.identity
 This identity was deleted and cannot be used again.,Bu kimlik silindi ve yeniden kullanılamaz.,platform_core.identity
 PLT Identity Deletion,Kimlik Silme Kaydı,
@@ -1098,6 +1100,7 @@ The sample rate must be above 0 and at most 1.,Örnekleme oranı 0'dan büyük o
 The navigation type is not known.,Gezinme türü tanınmıyor.,
 "The home page of a role cannot be the Desk. Only a user with the {0} role opens the Desk. Write a panel page, such as {1}.",Bir rolün ana sayfası Desk olamaz. Desk'i yalnız {0} rolündeki kullanıcı açar. Bir panel sayfası yazın. Örneğin {1} yazın.,
 Home page not saved,Ana sayfa kaydedilmedi,
+Staff access is denied.,Personel erişimi reddedildi.,platform_core.identity
 Choose whether the billing party is a person or a company.,Faturanın kişiye mi şirkete mi kesileceğini seçin.,platform_core.billing_identity
 Enter the name or the company title.,Adı ya da şirket unvanını yazın.,platform_core.billing_identity
 Choose the billing country.,Fatura ülkesini seçin.,platform_core.billing_identity

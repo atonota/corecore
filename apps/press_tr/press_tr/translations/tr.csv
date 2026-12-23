@@ -4,6 +4,8 @@ Subject,Kalıcı kullanıcı kimliği,PTR Identity Link
 Permanent user identifier assigned by the issuer.,Kimlik sunucusu bu kalıcı değeri kullanıcıya verir.,PTR Identity Link
 User,Kullanıcı,PTR Identity Link
 Press user associated with this Keycloak identity.,Bu Keycloak kimliği bu Press kullanıcısına bağlıdır.,PTR Identity Link
+Last Token Issued At,Son belirteç zamanı,PTR Identity Link
+"Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.","Bu bağa uygulanan en yeni doğrulanmış kimlik belirtecinin zamanı (iat, Unix saniyesi). Daha eski belirteçle giriş reddedilir. Böylece eski belirteç yeni belirtecin kaldırdığı rolü geri getiremez.",PTR Identity Link
 Identity Link,Kimlik bağı,PTR Keycloak Session
 Verified identity associated with the session.,Bu oturum doğrulanmış kimlik bağına aittir.,PTR Keycloak Session
 Keycloak Session ID,Keycloak oturum kimliği,PTR Keycloak Session
@@ -161,6 +163,8 @@ Preview an invitation to your own team.,Kendi takımınıza yapılacak davetin �
 The digest of the invitation preview from Identity Sync. The answer has the same shape whether or not the address has an account.,Identity Sync servisinden gelen davet önizlemesinin özeti. Adresin hesabı olsa da olmasa da yanıt aynı biçimdedir.,press_tr.openapi
 The email address is invalid or disposable.,E-posta adresi geçersiz ya da geçici.,press_tr.openapi
 The invitation service or the Keycloak organization of the team is not configured.,Davet servisi ya da takımın Keycloak kuruluşu yapılandırılmamış.,press_tr.openapi
+Operator access is denied.,Personel erişimi reddedildi.,press_tr
+Financial changes require a billing operator.,Mali kayıtları yalnız fatura görevlisi değiştirebilir.,press_tr
 Send the title of a role of this team.,Bu takımın bir rolünün adını gönderin.,press_tr
 "Title of a Press Role of the organization's team. Press gives this role to the member only when it adds the member. Without it the member gets no role.",Kuruluşun takımındaki bir Press rolünün adı. Press bu rolü üyeye yalnız üyeyi eklerken verir. Ad gelmezse üye rol almaz.,press_tr.openapi
 The role is not a role of the organization's team. Press adds no user or member.,Bu rol kuruluşun takımına ait değil. Press kullanıcı ve üye eklemez.,press_tr.openapi

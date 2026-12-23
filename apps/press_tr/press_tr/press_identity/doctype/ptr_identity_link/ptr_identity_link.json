@@ -1,41 +1,51 @@
 {
- "autoname": "hash",
- "description": "Links a verified Keycloak issuer and subject to a Press user account.",
- "doctype": "DocType",
- "engine": "InnoDB",
- "field_order": [
-  "issuer",
-  "subject",
-  "user"
- ],
- "fields": [
-  {
-   "description": "Issuer URL from the verified Keycloak token.",
-   "fieldname": "issuer",
-   "fieldtype": "Data",
-   "label": "Issuer",
-   "length": 255,
-   "reqd": 1
-  },
-  {
-   "description": "Permanent user identifier assigned by the issuer.",
-   "fieldname": "subject",
-   "fieldtype": "Data",
-   "label": "Subject",
-   "length": 255,
-   "reqd": 1
-  },
-  {
-   "description": "Press user associated with this Keycloak identity.",
-   "fieldname": "user",
-   "fieldtype": "Link",
-   "label": "User",
-   "options": "User",
-   "reqd": 1,
-   "unique": 1
-  }
- ],
- "module": "Press Identity",
- "name": "PTR Identity Link",
- "permissions": []
+  "doctype": "DocType",
+  "description": "Links a verified Keycloak issuer and subject to a Press user account.",
+  "name": "PTR Identity Link",
+  "module": "Press Identity",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "field_order": [
+    "issuer",
+    "subject",
+    "user",
+    "last_token_iat"
+  ],
+  "fields": [
+    {
+      "fieldname": "issuer",
+      "label": "Issuer",
+      "fieldtype": "Data",
+      "description": "Issuer URL from the verified Keycloak token.",
+      "reqd": 1,
+      "length": 255
+    },
+    {
+      "fieldname": "subject",
+      "label": "Subject",
+      "fieldtype": "Data",
+      "description": "Permanent user identifier assigned by the issuer.",
+      "reqd": 1,
+      "length": 255
+    },
+    {
+      "fieldname": "user",
+      "label": "User",
+      "fieldtype": "Link",
+      "description": "Press user associated with this Keycloak identity.",
+      "reqd": 1,
+      "options": "User",
+      "unique": 1
+    },
+    {
+      "fieldname": "last_token_iat",
+      "label": "Last Token Issued At",
+      "fieldtype": "Long Int",
+      "description": "Issue time (iat, Unix seconds) of the newest verified ID token applied to this link. A sign-in with an older token is refused, so it cannot restore a role that a newer token removed.",
+      "default": "0",
+      "read_only": 1,
+      "no_copy": 1
+    }
+  ],
+  "permissions": []
 }

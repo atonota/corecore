@@ -47,7 +47,7 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "636d0175d54f12719de7567713707fcd5e64c29baf7deb7ade7937529d021371",
+  "sha256": "79b1a2a19ffbe986f809ad623576cfc38a48fe40597091adce70a4c16890c62c",
   "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
