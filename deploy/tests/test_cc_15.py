@@ -113,3 +113,29 @@ class RestoredFilePermissionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CleanupOwnershipTest(unittest.TestCase):
+    def test_replacement_file_is_not_removed(self):
+        deleted = []
+
+        def replacement(argv):
+            if "frappe.client.delete" in argv:
+                deleted.append(argv)
+            return "another-file\n"
+
+        self.assertFalse(restore_drill.remove_record(
+            replacement, SOURCE, "File", "first-file", {"file_name": "trial.txt"},
+        ))
+        self.assertEqual(deleted, [])
+
+    def test_member_failure_does_not_skip_other_member(self):
+        attempts = []
+
+        def unavailable(argv):
+            attempts.append(json.loads(argv[-1])[1]["name"])
+            raise restore_drill.DrillError("Unavailable")
+
+        with self.assertRaises(restore_drill.DrillError):
+            restore_drill.remove_members(unavailable, SOURCE, ["first", "second"])
+        self.assertEqual(attempts, ["first", "second"])
