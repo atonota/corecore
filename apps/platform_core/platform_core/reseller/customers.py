@@ -53,6 +53,7 @@ def list_customers(start: object = 0, page_length: object = MAX_PAGE_LENGTH) -> 
 		MAX_PAGE_LENGTH if page_length in (None, "") else page_length, "page_length", 1, MAX_PAGE_LENGTH
 	)
 	# ignore-permissions: reseller roles have no DocType permission on Reseller Customer Link; query is scoped to the serving reseller tenant.
+	# list-limit: one reseller's customer links. Server paging is the task of G-150.
 	rows = frappe.get_all(
 		LINK,
 		filters={"reseller_tenant": reseller_tenant()},

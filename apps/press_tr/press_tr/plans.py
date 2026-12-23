@@ -228,8 +228,10 @@ def suspend_expired_trials():
 	``Site.change_plan``, which unsuspends the site and clears ``trial_end_date``.
 	"""
 	frappe.only_for(OPERATOR_ROLE)
+	# list-limit: the trial plans of Press. The plan table is a small settings table.
 	press_trials = frappe.get_all("Site Plan", filters={"is_trial_plan": 1}, pluck="name")
 	trial_plans = sorted({*plan_names(trial=True), *press_trials})
+	# list-limit: every expired trial site must stop. An operator runs this command by hand.
 	sites = frappe.get_all(
 		"Site",
 		filters={

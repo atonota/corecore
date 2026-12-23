@@ -157,6 +157,7 @@ def team_role(doc, title: str) -> str:
 	# The role must belong to the organization's own team. A new team has no roles yet.
 	if doc is None:
 		raise_invalid_role()
+	# list-limit: the roles with one title in one team. More than one row means the title is unclear.
 	roles = frappe.get_all("Press Role", {"team": doc.name, "title": title}, ["name", "title"])
 	# MariaDB compares titles without case, so compare the stored title exactly.
 	names = [role.name for role in roles if role.title == title]

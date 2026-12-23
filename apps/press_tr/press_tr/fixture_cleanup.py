@@ -81,6 +81,7 @@ def disable_press_site_plans():
 
 def stop_legacy_signup_job():
 	# The OTP signup flow does not run under Keycloak sign-in.
+	# list-limit: Stop all jobs for one retired signup method, including duplicate schedules.
 	jobs = frappe.get_all(
 		"Scheduled Job Type",
 		filters=[["Scheduled Job Type", "method", "=", LEGACY_SIGNUP_METHOD]],
@@ -98,10 +99,11 @@ def stop_legacy_signup_job():
 
 def _team_tier_changes():
 	table = frappe.conf.get(TEAM_TIERS_KEY, DEFAULT_TEAM_TIERS)
+	# list-limit: Validate the complete tier table to catch every removed tier.
 	tiers = frappe.get_all("Team Tier", pluck="name")
 	rows = _validated_team_tiers(table, tiers)
 	closed = sorted(set(tiers) - set(rows))
-	if closed and frappe.get_all("Team", filters=[["Team", "tier", "in", closed]], pluck="name"):
+	if closed and frappe.get_all("Team", filters=[["Team", "tier", "in", closed]], pluck="name", limit=1):
 		frappe.throw(frappe._("A Team still uses a closed Team Tier. Move the Team to another tier first."))
 	return rows, closed
 
@@ -157,12 +159,14 @@ def close_unused_clusters(enabled):
 	"""
 	if not enabled:
 		return
+	# list-limit: Hide every disabled cluster in this configuration update.
 	clusters = frappe.get_all("Cluster", filters=[["Cluster", "name", "not in", enabled]], pluck="name")
 	if clusters:
 		frappe.db.set_value(
 			"Cluster", {"name": ["in", clusters], "public": 1}, "public", 0, update_modified=False
 		)
 
+	# list-limit: Hide every plan of every disabled cluster in this configuration update.
 	plans = frappe.get_all(
 		"Server Plan",
 		filters=[
