@@ -385,7 +385,7 @@ class AccessRuleTestCase(IntegrationTestCase):
 
 	def send(self, client, method: str, path: str, *, body=None, query=None):
 		headers = {"Accept": "application/json"}
-		kwargs = {"path": path, "method": method, "headers": headers}
+		kwargs = {"path": path, "method": method, "headers": headers, "base_url": f"http://{self.site}"}
 		if body is not None:
 			headers["Content-Type"] = "application/json"
 			kwargs["data"] = json.dumps(body)
@@ -404,7 +404,7 @@ class AccessRuleTestCase(IntegrationTestCase):
 		response = self.send(client, "POST", "/api/method/login", body={"usr": user, "pwd": PASSWORD})
 		self.assertEqual(response.status_code, 200)
 		# G-163: sensitive operations need a fresh strong sign-in. The step-up check has its own tests.
-		mark_strong_sign_in(client.get_cookie("sid").value)
+		mark_strong_sign_in(client.get_cookie("sid", domain=self.site).value)
 		return client
 
 	def anonymous(self):

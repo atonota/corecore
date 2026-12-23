@@ -131,6 +131,9 @@ class TestResellerCustomerPaging(IntegrationTestCase):
 			{"start": "x"},
 			{"start": "2147483648"},
 			{"start": "1.2"},
+			{"start": "+1"},
+			{"page_length": "1_0"},
+			{"start": " 1 "},
 		):
 			with self.subTest(query=query):
 				response = self.get(query)

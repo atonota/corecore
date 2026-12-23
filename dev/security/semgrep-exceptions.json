@@ -48,8 +48,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "a984dcfd4a89605e0ee49ad5fb682db02394a57805130749a83bb25004632090",
-  "reviewNote": "CC-48 on task/cc-48. Re-reviewed apps/press_tr/press_tr/api/team.py: the invite permission check is unchanged and the reviewed statement moved from line 19 to line 20. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions.",
+  "sha256": "f77c53a48cfee0883021c602945064534518d71458619b0d04bfd5afcde69e4c",
+  "reviewNote": "PR #534 on 4edfb7f3. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/accounts.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -126,7 +126,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/accounts.py",
-      "line": 35,
+      "line": 39,
       "reason": "Internal callers save only the linked account or the site selected during authorized anonymization."
     },
     {
@@ -271,8 +271,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "435bbcb159557d5d0dcb70a5218d96e8483de71e1561d3585f1f2ca58b496a82",
-      "reviewNote": "PR #271 on 465d5d4e. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/reseller/customers.py",
+      "sha256": "57a8426f48814826bdd24d1e03e0781bf8972d58bc29c49cd67037493fd4f7cd",
+      "reviewNote": "PR #534 on 4edfb7f3. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/hooks.py, apps/platform_core/platform_core/reseller/customers.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
