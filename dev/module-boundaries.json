@@ -138,6 +138,9 @@
       "platform_core.ai.registry.app_tool_references",
       "platform_core.shell.app_modules.AppManifestService",
       "platform_core.shell.app_modules.SystemClock",
+      "platform_core.shell.app_modules.call_action",
+      "platform_core.shell.app_modules.closed_modules",
+      "platform_core.shell.app_modules.set_state",
       "platform_core.shell.http.require_session"
     ]
   }

@@ -1143,6 +1143,42 @@ Bu ucun OpenAPI tanımı `contracts/platform_core-app-modules.openapi.yaml` dosy
 
 [Arayüz devir notu](handoff/app-module-manifest.md)
 
+### Modülü kapatma ve açma (CC-53)
+
+Site yöneticisi bir modülü veri kaybetmeden kapatabilir. Modül sonra yeniden açılabilir.
+
+`POST /api/method/platform_core.api.app_modules.set_module_state`
+
+- İstek `module` ve `enabled` alanlarını taşır. Örneğin `{"module": "notlar", "enabled": false}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Sunucu kapalı modülleri sitenin `site_config.json` dosyasına yazar. Anahtar `closed_app_modules` olur.
+- Her site kendi listesini tutar. Bir sitedeki karar öteki siteyi etkilemez.
+- Sunucu listeyi kilit altında yeniden okur. Böylece aynı anda gelen iki değişiklik de korunur.
+- Bütün modüller açılınca boş liste yazılır. Boş liste ortak site ayarındaki listeyi de geçersiz kılar.
+- Sunucu modülün kayıtlarını değiştirmez ve silmez. Kayıtlar modülün kendi DocType tablolarında durur.
+- `frappe` ve `platform_core` kapatılamaz. Kurulu olmayan uygulama da reddedilir.
+
+Modül işlemleri tek bir giriş ucundan geçer.
+
+`POST /api/method/platform_core.api.app_modules.call`
+
+- İstek `module`, `action` ve `params` alanlarını taşır. `params` bir nesnedir.
+- Modül işlemlerini `hooks.py` dosyasındaki `app_module_actions` sözlüğüne yazar.
+- Örneğin `app_module_actions = {"create": "notlar.api.create"}` yazılır.
+- İşlem yolu modülün kendi adıyla başlamalıdır. Başka uygulamanın işlevi reddedilir.
+- Sunucu önce oturumu denetler. Sonra modülün açık olduğunu denetler.
+- Modül kapalıysa sunucu `PermissionError` döndürür. Modülün kodu çalışmaz ve yeni kayıt oluşmaz.
+- İşlev `frappe.whitelist` ile açılmış olmalıdır. Açılmamış işlev reddedilir.
+- Portal kullanıcısı yalnız `website_user_allowed_methods` listesindeki işlevleri çağırır.
+- Sunucu işlevin tanımadığı değerleri atar. `ignore_permissions` ve `flags` değerlerini de atar.
+- Modül açıkken işlemi modülün kendi işlevi çalıştırır. Kayıt izinlerini bu işlev denetler.
+
+Kapalı modül başka yollardan da kapalıdır.
+
+- Sunucu kapalı modülün işlevine doğrudan gelen çağrıyı reddeder. Örneğin `/api/method/notlar.api.create` reddedilir.
+- Sunucu kapalı modülün DocType tablolarına yeni kayıt eklemez. Bu kural form, REST ve iç çağrı için geçerlidir.
+- Kurulum, göç ve yama sırasında bu kural uygulanmaz. Böylece modül güncellenebilir.
+
 ## 13. Dil ve bildirim
 
 Ayrıntılı kurallar [dil ve bildirim sözleşmesindedir](../contracts/locale-and-notifications.md). Dosyanın yolu `contracts/locale-and-notifications.md` şeklindedir. Kaynak iş AJA-1776'dır.
