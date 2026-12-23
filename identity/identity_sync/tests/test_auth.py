@@ -58,7 +58,13 @@ class FailClosedTest(unittest.TestCase):
 
         empty = frozenset()
         settings = dataclasses.replace(
-            self.stack.settings, operator_azp=empty, execute_azp=empty, preview_azp=empty, session_azp=empty, deletion_azp=empty
+            self.stack.settings,
+            operator_azp=empty,
+            execute_azp=empty,
+            preview_azp=empty,
+            session_azp=empty,
+            deletion_azp=empty,
+            trial_azp=empty,
         )
 
         self.assertIs(build_verifier(settings), reject_all)

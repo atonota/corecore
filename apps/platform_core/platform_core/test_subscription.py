@@ -6,6 +6,15 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
+# The five states of an app that is installed, subscribed and switched on, with nothing held back.
+ALL_OPEN = {
+	"installed": True,
+	"subscribed": True,
+	"enabled": True,
+	"suspended": False,
+	"read_only": False,
+}
+
 
 class PermissionDeniedError(Exception):
 	http_status_code = 403
@@ -138,6 +147,15 @@ class SubscriptionTest(unittest.TestCase):
 		self.assertFalse(self.gate.has_feature("example", "export_report", operation="export"))
 		self.frappe.get_installed_apps.assert_called_with(_ensure_on_bench=True)
 
+	def test_plan_state_reports_plan_and_states_without_a_feature(self):
+		# G-92: the AI quota reads the plan from the same snapshot as the feature gate.
+		self.assertEqual(self.gate.plan_state("example"), {"plan": "pro", "state": ALL_OPEN})
+		self.clock = 1060
+		self.assertTrue(self.gate.plan_state("example")["state"]["read_only"])
+		self.frappe.get_installed_apps.return_value = []
+		self.assertEqual(self.gate.plan_state("example")["plan"], None)
+		self.assertFalse(self.gate.plan_state("example")["state"]["installed"])
+
 	def test_feature_decision_guest_denied(self):
 		self.frappe.session.user = "Guest"
 		with self.assertRaises(PermissionDeniedError):
@@ -215,12 +233,22 @@ class AppStateModelTest(unittest.TestCase):
 		self.assertEqual(self.gate.has_feature("example", "export_report", operation="export"), export)
 
 	def assert_write_forbidden(self):
+		write = Mock()
+		guarded_write = self.gate.require_feature("example", "export_report", operation="write")(write)
 		with self.assertRaises(PermissionDeniedError) as denied:
-			self.guarded("write")()
+			guarded_write()
 		self.assertEqual(denied.exception.http_status_code, 403)
+		write.assert_not_called()
 
 	def state(self):
 		return self.gate.feature_decision("example", "export_report")["state"]
+
+	def read_is_open(self):
+		return self.gate.has_feature("example", "export_report", operation="read")
+
+	def let_basic_plan_read(self):
+		basic = self.config["platform_subscriptions"]["example"]["plans"]["basic"]
+		basic["features"].append("export_report")
 
 	# G-35: subscription information
 
@@ -280,6 +308,15 @@ class AppStateModelTest(unittest.TestCase):
 		self.assertEqual(self.guarded("read")(), "read")
 		self.assertEqual(self.guarded("export")(), "export")
 
+	def test_app_that_is_suspended_after_its_trial_ended_is_read_only_too(self):
+		self.post.return_value.status_code = 401
+		self.clock = self.config["platform_subscriptions"]["example"]["trial_ends_at"]
+		suspended_after_trial = {**ALL_OPEN, "subscribed": False, "suspended": True, "read_only": True}
+		self.assertEqual(self.state(), suspended_after_trial)
+		self.assertFalse(self.read_is_open())
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+
 	# G-127: every transition drops the cached G-35 result
 
 	def test_transition_subscribed_to_suspended_drops_cache(self):
@@ -317,6 +354,73 @@ class AppStateModelTest(unittest.TestCase):
 		self.assertFalse(self.state()["read_only"])
 		self.assertEqual(self.guarded("write")(), "write")
 
+	def test_transition_suspended_to_read_only_drops_cache(self):
+		self.let_basic_plan_read()
+		self.post.return_value.status_code = 401
+		self.assertEqual(self.state(), {**ALL_OPEN, "subscribed": False, "suspended": True})
+		self.assertFalse(self.read_is_open())
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+		self.post.return_value.status_code = 200
+		self.response["plan"] = "basic"
+		self.assertEqual(self.state(), {**ALL_OPEN, "subscribed": False, "suspended": True})
+		self.assertFalse(self.read_is_open())
+		self.gate.subscription_update_hook()
+		self.assertEqual(self.state(), {**ALL_OPEN, "read_only": True})
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("read")(), "read")
+		self.assertEqual(self.guarded("export")(), "export")
+
+	def test_transition_read_only_to_suspended_drops_cache(self):
+		self.let_basic_plan_read()
+		self.response["plan"] = "basic"
+		self.assertEqual(self.state(), {**ALL_OPEN, "read_only": True})
+		self.assertEqual(self.guarded("read")(), "read")
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+		self.post.return_value.status_code = 401
+		self.assertEqual(self.state(), {**ALL_OPEN, "read_only": True})
+		self.assertEqual(self.guarded("read")(), "read")
+		self.gate.subscription_update_hook()
+		self.assertEqual(self.state(), {**ALL_OPEN, "subscribed": False, "suspended": True})
+		self.assertFalse(self.read_is_open())
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+
+	def test_subscription_that_press_switches_off_suspends_a_read_only_app_and_back(self):
+		self.let_basic_plan_read()
+		self.response["plan"] = "basic"
+		self.assertEqual(self.guarded("read")(), "read")
+		self.response["enabled"] = 0
+		self.assertEqual(self.state(), {**ALL_OPEN, "read_only": True})
+		self.gate.subscription_update_hook()
+		switched_off = {**ALL_OPEN, "subscribed": False, "suspended": True, "read_only": True}
+		self.assertEqual(self.state(), switched_off)
+		self.assertFalse(self.read_is_open())
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+		self.response["enabled"] = 1
+		self.assertEqual(self.state(), switched_off)
+		self.assertFalse(self.read_is_open())
+		self.gate.subscription_update_hook()
+		self.assertEqual(self.state(), {**ALL_OPEN, "read_only": True})
+		self.assertEqual(self.guarded("read")(), "read")
+		self.assert_write_forbidden()
+
+	def test_subscription_that_press_switches_off_closes_a_paid_app(self):
+		settings = self.config["platform_subscriptions"]["example"]
+		settings["plans"]["paid"] = {"features": ["export_report"]}
+		self.response["plan"] = "paid"
+		self.clock = settings["trial_ends_at"]
+		self.assertEqual(self.guarded("write")(), "write")
+		self.response["enabled"] = 0
+		self.assertEqual(self.state(), ALL_OPEN)
+		self.gate.subscription_update_hook()
+		self.assertEqual(self.state(), {**ALL_OPEN, "subscribed": False, "suspended": True})
+		self.assertFalse(self.read_is_open())
+		self.assert_write_forbidden()
+		self.assertEqual(self.guarded("export")(), "export")
+
 	def test_transition_enabled_and_disabled_applies_immediately(self):
 		settings = self.config["platform_subscriptions"]["example"]
 		self.assertEqual(self.guarded("write")(), "write")
@@ -336,10 +440,169 @@ class AppStateModelTest(unittest.TestCase):
 		self.assertEqual(self.guarded("write")(), "write")
 
 	def test_clear_cache_hook_drops_subscription_cache(self):
-		hooks = (Path(__file__).with_name("hooks.py")).read_text()
+		hooks = (Path(__file__).with_name("hooks.py")).read_text(encoding="utf-8")
 		self.assertIn('"platform_core.subscription.subscription_update_hook"', hooks)
 		self.assertTrue(self.gate.has_feature("example", "export_report"))
 		self.response["plan"] = "basic"
 		self.gate.subscription_update_hook()
 		self.assertFalse(self.gate.has_feature("example", "export_report"))
 		self.assertEqual(self.post.call_count, 2)
+
+
+class FeatureGateWiringTest(unittest.TestCase):
+	"""Acceptance checks for G-106 (AJA-2488): one decision for server actions, record events and UI."""
+
+	raise_permission = SubscriptionTest.raise_permission
+	cache_get = SubscriptionTest.cache_get
+	cache_set = SubscriptionTest.cache_set
+
+	def setUp(self):
+		SubscriptionTest.setUp(self)
+		self.settings = self.config["platform_subscriptions"]["example"]
+		self.settings["doctypes"] = {"Example Record": "export_report"}
+		self.frappe.flags = SimpleNamespace(in_migrate=False, in_install=False, in_patch=False)
+		self.record = SimpleNamespace(doctype="Example Record")
+
+	def decision(self, feature="export_report"):
+		return self.gate.feature_decision("example", feature)
+
+	def end_trial(self):
+		self.clock = 1060
+
+	def downgrade_plan(self):
+		self.response["plan"] = "basic"
+		self.settings["plans"]["basic"]["features"].append("export_report")
+		self.gate.subscription_update_hook()
+
+	def suspend(self):
+		self.post.return_value.status_code = 401
+		self.gate.subscription_update_hook()
+
+	def assert_record_write_forbidden(self, event="before_validate"):
+		with self.assertRaises(PermissionDeniedError) as denied:
+			self.gate.guard_document(self.record, event)
+		self.assertEqual(denied.exception.http_status_code, 403)
+
+	def assert_read_only(self, reason):
+		decision = self.decision()
+		self.assertEqual(decision["operations"], {"read": True, "write": False, "export": True})
+		self.assertEqual(decision["read_only_reason"], reason)
+		# The UI flag and both server gates read the same decision.
+		self.assertFalse(self.gate.has_feature("example", "export_report"))
+		self.assertTrue(self.gate.has_feature("example", "export_report", operation="read"))
+		self.assert_record_write_forbidden()
+
+	# One response tells the UI what the server allows.
+
+	def test_active_app_reports_every_operation_and_no_reason(self):
+		decision = self.decision()
+		self.assertEqual(decision["operations"], {"read": True, "write": True, "export": True})
+		self.assertIsNone(decision["read_only_reason"])
+		self.assertIsNone(self.gate.guard_document(self.record, "before_validate"))
+
+	def test_feature_outside_the_plan_is_closed_without_a_read_only_reason(self):
+		decision = self.decision("overview")
+		self.assertEqual(decision["operations"], {"read": False, "write": False, "export": True})
+		self.assertIsNone(decision["read_only_reason"])
+
+	# An enabled subscription can be read-only. Suspension closes the feature.
+
+	def test_trial_end_makes_the_app_read_only(self):
+		self.end_trial()
+		self.assert_read_only("trial_ended")
+
+	def test_plan_downgrade_makes_the_app_read_only(self):
+		self.decision()
+		self.downgrade_plan()
+		self.assert_read_only("plan")
+
+	def test_suspension_cannot_restore_access_from_the_last_plan(self):
+		self.decision()
+		self.suspend()
+		decision = self.decision()
+		self.assertEqual(decision["operations"], {"read": False, "write": False, "export": True})
+		self.assertEqual(decision["read_only_reason"], "suspended")
+		self.assertFalse(self.gate.has_feature("example", "export_report", operation="read"))
+		self.assert_record_write_forbidden()
+		self.assertTrue(self.decision()["state"]["suspended"])
+		# Suspension does not open a feature the last plan never had.
+		self.assertFalse(self.gate.has_feature("example", "overview", operation="read"))
+
+	def test_disabled_subscription_closes_access_even_with_a_plan(self):
+		self.response["enabled"] = 0
+		decision = self.decision()
+		self.assertEqual(decision["operations"], {"read": False, "write": False, "export": True})
+		self.assertEqual(decision["read_only_reason"], "suspended")
+		self.assertFalse(self.gate.has_feature("example", "export_report", operation="read"))
+		self.assert_record_write_forbidden()
+
+	def test_suspension_without_a_known_plan_keeps_reading_closed(self):
+		self.suspend()
+		decision = self.decision()
+		self.assertEqual(decision["operations"], {"read": False, "write": False, "export": True})
+		self.assertEqual(decision["read_only_reason"], "suspended")
+		self.assert_record_write_forbidden()
+
+	def test_previous_site_plan_cannot_enable_access(self):
+		self.decision()
+		self.frappe.local.site = "another.example.test"
+		self.post.return_value.status_code = 401
+		self.assertFalse(self.gate.has_feature("example", "export_report", operation="read"))
+
+	def test_reactivated_app_is_writable_again(self):
+		self.decision()
+		self.suspend()
+		self.assert_record_write_forbidden()
+		self.post.return_value.status_code = 200
+		self.gate.subscription_update_hook()
+		self.assertIsNone(self.gate.guard_document(self.record, "before_validate"))
+		self.assertIsNone(self.decision()["read_only_reason"])
+
+	# Record events use the same gate.
+
+	def test_record_gate_covers_every_write_event(self):
+		self.end_trial()
+		for event in ("before_validate", "before_cancel", "before_update_after_submit"):
+			with self.subTest(event=event):
+				self.assert_record_write_forbidden(event)
+		with self.assertRaises(PermissionDeniedError):
+			self.gate.guard_document(self.record, "before_rename", "old", "new", False)
+
+	def test_record_gate_ignores_other_record_types(self):
+		self.end_trial()
+		other = SimpleNamespace(doctype="Unrelated Record")
+		self.assertIsNone(self.gate.guard_document(other, "before_validate"))
+		self.post.assert_not_called()
+
+	def test_record_gate_is_closed_for_a_disabled_app(self):
+		self.settings["enabled"] = False
+		self.assert_record_write_forbidden()
+
+	def test_record_gate_lets_site_maintenance_through(self):
+		self.end_trial()
+		for flag in ("in_migrate", "in_install", "in_patch"):
+			with self.subTest(flag=flag):
+				setattr(self.frappe.flags, flag, True)
+				self.assertIsNone(self.gate.guard_document(self.record, "before_validate"))
+				setattr(self.frappe.flags, flag, False)
+		self.assert_record_write_forbidden()
+
+	def test_hooks_run_the_record_gate_on_every_record_type(self):
+		import ast
+
+		tree = ast.parse(Path(__file__).with_name("hooks.py").read_text())
+		values = {
+			node.targets[0].id: node.value
+			for node in tree.body
+			if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+		}
+		every_type = ast.literal_eval(values["doc_events"])["*"]
+		# Frappe runs before_validate on insert, save and submit, even with ignore_validate.
+		for event in ("before_validate", "before_cancel", "before_update_after_submit", "before_rename"):
+			with self.subTest(event=event):
+				self.assertIn("platform_core.subscription.guard_document", every_type.get(event, []))
+		# Retention and erasure must stay possible in a read-only application.
+		self.assertNotIn("platform_core.subscription.guard_document", every_type.get("on_trash", []))
+		self.assertNotIn(
+			"platform_core:subscription:last_plan:", ast.literal_eval(values["persistent_cache_keys"])
+		)

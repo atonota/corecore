@@ -15,9 +15,15 @@ sys.path.insert(0, str(DEPLOY))
 
 import release  # noqa: E402
 
+# A full path to bash keeps the calls free of a PATH lookup (Bandit B607).
+# Without bash the tests cannot read the shell files, so they stop with a clear error.
+BASH = shutil.which("bash")
+
 
 class BrandDeployment(unittest.TestCase):
     def setUp(self):
+        if not BASH:
+            self.fail("bash was not found on PATH; these tests need bash to read the shell files.")
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
@@ -42,7 +48,7 @@ class BrandDeployment(unittest.TestCase):
     def read_host(self, packed, env):
         result = subprocess.run(
             [
-                "bash",
+                BASH,
                 "-c",
                 '. "$1"; load_host_env "$2"; python3 -c '
                 "'import os,json; print(json.dumps(dict(os.environ)))'",
@@ -86,7 +92,7 @@ class BrandDeployment(unittest.TestCase):
         self.assertEqual(self.read_host(packed, "alpha")["PRODUCT_NAME"], product)
         result = subprocess.run(
             [
-                "bash",
+                BASH,
                 "-c",
                 '. "$1"; load_env alpha; printf "%s" "$PRODUCT_NAME"',
                 "brand-test",
@@ -283,7 +289,7 @@ class BrandDeployment(unittest.TestCase):
         )
         result = subprocess.run(
             [
-                "bash",
+                BASH,
                 "-c",
                 '. "$1"; load_host_env "$2"; printf "%s" "$RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY"',
                 "brand-test",

@@ -164,6 +164,7 @@ class TenantUsersCase(IntegrationTestCase):
 		# Committed on purpose: the request uses another connection.
 		frappe.db.commit()  # nosemgrep: frappe-request-commit
 		try:
+			kwargs.setdefault("base_url", f"http://{self.site}")
 			return make_request(client.open, args=(), kwargs=kwargs, site=self.site)
 		finally:
 			frappe.db.rollback()
@@ -363,6 +364,59 @@ class TestTenantUsers(TenantUsersCase):
 		response = self.read_profiles(self.login(SYSTEM_MANAGER_USER), MEMBER)
 
 		self.assertEqual(response.status_code, 200, response.data[:500])
+
+	def add_row(self, doctype: str, parentfield: str, **values) -> None:
+		"""Writes a child row of MEMBER straight to the table, as a second child table would."""
+		row = frappe.get_doc(
+			doctype=doctype,
+			name=frappe.generate_hash(length=10),
+			parent=MEMBER,
+			parenttype="User",
+			parentfield=parentfield,
+			**values,
+		)
+		row.db_insert()
+		frappe.db.commit()  # nosemgrep: frappe-test-commit
+		self.addCleanup(self.delete_rows, doctype, parentfield)
+
+	def delete_rows(self, doctype: str, parentfield: str) -> None:
+		frappe.db.delete(doctype, {"parent": MEMBER, "parenttype": "User", "parentfield": parentfield})
+		frappe.db.commit()  # nosemgrep: frappe-test-commit
+
+	def delete_role(self, role: str) -> None:
+		frappe.delete_doc("Role", role, ignore_permissions=True, force=True)
+		frappe.db.commit()  # nosemgrep: frappe-test-commit
+
+	def test_reading_gives_only_the_rows_of_the_two_tables(self):
+		"""AJA-2941: another child table of User with the same row type is not read."""
+		self.add_row("Has Role", "tu_other_roles", role=PLAIN_ROLE)
+		self.add_row("User Role Profile", "tu_other_profiles", role_profile=PROFILE)
+
+		response = self.read_profiles(self.login(), MEMBER)
+
+		self.assertEqual(response.status_code, 200, response.data[:500])
+		message = response.json["message"]
+		self.assertEqual(message["role_profiles"], [])
+		self.assertNotIn(PLAIN_ROLE, message["roles"])
+
+	def test_reading_gives_the_assigned_roles(self):
+		"""AJA-2941: `roles` are the rows of the user's Roles table, as the contract says.
+
+		Frappe drops a disabled role from the users (`Role.remove_roles`, `User.remove_disabled_roles`).
+		A row written past Frappe still counts for `frappe.get_roles`, so the answer still shows it.
+		"""
+		closed = "TU Kapali Rol"
+		if not frappe.db.exists("Role", closed):
+			frappe.get_doc(doctype="Role", role_name=closed, desk_access=0).insert()
+		frappe.db.set_value("Role", closed, "disabled", 1)
+		frappe.db.commit()  # nosemgrep: frappe-test-commit
+		self.addCleanup(self.delete_role, closed)
+		self.add_row("Has Role", "roles", role=closed)
+
+		response = self.read_profiles(self.login(), MEMBER)
+
+		self.assertEqual(response.status_code, 200, response.data[:500])
+		self.assertIn(closed, response.json["message"]["roles"])
 
 	# --- invitation ---
 

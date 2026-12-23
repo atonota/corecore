@@ -1,6 +1,6 @@
 # Kimlik modülü
 
-Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis belirtecini doğrular. identity-sync için kullanıcı uçlarını verir. Sahibi platform-core-kimlik işidir. Uçların sözleşmesi `backend/contracts/platform_core-identity.openapi.yaml` dosyasındadır.
+Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis belirtecini doğrular. identity-sync için kullanıcı uçlarını verir. Sahibi platform-core-kimlik işidir. Uçların sözleşmesi `contracts/platform_core-identity.openapi.yaml` dosyasındadır.
 
 ## Dosyalar
 
@@ -9,6 +9,7 @@ Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis be
 | `helpers.py` | Frappe'ye bağlı olmayan yardımcılar. Adres üretir, yönlendirmeyi ve yolu denetler. |
 | `site_settings.py` | Site ayarlarını okur. Eksik ayarı açık hatayla bildirir. |
 | `provider_setup.py` | Keycloak için “Social Login Key” kaydını kurar. İki kez çalışınca zarar vermez. |
+| `identity_provider.py` | Kimlik sağlayıcısının arayüzü (CC-198). Giriş yalnız doğrulanmış kimlik nesnesiyle oturum açar. Kimlik bu sitenin sağlayıcısından gelmelidir. |
 | `sign_in.py` | Kendi dönüş ucu: giriş adresi, tarayıcı çerezi, PKCE, `nonce`, kullanıcı eşleme. |
 | `sign_out.py` | Çıkış ve Keycloak arka kanal çıkışı. Tekrar koruması vardır. |
 | `service_token.py` | `auth_hooks` kancası. Servis belirtecini `oidc_verify` ile doğrular. |
@@ -36,9 +37,9 @@ Bu modül kiracı sitesinde Keycloak ile girişi ve çıkışı kurar. Servis be
 ## Giriş akışı
 
 1. Uygulama `get_login_url` ucunu çağırır. Sunucu rastgele bir tarayıcı değeri üretir. Değer `HttpOnly` çerezde durur. Sunucu `state`, PKCE doğrulayıcısı ve `nonce` değerlerini 600 saniye saklar.
-2. Tarayıcı Keycloak'ta oturum açar. Keycloak `platform_core.api.auth.keycloak_callback` ucuna döner.
+2. Tarayıcı Keycloak'ta oturum açar. Keycloak tarayıcıyı `/api/method/sign_in.complete` adresine döndürür. Bu adres `platform_core.api.auth.keycloak_callback` ucunun açık adıdır (AJA-5417).
 3. Dönüş ucu `state` kaydını tek işlemle okur ve siler. Çerezdeki değerin özeti kayıtla eşleşmezse giriş reddedilir.
-4. Dönüş ucu kodu PKCE doğrulayıcısıyla değiştirir. Kimlik belirtecini `oidc_verify.verify_id_token` ile doğrular. `nonce` değerini denetler.
+4. Dönüş ucu kodu PKCE doğrulayıcısıyla değiştirir. Kimlik belirtecini `oidc_verify.verify_id_token` ile doğrular. `nonce` değerini denetler. Bu adımı `identity_provider.py` içindeki sağlayıcı yapar. Sağlayıcı doğrulanmış kimlik nesnesi döndürür. Nesne gelmezse ya da başka kurumun sağlayıcısından gelirse oturum açılmaz.
 5. Kullanıcı `(iss, sub)` çiftiyle bulunur. İlk bağ yalnız doğrulanmış e-postayla kurulur. Bilinmeyen e-posta ile kayıt açılmaz.
 6. Frappe oturumu açılır. Keycloak oturum kimliği ve CSRF belirteci oturuma yazılır. Tarayıcı `redirect_to` yoluna döner.
 
@@ -50,7 +51,7 @@ Sistem yöneticisi rolü olan kişi yalnız `admin` düzeyiyle oturum açar. Bu 
 2. Değer `admin` değilse oturum açılmaz. Giriş `acr_values=admin` ile yeniden başlar.
 3. İkinci denemede de değer `admin` değilse giriş reddedilir.
 
-Dönüş ucu `acr` ve `auth_time` değerini oturum kaydına yazar. `step_up.py` bu değerleri okur. Hassas işlem 300 saniyeden eski girişle çalışmaz. Liste ve ret yanıtı `backend/docs/contracts.md` dosyasının "Hassas işlemler" bölümündedir.
+Dönüş ucu `acr` ve `auth_time` değerini oturum kaydına yazar. `step_up.py` bu değerleri okur. Hassas işlem 300 saniyeden eski girişle çalışmaz. Liste ve ret yanıtı `docs/contracts.md` dosyasının "Hassas işlemler" bölümündedir.
 
 ## Keycloak oturumunu sorma
 
@@ -99,7 +100,7 @@ Ayarlar `site_config.json` dosyasında durur. Sır depoya girmez.
 | `mcp_oauth_introspection_secret` | Dış MCP erişiminde | Keycloak belirtecini denetleyen istemcinin sırrı. Yalnız site ayarında saklanır. |
 | `mobile_identity_sync_url` | Giriş ürünü okumasında | identity-sync kök adresi. Adres HTTPS olmalıdır. Telefon oturumu kapatma da bu adresi kullanır. |
 | `keycloak_organization_id` | Kullanıcı davetinde | Kiracının Keycloak kuruluş kimliği. Davet ucu bu değeri identity-sync servisine gönderir. Değer istekten gelmez. Değer boşsa davet ucu 503 döner. |
-| `identity_brand_name` | Evet | Ürünün görünen adı. Düğme metni ve uyarı iletisi bu değeri kullanır. Değer `backend/brand.env` dosyasındaki `PRODUCT_NAME` değeridir. |
+| `identity_brand_name` | Evet | Ürünün görünen adı. Düğme metni ve uyarı iletisi bu değeri kullanır. Değer `brand.env` dosyasındaki `PRODUCT_NAME` değeridir. |
 | `platform_panel_url` | Evet | Girişten ve çıkıştan sonra dönülen adres |
 | `identity_keycloak_only` | Hayır | `1` ise Frappe'nin yerel giriş yolları kapanır |
 | `identity_service_azp` | Hayır | Servis belirtecinde izinli `azp` listesi. Varsayılan `["identity-sync"]` |
@@ -133,7 +134,23 @@ Aynı iş HTTP ile de yapılır. Uç `platform_core.api.auth.setup_keycloak_logi
 
 Komut iki kez çalışınca zarar vermez. Kayıt adı `keycloak` kalır. Görünen ad `identity_brand_name` ayarından gelir.
 
-Keycloak istemcisinin dönüş adresi `<site>/api/method/platform_core.api.auth.keycloak_callback` olmalıdır. Realm tanımı kimlik-realm işinindir.
+Keycloak istemcisinin dönüş adresi `<site>/api/method/sign_in.complete` olmalıdır. Realm tanımı kimlik-realm işinindir.
+
+Tarayıcının gördüğü adreslerde iç ad geçmez (AJA-5417). `hooks.py` dosyasındaki `override_whitelisted_methods` kancası iki açık ad tanımlar:
+
+- `sign_in.start`, `platform_core.api.auth.start_login` ucuna gider.
+- `sign_in.complete`, `platform_core.api.auth.keycloak_callback` ucuna gider.
+
+Giriş sayfası dosyaları da `/sign-in/` yolundan gelir. Bu yolu `identity/sign_in_files.py` dosyası sunar.
+
+Var olan kimlik istemcileri eski dönüş adresini tutar. Dağıtım, var olan realm'i yeniden yüklemez. Bu yüzden geçiş şu sırayla yapılır:
+
+1. DevOps sorumlusu her kiracı istemcisine yeni adresleri ekler. Komut: `identity/keycloak/bin/create-tenant-client.py <kiracı> <site adresi> <kimlik adresi> --update-redirects`.
+2. DevOps sorumlusu `site-tenant1`, `site-ops` ve `press` istemcilerine yeni adresleri yönetim ekranından ekler. Adresler realm dosyasında yazılıdır.
+3. Bu iki adım bitince uygulama yayınlanır.
+4. Bütün istemciler yeni adresi taşıyınca eski adresler realm dosyasından ve istemcilerden silinir. Bu iş ayrı bir PR ile yapılır.
+
+Realm dosyası geçiş boyunca iki adresi de taşır. Tarayıcı eski adresi görmez, çünkü uygulama yalnız yeni adresi gönderir.
 
 ## Yalnız Keycloak ile giriş
 

@@ -86,20 +86,38 @@ def _schema(doctype: str, meta, permissions: dict, can_read: set, can_write: set
 		# The description alone is over the limit. It is shortened, so the caller still gets its start.
 		text = head["description"] or ""
 		head["description"], cut = text[: max(0, len(text) - over)], True
+	service = fields.field_policy_service()
 	described = [
-		_field_schema(field, can_read, can_write)
+		_field_schema(service, doctype, field, can_read, can_write, write_closed)
 		for field in meta.fields
 		if field.fieldtype not in LAYOUT_FIELDTYPES
 	]
-	fields, fields_cut = envelope.fit_rows(described, MAX_RESULT_BYTES - envelope.size(head) + 2)
-	return {**head, "fields": fields, "truncated": cut or fields_cut}
+	fields_list, fields_cut = envelope.fit_rows(described, MAX_RESULT_BYTES - envelope.size(head) + 2)
+	return {**head, "fields": fields_list, "truncated": cut or fields_cut}
 
 
-def _field_schema(field, can_read: set[str], can_write: set[str]) -> dict:
+def _field_schema(
+	service: fields.FieldPolicyService,
+	doctype: str,
+	field,
+	can_read: set[str],
+	can_write: set[str],
+	write_closed: bool,
+) -> dict:
 	secret = policy.is_secret_field(field)
+	assigned = service.assign(
+		doctype,
+		field,
+		can_read_field=field.fieldname in can_read,
+		can_write_field=field.fieldname in can_write,
+		write_open=not write_closed,
+	)
 	result = {
 		"fieldname": field.fieldname,
 		"fieldtype": field.fieldtype,
+		"category": assigned.category,
+		"capabilities": list(assigned.capabilities),
+		"outbound_allowed": assigned.outbound_allowed,
 		"label": field.label,
 		"description": field.description,
 		"options": field.options,

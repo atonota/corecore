@@ -13,9 +13,14 @@ before_request = [
 	"platform_core.development_access.guard_development_endpoints",
 	# G-149: start the Server-Timing clock right after the G-40 guard, before the other hooks.
 	"platform_core.observability.server_timing.start_request_timer",
+	# CC-68: fix the site from the registered domain table before any hook reads site data.
+	# No fallback to the first site. Only the G-40 refusal and the clock run earlier.
+	"platform_core.net.site_routing.pin_request_site",
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
+	# CC-53: a direct call into a closed module is refused before Frappe runs it.
+	"platform_core.shell.app_modules.guard_closed_module_request",
 	# G-53: users without the Platform Operator role go from /app and /desk to the panel.
 	"platform_core.config.desk_policy.before_request",
 	# G-146: Frappe paths that fetch a user-supplied address use the shared guard.
@@ -64,6 +69,9 @@ override_whitelisted_methods = {
 	"frappe.client.validate_link_and_fetch": "platform_core.access.link_search.validate_link_and_fetch",
 	# The realtime room check. The list room is closed to a user whom an access rule narrows (G-121).
 	"frappe.realtime.has_permission": "platform_core.access.realtime.has_permission",
+	# White label B4 (AJA-5417): the browser sees neutral names for the sign-in start and return.
+	"sign_in.start": "platform_core.api.auth.start_login",
+	"sign_in.complete": "platform_core.api.auth.keycloak_callback",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).
@@ -83,6 +91,10 @@ after_install = [
 	"platform_core.config.desk_policy.apply",
 	# G-64: change tracking on the types that installed apps list in `audited_doctypes` (AJA-3164).
 	"platform_core.setup.audited_doctypes.ensure",
+	# G-132: the surrogate ID field of User, Contact and Employee, and the missing values.
+	"platform_core.record_identity.ensure",
+	# G-97: initial single records and Tenant Admin permissions for PLT Tenant Settings and PLT Tenant Branding.
+	"platform_core.shell.tenant_settings_setup.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 before_migrate = ["platform_core.net.frappe_egress.install"]
@@ -96,6 +108,8 @@ after_migrate = [
 	"platform_core.access.tenant_admin.ensure_permissions",
 	"platform_core.config.desk_policy.apply",
 	"platform_core.setup.audited_doctypes.ensure",
+	"platform_core.record_identity.ensure",
+	"platform_core.shell.tenant_settings_setup.ensure",
 ]
 
 # G-41: the setup wizard overwrites some defaults, so the Türkiye defaults run after it.
@@ -125,12 +139,18 @@ ai_write_closed_doctypes = [
 	# G-169: only the Platform Operator changes reseller links, never a generic AI write.
 	"Reseller Customer Link",
 	"Reseller Customer Request",
+	# G-131: record links and access requests change only through the access service.
+	"PLT Record Link",
+	"PLT Record Access Request",
 	# G-97: the customization types change only through the panel's guarded paths.
 	"Custom Field",
 	"Property Setter",
 	"Workspace",
 	# AJA-2633: the site's layer of a standard workspace changes only through the layout endpoints.
 	"Custom Workspace",
+	# G-97: tenant settings sync to System Settings and branding holds CSS and logo tokens.
+	"PLT Tenant Settings",
+	"PLT Tenant Branding",
 ]
 # Personal fields of this app for the data download and account deletion (docs/contracts.md section 7,
 # identity/anonymization_scope.py).
@@ -162,12 +182,24 @@ website_user_allowed_methods = [
 	"platform_core.api.auth.keycloak_callback",
 	"platform_core.api.auth.unlink_account",
 	"platform_core.api.shell.get_bootstrap",
+	# G-130 and G-131: the services check the session user against the target record.
+	"platform_core.api.shell.record_preview_image",
+	"platform_core.api.access.create_record_link",
+	"platform_core.api.access.open_record_link",
+	"platform_core.api.access.revoke_record_link",
+	"platform_core.api.access.request_record_access",
 	"platform_core.subscription.feature_decision",
 	"platform_core.api.app_modules.get_manifest",
+	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.
+	"platform_core.api.app_modules.call",
 	"platform_core.api.collection.group_summary",
 	# G-70: the list export keeps record rules and never writes hidden or password fields.
 	"platform_core.api.collection.export_list",
+	# O-85: one list page holds at most 20 rows; a child table is read within one readable parent.
+	"platform_core.api.collection.list_records",
 	"platform_core.api.meta.get_doctype",
+	# CC-78: the shared schema reuses the same DocType and field permission check.
+	"platform_core.api.meta.get_schema",
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",
@@ -177,6 +209,8 @@ website_user_allowed_methods = [
 	# G-70: each user reads and changes only their own saved list views.
 	"platform_core.api.list_view.get_saved_views",
 	"platform_core.api.list_view.save_saved_view",
+	# G-132: the panel resolves a surrogate ID. The endpoint checks the read permission on the record.
+	"platform_core.api.record_identity.resolve_record",
 	"frappe.auth.get_logged_user",
 	"logout",
 	"frappe.desk.search.search_link",
@@ -255,11 +289,27 @@ clear_cache = [
 
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
+	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
 	"*": {
-		"validate": ["platform_core.html_sanitize.sanitize_rich_text"],
-		"before_update_after_submit": ["platform_core.html_sanitize.sanitize_rich_text_after_submit"],
+		# CC-53: a closed module gets no new record from any entry. Its existing records stay.
+		"before_insert": ["platform_core.shell.app_modules.refuse_closed_module_insert"],
+		"before_validate": ["platform_core.subscription.guard_document"],
+		"validate": [
+			"platform_core.html_sanitize.sanitize_rich_text",
+			# CC-02: a link must point to an existing record of the type in the field schema.
+			"platform_core.sdk.links.check_links",
+		],
+		"before_cancel": ["platform_core.subscription.guard_document"],
+		"before_update_after_submit": [
+			"platform_core.subscription.guard_document",
+			"platform_core.html_sanitize.sanitize_rich_text_after_submit",
+		],
+		"before_rename": ["platform_core.subscription.guard_document"],
 	},
 	"User": {
+		# G-132: a new record gets a surrogate ID, and a saved record keeps it.
+		"before_insert": ["platform_core.record_identity.assign"],
+		"before_validate": ["platform_core.record_identity.protect"],
 		# G-62: only a System Manager gives or takes the two protected roles.
 		"validate": ["platform_core.access.tenant_admin.guard_user"],
 		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
@@ -271,6 +321,15 @@ doc_events = {
 			# G-70: saved list views are personal data of the user.
 			"platform_core.shell.list_view.delete_user_views",
 		],
+	},
+	# G-132: Employee comes with ERPNext. Without that document type its entry never runs.
+	"Contact": {
+		"before_insert": ["platform_core.record_identity.assign"],
+		"before_validate": ["platform_core.record_identity.protect"],
+	},
+	"Employee": {
+		"before_insert": ["platform_core.record_identity.assign"],
+		"before_validate": ["platform_core.record_identity.protect"],
 	},
 	"Role": {
 		# Before Frappe's own validate: disabling a role deletes its user rows there.
@@ -441,6 +500,10 @@ after_request = [
 	"platform_core.shell.headers.add_security_headers",
 	# G-149: the app duration of the request.
 	"platform_core.observability.server_timing.add_server_timing",
+	# G-173: a deprecated stable endpoint tells its caller the removal version.
+	"platform_core.api_stability.deprecation.add_deprecation_headers",
+	# AJA-7004 (B3-2): the framework's info cookies stay inside the server; "sid" is untouched.
+	"platform_core.identity.info_cookies.drop_info_cookies",
 ]
 
 # Panel client routes (platform-core-kabuk): every /panel/<path> renders the /panel page.
@@ -449,6 +512,8 @@ website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "pan
 # Frappe calls every resolver hook in order and uses the result of the last one.
 # A later hook would replace this check, so this list keeps one entry.
 website_path_resolver = ["platform_core.config.desk_policy.resolve_website_path"]
+# White label B4 (AJA-5417): the sign-in page files under the neutral /sign-in/ address.
+page_renderer = ["platform_core.identity.sign_in_files.SignInFiles"]
 
 after_build = ["platform_core.shell.assets.remove_panel_source_maps"]
 
@@ -461,7 +526,11 @@ extend_doctype_class = {
 	"Report": ["platform_core.access.reports.GuardedReport"],
 	"Prepared Report": ["platform_core.access.reports.GuardedPreparedReport"],
 	"Auto Email Report": ["platform_core.access.reports.GuardedAutoEmailReport"],
-	"File": ["platform_core.access.reports.GuardedFile"],
+	"File": [
+		"platform_core.access.reports.GuardedFile",
+		# G-48: an upload whose bytes do not match its name is refused (AJA-38).
+		"platform_core.upload_guard.UploadContentGuard",
+	],
 	# G-62: a “Tenant Admin” profile change reaches its users.
 	"Role Profile": ["platform_core.access.tenant_admin.GuardedRoleProfile"],
 	# G-97: the delete guard of a field runs before Frappe deletes the settings of the field.

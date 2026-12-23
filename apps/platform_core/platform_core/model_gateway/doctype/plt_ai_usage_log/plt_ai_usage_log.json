@@ -53,7 +53,7 @@
    "reqd": 1
   },
   {
-   "description": "SHA-256 of the conversation id the client sent with the completion. The id itself is not stored. Action log rows of the same conversation share this value. Empty when the client sent no id.",
+   "description": "Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.",
    "fieldname": "session_id",
    "fieldtype": "Data",
    "label": "Session ID",
@@ -244,8 +244,8 @@
    "fieldname": "file_job",
    "fieldtype": "Link",
    "label": "File Job",
-   "read_only": 1,
    "options": "PLT AI File Job",
+   "read_only": 1,
    "search_index": 1
   },
   {

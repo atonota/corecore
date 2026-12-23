@@ -75,6 +75,10 @@
   code: plt_ai_route
   doctype: PLT AI Route
   definition_tr: Bu kayıt model çağrısının nasıl yönlendirileceğini belirler.
+- term_tr: Site yapay zekâ ayarları
+  code: plt_ai_settings
+  doctype: PLT AI Settings
+  definition_tr: Bu kayıt sitede yapay zekânın açık olup olmadığını belirler.
 - term_tr: Yapay zekâ kullanım kaydı
   code: plt_ai_usage_log
   doctype: PLT AI Usage Log
@@ -123,6 +127,14 @@
   code: plt_organization_sign_in_policy
   doctype: PLT Organization Sign-in Policy
   definition_tr: Bu kayıt bir kuruluşun giriş kuralını saklar.
+- term_tr: Kayıt bağlantısı
+  code: plt_record_link
+  doctype: PLT Record Link
+  definition_tr: Bu kayıt bir kaydı paylaşmak için üretilen bağlantıyı saklar.
+- term_tr: Kayıt erişim isteği
+  code: plt_record_access_request
+  doctype: PLT Record Access Request
+  definition_tr: Bu kayıt bir kullanıcının bir kayda erişim isteğini saklar.
 - term_tr: Koşul sürümü
   code: plt_terms_version
   doctype: PLT Terms Version
@@ -135,10 +147,14 @@
   code: plt_tour_progress
   doctype: PLT Tour Progress
   definition_tr: Bu kayıt bir kullanıcının bir arayüz turundaki ilerlemesini saklar.
+- term_tr: Kiracı ayarları
+  code: plt_tenant_settings
+  doctype: PLT Tenant Settings
+  definition_tr: Bu kayıt kiracı sitesinin dil, saat, biçim ve oturum ayarlarını saklar.
 - term_tr: Kiracı markası
   code: plt_tenant_branding
   doctype: PLT Tenant Branding
-  definition_tr: Bu kayıt kiracı sitesinin logosunu ve birincil rengini saklar.
+  definition_tr: Bu kayıt kiracı sitesinin logosunu ve marka renklerini saklar.
 - term_tr: Kayıtlı liste görünümü
   code: plt_saved_list_view
   doctype: PLT Saved List View

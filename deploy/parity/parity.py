@@ -54,7 +54,7 @@ STACK_SERVICES = [
 ]
 EXTRA_SERVICES = ["caddy", "mailpit"]
 # sites/apps.txt of the tenant image, in install order (images/tenant.Dockerfile).
-APPS = ["frappe", "erpnext", "hrms", "tr_localization", "platform_core", "hrms_tr"]
+APPS = ["frappe", "erpnext", "tr_localization", "platform_core"]
 # Apps of the image that cannot be installed yet, each with the issue that tracks the reason,
 # for example {"some_app": "AJA-1"}. tests/test_live.py expects the list without these apps.
 NOT_INSTALLED = {}
@@ -361,7 +361,8 @@ def test():
 
 
 # Live trials of ../live: the steps that run in alpha after the first installation (AJA-6558).
-TRIALS = {"backup-encryption": "backup_encryption.py", "secret-files": "secret_files.py"}
+TRIALS = {"backup-encryption": "backup_encryption.py", "desk-policy": "desk_policy.py",
+          "secret-files": "secret_files.py", "turkey-defaults": "turkey_defaults.py"}
 # Trials that read the env files of the environment.
 NEEDS_SECRET_FOLDER = {"secret-files"}
 

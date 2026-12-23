@@ -155,7 +155,7 @@ class TestKnownIdentityDenials(AiTestCase):
 	def test_token_of_an_expired_session_is_logged(self):
 		client = self.login(USER_A)
 		token = self.issue_token(client)
-		sid = client.get_cookie("sid").value
+		sid = client.get_cookie("sid", domain=self.site).value
 		session = frappe.cache.hget("session", sid)
 		session["data"]["last_updated"] = str(add_to_date(now_datetime(), days=-400))
 		frappe.cache.hset("session", sid, session)

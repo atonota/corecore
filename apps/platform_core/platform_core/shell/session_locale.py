@@ -12,6 +12,7 @@ Settings live in Frappe defaults. They need no new DocType field:
 """
 
 import re
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 import frappe
@@ -32,6 +33,8 @@ LANGUAGE_TAG = re.compile(r"^([a-z]{2,3})(?:-([A-Z][a-z]{3}))?(?:-([A-Z]{2}|[0-9
 TIME_ZONE = re.compile(r"^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+-]+)+)$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
+# Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
+NUMBER_MARKS = {"tr": (".", ",")}
 
 
 def get_locale(user: str) -> dict:
@@ -61,6 +64,32 @@ def set_measurement_system(user: str, system: str) -> None:
 			frappe._("Choose metric or imperial.", context="platform_core.locale"), frappe.ValidationError
 		)
 	frappe.db.set_default("measurement_system", system, user)
+
+
+def parse_locale_number(raw_text, language_tag: str = "tr-TR") -> Decimal:
+	"""Read number text written in the language's format as an exact Decimal (CC-155).
+
+	In Turkish the dot groups thousands and the comma marks the decimals, so "1.234,50" is 1234.50.
+	Groups have exactly three digits. Text that fits no single reading, such as "1,2,3", raises
+	ValueError. The value is never rounded through a float.
+	"""
+	parsed = parse_language_tag(language_tag)
+	marks = NUMBER_MARKS.get(parsed[1]) if parsed else None
+	if marks is None:
+		raise ValueError("No number format for this language.")
+	if not isinstance(raw_text, str):
+		raise ValueError("The number must be text.")
+	group, decimal = (re.escape(mark) for mark in marks)
+	pattern = rf"([+-]?)([0-9]{{1,3}}(?:{group}[0-9]{{3}})+|[0-9]+)(?:{decimal}([0-9]+))?"
+	match = re.fullmatch(pattern, raw_text.strip(), re.ASCII)
+	if not match:
+		raise ValueError("The number is not in the language's format.")
+	sign, whole, fraction = match.groups()
+	digits = sign + whole.replace(marks[0], "") + ("." + fraction if fraction else "")
+	try:
+		return Decimal(digits)
+	except InvalidOperation as error:
+		raise ValueError("The number is not in the language's format.") from error
 
 
 def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:

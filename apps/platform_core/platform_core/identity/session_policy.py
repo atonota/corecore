@@ -15,7 +15,7 @@
   activity alone needs an `auth_time` younger than 24 hours, and the new session keeps that `auth_time`.
 - `apply` also writes the G-43 password, lock-out, reset and share-key settings into System Settings
   (docs/contracts.md section 8). The values are the weakest allowed ones: a migrate replaces a weaker
-  value and keeps a stricter one (docs/decisions/0021-g43-settings-floor.md). The idle limit is exact.
+  value and keeps a stricter one (docs/decisions/0021-g43-settings-floor.md). A shorter tenant idle limit stays.
 - Idle time is measured from real user activity (important finding 2 in the review). Frappe renews
   a session on every request, including background polling. `before_request` keeps its own activity
   key per session and user in Redis. Site cache clears preserve those keys. Background requests do
@@ -24,6 +24,11 @@
   every user, employee or customer (docs/sozlesmeler.md section 3). The open Keycloak cookie must not skip
   this step: the login restarts with `prompt=login`, and the forced attempt accepts only an `auth_time`
   from that attempt. Customer durations apply only to Press.
+- A cookie session belongs to the site that opened it (CC-06). Each company has its own Frappe site.
+  Sign-in writes the site name and the signed-in member into the session data. `before_request` compares
+  both values with the current site and the session user on every request. A session without them, or
+  with another site's values, ends with 401 `SessionExpired`. So a session copied to another company's
+  site, for example in a restored backup, cannot read that site's records.
 """
 
 import re
@@ -33,11 +38,13 @@ import frappe
 from frappe.utils import cint, cstr, now_datetime, time_diff_in_seconds
 
 from platform_core.shell.api import forget_user_bootstrap
+from platform_core.site_guard import bind_current_session, verify_current_request
 
 # System Settings validates hh:mm. Frappe's session parser expects hh:mm:ss.
 SYSTEM_SETTINGS_IDLE_TIMEOUT = "01:00"
 IDLE_TIMEOUT = f"{SYSTEM_SETTINGS_IDLE_TIMEOUT}:00"
 IDLE_SECONDS = 3600
+SESSION_EXPIRY_PATTERN = re.compile(r"[0-9]{1,3}:[0-9]{2}")
 MAX_LIFESPAN_SECONDS = 86400
 # G-43: every System Settings value written on install and migrate.
 SYSTEM_SETTINGS = {
@@ -64,6 +71,10 @@ AT_MOST_FIELDS = frozenset(
 	}
 )
 ACTIVITY_PREFIX = "kimlik_activity"
+# CC-06: session data fields that tie a cookie session to one site and one member of that site.
+SITE_FIELD = "platform_site"
+MEMBER_FIELD = "platform_member"
+SITE_MISMATCH = "Session of another site"
 # Session data field with the Keycloak `auth_time` of the sign-in that opened the session.
 AUTH_TIME_FIELD = "keycloak_auth_time"
 AUTH_TIME_LEEWAY = 30
@@ -78,8 +89,36 @@ BACKGROUND_METHOD_PREFIXES = (
 )
 
 
+def parse_idle_seconds(raw_timeout: object) -> int | None:
+	"""Parse an ASCII hh:mm timeout within the O-25 ceiling (1..60 minutes) into seconds."""
+	if not isinstance(raw_timeout, str) or not SESSION_EXPIRY_PATTERN.fullmatch(raw_timeout):
+		return None
+	hours_str, minutes_str = raw_timeout.split(":")
+	hours, minutes = int(hours_str), int(minutes_str)
+	total_seconds = (hours * 60 + minutes) * 60
+	if minutes >= 60 or total_seconds < 60 or total_seconds > IDLE_SECONDS:
+		return None
+	return total_seconds
+
+
+def effective_idle_seconds() -> int:
+	"""Return the tenant's configured idle limit capped at the O-25 ceiling (3600 seconds)."""
+	configured = frappe.db.get_single_value("System Settings", "session_expiry")
+	return parse_idle_seconds(configured) or IDLE_SECONDS
+
+
+def effective_idle_timeout() -> str:
+	"""Format the effective idle limit as hh:mm:ss for session records."""
+	total_minutes = effective_idle_seconds() // 60
+	hours, minutes = divmod(total_minutes, 60)
+	return f"{hours:02d}:{minutes:02d}:00"
+
+
 def _needs_write(field: str, current, wanted) -> bool:
 	"""True when the stored value is weaker than G-43, or differs where the value must be exact."""
+	if field == "session_expiry":
+		# G-97: a tenant may choose a shorter idle limit. Only a value outside 1..60 minutes is replaced.
+		return parse_idle_seconds(current) is None
 	if field in AT_LEAST_FIELDS:
 		return cint(current) < cint(wanted)
 	if field in AT_MOST_FIELDS:
@@ -93,7 +132,7 @@ def apply() -> None:
 	"""Writes the G-43 settings into System Settings. Called by `after_install` and `after_migrate`.
 
 	Only weaker values are replaced, so a second run changes nothing and a stricter value stays.
-	The idle limit and the two switches are exact.
+	The two switches are exact. A shorter idle limit chosen by the tenant stays.
 	"""
 	changes = {
 		field: wanted
@@ -116,16 +155,21 @@ def _user_key(user: str) -> str:
 
 def mark_activity(sid: str | None, user: str) -> None:
 	"""Records real user activity. Each key lives for the idle limit and is renewed by real requests."""
+	limit = effective_idle_seconds()
 	if sid and sid != "Guest":
-		frappe.cache.set_value(_session_key(sid), int(time.time()), expires_in_sec=IDLE_SECONDS)
-	frappe.cache.set_value(_user_key(user), int(time.time()), expires_in_sec=IDLE_SECONDS)
+		frappe.cache.set_value(_session_key(sid), int(time.time()), expires_in_sec=limit)
+	frappe.cache.set_value(_user_key(user), int(time.time()), expires_in_sec=limit)
 
 
-def forget_session(sid: str | None, user: str | None) -> None:
+def forget_session(sid: str | None, user: str | None, *, forget_bootstrap: bool = True) -> None:
 	"""Deletes the server-side data a closed session leaves behind (O-73).
 
 	Removes the activity key of the session and the shell bootstrap cache of the user. The user activity
 	key stays: other sessions of the same user read it. Every sign-out path calls this function.
+
+	A caller that closes several sessions of one user passes `forget_bootstrap=False` and calls
+	`forget_user_cache` once per user afterwards. The bootstrap cleanup searches the shared Redis, so it
+	must not repeat for every session (AJA-3292).
 
 	A cache failure is logged, not raised. Sign-out must still close the session, and the keys expire on
 	their own: the activity key after the idle limit, the bootstrap cache after 60 seconds.
@@ -136,6 +180,12 @@ def forget_session(sid: str | None, user: str | None) -> None:
 			frappe.cache.delete_value(_session_key(sid))
 		except Exception:
 			frappe.log_error(title="Session activity key cleanup failed")
+	if forget_bootstrap:
+		forget_user_cache(user)
+
+
+def forget_user_cache(user: str | None) -> None:
+	"""Deletes the shell bootstrap cache of the user. A cache failure is logged, not raised."""
 	if user and user != "Guest":
 		try:
 			forget_user_bootstrap(user)
@@ -164,8 +214,52 @@ def _fresh_sign_in_demanded(user: str) -> bool:
 	return frappe.cache.get_value(_fresh_sign_in_key(user), expires=True, use_local_cache=False) is not None
 
 
+def site_binding(user: str) -> dict:
+	"""Session data that ties a new session to this site and to its signed-in member (CC-06)."""
+	return {SITE_FIELD: frappe.local.site, MEMBER_FIELD: user}
+
+
+def bound_to_site(session_data, user: str | None) -> bool:
+	"""True when the session data names the current site and the session user as its member (CC-06)."""
+	site = getattr(frappe.local, "site", None)
+	values = session_data or {}
+	return bool(site and user) and values.get(SITE_FIELD) == site and values.get(MEMBER_FIELD) == user
+
+
+def session_member() -> dict:
+	"""The site and the member of the current cookie session (CC-06).
+
+	The values come only from a session bound to this site. Any other session gets 401 `SessionExpired`.
+	`issuer` and `subject` name the verified identity of a Keycloak sign-in. Other sign-ins leave them empty.
+	"""
+	session = getattr(frappe.local, "session", None) or {}
+	session_data = session.get("data") or {}
+	user = session.get("user")
+	if not user or user == "Guest" or not bound_to_site(session_data, user):
+		raise frappe.SessionExpired
+	return {
+		"site": session_data[SITE_FIELD],
+		"user": session_data[MEMBER_FIELD],
+		"issuer": session_data.get("keycloak_iss"),
+		"subject": session_data.get("keycloak_sub"),
+	}
+
+
 def on_session_creation(login_manager=None) -> None:
-	"""`on_session_creation` hook (frappe/auth.py:246): a new session counts as activity."""
+	"""`on_session_creation` hook (frappe/auth.py:247): binds the new session to this site.
+
+	Frappe stores the session record before this hook runs (frappe/sessions.py:345). So the hook writes
+	the binding into the stored record at once. A new session also counts as activity.
+	"""
+	session = getattr(frappe.local, "session", None)
+	user = session.get("user") if session else None
+	if user and user != "Guest":
+		session.data.update(site_binding(user))
+		# The Keycloak sign-in writes its own session values and stores the record itself (sign_in.py).
+		session_obj = getattr(frappe.local, "session_obj", None)
+		if session_obj is not None and not frappe.flags.identity_sign_in_pending:
+			session_obj.update(force=True)
+	bind_current_session()
 	if not frappe.flags.identity_sign_in_pending:
 		mark_activity(frappe.session.sid, frappe.session.user)
 
@@ -210,14 +304,15 @@ def requested_method(request) -> str:
 
 
 def _idle_limit_reached(sid: str) -> bool:
+	limit = effective_idle_seconds()
 	last_activity = frappe.cache.get_value(_session_key(sid), expires=True, use_local_cache=False)
 	if last_activity is not None:
-		return time.time() - last_activity >= IDLE_SECONDS
+		return time.time() - last_activity >= limit
 
 	# An expired or missing key may belong to a session from before this hook ran.
 	# Creation is a safe baseline: Frappe updates last_updated even on background requests.
 	created_at = frappe.session.data.get("creation")
-	return not created_at or time_diff_in_seconds(now_datetime(), created_at) >= IDLE_SECONDS
+	return not created_at or time_diff_in_seconds(now_datetime(), created_at) >= limit
 
 
 def _valid_auth_time(auth_time) -> bool:
@@ -247,12 +342,16 @@ def before_request() -> None:
 	session = getattr(frappe.local, "session", None)
 	if request is None or session is None:
 		return
+	verify_current_request(after_auth=False)
 	sid, user = session.get("sid"), session.get("user")
 	# Important finding 1 in the merge review: check cookie sessions even with an Authorization header.
 	# Token identities (service and mobile) carry no session record: their sid is "Guest", or the user
 	# name for Frappe API keys (frappe/auth.py validate_auth_via_api_keys).
 	if not sid or sid == "Guest" or not user or user == "Guest" or sid == user:
 		return
+	# CC-06: a session opened on another company's site ends before it can touch this site.
+	if not bound_to_site(session.get("data"), user):
+		end_session(sid, user, SITE_MISMATCH)
 	# G-163 review: Frappe also takes the session id from the `sid` form field (frappe/sessions.py:228).
 	# Such a request is checked like a cookie request.
 	if _lifespan_reached():

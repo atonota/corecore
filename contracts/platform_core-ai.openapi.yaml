@@ -74,6 +74,7 @@ paths:
         the validated hint in _meta.page_context. Context carries identifiers only, not record
         contents, filters or approval flags. It is not stored in the proposal or action log.
         Each write still requires its own preview, digest and separate human approval.
+        G-89: Every tool result carries _meta.content_role set to data.
       security:
         - humanSession: []
         - agentToken: []
@@ -97,7 +98,7 @@ paths:
         - name: Mcp-Conversation-Id
           in: header
           required: false
-          description: "The client's conversation id. The log stores its SHA-256 in the `session_id` field, never the id itself. The client's own name and version are never stored. The log stores a fixed name for a client the layer knows and `other` for every other client."
+          description: "The client's conversation id. The agent database indexes a separate audit reference by the id's SHA-256 for 90 days. The client's own name and version are never stored. The log stores a fixed name for a client the layer knows and `other` for every other client."
           schema: {type: string, maxLength: 140}
       requestBody:
         required: true
@@ -118,7 +119,7 @@ paths:
             WWW-Authenticate:
               description: Bearer challenge with a resource_metadata URL and scope mcp when OAuth is available.
               schema: {type: string}
-        "403": {description: "The origin or identity type is refused, a cookie came together with a token, or the guest called a site with OAuth disabled."}
+        "403": {description: "AI is disabled for tools/call, the origin or identity type is refused, a cookie came together with a token, or the guest called a site with OAuth disabled."}
         "404": {description: Unknown method or unknown tool.}
         "406": {description: "The `Accept` header does not allow the value `application/json`."}
         "415": {description: "The `Content-Type` value is not `application/json`."}
@@ -163,7 +164,7 @@ paths:
                 required: [message]
                 properties:
                   message: {$ref: "#/components/schemas/AgentToken"}
-        "403": {description: The request did not come from a human session.}
+        "403": {description: AI is disabled on this site or the request did not come from a human session.}
 
   /platform_core.api.ai.list_proposals:
     get:
@@ -591,7 +592,7 @@ components:
         id:
           oneOf: [{type: string}, {type: integer}, {type: "null"}]
         result:
-          description: "ToolResult for `tools/call`, tool definitions for `tools/list`."
+          description: "ToolResult for `tools/call`, ToolDefinition items under `tools` for `tools/list`."
           type: object
         error:
           type: object
@@ -600,15 +601,39 @@ components:
             code: {type: integer}
             message: {type: string}
 
+    ToolDefinition:
+      type: object
+      description: One tool in the `tools/list` result. The list holds only the tools the user may see.
+      required: [name, description, inputSchema, annotations, _meta]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        inputSchema: {type: object}
+        annotations: {type: object}
+        outputSchema: {type: object}
+        _meta:
+          type: object
+          description: "G-84: whether the tool is billable and which roles may use it."
+          required: [billable, required_roles]
+          additionalProperties: false
+          properties:
+            billable: {type: boolean, description: True if a call to the tool is billed.}
+            required_roles:
+              type: array
+              description: Sorted role names. The user needs one of them. Empty means no role is needed.
+              items: {type: string}
+
     ToolResult:
       type: object
       description: MCP tool result.
-      required: [content, isError]
+      required: [content, isError, _meta]
       properties:
         _meta:
           type: object
-          description: Present only when a successful call supplied page_context.
+          description: Marks the tool output as data and acknowledges validated page context on success.
+          required: [content_role]
           properties:
+            content_role: {type: string, const: data}
             page_context:
               $ref: "#/components/schemas/PageContext"
         content:
@@ -641,6 +666,7 @@ components:
       description: Code of the deny reason. It is the same as the `deny_reason` field of the AI Action Log record.
       enum:
         - invalid_arguments
+        - suspicious_instruction
         - unknown_doctype
         - permission
         - field_not_permitted
@@ -658,6 +684,7 @@ components:
         - report_gate_unavailable
         - invalid_preview
         - origin_not_allowed
+        - ai_disabled
         - protocol_error
         - desk_role_for_end_user
         - report_too_large
@@ -809,7 +836,7 @@ components:
         proposals_waiting: {type: integer, description: Number of PLT AI Action Proposal records past their period when the run started.}
         sessions:
           type: object
-          description: "Conversation digests this run clears (decision AJA-5650). Conversation content is never stored. The conversation metadata is the `session_id` digest of PLT AI Action Log and PLT AI Usage Log records. The digest is emptied after a fixed 90 days. The records stay until their own period is over. Records this run deletes are not counted here. A preview shows these numbers, and its digest covers the chosen names."
+          description: "Conversation references this run clears (decision AJA-5650). Conversation content is never stored. The conversation metadata is the `session_id` reference of PLT AI Action Log and PLT AI Usage Log records. The reference is emptied after a fixed 90 days. The records stay until their own period is over. Records this run deletes are not counted here. A preview shows these numbers, and its digest covers the chosen names."
           required: [session_days, logs, logs_waiting, logs_cleared, usage_logs]
           properties:
             session_days: {type: integer, description: "Days a conversation digest is kept. Fixed at 90. A caller cannot change it."}
@@ -865,6 +892,7 @@ x-mcp-tools:
   - name: plt_search_doctypes
     class: definition
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/SearchDoctypes"}
     description: Search DocType names the user may read. Child tables are left out.
     inputSchema:
@@ -876,6 +904,7 @@ x-mcp-tools:
   - name: plt_get_doctype_schema
     class: definition
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/DoctypeSchema"}
     description: >-
       Get the fields of a DocType with their descriptions, and what the user may do with it.
@@ -889,6 +918,7 @@ x-mcp-tools:
   - name: plt_list_documents
     class: read
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ListDocuments"}
     description: "List documents the user may read. A filter is a value or an [operator, value] pair."
     inputSchema:
@@ -905,6 +935,7 @@ x-mcp-tools:
   - name: plt_get_document
     class: read
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/GetDocument"}
     description: Get one document with its child tables. Fields the user may not read are left out.
     inputSchema:
@@ -917,6 +948,7 @@ x-mcp-tools:
   - name: plt_run_report
     class: read
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/RunReport"}
     description: Run a report the user may run and return its columns and rows.
     inputSchema:
@@ -930,6 +962,7 @@ x-mcp-tools:
   - name: plt_create_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: false}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: Propose a new document. Nothing is written until a human approves the proposal.
     inputSchema:
@@ -942,6 +975,7 @@ x-mcp-tools:
   - name: plt_update_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: Propose changes to a document. Nothing is written until a human approves the proposal.
     inputSchema:
@@ -955,24 +989,28 @@ x-mcp-tools:
   - name: plt_submit_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose submitting a draft document. Nothing is written until a human approves the proposal."
     inputSchema: {$ref: "#/x-mcp-schemas/DocumentTarget"}
   - name: plt_cancel_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose cancelling a submitted document. Nothing is written until a human approves the proposal."
     inputSchema: {$ref: "#/x-mcp-schemas/DocumentTarget"}
   - name: plt_delete_document
     class: write
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose deleting a document. Nothing is written until a human approves the proposal."
     inputSchema: {$ref: "#/x-mcp-schemas/DocumentTarget"}
   - name: plt_get_proposal
     class: flow
     annotations: {readOnlyHint: true}
+    _meta: {billable: false, required_roles: []}
     outputSchema: {$ref: "#/x-mcp-results/ProposalState"}
     description: >-
       Read the status and result of a proposal the user opened. A result of unknown means
@@ -988,6 +1026,7 @@ x-mcp-tools:
   - name: plt_add_custom_field
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: false}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose a new custom field on a DocType. A description is required. Admin only. Nothing is written until a human approves the proposal."
     inputSchema:
@@ -1009,6 +1048,7 @@ x-mcp-tools:
   - name: plt_set_field_property
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose a change to one display or validation property of a field. Admin only. Nothing is written until a human approves the proposal."
     inputSchema:
@@ -1025,6 +1065,7 @@ x-mcp-tools:
   - name: plt_set_role_permission
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose a change to what a role may do with a DocType at one permission level. Admin only. Nothing is written until a human approves the proposal."
     inputSchema:
@@ -1041,18 +1082,21 @@ x-mcp-tools:
   - name: plt_assign_role
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose giving a role to a user. Protected roles cannot be given through AI. Admin only. Nothing is written until a human approves the proposal."
     inputSchema: {$ref: "#/x-mcp-schemas/UserRole"}
   - name: plt_remove_role
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose taking a role away from a user. Admin only. Nothing is written until a human approves the proposal."
     inputSchema: {$ref: "#/x-mcp-schemas/UserRole"}
   - name: plt_purge_action_log
     class: admin
     annotations: {readOnlyHint: false, destructiveHint: true}
+    _meta: {billable: false, required_roles: ["System Manager"]}
     outputSchema: {$ref: "#/x-mcp-results/ApprovalRequired"}
     description: "Propose deleting AI action logs and proposals older than the retention period. Cannot be undone. Admin only. Nothing is written until a human approves the proposal."
     inputSchema:
@@ -1111,10 +1155,17 @@ x-mcp-results:
         type: array
         items:
           type: object
-          required: [fieldname, fieldtype, reqd, read_only, permlevel, secret, readable, writable]
+          required: [fieldname, fieldtype, category, capabilities, outbound_allowed, reqd, read_only, permlevel, secret, readable, writable]
           properties:
             fieldname: {type: string}
             fieldtype: {type: string}
+            category:
+              type: string
+              enum: [text, number, boolean, choice, temporal, reference, table, structured, attachment, secret, unknown]
+            capabilities:
+              type: array
+              items: {type: string}
+            outbound_allowed: {type: boolean}
             label: {type: string}
             description: {type: string}
             options: {type: string}

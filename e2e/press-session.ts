@@ -2,8 +2,8 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { localUrl, required } from './local';
 
 const LOGIN_METHOD = '/api/method/platform_core.api.auth.get_login_url';
-const PRESS_LOGIN_METHOD = '/api/method/press_tr.api.auth.get_login_url';
-const DELETION_METHOD = '/api/method/press_tr.api.account.request_deletion';
+const PRESS_LOGIN_METHOD = '/api/method/account.sign_in';
+const DELETION_METHOD = '/api/method/account.delete';
 
 export function sites() {
   return {

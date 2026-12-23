@@ -1,8 +1,8 @@
-"""Kontrat, skill, agent ve doküman tutarlılığı: runtime ile birebir; uydurma kimlik veya araç yok.
+"""Contract, skill, agent and document consistency: they match the runtime exactly, with no invented ids or tools.
 
-Kılavuz sırası ve sitemap kimlikleri pressguide verisiyle denetlenir. Veri yolu yalnız `PRESSGUIDE_DATA` ortam
-değişkeniyle verilir (pressguide deposunun src/data dizini); yoksa bu iki alt denetim atlanır ve `not_run` olarak
-raporlanır (CI bu veriye bağlı değildir).
+The guide order and the sitemap ids are checked against the pressguide data. The data path comes only from the
+`PRESSGUIDE_DATA` environment variable (the src/data directory of the pressguide repository). Without it these
+two sub-checks are skipped and reported as `not_run` (CI does not depend on this data).
 """
 import json
 import os
@@ -94,7 +94,7 @@ class SkillAndAgentTests(unittest.TestCase):
     def setUpClass(cls):
         contract = Contract(os.path.join(PACKAGE, "contracts"))
         cls.op_ids = set(contract.order)
-        # Aynı noktalı biçimi kullanan ön koşul ve izleme kimlikleri de geçerli atıflardır.
+        # Prerequisite and follow-up ids that use the same dotted form are valid references too.
         cls.known_ids = cls.op_ids | set(MACHINE_PRECONDITIONS) | set(TRACK_PROBES) | {
             p.get("id") for op in contract.operations.values() for p in op.get("preconditions") or []
             if isinstance(p, dict)}
@@ -106,7 +106,7 @@ class SkillAndAgentTests(unittest.TestCase):
             manifest = json.load(handle)
         self.assertEqual(manifest["name"], SERVER_NAME)
         self.assertEqual(manifest["version"], __version__)
-        self.assertNotIn("mcpServers", manifest)  # MCP sunucusu kullanıcı yapılandırmasıyla ayrı kaydedilir
+        self.assertNotIn("mcpServers", manifest)  # The MCP server is registered separately with the user configuration
 
     def test_skills_exist_with_matching_frontmatter(self):
         for name in SKILLS:
@@ -137,7 +137,7 @@ class SkillAndAgentTests(unittest.TestCase):
         self.assertFalse(tool_sets["frappe-change-reviewer"] & (WRITE_TOOLS | {"Edit", "Write", "Bash"}))
         self.assertFalse(tool_sets["press-operator"] & {"Edit", "Write", "Bash", "app_apply", "app_propose_change"})
         self.assertIn("press_execute", tool_sets["press-operator"])
-        # Geliştirici dosyaları yalnız app_propose_change → insan onayı → app_apply ile yazar; doğrudan yazma aracı yok.
+        # Developer files are written only through app_propose_change, human approval and app_apply. No direct write tool exists.
         self.assertFalse(tool_sets["frappe-app-developer"] & {"press_execute", "press_propose", "Bash", "Edit", "Write",
                                                               "NotebookEdit"})
         self.assertTrue({"app_propose_change", "app_apply"} <= tool_sets["frappe-app-developer"])
@@ -161,7 +161,7 @@ class SkillAndAgentTests(unittest.TestCase):
 
 
 class DocsTests(unittest.TestCase):
-    """Backend belgeleri: kapsam tablosu `docs/press-ai/coverage.md` dosyasındadır."""
+    """Backend documents: the coverage table is in `docs/press-ai/coverage.md`."""
 
     COVERAGE = os.path.join(REPO, "docs", "press-ai", "coverage.md")
     DOCS = [COVERAGE, os.path.join(PACKAGE, "README.md"), os.path.join(PACKAGE, "INTERFACE.md")]

@@ -839,6 +839,7 @@ You may not read a record in the page context.,Sayfa bağlamındaki bir kaydı o
 No permission to read this document type.,Bu kayıt türünü okuma izniniz yok.,
 No permission to search this document type.,Bu kayıt türünde arama izniniz yok.,
 The collection summary parameters are invalid.,Koleksiyon özeti için girilen bilgiler geçersiz.,shell.collection
+The collection list parameters are invalid.,Koleksiyon listesi için girilen bilgiler geçersiz.,shell.collection
 Connection Status,Bağlantı durumu,PLT AI API
 Result of the latest live connection check. The system sets it; a changed credential or address resets it to not_checked.,Son canlı bağlantı denemesinin sonucu. Değeri sistem yazar. Anahtar ya da adres değişince değer not_checked olur.,PLT AI API
 Connection Checked At,Bağlantı denemesi zamanı,PLT AI API
@@ -1033,6 +1034,8 @@ Support URL,Destek bağlantısı,PLT Help Topic
 Optional HTTPS URL or same-site relative path. Leave blank when unavailable.,HTTPS adresini veya site içindeki yolu yazın. Bağlantı yoksa alanı boş bırakın.,PLT Help Topic
 Help links must use HTTPS or a same-site relative path.,Yardım bağlantılarında HTTPS adresi veya site içindeki yol kullanılmalıdır.,
 A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.,
+Record,Kayıt,shell.record_preview
+Sign in to open this record.,Kaydı açmak için giriş yapın.,shell.record_preview
 This feature is unavailable for this action.,Bu işlem için özellik kapalı.,
 Log in to check feature access.,Bu işlem için giriş yapın.,
 Feature status is unavailable for this app.,Bu uygulamanın özellik bilgisi kapalı.,
@@ -1130,6 +1133,28 @@ Seen Steps,Görülen Adımlar,PLT Tour Progress
 "Step identifier to resume the tour from. Empty when there is none.","Turun sürdüreceği adımın kimliği. Böyle bir adım yoksa alan boş kalır.",PLT Tour Progress
 "JSON list of step identifiers the user has seen, in first-seen order.","Kullanıcının gördüğü adımların kimlik listesi. Liste JSON biçimindedir. Sıra ilk görülme sırasıdır.",PLT Tour Progress
 The tour progress is not valid.,Tur ilerlemesi geçerli değil.,shell.tour
+PLT Record Link,Kayıt bağlantısı,PLT Record Link
+A private link to a record. The recipient needs their own read permission.,Bir kayda giden özel bağlantı. Bağlantıyı alan kişinin kendi okuma izni olmalıdır.,PLT Record Link
+Token hash,Bağlantı anahtarının özeti,PLT Record Link
+SHA-256 hash of the private link token.,Özel bağlantı anahtarının SHA-256 özeti.,PLT Record Link
+Target type,Hedef kayıt türü,PLT Record Link
+Document type of the linked record.,Bağlantının gösterdiği kaydın türü.,PLT Record Link
+Target name,Hedef kayıt adı,PLT Record Link
+Name of the linked record.,Bağlantının gösterdiği kaydın adı.,PLT Record Link
+Target created at,Hedef kaydın oluşturulma zamanı,PLT Record Link
+"Creation time of the linked record. A later record with the same name does not match.","Bağlantının gösterdiği kaydın oluşturulma zamanı. Aynı adla sonradan açılan kayıt bu bağlantıyla eşleşmez.",PLT Record Link
+Expires at,Bitiş zamanı,PLT Record Link
+Date and time when the link expires.,Bağlantının süresinin bittiği tarih ve saat.,PLT Record Link
+Revoked at,Kapatılma zamanı,PLT Record Link
+Date and time when the link was revoked. Empty while it has not been revoked.,Bağlantının kapatıldığı tarih ve saat. Bağlantı kapatılmadıysa alan boş kalır.,PLT Record Link
+PLT Record Access Request,Kayıt erişim isteği,PLT Record Access Request
+A private request to read a record. The request grants no access.,Bir kaydı okumak için gönderilen özel istek. İstek tek başına erişim vermez.,PLT Record Access Request
+Record link,Kayıt bağlantısı,PLT Record Access Request
+Private link used to request access. Empty for a direct request.,İsteğin gönderildiği özel bağlantı. İstek doğrudan gönderildiyse alan boş kalır.,PLT Record Access Request
+Target type,Hedef kayıt türü,PLT Record Access Request
+Document type of the requested record.,İstenen kaydın türü.,PLT Record Access Request
+Target name,Hedef kayıt adı,PLT Record Access Request
+Name of the requested record.,İstenen kaydın adı.,PLT Record Access Request
 The list export parameters are invalid.,Liste dışa aktarımı için girilen bilgiler geçersiz.,shell.list_export
 ID,Kimlik,shell.list_export
 PLT Tenant Branding,Kiracı Markası,PLT Tenant Branding
@@ -1138,8 +1163,46 @@ Logo,Logo,PLT Tenant Branding
 Public image file of this site shown as the tenant logo. The address starts with /files/. Private files and addresses of other sites are refused. Empty means the product logo.,Kiracının logosu olarak görünen görsel. Görsel bu sitenin herkese açık dosyasıdır. Adres /files/ ile başlar. Özel dosya ve başka sitenin adresi kabul edilmez. Alan boşsa ürün logosu görünür.,PLT Tenant Branding
 Primary Color,Birincil Renk,PLT Tenant Branding
 "Primary color of the tenant as six hexadecimal digits, for example #0a7d5a. The panel checks its contrast before use. Empty means the product color.","Kiracının birincil rengi. Renk altı haneli onaltılık sayıyla yazılır. Örnek: #0a7d5a. Panel rengi kullanmadan önce karşıtlığını denetler. Alan boşsa ürün rengi kullanılır.",PLT Tenant Branding
+Accent Color,Vurgu Rengi,PLT Tenant Branding
+"Optional accent color of the tenant as six hexadecimal digits, for example #b35c1e. Empty means the product accent color.","Kiracının isteğe bağlı vurgu rengi. Renk altı haneli onaltılık sayıyla yazılır. Örnek: #b35c1e. Alan boşsa ürünün vurgu rengi kullanılır.",PLT Tenant Branding
 Use a public image file of this site as the logo.,Logo için bu sitenin herkese açık bir görsel dosyasını seçin.,shell.branding
 "Enter the primary color as six hexadecimal digits, for example #0a7d5a.","Birincil rengi altı haneli onaltılık sayıyla yazın. Örnek: #0a7d5a.",shell.branding
+{0} must be a six-digit hex color such as #12ab34.,{0} değeri #12ab34 gibi altı haneli onaltılık renk kodu olmalıdır.,shell.branding
+Logo file does not exist on this site.,Logo dosyası bu sitede bulunamadı.,shell.branding
+"Logo must be a PNG, JPEG, WebP or GIF image.","Logo PNG, JPEG, WebP veya GIF görseli olmalıdır.",shell.branding
+PLT Tenant Settings,Kiracı Ayarları,PLT Tenant Settings
+"Safe tenant-level regional, format and session settings managed by the Tenant Admin role. Changes sync only the allow-listed fields to System Settings.","Kiracı Yöneticisi rolünün yönettiği güvenli dil, biçim ve oturum ayarları. Değişiklikler yalnız izinli alanları sistem ayarlarına yazar.",PLT Tenant Settings
+Language and Region,Dil ve Bölge,PLT Tenant Settings
+Language,Dil,PLT Tenant Settings
+Default interface language for this tenant site.,Bu kiracı sitesinin varsayılan arayüz dili.,PLT Tenant Settings
+tr,Türkçe,PLT Tenant Settings
+en-GB,English (UK),PLT Tenant Settings
+en,English,PLT Tenant Settings
+Time Zone,Saat Dilimi,PLT Tenant Settings
+Default IANA time zone for this tenant site.,Bu kiracı sitesinin varsayılan saat dilimi.,PLT Tenant Settings
+Formats,Biçimler,PLT Tenant Settings
+Date Format,Tarih Biçimi,PLT Tenant Settings
+Default date display pattern for this tenant site.,Bu kiracı sitesinin varsayılan tarih biçimi.,PLT Tenant Settings
+Time Format,Saat Biçimi,PLT Tenant Settings
+Default time display pattern for this tenant site.,Bu kiracı sitesinin varsayılan saat biçimi.,PLT Tenant Settings
+Number Format,Sayı Biçimi,PLT Tenant Settings
+Default number formatting pattern for this tenant site.,Bu kiracı sitesinin varsayılan sayı biçimi.,PLT Tenant Settings
+Session,Oturum,PLT Tenant Settings
+Session Expiry (hours:minutes),Oturum Süresi (saat:dakika),PLT Tenant Settings
+Users are signed out after this idle period in hours:minutes format.,Kullanıcı bu süre boyunca işlem yapmazsa oturum kapanır.,PLT Tenant Settings
+Email,E-posta,PLT Tenant Settings
+Email Domain,E-posta Alan Adı,PLT Tenant Settings
+Configured mail domain for this tenant site. Managed by the platform and read-only here.,Bu kiracı sitesinin e-posta alan adı. Platform tarafından yönetilir ve burada salt okunurdur.,PLT Tenant Settings
+Outgoing Email Account,Giden E-posta Hesabı,PLT Tenant Settings
+Configured outgoing mail account address for this tenant site. Managed by the platform and read-only here.,Bu kiracı sitesinin giden e-posta hesabı. Platform tarafından yönetilir ve burada salt okunurdur.,PLT Tenant Settings
+Email Domain and Outgoing Email Account are read-only.,E-posta alan adı ve giden e-posta hesabı salt okunurdur.,shell.tenant_settings
+Session Expiry must use hours:minutes format such as 00:30.,Oturum süresi 00:30 gibi saat:dakika biçiminde olmalıdır.,shell.tenant_settings
+Session Expiry must be between 00:01 and 01:00.,Oturum süresi 00:01 ile 01:00 arasında olmalıdır.,shell.tenant_settings
+Select a supported time zone.,Desteklenen bir saat dilimi seçin.,shell.tenant_settings
+Select a supported language.,Desteklenen bir dil seçin.,shell.tenant_settings
+Select a supported date format.,Desteklenen bir tarih biçimi seçin.,shell.tenant_settings
+Select a supported time format.,Desteklenen bir saat biçimi seçin.,shell.tenant_settings
+Select a supported number format.,Desteklenen bir sayı biçimi seçin.,shell.tenant_settings
 PLT Saved List View,Kayıtlı Liste Görünümü,PLT Saved List View
 User,Kullanıcı,PLT Saved List View
 Label,Ad,PLT Saved List View
@@ -1160,5 +1223,68 @@ Sort Direction,Sıralama Yönü,PLT Saved List View
 "Ascending or descending order.","Artan ya da azalan sıra.",PLT Saved List View
 The saved list view is not valid.,Kayıtlı liste görünümü geçerli değil.,shell.list_view
 The saved list view was not found.,Kayıtlı liste görünümü bulunamadı.,shell.list_view
+Record ID,Kayıt Kimliği,
+The record ID cannot be changed.,Kayıt kimliği değiştirilemez.,
+"Random permanent ID of this record. Links use it instead of the record name, which can hold personal data. The system sets it once and it never changes.",Bu kaydın rastgele ve kalıcı kimliğidir. Bağlantılar kayıt adı yerine bu kimliği kullanır. Kayıt adı kişisel veri taşıyabilir. Sistem kimliği bir kez verir. Kimlik sonra değişmez.,
+Record not found.,Kayıt bulunamadı.,
 Only the platform team edits application help. Edit tenant help instead.,Uygulama yardımını yalnız platform ekibi düzenler. Kiracı yardımını düzenleyin.,
 Send the help topic to review before you publish it.,Yardım konusunu yayımlamadan önce incelemeye gönderin.,
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ajan veritabanı bu kayıt bağlantısını konuşmanın SHA-256 özeti altında 90 gün saklar.,PLT AI Action Log
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ajan veritabanı bu kayıt bağlantısını konuşmanın SHA-256 özeti altında 90 gün saklar.,PLT AI Action Proposal
+Opaque reference indexed by the conversation SHA-256 digest in the agent database for 90 days.,Ajan veritabanı bu kayıt bağlantısını konuşmanın SHA-256 özeti altında 90 gün saklar.,PLT AI Usage Log
+PLT AI Settings,Yapay Zekâ Ayarları,
+AI availability for this site.,Bu sitenin yapay zekâ kullanım ayarı.,PLT AI Settings
+Disable AI,Yapay zekâyı kapat,PLT AI Settings
+Block new AI calls on this site.,Bu sitede yeni yapay zekâ çağrılarını engeller.,PLT AI Settings
+AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,platform_core.model_gateway
+The write was stopped because it matched these instruction patterns: {0}.,Yazma işlemi şu talimat kalıplarıyla eşleştiği için durduruldu: {0}.,platform_core.ai
+The plan of this site does not include AI use.,Bu sitenin planı yapay zekâ kullanımını kapsamıyor.,platform_core.model_gateway
+"{0}: {1} could not be found in {2}.","{0}: {1}, {2} içinde bulunamadı.",platform_core.sdk
+The identity provider did not send an issuer.,Kimlik sunucusu kendi adresini göndermedi.,platform_core.identity
+The identity provider sent an inconsistent identity.,Kimlik sunucusu tutarsız bir kimlik gönderdi.,platform_core.identity
+The identity provider did not verify the sign-in.,Kimlik sunucusu girişi doğrulamadı.,platform_core.identity
+This identity belongs to a different organisation.,Bu kimlik başka bir kuruma ait.,platform_core.identity
+This request is not valid for this site.,Bu istek bu site için geçerli değil.,platform_core.site_guard
+OAuth Client ID,OAuth İstemci Kimliği,PLT AI API
+Weight,Ağırlık,PLT AI API
+Provider,Sağlayıcı,PLT AI Account
+Byte Count,Bayt Sayısı,PLT AI File Chunk
+Provider,Sağlayıcı,PLT AI Model
+Provider Name,Sağlayıcı Adı,PLT AI Provider
+Provider,Sağlayıcı,PLT AI Usage Log
+Domain,Alan Adı,PLT Enterprise IdP Domain
+Verification Method,Doğrulama Yöntemi,PLT Enterprise IdP Domain
+Verification Record,Doğrulama Kaydı,PLT Enterprise IdP Domain
+Verified On,Doğrulama Zamanı,PLT Enterprise IdP Domain
+Allowed Domains,İzinli Alan Adları,PLT Enterprise IdP Exception
+Approval Principal,Onaylayanın Kimlik Türü,PLT Enterprise IdP Exception
+Expires On,Bitiş Zamanı,PLT Enterprise IdP Exception
+Kind,Tür,PLT Enterprise IdP Exception
+Organization,Kuruluş,PLT Enterprise IdP Exception
+Provider Alias,Sağlayıcı Takma Adı,PLT Enterprise IdP Exception
+Provider Document,Sağlayıcı Belgesi,PLT Enterprise IdP Exception
+Reason,Gerekçe,PLT Enterprise IdP Exception
+Supersedes,Yerine Geçtiği Kayıt,PLT Enterprise IdP Exception
+Attempt ID,Deneme Kimliği,PLT Idempotency Key
+Endpoint,Uç,PLT Idempotency Key
+Finished At,Bitiş Zamanı,PLT Idempotency Key
+Idempotency Key,Yineleme Anahtarı,PLT Idempotency Key
+Lock Expires At,Kilit Bitiş Zamanı,PLT Idempotency Key
+Organization,Kuruluş,PLT Idempotency Key
+Request Digest,İstek Özeti,PLT Idempotency Key
+Response Status,Yanıt Durumu,PLT Idempotency Key
+Result Document Type,Sonuç Kayıt Türü,PLT Idempotency Key
+Result Name,Sonuç Kaydının Adı,PLT Idempotency Key
+Calls,Çağrı Sayısı,PLT MCP Call Budget
+Case ID,Vaka Kimliği,PLT Verification Case
+Decided Attempt,Kararı Veren Deneme,PLT Verification Case
+Latest Attempt,Son Deneme,PLT Verification Case
+Outcome,Sonuç,PLT Verification Case
+Attempt,Deneme,PLT Verification Notice
+Case ID,Vaka Kimliği,PLT Verification Notice
+Event ID,Olay Kimliği,PLT Verification Notice
+Outcome,Sonuç,PLT Verification Notice
+The content of the file does not match the {0} file type.,Dosyanın içeriği {0} dosya türüne uymuyor.,
+This module is not available.,Bu modül kullanılamıyor.,platform_core.shell
+Module parameters must be an object.,Modül değerleri bir nesne olmalı.,platform_core.api
+The enabled value must be true or false.,Açık değeri true ya da false olmalı.,platform_core.api

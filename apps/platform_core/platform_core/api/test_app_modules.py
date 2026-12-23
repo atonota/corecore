@@ -1,5 +1,6 @@
 """Local tests for the installed application manifest."""
 
+from datetime import UTC, datetime
 from inspect import unwrap
 from types import SimpleNamespace
 from unittest import TestCase
@@ -8,9 +9,10 @@ from unittest.mock import patch
 import frappe
 
 from platform_core import hooks
-from platform_core.api.app_modules import get_manifest
+from platform_core.api.app_modules import call, call_action, get_manifest, set_module_state
 
 METHOD = "platform_core.api.app_modules.get_manifest"
+FIXED_NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
 
 
 class TestAppModules(TestCase):
@@ -22,6 +24,7 @@ class TestAppModules(TestCase):
 		uninstalled_tool = SimpleNamespace(app="missing", name="missing_list", visible=lambda: True)
 		with (
 			patch("platform_core.api.app_modules.require_session"),
+			patch("platform_core.shell.app_modules.SystemClock.now", return_value=FIXED_NOW),
 			patch(
 				"platform_core.shell.app_modules.frappe.get_installed_apps", return_value=["sample", "bare"]
 			),
@@ -59,11 +62,11 @@ class TestAppModules(TestCase):
 	def test_requires_session_before_discovery(self):
 		with (
 			patch("platform_core.api.app_modules.require_session", side_effect=PermissionError),
-			patch("platform_core.api.app_modules.read_manifest") as read_manifest,
+			patch("platform_core.api.app_modules.manifest_service") as manifest_service,
 		):
 			with self.assertRaises(PermissionError):
 				unwrap(get_manifest)()
-		read_manifest.assert_not_called()
+		manifest_service.assert_not_called()
 
 	def test_get_manifest_guest_denied(self):
 		guest = frappe._dict(user="Guest", sid="Guest")
@@ -75,13 +78,13 @@ class TestAppModules(TestCase):
 			patch.object(frappe.local, "response_headers", {}),
 			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
 			patch.object(frappe, "_", lambda message, **kwargs: message),
-			patch("platform_core.api.app_modules.read_manifest") as read_manifest,
+			patch("platform_core.api.app_modules.manifest_service") as manifest_service,
 			patch("platform_core.api.app_modules.app_tool_references") as tool_references,
 		):
 			with self.assertRaises(frappe.PermissionError):
 				unwrap(get_manifest)()
 			self.assertEqual(frappe.local.response_headers["Cache-Control"], "private, no-store")
-		read_manifest.assert_not_called()
+		manifest_service.assert_not_called()
 		tool_references.assert_not_called()
 
 	def test_get_manifest_foreign_data_denied(self):
@@ -129,6 +132,76 @@ class TestAppModules(TestCase):
 		self.assertNotIn("foreign", repr(manifest))
 		self.assertNotIn("tenant", repr(manifest))
 		self.assertNotIn("foreign_app", [call.kwargs["app_name"] for call in get_hooks.call_args_list])
+
+	def test_call_guest_denied(self):
+		self._guest_denied(call, "own_app", "list_notes")
+
+	def test_set_module_state_guest_denied(self):
+		self._guest_denied(set_module_state, "own_app", True)
+
+	def test_call_action_guest_denied(self):
+		self._guest_denied(call_action, "own.notes", "list_notes")
+
+	def _guest_denied(self, endpoint, *args):
+		guest = frappe._dict(user="Guest", sid="Guest")
+		with (
+			patch.object(frappe.local, "session", guest),
+			patch.object(frappe.local, "session_obj", guest, create=True),
+			patch.object(frappe.local, "request", SimpleNamespace(cookies={}), create=True),
+			patch.object(frappe.local, "response_headers", {}),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch("platform_core.api.app_modules.Registry.current") as current,
+			patch("platform_core.api.app_modules.InstalledModule") as target,
+		):
+			with self.assertRaises(frappe.PermissionError):
+				unwrap(endpoint)(*args)
+		current.assert_not_called()
+		target.assert_not_called()
+
+	def test_call_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch.object(frappe, "get_attr") as load,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(call)("foreign_app", "list_notes")
+		load.assert_not_called()
+
+	def test_set_module_state_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch("platform_core.api.app_modules.set_state") as save,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(set_module_state)("foreign_app", True)
+		save.assert_not_called()
+
+	def test_member_cannot_close_an_installed_module(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]) as installed,
+			patch.object(frappe, "only_for", side_effect=frappe.PermissionError) as check,
+			patch("platform_core.api.app_modules.set_state") as save,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(set_module_state)("own_app", False)
+		check.assert_called_once_with("System Manager")
+		installed.assert_not_called()
+		save.assert_not_called()
+
+	def test_call_action_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch.object(frappe, "conf", frappe._dict(sdk_enabled_apps=["own_app", "foreign_app"])),
+			patch.object(frappe, "get_hooks", return_value=[]),
+			patch.object(frappe, "get_attr") as load,
+		):
+			with self.assertRaises(frappe.PermissionError):
+				unwrap(call_action)("foreign_app.notes", "list_notes")
+		load.assert_not_called()
 
 	def test_endpoint_registration(self):
 		self.assertNotIn(get_manifest, frappe.guest_methods)

@@ -1,18 +1,15 @@
 app_name = "tr_localization"
 app_title = "Turkey Localization"
 app_publisher = "Platform"
-app_description = "Turkey accounting and address integration for ERPNext"
+app_description = "Turkish locale and address support"
 app_email = "noreply@example.test"
 app_license = "MIT"
-required_apps = ["erpnext"]
+required_apps = ["frappe"]
 
 after_install = "tr_localization.install.after_install"
 after_migrate = "tr_localization.install.after_migrate"
 
 doc_events = {
-    "Company": {
-        "on_update": "tr_localization.company.install_tax_templates",
-    },
     "Address": {"validate": "tr_localization.address.validate_address"},
 }
 
