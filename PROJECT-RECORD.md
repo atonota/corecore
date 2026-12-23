@@ -772,7 +772,7 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Bu karar eski depoda O-57 numarasını taşıyordu. O-57 numarası burada başka bir karara verildi. Karar 28 Kasım 2026 Cumartesi günü O-63 oldu.
   - O-63 ile O-74 arasındaki numaralar `main` dalında başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
 
-- **O-78. Kimlik ürününün alan adı ayrı ayardır: `IDENTITY_DOMAIN`.** Proje sahibi `idp pass` adını ve `idpass.dev` alan adını onayladı (AJA-4305). System Architect kuralı 30 Kasım 2026 Pazartesi günü yazdı (AJA-4396). Kod AJA-4427 işiyle geldi. Bu karar O-51'deki adres hükmünün yerine geçer.
+- **O-78. Kimlik ürününün alan adı ayrı ayardır: `IDENTITY_DOMAIN`.** Proje sahibi `idpass` adını ve `idpass.dev` alan adını onayladı (AJA-4305). System Architect kuralı 30 Kasım 2026 Pazartesi günü yazdı (AJA-4396). Kod AJA-4427 işiyle geldi. Bu karar O-51'deki adres hükmünün yerine geçer.
   - Ayarın adı `IDENTITY_DOMAIN` olur. Değer kök alan adıdır, örneğin `idpass.dev`. Değerde `https://`, yol ve port olmaz.
   - Ayar `brand.env` dosyasında durur. Dosyada `PRODUCT_NAME`, `BRAND_DOMAIN` ve `IDENTITY_DOMAIN` bulunur. Varsayılan değer yoktur. Ayar yazılmazsa derleme durur.
   - Alan adı ortamın değil markanın bilgisidir. Bu yüzden ayar ortam dosyalarına yazılmaz. Ortam farkını `ATONOTA_HOST_LABEL` taşır.
@@ -891,6 +891,14 @@ Hiçbir operatöre `System Manager` rolü verilmez.
 İki sınırlı yönetici rolü bu turda ek izin taşımaz.
 [Devir notu](docs/handoff/operator-identity.md) eşlemeyi, kanıtı ve kalan işleri açıklar.
 
+- **AJA-6687, bölüm 4. Giriş adresi `pass.` ile başlar.** Bu karar O-78'deki giriş adresi kuralının yerini alır.
+  - Giriş adresi prod ortamında `pass.idpass.dev` olur.
+  - Giriş adresi alpha ortamında `pass.alpha.idpass.dev` olur.
+  - Giriş adresi beta ortamında `pass.beta.idpass.dev` olur.
+  - Giriş adresi rc ortamında `pass.rc.idpass.dev` olur.
+  - Kimlik geçidinin prod adresi `api.idpass.dev` olarak kalır.
+  - Giriş adresini `ATONOTA_ID_HOST` ayarı taşır.
+
 ## Karar sitesine işlenecek farklar
 
 Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bir işte, kendi denetimleriyle güncellenir. Farklar şunlardır:
@@ -905,7 +913,7 @@ Backend kararları karar sitesinin bazı maddelerini değiştirdi. Site ayrı bi
 | G-57: Kiracıda kullanıcı “System User” olur. | Son kullanıcı “Website User” olur. | D-5, O-3 |
 | G-80: Tema Keycloakify ile yapılır. | Tema Keycloak'ın kendi tema yapısıyla yapılır. | O-4 |
 | Rail 4: Saatlik yoklama ve gece mutabakatı | Zamanlanmış iş yok. Mutabakat elle başlar. | D-6, O-11 |
-| Keycloak'ın sunucu adı `id.atonota.net` | Giriş ürününün adı “AtonotA Login” (O-51). Giriş adresi `login.idpass.dev`, geçit adresi `api.idpass.dev` (O-78) | O-51, O-78 |
+| Keycloak'ın sunucu adı `id.atonota.net` | Giriş ürününün adı “idpass” olur. Giriş adresi `pass.idpass.dev` olur. Geçit adresi `api.idpass.dev` olarak kalır. | O-78, AJA-6687 bölüm 4 |
 
 ## Değişmeyen sınırlar
 

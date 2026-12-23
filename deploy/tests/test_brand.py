@@ -78,7 +78,7 @@ class BrandDeployment(unittest.TestCase):
                     id_base = identity if env == "prod" else f"{env}.{identity}"
                     self.assertEqual(actual["ATONOTA_BASE_HOST"], base)
                     self.assertEqual(actual["ATONOTA_ID_BASE_HOST"], id_base)
-                    self.assertEqual(actual["ATONOTA_ID_HOST"], f"login.{id_base}")
+                    self.assertEqual(actual["ATONOTA_ID_HOST"], f"pass.{id_base}")
                     self.assertEqual(actual["ATONOTA_ID_API_HOST"], f"api.{id_base}")
                     self.assertEqual(actual["ATONOTA_PRESS_HOST"], f"press.{base}")
                     self.assertEqual(actual["ATONOTA_TENANT_ZONE"], f"app.{base}")
@@ -378,12 +378,12 @@ elif name == "curl":
                 if kind == "backend":
                     # The issuer of the discovery document is the login host (AJA-4396).
                     self.assertIn(
-                        "https://login.alpha.example-id.test/realms/platform/.well-known/openid-configuration",
+                        "https://pass.alpha.example-id.test/realms/platform/.well-known/openid-configuration",
                         urls,
                     )
                     self.assertIn("https://api.alpha.example-id.test/", urls)
                     self.assertIn(
-                        "pass https://login.alpha.example-id.test/realms/platform/.well-known/openid-configuration",
+                        "pass https://pass.alpha.example-id.test/realms/platform/.well-known/openid-configuration",
                         result.stdout,
                     )
                     self.assertIn("pass identity gateway closed", result.stdout)
