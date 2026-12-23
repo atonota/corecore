@@ -174,6 +174,9 @@ EXPECTED = {
     "platform_core.api.help.get_help_coverage": ADMIN,
     # G-103 application module manifest. A signed-in panel account reads its installed apps.
     "platform_core.api.app_modules.get_manifest": PANEL,
+    # CC-51 module action call. A signed-in desk account runs one public action of a module.
+    # The module class checks the user and the record. It is not on the Website User list.
+    "platform_core.api.app_modules.call_action": ADMIN,
     # G-97 customization. A signed-in panel manager changes field labels, hidden flags and
     # workspace layouts. The endpoints refuse everyone but the two manager roles (AJA-2633).
     "platform_core.api.customization.list_field_properties": PANEL,

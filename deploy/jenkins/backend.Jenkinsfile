@@ -145,9 +145,9 @@ pipeline {
                         sh 'dev/bin/test platform_core'
                     }
                 }
-                stage('Gate: hrms_tr tests') {
+                stage('Gate: tr_localization tests') {
                     steps {
-                        sh 'dev/bin/test hrms_tr'
+                        sh 'dev/bin/test tr_localization'
                     }
                 }
                 stage('Build release') {
