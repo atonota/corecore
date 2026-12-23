@@ -1,0 +1,259 @@
+openapi: 3.1.0
+info:
+  title: Platform Core discovery API
+  version: 0.1.0
+  description: |
+    Discovery engine (G-140). Each installed application declares rules in the
+    `discovery_rules` hook of its own hooks.py. A rule names only its own application.
+    The server checks every rule with the session user's rights and suggests the next
+    meaningful task, for example "Define leave types" when the site has no leave type yet.
+    A rule is never suggested to a user without the right on its task. The right is
+    checked before the condition reads any data.
+    A dismissed suggestion never returns. A suggestion whose task the user did after
+    seeing it never returns either; it counts as an activation.
+    Frequency limits: an answer holds at most 3 suggestions. One user sees one suggestion
+    on at most 5 different days. Several answers on the same day count one impression.
+    States are "PLT Discovery State" documents. They are deleted with their user.
+    The help panel and the home page of the panel show the suggestions.
+servers:
+  - url: /api/method
+    description: Frappe endpoint root of the tenant site
+security:
+  - session: []
+paths:
+  /platform_core.api.discovery.list_suggestions:
+    post:
+      operationId: listSuggestions
+      summary: Return the next meaningful tasks for the current user
+      description: |
+        Returns at most 3 suggestions, most important first. POST, because the answer
+        counts the impression of each returned suggestion and records activations.
+        The body is empty. It never names a user.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              maxProperties: 0
+            example: {}
+      responses:
+        '200':
+          description: The suggestions. An empty list when there is nothing to suggest.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    type: array
+                    maxItems: 3
+                    items:
+                      $ref: '#/components/schemas/Suggestion'
+              example:
+                message:
+                  - id: define-leave-types
+                    app: hrms_tr
+                    title: Define leave types
+                    description: Leave requests need at least one leave type.
+                    route: /panel/leave-type/new
+        '401':
+          $ref: '#/components/responses/SessionExpired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '417':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/TooMany'
+  /platform_core.api.discovery.dismiss_suggestion:
+    post:
+      operationId: dismissSuggestion
+      summary: Close one suggestion for the current user
+      description: |
+        The suggestion is never shown to this user again. Only a declared rule can be
+        dismissed. An unknown rule or an unknown body key gets 417 and changes no record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule_id]
+              additionalProperties: false
+              properties:
+                rule_id:
+                  $ref: '#/components/schemas/Identifier'
+            example:
+              rule_id: define-leave-types
+      responses:
+        '200':
+          description: The suggestion is closed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    type: object
+                    required: [rule_id, dismissed]
+                    additionalProperties: false
+                    properties:
+                      rule_id:
+                        $ref: '#/components/schemas/Identifier'
+                      dismissed:
+                        type: boolean
+                        const: true
+        '401':
+          $ref: '#/components/responses/SessionExpired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '417':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/TooMany'
+  /platform_core.api.discovery.get_activation_report:
+    get:
+      operationId: getActivationReport
+      summary: Count users per rule
+      description: |
+        For each declared rule: the number of users who saw it, dismissed it and did the task.
+        activation_rate is completed divided by shown, rounded to 4 digits. The report names
+        no user. Only a System Manager may read it. Changes no record.
+      responses:
+        '200':
+          description: One row per rule, sorted by rule identifier.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                additionalProperties: false
+                properties:
+                  message:
+                    type: object
+                    required: [rules]
+                    additionalProperties: false
+                    properties:
+                      rules:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ActivationRow'
+              example:
+                message:
+                  rules:
+                    - rule_id: define-leave-types
+                      shown: 3
+                      dismissed: 1
+                      completed: 1
+                      activation_rate: 0.3333
+        '401':
+          $ref: '#/components/responses/SessionExpired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '417':
+          $ref: '#/components/responses/Invalid'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Host-bound Frappe browser session cookie.
+  responses:
+    SessionExpired:
+      description: The supplied session has expired or is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Browser session required. Guests get this answer. The report also refuses users without the System Manager role.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            exc_type: PermissionError
+    Invalid:
+      description: A field is missing, unknown or not valid, or the rule is not declared.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            exc_type: ValidationError
+    TooMany:
+      description: Too many requests in a short time.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Identifier:
+      type: string
+      pattern: '^[a-z0-9][a-z0-9._-]{0,79}$'
+      maxLength: 80
+    Suggestion:
+      type: object
+      description: One suggested task. The answer does not reveal the rule's condition or the checked right.
+      required: [id, app, title, description, route]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Identifier'
+        app:
+          type: string
+          pattern: '^[a-z][a-z0-9_]{0,59}$'
+          description: Application that declared the rule.
+        title:
+          type: string
+          maxLength: 140
+          description: Short task name in the user's language.
+        description:
+          type: string
+          maxLength: 500
+          description: Why the task helps, in the user's language.
+        route:
+          type: string
+          pattern: '^/panel(/[A-Za-z0-9._~-]+)*/?$'
+          description: Panel address of the task. Always on the same site.
+    ActivationRow:
+      type: object
+      required: [rule_id, shown, dismissed, completed, activation_rate]
+      additionalProperties: false
+      properties:
+        rule_id:
+          $ref: '#/components/schemas/Identifier'
+        shown:
+          type: integer
+          minimum: 0
+          description: Users who saw the suggestion at least once.
+        dismissed:
+          type: integer
+          minimum: 0
+          description: Users who closed the suggestion.
+        completed:
+          type: integer
+          minimum: 0
+          description: Users who did the task after seeing the suggestion.
+        activation_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+    Error:
+      type: object
+      description: Native Frappe error envelope. Developer mode may add diagnostics.
+      properties:
+        exc_type:
+          type: string
+        _server_messages:
+          type: string
+        session_expired:
+          type: integer
+          const: 1
+      additionalProperties: true
