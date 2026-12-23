@@ -1,4 +1,4 @@
-# Karar notu 0029: yardım ve tur için yayın kapısı
+# Karar notu 0031. yardım ve tur için yayın kapısı
 
 Karar tarihi 22 Aralık 2026 Salı günüdür. Bu karar G-141 kalemi içindir. Kaynak iş AJA-2490 kaydıdır.
 
