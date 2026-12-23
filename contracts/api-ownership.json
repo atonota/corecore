@@ -8,91 +8,6 @@
   },
   "endpoints": [
     {
-      "endpoint": "hrms_tr.api.approve_leave",
-      "app": "hrms_tr",
-      "file": "apps/hrms_tr/hrms_tr/api.py",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "new-custom",
-      "version": "0.1.0",
-      "methods": [
-        "POST"
-      ],
-      "access": "authenticated"
-    },
-    {
-      "endpoint": "hrms_tr.api.cancel_leave",
-      "app": "hrms_tr",
-      "file": "apps/hrms_tr/hrms_tr/api.py",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "new-custom",
-      "version": "0.1.0",
-      "methods": [
-        "POST"
-      ],
-      "access": "authenticated"
-    },
-    {
-      "endpoint": "hrms_tr.api.get_home_summary",
-      "app": "hrms_tr",
-      "file": "apps/hrms_tr/hrms_tr/api.py",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "new-custom",
-      "version": "0.1.0",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated"
-    },
-    {
-      "endpoint": "hrms_tr.api.get_leave_approver",
-      "app": "hrms_tr",
-      "file": "apps/hrms_tr/hrms_tr/api.py",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "new-custom",
-      "version": "0.1.0",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated"
-    },
-    {
-      "endpoint": "hrms_tr.api.get_leave_request_context",
-      "app": "hrms_tr",
-      "file": "apps/hrms_tr/hrms_tr/api.py",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "new-custom",
-      "version": "0.1.0",
-      "methods": [
-        "GET"
-      ],
-      "access": "authenticated"
-    },
-    {
-      "endpoint": "hrms_tr.api.reject_leave",
-      "app": "hrms_tr",
-      "file": "apps/hrms_tr/hrms_tr/api.py",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "new-custom",
-      "version": "0.1.0",
-      "methods": [
-        "POST"
-      ],
-      "access": "authenticated"
-    },
-    {
-      "endpoint": "hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "app": "hrms_tr",
-      "file": "apps/hrms_tr/hrms_tr/hrms_endpoints.py",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "new-custom",
-      "version": "0.1.0",
-      "methods": [
-        "GET",
-        "POST"
-      ],
-      "access": "authenticated"
-    },
-    {
       "endpoint": "platform_core.access.link_search.search_link",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/access/link_search.py",
@@ -420,6 +335,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.app_modules.call_action",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/app_modules.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.app_modules.get_manifest",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/app_modules.py",
@@ -613,6 +540,18 @@
     },
     {
       "endpoint": "platform_core.api.collection.export_list",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/collection.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.collection.list_records",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/collection.py",
       "owner_team": "platform-core-kabuk",
@@ -841,6 +780,18 @@
     },
     {
       "endpoint": "platform_core.api.meta.get_doctype",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/meta.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.meta.get_schema",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/meta.py",
       "owner_team": "platform-core-kabuk",
@@ -1366,6 +1317,18 @@
         "POST"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.record_identity.resolve_record",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/record_identity.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "guest"
     },
     {
       "endpoint": "platform_core.identity.enterprise_membership.approve_exception",
@@ -2077,70 +2040,6 @@
       "target": "platform_core.identity.login_policy.send_login_link",
       "app": "platform_core",
       "owner_team": "platform-core-kimlik",
-      "status": "upstream-patch",
-      "version": "0.1.0"
-    },
-    {
-      "endpoint": "hrms.api.get_leave_balance_map",
-      "target": "hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "app": "hrms_tr",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "upstream-patch",
-      "version": "0.1.0"
-    },
-    {
-      "endpoint": "hrms.api.get_leave_types",
-      "target": "hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "app": "hrms_tr",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "upstream-patch",
-      "version": "0.1.0"
-    },
-    {
-      "endpoint": "hrms.hr.doctype.leave_application.leave_application.get_events",
-      "target": "hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "app": "hrms_tr",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "upstream-patch",
-      "version": "0.1.0"
-    },
-    {
-      "endpoint": "hrms.hr.doctype.leave_application.leave_application.get_leave_balance_on",
-      "target": "hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "app": "hrms_tr",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "upstream-patch",
-      "version": "0.1.0"
-    },
-    {
-      "endpoint": "hrms.hr.doctype.leave_application.leave_application.get_leave_details",
-      "target": "hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "app": "hrms_tr",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "upstream-patch",
-      "version": "0.1.0"
-    },
-    {
-      "endpoint": "hrms.payroll.doctype.salary_slip.salary_slip.make_salary_slip_from_timesheet",
-      "target": "hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "app": "hrms_tr",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "upstream-patch",
-      "version": "0.1.0"
-    },
-    {
-      "endpoint": "hrms.payroll.doctype.salary_structure.salary_structure.make_salary_slip",
-      "target": "hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "app": "hrms_tr",
-      "owner_team": "ilk-dikey-dilim",
-      "status": "upstream-patch",
-      "version": "0.1.0"
-    },
-    {
-      "endpoint": "hrms.www.hrms.get_context_for_dev",
-      "target": "hrms_tr.hrms_endpoints.deny_legacy_leave_query",
-      "app": "hrms_tr",
-      "owner_team": "ilk-dikey-dilim",
       "status": "upstream-patch",
       "version": "0.1.0"
     },

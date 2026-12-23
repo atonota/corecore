@@ -14,8 +14,10 @@ _BOOTSTRAP_GENERATION_SECONDS = 600
 _BOOTSTRAP_NAMESPACE = "platform_core:shell:bootstrap:"
 # Raise the version when the response shape changes. v3 added the tenant brand (G-63).
 BOOTSTRAP_KEY_PREFIX = f"{_BOOTSTRAP_NAMESPACE}v3:"
-# Redis KEYS patterns treat these characters as wildcards. A user name may contain them.
+# Redis SCAN patterns treat these characters as wildcards. A user name may contain them.
 GLOB_CHARACTERS = re.compile(r"([\\*?\[\]])")
+# Keys that one SCAN step reads. SCAN never blocks Redis the way KEYS does (AJA-3292).
+_SCAN_COUNT = 1000
 
 
 def permission_version() -> str:
@@ -83,14 +85,23 @@ def forget_user_bootstrap(user: str) -> None:
 	"""Deletes every cached bootstrap payload of the user on this site (O-73).
 
 	The pattern carries the site prefix and the escaped user name. Keys of other sites and other users
-	never match it.
+	never match it. The search uses SCAN, not KEYS: every tenant site shares one Redis, and KEYS would
+	block it while it reads all keys (AJA-3292).
 	"""
 	if not user:
 		return
 	try:
 		bump_bootstrap_generation(user)
 	finally:
-		key_prefix = frappe.cache.make_key(_BOOTSTRAP_NAMESPACE, user=user).decode()
-		pattern = GLOB_CHARACTERS.sub(r"\\\1", key_prefix)
-		keys = frappe.cache.get_keys(pattern, shared=True)
+		key_prefix = frappe.cache.make_key(_BOOTSTRAP_NAMESPACE, user=user)
+		try:
+			pattern = GLOB_CHARACTERS.sub(r"\\\1", key_prefix.decode()) + "*"
+			keys = list(frappe.cache.scan_iter(match=pattern, count=_SCAN_COUNT))
+		except RedisConnectionError:
+			# Same fallback as Frappe's get_keys: without Redis, clear this request's local copies.
+			keys = [key for key in list(frappe.local.cache) if _starts_with(key, key_prefix)]
 		frappe.cache.delete_value(keys, make_keys=False)
+
+
+def _starts_with(key, prefix: bytes) -> bool:
+	return isinstance(key, bytes | str) and frappe.safe_encode(key).startswith(prefix)

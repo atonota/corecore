@@ -36,7 +36,8 @@ def installed_apps(dockerfile):
 class TenantImageAssetsTest(unittest.TestCase):
     def test_every_installed_app_is_built(self):
         installed = installed_apps(DEV_DOCKERFILE)
-        self.assertIn("hrms", installed)
+        # HRMS left the product scope on 23 December 2026. The core apps must still be built.
+        self.assertTrue({"platform_core", "tr_localization"} <= installed)
         self.assertLessEqual(installed, built_apps(DEV_DOCKERFILE))
 
     def test_dev_image_builds_the_same_apps_as_the_deploy_image(self):

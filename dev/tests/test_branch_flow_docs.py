@@ -94,6 +94,14 @@ class BranchFlowDocsTests(unittest.TestCase):
                 self.assertIsNotNone(first)
                 self.assertTrue(text.startswith("PO (ürün sahibi)", first.start()))
 
+    def test_direct_product_work_has_no_scheduler_prerequisite(self):
+        for name in GUIDES:
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("İş kuyruğu zorunlu değildir.", text)
+            self.assertIn("platform_core.sdk.test_sdk", text)
+            self.assertNotIn("tests/consistency.spec.ts", text)
+            self.assertNotIn("Pane panelinde", text)
+
     def test_guides_stay_identical(self):
         self.assertEqual(
             (ROOT / "AGENTS.md").read_text(encoding="utf-8"),

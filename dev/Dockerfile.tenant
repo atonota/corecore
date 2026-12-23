@@ -1,15 +1,5 @@
 FROM frappe/erpnext:v16.55.0@sha256:15a1270f7d8d674de5facd16c3390665a12bd632f5abb846bdd67b61d7461d84
-# HRMS is pinned to one commit and comes first, so this layer is cached independently of the platform code.
-# The tenant that Press is bound to runs HRMS TR (MVP test 2, row 5e); dev/hrms/Dockerfile builds on this image.
-# The pinned base image already holds every package HRMS needs. `--no-deps` keeps those versions,
-# and `uv pip check` fails the build if HRMS ever asks for a package the image lacks.
-RUN git clone --depth 1 --branch v16.54.1 https://github.com/frappe/hrms.git apps/hrms \
-    && test "$(git -C apps/hrms rev-parse HEAD)" = a01032350ba1b799345b862cb122fa408bf6780e \
-    && uv pip install --python env/bin/python --no-deps -e apps/hrms \
-    && uv pip check --python env/bin/python \
-    && printf '\nhrms\n' >> sites/apps.txt
 COPY --chown=frappe:frappe apps/platform_core /home/frappe/frappe-bench/apps/platform_core
-COPY --chown=frappe:frappe apps/hrms_tr /home/frappe/frappe-bench/apps/hrms_tr
 COPY --chown=frappe:frappe apps/tr_localization /home/frappe/frappe-bench/apps/tr_localization
 # Two source files only, not the app: net/tests/test_identity_clients.py reads these pinned identity clients.
 # The tenant image must not carry the whole Press app. Its endpoints stay out of the tenant inventory (AJA-7203).
@@ -21,16 +11,15 @@ COPY --chown=frappe:frappe libs/oidc_verify /workspace/libs/oidc_verify
 COPY --chown=frappe:frappe identity/atonota_login /workspace/identity/atonota_login
 # Colima cannot bind-mount this checkout. The shell tests read their contract from this copy.
 COPY --chown=frappe:frappe contracts/platform_core-shell.openapi.yaml /workspace/contracts/platform_core-shell.openapi.yaml
-COPY --chown=frappe:frappe contracts/platform_core-ai.openapi.yaml contracts/platform_core-identity.openapi.yaml contracts/platform_core-access.openapi.yaml contracts/platform_core-reseller.openapi.yaml contracts/platform_core-help.openapi.yaml contracts/tax_result.openapi.json /home/frappe/frappe-bench/contracts/
+COPY --chown=frappe:frappe contracts/platform_core-ai.openapi.yaml contracts/platform_core-identity.openapi.yaml contracts/platform_core-access.openapi.yaml contracts/platform_core-reseller.openapi.yaml contracts/platform_core-help.openapi.yaml contracts/tax_result.openapi.json contracts/platform_core-record-identity.openapi.yaml /home/frappe/frappe-bench/contracts/
 COPY --chown=frappe:frappe contracts/platform_core-model-gateway.openapi.yaml contracts/billing_identity.schema.json contracts/terms_acceptance.schema.json contracts/locales.json /home/frappe/frappe-bench/apps/platform_core/contracts/
 # Ruff matches the version supplied by bench new-app. No Git hooks are installed.
 # Build every installed app, as deploy/images/tenant.Dockerfile does. Without a build, assets.json has no
-# hrms.bundle.js entry and the page requests the bare path /hrms.bundle.js, which returns 404 (AJA-511).
+# entry for the app bundles and the page requests the bare bundle path, which returns 404 (AJA-511).
 RUN uv pip install --python env/bin/python --no-deps -e apps/tr_localization \
     && uv pip install --python env/bin/python --no-deps -e apps/platform_core \
     && uv pip install --python env/bin/python --no-deps /workspace/libs/oidc_verify \
     && uv pip install --python env/bin/python --no-deps /workspace/identity/atonota_login \
     && uv pip install --python env/bin/python ruff==0.14.10 -r /workspace/dev/requirements-contract-tests.txt \
-    && uv pip install --python env/bin/python --no-deps -e apps/hrms_tr \
-    && printf '\ntr_localization\nplatform_core\nhrms_tr\n' >> sites/apps.txt \
-    && bench build --apps hrms,platform_core,hrms_tr,tr_localization
+    && printf '\ntr_localization\nplatform_core\n' >> sites/apps.txt \
+    && bench build --apps platform_core,tr_localization
