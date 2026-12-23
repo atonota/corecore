@@ -37,11 +37,16 @@ def check_version(doc, version: str, message: str | None = None) -> None:
 	)
 
 
-def update_with_version(doctype: str, name: str, version: str, values: dict[str, Any]) -> dict[str, str]:
-	"""Change the fields of a record only when the client read its latest version."""
+def update_with_version(
+	doctype: str, name: str, version: str, values: dict[str, Any], message: str | None = None
+) -> dict[str, str]:
+	"""Change the fields of a record only when the client read its latest version.
+
+	`message` replaces the default conflict text, for example to tell the member what to do next.
+	"""
 	doc = frappe.get_doc(doctype, name, for_update=True)
 	doc.check_permission("write")
-	check_version(doc, version)
+	check_version(doc, version, message)
 	doc.update(values)
 	doc.save()
 	return {"name": doc.name, "version": str(doc.modified)}

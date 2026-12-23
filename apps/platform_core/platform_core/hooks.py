@@ -207,6 +207,8 @@ website_user_allowed_methods = [
 	"platform_core.api.collection.export_list",
 	# O-85: one list page holds at most 20 rows; a child table is read within one readable parent.
 	"platform_core.api.collection.list_records",
+	# CC-34: a form saves only at the latest version. The record lock checks the write right first.
+	"platform_core.api.collection.save_record",
 	"platform_core.api.meta.get_doctype",
 	# CC-78: the shared schema reuses the same DocType and field permission check.
 	"platform_core.api.meta.get_schema",

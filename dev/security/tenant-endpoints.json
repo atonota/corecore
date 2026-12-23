@@ -453,6 +453,15 @@
       "evidence": "In website_user_allowed_methods for the O-85 list page (contracts/platform_core-collection.openapi.yaml). No call found in atonota/corecore-web main ddb489e on 22 December 2026."
     },
     {
+      "route": "/api/method/platform_core.api.collection.save_record",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "In website_user_allowed_methods for the CC-34 versioned form save (contracts/platform_core-collection.openapi.yaml). No frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.collection.group_summary",
       "methods": [
         "GET"
