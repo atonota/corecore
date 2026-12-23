@@ -81,6 +81,41 @@ class UploadBackupTest(unittest.TestCase):
             self.assertNotEqual(self.run_cli("restore", self.backup, self.restored).returncode, 0)
             self.assertFalse(self.restored.exists())
 
+    def test_legacy_marker_keeps_source_and_refuses_unverified_restore(self):
+        self.assertEqual(self.run_cli("backup", self.site, self.backup).returncode, 0)
+        marker = self.backup / BACKUP_TOOL.COMPLETE
+        marker.write_bytes(b"")
+        failed = self.run_cli("restore", self.backup, self.restored)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("Legacy backup", failed.stderr)
+        self.assertFalse(self.restored.exists())
+        for relative, payload in self.files.items():
+            self.assertEqual((self.backup / relative).read_bytes(), payload)
+
+    def test_case_collision_never_overwrites_an_existing_copy(self):
+        from unittest.mock import patch
+
+        first = self.site / "public/files/A.txt"
+        first.write_bytes(b"first")
+        second = self.site / "public/files/a.txt"
+        paths = [first, second]
+        if not second.exists():
+            second.write_bytes(b"second")
+        original = Path.open
+
+        def case_insensitive_open(path, *args, **kwargs):
+            if path.name == "a.txt" and args == ("xb",):
+                path = path.with_name("A.txt")
+            return original(path, *args, **kwargs)
+
+        with (
+            patch.object(Path, "iterdir", return_value=iter(paths)),
+            patch.object(Path, "open", case_insensitive_open),
+            self.assertRaises(FileExistsError),
+        ):
+            BACKUP_TOOL.copy_tree(first.parent, self.backup, {}, Path("public/files"))
+        self.assertEqual((self.backup / "A.txt").read_bytes(), b"first")
+
     def test_restore_preserves_existing_destination(self):
         backup_run = self.run_cli("backup", self.site, self.backup)
         self.assertEqual(backup_run.returncode, 0, backup_run.stderr)
