@@ -67,7 +67,8 @@ class Database:
 			self.rows[name] = Row(values, name=name)
 
 	def get_value(self, doctype, name, fields, as_dict=False, for_update=False):
-		assert doctype == REQUEST_DOCTYPE and as_dict
+		if not (doctype == REQUEST_DOCTYPE and as_dict):
+			raise AssertionError("The fake database reads only setup requests as dicts.")
 		if for_update and not getattr(self._holder, "locked", False):
 			self._row_lock.acquire()
 			self._holder.locked = True
@@ -141,7 +142,8 @@ def fake_frappe(db):
 			self.values = dict(values)
 
 		def insert(self, ignore_permissions=False, set_name=None):
-			assert ignore_permissions and set_name
+			if not (ignore_permissions and set_name):
+				raise AssertionError("The endpoint must insert with ignore_permissions and a fixed name.")
 			db.insert(set_name, {field: field_value for field, field_value in self.values.items() if field != "doctype"})
 			return self
 
