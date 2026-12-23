@@ -1292,3 +1292,23 @@ This module is not available.,Bu modül kullanılamıyor.,platform_core.shell
 Module parameters must be an object.,Modül değerleri bir nesne olmalı.,platform_core.api
 The enabled value must be true or false.,Açık değeri true ya da false olmalı.,platform_core.api
 A suspicious instruction was found in the tool arguments. The call was stopped.,Araç girdisinde şüpheli bir talimat var. Sunucu çağrıyı durdurdu.,platform_core.ai
+PLT Role Change,Rol değişikliği,PLT Role Change
+One saved change of a member's roles on this company's site. The system writes it after the user record is saved. Nobody edits or deletes it. It holds no session key.,Bu şirketin sitesinde bir üyenin rollerinde kaydedilen bir değişiklik. Kullanıcı kaydı kaydedilince sistem bunu yazar. Kimse bunu değiştirmez ve silmez. Kayıtta oturum anahtarı bulunmaz.,PLT Role Change
+Organization,Kuruluş,PLT Role Change
+Keycloak organisation id of the site's company (the site setting keycloak_organization_id). Empty when the site has no company setting.,Sitenin şirketinin Keycloak kuruluş kimliği. Bu değer keycloak_organization_id site ayarından gelir. Sitede şirket ayarı yoksa alan boş kalır.,PLT Role Change
+Site,Site,PLT Role Change
+Name of the Frappe site where the roles changed.,Rollerin değiştiği Frappe sitesinin adı.,PLT Role Change
+Member,Üye,PLT Role Change
+The member whose roles changed.,Rolleri değişen üye.,PLT Role Change
+Changed By,Değiştiren,PLT Role Change
+The user who saved the change.,Değişikliği kaydeden kullanıcı.,PLT Role Change
+Changed At,Değişiklik zamanı,PLT Role Change
+Date and time when the change was saved.,Değişikliğin kaydedildiği tarih ve saat.,PLT Role Change
+Old Roles,Eski roller,PLT Role Change
+"The member's roles before the change, one role on each line. Empty for a new member.",Değişiklikten önceki roller. Her satırda bir rol bulunur. Yeni üyede alan boş kalır.,PLT Role Change
+New Roles,Yeni roller,PLT Role Change
+"The member's roles after the change, one role on each line.",Değişiklikten sonraki roller. Her satırda bir rol bulunur.,PLT Role Change
+Added Roles,Eklenen roller,PLT Role Change
+"Roles the change gave, one role on each line.",Değişiklikle verilen roller. Her satırda bir rol bulunur.,PLT Role Change
+Removed Roles,Kaldırılan roller,PLT Role Change
+"Roles the change took away, one role on each line.",Değişiklikle geri alınan roller. Her satırda bir rol bulunur.,PLT Role Change

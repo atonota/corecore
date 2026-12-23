@@ -142,6 +142,8 @@ ai_write_closed_doctypes = [
 	# G-131: record links and access requests change only through the access service.
 	"PLT Record Link",
 	"PLT Record Access Request",
+	# CC-36: the role history is written only by the User save event.
+	"PLT Role Change",
 	# G-97: the customization types change only through the panel's guarded paths.
 	"Custom Field",
 	"Property Setter",
@@ -312,7 +314,11 @@ doc_events = {
 		"before_validate": ["platform_core.record_identity.protect"],
 		# G-62: only a System Manager gives or takes the two protected roles.
 		"validate": ["platform_core.access.tenant_admin.guard_user"],
-		"on_update": ["platform_core.shell.cache.invalidate_permissions"],
+		"on_update": [
+			"platform_core.shell.cache.invalidate_permissions",
+			# CC-36: a saved role change goes to the role history.
+			"platform_core.access.role_history.record_role_change",
+		],
 		"on_trash": [
 			"platform_core.shell.cache.invalidate_permissions",
 			"platform_core.mobile.store.delete_user_state",
