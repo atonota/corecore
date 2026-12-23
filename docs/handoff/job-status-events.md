@@ -202,11 +202,11 @@ Her koşuda ortak test kilidi alındı ve bırakıldı.
 
 | Komut | Sonuç |
 | --- | --- |
-| `backend/dev/bin/module-boundaries` | `pass`. İhlal bulunmadı. |
-| `UV_OFFLINE=1 backend/dev/bin/security-audit` | `pass`. Mevcut JSON istisna listelerine kayıt eklenmedi. |
-| `backend/dev/bin/ai-readiness` | `pass`. Aşağıdaki iki çekirdek kontrolü çalışmadı. |
-| `~/.local/bin/python3.14 -B -m unittest discover -s backend/dev/tests` | `pass`. 103 test tamamlandı. İki test atlandı. |
-| `~/.local/bin/python3.14 -B -m unittest discover -s backend/dev/naming/tests` | `pass`. 68 test geçti. |
+| `dev/bin/module-boundaries` | `pass`. İhlal bulunmadı. |
+| `UV_OFFLINE=1 dev/bin/security-audit` | `pass`. Mevcut JSON istisna listelerine kayıt eklenmedi. |
+| `dev/bin/ai-readiness` | `pass`. Aşağıdaki iki çekirdek kontrolü çalışmadı. |
+| `~/.local/bin/python3.14 -B -m unittest discover -s dev/tests` | `pass`. 103 test tamamlandı. İki test atlandı. |
+| `~/.local/bin/python3.14 -B -m unittest discover -s dev/naming/tests` | `pass`. 68 test geçti. |
 
 Görev testleri aşağıdaki komutlarla çalıştırıldı:
 

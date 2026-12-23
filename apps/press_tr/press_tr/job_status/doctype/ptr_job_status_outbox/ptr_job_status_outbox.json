@@ -1,11 +1,10 @@
 {
- "doctype": "DocType",
- "name": "PTR Job Status Outbox",
- "module": "Job Status",
- "description": "Durable signed-channel deliveries. Failed attempts keep the same event ID and body.",
- "engine": "InnoDB",
+ "actions": [],
+ "allow_rename": 0,
  "autoname": "field:event_id",
- "naming_rule": "By fieldname",
+ "description": "Durable signed-channel deliveries. Failed attempts keep the same event ID and body.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
  "field_order": [
   "event_id",
   "payload",
@@ -13,44 +12,45 @@
  ],
  "fields": [
   {
+   "description": "Stable unique event ID used by every delivery retry.",
    "fieldname": "event_id",
    "fieldtype": "Data",
    "label": "Event Id",
-   "description": "Stable unique event ID used by every delivery retry.",
    "read_only": 1,
    "reqd": 1,
    "unique": 1
   },
   {
+   "description": "Allowlisted JSON event metadata. Never execution data, output, traceback or environment payload.",
    "fieldname": "payload",
    "fieldtype": "Code",
    "label": "Payload",
-   "description": "Allowlisted JSON event metadata. Never execution data, output, traceback or environment payload.",
-   "read_only": 1,
    "options": "JSON",
+   "read_only": 1,
    "reqd": 1
   },
   {
+   "default": "0",
+   "description": "Set only after the receiver confirms durable inbox acceptance.",
    "fieldname": "delivered",
    "fieldtype": "Check",
    "label": "Delivered",
-   "description": "Set only after the receiver confirms durable inbox acceptance.",
    "read_only": 1,
-   "default": "0",
    "search_index": 1
   }
  ],
+ "links": [],
+ "module": "Job Status",
+ "name": "PTR Job Status Outbox",
+ "naming_rule": "By fieldname",
  "permissions": [
   {
-   "role": "System Manager",
-   "read": 1
+   "read": 1,
+   "role": "System Manager"
   }
  ],
  "sort_field": "creation",
  "sort_order": "ASC",
- "track_changes": 0,
- "allow_rename": 0,
- "actions": [],
- "links": [],
- "states": []
+ "states": [],
+ "track_changes": 0
 }

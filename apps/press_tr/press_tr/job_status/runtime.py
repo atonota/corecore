@@ -185,6 +185,7 @@ def _observe(state_name, *, record=None, capture="reconcile", identity=None):
 
 def reconcile():
 	"""Compare every active record and deliver the durable outbox."""
+	# list-limit: only records whose job still runs; a finished job sets active to 0.
 	identities = frappe.get_all(
 		STATE, filters={"active": 1}, fields=["name", "record_type", "record_name"], limit_page_length=0
 	)

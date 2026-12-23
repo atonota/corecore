@@ -1,46 +1,46 @@
 {
- "doctype": "DocType",
- "name": "PLT Press Event Inbox",
- "module": "AI",
- "description": "Unique authenticated Press status events. Agent execution is outside this inbox.",
- "engine": "InnoDB",
+ "actions": [],
+ "allow_rename": 0,
  "autoname": "field:event_id",
- "naming_rule": "By fieldname",
+ "description": "Unique authenticated Press status events. Agent execution is outside this inbox.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
  "field_order": [
   "event_id",
   "payload"
  ],
  "fields": [
   {
+   "description": "Unique signed event ID, shared across signing key rotation.",
    "fieldname": "event_id",
    "fieldtype": "Data",
    "label": "Event Id",
-   "description": "Unique signed event ID, shared across signing key rotation.",
    "read_only": 1,
    "reqd": 1,
    "unique": 1
   },
   {
+   "description": "Strictly validated status metadata, without execution output or secrets.",
    "fieldname": "payload",
    "fieldtype": "Code",
    "label": "Payload",
-   "description": "Strictly validated status metadata, without execution output or secrets.",
-   "read_only": 1,
    "options": "JSON",
+   "read_only": 1,
    "reqd": 1
   }
  ],
+ "links": [],
+ "module": "AI",
+ "name": "PLT Press Event Inbox",
+ "naming_rule": "By fieldname",
  "permissions": [
   {
-   "role": "System Manager",
-   "read": 1
+   "read": 1,
+   "role": "System Manager"
   }
  ],
  "sort_field": "creation",
  "sort_order": "ASC",
- "track_changes": 0,
- "allow_rename": 0,
- "actions": [],
- "links": [],
- "states": []
+ "states": [],
+ "track_changes": 0
 }
