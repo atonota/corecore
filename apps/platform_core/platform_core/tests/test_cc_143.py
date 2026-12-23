@@ -138,8 +138,8 @@ class Sandbox:
 			patch.object(ledger, "is_pending", return_value=True),
 			patch.object(ledger, "finish"),
 		]
-		for item in patches:
-			self.stack.enter_context(item)
+		for replacement in patches:
+			self.stack.enter_context(replacement)
 		self.reserve = self.stack.enter_context(patch.object(gateway, "_reserve", return_value="fixture-log"))
 		return self
 
@@ -185,9 +185,9 @@ class ProviderInterfaceTests(unittest.TestCase):
 				return providers.ModelResult(self.endpoint.api, model, raw, (), None, None)
 
 		with Sandbox():
-			result = gateway.complete("fixture-route", MESSAGES, provider_class=TextAnswer)
-		self.assertEqual(result["text"], "Fixture text.")
-		self.assertEqual(result["usage"], {"input": None, "output": None})
+			answer = gateway.complete("fixture-route", MESSAGES, provider_class=TextAnswer)
+		self.assertEqual(answer["text"], "Fixture text.")
+		self.assertEqual(answer["usage"], {"input": None, "output": None})
 
 	def test_client_refuses_before_starting_the_provider(self):
 		request = policy.Request(MESSAGES, [], {"type": "object"}, 8)
@@ -228,8 +228,8 @@ class ProviderInterfaceTests(unittest.TestCase):
 			"usage": {"input": 7, "output": 3},
 		}
 		with Sandbox("openai"), patch.object(providers.adapters, "complete", return_value=answer) as send:
-			result = gateway.complete("fixture-route", MESSAGES, tools=TOOLS)
-		self.assertEqual(result, answer)
+			returned = gateway.complete("fixture-route", MESSAGES, tools=TOOLS)
+		self.assertEqual(returned, answer)
 		send.assert_called_once()
 
 

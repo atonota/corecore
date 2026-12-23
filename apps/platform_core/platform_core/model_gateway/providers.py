@@ -16,8 +16,8 @@ TOOLS = "tools"
 JSON_SCHEMA = "json_schema"
 
 
-def _count(value):
-	return value is None or (type(value) is int and value >= 0)
+def _count(tokens):
+	return tokens is None or (type(tokens) is int and tokens >= 0)
 
 
 @dataclass(frozen=True)
@@ -137,10 +137,10 @@ class ProviderClient:
 		provider = self.provider_class(endpoint)
 		raw = provider.send(model, request, **options)
 		try:
-			result = provider.to_result(model, raw)
+			answer = provider.to_result(model, raw)
 		except (KeyError, IndexError, TypeError, ValueError):
 			# The provider already answered, so the attempt may be billed.
 			raise adapters.GatewayError("invalid_response") from None
-		if not isinstance(result, ModelResult):
+		if not isinstance(answer, ModelResult):
 			raise adapters.GatewayError("invalid_response")
-		return result
+		return answer
