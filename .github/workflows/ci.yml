@@ -322,6 +322,53 @@ jobs:
         if: always()
         run: bin/theme-dev.sh down
 
+  # AJA-4507, step P3 of decision note 0021: the theme tests run against the new login theme on the
+  # real server (Keycloak 26.8.2 of the test image). The server trace test and the XSS tests gate it.
+  # The other theme tests select the theme with IDENTITY_LOGIN_THEME too. Many of them still read ids
+  # of the current theme or open pages that P4 to P6 write. They join this gate when those steps land.
+  # Chromium and WebKit only. Firefox is not tested (permanent project rule).
+  new-theme-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # theme-dev.sh picks a Colima context by default. The runner has only the default Docker context.
+      DOCKER_CONTEXT: default
+    defaults:
+      run:
+        working-directory: identity/keycloak/themes/identity/test
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install theme test packages
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium webkit
+      - name: Start theme test environment with the new theme
+        env:
+          IDENTITY_LOGIN_THEME: atonota
+        run: |
+          bin/theme-dev.sh build
+          bin/theme-dev.sh up
+      - name: Server trace and XSS tests
+        env:
+          PLAYWRIGHT_HTML_REPORT: playwright-report-new-theme
+        run: npx --no-install playwright test server-trace security --grep "XSS|server trace" --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366
+      - name: Upload new theme reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: new-theme-tests
+          path: |
+            identity/keycloak/themes/identity/test/playwright-report-new-theme/
+          retention-days: 14
+      - name: Stop theme test environment
+        if: always()
+        run: bin/theme-dev.sh down
+
   # The new sign-in screens (identity/keycloak/keycloakify, AJA-6228). The screens run with mock
   # contexts in a dev server. Chromium and WebKit only. Firefox is not tested (permanent project rule).
   # The archive needs JDK 21 and Maven. Both are on the runner image.
@@ -419,6 +466,7 @@ jobs:
       - contract
       - keycloak-theme
       - theme-tests
+      - new-theme-tests
       - login-screens
       - press-install
     runs-on: ubuntu-24.04

@@ -21,6 +21,10 @@ WORKFLOW = ROOT / ".github/workflows/ci.yml"
 THEME_PROJECTS = "--project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366"
 THEME_TEST_COMMAND = f"npx --no-install playwright test layout accessibility focus {THEME_PROJECTS}"
 LOGIN_SCREENS_COMMAND = "npx --no-install playwright test --project=chromium --project=webkit"
+# AJA-4507: the server trace test and the XSS tests gate the new login theme on the real server.
+NEW_THEME_GATE_COMMAND = (
+    'npx --no-install playwright test server-trace security --grep "XSS|server trace" ' + THEME_PROJECTS
+)
 
 # The Press bench suite does not run in GitHub CI. This file needs only the standard library.
 TRANSLATION_CONTRACT_COMMAND = "python3.14 -B -m unittest apps/press_tr/tests/test_translation_contract.py"
@@ -76,6 +80,14 @@ GATES = {
         "bin/theme-dev.sh build",
         "bin/theme-dev.sh up",
         THEME_TEST_COMMAND,
+    ),
+    # AJA-4507: the theme tests against the new login theme on the real server.
+    "new-theme-tests": (
+        "npm ci --ignore-scripts",
+        "npx --no-install playwright install --with-deps chromium webkit",
+        "bin/theme-dev.sh build",
+        "bin/theme-dev.sh up",
+        NEW_THEME_GATE_COMMAND,
     ),
     # AJA-6228: the new sign-in screens. Unit tests, the theme archive test and the browser matrix.
     "login-screens": (
@@ -299,6 +311,24 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(test_step.get("continue-on-error"))
         lock = ROOT / "identity/keycloak/themes/identity/test/package-lock.json"
         self.assertTrue(lock.is_file(), "npm ci needs the lock file")
+
+    def test_new_theme_gate_selects_the_new_theme_and_gates_the_trace_and_xss_tests(self):
+        # AJA-4507: step P3 of decision note 0021. Firefox never runs.
+        job = self.jobs["new-theme-tests"]
+        self.assertNotIn("firefox", yaml.safe_dump(job).lower())
+        self.assertEqual(job["defaults"]["run"]["working-directory"], "identity/keycloak/themes/identity/test")
+        self.assertEqual(job["env"]["DOCKER_CONTEXT"], "default")
+        start = find_step(job, "Start theme test environment with the new theme")
+        self.assertEqual(start["env"]["IDENTITY_LOGIN_THEME"], "atonota")
+        gate = find_step(job, "Server trace and XSS tests")
+        self.assertNotIn("if", gate)
+        self.assertFalse(gate.get("continue-on-error"))
+        for spec in ("server-trace", "security"):
+            self.assertTrue((ROOT / f"identity/keycloak/themes/identity/test/tests/{spec}.spec.ts").is_file())
+        compose = (ROOT / "identity/keycloak/themes/identity/test/compose.yaml").read_text(encoding="utf-8")
+        self.assertIn("keycloakify: ../../../keycloakify", compose)
+        script = (ROOT / "identity/keycloak/themes/identity/test/bin/theme-dev.sh").read_text(encoding="utf-8")
+        self.assertIn("select_login_theme", script)
 
     def test_login_screens_gate_builds_the_archive_and_runs_chromium_and_webkit(self):
         # AJA-6228: the sign-in screens are tested in their own folder. Firefox never runs.
