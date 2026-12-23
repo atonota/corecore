@@ -20,7 +20,6 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-ai.openapi.yaml` | platform-core-yz | Etkin |
 | `contracts/platform_core-access.openapi.yaml` | erisim-kurali | Etkin |
 | `contracts/platform_core-mobile.openapi.yaml` | platform-core-mobil | Etkin |
-| `contracts/hrms_tr.openapi.yaml` | ilk-dikey-dilim | Etkin |
 | `contracts/platform_core-help.openapi.yaml` | platform-core-yardim | Etkin |
 | `contracts/platform_core-reseller.openapi.yaml` | platform-core-bayi | Etkin |
 | `contracts/platform_core-app-modules.openapi.yaml` | platform-core-kabuk | Etkin |
@@ -581,6 +580,7 @@ Keycloak'taki “Organization” kaydı Press'teki “Team” kaydına karşıl�
 - Telefon kurulumu kayıt anında belirteçteki `sid` değerini saklar. Kurulum iptal edilince `platform_core` bu ucu çağırır. Aynı `sid` ile gelen belirteç de reddedilir (Proje kaydı O-25).
 - `POST /v1/recovery-key-removals` ucu onaylı kurtarmadan sonra eski güçlü anahtarları siler (AJA-420). Ucu yalnız Press çağırır. Gövde `issuer`, `subject`, `review_id` ve `approved_at` alanlarını taşır. Uç yalnız onaydan önce kurulan geçiş anahtarlarını ve donanım anahtarlarını siler. Sonra kullanıcının Keycloak oturumlarını kapatır. Uç tekrar edilebilir.
 - `POST /v1/account-deletions` ucu hesap silme isteğini kaydeder (Proje kaydı O-27). Ucu yalnız Press çağırır. Belirteç `azp=press-service` ve `aud=identity-sync` taşır. Gövde `issuer`, `subject` ve `reauthenticated_at` alanlarını taşır.
+- `POST /v1/trial-signups` ucu deneme hesabı açar (G-79, AJA-3547). Ucu yalnız Press'in arka plan işi çağırır. Belirteç `azp=press-service` ve `aud=identity-sync` taşır. Gövde yalnız `email` ve `request_id` alanlarını taşır. Uç parolasız ve e-postası doğrulanmamış bir Keycloak hesabı açar. Ya da doğrulanmamış hesaba bağlantıyı yeniden gönderir. Uç var olan hesabı değiştirmez. Uç onay katmanından geçmez. İstisna 10. bölümdedir.
 - Müşteri silme isteğini Press'te verir. Press önce kullanıcıyı Keycloak'ta yeniden doğrular (`prompt=login`, `max_age=0`). `reauthenticated_at` bu doğrulamanın zamanıdır. identity-sync 300 saniyeden eski doğrulamayı reddeder.
 - Press bağlantıyı 10 saniye, yanıtı varsayılan olarak 45 saniye bekler.
 - `press_deletion_request_timeout` yanıt süresini değiştirir. Sayı 0'dan büyük ve en çok 90 olmalıdır.
@@ -656,7 +656,6 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 | `mobile_allow_development_http` | Kapalı | Yalnız geliştirmede açılır. `developer_mode` da açık olmalıdır. Mobil iptal isteği yalnız yerel kimlik servisine HTTP ile gider. Keycloak belirteç adresi HTTPS kalır. |
 | `identity_brand_name` | `<PRODUCT_NAME>` | Düğme metni bundan üretilir |
 | `platform_panel_url` | `http://kiraci1.localhost:<port>/panel` | Çıkıştan sonraki adres |
-| `hrms_tr_retention_days` | Ayar verilmez | Hukuk sorumlusu süreyi gün olarak belirler. |
 
 ### Parola ve oturum ayarları (G-43)
 
@@ -685,12 +684,10 @@ Ayarlar `site_config.json` dosyasında durur. Sır taşıyan ayar depoya girmez.
 
 ### Kişisel veri silme yolları
 
-Aşağıdaki tablo, HRMS TR, Press TR ve Platform Core kayıtlarında kişisel verinin nasıl silindiğini gösterir.
+Aşağıdaki tablo, Press TR ve Platform Core kayıtlarında kişisel verinin nasıl silindiğini gösterir.
 
 | Kişisel veri | Silme yolu |
 | --- | --- |
-| HRMS TR çalışan kartı | `user_data_fields` kancası kartı `user_id` ile bulur. Adlar, e-posta, telefon, acil durum kişisi, yakınlık, adresler ve biyografi anonimleşir. Pasaport numarası ve düzenlenme yeri anonimleşir. Banka adı, hesap numarası, IBAN, sağlık notu, sigorta numarası ve aile bilgisi anonimleşir. Doğum tarihi, pasaport tarihleri, devam cihazı kimliği, kan grubu ve medeni durum alanları boşalır. Sistem fotoğraf alanını boşaltır ve bağlı dosya kaydını siler. Dosyanın diskten silinmesi ve yükleme bağlantısının temizlenmesi 7. bölümdeki kurallara uyar. Sistem, seçili kart alanlarının eski ve yeni değerlerini İK'nın yazdığı geçmişten de temizler. Eğitim ve önceki iş satırları kalır, satırlardaki kişisel alanlar temizlenir. Şirket içi görev geçmişi değişmez (O-80). |
-| HRMS TR iş kayıtları | Hesap silme kayıtları korur. İzin, devam ve bordrodaki çalışan adı kopyaları temizlenir. Tarihler, tutarlar ve durumlar değişmez (O-80). `hrms_tr.retention.purge` yalnız süresi dolan taslak ve iptal edilmiş izinleri siler (O-39). |
 | Press TR kimlik bağı (`PTR Identity Link`) | `user_data_fields` kancası kaydı `user` alanıyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme kaydı silmez. Sistem ham `subject` değerini HMAC özetiyle değiştirir. Kullanıcı bağı anonim adrese geçer (G-52). |
 | Press TR kurtarma incelemesi (`PTR Recovery Review`) | Kanca kaydı `identity_link.user` yoluyla bulur. Kişisel veri indirme dosyası bu kaydı gösterir. Hesap silme yalnız `review_note` alanını boşaltır. Durum, inceleyen ve tarihler karar kaydı olarak kalır. Sistem geçmiş kayıtlarını silmez. Geçmişte yalnız not alanının eski ve yeni değeri boşalır (G-52). |
 | Press TR Keycloak oturumu (`PTR Keycloak Session`) | Kayıt kancada yoktur, çünkü canlı oturum kimliği taşır. İndirme dosyasına oturum kimliği girmez. Hesap silmenin ilk adımı bu kayıtları siler (G-52). |
@@ -753,6 +750,27 @@ Proje sahibinin kararı şudur: Her şey yapay zekâyla yönetilebilir olacak. K
 7. Kuyruğa alınma başarı sayılmaz. Başarı kaydın son durumundan okunur. Sonucu bilinmeyen iş “unknown” kalır. Aynı hedefe kör tekrar yapılmaz.
 8. Frappe uygulamalarına model sağlayıcısı kitaplığı eklenmez. Kodda model adı yazılmaz.
 9. Dış arayüz açık standartlardır: MCP ve OpenAPI. MCP, modellerin araç kullandığı açık protokoldür. Her sağlayıcının istemcisi bağlanabilir.
+
+### Onay katmanından geçmeyen uçlar
+
+Bazı yazma uçları onay katmanından geçmez. Bu uçlarda onayı işin sahibi kendisi verir. Liste şudur:
+
+1. `POST /v1/account-deletions` ucu hesabı siler (O-27). Onay, hesap sahibinin yeni girişidir. Giriş 300 saniyeden eski olamaz.
+2. `POST /v1/trial-signups` ucu deneme hesabı açar (G-79). Onay, e-posta sahibinin bağlantıyı açmasıdır. Kararı Team SAFe System Architect 30 Kasım 2026 Pazartesi günü verdi. Kayıt AJA-3554 işindedir.
+
+Deneme ucunun istisnası yalnız şu koşullarla geçerlidir:
+
+1. Ucu yalnız `IDENTITY_SYNC_TRIAL_AZP` listesindeki istemci çağırır. Varsayılan değer `press-service` olur.
+2. Bu liste silme listesiyle istemci paylaşabilir. Yürütme, önizleme, oturum ve operatör listeleriyle istemci paylaşamaz. Paylaşırsa servis açılmaz.
+3. Gövde yalnız `email` ve `request_id` alanlarını alır. Başka alan gelirse servis 400 döner.
+4. Aynı `request_id` ikinci kez gelirse servis işi tekrar yapmaz. Servis ilk sonucu döner.
+5. Uç yeni hesaba rol, grup ve Organization üyeliği vermez. Uç parola da koymaz.
+6. Uç var olan hesabı değiştirmez. Yalnız doğrulanmamış hesaba bağlantıyı yeniden gönderir. Bu hesabın Organization üyeliği ve kimlik bilgisi olmamalıdır. Örneğin davet edilen hesap bağlantı almaz.
+7. Uç yapay zekâ katmanında araç olarak bildirilmez. Sözleşmede `x-ai-tool: false` yazar.
+8. Servis her çağrıyı günlüğe yazar. Günlükte açık e-posta durmaz. Günlükte anahtarlı özet durur.
+9. `execute-actions-email` isteği `lifespan` değerini her zaman açıkça verir. Varsayılan değer 3600 saniyedir.
+
+Her koşulun testi `identity/identity_sync/tests/test_trial_signups.py` dosyasındadır.
 
 ### Araç türleri
 
@@ -1004,6 +1022,27 @@ Gönderilmiş olabilecek çağrı `unknown` kalır. Yönetici gerçek ücreti do
 Aynı kullanım kaydının tekrar kapanması ikinci ücret oluşturmaz.
 Yeni bir HTTP isteği ayrı çağrıdır. Bu uç istek tekrarını tek çağrıya indirmez.
 
+#### Plan tabanlı yapay zekâ kotası (G-92)
+
+Kota değerlerini proje sahibi belirler. Değerler site ayarındadır. Kod yalnız sayar ve kapıyı uygular.
+
+- `platform_ai_quota_app`, yapay zekâ kullanımını ödeyen uygulamanın adıdır. Ad `platform_subscriptions` altındaki uygulamadır.
+- Planın kotası `platform_subscriptions.<uygulama>.plans.<plan>.ai_quota` altındadır.
+- Kotada iki alan vardır: `monthly_messages` ve `monthly_tokens`. İki değer de sıfır ya da pozitif tam sayıdır.
+- `platform_ai_quota_app` yazılmamışsa plan kotası yoktur. Geçidin eski davranışı sürer.
+- Ayar yazılmışsa çağrı etkin bir plan ister. Uygulama kurulu, abone ve açık olmalıdır. Askıda ve salt okunur durum çağrıyı durdurur.
+- Planın geçerli kotası yoksa çağrı 403 alır.
+- Sağlayıcının ücret almış olabileceği her çağrı bir mesaj sayılır. Kapanan çağrı bildirilen tokenları ekler. Açık çağrı ayrılan tokenları ekler.
+- Sayaç sitenin kayıtlarını ayın başından sayar. Yeni çağrı mesaj ya da token sınırını aşacaksa geçit 429 `quota_exceeded` döndürür. Kullanım kaydı yazılmaz.
+- Sayaç ve kayıt aynı site kilidi altında çalışır. Böylece eşzamanlı çağrılar sınırı birlikte aşamaz.
+
+Yönetici `platform_core.api.model.plan_quota_status` ucuna POST isteği gönderir.
+Uç insan oturumu ister. "PLT AI Manager" ve "System Manager" rolleri kullanabilir.
+Yanıt planı, sınırları, bu ayın kullanımını ve kalan kotayı verir. `exceeded` alanı kotanın bittiğini gösterir.
+Panel sınır uyarısını ve plan yükseltme önerisini bu yanıttan gösterebilir.
+
+Kredi yükleme ve Press kullanım kaydı bu işin dışındadır. Bu parça SA-15 ödeme bağına bağlıdır (O-74).
+
 #### Konuşma izinin 90 günlük saklaması (G-87, AJA-5650)
 
 Konuşma üst verisi kayıtlardaki `session_id` izidir. Bu iz 90 gün kalır.
@@ -1071,6 +1110,8 @@ Tanım yoksa ilgili liste boş gelir.
 - Uygulama, yardım konularını `app_module_help_topics` listesine yazar.
 - Her listede `id` ve `title` boş olmayan metinlerdir.
 - Her `id`, kendi listesinde benzersiz olmalıdır.
+- Sunucu her `id` değerini tek biçime getirir. Baştaki ve sondaki boşluğu siler, harfleri küçültür. Örneğin " Etiket " ve "ETİKET" değerleri "etiket" olur.
+- Sunucu aynı listede aynı `id` değerini ikinci kez kabul etmez. İlk tanım kalır, sonraki tanım listeye girmez.
 - Ekran ve yardım başlıkları, giriş yapan herkese açık olmalıdır.
 - Sunucu, araç adlarını mevcut `ai_tools` kaydından alır.
 - Sunucu, kullanıcının rolüne açık olan uygulama araçlarını listeler.

@@ -123,10 +123,7 @@ Yeni kapı eklerseniz bu tabloya da bir satır ekleyin.
 | `backend.Jenkinsfile` | `Gate: module boundaries` | `.` | `dev/bin/module-boundaries` |
 | `backend.Jenkinsfile` | `Gate: security audit` | `.` | `dev/bin/security-audit` |
 | `backend.Jenkinsfile` | `Gate: platform_core tests` | `.` | `dev/bin/test platform_core` |
-| `backend.Jenkinsfile` | `Gate: hrms_tr tests` | `.` | `dev/bin/test hrms_tr` |
-| `web.Jenkinsfile` | `Gate: lint` | `web` | `npm run lint` |
-| `web.Jenkinsfile` | `Gate: typecheck` | `web` | `npm run typecheck` |
-| `web.Jenkinsfile` | `Gate: unit tests` | `web` | `npm test` |
+| `backend.Jenkinsfile` | `Gate: tr_localization tests` | `.` | `dev/bin/test tr_localization` |
 
 `.` depo kökü demektir. `web` klasörü `atonota-web` deposunun kopyasıdır.
 `deploy/tests` ve `dev/tests` testleri Python 3.14 ister. Python 3.9 bazı test dosyalarını açamaz.

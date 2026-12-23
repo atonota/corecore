@@ -186,7 +186,7 @@ def jenkinsfile(name):
 
 
 class Jenkinsfiles(unittest.TestCase):
-    AUTOMATIC = ("backend.Jenkinsfile", "web.Jenkinsfile")
+    AUTOMATIC = ("backend.Jenkinsfile",)
     ALL = AUTOMATIC + ("promote.Jenkinsfile",)
 
     def test_every_ssh_key_belongs_to_one_environment(self):
@@ -296,10 +296,6 @@ class PanelBundle(unittest.TestCase):
     """The /panel page reads the web bundle's Vite manifest; the edge serves its assets (E-3)."""
 
     MANIFEST = "/srv/panel/current/.vite/manifest.json"
-
-    def test_web_build_uses_the_panel_base_and_writes_a_manifest(self):
-        text = jenkinsfile("web.Jenkinsfile")
-        self.assertIn("sh 'npm run build -- --base=/panel/ --manifest'", text)
 
     def test_tenant_containers_know_the_manifest_path(self):
         stack = (DEPLOY / "compose" / "stack.yaml").read_text()

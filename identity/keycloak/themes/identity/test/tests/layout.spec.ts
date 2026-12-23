@@ -105,22 +105,32 @@ test('@matrix recovery codes stay on one line and within their column', async ({
 });
 
 async function measureLayout(page: Page, percent: number) {
-  // The sign-in button can appear before WebKit finishes loading the new document.
-  await page.waitForLoadState('load');
-  const measurement = await page.waitForFunction((fontSize) => {
-    const root = document.documentElement;
-    root.style.setProperty('font-size', `${fontSize}%`, 'important');
-    // Flush layout after changing the root size so any newly needed fonts start loading.
-    const size = {
-      scroll: root.scrollWidth,
-      client: root.clientWidth,
-      root: Number.parseFloat(getComputedStyle(root).fontSize),
-    };
-    return document.fonts.status === 'loaded' && size;
-  }, percent);
-  const size = await measurement.jsonValue();
-  if (!size) throw new Error('The document did not settle before measuring its layout.');
-  return size;
+  // WebKit can replace the document right after the measurement resolves, for example on the
+  // passkey screen. The handle then belongs to a destroyed context, so measure the new document.
+  const attempts = 3;
+  for (let attempt = 1; ; attempt += 1) {
+    // The sign-in button can appear before WebKit finishes loading the new document.
+    await page.waitForLoadState('load');
+    try {
+      const measurement = await page.waitForFunction((fontSize) => {
+        const root = document.documentElement;
+        root.style.setProperty('font-size', `${fontSize}%`, 'important');
+        // Flush layout after changing the root size so any newly needed fonts start loading.
+        const size = {
+          scroll: root.scrollWidth,
+          client: root.clientWidth,
+          root: Number.parseFloat(getComputedStyle(root).fontSize),
+        };
+        return document.fonts.status === 'loaded' && size;
+      }, percent);
+      const size = await measurement.jsonValue();
+      if (!size) throw new Error('The document did not settle before measuring its layout.');
+      return size;
+    } catch (error) {
+      const replaced = error instanceof Error && error.message.includes('Execution context was destroyed');
+      if (!replaced || attempt === attempts) throw error;
+    }
+  }
 }
 
 test('kök yazı ölçümü sayfa yüklenince oluşan taşmayı görür', async ({ page }) => {
