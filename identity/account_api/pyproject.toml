@@ -1,0 +1,21 @@
+[project]
+name = "account-api"
+version = "0.1.0"
+description = "Account API of the identity product: a person's own sessions"
+requires-python = ">=3.11"
+dependencies = []
+
+# The token check uses the project's own library (libs/oidc_verify). It is installed from
+# the repository, not from a package index.
+[project.optional-dependencies]
+verify = ["oidc_verify"]
+
+[project.scripts]
+account-api = "account_api.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["account_api"]

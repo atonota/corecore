@@ -30,11 +30,12 @@ SITE_SECRETS = ["db_password", "keycloak_client_secret", "keycloak_service_clien
 # Writes the database password of the site into the named files; the text never leaves the container.
 # It prints the folders it had to make, deepest first, so that the test can take them away again,
 # and the place of each file without links: the trial names a file by that place.
+# At the end it closes the named folders to every account (mode 000).
 PLANT = r"""
 import json, os, sys
-site, made, places = sys.argv[1], [], []
+site, closed, made, places = sys.argv[1], json.loads(sys.argv[2]), [], []
 held = json.load(open(f"/home/frappe/frappe-bench/sites/{site}/site_config.json"))
-for target in sys.argv[2:]:
+for target in sys.argv[3:]:
     folder, missing = os.path.dirname(target), []
     while not os.path.isdir(folder):
         missing.append(folder)
@@ -45,12 +46,17 @@ for target in sys.argv[2:]:
         stream.write("connect failed for password " + held["db_password"] + "\n")
     os.chmod(target, 0o644)
     places.append(os.path.realpath(target))
+for folder in closed:
+    os.chmod(folder, 0)
 print(json.dumps({"made": made, "places": places}))
 """
 # Takes the planted files away, then the folders the plant made; a folder with other files stays.
 CLEAR = r"""
 import json, os, sys
 task = json.loads(sys.argv[1])
+for folder in task["closed"]:
+    if os.path.isdir(folder):
+        os.chmod(folder, 0o755)
 for path in task["files"]:
     if os.path.isfile(path):
         os.remove(path)
@@ -146,17 +152,26 @@ class PlantedSecretTest(unittest.TestCase):
                         f"{site}/private/files/env/planted-{mark}.txt",
                         f"{BENCH}/sites/assets/planted-{mark}.txt",
                         f"/tmp/env/planted-{mark}.log",
-                        f"{BENCH}/logs/apps/planted-{mark}.log"]
+                        f"{BENCH}/logs/apps/planted-{mark}.log",
+                        # AJA-6761: the site serves this one as /assets/frappe/<file>, and any
+                        # account can write the shared memory folder.
+                        f"{BENCH}/apps/frappe/frappe/public/planted-{mark}.txt",
+                        f"/dev/shm/planted-{mark}.txt"]
+        # A file in a folder with mode 000 cannot be read; the trial must name the folder.
+        self.closed = f"{BENCH}/logs/closed-{mark}"
+        self.hidden = f"{self.closed}/planted-{mark}.log"
         self.targets += [f"{site}/{part}/files/{name}/deep/planted-{mark}.txt"
                          for name in FORMER_NAMES for part in ("public", "private")]
         self.made = []
         self.addCleanup(self.clear)
 
     def clear(self):
-        parity.run_python("tenant-web", CLEAR, json.dumps({"files": self.targets, "folders": self.made}))
+        parity.run_python("tenant-web", CLEAR, json.dumps({
+            "closed": [self.closed], "files": [*self.targets, self.hidden], "folders": self.made}))
 
     def test_planted_database_password_is_found_wherever_the_bench_account_can_write(self):
-        planted = json.loads(parity.run_python("tenant-web", PLANT, self.site, *self.targets))
+        planted = json.loads(parity.run_python(
+            "tenant-web", PLANT, self.site, json.dumps([self.closed]), *self.targets, self.hidden))
         self.made += planted["made"]
         report = trial()
         found = {(finding["name"], finding["where"]) for finding in report["findings"]
@@ -165,6 +180,8 @@ class PlantedSecretTest(unittest.TestCase):
         missed = [target for target, place in zip(self.targets, planted["places"])
                   if (f"{self.site}:db_password", f"tenant-web:{place}") not in found]
         self.assertEqual(missed, [])
+        closed = [finding["where"] for finding in report["findings"] if finding["kind"] == "unreadable folder"]
+        self.assertIn(f"tenant-web:{self.closed}", closed)
         text = "\n".join(secret_files.lines(report))
         self.assertIn("FAIL", text)
         self.assertNotIn(self.database_password(), text)
