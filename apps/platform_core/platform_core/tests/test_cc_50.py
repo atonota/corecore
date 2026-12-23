@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """CC-50: the module manifest rejects a conflicting screen or help topic id."""
 
 from inspect import unwrap

@@ -8,10 +8,10 @@ import frappe
 def normalize_entry_id(entry_id: str) -> str:
 	"""Return the single comparable form of an id: trimmed, NFKC and lower case.
 
-	"İ" becomes "i" first, so "ETİKET", " Etiket " and "etiket" share one form.
+	The dotted capital I (U+0130) becomes a plain "i" first, so " Etiket " and "etiket" share one form.
 	"""
 	text = unicodedata.normalize("NFKC", entry_id).strip()
-	return text.replace("İ", "i").lower()
+	return text.replace("\u0130", "i").lower()
 
 
 def _public_entries(app: str, hook: str) -> list[dict[str, str]]:
