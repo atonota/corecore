@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "a075c8d07a486f7de806f2b5650dad9b628a435bd943f43858aab33cd134b444",
-  "reviewNote": "PR #474 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/api/identity.py, apps/press_tr/press_tr/iyzico.py, apps/press_tr/press_tr/press_identity/trial_signup.py, apps/press_tr/press_tr/pricing.py",
+  "sha256": "969b164d32ccf952a74333d0606eaa0166b014ff6714826a65b3761b67fffcd8",
+  "reviewNote": "PR #474 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/api/identity.py, apps/press_tr/press_tr/iyzico.py, apps/press_tr/press_tr/press_identity/trial_signup.py, apps/press_tr/press_tr/pricing.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -125,7 +125,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/accounts.py",
-      "line": 35,
+      "line": 39,
       "reason": "Internal callers save only the linked account or the site selected during authorized anonymization."
     },
     {
@@ -271,7 +271,7 @@
     {
       "scope": "apps/platform_core/platform_core",
       "sha256": "c62398aa1a8e41a2f40298f5675a3574dd2d3a8be90ce77dfe133fdde5b0f9dc",
-      "reviewNote": "PR #474 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/access/customization.py, apps/platform_core/platform_core/access/reports.py, apps/platform_core/platform_core/access/rules.py, apps/platform_core/platform_core/access/tenant_admin.py, apps/platform_core/platform_core/access/workspace_layout.py, apps/platform_core/platform_core/identity/user_admin.py, apps/platform_core/platform_core/reseller/customers.py, apps/platform_core/platform_core/setup/audited_doctypes.py, apps/platform_core/platform_core/shell/help.py",
+      "reviewNote": "PR #474 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/access/customization.py, apps/platform_core/platform_core/access/reports.py, apps/platform_core/platform_core/access/rules.py, apps/platform_core/platform_core/access/tenant_admin.py, apps/platform_core/platform_core/access/workspace_layout.py, apps/platform_core/platform_core/identity/user_admin.py, apps/platform_core/platform_core/reseller/customers.py, apps/platform_core/platform_core/setup/audited_doctypes.py, apps/platform_core/platform_core/shell/help.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
