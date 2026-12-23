@@ -400,7 +400,21 @@ Invited email address in lower case. Only a signed-in user with this verified ad
 Key Digest,Anahtar Özeti,PTR Team Invitation
 SHA-256 digest of the link key. The key itself is shown only once to the person who made the invitation.,Bağlantı anahtarının SHA-256 özeti. Anahtarın kendisi daveti yapan kişiye yalnız bir kez gösterilir.,PTR Team Invitation
 Status,Durum,PTR Team Invitation
-Pending until the invited person joins the team. Used after the membership is created. A used invitation adds no member.,Davet edilen kişi takıma katılana kadar “Pending” olur. Üyelik oluşunca “Used” olur. Kullanılmış davet üye eklemez.,PTR Team Invitation
+Pending until the invited person joins the team. Used after the membership is created. Cancelled when a team admin cancels it. A used or cancelled invitation adds no member.,Davet edilen kişi takıma katılana kadar “Pending” olur. Üyelik oluşunca “Used” olur. Takım yöneticisi daveti iptal edince “Cancelled” olur. Kullanılmış ya da iptal edilmiş davet üye eklemez.,PTR Team Invitation
+Cancelled By,İptal Eden,PTR Team Invitation
+Team owner or team admin who cancelled this invitation.,Bu daveti iptal eden takım sahibi ya da takım yöneticisi.,PTR Team Invitation
+Cancelled At,İptal Zamanı,PTR Team Invitation
+Time when the invitation was cancelled.,Davetin iptal edildiği zaman.,PTR Team Invitation
+This invitation cannot be cancelled.,Bu davet iptal edilemez.,press_tr
+Show the invitations of your own team.,Kendi takımınızın davetlerini görün.,press_tr.openapi
+"The team owner or a team admin reads the invitations of the session team (CC-32). Each row has the invitation id, the address, the status and the creation time. The answer has no link key and no key digest. Press returns the newest 100 rows. One user may read the list 120 times in 3600 seconds.","Takım sahibi ya da takım yöneticisi oturumdaki takımın davetlerini okur (CC-32). Her satırda davet kimliği, adres, durum ve oluşturma zamanı vardır. Yanıtta bağlantı anahtarı ve anahtar özeti yoktur. Press en yeni 100 satırı verir. Bir kullanıcı listeyi 3600 saniyede 120 kez okuyabilir.",press_tr.openapi
+"The invitations of the session team, newest first.",Oturumdaki takımın davetleri. En yeni davet en üsttedir.,press_tr.openapi
+The user reached the invitation list limit.,Kullanıcı davet listesi sınırına ulaştı.,press_tr.openapi
+Cancel a pending invitation of your own team.,Kendi takımınızın bekleyen davetini iptal edin.,press_tr.openapi
+"The team owner or a team admin picks one invitation of the session team and cancels it (CC-32). Press locks the row and marks it as cancelled. Press also keeps who cancelled it and when. The cancelled link adds no member. Other invitations and current members do not change. An unknown, used, cancelled or foreign invitation gets the same 403 answer. One user may cancel 20 times in 3600 seconds.","Takım sahibi ya da takım yöneticisi oturumdaki takımdan bir davet seçer ve iptal eder (CC-32). Press satırı kilitler ve daveti iptal edilmiş olarak işaretler. Press daveti kimin ve ne zaman iptal ettiğini de saklar. İptal edilen bağlantı üye eklemez. Öteki davetler ve mevcut üyeler değişmez. Bilinmeyen, kullanılmış, iptal edilmiş ya da başka takımın daveti aynı 403 yanıtını alır. Bir kullanıcı 3600 saniyede 20 kez iptal edebilir.",press_tr.openapi
+The invitation is cancelled. Its link no longer opens a membership.,Davet iptal edildi. Davet bağlantısı artık üyelik açmaz.,press_tr.openapi
+"The invitation cannot be cancelled. It is unknown, used, already cancelled or belongs to another team.","Davet iptal edilemez. Davet bilinmiyor, kullanılmış, önceden iptal edilmiş ya da başka takımın olabilir.",press_tr.openapi
+The user reached the invitation limit. Press cancelled nothing.,Kullanıcı davet sınırına ulaştı. Press hiçbir daveti iptal etmedi.,press_tr.openapi
 Used By,Kullanan,PTR Team Invitation
 User who joined the team with this invitation.,Bu davetle takıma katılan kullanıcı.,PTR Team Invitation
 Used At,Kullanma Zamanı,PTR Team Invitation

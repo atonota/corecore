@@ -57,6 +57,9 @@ PRESS_ALIASES = {
     # CC-08: a team admin makes a single-use invitation link, and the invited person uses it.
     "team.create_invitation": "press_tr.api.team.create_invitation",
     "team.accept_invitation": "press_tr.api.team.accept_invitation",
+    # CC-32: a team admin lists the invitations and cancels a pending one.
+    "team.list_invitations": "press_tr.api.team.list_invitations",
+    "team.cancel_invitation": "press_tr.api.team.cancel_invitation",
 }
 # Old realm addresses kept only while existing clients move to the neutral names (AJA-5417).
 MOVE_ADDRESSES = {

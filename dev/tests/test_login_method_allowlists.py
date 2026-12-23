@@ -132,6 +132,9 @@ EXPECTED = {
     # CC-08: a team admin makes a single-use invitation link, and the invited person uses it.
     "press_tr.api.team.create_invitation": PANEL,
     "press_tr.api.team.accept_invitation": PANEL,
+    # CC-32: a team admin lists the invitations and cancels a pending one.
+    "press_tr.api.team.list_invitations": PANEL,
+    "press_tr.api.team.cancel_invitation": PANEL,
     # iyzico's payment notification. The signed body authorizes it (AJA-1753).
     "press_tr.api.billing.iyzico_webhook": GUEST,
     # A reviewer removes the old keys after an approved recovery (AJA-420). Desk only.

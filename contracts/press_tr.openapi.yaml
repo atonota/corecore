@@ -852,6 +852,111 @@ paths:
           description: The invitation cannot be used. It is unknown or used, or the session user does not have the verified invited address.
         "429":
           description: The user reached the invitation key limit. Press added no member.
+  /api/method/press_tr.api.team.list_invitations:
+    post:
+      x-frappe-original: [team.list_invitations]
+      operationId: listTeamInvitations
+      summary: Show the invitations of your own team.
+      description: The team owner or a team admin reads the invitations of the session team (CC-32). Each row has the invitation id, the address, the status and the creation time. The answer has no link key and no key digest. Press returns the newest 100 rows. One user may read the list 120 times in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: The invitations of the session team, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [invitations]
+                    properties:
+                      invitations:
+                        type: array
+                        maxItems: 100
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [invitation, email, status, created_at]
+                          properties:
+                            invitation:
+                              type: string
+                            email:
+                              type: string
+                            status:
+                              type: string
+                              enum: [Pending, Used, Cancelled]
+                            created_at:
+                              type: string
+        "403":
+          description: A human Press session of the team owner or a team admin is required.
+        "429":
+          description: The user reached the invitation list limit.
+  /api/method/press_tr.api.team.cancel_invitation:
+    post:
+      x-frappe-original: [team.cancel_invitation]
+      operationId: cancelTeamInvitation
+      summary: Cancel a pending invitation of your own team.
+      description: The team owner or a team admin picks one invitation of the session team and cancels it (CC-32). Press locks the row and marks it as cancelled. Press also keeps who cancelled it and when. The cancelled link adds no member. Other invitations and current members do not change. An unknown, used, cancelled or foreign invitation gets the same 403 answer. One user may cancel 20 times in 3600 seconds.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invitation]
+              properties:
+                invitation:
+                  type: string
+                  maxLength: 140
+      responses:
+        "200":
+          description: The invitation is cancelled. Its link no longer opens a membership.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [invitation, status]
+                    properties:
+                      invitation:
+                        type: string
+                      status:
+                        type: string
+                        enum: [Cancelled]
+        "403":
+          description: The invitation cannot be cancelled. It is unknown, used, already cancelled or belongs to another team.
+        "429":
+          description: The user reached the invitation limit. Press cancelled nothing.
   /api/method/press_tr.api.maintenance.cleanup_expired_sessions:
     post:
       operationId: cleanupExpiredPressSessions

@@ -50,8 +50,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "214f12aac61b795f3adf494ce9428c9582263d86f733e369e19dd6826876ba9a",
-  "reviewNote": "PR #537 on 177748da. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/accounts.py",
+  "sha256": "26cc06461183635525265ea1029fc20c010c62c3369030c5c5af04baf820f267",
+  "reviewNote": "CC-32 on task/cc-08 merged with main 1b510daf. Two new reviewed customer methods in apps/press_tr/press_tr/api/team.py (lines 59 and 67). Existing team.py and team_invitations.py findings moved to their new lines. Updated files: apps/press_tr/press_tr/api/team.py, apps/press_tr/press_tr/press_identity/team_invitations.py, apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/request_policy.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -182,7 +182,7 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/team.py",
-      "line": 23,
+      "line": 26,
       "reason": "team_admin() requires a signed-in human identity, a matching CSRF token and only the listed form fields. It then requires the team owner or an admin. limit_user_requests() then allows 20 calls an hour per signed-in user, not per IP address; above the limit the call ends with 429 before Keycloak or identity-sync is called. The call only previews an invitation. No application record is read or written here."
     },
     {
@@ -272,20 +272,32 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/team.py",
-      "line": 38,
+      "line": 41,
       "reason": "CC-08. team_admin() requires a signed-in human identity, a matching CSRF token and only the email field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 20 calls an hour per signed-in user. The call writes one PTR Team Invitation for that team only; the team comes from the session, never from the request."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/team.py",
-      "line": 48,
+      "line": 51,
       "reason": "CC-08. signed_in_customer() requires a signed-in human identity with a Keycloak identity link, a matching CSRF token and only the key field. limit_user_requests() allows 20 keys an hour per signed-in user. TeamInvitations.accept() adds only the session user, and only when the locked invitation is Pending and its address is the verified email of the session user. Every refusal is the same 403 and writes nothing."
     },
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/team_invitations.py",
-      "line": 46,
+      "line": 54,
       "reason": "CC-08. PTR Team Invitation has no customer DocType permission. Only create_invitation() calls this after team_admin() confirmed the owner or an admin of the same team. The row keeps the team, the lower-case address and a SHA-256 digest of the key; the key is never stored."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/team.py",
+      "line": 59,
+      "reason": "CC-32. team_admin() requires a signed-in human identity, a matching CSRF token and no form field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 120 calls an hour per signed-in user. TeamInvitations.list() reads only the invitations of that team and returns no key and no key digest."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/team.py",
+      "line": 67,
+      "reason": "CC-32. team_admin() requires a signed-in human identity, a matching CSRF token and only the invitation field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 20 calls an hour per signed-in user. TeamInvitations.cancel() locks the row only when it belongs to the session team and is Pending, then marks only that row Cancelled. An unknown, foreign, used or cancelled row gets the same 403 and writes nothing."
     }
   ],
   "additionalReviews": [

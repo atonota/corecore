@@ -18,6 +18,9 @@ INVITE_LIMIT_SECONDS = 3600
 # CC-08: a wrong key is refused. The limit stops a person from guessing keys.
 ACCEPT_LIMIT = 20
 ACCEPT_LIMIT_SECONDS = 3600
+# CC-32: the panel reads the invitation list when the admin opens the team page.
+LIST_LIMIT = 120
+LIST_LIMIT_SECONDS = 3600
 
 
 @frappe.whitelist(methods=["POST"])
@@ -51,6 +54,22 @@ def accept_invitation(key: str) -> dict:
 	signed_in_customer({"key"})
 	limit_user_requests("press_tr.api.team.accept_invitation", ACCEPT_LIMIT, ACCEPT_LIMIT_SECONDS)
 	return {"team": TeamInvitations().accept(key, frappe.session.user)}
+
+
+@frappe.whitelist(methods=["POST"])
+def list_invitations() -> dict:
+	"""CC-32: show the invitations of your own team, so you can pick one to cancel."""
+	team = team_admin(set())
+	limit_user_requests("press_tr.api.team.list_invitations", LIST_LIMIT, LIST_LIMIT_SECONDS)
+	return {"invitations": TeamInvitations().list(team.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def cancel_invitation(invitation: str) -> dict:
+	"""CC-32: cancel one pending invitation of your own team. Its link no longer opens a membership."""
+	team = team_admin({"invitation"})
+	limit_user_requests("press_tr.api.team.cancel_invitation", INVITE_LIMIT, INVITE_LIMIT_SECONDS)
+	return TeamInvitations().cancel(team.name, invitation, frappe.session.user)
 
 
 def _valid_email(email) -> str:

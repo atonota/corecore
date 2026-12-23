@@ -339,6 +339,9 @@ override_whitelisted_methods = {
 	# CC-08: the single-use team invitation link.
 	"team.create_invitation": "press_tr.api.team.create_invitation",
 	"team.accept_invitation": "press_tr.api.team.accept_invitation",
+	# CC-32: a team admin lists the invitations and cancels a pending one.
+	"team.list_invitations": "press_tr.api.team.list_invitations",
+	"team.cancel_invitation": "press_tr.api.team.cancel_invitation",
 }
 
 # G-10: Frappe's own scheduler fetches the US dollar rate once a day. No system cron is used.

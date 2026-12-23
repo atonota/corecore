@@ -13,6 +13,11 @@ only when all of these hold:
 The new Team Member row and the "Used" mark are written in the same request transaction. The
 invitation row is locked first, so two requests with the same key cannot both use it. A refused
 attempt changes nothing, so the invited person can still use the link.
+
+CC-32: the team owner or a team admin lists the invitations of the own team and cancels a pending
+one. The row is locked, marked "Cancelled" and keeps who cancelled it and when. `accept` takes
+only a pending invitation, so the cancelled link opens no membership. Other invitations and the
+current members do not change.
 """
 
 import hashlib
@@ -28,6 +33,9 @@ from press_tr.press_identity.identity import IDENTITY_LINK, as_press_user
 INVITATION = "PTR Team Invitation"
 PENDING = "Pending"
 USED = "Used"
+CANCELLED = "Cancelled"
+# The panel shows the newest invitations of one team. Older rows stay in the database.
+LIST_LIMIT = 100
 KEY_BYTES = 32
 # `secrets.token_urlsafe(32)` gives 43 characters of the URL-safe base64 alphabet.
 _KEY = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -75,6 +83,39 @@ class TeamInvitations:
 		)
 		return team.name
 
+	def list(self, team: str) -> list[dict]:
+		"""Return the newest invitations of `team`. The answer has no key and no key digest."""
+		rows = frappe.get_all(
+			INVITATION,
+			filters={"team": team},
+			fields=["name", "email", "status", "creation"],
+			order_by="creation desc",
+			limit=LIST_LIMIT,
+		)
+		return [
+			{"invitation": row.name, "email": row.email, "status": row.status, "created_at": str(row.creation)}
+			for row in rows
+		]
+
+	def cancel(self, team: str, invitation, user: str) -> dict:
+		"""Cancel one pending invitation of `team`. Its link then adds no member."""
+		if not isinstance(invitation, str) or not invitation:
+			_refuse_cancel()
+		row = frappe.db.get_value(
+			INVITATION,
+			{"name": invitation, "team": team},
+			["name", "status"],
+			as_dict=True,
+			for_update=True,
+		)
+		# An invitation of another team gets the same answer as an unknown one.
+		if not row or row.status != PENDING:
+			_refuse_cancel()
+		frappe.db.set_value(
+			INVITATION, row.name, {"status": CANCELLED, "cancelled_by": user, "cancelled_at": self._clock()}
+		)
+		return {"invitation": row.name, "status": CANCELLED}
+
 	@staticmethod
 	def _has_verified_address(user: str, email: str) -> bool:
 		if not frappe.db.exists(IDENTITY_LINK, {"user": user}):
@@ -90,3 +131,8 @@ def _digest(key: str) -> str:
 def _refuse():
 	# One answer for an unknown, used or foreign invitation. It does not tell which check failed.
 	frappe.throw(_("This invitation link cannot be used.", context="press_tr"), frappe.PermissionError)
+
+
+def _refuse_cancel():
+	# One answer for an unknown, foreign, used or already cancelled invitation.
+	frappe.throw(_("This invitation cannot be cancelled.", context="press_tr"), frappe.PermissionError)

@@ -53,6 +53,7 @@ __PRESS_HOST__ {
 		path /api/method/account.signed_out /api/method/billing.payment_notice
 		path /api/method/trial.start /api/method/team.invite
 		path /api/method/team.create_invitation /api/method/team.accept_invitation
+		path /api/method/team.list_invitations /api/method/team.cancel_invitation
 		path /trial /trial/ /trial/devam /trial/devam/ /trial/baslat /trial/baslat/
 		path /api/method/trial.request
 	}

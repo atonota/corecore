@@ -86,6 +86,9 @@ CUSTOMER_METHODS = (
 	# CC-08: a team admin makes a single-use invitation link, and the invited person uses it.
 	"press_tr.api.team.create_invitation",
 	"press_tr.api.team.accept_invitation",
+	# CC-32: a team admin lists the invitations of the own team and cancels a pending one.
+	"press_tr.api.team.list_invitations",
+	"press_tr.api.team.cancel_invitation",
 )
 # White label B4 (AJA-5417): neutral public names of customer methods. The same pairs are in
 # `override_whitelisted_methods` in hooks.py; dev/tests/test_white_label_public_paths.py compares
@@ -106,6 +109,9 @@ PUBLIC_NAMES = {
 	# CC-08: both are in CUSTOMER_METHODS.
 	"team.create_invitation": "press_tr.api.team.create_invitation",
 	"team.accept_invitation": "press_tr.api.team.accept_invitation",
+	# CC-32: both are in CUSTOMER_METHODS.
+	"team.list_invitations": "press_tr.api.team.list_invitations",
+	"team.cancel_invitation": "press_tr.api.team.cancel_invitation",
 }
 
 

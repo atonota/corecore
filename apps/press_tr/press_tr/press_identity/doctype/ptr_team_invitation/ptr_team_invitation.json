@@ -9,7 +9,9 @@
   "key_digest",
   "status",
   "used_by",
-  "used_at"
+  "used_at",
+  "cancelled_by",
+  "cancelled_at"
  ],
  "fields": [
   {
@@ -47,12 +49,12 @@
   },
   {
    "default": "Pending",
-   "description": "Pending until the invited person joins the team. Used after the membership is created. A used invitation adds no member.",
+   "description": "Pending until the invited person joins the team. Used after the membership is created. Cancelled when a team admin cancels it. A used or cancelled invitation adds no member.",
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Status",
-   "options": "Pending\nUsed",
+   "options": "Pending\nUsed\nCancelled",
    "read_only": 1,
    "reqd": 1
   },
@@ -69,6 +71,21 @@
    "fieldname": "used_at",
    "fieldtype": "Datetime",
    "label": "Used At",
+   "read_only": 1
+  },
+  {
+   "description": "Team owner or team admin who cancelled this invitation.",
+   "fieldname": "cancelled_by",
+   "fieldtype": "Link",
+   "label": "Cancelled By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Time when the invitation was cancelled.",
+   "fieldname": "cancelled_at",
+   "fieldtype": "Datetime",
+   "label": "Cancelled At",
    "read_only": 1
   }
  ],
