@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "58d68ab23f56d60d116002a138664ecfb86a659b917dd96b08ae3f29fabc8aed",
-  "reviewNote": "PR #230 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/pyproject.toml",
+  "sha256": "6d9adb51f60eb4cdcddc50493503b45131c7379c7b4be4fdef85203135b210d4",
+  "reviewNote": "PR #230 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/pyproject.toml",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -125,7 +125,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/accounts.py",
-      "line": 35,
+      "line": 39,
       "reason": "Internal callers save only the linked account or the site selected during authorized anonymization."
     },
     {
@@ -271,7 +271,7 @@
     {
       "scope": "apps/platform_core/platform_core",
       "sha256": "696726dee6b343e136918e4a3dbbf5fc35fbdfc6638ddc94bc520555d1edcf94",
-      "reviewNote": "PR #230 on 3c46320c. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/hooks.py",
+      "reviewNote": "PR #230 on c33155b1. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/platform_core/platform_core/hooks.py",
       "findings": [
         {
           "rule": "frappe-ignore-permissions",
