@@ -5,6 +5,7 @@ check what the drill concludes from each answer, not only the order of the comma
 The last test checks the result of the real drill on the local stack (docs/evidence).
 """
 
+import copy
 import hashlib
 import importlib.util
 import io
@@ -142,15 +143,7 @@ class FakeBench:
 
     @staticmethod
     def copy(site):
-        return {
-            "DocType": site["DocType"],
-            "User": site["User"],
-            "Note": set(site["Note"]),
-            "File": {name: dict(record) for name, record in site.get("File", {}).items()},
-            "members": set(site.get("members", [])),
-            "files": {name: dict(file) for name, file in site.get("files", {}).items()},
-            "shares": set(site.get("shares", [])),
-        }
+        return copy.deepcopy(site)
 
     def insert(self, records, doc):
         if doc["doctype"] == "User":
