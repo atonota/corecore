@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Seed job of the operations folder (AJA-7351, plan AJA-6767 sections 6, 7 and 14).
 
 The seed job reads commands.yaml of one main commit and does three things:
