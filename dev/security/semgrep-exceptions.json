@@ -50,8 +50,8 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "8bbd9dda765cdf7a9fd21ded0f8eb3940a83dbef4432a2d22faebb9a33c80602",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+  "sha256": "d68ab03a1c9e0686a637a8ac4919b89f129d516f7dbc1c4781365b3a2d9c5c12",
+  "reviewNote": "23 Aralık 2026. CC-71 site_setup.py dosyasını değiştirdi. Dosya yeniden incelendi. Yeni bulgu çıkmadı. SetupRequests.reserve satırı 74'ten 81'e kaydı. Yeni adımlar ignore_permissions kullanmaz. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -278,7 +278,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/site_setup.py",
-      "line": 74,
+      "line": 81,
       "reason": "CC-04. SetupRequests.reserve writes the PTR Site Setup Request row of the team that team_admin() returned in request_company_site. Customers get no DocType permission on this internal record; only System Manager reads it. The row name is the digest of team and request number, so the write cannot touch another team's row."
     },
     {
