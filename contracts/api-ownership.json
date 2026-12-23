@@ -695,6 +695,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.help.get_route_help",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/help.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.help.get_field_help",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/help.py",

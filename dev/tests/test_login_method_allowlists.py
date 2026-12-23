@@ -177,6 +177,8 @@ EXPECTED = {
     # G-132 surrogate ID lookup. A panel account calls it. A guest gets the same "not found"
     # answer as a reader without permission, so the method is open to guests too (O-82).
     "platform_core.api.record_identity.resolve_record": PUBLIC,
+    # G-138 page help (AJA-6323). A signed-in panel account reads the help of one route.
+    "platform_core.api.help.get_route_help": PANEL,
     # G-138 help coverage report. `frappe.only_for("System Manager")` guards it, so only an
     # administrator calls it. It stays off the Website User list.
     "platform_core.api.help.get_help_coverage": ADMIN,
