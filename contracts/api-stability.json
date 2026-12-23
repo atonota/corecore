@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "about": "G-173 stable API contract. One record per endpoint that is stable in contracts/api-ownership.json. history lists each released signature. A breaking change needs a new major version. A removal needs a deprecated notice first. Check: python3 -I dev/api_ownership/stability_check.py .",
+  "endpoints": {}
+}

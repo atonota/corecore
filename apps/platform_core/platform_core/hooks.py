@@ -459,6 +459,8 @@ after_request = [
 	"platform_core.shell.headers.add_security_headers",
 	# G-149: the app duration of the request.
 	"platform_core.observability.server_timing.add_server_timing",
+	# G-173: a deprecated stable endpoint tells its caller the removal version.
+	"platform_core.api_stability.deprecation.add_deprecation_headers",
 ]
 
 # Panel client routes (platform-core-kabuk): every /panel/<path> renders the /panel page.
