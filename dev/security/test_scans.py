@@ -203,6 +203,23 @@ class SecurityScanTests(unittest.TestCase):
         self.assertEqual(record["decision"], "schedule")
         self.assertEqual(record["deployed_version"], f"Pillow {locked}")
 
+    def test_wcmatch_globstar_exception_follows_the_locked_version(self):
+        # GHSA-5fhc-4v76-7q52 (2026-12-22): wcmatch up to 12.0.4 is affected and the fix is 13.0.0.
+        # semgrep 1.79.0 pins wcmatch~=8.3, so the Press lock cannot move yet. The exception names
+        # the locked version and has a decision record, so a lock that moves wcmatch fails here.
+        import json
+        import tomllib
+
+        press = tomllib.loads((scans.ROOT / scans.PRESS_OSV_CONFIG).read_text())
+        locked = re.search(r"(?m)^wcmatch==(\S+)", (scans.ROOT / scans.PRESS_LOCK).read_text())[1]
+        ignored = [entry for entry in press["IgnoredVulns"] if entry["id"] == "GHSA-5fhc-4v76-7q52"]
+        self.assertEqual(len(ignored), 1)
+        self.assertIn(f"wcmatch {locked} ", ignored[0]["reason"])
+        self.assertEqual(ignored[0]["ignoreUntil"], ignored[0]["effectiveUntil"])
+        record = json.loads((scans.ROOT / "dev/security/advisories/records/GHSA-5fhc-4v76-7q52.json").read_text())
+        self.assertEqual(record["decision"], "schedule")
+        self.assertTrue(record["deployed_version"].startswith(f"wcmatch {locked} "))
+
     def test_full_scan_uses_the_press_exceptions_only_for_the_press_lock(self):
         calls = []
 

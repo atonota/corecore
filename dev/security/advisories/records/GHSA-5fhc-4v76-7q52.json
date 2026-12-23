@@ -1,0 +1,19 @@
+{
+  "advisory_id": "GHSA-5fhc-4v76-7q52",
+  "component": "press",
+  "severity": "medium",
+  "known_exploited": false,
+  "deployed_version": "wcmatch 8.5.2 in the Press image (dependency of semgrep 1.79.0)",
+  "affected_range": "wcmatch <= 12.0.4",
+  "feature_enabled": "no",
+  "attack_precondition": "An attacker must get untrusted paths matched against wcmatch patterns with several ** (GLOBSTAR) parts. In Press only the Marketplace app audit runs semgrep, and that audit stays off.",
+  "fixed_version": "wcmatch 13.0.0. semgrep 1.79.0 pins wcmatch~=8.3, so the fix needs a newer semgrep that resolves with Frappe 16.",
+  "decision": "schedule",
+  "rationale": "Owner: press-tr. The advisory was published on 2026-12-22 and made the security gate fail on main and on every pull request. The lock cannot move while semgrep 1.79.0 pins wcmatch~=8.3. The reachable path is the same as for GHSA-53pm-wgxf-c6qf, which the press-tr owner accepted on 2026-12-03. The OSV exception ends on 2027-01-22, so the advisory is reviewed again then.",
+  "evidence": {
+    "version": "deploy/images/press-requirements.lock.txt: wcmatch==8.5.2 and semgrep==1.79.0; deploy/images/press-requirements.in: semgrep==1.79.0",
+    "configuration": "deploy/images/press-patches/0005-dependency-pins.patch pins semgrep 1.79.0 and notes the Marketplace audit is not tested; docs/dagitim/press-imaji.md lists the Marketplace audit as not_run. dev/security/osv-exceptions-press.toml holds the exception for the Press lock only."
+  },
+  "decided_by": "Agent under D-10, same reasoning as the press-tr owner decision of 2026-12-03",
+  "decided_on": "2026-12-23"
+}
