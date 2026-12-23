@@ -132,25 +132,34 @@ def _handler(app: str, action: str) -> str | None:
 	return path
 
 
-def call_action(app: str, action: str, params: dict) -> object:
-	"""Run a module action. A closed, unknown or core app is refused before its code runs."""
-	if not isinstance(app, str) or app in ALWAYS_OPEN or app not in _installed() or app in closed_modules():
-		_deny()
-	path = _handler(app, action) if isinstance(action, str) else None
-	if path is None:
-		_deny()
-	function = frappe.get_attr(path)
-	if getattr(function, "__module__", "").partition(".")[0] != app:
-		_deny()
-	# The same rules as a direct call: the function is whitelisted, and a portal user
-	# reaches only the methods on the website user list.
-	frappe.is_whitelisted(function)
-	is_valid_http_method(function)
-	if not is_system_user() and not website_method_allowed(function):
-		_deny()
-	# frappe.call drops unknown arguments and the ignore_permissions and flags arguments.
-	# The handler writes the module's own doctypes and checks their permissions itself.
-	return frappe.call(function, **params)
+class InstalledModule:
+	"""Authorize a site-local action or a change to the current site's configuration."""
+
+	def __init__(self, app: str) -> None:
+		self.app = app
+
+	def check_permission(self, operation: str, action: str | None = None):
+		app = self.app
+		if not isinstance(app, str) or app in ALWAYS_OPEN or app not in _installed():
+			_deny()
+		if operation == "configure":
+			frappe.only_for("System Manager")
+			return
+		if operation != "call" or app in closed_modules():
+			_deny()
+		path = _handler(app, action) if isinstance(action, str) else None
+		if path is None:
+			_deny()
+		function = frappe.get_attr(path)
+		if getattr(function, "__module__", "").partition(".")[0] != app:
+			_deny()
+		# The same rules as a direct call: the function is whitelisted, and a portal user
+		# reaches only the methods on the website user list.
+		frappe.is_whitelisted(function)
+		is_valid_http_method(function)
+		if not is_system_user() and not website_method_allowed(function):
+			_deny()
+		return function
 
 
 def set_state(app: str, enabled: bool) -> dict:
