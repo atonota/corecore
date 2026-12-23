@@ -12,21 +12,60 @@ class Extension:
 	name: str
 	actions: tuple[str, ...]
 	version: str
+	module_class: str = ""
+
+
+_NAME = re.compile("[a-z][a-z0-9_]*")
+
+
+class Module:
+	"""Public interface of a module class. Only methods named in `actions` are callable from outside."""
+
+	actions: tuple[str, ...] = ()
+
+	def permitted(self, action: str) -> bool:
+		"""Subclasses check user and record permissions on the server. The default answer is no."""
+		return False
+
+	@classmethod
+	def interface(cls) -> frozenset[str]:
+		names = tuple(cls.actions) if isinstance(cls.actions, (tuple, list)) else ()
+		return frozenset(
+			name
+			for name in names
+			if isinstance(name, str) and _NAME.fullmatch(name) and name not in _RESERVED
+			and callable(getattr(cls, name, None))
+		)
+
+	def call(self, action: str, *args, **kwargs):
+		if not isinstance(action, str) or action not in type(self).interface():
+			raise PermissionError(action)
+		if not self.permitted(action):
+			raise PermissionError(action)
+		return getattr(self, action)(*args, **kwargs)
+
+
+_RESERVED = frozenset(name for name in dir(Module) if not name.startswith("_"))
 
 
 class Registry:
 	"""Her istek için yeni örnek. Kurulu uygulamalar dışından kod yüklemez."""
 
-	def __init__(self, installed: set[str], enabled: set[str]):
+	def __init__(self, installed: set[str], enabled: set[str], loader: Callable[[str], type] | None = None):
 		self._allowed = installed & enabled
 		self._entries: dict[str, Extension] = {}
+		self._loader = loader
 
 	def register(self, entry: Extension) -> None:
 		if entry.app not in self._allowed:
 			raise PermissionError(entry.app)
 		if not isinstance(entry.version, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", entry.version):
 			raise ValueError("Modül sürümü gerekli")
-		if not all(re.fullmatch("[a-z][a-z0-9_]*", key) for key in (entry.app, entry.name, *entry.actions)):
+		if not all(isinstance(key, str) and _NAME.fullmatch(key) for key in (entry.app, entry.name, *entry.actions)):
+			raise ValueError(entry.name)
+		if not isinstance(entry.module_class, str) or (
+			entry.module_class and not re.fullmatch(rf"{entry.app}(?:\.[a-z_][a-z0-9_]*)+\.[A-Za-z_][A-Za-z0-9_]*", entry.module_class)
+		):
 			raise ValueError(entry.name)
 		key = f"{entry.app}.{entry.name}"
 		if key in self._entries or not entry.actions or len(entry.actions) != len(set(entry.actions)):
@@ -39,6 +78,16 @@ class Registry:
 			raise PermissionError(key)
 		return entry
 
+	def invoke(self, key: str, action: str, permitted: Callable[[str, str], bool], *args, **kwargs):
+		"""Forward the call only to the public interface of the module class."""
+		entry = self.resolve(key, action, permitted)
+		if not entry.module_class or self._loader is None:
+			raise PermissionError(key)
+		module_class = self._loader(entry.module_class)
+		if not isinstance(module_class, type) or not issubclass(module_class, Module):
+			raise PermissionError(key)
+		return module_class().call(action, *args, **kwargs)
+
 	def catalog(self) -> tuple[Extension, ...]:
 		return tuple(self._entries[k] for k in sorted(self._entries))
 
@@ -47,12 +96,16 @@ class Registry:
 		import frappe
 
 		enabled = frappe.conf.get("sdk_enabled_apps")
-		registry = cls(set(frappe.get_installed_apps()), set(enabled) if isinstance(enabled, list) else set())
+		registry = cls(
+			set(frappe.get_installed_apps()), set(enabled) if isinstance(enabled, list) else set(),
+			lambda path: frappe.get_attr(path),
+		)
 		for app in sorted(registry._allowed):
 			for module_hook in frappe.get_hooks("sdk_modules", app_name=app) or []:
 				if not isinstance(module_hook, dict) or not isinstance(module_hook.get("actions"), (list, tuple)):
 					raise ValueError("Geçersiz modül tanımı")
-				registry.register(Extension(app, module_hook["name"], tuple(module_hook["actions"]), module_hook.get("version", "")))
+				registry.register(Extension(app, module_hook["name"], tuple(module_hook["actions"]),
+					module_hook.get("version", ""), module_hook.get("module_class", "")))
 		return registry
 
 

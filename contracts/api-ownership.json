@@ -335,6 +335,18 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.app_modules.call_action",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/app_modules.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.app_modules.get_manifest",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/app_modules.py",
