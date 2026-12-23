@@ -13,7 +13,7 @@ Görev bağlantı açmaz ve makinede değişiklik yapmaz.
 Bu sonuç Press sunucu kurulumunu doğrulamaz.
 
 ```sh
-ansible-playbook -i localhost, backend/dev/press/provisioning_probe.yml
+ansible-playbook -i localhost, dev/press/provisioning_probe.yml
 ```
 
 ## Önerilen sıra
@@ -43,12 +43,12 @@ Testler için ayrı bir Python ortamı açın. Paketleri özetlerini denetleyere
 ```sh
 uv venv --python 3.14 /path/to/venv
 uv pip sync --python /path/to/venv/bin/python --require-hashes \
-  backend/dev/press/ansible-requirements.lock.txt
+  dev/press/ansible-requirements.lock.txt
 ```
 
 ```sh
 PRESS_TEST_ANSIBLE_PYTHON=/path/to/venv/bin/python PRESS_TEST_PRESS_SOURCE=/path/to/press \
-  python3.14 -B -m unittest discover -s backend/dev/press -p 'test_ansible_*.py'
+  python3.14 -B -m unittest discover -s dev/press -p 'test_ansible_*.py'
 ```
 
 Testler şunları gösterir:
