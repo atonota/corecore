@@ -144,15 +144,15 @@ class FirstAdminTest(unittest.TestCase):
 		self.lock = SimpleNamespace(acquire=Mock(return_value=True), release=Mock())
 		framework.cache = SimpleNamespace(make_key=lambda key: key, lock=Mock(return_value=self.lock))
 		framework.enqueue = lambda method, **kwargs: self.queue.append(
-			(method, {key: value for key, value in kwargs.items() if key not in ENQUEUE_OPTIONS})
+			(method, {key: argument for key, argument in kwargs.items() if key not in ENQUEUE_OPTIONS})
 		)
 		framework.logger = lambda *args, **kwargs: Mock()
 		self.framework = framework
 
 		password = ModuleType("frappe.utils.password")
 		password.remove_encrypted_password = Mock()
-		utils = ModuleType("frappe.utils")
-		utils.password = password
+		framework_utils = ModuleType("frappe.utils")
+		framework_utils.password = password
 		recovery = ModuleType("press_tr.press_identity.recovery")
 		recovery.REVIEWER_ROLE = "Recovery Reviewer"
 		http = ModuleType("requests")
@@ -163,7 +163,7 @@ class FirstAdminTest(unittest.TestCase):
 			sys.modules,
 			{
 				"frappe": framework,
-				"frappe.utils": utils,
+				"frappe.utils": framework_utils,
 				"frappe.utils.password": password,
 				"press_tr": ModuleType("press_tr"),
 				"press_tr.press_identity": ModuleType("press_tr.press_identity"),
@@ -184,7 +184,7 @@ class FirstAdminTest(unittest.TestCase):
 			doctype="Product Trial Request", name="ptr-1", team=team, site=site, status=status
 		)
 
-	def process(self, doc):
+	def run_setup_result(self, doc):
 		"""Run the document hook, then every job it queued, like the worker does."""
 		self.accounts.on_trial_request_update(doc)
 		jobs, self.queue = self.queue, []
@@ -197,8 +197,8 @@ class FirstAdminTest(unittest.TestCase):
 		return sorted(name for name, roles in self.tenant.users.items() if TENANT_ADMIN in roles)
 
 	def test_cc_05_a_same_setup_result_twice_gives_one_first_admin(self):
-		self.process(self.setup_result())
-		self.process(self.setup_result())
+		self.run_setup_result(self.setup_result())
+		self.run_setup_result(self.setup_result())
 
 		# The company has exactly one first admin: the owner of the company of the site.
 		self.assertEqual(self.admins(), ["owner-a@example.test"])
@@ -216,8 +216,8 @@ class FirstAdminTest(unittest.TestCase):
 
 	def test_cc_05_a_existing_admin_keeps_the_site_at_one_first_admin(self):
 		self.tenant.users["owner-a@example.test"] = ["Desk User"]
-		self.process(self.setup_result())
-		self.process(self.setup_result())
+		self.run_setup_result(self.setup_result())
+		self.run_setup_result(self.setup_result())
 		self.assertEqual(self.admins(), ["owner-a@example.test"])
 		self.assertEqual(self.tenant.users["owner-a@example.test"], ["Desk User", TENANT_ADMIN])
 		self.assertEqual(len(self.tenant.writes), 1)
@@ -238,7 +238,7 @@ class FirstAdminTest(unittest.TestCase):
 		self.assertEqual(self.tenant.writes, [])
 
 	def test_cc_05_b_owner_of_another_company_is_refused_after_the_first_admin(self):
-		self.process(self.setup_result())
+		self.run_setup_result(self.setup_result())
 		with self.assertRaises(self.framework.PermissionError):
 			self.accounts.FirstSiteAdmin().ensure("s1.example.test", "team-b", "owner-b@example.test")
 		self.assertEqual(self.admins(), ["owner-a@example.test"])
@@ -258,8 +258,8 @@ class FirstAdminTest(unittest.TestCase):
 	def test_setup_result_before_the_site_is_ready_queues_nothing(self):
 		for status in ("Pending", "Wait for Site", "Error"):
 			with self.subTest(status=status):
-				self.assertEqual(self.process(self.setup_result(status=status)), [])
-		self.assertEqual(self.process(self.setup_result(site=None)), [])
+				self.assertEqual(self.run_setup_result(self.setup_result(status=status)), [])
+		self.assertEqual(self.run_setup_result(self.setup_result(site=None)), [])
 		self.assertEqual(self.tenant.writes, [])
 
 
