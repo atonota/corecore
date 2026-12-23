@@ -234,6 +234,7 @@ Proje sahibi 26 Kasım 2026 Perşembe günü şu kararları verdi:
 
 - Gerçek müşteri verisi için karar yoktur. Bu yüzden prod ortamına yalnız deneme verisi girer.
 - IPv6 ağ ayarı önce deneme sunucusunda yapılır. Sonuç doğrulanınca prod ortamına uygulanır (AJA-507).
+  - Çözüm planı [IPv6 istemci adresi belgesindedir](ipv6-istemci-adresi.md). Plandaki canlı adımlar proje sahibinin onayını bekler.
 - Frappe zamanlayıcısı ve düzenli yedek sunucularda açılır. Bu onay yalnız sunucular içindir. Geliştirme Mac'inde zamanlanmış iş kurulmaz.
 
 ## Alan adı haritası
@@ -1021,14 +1022,14 @@ Test, sır taşıyan her anahtarın değerinin yer tutucu olduğunu da denetler.
 
 ## Kabul ölçütleri
 
-Jenkins her dağıtımdan sonra `deploy/bin/health` betiğini koşar. Betik ortama dışarıdan, HTTPS ile bakar.
+Jenkins her dağıtımdan sonra `deploy/bin/health` betiğini çalıştırır. Betik, sunucudaki durumu ve dışarıdan gelen HTTPS yanıtlarını denetler.
 
 Arka uç için şu denetimler geçmelidir:
 
 1. Sunucu bu paketi "şu anki sürüm" olarak bildirir. Bütün konteynerler sağlıklıdır.
 2. `https://<Keycloak>/realms/platform/.well-known/openid-configuration` yanıt verir. Yanıttaki `issuer` değeri ortamın Keycloak adresidir.
 3. `https://<Keycloak>/admin/` adresi 404 döner.
-4. Her kiracıda `/api/method/ping` adresi `pong` döner.
+4. Kiracı kapsayıcısı çalışan ortamda betik, her kiracı için kapsayıcı içinden `/api/method/ping` isteği yapar. Yanıt 200 ve `pong` olmalıdır. Ön vekil üzerinden gelen misafir isteği her ortamda boş gövdeli 404 almalıdır.
 5. Her kiracıda oturumsuz `/panel` isteği `/login` sayfasına yönlenir.
 6. Pakette Press imajı varsa ve `ATONOTA_PRESS_ENABLED=1` ise `https://<Press>/api/method/ping` adresi `pong` döner. Öteki durumda denetim `not_run` yazar.
 7. Sertifika geçerlidir. `curl` geçersiz sertifikada hata verir.

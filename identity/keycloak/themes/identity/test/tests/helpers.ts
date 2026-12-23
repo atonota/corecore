@@ -20,6 +20,12 @@ export const ACCOUNT_DELETION_URL: string = env.IDENTITY_ACCOUNT_DELETION_URL ??
 /** Brand name of the test environment. It comes from the IDENTITY_BRAND_NAME variable, never from the theme. */
 export const BRAND: string = env.IDENTITY_BRAND_NAME ?? '';
 /**
+ * Login theme of the test realm (AJA-4507). It comes from the IDENTITY_LOGIN_THEME variable.
+ * "identity" is the current theme. "atonota" is the new theme of decision note 0021.
+ * bin/theme-dev.sh sets it in the test realm. The realms that the tests create get it here.
+ */
+export const LOGIN_THEME: string = env.IDENTITY_LOGIN_THEME ?? 'identity';
+/**
  * Reads a secret test value. The value comes from the environment or from the .env file that
  * bin/theme-dev.sh writes. The repository holds no test secret. The value is never printed.
  */
@@ -463,7 +469,7 @@ export async function ensureMisconfiguredRealm(): Promise<void> {
     const created = await fetch(`${KC}/admin/realms`, {
       method: 'POST',
       headers: { authorization: `Bearer ${await adminToken()}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ ...source, realm: MISCONFIGURED_REALM }),
+      body: JSON.stringify({ ...source, realm: MISCONFIGURED_REALM, loginTheme: LOGIN_THEME }),
     });
     // Another worker may have created the realm a moment ago. That answers 409. The realm must exist afterwards.
     if (!created.ok && created.status !== 409) throw new Error(`Could not create ${MISCONFIGURED_REALM}: ${created.status} ${await created.text()}`);
@@ -545,8 +551,8 @@ export async function ensureFeaturesRealm(realm = FEATURES_REALM): Promise<void>
         method: 'POST',
         headers: { authorization: `Bearer ${await adminToken()}`, 'content-type': 'application/json' },
         // Keycloak replaces ${...} placeholders only when it imports a realm file at start. This realm is created
-        // through the API, so the brand name is filled in here.
-        body: JSON.stringify({ ...base, ...features.realm, realm, displayName: BRAND }),
+        // through the API, so the brand name and the login theme are filled in here.
+        body: JSON.stringify({ ...base, ...features.realm, realm, displayName: BRAND, loginTheme: LOGIN_THEME }),
       });
     },
   );
