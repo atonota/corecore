@@ -291,7 +291,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "042e55bb522e3e29a30b2a2e3a2887b3b4078229f8677f57f74db34a3875d45e",
+      "sha256": "6d600fec5f3606fb81544e74994c7005c0892fd572be8e8c457b96341fb043d4",
       "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files. CC-36 adds the reviewed role history insert.",
       "findings": [
         {
@@ -657,6 +657,7 @@
         "apps/platform_core/platform_core/access/link_search.py",
         "apps/platform_core/platform_core/access/permission_log.py",
         "apps/platform_core/platform_core/access/reports.py",
+        "apps/platform_core/platform_core/access/role_history.py",
         "apps/platform_core/platform_core/access/rules.py",
         "apps/platform_core/platform_core/access/subject.py",
         "apps/platform_core/platform_core/access/tenant_admin.py",
