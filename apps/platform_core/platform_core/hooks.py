@@ -16,6 +16,7 @@ before_request = [
 	# CC-68: fix the site from the registered domain table before any hook reads site data.
 	# No fallback to the first site. Only the G-40 refusal and the clock run earlier.
 	"platform_core.net.site_routing.pin_request_site",
+	"platform_core.ai.press_events.guard_request",
 	"platform_core.identity.login_policy.before_request",
 	"platform_core.identity.session_policy.before_request",
 	"platform_core.shell.native_metadata.guard_website_rpc_before_request",
@@ -126,6 +127,7 @@ fixtures = [{"dt": "Role", "filters": [["name", "=", "PLT AI Manager"]]}]
 # Access Rules change only through the engine's own AI tools, not the generic write tools (O-28).
 # O-28: the identity link changes only through the identity endpoints, never through generic AI writes.
 ai_write_closed_doctypes = [
+	"PLT Press Event Inbox",
 	"PLT Identity Link",
 	"PLT Identity Deletion",
 	"PLT AI API",

@@ -1020,6 +1020,15 @@
       "evidence": "atonota/corecore-web PR 125 (1c43e81): src/modules/data-transfer/client.ts"
     },
     {
+      "route": "/api/method/platform_core.api.press_status.receive",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest",
+      "source": "integration",
+      "evidence": "Press control plane sends signed job status events here (apps/press_tr/press_tr/job_status/runtime.py, G-15)."
+    },
+    {
       "route": "/api/method/platform_core.api.reseller.approve_customer_request",
       "methods": [
         "POST"

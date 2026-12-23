@@ -134,7 +134,7 @@ class SetupWizardTest(unittest.TestCase):
 
 	def test_site_update_hook_is_registered_and_validate_hook_is_kept(self):
 		site_events = self.hooks.doc_events["Site"]
-		self.assertEqual(site_events["on_update"], HOOK)
+		self.assertEqual(site_events["on_update"], [HOOK, "press_tr.job_status.runtime.on_record"])
 		self.assertEqual(site_events["validate"], "press_tr.backup_keys.validate_site_keys")
 
 	def test_new_active_site_starts_the_job_once(self):
