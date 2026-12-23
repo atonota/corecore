@@ -521,6 +521,7 @@ def switch_account_url() -> str:
 
 
 SID_INDEX_PREFIX = "kimlik_kc_sid"
+SIGNED_OUT_PREFIX = "identity_signed_out_sid"
 
 
 def _sid_index_name(keycloak_sid: str) -> str:
@@ -556,6 +557,31 @@ def forget_keycloak_session(keycloak_sid: str, frappe_sid: str | None = None) ->
 		frappe.cache.srem(name, frappe_sid)
 	else:
 		frappe.cache.delete_value(name)
+
+
+def _signed_out_key(keycloak_sid: str) -> str:
+	return f"{SIGNED_OUT_PREFIX}:{helpers.sha256_hex(keycloak_sid)}"
+
+
+def remember_local_sign_out(keycloak_sid: object) -> None:
+	"""Notes that this site already closed the Frappe session of this Keycloak session (CC-07).
+
+	After the local sign-out Keycloak sends a back-channel logout token with the same `sid`. The index
+	no longer names a Frappe session for it. Without this note the logout would fall back to the `sub`
+	claim and close the member's sessions on other devices too.
+	"""
+	if not helpers.is_session_id(keycloak_sid):
+		return
+	from frappe.sessions import get_expiry_in_seconds
+
+	frappe.cache.set_value(_signed_out_key(keycloak_sid), 1, expires_in_sec=get_expiry_in_seconds())
+
+
+def signed_out_locally(keycloak_sid: str) -> bool:
+	"""True when this site closed the session of this Keycloak session itself (CC-07)."""
+	return (
+		frappe.cache.get_value(_signed_out_key(keycloak_sid), expires=True, use_local_cache=False) is not None
+	)
 
 
 def _cookie_name() -> str:
