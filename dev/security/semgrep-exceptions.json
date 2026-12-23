@@ -49,7 +49,7 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "b87f2941cd724ee8fb40178969054af9f17e8bfe2eecdc7250261a2f25433922",
+  "sha256": "2174d4e8ee1e87b7789544b793f1e175bc3354ae90d873c4054b621f5db2005f",
   "reviewNote": "23 Aralık 2026. Güncel ana dal task/cc-04 dalına birleştirildi. Çakışma yalnız özet değerindeydi. Proje sahibinin onayıyla özet birleşmiş içerikle semgrep_exceptions.source_digest işleviyle yeniden hesaplandı. Bulgu listesi değişmedi. Bu dalın değiştirdiği incelenen dosyalar: apps/press_tr/press_tr/api/site_setup.py, apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/request_policy.py, apps/press_tr/press_tr/site_setup.py.",
   "findings": [
     {
@@ -127,7 +127,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/accounts.py",
-      "line": 35,
+      "line": 39,
       "reason": "Internal callers save only the linked account or the site selected during authorized anonymization."
     },
     {
