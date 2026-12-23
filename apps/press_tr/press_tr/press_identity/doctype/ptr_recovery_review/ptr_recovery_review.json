@@ -1,111 +1,111 @@
 {
-  "doctype": "DocType",
-  "description": "Records an account recovery request. Email access alone never recovers an account; a reviewer decides each request.",
-  "name": "PTR Recovery Review",
-  "module": "Press Identity",
-  "autoname": "hash",
-  "engine": "InnoDB",
-  "track_changes": 1,
-  "field_order": [
-    "identity_link",
-    "status",
-    "requested_at",
-    "review_note",
-    "reviewed_by",
-    "reviewed_at",
-    "removal_attempted_at",
-    "removal_error",
-    "completed_at"
-  ],
-  "fields": [
-    {
-      "fieldname": "identity_link",
-      "label": "Identity Link",
-      "fieldtype": "Link",
-      "description": "Verified identity whose account recovery was requested.",
-      "reqd": 1,
-      "read_only": 1,
-      "set_only_once": 1,
-      "options": "PTR Identity Link",
-      "search_index": 1
-    },
-    {
-      "fieldname": "status",
-      "label": "Status",
-      "fieldtype": "Select",
-      "description": "Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.",
-      "reqd": 1,
-      "options": "Open\nApproved\nRejected\nRemoval Failed\nCompleted",
-      "default": "Open",
-      "in_list_view": 1,
-      "search_index": 1
-    },
-    {
-      "fieldname": "requested_at",
-      "label": "Requested At",
-      "fieldtype": "Datetime",
-      "description": "Time the recovery request was received.",
-      "read_only": 1
-    },
-    {
-      "fieldname": "review_note",
-      "label": "Review Note",
-      "fieldtype": "Small Text",
-      "description": "Required for a decision. Write how the reviewer confirmed or refused the identity."
-    },
-    {
-      "fieldname": "reviewed_by",
-      "label": "Reviewed By",
-      "fieldtype": "Link",
-      "description": "Reviewer who made the decision. The account owner cannot review their own request.",
-      "options": "User",
-      "read_only": 1
-    },
-    {
-      "fieldname": "reviewed_at",
-      "label": "Reviewed At",
-      "fieldtype": "Datetime",
-      "description": "Time of the decision.",
-      "read_only": 1
-    },
-    {
-      "fieldname": "removal_attempted_at",
-      "label": "Removal Attempted At",
-      "fieldtype": "Datetime",
-      "description": "Time of the last attempt to remove the old keys.",
-      "read_only": 1
-    },
-    {
-      "fieldname": "removal_error",
-      "label": "Removal Error",
-      "fieldtype": "Data",
-      "description": "Short code of the last removal error: not_configured, upstream_failed or unknown. It never holds personal data.",
-      "read_only": 1
-    },
-    {
-      "fieldname": "completed_at",
-      "label": "Completed At",
-      "fieldtype": "Datetime",
-      "description": "Time when the old keys were removed and the sessions ended.",
-      "read_only": 1
-    }
-  ],
-  "permissions": [
-    {
-      "role": "Recovery Reviewer",
-      "read": 1,
-      "write": 1,
-      "create": 0,
-      "delete": 0,
-      "report": 1
-    },
-    {
-      "role": "System Manager",
-      "read": 1,
-      "write": 0,
-      "create": 0,
-      "delete": 0,
-      "report": 1
-    }
-  ]
+ "autoname": "hash",
+ "description": "Records an account recovery request. Email access alone never recovers an account; a reviewer decides each request.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "identity_link",
+  "status",
+  "requested_at",
+  "review_note",
+  "reviewed_by",
+  "reviewed_at",
+  "removal_attempted_at",
+  "removal_error",
+  "completed_at"
+ ],
+ "fields": [
+  {
+   "description": "Verified identity whose account recovery was requested.",
+   "fieldname": "identity_link",
+   "fieldtype": "Link",
+   "label": "Identity Link",
+   "options": "PTR Identity Link",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
+   "default": "Open",
+   "description": "Open until a reviewer approves or rejects the request. Rejected is final. After approval, the key removal step sets Removal Failed or Completed. Completed is final.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Open\nApproved\nRejected\nRemoval Failed\nCompleted",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Time the recovery request was received.",
+   "fieldname": "requested_at",
+   "fieldtype": "Datetime",
+   "label": "Requested At",
+   "read_only": 1
+  },
+  {
+   "description": "Required for a decision. Write how the reviewer confirmed or refused the identity.",
+   "fieldname": "review_note",
+   "fieldtype": "Small Text",
+   "label": "Review Note"
+  },
+  {
+   "description": "Reviewer who made the decision. The account owner cannot review their own request.",
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Time of the decision.",
+   "fieldname": "reviewed_at",
+   "fieldtype": "Datetime",
+   "label": "Reviewed At",
+   "read_only": 1
+  },
+  {
+   "description": "Time of the last attempt to remove the old keys.",
+   "fieldname": "removal_attempted_at",
+   "fieldtype": "Datetime",
+   "label": "Removal Attempted At",
+   "read_only": 1
+  },
+  {
+   "description": "Short code of the last removal error: not_configured, upstream_failed or unknown. It never holds personal data.",
+   "fieldname": "removal_error",
+   "fieldtype": "Data",
+   "label": "Removal Error",
+   "read_only": 1
+  },
+  {
+   "description": "Time when the old keys were removed and the sessions ended.",
+   "fieldname": "completed_at",
+   "fieldtype": "Datetime",
+   "label": "Completed At",
+   "read_only": 1
+  }
+ ],
+ "module": "Press Identity",
+ "name": "PTR Recovery Review",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "Recovery Reviewer",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  }
+ ],
+ "track_changes": 1
 }

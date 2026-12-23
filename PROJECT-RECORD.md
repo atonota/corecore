@@ -67,11 +67,11 @@ Ortam komutları Pane'in verdiği `PANE_PORT` değerini kullanır.
 
 | Denetim | Komut | Klasör |
 | --- | --- | --- |
-| Frappe kurulum testleri | `backend/dev/bin/test platform_core` | Depo kökü |
-| Python kod ve biçim denetimi | `backend/dev/bin/ruff` | Depo kökü |
-| Modül sınırları | `backend/dev/bin/module-boundaries` | Depo kökü |
-| Ortam betiklerinin Python testleri | `python3 -m unittest discover -s backend/dev/tests` | Depo kökü |
-| Atonota giriş teması | Komut ve dosya listesi `backend/identity/keycloak/themes/identity/README.md` dosyasındadır. Her sayfaya yüklenen stil ve betik ile ileti dosyalarının yolu da oradadır. | Depo kökü |
+| Frappe kurulum testleri | `dev/bin/test platform_core` | Depo kökü |
+| Python kod ve biçim denetimi | `dev/bin/ruff` | Depo kökü |
+| Modül sınırları | `dev/bin/module-boundaries` | Depo kökü |
+| Ortam betiklerinin Python testleri | `python3 -m unittest discover -s dev/tests` | Depo kökü |
+| Atonota giriş teması | Komut ve dosya listesi `identity/keycloak/themes/identity/README.md` dosyasındadır. Her sayfaya yüklenen stil ve betik ile ileti dosyalarının yolu da oradadır. | Depo kökü |
 
 ## Proje sahibinin kararları
 
@@ -396,12 +396,31 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   - Kenar vekil müşteriye yalnız şu yolları açar:
     1. `/account-deletion` hesap silme sayfasıdır.
     2. `/assets/*` ve `/website_script.js` sayfanın dosyalarıdır.
-    3. `press_tr.api.auth.get_login_url` Keycloak girişini başlatır.
-    4. `press_tr.api.auth.keycloak_callback` Keycloak'tan dönüşü karşılar.
-    5. `press_tr.api.keycloak_backchannel_logout` Keycloak'ın oturum kapatma bildirimini alır. Bildirim imzalıdır. Keycloak bu bildirimi genel adresten gönderir.
-    6. `press_tr.api.account.request_deletion` silme isteğini alır.
-    7. `press_tr.api.account.request_recovery` hesap kurtarma isteğini alır (G-163). Bu yol 24 Kasım 2026 Salı günü eklendi. Gerekçe şudur. Anahtarını kaybeden kişi giriş yapamaz ve Tailscale ağında değildir. Yol kapalı kalırsa kurtarma akışı başlayamaz. Yöntem yalnız POST kabul eder. Bir adresten saatte en çok 5 istek gelebilir. Yöntem yalnız e-posta adresi alır ve her adrese aynı yanıtı verir. Yöntem yalnız bir inceleme kaydı açar. Anahtar değiştirmez, oturum açmaz, bağlantı göndermez. Bu sınırın IPv6 için bir açığı var. Caddy, IPv6 ile gelen kişiyi Docker ağ geçidi adresinden görür. Bu yüzden bütün IPv6 kullanıcıları aynı 5 isteklik sınırı paylaşır. Bir saldırgan bu 5 isteği harcarsa IPv6 kullanıcıları bir saat kurtarma isteği gönderemez. Bu açığı `docs/decisions/0003-keycloak-extensions.md` dosyası da yazar. Düzeltme bu kararın parçası değildir. Düzeltme ayrı bir altyapı işidir. DevOps sorumlusu bu işi AJA-507 görevinde yapar.
+    3. `account.sign_in` Keycloak girişini başlatır. Bu ad `press_tr.api.auth.get_login_url` ucunun açık adıdır (AJA-5417).
+    4. `account.sign_in_complete` Keycloak'tan dönüşü karşılar. Bu ad `press_tr.api.auth.keycloak_callback` ucunun açık adıdır.
+    5. `account.signed_out` Keycloak'ın oturum kapatma bildirimini alır. Bu ad `press_tr.api.keycloak_backchannel_logout` ucunun açık adıdır (AJA-5545). Bildirim imzalıdır. Keycloak bu bildirimi genel adresten gönderir.
+    6. `account.delete` silme isteğini alır. Bu ad `press_tr.api.account.request_deletion` ucunun açık adıdır.
+    7. `account.recover` hesap kurtarma isteğini alır (G-163). Bu ad `press_tr.api.account.request_recovery` ucunun açık adıdır. Bu yol 24 Kasım 2026 Salı günü eklendi. Gerekçe şudur. Anahtarını kaybeden kişi giriş yapamaz ve Tailscale ağında değildir. Yol kapalı kalırsa kurtarma akışı başlayamaz. Yöntem yalnız POST kabul eder. Bir adresten saatte en çok 5 istek gelebilir. Yöntem yalnız e-posta adresi alır ve her adrese aynı yanıtı verir. Yöntem yalnız bir inceleme kaydı açar. Anahtar değiştirmez, oturum açmaz, bağlantı göndermez. Bu sınırın IPv6 için bir açığı var. Caddy, IPv6 ile gelen kişiyi Docker ağ geçidi adresinden görür. Bu yüzden bütün IPv6 kullanıcıları aynı 5 isteklik sınırı paylaşır. Bir saldırgan bu 5 isteği harcarsa IPv6 kullanıcıları bir saat kurtarma isteği gönderemez. Bu açığı `docs/decisions/0003-keycloak-extensions.md` dosyası da yazar. Düzeltme bu kararın parçası değildir. Düzeltme ayrı bir altyapı işidir. DevOps sorumlusu bu işi AJA-507 görevinde yapar.
+    8. Deneme yolu açıktır (G-79). Bu yol 30 Kasım 2026 Pazartesi günü eklendi. İş AJA-3555 işidir.
+       - Gerekçe şudur. Keycloak kayıt sayfası kapalıdır. Yeni kişinin oturumu yoktur. Kişi Tailscale ağında da değildir.
+       - Açılan sayfalar `/trial/`, `/trial/devam/` ve `/trial/baslat/` sayfalarıdır. Her sayfa sonundaki eğik çizgiyle ve eğik çizgisiz açılır.
+       - `trial.request` deneme isteğini alır. Bu ad `press_tr.api.trial.request_signup` ucunun açık adıdır (AJA-5545). Yöntem yalnız POST kabul eder.
+       - Bir adresten saatte en çok 5 istek gelebilir. Bir e-posta adresine saatte en çok 3 bağlantı gider. Bütün istekler günde 200 istekte durur.
+       - Yöntem her adrese aynı yanıtı verir. Hesabı identity-sync arka planda açar. Hesabın parolası yoktur.
+       - O-55'in 7. maddesindeki IPv6 açığı bu yol için de geçerlidir. Bütün IPv6 kullanıcıları aynı 5 isteklik sınırı paylaşır.
+       - Joker yol eklenmedi. `/trial/*` yolu açık değildir.
+    9. Giriş yapmış müşteri denemeyi başlatır ve takımına kişi çağırır (G-79). `trial.start` ve `team.invite` bu iki ucun açık adıdır (AJA-5545). İç adları `press_tr.api.trial.start` ve `press_tr.api.team.invite` olur.
   - API yolları `/api/method/` önekiyle açılır. `/api/v1/` ve `/api/v2/` önekleri açılmaz.
+  - Beyaz etiket kuralı 22 Aralık 2026 Salı günü eklendi (AJA-5417). Tarayıcı 3, 4, 6 ve 7. maddedeki uçları açık adlarıyla çağırır. `press_tr` kancası her açık adı iç uca bağlar. Kenar vekil iç adı müşteriye açmaz.
+  - Dağıtım sorumlusu geçişte eski üç dönüş adresini açık tutar. Sunucu isteği aynı doğrulama adımlarından geçirir.
+    1. Dağıtım sorumlusu yeni adreslerle giriş ve çıkışı doğrular.
+    2. Keycloak çıkış adresini `account.signed_out` olarak değiştirir.
+    3. iyzico bildirim adresini `billing.payment_notice` olarak değiştirir.
+    4. Test ödemesinin yalnız bir kez işlendiğini denetler.
+    5. Sorun çıkarsa sağlayıcılarda eski adresleri geri yükler.
+    6. Bekleyen girişler ve bildirimler bitince eski eşlemeleri kaldırır.
+  - Deneme sayfalarının üç ucu 23 Aralık 2026 Çarşamba günü açık ad aldı (AJA-5545). Sayfaların formları bu adları kullanır. İç adlar kenar vekilde 404 döner.
+  - Çıkış bildirimi ve ödeme bildirimi eski adreslerini korur. Bu iki çağrıyı tarayıcı yapmaz. Adresleri kimlik sunucusu ve ödeme sağlayıcısı tutar.
   - Öteki bütün yollar yalnız Tailscale adreslerinden açılır. Örneğin `/app`, `/desk`, `/dashboard` ve `/api/resource/` böyledir. Tailscale adresleri `100.64.0.0/10` ve `fd7a:115c:a1e0::/48` aralıklarıdır. Başka istek 404 alır.
   - Yerel ağ aralıkları özel sayılmaz. Gerekçe şudur. Docker, IPv6 ile gelen genel isteği `172.16.0.0/12` içinden bir adresle gösterebilir.
   - Tailscale dışından gelen istekte iki ek ret vardır. Birincisi `cmd` sorgu alanıdır. Frappe 16 `cmd` alanını yoldan önce işler. Bu alan açık bir yoldan her yönteme ulaşırdı. İkincisi ham yoldaki `..`, `//`, `%2e`, `%2f` ve `%5c` dizileridir.
@@ -789,6 +808,46 @@ Proje sahibi 22 Kasım 2026 Pazar günü şöyle yazdı: “Herşeyi onaylıyoru
   Yerel testler gerçek Press denemesi yerine geçmez.
   - Bu karar önce O-57 numarasını taşıyordu. Sonra O-63 oldu. O-57 ile O-74 arasındaki numaralar başka kararlara verildi. Karar 30 Kasım 2026 Pazartesi günü O-75 oldu.
   - `main` dalı O-75 ile O-78 arasındaki numaraları başka kararlara verdi. Karar 2 Aralık 2026 Çarşamba günü O-79 oldu.
+- **O-82. Kişisel adlı kayıtlar bağlantıda vekil kimlikle anılır (G-132).**
+  - Bazı kayıtların adı kişisel veridir. Örneğin User kaydının adı e-postadır. Contact ve Employee kaydının adı kişi adı taşıyabilir.
+  - Kayıt adı adres çubuğuna girerse kişisel veri tarayıcı geçmişine ve sunucu günlüğüne yazılır. Bu yüzden bağlantılar kayıt adını taşımaz.
+  - Bu üç türün her kaydı bir vekil kimlik alır. Vekil kimlik, kayda verilen rastgele ve kalıcı bir koddur. Alanın adı `custom_plt_surrogate_id` olur.
+  - Sistem kimliği Python `secrets` modülüyle üretir. Kimlik 128 rastgele bit taşır. Kimlik kaydın içeriğinden türetilmez.
+  - Kimlik `rid_` ile başlar. Sonra `a` ile `p` arasında 32 harf gelir. Kimlikte rakam ve `@` işareti yoktur. Bu yüzden kimlik e-postaya, telefona, TCKN'ye ve VKN'ye benzemez.
+  - Kayıt kaydedilince ya da yeniden adlandırılınca kimlik aynı kalır. Kopya yeni kimlik alır. Kullanıcı kimliği değiştiremez. Veritabanında tekil indeks vardır.
+  - Kimliği bilmek yetki vermez. Okuma ucu `platform_core.api.record_identity.resolve_record` adını taşır. Uç, oturumdaki kullanıcının o kayıttaki okuma iznini Frappe'nin izin sistemiyle denetler.
+  - İzinli kullanıcı kaydın adını alır. Kayıt adı kişisel veri olabilir. Ekran bu adı adrese yazmaz, yalnız veri isteğinde kullanır.
+  - Öteki her durumda yanıt tek bir "bulunamadı" yanıtıdır (G-130). Durum kodu 404 olur. Oturumsuz istek, izinsiz kullanıcı ve kapsam dışı belge türü bu yanıtı alır. Bozuk kimlik ve olmayan kimlik de bu yanıtı alır.
+  - Aynı kullanıcı için var olan ve olmayan kimliğin yanıtı aynıdır. Durum kodu, gövde ve başlıklar aynıdır. Böylece yanıt kaydın var olup olmadığını belli etmez.
+  - "Bulunamadı" yanıtı kayıt adını, istenen kimliği ve hata ayrıntısını taşımaz.
+  - Uç oturumsuz isteğe açıktır. Neden şudur: Frappe oturumsuz isteğe kendi 403 yanıtını verir. Bu yanıt ucun var olduğunu ve yanıtın farklı olduğunu gösterirdi. Uç oturumsuz istekte veritabanına bakmaz.
+  - Uç yalnız okur ve yalnız GET isteğini kabul eder. Sınır, kullanıcı başına 60 saniyede 240 istektir. Oturumsuz istekte sınır adres başına sayılır.
+  - Genel `is_safe_redirect` doğrulayıcısı değişmedi. Giriş sonrası dönüş yolunu tarayıcı getirir. Yolda e-posta varsa sorun yolu üreten ekrandadır (AJA-81).
+  - Sözleşme `contracts/platform_core-record-identity.openapi.yaml` dosyasıdır. Ekran tarafına kalan işler [devir notundadır](docs/handoff/g132-surrogate-id.md).
+  - G-132 bu kararla kapanmaz. Ekran, adreslerde vekil kimliği kullanınca kapanır.
+  - O-74 ile O-80 arasındaki numaralar `main` dalında ya da açık PR'larda başka kararlara verildi. Bu yüzden karar 3 Aralık 2026 Perşembe günü O-81 oldu.
+  - `main` dalı O-81 numarasını başka bir karara verdi. Karar O-82 oldu.
+
+- **O-84. Dil ve sayfalama kanıtı mevcut Frappe yollarını kullanır (G-73, G-150).**
+  - Tarih biçimi için dil ayarı önceliklidir. Dil ayarı boşsa site ayarı geçerlidir.
+  - Sayı biçimini site ayarı belirler.
+  - Liste testi her sayfayı sunucudan ayrı ister.
+  - Alt tablo testi yalnız seçilen üst kaydın satırlarını ister.
+  - Bu karar eski depoda O-58, sonra O-63 numarasını taşıyordu. Bu depoda O-63 ile O-81 arasındaki numaralar başka kararlara verildi. Açık PR'lar O-82 ve O-83 numaralarını kullanıyor. Karar 22 Aralık 2026 Salı günü AJA-2447 kapsamında O-84 oldu.
+
+- **O-85. Liste ucu bir sayfada en çok 20 satır döndürür (G-150).**
+  - Uç `platform_core.api.collection.list_records` adını taşır.
+  - İstek daha büyük sayfa isterse sunucu sayfayı 20 satırda keser. İstek hata almaz.
+  - Frappe liste sorgusu kendi başına üst sınır koymaz.
+  - 20 sayısı Frappe liste görünümünün varsayılan sayfa boyutudur. Bu yüzden normal istek değişmez.
+  - Uç izinler için `frappe.get_list` kullanır. Uç istenen, süzülen ve sıralanan her alanın okuma iznini ayrıca denetler.
+  - Alt tablo yalnız tek üst kaydın içinde okunur. İstek `parent`, `parenttype` ve `parentfield` süzgecini vermelidir. Eksik süzgeç 417 alır.
+  - Kullanıcı üst türü, üst kaydı ve tablo alanını okuyamıyorsa istek 403 alır.
+  - Üst kayıt yoksa istek yine 403 alır. Böylece kayıt adları yoklanamaz.
+  - Bazı kayıt türleri yalnız kayıt başına izin kancası taşır. Bu türlerin liste koşulu yoktur. Uç bu türleri 403 ile reddeder. Liste dışa aktarımı da aynı kuralı uygular.
+  - Sıralamanın sonuna `name` eklenir. Böylece iki sayfa aynı satırı göstermez.
+  - Uç en çok 1.000.000 satır atlar. Daha derin istek 417 alır.
+  - Bu karar eski depoda O-64 numarasını taşıyordu. Bu depoda O-64 başka bir karara verildi. Karar 22 Aralık 2026 Salı günü AJA-2447 kapsamında O-85 oldu.
 
 ## Karar sitesine işlenecek farklar
 

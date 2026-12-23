@@ -9,6 +9,7 @@ from frappe.utils import orjson_dumps
 from frappe.utils.response import json_handler, make_logs
 
 from platform_core.shell.serialization import etag_for, matches_etag
+from platform_core.site_guard import verify_current_request
 
 MAX_RESPONSE_BYTES = 262_144
 
@@ -38,6 +39,7 @@ def no_store() -> None:
 
 def require_session() -> str:
 	no_store()
+	verify_current_request(after_auth=True)
 	user = frappe.session.user
 	if not has_session_cookie():
 		frappe.throw(

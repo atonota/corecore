@@ -213,7 +213,7 @@ class AiTestCase(IntegrationTestCase):
 		request_headers = {"Accept": "application/json"}
 		if getattr(client, "csrf_token", None) and method != "GET":
 			request_headers["X-Frappe-CSRF-Token"] = client.csrf_token
-		kwargs = {"path": path, "method": method, "headers": request_headers}
+		kwargs = {"path": path, "method": method, "headers": request_headers, "base_url": f"http://{self.site}"}
 		if body is not None:
 			request_headers["Content-Type"] = "application/json"
 			kwargs["data"] = json.dumps(body)
@@ -236,9 +236,9 @@ class AiTestCase(IntegrationTestCase):
 		response = self.send(client, "POST", "/api/method/login", body={"usr": user, "pwd": PASSWORD})
 		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
 		# G-163: sensitive operations need a fresh strong sign-in. The step-up check has its own tests.
-		mark_strong_sign_in(client.get_cookie("sid").value)
+		mark_strong_sign_in(client.get_cookie("sid", domain=self.site).value)
 		if csrf:
-			sid = client.get_cookie("sid").value
+			sid = client.get_cookie("sid", domain=self.site).value
 			session = frappe.cache.hget("session", sid)
 			session["data"]["csrf_token"] = frappe.generate_hash()
 			frappe.cache.hset("session", sid, session)

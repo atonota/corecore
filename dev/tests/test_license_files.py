@@ -19,11 +19,9 @@ GPL = "GPL-3.0"
 APACHE = "Apache-2.0"
 
 # path -> (license file name, license, needs LICENSE-CONTENT, needs NOTICE)
-# press_tr and hrms_tr keep their license until the orchestrator decides (G-118 handoff).
 PARTS = {
     "apps/platform_core": ("license.txt", MIT, True, False),
     "apps/press_tr": ("license.txt", AGPL, False, False),
-    "apps/hrms_tr": ("license.txt", GPL, False, False),
     "apps/tr_localization": ("license.txt", MIT, False, False),
     "dev/mobile_test_app": ("license.txt", MIT, False, False),
     "e2e": ("LICENSE", MIT, True, False),
@@ -34,11 +32,11 @@ PARTS = {
     "identity/keycloak/keycloakify": ("LICENSE", MIT, False, False),
     "identity/keycloak/magic-link-fork": ("LICENSE", APACHE, False, True),
     "identity/keycloak/themes/identity/test": ("LICENSE", MIT, False, False),
-    "libs/oidc_verify": ("LICENSE", MIT, False, False),
+    "libs/oidc_verify": ("LICENSE", MIT, True, False),
 }
 
 # Parts whose license is frozen pending a decision; they are not checked for LICENSE-CONTENT.
-FROZEN = {"apps/press_tr", "apps/hrms_tr"}
+FROZEN = {"apps/press_tr"}
 
 PACKAGE_MARKERS = ("pyproject.toml", "pom.xml", "package.json")
 SKIP_DIRS = {"node_modules", ".git", "fixtures", "dist", "target", ".venv"}

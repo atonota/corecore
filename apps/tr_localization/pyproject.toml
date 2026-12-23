@@ -1,6 +1,6 @@
 [project]
 name = "tr_localization"
-description = "Turkey localization for ERPNext 16"
+description = "Turkey localization for Frappe 16"
 requires-python = ">=3.14"
 license = "MIT"
 readme = "README.md"
@@ -13,7 +13,6 @@ build-backend = "flit_core.buildapi"
 
 [tool.bench.frappe-dependencies]
 frappe = ">=16.0.0,<17.0.0"
-erpnext = ">=16.55.0,<17.0.0"
 
 [tool.ruff]
 line-length = 110

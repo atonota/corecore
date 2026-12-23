@@ -1,6 +1,6 @@
 """Tenant `/login` page. Overrides Frappe's page: later-installed apps win (frappe/website/page_renderers/template_page.py:51).
 
-With `identity_keycloak_only` on guests go directly to `platform_core.api.auth.start_login`.
+With `identity_keycloak_only` on guests go directly to the neutral `sign_in.start` address (AJA-5417).
 With the gate off a plain password form against
 `/api/method/login` is offered as well. The template is a full document, so Frappe does not wrap
 it into its website base template (template_page.py:200) and none of Frappe's web assets load.
@@ -15,7 +15,7 @@ from platform_core.identity import helpers, site_settings
 from platform_core.identity.exceptions import KeycloakSettingsMissing
 
 no_cache = 1
-START_PATH = "/api/method/platform_core.api.auth.start_login"
+START_PATH = "/api/method/sign_in.start"
 
 
 def get_context(context):
