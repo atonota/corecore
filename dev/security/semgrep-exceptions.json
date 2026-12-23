@@ -50,8 +50,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "95fbf22629bcb633e3e0b15de26a99a77a4869fe9a7ff114e78fcaada5a83066",
-  "reviewNote": "CC-08 on 38e26844. Reviewed the single-use team invitation: two new customer endpoints and one invitation insert. The existing team.invite statement moved from line 19 to line 23 without change. Updated files: apps/press_tr/press_tr/api/team.py, apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/customer.py, apps/press_tr/press_tr/press_identity/request_policy.py, apps/press_tr/press_tr/press_identity/team_invitations.py, apps/press_tr/press_tr/press_identity/doctype/ptr_team_invitation/",
+  "sha256": "81f90437ab7eb784a63b7672c0e6994016bd42ec9c30e00b0eba47dd2e330829",
+  "reviewNote": "PR #537 on 177748da. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/press_identity/accounts.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -128,7 +128,7 @@
     {
       "rule": "frappe-ignore-permissions",
       "path": "apps/press_tr/press_tr/press_identity/accounts.py",
-      "line": 35,
+      "line": 39,
       "reason": "Internal callers save only the linked account or the site selected during authorized anonymization."
     },
     {
