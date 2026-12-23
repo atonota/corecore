@@ -47,8 +47,8 @@
     "libs/oidc_verify/src/oidc_verify/jwks.py",
     "libs/oidc_verify/src/oidc_verify/verification.py"
   ],
-  "sha256": "e31780fa77c1027fcbb6a0440cb6a97d461de9994e86f4257c290ee7f1375875",
-  "reviewNote": "PR #454 with main 3e14bd15. Checked the hook changes in apps/press_tr/press_tr/hooks.py. No finding, reviewed location or rule changed relative to main.",
+  "sha256": "081bdc7318e10af31f5b20359e803935e8046b88096befba0a7e79a13020cbbe",
+  "reviewNote": "PR #274 on c886df08. Matched existing reviewed statements after integration. No additional exceptions. Updated files: apps/press_tr/press_tr/hooks.py, apps/press_tr/press_tr/pricing.py",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -263,7 +263,7 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/pricing.py",
-      "line": 71,
+      "line": 92,
       "reason": "Wraps press.api.site.get_site_plans through override_whitelisted_methods (AJA-136, decision AJA-5920). A signed-in Press dashboard account calls the Press address over Tailscale only; the method is on no guest, account or admin list and off the customer edge (O-55). The Press function chooses the plans for the caller. This method only reads price_try of those plans and writes no record."
     }
   ],
