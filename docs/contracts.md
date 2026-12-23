@@ -1205,6 +1205,13 @@ Modül işlemleri tek bir giriş ucundan geçer.
 - Sonra modülün kayıtlı işlevini aynı sunucu sürecinde doğrudan çağırır.
 - Sunucu bu iş için başka bir sunucuya HTTP isteği göndermez.
 - Bilinmeyen işlem reddedilir. Bu durumda hiçbir dış sunucu çağrılmaz.
+- Modül bir işlemin iznini `app_module_action_permissions` sözlüğüne yazabilir (CC-61).
+- Örneğin `app_module_action_permissions = {"list_tags": "okuma"}` yazılır.
+- Sunucu modül adını izin adıyla birleştirir. Sonuç `etiket.okuma` olur.
+- Kullanıcının bu tam adla bir rolü olmalıdır. Rol yoksa sunucu `PermissionError` döndürür.
+- Modül başka modülün iznini yazamaz. Örneğin `etiket` modülündeki `belge.okuma` reddedilir.
+- İstek izin adını belirleyemez. Sunucu izni kancadan ve kullanıcının rollerinden okur.
+- İzin yazılmamış işlem için önceki kurallar geçerlidir.
 
 Kapalı modül başka yollardan da kapalıdır.
 

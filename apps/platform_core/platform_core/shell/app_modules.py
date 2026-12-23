@@ -138,6 +138,47 @@ def _handler(app: str, action: str) -> str | None:
 	return path
 
 
+# CC-61: a module permission lives in the module's name space. The module declares a short name in
+# `app_module_action_permissions`, for example `{"list_tags": "okuma"}`. The core joins it with the
+# module name, so the user needs the role "etiket.okuma". A permission of another module is refused.
+PERMISSION_HOOK = "app_module_action_permissions"
+_PERMISSION_NAME = re.compile(r"[a-z][a-z0-9_]*")
+_UNDECLARED = object()
+
+
+def qualified_permission(app: str, name) -> str | None:
+	"""Join the module name and a permission name. Return None for a foreign or invalid name."""
+	if not isinstance(app, str) or not isinstance(name, str):
+		return None
+	module, dot, local = name.rpartition(".")
+	if dot and module != app:
+		return None
+	if not _PERMISSION_NAME.fullmatch(local):
+		return None
+	return f"{app}.{local}"
+
+
+def _declared_permission(app: str, action: str):
+	"""Return the permission name the module declares for the action, or _UNDECLARED."""
+	declared = frappe.get_hooks(PERMISSION_HOOK, app_name=app)
+	if not isinstance(declared, dict) or action not in declared:
+		return _UNDECLARED
+	name = declared[action]
+	if isinstance(name, list):
+		name = name[-1] if name else None
+	return name
+
+
+def _check_module_permission(app: str, action: str) -> None:
+	"""Compare the module's full permission name with the session user's roles on the server."""
+	declared = _declared_permission(app, action)
+	if declared is _UNDECLARED:
+		return
+	permission = qualified_permission(app, declared)
+	if permission is None or permission not in frappe.get_roles(frappe.session.user):
+		_deny()
+
+
 class InstalledModule:
 	"""Authorize a site-local action or a change to the current site's configuration."""
 
@@ -157,6 +198,7 @@ class InstalledModule:
 		path = _handler(app, action) if isinstance(action, str) else None
 		if path is None:
 			_deny()
+		_check_module_permission(app, action)
 		function = frappe.get_attr(path)
 		if getattr(function, "__module__", "").partition(".")[0] != app:
 			_deny()

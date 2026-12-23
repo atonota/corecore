@@ -172,6 +172,12 @@ paths:
         `/api/method/notes.api.create` gets 403, and no new record of the module's doctypes is inserted.
         Install, migrate and patch runs may still write the module's doctypes.
         The module's own function runs the action and checks the record permissions of the session user.
+        A module may declare a permission per action in the `app_module_action_permissions` hook (CC-61),
+        for example `{"list_tags": "okuma"}`. The server joins the module name and that name: "etiket.okuma".
+        The session user needs a role with exactly this full name. Otherwise the call gets 403.
+        A declared name of another module, such as "belge.okuma" in the "etiket" module, gets 403 too.
+        The request cannot name a permission. The server reads it from the hook and the user's roles.
+        An action without a declared permission keeps the earlier rules.
         The server turns the request into one typed module command first (CC-58).
         The registered handler then runs directly in the same server process.
         No HTTP request is sent to another server. An unknown action reaches no external server.
@@ -208,7 +214,7 @@ paths:
                 properties:
                   message: {description: Module-defined result.}
         "403":
-          description: No session, the module is closed, unknown or a core app, or the action is not declared. The `exc_type` value is `PermissionError`.
+          description: No session, the module is closed, unknown or a core app, the action is not declared, or the user lacks the module permission of the action. The `exc_type` value is `PermissionError`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}
