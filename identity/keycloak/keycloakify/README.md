@@ -28,6 +28,23 @@ Karar notu `frappesetup` deposundadır: [0021-keycloakify-login-screens.md](http
 | Parola unutma | `login-reset-password.ftl` | `src/login/pages/ResetPassword.tsx` |
 | Yeni parola | `login-update-password.ftl` | `src/login/pages/UpdatePassword.tsx` |
 | Tek kullanımlık kod | `login-otp.ftl` | `src/login/pages/LoginOtp.tsx` |
+| Doğrulama uygulaması kurulumu | `login-config-totp.ftl` | `src/login/pages/LoginConfigTotp.tsx` |
+| Doğrulama cihazı seçimi | `login-reset-otp.ftl` | `src/login/pages/LoginResetOtp.tsx` |
+| Kurtarma kodu kurulumu | `login-recovery-authn-code-config.ftl` | `src/login/pages/LoginRecoveryAuthnCodeConfig.tsx` |
+| Kurtarma kodu girişi | `login-recovery-authn-code-input.ftl` | `src/login/pages/LoginRecoveryAuthnCodeInput.tsx` |
+| Giriş yolu seçimi | `select-authenticator.ftl` | `src/login/pages/SelectAuthenticator.tsx` |
+| Geçiş anahtarıyla giriş | `webauthn-authenticate.ftl` | `src/login/pages/WebauthnAuthenticate.tsx` |
+| Geçiş anahtarı kaydı | `webauthn-register.ftl` | `src/login/pages/WebauthnRegister.tsx` |
+| Geçiş anahtarı hatası | `webauthn-error.ftl` | `src/login/pages/WebauthnError.tsx` |
+| Koşullu geçiş anahtarı | `login-passkeys-conditional-authenticate.ftl` | `src/login/pages/LoginPasskeysConditionalAuthenticate.tsx` |
+| Hesap bağlama onayı | `login-idp-link-confirm.ftl` | `src/login/pages/LoginIdpLinkConfirm.tsx` |
+| Bağlı hesabı değiştirme | `login-idp-link-confirm-override.ftl` | `src/login/pages/LoginIdpLinkConfirmOverride.tsx` |
+| E-postayla hesap bağlama | `login-idp-link-email.ftl` | `src/login/pages/LoginIdpLinkEmail.tsx` |
+| İlk giriş profil kontrolü | `idp-review-user-profile.ftl` | `src/login/pages/IdpReviewUserProfile.tsx` |
+| Hesap bağlama adımı | `link-idp-action.ftl` | `src/login/pages/LinkIdpAction.tsx` |
+| Kullanım koşulları | `terms.ftl` | `src/login/pages/Terms.tsx` |
+| Profil güncelleme | `login-update-profile.ftl` | `src/login/pages/LoginUpdateProfile.tsx` |
+| Kuruluş seçimi | `select-organization.ftl` | `src/login/pages/SelectOrganization.tsx` |
 | Onay | `login-oauth-grant.ftl` | `src/login/pages/LoginOauthGrant.tsx` |
 | Yeniden giriş | `login.ftl` ya da `login-password.ftl`, kullanıcı belliyse | `src/login/pages/Reauth.tsx` |
 | E-posta doğrulama | `login-verify-email.ftl` | `src/login/pages/LoginVerifyEmail.tsx` |

@@ -1,7 +1,32 @@
 // AJA-6228: every screen and state is readable at phone width without page overflow.
 import { expect, test } from "@playwright/test";
 
-const screens = ["login", "register", "reset", "update-password", "otp", "grant", "reauth"];
+const screens = [
+    "login",
+    "register",
+    "reset",
+    "update-password",
+    "otp",
+    "grant",
+    "reauth",
+    "totp-setup",
+    "reset-otp",
+    "recovery-codes-config",
+    "recovery-code-input",
+    "select-authenticator",
+    "webauthn-authenticate",
+    "webauthn-register",
+    "webauthn-error",
+    "passkey-login",
+    "idp-link-confirm",
+    "idp-link-override",
+    "idp-link-email",
+    "idp-review-profile",
+    "link-idp-action",
+    "terms",
+    "update-profile",
+    "select-organization"
+];
 const states = ["empty", "error", "loading", "success"];
 const widths = [320, 360, 375, 390, 768, 1280];
 // AJA-4508: pages that only inform or offer links. They have one state. The sign-out page also has a loading state.

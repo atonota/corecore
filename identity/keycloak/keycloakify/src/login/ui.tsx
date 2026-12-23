@@ -228,5 +228,19 @@ export function useFormFlow(check: (form: HTMLFormElement) => Errors) {
 /** Reads one field value of the form by name. */
 export function value(form: HTMLFormElement, name: string): string {
     const el = form.elements.namedItem(name);
-    return el instanceof HTMLInputElement ? el.value : "";
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value;
+    return "";
+}
+
+/** Secondary form that switches to the authenticator chooser when another sign-in method exists. */
+export function TryAnotherWay(props: { show: boolean | undefined; action: string; t: Translate }) {
+    if (!props.show) return null;
+    return (
+        <form className="at-links" action={props.action} method="post">
+            <input type="hidden" name="tryAnotherWay" value="on" />
+            <button type="submit" className="at-link-button">
+                {props.t("atTryAnotherWay")}
+            </button>
+        </form>
+    );
 }

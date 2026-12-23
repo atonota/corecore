@@ -11,7 +11,33 @@ const state = params.get("state") ?? "empty";
 const lang = params.get("lang") ?? "tr";
 
 const success = state === "success" ? { message: { type: "success", summary: "ok" } } : {};
+const serverErr = state === "error" ? { message: { type: "error", summary: "İşlem tamamlanamadı. Yeniden deneyin." } } : {};
 const longEmail = "uzun.bir.e-posta.adresi-ornegi.icin@example.com";
+const SERVER_ERROR_SCREENS = new Set([
+    "grant",
+    "reset-otp",
+    "select-authenticator",
+    "webauthn-authenticate",
+    "webauthn-error",
+    "passkey-login",
+    "idp-link-confirm",
+    "idp-link-override",
+    "idp-link-email",
+    "link-idp-action",
+    "terms",
+    "select-organization"
+]);
+const WEBAUTHN_SCREENS = new Set(["webauthn-authenticate", "webauthn-register", "passkey-login"]);
+
+if (state === "loading" && WEBAUTHN_SCREENS.has(screen)) {
+    const pending = () => new Promise<null>(() => {});
+    Object.defineProperty(window, "PublicKeyCredential", { value: function PublicKeyCredential() {}, configurable: true });
+    Object.defineProperty(window.navigator, "credentials", {
+        value: { get: pending, create: pending },
+        configurable: true
+    });
+}
+
 const grant = {
     oauth: {
         client: "Muhasebe ve Bordro",
@@ -35,6 +61,96 @@ function context() {
             return mock("login-update-password.ftl", { auth: { attemptedUsername: longEmail }, ...success }, lang);
         case "otp":
             return mock("login-otp.ftl", { ...success, auth: { showTryAnotherWayLink: true } }, lang);
+        case "totp-setup":
+            return mock("login-config-totp.ftl", { isAppInitiatedAction: true, ...success }, lang);
+        case "reset-otp":
+            return mock("login-reset-otp.ftl", { ...serverErr, ...success }, lang);
+        case "recovery-codes-config":
+            return mock(
+                "login-recovery-authn-code-config.ftl",
+                {
+                    isAppInitiatedAction: true,
+                    recoveryAuthnCodesConfigBean: {
+                        generatedRecoveryAuthnCodesList: [
+                            "123456789012",
+                            "234567890123",
+                            "345678901234",
+                            "456789012345",
+                            "567890123456",
+                            "678901234567",
+                            "789012345678",
+                            "890123456789"
+                        ],
+                        generatedRecoveryAuthnCodesAsString:
+                            "123456789012,234567890123,345678901234,456789012345,567890123456,678901234567,789012345678,890123456789",
+                        generatedAt: 1764672000000
+                    },
+                    ...success
+                },
+                lang
+            );
+        case "recovery-code-input":
+            return mock(
+                "login-recovery-authn-code-input.ftl",
+                { recoveryAuthnCodesInputBean: { codeNumber: 1 }, auth: { showTryAnotherWayLink: true }, ...success },
+                lang
+            );
+        case "select-authenticator":
+            return mock("select-authenticator.ftl", { ...serverErr, ...success }, lang);
+        case "webauthn-authenticate":
+            return mock(
+                "webauthn-authenticate.ftl",
+                {
+                    challenge: "YWJjZA",
+                    shouldDisplayAuthenticators: true,
+                    authenticators: {
+                        authenticators: [
+                            {
+                                credentialId: "Y3JlZC0x",
+                                label: "Dizüstü bilgisayar",
+                                createdAt: "2026-12-01",
+                                transports: { iconClass: "kcWebAuthnDefaultIcon" }
+                            }
+                        ]
+                    },
+                    auth: { showTryAnotherWayLink: true },
+                    ...serverErr,
+                    ...success
+                },
+                lang
+            );
+        case "webauthn-register":
+            return mock("webauthn-register.ftl", { challenge: "YWJjZA", userid: "dXNlcg", ...success }, lang);
+        case "webauthn-error":
+            return mock("webauthn-error.ftl", { isAppInitiatedAction: true, ...serverErr, ...success }, lang);
+        case "passkey-login":
+            return mock("login-passkeys-conditional-authenticate.ftl", { challenge: "YWJjZA", ...serverErr, ...success }, lang);
+        case "idp-link-confirm":
+            return mock("login-idp-link-confirm.ftl", { idpAlias: "Kurumsal Kimlik", ...serverErr, ...success }, lang);
+        case "idp-link-override":
+            return mock("login-idp-link-confirm-override.ftl", { idpDisplayName: "Kurumsal Kimlik", ...serverErr, ...success }, lang);
+        case "idp-link-email":
+            return mock(
+                "login-idp-link-email.ftl",
+                {
+                    idpAlias: "Kurumsal Kimlik",
+                    brokerContext: { username: longEmail },
+                    ...(state === "loading" ? { message: { type: "info", summary: "Doğrulama e-postası gönderildi." } } : {}),
+                    ...serverErr,
+                    ...success
+                },
+                lang
+            );
+        case "idp-review-profile":
+            return mock("idp-review-user-profile.ftl", success, lang);
+        case "link-idp-action":
+            return mock("link-idp-action.ftl", { idpDisplayName: "Kurumsal Kimlik", ...serverErr, ...success }, lang);
+        case "terms":
+            return mock("terms.ftl", { ...serverErr, ...success }, lang);
+        case "update-profile":
+            return mock("login-update-profile.ftl", { isAppInitiatedAction: true, ...success }, lang);
+        case "select-organization":
+            return mock("select-organization.ftl", { ...serverErr, ...success }, lang);
         case "grant":
             return mock(
                 "login-oauth-grant.ftl",
@@ -109,6 +225,11 @@ const FILL: Record<string, Record<string, string>> = {
     reset: { username: longEmail },
     "update-password": { "password-new": "uzun-bir-parola", "password-confirm": "uzun-bir-parola" },
     otp: { otp: "482 913" },
+    "totp-setup": { totp: "482 913", userLabel: "Telefon" },
+    "recovery-code-input": { recoveryCodeInput: "1234-5678-9012" },
+    "webauthn-register": { authenticatorLabel: "Geçiş anahtarım" },
+    "idp-review-profile": { firstName: "Deniz", lastName: "Kaya", email: longEmail },
+    "update-profile": { firstName: "Deniz", lastName: "Kaya", email: longEmail },
     grant: {},
     reauth: { password: "uzun-bir-parola" }
 };
@@ -119,11 +240,19 @@ window.addEventListener("submit", (event) => event.preventDefault());
 flushSync(() => createRoot(document.getElementById("root")!).render(<KcPage kcContext={context()} />));
 
 const form = document.querySelector("form");
-if (form && (state === "loading" || (state === "error" && screen !== "grant"))) {
+if (form && (state === "loading" || (state === "error" && !SERVER_ERROR_SCREENS.has(screen)))) {
+    if (state === "error" && screen === "webauthn-register") {
+        const labelInput = form.elements.namedItem("authenticatorLabel");
+        if (labelInput instanceof HTMLInputElement) labelInput.value = "";
+    }
     if (state === "loading") {
         for (const [name, v] of Object.entries(FILL[screen] ?? {})) {
             const input = form.elements.namedItem(name);
             if (input instanceof HTMLInputElement) input.value = v;
+        }
+        if (screen === "recovery-codes-config") {
+            const confirmBox = form.elements.namedItem("recoveryCodesConfirmed");
+            if (confirmBox instanceof HTMLInputElement) confirmBox.checked = true;
         }
     }
     flushSync(() => form.requestSubmit());
