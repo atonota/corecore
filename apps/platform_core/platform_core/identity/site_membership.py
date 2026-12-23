@@ -34,8 +34,8 @@ EXEMPT_USERS = frozenset({"", "Guest", "Administrator"})
 
 def site_organization() -> str:
 	"""The Keycloak organisation id of this site's company, or an empty text."""
-	value = frappe.conf.get(SITE_ORGANIZATION_KEY)
-	return value.strip() if isinstance(value, str) else ""
+	configured = frappe.conf.get(SITE_ORGANIZATION_KEY)
+	return configured.strip() if isinstance(configured, str) else ""
 
 
 def active_membership(user: str | None, organization: str, exclude: str | None = None) -> str | None:
