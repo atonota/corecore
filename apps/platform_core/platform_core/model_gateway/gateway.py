@@ -480,7 +480,7 @@ def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None, 
 	request = policy.parse(messages, tools, schema, limit)
 	minimum_seconds = ceil(RESPONSE_OVERHEAD_SECONDS + 1 + CONNECT_SECONDS + FINALIZATION_SECONDS)
 	turn_seconds = _turn_setting("model_gateway_turn_max_seconds", minimum_seconds, MAX_ROUTE_SECONDS)
-	output_cap = _turn_setting("model_gateway_turn_max_output_tokens", 1, policy.MAX_OUTPUT)
+	output_cap = _turn_setting("model_gateway_turn_output_limit", 1, policy.MAX_OUTPUT)
 	if request.limit > output_cap:
 		raise Denied(400, "turn_output_limit_exceeded")
 	deadline = started + turn_seconds

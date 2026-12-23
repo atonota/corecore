@@ -152,7 +152,7 @@ Hız belirtilmezse geçit saniyede 30 token kullanır.
 Süreye sığmayan çağrı bütçeden pay ayırmadan reddedilir.
 Geçit bir yol için en çok 60 saniye ayırır.
 Kiracı ayarındaki `model_gateway_turn_max_seconds` sınırı 15 ile 60 saniye arasında belirler.
-Kiracı ayarındaki `model_gateway_turn_max_output_tokens` yanıtın token sınırını düşürebilir.
+Kiracı ayarındaki `model_gateway_turn_output_limit` yanıtın token sınırını düşürebilir.
 Token, modelin saydığı metin parçasıdır.
 Geçit bu sınırı aşan isteği sağlayıcıya göndermeden reddeder.
 Ayarlar boş bırakılırsa geçit mevcut üst sınırları kullanır.

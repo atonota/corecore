@@ -12,7 +12,7 @@ from platform_core.model_gateway import adapters, gateway, ledger, routing
 class DispatchTests(unittest.TestCase):
 	def test_tenant_turn_output_cap_rejects_before_routing(self):
 		with (
-			patch.object(gateway.frappe, "conf", {"model_gateway_turn_max_output_tokens": 100}),
+			patch.object(gateway.frappe, "conf", {"model_gateway_turn_output_limit": 100}),
 			patch.object(gateway, "require_enabled"),
 			patch.object(gateway.policy, "require_user"),
 			patch.object(gateway, "_require_clean_transaction"),
