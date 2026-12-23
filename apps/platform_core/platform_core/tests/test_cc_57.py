@@ -61,8 +61,8 @@ class _Site:
 			apps = [app_name] if app_name else list(self.modules)
 			merged: dict = {}
 			for app in apps:
-				for name, value in self.declarations.get(app, {}).items():
-					merged.setdefault(name, []).append(value)
+				for name, default in self.declarations.get(app, {}).items():
+					merged.setdefault(name, []).append(default)
 			return merged
 		return {}
 
@@ -187,9 +187,9 @@ class TestUndefinedModuleRead(TestCase):
 		self.assertEqual(self.site.config, {})
 
 	def test_value_must_be_a_short_plain_value(self):
-		for value in ({"a": 1}, ["x"], "x" * 141, float("nan"), float("inf")):
-			with self.subTest(value=value), self.assertRaises(frappe.ValidationError):
-				self.site.request(set_module_setting, module="belge", key="color", setting_value=value)
+		for bad_value in ({"a": 1}, ["x"], "x" * 141, float("nan"), float("inf")):
+			with self.subTest(bad_value=bad_value), self.assertRaises(frappe.ValidationError):
+				self.site.request(set_module_setting, module="belge", key="color", setting_value=bad_value)
 		self.assertEqual(self.site.config, {})
 
 	def test_endpoint_registration(self):
