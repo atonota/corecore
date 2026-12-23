@@ -16,12 +16,21 @@ It runs each step in a one-off tenant-web container of this checkout's stack
 the container from its environment; they never appear in this process's arguments.
 Only local development sites are accepted. It never touches a server.
 
+CC-14: the target must be an empty trial site. Before any write the drill checks it.
+A target that holds notes, files or users beyond Administrator and Guest is refused.
+--target names an existing trial site. --preflight-only runs only this check and
+writes to no site. The marker note carries a private attachment. After the restore
+the drill opens the note and the attachment on the new site and compares the bytes.
+
 Usage: python3 deploy/restore_drill.py --site tenant1.localhost --result result.json
+       python3 deploy/restore_drill.py --target restore-drill-x.localhost --preflight-only \
+           --result preflight.json
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import secrets
@@ -44,16 +53,31 @@ PART_NAME_ENDINGS = (
     ("private", "-private-files", ".tar"),
     ("public", "-files", ".tar"),
 )
-COUNTED_DOCTYPES = ("DocType", "User", "Note")
+COUNTED_DOCTYPES = ("DocType", "User", "Note", "File")
+# Reports written after CC-14 carry this format. They also hold the target and attachment checks.
+REPORT_FORMAT = 2
 BACKUP_ATTEMPTS = 3
 LOCAL_SITE = re.compile(r"(tenant1|test-[a-z0-9-]+)\.localhost")
+TRIAL_SITE = re.compile(r"restore-drill-[a-z0-9-]+\.localhost")
+# A new Frappe site holds only these users (frappe/utils/install.py, install_basic_docs).
+BUILT_IN_USERS = ["Administrator", "Guest"]
+# Records that an empty trial site does not hold. Folders such as Home are not counted.
+TARGET_RECORDS = (
+    ("Note", None),
+    ("File", {"is_folder": 0}),
+    ("User", {"name": ["not in", BUILT_IN_USERS]}),
+)
+SITE_EXISTS = 'if [ -d "sites/$1" ]; then echo present; else echo absent; fi'
+FILE_SHA256 = 'exec sha256sum -- "sites/$1$2"'
+PRIVATE_FILE_URL = re.compile(r"/private/files/[A-Za-z0-9._-]+")
 DRILL_ROOT = "/home/frappe/frappe-bench/sites/restore-drill"
 DEV_COMPOSE = Path(__file__).resolve().parents[1] / "dev" / "bin" / "compose"
 
 # Frappe 16 restores only into an existing site, so an empty site comes first.
+# An empty trial site named by --target already exists and is used as it is.
 # The site's database user may log in from any container of the stack, as in dev/bootstrap.py.
 RESTORE = (
-    'set -e; bench new-site "$1" --db-type mariadb --db-host tenant-db '
+    'set -e; [ -d "sites/$1" ] || bench new-site "$1" --db-type mariadb --db-host tenant-db '
     "--mariadb-user-host-login-scope % "
     '--db-root-password "$MARIADB_ROOT_PASSWORD" --admin-password "$ADMIN_PASSWORD"; '
     'exec bench --site "$1" --force restore "$2" --with-public-files "$3" '
@@ -116,15 +140,53 @@ def find_marker(run: Runner, site: str, title: str) -> str | None:
     return execute(run, site, "frappe.db.get_value", "--args", ["Note", {"title": title}, "name"])
 
 
-def remove_marker(run: Runner, site: str, title: str) -> bool:
-    """Delete the marker note. True only when a lookup by title shows that none is left."""
+def find_attachment(run: Runner, site: str, file_name: str, field: str = "name") -> str | None:
+    return execute(
+        run, site, "frappe.db.get_value", "--args", ["File", {"file_name": file_name}, field],
+    )
+
+
+def file_sha256(run: Runner, site: str, file_url: str | None) -> str | None:
+    """Read the stored bytes of a private file and return their SHA-256."""
+    if not file_url or not PRIVATE_FILE_URL.fullmatch(file_url):
+        return None
+    printed = run(["sh", "-c", FILE_SHA256, "sh", site, file_url]).split()
+    return printed[0] if printed else None
+
+
+def remove_attachment(run: Runner, site: str, file_name: str) -> bool:
+    """Delete the marker's attachment. True only when a lookup shows that none is left."""
+    for _ in range(2):
+        name = find_attachment(run, site, file_name)
+        if not name:
+            return True
+        execute(run, site, "frappe.client.delete", "--args", ["File", name])
+    return not find_attachment(run, site, file_name)
+
+
+def check_target(run: Runner, target: str) -> dict:
+    """Read the target without writing. A missing site counts as empty: the drill creates it."""
+    exists = run(["sh", "-c", SITE_EXISTS, "sh", target]).strip() == "present"
+    records = {}
+    if exists:
+        for doctype, filters in TARGET_RECORDS:
+            args = [doctype] if filters is None else [doctype, filters]
+            printed = execute(run, target, "frappe.db.count", "--args", args)
+            records[doctype] = int(printed) if printed else 0
+    return {"site": target, "exists": exists, "records": records,
+            "empty": not any(records.values())}
+
+
+def remove_marker(run: Runner, site: str, title: str, file_name: str | None = None) -> bool:
+    """Delete the marker note and its attachment. True only when lookups find neither."""
+    attachment_gone = remove_attachment(run, site, file_name) if file_name else True
     for _ in range(2):
         name = find_marker(run, site, title)
         if not name:
             return True
         execute(run, site, "frappe.client.delete", "--args", ["Note", name])
     # The last delete may have removed the note, so it is looked up once more.
-    return not find_marker(run, site, title)
+    return not find_marker(run, site, title) and attachment_gone
 
 
 def backup_idle_source(run: Runner, site: str, folder: str) -> dict[str, int]:
@@ -181,38 +243,96 @@ def utc_text(now: Callable[[], datetime]) -> str:
     return now().astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
+def check_trial_target(target: str) -> None:
+    if not isinstance(target, str) or not TRIAL_SITE.fullmatch(target):
+        raise DrillError("Only restore-drill-*.localhost trial sites are accepted as --target")
+
+
+def run_preflight(
+    target: str,
+    run: Runner,
+    *,
+    now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+) -> dict:
+    """Check that the target is an empty trial site. No site is written."""
+    check_trial_target(target)
+    report = {
+        "requirement": "G-37",
+        "kind": "restore-preflight",
+        "format": REPORT_FORMAT,
+        "stack": "local",
+        "started_at": utc_text(now),
+        "target_site": target,
+        "checks": {"target": None},
+        "written": False,
+        "error": None,
+    }
+    try:
+        report["checks"]["target"] = check_target(run, target)
+    except Exception as error:
+        report["error"] = str(error) or type(error).__name__
+    report["finished_at"] = utc_text(now)
+    target_check = report["checks"]["target"] or {}
+    report["status"] = "pass" if not report["error"] and target_check.get("empty") else "fail"
+    return report
+
+
 def run_drill(
     site: str,
     run: Runner,
     *,
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     token: str | None = None,
+    target: str | None = None,
 ) -> dict:
     if not isinstance(site, str) or not LOCAL_SITE.fullmatch(site):
         raise DrillError("Only tenant1.localhost and test-*.localhost sites are accepted")
+    if target is not None:
+        check_trial_target(target)
     token = token or secrets.token_hex(4)
-    drill_site = f"restore-drill-{token}.localhost"
+    drill_site = target or f"restore-drill-{token}.localhost"
     folder = f"{DRILL_ROOT}/{token}"
     marker_title = f"restore-drill-{token}"
+    attachment_name = f"restore-drill-{token}.txt"
+    attachment_text = f"G-37 restore drill attachment {token}\n"
     report = {
         "requirement": "G-37",
         "kind": "restore-drill",
+        "format": REPORT_FORMAT,
         "stack": "local",
         "started_at": utc_text(now),
         "source_site": site,
         "drill_site": drill_site,
         "parts": [],
-        "checks": {"marker_restored": False, "counts": {}},
+        "checks": {
+            "target": None,
+            "marker_restored": False,
+            "counts": {},
+            "attachment": {
+                "file_name": attachment_name,
+                "source_sha256": hashlib.sha256(attachment_text.encode()).hexdigest(),
+                "restored": False,
+                "restored_sha256": None,
+                "matches": False,
+            },
+        },
         "cleanup": {"drill_site_dropped": False, "backup_removed": False, "marker_removed": False},
         "error": None,
     }
     backup_taken = False
     restore_started = False
+    marker_written = False
 
     def fail(error: Exception) -> None:
         report["error"] = report["error"] or str(error) or type(error).__name__
 
     try:
+        # The target is read first. A full target stops the drill before any write.
+        report["checks"]["target"] = check_target(run, drill_site)
+        if not report["checks"]["target"]["empty"]:
+            raise DrillError(f"The target {drill_site} is not empty: "
+                             f"{report['checks']['target']['records']}")
+        marker_written = True
         # bench may print more lines after the answer, so the name is looked up by the title.
         execute(
             run, site, "frappe.client.insert", "--kwargs",
@@ -221,6 +341,15 @@ def run_drill(
         marker = find_marker(run, site, marker_title)
         if not marker:
             raise DrillError("The marker note was not created")
+        execute(
+            run, site, "frappe.client.insert", "--kwargs",
+            {"doc": {"doctype": "File", "file_name": attachment_name, "is_private": 1,
+                     "attached_to_doctype": "Note", "attached_to_name": marker,
+                     "content": attachment_text}},
+        )
+        source_url = find_attachment(run, site, attachment_name, "file_url")
+        if file_sha256(run, site, source_url) != report["checks"]["attachment"]["source_sha256"]:
+            raise DrillError("The marker attachment was not stored on the source site")
         backup_taken = True
         source_counts = backup_idle_source(run, site, folder)
         files = classify(run(["sh", "-c", 'ls -1 "$1"', "sh", folder]).split())
@@ -246,6 +375,17 @@ def run_drill(
         report["checks"]["marker_restored"] = (
             execute(run, drill_site, "frappe.db.exists", "--args", ["Note", marker]) == marker
         )
+        # The attachment is opened on the new site through its record, then its bytes are read.
+        attachment = report["checks"]["attachment"]
+        restored_to = execute(
+            run, drill_site, "frappe.db.get_value", "--args",
+            ["File", {"file_name": attachment_name, "attached_to_name": marker}, "attached_to_name"],
+        )
+        attachment["restored"] = restored_to == marker
+        attachment["restored_sha256"] = file_sha256(
+            run, drill_site, find_attachment(run, drill_site, attachment_name, "file_url"),
+        )
+        attachment["matches"] = attachment["restored_sha256"] == attachment["source_sha256"]
     except Exception as error:
         # An unexpected error must not skip the cleanup or the result file.
         fail(error)
@@ -265,7 +405,8 @@ def run_drill(
     for key, step in (
         ("drill_site_dropped", drop_drill_site),
         ("backup_removed", delete_backup_folder),
-        ("marker_removed", lambda: remove_marker(run, site, marker_title)),
+        ("marker_removed", lambda: remove_marker(
+            run, site, marker_title, attachment_name) if marker_written else True),
     ):
         try:
             report["cleanup"][key] = step()
@@ -287,10 +428,19 @@ def evaluate(report: dict) -> list[str]:
     if checks.get("marker_restored") is not True:
         problems.append("the marker note is missing in the restored site")
     counts = checks.get("counts", {})
-    for doctype in COUNTED_DOCTYPES:
+    # Reports before CC-14 did not count files.
+    counted = COUNTED_DOCTYPES if report.get("format", 1) >= REPORT_FORMAT else COUNTED_DOCTYPES[:3]
+    for doctype in counted:
         pair = counts.get(doctype)
         if not pair or len(pair) != 2 or pair[0] != pair[1] or pair[0] <= 0:
             problems.append(f"{doctype} count differs: {pair}")
+    if report.get("format", 1) >= REPORT_FORMAT:
+        target = checks.get("target") or {}
+        if target.get("empty") is not True:
+            problems.append("the target was not an empty trial site")
+        attachment = checks.get("attachment") or {}
+        if attachment.get("restored") is not True or attachment.get("matches") is not True:
+            problems.append("the attachment differs in the restored site")
     cleanup = report.get("cleanup", {})
     if not cleanup or not all(cleanup.get(key) is True for key in
                               ("drill_site_dropped", "backup_removed", "marker_removed")):
@@ -308,18 +458,31 @@ def main(
     parser = argparse.ArgumentParser(description="G-37 restore drill on the local stack")
     parser.add_argument("--site", default="tenant1.localhost")
     parser.add_argument("--result", type=Path, required=True)
+    parser.add_argument("--target", help="an existing empty restore-drill-*.localhost site")
+    parser.add_argument("--preflight-only", action="store_true",
+                        help="only check that --target is empty; write to no site")
     args = parser.parse_args(argv)
+    if args.preflight_only and not args.target:
+        print("restore drill refused: --preflight-only needs --target", file=sys.stderr)
+        return 2
     # The result is written after the whole drill, so a missing folder is refused first.
     if not args.result.parent.is_dir():
         print(f"restore drill refused: the folder of --result does not exist: {args.result.parent}",
               file=sys.stderr)
         return 2
     try:
-        report = run_drill(args.site, runner, now=now, token=token)
+        if args.preflight_only:
+            report = run_preflight(args.target, runner, now=now)
+        else:
+            report = run_drill(args.site, runner, now=now, token=token, target=args.target)
     except DrillError as error:
         print(f"restore drill refused: {error}", file=sys.stderr)
         return 2
     args.result.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if args.preflight_only:
+        print(f"restore preflight {report['status']}: {report['target_site']} "
+              f"{report['checks']['target'] or report['error']}")
+        return 0 if report["status"] == "pass" else 1
     print(f"restore drill {report['status']}: {report['source_site']} -> {report['drill_site']}")
     for problem in evaluate(report):
         print(f"  {problem}")
