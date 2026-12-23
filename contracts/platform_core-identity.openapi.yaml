@@ -3066,6 +3066,9 @@ paths:
         The guard of the access module still runs on the save. A role that is not plain gets 403 there.
         Every change writes a Permission Log row.
         An unknown body field gets 400.
+
+        CC-33: the tenant keeps at least one active “Tenant Admin”. An active admin is an enabled user with the role.
+        A change that would take the role from the last active admin gets 409. The user keeps the roles and profiles.
       x-yikici: false
       security:
         - frappeSession: []
@@ -3105,6 +3108,8 @@ paths:
           description: The caller has neither of the two manager roles, the user is not a user of this tenant, or a profile holds a protected, desk or closed role.
         "404":
           description: A role profile does not exist.
+        "409":
+          description: The change would remove the last active “Tenant Admin”. `exc_type` is `LastTenantAdmin`.
 
   /platform_core.api.identity.get_user_role_profiles:
     get:

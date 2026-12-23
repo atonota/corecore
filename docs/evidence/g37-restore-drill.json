@@ -2,9 +2,9 @@
   "requirement": "G-37",
   "kind": "restore-drill",
   "stack": "local",
-  "started_at": "2026-11-29T06:49:55+00:00",
-  "source_site": "tenant1.localhost",
-  "drill_site": "restore-drill-2a247366.localhost",
+  "started_at": "2026-12-23T12:39:52+00:00",
+  "source_site": "test-platform-core.localhost",
+  "drill_site": "restore-drill-2c0fbf33.localhost",
   "parts": [
     "database",
     "public",
@@ -14,25 +14,48 @@
     "marker_restored": true,
     "counts": {
       "DocType": [
-        865,
-        865
+        875,
+        875
       ],
       "User": [
-        2,
-        2
+        4,
+        4
       ],
       "Note": [
         1,
         1
       ]
+    },
+    "file_access": {
+      "expected_sha256": "84c5c52d6bd9bc9d8327ca69a95f7455fbec1039a86c92b30123ab34348f8173",
+      "source": {
+        "reader": {
+          "allowed": true,
+          "sha256": "84c5c52d6bd9bc9d8327ca69a95f7455fbec1039a86c92b30123ab34348f8173"
+        },
+        "outsider": {
+          "allowed": false
+        }
+      },
+      "restored": {
+        "reader": {
+          "allowed": true,
+          "sha256": "84c5c52d6bd9bc9d8327ca69a95f7455fbec1039a86c92b30123ab34348f8173"
+        },
+        "outsider": {
+          "allowed": false
+        }
+      }
     }
   },
   "cleanup": {
     "drill_site_dropped": true,
     "backup_removed": true,
-    "marker_removed": true
+    "marker_removed": true,
+    "file_removed": true,
+    "members_removed": true
   },
   "error": null,
-  "finished_at": "2026-11-29T06:50:57+00:00",
+  "finished_at": "2026-12-23T12:40:53+00:00",
   "status": "pass"
 }

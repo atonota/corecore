@@ -140,7 +140,8 @@ class RealmSettingsTest(unittest.TestCase):
         self.assertEqual(r["defaultLocale"], "en")
         self.assertEqual(set(r["supportedLocales"]), {"tr", "en"})
         self.assertEqual(r["loginTheme"], "identity")
-        self.assertEqual(r["emailTheme"], "identity")
+        # AJA-4511: the email theme comes from the Keycloakify archive.
+        self.assertEqual(r["emailTheme"], "atonota")
 
     def test_account_console_receives_roles_without_full_scope(self):
         console = admin("/clients?clientId=account-console", self.admin_token).json()[0]

@@ -497,3 +497,5 @@ Observed Status,Görülen durum,PTR Job Status State
 Status represented by the latest durable outbox event.,Son kalıcı giden kutusu olayının gösterdiği durum.,PTR Job Status State
 Active,Etkin,PTR Job Status State
 Whether the next existing Press trigger must inspect this record.,"Press'in bir sonraki tetikleyicisi bu kaydı denetlemeli mi, bunu gösterir.",PTR Job Status State
+"The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.","{0} sitesinde geçerli bir backup_encryption_key yok. Önce anahtarı site ayarlarına ekleyin.",press_tr
+"This backup cannot be opened with the key of this site. Choose the site that made the backup.","Bu yedek bu sitenin anahtarıyla açılamaz. Yedeği oluşturan siteyi seçin.",press_tr

@@ -9,6 +9,8 @@ import { BRAND, createUser, KC, MAILPIT, openLogin, REALM, screen, submitPasswor
 // so a hard-coded name anywhere in the theme makes these tests fail.
 
 const themeRoot = fileURLToPath(new URL('../../', pathToFileURL(__filename)));
+// AJA-4511: the email theme lives in the Keycloakify archive source.
+const emailRoot = fileURLToPath(new URL('../../../../keycloakify/src/email/', pathToFileURL(__filename)));
 
 test('the test environment uses a brand name that differs from the theme name', () => {
   expect(BRAND, 'IDENTITY_BRAND_NAME is set in test/.env').not.toBe('');
@@ -121,7 +123,7 @@ test('theme source: no user-visible brand name outside comments', () => {
       else if (/\.(ftl|properties|css|js|svg)$/.test(entry)) files.push(path);
     }
   };
-  for (const part of ['login', 'email', 'account', 'common']) walk(join(themeRoot, part));
+  for (const part of ['login', 'email', 'account', 'common']) walk(part === 'email' ? emailRoot : join(themeRoot, part));
   const hits: string[] = [];
   for (const file of files) {
     const text = readFileSync(file, 'utf8')

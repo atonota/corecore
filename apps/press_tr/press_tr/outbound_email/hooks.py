@@ -42,7 +42,7 @@ def _account(doc):
 
 def send_queued(email_queue, sender, recipient, message):
 	# Frappe skips delivery in tests unless a test asks for it. Keep that behaviour.
-	if frappe.flags.in_test and not frappe.flags.testing_email:
+	if frappe.in_test and not frappe.flags.testing_email:
 		return
 	account = email_queue.get_email_account(raise_error=True)
 	delivery.deliver(

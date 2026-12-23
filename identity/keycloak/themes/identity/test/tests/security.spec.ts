@@ -8,6 +8,8 @@ import { createUser, KC, loginUrl, openLogin, REALM, submitPassword } from './he
 // The themes add no endpoint and no data access. They only render what Keycloak provides.
 
 const themeRoot = fileURLToPath(new URL('../../', pathToFileURL(__filename)));
+// AJA-4511: the email theme lives in the Keycloakify archive source.
+const emailRoot = fileURLToPath(new URL('../../../../keycloakify/src/email/', pathToFileURL(__filename)));
 const sourceFiles = (pattern: RegExp): string[] => {
   const files: string[] = [];
   const walk = (dir: string) => {
@@ -17,7 +19,7 @@ const sourceFiles = (pattern: RegExp): string[] => {
       else if (pattern.test(entry)) files.push(path);
     }
   };
-  for (const part of ['login', 'email', 'account']) walk(join(themeRoot, part));
+  for (const part of ['login', 'email', 'account']) walk(part === 'email' ? emailRoot : join(themeRoot, part));
   return files;
 };
 

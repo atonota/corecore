@@ -4,6 +4,8 @@ The expected values come from section 2 of docs/sozlesmeler.md and from the task
 """
 
 import hashlib
+import json
+from pathlib import Path
 import re
 import unittest
 
@@ -34,9 +36,14 @@ class RealmFileTest(unittest.TestCase):
         self.assertEqual(set(self.realm["supportedLocales"]), {"tr", "en"})
 
     def test_login_and_email_use_project_theme(self):
-        # Contract section 2: the login and e-mail themes are named identity. The theme comes from the kimlik-tema work.
+        # Contract section 2: the login theme is named identity. The theme comes from the kimlik-tema work.
         self.assertEqual(self.realm["loginTheme"], "identity")
-        self.assertEqual(self.realm["emailTheme"], "identity")
+        # AJA-4511 (D-17, P7): the email theme ships in the Keycloakify archive under the theme name "atonota".
+        self.assertEqual(self.realm["emailTheme"], "atonota")
+        theme_test = Path(__file__).resolve().parents[1] / "themes/identity/test"
+        test_realm = json.loads((theme_test / "realm/theme-test-realm.json").read_text())
+        self.assertEqual(test_realm["emailTheme"], self.realm["emailTheme"])
+        self.assertNotIn("--from=email ", (theme_test / "Dockerfile").read_text())
 
     def test_clients_exist(self):
         self.assertTrue(CLIENTS <= set(self.clients), set(self.clients))

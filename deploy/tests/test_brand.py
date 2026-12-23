@@ -398,7 +398,7 @@ elif name == "curl":
             if kind != "backend":
                 continue
             for overrides, error in (
-                ({"FAKE_ISSUER": "https://login.alpha.example.test/realms/platform"}, "issuer"),
+                ({"FAKE_ISSUER": "https://pass.alpha.example.test/realms/platform"}, "issuer"),
                 ({"FAKE_GUEST_RESULT": '{"message":"pong"}'}, "empty 404"),
                 ({"FAKE_GUEST_RESULT": "404 1"}, "empty 404"),
                 ({"FAKE_GUEST_RESULT": "502 0"}, "empty 404"),

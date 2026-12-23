@@ -1,6 +1,6 @@
 # Atonota Keycloak teması
 
-Bu klasör Keycloak'ın giriş ve e-posta ekranlarını Atonota markasıyla giydirir. Tema Keycloak'ın kendi tema yapısıyla kurulur (proje kaydı O-4). Keycloakify kullanılmaz.
+Bu klasör Keycloak'ın giriş ekranlarını Atonota markasıyla giydirir. Tema Keycloak'ın kendi tema yapısıyla kurulur (proje kaydı O-4). Keycloakify kullanılmaz.
 
 Hedef sürüm Keycloak 26.8.2 sürümüdür. Giriş teması `keycloak.v2` temasından türer.
 
@@ -9,7 +9,6 @@ Hedef sürüm Keycloak 26.8.2 sürümüdür. Giriş teması `keycloak.v2` temas�
 | Klasör | İçerik |
 | --- | --- |
 | `login/` | Giriş teması. Giriş, kayıt, parola sıfırlama, TOTP ve passkey ekranlarını kapsar. |
-| `email/` | E-posta teması. |
 | `account/` | Hesap konsolu teması. Kullanıcı parolasını, ikinci doğrulamasını ve oturumlarını bu ekranda yönetir. |
 | `account-provider/` | Hesap konsolunun küçük sunucu eklentisi. Hesap silme bağlantısını yalnız müşteriye ekler. |
 | `common/` | Ortak dosyaların yansız adresi. Dosya kopyalamaz, sunucunun ortak temasından türer. |
@@ -20,10 +19,10 @@ TOTP, telefondaki doğrulama uygulamasının ürettiği tek kullanımlık koddur
 
 ## Temayı Keycloak'a koyma
 
-1. `login/`, `email/`, `account/` ve `common/` klasörlerini imaja kopyalayın. Hedef yol `/opt/keycloak/themes/identity/` olur.
+1. `login/`, `account/` ve `common/` klasörlerini imaja kopyalayın. Hedef yol `/opt/keycloak/themes/identity/` olur.
    Sonra `login-style/build.sh` betiğinin çıktısını `login/resources/` klasörünün üstüne kopyalayın.
 2. Realm'de giriş temasını `identity` yapın.
-3. Realm'de e-posta temasını `identity` yapın.
+3. Realm'de e-posta temasını `atonota` yapın. Bu tema Keycloakify arşivindedir.
 4. Realm'de hesap konsolu temasını `identity` yapın.
 5. Marka adını `IDENTITY_BRAND_NAME` değişkeniyle verin. Ayrıntı “Marka adı” bölümündedir.
 
@@ -110,7 +109,7 @@ Görsel dilin ana kararları şunlardır:
 
 ## E-posta teması
 
-E-posta teması `email/` klasöründedir. Tema dört e-postayı kapsar:
+E-posta teması Keycloakify arşivine taşındı (AJA-4511). Kaynak klasör `identity/keycloak/keycloakify/src/email` klasörüdür. Realm'deki tema adı `atonota` olur. Deneme ortamı da aynı arşivi kullanır. Eski kurulumlar `identity` adıyla aynı şablonları kullanabilir. Tema dört e-postayı kapsar:
 
 | E-posta | Şablon |
 | --- | --- |
@@ -122,7 +121,8 @@ E-posta teması `email/` klasöründedir. Tema dört e-postayı kapsar:
 Sihirli bağlantı, parola yazmadan oturum açtıran e-posta bağlantısıdır. Bu e-postayı `cloudflightio/keycloak-magic-link` eklentisi gönderir. Eklentiyi kimlik-realm işi seçti.
 
 - Her e-postanın HTML ve düz metin sürümü vardır.
-- Ortak düzen `email/html/template.ftl` dosyasındadır. Renk ve yazı değerleri bu dosyanın başındadır.
+- Ortak düzen `html/template.ftl` dosyasındadır. Renk ve yazı değerleri ortak tasarım dosyasından gelir.
+- Değerleri `design/shared/build-css.mjs` betiği yazar. Betik yalnız `tokens:start` ile `tokens:end` arasını değiştirir.
 - E-posta dış betik, dış stil, dış yazı tipi ve dış görsel çağırmaz. Stil satır içidir.
 - Düğmenin altında bağlantının düz hâli de durur. Düğme çalışmazsa kullanıcı adresi kopyalar.
 - Düz adres satırı harf arasından kırılır. Bu açık bir istisnadır. Adres sözcük değildir ve 320 piksele başka yolla sığmaz.
@@ -300,7 +300,7 @@ Komutları deponun kökünden çalıştırın. Container ortamı Colima'dır ve 
 2. Ortamı açın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh up`
 3. Portları bu bilgisayara taşıyın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh tunnel`
 4. Tema dosyası değişince dosyaları kopyalayın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh sync`
-   Yalnız bir bölümü kopyalamak için `sync login`, `sync email` ya da `sync account` yazın.
+   Tek bölümü kopyalamak için `sync login` veya `sync account` yazın. E-posta değişince tema imajını yeniden derleyin.
 5. İş bitince ortamı kapatın: `identity/keycloak/themes/identity/test/bin/theme-dev.sh down`
 
 Ortamı `colima` profilinde açmak için komutun önüne `FS_COLIMA_PROFILE=default` yazın. Önce `colima ssh -- free -g` ile en az 2 GB boş bellek ölçün.

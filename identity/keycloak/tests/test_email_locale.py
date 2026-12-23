@@ -18,7 +18,8 @@ import unittest
 
 from helpers import DIRECTORY
 
-EMAIL = DIRECTORY / "themes" / "identity" / "email"
+# AJA-4511: the email theme lives in the Keycloakify archive source.
+EMAIL = DIRECTORY / "keycloakify" / "src" / "email"
 OPEN_LANGUAGES = {"en", "tr"}
 # Keycloak builds the subject key from the template name. These four templates are in the theme.
 SUBJECT_KEYS = {

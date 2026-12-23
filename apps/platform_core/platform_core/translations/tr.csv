@@ -941,6 +941,7 @@ The role has no permission row at this level.,Rolün bu düzeyde izin satırı y
 Only a System Manager can give or change the role {0}.,{0} rolünü yalnız System Manager verebilir ve değiştirebilir.,
 A run needs the preview_digest of its preview.,Yürütme isteği önizlemenin preview_digest değerini taşımalıdır.,platform_core.identity
 No permission to manage users.,Kullanıcıları yönetme izniniz yok.,platform_core.identity
+"The tenant needs at least one active Tenant Admin. This change would remove the last one.",Şirketin en az bir etkin Kiracı Yöneticisi olmalı. Bu değişiklik son yöneticiyi kaldırır.,platform_core.identity
 Only a System Manager can give the role {0}.,{0} rolünü yalnız System Manager verebilir.,platform_core.identity
 Role profile {0} not found.,{0} rol profili bulunamadı.,platform_core.identity
 The invitation changed after the preview. Preview it again.,Davet önizlemeden sonra değişti. Daveti yeniden önizleyin.,platform_core.identity
@@ -1327,3 +1328,26 @@ JSON list of the client ids of the panels that may use the panel path. Starts as
 Allowed panel client ids must be a list of texts.,İzinli panel istemci kimlikleri bir metin listesi olmalıdır.,platform_core.identity
 Each allowed panel client id must be a non-empty text.,Her izinli panel istemci kimliği boş olmayan bir metin olmalıdır.,platform_core.identity
 SaaS owner is required.,SaaS sahibi gereklidir.,platform_core.identity
+PLT Role Change,Rol değişikliği,PLT Role Change
+One saved change of a member's roles on this company's site. The system writes it after the user record is saved. Nobody edits or deletes it. It holds no session key.,Bu şirketin sitesinde bir üyenin rollerinde kaydedilen bir değişiklik. Kullanıcı kaydı kaydedilince sistem bunu yazar. Kimse bunu değiştirmez ve silmez. Kayıtta oturum anahtarı bulunmaz.,PLT Role Change
+Organization,Kuruluş,PLT Role Change
+Keycloak organisation id of the site's company (the site setting keycloak_organization_id). Empty when the site has no company setting.,Sitenin şirketinin Keycloak kuruluş kimliği. Bu değer keycloak_organization_id site ayarından gelir. Sitede şirket ayarı yoksa alan boş kalır.,PLT Role Change
+Site,Site,PLT Role Change
+Name of the Frappe site where the roles changed.,Rollerin değiştiği Frappe sitesinin adı.,PLT Role Change
+Member,Üye,PLT Role Change
+The member whose roles changed.,Rolleri değişen üye.,PLT Role Change
+Changed By,Değiştiren,PLT Role Change
+The user who saved the change.,Değişikliği kaydeden kullanıcı.,PLT Role Change
+Changed At,Değişiklik zamanı,PLT Role Change
+Date and time when the change was saved.,Değişikliğin kaydedildiği tarih ve saat.,PLT Role Change
+Old Roles,Eski roller,PLT Role Change
+"The member's roles before the change, one role on each line. Empty for a new member.",Değişiklikten önceki roller. Her satırda bir rol bulunur. Yeni üyede alan boş kalır.,PLT Role Change
+New Roles,Yeni roller,PLT Role Change
+"The member's roles after the change, one role on each line.",Değişiklikten sonraki roller. Her satırda bir rol bulunur.,PLT Role Change
+Added Roles,Eklenen roller,PLT Role Change
+"Roles the change gave, one role on each line.",Değişiklikle verilen roller. Her satırda bir rol bulunur.,PLT Role Change
+Removed Roles,Kaldırılan roller,PLT Role Change
+"Roles the change took away, one role on each line.",Değişiklikle geri alınan roller. Her satırda bir rol bulunur.,PLT Role Change
+Only a private file address can be requested.,Yalnız özel dosya adresi istenebilir.,platform_core.access
+"The request must name a member, not Administrator.","İstek bir üyeyi adlandırmalı, Administrator olamaz.",platform_core.access
+The user {0} does not exist.,{0} kullanıcısı yok.,platform_core.access
