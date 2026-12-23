@@ -12,6 +12,8 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.routing.exceptions import RequestRedirect
 from werkzeug.utils import redirect
 
+from platform_core.config import backup_encryption
+
 OPERATOR_ROLE = "Platform Operator"
 PANEL_ROUTE = "panel"
 PANEL_PATH = "/" + PANEL_ROUTE
@@ -114,6 +116,8 @@ def apply(_args=None) -> None:
 		clear_system_settings_cache()
 	if _update("Website Settings", WEBSITE_SETTINGS):
 		frappe.cache.delete_value("home_page")
+	# G-49 runs inside this step, because `hooks.py` already lists it for install and migration.
+	backup_encryption.apply()
 
 
 def _update(doctype: str, values: dict) -> bool:
