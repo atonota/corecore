@@ -59,7 +59,6 @@ Jenkins, iş dosyasını ve dağıtım betiklerini bu depodan okur.
 | `atonota-delivery/atonota-backend` | `atonota/corecore` | `deploy/jenkins/backend.Jenkinsfile` |
 | `atonota-delivery/atonota-promote` | `atonota/corecore` | `deploy/jenkins/promote.Jenkinsfile` |
 | `atonota-release/atonota-promote` | `atonota/corecore` | `deploy/jenkins/promote.Jenkinsfile` |
-| `atonota-delivery/atonota-web` | `atonota/corecore` | `deploy/jenkins/web.Jenkinsfile` |
 
 ## Kurulum sırası
 

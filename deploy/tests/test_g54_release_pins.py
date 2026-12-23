@@ -15,9 +15,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 PINS_FILE = REPO / "deploy" / "environments" / "release-group-v16.json"
 
-# G-54: "frappe, erpnext, hrms, payments, webshop 'version-16', frappe/crm 'main'".
-VERSION_16_APPS = ("frappe", "erpnext", "hrms", "payments", "webshop")
-CRM_APP = "frappe/crm"
+VERSION_16_APPS = ("frappe",)
 # G-54: "Bench Dependency Version 'Version 16' ...".
 BENCH_DEPENDENCIES = {
     "PYTHON_VERSION": "3.14",
@@ -44,8 +42,8 @@ class AppBranchTest(unittest.TestCase):
             with self.subTest(app=app):
                 self.assertEqual(self.branches[app], "version-16")
 
-    def test_crm_uses_main_because_it_has_no_version_16_branch(self):
-        self.assertEqual(self.branches[CRM_APP], "main")
+    def test_no_vertical_apps_in_default_group(self):
+        self.assertEqual(set(self.branches), {"frappe"})
 
 
 class BenchDependencyTest(unittest.TestCase):

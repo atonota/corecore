@@ -18,12 +18,7 @@
       "NVM": "0.39.x"
     },
     "app_branches": {
-      "frappe": "version-16",
-      "erpnext": "version-16",
-      "hrms": "version-16",
-      "payments": "version-16",
-      "webshop": "version-16",
-      "frappe/crm": "main"
+      "frappe": "version-16"
     },
     "environment_variables": {
       "TZ": "Europe/Istanbul",
