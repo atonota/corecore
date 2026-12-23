@@ -18,6 +18,7 @@ PACKAGE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CONTRACTS_DIR = os.path.join(PACKAGE_ROOT, "contracts")
 DEFAULT_STATE_DIR = "~/.local/state/press-ai"
 _TEAM = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._@-]{0,139}")
+IDENTITIES = ("own_user", "service_account", "delegated")
 _TOP_KEYS = {"press", "workspace", "approval", "references", "contracts_dir"}
 
 
@@ -51,8 +52,8 @@ def _loopback(host: str) -> bool:
 
 class PressConfig:
     def __init__(self, settings: dict):
-        allowed = {"base_url", "principal", "team", "credentials", "timeout_seconds", "enabled_mutations",
-                   "allow_insecure_loopback"}
+        allowed = {"base_url", "principal", "identity", "team", "credentials", "timeout_seconds",
+                   "enabled_mutations", "allow_insecure_loopback"}
         unknown = set(settings) - allowed
         if unknown:
             raise ConfigError("unknown press keys: " + ", ".join(sorted(unknown)))
@@ -83,6 +84,7 @@ class PressConfig:
             raise ConfigError("press.team is required for the team principal")
         self.team = team
         self.credentials_spec = _credentials.validate_spec(settings.get("credentials"))
+        self.identity = self._identity(settings.get("identity", "own_user"), principal, self.credentials_spec)
         timeout = settings.get("timeout_seconds", 30)
         if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 1 <= timeout <= 120:
             raise ConfigError("press.timeout_seconds must be between 1 and 120")
@@ -95,8 +97,23 @@ class PressConfig:
             # System User @protected'ı atlar; sahiplik ön koşulları ancak bir takıma göre anlamlıdır.
             raise ConfigError("press.team is required when the operator principal has enabled mutations")
 
+    @staticmethod
+    def _identity(identity, principal, spec) -> str:
+        """Whose authority the agent uses (G-27, G-28; docs/handoff/ai-identity.md)."""
+        if identity not in IDENTITIES:
+            raise ConfigError("press.identity must be own_user, service_account or delegated")
+        if identity == "service_account" and principal != "operator":
+            raise ConfigError("The service account serves only the operator (operations) tools",
+                              code="service_account_operations_only")
+        if identity == "delegated" and principal != "team":
+            raise ConfigError("A delegated user grant serves only the team (user) tools",
+                              code="delegated_user_tools_only")
+        if (identity == "delegated") != (spec["source"] == "delegated_grant"):
+            raise ConfigError("press.identity delegated needs credentials source delegated_grant, and only it")
+        return identity
+
     def summary(self) -> dict:
-        return {"base_host": self.host, "principal": self.principal, "team": self.team,
+        return {"base_host": self.host, "principal": self.principal, "identity": self.identity, "team": self.team,
                 "credentials_source": self.credentials_spec["source"], "timeout_seconds": self.timeout,
                 "enabled_mutations": self.enabled_mutations}
 

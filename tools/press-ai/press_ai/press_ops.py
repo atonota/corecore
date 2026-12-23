@@ -1090,7 +1090,14 @@ def press_triage_build(ctx, args):
 
 def _authority(ctx) -> dict:
     press = ctx.config.press
-    return {"base_host": press.host, "principal": press.principal, "team": press.team}
+    authority = {"base_host": press.host, "principal": press.principal, "team": press.team}
+    if press.identity != "own_user":
+        # Older own_user proposals keep their authority. Other modes also bind the identity and, for a
+        # delegated grant, the exact user.
+        authority["identity"] = press.identity
+    if press.identity == "delegated":
+        authority["user"] = ctx.delegated_user()
+    return authority
 
 
 def _require_enabled(ctx, op_id):
