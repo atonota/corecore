@@ -9,6 +9,8 @@ Karar notu `frappesetup` deposundadır: [0021-keycloakify-login-screens.md](http
 - `keycloakify` sürümü tam `11.16.4` olur. Başında `^` veya `~` olmaz.
 - Tema adı `atonota` kalır.
 - Derleme yalnız `all-other-versions` arşivini üretir. Bu arşiv Keycloak 26 içindir.
+- Sürüm değişince bütün tema testleri koşar. Bir PR Keycloak ya da Keycloakify sürüm satırını değiştirebilir. Bu PR'da CI'daki `theme-tests` işi tam takımı koşar. Karar `identity/keycloak/bin/theme_version_change.py` dosyasındadır (AJA-4514).
+- Keycloak 27 desteği henüz yoktur. Konu Keycloakify deposunda açık kayıt 1059'dur.
 - Hesap sayfasının "Multi-Page" seçeneği kapalıdır. Arşivde Java sınıfı olmaz (G-152).
 
 ## Komutlar

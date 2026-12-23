@@ -13,7 +13,8 @@
 #                         that need no Frappe bench, the command list rules of deploy/jenkins and
 #                         the account API tests with its forbidden-field contract test (AJA-5859)
 #   9. keycloak-theme     Keycloakify theme archive build, Java class test and Keycloak image build (AJA-4522)
-#  10. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px
+#  10. theme-tests        overflow, axe and keyboard tests of the login theme at 320 and 1366 px; every
+#                         theme test when a Keycloak or Keycloakify version line changes (AJA-4514)
 #  11. e2e-tests          e2e/tests Python tests (AJA-5641)
 #  12. login-screens      unit, archive and browser tests of the new sign-in screens (AJA-6228)
 #  13. press-install      package and install the three Press app trees
@@ -274,6 +275,8 @@ jobs:
           python-version: '3.14'
       - name: Theme image file tests
         run: python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_image.py
+      - name: Theme version change tests
+        run: python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_theme_version_change.py
       - name: Keycloak documentation test
         run: python3.14 -B -m unittest discover -s identity/keycloak/tests -p test_standards_audit.py -k test_files_and_extensions_are_documented
       - name: Build theme archive and Keycloak image
@@ -281,9 +284,12 @@ jobs:
 
   # The login theme runs in its own Keycloak test image (identity/keycloak/themes/identity/test).
   # Chromium and WebKit only. Firefox is not tested (permanent project rule).
+  # Decision 0021, P10 (AJA-4514): when a Keycloak or Keycloakify version line changes, the job also
+  # runs every theme test in every project. identity/keycloak/bin/theme_version_change.py decides.
+  # An unreadable base commit counts as a change. The G-144 upgrade checklist names this run.
   theme-tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 120
     env:
       # theme-dev.sh picks a Colima context by default. The runner has only the default Docker context.
       DOCKER_CONTEXT: default
@@ -293,6 +299,8 @@ jobs:
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
+          # The version check reads the base commit, so the clone needs the history.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -309,6 +317,21 @@ jobs:
         env:
           PLAYWRIGHT_HTML_REPORT: playwright-report-tests
         run: npx --no-install playwright test layout accessibility focus --project=chromium-320 --project=chromium-1366 --project=webkit-320 --project=webkit-1366
+      - name: Theme test scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash "$GITHUB_WORKSPACE/identity/keycloak/bin/theme_scope.sh" "$BASE_SHA"
+      - name: All theme tests after a version change
+        env:
+          PLAYWRIGHT_HTML_REPORT: playwright-report-all
+        run: |
+          case "$THEME_SCOPE" in
+            full)
+              npx --no-install playwright test
+              ;;
+            standard) echo "No Keycloak or Keycloakify version line changed." ;;
+            *) echo "::error::Unknown theme test scope: '$THEME_SCOPE'"; exit 1 ;;
+          esac
       - name: Theme screenshots
         env:
           VISUAL: '1'
@@ -322,6 +345,7 @@ jobs:
           path: |
             identity/keycloak/themes/identity/test/playwright-report-tests/
             identity/keycloak/themes/identity/test/playwright-report-screenshots/
+            identity/keycloak/themes/identity/test/playwright-report-all/
             identity/keycloak/themes/identity/test/reference/*-320/
             identity/keycloak/themes/identity/test/reference/*-1366/
           retention-days: 14
