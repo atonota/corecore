@@ -1313,6 +1313,7 @@ Module parameters must be an object.,Modül değerleri bir nesne olmalı.,platfo
 The enabled value must be true or false.,Açık değeri true ya da false olmalı.,platform_core.api
 A suspicious instruction was found in the tool arguments. The call was stopped.,Araç girdisinde şüpheli bir talimat var. Sunucu çağrıyı durdurdu.,platform_core.ai
 The record save parameters are invalid.,Kaydetme değerleri geçersiz.,shell.record_edit
+This value is already in use. Enter a different value.,Bu değer başka bir kayıtta kullanılıyor. Farklı bir değer girin.,shell.record_edit
 You cannot change one of these fields.,Bu alanlardan birini değiştiremezsiniz.,shell.record_edit
 Another member changed this record after you opened it. Open the latest version and save again.,Siz açtıktan sonra başka bir üye bu kaydı değiştirdi. Kaydın son halini açın ve yeniden kaydedin.,shell.record_edit
 The form changed after you opened it. Refresh the form. Your entries are kept.,Siz açtıktan sonra form değişti. Formu yenileyin. Yazdıklarınız korunur.,shell.record_edit

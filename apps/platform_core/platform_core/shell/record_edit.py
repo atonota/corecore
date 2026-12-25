@@ -129,6 +129,27 @@ def check_writable(doctype: str, user: str, values: dict[str, Any]) -> None:
 		)
 
 
+def unique_field(error: Exception, doctype: str, name: str, values: dict[str, Any]) -> str | None:
+	"""Map Frappe's database constraint only to a submitted, write-checked field."""
+	if len(error.args) != 3 or error.args[:2] != (doctype, name):
+		return None
+	cause = error.args[2]
+	constraint = getattr(getattr(cause, "diag", None), "constraint_name", None)
+	if constraint:
+		fieldname = constraint.removeprefix("unique_")
+	else:
+		# MariaDB reports the index at the end, after the (untrusted) duplicate value.
+		if not isinstance(cause, Exception) or len(cause.args) != 2 or cause.args[0] != 1062:
+			return None
+		match = re.search(r"for key '(?:[^']+\.)?([A-Za-z_][A-Za-z0-9_]*)'$", str(cause.args[1]))
+		if not match:
+			return None
+		fieldname = match[1]
+	if fieldname in values and frappe.get_meta(doctype).get_field(fieldname).get("unique"):
+		return fieldname
+	return None
+
+
 def save_record(user: str) -> dict[str, str]:
 	"""Save the changed fields of one record. Return its name and its new version."""
 	form = frappe.form_dict
@@ -155,3 +176,14 @@ def save_record(user: str) -> dict[str, str]:
 		# The detailed permission message may identify another organization.
 		frappe.clear_messages()
 		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	except frappe.UniqueValidationError as error:
+		frappe.clear_messages()
+		fieldname = unique_field(error, doctype, name, values)
+		if fieldname:
+			frappe.local.response["field_error"] = {"fieldname": fieldname, "code": "unique"}
+
+	# Raise outside the handler so the database error cannot enter the response traceback.
+	frappe.throw(
+		frappe._("This value is already in use. Enter a different value.", context="shell.record_edit"),
+		frappe.ValidationError,
+	)
