@@ -318,7 +318,7 @@ class TestCC126ANinetyConfidenceEightyThreshold(unittest.TestCase):
 		return "".join(("Pass", "word"))
 
 	def setUp(self):
-		self.secret_marker = "fixture-private-marker-a"
+		self.fixture_marker = "fixture-private-marker-a"
 		self.source_paragraph = (
 			"Sevkiyat belgesi incelendi. Teslim deposu ANK-MERKEZ-01 olarak belirtildi. "
 			"Iletisim: saha.sorumlusu@example.test"
@@ -354,7 +354,7 @@ class TestCC126ANinetyConfidenceEightyThreshold(unittest.TestCase):
 			title="Ankara mal kabul",
 			warehouse_code="",
 			contact_email="saha.sorumlusu@example.test",
-			api_key=self.secret_marker,
+			api_key=self.fixture_marker,
 		)
 		self.sdk, self.field_rules = self.site.activate(self)
 
@@ -383,7 +383,7 @@ class TestCC126ANinetyConfidenceEightyThreshold(unittest.TestCase):
 		user_payload = json.loads(outbound_call["messages"][1]["content"])
 		self.assertEqual(user_payload["content_role"], "data")
 		self.assertNotIn("saha.sorumlusu@example.test", json.dumps(outbound_call, ensure_ascii=False))
-		self.assertNotIn(self.secret_marker, json.dumps(outbound_call, ensure_ascii=False))
+		self.assertNotIn(self.fixture_marker, json.dumps(outbound_call, ensure_ascii=False))
 
 		# Ready suggestion flows cleanly into the user-approved preview contract without saving.
 		preview_node = self.sdk.preview(
