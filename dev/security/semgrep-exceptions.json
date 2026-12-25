@@ -291,7 +291,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "ebafd7e28758a47e135a57830b80a9d538b63fee0c07492e9276164461e64ffd",
+      "sha256": "1a3328c8ee377d8b22c67bc92766da24da46145704e791144a6028f1bf82db51",
       "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
       "findings": [
         {
@@ -684,7 +684,8 @@
         "apps/platform_core/platform_core/shell/help_content.py",
         "apps/platform_core/platform_core/shell/list_view.py",
         "apps/platform_core/platform_core/shell/tour.py",
-        "apps/platform_core/platform_core/identity/staff.py"
+        "apps/platform_core/platform_core/identity/staff.py",
+        "apps/platform_core/platform_core/subscription.py"
       ]
     }
   ]
