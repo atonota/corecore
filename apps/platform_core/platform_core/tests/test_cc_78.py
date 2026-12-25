@@ -46,10 +46,13 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"frappe": frappe,
 		"frappe.rate_limiter": _module("frappe.rate_limiter", rate_limit=decorator),
 		"frappe.model": _module(
-			"frappe.model", NO_VALUE_FIELDS=("Section Break", "Column Break", "Tab Break")
+			"frappe.model",
+			NO_VALUE_FIELDS=("Section Break", "Column Break", "Tab Break"),
+			get_permitted_fields=None,
 		),
 		"frappe.permissions": _module("frappe.permissions", has_permission=None, is_system_user=None),
 		"platform_core.api": api,
+		"platform_core.version_check": _module("platform_core.version_check", update_with_version=None),
 		"platform_core.shell.http": _module(
 			"platform_core.shell.http", conditional_response=None, require_session=None
 		),
@@ -58,6 +61,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			"platform_core.shell.request_policy",
 			BootstrapQuery=object,
 			MetadataQuery=object,
+			RequiredCheckQuery=object,
 			validate_query=None,
 		),
 	}

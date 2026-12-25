@@ -732,6 +732,15 @@
       "evidence": "CC-78 shared schema: field names, types and labels after the get_doctype permission check (contracts/platform_core-shell.openapi.yaml). No client call yet."
     },
     {
+      "route": "/api/method/platform_core.api.meta.validate_required",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-79 required field check without saving, after the get_doctype permission check (contracts/platform_core-shell.openapi.yaml). No client call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.meta.validate_mobile_policy",
       "methods": [
         "GET"

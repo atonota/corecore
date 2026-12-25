@@ -416,6 +416,160 @@
         }
       }
     },
+    "/api/method/platform_core.api.meta.validate_required": {
+      "post": {
+        "operationId": "validateRequiredFields",
+        "summary": "Check the required fields of a form without saving",
+        "description": "CC-79. Uses the same DocType read and field permission checks as getDocType. The required flag of each visible field comes from the DocType definition. A missing value, null and text that holds only spaces count as empty. Hidden fields, layout fields and child tables are not checked. Nothing is saved. Unknown request parameters are rejected. Each signed-in account is limited to 240 requests per 60 seconds. The request accepts the current browser session cookie and its CSRF token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "doctype",
+                  "values"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "doctype": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140,
+                    "description": "Exact DocType name."
+                  },
+                  "values": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 100,
+                    "description": "Form values by field name. Each value is a string, number, boolean or null. A form-encoded request sends this object as JSON text.",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "mobile"
+                    ],
+                    "default": "web",
+                    "description": "Public shell requests use web. A request parameter cannot widen scope."
+                  }
+                }
+              },
+              "example": {
+                "doctype": "Sample Record",
+                "values": {
+                  "title": "   "
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Check result for the current user. Nothing is saved.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Frappe v1 method response envelope.",
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "doctype",
+                        "valid",
+                        "errors"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "doctype": {
+                          "type": "string",
+                          "description": "DocType name."
+                        },
+                        "valid": {
+                          "type": "boolean",
+                          "description": "True when every checked required field has a value."
+                        },
+                        "errors": {
+                          "type": "array",
+                          "description": "One entry for each empty required field, in DocType order.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "fieldname",
+                              "label",
+                              "message"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "fieldname": {
+                                "type": "string",
+                                "description": "Name of the required field."
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Translated label, or the field name when the field has no label."
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Translated message that names the field."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "message": {
+                    "doctype": "Sample Record",
+                    "valid": false,
+                    "errors": [
+                      {
+                        "fieldname": "title",
+                        "label": "Title",
+                        "message": "Title is required."
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The values are not a JSON object of plain values."
+          },
+          "403": {
+            "description": "No session, no DocType read permission or a hidden DocType."
+          },
+          "417": {
+            "description": "Invalid or unknown request parameter."
+          }
+        }
+      }
+    },
     "/api/method/platform_core.api.meta.get_doctype": {
       "get": {
         "operationId": "getDocType",

@@ -98,6 +98,37 @@ def shared_schema(payload: dict) -> dict:
 	}
 
 
+def check_required(payload: dict, values: dict) -> dict:
+	"""Check the required flag of each visible field against the form values (CC-79).
+
+	The required flag comes from the authorized DocType definition. A missing value, None and
+	text that holds only spaces count as empty. Nothing is saved. Hidden fields, layout fields and
+	child tables are not checked, because the form cannot fill them.
+	"""
+	schema = payload["schema"]
+	errors = []
+	for field in schema["fields"]:
+		fieldtype = field["fieldtype"]
+		if (
+			not field.get("reqd")
+			or field.get("hidden")
+			or fieldtype in TABLE_FIELD_TYPES
+			or fieldtype in NO_VALUE_FIELDS
+		):
+			continue
+		field_value = values.get(field["fieldname"])
+		if field_value is None or (isinstance(field_value, str) and not field_value.strip()):
+			label = field.get("label") or field["fieldname"]
+			errors.append(
+				{
+					"fieldname": field["fieldname"],
+					"label": label,
+					"message": frappe._("{0} is required.", context="shell.metadata").format(label),
+				}
+			)
+	return {"doctype": schema["name"], "valid": not errors, "errors": errors}
+
+
 def compact_metadata(payload: dict) -> dict:
 	"""Keep the DocType identity without exposing an incomplete form."""
 	schema = payload["schema"]
