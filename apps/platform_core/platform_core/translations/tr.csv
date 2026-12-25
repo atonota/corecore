@@ -1356,3 +1356,5 @@ Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_cor
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+This download address is not valid.,Bu indirme adresi geçerli değil.,
+This download address has expired.,Bu indirme adresinin süresi doldu.,

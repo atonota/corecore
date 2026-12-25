@@ -57,6 +57,15 @@
       "evidence": "Target of override_whitelisted_methods in hooks.py; it refuses or guards the original method."
     },
     {
+      "route": "/api/method/platform_core.api.access.create_file_download_link",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-189 temporary download address for a private record file. Contract: contracts/platform_core-access.openapi.yaml. No frontend call found."
+    },
+    {
       "route": "/api/method/platform_core.api.access.create_record_link",
       "methods": [
         "POST"
@@ -64,6 +73,15 @@
       "access": "authenticated",
       "source": "none",
       "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
+    },
+    {
+      "route": "/api/method/platform_core.api.access.download_file",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-189 reads the file of a temporary download address; the signed address expires after one minute. Contract: contracts/platform_core-access.openapi.yaml. No frontend call found."
     },
     {
       "route": "/api/method/platform_core.api.access.explain_permission",
