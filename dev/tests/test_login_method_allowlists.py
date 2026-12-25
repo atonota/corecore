@@ -214,8 +214,12 @@ EXPECTED = {
     "platform_core.api.app_modules.check_module_install": ADMIN,
     # CC-67 approved list check. `frappe.only_for("System Manager")` guards it. It writes nothing.
     "platform_core.api.app_modules.check_module_approval": ADMIN,
+    # CC-63 removal preview. Only the System Manager reads it. It writes nothing.
+    "platform_core.api.app_modules.preview_module_removal": ADMIN,
     # CC-56 module setup. Only the System Manager runs it. It is not on the Website User list.
     "platform_core.api.app_modules.run_module_setup": ADMIN,
+    # CC-64 module upgrade. Only the System Manager runs it. It is not on the Website User list.
+    "platform_core.api.app_modules.run_module_upgrade": ADMIN,
     # CC-57 module settings. Only the System Manager stores a setting of a module.
     "platform_core.api.app_modules.set_module_setting": ADMIN,
     # CC-62 module fields. Only the System Manager merges a module's fields into a record type.
@@ -243,6 +247,15 @@ EXPECTED = {
     "platform_core.api.list_view.save_saved_view": PANEL,
     # CC-40 company invoice download. An authorized company administrator downloads only that company's invoice.
     "platform_core.api.invoices.download_invoice": PANEL,
+    # CC-195 resumable chunked file upload. Authenticated desk accounts upload chunks to a record
+    # they can write; Website Users stay off direct file upload endpoints (G-48).
+    "platform_core.api.file_upload.start_file_upload": ADMIN,
+    "platform_core.api.file_upload.upload_file_chunk": ADMIN,
+    "platform_core.api.file_upload.get_file_upload_status": ADMIN,
+    "platform_core.api.file_upload.complete_file_upload": ADMIN,
+    # CC-193 table import preview. A desk user with create permission on the type calls it.
+    # It writes nothing and stays off the Website User list.
+    "platform_core.api.table_import.preview_table": ADMIN,
 }
 
 # Methods that other open branches add. The test checks them once they are in the tree.

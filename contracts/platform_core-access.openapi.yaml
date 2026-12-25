@@ -1281,6 +1281,210 @@ paths:
             The address is changed, expired, made for another member or another site, the file left its record,
             or the caller may no longer read the record.
 
+  /platform_core.api.file_upload.start_file_upload:
+    post:
+      operationId: startFileUpload
+      summary: Open a resumable chunked file upload bound to an upload identifier.
+      description: |
+        Creates an upload session bound on the server to the active company site, the authenticated
+        session user and the optional target record (`attached_to_doctype` and `attached_to_name`).
+        Public uploads (`is_private=0`) are allowed only for the “System Manager” role.
+        When a target record is given, the caller must hold both read and write permission on that
+        record in the active company site. Returns the upload identifier and the missing chunk indices.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file_name, chunk_count, total_size]
+              properties:
+                file_name:
+                  type: string
+                  maxLength: 140
+                  description: Base name of the file being uploaded.
+                chunk_count:
+                  type: integer
+                  minimum: 1
+                  maximum: 1024
+                  description: Total number of ordered chunks expected for this upload.
+                total_size:
+                  type: integer
+                  minimum: 1
+                  description: Exact byte size of the assembled file, within the site maximum file size.
+                is_private:
+                  type: integer
+                  enum: [0, 1]
+                  default: 1
+                  description: Whether the assembled file is private (`1`) or public (`0`).
+                attached_to_doctype:
+                  type: [string, "null"]
+                  maxLength: 140
+                  description: Optional target document type for attaching the assembled file.
+                attached_to_name:
+                  type: [string, "null"]
+                  maxLength: 140
+                  description: Optional target record name for attaching the assembled file.
+      responses:
+        "200":
+          description: Upload session opened.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/ResumableUploadProgress"
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: Guest request, cross-site request, unauthorized public upload or missing permission on the target record.
+        "417":
+          description: Invalid file name, chunk count or total byte size.
+
+  /platform_core.api.file_upload.upload_file_chunk:
+    post:
+      operationId: uploadFileChunk
+      summary: Store one chunk bound to an active resumable upload identifier.
+      description: |
+        Accepts one chunk for `upload_id` at `chunk_index` either as `multipart/form-data` (`file`)
+        or as base64 text in `content`. The server verifies on every chunk that the active company
+        site, the authenticated user and the target record write permission match the upload session.
+        A chunk from another company site or another user is refused and never added to the upload.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [upload_id, chunk_index, content]
+              properties:
+                upload_id:
+                  type: string
+                  pattern: "^[a-f0-9]{32}$"
+                  description: Upload identifier returned by `start_file_upload`.
+                chunk_index:
+                  type: integer
+                  minimum: 0
+                  description: Zero-based position of this chunk in the assembled file.
+                content:
+                  type: string
+                  description: Base64-encoded bytes of this chunk when sent as JSON.
+          multipart/form-data:
+            schema:
+              type: object
+              required: [upload_id, chunk_index, file]
+              properties:
+                upload_id:
+                  type: string
+                  pattern: "^[a-f0-9]{32}$"
+                  description: Upload identifier returned by `start_file_upload`.
+                chunk_index:
+                  type: integer
+                  minimum: 0
+                  description: Zero-based position of this chunk in the assembled file.
+                file:
+                  type: string
+                  format: binary
+                  description: Binary chunk bytes when sent as multipart form upload.
+      responses:
+        "200":
+          description: Chunk stored and updated upload progress returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/ResumableUploadProgress"
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: Guest request, upload belongs to another company site or user, or target record access was lost.
+        "417":
+          description: Invalid chunk index, malformed chunk payload or byte size overflow.
+
+  /platform_core.api.file_upload.get_file_upload_status:
+    get:
+      operationId: getFileUploadStatus
+      summary: List received and missing chunk indices for a resumable upload.
+      description: |
+        Returns the ordered indices already received and the missing chunk indices that must be sent
+        again after an interrupted transfer. Only the owner of the upload on the same company site
+        who still holds permission on the target record can inspect the upload status.
+      security:
+        - frappeSession: []
+      parameters:
+        - name: upload_id
+          in: query
+          required: true
+          description: Upload identifier returned by `start_file_upload`.
+          schema:
+            type: string
+            pattern: "^[a-f0-9]{32}$"
+      responses:
+        "200":
+          description: Current upload progress with received and missing chunk indices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/ResumableUploadProgress"
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: Guest request, unknown upload identifier, foreign company site or unauthorized user.
+
+  /platform_core.api.file_upload.complete_file_upload:
+    post:
+      operationId: completeFileUpload
+      summary: Assemble all received chunks in order and save the target File record.
+      description: |
+        Verifies company site, user ownership and target record write permission again, checks that
+        no chunk is missing, concatenates all chunks in index order, verifies the assembled bytes
+        against the file type signature and size rules, writes the final `File` record and deletes
+        the temporary chunk directory.
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [upload_id]
+              properties:
+                upload_id:
+                  type: string
+                  pattern: "^[a-f0-9]{32}$"
+                  description: Upload identifier returned by `start_file_upload`.
+      responses:
+        "200":
+          description: Assembled file verified and saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: "#/components/schemas/CompletedResumableUpload"
+        "401":
+          $ref: "#/components/responses/SessionExpired"
+        "403":
+          description: Guest request, upload belongs to another company site or user, or target record access was lost.
+        "417":
+          description: One or more chunks are still missing, total byte length mismatches or content type check failed.
+
 x-replaced-endpoints:
   description: |
     The engine puts its own function in place of four Frappe endpoints: the two search endpoints, link validation
@@ -1634,3 +1838,61 @@ components:
           default: 0
           description: The order in the explanation endpoint. A smaller number comes first. It does not change the result.
         description: {type: [string, "null"], description: Why the rule exists.}
+
+    ResumableUploadProgress:
+      type: object
+      required: [upload_id, chunk_count, received_chunks, missing_chunks, complete]
+      properties:
+        upload_id:
+          type: string
+          pattern: "^[a-f0-9]{32}$"
+          description: Server-assigned upload identifier scoped to one company site and owner.
+        chunk_count:
+          type: integer
+          minimum: 1
+          description: Total expected chunk count.
+        received_chunks:
+          type: array
+          items: {type: integer, minimum: 0}
+          description: Sorted zero-based indices of chunks already stored for this upload.
+        missing_chunks:
+          type: array
+          items: {type: integer, minimum: 0}
+          description: Sorted zero-based indices of chunks still missing and requested for retransmission.
+        complete:
+          type: boolean
+          description: True when every expected chunk has been received.
+
+    CompletedResumableUpload:
+      type: object
+      required: [upload_id, file_id, file_name, file_url, file_size, content_hash, is_private]
+      properties:
+        upload_id:
+          type: string
+          pattern: "^[a-f0-9]{32}$"
+          description: Completed upload identifier.
+        file_id:
+          type: string
+          description: Name of the created `File` document.
+        file_name:
+          type: string
+          description: Stored base name of the file.
+        file_url:
+          type: string
+          description: Site-relative URL of the saved file.
+        file_size:
+          type: integer
+          minimum: 1
+          description: Byte size of the assembled file.
+        content_hash:
+          type: string
+          description: SHA-256 hex digest of the assembled file bytes.
+        is_private:
+          type: boolean
+          description: Whether the saved file is private.
+        attached_to_doctype:
+          type: [string, "null"]
+          description: Target document type when attached to a record.
+        attached_to_name:
+          type: [string, "null"]
+          description: Target record name when attached to a record.

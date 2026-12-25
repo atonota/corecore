@@ -1474,3 +1474,46 @@ Membership is unavailable.,Şu anda üyelik açılamıyor.,platform_core.identit
 The membership limit has been reached.,Planda boş üyelik kalmadı.,platform_core.identity
 No active plan with a valid membership limit is available.,Üye sınırı geçerli olan etkin bir plan bulunamadı.,platform_core.identity
 The plan quota for this period has been reached.,Bu dönemin plan kotası doldu.,
+The number is not valid.,Sayı geçerli değil.,shell.number_bounds
+Choose a readable number field.,Okuyabildiğiniz bir sayı alanı seçin.,shell.number_bounds
+{0} must be at least {1}.,{0} en az {1} olmalı.,shell.number_bounds
+{0} must be at most {1}.,{0} en çok {1} olmalı.,shell.number_bounds
+{0} must be between {1} and {2}.,{0} {1} ile {2} arasında olmalı.,shell.number_bounds
+"The limits of {0} are not valid. Ask a System Manager to correct the field definition.","{0} alanının sınırları geçersiz. Alan tanımını düzeltmesi için bir sistem yöneticisine başvurun.",shell.number_bounds
+The calculation type {0} is registered twice or has no name.,{0} hesaplama türü iki kez kayıtlı ya da adı yok.,shell.calculation
+{0} is not a calculation handler.,{0} bir hesaplama işleyicisi değil.,shell.calculation
+The calculation type {0} is not registered.,{0} hesaplama türü kayıtlı değil.,shell.calculation
+The calculation for {0} has invalid source fields.,{0} hesabının kaynak alanları geçersiz.,shell.calculation
+Each source value must be a number.,Her kaynak değeri bir sayı olmalı.,shell.calculation
+"The package cannot hold every record and attachment. Nothing was sent.",Paket bütün kayıtları ve ekleri içeremiyor. Hiçbir şey gönderilmedi.,platform_core.sdk.delivery
+No permission to upload files.,Dosya yükleme izni yok.,platform_core.access
+This upload is not available.,Bu yükleme kullanılamıyor.,platform_core.access
+Only a System Manager may upload a public file.,Herkese açık dosyayı yalnız Sistem Yöneticisi yükleyebilir.,platform_core.access
+Both target document type and target record name are required together.,Hedef kayıt türü ve hedef kayıt adı birlikte verilmelidir.,platform_core.access
+The file name is not valid.,Dosya adı geçerli değil.,platform_core.access
+Chunk count must be between 1 and {0}.,Parça sayısı 1 ile {0} arasında olmalıdır.,platform_core.access
+Total file size must be between 1 and {0} bytes.,Toplam dosya boyutu 1 ile {0} bayt arasında olmalıdır.,platform_core.access
+Chunk count cannot exceed total file size.,Parça sayısı toplam dosya boyutunu aşamaz.,platform_core.access
+Chunk index is outside the upload range.,Parça sırası yükleme aralığının dışında.,platform_core.access
+Chunk payload must be non-empty bytes.,Parça içeriği boş olmayan bayt dizisi olmalıdır.,platform_core.access
+Uploaded chunks exceed the declared file size.,Yüklenen parçalar bildirilen dosya boyutunu aşıyor.,platform_core.access
+Uploaded chunk content conflicts with the stored chunk.,Yüklenen parça içeriği kayıtlı parçayla uyuşmuyor.,platform_core.access
+Upload is incomplete; missing chunks remain.,Yükleme tamamlanmadı; eksik parçalar var.,platform_core.access
+Assembled file size does not match the declared size.,Birleştirilen dosya boyutu bildirilen boyutla eşleşmiyor.,platform_core.access
+Expected an integer field.,Tamsayı bir alan bekleniyor.,platform_core.access
+Expected base64 chunk content or an uploaded chunk file.,Base64 parça içeriği veya yüklenen parça dosyası bekleniyor.,platform_core.access
+No permission to import this document type.,Bu kayıt türüne veri aktarma izniniz yok.,
+Send the table as text.,Tabloyu metin olarak gönderin.,
+The table file is too large to preview.,Tablo dosyası önizleme için çok büyük.,
+The file has no header row.,Dosyada başlık satırı yok.,
+The file has more than {0} rows.,Dosyada {0} satırdan fazla satır var.,
+No field matches the column {0}.,{0} sütunu hiçbir alanla eşleşmiyor.,
+The field {0} has more than one column.,{0} alanı için birden fazla sütun var.,
+The required column {0} is missing.,Zorunlu {0} sütunu dosyada yok.,
+The row has more cells than the header.,Satırda başlıktan fazla hücre var.,
+{0} must not be empty.,{0} alanını boş bırakmayın.,
+{0} must be a whole number.,{0} alanına tam sayı yazın.,
+{0} must be a number.,{0} alanına sayı yazın.,
+{0} must be a date such as 13.11.2026.,{0} alanına 13.11.2026 gibi bir tarih yazın.,
+{0} must be Yes or No.,{0} alanına Evet ya da Hayır yazın.,
+"{0} must be one of: {1}.","{0} alanına şunlardan birini yazın: {1}.",

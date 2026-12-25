@@ -35,6 +35,7 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-tour.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-discovery.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-table-import.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
@@ -1312,6 +1313,33 @@ Site yöneticisi modülün eklediği alanları kaydeder. Alanlar ilgili kayıt t
 - Daha önce eklenen alan olduğu gibi kalır. Bu yüzden çağrı güvenle tekrarlanabilir.
 - Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
 
+### Modül yükseltmesini güvenle tekrarlama (CC-64)
+
+Site yöneticisi modülün sürüm yükseltmelerini çalıştırır. Aynı çağrı tekrar gelirse biten yükseltme yeniden çalışmaz.
+
+`POST /api/method/platform_core.api.app_modules.run_module_upgrade`
+
+- İstek `module` alanını taşır. Örneğin `{"module": "notlar"}` gönderilir.
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül yükseltmelerini `app_module_upgrades` sözlüğüne yazar.
+- Örneğin `app_module_upgrades = {"2": "notlar.upgrades.move_title"}` yazılır.
+- Sözlüğün anahtarı yükseltmenin vardığı sürümdür. Sürüm noktayla ayrılmış en çok dört sayıdır.
+- Sunucu yükseltmeleri sürüm sırasıyla çalıştırır. Örneğin "2", "3.1" ve "10" bu sırayla çalışır.
+- "2" ile "2.0" aynı sürümdür. Modül ikisini birlikte yazarsa sunucu isteği reddeder.
+- Yükseltmenin işlevi modülün kendi kodunda olmalıdır. Başka uygulamanın işlevi reddedilir.
+- Yükseltme başarılı olunca sunucu bir kayıt yazar. Kayıt modülü ve sürümü taşır. Örneğin `notlar:2` yazılır.
+- Kaydı olan yükseltme yeniden çalışmaz. Yanıtta bu yükseltmenin durumu `skipped` olur.
+- Bu yüzden bir değer iki kez dönüştürülmez. Örneğin lira değeri bir kez kuruşa çevrilir.
+- Yükseltme kayıtları kurulum kayıtlarından ayrıdır.
+- Aynı anda gelen iki çağrı site kilidinde sırayla bekler. Bu yüzden yükseltme bir kez çalışır.
+- Yükseltme hatayla durursa sunucu yükseltmenin yazdıklarını geri alır. Kayıt yazılmaz.
+- Sonraki çağrı yarıda kalan yükseltmeyi yeniden çalıştırır. Önceki başarılı yükseltmeler yeniden çalışmaz.
+- Yükseltmenin satırları ve sürüm kaydı tek işlemde saklanır (CC-65). Bu işlem birlikte saklanır ya da birlikte geri alınır.
+- Modülün kodu her satırdan sonra `frappe.db.commit()` çağırabilir. Modül kodu çalışırken sunucu bu çağrıyı yok sayar.
+- Örneğin yükseltme ikinci satırda durursa ilk satır eski değerinde kalır. Modülün sürümü de eski sürümde kalır.
+- Şema değiştiren SQL komutu MariaDB'de kendiliğinden kaydedilir. Bu yüzden yükseltme işlevi şema değiştirmemelidir.
+- Kapalı modül, `frappe`, `platform_core` ve kurulu olmayan uygulama reddedilir.
+
 ### Modül ayarlarını ayırma (CC-57)
 
 Her modül kendi ayarlarını tutar. İki modül aynı ayar adını kullanabilir.
@@ -1339,6 +1367,21 @@ Site yöneticisi bir ayarı şu uçla değiştirir.
 - Kayıt anahtarı site ve modül adını taşır. Örneğin `alfa.example:notlar:color` yazılır.
 - Sunucu başka sitenin anahtarını okumaz.
 - Sunucu dosyayı kilit altında yeniden okur. Böylece öteki modüllerin ayarları korunur.
+
+### Modülü kaldırmadan önce etkisini gösterme (CC-63)
+
+Site yöneticisi bir modülü kaldırmadan önce etkisini görür.
+
+`GET /api/method/platform_core.api.app_modules.preview_module_removal?module=notlar`
+
+- Bu ucu yalnız "System Manager" rolü çağırır.
+- Modül sitede kurulu olmalıdır. `frappe` ve `platform_core` reddedilir.
+- Sunucu modülün veri türlerini bulur. Veri türü Frappe'de "DocType" adını taşır.
+- Sunucu her veri türünün kayıtlarını sayar.
+- Alt tablo, tek kayıtlı ve sanal veri türleri sayılmaz.
+- Yanıt veri türlerini, kayıt sayılarını ve toplamları taşır.
+- Uç yalnız okur. Hiçbir kaydı silmez ve modülü kapatmaz.
+- Yönetici önizlemeyi iptal ederse başka çağrı gerekmez. Kayıtlar ve modülün durumu korunur.
 
 ### Modül olayını kayıt kesinleşince yayınlama (CC-59)
 

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+"""Table import endpoints. The business rule is in `platform_core.shell.table_import` (CC-193).
+
+Contract: `contracts/platform_core-table-import.openapi.yaml`.
+"""
+
+import frappe
+from frappe import _
+
+from platform_core.shell import table_import
+
+
+@frappe.whitelist(methods=["POST"])
+def preview_table(doctype: str, content: str) -> dict:
+	"""Checks a table file against the fields of a document type (CC-193). Writes no record.
+
+	The caller needs the create permission on the document type. Errors carry the data row number.
+	"""
+	user = frappe.session.user
+	if not doctype or not frappe.db.exists("DocType", doctype):
+		frappe.throw(_("No permission to import this document type."), frappe.PermissionError)
+	if not frappe.has_permission(doctype, "create", user=user):
+		frappe.throw(_("No permission to import this document type."), frappe.PermissionError)
+	return table_import.preview_table(doctype, content, user)

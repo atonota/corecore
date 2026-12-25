@@ -1,13 +1,22 @@
-"""HTTP entry points for collection summaries, list pages, list exports and versioned record saves."""
+"""HTTP entry points for collection summaries, list pages, list exports, versioned record saves, row order
+and the organization delivery package."""
 
 import frappe
 from frappe.rate_limiter import rate_limit
 
+from platform_core.sdk.delivery import (
+	DeliveryPackage,
+	PackageIncompleteError,
+	PackageRefusedError,
+	SiteSource,
+	package_file_name,
+)
 from platform_core.shell.collection import read_list, read_list_query, read_query, read_summary
-from platform_core.shell.http import require_session
+from platform_core.shell.http import no_store, require_session
 from platform_core.shell.list_export import export_list as write_export
 from platform_core.shell.list_export import read_query as read_export_query
 from platform_core.shell.record_edit import save_record as save_versioned_record
+from platform_core.shell.row_order import reorder_rows as reorder_versioned_rows
 from platform_core.subscription import require_export
 
 
@@ -50,3 +59,43 @@ def save_record() -> dict:
 	if not frappe.has_permission("User", "read", doc=user, user=user):
 		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
 	return save_versioned_record(user)
+
+
+# CC-82: row_order checks the table field right, locks the record and checks its write right.
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["POST"])
+def reorder_rows() -> dict:
+	"""Change the order of a child table by row names. A repeated or missing name changes nothing."""
+	user = require_session()
+	if not frappe.has_permission("User", "read", doc=user, user=user):
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	return reorder_versioned_rows(user)
+
+
+# CC-29: only a System Manager gets the package, and only for the site's own organization.
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=5, seconds=3600, user_based=True, ip_based=False, methods=["POST"])
+def organization_package(organization: str) -> None:
+	"""Answer one archive with every module record and stored attachment of the site's organization.
+
+	The archive is the reply itself. No download link and no File record is created.
+	"""
+	user = require_session()
+	frappe.only_for("System Manager")
+	# The package holds attachment content. SiteSource also checks the read right of each DocType.
+	if not frappe.has_permission("File", "read", user=user):
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	try:
+		content = DeliveryPackage(SiteSource(user)).build(organization)
+	except PackageRefusedError:
+		# The message never names the requested or the site's organization.
+		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+	except PackageIncompleteError:
+		frappe.throw(
+			frappe._("The package cannot hold every record and attachment. Nothing was sent."),
+			frappe.ValidationError,
+		)
+	no_store()
+	frappe.local.response.filename = package_file_name(organization.strip())
+	frappe.local.response.filecontent = content
+	frappe.local.response.type = "binary"

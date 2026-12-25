@@ -21,10 +21,14 @@ from platform_core.shell.app_modules import (
 	MonotonicClock,
 	ModuleCommand,
 	ModuleFields,
+	ModuleRemovalPreview,
 	ModuleSettings,
 	ModuleSetup,
+	ModuleUpgrade,
 	SetupLedger,
+	SiteModuleRecords,
 	SystemClock,
+	UpgradeLedger,
 	closed_modules,
 	set_state,
 )
@@ -209,6 +213,35 @@ def run_module_setup(module: str) -> dict:
 	require_session()
 	InstalledModule(module).check_permission("configure")
 	return module_setup().run(module)
+
+
+def module_upgrade() -> ModuleUpgrade:
+	"""Build the production upgrade service with its own site database ledger."""
+	return ModuleUpgrade(UpgradeLedger())
+
+
+# CC-64: frappe.only_for limits this to the System Manager. An upgrade with a record is skipped.
+@frappe.whitelist(methods=["POST"])
+def run_module_upgrade(module: str) -> dict:
+	"""Run the version upgrades of a module on the current site. Each runs once. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return module_upgrade().run(module)
+
+
+def removal_preview() -> ModuleRemovalPreview:
+	"""Build the production removal preview with the site database as record source."""
+	return ModuleRemovalPreview(SiteModuleRecords())
+
+
+# CC-63: check_permission limits this to the System Manager and to installed modules. It writes nothing.
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60, user_based=True, ip_based=False, methods=["GET"])
+def preview_module_removal(module: str) -> dict:
+	"""Count the doctypes and records a module keeps on the current site. Read only. System Manager only."""
+	require_session()
+	InstalledModule(module).check_permission("configure")
+	return removal_preview().preview(module)
 
 
 # CC-57: frappe.only_for limits this to the System Manager. It changes site config, not a document.
