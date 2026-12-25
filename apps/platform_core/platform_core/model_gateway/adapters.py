@@ -407,9 +407,66 @@ def _function_tools(tools):
 	return [{"type": "function", "function": tool} for tool in tools]
 
 
+def _text(content):
+	if isinstance(content, str):
+		return content
+	return "\n\n".join(part["text"] for part in content if part["type"] == "text")
+
+
+def _images(content):
+	return [] if isinstance(content, str) else [part for part in content if part["type"] == "image"]
+
+
+def _openai_part(part):
+	if part["type"] == "text":
+		return part
+	return {"type": "image_url", "image_url": {"url": f"data:{part['media_type']};base64,{part['data']}"}}
+
+
+def _anthropic_part(part):
+	if part["type"] == "text":
+		return part
+	source = {"type": "base64", "media_type": part["media_type"], "data": part["data"]}
+	return {"type": "image", "source": source}
+
+
+def _gemini_part(part):
+	if part["type"] == "text":
+		return {"text": part["text"]}
+	return {"inlineData": {"mimeType": part["media_type"], "data": part["data"]}}
+
+
+def _with_parts(messages, convert):
+	# A text message keeps its old shape. Only part lists change form.
+	return [
+		message
+		if isinstance(message["content"], str)
+		else {**message, "content": [convert(part) for part in message["content"]]}
+		for message in messages
+	]
+
+
+def _ollama_messages(messages):
+	converted = []
+	for message in messages:
+		if isinstance(message["content"], str):
+			converted.append(message)
+			continue
+		entry = {"role": message["role"], "content": _text(message["content"])}
+		images = [part["data"] for part in _images(message["content"])]
+		if images:
+			entry["images"] = images
+		converted.append(entry)
+	return converted
+
+
 def _payload(adapter, model, messages, limit, tools, schema):
 	if adapter == "openai":
-		payload = {"model": model, "messages": messages, "max_completion_tokens": limit}
+		payload = {
+			"model": model,
+			"messages": _with_parts(messages, _openai_part),
+			"max_completion_tokens": limit,
+		}
 		if tools:
 			payload["tools"] = _function_tools(tools)
 		if schema is not None:
@@ -419,17 +476,22 @@ def _payload(adapter, model, messages, limit, tools, schema):
 			}
 		return payload
 	if adapter == "ollama":
-		payload = {"model": model, "messages": messages, "stream": False, "options": {"num_predict": limit}}
+		payload = {
+			"model": model,
+			"messages": _ollama_messages(messages),
+			"stream": False,
+			"options": {"num_predict": limit},
+		}
 		if tools:
 			payload["tools"] = _function_tools(tools)
 		if schema is not None:
 			payload["format"] = schema
 		return payload
 
-	system = "\n\n".join(message["content"] for message in messages if message["role"] == "system")
+	system = "\n\n".join(_text(message["content"]) for message in messages if message["role"] == "system")
 	dialogue = [message for message in messages if message["role"] != "system"]
 	if adapter == "anthropic":
-		payload = {"model": model, "messages": dialogue, "max_tokens": limit}
+		payload = {"model": model, "messages": _with_parts(dialogue, _anthropic_part), "max_tokens": limit}
 		if system:
 			payload["system"] = system
 		if tools:
@@ -450,7 +512,9 @@ def _payload(adapter, model, messages, limit, tools, schema):
 		"contents": [
 			{
 				"role": "model" if message["role"] == "assistant" else "user",
-				"parts": [{"text": message["content"]}],
+				"parts": [{"text": message["content"]}]
+				if isinstance(message["content"], str)
+				else [_gemini_part(part) for part in message["content"]],
 			}
 			for message in dialogue
 		],
