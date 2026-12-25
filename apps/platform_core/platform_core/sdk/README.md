@@ -39,6 +39,16 @@ Alt çizgiyle başlayan yöntemler hiç çağrılmaz. Listede olmayan yöntemler
 
 `preview(doc, {"field": "title", "text": "İstanbul"}, expected_version)` yalnızca metin önerir. Arayüz sonucu düz metin olarak gösterir. Kullanıcı değişikliği seçerse mevcut öneri ve onay akışı belgeyi tekrar okumalı, yetkiyi, sürümü ve alan kısıtlarını yeniden doğrulamalıdır. Bu kod model çağrısı yapmaz, kayıt yazmaz ve dışarıya yeni bir uç açmaz.
 
+## Alt tablo hücresine öneri
+
+`suggest_cell_reference(doc, "lines", row_name, "item")` bir alt tablo hücresi için kayıt önerir. Hücre üç bilgiyle sabitlenir: tablo alanı, satırın `name` değeri ve alan adı. Satırın sırası (`idx`) hücreyi bulmak için kullanılmaz.
+
+Site yapılandırması hücreyi açıkça açar. Örneğin `"sdk_ai_fields": {"Example": ["lines.item"]}` yazılır. Liste dışındaki hücre öneriye kapalıdır.
+
+Sunucu model cevabından sonra satırı yeniden adıyla arar. Satırların yeri değişirse öneri aynı satırda kalır. Yanıttaki `idx` satırın güncel sırasını gösterir. Satır silinirse işlev `LookupError` verir. Böylece öneri başka bir satıra geçmez.
+
+`preview(doc, {"table": "lines", "row": row_name, "field": "item", "record": record_id}, expected_version)` öneriyi aynı kurallarla gösterir. İki işlev de kaydı değiştirmez.
+
 Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.sdk.test_sdk` çalıştırın.
 
 ## Alanlardan arayüz üretimi

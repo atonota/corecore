@@ -564,6 +564,43 @@ class ReferenceSuggestion:
 	candidates: tuple[str, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class CellAddress:
+	"""One child table cell fixed by identity: table field, row `name` and child field."""
+
+	table: str
+	row: str
+	field: str
+
+
+@dataclass(frozen=True, slots=True)
+class CellReferenceSuggestion:
+	"""Server-validated record suggestion bound to one child table row by its identity."""
+
+	table: str
+	row: str
+	idx: int | None
+	fieldname: str
+	target_doctype: str
+	record_id: str
+	candidates: tuple[str, ...]
+
+
+def _find_row(doc, table_fieldname: str, row_name: Any):
+	"""Find the current child row by its `name`. The row position is never used."""
+	if not isinstance(row_name, str) or not row_name.strip():
+		return None
+	rows = _read_doc_attribute(doc, table_fieldname)
+	if not isinstance(rows, (list, tuple)):
+		return None
+	return next((row for row in rows if _read_doc_attribute(row, "name") == row_name), None)
+
+
+def row_position(row) -> int | None:
+	position = _read_doc_attribute(row, "idx")
+	return position if type(position) is int else None
+
+
 def _read_doc_attribute(doc, fieldname: str) -> Any:
 	getter = getattr(doc, "get", None)
 	if callable(getter):
@@ -606,7 +643,9 @@ class ReferenceCandidateFinder:
 		self.field_policies = field_policies
 		self.max_candidates = max_candidates
 
-	def resolve_target_doctype(self, doc, source_meta: "Meta", field) -> str | None:
+	def resolve_target_doctype(
+		self, doc, source_meta: "Meta", field, parenttype: str | None = None
+	) -> str | None:
 		fieldtype = getattr(field, "fieldtype", None)
 		if fieldtype not in REFERENCE_FIELD_TYPES:
 			raise ToolDenied(
@@ -622,7 +661,7 @@ class ReferenceCandidateFinder:
 			target_doctype = options.strip()
 		else:
 			type_fieldname = options.strip()
-			if type_fieldname not in readable(source_meta):
+			if type_fieldname not in readable(source_meta, parenttype):
 				return None
 			raw_target = _read_doc_attribute(doc, type_fieldname)
 			if not isinstance(raw_target, str) or not raw_target.strip():
@@ -632,8 +671,10 @@ class ReferenceCandidateFinder:
 			return None
 		return target_doctype
 
-	def find(self, doc, source_meta: "Meta", field) -> tuple[str | None, tuple[ReferenceCandidate, ...]]:
-		target_doctype = self.resolve_target_doctype(doc, source_meta, field)
+	def find(
+		self, doc, source_meta: "Meta", field, parenttype: str | None = None
+	) -> tuple[str | None, tuple[ReferenceCandidate, ...]]:
+		target_doctype = self.resolve_target_doctype(doc, source_meta, field, parenttype)
 		if not target_doctype:
 			return None, ()
 		try:
@@ -806,7 +847,7 @@ class ReferenceSuggestionService:
 		self.candidate_finder = candidate_finder
 		self.selector = selector
 
-	def _authorize_field(self, doc, fieldname: str) -> tuple[str, "Meta", Any]:
+	def _authorize_parent(self, doc) -> tuple[str, "Meta"]:
 		session_user = getattr(getattr(frappe, "session", None), "user", None)
 		if not session_user or session_user == "Guest":
 			raise ToolDenied("permission", _("Authentication required", context=CONTEXT))
@@ -834,6 +875,11 @@ class ReferenceSuggestionService:
 				"blocked_doctype",
 				_("DocType {0} is closed to AI write tools.", context=CONTEXT).format(doctype),
 			)
+		return doctype, source_meta
+
+	def _authorize_reference_field(
+		self, source_meta: "Meta", fieldname: str, parenttype: str | None = None
+	) -> Any:
 		if not isinstance(fieldname, str) or not fieldname.isidentifier():
 			raise ToolDenied("invalid_arguments", _("Unknown field: {0}", context=CONTEXT).format(fieldname))
 		source_field = _find_meta_field(source_meta, fieldname)
@@ -855,20 +901,67 @@ class ReferenceSuggestionService:
 				"field_not_permitted", _("You may not write field {0}.", context=CONTEXT).format(fieldname)
 			)
 		assigned = self.field_policies.assign(
-			doctype,
+			getattr(source_meta, "name", "") or "",
 			source_field,
-			can_read_field=fieldname in readable(source_meta),
-			can_write_field=fieldname in writable(source_meta),
+			can_read_field=fieldname in readable(source_meta, parenttype),
+			can_write_field=fieldname in writable(source_meta, parenttype),
 			write_open=True,
 		)
 		if not assigned.outbound_allowed or "propose" not in assigned.capabilities:
 			raise ToolDenied(
 				"field_not_permitted", _("You may not write field {0}.", context=CONTEXT).format(fieldname)
 			)
-		return doctype, source_meta, source_field
+		return source_field
 
-	def _outbound_context(self, doc, source_meta: "Meta", excluded_fieldname: str) -> dict[str, Any]:
-		allowed_fields = readable(source_meta) - set(STANDARD_FIELDS) - {excluded_fieldname}
+	def _authorize_field(self, doc, fieldname: str) -> tuple[str, "Meta", Any]:
+		doctype, source_meta = self._authorize_parent(doc)
+		return doctype, source_meta, self._authorize_reference_field(source_meta, fieldname)
+
+	def _authorize_cell(self, doc, cell: "CellAddress") -> tuple[str, "Meta", Any, Any]:
+		"""Authorize one child table cell and find its row by the row identity, never by position."""
+		if not isinstance(cell, CellAddress):
+			raise ToolDenied("invalid_arguments", _("Invalid table cell.", context=CONTEXT))
+		doctype, parent_meta = self._authorize_parent(doc)
+		table_fieldname = cell.table
+		if not isinstance(table_fieldname, str) or not table_fieldname.isidentifier():
+			raise ToolDenied(
+				"invalid_arguments", _("Unknown field: {0}", context=CONTEXT).format(table_fieldname)
+			)
+		table_field = _find_meta_field(parent_meta, table_fieldname)
+		if table_field is None or getattr(table_field, "fieldtype", None) != "Table":
+			raise ToolDenied(
+				"invalid_arguments", _("Unknown field: {0}", context=CONTEXT).format(table_fieldname)
+			)
+		child_doctype = getattr(table_field, "options", None)
+		if (
+			not isinstance(child_doctype, str)
+			or not child_doctype.strip()
+			or child_doctype in policy.READ_BLOCKED | policy.WRITE_BLOCKED | policy.ADMIN_DOCTYPES
+			or bool(getattr(table_field, "hidden", False))
+			or bool(getattr(table_field, "read_only", False))
+			or table_fieldname not in readable(parent_meta)
+			or table_fieldname not in writable(parent_meta)
+		):
+			raise ToolDenied(
+				"field_not_permitted",
+				_("You may not write field {0}.", context=CONTEXT).format(table_fieldname),
+			)
+		child_meta = get_meta(child_doctype.strip())
+		if not getattr(child_meta, "istable", False):
+			raise ToolDenied(
+				"field_not_permitted",
+				_("You may not write field {0}.", context=CONTEXT).format(table_fieldname),
+			)
+		child_field = self._authorize_reference_field(child_meta, cell.field, doctype)
+		row = _find_row(doc, table_fieldname, cell.row)
+		if row is None:
+			raise ToolDenied("not_found", _("The table row no longer exists.", context=CONTEXT))
+		return doctype, child_meta, child_field, row
+
+	def _outbound_context(
+		self, doc, source_meta: "Meta", excluded_fieldname: str, parenttype: str | None = None
+	) -> dict[str, Any]:
+		allowed_fields = readable(source_meta, parenttype) - set(STANDARD_FIELDS) - {excluded_fieldname}
 		context_fields: dict[str, Any] = {}
 		for entry in getattr(source_meta, "fields", ()):
 			entry_name = getattr(entry, "fieldname", None)
@@ -924,6 +1017,56 @@ class ReferenceSuggestionService:
 			return None
 		return ReferenceSuggestion(
 			fieldname=fieldname,
+			target_doctype=target_doctype,
+			record_id=chosen,
+			candidates=allowed_ids,
+		)
+
+	def accessible_cell_candidates(
+		self, doc, cell: "CellAddress"
+	) -> tuple[str | None, tuple[ReferenceCandidate, ...], Any]:
+		"""Return the target DocType, the allowed candidates and the current row of one cell."""
+		doctype, child_meta, child_field, row = self._authorize_cell(doc, cell)
+		target_doctype, candidates = self.candidate_finder.find(row, child_meta, child_field, doctype)
+		return target_doctype, candidates, row
+
+	def suggest_cell(self, doc, cell: "CellAddress") -> CellReferenceSuggestion | None:
+		"""Suggest a record for one child table cell and bind the answer to the same row identity."""
+		doctype, child_meta, child_field, row = self._authorize_cell(doc, cell)
+		target_doctype, candidates = self.candidate_finder.find(row, child_meta, child_field, doctype)
+		if not target_doctype or not candidates or self.selector is None:
+			return None
+		context_fields = self._outbound_context(row, child_meta, cell.field, doctype)
+		try:
+			chosen = self.selector.select(
+				doctype=doctype,
+				fieldname=f"{cell.table}.{cell.field}",
+				target_doctype=target_doctype,
+				candidates=candidates,
+				context=context_fields,
+			)
+		except TimeoutError:
+			return None
+		allowed_ids = tuple(candidate.record_id for candidate in candidates)
+		if not isinstance(chosen, str) or chosen not in allowed_ids:
+			return None
+		# The rows may have moved or gone during the model call. Find the row again by its identity.
+		# The caller must pass the server copy of the parent; `preview` then rejects a changed version.
+		_doctype, child_meta, child_field, current_row = self._authorize_cell(doc, cell)
+		if (
+			self.candidate_finder.resolve_target_doctype(current_row, child_meta, child_field, doctype)
+			!= target_doctype
+		):
+			return None
+		if not frappe.has_permission(target_doctype, "read") or not _can_read_target_record(
+			target_doctype, chosen
+		):
+			return None
+		return CellReferenceSuggestion(
+			table=cell.table,
+			row=cell.row,
+			idx=row_position(current_row),
+			fieldname=cell.field,
 			target_doctype=target_doctype,
 			record_id=chosen,
 			candidates=allowed_ids,

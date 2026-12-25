@@ -226,7 +226,112 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 			"record": record_id,
 			"version": expected_version,
 		}
+	if keys == {"table", "row", "field", "record"}:
+		return _preview_cell_reference(doc, reply, expected_version)
 	raise ValueError("Geçersiz öneri")
+
+
+def _cell_address(doc, table: str, row: str, fieldname: str):
+	"""Check the site allow list for a child cell and fix it by table, row identity and field."""
+	from platform_core.ai import fields
+
+	if not all(isinstance(part, str) and part.strip() and len(part) <= 140 for part in (table, row, fieldname)):
+		raise ValueError("Geçersiz hücre")
+	if not _is_suggestable_cell(doc, table, fieldname):
+		raise PermissionError("Alan öneriye kapalı")
+	return fields.CellAddress(table=table, row=row, field=fieldname)
+
+
+def _is_suggestable_cell(doc, table: str, fieldname: str) -> bool:
+	"""A cell opens to suggestions only when the site lists it as `table.field` for the parent DocType."""
+	import frappe
+
+	if not any(node["field"] == table and node["editable"] for node in schema(doc)):
+		return False
+	config = frappe.conf.get("sdk_ai_fields") or {}
+	allowed = config.get(doc.doctype, []) if isinstance(config, dict) else []
+	return isinstance(allowed, list) and f"{table}.{fieldname}" in allowed
+
+
+def _cell_denial(denial) -> Exception:
+	if getattr(denial, "code", None) == "not_found":
+		return LookupError("Hedef satır bulunamadı")
+	return PermissionError("Alan öneriye kapalı")
+
+
+def _preview_cell_reference(doc, reply: dict, expected_version: str) -> dict:
+	from platform_core.ai import fields
+	from platform_core.ai.errors import ToolDenied
+
+	record_id = reply["record"]
+	if not isinstance(record_id, str) or not record_id.strip() or len(record_id) > 140:
+		raise ValueError("Geçersiz kayıt")
+	try:
+		cell = _cell_address(doc, reply["table"], reply["row"], reply["field"])
+		target_doctype, candidates, row = fields.reference_suggestion_service().accessible_cell_candidates(
+			doc, cell
+		)
+	except ToolDenied as denial:
+		raise _cell_denial(denial) from denial
+	if not target_doctype or record_id not in {candidate.record_id for candidate in candidates}:
+		raise PermissionError("İlişkili kayıt erişilebilir değil")
+	return {
+		"type": "cell-reference-preview",
+		"table": cell.table,
+		"row": cell.row,
+		"idx": fields.row_position(row),
+		"field": cell.field,
+		"target": target_doctype,
+		"record": record_id,
+		"version": expected_version,
+	}
+
+
+def suggest_cell_reference(doc, table: str, row: str, fieldname: str, *, selector=None) -> dict:
+	"""Suggest a record for one child table cell. The row is fixed by its `name`, never by position.
+
+	The answer is matched with the current row after the model call. A deleted row raises
+	`LookupError`, so the suggestion can never land on another row. Nothing is saved.
+	"""
+	from platform_core.ai import fields
+	from platform_core.ai.errors import ToolDenied
+
+	try:
+		cell = _cell_address(doc, table, row, fieldname)
+	except ToolDenied as denial:
+		raise _cell_denial(denial) from denial
+	service = fields.reference_suggestion_service(selector)
+	version = str(getattr(doc, "modified", "") or "")
+	reply = {
+		"type": "cell-reference-suggestion",
+		"table": cell.table,
+		"row": cell.row,
+		"field": cell.field,
+		"approval_required": True,
+		"version": version,
+	}
+	try:
+		suggestion = service.suggest_cell(doc, cell) if service.selector is not None else None
+		if suggestion is not None and _is_suggestable_cell(doc, table, fieldname):
+			return {
+				**reply,
+				"idx": suggestion.idx,
+				"target": suggestion.target_doctype,
+				"record": suggestion.record_id,
+				"candidates": list(suggestion.candidates),
+			}
+		if not _is_suggestable_cell(doc, table, fieldname):
+			raise PermissionError("Alan öneriye kapalı")
+		target_doctype, candidates, current_row = service.accessible_cell_candidates(doc, cell)
+	except ToolDenied as denial:
+		raise _cell_denial(denial) from denial
+	return {
+		**reply,
+		"idx": fields.row_position(current_row),
+		"target": target_doctype,
+		"record": None,
+		"candidates": [candidate.record_id for candidate in candidates],
+	}
 
 
 def suggest_reference(doc, fieldname: str, *, selector=None) -> dict:
