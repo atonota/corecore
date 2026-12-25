@@ -102,6 +102,7 @@ EXPECTED = {
     "platform_core.api.identity.list_identities": SERVICE,
     "platform_core.api.identity.provision": SERVICE,
     "platform_core.api.identity.set_enabled": SERVICE,
+    "platform_core.api.identity.set_company_status": SERVICE,
     "platform_core.api.identity.change_email": SERVICE,
     "platform_core.api.identity.anonymize_user": SERVICE,
     # CC-69 company address. Only the System Manager reserves an address for an application.
@@ -109,7 +110,11 @@ EXPECTED = {
     # The tenant admin panel invites users, reads and assigns Role Profiles (G-98, AJA-791, AJA-913).
     "platform_core.api.identity.invite_user": PANEL,
     "platform_core.api.identity.set_user_role_profiles": PANEL,
+    "platform_core.api.identity.switch_company": PANEL,
     "platform_core.api.identity.get_user_role_profiles": PANEL,
+    # The company administrator proves and binds a custom domain in the panel (CC-74).
+    "platform_core.api.domains.request_domain_verification": PANEL,
+    "platform_core.api.domains.confirm_domain_verification": PANEL,
     # Reseller endpoints (G-169, G-170). The reseller panel lists, reads and requests customers.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,

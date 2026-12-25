@@ -28,7 +28,12 @@ def _load_subscription():
 	if not _installed("frappe"):
 		frappe = types.ModuleType("frappe")
 		frappe.whitelist = lambda *_args, **_kwargs: lambda function: function
+		# CC-170: the payment notice error and its rate limit are read at load time.
+		frappe.PermissionError = type("PermissionError", (Exception,), {"http_status_code": 403})
 		stand_ins["frappe"] = frappe
+		rate_limiter = types.ModuleType("frappe.rate_limiter")
+		rate_limiter.rate_limit = lambda *_args, **_kwargs: lambda function: function
+		stand_ins["frappe.rate_limiter"] = rate_limiter
 	if not _installed("requests"):
 		stand_ins["requests"] = types.ModuleType("requests")
 	with patch.dict(sys.modules, stand_ins):

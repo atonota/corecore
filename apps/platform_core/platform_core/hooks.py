@@ -31,7 +31,12 @@ before_request = [
 on_session_creation = ["platform_core.identity.session_policy.on_session_creation"]
 on_logout = ["platform_core.identity.session_policy.on_logout"]
 # Keep the idle clock across site cache clears. Frappe matches prefixes.
-persistent_cache_keys = ["kimlik_activity:", "kimlik_kc_check:", "kimlik_kc_refresh:"]
+persistent_cache_keys = [
+	"kimlik_activity:",
+	"kimlik_kc_check:",
+	"kimlik_kc_refresh:",
+	"plt_support_approval:",
+]
 # Keep a single list assignment. Credential hooks must precede the metadata guard (platform-core-kabuk).
 auth_hooks = [
 	"platform_core.identity.service_token.validate",
@@ -76,6 +81,8 @@ override_whitelisted_methods = {
 	# White label B4 (AJA-5417): the browser sees neutral names for the sign-in start and return.
 	"sign_in.start": "platform_core.api.auth.start_login",
 	"sign_in.complete": "platform_core.api.auth.keycloak_callback",
+	# CC-191: a member marks only their own notification as read.
+	"frappe.desk.doctype.notification_log.notification_log.mark_as_read": "platform_core.notification_inbox.mark_as_read",
 }
 
 # Identity: Frappe idle timeout of 1 hour (O-25, identity/session_policy.py).
@@ -106,6 +113,8 @@ after_install = [
 	"platform_core.record_identity.ensure",
 	# G-97: initial single records and Tenant Admin permissions for PLT Tenant Settings and PLT Tenant Branding.
 	"platform_core.shell.tenant_settings_setup.ensure",
+	# CC-165: an app without a plan gets its one free plan. A paid plan stays.
+	"platform_core.subscription.assign_free_plan",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
 # CC-67: a new module version that is not approved stops the migration, the current version stays.
@@ -228,6 +237,8 @@ website_user_allowed_methods = [
 	"platform_core.subscription.feature_decision",
 	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
 	"platform_core.api.invoices.download_invoice",
+	# CC-39: a move to a smaller plan is refused while the active members exceed its limit.
+	"platform_core.subscription.select_plan",
 	"platform_core.api.app_modules.get_manifest",
 	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.
 	"platform_core.api.app_modules.call",
@@ -311,6 +322,11 @@ website_user_allowed_methods = [
 	"platform_core.api.identity.set_user_role_profiles",
 	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
+	# CC-72: the member switches company. The server reads the membership of this site's company again.
+	"platform_core.api.identity.switch_company",
+	# CC-74: the company administrator proves and binds a custom domain. The endpoints refuse other roles.
+	"platform_core.api.domains.request_domain_verification",
+	"platform_core.api.domains.confirm_domain_verification",
 	# `atonota_login` action decisions (G-161, G-166). The server collects the evidence; roles are not read.
 	"platform_core.api.atonota_login.evaluate",
 	"platform_core.api.atonota_login.open_paid_plan",
@@ -389,6 +405,8 @@ doc_events = {
 			"platform_core.shell.cache.invalidate_permissions",
 			# CC-36: a saved role change goes to the role history.
 			"platform_core.access.role_history.record_role_change",
+			# CC-200: a saved role change makes open sessions compute their permissions again.
+			"platform_core.identity.site_membership.roles_changed",
 		],
 		"on_trash": [
 			"platform_core.shell.cache.invalidate_permissions",

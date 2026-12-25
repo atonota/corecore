@@ -103,6 +103,8 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		"platform_core.identity.safe_errors": _module(
 			"platform_core.identity.safe_errors", safe_errors=lambda function: function
 		),
+		# CC-72: the company switch endpoint checks the session first.
+		"platform_core.shell.http": _module("platform_core.shell.http", require_session=lambda: None),
 	}
 
 

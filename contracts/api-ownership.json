@@ -2432,6 +2432,114 @@
         "POST"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.access.deliver_audit_events",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/access.py",
+      "owner_team": "erisim-kurali",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.domains.confirm_domain_verification",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/domains.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.domains.request_domain_verification",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/domains.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.identity.switch_company",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/identity.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.identity.set_company_status",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/identity.py",
+      "owner_team": "platform-core-kimlik",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.notification_inbox.mark_as_read",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/notification_inbox.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.notification_inbox.unread_count",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/notification_inbox.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.subscription.select_plan",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/subscription.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.subscription.payment_notice",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/subscription.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "guest"
     }
   ],
   "overrides": [
@@ -2752,6 +2860,14 @@
       "target": "press_tr.renewal.get_subscription_info",
       "app": "press_tr",
       "owner_team": "press-tr",
+      "status": "upstream-patch",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "frappe.desk.doctype.notification_log.notification_log.mark_as_read",
+      "target": "platform_core.notification_inbox.mark_as_read",
+      "app": "platform_core",
+      "owner_team": "platform-core",
       "status": "upstream-patch",
       "version": "0.1.0"
     }

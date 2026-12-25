@@ -17,6 +17,7 @@ Callers:
 import secrets
 from datetime import timedelta
 from hashlib import sha256
+from unittest.mock import patch
 from uuid import uuid4
 
 import frappe
@@ -52,6 +53,7 @@ EXPECTED = {
 	"list_role_permissions": (403, 403, 403, 403, 200),
 	"set_role_permission": (403, 403, 403, 403, 200),
 	"remove_role_permission": (403, 403, 403, 403, 200),
+	"deliver_audit_events": (403, 403, 403, 403, 200),
 	# G-98: the “Tenant Admin” role also gets 200. Its tests are in `test_permission_log.py`.
 	"list_permission_logs": (403, 403, 403, 403, 200),
 	# G-64: the “Tenant Admin” role also gets 200. Its tests are in `test_ai_action_log_view.py`.
@@ -187,6 +189,7 @@ class TestEntryMatrix(AccessRuleTestCase):
 				# A role no caller below uses, so the later rows of the table keep their access.
 				{"body": {"doctype": DOCTYPE, "role": ROLE_NO_RULE}},
 			),
+			"deliver_audit_events": ("POST", ACCESS + "deliver_audit_events", {"body": {}}),
 			"list_permission_logs": ("GET", ACCESS + "list_permission_logs", {"query": {"page_length": 5}}),
 			"list_ai_action_logs": ("GET", ACCESS + "list_ai_action_logs", {"query": {"page_length": 5}}),
 			"search_link": ("POST", SEARCH_LINK, {"body": search}),
@@ -213,6 +216,10 @@ class TestEntryMatrix(AccessRuleTestCase):
 		method, path, arguments = requests[endpoint]
 		return self.send(client, method, path, **arguments)
 
+	@patch(
+		"platform_core.access.audit_delivery.AuditDelivery.deliver",
+		new=lambda self: {"delivered": 0, "failed": False},
+	)
 	def test_every_endpoint_for_every_kind_of_caller(self):
 		clients = {caller: self.login(user) for caller, user in USERS.items()}
 		clients["guest"] = self.anonymous()

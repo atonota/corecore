@@ -178,6 +178,10 @@ def _ensure_imports():
 		"frappe.model.document": frappe_document,
 		"frappe.utils": frappe_utils,
 		"frappe.utils.password": frappe_password,
+		# CC-170: the payment notice endpoint is rate limited.
+		"frappe.rate_limiter": _make_module(
+			"frappe.rate_limiter", rate_limit=lambda **options: lambda function: function
+		),
 		"pypdf": pypdf_module,
 		"pypika": pypika_module,
 		"pypika.functions": pypika_functions,

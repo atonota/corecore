@@ -113,9 +113,9 @@ class TenantSupportSessionTest(unittest.TestCase):
 		reply.update(changes)
 		self.replies["press_tr.api.support.check_tenant_session"] = reply
 
-	def deny(self, method):
+	def deny(self, method, headers=None):
 		self.replies["press_tr.api.support." + method] = HTTPError(
-			"https://press.internal.test", 403, "Forbidden", {}, io.BytesIO(b"{}")
+			"https://press.internal.test", 403, "Forbidden", headers or {}, io.BytesIO(b"{}")
 		)
 
 	def start(self):
@@ -273,17 +273,25 @@ class TenantSupportSessionTest(unittest.TestCase):
 		with self.assertRaises(PermissionError):
 			self.next_request()
 		self.assertEqual(self.press.call_count, calls)
-		self.sessions.delete_session.assert_called_once()
+		self.sessions.delete_session.assert_called_once_with("sid-1", reason="Support consent expired")
 
 	# 5: revocation ends the open session at the next request.
 	def test_revoked_consent_ends_the_open_session(self):
 		self.start()
 		self.allow_check()
 		self.next_request()
-		self.deny("check_tenant_session")
+		self.deny("check_tenant_session", {"X-Support-Consent": "revoked"})
 		with self.assertRaises(PermissionError):
 			self.next_request()
-		self.sessions.delete_session.assert_called_once()
+		self.sessions.delete_session.assert_called_once_with("sid-1", reason="Support consent revoked")
+		self.assertFalse(self.framework.cache.values)
+
+	def test_expired_grant_cannot_start_a_session(self):
+		self.allow_redeem(expires_in=0)
+		with self.assertRaises(PermissionError):
+			self.module.start(TICKET)
+		self.framework.local.login_manager.login_as.assert_not_called()
+		self.assertFalse(self.framework.cache.values)
 
 	def test_unreachable_press_ends_the_open_session(self):
 		self.start()
@@ -310,6 +318,7 @@ class TenantSupportSessionTest(unittest.TestCase):
 		self.framework.session.user = "customer@example.test"
 		self.framework.session.sid = "sid-2"
 		self.assertIsNone(self.next_request())
+		self.sessions.delete_session.assert_not_called()
 		self.press.assert_not_called()
 
 	# 6: the support session is never an administrator session.

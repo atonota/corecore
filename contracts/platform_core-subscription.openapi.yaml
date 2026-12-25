@@ -100,6 +100,102 @@
           "403": {"description": "The user's session or access to this application is missing."}
         }
       }
+    },
+    "/api/method/platform_core.subscription.select_plan": {
+      "post": {
+        "operationId": "selectPlan",
+        "summary": "Accept a move to another plan when the company's active members fit its member limit",
+        "description": "CC-39. Requires the System Manager or Tenant Admin role on the company's own site. `platform_subscriptions.<app>.plans.<plan>.max_members` holds the plan's member limit; a plan without it has no limit. Active members are the active `PLT Organization Membership` records of the site's company. Over the limit the call is refused with 417 and the message names how many memberships to end. No membership is ended automatically. The price difference is not calculated here.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["app", "plan"],
+                "properties": {
+                  "app": {"type": "string", "description": "App name in `platform_subscriptions`."},
+                  "plan": {"type": "string", "description": "Target plan name of the app."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The active members fit the plan. The plan change is accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": ["accepted", "plan", "member_limit", "active_members", "members_to_remove"],
+                      "properties": {
+                        "accepted": {"type": "boolean", "description": "Always true in a 200 answer."},
+                        "plan": {"type": "string"},
+                        "member_limit": {"type": ["integer", "null"], "description": "Null when the plan has no member limit."},
+                        "active_members": {"type": "integer"},
+                        "members_to_remove": {"type": "integer", "description": "Always 0 in a 200 answer."}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {"description": "The user is a guest or has neither the System Manager nor the Tenant Admin role."},
+          "417": {"description": "The plan is unknown, its member limit is not valid, the site names no company, or the active members exceed the limit. The message names the memberships to end."}
+        }
+      }
+    },
+    "/api/method/platform_core.subscription.payment_notice": {
+      "post": {
+        "operationId": "paymentNotice",
+        "summary": "Receive one payment notice from Press for an app of this site",
+        "description": "Press calls this address without a session. The notice body proves nothing by itself. The site asks Press through `press.api.developer.marketplace.get_subscription_info` with the app key in the site configuration. The notice is accepted only when Press reports the same plan and enabled state. Then the site drops its cached plan snapshot, so the next feature decision uses the confirmed plan. Any other notice changes nothing. The limit is 300 requests per 60 seconds for each address.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["app", "enabled"],
+                "properties": {
+                  "app": {"type": "string", "description": "An app under `platform_subscriptions` that is installed on this site."},
+                  "plan": {"type": ["string", "null"], "minLength": 1, "description": "The plan the notice reports. Null when Press reports no plan."},
+                  "enabled": {"type": "integer", "enum": [0, 1], "description": "1 when the notice reports an enabled subscription."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Press confirmed the notice. The subscription got one verified event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": ["accepted"],
+                      "properties": {"accepted": {"type": "boolean", "const": true}}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {"description": "The notice is not valid, or Press did not confirm it. The plan state does not change."},
+          "429": {"description": "Too many notices from this address."}
+        }
+      }
     }
   },
   "components": {

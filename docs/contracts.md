@@ -37,6 +37,8 @@ Ayrıntılı istek ve yanıt biçimi `contracts/` klasöründeki OpenAPI dosyala
 | `contracts/platform_core-list-view.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-table-import.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/platform_core-record-identity.openapi.yaml` | platform-core-kabuk | Etkin |
+| `contracts/platform_core-notifications.openapi.yaml` | platform-core | Etkin |
+| `contracts/platform_core-domains.openapi.yaml` | platform-core-kabuk | Etkin |
 | `contracts/tax_result.openapi.json` | vergi-sonucu | Etkin |
 | `contracts/tr_localization.openapi.yaml` | tr-yerellestirme | Etkin |
 
@@ -246,6 +248,7 @@ Tarayıcı iki ucu açık adıyla çağırır (AJA-5417):
 | `platform_core.api.keycloak_backchannel_logout` | POST | Misafir, çıkış belirteci | Eşleşen Frappe oturumlarını kapatır. |
 | `platform_core.api.identity.provision` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da günceller. Aynı istek iki kez gelirse aynı sonucu döner. |
 | `platform_core.api.identity.set_enabled` | POST | Servis belirteci, `azp=identity-sync` | Kullanıcıyı açar ya da kapatır. |
+| `platform_core.api.identity.set_company_status` | POST | Servis belirteci, `azp=identity-sync` | Şirketi askıya alır, yeniden açar ya da kalıcı olarak kapatır (CC-75). Yalnız askıdaki şirket yeniden açılır. Kapalı şirket 409 `CompanyClosed` döner. |
 | `platform_core.api.identity.change_email` | POST | Servis belirteci, `azp=identity-sync` | E-postayı `rename_doc` ile değiştirir. |
 | `platform_core.api.identity.reserve_company_address` | POST | Oturum, yalnız “System Manager” | Şirket adresini tek başvuruya ayırır (CC-69). Ayrıntı aşağıdaki “Şirket adresini ayırma” bölümündedir. |
 | `platform_core.api.shell.get_bootstrap` | GET | Oturum | Kullanıcıyı, rolleri, kurulu uygulamaları ve kenar çubuğunu döner. Kiracı markasını da `branding` alanında döner. |
