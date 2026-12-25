@@ -291,7 +291,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "11c9fda8bc934842d56cd0b31b7e15e3b6cc6f4095a797a38c532e716be63d2b",
+      "sha256": "390eb80271b68c7c546a7d916f566079000d0eadb88b42e98f8d13918d41b8e7",
       "reviewNote": "Existing findings retain the same rules, reasons and statements. The merged source digest includes the updated files.",
       "findings": [
         {
@@ -395,6 +395,18 @@
           "path": "apps/platform_core/platform_core/api/customization.py",
           "line": 42,
           "reason": "Calls workspace_layout.reset_workspace_layout; _require_open_page runs require_manager first and refuses developer mode, private workspaces and workspaces of the operator."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/domains.py",
+          "line": 20,
+          "reason": "Requires the System Manager or Tenant Admin role in domain_ownership.require_admin before any field check, DNS read or site setting write (CC-74)."
+        },
+        {
+          "rule": "frappe-missing-permission",
+          "path": "apps/platform_core/platform_core/api/domains.py",
+          "line": 28,
+          "reason": "Requires the System Manager or Tenant Admin role in domain_ownership.require_admin before any field check, DNS read or site setting write (CC-74)."
         },
         {
           "rule": "frappe-missing-permission",
@@ -658,6 +670,7 @@
         "apps/platform_core/platform_core/api/access.py",
         "apps/platform_core/platform_core/api/atonota_login.py",
         "apps/platform_core/platform_core/api/customization.py",
+        "apps/platform_core/platform_core/api/domains.py",
         "apps/platform_core/platform_core/api/help.py",
         "apps/platform_core/platform_core/api/identity.py",
         "apps/platform_core/platform_core/api/reseller.py",

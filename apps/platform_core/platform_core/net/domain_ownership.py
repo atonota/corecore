@@ -275,9 +275,10 @@ class DomainOwnership:
 	def _current_value(self, domain: str) -> str:
 		challenge = self._store.get(domain) or {}
 		token = challenge.get("token")
+		expires_text = challenge.get("expires_at")
 		try:
-			expires_at = datetime.fromisoformat(challenge.get("expires_at", ""))
-		except TypeError, ValueError:
+			expires_at = datetime.fromisoformat(expires_text) if isinstance(expires_text, str) else None
+		except ValueError:
 			expires_at = None
 		if not isinstance(token, str) or not token or expires_at is None or self._clock() >= expires_at:
 			self._store.delete(domain)
