@@ -1435,3 +1435,27 @@ Too many requests for this company. Try again in {0} seconds.,Bu şirket çok fa
 The module did not answer within its time budget.,Modül süre sınırı içinde yanıt vermedi.,platform_core.shell
 Access from this network is not allowed for this company.,Bu şirkete bu ağdan erişilemez.,platform_core.identity.network_policy
 Plan quota exceeded for this action.,Bu işlem için kota sınırı doldu.,
+Field {0} does not take text suggestions.,{0} alanı metin önerisi almaz.,platform_core.ai
+Invalid text or cursor.,Metin ya da imleç konumu geçersiz.,platform_core.ai
+"Please correct the date. Enter a valid day, month and year.","Tarihi düzeltin. Geçerli bir gün, ay ve yıl girin.",platform_core.ai
+You may not read file {0}.,{0} dosyasını okuma izniniz yok.,platform_core.ai
+Field {0} does not take file suggestions.,{0} alanı dosyadan öneri almaz.,platform_core.ai
+"A cited source could not be verified. Cite only records you read with the read tools.","Gösterilen kaynak doğrulanamadı. Yalnız okuma araçlarıyla okuduğunuz kayıtları kaynak gösterin.",platform_core.ai
+Invalid table cell.,Geçersiz tablo hücresi.,platform_core.ai
+The table row no longer exists.,Tablo satırı artık yok.,platform_core.ai
+Field {0} has no valid confidence threshold.,{0} alanı için geçerli bir güven eşiği yok.,platform_core.ai
+The extraction input is too long.,Çıkarım girdisi çok uzun.,platform_core.ai
+The model returned no valid extraction.,Model geçerli bir çıkarım döndürmedi.,platform_core.ai
+Target Field,Hedef alan,PLT AI Action Log
+Id of the field a field decision was about. The field value is not stored.,Alan kararının ilgili olduğu alanın kimliği. Alanın değeri saklanmaz.,PLT AI Action Log
+Reject Reason,Reddetme nedeni,PLT AI Action Log
+"Fixed code that says why the user rejected a model suggestion, for example incorrect or personal_data. Free text is not stored.","Kullanıcının model önerisini neden reddettiğini söyleyen sabit kod. Örneğin incorrect ya da personal_data. Serbest metin saklanmaz.",PLT AI Action Log
+Model Version,Model sürümü,PLT AI Action Log
+Model id the model gateway reported for the suggestion. Unknown means the gateway did not report one.,"Model geçidinin öneri için bildirdiği model kimliği. unknown, geçidin kimlik bildirmediğini gösterir.",PLT AI Action Log
+The model version is not valid.,Model sürümü geçerli değil.,platform_core.ai
+Give a reject reason only for a rejected field.,Reddetme nedenini yalnız reddedilen alan için verin.,platform_core.ai
+The reject reason is not valid.,Reddetme nedeni geçerli değil.,platform_core.ai
+Membership is unavailable.,Şu anda üyelik açılamıyor.,platform_core.identity
+The membership limit has been reached.,Planda boş üyelik kalmadı.,platform_core.identity
+No active plan with a valid membership limit is available.,Üye sınırı geçerli olan etkin bir plan bulunamadı.,platform_core.identity
+The plan quota for this period has been reached.,Bu dönemin plan kotası doldu.,
