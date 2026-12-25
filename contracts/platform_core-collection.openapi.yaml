@@ -551,7 +551,7 @@ components:
           type: object
           minProperties: 1
           maxProperties: 100
-          description: Changed fields. Keys are field names; values are text, numbers, booleans or null.
+          description: Changed fields. Keys are field names; values are text, numbers, booleans or null. Phone fields are stored in canonical E.164 format for the session region; incomplete phone numbers answer 400 without adding digits (CC-162).
           propertyNames:
             $ref: '#/components/schemas/FieldName'
           additionalProperties:

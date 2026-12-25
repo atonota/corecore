@@ -90,7 +90,47 @@ def check_writable(doctype: str, user: str, values: dict[str, Any]) -> None:
 		)
 
 
-def save_record(user: str) -> dict[str, str]:
+def is_phone_field(field) -> bool:
+	"""True when the DocType field schema marks a phone number."""
+	fieldtype = getattr(field, "fieldtype", None)
+	options = getattr(field, "options", None)
+	return fieldtype == "Phone" or (fieldtype == "Data" and options == "Phone")
+
+
+class RecordPhoneStandardizer:
+	"""Standardize phone fields of a record save into canonical E.164 values (CC-162)."""
+
+	def __init__(self, phone_standardizer=None) -> None:
+		if phone_standardizer is not None and not callable(getattr(phone_standardizer, "for_storage", None)):
+			raise TypeError("RecordPhoneStandardizer needs a phone_standardizer with a for_storage() method.")
+		self._phone_standardizer = phone_standardizer
+
+	def _standardizer(self):
+		if self._phone_standardizer is None:
+			from platform_core.shell.session_locale import PhoneStandardizer
+
+			self._phone_standardizer = PhoneStandardizer()
+		return self._phone_standardizer
+
+	def prepare(self, meta, user: str, field_values: dict[str, Any]) -> dict[str, Any]:
+		prepared = dict(field_values)
+		for fieldname, raw_entry in field_values.items():
+			field = meta.get_field(fieldname)
+			if not field or not is_phone_field(field):
+				continue
+			if raw_entry is None:
+				continue
+			if isinstance(raw_entry, str) and not raw_entry.strip():
+				prepared[fieldname] = ""
+				continue
+			try:
+				prepared[fieldname] = self._standardizer().for_storage(raw_entry, user=user)
+			except ValueError:
+				invalid()
+		return prepared
+
+
+def save_record(user: str, phone_standardizer=None) -> dict[str, str]:
 	"""Save the changed fields of one record. Return its name and its new version."""
 	form = frappe.form_dict
 	doctype = short_text(form.get("doctype"), MAX_NAME_LENGTH)
@@ -98,12 +138,15 @@ def save_record(user: str) -> dict[str, str]:
 	version = short_text(form.get("version"), MAX_VERSION_LENGTH)
 	values = read_values(form.get("values"))
 	check_writable(doctype, user, values)
+	standardized_values = RecordPhoneStandardizer(phone_standardizer).prepare(
+		frappe.get_meta(doctype), user, values
+	)
 	try:
 		return update_with_version(
 			doctype,
 			name,
 			version,
-			values,
+			standardized_values,
 			message=frappe._(
 				"Another member changed this record after you opened it. Open the latest version and save again.",
 				context="shell.record_edit",
