@@ -37,11 +37,11 @@ def _mask_metadata(value):
 	return value
 
 
-def _base64(data):
-	if not (isinstance(data, str) and data and len(data) % 4 == 0 and BASE64.fullmatch(data)):
+def _base64(encoded):
+	if not (isinstance(encoded, str) and encoded and len(encoded) % 4 == 0 and BASE64.fullmatch(encoded)):
 		return False
 	try:
-		binascii.a2b_base64(data, strict_mode=True)
+		binascii.a2b_base64(encoded, strict_mode=True)
 	except binascii.Error:
 		return False
 	return True
