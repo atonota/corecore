@@ -393,3 +393,79 @@ def clean(data: dict[str, Any], meta: "Meta", parenttype: str | None = None) -> 
 			value = [clean(row, child_meta, meta.name) if isinstance(row, dict) else row for row in value]
 		result[key] = masking.mask_value(value) if field is not None and is_personal(field) else value
 	return result
+
+
+MULTILINE_TEXT_TYPES = frozenset({"Small Text", "Text", "Long Text", "Text Editor", "Markdown Editor"})
+SUMMARY_LIMIT = 4096
+
+
+class FieldSummaryService:
+	"""Summarise the selected text of one multi-line field. The record never changes.
+
+	The provider is a model adapter: it takes one string and returns one string. It enforces its
+	own timeout and raises `TimeoutError` when the time runs out. The service sends only the
+	selected text, after masking, and only for a field whose AI policy allows `summarize`. The
+	summary comes back in its own key. Nothing here saves the record or logs the text.
+	"""
+
+	def __init__(self, provider, policies: FieldPolicyService):
+		if not callable(provider):
+			raise TypeError("FieldSummaryService requires a callable provider.")
+		if policies is None or not callable(getattr(policies, "assign", None)):
+			raise TypeError("FieldSummaryService requires a field policy service.")
+		self._provider = provider
+		self._policies = policies
+
+	def summarize(self, doc, fieldname: str, selection: tuple[int, int] | None = None) -> dict[str, Any]:
+		self._check(doc, fieldname)
+		text = self._selected_text(doc.get(fieldname), selection)
+		reply = {"field": fieldname, "summary": None, "version": str(doc.modified)}
+		if not text.strip():
+			return dict(reply, status="empty")
+		try:
+			answer = self._provider(masking.mask_text(text))
+		except TimeoutError:
+			return dict(reply, status="timeout")
+		# Access can change while the model works. Check it again before the answer leaves.
+		self._check(doc, fieldname)
+		if not isinstance(answer, str) or not answer.strip() or len(answer.strip()) > min(SUMMARY_LIMIT, len(text)):
+			raise ToolDenied("protocol_error", _("The model returned no valid summary.", context=CONTEXT))
+		return dict(reply, summary=answer.strip(), status="ready")
+
+	def _check(self, doc, fieldname: str) -> None:
+		doctype = getattr(doc, "doctype", None) or ""
+		if frappe.session.user == "Guest" or doctype in policy.READ_BLOCKED:
+			raise ToolDenied("field_not_permitted", _("You may not read field {0}.", context=CONTEXT).format(fieldname))
+		if not frappe.has_permission(doctype, ptype="read", doc=doc):
+			raise ToolDenied("field_not_permitted", _("You may not read field {0}.", context=CONTEXT).format(fieldname))
+		meta = get_meta(doctype)
+		field = meta.get_field(fieldname) if isinstance(fieldname, str) else None
+		if field is None or field.fieldtype not in MULTILINE_TEXT_TYPES:
+			raise ToolDenied("invalid_arguments", _("Unknown field: {0}", context=CONTEXT).format(fieldname))
+		if fieldname not in _permitted(meta, "read", None):
+			raise ToolDenied("field_not_permitted", _("You may not read field {0}.", context=CONTEXT).format(fieldname))
+		assigned = self._policies.assign(doctype, field, can_read_field=True, can_write_field=False)
+		if not assigned.outbound_allowed or "summarize" not in assigned.capabilities:
+			raise ToolDenied(
+				"field_not_permitted",
+				_("Field {0} is closed to summaries.", context=CONTEXT).format(fieldname),
+			)
+
+	@staticmethod
+	def _selected_text(value: Any, selection: tuple[int, int] | None) -> str:
+		text = value if isinstance(value, str) else ""
+		if selection is None:
+			return text
+		if (
+			not isinstance(selection, (tuple, list))
+			or len(selection) != 2
+			or not all(type(edge) is int for edge in selection)
+			or not 0 <= selection[0] <= selection[1] <= len(text)
+		):
+			raise ToolDenied("invalid_arguments", _("The selection is outside the field.", context=CONTEXT))
+		return text[selection[0] : selection[1]]
+
+
+def summarize_field(doc, fieldname: str, provider, selection: tuple[int, int] | None = None) -> dict[str, Any]:
+	"""Summarise the selected text of a multi-line field with the given model adapter."""
+	return FieldSummaryService(provider, field_policy_service()).summarize(doc, fieldname, selection)
