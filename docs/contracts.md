@@ -472,6 +472,22 @@ Bu bölüm yukarıdaki iki türün sunucudaki karşılığını anlatır. `Calen
 - `api/shell.py` ve `api/meta.py` dosyaları platform-core-kabuk işinindir.
 - Uç dosyası ince kalır. İş kuralı modül klasöründe durur.
 
+### Hizmet hesabının işlem kapsamı (CC-176)
+
+Hizmet hesabı, bir programın API anahtarıyla kullandığı site kullanıcısıdır.
+
+- Site ayarı her hizmet hesabını `service_account_scopes` altında listeler. Örnek: `{"rapor@example.test": {"site": "a.example.test", "operations": ["ToDo:read"]}}`.
+- Denetim `platform_core.access.service_scope.check_request` kancasıdır. Kanca `auth_hooks` listesinde durur. Frappe kancayı API anahtarı kullanıcıyı bulduktan sonra çağırır.
+- Listede olmayan kullanıcı için hiçbir şey değişmez.
+- Kayıttaki `site` değeri o anki siteyle aynı olmalıdır. Başka sitenin kaydı hiçbir işlemi açmaz.
+- Kayıt isteğinin işlem kodu `<DocType>:<izin türü>` olur. Örneğin liste okuması `ToDo:read`, silme `ToDo:delete` olur. `/api/resource` ve `/api/v2/document` yolları aynı kodu verir.
+- Yöntem çağrısının işlem kodu, Frappe'nin çalıştıracağı yöntemin tam adıdır. Örneğin `frappe.client.delete` olur.
+- İşlem kodu listede yoksa istek çalışmadan 403 döner. Kodu çıkmayan istek de 403 alır.
+- Kayıt isteği `run_method`, `expand` ya da `expand_links` alanı taşırsa işlem kodu çıkmaz. Bu alanlar belge yöntemi çalıştırır ya da bağlı kayıtları okur.
+- İstekte adı geçen başka bir yöntemi çalıştıran yöntemler hiçbir zaman açılmaz. Örneğin `upload_file` ve `run_doc_method` böyledir.
+- Kanca, kullanıcıyı belirleyen bütün kimlik kancalarından sonra çalışmalıdır. Sonra kurulan bir uygulama kullanıcıyı kendi kancasında belirlerse `check_request` işlevini kendisi çağırır.
+- Bozuk kayıt hiçbir işlemi açmaz. Liste kullanıcının kendi kayıt izinlerini genişletmez.
+
 `provision` isteğinin alanları şunlardır:
 
 | Alan | Tür | Not |
