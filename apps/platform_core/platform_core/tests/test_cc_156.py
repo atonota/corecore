@@ -3,7 +3,7 @@
 
 Expected behaviour comes from task CC-156:
 
-- CC-156-A: 1250 lira and five kuruş is shown as "₺1.250,05". Kuruş always has two digits.
+- CC-156-A: 1250.05 TRY is shown as "₺1.250,05". The minor unit always has two digits.
 - CC-156-B: an unknown currency code is refused. The amount is never taken as lira.
 
 The amount and the currency code are passed separately. The tests call the shell module's
