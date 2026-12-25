@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: AGPL-3.0
+"""CC-30: a closed organization stops new sign-ins and its open sessions.
+
+identity-sync sends the closure event to ``press_tr.api.identity.close_organization``. Press keeps
+the organization as a disabled Team (``enabled = 0``). Its data, members and records stay. Only
+access stops: the sessions of people with no other open organization are revoked, sign-in is
+refused, and a request with a remaining session is refused. People who also belong to another
+open organization keep their sessions for that organization. One closure record keeps the result.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import now_datetime
+
+from press_tr.press_identity.sessions import SESSION_MAPPING_DOCTYPE, session_mapping_pages
+
+CLOSURE_DOCTYPE = "PTR Organization Closure"
+# Press reads the selected team from this header (press/utils/__init__.py, get_current_team).
+TEAM_HEADER = "X-Press-Team"
+LOGOUT_PATHS = frozenset({"/api/method/logout", "/api/v1/method/logout", "/api/v2/method/logout"})
+CLOSURE_REASON = "Organization closed"
+
+
+def deny() -> None:
+	frappe.throw(_("This organization is closed.", context="press_tr"), frappe.PermissionError)
+
+
+def team_users(team: str) -> set[str]:
+	"""The owner and the members of one team."""
+	# list-limit: the members of one team.
+	members = frappe.get_all("Team Member", filters={"parent": team, "parenttype": "Team"}, pluck="user")
+	owner = frappe.db.get_value("Team", team, "user")
+	return {user for user in (owner, *members) if user}
+
+
+def user_teams(user: str) -> set[str]:
+	"""Every team the person owns or belongs to, open or closed."""
+	# list-limit: the team memberships of one person.
+	teams = set(frappe.get_all("Team Member", filters={"user": user, "parenttype": "Team"}, pluck="parent"))
+	# list-limit: the teams one person owns.
+	teams.update(frappe.get_all("Team", filters={"user": user}, pluck="name"))
+	return teams
+
+
+def open_teams(user: str, *, exclude: frozenset[str] = frozenset()) -> set[str]:
+	teams = user_teams(user) - exclude
+	if not teams:
+		return set()
+	# list-limit: the teams of one person.
+	return set(frappe.get_all("Team", filters={"name": ["in", sorted(teams)], "enabled": 1}, pluck="name"))
+
+
+def only_closed_teams(user: str) -> bool:
+	"""True when the person belongs to teams and every one of them is closed."""
+	return bool(user_teams(user)) and not open_teams(user)
+
+
+def require_open_organization(user: str) -> None:
+	"""The sign-in callback calls this before it opens a Press session."""
+	if only_closed_teams(user):
+		deny()
+
+
+def guard_request() -> None:
+	"""Auth hook: a remaining session of a closed organization does not work."""
+	user = frappe.session.user
+	if user in {"Guest", "Administrator"} or frappe.local.flags.press_identity_sync:
+		return
+	request = getattr(frappe, "request", None)
+	if request is not None and request.path.rstrip("/") in LOGOUT_PATHS:
+		return
+	team = frappe.get_request_header(TEAM_HEADER)
+	if team and frappe.db.exists("Team", {"name": team, "enabled": 0}):
+		deny()
+	if only_closed_teams(user):
+		deny()
+
+
+class FrappeSessionStore:
+	"""Open Frappe sessions of one person and their Keycloak session mappings."""
+
+	def sids(self, user: str) -> list[str]:
+		sessions = frappe.qb.DocType("Sessions")
+		rows = frappe.qb.from_(sessions).select(sessions.sid).where(sessions.user == user).run()
+		return [row[0] for row in rows]
+
+	def revoke(self, sid: str, user: str) -> None:
+		from frappe.sessions import delete_session
+
+		delete_session(sid=sid, user=user, reason=CLOSURE_REASON)
+
+	def forget_mappings(self, user: str) -> None:
+		link = frappe.db.get_value("PTR Identity Link", {"user": user}, "name")
+		if not link:
+			return
+		for names in session_mapping_pages({"identity_link": link}):
+			for name in names:
+				# ignore-permissions: a verified identity-sync closure removes the internal session mappings of a person whose every organization is closed.
+				frappe.delete_doc(SESSION_MAPPING_DOCTYPE, name, ignore_permissions=True)
+
+
+class OrganizationClosure:
+	"""Closes one organization's Team and records the result."""
+
+	def __init__(self, sessions: FrappeSessionStore | None = None, clock=now_datetime):
+		self.sessions = sessions or FrappeSessionStore()
+		self.clock = clock
+
+	def close(self, team: str, organization_id: str) -> dict:
+		# Retention rules decide when data is deleted. A closure only stops access.
+		frappe.db.set_value("Team", team, "enabled", 0)
+		revoked, kept = 0, 0
+		closed = frozenset({team})
+		for user in sorted(team_users(team)):
+			if open_teams(user, exclude=closed):
+				# The person still works in another open organization. Press refuses this
+				# team for that session, and guard_request refuses its header.
+				kept += 1
+				continue
+			for sid in self.sessions.sids(user):
+				self.sessions.revoke(sid, user)
+				revoked += 1
+			self.sessions.forget_mappings(user)
+		return self.record(team, organization_id, revoked, kept)
+
+	def record(self, team: str, organization_id: str, revoked: int, kept: int) -> dict:
+		existing = frappe.db.get_value(
+			CLOSURE_DOCTYPE,
+			{"team": team},
+			["name", "revoked_session_count", "kept_member_count"],
+			as_dict=True,
+		)
+		if existing:
+			# A repeated event keeps the first record. It adds only sessions that it revoked now.
+			if revoked:
+				frappe.db.set_value(
+					CLOSURE_DOCTYPE,
+					existing.name,
+					"revoked_session_count",
+					existing.revoked_session_count + revoked,
+				)
+			return self.result(team, existing.name, revoked, kept, repeated=True)
+		doc = frappe.get_doc(
+			{
+				"doctype": CLOSURE_DOCTYPE,
+				"team": team,
+				"organization_id": organization_id,
+				"closed_at": self.clock(),
+				"revoked_session_count": revoked,
+				"kept_member_count": kept,
+			}
+		)
+		# ignore-permissions: a verified identity-sync closure writes the internal closure record of the team it closed.
+		doc.insert(ignore_permissions=True)
+		return self.result(team, doc.name, revoked, kept, repeated=False)
+
+	@staticmethod
+	def result(team: str, record: str, revoked: int, kept: int, *, repeated: bool) -> dict:
+		return {
+			"team": team,
+			"closed": True,
+			"closure": record,
+			"revoked_sessions": revoked,
+			"kept_members": kept,
+			"repeated": repeated,
+		}

@@ -1,0 +1,76 @@
+{
+ "autoname": "hash",
+ "description": "Records the result of an organization closure (CC-30). The team and its data stay. Only access stops.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "organization_id",
+  "closed_at",
+  "revoked_session_count",
+  "kept_member_count"
+ ],
+ "fields": [
+  {
+   "description": "Press team of the closed organization.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
+   "options": "Team",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1,
+   "unique": 1
+  },
+  {
+   "description": "Keycloak organization identifier sent with the closure event.",
+   "fieldname": "organization_id",
+   "fieldtype": "Data",
+   "label": "Organization ID",
+   "length": 255,
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Time when Press closed the team.",
+   "fieldname": "closed_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Closed At",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "description": "Number of Press sessions the closure revoked. A repeated event adds the sessions it revoked.",
+   "fieldname": "revoked_session_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Revoked Sessions",
+   "read_only": 1
+  },
+  {
+   "description": "Number of members who kept their sessions because they belong to another open organization.",
+   "fieldname": "kept_member_count",
+   "fieldtype": "Int",
+   "label": "Members With Another Open Organization",
+   "read_only": 1
+  }
+ ],
+ "module": "Press Identity",
+ "name": "PTR Organization Closure",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  }
+ ],
+ "track_changes": 0
+}

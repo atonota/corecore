@@ -137,6 +137,7 @@ EXPECTED = {
     "press_tr.api.account.remove_recovered_keys": ADMIN,
     "press_tr.api.identity.ensure_team": SERVICE,
     "press_tr.api.identity.remove_team_member": SERVICE,
+    "press_tr.api.identity.close_organization": SERVICE,
     "press_tr.api.identity.anonymize_user": SERVICE,
     "press_tr.api.identity.list_identities": SERVICE,
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,

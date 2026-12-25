@@ -29,6 +29,7 @@
     "apps/press_tr/press_tr/press_identity/invitations.py",
     "apps/press_tr/press_tr/press_identity/machine_routes.py",
     "apps/press_tr/press_tr/press_identity/oidc.py",
+    "apps/press_tr/press_tr/press_identity/organization_closure.py",
     "apps/press_tr/press_tr/press_identity/recovery.py",
     "apps/press_tr/press_tr/press_identity/recovery_keys.py",
     "apps/press_tr/press_tr/press_identity/request_policy.py",
@@ -50,8 +51,8 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "8bbd9dda765cdf7a9fd21ded0f8eb3940a83dbef4432a2d22faebb9a33c80602",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+  "sha256": "0b5104d1e945868697aa4d71a7f6880b76f1c82b8313f03d32fefa2d2f1aa61f",
+  "reviewNote": "25 Aralık 2026. CC-30 kurum kapanışı eklendi. api/auth.py, api/identity.py, hooks.py, service.py ve yeni organization_closure.py yeniden incelendi. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -74,19 +75,19 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/auth.py",
-      "line": 44,
+      "line": 45,
       "reason": "Starts browser-bound login without reading or modifying an application record."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/auth.py",
-      "line": 155,
+      "line": 156,
       "reason": "Consumes browser-bound state once and verifies ID token claims before binding identity."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 50,
+      "line": 51,
       "reason": "Validates the Identity Sync service identity and issuer before provisioning."
     },
     {
@@ -218,19 +219,19 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 173,
+      "line": 174,
       "reason": "Validates the Identity Sync service identity and issuer before membership removal."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 250,
+      "line": 262,
       "reason": "Validates the Identity Sync service identity and issuer before anonymization."
     },
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/identity.py",
-      "line": 276,
+      "line": 288,
       "reason": "Validates the Identity Sync service identity and issuer before identity inventory."
     },
     {
@@ -286,6 +287,24 @@
       "path": "apps/press_tr/press_tr/mcp/history.py",
       "line": 64,
       "reason": "Inserts one PTR MCP Call history row. The history DocType gives no role create right, so only this server code adds a row. The user and address come from the current session, and only a System User is recorded."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/identity.py",
+      "line": 251,
+      "reason": "Validates the Identity Sync service identity and issuer before closing an organization (CC-30)."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/press_identity/organization_closure.py",
+      "line": 99,
+      "reason": "A verified Identity Sync closure removes only the internal Keycloak session mappings of a person whose every organization is closed (CC-30). PTR Keycloak Session has no DocType permissions."
+    },
+    {
+      "rule": "frappe-ignore-permissions",
+      "path": "apps/press_tr/press_tr/press_identity/organization_closure.py",
+      "line": 154,
+      "reason": "A verified Identity Sync closure writes the internal closure record of the team it closed (CC-30). Only System Manager can read the record."
     }
   ],
   "additionalReviews": [

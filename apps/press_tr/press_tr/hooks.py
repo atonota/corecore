@@ -282,6 +282,8 @@ auth_hooks = [
 	"press_tr.press_identity.request_policy.enforce_guest_allowlist",
 	"press_tr.press_identity.operators.guard_request",
 	"press_tr.press_identity.financial_policy.guard_request",
+	# CC-30: a session of a closed organization does not work.
+	"press_tr.press_identity.organization_closure.guard_request",
 ]
 
 before_login = "press_tr.press_identity.request_policy.block_native_login"
