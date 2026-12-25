@@ -158,9 +158,9 @@ class TestCC79(RequiredCheckCase):
 			],
 		)
 
-		result = self.call(meta, {"title": "Sample title", "notes": ""})
+		check = self.call(meta, {"title": "Sample title", "notes": ""})
 
-		self.assertEqual(result, {"doctype": "CC79 Filled Sample", "valid": True, "errors": []})
+		self.assertEqual(check, {"doctype": "CC79 Filled Sample", "valid": True, "errors": []})
 		self.assertEqual(self.saved, [])
 		self.assertEqual(self.headers.get("Cache-Control"), "private, no-store")
 
@@ -174,12 +174,12 @@ class TestCC79(RequiredCheckCase):
 			],
 		)
 
-		result = self.call(meta, {"subject": "   \t ", "remarks": "  "})
+		check = self.call(meta, {"subject": "   \t ", "remarks": "  "})
 
-		self.assertEqual(result["doctype"], "CC79 Blank Sample")
-		self.assertFalse(result["valid"])
+		self.assertEqual(check["doctype"], "CC79 Blank Sample")
+		self.assertFalse(check["valid"])
 		self.assertEqual(
-			result["errors"],
+			check["errors"],
 			[{"fieldname": "subject", "label": "Subject", "message": "Subject is required."}],
 		)
 		self.assertEqual(self.saved, [])
