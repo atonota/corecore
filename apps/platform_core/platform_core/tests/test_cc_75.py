@@ -283,10 +283,10 @@ class TestCC75ASuspendedSiteReopens(_CompanySiteCase):
 			self.request(SUSPENDED_SITE, "cc75a" + "a" * 27, stored)
 		self.assertEqual(self.deleted, [("cc75a" + "a" * 27, MEMBER, session_policy.COMPANY_NOT_ACTIVE)])
 
-		result = self.identity_sync(SUSPENDED_SITE, "active")
+		reopened = self.identity_sync(SUSPENDED_SITE, "active")
 
 		self.assertEqual(
-			result,
+			reopened,
 			{"site": SUSPENDED_SITE, "status": "active", "members_can_request_access": True},
 		)
 		self.assertEqual(self.sites.writes, [(SUSPENDED_SITE, company_status.ACTIVE)])
