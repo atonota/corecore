@@ -199,18 +199,17 @@ def _safe_name(text: str) -> str:
 	return cleaned or "_"
 
 
-def _plain(value):
-	if isinstance(value, (datetime.date, datetime.time, datetime.timedelta)):
-		return str(value)
-	if isinstance(value, decimal.Decimal):
-		return str(value)
-	if isinstance(value, bytes):
-		return value.decode("utf-8", "replace")
-	raise TypeError(type(value).__name__)
+def _plain(cell):
+	"""JSON text for a record cell that JSON has no type for."""
+	if isinstance(cell, (datetime.date, datetime.time, datetime.timedelta, decimal.Decimal)):
+		return str(cell)
+	if isinstance(cell, bytes):
+		return cell.decode("utf-8", "replace")
+	raise TypeError(type(cell).__name__)
 
 
-def _json(value: Mapping | Iterable) -> bytes:
-	return json.dumps(value, ensure_ascii=False, indent=1, sort_keys=True, default=_plain).encode("utf-8")
+def _json(document: Mapping | Iterable) -> bytes:
+	return json.dumps(document, ensure_ascii=False, indent=1, sort_keys=True, default=_plain).encode("utf-8")
 
 
 def _archive(parts: Mapping[str, bytes]) -> bytes:

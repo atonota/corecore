@@ -52,11 +52,11 @@ class _Row(dict):
 
 def _matches(row, filters):
 	for field, wanted in (filters or {}).items():
-		value = row.get(field)
+		stored = row.get(field)
 		if isinstance(wanted, tuple) and wanted[0] == "in":
-			if value not in wanted[1]:
+			if stored not in wanted[1]:
 				return False
-		elif value != wanted:
+		elif stored != wanted:
 			return False
 	return True
 
