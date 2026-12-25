@@ -221,6 +221,8 @@ website_user_allowed_methods = [
 	"platform_core.api.collection.list_records",
 	# CC-34: a form saves only at the latest version. The record lock checks the write right first.
 	"platform_core.api.collection.save_record",
+	# CC-82: a child table order names every row once. The record lock checks the write right first.
+	"platform_core.api.collection.reorder_rows",
 	"platform_core.api.meta.get_doctype",
 	# CC-78: the shared schema reuses the same DocType and field permission check.
 	"platform_core.api.meta.get_schema",
