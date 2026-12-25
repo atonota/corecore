@@ -1354,6 +1354,9 @@ This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_co
 "The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
 The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
 Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_core.shell
+Field {0} is closed to summaries.,{0} alanı özete kapalı.,platform_core.ai
+The model returned no valid summary.,Model geçerli bir özet döndürmedi.,platform_core.ai
+The selection is outside the field.,Seçilen metin alanın dışında.,platform_core.ai
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
