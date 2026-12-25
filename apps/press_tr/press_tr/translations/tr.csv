@@ -540,3 +540,23 @@ Read the app plan over the private tenant connection.,Şirketin özel bağlantı
 Press checks the app subscription key before returning the paid access deadline.,"Press, ücretli erişimin bitiş zamanını göndermeden önce uygulamanın abonelik anahtarını denetler.",press_tr.openapi
 "Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds.","Press siteyi, uygulamayı, planı ve etkinlik durumunu gönderir. Yenileme durduysa access_ends_at alanı erişimin kapandığı anı Unix zamanı olarak saniye cinsinden gösterir.",press_tr.openapi
 Press did not accept the subscription key.,Press abonelik anahtarını kabul etmedi.,press_tr.openapi
+"A company record that waits for deletion (CC-45). The cleanup removes it only after company approval, after the retention date and without a legal hold.",Silinmeyi bekleyen bir şirket kaydıdır (CC-45). Temizlik kaydı yalnız üç koşulda kaldırır. Şirket onay vermiş olmalı. Saklama tarihi geçmiş olmalı. Kayıtta yasal koruma olmamalı.,PTR Retention Record
+Team,Şirket,PTR Retention Record
+Company that owns this record. The cleanup of one company never touches another company's records.,Bu kaydın sahibi olan şirkettir. Bir şirketin temizliği başka şirketin kayıtlarına dokunmaz.,PTR Retention Record
+Deletion Status,Silme Durumu,PTR Retention Record
+Pending until the company approves the deletion. Approved after the company approved it.,Şirket silmeyi onaylayana kadar “Pending” olur. Şirket onaylayınca “Approved” olur.,PTR Retention Record
+Approved By,Onaylayan,PTR Retention Record
+Person who approved the deletion for the company.,Silmeyi şirket adına onaylayan kişidir.,PTR Retention Record
+Approved At,Onay Zamanı,PTR Retention Record
+Time of the company approval.,Şirketin onay verdiği zamandır.,PTR Retention Record
+Retain Until,Saklama Sonu,PTR Retention Record
+End of the retention period. The cleanup keeps the record until this time.,Saklama süresinin bittiği zamandır. Temizlik kaydı bu zamana kadar korur.,PTR Retention Record
+Legal Hold,Yasal Koruma,PTR Retention Record
+A legal hold keeps the record even after approval and after the retention date.,Yasal koruma kaydı korur. Onay verilmiş ve saklama tarihi geçmiş olsa da kayıt silinmez.,PTR Retention Record
+Choose the company whose records you want to clean.,Kayıtlarını temizlemek istediğiniz şirketi seçin.,press_tr
+Remove a company's approved records whose retention period ended.,Saklama süresi dolan onaylı şirket kayıtlarını kaldırın.,press_tr.openapi
+A System Manager starts this cleanup for one company. It removes only records that the company approved for deletion and whose retention date has passed. Pending records and records under legal hold stay. Records of other companies are not read or changed. The retention period does not change.,Sistem Yöneticisi bu temizliği tek bir şirket için başlatır. İşlem yalnız şirketin silmeyi onayladığı ve saklama tarihi geçmiş kayıtları kaldırır. Bekleyen kayıtlar ve yasal korumadaki kayıtlar kalır. Başka şirketlerin kayıtları okunmaz ve değişmez. Saklama süresi değişmez.,press_tr.openapi
+Name of the company (Press Team) to clean.,Temizlenecek şirketin (Press Team) adıdır.,press_tr.openapi
+The company and the names of the removed records.,Şirket ve kaldırılan kayıtların adlarıdır.,press_tr.openapi
+The caller cannot run System Manager maintenance or has no write permission on the company.,Çağıran kişi Sistem Yöneticisi bakımını çalıştıramaz ya da şirkette yazma yetkisi yoktur.,press_tr.openapi
+The company name is missing.,Şirket adı eksiktir.,press_tr.openapi

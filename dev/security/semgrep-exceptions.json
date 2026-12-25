@@ -55,7 +55,7 @@
     "apps/press_tr/press_tr/renewal.py"
   ],
   "sha256": "ecb5d8f477c58f1a36b2cba632ff3d587bedafccfc10afe8622d9ab86468906c",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı. 25 Aralık 2026 (CC-38): iyzico.py yeniden incelendi. Başarılı ödemeden sonra Press fatura işi kuyruğa giriyor. Yeni izin atlama yok. Beş iyzico bulgusunun satırı 7 satır kaydı. Gerekçeler değişmedi.",
+  "reviewNote": "25 Aralık 2026 (CC-45). request_policy.py dosyasında ADMIN_METHOD listesine tek bir yöntem eklendi: press_tr.api.retention.purge_expired_records. Yöntem System Manager rolünü ve şirket yazma iznini kendisi denetler. Mevcut bulgular, kurallar ve gerekçeler değişmedi. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı. Değişiklik proje sahibinin incelemesini bekler.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",

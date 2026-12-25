@@ -22,6 +22,10 @@
   code: ptr_team_invitation
   doctype: PTR Team Invitation
   definition_tr: Bu kayıt bir e-posta adresini tek takıma bir kez davet eder. Kayıt anahtar yerine anahtarın özetini saklar.
+- term_tr: Press saklama kaydı
+  code: ptr_retention_record
+  doctype: PTR Retention Record
+  definition_tr: Bu kayıt silinmeyi bekleyen bir şirket kaydını tutar. Temizlik kaydı yalnız şirket onayından, saklama tarihinden sonra ve yasal koruma yoksa siler.
 - term_tr: Press faturalama
   code: press_billing
   scope: press_tr module

@@ -70,6 +70,11 @@ see `docs/decisions/0018-press-ansible-python314.md`.
 A System Manager can run `press_tr.api.maintenance.cleanup_expired_sessions` with
 an authenticated POST to remove expired Press session mappings.
 
+CC-45: a System Manager can run `press_tr.api.retention.purge_expired_records`
+with an authenticated POST and a `team`. It removes only that company's `PTR Retention Record`
+rows that the company approved and whose `retain_until` has passed. Pending rows and rows with
+`legal_hold` stay. Other companies' rows are not read.
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.
