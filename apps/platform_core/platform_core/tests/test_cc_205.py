@@ -141,6 +141,8 @@ class Sandbox:
 			patch.object(session_policy.site_membership, "membership_ended", Mock(return_value=False)),
 			patch.object(session_policy, "_lifespan_reached", Mock(return_value=False)),
 			patch.object(session_policy, "_idle_limit_reached", Mock(return_value=False)),
+			# CC-200 refreshes cached permissions; this sandbox checks the network policy only.
+			patch.object(session_policy, "refresh_access", Mock(return_value=False)),
 			patch.object(session_policy, "mark_activity", self.mark_activity),
 			patch.object(session_policy, "end_session", self.end_session),
 			patch.dict(sys.modules, {"platform_core.identity.keycloak_session": keycloak}),

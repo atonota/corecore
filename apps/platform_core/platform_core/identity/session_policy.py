@@ -36,6 +36,12 @@
 - A company may limit its site to its own networks (CC-205, `network_policy`). `before_request` checks the
   client address that the server reports on every request of a signed-in user. A request from another
   network gets 403 `PermissionError`. A forged forwarding header cannot change the address.
+- The permission cache of a session follows role changes (CC-200). Sign-in reads the membership version
+  of the member together with the member's roles and writes both into the session data. A saved role
+  change gives the member a new version (`site_membership.roles_changed`). `before_request` compares the
+  two versions on every request. On an older version it clears the cached roles and permissions of the
+  member, reads the roles again and stores the new version. The session stays open. So a member whose
+  role went down to read keeps reading, and an old write permission no longer allows an update.
 """
 
 import re
@@ -84,6 +90,8 @@ SITE_FIELD = "platform_site"
 MEMBER_FIELD = "platform_member"
 SITE_MISMATCH = "Session of another site"
 MEMBERSHIP_ENDED = "Company membership ended"
+# CC-200: session data field with the membership version and the roles read together with it.
+ACCESS_FIELD = "platform_access"
 # Session data field with the Keycloak `auth_time` of the sign-in that opened the session.
 AUTH_TIME_FIELD = "keycloak_auth_time"
 AUTH_TIME_LEEWAY = 30
@@ -228,7 +236,49 @@ def site_binding(user: str) -> dict:
 
 	On a site with a company it also names the member's active membership record (CC-10).
 	"""
-	return {SITE_FIELD: frappe.local.site, MEMBER_FIELD: user, **site_membership.session_values(user)}
+	return {
+		SITE_FIELD: frappe.local.site,
+		MEMBER_FIELD: user,
+		**site_membership.session_values(user),
+		ACCESS_FIELD: access_snapshot(user),
+	}
+
+
+def access_snapshot(user: str) -> dict:
+	"""The membership version of `user` and the roles read with it (CC-200).
+
+	The version is read before the roles. A role change that lands between the two reads gives a newer
+	version, so the next request computes the roles again.
+	"""
+	version = site_membership.membership_version(user)
+	return {"version": version, "roles": sorted(frappe.get_roles(user))}
+
+
+def access_current(session_data, user: str) -> bool:
+	"""True when the session data holds the current membership version of `user` (CC-200)."""
+	stored = (session_data or {}).get(ACCESS_FIELD)
+	version = stored.get("version") if isinstance(stored, dict) else None
+	return bool(version) and version == site_membership.membership_version(user)
+
+
+def refresh_access(sid: str, user: str, session) -> bool:
+	"""Computes the permissions of a session with an older membership version again (CC-200).
+
+	Clears the cached roles and permissions of the member, reads the roles with the current version
+	and stores both in the session record. Returns True when the session was refreshed.
+	"""
+	session_data = session.get("data")
+	if access_current(session_data, user):
+		return False
+	frappe.clear_cache(user=user)
+	snapshot = access_snapshot(user)
+	if session_data is None:
+		session_data = session["data"] = frappe._dict()
+	session_data[ACCESS_FIELD] = snapshot
+	session_obj = getattr(frappe.local, "session_obj", None)
+	if session_obj is not None and getattr(session_obj, "sid", None) == sid:
+		session_obj.update(force=True)
+	return True
 
 
 def bound_to_site(session_data, user: str | None) -> bool:
@@ -381,6 +431,9 @@ def before_request() -> None:
 	background = is_background_request(request)
 	if not keycloak_session.ensure_active(sid, session.get("data") or {}, renew=not background):
 		end_session(sid, user, "Keycloak session ended")
+	# CC-200: an older membership version means the cached roles and permissions are void.
+	# Background requests read records too, so they are refreshed as well.
+	refresh_access(sid, user, session)
 	if not background:
 		mark_activity(sid, user)
 

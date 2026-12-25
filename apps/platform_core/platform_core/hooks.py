@@ -383,6 +383,8 @@ doc_events = {
 			"platform_core.shell.cache.invalidate_permissions",
 			# CC-36: a saved role change goes to the role history.
 			"platform_core.access.role_history.record_role_change",
+			# CC-200: a saved role change makes open sessions compute their permissions again.
+			"platform_core.identity.site_membership.roles_changed",
 		],
 		"on_trash": [
 			"platform_core.shell.cache.invalidate_permissions",

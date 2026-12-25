@@ -159,6 +159,8 @@ class TestCC72CompanySwitch(unittest.TestCase):
 			("platform_core.identity.session_policy.mark_activity", lambda sid, user: None),
 			("platform_core.identity.session_policy._lifespan_reached", lambda: False),
 			("platform_core.identity.session_policy._idle_limit_reached", lambda sid: False),
+			# CC-200 refreshes cached permissions on a role change. No role changes here.
+			("platform_core.identity.session_policy.refresh_access", lambda sid, user, session: False),
 			(
 				"platform_core.identity.session_policy.end_session",
 				lambda sid, user, reason: self._end_session(area, reason),
