@@ -155,6 +155,10 @@ EXPECTED = {
     "press_tr.api.maintenance.cleanup_expired_sessions": ADMIN,
     # CC-45: a System Manager removes one company's approved records whose retention ended.
     "press_tr.api.retention.purge_expired_records": ADMIN,
+    # CC-47: a System Manager records and reads sanitized company deletion count history.
+    "press_tr.api.deletion_history.record_deletion_outcome": ADMIN,
+    "press_tr.api.deletion_history.sync_deletion_history": ADMIN,
+    "press_tr.api.deletion_history.get_deletion_history": ADMIN,
     "press_tr.panel_settings.apply_panel_settings": ADMIN,
     # G-27 press_tr MCP server. Only the System Manager service account, from an allowed network.
     "press_tr.mcp.serve_request": ADMIN,

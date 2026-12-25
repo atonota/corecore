@@ -74,6 +74,10 @@ ADMIN_METHOD = (
 	"press_tr.api.maintenance.cleanup_expired_sessions",
 	# CC-45: a System Manager removes one company's approved records whose retention ended.
 	"press_tr.api.retention.purge_expired_records",
+	# CC-47: a System Manager records and reads sanitized company deletion count history.
+	"press_tr.api.deletion_history.record_deletion_outcome",
+	"press_tr.api.deletion_history.sync_deletion_history",
+	"press_tr.api.deletion_history.get_deletion_history",
 	"press_tr.panel_settings.apply_panel_settings",
 	# AJA-420: a reviewer removes the old keys after an approved recovery.
 	"press_tr.api.account.remove_recovered_keys",

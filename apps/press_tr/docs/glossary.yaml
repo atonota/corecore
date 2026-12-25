@@ -30,6 +30,10 @@
   code: ptr_organization_closure
   doctype: PTR Organization Closure
   definition_tr: Bu kayıt kurum kapanışının sonucunu tutar. Takım ve verileri silinmez.
+- term_tr: Press silme geçmişi
+  code: ptr_deletion_history
+  doctype: PTR Deletion History
+  definition_tr: Bu kayıt bir kurumda tamamlanan silme işleminin numarasını, zamanını ve silinen kayıt sayısını tutar. Silinen kayıtların içeriği saklanmaz ve aynı işlem numarası bir kez yazılır.
 - term_tr: Press faturalama
   code: press_billing
   scope: press_tr module

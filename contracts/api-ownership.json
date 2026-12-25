@@ -1869,6 +1869,42 @@
       "access": "guest"
     },
     {
+      "endpoint": "press_tr.api.deletion_history.get_deletion_history",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/deletion_history.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.deletion_history.record_deletion_outcome",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/deletion_history.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "press_tr.api.deletion_history.sync_deletion_history",
+      "app": "press_tr",
+      "file": "apps/press_tr/press_tr/api/deletion_history.py",
+      "owner_team": "press-tr",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "press_tr.api.identity.anonymize_user",
       "app": "press_tr",
       "file": "apps/press_tr/press_tr/api/identity.py",

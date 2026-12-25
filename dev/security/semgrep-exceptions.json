@@ -56,7 +56,7 @@
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
   "sha256": "ecb5d8f477c58f1a36b2cba632ff3d587bedafccfc10afe8622d9ab86468906c",
-  "reviewNote": "25 Aralık 2026. CC-30 kurum kapanışı eklendi. api/auth.py, api/identity.py, hooks.py, service.py ve yeni organization_closure.py yeniden incelendi. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+  "reviewNote": "25 Aralık 2026 (CC-47). hooks.py içinde ai_write_closed_doctypes listesine PTR Deletion History eklendi ve request_policy.py içinde ADMIN_METHOD listesine üç CC-47 geçmiş ucu eklendi. Yeni uçlar şirket ve kayıt izinlerini doğrudan denetlediği için yeni Semgrep bulgusu oluşmadı. Mevcut bulguların kuralları, satırları ve gerekçeleri değişmedi. Kaynak özeti semgrep_exceptions.source_digest ile yeniden hesaplandı.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",

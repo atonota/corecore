@@ -75,6 +75,13 @@ with an authenticated POST and a `team`. It removes only that company's `PTR Ret
 rows that the company approved and whose `retain_until` has passed. Pending rows and rows with
 `legal_hold` stay. Other companies' rows are not read.
 
+CC-47: a System Manager with company permission can record or sync completed deletion
+outcomes for one company (`press_tr.api.deletion_history.record_deletion_outcome` and
+`press_tr.api.deletion_history.sync_deletion_history`) and read the company's deletion
+count history (`press_tr.api.deletion_history.get_deletion_history`). Only the operation
+number, company, timestamp and deleted count are stored in `PTR Deletion History`. Record
+contents are discarded, and each operation number is recorded once per company.
+
 Review on MariaDB 11.8 uses the default repeatable-read transaction isolation.
 Membership updates reset the read snapshot before acquiring a locking Team document.
 Frappe locks its child membership rows as well. The first write follows the lock.

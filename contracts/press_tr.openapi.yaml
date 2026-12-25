@@ -1282,6 +1282,211 @@ paths:
           description: The caller cannot run System Manager maintenance or has no write permission on the company.
         "417":
           description: The company name is missing.
+  /api/method/press_tr.api.deletion_history.record_deletion_outcome:
+    post:
+      operationId: recordDeletionOutcome
+      summary: Record one completed deletion outcome in a company's history.
+      description: A System Manager records a completed deletion outcome for one company (CC-47). The server reads only the operation number, the company, the completion time and the deleted record count. Extra fields and record contents are discarded. Sending the same operation number with the same details leaves the single history row unchanged.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team, outcome]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the company (Press Team) whose deletion history receives the entry.
+                outcome:
+                  type: object
+                  required: [operation_id, team, deleted_at, deleted_count]
+                  properties:
+                    operation_id:
+                      type: string
+                      minLength: 1
+                      maxLength: 140
+                    team:
+                      type: string
+                      minLength: 1
+                      maxLength: 140
+                    deleted_at:
+                      type: string
+                      format: date-time
+                    deleted_count:
+                      type: integer
+                      minimum: 0
+                  description: Raw deletion outcome event from the deletion source. Extra fields are ignored.
+      responses:
+        "200":
+          description: Sanitized history entry, creation flag and company total deleted count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, created, entry, total_deleted]
+                    properties:
+                      team:
+                        type: string
+                      created:
+                        type: boolean
+                      total_deleted:
+                        type: integer
+                        minimum: 0
+                      entry:
+                        type: object
+                        additionalProperties: false
+                        required: [operation_id, team, deleted_at, deleted_count]
+                        properties:
+                          operation_id:
+                            type: string
+                          team:
+                            type: string
+                          deleted_at:
+                            type: string
+                            format: date-time
+                          deleted_count:
+                            type: integer
+                            minimum: 0
+        "403":
+          description: The caller lacks System Manager role, company write permission or history write permission.
+        "417":
+          description: The company name or the deletion outcome fields are missing or invalid.
+        "422":
+          description: The operation number is already recorded for this company with different details.
+  /api/method/press_tr.api.deletion_history.sync_deletion_history:
+    post:
+      operationId: syncDeletionHistory
+      summary: Sync completed deletion outcomes of one company from the event source.
+      description: A System Manager pulls completed deletion outcomes of one company from Identity Sync and records each operation number once without storing record contents.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team]
+              properties:
+                team:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Name of the company (Press Team) whose deletion history receives the entry.
+      responses:
+        "200":
+          description: Recorded company deletion history entries and total deleted record count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, total_deleted, entries]
+                    properties:
+                      team:
+                        type: string
+                      total_deleted:
+                        type: integer
+                        minimum: 0
+                      entries:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [operation_id, team, deleted_at, deleted_count]
+                          properties:
+                            operation_id:
+                              type: string
+                            team:
+                              type: string
+                            deleted_at:
+                              type: string
+                              format: date-time
+                            deleted_count:
+                              type: integer
+                              minimum: 0
+        "403":
+          description: The caller lacks System Manager role, company write permission or history write permission.
+        "417":
+          description: The company name or an upstream deletion outcome is invalid.
+        "422":
+          description: The operation number is already recorded for this company with different details.
+        "502":
+          description: Identity Sync or Keycloak rejected the upstream outcome request.
+        "503":
+          description: The deletion service configuration is missing.
+  /api/method/press_tr.api.deletion_history.get_deletion_history:
+    get:
+      operationId: getDeletionHistory
+      summary: Read the deletion count history of one company.
+      description: A System Manager with read permission on the company and on PTR Deletion History reads the company's recorded deletion counts and total deleted count. Record contents never appear.
+      security:
+        - deskSession: []
+      parameters:
+        - name: team
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 140
+          description: Name of the company (Press Team) whose deletion history is requested.
+      responses:
+        "200":
+          description: Recorded company deletion history entries and total deleted record count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [team, total_deleted, entries]
+                    properties:
+                      team:
+                        type: string
+                      total_deleted:
+                        type: integer
+                        minimum: 0
+                      entries:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [operation_id, team, deleted_at, deleted_count]
+                          properties:
+                            operation_id:
+                              type: string
+                            team:
+                              type: string
+                            deleted_at:
+                              type: string
+                              format: date-time
+                            deleted_count:
+                              type: integer
+                              minimum: 0
+        "403":
+          description: The caller lacks System Manager role, company read permission or history read permission.
+        "417":
+          description: The company name is missing or blank.
   /api/method/press_tr.panel_settings.apply_panel_settings:
     post:
       operationId: applyPanelSettings
