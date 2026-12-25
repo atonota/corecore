@@ -224,3 +224,79 @@ def plan_state(app: str) -> dict:
 	"""
 	decision = _decision(app, "", "read")
 	return {"plan": decision["plan"], "state": decision["state"]}
+
+
+# CC-39: roles that may choose the company's plan. Both belong to the site of this company only.
+PLAN_ADMIN_ROLES = frozenset({"System Manager", "Tenant Admin"})
+
+
+def _active_member_count() -> int | None:
+	"""Active memberships of this site's company, or None without a company setting.
+
+	Another company's memberships never count.
+	"""
+	from platform_core.identity import site_membership
+
+	organization = site_membership.site_organization()
+	if not organization:
+		return None
+	return frappe.db.count(
+		site_membership.MEMBERSHIP_DOCTYPE,
+		{"organization": organization, "status": site_membership.ACTIVE},
+	)
+
+
+def member_limit_check(app: str, plan: str) -> dict:
+	"""Compare the target plan's member limit with the company's active members (CC-39).
+
+	`platform_subscriptions.<app>.plans.<plan>.max_members` holds the limit. A plan without it has no
+	limit. The check only reads: it never ends a membership. Trusted server code only.
+	"""
+	plans = (_settings().get(app) or {}).get("plans") or {}
+	rules = plans.get(plan) if isinstance(plan, str) else None
+	if not isinstance(rules, dict):
+		frappe.throw(frappe._("This plan is not available for this app."), frappe.ValidationError)
+	limit = rules.get("max_members")
+	if limit is not None and (type(limit) is not int or limit < 0):
+		# A broken limit must not let a move through.
+		frappe.throw(frappe._("This plan's member limit is not valid."), frappe.ValidationError)
+	active = _active_member_count()
+	if active is None:
+		if limit is not None:
+			# Without the company setting the members cannot be counted, so a limit cannot be met.
+			frappe.throw(
+				frappe._("The site has no company setting. Members cannot be counted."),
+				frappe.ValidationError,
+			)
+		active = 0
+	to_remove = max(0, active - limit) if limit is not None else 0
+	return {
+		"accepted": to_remove == 0,
+		"plan": plan,
+		"member_limit": limit,
+		"active_members": active,
+		"members_to_remove": to_remove,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def select_plan(app: str, plan: str) -> dict:
+	"""Accept the company's move to `plan` only when its active members fit the plan (CC-39).
+
+	Over the limit the call is refused and names how many memberships to end first. Nobody is removed
+	automatically. The price difference is not part of this check.
+	"""
+	if frappe.session.user in (None, "", "Guest"):
+		raise frappe.PermissionError(frappe._("Log in to change the plan."))
+	if not PLAN_ADMIN_ROLES.intersection(frappe.get_roles(frappe.session.user)):
+		raise frappe.PermissionError(frappe._("Only the company administrator can change the plan."))
+	check = member_limit_check(app, plan)
+	if not check["accepted"]:
+		frappe.throw(
+			frappe._(
+				"This plan allows {0} members and the company has {1} active members. "
+				"End {2} membership(s) before choosing this plan."
+			).format(check["member_limit"], check["active_members"], check["members_to_remove"]),
+			frappe.ValidationError,
+		)
+	return check

@@ -211,6 +211,8 @@ website_user_allowed_methods = [
 	"platform_core.api.access.revoke_record_link",
 	"platform_core.api.access.request_record_access",
 	"platform_core.subscription.feature_decision",
+	# CC-39: a move to a smaller plan is refused while the active members exceed its limit.
+	"platform_core.subscription.select_plan",
 	"platform_core.api.app_modules.get_manifest",
 	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.
 	"platform_core.api.app_modules.call",

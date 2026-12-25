@@ -70,6 +70,56 @@
           "403": {"description": "The user's session or access to this application is missing."}
         }
       }
+    },
+    "/api/method/platform_core.subscription.select_plan": {
+      "post": {
+        "operationId": "selectPlan",
+        "summary": "Accept a move to another plan when the company's active members fit its member limit",
+        "description": "CC-39. Requires the System Manager or Tenant Admin role on the company's own site. `platform_subscriptions.<app>.plans.<plan>.max_members` holds the plan's member limit; a plan without it has no limit. Active members are the active `PLT Organization Membership` records of the site's company. Over the limit the call is refused with 417 and the message names how many memberships to end. No membership is ended automatically. The price difference is not calculated here.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["app", "plan"],
+                "properties": {
+                  "app": {"type": "string", "description": "App name in `platform_subscriptions`."},
+                  "plan": {"type": "string", "description": "Target plan name of the app."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The active members fit the plan. The plan change is accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["message"],
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "required": ["accepted", "plan", "member_limit", "active_members", "members_to_remove"],
+                      "properties": {
+                        "accepted": {"type": "boolean", "description": "Always true in a 200 answer."},
+                        "plan": {"type": "string"},
+                        "member_limit": {"type": ["integer", "null"], "description": "Null when the plan has no member limit."},
+                        "active_members": {"type": "integer"},
+                        "members_to_remove": {"type": "integer", "description": "Always 0 in a 200 answer."}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {"description": "The user is a guest or has neither the System Manager nor the Tenant Admin role."},
+          "417": {"description": "The plan is unknown, its member limit is not valid, the site names no company, or the active members exceed the limit. The message names the memberships to end."}
+        }
+      }
     }
   },
   "components": {

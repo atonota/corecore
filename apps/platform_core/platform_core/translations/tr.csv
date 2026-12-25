@@ -1356,3 +1356,9 @@ Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_cor
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+This plan is not available for this app.,Bu plan bu uygulama için yok.,
+This plan's member limit is not valid.,Bu planın üye sınırı geçersiz.,
+The site has no company setting. Members cannot be counted.,Sitede şirket ayarı yok. Üyeler sayılamıyor.,
+Log in to change the plan.,Planı değiştirmek için giriş yapın.,
+Only the company administrator can change the plan.,Planı yalnız şirket yöneticisi değiştirebilir.,
+This plan allows {0} members and the company has {1} active members. End {2} membership(s) before choosing this plan.,Bu planda en çok {0} üye olabilir. Şirketin {1} etkin üyesi var. Bu planı seçmeden önce {2} üyeliği sonlandırın.,
