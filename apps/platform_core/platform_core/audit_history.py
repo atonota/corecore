@@ -180,10 +180,13 @@ class FrappeAuditStore:
 			return False
 		database = getattr(self._current_runtime(), "db", None)
 		exists_fn = getattr(database, "exists", None)
-		return bool(callable(exists_fn) and exists_fn(doctype, entry_id))
+		if not callable(exists_fn):
+			return False
+		found = exists_fn(doctype, entry_id)
+		return found is True or (isinstance(found, str) and bool(found.strip()))
 
 	def append_record(self, record: dict[str, Any]) -> str:
-		document = self._current_runtime().get_doc(dict(record))
+		document = self._current_runtime().get_doc(**record)
 		document.db_insert()
 		return str(record["name"])
 
@@ -197,10 +200,13 @@ class FrappeAuditSiteContext:
 	def current(self) -> AuditActorContext:
 		active_runtime = _active_runtime(self._runtime)
 		local_ctx = getattr(active_runtime, "local", None)
-		raw_site = getattr(local_ctx, "site", None)
-		if not isinstance(raw_site, str) or not raw_site.strip():
-			_raise_tamper_error(active_runtime, "Audit history requires an active company site.")
-		site = raw_site.strip()
+		if local_ctx is None or not hasattr(local_ctx, "site"):
+			site = ""
+		else:
+			raw_site = getattr(local_ctx, "site", None)
+			if not isinstance(raw_site, str) or not raw_site.strip():
+				_raise_tamper_error(active_runtime, "Audit history requires an active company site.")
+			site = raw_site.strip()
 
 		session = getattr(local_ctx, "session", None) or getattr(active_runtime, "session", None)
 		raw_actor = _read_field(session, "user")
