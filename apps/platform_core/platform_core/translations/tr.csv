@@ -1406,3 +1406,4 @@ The storage area of this organization has no connection.,Bu kurumun depolama ala
 The file name cannot be stored.,Bu dosya adı kaydedilemez.,platform_core.file_storage
 The stored file could not be deleted.,Depodaki dosya silinemedi.,platform_core.file_storage
 This site is under maintenance. Try saving again after the maintenance window.,Site bakımda. Bakım süresi bitince yeniden kaydedin.,platform_core.maintenance_window
+Field {0} accepts only a defined option.,{0} alanı yalnız tanımlı bir seçenek kabul eder.,platform_core.ai
