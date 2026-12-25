@@ -15,6 +15,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
@@ -38,6 +39,8 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 COUNTRY = re.compile(r"^[A-Z]{2}$")
 # Group mark and decimal mark of a language (CC-155). A language without a row is rejected.
 NUMBER_MARKS = {"tr": (".", ",")}
+# Order of day, month and year in a written date, and the mark between them (CC-160).
+DATE_FORMATS = {"tr": ("dmy", ".")}
 # Capital letters whose small letter differs from the Unicode default in a language (CC-158).
 # Turkish and Azerbaijani pair the dotted capital I with i and the dotless capital I with the dotless i.
 DOTTED_I_CASE = {"İ": "i", "I": "ı"}
@@ -759,6 +762,32 @@ def fold_search_text(raw_text, language_tag: str = "tr-TR") -> str:
 def search_text_matches(query, title, language_tag: str = "tr-TR") -> bool:
 	"""True when the query is found in the title. Both texts pass the same case rule (CC-158)."""
 	return fold_search_text(query, language_tag).strip() in fold_search_text(title, language_tag)
+
+
+def parse_locale_date(raw_text, language_tag: str = "tr-TR") -> date:
+	"""Read date text written in the language's order as a calendar date (CC-160).
+
+	In Turkish the day comes first, then the month, then a four digit year: "29.02.2028".
+	The day must exist in that month of that year. "29.02.2027" raises ValueError. It never
+	rolls over to 1 March.
+	"""
+	parsed = parse_language_tag(language_tag)
+	date_format = DATE_FORMATS.get(parsed[1]) if parsed else None
+	if date_format is None:
+		raise ValueError("No date format for this language.")
+	if not isinstance(raw_text, str):
+		raise ValueError("The date must be text.")
+	order, mark = date_format
+	separator = re.escape(mark)
+	pattern = rf"([0-9]{{1,2}}){separator}([0-9]{{1,2}}){separator}([0-9]{{4}})"
+	match = re.fullmatch(pattern, raw_text.strip(), re.ASCII)
+	if not match:
+		raise ValueError("The date is not in the language's format.")
+	parts = dict(zip(order, (int(digits) for digits in match.groups()), strict=True))
+	try:
+		return date(parts["y"], parts["m"], parts["d"])
+	except ValueError as error:
+		raise ValueError("This day does not exist in the calendar.") from error
 
 
 def parse_language_tag(raw_tag) -> tuple[str, str, str | None] | None:

@@ -17,6 +17,7 @@ from platform_core.shell.session_locale import (
 	StaticFieldSensitivityPolicy,
 	fold_search_text,
 	mask_identity_for_view,
+	parse_locale_date,
 	parse_locale_number,
 	search_text_matches,
 )
@@ -39,6 +40,7 @@ __all__ = [
 	"forget_user_bootstrap",
 	"get_bootstrap",
 	"mask_identity_for_view",
+	"parse_locale_date",
 	"parse_locale_number",
 	"search_text_matches",
 ]
