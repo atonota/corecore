@@ -13,7 +13,15 @@ from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
-from platform_core.model_gateway import adapters, ledger, plan_quota, policy, providers, routing
+from platform_core.model_gateway import (
+	adapters,
+	ledger,
+	plan_quota,
+	policy,
+	providers,
+	response_cache,
+	routing,
+)
 from platform_core.model_gateway.policy import Denied
 from platform_core.model_gateway.switch import require_enabled
 
@@ -495,10 +503,19 @@ def complete(route, messages, tools=None, schema=None, limit=1024, *, tag=None, 
 	route, targets = route_targets(route)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
+	# The answer is reused only after the route check, for the same company and access (CC-152).
+	# A large file chunk always reaches the provider, so its usage log stays complete.
+	slot = None if tag else response_cache.Slot(route, request, provider_class)
 	try:
-		return _dispatch(
+		cached = slot.read() if slot else None
+		if cached is not None:
+			return cached
+		answer = _dispatch(
 			route, targets, request, deadline, tag, session=session, provider_class=provider_class
 		)
+		if slot:
+			slot.write(answer)
+		return answer
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
 
