@@ -114,10 +114,10 @@ class SiteCache:
 			self._sites[site] = entries
 		if key in entries.values:
 			return entries.values[key]
-		value = build()
+		built = build()
 		# A newer version may have replaced `entries` meanwhile. The value then stays in the old set.
-		entries.values[key] = value
-		return value
+		entries.values[key] = built
+		return built
 
 
 def _current_site() -> str | None:

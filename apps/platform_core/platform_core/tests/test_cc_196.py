@@ -42,8 +42,8 @@ class SharedRedis:
 	def get_value(self, key, *args, **kwargs):
 		return self.data.get(self.make_key(key))
 
-	def set_value(self, key, value, *args, **kwargs):
-		self.data[self.make_key(key)] = value
+	def set_value(self, key, stored, *args, **kwargs):
+		self.data[self.make_key(key)] = stored
 
 
 class AfterCommit:
