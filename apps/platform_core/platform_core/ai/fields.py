@@ -1385,10 +1385,13 @@ def save_field_changes(doctype: str, name: str, changes: dict[str, Any], expecte
 	"""Write the accepted field changes to the record in one save. Return the new version.
 
 	This is the only record update request of the selective approval flow. The record is loaded
-	under a row lock. A record that changed since the offer is refused. Frappe's own `save` checks
-	the user's write permission and runs the DocType validation.
+	under a row lock. The user's write permission is queried again on the locked record, so a
+	permission removed before the approval stops the write. A record that changed since the offer
+	is refused. Frappe's own `save` runs the normal DocType validation.
 	"""
 	record = frappe.get_doc(doctype, name, for_update=True)
+	if not frappe.has_permission(doctype, ptype="write", doc=record):
+		raise ToolDenied("permission", _("You do not have permission for this action.", context=CONTEXT))
 	if str(getattr(record, "modified", "")) != expected_version:
 		raise ToolDenied("stale_record", _("The record changed. Review the changes again.", context=CONTEXT))
 	record.update(changes)
