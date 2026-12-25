@@ -135,6 +135,10 @@ class FakeMeta:
 		return []
 
 
+def refuse(message, exception=None):
+	raise (exception or Exception)(message)
+
+
 class Sandbox:
 	"""One isolated trial: its own DocType, user, stored record and response headers."""
 
@@ -310,7 +314,7 @@ class TestCC80(unittest.TestCase):
 			flags=SimpleNamespace(),
 			get_meta=metas.__getitem__,
 			_=lambda text, context=None: text,
-			throw=lambda message, exception=None: (_ for _ in ()).throw((exception or Exception)(message)),
+			throw=refuse,
 			ValidationError=record_edit.frappe.ValidationError,
 		)
 
