@@ -233,7 +233,7 @@ def membership_limit() -> int | None:
 	plan with a non-negative integer member_limit, including during a trial.
 	"""
 	app = frappe.conf.get("platform_membership_app")
-	if app is None:
+	if app is None or app == "":
 		return None
 	if isinstance(app, str) and app:
 		current = plan_state(app)

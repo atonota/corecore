@@ -39,6 +39,7 @@ class MembershipLimitTest(unittest.TestCase):
 			ValidationError=ValueError,
 			throw=self.throw,
 		)
+		self.config = frappe.conf
 		modules = {
 			"frappe": frappe,
 			"frappe.utils": Mock(),
@@ -103,3 +104,7 @@ class MembershipLimitTest(unittest.TestCase):
 		self.assertEqual(len(self.members), 2)
 		self.assertEqual(self.plan["price"], 0)
 		self.assertEqual(self.press.mock_calls, [])
+
+	def test_empty_app_keeps_unmanaged_site_open(self):
+		self.config["platform_membership_app"] = ""
+		self.assertEqual(self.race(), ["accepted", "accepted"])
