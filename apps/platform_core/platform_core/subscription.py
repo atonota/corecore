@@ -124,6 +124,18 @@ def _trial_ended(app: str, settings: dict, plan: str | None) -> bool:
 		return True
 
 
+def _capabilities(plan_rules) -> frozenset[str]:
+	"""Read the plan's capability codes. Only a list of non-empty strings counts.
+
+	A text value would match by substring ("report_export" in "report_export_old"), so any other
+	shape grants no capability.
+	"""
+	features = plan_rules.get("features") if isinstance(plan_rules, dict) else None
+	if not isinstance(features, (list, tuple)):
+		return frozenset()
+	return frozenset(code for code in features if isinstance(code, str) and code)
+
+
 def _decision(app: str, feature: str, operation: str) -> dict:
 	settings = _settings().get(app)
 	installed = app in frappe.get_installed_apps(_ensure_on_bench=True)
@@ -135,7 +147,7 @@ def _decision(app: str, feature: str, operation: str) -> dict:
 	trial_ended = managed and _trial_ended(app, settings, plan)
 	read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
 	# A cached plan cannot grant access after suspension or a rejected subscription key.
-	entitled = bool(enabled and subscribed and plan_rules and feature in plan_rules.get("features", ()))
+	entitled = bool(enabled and subscribed and feature in _capabilities(plan_rules))
 
 	# Export still needs the application's ordinary session and record checks.
 	operations = {
@@ -200,6 +212,22 @@ def guard_document(doc, method=None, *args, **kwargs) -> None:
 			raise frappe.PermissionError(
 				frappe._("This application is read-only. Upgrade the plan to change records.")
 			)
+
+
+def require_export(doctype: str) -> None:
+	"""Refuse a list export when the plan lacks the export capability of the record type (CC-166).
+
+	`platform_subscriptions.<app>.exports` maps a record type to its capability code. A record type
+	without such a rule is not gated here. Record rules stay with the export itself (G-70).
+	An export is a read, so a read-only plan that holds the capability may still export.
+	"""
+	for app, settings in _settings().items():
+		exports = settings.get("exports") if isinstance(settings, dict) else None
+		capability = exports.get(doctype) if isinstance(exports, dict) else None
+		if capability is None:
+			continue
+		if not isinstance(capability, str) or not has_feature(app, capability, operation="read"):
+			raise frappe.PermissionError(frappe._("Your plan does not include this export."))
 
 
 # Only the current site's plan and application flags are exposed.

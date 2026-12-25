@@ -9,11 +9,13 @@ supports every capability the request needs.
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from platform_core.model_gateway import adapters
+from platform_core.model_gateway import adapters, policy
 
 TEXT = "text"
 TOOLS = "tools"
 JSON_SCHEMA = "json_schema"
+# A model that reads images declares this capability (CC-145).
+VISION = "vision"
 
 
 def _count(tokens):
@@ -51,9 +53,14 @@ class ModelResult:
 		}
 
 
+def input_capabilities(request):
+	"""Return the capabilities that the input types of a request need from a model."""
+	return frozenset({VISION}) if policy.has_image(request.messages) else frozenset()
+
+
 def required_capabilities(request):
 	"""Return the capabilities a parsed request needs from a provider."""
-	needed = {TEXT}
+	needed = {TEXT, *input_capabilities(request)}
 	if request.tools:
 		needed.add(TOOLS)
 	if request.schema is not None:
@@ -85,7 +92,7 @@ class ModelProvider(ABC):
 class HttpProvider(ModelProvider):
 	"""The built-in provider. It uses the HTTP adapters of the gateway."""
 
-	capabilities = frozenset({TEXT, TOOLS, JSON_SCHEMA})
+	capabilities = frozenset({TEXT, TOOLS, JSON_SCHEMA, VISION})
 
 	def send(self, model, request, **options):
 		return adapters.complete(
