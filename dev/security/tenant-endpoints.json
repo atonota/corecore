@@ -606,6 +606,42 @@
       "evidence": "G-140 discovery endpoint for the panel help panel and home page; frontend call not written yet."
     },
     {
+      "route": "/api/method/platform_core.api.file_upload.complete_file_upload",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-195 resumable chunked file upload assembly (contracts/platform_core-access.openapi.yaml); no frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.file_upload.get_file_upload_status",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-195 resumable chunked file upload missing-chunk status (contracts/platform_core-access.openapi.yaml); no frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.file_upload.start_file_upload",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-195 resumable chunked file upload start (contracts/platform_core-access.openapi.yaml); no frontend call yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.file_upload.upload_file_chunk",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-195 resumable chunked file upload chunk write (contracts/platform_core-access.openapi.yaml); no frontend call yet."
+    },
+    {
       "route": "/api/method/platform_core.api.help.get_component_help",
       "methods": [
         "GET"

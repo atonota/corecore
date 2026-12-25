@@ -4,7 +4,7 @@ Other modules of `platform_core` may import this module and nothing else from th
 (`dev/modul-sinirlari.json`). The AI layer calls `report_guard` before it runs a report.
 """
 
-from platform_core.access import customization, link_search, reports, workspace_layout
+from platform_core.access import customization, files, link_search, reports, workspace_layout
 
 
 def report_guard(report_name: str, user: str | None = None) -> None:
@@ -54,3 +54,8 @@ def set_workspace_layout(workspace: str, hidden: object = None, sequence_id: obj
 def reset_workspace_layout(workspace: str) -> dict:
 	"""The workspace shows the values of the application again. The engine checks the caller."""
 	return workspace_layout.reset_workspace_layout(workspace)
+
+
+def resumable_upload_service() -> files.ResumableUploadService:
+	"""Return a `ResumableUploadService` wired to the active Frappe site adapters (CC-195)."""
+	return files.default_resumable_upload_service()
