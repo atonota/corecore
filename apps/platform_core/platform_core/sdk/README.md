@@ -46,3 +46,13 @@ Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.s
 `platform_core.sdk.genui.components(doc)` izin verilen alanları elle doldurmaya uygun bir liste döndürür. Model yanıtı varsa ikinci parametreye örneğin `[{"field":"title","type":"text"}]` verin. Model yalnızca öneriye açık alanları seçebilir. Tanımsız, tekrarlı veya yetkisiz tek bir alan tüm yanıtı geçersiz kılar. Kayıt değerleri bileşenlere eklenmez. Bu işlev model çağırmaz ve kaydı değiştirmez.
 
 `platform_core.sdk.genui.generate(doc, provider)` model bağdaştırıcısına yalnız öneriye açık alan adlarını verir. Bağdaştırıcı süre sınırını uygular ve süre aşımında `TimeoutError` yükseltir. Bu durumda elle doldurulacak alanlar döner. Gönderilebilecek alan yoksa bağdaştırıcı çağrılmaz. Yanıt geldiğinde sunucu izinleri tekrar denetler.
+
+## Arka plan işinde site bağlamı
+
+Arka plan işi, kullanıcının isteğinden sonra ayrı bir süreçte çalışır. Modül bu işi `platform_core.sdk.jobs.enqueue("demo.notes.rebuild", note="A")` ile kuyruğa koyar. Sunucu siteyi açık isteğin Frappe bağlamından alır. Çağıran kod site adını parametre olarak veremez. `site`, `job_site`, `job_method` ve `job_kwargs` adları reddedilir.
+
+İşçi süreç `platform_core.sdk.jobs.run_site_job` yöntemini çağırır. Bu yöntem işi yalnız kendi sitesinde çalıştırır. İşçide site açık değilse yöntem siteyi açar. İş bitince ya da hata verince siteyi kapatır. Böylece aynı süreçteki sonraki iş önceki sitenin bağlamını görmez.
+
+Sitesi olmayan iş çalışmaz ve `MissingSiteError` verir. İşçide başka bir site açıksa iş de çalışmaz ve `SiteMismatchError` verir. Açık bir istek olmadan `enqueue` çağrılırsa iş kuyruğa girmez.
+
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_185` çalıştırın.
