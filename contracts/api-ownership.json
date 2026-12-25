@@ -719,6 +719,30 @@
       "access": "authenticated"
     },
     {
+      "endpoint": "platform_core.api.domains.confirm_domain_verification",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/domains.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.domains.request_domain_verification",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/domains.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
       "endpoint": "platform_core.api.help.get_component_help",
       "app": "platform_core",
       "file": "apps/platform_core/platform_core/api/help.py",

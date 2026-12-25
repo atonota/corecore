@@ -1356,3 +1356,10 @@ Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_cor
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+No permission to verify domains.,Alan adı doğrulama yetkiniz yok.,platform_core.net
+Enter a public domain name.,Herkese açık bir alan adı girin.,platform_core.net
+The DNS record could not be read. Try again later.,DNS kaydı okunamadı. Daha sonra yeniden deneyin.,platform_core.net
+The DNS record does not hold the current verification value.,DNS kaydında güncel doğrulama değeri yok.,platform_core.net
+Request a new verification value for this domain.,Bu alan adı için yeni doğrulama değeri isteyin.,platform_core.net
+This domain belongs to another site.,Bu alan adı başka bir siteye ait.,platform_core.net
+The DNS service is not set up.,DNS hizmeti ayarlanmamış.,platform_core.net

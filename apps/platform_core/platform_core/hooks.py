@@ -286,6 +286,9 @@ website_user_allowed_methods = [
 	"platform_core.api.identity.set_user_role_profiles",
 	"platform_core.api.identity.get_user_role_profiles",
 	"platform_core.api.identity.invite_user",
+	# CC-74: the company administrator proves and binds a custom domain. The endpoints refuse other roles.
+	"platform_core.api.domains.request_domain_verification",
+	"platform_core.api.domains.confirm_domain_verification",
 	# `atonota_login` action decisions (G-161, G-166). The server collects the evidence; roles are not read.
 	"platform_core.api.atonota_login.evaluate",
 	"platform_core.api.atonota_login.open_paid_plan",

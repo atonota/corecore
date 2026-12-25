@@ -579,6 +579,24 @@
       "evidence": "G-140 discovery endpoint for the panel help panel and home page; frontend call not written yet."
     },
     {
+      "route": "/api/method/platform_core.api.domains.confirm_domain_verification",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-74 adds it for the panel's custom domain page. No panel caller exists yet."
+    },
+    {
+      "route": "/api/method/platform_core.api.domains.request_domain_verification",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-74 adds it for the panel's custom domain page. No panel caller exists yet."
+    },
+    {
       "route": "/api/method/platform_core.api.help.get_component_help",
       "methods": [
         "GET"
