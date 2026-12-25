@@ -178,10 +178,10 @@ class Sandbox:
 			ValidationError=record_edit.frappe.ValidationError,
 		)
 
-	def check(self, value: str) -> dict:
-		return self.check_field("score", value)
+	def check(self, number_text: str) -> dict:
+		return self.check_field("score", number_text)
 
-	def check_field(self, fieldname: str, value: str) -> dict:
+	def check_field(self, fieldname: str, number_text: str) -> dict:
 		fake = self.frappe()
 		with (
 			patch.object(meta_api, "frappe", fake),
@@ -195,7 +195,7 @@ class Sandbox:
 			patch.object(metadata, "load_metadata_policy", return_value=metadata.MetadataPolicy()),
 			patch.object(metadata, "permission_version", return_value="1"),
 		):
-			return meta_api.check_number(doctype=self.meta.name, fieldname=fieldname, number=value)
+			return meta_api.check_number(doctype=self.meta.name, fieldname=fieldname, number=number_text)
 
 	def save(self, values: dict) -> dict:
 		form = {"doctype": self.meta.name, "name": "CC80-0001", "version": "v1", "values": values}
@@ -223,13 +223,13 @@ class Sandbox:
 
 class TestCC80(unittest.TestCase):
 	def test_cc_80_a_upper_limit_ten_is_accepted(self):
-		"""CC-80-A: "sıfır ile on arasında on" — the upper limit itself is accepted."""
+		"""CC-80-A: ten, with limits zero and ten. The upper limit itself is accepted."""
 		box = Sandbox(self, "CC80 Range Ten Sample", "cc80-a@example.test", {"min_value": 0, "max_value": 10})
 
-		result = box.check("10")
+		comparison = box.check("10")
 
 		self.assertEqual(
-			result,
+			comparison,
 			{
 				"doctype": "CC80 Range Ten Sample",
 				"fieldname": "score",
@@ -246,13 +246,13 @@ class TestCC80(unittest.TestCase):
 		self.assertEqual(box.stored["score"], 10)
 
 	def test_cc_80_b_eleven_is_not_saved(self):
-		"""CC-80-B: "on bir sayısı" — a value over the limit is refused and never stored."""
+		"""CC-80-B: the number eleven. A value over the limit is refused and never stored."""
 		box = Sandbox(self, "CC80 Eleven Sample", "cc80-b@example.test", {"min_value": "0", "max_value": "10"})
 
-		result = box.check("11")
+		comparison = box.check("11")
 
-		self.assertFalse(result["accepted"])
-		self.assertEqual((result["value"], result["minimum"], result["maximum"]), (11, 0, 10))
+		self.assertFalse(comparison["accepted"])
+		self.assertEqual((comparison["value"], comparison["minimum"], comparison["maximum"]), (11, 0, 10))
 		with self.assertRaises(record_edit.number_bounds.NumberOutOfRange):
 			box.save({"score": 11})
 		self.assertEqual(box.writes, [])
@@ -267,15 +267,15 @@ class TestCC80(unittest.TestCase):
 				box.check(raw)
 		with self.assertRaises(record_edit.number_bounds.NumberOutOfRange):
 			box.save({"score": -1})
-		for value in (True, "ten"):
-			with self.subTest(value=value), self.assertRaises(record_edit.frappe.ValidationError):
-				box.save({"score": value})
+		for wrong in (True, "ten"):
+			with self.subTest(wrong=wrong), self.assertRaises(record_edit.frappe.ValidationError):
+				box.save({"score": wrong})
 		self.assertEqual(box.writes, [])
 
 	def test_field_without_limits_and_non_number_field(self):
 		box = Sandbox(self, "CC80 Open Sample", "cc80-d@example.test", {})
-		result = box.check("99999")
-		self.assertEqual((result["minimum"], result["maximum"], result["accepted"]), (None, None, True))
+		comparison = box.check("99999")
+		self.assertEqual((comparison["minimum"], comparison["maximum"], comparison["accepted"]), (None, None, True))
 		self.assertEqual(box.save({"score": 99999}), {"name": "CC80-0001", "version": "v2"})
 		# A Data field has no number limits, so the comparison refuses it.
 		with self.assertRaises(record_edit.frappe.ValidationError):
