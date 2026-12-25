@@ -295,16 +295,16 @@ class SubscriptionRefunds:
 
 	def refund(self, payment_number: str, amount) -> dict[str, str]:
 		"""Record a refund on its original payment and return the exact remaining amount."""
-		value = _exact_amount(amount)
+		refund_amount = _exact_amount(amount)
 		with self._lock:
 			left = self.remaining(payment_number)
-			if value > left:
+			if refund_amount > left:
 				raise RefundExceedsRemainingError(
 					f"the refund is larger than the remaining amount {left:.2f}"
 				)
-			self._refunds.setdefault(payment_number, []).append(value)
+			self._refunds.setdefault(payment_number, []).append(refund_amount)
 			return {
 				"payment_number": payment_number,
-				"refunded": f"{value:.2f}",
-				"remaining": f"{left - value:.2f}",
+				"refunded": f"{refund_amount:.2f}",
+				"remaining": f"{left - refund_amount:.2f}",
 			}

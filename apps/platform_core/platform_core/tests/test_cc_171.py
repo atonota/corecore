@@ -45,11 +45,11 @@ class SubscriptionRefundTest(unittest.TestCase):
 	def test_cc_171_a_twenty_lira_refund_of_hundred_lira_payment_leaves_eighty(self):
 		refunds = subscription.SubscriptionRefunds({"PAY-CC171-A": "100.00"})
 
-		result = refunds.refund("PAY-CC171-A", "20.00")
+		receipt = refunds.refund("PAY-CC171-A", "20.00")
 
-		self.assertEqual(result["payment_number"], "PAY-CC171-A")
-		self.assertEqual(result["refunded"], "20.00")
-		self.assertEqual(result["remaining"], "80.00")
+		self.assertEqual(receipt["payment_number"], "PAY-CC171-A")
+		self.assertEqual(receipt["refunded"], "20.00")
+		self.assertEqual(receipt["remaining"], "80.00")
 		self.assertEqual(refunds.remaining("PAY-CC171-A"), Decimal("80.00"))
 
 	def test_cc_171_b_refund_above_remaining_keeps_balance_non_negative(self):
