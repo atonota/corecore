@@ -475,7 +475,7 @@ class TestCC40CompanyInvoiceDownload(unittest.TestCase):
 			currency="TRY",
 			discount="0",
 			rules=rules,
-			idempotency_key="3f2b8c1e-6d4a-4f0b-9a7e-2c5d8e1f0a3b",
+			idempotency_key=str(uuid4()),
 			invoice_number="INV-CC40-ISSUE",
 			issued_on=datetime.date(2026, 12, 1),
 			book=book,
