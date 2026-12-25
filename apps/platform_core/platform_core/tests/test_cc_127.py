@@ -12,11 +12,19 @@ class FieldInputTest(unittest.IsolatedAsyncioTestCase):
 		names = ["title", "note"]
 		fields = [Obj(fieldname=name, fieldtype="Data", hidden=False, read_only=False) for name in names]
 		meta = Obj(fields=fields, istable=False, custom=True)
-		api = Obj(get_meta=lambda _: meta, readable=lambda _: set(names), writable=lambda _: set(names),
-			is_personal=lambda _: False)
+		api = Obj(
+			get_meta=lambda _: meta,
+			readable=lambda _: set(names),
+			writable=lambda _: set(names),
+			is_personal=lambda _: False,
+		)
 		self.doc = Obj(doctype="Example", name="cc-127", modified="v1", title="Önce", save=Mock())
-		self.frappe = Obj(session=Obj(user="member"), get_hooks=lambda *_: [], has_permission=Mock(return_value=True),
-			conf={"sdk_ai_fields": {"Example": names}})
+		self.frappe = Obj(
+			session=Obj(user="member"),
+			get_hooks=lambda *_: [],
+			has_permission=Mock(return_value=True),
+			conf={"sdk_ai_fields": {"Example": names}},
+		)
 		self.enterContext(patch.dict("sys.modules", {"frappe": self.frappe}))
 		self.enterContext(patch("platform_core.ai.fields", api, create=True))
 		self.provider = AsyncMock(side_effect=lambda field, text: text.upper())
@@ -30,9 +38,10 @@ class FieldInputTest(unittest.IsolatedAsyncioTestCase):
 		self.provider.assert_not_awaited()
 		results = await asyncio.gather(*pending)
 		self.provider.assert_awaited_once_with("title", "bursa")
-		self.assertEqual([item for item in results if item], [
-			{"type": "text-preview", "field": "title", "text": "BURSA", "version": "v1"}
-		])
+		self.assertEqual(
+			[item for item in results if item],
+			[{"type": "text-preview", "field": "title", "text": "BURSA", "version": "v1"}],
+		)
 		self.assertEqual(self.doc.title, "Önce")
 		self.doc.save.assert_not_called()
 

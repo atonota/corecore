@@ -3,9 +3,8 @@
 
 import asyncio
 import re
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Callable
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +181,11 @@ def _is_suggestable_field(doc, fieldname: str, allowed_types: frozenset[str]) ->
 	return field is not None and getattr(field, "fieldtype", None) in allowed_types
 
 
+def _check_text_field(doc, fieldname: str) -> None:
+	if not _is_suggestable_field(doc, fieldname, TEXT_SUGGEST_TYPES):
+		raise PermissionError("Alan öneriye kapalı")
+
+
 def preview(doc, reply: dict, expected_version: str) -> dict:
 	"""Preview the output. The existing suggestion flow handles approval and persistence."""
 	from platform_core.ai import fields
@@ -197,14 +201,13 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 		if not isinstance(text, str) or not text.strip() or len(text) > 4096:
 			raise ValueError("Geçersiz metin")
 		fieldname = reply["field"]
-		if _is_suggestable_field(doc, fieldname, TEXT_SUGGEST_TYPES):
-			return {
-				"type": "text-preview",
-				"field": fieldname,
-				"text": text,
-				"version": expected_version,
-			}
-		raise PermissionError("Alan öneriye kapalı")
+		_check_text_field(doc, fieldname)
+		return {
+			"type": "text-preview",
+			"field": fieldname,
+			"text": text,
+			"version": expected_version,
+		}
 	if keys == {"field", "record"}:
 		record_id = reply["record"]
 		if not isinstance(record_id, str) or not record_id.strip() or len(record_id) > 140:
@@ -253,8 +256,7 @@ class FieldSuggestions:
 			await asyncio.sleep(0.3)
 			if self._latest.get(fieldname) is not request or str(self._doc.modified) != version:
 				return None
-			if not _is_suggestable_field(self._doc, fieldname, TEXT_SUGGEST_TYPES):
-				raise PermissionError("Alan öneriye kapalı")
+			_check_text_field(self._doc, fieldname)
 			try:
 				result = await self._provider(fieldname, text)
 			except TimeoutError:
