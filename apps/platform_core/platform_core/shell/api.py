@@ -3,12 +3,16 @@
 from platform_core.shell.bootstrap import get_bootstrap
 from platform_core.shell.cache import BOOTSTRAP_KEY_PREFIX, forget_user_bootstrap
 from platform_core.shell.session_locale import (
+	AddressCatalogueProvider,
 	FieldSensitivityPolicy,
 	FieldSensitivityRule,
 	IdentityTailFormatter,
 	IdentityViewMasker,
+	ProvinceDistrictSelector,
+	ProvinceDistrictState,
 	RoleReader,
 	SessionRoleReader,
+	SiteAddressCatalogueProvider,
 	SiteFieldSensitivityPolicy,
 	StaticFieldSensitivityPolicy,
 	fold_search_text,
@@ -18,13 +22,17 @@ from platform_core.shell.session_locale import (
 )
 
 __all__ = [
+	"AddressCatalogueProvider",
 	"BOOTSTRAP_KEY_PREFIX",
 	"FieldSensitivityPolicy",
 	"FieldSensitivityRule",
 	"IdentityTailFormatter",
 	"IdentityViewMasker",
+	"ProvinceDistrictSelector",
+	"ProvinceDistrictState",
 	"RoleReader",
 	"SessionRoleReader",
+	"SiteAddressCatalogueProvider",
 	"SiteFieldSensitivityPolicy",
 	"StaticFieldSensitivityPolicy",
 	"fold_search_text",

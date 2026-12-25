@@ -5,6 +5,7 @@ value as `version`. The server locks the record and compares the two values. A s
 changes nothing and gets HTTP 409 with `VersionConflictError`.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import frappe
@@ -38,7 +39,13 @@ def check_version(doc, version: str, message: str | None = None) -> None:
 
 
 def update_with_version(
-	doctype: str, name: str, version: str, values: dict[str, Any], message: str | None = None
+	doctype: str,
+	name: str,
+	version: str,
+	values: dict[str, Any],
+	message: str | None = None,
+	*,
+	prepare: Callable[[Any, dict[str, Any]], dict[str, Any]] | None = None,
 ) -> dict[str, str]:
 	"""Change the fields of a record only when the client read its latest version.
 
@@ -47,6 +54,7 @@ def update_with_version(
 	doc = frappe.get_doc(doctype, name, for_update=True)
 	doc.check_permission("write")
 	check_version(doc, version, message)
-	doc.update(values)
+	final_values = prepare(doc, values) if prepare is not None else values
+	doc.update(final_values)
 	doc.save()
 	return {"name": doc.name, "version": str(doc.modified)}
