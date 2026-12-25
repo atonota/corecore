@@ -1359,3 +1359,19 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+No permission to upload files.,Dosya yükleme izni yok.,platform_core.access
+This upload is not available.,Bu yükleme kullanılamıyor.,platform_core.access
+Only a System Manager may upload a public file.,Herkese açık dosyayı yalnız Sistem Yöneticisi yükleyebilir.,platform_core.access
+Both target document type and target record name are required together.,Hedef kayıt türü ve hedef kayıt adı birlikte verilmelidir.,platform_core.access
+The file name is not valid.,Dosya adı geçerli değil.,platform_core.access
+Chunk count must be between 1 and {0}.,Parça sayısı 1 ile {0} arasında olmalıdır.,platform_core.access
+Total file size must be between 1 and {0} bytes.,Toplam dosya boyutu 1 ile {0} bayt arasında olmalıdır.,platform_core.access
+Chunk count cannot exceed total file size.,Parça sayısı toplam dosya boyutunu aşamaz.,platform_core.access
+Chunk index is outside the upload range.,Parça sırası yükleme aralığının dışında.,platform_core.access
+Chunk payload must be non-empty bytes.,Parça içeriği boş olmayan bayt dizisi olmalıdır.,platform_core.access
+Uploaded chunks exceed the declared file size.,Yüklenen parçalar bildirilen dosya boyutunu aşıyor.,platform_core.access
+Uploaded chunk content conflicts with the stored chunk.,Yüklenen parça içeriği kayıtlı parçayla uyuşmuyor.,platform_core.access
+Upload is incomplete; missing chunks remain.,Yükleme tamamlanmadı; eksik parçalar var.,platform_core.access
+Assembled file size does not match the declared size.,Birleştirilen dosya boyutu bildirilen boyutla eşleşmiyor.,platform_core.access
+Expected an integer field.,Tamsayı bir alan bekleniyor.,platform_core.access
+Expected base64 chunk content or an uploaded chunk file.,Base64 parça içeriği veya yüklenen parça dosyası bekleniyor.,platform_core.access
