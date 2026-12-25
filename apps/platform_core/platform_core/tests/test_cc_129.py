@@ -51,16 +51,16 @@ def _stand_in_frappe():
 	document = types.ModuleType("frappe.model.document")
 	document.Document = _StandInDocument
 	model.document = document
-	utils = types.ModuleType("frappe.utils")
-	utils.add_days = lambda value, days: value
-	utils.now_datetime = lambda: None
+	date_utils = types.ModuleType("frappe.utils")
+	date_utils.add_days = lambda moment, days: moment
+	date_utils.now_datetime = lambda: None
 	stand_in.model = model
-	stand_in.utils = utils
+	stand_in.utils = date_utils
 	return {
 		"frappe": stand_in,
 		"frappe.model": model,
 		"frappe.model.document": document,
-		"frappe.utils": utils,
+		"frappe.utils": date_utils,
 	}
 
 
@@ -329,7 +329,7 @@ class CC129PersonalDataTest(unittest.TestCase):
 		for row in self.sandbox.logs:
 			self.assertIsNone(row["args_hash"])
 			self.assertEqual(
-				{key for key, value in row.items() if value not in (None, "")},
+				{key for key, stored in row.items() if stored not in (None, "")},
 				{
 					"doctype",
 					"name",
