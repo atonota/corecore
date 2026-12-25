@@ -834,6 +834,49 @@ paths:
           description: Number of removed session mappings in the message object.
         "403":
           description: The caller cannot run System Manager maintenance.
+  /api/method/press_tr.api.retention.purge_expired_records:
+    post:
+      operationId: purgeExpiredRetentionRecords
+      summary: Remove a company's approved records whose retention period ended.
+      description: A System Manager starts this cleanup for one company. It removes only records that the company approved for deletion and whose retention date has passed. Pending records and records under legal hold stay. Records of other companies are not read or changed. The retention period does not change.
+      security:
+        - deskSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team]
+              properties:
+                team:
+                  type: string
+                  description: Name of the company (Press Team) to clean.
+      responses:
+        "200":
+          description: The company and the names of the removed records.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [team, removed]
+                    additionalProperties: false
+                    properties:
+                      team:
+                        type: string
+                      removed:
+                        type: array
+                        items:
+                          type: string
+        "403":
+          description: The caller cannot run System Manager maintenance or has no write permission on the company.
+        "417":
+          description: The company name is missing.
   /api/method/press_tr.panel_settings.apply_panel_settings:
     post:
       operationId: applyPanelSettings

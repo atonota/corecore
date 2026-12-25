@@ -50,8 +50,8 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "8bbd9dda765cdf7a9fd21ded0f8eb3940a83dbef4432a2d22faebb9a33c80602",
-  "reviewNote": "23 Aralık 2026. Güncel ana dal birleştirildi. Dosya ve bulgu listeleri iki taraftan birleştirildi. Proje sahibinin onayıyla özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
+  "sha256": "89000370e2b42293fbdbddf00e9dc75031a7c9ac8a674978724da05847ae4a2e",
+  "reviewNote": "25 Aralık 2026 (CC-45). request_policy.py dosyasında ADMIN_METHOD listesine tek bir yöntem eklendi: press_tr.api.retention.purge_expired_records. Yöntem System Manager rolünü ve şirket yazma iznini kendisi denetler. Mevcut bulgular, kurallar ve gerekçeler değişmedi. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı. Değişiklik proje sahibinin incelemesini bekler.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
