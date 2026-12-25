@@ -278,6 +278,10 @@ Toplu işlemde her satırın kendi anahtarı vardır. Satır anahtarı, işin an
 
 Dosya parçasında anahtar üç bilgiden oluşur: dosyanın anahtarı, parçanın sırası ve parçanın SHA-256 özeti. Aynı parça iki kez gelirse sunucu bir kez yazar. Parçalar birleşince tek bir ek oluşur.
 
+Toplu işler işlem yerlerini şirkete göre paylaşır (CC-23). İşlem yeri, aynı anda çalışan bir arka plan işidir. Varsayılan olarak iki işlem yeri vardır. Her şirket aynı anda en çok bir yer kullanır. Site ayarı `bulk_job_slots` yer sayısını değiştirir. Site ayarı `bulk_job_company_limit` şirket sınırını değiştirir.
+
+Kuyruk işleri geliş sırasıyla tutar. Bir yer boşalınca sınırı dolmamış şirketin en eski işi başlar. Örneğin A şirketi sınırdadır. B şirketinin işi boş yerde hemen başlar. A şirketinin ikinci işi sırada bekler. A şirketinin ilk işi bitince ikinci iş başlar.
+
 ## 12. Uzun iş
 
 Uzun iş ucu işi kuyruğa koyar. Sunucu 202 kodu ve işin adını döner.
