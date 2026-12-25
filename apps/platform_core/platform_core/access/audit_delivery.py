@@ -46,8 +46,8 @@ class AuditDelivery:
 			if not 200 <= response.status_code < 300:
 				return {"delivered": delivered, "failed": True}
 			# Replace atomically. A crash before replacement can repeat the same event name.
-			temp = self.cursor.with_suffix(".tmp")
-			temp.write_text(json.dumps([event["creation"], event["name"]]), encoding="utf-8")
-			temp.replace(self.cursor)
+			pending_cursor = self.cursor.with_suffix(".tmp")
+			pending_cursor.write_text(json.dumps([event["creation"], event["name"]]), encoding="utf-8")
+			pending_cursor.replace(self.cursor)
 			delivered += 1
 		return {"delivered": delivered, "failed": False}

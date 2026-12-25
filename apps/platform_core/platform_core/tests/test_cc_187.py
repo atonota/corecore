@@ -42,9 +42,9 @@ class TestAuditDelivery(unittest.TestCase):
 		self.assertEqual(order_by, "creation asc, name asc")
 		self.assertEqual(set(fields), {"name", "creation", "for_doctype", "status"})
 		rows = sorted(self.rows, key=lambda row: (row["creation"], row["name"]))
-		for field, (op, value) in filters.items():
+		for field, (op, boundary) in filters.items():
 			self.assertIn(op, ("=", ">"))
-			rows = [r for r in rows if (r[field] == value if op == "=" else r[field] > value)]
+			rows = [r for r in rows if (r[field] == boundary if op == "=" else r[field] > boundary)]
 		return rows[:limit]
 
 	def test_delivers_in_order_and_resumes(self):
