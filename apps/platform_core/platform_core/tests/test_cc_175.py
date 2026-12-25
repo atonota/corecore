@@ -81,7 +81,7 @@ def _ensure_imports():
 		)
 
 	def whitelist_decorator(**_options):
-		return lambda handler: handler
+		return lambda endpoint_fn: endpoint_fn
 
 	def raise_thrown(message="", exc=StandInValidationError, **_options):
 		if isinstance(exc, type) and issubclass(exc, BaseException):
@@ -526,6 +526,8 @@ class CC175Sandbox:
 			stack.enter_context(patch.object(plan_quota, "now_datetime", lambda: local_now))
 			stack.enter_context(patch.object(plan_quota.policy, "require_user"))
 			stack.enter_context(patch.object(gateway, "frappe", frappe_double))
+			if hasattr(gateway, "residency"):
+				stack.enter_context(patch.object(gateway.residency, "frappe", frappe_double))
 			stack.enter_context(patch.object(gateway.policy, "require_user"))
 			stack.enter_context(patch.object(gateway, "require_enabled"))
 			stack.enter_context(patch.object(gateway, "route_targets", return_value=(None, [target])))

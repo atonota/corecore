@@ -6,6 +6,7 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from math import ceil
 from time import monotonic, time
+from types import SimpleNamespace
 from uuid import UUID
 
 import frappe
@@ -13,7 +14,7 @@ from frappe.utils.password import get_decrypted_password
 from redis.exceptions import LockError, RedisError
 
 from platform_core import conversation
-from platform_core.model_gateway import adapters, ledger, plan_quota, policy, providers, routing
+from platform_core.model_gateway import adapters, ledger, plan_quota, policy, providers, residency, routing
 from platform_core.model_gateway.policy import Denied
 from platform_core.model_gateway.switch import require_enabled
 
@@ -406,6 +407,11 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 	# A 429 is an account limit: the request moves to another account.
 	limited_accounts = set()
 	last_denial = None
+	# Only endpoints in a region the company chose may receive the request (CC-128).
+	# With none left the request is refused. It never falls back to another region.
+	regions = residency.RegionPolicy()
+	allowed_regions = regions.allowed()
+	targets = regions.restrict(targets)
 	needed = providers.input_capabilities(request)
 	# No model of the route reads this input type, so the request is not sent at all.
 	if needed and not any(needed <= frozenset(_json(target.model.capabilities)) for target in targets):
@@ -417,6 +423,10 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 			current = _target(target.api.name, target.model.name)
 		except (Denied, frappe.PermissionError) as failure:
 			last_denial = failure
+			continue
+		# The fresh read can show another endpoint. Check its region again.
+		if allowed_regions is not None and not regions.permits(current.base_url, allowed_regions):
+			last_denial = Denied(503, "region_unavailable")
 			continue
 		try:
 			choices = _choose([current], route, request)
@@ -437,7 +447,7 @@ def _dispatch(route, targets, request, deadline, tag=None, session=None, provide
 				candidate, current, outbound, timeout, provider_deadline, log, provider_class
 			)
 		except Denied as failure:
-			if failure.code in {"gateway_unavailable", "provider_timeout"}:
+			if failure.code in {"data_policy_denied", "gateway_unavailable", "provider_timeout"}:
 				raise
 			last_denial = failure
 			continue
@@ -459,10 +469,36 @@ def _require_clean_transaction():
 		raise Denied(409, "transaction_active")
 
 
+def required_connection():
+	"""Return the site's required (API, model) pair, or None when the site has none (CC-153)."""
+	settings = frappe.db.get_singles_dict("PLT AI Settings")
+	api, model = settings.get("required_api"), settings.get("required_model")
+	if not api and not model:
+		return None
+	# A half or broken setting never opens the way to other connections.
+	if not (_valid_name(api) and _valid_name(model)):
+		raise Denied(503, "provider_unavailable")
+	return api, model
+
+
+def _required_targets(required):
+	try:
+		return _route_targets([SimpleNamespace(api=required[0], model=required[1])])
+	except (Denied, frappe.PermissionError):
+		raise Denied(503, "provider_unavailable") from None
+
+
 def route_targets(route):
-	"""Return an authorized route and its targets without contacting a provider."""
+	"""Return an authorized route and its targets without contacting a provider.
+
+	When the site has a required connection, it is the only target of every route.
+	The route still decides who may call and which data policy applies.
+	"""
 	route = _document("PLT AI Route", route)
 	policy.require_route(route)
+	required = required_connection()
+	if required:
+		return route, _required_targets(required)
 	if len(route.targets) > MAX_TARGETS:
 		raise Denied(400, "invalid_route")
 	return route, _route_targets(route.targets)
@@ -513,6 +549,10 @@ def test_api(api, model):
 	policy.require_user(managers_only=True)
 	require_enabled()
 	_require_clean_transaction()
+	required = required_connection()
+	# A manager cannot test another connection while the site requires its own (CC-153).
+	if required and (api, model) != required:
+		raise frappe.PermissionError
 	target = _target(api, model)
 	request = policy.Request([{"role": "user", "content": "Reply with OK."}], [], None, 8)
 	try:
