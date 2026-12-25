@@ -112,6 +112,9 @@ EXPECTED = {
     "platform_core.api.identity.set_user_role_profiles": PANEL,
     "platform_core.api.identity.switch_company": PANEL,
     "platform_core.api.identity.get_user_role_profiles": PANEL,
+    # The company administrator proves and binds a custom domain in the panel (CC-74).
+    "platform_core.api.domains.request_domain_verification": PANEL,
+    "platform_core.api.domains.confirm_domain_verification": PANEL,
     # Reseller endpoints (G-169, G-170). The reseller panel lists, reads and requests customers.
     "platform_core.api.reseller.list_customers": PANEL,
     "platform_core.api.reseller.customer_status": PANEL,

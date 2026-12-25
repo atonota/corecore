@@ -1488,3 +1488,10 @@ Only the company administrator can change the plan.,Planı yalnız şirket yöne
 This plan allows {0} members and the company has {1} active members. End {2} membership(s) before choosing this plan.,Bu planda en çok {0} üye olabilir. Şirketin {1} etkin üyesi var. Bu planı seçmeden önce {2} üyeliği sonlandırın.,
 This payment notice is not valid.,Bu ödeme bildirimi geçerli değil.,
 The provider did not confirm this payment notice.,Sağlayıcı bu ödeme bildirimini onaylamadı.,
+No permission to verify domains.,Alan adı doğrulama yetkiniz yok.,platform_core.net
+Enter a public domain name.,Herkese açık bir alan adı girin.,platform_core.net
+The DNS record could not be read. Try again later.,DNS kaydı okunamadı. Daha sonra yeniden deneyin.,platform_core.net
+The DNS record does not hold the current verification value.,DNS kaydında güncel doğrulama değeri yok.,platform_core.net
+Request a new verification value for this domain.,Bu alan adı için yeni doğrulama değeri isteyin.,platform_core.net
+This domain belongs to another site.,Bu alan adı başka bir siteye ait.,platform_core.net
+The DNS service is not set up.,DNS hizmeti ayarlanmamış.,platform_core.net
