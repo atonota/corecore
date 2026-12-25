@@ -403,7 +403,7 @@ def _run_once(app: str, entries: Callable[[str], list[tuple[str, str]]], ledger:
 
 
 # CC-64: a module declares its version upgrades in `app_module_upgrades`, for example
-# `app_module_upgrades = {"2": "notes.upgrades.to_v2"}`. The key is the version the upgrade leads to.
+# `app_module_upgrades = {"2": "notes.upgrades.move_title"}`. The key is the version the upgrade leads to.
 # The core writes one record per module and version, for example "notes:2". A recorded upgrade is skipped.
 UPGRADE_HOOK = "app_module_upgrades"
 UPGRADE_LEDGER_PARENT = "__app_module_upgrade"

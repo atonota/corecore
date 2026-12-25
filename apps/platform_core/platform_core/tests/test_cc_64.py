@@ -2,7 +2,7 @@
 """CC-64: a module upgrade can be run again safely.
 
 A module declares its version upgrades in the `app_module_upgrades` hook. The key is the
-version the upgrade leads to, for example `{"2": "notlar.upgrades.to_v2"}`.
+version the upgrade leads to, for example `{"2": "notlar.upgrades.move_title_and_price"}`.
 The core writes one record per module and version. An upgrade with a record does not run again.
 
 Each test builds its own site: its own config, its own lock folder, its own database and its own
@@ -68,7 +68,7 @@ class _Site:
 	def __init__(self, test: TestCase):
 		self.db = _Database()
 		self.config: dict = {}
-		# Version 1 keeps the title in "baslik" and the price in lira. Version 2 uses "title" and kuruş.
+		# Version 1 keeps the title in "baslik" and whole prices. Version 2 uses "title" and hundredths.
 		self.notes = [{"name": "NOT-0001", "baslik": "Toplantı", "price": 12}]
 		self.upgrade_runs = 0
 		folder = tempfile.TemporaryDirectory()
@@ -76,19 +76,19 @@ class _Site:
 		self.site_path = folder.name
 		Path(self.site_path, "locks").mkdir()
 
-		def to_v2():
+		def move_title_and_price():
 			self.upgrade_runs += 1
 			for note in self.notes:
 				if "baslik" in note:
 					note["title"] = note.pop("baslik")
 				note["price"] = note["price"] * 100
 
-		to_v2.__module__ = f"{MODULE}.upgrades"
-		self.functions = {f"{MODULE}.upgrades.to_v2": to_v2}
+		move_title_and_price.__module__ = f"{MODULE}.upgrades"
+		self.functions = {f"{MODULE}.upgrades.move_title_and_price": move_title_and_price}
 
 	def hooks(self, hook: str, app_name: str | None = None):
 		if hook == "app_module_upgrades" and app_name == MODULE:
-			return {"2": [f"{MODULE}.upgrades.to_v2"]}
+			return {"2": [f"{MODULE}.upgrades.move_title_and_price"]}
 		return {}
 
 	def patch_globals(self, stack: ExitStack) -> None:
@@ -118,7 +118,7 @@ class _Site:
 		)
 		enter(patch("platform_core.shell.app_modules.frappe.get_attr", side_effect=self.functions.__getitem__))
 		saved = {name: getattr(frappe.local, name, None) for name in ("conf", "flags", "session", "site_path")}
-		stack.callback(lambda: [setattr(frappe.local, name, value) for name, value in saved.items()])
+		stack.callback(lambda: [setattr(frappe.local, name, previous) for name, previous in saved.items()])
 
 	def request(self, **kwargs):
 		frappe.local.conf = frappe._dict(self.config)
@@ -183,20 +183,20 @@ class TestModuleUpgradeRules(TestCase):
 		}
 		response = self.site.request(module=MODULE)
 		self.assertEqual(order, ["2", "3.1", "10"])
-		self.assertEqual([item["version"] for item in response["upgrades"]], ["2", "3.1", "10"])
+		self.assertEqual([upgrade["version"] for upgrade in response["upgrades"]], ["2", "3.1", "10"])
 
 	def test_failed_upgrade_writes_no_record_and_runs_again(self):
 		def broken():
 			raise RuntimeError("The worker stopped in the middle of the upgrade.")
 
 		broken.__module__ = f"{MODULE}.upgrades"
-		original = self.site.functions[f"{MODULE}.upgrades.to_v2"]
-		self.site.functions[f"{MODULE}.upgrades.to_v2"] = broken
+		original = self.site.functions[f"{MODULE}.upgrades.move_title_and_price"]
+		self.site.functions[f"{MODULE}.upgrades.move_title_and_price"] = broken
 		with self.assertRaises(RuntimeError):
 			self.site.request(module=MODULE)
 		self.assertEqual(self.site.ledger(), [])
 
-		self.site.functions[f"{MODULE}.upgrades.to_v2"] = original
+		self.site.functions[f"{MODULE}.upgrades.move_title_and_price"] = original
 		self.assertEqual(self.site.request(module=MODULE)["upgrades"][0]["status"], "ran")
 		self.assertEqual(len(self.site.ledger()), 1)
 
@@ -207,7 +207,7 @@ class TestModuleUpgradeRules(TestCase):
 		self.assertEqual(self.site.request(module=MODULE)["upgrades"][0]["status"], "ran")
 
 	def test_invalid_version_and_foreign_function_are_refused(self):
-		for declared in ({"iki": f"{MODULE}.upgrades.to_v2"}, {"2": "etiket.upgrades.to_v2"}):
+		for declared in ({"iki": f"{MODULE}.upgrades.move_title_and_price"}, {"2": "etiket.upgrades.move_title_and_price"}):
 			self.site.hooks = lambda hook, app_name=None, declared=declared: declared
 			with self.subTest(declared=declared), self.assertRaises(frappe.PermissionError):
 				self.site.request(module=MODULE)

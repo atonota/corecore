@@ -430,7 +430,7 @@ paths:
       description: |
         Only the System Manager role may call this endpoint. The server checks the session first.
         The module declares its upgrades in the `app_module_upgrades` hook, for example
-        `app_module_upgrades = {"2": "notes.upgrades.to_v2"}`.
+        `app_module_upgrades = {"2": "notes.upgrades.move_title"}`.
         The key is the version the upgrade leads to. It has one to four numbers joined by dots.
         The server runs the upgrades in version order. "2" and "2.0" are the same version and may not both appear.
         The upgrade function must belong to the module itself. A function of another app is refused.

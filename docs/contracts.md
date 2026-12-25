@@ -1247,7 +1247,7 @@ Site yöneticisi modülün sürüm yükseltmelerini çalıştırır. Aynı çağ
 - İstek `module` alanını taşır. Örneğin `{"module": "notlar"}` gönderilir.
 - Bu ucu yalnız "System Manager" rolü çağırır.
 - Modül yükseltmelerini `app_module_upgrades` sözlüğüne yazar.
-- Örneğin `app_module_upgrades = {"2": "notlar.upgrades.to_v2"}` yazılır.
+- Örneğin `app_module_upgrades = {"2": "notlar.upgrades.move_title"}` yazılır.
 - Sözlüğün anahtarı yükseltmenin vardığı sürümdür. Sürüm noktayla ayrılmış en çok dört sayıdır.
 - Sunucu yükseltmeleri sürüm sırasıyla çalıştırır. Örneğin "2", "3.1" ve "10" bu sırayla çalışır.
 - "2" ile "2.0" aynı sürümdür. Modül ikisini birlikte yazarsa sunucu isteği reddeder.
