@@ -198,6 +198,25 @@ class SubscriptionTest(unittest.TestCase):
 		self.frappe.has_permission.assert_called_once_with("Example Record", ptype="read", print_logs=False)
 		self.post.assert_not_called()
 
+	# CC-39: the plan choice is refused before any membership of the company is counted.
+
+	def test_select_plan_guest_denied(self):
+		self.frappe.session.user = "Guest"
+		self.frappe.get_roles = Mock(return_value=["Guest"])
+		self.frappe.db = SimpleNamespace(count=Mock())
+		with self.assertRaises(PermissionDeniedError):
+			self.gate.select_plan("example", "basic")
+		self.frappe.db.count.assert_not_called()
+
+	def test_select_plan_foreign_data_denied(self):
+		# A member without the company administrator role must not read the company's member count.
+		self.frappe.get_roles = Mock(return_value=["Website User"])
+		self.frappe.db = SimpleNamespace(count=Mock(return_value=3))
+		with self.assertRaises(PermissionDeniedError):
+			self.gate.select_plan("example", "basic")
+		self.frappe.get_roles.assert_called_once_with("account@example.test")
+		self.frappe.db.count.assert_not_called()
+
 	def test_press_reply_for_another_app_is_denied(self):
 		self.response["document_name"] = "different-app"
 		self.assertFalse(self.gate.has_feature("example", "export_report"))
