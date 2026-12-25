@@ -10,7 +10,7 @@ import re
 import frappe
 from frappe import _
 
-from platform_core.identity import helpers, jwks, site_settings
+from platform_core.identity import helpers, jwks, site_membership, site_settings
 from platform_core.identity.exceptions import KeycloakKeysUnavailable, ServiceTokenRejected
 from platform_core.identity.mcp_tokens import mcp_oauth_config, verify_mcp_token
 
@@ -20,6 +20,14 @@ LINK = "PLT Identity Link"
 DEFAULT_MOBILE_AZP = ("mobile",)
 INSTALLATION_HEADER = "X-Platform-Installation"
 INSTALLATION_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}")
+
+
+def is_site_member(user: str | None) -> bool:
+	"""True when `user` is an active member of this site's company (CC-10, CC-46).
+
+	The same decision as sign-in: a site without a company setting checks no membership.
+	"""
+	return site_membership.may_open_session(user)
 
 
 def mobile_azp() -> frozenset[str]:
