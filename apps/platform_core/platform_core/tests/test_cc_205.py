@@ -68,19 +68,19 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		local=SimpleNamespace(),
 		conf={},
 	)
-	utils = _module(
+	frappe_utils = _module(
 		"frappe.utils",
 		cint=int,
 		cstr=str,
 		now_datetime=None,
 		time_diff_in_seconds=None,
 	)
-	frappe.utils = utils
+	frappe.utils = frappe_utils
 	identity = _module("platform_core.identity")
 	identity.__path__ = [str(PACKAGE / "identity")]
 	return {
 		"frappe": frappe,
-		"frappe.utils": utils,
+		"frappe.utils": frappe_utils,
 		"platform_core.identity": identity,
 		"platform_core.identity.site_membership": _module(
 			"platform_core.identity.site_membership", membership_ended=None, session_values=None

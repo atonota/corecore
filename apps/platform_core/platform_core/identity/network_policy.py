@@ -47,11 +47,11 @@ class PolicyConfigError(ValueError):
 def _address(text: object) -> IPv4Address | IPv6Address | None:
 	if not isinstance(text, str):
 		return None
-	value = text.strip()
-	if value.startswith("[") and value.endswith("]"):
-		value = value[1:-1]
+	candidate = text.strip()
+	if candidate.startswith("[") and candidate.endswith("]"):
+		candidate = candidate[1:-1]
 	try:
-		parsed = ip_address(value)
+		parsed = ip_address(candidate)
 	except ValueError:
 		return None
 	# An IPv4 client seen through an IPv6 socket counts as the IPv4 address.
