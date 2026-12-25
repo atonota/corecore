@@ -55,7 +55,7 @@
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "9c6828489072456b3866673b2f2dd062a1fd1be68597f6345da4072fb8b0bd52",
+  "sha256": "918c22ea668417c929d6178e9ed927f39f7d94fff9085fba1b3b57f79eb99f6d",
   "reviewNote": "25 Aralık 2026 Cuma günü destek iznini denetleyen kodu inceledim. Bilet tek kullanımlık kalır. Press her istekte siteyi ve izni denetler. İptal bilgisi yalnız ilgili oturuma döner. Bulgu listesi değişmedi.",
   "findings": [
     {
@@ -374,7 +374,7 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "f51671bf7729e4c8e5d5fc49275d78a375971d22eac1ee234b597494939894c7",
+      "sha256": "b52c2fb3677f568030d45cd691daf8433536a0dc7784ad1a59cbbf4806a4ece2",
       "reviewNote": "25 Aralık 2026. Kurum onayına bağlı kayıt kapsamlı destek erişimi kancaları (hooks.py ve access/hooks.py) incelendi. Yeni Semgrep bulgusu veya istisnası yok; mevcut bulgu listesi değişmedi.",
       "findings": [
         {
@@ -758,7 +758,7 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/subscription.py",
-          "line": 2037,
+          "line": 2057,
           "reason": "CC-39 select_plan. Refuses a guest and every user without the System Manager or “Tenant Admin” role of this site. It reads the plan from the site configuration, counts only this site's company memberships and changes no record."
         },
         {
