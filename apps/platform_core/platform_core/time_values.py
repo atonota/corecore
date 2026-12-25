@@ -129,17 +129,28 @@ def _require_utc(instant: datetime) -> datetime:
 	return _convert(instant, UTC)
 
 
-def closing_payload(instant: datetime, time_zone: str) -> dict[str, str]:
-	"""The API fields for one closing instant."""
-	stored = _require_utc(instant)
+def instant_payload(instant: datetime | str, time_zone: str) -> dict[str, str]:
+	"""One stored instant and its wall time in `time_zone` (CC-157).
+
+	The stored instant is always UTC. Only the shown local value follows the time zone, so a
+	reader who moves to another zone sees another wall time for the same instant. Text input must
+	be in the contract form with an offset, such as 2027-01-01T22:30:00Z.
+	"""
+	stored = parse_instant(instant) if isinstance(instant, str) else _require_utc(instant)
 	local = _convert(stored, _zone(time_zone))
 	if local.utcoffset().seconds % 60:
 		# Old local mean time offsets carry seconds, such as +01:56:56. The `Instant` schema has none.
 		raise ValueError(f"{time_zone} offset on {local.date()} has seconds and cannot be shown as an Instant.")
+	return {"at": stored.isoformat(), "time_zone": time_zone, "at_local": local.isoformat()}
+
+
+def closing_payload(instant: datetime, time_zone: str) -> dict[str, str]:
+	"""The API fields for one closing instant."""
+	payload = instant_payload(_require_utc(instant), time_zone)
 	return {
-		"closes_at": stored.isoformat(),
-		"time_zone": time_zone,
-		"closes_at_local": local.isoformat(),
+		"closes_at": payload["at"],
+		"time_zone": payload["time_zone"],
+		"closes_at_local": payload["at_local"],
 	}
 
 
