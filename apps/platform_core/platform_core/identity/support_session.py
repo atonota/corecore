@@ -84,13 +84,13 @@ def _call_press(method: str, payload: dict) -> dict:
 			if response.status != 200:
 				deny()
 			body = response.read(MAX_RESPONSE_BYTES + 1)
-	except HTTPError, URLError, TimeoutError, OSError, http.client.HTTPException:
+	except (HTTPError, URLError, TimeoutError, OSError, http.client.HTTPException):
 		deny()
 	if len(body) > MAX_RESPONSE_BYTES:
 		deny()
 	try:
 		message = json.loads(body).get("message")
-	except ValueError, AttributeError:
+	except (ValueError, AttributeError):
 		deny()
 	if not isinstance(message, dict):
 		deny()
