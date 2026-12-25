@@ -109,7 +109,7 @@ class Tenant:
 			local=SimpleNamespace(site=site),
 			cache=SimpleNamespace(
 				get_value=lambda key, **options: self.entries.get(key),
-				set_value=lambda key, value, **options: self.entries.__setitem__(key, value),
+				set_value=lambda key, snapshot, **options: self.entries.__setitem__(key, snapshot),
 				delete_value=lambda key: self.entries.pop(key, None),
 			),
 			get_installed_apps=lambda **options: ["frappe", APP],
