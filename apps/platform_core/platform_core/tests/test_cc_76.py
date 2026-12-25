@@ -62,13 +62,13 @@ class StagedSiteUpgradeTest(unittest.TestCase):
 		self.assertEqual(rollout.groups[0].sites, ("cc76-a-site-1.test", "cc76-a-site-2.test"))
 		self.assertEqual([group.status for group in rollout.groups], [GROUP_OPEN, GROUP_WAITING])
 
-		result = rollout.run_next_group()
+		outcome = rollout.run_next_group()
 
-		self.assertEqual(result["group"], "cc76-a-1")
-		self.assertEqual(result["status"], GROUP_DONE)
-		self.assertEqual(result["upgraded"], ["cc76-a-site-1.test", "cc76-a-site-2.test"])
-		self.assertEqual(result["next_group"], "cc76-a-2")
-		self.assertEqual(result["next_group_status"], GROUP_OPEN)
+		self.assertEqual(outcome["group"], "cc76-a-1")
+		self.assertEqual(outcome["status"], GROUP_DONE)
+		self.assertEqual(outcome["upgraded"], ["cc76-a-site-1.test", "cc76-a-site-2.test"])
+		self.assertEqual(outcome["next_group"], "cc76-a-2")
+		self.assertEqual(outcome["next_group_status"], GROUP_OPEN)
 		self.assertEqual(provider.versions["cc76-a-site-1.test"], NEW)
 		self.assertEqual(provider.versions["cc76-a-site-2.test"], NEW)
 		# The second group waits for its own run.
@@ -84,15 +84,15 @@ class StagedSiteUpgradeTest(unittest.TestCase):
 		provider = TemporarySiteProvider(sites, incompatible=["cc76-b-site-2.test"])
 		rollout = StagedSiteUpgrade(provider, "cc76-b", NEW, sites, group_size=2)
 
-		result = rollout.run_next_group()
+		outcome = rollout.run_next_group()
 
-		self.assertEqual(result["group"], "cc76-b-1")
-		self.assertEqual(result["status"], GROUP_FAILED)
-		self.assertEqual(result["reason"], "incompatible_version")
-		self.assertEqual(result["failed_sites"], ["cc76-b-site-2.test"])
-		self.assertEqual(result["upgraded"], [])
-		self.assertEqual(result["next_group"], "cc76-b-2")
-		self.assertEqual(result["next_group_status"], GROUP_HELD)
+		self.assertEqual(outcome["group"], "cc76-b-1")
+		self.assertEqual(outcome["status"], GROUP_FAILED)
+		self.assertEqual(outcome["reason"], "incompatible_version")
+		self.assertEqual(outcome["failed_sites"], ["cc76-b-site-2.test"])
+		self.assertEqual(outcome["upgraded"], [])
+		self.assertEqual(outcome["next_group"], "cc76-b-2")
+		self.assertEqual(outcome["next_group_status"], GROUP_HELD)
 		self.assertEqual(provider.versions, dict.fromkeys(sites, OLD))
 		self.assertNotIn("upgrade", [call[0] for call in provider.calls])
 
@@ -105,13 +105,13 @@ class StagedSiteUpgradeTest(unittest.TestCase):
 		provider = TemporarySiteProvider(sites, unhealthy_after_upgrade=["cc76-c-site-2.test"])
 		rollout = StagedSiteUpgrade(provider, "cc76-c", NEW, sites, group_size=2)
 
-		result = rollout.run_next_group()
+		outcome = rollout.run_next_group()
 
-		self.assertEqual(result["status"], GROUP_FAILED)
-		self.assertEqual(result["reason"], "unhealthy_after_upgrade")
-		self.assertEqual(result["failed_sites"], ["cc76-c-site-2.test"])
-		self.assertEqual(result["restored"], ["cc76-c-site-1.test", "cc76-c-site-2.test"])
-		self.assertEqual(result["next_group_status"], GROUP_HELD)
+		self.assertEqual(outcome["status"], GROUP_FAILED)
+		self.assertEqual(outcome["reason"], "unhealthy_after_upgrade")
+		self.assertEqual(outcome["failed_sites"], ["cc76-c-site-2.test"])
+		self.assertEqual(outcome["restored"], ["cc76-c-site-1.test", "cc76-c-site-2.test"])
+		self.assertEqual(outcome["next_group_status"], GROUP_HELD)
 		self.assertEqual(provider.versions, dict.fromkeys(sites, OLD))
 
 	def test_group_size_and_ids_are_checked(self):

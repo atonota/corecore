@@ -148,10 +148,10 @@ def _plan_groups(rollout_id: str, sites: list[str], size: int) -> list[UpgradeGr
 	]
 
 
-def _identifier(value: object, field: str) -> str:
-	if not isinstance(value, str) or not value.strip() or len(value.strip()) > MAX_ID_LENGTH:
+def _identifier(raw: object, field: str) -> str:
+	if not isinstance(raw, str) or not raw.strip() or len(raw.strip()) > MAX_ID_LENGTH:
 		raise ValueError(f"{field} must be text of 1 to {MAX_ID_LENGTH} characters.")
-	return value.strip()
+	return raw.strip()
 
 
 def _site_names(sites: object) -> list[str]:
@@ -163,7 +163,7 @@ def _site_names(sites: object) -> list[str]:
 	return names
 
 
-def _size(value: object) -> int:
-	if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+def _size(count: object) -> int:
+	if isinstance(count, bool) or not isinstance(count, int) or count < 1:
 		raise ValueError("group_size must be a positive whole number.")
-	return value
+	return count
