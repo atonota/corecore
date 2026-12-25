@@ -56,8 +56,8 @@
     "apps/press_tr/press_tr/renewal.py",
     "apps/press_tr/press_tr/press_identity/organization_closure.py"
   ],
-  "sha256": "4a636eae3f98cb16323b3804653115485187525119f3e10289e620ceddb45f81",
-  "reviewNote": "CC-48 on task/cc-48, merged with main on 25 Aralık 2026. apps/press_tr/press_tr/api/team.py gained one import line and four lines in invite(): the invite e-mail is queued after the preview. The reviewed invite statement moved from line 26 to 27 and now names the e-mail. The CC-08 and CC-32 statements moved by 5 lines (41, 51, 59, 67 to 46, 56, 64, 72) and are unchanged. Added apps/press_tr/press_tr/press_identity/invitation_email.py, which has no Semgrep finding. No additional exceptions. The digest was recomputed with semgrep_exceptions.source_digest.",
+  "sha256": "1e34acf25c5c601d7d7a5e9f424b22d2a74ad2dea10874c4d2012a7f8e53cede",
+  "reviewNote": "CC-P173 on task/cc-p173, 26 Aralık 2026. apps/press_tr/press_tr/api/billing.py gained the plan checkout and the checkout status endpoints. The reviewed iyzico_webhook statement moved from line 10 to 38 and is unchanged. The two new endpoints have their own frappe-missing-permission reviews at lines 53 and 77. apps/press_tr/press_tr/hooks.py and apps/press_tr/press_tr/press_identity/request_policy.py gained two public names and two customer methods, with no Semgrep finding. No other exception changed. The digest was recomputed with semgrep_exceptions.source_digest.",
   "findings": [
     {
       "rule": "frappe-guest-without-limit",
@@ -182,8 +182,20 @@
     {
       "rule": "frappe-missing-permission",
       "path": "apps/press_tr/press_tr/api/billing.py",
-      "line": 10,
+      "line": 38,
       "reason": "iyzico calls this notification endpoint without a session (G-125, SA-6). handle_notification first checks the X-IYZ-SIGNATURE-V3 HMAC over the raw body with the site's iyzico secret key and refuses a wrong or missing signature with 401 before any record is read or written. The payment record is then found by the signed token and must match the signed conversationId, otherwise 422. The charge happens only after iyzico's own server side query says SUCCESS with the expected amount. A per-IP rate_limit of 600 requests in 60 seconds sits below the decorator (AJA-1753)."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 53,
+      "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the plan, details and amount fields. It then requires the team owner or an admin of the session team. limit_user_requests() allows 30 calls an hour per signed-in user. The team comes from the session, never from the request. The price comes from the Site Plan record, never from the request. The call writes one PTR Iyzico Payment Record per team and Idempotency-Key."
+    },
+    {
+      "rule": "frappe-missing-permission",
+      "path": "apps/press_tr/press_tr/api/billing.py",
+      "line": 77,
+      "reason": "CC-P173. team_admin() requires a signed-in human identity, a matching CSRF token and only the conversation_id field. It then requires the team owner or an admin of the session team. limit_user_requests() allows 600 calls an hour per signed-in user. The payment is looked up by name and the session team together, so a payment of another team is not found. The call only reads."
     },
     {
       "rule": "frappe-missing-permission",

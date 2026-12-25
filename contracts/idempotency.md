@@ -231,6 +231,17 @@ Yanıt kaybolabilir ya da iş sonucu gelmeyebilir. Bu durumda mutabakat işi öd
 7. Sunucu bu kaydı ödemenin geçişiyle aynı veritabanı işleminde yazar. Plan ödemesi kredi eklemez.
 8. Dönem kaydı her ödeme kaydı ve her iyzico `paymentId` için tekildir. Aynı ödeme ikinci dönem vermez.
 
+Takım sahibi ya da takım yöneticisi plan ödemesini `press_tr.api.billing.start_plan_checkout` ucuyla başlatır (CC-P173). Bu uç şu kurallara uyar:
+
+1. Sunucu takımı oturumdan alır. İstek gövdesindeki takım bilgisini kullanmaz.
+2. Sunucu fiyatı planın "Site Plan" kaydındaki `price_try` alanından alır. İstekteki tutarı kullanmaz.
+3. Plan kaydı kapalıysa ya da fiyatı yoksa sunucu 422 kodu döner.
+4. Aynı anahtarla gelen ikinci istek aynı formu alır. Sunucu ilk isteğin fiyatını korur. Plan fiyatı arada değişse de ikinci ödeme kaydı açılmaz.
+5. Dönüş adresi panelin adresinde olmalıdır. Başka bir adres 422 kodu alır.
+6. Kart bilgisini iyzico'nun kendi sayfası alır. Sunucu kart bilgisini almaz ve saklamaz.
+
+Takım sahibi ya da takım yöneticisi ödemenin son durumunu `press_tr.api.billing.get_checkout_status` ucuyla okur. Bu uç bir şey değiştirmez. Başka bir takımın ödemesi bilinmeyen ödeme gibi 404 kodu alır.
+
 SA-11 gereği fatura alanları geçişte bir kez yazılır. Bu alanlar `transaction_amount`, `transaction_net`, `transaction_fee`, `exchange_rate` ve `amount_paid` alanlarıdır. Tekrar bildirimi bu alanları yeniden yazmaz.
 
 ## 9. Banka havalesi
@@ -263,8 +274,8 @@ Planlanan uçların adları öneridir. Uygulayan ekip adı değiştirirse bu tab
 | Kullanıcı işi | Uç | Tür | Ödeme | İş anahtarı | Sürüm koşulu | Durum |
 | --- | --- | --- | --- | --- | --- | --- |
 | Plan satın alma: planları görme | `press.api.site.get_plans` | okuma | hayır | gerekmez | gerekmez | var |
-| Plan satın alma: ödemeyi başlatma | `press_tr.api.billing.start_plan_checkout` | yeni kayıt | evet | gerekir | gerekmez | planlanan |
-| Plan satın alma: ödeme durumunu görme | `press_tr.api.billing.get_checkout_status` | okuma | hayır | gerekmez | gerekmez | planlanan |
+| Plan satın alma: ödemeyi başlatma | `press_tr.api.billing.start_plan_checkout` | yeni kayıt | evet | gerekir | gerekmez | var |
+| Plan satın alma: ödeme durumunu görme | `press_tr.api.billing.get_checkout_status` | okuma | hayır | gerekmez | gerekmez | var |
 | Plan satın alma: kurulumu yeniden deneme | `press_tr.api.billing.retry_installation` | uzun iş | hayır | gerekir | gerekmez | planlanan |
 | Plan satın alma: planı değiştirme | `press.api.site.change_plan` | hedef durum | hayır | gerekmez | gerekmez | var |
 | Kredi yükleme: kartla yükleme | `press_tr.api.billing.create_iyzico_checkout_form` | yeni kayıt | evet | gerekir | gerekmez | planlanan |
