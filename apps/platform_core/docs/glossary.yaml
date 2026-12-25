@@ -195,3 +195,7 @@
   code: plt_subscription_period
   doctype: PLT Subscription Period
   definition_tr: Bu kayıt sağlayıcının doğruladığı dönemin kimliğini ve bitişini saklar.
+- term_tr: Kota sayacı
+  code: plt_quota_counter
+  doctype: PLT Quota Counter
+  definition_tr: Bu kayıt sitenin ücretini etkileyen kota kullanımını sayar.

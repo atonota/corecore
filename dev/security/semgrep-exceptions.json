@@ -375,8 +375,8 @@
   "additionalReviews": [
     {
       "scope": "apps/platform_core/platform_core",
-      "sha256": "b52c2fb3677f568030d45cd691daf8433536a0dc7784ad1a59cbbf4806a4ece2",
-      "reviewNote": "25 Aralık 2026. Kurum onayına bağlı kayıt kapsamlı destek erişimi kancaları (hooks.py ve access/hooks.py) incelendi. Yeni Semgrep bulgusu veya istisnası yok; mevcut bulgu listesi değişmedi.",
+      "sha256": "77bf998ef1fc31b4a2c60dbd659c4a45363a7b9461e6edfb76f115ee6bad2aae",
+      "reviewNote": "26 Aralık 2026, CC-P179. subscription.py kota sayaçlarını veritabanındaki kilitli satıra taşıdı. hooks.py yeni sayaç tablosunu yapay zekâ yazımına kapattı. Yeni Semgrep bulgusu veya istisnası yok. select_plan bulgusu 46 satır aşağı kaydı.",
       "findings": [
         {
           "rule": "frappe-missing-permission",
@@ -759,7 +759,7 @@
         {
           "rule": "frappe-missing-permission",
           "path": "apps/platform_core/platform_core/subscription.py",
-          "line": 2057,
+          "line": 2103,
           "reason": "CC-39 select_plan. Refuses a guest and every user without the System Manager or “Tenant Admin” role of this site. It reads the plan from the site configuration, counts only this site's company memberships and changes no record."
         },
         {

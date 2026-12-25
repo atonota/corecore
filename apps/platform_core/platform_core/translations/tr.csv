@@ -1538,3 +1538,6 @@ The DNS record does not hold the current verification value.,DNS kaydında günc
 Request a new verification value for this domain.,Bu alan adı için yeni doğrulama değeri isteyin.,platform_core.net
 This domain belongs to another site.,Bu alan adı başka bir siteye ait.,platform_core.net
 The DNS service is not set up.,DNS hizmeti ayarlanmamış.,platform_core.net
+Quota counters are internal.,Kota sayacını yalnız sistem değiştirebilir.,platform_core.access
+Counter Key,Sayaç Anahtarı,PLT Quota Counter
+Used Units,Kullanılan Birim,PLT Quota Counter
