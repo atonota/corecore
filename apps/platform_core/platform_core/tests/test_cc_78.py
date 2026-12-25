@@ -63,6 +63,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			MetadataQuery=object,
 			RequiredCheckQuery=object,
 			NumberQuery=object,
+			CalculationQuery=object,
 			validate_query=None,
 		),
 	}

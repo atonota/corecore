@@ -1480,3 +1480,8 @@ Choose a readable number field.,Okuyabildiğiniz bir sayı alanı seçin.,shell.
 {0} must be at most {1}.,{0} en çok {1} olmalı.,shell.number_bounds
 {0} must be between {1} and {2}.,{0} {1} ile {2} arasında olmalı.,shell.number_bounds
 "The limits of {0} are not valid. Ask a System Manager to correct the field definition.","{0} alanının sınırları geçersiz. Alan tanımını düzeltmesi için bir sistem yöneticisine başvurun.",shell.number_bounds
+The calculation type {0} is registered twice or has no name.,{0} hesaplama türü iki kez kayıtlı ya da adı yok.,shell.calculation
+{0} is not a calculation handler.,{0} bir hesaplama işleyicisi değil.,shell.calculation
+The calculation type {0} is not registered.,{0} hesaplama türü kayıtlı değil.,shell.calculation
+The calculation for {0} has invalid source fields.,{0} hesabının kaynak alanları geçersiz.,shell.calculation
+Each source value must be a number.,Her kaynak değeri bir sayı olmalı.,shell.calculation

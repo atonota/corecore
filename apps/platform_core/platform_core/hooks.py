@@ -245,6 +245,8 @@ website_user_allowed_methods = [
 	"platform_core.api.meta.validate_required",
 	# CC-80: the number limit check reuses the same check and never writes the value.
 	"platform_core.api.meta.check_number",
+	# CC-84: read-only calculations reuse the same DocType and field permission check and save nothing.
+	"platform_core.api.meta.calculate",
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",

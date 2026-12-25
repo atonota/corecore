@@ -2180,6 +2180,18 @@
         "GET"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.api.meta.calculate",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/api/meta.py",
+      "owner_team": "platform-core-kabuk",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
     }
   ],
   "overrides": [
