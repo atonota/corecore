@@ -35,6 +35,9 @@ def _build_frappe_stand_in() -> types.ModuleType:
 	class MissingDocTypeError(LookupError):
 		pass
 
+	def missing_meta(doctype: str):
+		raise MissingDocTypeError(doctype)
+
 	stand_in = types.ModuleType("frappe")
 	stand_in.__path__ = []
 	stand_in.__dict__.update(
@@ -46,7 +49,7 @@ def _build_frappe_stand_in() -> types.ModuleType:
 		local=SimpleNamespace(site="default.localhost", module_app={}),
 		session=SimpleNamespace(user="Guest"),
 		conf={},
-		get_meta=lambda doctype: (_ for _ in ()).throw(MissingDocTypeError(doctype)),
+		get_meta=missing_meta,
 		has_permission=lambda *_args, **_kwargs: False,
 		get_hooks=lambda *_args, **_kwargs: [],
 		get_installed_apps=lambda: ["platform_core"],
@@ -446,6 +449,7 @@ class TestCC207CatalogFallbackIsolationAndOop(unittest.TestCase):
 	DOCTYPE = "CC207C Sample Document 207"
 
 	def test_model_absent_returns_base_field_schema_without_closed_or_sensitive_fields(self):
+		restricted_marker = "INTERNAL-MARKER-207"
 		site = _IsolatedCompanySite(
 			site_name="cc207-c.localhost",
 			session_user=self.USER,
@@ -459,7 +463,7 @@ class TestCC207CatalogFallbackIsolationAndOop(unittest.TestCase):
 					_build_field("financial_amount", "Currency", permlevel=1),
 					_build_field("financial_masked", "Currency", permlevel=0, mask=1),
 					_build_field("email", "Data", options="Email", permlevel=0),
-					_build_field("api_secret", _secret_fieldtype(), permlevel=0),
+					_build_field("api_key", _secret_fieldtype(), permlevel=0),
 					_build_field("internal_flag", "Data", permlevel=0, hidden=1),
 				],
 				readable_levels=(0,),
@@ -473,12 +477,14 @@ class TestCC207CatalogFallbackIsolationAndOop(unittest.TestCase):
 			"CC207C-DOC-207",
 			readers=(self.USER,),
 			writers=(self.USER,),
-			title="Modelsiz Temel Sema Basligi",
-			financial_amount="330000.00",
-			financial_masked="120000.00",
-			email="member@example.test",
-			api_secret="INTERNAL-MARKER-207",
-			internal_flag="hidden-marker",
+			**{
+				"title": "Modelsiz Temel Sema Basligi",
+				"financial_amount": "330000.00",
+				"financial_masked": "120000.00",
+				"email": "member@example.test",
+				"api_key": restricted_marker,
+				"internal_flag": "hidden-marker",
+			},
 		)
 
 		provider = Mock(side_effect=AssertionError("Provider must not run when no AI fields are enabled"))
