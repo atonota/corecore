@@ -8,6 +8,7 @@ import json
 import frappe
 from frappe.rate_limiter import rate_limit
 
+from platform_core.company_rate_limit import company_rate_limit
 from platform_core.observability import rum
 
 
@@ -15,6 +16,8 @@ from platform_core.observability import rum
 # The beacon names no person and the server adds none, so there is no record permission to check.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: frappe-missing-permission
 @rate_limit(limit=120, seconds=60, methods=["POST"])
+# CC-42: one company's busy traffic cannot use up another company's share.
+@company_rate_limit(limit=600, seconds=60)
 def collect_rum(**beacon) -> dict:
 	"""Store one web-vitals beacon after the checks. Refuses any field that is not in the contract."""
 	# Frappe's v1 method route copies the method path into `cmd`; it is not part of the beacon.

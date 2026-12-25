@@ -1359,3 +1359,4 @@ The selection is outside the field.,Seçilen metin alanın dışında.,platform_
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+Too many requests for this company. Try again in {0} seconds.,Bu şirket çok fazla istek gönderdi. {0} saniye sonra yeniden deneyin.,platform_core.company_rate_limit
