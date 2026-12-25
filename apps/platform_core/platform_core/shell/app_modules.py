@@ -21,6 +21,7 @@ from frappe.permissions import is_system_user
 from frappe.utils.synchronization import filelock
 
 from platform_core.shell.error_response import ErrorResponseService, error_response_service
+from platform_core import subscription
 from platform_core.shell.native_metadata import website_method_allowed
 
 
@@ -312,6 +313,7 @@ class LocalModuleDispatcher:
 
 	def run(self, module_action, command: ModuleCommand):
 		"""Call the checked handler directly with the command's values, within the action's budget."""
+		subscription.consume_module_action(command.module, command.action)
 		# get_newargs drops values the handler does not accept, and also ignore_permissions and flags.
 		arguments = frappe.get_newargs(module_action, dict(command.params))
 		# CC-178: a crash inside the handler becomes the safe unified 500 error. The time budget
@@ -741,6 +743,10 @@ class ModuleEventBus:
 
 	def deliver(self, event: ModuleEvent) -> None:
 		"""Give the committed event to each listener once. A failing listener does not stop the others."""
+		try:
+			subscription.record_module_event(event)
+		except Exception:
+			frappe.log_error(title=f"Module event quota failed: {event.key}")
 		for listener in self.listeners(event):
 			try:
 				listener(event)

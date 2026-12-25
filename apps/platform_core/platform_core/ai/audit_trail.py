@@ -38,6 +38,9 @@ LOG_FIELDS = [
 	"proposal",
 	"approval_state",
 	"target_doctype",
+	"target_field",
+	"reject_reason",
+	"model_version",
 	"version",
 	"duration_ms",
 ]

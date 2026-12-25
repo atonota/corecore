@@ -39,6 +39,16 @@ Alt çizgiyle başlayan yöntemler hiç çağrılmaz. Listede olmayan yöntemler
 
 `preview(doc, {"field": "title", "text": "İstanbul"}, expected_version)` yalnızca metin önerir. Arayüz sonucu düz metin olarak gösterir. Kullanıcı değişikliği seçerse mevcut öneri ve onay akışı belgeyi tekrar okumalı, yetkiyi, sürümü ve alan kısıtlarını yeniden doğrulamalıdır. Bu kod model çağrısı yapmaz, kayıt yazmaz ve dışarıya yeni bir uç açmaz.
 
+## Alt tablo hücresine öneri
+
+`suggest_cell_reference(doc, "lines", row_name, "item")` bir alt tablo hücresi için kayıt önerir. Hücre üç bilgiyle sabitlenir: tablo alanı, satırın `name` değeri ve alan adı. Satırın sırası (`idx`) hücreyi bulmak için kullanılmaz.
+
+Site yapılandırması hücreyi açıkça açar. Örneğin `"sdk_ai_fields": {"Example": ["lines.item"]}` yazılır. Liste dışındaki hücre öneriye kapalıdır.
+
+Sunucu model cevabından sonra satırı yeniden adıyla arar. Satırların yeri değişirse öneri aynı satırda kalır. Yanıttaki `idx` satırın güncel sırasını gösterir. Satır silinirse işlev `LookupError` verir. Böylece öneri başka bir satıra geçmez.
+
+`preview(doc, {"table": "lines", "row": row_name, "field": "item", "record": record_id}, expected_version)` öneriyi aynı kurallarla gösterir. İki işlev de kaydı değiştirmez.
+
 Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.sdk.test_sdk` çalıştırın.
 
 ## Alanlardan arayüz üretimi
@@ -72,3 +82,53 @@ Sunucu her kararda yetkiyi ve alan kuralını yeniden denetler. Kayıt öneriden
 Örneğin sınır on birimdir. Altı birimlik bir yükleme henüz bitmedi. Aynı anda gelen ikinci altı birimlik yükleme reddedilir. Hizmet bu durumda `StorageQuotaExceededError` hatası verir.
 
 Varsayılan sayaç sitenin Redis önbelleğinde durur. Sitenin bütün sunucu süreçleri bu sayacı paylaşır. Testler `MemoryUsage` sayacını kurucuya verir.
+
+## Dosyadan alan değeri önerisi
+
+`suggest_from_file(doc, "end_date", file_name)` kullanıcının okuyabildiği bir dosyadan tek alan değeri önerir. Alan düzenlenebilir olmalı ve `sdk_ai_fields` listesinde bulunmalıdır. Alan türü metin, sayı ya da tarih olmalıdır.
+
+Sunucu kullanıcının dosyayı okuma iznini Frappe'ye sorar. Frappe izni dosya sahibine, paylaşıma ve dosyanın ekli olduğu kayda göre verir. Paylaşımı kaldırılmış dosyada izin yoktur. Bu durumda dosya okunmaz ve çıkarıcı çalışmaz.
+
+Çıkarıcıyı kurulu bir uygulama sağlar. Uygulama, çıkarıcının yolunu `ai_file_extractors` kancasına yazar. Site bu yollardan birini `ai_file_extractor` ayarıyla seçer. Listede olmayan çıkarıcı çalışmaz.
+
+Sunucu çıkarıcının yanıtından yalnız `value` ve `page` değerlerini alır. Yanıttaki öteki bilgiler atılır. Değer alanın türüne uymazsa öneri boş döner. Örneğin tarih `2026-11-13` biçiminde olmalıdır.
+
+Yanıt `{"type": "file-suggestion", "field": "end_date", "suggestions": [{"value": "2026-11-13", "source": {"file": "...", "page": 2}}]}` biçimindedir. Sunucu yanıtı vermeden önce izinleri yeniden denetler. Bu kod kaydı değiştirmez ve dosya içeriğini günlüğe yazmaz. Kullanıcı öneriyi onaylarsa mevcut öneri akışı kaydı yazar.
+
+## Güven eşiğine göre çıkarım ayırma
+
+`extract_field(doc, fieldname, source_text)` izinli bir alan için model çıkarımını alanın asgari güven eşiğiyle karşılaştırır. Eşik `ai_field_confidence_thresholds` site ayarından, alanın `ai_min_confidence` tanımından veya varsayılan yüzde seksen sınırından okunur.
+
+Güven puanı eşiğe eşit veya yüksekse çıkarım `ready_for_review` durumunda `suggested` anahtarında incelemeye hazır önerilir. Güven puanı eşiğin altındaysa çıkarım `needs_review` ve `low_confidence` etiketiyle `review_candidate` alanına ayrılır. Güven puanı eksik veya geçersizse kesin sonuç etiketi gösterilmez ve yanıt `unverified` etiketiyle incelemeye ayrılır. İşlev kaydı değiştirmez ve ham metni günlüğe yazmaz.
+
+## Arka plan işinde site bağlamı
+
+Arka plan işi, kullanıcının isteğinden sonra ayrı bir süreçte çalışır. Modül bu işi `platform_core.sdk.jobs.enqueue("demo.notes.rebuild", note="A")` ile kuyruğa koyar. Sunucu siteyi açık isteğin Frappe bağlamından alır. Çağıran kod site adını parametre olarak veremez. `site`, `job_site`, `job_method` ve `job_kwargs` adları reddedilir.
+
+İşçi süreç `platform_core.sdk.jobs.run_site_job` yöntemini çağırır. Bu yöntem işi yalnız kendi sitesinde çalıştırır. İşçide site açık değilse yöntem siteyi açar. İş bitince ya da hata verince siteyi kapatır. Böylece aynı süreçteki sonraki iş önceki sitenin bağlamını görmez.
+
+Sitesi olmayan iş çalışmaz ve `MissingSiteError` verir. İşçide başka bir site açıksa iş de çalışmaz ve `SiteMismatchError` verir. Açık bir istek olmadan `enqueue` çağrılırsa iş kuyruğa girmez.
+
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_185` çalıştırın.
+
+## Zamanlanmış işi tek çalıştırıcıya verme
+
+Frappe aynı zamanlanmış işi birden çok çalıştırıcıda başlatabilir. Bu durumda iş iki kez çalışır. `platform_core.sdk.scheduled.single_runner` bunu önler. Eklenti uygulaması işlevini şöyle sarar:
+
+```python
+from platform_core.sdk.scheduled import single_runner
+
+@single_runner(period_seconds=86400, lease_seconds=900)
+def update_rate():
+	...
+```
+
+1. Çalıştırıcı işten önce o döneme özel kilidi Redis'te almaya çalışır.
+2. Kilidi alan çalıştırıcı işi çalıştırır. Öteki çalıştırıcı işi atlar ve `None` döndürür.
+3. İş başarıyla biterse dönem sonuna kadar "bitti" işareti kalır. Geç kalan çalıştırıcı işi yine atlar.
+4. İş hata verirse kilit hemen bırakılır. Başka çalıştırıcı aynı dönemde yeniden deneyebilir.
+5. Çalıştırıcı yarıda kalırsa kilit `lease_seconds` sonunda kendiliğinden düşer. Kilit dönem sonunu hiç aşmaz.
+
+Dönemler UTC saatine göre başlar. Günlük dönem 00:00 UTC'de başlar. Kilit anahtarı site önekini taşır, böylece her şirketin sitesi ayrı kalır. Bu modül `scheduler_events` kaydı eklemez. Kaydı eklenti uygulaması kendi kurallarına göre yapar.
+
+Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.tests.test_cc_186` çalıştırın.
