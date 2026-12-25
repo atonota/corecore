@@ -11,6 +11,7 @@ The time limit is checked on every read: at the limit the address is closed for 
 """
 
 import os
+import secrets
 import tempfile
 import unittest
 from contextlib import ExitStack
@@ -53,13 +54,12 @@ class SiteFile(GuardedFile, UploadContentGuard, File):
 
 
 class TemporaryDownloadSite:
-	"""One isolated site per example: its own folder, key, record, file and clock."""
+	"""One isolated site per example: its own folder, random site key, record, file and clock."""
 
 	RECORD: tuple[str, str]
 	FILE_NAME: str
 	FILE_ID: str
 	CONTENT: bytes
-	KEY: str
 
 	def setUp(self):
 		self.site = tempfile.TemporaryDirectory()
@@ -81,7 +81,7 @@ class TemporaryDownloadSite:
 		self.record_readers = {READER}
 		self.clock = NOW
 		self.access_logs = []
-		frappe.local.conf = frappe._dict(encryption_key=self.KEY)
+		frappe.local.conf = frappe._dict(encryption_key=secrets.token_urlsafe(32))
 		frappe.local.site_path = self.site.name
 		frappe.local.form_dict = frappe._dict()
 		frappe.local.message_log = []
@@ -173,7 +173,6 @@ class OneMinuteAddress(TemporaryDownloadSite, unittest.TestCase):
 	FILE_NAME = "bir-dakika.txt"
 	FILE_ID = "FILE-189-A"
 	CONTENT = b"Bir dakika gecerli adresin dosyasi.\n"
-	KEY = "cc-189-a-deneme-anahtari"
 
 	def test_cc_189_a_member_reads_the_file_within_one_minute(self):
 		"""CC-189-A: the member who may read the record reads the file through the address."""
@@ -228,7 +227,7 @@ class OneMinuteAddress(TemporaryDownloadSite, unittest.TestCase):
 				self.assert_refused(forged)
 
 		# The same address does not open the file on a site with another key.
-		frappe.local.conf.encryption_key = "baska-sitenin-anahtari"
+		frappe.local.conf.encryption_key = secrets.token_urlsafe(32)
 		self.assert_refused(token)
 
 	def test_only_a_member_who_may_read_the_record_gets_an_address(self):
@@ -256,7 +255,6 @@ class AddressAtTheLimit(TemporaryDownloadSite, unittest.TestCase):
 	FILE_NAME = "sinir-ani.txt"
 	FILE_ID = "FILE-189-B"
 	CONTENT = b"Sinirin doldugu an kapanan dosya.\n"
-	KEY = "cc-189-b-deneme-anahtari"
 
 	def test_cc_189_b_address_cannot_be_used_again_at_the_limit(self):
 		"""CC-189-B: the address that worked a moment ago is closed when the limit is reached."""
