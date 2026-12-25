@@ -1090,6 +1090,8 @@ This record changed after you opened it.,Bu kayıt siz açtıktan sonra değişt
 New task: {title},Yeni iş: {title},platform_core.notification
 You have a new task: {title}. Due date: {due_date}.,Size yeni bir iş verildi: {title}. Son gün: {due_date}.,platform_core.notification
 An event key is required.,Olay anahtarını yazın.,platform_core.notification
+You can mark only your own notification as read.,Yalnız kendi bildiriminizi okundu yapabilirsiniz.,platform_core.notification
+Sign in to see your notifications.,Bildirimlerinizi görmek için giriş yapın.,platform_core.notification
 Choose a market before you buy.,Satın almadan önce bir pazar seçin.,platform_core.market_gate
 Purchases are not open in this market.,Bu pazarda satın alma açık değil.,platform_core.market_gate
 The RUM beacon must be a JSON object.,Ölçüm kaydı bir JSON nesnesi olmalı.,

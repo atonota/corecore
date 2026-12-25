@@ -2048,6 +2048,30 @@
         "POST"
       ],
       "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.notification_inbox.mark_as_read",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/notification_inbox.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated"
+    },
+    {
+      "endpoint": "platform_core.notification_inbox.unread_count",
+      "app": "platform_core",
+      "file": "apps/platform_core/platform_core/notification_inbox.py",
+      "owner_team": "platform-core",
+      "status": "new-custom",
+      "version": "0.1.0",
+      "methods": [
+        "GET"
+      ],
+      "access": "authenticated"
     }
   ],
   "overrides": [
@@ -2313,6 +2337,14 @@
       "app": "press_tr",
       "owner_team": "press-tr",
       "status": "new-custom",
+      "version": "0.1.0"
+    },
+    {
+      "endpoint": "frappe.desk.doctype.notification_log.notification_log.mark_as_read",
+      "target": "platform_core.notification_inbox.mark_as_read",
+      "app": "platform_core",
+      "owner_team": "platform-core",
+      "status": "upstream-patch",
       "version": "0.1.0"
     }
   ]
