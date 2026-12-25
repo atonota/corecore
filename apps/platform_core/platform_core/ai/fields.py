@@ -1846,3 +1846,140 @@ class FileValueExtractionService:
 		if field_value is None:
 			return None
 		return FileValueSuggestion(fieldname, field_value, page)
+
+
+MAX_SUGGESTION_SOURCES = 10
+MAX_SOURCE_LABEL = 140
+_SOURCE_KEYS = frozenset({"field", "doctype", "name", "label"})
+_REQUIRED_SOURCE_KEYS = ("field", "doctype", "name")
+
+
+def _source_denied() -> ToolDenied:
+	# One fixed answer for every failed source. It never repeats the cited name, label or link,
+	# and a record the user may not read reads the same as a record that does not exist.
+	return ToolDenied(
+		"source_not_verified",
+		_(
+			"A cited source could not be verified. Cite only records you read with the read tools.",
+			context=CONTEXT,
+		),
+	)
+
+
+def _readable_source_meta(doctype: str) -> "Meta":
+	"""The same DocType gates as the read tools. A source is a record the model may read."""
+	from platform_core.ai.tools.read import readable_meta
+
+	return readable_meta(doctype)
+
+
+def _stored_record(doctype: str, name: str):
+	try:
+		return frappe.get_doc(doctype, name)
+	except frappe.DoesNotExistError:
+		frappe.clear_messages()
+		return None
+
+
+def _may_read_record(doctype: str, record) -> bool:
+	# Frappe may add a denial message to the response. The message would show that the record exists.
+	previous = frappe.flags.mute_messages
+	frappe.flags.mute_messages = True
+	try:
+		return bool(frappe.has_permission(doctype, "read", doc=record, user=frappe.session.user))
+	finally:
+		frappe.flags.mute_messages = previous
+
+
+def source_link(doctype: str, name: str) -> str:
+	"""The desk address of a record on the current site. The server builds it, never the model."""
+	from urllib.parse import quote
+
+	return f"/app/{quote(doctype.strip().lower().replace(' ', '-'), safe='')}/{quote(name, safe='')}"
+
+
+class SuggestionSourceVerifier:
+	"""Match the sources a model cites for a field proposal against the allowed records (CC-118).
+
+	An allowed source is a record the user may read through the AI read tools. Each citation
+	names the proposed field and the record by DocType and name. The model may add the label it
+	saw. The server checks that label and builds the label and link it shows itself. A citation
+	that fails any check refuses the whole proposal, so no made-up source is ever shown.
+	"""
+
+	def __init__(
+		self,
+		meta_reader: Callable[[str], "Meta"] | None = None,
+		record_reader: Callable[[str, str], Any] | None = None,
+		read_permission: Callable[[str, Any], bool] | None = None,
+		readable_fields: Callable[["Meta"], set[str]] | None = None,
+	):
+		for collaborator in (meta_reader, record_reader, read_permission, readable_fields):
+			if collaborator is not None and not callable(collaborator):
+				raise TypeError("SuggestionSourceVerifier collaborators must be callable.")
+		self._meta_reader = meta_reader or _readable_source_meta
+		self._record_reader = record_reader or _stored_record
+		self._read_permission = read_permission or _may_read_record
+		self._readable_fields = readable_fields or readable
+
+	def verify(self, proposed_fields: set[str], cited: Any) -> dict[str, list[dict[str, str]]]:
+		"""The verified sources by proposed field name. No citation gives an empty dict."""
+		if cited is None:
+			return {}
+		if not isinstance(cited, list) or len(cited) > MAX_SUGGESTION_SOURCES:
+			raise _source_denied()
+		verified: dict[str, list[dict[str, str]]] = {}
+		for citation in cited:
+			fieldname, source = self._verify_one(proposed_fields, citation)
+			shown = verified.setdefault(fieldname, [])
+			if source not in shown:
+				shown.append(source)
+		return verified
+
+	def _verify_one(self, proposed_fields: set[str], citation: Any) -> tuple[str, dict[str, str]]:
+		if not isinstance(citation, dict) or not set(citation) <= _SOURCE_KEYS:
+			raise _source_denied()
+		values = [citation.get(key) for key in _REQUIRED_SOURCE_KEYS]
+		if not all(isinstance(part, str) and part.strip() for part in values):
+			raise _source_denied()
+		fieldname, doctype, name = values
+		cited_label = citation.get("label")
+		if fieldname not in proposed_fields or (cited_label is not None and not isinstance(cited_label, str)):
+			raise _source_denied()
+		try:
+			meta = self._meta_reader(doctype)
+		except ToolDenied:
+			raise _source_denied() from None
+		record = self._record_reader(doctype, name)
+		if record is None or self._read_permission(doctype, record) is not True:
+			raise _source_denied()
+		label = self._label(meta, record, name)
+		if cited_label is not None and cited_label.strip() != label:
+			raise _source_denied()
+		return fieldname, {
+			"doctype": doctype,
+			"name": name,
+			"label": label,
+			"link": source_link(doctype, name),
+		}
+
+	def _label(self, meta: "Meta", record, name: str) -> str:
+		"""The record title when the user may read it and it is not personal. Else the name."""
+		title_field = getattr(meta, "title_field", None)
+		field = meta.get_field(title_field) if title_field else None
+		if (
+			field is None
+			or title_field not in self._readable_fields(meta)
+			or policy.is_secret_field(field)
+			or is_personal(field)
+		):
+			return name
+		title = record.get(title_field)
+		if not isinstance(title, str) or not title.strip():
+			return name
+		return title.strip()[:MAX_SOURCE_LABEL]
+
+
+def suggestion_source_verifier() -> SuggestionSourceVerifier:
+	"""Build the production source verifier with its injected collaborators."""
+	return SuggestionSourceVerifier()

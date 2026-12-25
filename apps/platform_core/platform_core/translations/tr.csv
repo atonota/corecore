@@ -1440,3 +1440,4 @@ Invalid text or cursor.,Metin ya da imleç konumu geçersiz.,platform_core.ai
 "Please correct the date. Enter a valid day, month and year.","Tarihi düzeltin. Geçerli bir gün, ay ve yıl girin.",platform_core.ai
 You may not read file {0}.,{0} dosyasını okuma izniniz yok.,platform_core.ai
 Field {0} does not take file suggestions.,{0} alanı dosyadan öneri almaz.,platform_core.ai
+"A cited source could not be verified. Cite only records you read with the read tools.","Gösterilen kaynak doğrulanamadı. Yalnız okuma araçlarıyla okuduğunuz kayıtları kaynak gösterin.",platform_core.ai

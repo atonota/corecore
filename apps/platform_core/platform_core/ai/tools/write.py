@@ -21,15 +21,25 @@ RESERVED_KEYS = frozenset(
 )
 
 
+SOURCES_DESCRIPTION = (
+	"Optional. The records the proposal is based on (CC-118). Each item names the proposed field, "
+	"and the record by doctype and name, as the read tools returned it. It may add the label it saw. "
+	"The server checks each record and shows its own label and link. A source that cannot be "
+	"verified refuses the proposal. Do not send links."
+)
+
+
 class CreateDocumentArguments(ToolArguments):
 	doctype: str = Field(min_length=1, max_length=140)
 	data: dict[str, Any]
+	sources: list[dict[str, Any]] | None = Field(default=None, description=SOURCES_DESCRIPTION)
 
 
 class UpdateDocumentArguments(ToolArguments):
 	doctype: str = Field(min_length=1, max_length=140)
 	name: str = Field(min_length=1, max_length=140)
 	data: dict[str, Any]
+	sources: list[dict[str, Any]] | None = Field(default=None, description=SOURCES_DESCRIPTION)
 
 
 class DocumentTargetArguments(ToolArguments):
@@ -172,6 +182,20 @@ def drafted(meta, submitted: dict[str, Any]) -> dict[str, Any]:
 	return drafted_values
 
 
+def with_sources(changes: list[dict], sources: Any) -> list[dict]:
+	"""Add the verified sources of each proposed field to its change (CC-118).
+
+	The sources are only shown to the human. They are never written to the record.
+	"""
+	verified = fields.suggestion_source_verifier().verify(
+		{change["fieldname"] for change in changes}, sources
+	)
+	return [
+		{**change, "sources": verified[change["fieldname"]]} if change["fieldname"] in verified else change
+		for change in changes
+	]
+
+
 def _select_option_details(meta, changes_map: dict[str, Any]) -> dict[str, Any] | None:
 	option_service = fields.select_option_service()
 	resolved_options: dict[str, dict[str, str]] = {}
@@ -223,7 +247,7 @@ def _load(doctype: str, name: str, ptype: str, expected_version: str | None = No
 # --- create ---
 
 
-def preview_create(doctype: str, data: dict[str, Any]) -> dict:
+def preview_create(doctype: str, data: dict[str, Any], sources: list | None = None) -> dict:
 	meta = writable_meta(doctype)
 	if not frappe.has_permission(doctype, "create"):
 		raise ToolDenied("permission", _("You may not create {0}.", context=CONTEXT).format(doctype))
@@ -236,13 +260,13 @@ def preview_create(doctype: str, data: dict[str, Any]) -> dict:
 		"create",
 		f"Create a new {doctype}",
 		doctype,
-		changes=changes,
+		changes=with_sources(changes, sources),
 		details=_select_option_details(meta, data),
 	)
 
 
-def prepare_create(doctype: str, data: dict[str, Any]) -> tuple:
-	"""Pre-check for a create. Calls no Frappe document method."""
+def prepare_create(doctype: str, data: dict[str, Any], sources: list | None = None) -> tuple:
+	"""Pre-check for a create. Calls no Frappe document method. Sources are never written."""
 	meta = writable_meta(doctype)
 	if not frappe.has_permission(doctype, "create"):
 		raise ToolDenied("permission", _("You may not create {0}.", context=CONTEXT).format(doctype))
@@ -301,7 +325,7 @@ def shown_value(meta, key: str, submitted: Any) -> Any:
 	return masking.mask_value(submitted) if fields.is_personal(field) else submitted
 
 
-def preview_update(doctype: str, name: str, data: dict[str, Any]) -> dict:
+def preview_update(doctype: str, name: str, data: dict[str, Any], sources: list | None = None) -> dict:
 	meta, doc = _load(doctype, name, "write")
 	check_data(meta, data, doc=doc)
 	kept = drafted(meta, restore_masked(meta, doc, data))
@@ -320,7 +344,7 @@ def preview_update(doctype: str, name: str, data: dict[str, Any]) -> dict:
 		f"Update {doctype} {name}",
 		doctype,
 		doc,
-		changes,
+		with_sources(changes, sources),
 		details=_select_option_details(meta, kept),
 	)
 
@@ -339,9 +363,16 @@ def _old_value(meta, doc, key: str) -> Any:
 
 
 def prepare_update(
-	doctype: str, name: str, data: dict[str, Any], expected_version: str | None = None
+	doctype: str,
+	name: str,
+	data: dict[str, Any],
+	expected_version: str | None = None,
+	sources: list | None = None,
 ) -> tuple:
-	"""Pre-check for an update: lock the row, re-check permission, version and every field."""
+	"""Pre-check for an update: lock the row, re-check permission, version and every field.
+
+	The sources were checked again by the approval preview. They are never written.
+	"""
 	meta, doc = _load(doctype, name, "write", expected_version)
 	check_data(meta, data, doc=doc)
 	return doc, drafted(meta, restore_masked(meta, doc, data))
