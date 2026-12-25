@@ -238,6 +238,33 @@ def _settings() -> dict:
 	return configured if isinstance(configured, dict) else {}
 
 
+def in_rollout(app: str, feature: str) -> bool:
+	"""Return whether this company may use a feature that opens step by step.
+
+	Each company has its own site, so the site name is the company identity. The list lives in
+	`platform_rollouts.<app>.<feature>` as `{"enabled": true, "companies": [site, ...]}`. A
+	feature without an entry is not staged. Setting `enabled` to false closes the feature for
+	every company on the next request. Unclear settings close the feature.
+	"""
+	rollouts = frappe.conf.get("platform_rollouts") or {}
+	if not isinstance(rollouts, dict):
+		return False
+	if app not in rollouts:
+		return True
+	app_rollouts = rollouts[app]
+	if not isinstance(app_rollouts, dict):
+		return False
+	if feature not in app_rollouts:
+		return True
+	entry = app_rollouts[feature]
+	if not isinstance(entry, dict) or entry.get("enabled") is not True:
+		return False
+	companies = entry.get("companies")
+	if not isinstance(companies, list) or not all(isinstance(c, str) for c in companies):
+		return False
+	return frappe.local.site in companies
+
+
 def _generation() -> str:
 	return frappe.cache.get_value(_GENERATION_KEY, use_local_cache=False) or "initial"
 
@@ -721,7 +748,14 @@ class SubscriptionGate:
 
 		read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
 		# A cached plan cannot grant access after suspension or a rejected subscription key.
-		entitled = bool(enabled and subscribed and isinstance(feature, str) and feature in active_features)
+		rolled_out = in_rollout(app, feature)
+		entitled = bool(
+			enabled
+			and subscribed
+			and isinstance(feature, str)
+			and feature in active_features
+			and rolled_out
+		)
 
 		# Export still needs the application's ordinary session and record checks.
 		operations = {
@@ -743,6 +777,7 @@ class SubscriptionGate:
 				"operations": operations,
 				"read_only_reason": read_only_reason,
 				"plan": plan,
+				"rollout": rolled_out,
 				"state": {
 					"installed": installed,
 					"subscribed": subscribed,
@@ -1011,6 +1046,25 @@ def require_feature(app: str, feature: str, *, operation: str = "write"):
 			return function(*args, **kwargs)
 
 		return guarded
+
+	return decorate
+
+
+def rollout(app: str, feature: str, *, fallback):
+	"""Run the new handler only for companies the feature is open for, else the old one.
+
+	The new handler also needs the ordinary feature gate, so a company outside the plan keeps
+	the old behaviour too.
+	"""
+
+	def decorate(function):
+		@wraps(function)
+		def staged(*args, **kwargs):
+			if has_feature(app, feature, operation="read"):
+				return function(*args, **kwargs)
+			return fallback(*args, **kwargs)
+
+		return staged
 
 	return decorate
 

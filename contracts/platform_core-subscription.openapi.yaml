@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Platform Core subscription API",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "security": [{"session": []}],
   "paths": {
@@ -57,7 +57,7 @@
                   "properties": {
                     "message": {
                       "type": "object",
-                      "required": ["allowed", "operations", "read_only_reason", "plan", "state"],
+                      "required": ["allowed", "operations", "read_only_reason", "plan", "rollout", "state"],
                       "properties": {
                         "allowed": {"type": "boolean"},
                         "operations": {
@@ -75,6 +75,10 @@
                           "description": "Why writing is closed for the whole application. Null when the application is writable or unmanaged."
                         },
                         "plan": {"type": ["string", "null"]},
+                        "rollout": {
+                          "type": "boolean",
+                          "description": "Whether the feature is open for this company. Each company has its own site. The feature opens only for the sites in `platform_rollouts.<app>.<feature>.companies` while `enabled` is true. A feature without a rollout entry is open. Unclear rollout settings close the feature."
+                        },
                         "state": {
                           "type": "object",
                           "required": ["installed", "subscribed", "enabled", "suspended", "read_only"],
