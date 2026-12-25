@@ -46,3 +46,9 @@ Test için apps/platform_core içinde `python3.14 -B -m unittest platform_core.s
 `platform_core.sdk.genui.components(doc)` izin verilen alanları elle doldurmaya uygun bir liste döndürür. Model yanıtı varsa ikinci parametreye örneğin `[{"field":"title","type":"text"}]` verin. Model yalnızca öneriye açık alanları seçebilir. Tanımsız, tekrarlı veya yetkisiz tek bir alan tüm yanıtı geçersiz kılar. Kayıt değerleri bileşenlere eklenmez. Bu işlev model çağırmaz ve kaydı değiştirmez.
 
 `platform_core.sdk.genui.generate(doc, provider)` model bağdaştırıcısına yalnız öneriye açık alan adlarını verir. Bağdaştırıcı süre sınırını uygular ve süre aşımında `TimeoutError` yükseltir. Bu durumda elle doldurulacak alanlar döner. Gönderilebilecek alan yoksa bağdaştırıcı çağrılmaz. Yanıt geldiğinde sunucu izinleri tekrar denetler.
+
+## Güven eşiğine göre çıkarım ayırma
+
+`extract_field(doc, fieldname, source_text)` izinli bir alan için model çıkarımını alanın asgari güven eşiğiyle karşılaştırır. Eşik `ai_field_confidence_thresholds` site ayarından, alanın `ai_min_confidence` tanımından veya varsayılan yüzde seksen sınırından okunur.
+
+Güven puanı eşiğe eşit veya yüksekse çıkarım `ready_for_review` durumunda `suggested` anahtarında incelemeye hazır önerilir. Güven puanı eşiğin altındaysa çıkarım `needs_review` ve `low_confidence` etiketiyle `review_candidate` alanına ayrılır. Güven puanı eksik veya geçersizse kesin sonuç etiketi gösterilmez ve yanıt `unverified` etiketiyle incelemeye ayrılır. İşlev kaydı değiştirmez ve ham metni günlüğe yazmaz.

@@ -120,6 +120,9 @@ class Registry:
 TEXT_SUGGEST_TYPES = frozenset({"Data", "Small Text", "Text"})
 REFERENCE_SUGGEST_TYPES = frozenset({"Link", "Dynamic Link"})
 SUGGEST_FIELD_TYPES = TEXT_SUGGEST_TYPES | REFERENCE_SUGGEST_TYPES
+EXTRACTION_SUGGEST_TYPES = TEXT_SUGGEST_TYPES | frozenset(
+	{"Long Text", "Int", "Long Int", "Float", "Currency", "Percent", "Check", "Select", "Date"}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -268,3 +271,45 @@ def suggest_reference(doc, fieldname: str, *, selector=None) -> dict:
 		"approval_required": True,
 		"version": version,
 	}
+
+
+def _configured_ai_fields(doctype: str) -> frozenset[str]:
+	import frappe
+
+	config = frappe.conf.get("sdk_ai_fields") or {}
+	allowed = config.get(doctype, []) if isinstance(config, dict) else []
+	if not isinstance(allowed, list):
+		return frozenset()
+	return frozenset(entry for entry in allowed if isinstance(entry, str))
+
+
+def _is_extractable_field(doc, fieldname: str) -> bool:
+	if not isinstance(fieldname, str) or fieldname not in _configured_ai_fields(doc.doctype):
+		return False
+	if not any(node["editable"] and node["field"] == fieldname for node in schema(doc)):
+		return False
+	field = _meta_field(doc, fieldname)
+	return field is not None and getattr(field, "fieldtype", None) in EXTRACTION_SUGGEST_TYPES
+
+
+def extract_field(doc, fieldname: str, source_text: str, *, extractor=None) -> dict:
+	"""Extract a field candidate and separate low-confidence or unverified outputs for review."""
+	from platform_core.ai import fields
+	from platform_core.ai.errors import ToolDenied
+
+	if not _is_extractable_field(doc, fieldname):
+		raise PermissionError("Alan öneriye kapalı")
+	service = (
+		fields.field_extraction_service()
+		if extractor is None
+		else fields.field_extraction_service(extractor)
+	)
+	try:
+		outcome = service.extract(doc, fieldname, source_text)
+	except ToolDenied as denial:
+		if denial.code in ("invalid_arguments", "unexpected_tool_call", "protocol_error"):
+			raise ValueError(str(denial)) from denial
+		raise PermissionError("Alan öneriye kapalı") from denial
+	if not _is_extractable_field(doc, fieldname):
+		raise PermissionError("Alan öneriye kapalı")
+	return outcome.to_dict()
