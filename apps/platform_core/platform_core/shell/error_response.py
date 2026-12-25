@@ -195,6 +195,7 @@ ActionOutcome = TypeVar("ActionOutcome")
 ERROR_CONTEXT = "platform_core.shell"
 UNIFIED_ERROR_KEYS = frozenset({"code", "field", "fields", "message"})
 FIELD_ISSUE_KEYS = frozenset({"code", "field", "message"})
+_VALIDATION_BASE: type[Exception] = getattr(frappe, "ValidationError", Exception)
 
 
 class MissingDependencyError(TypeError):
@@ -213,7 +214,7 @@ class FieldIssue:
 		return {"field": self.field, "code": self.code, "message": self.message}
 
 
-class FieldValidationError(frappe.ValidationError):
+class FieldValidationError(_VALIDATION_BASE):
 	"""Client error carrying one or more field-mapped validation issues."""
 
 	http_status_code = 400
@@ -233,7 +234,7 @@ class FieldValidationError(frappe.ValidationError):
 		return envelope
 
 
-class InternalServerError(frappe.ValidationError):
+class InternalServerError(_VALIDATION_BASE):
 	"""Safe public wrapper for unexpected server failures without technical traces."""
 
 	http_status_code = 500

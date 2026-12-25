@@ -394,7 +394,7 @@ class IsolatedCC178Sandbox:
 						"exception": f"{type(error).__module__}.{type(error).__name__}: {error}",
 						"exc": '["Traceback (most recent call last):\\n  File \\"/srv/bench/apps/platform_core/record_edit.py\\", line 98, in save_record\\n    raise error"]',
 						"_exc_source": "platform_core (app)",
-						"_debug_messages": '["SQL: SELECT secret_token FROM tabInternal"]',
+						"_debug_messages": '["SQL: SELECT internal_column FROM tabInternal"]',
 						"_server_messages": json.dumps([json.dumps({"message": str(error)})]),
 					}
 				)
@@ -521,9 +521,9 @@ class TestCC178UnexpectedServerErrorTrial(unittest.TestCase):
 	DOCTYPE = "CC178 Server Failure Trial"
 	RECORD = "CC178-FAIL-0009"
 	USER = "cc178.server.trial@example.test"
-	INTERNAL_SECRET_TRACE = (
+	INTERNAL_DATABASE_TRACE = (
 		"Operational failure on /srv/bench/sites/cc178-trial/site_config.json: "
-		"SELECT internal_secret FROM tabCredential WHERE host='10.20.30.40'"
+		"SELECT internal_column FROM tabDiagnostic WHERE host='10.20.30.40'"
 	)
 
 	def _new_failure_sandbox(self, language: str = "tr") -> IsolatedCC178Sandbox:
@@ -538,7 +538,7 @@ class TestCC178UnexpectedServerErrorTrial(unittest.TestCase):
 			self.DOCTYPE,
 			self.RECORD,
 			{"subject": "CC178 trial B", "planned_on": "2026-06-10"},
-			save_failure=RuntimeError(self.INTERNAL_SECRET_TRACE),
+			save_failure=RuntimeError(self.INTERNAL_DATABASE_TRACE),
 		)
 		return IsolatedCC178Sandbox(user=self.USER, meta=meta, store=store, language=language)
 
@@ -570,7 +570,7 @@ class TestCC178UnexpectedServerErrorTrial(unittest.TestCase):
 			"/srv/bench",
 			"site_config.json",
 			"SELECT",
-			"internal_secret",
+			"internal_column",
 			"10.20.30.40",
 			"_server_messages",
 			"_exc_source",
@@ -591,7 +591,7 @@ class TestCC178UnexpectedServerErrorTrial(unittest.TestCase):
 				)
 			],
 		)
-		self.assertNotIn("internal_secret", json.dumps(sandbox.reporter.entries))
+		self.assertNotIn("internal_column", json.dumps(sandbox.reporter.entries))
 
 	def test_unhandled_500_on_any_endpoint_strips_traces_in_after_request_hook(self):
 		translator = CatalogTranslator(language="en")
