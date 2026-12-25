@@ -47,6 +47,27 @@ Deneme ayarındaki anahtar da aynı uygulamaya ait olmalıdır.
 Press uygulama için bitiş vermiyorsa `trial_ends_at` alanına Unix saniyesi yazın.
 Bu sayı, UTC ile 1 Ocak 1970'ten beri geçen saniyedir.
 
+## Plan yükseltme olayı
+
+CC-168 bu bölümün kapsamındadır.
+
+1. Press yeni planı `platform_plan_events.<app>` alanına yazar.
+2. Alanda `plan` ve `version` değerleri bulunur. `version` 1 veya daha büyük bir tam sayıdır.
+3. Press sonra site önbelleğini temizler.
+4. Sunucu olayın sürümünü son uygulanan sürümle karşılaştırır.
+5. Sürüm daha büyükse sunucu yetenek önbelleğini yeni planla yeniler.
+6. Yeni özellik aynı oturumda açılır. Kullanıcının yeniden girmesi gerekmez.
+
+Örnek ayar şöyledir:
+
+```json
+{"platform_plan_events": {"hrms_tr": {"plan": "standart", "version": 7}}}
+```
+
+Sürüm aynıysa ya da daha küçükse sunucu olayı uygulamaz.
+Böylece geç gelen eski olay paketi geri döndürmez.
+Önbellek süresi bitince sunucu planı yine Press'ten okur.
+
 ## Uygulama bağlantısı
 
 - Arayüz, `platform_core.subscription.feature_decision` adresini girişten sonra çağırır.

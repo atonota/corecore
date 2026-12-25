@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT
 """Site-specific module and field contracts for Frappe applications."""
 
+import asyncio
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Callable
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,6 +181,11 @@ def _is_suggestable_field(doc, fieldname: str, allowed_types: frozenset[str]) ->
 	return field is not None and getattr(field, "fieldtype", None) in allowed_types
 
 
+def _check_text_field(doc, fieldname: str) -> None:
+	if not _is_suggestable_field(doc, fieldname, TEXT_SUGGEST_TYPES):
+		raise PermissionError("Alan öneriye kapalı")
+
+
 def preview(doc, reply: dict, expected_version: str) -> dict:
 	"""Preview the output. The existing suggestion flow handles approval and persistence."""
 	from platform_core.ai import fields
@@ -195,14 +201,13 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 		if not isinstance(text, str) or not text.strip() or len(text) > 4096:
 			raise ValueError("Geçersiz metin")
 		fieldname = reply["field"]
-		if _is_suggestable_field(doc, fieldname, TEXT_SUGGEST_TYPES):
-			return {
-				"type": "text-preview",
-				"field": fieldname,
-				"text": text,
-				"version": expected_version,
-			}
-		raise PermissionError("Alan öneriye kapalı")
+		_check_text_field(doc, fieldname)
+		return {
+			"type": "text-preview",
+			"field": fieldname,
+			"text": text,
+			"version": expected_version,
+		}
 	if keys == {"field", "record"}:
 		record_id = reply["record"]
 		if not isinstance(record_id, str) or not record_id.strip() or len(record_id) > 140:
@@ -227,6 +232,41 @@ def preview(doc, reply: dict, expected_version: str) -> dict:
 			"version": expected_version,
 		}
 	raise ValueError("Geçersiz öneri")
+
+
+class FieldSuggestions:
+	"""Keep one instance per editing session and server document on the same event loop."""
+
+	def __init__(self, doc, provider: Callable[[str, str], Awaitable[str]] | None):
+		self._doc = doc
+		self._provider = provider
+		self._latest: dict[str, asyncio.Task] = {}
+
+	def submit(self, fieldname: str, text: str) -> asyncio.Task[dict | None]:
+		"""Submit every edit, including clears. Only display non-None previews."""
+		task = asyncio.create_task(self._suggest(fieldname, text, str(self._doc.modified)))
+		self._latest[fieldname] = task
+		return task
+
+	async def _suggest(self, fieldname: str, text: str, version: str) -> dict | None:
+		request = asyncio.current_task()
+		try:
+			if not text.strip() or self._provider is None:
+				return None
+			await asyncio.sleep(0.3)
+			if self._latest.get(fieldname) is not request or str(self._doc.modified) != version:
+				return None
+			_check_text_field(self._doc, fieldname)
+			try:
+				suggestion = await self._provider(fieldname, text)
+			except TimeoutError:
+				return None
+			if self._latest.get(fieldname) is not request:
+				return None
+			return preview(self._doc, {"field": fieldname, "text": suggestion}, version)
+		finally:
+			if self._latest.get(fieldname) is request:
+				del self._latest[fieldname]
 
 
 def suggest_reference(doc, fieldname: str, *, selector=None) -> dict:

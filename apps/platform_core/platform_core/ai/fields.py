@@ -1,6 +1,8 @@
 """Work out which fields the user may read and write, assign per-field AI policies, and clean responses."""
 
 import json
+import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -52,8 +54,8 @@ class FieldAiPolicy:
 	outbound_allowed: bool
 
 
-_EDITABLE_TEXT_RULE = FieldTypeRule("text", ("read", "filter", "summarize"), ("draft",), True)
-_READ_ONLY_TEXT_RULE = FieldTypeRule("text", ("read", "filter", "summarize"), (), True)
+_EDITABLE_TEXT_RULE = FieldTypeRule("text", ("read", "filter", "summarize", "translate"), ("draft",), True)
+_READ_ONLY_TEXT_RULE = FieldTypeRule("text", ("read", "filter", "summarize", "translate"), (), True)
 _NUMBER_RULE = FieldTypeRule("number", ("read", "filter", "aggregate"), ("calculate",), True)
 _BOOLEAN_RULE = FieldTypeRule("boolean", ("read", "filter"), ("propose",), True)
 _CHOICE_RULE = FieldTypeRule("choice", ("read", "filter", "classify"), ("propose",), True)
@@ -222,7 +224,7 @@ class FieldPolicyService:
 
 		personal = is_personal(field)
 		permitted_caps = [
-			cap for cap in rule.read_capabilities if not (personal and cap in ("filter", "summarize"))
+			cap for cap in rule.read_capabilities if not (personal and cap in ("filter", "summarize", "translate"))
 		]
 		if can_write_field and write_open and not bool(getattr(field, "read_only", False)):
 			permitted_caps.extend(rule.write_capabilities)
@@ -240,6 +242,15 @@ class FieldPolicyService:
 			can_write_field=False,
 		)
 		return assigned.outbound_allowed and "summarize" in assigned.capabilities
+
+	def allows_translation(self, meta: "Meta", field) -> bool:
+		assigned = self.assign(
+			meta.name,
+			field,
+			can_read_field=field.fieldname in _permitted(meta, "read", None),
+			can_write_field=False,
+		)
+		return assigned.outbound_allowed and "translate" in assigned.capabilities
 
 	def allows_outbound(self, doctype: str, field) -> bool:
 		return self.assign(doctype, field, can_read_field=True, can_write_field=False).outbound_allowed
@@ -613,6 +624,40 @@ class FieldSummaryService:
 def summarize_field(doc, fieldname: str, provider, selection: tuple[int, int] | None = None) -> dict[str, Any]:
 	"""Summarise the selected text of a multi-line field with the given model adapter."""
 	return FieldSummaryService(provider, field_policy_service()).summarize(doc, fieldname, selection)
+
+
+# Variables a translation must keep: {{ name }}, {name}, {0}, %(name)s and %s.
+PLACEHOLDER_PATTERN = re.compile(
+	r"\{\{\s*[A-Za-z_][\w.]*\s*\}\}|\{[A-Za-z_]\w*\}|\{\d+\}|%\([A-Za-z_]\w*\)[sdif]|%[sdif]"
+)
+
+
+class PlaceholderGuard:
+	"""Mark the variables of a text and check that a translation keeps each one.
+
+	A translation must hold every variable of the text as often as the text does, and no other
+	variable. Otherwise the translation cannot be used. The error names no variable, so the
+	field text never reaches a log.
+	"""
+
+	def __init__(self, pattern: re.Pattern[str] = PLACEHOLDER_PATTERN):
+		self._pattern = pattern
+
+	def mark(self, text: str) -> tuple[str, ...]:
+		return tuple(found.group(0) for found in self._pattern.finditer(text))
+
+	def keeps(self, keys: tuple[str, ...], translation: str) -> bool:
+		return Counter(keys) == Counter(self.mark(translation))
+
+	def check(self, keys: tuple[str, ...], translation: str) -> None:
+		if not self.keeps(keys, translation):
+			raise ToolDenied(
+				"placeholder_mismatch",
+				_(
+					"The translation does not keep the variables of the text. It was not used.",
+					context=CONTEXT,
+				),
+			)
 
 
 REFERENCE_FIELD_TYPES = ("Link", "Dynamic Link")

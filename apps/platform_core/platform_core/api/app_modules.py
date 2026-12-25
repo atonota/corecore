@@ -87,18 +87,29 @@ def _flag(enabled: bool | int | str) -> bool:
 	frappe.throw(_("The enabled value must be true or false."), frappe.ValidationError)
 
 
+# CC-180: the response names the handler version that ran, so a client can see which form it got.
+VERSION_HEADER = "X-Module-Action-Version"
+
+
 # CC-53: every module call passes this entry. A closed module is refused before its code runs.
 # CC-58: the request becomes a typed command. The registered handler runs in this process.
 # The module's own handler checks the session user against its records.
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=120, seconds=60, user_based=True, ip_based=False, methods=["POST"])
-def call(module: str, action: str, params: dict | str | None = None):
-	"""Run an action of an open module on the current site."""
+def call(module: str, action: str, params: dict | str | None = None, version: str | None = None):
+	"""Run an action of an open module on the current site.
+
+	With `version`, the handler the module declares for exactly that version runs (CC-180).
+	"""
 	require_session()
-	command = ModuleCommand(module, action, _params(params))
+	command = ModuleCommand(module, action, _params(params), version)
 	dispatcher = module_dispatcher()
 	module_action = dispatcher.check_permission(command)
-	return dispatcher.run(module_action, command)
+	reply = dispatcher.run(module_action, command)
+	headers = getattr(frappe.local, "response_headers", None)
+	if command.version is not None and headers is not None:
+		headers[VERSION_HEADER] = command.version
+	return reply
 
 
 # frappe.only_for limits this to the System Manager. It changes site config, not a document.
