@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """CC-P176: the backup holds the Press database and the Press Agent database.
 
 remote/backup and remote/restore run here as they run on the server. Only docker is a fake.
@@ -12,6 +13,7 @@ of the restored Press database equal the counts of the source.
 The scripts need GNU coreutils and GnuPG, so the tests run on Linux, as the servers do.
 """
 
+import hashlib
 import os
 import shutil
 import sqlite3
@@ -67,7 +69,7 @@ elif "tenant-db" in words and "mariadb" in line:
     target.executescript(script)
     target.commit()
 elif "site_config.json" in line:
-    out.write((os.environ.get("FAKE_DB_NAME", "%s") + "\n").encode())
+    out.write((os.environ["FAKE_DB_NAME"] + "\n").encode())
 elif "tar -C" in line and "-cf -" in line:
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as archive:
@@ -80,11 +82,21 @@ elif "identity_sync.sqlite3" in line and "mode=ro" in line:
     out.write(b"sqlite\n")
 else:
     sys.stdin.buffer.read()
-'''.replace("%s", PRESS_DB, 1)
+'''
+
+
+def run_tool(command, **options):
+    """Run one program with a list of arguments and no shell. A bare name is looked up in PATH."""
+    program = shutil.which(command[0], path=options.get("env", os.environ).get("PATH"))
+    if program is None:
+        raise FileNotFoundError(command[0])
+    return subprocess.run([program, *command[1:]], capture_output=True, timeout=120, **options)
 
 
 def gnu_tools():
-    probe = subprocess.run(["mv", "--version"], capture_output=True, text=True)
+    if not shutil.which("mv"):
+        return False
+    probe = run_tool(["mv", "--version"], text=True)
     return probe.returncode == 0 and "GNU" in probe.stdout
 
 
@@ -146,6 +158,7 @@ class PressBackup(unittest.TestCase):
             "FAKE_LOG": str(self.log),
             "FAKE_SOURCE": str(self.source),
             "FAKE_TARGET": str(self.target),
+            "FAKE_DB_NAME": PRESS_DB,
             "ATONOTA_ROOT": str(self.root),
             "ATONOTA_ETC": str(self.etc),
             "GNUPGHOME": str(self.gnupg),
@@ -155,11 +168,11 @@ class PressBackup(unittest.TestCase):
         self.write_press_settings()
 
     def make_key(self):
-        subprocess.run(["gpg", "--batch", "--passphrase", "", "--quick-gen-key",
-                        "Backup Test <backup@example.invalid>", "future-default", "default", "never"],
-                       env=self.environment, check=True, capture_output=True, timeout=120)
-        listing = subprocess.run(["gpg", "--batch", "--with-colons", "--list-keys"], env=self.environment,
-                                 check=True, capture_output=True, text=True).stdout
+        run_tool(["gpg", "--batch", "--passphrase", "", "--quick-gen-key",
+                  "Backup Test <backup@example.invalid>", "future-default", "default", "never"],
+                 env=self.environment, check=True)
+        listing = run_tool(["gpg", "--batch", "--with-colons", "--list-keys"], env=self.environment,
+                           check=True, text=True).stdout
         return next(line.split(":")[9] for line in listing.splitlines() if line.startswith("fpr:"))
 
     def release_folder(self, press):
@@ -178,21 +191,21 @@ class PressBackup(unittest.TestCase):
         return folder
 
     def write_press_settings(self, **changes):
-        values = {"ATONOTA_PRESS_BACKUP_RECIPIENT": self.recipient, "ATONOTA_PRESS_AGENT_DB": str(self.agent),
-                  **changes}
+        settings_of_press = {"ATONOTA_PRESS_BACKUP_RECIPIENT": self.recipient,
+                             "ATONOTA_PRESS_AGENT_DB": str(self.agent), **changes}
         path = self.etc / ENV / "press-backup.env"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("".join(f"{key}={value}\n" for key, value in values.items()))
+        path.write_text("".join(f"{key}={setting}\n" for key, setting in settings_of_press.items()))
         path.chmod(0o600)
 
     def run_script(self, name, *arguments, **extra):
-        return subprocess.run([str(REMOTE / name), *arguments], env={**self.environment, **extra},
-                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        return run_tool([str(REMOTE / name), *arguments], env={**self.environment, **extra},
+                        stdin=subprocess.DEVNULL, text=True)
 
     def backup(self):
-        result = self.run_script("backup", ENV, str(self.release))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        return Path(result.stdout.strip().splitlines()[-1])
+        backup_run = self.run_script("backup", ENV, str(self.release))
+        self.assertEqual(backup_run.returncode, 0, backup_run.stderr)
+        return Path(backup_run.stdout.strip().splitlines()[-1])
 
     def calls(self):
         return self.log.read_text().splitlines() if self.log.exists() else []
@@ -203,20 +216,19 @@ class PressBackup(unittest.TestCase):
         for name in DUMPS:
             dump = backup / name
             self.assertTrue(dump.is_file(), f"{name} is missing from the backup")
-            data = dump.read_bytes()
+            encrypted = dump.read_bytes()
             # Encrypted: no table name or job name of the source is readable in the file.
             for plain in (b"tabSite", b"tabSubscription", b"Backup Site", b"SQLite format"):
-                self.assertNotIn(plain, data, f"{name} is not encrypted")
+                self.assertNotIn(plain, encrypted, f"{name} is not encrypted")
             digest = backup / f"{name}.sha256"
             self.assertTrue(digest.is_file(), f"the digest of {name} is missing")
-            check = subprocess.run(["sha256sum", "--check", "--status", digest.name], cwd=backup)
+            check = run_tool(["sha256sum", "--check", "--status", digest.name], cwd=backup)
             self.assertEqual(check.returncode, 0, f"the digest of {name} does not match")
             listed = (backup / "SHA256SUMS").read_text()
             self.assertIn(f"./{name}\n", listed)
             self.assertIn(f"./{name}.sha256\n", listed)
             # The private key opens the dump.
-            opened = subprocess.run(["gpg", "--batch", "--decrypt", str(dump)], env=self.environment,
-                                    capture_output=True)
+            opened = run_tool(["gpg", "--batch", "--decrypt", str(dump)], env=self.environment)
             self.assertEqual(opened.returncode, 0, opened.stderr)
         # No plain copy of a Press dump stays in the backup folder.
         self.assertEqual(sorted(path.name for path in backup.iterdir() if "press" in path.name),
@@ -234,15 +246,15 @@ class PressBackup(unittest.TestCase):
         self.agent.unlink()
         self.agent.with_name("jobs.sqlite3-wal").write_bytes(b"stale")
         self.assertFalse(self.target.exists())
-        result = self.run_script("restore", ENV, str(self.release), str(backup))
-        self.assertEqual(result.returncode, 0, result.stderr)
+        restore_run = self.run_script("restore", ENV, str(self.release), str(backup))
+        self.assertEqual(restore_run.returncode, 0, restore_run.stderr)
         self.assertEqual(count(self.target, "SELECT COUNT(*) FROM tabSite"),
                          count(self.source, "SELECT COUNT(*) FROM tabSite"))
         self.assertEqual(count(self.target, "SELECT COUNT(*) FROM tabSubscription"),
                          count(self.source, "SELECT COUNT(*) FROM tabSubscription"))
         self.assertEqual(count(self.agent, "SELECT COUNT(*) FROM job"), 4)
         self.assertFalse(self.agent.with_name("jobs.sqlite3-wal").exists())
-        self.assertIn("press: 3 sites, 5 subscriptions", result.stdout + result.stderr)
+        self.assertIn("press: 3 sites, 5 subscriptions", restore_run.stdout + restore_run.stderr)
         # The dump goes into the database of the Press site of the new stack, after a clean drop.
         calls = self.calls()
         drop = next(number for number, line in enumerate(calls) if "DROP DATABASE" in line)
@@ -257,16 +269,18 @@ class PressBackup(unittest.TestCase):
     def test_restore_refuses_a_damaged_press_dump_before_any_change(self):
         backup = self.backup()
         dump = backup / "press-db.sql.gpg"
-        data = bytearray(dump.read_bytes())
-        data[-3] ^= 1
-        dump.write_bytes(data)
+        damaged = bytearray(dump.read_bytes())
+        damaged[-3] ^= 1
+        dump.write_bytes(damaged)
         # The list is written again, so only the digest file of the dump sees the damage.
-        subprocess.run("find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum >SHA256SUMS",
-                       shell=True, cwd=backup, check=True)
+        listing = backup / "SHA256SUMS"
+        listing.write_text("".join(
+            f"{hashlib.sha256(path.read_bytes()).hexdigest()}  ./{path.relative_to(backup).as_posix()}\n"
+            for path in sorted(backup.rglob("*")) if path.is_file() and path != listing))
         self.log.unlink()
-        result = self.run_script("restore", ENV, str(self.release), str(backup))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("press-db.sql.gpg", result.stderr)
+        refused = self.run_script("restore", ENV, str(self.release), str(backup))
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("press-db.sql.gpg", refused.stderr)
         self.assertEqual(self.calls(), [])
         self.assertFalse(self.target.exists())
 
@@ -275,9 +289,9 @@ class PressBackup(unittest.TestCase):
         self.log.unlink()
         other = self.folder / "other-gnupg"
         other.mkdir(mode=0o700)
-        result = self.run_script("restore", ENV, str(self.release), str(backup), GNUPGHOME=str(other))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("cannot decrypt", result.stderr)
+        refused = self.run_script("restore", ENV, str(self.release), str(backup), GNUPGHOME=str(other))
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("cannot decrypt", refused.stderr)
         self.assertEqual(self.calls(), [])
 
     def test_backup_without_press_holds_no_press_dump(self):
@@ -289,9 +303,9 @@ class PressBackup(unittest.TestCase):
 
     def test_backup_refuses_an_invalid_recipient(self):
         self.write_press_settings(ATONOTA_PRESS_BACKUP_RECIPIENT="not-a-fingerprint")
-        result = self.run_script("backup", ENV, str(self.release))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("fingerprint", result.stderr)
+        refused = self.run_script("backup", ENV, str(self.release))
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("fingerprint", refused.stderr)
 
 
 class PressBackupSettings(unittest.TestCase):
