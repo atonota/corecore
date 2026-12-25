@@ -51,7 +51,8 @@ class Endpoint:
 	adapter: str
 	base_url: str = field(repr=False)
 	auth: str = "none"
-	secret: str = field(default="", repr=False)
+	# The gateway passes a credentials.SecretRef here, never the key itself.
+	secret: object = field(default="", repr=False)
 	token_url: str = field(default="", repr=False)
 	client_id: str = field(default="", repr=False)
 	kind: str = "external"
@@ -59,6 +60,11 @@ class Endpoint:
 	oauth_addresses: tuple[str, ...] = field(default=(), repr=False)
 	organization: str = field(default="", repr=False)
 	project: str = field(default="", repr=False)
+
+	def secret_value(self):
+		"""Return the key. A key reference is read only at send time (CC-144)."""
+		reveal = getattr(self.secret, "reveal", None)
+		return reveal() if reveal else self.secret
 
 
 class GatewayError(Exception):
@@ -355,21 +361,21 @@ def _contains_secret(value, secrets):
 	return False
 
 
-def _headers(endpoint, timeout, connect_timeout, deadline, *, before_post):
+def _headers(endpoint, timeout, connect_timeout, deadline, *, before_post, secret):
 	headers = {}
 	if endpoint.adapter == "anthropic":
 		headers["anthropic-version"] = "2023-06-01"
 	if endpoint.auth == "api_key":
 		if endpoint.adapter == "anthropic":
-			headers["x-api-key"] = endpoint.secret
+			headers["x-api-key"] = secret
 		elif endpoint.adapter == "gemini":
-			headers["x-goog-api-key"] = endpoint.secret
+			headers["x-goog-api-key"] = secret
 		else:
-			headers["Authorization"] = f"Bearer {endpoint.secret}"
+			headers["Authorization"] = f"Bearer {secret}"
 	elif endpoint.auth == "bearer":
-		headers["Authorization"] = f"Bearer {endpoint.secret}"
+		headers["Authorization"] = f"Bearer {secret}"
 	elif endpoint.auth == "oauth_client_credentials":
-		if not endpoint.client_id or not endpoint.secret:
+		if not endpoint.client_id or not secret:
 			raise GatewayError("configuration")
 		# Different exact URLs can have different pins even on the same origin.
 		# Use a fresh pool so the OAuth socket cannot carry a model request.
@@ -378,7 +384,7 @@ def _headers(endpoint, timeout, connect_timeout, deadline, *, before_post):
 				session,
 				_url(endpoint.token_url, secure=endpoint.kind != "local"),
 				data={"grant_type": "client_credentials"},
-				auth=(quote_plus(endpoint.client_id), quote_plus(endpoint.secret)),
+				auth=(quote_plus(endpoint.client_id), quote_plus(secret)),
 				timeout=timeout,
 				connect_timeout=connect_timeout,
 				deadline=deadline,
@@ -576,7 +582,8 @@ def complete(
 		if endpoint.kind == "external" and urlsplit(endpoint.base_url).scheme == "http":
 			raise GatewayError("endpoint_unavailable", may_be_billed=False)
 		base = _url(endpoint.base_url, secure=endpoint.kind != "local")
-		if endpoint.auth in {"api_key", "bearer"} and not endpoint.secret:
+		secret = endpoint.secret_value() if endpoint.auth != "none" else ""
+		if endpoint.auth in {"api_key", "bearer"} and not secret:
 			raise error
 		path = PATHS[endpoint.adapter].format(model=quote(model, safe=""))
 		payload = _payload(endpoint.adapter, model, messages, limit, tools, schema)
@@ -588,6 +595,7 @@ def complete(
 					connect_timeout,
 					deadline,
 					before_post=before_post,
+					secret=secret,
 				)
 			except GatewayError as failure:
 				# Token issuance cannot have sent a model request.
@@ -622,7 +630,7 @@ def complete(
 		) != len(calls):
 			raise error
 		bearer = headers.get("Authorization", "").removeprefix("Bearer ")
-		if _contains_secret([text, calls], (endpoint.secret, bearer)):
+		if _contains_secret([text, calls], (secret, bearer)):
 			raise GatewayError("invalid_response")
 		return {
 			"api": endpoint.api,
@@ -654,12 +662,13 @@ def list_models(endpoint, *, timeout=10, connect_timeout=5):
 		if endpoint.kind == "external" and urlsplit(endpoint.base_url).scheme == "http":
 			raise GatewayError("endpoint_unavailable")
 		base = _url(endpoint.base_url, secure=endpoint.kind != "local")
-		if endpoint.auth in {"api_key", "bearer"} and not endpoint.secret:
+		secret = endpoint.secret_value() if endpoint.auth != "none" else ""
+		if endpoint.auth in {"api_key", "bearer"} and not secret:
 			raise error
 		path, key = MODEL_LIST_PATHS[endpoint.adapter]
 		error = GatewayError("invalid_response")
 		with _provider_session() as session:
-			headers = _headers(endpoint, timeout, connect_timeout, deadline, before_post=None)
+			headers = _headers(endpoint, timeout, connect_timeout, deadline, before_post=None, secret=secret)
 			status, body = _send_json(
 				session,
 				"GET",

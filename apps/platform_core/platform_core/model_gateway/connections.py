@@ -14,9 +14,8 @@ import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import now
-from frappe.utils.password import get_decrypted_password
 
-from platform_core.model_gateway import adapters, gateway, policy
+from platform_core.model_gateway import adapters, credentials, gateway, policy
 from platform_core.model_gateway.doctype.validation import is_valid_url
 from platform_core.model_gateway.policy import Denied
 
@@ -382,17 +381,12 @@ def _endpoint(api, account, provider):
 	if not base:
 		raise adapters.GatewayError("configuration", may_be_billed=False)
 	kind, addresses, oauth_addresses = policy.connection_policy(base, oauth_url)
-	secret = (
-		get_decrypted_password("PLT AI API", api.name, "api_key", raise_exception=False)
-		if api.auth_type != "none"
-		else ""
-	)
 	return adapters.Endpoint(
 		api.name,
 		provider.adapter,
 		base,
 		api.auth_type,
-		secret or "",
+		credentials.for_connection(api),
 		oauth_url,
 		api.oauth_client_id or "",
 		kind=kind,
