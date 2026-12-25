@@ -156,6 +156,21 @@ class SubscriptionTest(unittest.TestCase):
 		self.assertEqual(self.gate.plan_state("example")["plan"], None)
 		self.assertFalse(self.gate.plan_state("example")["state"]["installed"])
 
+	def test_renew_subscription_guest_denied(self):
+		self.frappe.session.user = "Guest"
+		with self.assertRaises(PermissionDeniedError):
+			self.gate.renew_subscription("example", "period")
+		self.post.assert_not_called()
+
+	def test_renew_subscription_foreign_data_denied(self):
+		self.frappe.only_for = Mock()
+		self.frappe.has_permission.return_value = False
+		self.config["platform_subscriptions"]["example"]["period_ends_at"] = self.clock
+		with self.assertRaises(PermissionDeniedError):
+			self.gate.renew_subscription("example", "period")
+		self.frappe.has_permission.assert_called_once_with("Example Record", ptype="write", print_logs=False)
+		self.post.assert_not_called()
+
 	def test_feature_decision_guest_denied(self):
 		self.frappe.session.user = "Guest"
 		with self.assertRaises(PermissionDeniedError):

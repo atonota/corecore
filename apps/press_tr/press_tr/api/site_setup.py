@@ -16,3 +16,16 @@ def request_company_site(company_name: str) -> dict:
 	return CompanySiteSetup(SetupRequests(), PressSiteService()).request_site(
 		team=team.name, request_id=frappe.get_request_header(HEADER), company_name=company_name
 	)
+
+
+@frappe.whitelist(methods=["GET"])
+def company_site_progress(request_id: str) -> dict:
+	"""Return the setup steps of one request number of the team (CC-70).
+
+	The team owner or admin sees the last successful step and the current step. A number of
+	another team gets the same 404 answer as an unknown number.
+	"""
+	team = team_admin({"request_id"})
+	return CompanySiteSetup(SetupRequests(), PressSiteService()).progress(
+		team=team.name, request_id=request_id
+	)

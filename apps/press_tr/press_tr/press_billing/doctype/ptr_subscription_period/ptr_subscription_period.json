@@ -1,0 +1,86 @@
+{
+ "autoname": "hash",
+ "description": "One paid plan period of a team. One payment gives one period.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "plan",
+  "payment_record",
+  "payment_id",
+  "period_start",
+  "period_end"
+ ],
+ "fields": [
+  {
+   "description": "Team whose plan is active in this period.",
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
+   "options": "Team",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Plan that is active in this period.",
+   "fieldname": "plan",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Plan",
+   "options": "Site Plan",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Payment that bought this period. One payment gives one period.",
+   "fieldname": "payment_record",
+   "fieldtype": "Link",
+   "label": "Payment Record",
+   "options": "PTR Iyzico Payment Record",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "iyzico transaction identifier of the payment. It is unique.",
+   "fieldname": "payment_id",
+   "fieldtype": "Data",
+   "label": "Payment ID",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "First day of the period.",
+   "fieldname": "period_start",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Period Start",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Last day of the period.",
+   "fieldname": "period_end",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Period End",
+   "read_only": 1,
+   "reqd": 1
+  }
+ ],
+ "module": "Press Billing",
+ "name": "PTR Subscription Period",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}

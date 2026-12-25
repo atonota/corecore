@@ -6,6 +6,32 @@
   },
   "security": [{"session": []}],
   "paths": {
+    "/api/method/platform_core.subscription.renew_subscription": {
+      "post": {
+        "operationId": "renewSubscription",
+        "summary": "Verify a renewal period with Press for an installed application",
+        "description": "Only a System Manager with write permission on the app's configured record type can report a period. The site's period_ends_at setting supplies the initial expiry in Unix seconds. Press must return the same period_id, a period_start matching the current expiry and a later period_end in Unix seconds. The server ignores unverified or repeated events.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["app", "period_id"],
+                "properties": {
+                  "app": {"type": "string"},
+                  "period_id": {"type": "string", "minLength": 1, "maxLength": 140}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Event processed. This does not guarantee that the subscription was extended."},
+          "403": {"description": "The app is not configured for renewals or the caller lacks permission."}
+        }
+      }
+    },
     "/api/method/platform_core.subscription.feature_decision": {
       "get": {
         "operationId": "featureDecision",

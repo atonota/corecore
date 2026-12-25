@@ -19,6 +19,7 @@ from platform_core.model_gateway import (
 	ledger,
 	plan_quota,
 	policy,
+	prompt_templates,
 	providers,
 	residency,
 	routing,
@@ -354,7 +355,9 @@ def lock_row(doctype, name, fields):
 	return rows[0]
 
 
-def _reserve(route, target, request, tag=None, session=None, spending_limiter=None):
+def _reserve(
+	route, target, request, tag=None, session=None, spending_limiter=None, *, pinned_template=None
+):
 	limiter = spending_limit.for_current_site() if spending_limiter is None else spending_limiter
 	input_tokens = input_token_bound(target.model, request)
 	tokens = input_tokens + request.limit
@@ -409,6 +412,8 @@ def _reserve(route, target, request, tag=None, session=None, spending_limiter=No
 				file_job=tag.job if tag else None,
 				chunk_index=tag.index if tag else None,
 				session_id=session,
+				template_id=pinned_template.template_id if pinned_template else None,
+				template_version=pinned_template.version if pinned_template else None,
 			)
 		except Exception:
 			frappe.db.rollback()
@@ -424,6 +429,8 @@ def _dispatch(
 	session=None,
 	provider_class=None,
 	spending_limiter=None,
+	*,
+	pinned_template=None,
 ):
 	limiter = spending_limit.for_current_site() if spending_limiter is None else spending_limiter
 	company_capped = limiter.applies()
@@ -470,11 +477,12 @@ def _dispatch(
 				last_denial = Denied(400, "unsupported_capability")
 				continue
 			outbound = policy.outbound(current.base_url, current.oauth_url, route, request)
-			log = (
-				_reserve(route, current, outbound, tag, session)
-				if spending_limiter is None
-				else _reserve(route, current, outbound, tag, session, spending_limiter=limiter)
-			)
+			reserve_options = {}
+			if spending_limiter is not None:
+				reserve_options["spending_limiter"] = limiter
+			if pinned_template is not None:
+				reserve_options["pinned_template"] = pinned_template
+			log = _reserve(route, current, outbound, tag, session, **reserve_options)
 			result, retry, code = (
 				_attempt(
 					candidate,
@@ -497,7 +505,7 @@ def _dispatch(
 			last_denial = failure
 			continue
 		if result is not None:
-			return result
+			return pinned_template.stamp_response(result) if pinned_template is not None else result
 		if not retry:
 			raise Denied(503, "provider_unavailable")
 		failed_apis.add(target.api.name)
@@ -566,6 +574,10 @@ def complete(
 	tag=None,
 	provider_class=None,
 	spending_limiter=None,
+	template_id=None,
+	template_version=None,
+	template_variables=None,
+	template_service=None,
 ):
 	"""Complete a request on a route.
 
@@ -576,6 +588,7 @@ def complete(
 	policy.require_user()
 	require_enabled()
 	_require_clean_transaction()
+	prompt_templates.validate_request_inputs(template_id, template_version, template_variables)
 	request = policy.parse(messages, tools, schema, limit)
 	minimum_seconds = ceil(RESPONSE_OVERHEAD_SECONDS + 1 + CONNECT_SECONDS + FINALIZATION_SECONDS)
 	turn_seconds = _turn_setting("model_gateway_turn_max_seconds", minimum_seconds, MAX_ROUTE_SECONDS)
@@ -584,10 +597,26 @@ def complete(
 		raise Denied(400, "turn_output_limit_exceeded")
 	deadline = started + turn_seconds
 	route, targets = route_targets(route)
+	pinned = None
+	if template_id is not None:
+		resolver = (
+			prompt_templates.for_current_site() if template_service is None else template_service
+		)
+		pinned = resolver.pin(
+			template_id,
+			version=template_version,
+			variables=template_variables,
+		)
+		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
 	try:
-		if spending_limiter is None:
+		dispatch_options = {}
+		if spending_limiter is not None:
+			dispatch_options["spending_limiter"] = spending_limiter
+		if pinned is not None:
+			dispatch_options["pinned_template"] = pinned
+		if not dispatch_options:
 			return _dispatch(
 				route, targets, request, deadline, tag, session=session, provider_class=provider_class
 			)
@@ -599,7 +628,7 @@ def complete(
 			tag,
 			session=session,
 			provider_class=provider_class,
-			spending_limiter=spending_limiter,
+			**dispatch_options,
 		)
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None

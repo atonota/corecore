@@ -160,6 +160,9 @@ class FakeSite:
 	def __init__(self):
 		self.session = SimpleNamespace(user=None)
 		self.locked: list[tuple[str, bool]] = []
+		# Permission rows of the roles (CC-203). Each row is a dict with `parent`, `role` and the rights.
+		self.docperms: list[dict] = []
+		self.custom_docperms: list[dict] = []
 		self.profiles = {
 			ADMIN_PROFILE: {TENANT_ADMIN},
 			MEMBER_PROFILE: {MEMBER_ROLE},
@@ -196,17 +199,26 @@ class FakeSite:
 			]
 		if doctype == "User":
 			return [{"name": name, **user} for name, user in self.users.items()]
+		if doctype == "DocPerm":
+			return [{"permlevel": 0, "if_owner": 0, "docstatus": 0, **row} for row in self.docperms]
+		if doctype == "Custom DocPerm":
+			return [{"permlevel": 0, "if_owner": 0, "docstatus": 0, **row} for row in self.custom_docperms]
 		if doctype == "Role":
 			roles = {role for roles in self.profiles.values() for role in roles}
 			roles |= {"System Manager"}
 			return [{"name": role, "desk_access": int(role == "System Manager")} for role in roles]
 		raise AssertionError(f"unexpected table {doctype}")
 
-	def get_all(self, doctype, filters=None, pluck=None, limit=None):
+	def get_all(self, doctype, filters=None, pluck=None, limit=None, fields=None, distinct=False):
 		rows = [row for row in self._table(doctype) if _matches(row, filters or {})]
 		if limit:
 			rows = rows[:limit]
-		return [row[pluck] for row in rows] if pluck else rows
+		if pluck:
+			values = [row[pluck] for row in rows]
+			return sorted(set(values)) if distinct else values
+		if fields:
+			return [SimpleNamespace(**{field: row.get(field, 0) for field in fields}) for row in rows]
+		return rows
 
 	def get_values(self, doctype, filters, fieldname, for_update=False, pluck=False):
 		"""`frappe.db.get_values` with one field. The lock is recorded."""

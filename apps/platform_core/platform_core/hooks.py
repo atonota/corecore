@@ -39,6 +39,8 @@ auth_hooks = [
 	"platform_core.ai.oauth.authenticate_request",
 	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.
 	"platform_core.identity.support_session.check_request",
+	# CC-176: a listed service account runs only the allowlisted operations of its own site.
+	"platform_core.access.service_scope.check_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
 	"platform_core.config.desk_policy.after_auth",
@@ -81,7 +83,11 @@ override_whitelisted_methods = {
 # The access rule engine switches off Auto Email Reports on governed data in the same two hooks.
 # The AI access layer turns off Frappe's built-in MCP endpoint.
 # CC-55: a module that does not support this core version is refused before the install writes.
-before_app_install = ["platform_core.shell.core_compatibility.refuse_incompatible_install"]
+# CC-67: a module name or version that is not on the organisation's approved list is refused there too.
+before_app_install = [
+	"platform_core.shell.core_compatibility.refuse_incompatible_install",
+	"platform_core.shell.approved_extensions.refuse_unapproved_install",
+]
 
 after_install = [
 	"platform_core.identity.session_policy.apply",
@@ -102,7 +108,11 @@ after_install = [
 	"platform_core.shell.tenant_settings_setup.ensure",
 ]
 # G-146: a webhook that a patch fires during migrate runs inline and uses the shared guard.
-before_migrate = ["platform_core.net.frappe_egress.install"]
+# CC-67: a new module version that is not approved stops the migration, the current version stays.
+before_migrate = [
+	"platform_core.net.frappe_egress.install",
+	"platform_core.shell.approved_extensions.keep_approved_versions",
+]
 after_migrate = [
 	"platform_core.identity.session_policy.apply",
 	"platform_core.mobile.store.seed_sequence",
@@ -151,6 +161,8 @@ ai_write_closed_doctypes = [
 	"PLT Record Access Request",
 	# CC-36: the role history is written only by the User save event.
 	"PLT Role Change",
+	# CC-69: a company address is written only by the reserve_company_address endpoint.
+	"PLT Company Address",
 	# G-97: the customization types change only through the panel's guarded paths.
 	"Custom Field",
 	"Property Setter",
@@ -210,7 +222,12 @@ website_user_allowed_methods = [
 	"platform_core.api.access.open_record_link",
 	"platform_core.api.access.revoke_record_link",
 	"platform_core.api.access.request_record_access",
+	# CC-189: the service checks the session user against the record of the file on every read.
+	"platform_core.api.access.create_file_download_link",
+	"platform_core.api.access.download_file",
 	"platform_core.subscription.feature_decision",
+	# CC-40: only an authorized member of the site's company downloads that company's own invoice.
+	"platform_core.api.invoices.download_invoice",
 	"platform_core.api.app_modules.get_manifest",
 	# CC-53: module calls are refused while the module is closed. Closing a module is for the System Manager.
 	"platform_core.api.app_modules.call",
@@ -224,6 +241,8 @@ website_user_allowed_methods = [
 	"platform_core.api.meta.get_doctype",
 	# CC-78: the shared schema reuses the same DocType and field permission check.
 	"platform_core.api.meta.get_schema",
+	# CC-79: the required field check reuses the same DocType and field permission check and saves nothing.
+	"platform_core.api.meta.validate_required",
 	# G-138: field help reuses the shell metadata check. The coverage report is for the System Manager.
 	"platform_core.api.help.get_field_help",
 	"platform_core.api.help.get_component_help",
@@ -303,6 +322,8 @@ website_user_allowed_methods = [
 	"platform_core.api.customization.reset_workspace_layout",
 	# G-149: the web-vitals beacon. It names no person.
 	"platform_core.api.observability.collect_rum",
+	# CC-25: per-company response-time summary. Refuses everyone but the two manager roles.
+	"platform_core.api.observability.get_response_times",
 ]
 
 
@@ -322,21 +343,33 @@ clear_cache = [
 doc_events = {
 	# G-145: rich text and email bodies are cleaned before save (AJA-2282).
 	# G-106: a read-only application refuses record writes (AJA-2488). Deletion stays open.
+	# CC-77: inside its own maintenance window a company site refuses record writes and deletion.
 	"*": {
 		# CC-53: a closed module gets no new record from any entry. Its existing records stay.
 		"before_insert": ["platform_core.shell.app_modules.refuse_closed_module_insert"],
-		"before_validate": ["platform_core.subscription.guard_document"],
+		"before_validate": [
+			"platform_core.maintenance_window.guard_document",
+			"platform_core.subscription.guard_document",
+		],
 		"validate": [
 			"platform_core.html_sanitize.sanitize_rich_text",
 			# CC-02: a link must point to an existing record of the type in the field schema.
 			"platform_core.sdk.links.check_links",
 		],
-		"before_cancel": ["platform_core.subscription.guard_document"],
+		"before_cancel": [
+			"platform_core.maintenance_window.guard_document",
+			"platform_core.subscription.guard_document",
+		],
 		"before_update_after_submit": [
+			"platform_core.maintenance_window.guard_document",
 			"platform_core.subscription.guard_document",
 			"platform_core.html_sanitize.sanitize_rich_text_after_submit",
 		],
-		"before_rename": ["platform_core.subscription.guard_document"],
+		"before_rename": [
+			"platform_core.maintenance_window.guard_document",
+			"platform_core.subscription.guard_document",
+		],
+		"on_trash": ["platform_core.maintenance_window.guard_document"],
 	},
 	"User": {
 		# G-132: a new record gets a surrogate ID, and a saved record keeps it.
@@ -569,6 +602,8 @@ extend_doctype_class = {
 		"platform_core.access.reports.GuardedFile",
 		# G-48: an upload whose bytes do not match its name is refused (AJA-38).
 		"platform_core.upload_guard.UploadContentGuard",
+		# CC-197: a new file goes only to the storage area the organization selected.
+		"platform_core.file_storage.TenantStorageFile",
 	],
 	# G-62: a “Tenant Admin” profile change reaches its users.
 	"Role Profile": ["platform_core.access.tenant_admin.GuardedRoleProfile"],
@@ -582,4 +617,6 @@ before_job = [
 	"platform_core.net.frappe_egress.install",
 	# G-51: queued print jobs make PDFs too.
 	"platform_core.net.pdf_guard.install",
+	# CC-60: a job of a closed module is refused before it starts.
+	"platform_core.shell.app_modules.refuse_closed_module_job",
 ]

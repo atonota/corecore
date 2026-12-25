@@ -30,7 +30,9 @@
   "resolved_at",
   "resolution_note",
   "file_job",
-  "chunk_index"
+  "chunk_index",
+  "template_id",
+  "template_version"
  ],
  "fields": [
   {
@@ -253,6 +255,22 @@
    "fieldname": "chunk_index",
    "fieldtype": "Int",
    "label": "Chunk Index",
+   "read_only": 1
+  },
+  {
+   "description": "Prompt template identifier pinned for this attempt, if any.",
+   "fieldname": "template_id",
+   "fieldtype": "Data",
+   "label": "Template ID",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Published prompt template version pinned for this attempt, if any.",
+   "fieldname": "template_version",
+   "fieldtype": "Int",
+   "label": "Template Version",
+   "non_negative": 1,
    "read_only": 1
   }
  ],

@@ -38,6 +38,8 @@ class CompletionResult(TypedDict):
 	usage: TokenUsage
 	model: str
 	api: str
+	template_id: NotRequired[str]
+	template_version: NotRequired[int]
 
 
 class ResolvedUsage(TypedDict):
@@ -190,9 +192,26 @@ def complete(
 	tools: list[OfferedTool] | None = None,
 	schema: dict[str, object] | None = None,
 	limit: int = 1024,
+	template_id: str | None = None,
+	template_version: int | None = None,
+	template_variables: dict[str, str] | None = None,
 ) -> CompletionResult | ErrorResponse:
 	"""Generate a response through one tenant route. Provider use may incur a charge."""
-	return _respond(api.complete, route, messages, tools, schema, limit, allow_api_key=True)
+	if template_id is None and template_version is None and template_variables is None:
+		return _respond(api.complete, route, messages, tools, schema, limit, allow_api_key=True)
+	return _respond(
+		lambda: api.complete(
+			route,
+			messages,
+			tools,
+			schema,
+			limit,
+			template_id=template_id,
+			template_version=template_version,
+			template_variables=template_variables,
+		),
+		allow_api_key=True,
+	)
 
 
 # Gateway operations check manager permissions and record access in the service layer.

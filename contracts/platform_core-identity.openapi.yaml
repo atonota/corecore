@@ -102,6 +102,8 @@ tags:
     description: |
       atonota_login action decisions (G-161, G-166). They need a signed-in session.
       The verification inbox endpoint (G-164) is the one exception: the provider calls it without a session.
+  - name: company-address
+    description: Company addresses of applications (CC-69). The session must hold the “System Manager” role.
 
 x-site-settings:
   description: |
@@ -3085,6 +3087,11 @@ paths:
 
         CC-33: the tenant keeps at least one active “Tenant Admin”. An active admin is an enabled user with the role.
         A change that would take the role from the last active admin gets 409. The user keeps the roles and profiles.
+
+        CC-203: a “Tenant Admin” gives only rights the admin holds. A right is a DocPerm right of a role,
+        or its Custom DocPerm right for a DocType that has such rows. It counts per DocType, level and right.
+        A profile with a right the admin lacks gets 403. The user keeps the roles and profiles.
+        An owner-only right of the admin covers only the same owner-only right. A System Manager is not limited.
       x-yikici: false
       security:
         - frappeSession: []
@@ -3268,6 +3275,79 @@ paths:
           description: The e-mail belongs to a desk user (`IdentityConflict`), or the plan changed after the preview (`InvitationChanged`).
         "503":
           description: The site has no organization setting, or identity-sync did not answer. `exc_type` is `IdentityServiceUnavailable`.
+
+  /platform_core.api.identity.reserve_company_address:
+    post:
+      tags: [company-address]
+      operationId: reserveCompanyAddress
+      summary: Reserves a company address for one application (CC-69).
+      description: |
+        A company address is the subdomain of a future company site, for example `acme-yazilim`.
+        The server first normalizes the address. It trims spaces and lowers the letters.
+        Turkish letters become ASCII letters. For example "ı" and "İ" become "i".
+        Accents are dropped, so "é" becomes "e".
+        Spaces, underscores, Unicode dashes and repeated hyphens become one hyphen.
+        Any other non-ASCII character is refused, never deleted. For example "Ωmega" gets 400.
+        The result has 3 to 63 lowercase letters, digits and hyphens. A dot is refused.
+        Platform names such as `www`, `api` and `panel` are refused.
+
+        The reservation is one insert in the request's transaction. The address is the record name,
+        so the database refuses a second record for it. Two calls at the same moment get one address.
+        The same application asking again gets the same reply with `replayed: true`. Nothing new is written.
+        Another application gets 409. The first reservation does not change.
+        No site is created. The site provider opens the site later.
+
+        Only the “System Manager” calls this endpoint. An unknown body field gets 400.
+      x-yikici: false
+      security:
+        - frappeSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [application, address]
+              properties:
+                application:
+                  type: string
+                  minLength: 1
+                  maxLength: 140
+                  description: Identifier of the application. Surrounding spaces are removed.
+                address:
+                  type: string
+                  minLength: 1
+                  maxLength: 253
+                  description: The requested address as the person wrote it, for example "ACME Yazılım".
+      responses:
+        "200":
+          description: The address belongs to this application.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    additionalProperties: false
+                    required: [address, application, replayed]
+                    properties:
+                      address:
+                        type: string
+                        pattern: "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
+                        description: The normalized address.
+                      application: {type: string}
+                      replayed:
+                        type: boolean
+                        description: true when this application already held the address.
+        "400":
+          description: An unknown field, a missing application, or an address that is not valid. `exc_type` is `InvalidInput`.
+        "403":
+          description: The caller is not a “System Manager”.
+        "409":
+          description: Another application holds the address. `exc_type` is `CompanyAddressTaken`.
 
 components:
   securitySchemes:

@@ -3,10 +3,15 @@ info:
   title: Platform Core observability API
   version: 0.1.0
   description: |
-    Measurement before performance work (G-149). Signed-in tenant responses carry a
-    `Server-Timing` header with one entry, `app;dur=<milliseconds>`. Guest and sign-in
-    responses omit the header, even when sign-in creates a session. The entry has no
-    description text. The browser sends first-party real user monitoring (RUM) beacons to
+    Measurement before performance work (G-149) and per-company server response-time
+    tracking (CC-25). Signed-in tenant responses carry a `Server-Timing` header with one
+    entry, `app;dur=<milliseconds>`. Guest and sign-in responses omit the header, even
+    when sign-in creates a session. The entry has no description text. Each measured
+    signed-in request also binds the active company identity to its duration in the
+    per-company response-time tracker, without storing record content, routes, queries or
+    personal fields. A signed-in company administrator (`Tenant Admin` or `System Manager`)
+    reads only that company's calculated response-time summary from `get_response_times`.
+    The browser sends first-party real user monitoring (RUM) beacons to
     the collection point below. No third party receives the data.
     A beacon names no person. It has a route template, web-vitals values, the sample rate
     and the navigation type. Any other field is refused. The server does not add the user,
@@ -81,8 +86,96 @@ paths:
               schema:
                 type: integer
                 minimum: 1
+  /platform_core.api.observability.get_response_times:
+    get:
+      operationId: getResponseTimes
+      security:
+        - frappeSession: []
+      summary: Read the calculated server response-time summary of the active company
+      description: |
+        Returns the server response-time statistics calculated separately for the active
+        company site (CC-25). The company identity comes only from the server site context
+        (`keycloak_organization_id` when configured, otherwise the pinned site name), never
+        from the caller. Only a signed-in user with the `Tenant Admin` or `System Manager`
+        role on the active company site may call this endpoint. Any query parameter naming
+        a `company`, `organization`, `site` or `tenant` is refused with 403, and any other
+        query parameter is refused with 417. Measurements carry no record content, query
+        values, route paths or personal identifiers. Reading this endpoint adds no sample
+        to the company's response-time series and writes no database record.
+      responses:
+        '200':
+          description: Calculated response-time summary of the active company.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    $ref: '#/components/schemas/CompanyResponseTimeSummary'
+        '403':
+          description: >-
+            Frappe PermissionError. The caller is a guest, lacks the `Tenant Admin` and
+            `System Manager` roles, holds a cross-site session or sent a company selector.
+        '417':
+          description: Frappe ValidationError. An unsupported query parameter was supplied.
+        '429':
+          description: Too many requests from one user.
 components:
+  securitySchemes:
+    frappeSession:
+      type: apiKey
+      in: cookie
+      name: sid
+      description: Frappe session cookie of the signed-in user on the active company site.
   schemas:
+    CompanyResponseTimeSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - company
+        - request_count
+        - last_duration_ms
+        - total_duration_ms
+        - average_duration_ms
+        - max_duration_ms
+        - p95_ms
+        - durations_ms
+      properties:
+        company:
+          type: string
+          minLength: 1
+          description: Server-resolved company identity bound to the measurements.
+        request_count:
+          type: integer
+          minimum: 0
+          description: Total count of measured signed-in requests for this company.
+        last_duration_ms:
+          type: [number, "null"]
+          minimum: 0
+          description: Most recent measured request duration in milliseconds, or null when empty.
+        total_duration_ms:
+          type: number
+          minimum: 0
+          description: Sum of measured request durations in milliseconds for this company.
+        average_duration_ms:
+          type: [number, "null"]
+          minimum: 0
+          description: Mean request duration in milliseconds for this company, or null when empty.
+        max_duration_ms:
+          type: [number, "null"]
+          minimum: 0
+          description: Longest measured request duration in milliseconds for this company, or null when empty.
+        p95_ms:
+          type: [number, "null"]
+          minimum: 0
+          description: Nearest-rank 95th percentile of retained request durations in milliseconds, or null when empty.
+        durations_ms:
+          type: array
+          description: Retained recent request durations in milliseconds for this company, without record content.
+          items:
+            type: number
+            minimum: 0
     RumBeacon:
       type: object
       required: [route, metrics]
