@@ -181,6 +181,11 @@ paths:
         The server turns the request into one typed module command first (CC-58).
         The registered handler then runs directly in the same server process.
         No HTTP request is sent to another server. An unknown action reaches no external server.
+        Module server code may queue a checked command with `LocalModuleDispatcher.enqueue` (CC-60).
+        The job record keeps the module id in its `module` argument. A closed module cannot queue a job.
+        The worker reads the module state from `site_config.json` again right before the job starts.
+        A job of a module that was closed while it waited is skipped and touches no record.
+        A job that a module queued directly with `frappe.enqueue` is refused by a `before_job` hook.
         The module's records live in the module's own doctypes. The core does not store them.
         A client may name a handler version in `version` (CC-180). The module declares its versions
         in the `app_module_action_versions` hook, for example
