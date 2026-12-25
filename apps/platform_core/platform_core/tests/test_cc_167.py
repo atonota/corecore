@@ -402,7 +402,6 @@ class TestCC167QuotaByBillingPeriod(unittest.TestCase):
 			quota_limit=1,
 		)
 		sandbox.frappe.get_newargs = lambda _fn, kwargs: kwargs
-		sandbox.frappe.get_hooks = lambda *_args, **_kwargs: {}
 		dispatcher = app_modules.LocalModuleDispatcher(app_modules.MonotonicClock())
 		frappe_patch, requests_patch, service_patch = sandbox.context()
 		with (
