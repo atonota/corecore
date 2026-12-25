@@ -90,10 +90,10 @@ class RedisUsage:
 		return int(self._cache.get(self._key) or 0)
 
 
-def _size(value) -> int:
-	if type(value) is not int or value < 0:
+def _size(amount) -> int:
+	if type(amount) is not int or amount < 0:
 		raise ValueError("Upload size must be a whole number of units, zero or more")
-	return value
+	return amount
 
 
 class StorageQuota:
