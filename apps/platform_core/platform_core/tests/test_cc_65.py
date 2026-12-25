@@ -51,8 +51,8 @@ class _Database:
 				return row.get(fieldname, row.get("defkey"))
 		return None
 
-	def set_value(self, doctype, name, fieldname, value):
-		self.pending_notes.setdefault(name, {})[fieldname] = value
+	def set_value(self, doctype, name, fieldname, new_value):
+		self.pending_notes.setdefault(name, {})[fieldname] = new_value
 
 	def commit(self):
 		self.commit_calls += 1
