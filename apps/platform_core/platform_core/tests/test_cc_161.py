@@ -46,6 +46,9 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 	class TimestampMismatchError(ValidationError):
 		pass
 
+	class UniqueValidationError(ValidationError):
+		pass
+
 	frappe_utils = _module("frappe.utils", cint=int, get_system_timezone=lambda: "Europe/Istanbul")
 	frappe_mod = _module(
 		"frappe",
@@ -57,6 +60,7 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		PermissionError=PermissionError,
 		ValidationError=ValidationError,
 		TimestampMismatchError=TimestampMismatchError,
+		UniqueValidationError=UniqueValidationError,
 		utils=frappe_utils,
 	)
 	api_pkg = _module("platform_core.api")
@@ -101,6 +105,9 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		),
 		"platform_core.shell.list_export": _module(
 			"platform_core.shell.list_export", export_list=None, read_query=None
+		),
+		"platform_core.subscription": _module(
+			"platform_core.subscription", require_export=lambda _doctype: None
 		),
 	}
 
@@ -292,7 +299,7 @@ class CC161Sandbox:
 			if target_doctype == "DocType" and target_name == doctype:
 				return doctype
 			if target_doctype == "TRL District" and isinstance(target_name, dict):
-				if not self.catalogue_installed or not self.catalogue_ready:
+				if not self.catalogue_installed:
 					return None
 				enabled_expected = target_name.get("enabled")
 				for row in self.catalogue_rows:
@@ -374,6 +381,7 @@ class CC161Sandbox:
 			throw=throw,
 			PermissionError=PermissionError,
 			ValidationError=record_edit.frappe.ValidationError,
+			UniqueValidationError=record_edit.frappe.UniqueValidationError,
 		)
 
 	def load_districts_on_province_change(self, province: str, *, previous=None):
@@ -552,6 +560,21 @@ class TestCC161ProvinceDistrictLinking(unittest.TestCase):
 		closed_module_sandbox = CC161Sandbox("Closed", closed_apps=["tr_localization"])
 		closed_state = closed_module_sandbox.load_districts_on_province_change("İstanbul")
 		self.assertEqual(closed_state.districts, ())
+
+		unready_sandbox = CC161Sandbox(
+			"Unready",
+			catalogue_ready=False,
+			initial_province="İstanbul",
+			initial_district="Kadıköy",
+		)
+		unready_sandbox.save_form({"province": "Muğla"})
+		self.assertEqual(unready_sandbox.table.stored["province"], "Muğla")
+		self.assertEqual(unready_sandbox.table.stored["district"], "")
+
+		canonical_sandbox = CC161Sandbox("Canonical")
+		canonical_sandbox.save_form({"province": "istanbul", "district": "kadıköy"})
+		self.assertEqual(canonical_sandbox.table.stored["province"], "İstanbul")
+		self.assertEqual(canonical_sandbox.table.stored["district"], "Kadıköy")
 
 	def test_catalogue_provider_enforces_user_permissions(self):
 		denied_sandbox = CC161Sandbox("Denied", catalogue_readable=False)

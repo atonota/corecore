@@ -182,6 +182,15 @@ paths:
         The registered handler then runs directly in the same server process.
         No HTTP request is sent to another server. An unknown action reaches no external server.
         The module's records live in the module's own doctypes. The core does not store them.
+        A client may name a handler version in `version` (CC-180). The module declares its versions
+        in the `app_module_action_versions` hook, for example
+        `{"list_tags": {"1": "etiket.api.list_tags_v1", "2": "etiket.api.list_tags_v2"}}`.
+        The server runs the handler of exactly that version name. There is no near match and no default.
+        So an old client that sends "1" keeps the fields of the first version.
+        An unknown version, or a version path into another app, gets 403 and `PermissionError`.
+        No handler runs then. The same permission and whitelist rules apply to each version's handler.
+        A versioned call names the version it used in the `X-Module-Action-Version` response header.
+        A call without `version` runs the handler from `app_module_actions` and sends no such header.
         Only POST is accepted. The limit is 120 requests per minute per signed-in user.
       x-yikici: true
       security:
@@ -201,12 +210,22 @@ paths:
                   type: object
                   description: Keyword arguments for the module's function. A JSON string of an object is accepted too.
                   additionalProperties: true
+                version:
+                  type: string
+                  pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$"
+                  description: Version name from the module's `app_module_action_versions` hook. It must match exactly.
             examples:
               create:
                 value: {module: notes, action: create, params: {title: First note}}
+              firstVersion:
+                value: {module: etiket, action: list_tags, params: {record: NOTE-0001}, version: "1"}
       responses:
         "200":
           description: The value the module's function returned, in the `message` field.
+          headers:
+            X-Module-Action-Version:
+              description: The handler version that ran. Sent only when the request named a version.
+              schema: {type: string}
           content:
             application/json:
               schema:
@@ -214,7 +233,7 @@ paths:
                 properties:
                   message: {description: Module-defined result.}
         "403":
-          description: No session, the module is closed, unknown or a core app, the action is not declared, or the user lacks the module permission of the action. The `exc_type` value is `PermissionError`.
+          description: No session, the module is closed, unknown or a core app, the action or the named version is not declared, or the user lacks the module permission of the action. The `exc_type` value is `PermissionError`.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/FrappeError"}

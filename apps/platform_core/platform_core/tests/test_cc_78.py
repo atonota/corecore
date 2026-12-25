@@ -155,13 +155,16 @@ class TestCC78(SchemaEndpointCase):
 			schema,
 			{
 				"doctype": "CC78 Two Field Sample",
+				"schema_version": schema["schema_version"],
 				"fields": [
 					{"fieldname": "title", "fieldtype": "Data", "label": "Title"},
 					{"fieldname": "amount", "fieldtype": "Currency", "label": "Amount"},
 				],
 			},
 		)
-		self.assertEqual(list(schema), ["doctype", "fields"])
+		# CC-85 added the schema version to the fixed keys.
+		self.assertEqual(list(schema), ["doctype", "schema_version", "fields"])
+		self.assertRegex(schema["schema_version"], r"^[0-9a-f]{64}$")
 		for field in schema["fields"]:
 			self.assertEqual(list(field), ["fieldname", "fieldtype", "label"])
 		self.assertEqual(self.headers.get("Cache-Control"), "private, no-store")
