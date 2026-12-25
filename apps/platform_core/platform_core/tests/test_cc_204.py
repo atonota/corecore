@@ -189,6 +189,7 @@ def _stand_in_modules() -> dict[str, types.ModuleType]:
 			get_datetime=lambda moment: moment,
 			time_diff_in_seconds=lambda later, earlier: (later - earlier).total_seconds(),
 			get_system_timezone=lambda: "UTC",
+			add_to_date=lambda moment, **parts: moment + timedelta(**parts),
 		),
 		"frappe.model": _build_module(
 			"frappe.model",

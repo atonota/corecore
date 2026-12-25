@@ -93,6 +93,8 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 
 	frappe = _module(
 		"frappe",
+		# CC-167 meters module actions from site config. This trial meters none.
+		conf={},
 		whitelist=decorator,
 		has_permission=lambda kind, action, doc=None, user=None: (
 			kind == "User" and action == "read" and doc == user
@@ -134,6 +136,15 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 		),
 		"requests": _module("requests", post=None, RequestException=OSError),
 		"platform_core.ai.registry": _module("platform_core.ai.registry", app_tool_references=lambda: {}),
+		# CC-179 adds an Idempotency-Key path. Without the header the call takes the plain path.
+		"platform_core.idempotency.write_guard": _module(
+			"platform_core.idempotency.write_guard",
+			WriteIdempotencyService=object,
+			has_idempotency_header=lambda: False,
+			merged_request_payload=None,
+			read_idempotency_header=None,
+			site_write_idempotency_service=None,
+		),
 		"platform_core.shell.bootstrap": _module("platform_core.shell.bootstrap", get_bootstrap=None),
 		"platform_core.shell.cache": _module(
 			"platform_core.shell.cache", BOOTSTRAP_KEY_PREFIX="bootstrap:", forget_user_bootstrap=None
