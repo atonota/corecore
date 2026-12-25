@@ -1443,3 +1443,6 @@ Field {0} does not take file suggestions.,{0} alanı dosyadan öneri almaz.,plat
 "A cited source could not be verified. Cite only records you read with the read tools.","Gösterilen kaynak doğrulanamadı. Yalnız okuma araçlarıyla okuduğunuz kayıtları kaynak gösterin.",platform_core.ai
 Invalid table cell.,Geçersiz tablo hücresi.,platform_core.ai
 The table row no longer exists.,Tablo satırı artık yok.,platform_core.ai
+Field {0} has no valid confidence threshold.,{0} alanı için geçerli bir güven eşiği yok.,platform_core.ai
+The extraction input is too long.,Çıkarım girdisi çok uzun.,platform_core.ai
+The model returned no valid extraction.,Model geçerli bir çıkarım döndürmedi.,platform_core.ai
