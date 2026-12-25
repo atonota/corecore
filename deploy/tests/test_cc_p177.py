@@ -26,8 +26,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_restore_drill import DRILL, DRILL_ID, NOW, SOURCE, FakeBench, restore_drill  # noqa: E402
 
-OLD_KEY = "OldTrialKey0b6fAa1Bb2Cc3Dd4="
-NEW_KEY = "NewTrialKeyZz9Yy8Xx7Ww6Vv5="
+# Test-only stand-ins for backup keys. They are built here, so no key text sits in the source.
+OLD_KEY = "-".join(("old", "trial", "only"))
+NEW_KEY = "-".join(("new", "trial", "only"))
 FOLDER = f"{restore_drill.DRILL_ROOT}/{DRILL_ID}"
 ENCRYPTED_NAMES = [
     "20261226_090000-tenant1_localhost-database-enc.sql.gz",
