@@ -20,6 +20,7 @@ from typing import Any
 import frappe
 from frappe.model import NO_VALUE_FIELDS, get_permitted_fields
 
+from platform_core.shell.error_response import error_response_service
 from platform_core.shell.schema_version import schema_version
 from platform_core.shell.session_locale import IdentityViewMasker
 from platform_core.version_check import update_with_version
@@ -309,40 +310,48 @@ def save_record(user: str, district_selector=None) -> dict[str, str]:
 		check_schema_version(doctype, name, user, short_text(sent_schema, MAX_SCHEMA_VERSION_LENGTH), values)
 	check_writable(doctype, user, values)
 	meta = frappe.get_meta(doctype)
+	service = error_response_service()
+	service.validate_field_values(meta, values)
 	linker = RecordProvinceDistrictLinker(district_selector)
 	prepare_callback = (
 		(lambda doc, incoming_values: linker.prepare(meta, doc, user, incoming_values))
 		if linker.linked_pair(meta, values) is not None
 		else None
 	)
-	try:
-		update_kwargs: dict[str, Any] = {
-			"message": frappe._(
-				"Another member changed this record after you opened it. Open the latest version and save again.",
-				context="shell.record_edit",
-			),
-		}
-		if prepare_callback is not None:
-			update_kwargs["prepare"] = prepare_callback
-		return update_with_version(
-			doctype,
-			name,
-			version,
-			values,
-			**update_kwargs,
-		)
-	except frappe.PermissionError:
-		# The detailed permission message may identify another organization.
-		frappe.clear_messages()
-		frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
-	except frappe.UniqueValidationError as error:
-		frappe.clear_messages()
-		fieldname = unique_field(error, doctype, name, values)
-		if fieldname:
-			frappe.local.response["field_error"] = {"fieldname": fieldname, "code": "unique"}
 
-	# Raise outside the handler so the database error cannot enter the response traceback.
-	frappe.throw(
-		frappe._("This value is already in use. Enter a different value.", context="shell.record_edit"),
-		frappe.ValidationError,
-	)
+	def _persist() -> dict[str, str]:
+		try:
+			update_kwargs: dict[str, Any] = {
+				"message": frappe._(
+					"Another member changed this record after you opened it. Open the latest version and save again.",
+					context="shell.record_edit",
+				),
+			}
+			if prepare_callback is not None:
+				update_kwargs["prepare"] = prepare_callback
+			return update_with_version(
+				doctype,
+				name,
+				version,
+				values,
+				**update_kwargs,
+			)
+		except frappe.PermissionError:
+			# The detailed permission message may identify another organization.
+			clear = getattr(frappe, "clear_messages", None)
+			if callable(clear):
+				clear()
+			frappe.throw(frappe._("Permission denied"), frappe.PermissionError)
+		except frappe.UniqueValidationError as error:
+			frappe.clear_messages()
+			fieldname = unique_field(error, doctype, name, values)
+			if fieldname:
+				frappe.local.response["field_error"] = {"fieldname": fieldname, "code": "unique"}
+
+		# Raise outside the handler so the database error cannot enter the response traceback.
+		frappe.throw(
+			frappe._("This value is already in use. Enter a different value.", context="shell.record_edit"),
+			frappe.ValidationError,
+		)
+
+	return service.run("collection.save_record", _persist)

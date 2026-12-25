@@ -450,13 +450,26 @@ paths:
                   name: SST-0001
                   version: '2026-12-23 09:00:07.120000'
         '400':
-          description: Invalid parameters or a field that cannot be saved this way.
+          description: Invalid parameters, invalid field value (such as a malformed date) or a field that cannot be saved this way.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                exc_type: InvalidSaveRequest
+              examples:
+                invalidRequest:
+                  value:
+                    exc_type: InvalidSaveRequest
+                invalidDate:
+                  value:
+                    exc_type: FieldValidationError
+                    error:
+                      code: invalid_date
+                      field: due_date
+                      message: Enter a valid date in YYYY-MM-DD format.
+                      fields:
+                        - field: due_date
+                          code: invalid_date
+                          message: Enter a valid date in YYYY-MM-DD format.
         '401':
           description: The supplied session has expired or is invalid.
           content:
@@ -517,6 +530,17 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 exc_type: RateLimitExceededError
+        '500':
+          description: Unexpected server error without internal diagnostics or technical traces.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                exc_type: InternalServerError
+                error:
+                  code: internal_error
+                  message: The server could not complete the request.
 components:
   securitySchemes:
     session:
@@ -604,12 +628,46 @@ components:
         version:
           type: string
           description: The new `modified` value. The next save sends it as `version`.
+    FieldError:
+      type: object
+      required: [field, code, message]
+      additionalProperties: false
+      properties:
+        field:
+          $ref: '#/components/schemas/FieldName'
+        code:
+          type: string
+          description: Machine-readable validation error code mapped to the field.
+        message:
+          type: string
+          description: Correction message for the user.
+    UnifiedError:
+      type: object
+      required: [code, message]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code.
+        field:
+          $ref: '#/components/schemas/FieldName'
+        message:
+          type: string
+          description: User-facing error or correction message without internal traces.
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
     Error:
       type: object
       description: Native Frappe error envelope. Developer mode may add diagnostics.
       properties:
         exc_type:
           type: string
+        error:
+          oneOf:
+            - type: string
+            - $ref: '#/components/schemas/UnifiedError'
         _server_messages:
           type: string
         session_expired:

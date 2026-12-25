@@ -2,6 +2,15 @@
 
 from platform_core.shell.bootstrap import get_bootstrap
 from platform_core.shell.cache import BOOTSTRAP_KEY_PREFIX, forget_user_bootstrap
+from platform_core.shell.error_response import (
+	ErrorReporter,
+	ErrorResponseService,
+	FieldIssue,
+	FieldValidationError,
+	InternalServerError,
+	Translator,
+	error_response_service,
+)
 from platform_core.shell.session_locale import (
 	AddressCatalogueProvider,
 	FieldSensitivityPolicy,
@@ -27,10 +36,15 @@ from platform_core.shell.session_locale import (
 __all__ = [
 	"AddressCatalogueProvider",
 	"BOOTSTRAP_KEY_PREFIX",
+	"ErrorReporter",
+	"ErrorResponseService",
+	"FieldIssue",
 	"FieldSensitivityPolicy",
 	"FieldSensitivityRule",
+	"FieldValidationError",
 	"IdentityTailFormatter",
 	"IdentityViewMasker",
+	"InternalServerError",
 	"ProvinceDistrictSelector",
 	"ProvinceDistrictState",
 	"RoleReader",
@@ -38,6 +52,8 @@ __all__ = [
 	"SiteAddressCatalogueProvider",
 	"SiteFieldSensitivityPolicy",
 	"StaticFieldSensitivityPolicy",
+	"Translator",
+	"error_response_service",
 	"fold_search_text",
 	"forget_user_bootstrap",
 	"format_locale_money",

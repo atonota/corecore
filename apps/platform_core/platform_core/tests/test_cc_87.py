@@ -67,6 +67,8 @@ class TestUniqueField(unittest.TestCase):
 			patch.object(record_edit, "frappe", framework),
 			patch.object(record_edit, "get_permitted_fields", return_value=list(fields)),
 			patch.object(version_check, "frappe", framework),
+			# The unified error service (CC-178) tells client errors by this test's Frappe classes.
+			patch.dict(record_edit.error_response_service.__globals__, {"frappe": framework}),
 		):
 			return collection_api.save_record()
 

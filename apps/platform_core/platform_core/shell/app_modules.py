@@ -20,6 +20,7 @@ from frappe.installer import update_site_config
 from frappe.permissions import is_system_user
 from frappe.utils.synchronization import filelock
 
+from platform_core.shell.error_response import ErrorResponseService, error_response_service
 from platform_core.shell.native_metadata import website_method_allowed
 
 
@@ -299,10 +300,11 @@ class LocalModuleDispatcher:
 	Each run starts its own time budget with the clock from the constructor.
 	"""
 
-	def __init__(self, clock: MonotonicClock) -> None:
+	def __init__(self, clock: MonotonicClock, error_service: ErrorResponseService | None = None) -> None:
 		if clock is None or not callable(getattr(clock, "seconds", None)):
 			raise MissingClockError("LocalModuleDispatcher needs a clock with a seconds() method.")
 		self._clock = clock
+		self._error_service = error_service if error_service is not None else error_response_service()
 
 	def check_permission(self, command: ModuleCommand):
 		"""Return the module's registered handler, or refuse an unknown, closed or foreign action."""
@@ -312,7 +314,12 @@ class LocalModuleDispatcher:
 		"""Call the checked handler directly with the command's values, within the action's budget."""
 		# get_newargs drops values the handler does not accept, and also ignore_permissions and flags.
 		arguments = frappe.get_newargs(module_action, dict(command.params))
-		return self.within_budget(command.module, command.action, partial(module_action, **arguments))
+		# CC-178: a crash inside the handler becomes the safe unified 500 error. The time budget
+		# stays outside, so a late answer still gives its own 504 error.
+		guarded = partial(
+			self._error_service.run, f"{command.module}.{command.action}", partial(module_action, **arguments)
+		)
+		return self.within_budget(command.module, command.action, guarded)
 
 	def within_budget(self, app: str, action: str, function):
 		"""Run one call with its own budget. Refuse the answer when the call ran over the budget."""
