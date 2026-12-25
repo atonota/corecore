@@ -60,12 +60,12 @@ class _Document:
 	def get(self, field, default=None):
 		return self.__dict__.get(field, default)
 
-	def set(self, field, value):
-		self.__dict__[field] = value
+	def set(self, field, field_value):
+		self.__dict__[field] = field_value
 
 	def update(self, values: dict):
-		for field, value in values.items():
-			self.set(field, value)
+		for field, field_value in values.items():
+			self.set(field, field_value)
 
 	def load_from_db(self):
 		import frappe
@@ -108,8 +108,8 @@ class _Database:
 		self.writes.append(doctype)
 		self.singles.setdefault(doctype, {}).update(values)
 
-	def set_default(self, key, value, parent="__default"):
-		self.defaults[key] = value
+	def set_default(self, key, default_value, parent="__default"):
+		self.defaults[key] = default_value
 
 	def exists(self, doctype, name=None):
 		if doctype == "Language":
