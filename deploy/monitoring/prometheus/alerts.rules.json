@@ -127,6 +127,16 @@
             "description": "The environments in this expression need the offsite copy (docs/dagitim/ortamlar.md).",
             "runbook_url": "deploy/runbooks/backup.md#doğrulama"
           }
+        },
+        {
+          "alert": "BinlogBackupStalled",
+          "expr": "time() - platform_binlog_backup_last_success_timestamp_seconds > 3600",
+          "labels": {"severity": "critical"},
+          "annotations": {
+            "summary": "{{ $labels.env }} has no checked binary log copy for more than 1 hour.",
+            "description": "The Press RPO is 1 hour (G-114). Binary log shipping to offsite storage has stopped or fallen behind.",
+            "runbook_url": "deploy/runbooks/alerts.md#binlogbackupstalled"
+          }
         }
       ]
     }

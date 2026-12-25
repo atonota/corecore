@@ -25,7 +25,7 @@ Yedeği `deploy/remote/backup` betiği alır. Betik her yedeğe bir `SHA256SUMS`
 Hedefler G-114 gereksinimindendir. Bu hedefler henüz ölçülmedi.
 
 - Kiracı verisi için RPO en çok 24 saattir. RPO, kaybedilebilecek en uzun veri süresidir.
-- Press ve Keycloak için RPO en çok 1 saattir. Bu hedef binlog ve WAL kopyası ister. Depoda bu kopya henüz yoktur.
+- Press ve Keycloak için RPO en çok 1 saattir. `deploy/compose/stack.yaml` içinde `tenant-db` ikili günlüğü (binlog) açıktır. `deploy/remote/binlog-backup` betiği mühürlenen ikili günlük dosyalarını şifreleyip sunucu dışı depoya kopyalar.
 - RTO en çok 8 saattir. RTO, hizmetin geri gelmesi için geçen en uzun süredir.
 
 ## Görev sahibi
@@ -52,6 +52,13 @@ DevOps sorumlusu bu runbook'un sahibidir. DevOps sorumlusu kıdemli bir DevOps m
 
 3. Betik son satırda yedek klasörünü yazar. Bu yolu not edin.
 4. Betik hata verirse çıktıyı okuyun. Sorunu giderip komutu yeniden çalıştırın.
+5. `tenant-db` ikili günlük kopyasını almak için `deploy/remote/binlog-backup` betiğini çalıştırın. Örnek komut prod içindir:
+
+   ```sh
+   /srv/atonota/prod/bin/binlog-backup prod
+   ```
+
+6. Belirli bir saate geri dönüş denemesini yerel ortamda `deploy/binlog_backup.py` ile çalıştırın. Canlı sunucuya bağlanmayın.
 
 Düzenli yedek sunucuda açıktır. Proje sahibi bunu 26 Kasım 2026 Perşembe günü onayladı (D-16). Düzenli yedeği DevOps sorumlusu sunucuda kurar. Depoda düzenli yedek kurulumu yoktur.
 
@@ -62,7 +69,7 @@ Düzenli yedek sunucuda açıktır. Proje sahibi bunu 26 Kasım 2026 Perşembe g
 3. Her kiracı sitesi için `tenant/<site>` klasörü olmalıdır.
 4. Press açıksa klasörde `press-db.sql.gpg` ve `press-agent.sqlite3.gpg` dosyaları olmalıdır. İki dosyanın `.sha256` özet dosyası da olmalıdır.
 5. rc ve prod için sunucu dışı kopyayı denetleyin. Betik bunu `rclone check` ile kendisi yapar. Çıktıda hata olmamalıdır.
-6. İzleme sistemi `BackupMissing` ve `OffsiteBackupMissing` uyarılarını kapalı göstermelidir.
+6. İzleme sistemi `BackupMissing`, `OffsiteBackupMissing` ve `BinlogBackupStalled` uyarılarını kapalı göstermelidir.
 
 ## Depoda olmayan parçalar
 
