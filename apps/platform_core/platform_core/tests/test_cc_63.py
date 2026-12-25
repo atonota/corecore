@@ -85,9 +85,9 @@ class _Site:
 		rows = {"Module Def": self.module_defs, "DocType": self.doctypes}[doctype]
 		for field, condition in (filters or {}).items():
 			if isinstance(condition, list | tuple):
-				operator, value = condition
+				operator, allowed = condition
 				assert operator == "in"
-				rows = [row for row in rows if row[field] in value]
+				rows = [row for row in rows if row[field] in allowed]
 			else:
 				rows = [row for row in rows if row[field] == condition]
 		rows = sorted(rows, key=lambda row: row["name"])
@@ -98,9 +98,9 @@ class _Site:
 			return {"list_books": ["kitap.api.list_books"]}
 		return {}
 
-	def update_site_config(self, key, value, validate=True):
-		self.config_writes.append((key, value))
-		self.config[key] = value
+	def update_site_config(self, key, new_value, validate=True):
+		self.config_writes.append((key, new_value))
+		self.config[key] = new_value
 
 	def request(self, function, method="GET", **kwargs):
 		"""One HTTP request of this site. The site config is read again for each request."""
