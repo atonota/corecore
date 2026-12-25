@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 from unittest import TestCase
 
 from platform_core import test_subscription

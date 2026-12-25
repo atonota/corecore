@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Keep the last paid day on the team subscription. Press invoice dates are inclusive."""
 
 from datetime import datetime, time, timedelta
@@ -30,15 +31,17 @@ def stop_renewal(subscription: str) -> dict:
 @rate_limit(limit=1200, seconds=60)
 def get_subscription_info(secret_key: str) -> dict:
 	"""Extend the authenticated Press response without exposing the invoice or team."""
-	handler = DeveloperApiHandler(secret_key)
-	info = handler.get_subscription_info()
-	last_day = handler.app_subscription_doc.nonrenewal_period_end
+	marketplace = DeveloperApiHandler(secret_key)
+	plan_status = marketplace.get_subscription_info()
+	last_day = marketplace.app_subscription_doc.nonrenewal_period_end
 	if last_day:
 		end = frappe.utils.getdate(last_day) + timedelta(days=1)
-		info["access_ends_at"] = datetime.combine(end, time.min, ZoneInfo("Europe/Istanbul")).timestamp()
+		plan_status["access_ends_at"] = datetime.combine(
+			end, time.min, ZoneInfo("Europe/Istanbul")
+		).timestamp()
 		if frappe.utils.getdate() >= end:
-			info["enabled"] = 0
-	return info
+			plan_status["enabled"] = 0
+	return plan_status
 
 
 class SubscriptionPeriod:

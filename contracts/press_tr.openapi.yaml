@@ -762,6 +762,7 @@ paths:
       x-frappe-original: [subscription.stop_renewal]
       operationId: stopRenewal
       summary: Stop an app subscription after the last day of the current invoice.
+      description: The team owner or administrator can stop renewal. Repeated requests keep the same end date.
       security:
         - pressSession: []
       parameters:
@@ -801,6 +802,7 @@ paths:
       x-frappe-original: [press.api.developer.marketplace.get_subscription_info]
       operationId: getSubscriptionInfo
       summary: Read the app plan over the private tenant connection.
+      description: Press checks the app subscription key before returning the paid access deadline.
       security: []
       requestBody:
         required: true

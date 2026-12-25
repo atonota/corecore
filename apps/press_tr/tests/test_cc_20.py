@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0
 """Exercise the Press endpoints and the daily billing entry point without a live site."""
 
 import importlib
@@ -23,11 +24,11 @@ class RenewalTest(unittest.TestCase):
 		self.now = datetime(2026, 12, 31, 23, 59, tzinfo=ZoneInfo("Europe/Istanbul"))
 		self.invoice = SimpleNamespace(period_end=self.now.date())
 		self.team = SimpleNamespace(name="company", get_upcoming_invoice=Mock(return_value=self.invoice))
-		self.handler = Mock()
-		self.handler.get_subscription_info.side_effect = lambda: {"enabled": self.doc.enabled}
+		self.marketplace = Mock()
+		self.marketplace.get_subscription_info.side_effect = lambda: {"enabled": self.doc.enabled}
 		frappe = SimpleNamespace(
 			whitelist=lambda **kwargs: lambda fn: fn,
-			utils=SimpleNamespace(getdate=lambda value=None: value or self.now.date()),
+			utils=SimpleNamespace(getdate=lambda day=None: day or self.now.date()),
 			get_doc=lambda *args, **kwargs: self.doc,
 			PermissionError=PermissionError,
 		)
@@ -35,7 +36,9 @@ class RenewalTest(unittest.TestCase):
 			"frappe": frappe,
 			"frappe.rate_limiter": SimpleNamespace(rate_limit=frappe.whitelist),
 			"press_tr.press_identity.customer": SimpleNamespace(team_admin=lambda fields: self.team),
-			"press.api.developer.marketplace": SimpleNamespace(DeveloperApiHandler=lambda key: self.handler),
+			"press.api.developer.marketplace": SimpleNamespace(
+				DeveloperApiHandler=lambda key: self.marketplace
+			),
 		}
 		self.enterContext(patch.dict(sys.modules, modules))
 		renewal = importlib.import_module("press_tr.renewal")
@@ -52,14 +55,14 @@ class RenewalTest(unittest.TestCase):
 		self.doc.nonrenewal_period_end = None
 		self.doc.charges = []
 		self.doc.invoices = []
-		self.handler.app_subscription_doc = self.doc
+		self.marketplace.app_subscription_doc = self.doc
 
 	def test_stop_keeps_paid_access_until_next_midnight(self):
 		self.api.stop_renewal("sub")
 		self.assertEqual(self.doc.saved, self.now.date())
-		info = self.api.get_subscription_info("key")
-		self.assertEqual(info["enabled"], 1)
-		self.assertEqual(info["access_ends_at"], self.now.timestamp() + 60)
+		plan_status = self.api.get_subscription_info("key")
+		self.assertEqual(plan_status["enabled"], 1)
+		self.assertEqual(plan_status["access_ends_at"], self.now.timestamp() + 60)
 		self.now += timedelta(minutes=1)
 		self.assertEqual(self.api.get_subscription_info("key")["enabled"], 0)
 
