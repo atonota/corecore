@@ -134,18 +134,18 @@ class CC81ForbiddenTargetTest(unittest.TestCase):
 
 	USER = "cc81b.kisitli@example.test"
 	OWNER = "cc81b.sahip@example.test"
-	SECRET = "PRJ-GIZLI-77"
+	FORBIDDEN_NAME = "PRJ-GIZLI-77"
 
 	def setUp(self):
 		self.site = _Site(self.USER)
-		self.site.add(PROJECT, self.SECRET, readers=[self.OWNER], title="Gizli proje")
+		self.site.add(PROJECT, self.FORBIDDEN_NAME, readers=[self.OWNER], title="Gizli proje")
 
 	def test_cc_81_b_forbidden_record_number_does_not_leak_target_name(self):
 		with _refused(self) as forbidden:
-			self.site.save(NOTE, "NOT-B-1", title="Not", project=self.SECRET)
+			self.site.save(NOTE, "NOT-B-1", title="Not", project=self.FORBIDDEN_NAME)
 		with _refused(self) as missing:
 			self.site.save(NOTE, "NOT-B-2", title="Not", project="PRJ-YOK-78")
-		self.assertNotIn(self.SECRET, str(forbidden.exception))
+		self.assertNotIn(self.FORBIDDEN_NAME, str(forbidden.exception))
 		self.assertNotIn("Gizli", str(forbidden.exception))
 		# A forbidden record and a missing record give the same answer.
 		self.assertEqual(str(forbidden.exception), str(missing.exception))
@@ -153,34 +153,34 @@ class CC81ForbiddenTargetTest(unittest.TestCase):
 
 	def test_forbidden_target_in_child_row_is_refused(self):
 		self.site.metas["CC81 Row"] = Obj(issingle=False, fields=[_field("project", "Link", PROJECT)])
-		row = _Doc(doctype="CC81 Row", name="row-1", project=self.SECRET)
+		row = _Doc(doctype="CC81 Row", name="row-1", project=self.FORBIDDEN_NAME)
 		with _refused(self) as caught:
 			self.site.save(NOTE, "NOT-B-3", rows=[row])
-		self.assertNotIn(self.SECRET, str(caught.exception))
+		self.assertNotIn(self.FORBIDDEN_NAME, str(caught.exception))
 
 	def test_forbidden_dynamic_link_is_refused(self):
 		self.site.metas[NOTE].fields += [_field("kind", "Link", "DocType"), _field("ref", "Dynamic Link", "kind")]
 		self.site.tables["DocType"]["DocType"] = {PROJECT: {}}
 		self.site.metas["DocType"] = Obj(issingle=False, fields=[])
 		with _refused(self):
-			self.site.save(NOTE, "NOT-B-4", kind=PROJECT, ref=self.SECRET)
+			self.site.save(NOTE, "NOT-B-4", kind=PROJECT, ref=self.FORBIDDEN_NAME)
 		# The DocType field names a schema. Only the record is checked.
 		self.assertEqual([call[0] for call in self.site.permission_calls], [PROJECT])
 
 	def test_unchanged_link_is_kept(self):
 		# The user already saw this value. Editing another field keeps the link.
-		before = _Doc(doctype=NOTE, name="NOT-B-5", project=self.SECRET)
-		self.site.save(NOTE, "NOT-B-5", before=before, title="Yeni", project=self.SECRET)
+		before = _Doc(doctype=NOTE, name="NOT-B-5", project=self.FORBIDDEN_NAME)
+		self.site.save(NOTE, "NOT-B-5", before=before, title="Yeni", project=self.FORBIDDEN_NAME)
 		self.assertEqual(self.site.permission_calls, [])
 
 	def test_trusted_server_save_skips_user_permission(self):
-		self.site.save(NOTE, "NOT-B-6", ignore_permissions=True, project=self.SECRET)
+		self.site.save(NOTE, "NOT-B-6", ignore_permissions=True, project=self.FORBIDDEN_NAME)
 		self.assertEqual(self.site.permission_calls, [])
 
 	def test_target_on_another_site_is_not_found(self):
 		other = _Site(self.USER)
 		with patch.dict("sys.modules", {"frappe": other.frappe}), _refused(self):
-			links.check_links(_Doc(doctype=NOTE, name="NOT-B-7", flags=Obj(), project=self.SECRET))
+			links.check_links(_Doc(doctype=NOTE, name="NOT-B-7", flags=Obj(), project=self.FORBIDDEN_NAME))
 
 
 if __name__ == "__main__":
