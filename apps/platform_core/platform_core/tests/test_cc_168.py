@@ -66,7 +66,7 @@ class PlanSandbox:
 			get_installed_apps=Mock(return_value=["example"]),
 			PermissionError=PermissionDeniedError,
 			has_permission=Mock(return_value=True),
-			throw=lambda message, exception: (_ for _ in ()).throw(exception(message)),
+			throw=self._raise,
 			_=str,
 			whitelist=lambda **options: lambda function: function,
 		)
@@ -79,12 +79,16 @@ class PlanSandbox:
 			spec.loader.exec_module(self.gate)
 		self.gate.time = lambda: self.clock
 
-	def _cache_get(self, key, expires=False, **options):
-		value, expires_at = self.entries.get(key, (None, None))
-		return value if expires_at is None or self.clock < expires_at else None
+	@staticmethod
+	def _raise(message, exception):
+		raise exception(message)
 
-	def _cache_set(self, key, value, expires_in_sec=None):
-		self.entries[key] = (value, None if expires_in_sec is None else self.clock + expires_in_sec)
+	def _cache_get(self, key, expires=False, **options):
+		entry, expires_at = self.entries.get(key, (None, None))
+		return entry if expires_at is None or self.clock < expires_at else None
+
+	def _cache_set(self, key, entry, expires_in_sec=None):
+		self.entries[key] = (entry, None if expires_in_sec is None else self.clock + expires_in_sec)
 
 	def press_writes_event(self, plan: str, version: int):
 		"""Press records the plan change in site configuration and clears the site cache."""
