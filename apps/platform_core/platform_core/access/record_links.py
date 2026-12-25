@@ -112,7 +112,7 @@ def create(doctype, name):
 	return _reply(200, id=link_id, path=f"/panel/share#{token}")
 
 
-def _by_token(token, *, lock=False):
+def _by_token(token):
 	if not TOKEN_SHAPE.fullmatch(token):
 		return None
 	# The token finds an internal row. The caller checks record permissions before exposing the target.
@@ -121,7 +121,9 @@ def _by_token(token, *, lock=False):
 		{"token_hash": sha256(token.encode("ascii")).hexdigest()},
 		["name", "target_type", "target_name", "target_created_at", "expires_at", "revoked_at"],
 		as_dict=True,
-		for_update=lock,
+		# Read the current revocation state even if this request already has an older snapshot.
+		for_update=True,
+		cache=False,
 	)
 
 
@@ -160,6 +162,7 @@ def revoke(link_id):
 		# Only the creator or a current sharer can revoke. The row stays locked through the audit insert.
 		frappe.db.set_value(LINK, link_id, "revoked_at", now_datetime())
 		_audit("Record link revoked", LINK, link_id, user)
+	frappe.clear_document_cache(LINK, link_id)
 	return _reply(200, status="revoked")
 
 
@@ -168,7 +171,7 @@ def request_access(token, doctype, name):
 	user = frappe.session.user
 	link = None
 	if token is not None:
-		link = _by_token(token, lock=True)
+		link = _by_token(token)
 		if not link or _gone(link):
 			return _reply(202, status="received")
 	target = _link_target(link) if link else _target(doctype, name)
