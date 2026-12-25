@@ -22,6 +22,7 @@ from platform_core.model_gateway import (
 	prompt_templates,
 	providers,
 	residency,
+	response_cache,
 	routing,
 	spending_limit,
 )
@@ -627,26 +628,40 @@ def complete(
 		request = policy.parse(pinned.compose_messages(messages), tools, schema, limit)
 	# Only a completion belongs to a conversation. A manager's test call never does.
 	session = conversation.session_id()
+	# The answer is reused only after the route check, for the same company and access (CC-152).
+	# A large file chunk always reaches the provider, so its usage log stays complete.
+	slot = None if tag else response_cache.Slot(route, request, provider_class)
 	try:
+		cached = slot.read() if slot else None
+		if cached is not None:
+			# The cached text depends only on the sent messages. The template stamp
+			# describes this request, so it is set again here (CC-150, CC-152).
+			cached.pop("template_id", None)
+			cached.pop("template_version", None)
+			return pinned.stamp_response(cached) if pinned is not None else cached
 		dispatch_options = {}
 		if spending_limiter is not None:
 			dispatch_options["spending_limiter"] = spending_limiter
 		if pinned is not None:
 			dispatch_options["pinned_template"] = pinned
 		if not dispatch_options:
-			return _dispatch(
+			answer = _dispatch(
 				route, targets, request, deadline, tag, session=session, provider_class=provider_class
 			)
-		return _dispatch(
-			route,
-			targets,
-			request,
-			deadline,
-			tag,
-			session=session,
-			provider_class=provider_class,
-			**dispatch_options,
-		)
+		else:
+			answer = _dispatch(
+				route,
+				targets,
+				request,
+				deadline,
+				tag,
+				session=session,
+				provider_class=provider_class,
+				**dispatch_options,
+			)
+		if slot:
+			slot.write(answer)
+		return answer
 	except RedisError:
 		raise Denied(503, "gateway_unavailable") from None
 
