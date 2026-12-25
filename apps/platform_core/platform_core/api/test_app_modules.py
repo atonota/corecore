@@ -166,6 +166,19 @@ class TestAppModules(TestCase):
 			self._guest_denied(preview_module_removal, "own_app")
 		preview.assert_not_called()
 
+	def test_preview_module_removal_foreign_data_denied(self):
+		with (
+			patch("platform_core.api.app_modules.require_session", return_value="member@example.test"),
+			patch("platform_core.shell.app_modules.frappe.only_for"),
+			patch("platform_core.shell.app_modules._", lambda message, **kwargs: message),
+			patch.object(frappe.local, "flags", frappe._dict(mute_messages=True)),
+			patch.object(frappe, "get_installed_apps", return_value=["own_app"]),
+			patch("platform_core.api.app_modules.removal_preview") as preview,
+			self.assertRaises(frappe.PermissionError),
+		):
+			unwrap(preview_module_removal)("foreign_app")
+		preview.assert_not_called()
+
 	def test_run_module_setup_guest_denied(self):
 		with patch("platform_core.api.app_modules.module_setup") as setup:
 			self._guest_denied(run_module_setup, "own_app")
