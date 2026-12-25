@@ -33,8 +33,8 @@ from test_iyzico_webhook import BASE_URL, CONF, notification, sign
 PAYMENT = "PTR Iyzico Payment Record"
 PRESS_FINALIZE_UNPAID_JOB = "press.press.doctype.team.team.enqueue_finalize_unpaid_for_team"
 # Idempotency-Key values of the two checkout requests. A new attempt sends a new key.
-FIRST_KEY = "8c1f2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f"
-RETRY_KEY = "1a2b3c4d-5e6f-4a7b-9c8d-7e6f5a4b3c2d"
+FIRST_REQUEST_ID = "8c1f2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f"
+RETRY_REQUEST_ID = "1a2b3c4d-5e6f-4a7b-9c8d-7e6f5a4b3c2d"
 
 
 def month_end(day):
@@ -145,7 +145,7 @@ class RetryAfterFailedPayment(unittest.TestCase):
 		)
 		self.fake.commit()
 
-		failed = self.submit_payment("team-a", FIRST_KEY, "FAILURE", "ref-fail")
+		failed = self.submit_payment("team-a", FIRST_REQUEST_ID, "FAILURE", "ref-fail")
 		self.press.run()
 
 		# The failed try is its own record. It charges nothing and leaves the debt open.
@@ -153,7 +153,7 @@ class RetryAfterFailedPayment(unittest.TestCase):
 		self.assertEqual(self.charges("team-a"), [])
 		self.assertEqual(self.invoices("team-a")[debt]["status"], "Unpaid")
 
-		paid = self.submit_payment("team-a", RETRY_KEY, "SUCCESS", "ref-retry")
+		paid = self.submit_payment("team-a", RETRY_REQUEST_ID, "SUCCESS", "ref-retry")
 		self.press.run()
 
 		self.assertNotEqual(paid, failed)
@@ -182,7 +182,7 @@ class RetryAfterFailedPayment(unittest.TestCase):
 		self.fake.commit()
 		before = self.invoices("team-b")
 
-		failed = self.submit_payment("team-b", FIRST_KEY, "FAILURE", "ref-only-fail")
+		failed = self.submit_payment("team-b", FIRST_REQUEST_ID, "FAILURE", "ref-only-fail")
 		# No job touches the subscription, so no period opens and none is cut short.
 		self.assertEqual(self.fake.jobs, [])
 		self.press.run()
