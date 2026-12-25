@@ -174,7 +174,7 @@ class OrganizationClosure:
 					"kept_member_count": kept,
 				},
 			)
-			return self.result(team, existing.name, revoked, kept, repeated=False)
+			return self.summary(team, existing.name, revoked, kept, repeated=False)
 		if existing:
 			# A repeated event keeps the first record. It adds only sessions that it revoked now.
 			if revoked:
@@ -184,7 +184,7 @@ class OrganizationClosure:
 					"revoked_session_count",
 					existing.revoked_session_count + revoked,
 				)
-			return self.result(team, existing.name, revoked, kept, repeated=True)
+			return self.summary(team, existing.name, revoked, kept, repeated=True)
 		doc = frappe.get_doc(
 			{
 				"doctype": CLOSURE_DOCTYPE,
@@ -197,10 +197,10 @@ class OrganizationClosure:
 		)
 		# ignore-permissions: a verified identity-sync closure writes the internal closure record of the team it closed.
 		doc.insert(ignore_permissions=True)
-		return self.result(team, doc.name, revoked, kept, repeated=False)
+		return self.summary(team, doc.name, revoked, kept, repeated=False)
 
 	@staticmethod
-	def result(team: str, record: str, revoked: int, kept: int, *, repeated: bool) -> dict:
+	def summary(team: str, record: str, revoked: int, kept: int, *, repeated: bool) -> dict:
 		return {
 			"team": team,
 			"closed": True,

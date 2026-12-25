@@ -81,8 +81,8 @@ class FakePress:
 			return SimpleNamespace(**row) if row else None
 		raise AssertionError(doctype)
 
-	def set_value(self, doctype, name, field, value=None):
-		values = field if isinstance(field, dict) else {field: value}
+	def set_value(self, doctype, name, field, new_value=None):
+		values = field if isinstance(field, dict) else {field: new_value}
 		if doctype == "Team" and self.teams[name].get("busy"):
 			# Another transaction holds the row. MariaDB gives up with a lock wait timeout.
 			raise Deadlock(name)
@@ -160,8 +160,8 @@ class Column:
 	def __init__(self, name):
 		self.name = name
 
-	def __eq__(self, value):
-		return (self.name, value)
+	def __eq__(self, other):
+		return (self.name, other)
 
 	__hash__ = None
 
@@ -260,10 +260,10 @@ class OrganizationClosureTest(unittest.TestCase):
 			return module
 
 		def claim(claims, name):
-			value = claims.get(name)
-			if not isinstance(value, str) or not value.strip() or len(value) > 255:
+			claimed = claims.get(name)
+			if not isinstance(claimed, str) or not claimed.strip() or len(claimed) > 255:
 				raise PermissionDenied(name)
-			return value
+			return claimed
 
 		def require_service(issuer):
 			if not framework.local.flags.press_identity_sync or issuer != ISSUER:
@@ -325,10 +325,10 @@ class OrganizationClosureTest(unittest.TestCase):
 		self.framework.session.user = "identity-sync@example.test"
 		self.framework.local.flags.press_identity_sync = True
 		try:
-			result = self.identity_api.close_organization(issuer=ISSUER, organization_id=organization_id)
+			answer = self.identity_api.close_organization(issuer=ISSUER, organization_id=organization_id)
 			# The request ends with a commit. Frappe then runs the after-commit callbacks.
 			self.press.commit()
-			return result
+			return answer
 		finally:
 			self.framework.local.flags.press_identity_sync = False
 
@@ -348,10 +348,10 @@ class OrganizationClosureTest(unittest.TestCase):
 		self.press.sign_in(user, f"sid-new-{user}")
 
 	def test_cc_30_a_closed_organization_refuses_old_sessions_and_new_sign_in(self):
-		result = self.close_event("org-a")
+		answer = self.close_event("org-a")
 
-		self.assertEqual(result["team"], "team-a")
-		self.assertTrue(result["closed"])
+		self.assertEqual(answer["team"], "team-a")
+		self.assertTrue(answer["closed"])
 		self.assertEqual(self.press.teams["team-a"]["enabled"], 0)
 		# The old sessions of the people of A do not work.
 		for user, sid in (
@@ -439,9 +439,9 @@ class OrganizationClosureTest(unittest.TestCase):
 		self.press.teams["team-a"]["enabled"] = 1
 		self.sign_in("owner-a@example.test")
 		self.press.clock_time = datetime(2026, 12, 26, 9, 0)
-		result = self.close_event("org-a")
-		self.assertFalse(result["repeated"])
-		self.assertEqual(result["revoked_sessions"], 1)
+		answer = self.close_event("org-a")
+		self.assertFalse(answer["repeated"])
+		self.assertEqual(answer["revoked_sessions"], 1)
 		self.assertEqual(len(self.press.records), 1)
 		record = next(iter(self.press.records.values()))
 		self.assertEqual(record["revoked_session_count"], 1)

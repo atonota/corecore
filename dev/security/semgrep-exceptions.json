@@ -51,7 +51,7 @@
     "apps/press_tr/press_tr/site_setup.py",
     "apps/press_tr/press_tr/mcp/history.py"
   ],
-  "sha256": "5b1c43bf183d1c06e7b6d12df3363718c71f3ec6ee4d12e75f0e5a37fbfae877",
+  "sha256": "07a7f10cc44531c13969566d762142df2b1de1591c525478f0aa79fd5ae332b4",
   "reviewNote": "25 Aralık 2026. CC-30 kurum kapanışı eklendi. api/auth.py, api/identity.py, hooks.py, service.py ve yeni organization_closure.py yeniden incelendi. Özet semgrep_exceptions.source_digest işleviyle yeniden hesaplandı.",
   "findings": [
     {
