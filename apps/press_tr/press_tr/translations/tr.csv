@@ -266,6 +266,8 @@ Card payment is not available. Try again.,Kartla ödeme şu an yapılamıyor. Ye
 Card payment is not set up.,Kartla ödeme henüz kurulmadı.,press_tr
 The payment form is opening. Try again in a moment.,Ödeme formu açılıyor. Biraz sonra yeniden deneyin.,press_tr
 Payment received,Ödemeniz alındı,press_tr
+Your plan is active,Planınız etkin,press_tr
+The plan could not be opened. Try again in a moment.,Plan açılamadı. Biraz sonra yeniden deneyin.,press_tr
 Something went wrong. Reload the page.,Bir sorun oldu. Sayfayı yenileyin.,press_tr
 The notification does not match a payment.,Bildirim hiçbir ödemeyle eşleşmiyor.,press_tr
 The notification is not valid.,Bildirim geçerli değil.,press_tr

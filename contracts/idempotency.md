@@ -230,6 +230,10 @@ Yanıt kaybolabilir ya da iş sonucu gelmeyebilir. Bu durumda mutabakat işi öd
 6. Hepsi uyarsa sunucu bir "PTR Subscription Period" kaydı yazar. Bu kayıt takımı, planı ve bir aylık dönemi tutar.
 7. Sunucu bu kaydı ödemenin geçişiyle aynı veritabanı işleminde yazar. Plan ödemesi kredi eklemez.
 8. Dönem kaydı her ödeme kaydı ve her iyzico `paymentId` için tekildir. Aynı ödeme ikinci dönem vermez.
+9. Sunucu dönem kaydını yazınca takımın kullanım hakkını bu kayıttan yeniden okur (CC-P174). Hak, ödenen planı ve son ödenen günü göstermelidir.
+10. Hak açılınca sunucu "Planınız etkin" e-postasını sıraya koyar. Bu e-posta haktan önce gitmez.
+11. Hak açılamazsa sunucu bütün işlemi geri alır. Ödeme "Pending" durumunda açık kalır. Sunucu hatayı "Error Log" kaydına yazar. Sonra 503 kodu döner. Bildirim yeniden gelince sunucu geçişi yeniden dener.
+12. Kiracı sitesi erişim kararını `press_tr.renewal.get_subscription_info` ucundan alır. Bugünü kapsayan ödenmiş dönem varsa uç planı ve son günü bu dönemden döner.
 
 SA-11 gereği fatura alanları geçişte bir kez yazılır. Bu alanlar `transaction_amount`, `transaction_net`, `transaction_fee`, `exchange_rate` ve `amount_paid` alanlarıdır. Tekrar bildirimi bu alanları yeniden yazmaz.
 

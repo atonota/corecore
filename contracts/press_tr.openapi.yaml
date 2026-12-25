@@ -1088,7 +1088,7 @@ paths:
                 secret_key: {type: string, writeOnly: true}
       responses:
         "200":
-          description: Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds.
+          description: Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds. When a paid PTR Subscription Period of the team covers today, the newest such period decides the answer (CC-P174). Then plan is the paid plan, enabled is 1, period_end is the last paid day as an ISO date, and access_ends_at is the start of the next day in Europe/Istanbul.
         "401":
           description: Press did not accept the subscription key.
   /api/method/press_tr.api.site_setup.request_company_site:
