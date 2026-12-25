@@ -1354,3 +1354,5 @@ This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_co
 The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
 Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_core.shell
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
+You may not read file {0}.,{0} dosyasını okuma izniniz yok.,platform_core.ai
+Field {0} does not take file suggestions.,{0} alanı dosyadan öneri almaz.,platform_core.ai
