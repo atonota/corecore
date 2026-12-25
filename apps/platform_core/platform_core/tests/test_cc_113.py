@@ -32,9 +32,9 @@ class TestDateProposal(unittest.TestCase):
 		return reply["structuredContent"]
 
 	def test_turkish_date_requires_approval(self):
-		result = self.suggest("14 Mart 2027")
-		self.assertEqual(result["preview"]["changes"][0]["new"], "2027-03-14")
-		self.assertEqual(result["status"], "approval_required")
+		proposal_reply = self.suggest("14 Mart 2027")
+		self.assertEqual(proposal_reply["preview"]["changes"][0]["new"], "2027-03-14")
+		self.assertEqual(proposal_reply["status"], "approval_required")
 		schema = self.site.call_mcp_tool("plt_get_doctype_schema", {"doctype": self.site.meta.name})
 		self.assertIn("dd/mm/yyyy", schema["structuredContent"]["fields"][0]["description"])
 
@@ -47,8 +47,8 @@ class TestDateProposal(unittest.TestCase):
 	def test_impossible_date_requests_correction(self):
 		for text in ("31 Şubat", "31 Şubat 2027", "2027-02-29", "14 Mart"):
 			with self.subTest(text=text):
-				result = self.suggest(text)
-				self.assertEqual(result["error"]["code"], "invalid_arguments")
-				self.assertIn("correct", result["error"]["message"])
-				self.assertNotIn(text, result["error"]["message"])
+				proposal_reply = self.suggest(text)
+				self.assertEqual(proposal_reply["error"]["code"], "invalid_arguments")
+				self.assertIn("correct", proposal_reply["error"]["message"])
+				self.assertNotIn(text, proposal_reply["error"]["message"])
 				self.assertFalse(self.site.proposals)

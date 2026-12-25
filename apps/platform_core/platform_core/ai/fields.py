@@ -104,9 +104,9 @@ class DateProposal:
 	def __init__(self, settings):
 		self.date_format = settings("date_format") or "dd.mm.yyyy"
 
-	def normalize(self, value: object) -> str:
-		if isinstance(value, str):
-			text = value.strip()
+	def normalize(self, submitted_date: object) -> str:
+		if isinstance(submitted_date, str):
+			text = submitted_date.strip()
 			try:
 				if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
 					return date.fromisoformat(text).isoformat()
