@@ -28,6 +28,8 @@ READ_AND_LIST_METHODS = frozenset(
 		"platform_core.api.access.open_record_link",
 		"platform_core.api.collection.export_list",
 		"platform_core.api.collection.group_summary",
+		"platform_core.api.meta.get_doctype",
+		"platform_core.api.meta.get_schema",
 	}
 )
 TRANSLATION_CONTEXT = "platform_core.site_guard"
