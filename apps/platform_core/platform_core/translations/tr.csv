@@ -1040,6 +1040,7 @@ A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.
 Record,Kayıt,shell.record_preview
 Sign in to open this record.,Kaydı açmak için giriş yapın.,shell.record_preview
 This feature is unavailable for this action.,Bu işlem için özellik kapalı.,
+The plan quota for this period has been reached.,Bu dönemin plan kotası doldu.,
 Log in to check feature access.,Bu işlem için giriş yapın.,
 Feature status is unavailable for this app.,Bu uygulamanın özellik bilgisi kapalı.,
 You cannot read this app's records.,Bu uygulamayı okuma izniniz yok.,
