@@ -163,6 +163,9 @@ class FakeMeta:
 	def get_field(self, fieldname: str):
 		return next((field for field in self.fields if field.fieldname == fieldname), None)
 
+	def get_masked_fields(self, parenttype=None):
+		return []
+
 
 class FakeTable:
 	"""One stored record inside an isolated cc-161 trial sandbox."""

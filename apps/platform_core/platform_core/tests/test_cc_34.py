@@ -118,6 +118,9 @@ class FakeMeta:
 	def get_field(self, fieldname):
 		return next((field for field in self.fields if field.fieldname == fieldname), None)
 
+	def get_masked_fields(self, parenttype=None):
+		return []
+
 
 class FakeTable:
 	"""One database row. The clock moves forward on every save, as Frappe's `modified` does."""

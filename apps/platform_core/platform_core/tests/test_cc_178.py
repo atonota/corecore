@@ -253,6 +253,9 @@ class TrialMeta:
 	def get_field(self, fieldname: str):
 		return next((candidate for candidate in self.fields if candidate.fieldname == fieldname), None)
 
+	def get_masked_fields(self, parenttype=None):
+		return []
+
 
 class TrialRecordStore:
 	"""Isolated single-record table for one cc-178 trial sandbox."""

@@ -415,6 +415,9 @@ paths:
         layout and higher permission level fields answer 400 or 403. A role whose view of a
         sensitive field is masked cannot overwrite that field, and masked display text is
         rejected (CC-164).
+        The server resolves the writable field list for the member. A masked field
+        that the member cannot unmask is not on that list. When any request key is
+        outside the list, the reply is 403 and no field of the record changes (CC-83).
         The form may also send `schema_version`, the value that getSharedSchema returned
         when the form was built (CC-85). The server compares it with the current field
         definition before any other check of the values. When the definition changed, nothing
