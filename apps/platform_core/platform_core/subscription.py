@@ -1,6 +1,7 @@
 """Site-local Marketplace plan, billing-period quota and application feature decisions."""
 
 import calendar
+import math
 import re
 import threading
 from collections.abc import Mapping, Sequence
@@ -37,6 +38,24 @@ _PRESS_METHOD = "/api/method/press.api.developer.marketplace.get_subscription_in
 _START_KEYS = ("starts_at", "starts_on", "valid_from")
 _END_KEYS = ("ends_at", "ends_on", "valid_until")
 _CALENDAR_DAY_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
+
+
+@dataclass(frozen=True, slots=True)
+class PlanSnapshot:
+	"""Site-bound subscription state of one application."""
+
+	plan: str | None
+	subscribed: bool
+	suspended: bool
+	payment_due_at: float | None = None
+	due_invalid: bool = False
+
+
+class SubscriptionGateClock:
+	"""Production clock for subscription and grace period checks."""
+
+	def now(self) -> float:
+		return float(time())
 
 
 class MissingServiceError(TypeError):
@@ -215,7 +234,8 @@ class QuotaSnapshot:
 
 
 def _settings() -> dict:
-	return frappe.conf.get("platform_subscriptions", {})
+	configured = frappe.conf.get("platform_subscriptions", {})
+	return configured if isinstance(configured, dict) else {}
 
 
 def _generation() -> str:
@@ -281,7 +301,7 @@ def meta_changed(doc=None, method=None, *event_args, **event_kwargs) -> None:
 	frappe.db.after_commit.add(subscription_update_hook)
 
 
-def _press_info(app: str) -> dict | None:
+def _press_info(app: str, post_request=None) -> dict | None:
 	base = frappe.conf.get("press_subscription_url")
 	secret = frappe.conf.get(f"sk_{app}")
 	if not base or not secret:
@@ -293,7 +313,8 @@ def _press_info(app: str) -> dict | None:
 			return None
 		if url.query or url.fragment or url.path not in {"", "/"}:
 			return None
-		response = requests.post(
+		post_callable = post_request if post_request is not None else requests.post
+		response = post_callable(
 			base.rstrip("/") + _PRESS_METHOD,
 			json={"secret_key": secret},
 			timeout=3,
@@ -323,13 +344,6 @@ def _press_info(app: str) -> dict | None:
 	if not isinstance(plan, str) or not plan or enabled not in (0, 1):
 		return None
 	return subscription_info
-
-
-def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
-	subscription_info = _press_info(app)
-	if subscription_info is None:
-		return None
-	return subscription_info["plan"], bool(subscription_info["enabled"]), not subscription_info["enabled"]
 
 
 _PERIOD = "PLT Subscription Period"
@@ -409,42 +423,160 @@ def renew_subscription(app: str, period_id: str) -> None:
 	_periods(app, settings).renew(period_id)
 
 
-def _plan_snapshot(app: str) -> tuple[str | None, bool, bool]:
-	generation = _generation()
-	key = _cache_key(app, generation)
-	snapshot = frappe.cache.get_value(key, expires=True, use_local_cache=False)
-	if snapshot is None:
-		snapshot = _fetch_plan(app)
-		if _generation() != generation:
-			# A fetch crossing an invalidation cannot grant access.
-			return None, False, False
-		ttl = CACHE_SECONDS if snapshot is not None else 5
-		snapshot = snapshot or (None, False, False)
-		frappe.cache.set_value(key, snapshot, expires_in_sec=ttl)
-	return snapshot
+def _parse_timestamp(raw_timestamp) -> tuple[float | None, bool]:
+	"""Parse a Unix timestamp in seconds or an ISO-8601 datetime text.
+
+	Returns `(timestamp, is_invalid)`. Missing values return `(None, False)`; malformed values
+	fail closed with `(None, True)`.
+	"""
+	if raw_timestamp is None:
+		return None, False
+	if type(raw_timestamp) in (int, float):
+		if not math.isfinite(raw_timestamp):
+			return None, True
+		return float(raw_timestamp), False
+	if isinstance(raw_timestamp, str) and raw_timestamp:
+		try:
+			parsed_time = datetime.fromisoformat(raw_timestamp)
+			if parsed_time.tzinfo is None:
+				parsed_time = parsed_time.replace(tzinfo=ZoneInfo(frappe.utils.get_system_timezone()))
+			epoch_seconds = parsed_time.timestamp()
+			if math.isfinite(epoch_seconds):
+				return epoch_seconds, False
+		except (AttributeError, OverflowError, TypeError, ValueError, ZoneInfoNotFoundError):
+			return None, True
+	return None, True
 
 
-def _trial_ended(app: str, settings: dict, plan: str | None) -> bool:
+def _feature_codes(features) -> frozenset[str]:
+	if not isinstance(features, (list, tuple)):
+		return frozenset()
+	return frozenset(code for code in features if isinstance(code, str) and code)
+
+
+def _plan_grace_seconds(plan_rules: dict | None) -> tuple[int, bool]:
+	"""Read `grace_period_seconds` from the plan definition. Malformed values fail closed."""
+	if not isinstance(plan_rules, dict):
+		return 0, False
+	raw_grace = plan_rules.get("grace_period_seconds")
+	if raw_grace is None:
+		return 0, False
+	if type(raw_grace) is not int or raw_grace < 0:
+		return 0, True
+	return raw_grace, False
+
+
+def _decode_snapshot(cached) -> PlanSnapshot | None:
+	if isinstance(cached, PlanSnapshot):
+		return cached
+	if isinstance(cached, tuple):
+		if len(cached) == 5:
+			plan, subscribed, suspended, payment_due_at, due_invalid = cached
+			return PlanSnapshot(plan, bool(subscribed), bool(suspended), payment_due_at, bool(due_invalid))
+		if len(cached) == 3:
+			plan, subscribed, suspended = cached
+			return PlanSnapshot(plan, bool(subscribed), bool(suspended))
+	return None
+
+
+def _encode_snapshot(snapshot: PlanSnapshot) -> tuple[str | None, bool, bool, float | None, bool]:
+	return (
+		snapshot.plan,
+		snapshot.subscribed,
+		snapshot.suspended,
+		snapshot.payment_due_at,
+		snapshot.due_invalid,
+	)
+
+
+class PressSubscriptionProvider:
+	"""Fetch and cache the current site's application plan from the subscription service."""
+
+	def __init__(self, post_request=None) -> None:
+		self._post_request = post_request
+
+	def _fetch(self, app: str) -> PlanSnapshot | None:
+		subscription_info = _press_info(app, self._post_request)
+		if subscription_info is None:
+			return None
+		if subscription_info["plan"] is None:
+			# Press accepts the subscription key only while its Subscription is enabled.
+			return PlanSnapshot(None, False, True)
+		payment_due_at, due_invalid = _parse_timestamp(subscription_info.get("payment_due_at"))
+		return PlanSnapshot(
+			plan=subscription_info["plan"],
+			subscribed=bool(subscription_info["enabled"]),
+			suspended=not subscription_info["enabled"],
+			payment_due_at=payment_due_at,
+			due_invalid=due_invalid,
+		)
+
+	def snapshot(self, app: str) -> PlanSnapshot:
+		generation = _generation()
+		key = _cache_key(app, generation)
+		cached = _decode_snapshot(frappe.cache.get_value(key, expires=True, use_local_cache=False))
+		if cached is None:
+			fetched = self._fetch(app)
+			if _generation() != generation:
+				# A fetch crossing an invalidation cannot grant access.
+				return PlanSnapshot(None, False, False)
+			ttl = CACHE_SECONDS if fetched is not None else 5
+			cached = fetched or PlanSnapshot(None, False, False)
+			frappe.cache.set_value(key, _encode_snapshot(cached), expires_in_sec=ttl)
+		return cached
+
+
+class GracePeriodPolicy:
+	"""Evaluate whether an overdue payment has exceeded the grace period of its plan (CC-172)."""
+
+	def has_expired(
+		self,
+		settings: dict,
+		plan_rules: dict | None,
+		snapshot: PlanSnapshot,
+		current_time: float,
+	) -> bool:
+		configured_due, configured_invalid = _parse_timestamp(settings.get("payment_due_at"))
+		if snapshot.due_invalid or configured_invalid:
+			return True
+		due_candidates = [
+			due_time for due_time in (snapshot.payment_due_at, configured_due) if due_time is not None
+		]
+		if not due_candidates:
+			return False
+		grace_seconds, grace_invalid = _plan_grace_seconds(plan_rules)
+		if grace_invalid:
+			return True
+		due_at = min(due_candidates)
+		if current_time < due_at:
+			return False
+		return not current_time < due_at + grace_seconds
+
+
+def _trial_ended(app: str, settings: dict, plan: str | None, current_time: float) -> bool:
 	trial_plan = settings.get("trial_plan")
 	if trial_plan and plan and plan != trial_plan:
 		return False
 	deadline = settings.get("trial_ends_at")
 	if deadline is not None:
-		return type(deadline) not in (int, float) or not time() < deadline
+		return type(deadline) not in (int, float) or not current_time < deadline
 
 	# Press writes this shared config entry for prepaid trials. Bind it to the app.
 	subscription = frappe.conf.get("subscription") or {}
 	secret = frappe.conf.get(f"sk_{app}")
-	expiry = subscription.get("expiry")
-	if not secret or subscription.get("secret_key") != secret or expiry is None:
+	expiry = (
+		subscription.get("expiry")
+		if isinstance(subscription, dict) and subscription.get("secret_key") == secret
+		else None
+	)
+	if not secret or expiry is None:
 		return False
-	try:
-		expiry_time = datetime.fromisoformat(expiry)
-		if expiry_time.tzinfo is None:
-			expiry_time = expiry_time.replace(tzinfo=ZoneInfo(frappe.utils.get_system_timezone()))
-		return time() >= expiry_time.timestamp()
-	except (TypeError, ValueError, OverflowError, ZoneInfoNotFoundError):
+	if not isinstance(expiry, str):
 		return True
+	expiry_epoch, expiry_invalid = _parse_timestamp(expiry)
+	if expiry_invalid or expiry_epoch is None:
+		return True
+	return current_time >= expiry_epoch
 
 
 def _capabilities(plan_rules) -> frozenset[str]:
@@ -453,10 +585,7 @@ def _capabilities(plan_rules) -> frozenset[str]:
 	A text value would match by substring ("report_export" in "report_export_old"), so any other
 	shape grants no capability.
 	"""
-	features = plan_rules.get("features") if isinstance(plan_rules, dict) else None
-	if not isinstance(features, (list, tuple)):
-		return frozenset()
-	return frozenset(code for code in features if isinstance(code, str) and code)
+	return _feature_codes(plan_rules.get("features") if isinstance(plan_rules, dict) else None)
 
 
 def _plan_quota_limit(plan_rules, feature: str) -> tuple[bool, int | None]:
@@ -502,54 +631,144 @@ def _billing_day(app: str) -> int:
 	return day
 
 
-def _base_decision(app: str, feature: str, operation: str) -> tuple[dict, dict | None]:
-	settings = _settings().get(app)
-	installed = app in frappe.get_installed_apps(_ensure_on_bench=True)
-	managed = settings is not None and installed
-	plan, subscribed, suspended = _plan_snapshot(app) if managed else (None, False, False)
-	settings = settings or {}
-	enabled = managed and settings.get("enabled") is True
-	plans = settings.get("plans") if isinstance(settings, dict) else None
-	plan_rules = plans.get(plan) if isinstance(plans, dict) else None
-	if managed and subscribed and "period_ends_at" in settings and time() >= _periods(app, settings).end():
-		subscribed = False
-	trial_ended = managed and _trial_ended(app, settings, plan)
-	read_only = bool(
-		managed and (trial_ended or (isinstance(plan_rules, dict) and plan_rules.get("read_only")))
-	)
-	# A cached plan cannot grant access after suspension or a rejected subscription key.
-	entitled = bool(enabled and subscribed and feature in _capabilities(plan_rules))
+class SubscriptionGate:
+	"""Application feature and payment grace period gate. Services arrive through `__init__`."""
 
-	# Export still needs the application's ordinary session and record checks.
-	operations = {
-		"read": entitled,
-		"write": entitled and not read_only,
-		"export": managed,
-	}
-	read_only_reason = None
-	if managed and suspended:
-		read_only_reason = "suspended"
-	elif trial_ended:
-		read_only_reason = "trial_ended"
-	elif read_only:
-		read_only_reason = "plan"
+	def __init__(
+		self,
+		provider,
+		clock,
+		grace_policy: GracePeriodPolicy | None = None,
+	) -> None:
+		if provider is None or not callable(getattr(provider, "snapshot", None)):
+			raise TypeError("SubscriptionGate requires a provider with a snapshot(app) method.")
+		if clock is None or not callable(getattr(clock, "now", None)):
+			raise TypeError("SubscriptionGate requires a clock with a now() method.")
+		self._provider = provider
+		self._clock = clock
+		self._grace_policy = grace_policy if grace_policy is not None else GracePeriodPolicy()
 
-	return (
-		{
-			"allowed": operations.get(operation, False),
-			"operations": operations,
-			"read_only_reason": read_only_reason,
-			"plan": plan,
-			"state": {
-				"installed": installed,
-				"subscribed": subscribed,
-				"enabled": enabled,
-				"suspended": suspended,
-				"read_only": read_only,
+	def _current_timestamp(self) -> float:
+		instant = self._clock.now()
+		if isinstance(instant, datetime):
+			if instant.tzinfo is None or instant.utcoffset() is None:
+				raise ValueError("The clock datetime must carry a time zone.")
+			return instant.timestamp()
+		if type(instant) in (int, float) and math.isfinite(instant):
+			return float(instant)
+		raise ValueError("The clock must return a finite timestamp or an aware datetime.")
+
+	def decide(self, app: str, feature: str, operation: str) -> dict:
+		return self.decide_with_rules(app, feature, operation)[0]
+
+	def decide_with_rules(self, app: str, feature: str, operation: str) -> tuple[dict, dict | None]:
+		"""Return the decision and the plan rules that produced it (quota checks need the rules)."""
+		raw_settings = _settings().get(app)
+		installed = app in frappe.get_installed_apps(_ensure_on_bench=True)
+		managed = isinstance(raw_settings, dict) and installed
+		snapshot = self._provider.snapshot(app) if managed else PlanSnapshot(None, False, False)
+		settings = raw_settings if isinstance(raw_settings, dict) else {}
+		enabled = managed and settings.get("enabled") is True
+		plans = settings.get("plans") if isinstance(settings.get("plans"), dict) else {}
+		plan = snapshot.plan
+		subscribed = snapshot.subscribed
+		suspended = snapshot.suspended
+		raw_rules = plans.get(plan) if isinstance(plan, str) else None
+		plan_rules = raw_rules if isinstance(raw_rules, dict) else None
+
+		current_time = self._current_timestamp()
+		if (
+			managed
+			and subscribed
+			and "period_ends_at" in settings
+			and current_time >= _periods(app, settings).end()
+		):
+			subscribed = False
+		trial_ended = managed and _trial_ended(app, settings, snapshot.plan, current_time)
+
+		free_plan = settings.get("free_plan")
+		has_free_plan = (
+			isinstance(free_plan, str) and bool(free_plan) and isinstance(plans.get(free_plan), dict)
+		)
+		on_paid_plan = subscribed and plan is not None and (not has_free_plan or plan != free_plan)
+		grace_expired = bool(
+			managed
+			and on_paid_plan
+			and self._grace_policy.has_expired(settings, plan_rules, snapshot, current_time)
+		)
+
+		if grace_expired:
+			if has_free_plan:
+				plan = free_plan
+				plan_rules = plans[free_plan]
+				active_features = _feature_codes(plan_rules.get("features"))
+			elif plan_rules is not None and "paid_features" in plan_rules:
+				raw_paid = plan_rules["paid_features"]
+				if isinstance(raw_paid, (list, tuple)):
+					paid_codes = _feature_codes(raw_paid)
+					active_features = _feature_codes(plan_rules.get("features")) - paid_codes
+				else:
+					active_features = frozenset()
+				plan = None
+				subscribed = bool(active_features)
+			else:
+				active_features = frozenset()
+				plan = None
+				plan_rules = None
+				subscribed = False
+		else:
+			active_features = _feature_codes(plan_rules.get("features")) if plan_rules else frozenset()
+
+		read_only = bool(managed and (trial_ended or (plan_rules and plan_rules.get("read_only"))))
+		# A cached plan cannot grant access after suspension or a rejected subscription key.
+		entitled = bool(enabled and subscribed and isinstance(feature, str) and feature in active_features)
+
+		# Export still needs the application's ordinary session and record checks.
+		operations = {
+			"read": entitled,
+			"write": entitled and not read_only,
+			"export": managed,
+		}
+		read_only_reason = None
+		if managed and suspended:
+			read_only_reason = "suspended"
+		elif trial_ended:
+			read_only_reason = "trial_ended"
+		elif read_only:
+			read_only_reason = "plan"
+
+		return (
+			{
+				"allowed": operations.get(operation, False),
+				"operations": operations,
+				"read_only_reason": read_only_reason,
+				"plan": plan,
+				"state": {
+					"installed": installed,
+					"subscribed": subscribed,
+					"enabled": enabled,
+					"suspended": suspended,
+					"read_only": read_only,
+				},
 			},
-		},
-		plan_rules if isinstance(plan_rules, dict) else None,
-	)
+			plan_rules if isinstance(plan_rules, dict) else None,
+		)
+
+	def has_feature(self, app: str, feature: str, *, operation: str = "write") -> bool:
+		return self.decide(app, feature, operation)["allowed"]
+
+	def plan_state(self, app: str) -> dict:
+		decision = self.decide(app, "", "read")
+		return {"plan": decision["plan"], "state": decision["state"]}
+
+
+def subscription_gate() -> SubscriptionGate:
+	"""Build the production subscription gate with the external provider and server clock."""
+	return SubscriptionGate(PressSubscriptionProvider(), SubscriptionGateClock())
+
+
+def _base_decision(app: str, feature: str, operation: str) -> tuple[dict, dict | None]:
+	return subscription_gate().decide_with_rules(app, feature, operation)
 
 
 class QuotaUsageService:
@@ -805,7 +1024,10 @@ def guard_document(doc, method=None, *args, **kwargs) -> None:
 	if any(getattr(frappe.flags, flag, False) for flag in _MAINTENANCE_FLAGS):
 		return
 	for app, settings in _settings().items():
-		feature = (settings.get("doctypes") or {}).get(doc.doctype)
+		if not isinstance(settings, dict):
+			continue
+		doctypes = settings.get("doctypes")
+		feature = doctypes.get(doc.doctype) if isinstance(doctypes, dict) else None
 		if not feature:
 			continue
 		base, plan_rules = _base_decision(app, feature, "write")
@@ -839,7 +1061,8 @@ def feature_decision(app: str, feature: str, operation: str = "write") -> dict:
 	"""Return the same application decision used by server-side feature guards."""
 	if frappe.session.user in (None, "", "Guest"):
 		raise frappe.PermissionError(frappe._("Log in to check feature access."))
-	doctype = (_settings().get(app) or {}).get("permission_doctype")
+	app_settings = _settings().get(app)
+	doctype = app_settings.get("permission_doctype") if isinstance(app_settings, dict) else None
 	if not doctype:
 		raise frappe.PermissionError(frappe._("Feature status is unavailable for this app."))
 	if not frappe.has_permission(doctype, ptype="read", print_logs=False):
