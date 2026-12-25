@@ -1,5 +1,7 @@
 """User provisioning for identity-sync: create, enable or disable, change e-mail (docs/sozlesmeler.md, section 5).
 
+identity-sync also sets the company status of the site: active, suspended or closed (CC-75).
+
 The caller runs as the administrator through the service token (service_token.validate). Every
 operation is repeatable: the same request returns the same body twice. New users are “Website User”
 (D-5, G-16).
@@ -10,7 +12,7 @@ from frappe import _
 from frappe.model.rename_doc import rename_doc
 from frappe.utils import validate_email_address
 
-from platform_core.identity import sign_in, site_settings
+from platform_core.identity import company_status, sign_in, site_settings
 from platform_core.identity.exceptions import (
 	DeskRoleNotAllowed,
 	EmailInUse,
@@ -124,6 +126,15 @@ def _change_email(data: dict) -> dict:
 		)
 	rename_doc("User", user, new_email, show_alert=False)
 	return {"user": new_email}
+
+
+def set_company_status(request: dict) -> dict:
+	"""Suspends, reopens or closes the company of this site (CC-75).
+
+	Only a suspended company opens again. Then its members can request access again. A closed company
+	stays closed: the request answers 409 `CompanyClosed` and nothing changes.
+	"""
+	return company_status.service().change(frappe.local.site, request.get("status"))
 
 
 def _retry_write(step, data: dict) -> dict:

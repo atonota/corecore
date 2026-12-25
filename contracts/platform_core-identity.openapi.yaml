@@ -1575,6 +1575,78 @@ paths:
         "503":
           $ref: "#/components/responses/AnahtarListesiYok"
 
+  /platform_core.api.identity.set_company_status:
+    post:
+      tags: [sync]
+      operationId: setCompanyStatus
+      summary: Suspends, reopens or closes the company of this site (CC-75).
+      description: |
+        The sync service calls this endpoint on the company's own site. The service token must carry `azp=identity-sync`.
+
+        A company site is `active`, `suspended` or `closed`. A site without a stored status is `active`.
+        Suspension is a pause. Closing is a permanent decision.
+
+        - `active` reopens a suspended company. Then its members can request access again.
+        - `suspended` pauses the company. Members of a suspended company cannot use the site.
+        - `closed` closes the company permanently.
+        - A closed company stays closed. Any other status returns 409 `CompanyClosed`, and nothing changes.
+
+        **This endpoint can close member sessions.** On a suspended or closed site the next member request
+        ends the session with 401 `SessionExpired`.
+
+        The status is kept only on this site. Another company's site does not change.
+        For the same request the endpoint returns the same body.
+      x-yikici: true
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetCompanyStatusRequest"
+            examples:
+              ac:
+                summary: Reopen a suspended company.
+                value:
+                  status: active
+      responses:
+        "200":
+          description: The latest status of the company.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/SetCompanyStatusResult"}
+              examples:
+                acildi:
+                  value:
+                    message: {site: kiraci1.example.test, status: active, members_can_request_access: true}
+        "400":
+          $ref: "#/components/responses/GirdiGecersiz"
+        "401":
+          $ref: "#/components/responses/ServisBelirteciReddi"
+        "403":
+          $ref: "#/components/responses/ServisYetkisiYok"
+        "409":
+          description: The company is closed permanently. The `exc_type` value is `CompanyClosed`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FrappeError"}
+              examples:
+                kapali:
+                  value:
+                    exc_type: CompanyClosed
+                    exception: "platform_core.identity.exceptions.CompanyClosed: closed"
+        "417":
+          $ref: "#/components/responses/GovdeBozuk"
+        "429":
+          $ref: "#/components/responses/IstekSiniri"
+        "503":
+          $ref: "#/components/responses/AnahtarListesiYok"
+
   /platform_core.api.identity.change_email:
     post:
       tags: [sync]
@@ -3844,6 +3916,31 @@ components:
         enabled:
           type: boolean
           description: The latest state of the user.
+
+    SetCompanyStatusRequest:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [active, suspended, closed]
+          description: The wanted status. Only a suspended company can become active again.
+
+    SetCompanyStatusResult:
+      type: object
+      required: [site, status, members_can_request_access]
+      properties:
+        site:
+          type: string
+          description: The name of this company's site.
+        status:
+          type: string
+          enum: [active, suspended, closed]
+          description: The latest status of the company.
+        members_can_request_access:
+          type: boolean
+          description: True only when the company is active.
 
     ChangeEmailRequest:
       type: object

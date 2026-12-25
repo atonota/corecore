@@ -669,6 +669,15 @@
       "evidence": "identity-sync service token only (platform_core/identity/service_token.py)."
     },
     {
+      "route": "/api/method/platform_core.api.identity.set_company_status",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "integration",
+      "evidence": "identity-sync service token only (platform_core/identity/service_token.py). CC-75 company status."
+    },
+    {
       "route": "/api/method/platform_core.api.identity.set_enabled",
       "methods": [
         "POST"

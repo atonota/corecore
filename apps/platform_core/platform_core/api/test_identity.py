@@ -99,14 +99,14 @@ class TestListIdentities(FrappeAPITestCase):
 				self.assertEqual(response.status_code, status, response.data[:300])
 				self.assertNotIn("message", response.json)
 
-	def _assert_mutation_denied(self, method, *, claims=None):
+	def _assert_mutation_denied(self, method, *, claims=None, body=None):
 		headers = {}
 		if claims:
 			headers["Authorization"] = f"Bearer {self.key.sign(h.access_payload(**claims))}"
 		response = h.request(
 			h.new_client().post,
 			f"/api/method/platform_core.api.identity.{method}",
-			json={"issuer": h.ISSUER, "subject": "reconciliation-z"},
+			json=body or {"issuer": h.ISSUER, "subject": "reconciliation-z"},
 			headers=headers,
 		)
 		self.assertEqual(response.status_code, 401 if claims else 403)
@@ -129,6 +129,15 @@ class TestListIdentities(FrappeAPITestCase):
 
 	def test_change_email_foreign_data_denied(self):
 		self._assert_mutation_denied("change_email", claims={"aud": "other-tenant"})
+
+	def test_set_company_status_guest_denied(self):
+		self._assert_mutation_denied("set_company_status", body={"status": "active"})
+
+	def test_set_company_status_foreign_data_denied(self):
+		# CC-75: a token of another tenant cannot reopen or close this company.
+		self._assert_mutation_denied(
+			"set_company_status", claims={"aud": "other-tenant"}, body={"status": "active"}
+		)
 
 	def test_anonymize_user_guest_denied(self):
 		self._assert_mutation_denied("anonymize_user")

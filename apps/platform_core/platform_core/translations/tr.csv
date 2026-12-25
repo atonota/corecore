@@ -1476,3 +1476,5 @@ No active plan with a valid membership limit is available.,Üye sınırı geçer
 The plan quota for this period has been reached.,Bu dönemin plan kotası doldu.,
 This site does not serve that company.,Bu site o şirkete hizmet vermiyor.,platform_core.identity
 You have no active membership in that company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity
+Field {0} must be one of: {1}.,{0} alanı şu değerlerden biri olmalıdır: {1}.,platform_core.identity
+The company is closed permanently and cannot be opened again.,Şirket kalıcı olarak kapatıldı. Şirket yeniden açılamaz.,platform_core.identity

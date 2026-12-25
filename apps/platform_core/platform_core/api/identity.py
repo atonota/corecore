@@ -128,6 +128,17 @@ def anonymize_user(issuer: object = None, subject: object = None) -> dict:
 	return anonymization.anonymize_user({"issuer": issuer, "subject": subject})
 
 
+# The verified site-scoped service claim authorizes the internal identity operations.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: frappe-missing-permission
+@rate_limit(limit=SERVICE_LIMIT, seconds=SERVICE_WINDOW, user_based=True)
+@safe_errors
+def set_company_status(status: object = None) -> dict:
+	"""Suspends, reopens or closes the company of this site (CC-75). A closed company never reopens."""
+	service_token.require_service(SERVICE)
+	_only("status")
+	return provisioning.set_company_status({"status": status})
+
+
 # --- user management of the panel (G-98). The session's role is checked in `user_admin`. ---
 # The role check comes before the field check: a caller without the role gets 403, never 400 (AJA-2941).
 
