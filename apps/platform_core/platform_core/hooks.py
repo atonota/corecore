@@ -39,6 +39,8 @@ auth_hooks = [
 	"platform_core.ai.oauth.authenticate_request",
 	# G-18 (O-65): after every credential hook, recheck the support user's consent on Press.
 	"platform_core.identity.support_session.check_request",
+	# CC-176: a listed service account runs only the allowlisted operations of its own site.
+	"platform_core.access.service_scope.check_request",
 	"platform_core.shell.native_metadata.guard_native_metadata",
 	# G-53: the Desk check again, after API keys and OAuth tokens named the user.
 	"platform_core.config.desk_policy.after_auth",
