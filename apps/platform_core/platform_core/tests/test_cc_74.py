@@ -125,7 +125,9 @@ def update_site_config(key, value, validate=True, site_config_path=None):
 	path.write_text(json.dumps(config, indent=1, sort_keys=True), encoding="utf-8")
 
 
-class DomainOwnershipTest(unittest.TestCase):
+class DomainSiteCase(unittest.TestCase):
+	"""Two temporary sites, a test clock and the real endpoints. It holds no test of its own."""
+
 	def setUp(self):
 		self.now = datetime(2026, 12, 25, 9, 0, tzinfo=UTC)
 		self.sites = TemporarySites()
@@ -192,6 +194,8 @@ class DomainOwnershipTest(unittest.TestCase):
 	def opens(self, host: str, site: str) -> bool:
 		return self.router.site_for_host(self.sites.path, site, host) == site
 
+
+class DomainOwnershipTest(DomainSiteCase):
 	def test_cc_74_a_matching_record_binds_the_domain_to_the_company(self):
 		challenge = self.endpoints.request_domain_verification(domain="WWW.cc74-sirket.example.test.")
 		self.assertEqual(challenge["domain"], DOMAIN)
