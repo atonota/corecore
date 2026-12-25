@@ -16,8 +16,12 @@ from frappe.translate import set_default_language
 from platform_core.shell.cache import invalidate_permissions
 
 TRANSLATION_CONTEXT = "shell.tenant_settings"
+# CC-73: only this role, or the Administrator account, changes the company settings.
+TENANT_ADMIN_ROLE = "Tenant Admin"
+ADMINISTRATOR = "Administrator"
 
-SYNCED_FIELDS = (
+# CC-73: the fields the company administrator may edit. Only these reach System Settings.
+EDITABLE_FIELDS = (
 	"language",
 	"time_zone",
 	"date_format",
@@ -25,6 +29,7 @@ SYNCED_FIELDS = (
 	"number_format",
 	"session_expiry",
 )
+SYNCED_FIELDS = EDITABLE_FIELDS
 ALLOWED_LANGUAGES = frozenset({"tr", "en-GB", "en"})
 ALLOWED_TIME_ZONES = frozenset(
 	{
@@ -141,6 +146,21 @@ def validate_time_zone(time_zone_name: object) -> None:
 		)
 
 
+def require_tenant_admin() -> None:
+	"""CC-73: refuse the write unless the session user holds the Tenant Admin role.
+
+	The DocType permission already limits the REST update. This check keeps the settings closed
+	even when a role permission is widened by mistake. It runs before any value is written.
+	"""
+	user = frappe.session.user
+	if user == ADMINISTRATOR or TENANT_ADMIN_ROLE in frappe.get_roles(user):
+		return
+	frappe.throw(
+		frappe._("Only the company administrator can change company settings.", context=TRANSLATION_CONTEXT),
+		frappe.PermissionError,
+	)
+
+
 class PLTTenantSettings(Document):
 	def load_from_db(self):
 		super().load_from_db()
@@ -152,6 +172,9 @@ class PLTTenantSettings(Document):
 		self.set("email_domain", email_domain)
 		self.set("email_account", email_account)
 		return self
+
+	def before_validate(self):
+		require_tenant_admin()
 
 	def validate(self):
 		expected_domain, expected_account = read_only_email_values()
@@ -201,8 +224,8 @@ class PLTTenantSettings(Document):
 		validate_session_expiry(self.session_expiry)
 
 	def on_update(self):
-		changes = {field: self.get(field) for field in SYNCED_FIELDS}
-		# Only the six allow-listed fields sync to System Settings; security settings stay untouched.
+		changes = {field: self.get(field) for field in EDITABLE_FIELDS}
+		# Only the six editable fields sync to System Settings; security settings stay untouched.
 		frappe.db.set_single_value("System Settings", changes)
 		for field, field_value in changes.items():
 			frappe.db.set_default(field, field_value)

@@ -19,11 +19,11 @@ from frappe.core.doctype.doctype.doctype import validate_permissions_for_doctype
 from platform_core.shell.doctype.plt_tenant_settings.plt_tenant_settings import (
 	DEFAULT_SESSION_EXPIRY,
 	SYNCED_FIELDS,
+	TENANT_ADMIN_ROLE,
 	parse_session_expiry_minutes,
 	read_only_email_values,
 )
 
-TENANT_ADMIN_ROLE = "Tenant Admin"
 TENANT_SETTING_DOCTYPES = ("PLT Tenant Settings", "PLT Tenant Branding")
 
 DEFAULT_SETTINGS = {
