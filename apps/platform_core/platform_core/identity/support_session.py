@@ -38,6 +38,10 @@ REALTIME_PATHS = frozenset(
 )
 
 
+class _ConsentRevokedError(Exception):
+	"""Press explicitly revoked the consent bound to this session."""
+
+
 class _NoRedirect(HTTPRedirectHandler):
 	def redirect_request(self, req, fp, code, msg, headers, newurl):
 		# The request carries a site-bound secret for the configured host only.
@@ -83,7 +87,16 @@ def _call_press(method: str, payload: dict) -> dict:
 			if response.status != 200:
 				deny()
 			body = response.read(MAX_RESPONSE_BYTES + 1)
-	except (HTTPError, URLError, TimeoutError, OSError, http.client.HTTPException):
+	except HTTPError as exc:
+		if (
+			method == CHECK_METHOD
+			and exc.code == 403
+			and exc.headers
+			and exc.headers.get("X-Support-Consent") == "revoked"
+		):
+			raise _ConsentRevokedError from exc
+		deny()
+	except (URLError, TimeoutError, OSError, http.client.HTTPException):
 		deny()
 	if len(body) > MAX_RESPONSE_BYTES:
 		deny()
@@ -144,11 +157,11 @@ def start(ticket: str) -> dict:
 	return {"user": user, "expires_in": seconds}
 
 
-def _end(sid: str) -> None:
+def _end(sid: str, reason: str) -> None:
 	frappe.cache.delete_value(CACHE_PREFIX + sid)
 	from frappe.sessions import delete_session
 
-	delete_session(sid, reason="Support consent ended")
+	delete_session(sid, reason=reason)
 	deny()
 
 
@@ -169,14 +182,18 @@ def check_request() -> None:
 		deny()
 	sid = session.sid
 	record = frappe.cache.get_value(CACHE_PREFIX + sid)
+	if not isinstance(record, dict):
+		_end(sid, "Support session binding missing")
+	if time.time() >= record.get("ends_at", 0):
+		_end(sid, "Support consent expired")
 	try:
-		if not isinstance(record, dict) or time.time() >= record.get("ends_at", 0):
-			deny()
 		# Roles can change while the session is open. An administrator role ends it.
 		_support_user()
 		reply = _call_press(CHECK_METHOD, {"session_key": record["session_key"], "site": frappe.local.site})
 		if _consent(reply) != record["consent"]:
 			deny()
 		_seconds(reply)
+	except _ConsentRevokedError:
+		_end(sid, "Support consent revoked")
 	except frappe.PermissionError:
-		_end(sid)
+		_end(sid, "Support session verification failed")
