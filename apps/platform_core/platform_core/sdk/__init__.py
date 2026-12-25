@@ -131,11 +131,19 @@ class FieldPolicy:
 
 	def describe(self, field, sensitive: bool, choices: tuple[dict[str, str], ...] = ()) -> dict | None:
 		"""Return an authorised field descriptor without record values."""
-		name = field.fieldname
-		if not name or name not in self.readable or field.hidden or sensitive:
+		name = getattr(field, "fieldname", None)
+		if (
+			not isinstance(name, str)
+			or not name
+			or name not in self.readable
+			or bool(getattr(field, "hidden", False))
+			or bool(getattr(field, "mask", False))
+			or sensitive
+		):
 			return None
-		editable = name in self.writable and not field.read_only
-		if field.fieldtype == "Select":
+		editable = name in self.writable and not bool(getattr(field, "read_only", False))
+		fieldtype = getattr(field, "fieldtype", None)
+		if fieldtype == "Select":
 			suggest = editable and name in self.allowed and bool(choices)
 			return {
 				"field": name,
@@ -143,7 +151,7 @@ class FieldPolicy:
 				"mode": "suggest" if suggest else "manual",
 				"choices": [dict(choice) for choice in choices],
 			}
-		suggest = editable and name in self.allowed and field.fieldtype in SUGGEST_FIELD_TYPES
+		suggest = editable and name in self.allowed and fieldtype in SUGGEST_FIELD_TYPES
 		return {"field": name, "editable": bool(editable), "mode": "suggest" if suggest else "manual"}
 
 
@@ -151,41 +159,87 @@ def _ai_fields(kind: str) -> frozenset[str]:
 	"""Fields the site opened to AI suggestions with `sdk_ai_fields`."""
 	import frappe
 
-	config = frappe.conf.get("sdk_ai_fields") or {}
+	site_conf = getattr(frappe, "conf", None)
+	config = (site_conf.get("sdk_ai_fields") if hasattr(site_conf, "get") else None) or {}
 	allowed = config.get(kind, []) if isinstance(config, dict) else []
-	return frozenset(name for name in allowed if isinstance(name, str)) if isinstance(allowed, list) else frozenset()
+	if not isinstance(allowed, (list, tuple, set, frozenset)):
+		return frozenset()
+	return frozenset(name for name in allowed if isinstance(name, str))
+
+
+class DocumentSchemaService:
+	"""Build field descriptors from server document permissions without exposing record values."""
+
+	def __init__(self, field_rules, policy_rules):
+		for required_method in ("get_meta", "readable", "writable", "is_personal"):
+			if not callable(getattr(field_rules, required_method, None)):
+				raise TypeError(f"DocumentSchemaService requires field_rules.{required_method}.")
+		for required_method in ("is_closed_by_app", "is_framework_doctype", "is_secret_field"):
+			if not callable(getattr(policy_rules, required_method, None)):
+				raise TypeError(f"DocumentSchemaService requires policy_rules.{required_method}.")
+		self.field_rules = field_rules
+		self.policy_rules = policy_rules
+
+	def build(self, doc) -> list[dict]:
+		import frappe
+
+		kind = getattr(doc, "doctype", None)
+		session_user = getattr(getattr(frappe, "session", None), "user", None)
+		blocked = (
+			self.policy_rules.READ_BLOCKED
+			| self.policy_rules.WRITE_BLOCKED
+			| self.policy_rules.ADMIN_DOCTYPES
+		)
+		if (
+			not session_user
+			or session_user == "Guest"
+			or not isinstance(kind, str)
+			or not kind
+			or kind in blocked
+		):
+			return []
+		if not frappe.has_permission(kind, ptype="read", doc=doc):
+			return []
+		meta = self.field_rules.get_meta(kind)
+		if (
+			self.policy_rules.is_closed_by_app(kind)
+			or self.policy_rules.is_framework_doctype(meta)
+			or bool(getattr(meta, "istable", False))
+		):
+			return []
+		writable_names = (
+			set(self.field_rules.writable(meta))
+			if frappe.has_permission(kind, ptype="write", doc=doc)
+			else set()
+		)
+		readable_names = set(self.field_rules.readable(meta))
+		masked_finder = getattr(meta, "get_masked_fields", None)
+		if callable(masked_finder):
+			readable_names -= {getattr(entry, "fieldname", None) for entry in (masked_finder() or ())}
+		rules = FieldPolicy(frozenset(readable_names), frozenset(writable_names), _ai_fields(kind))
+		option_factory = getattr(self.field_rules, "select_option_service", None)
+		option_service = option_factory() if callable(option_factory) else None
+		nodes = []
+		for field in getattr(meta, "fields", ()):
+			is_sensitive = (
+				bool(getattr(field, "mask", False))
+				or self.policy_rules.is_secret_field(field)
+				or self.field_rules.is_personal(field)
+			)
+			choices = ()
+			if getattr(field, "fieldtype", None) == "Select" and option_service is not None:
+				choices = tuple(opt.as_choice() for opt in option_service.current_options(kind, field))
+			node = rules.describe(field, is_sensitive, choices)
+			if node:
+				nodes.append(node)
+		return nodes
 
 
 def schema(doc) -> list[dict]:
 	"""Read permissions from the server document, never from the client."""
-	import frappe
 	from platform_core.ai import fields, policy
 
-	kind = doc.doctype
-	if frappe.session.user == "Guest" or kind in policy.READ_BLOCKED | policy.WRITE_BLOCKED | policy.ADMIN_DOCTYPES:
-		return []
-	if not frappe.has_permission(kind, ptype="read", doc=doc):
-		return []
-	meta = fields.get_meta(kind)
-	if policy.is_closed_by_app(kind) or policy.is_framework_doctype(meta) or meta.istable:
-		return []
-	writable = fields.writable(meta) if frappe.has_permission(kind, ptype="write", doc=doc) else set()
-	rules = FieldPolicy(frozenset(fields.readable(meta)), frozenset(writable), _ai_fields(kind))
-	option_factory = getattr(fields, "select_option_service", None)
-	option_service = option_factory() if callable(option_factory) else None
-	nodes = []
-	for field in meta.fields:
-		choices = ()
-		if field.fieldtype == "Select" and option_service is not None:
-			choices = tuple(opt.as_choice() for opt in option_service.current_options(kind, field))
-		node = rules.describe(
-			field,
-			policy.is_secret_field(field) or fields.is_personal(field),
-			choices,
-		)
-		if node:
-			nodes.append(node)
-	return nodes
+	return DocumentSchemaService(fields, policy).build(doc)
 
 
 def _meta_field(doc, fieldname: str):

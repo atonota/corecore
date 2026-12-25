@@ -3,7 +3,7 @@
 import json
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -1983,3 +1983,122 @@ class SuggestionSourceVerifier:
 def suggestion_source_verifier() -> SuggestionSourceVerifier:
 	"""Build the production source verifier with its injected collaborators."""
 	return SuggestionSourceVerifier()
+
+
+@dataclass(frozen=True, slots=True)
+class PermittedFieldSchema:
+	"""Server-verified field permission descriptor carrying no record values."""
+
+	fieldname: str
+	fieldtype: str
+	editable: bool
+	ai_policy: FieldAiPolicy
+
+
+class FieldReadPermissionGuard:
+	"""Compare requested schema field names against server read permissions on a document."""
+
+	def __init__(self, field_policies: FieldPolicyService):
+		if field_policies is None or not callable(getattr(field_policies, "assign", None)):
+			raise TypeError("FieldReadPermissionGuard requires a FieldPolicyService.")
+		self.field_policies = field_policies
+
+	def permitted_fields(self, doc) -> tuple[PermittedFieldSchema, ...]:
+		session_user = getattr(getattr(frappe, "session", None), "user", None)
+		doctype = getattr(doc, "doctype", None)
+		blocked = policy.READ_BLOCKED | policy.WRITE_BLOCKED | policy.ADMIN_DOCTYPES
+		if (
+			not session_user
+			or session_user == "Guest"
+			or not isinstance(doctype, str)
+			or not doctype
+			or doctype in blocked
+		):
+			return ()
+		if not frappe.has_permission(doctype, ptype="read", doc=doc):
+			return ()
+		try:
+			source_meta = get_meta(doctype)
+		except ToolDenied:
+			return ()
+		if (
+			policy.is_closed_by_app(doctype)
+			or policy.is_framework_doctype(source_meta)
+			or bool(getattr(source_meta, "istable", False))
+		):
+			return ()
+		read_names = _permitted(source_meta, "read", None)
+		can_write_doc = bool(frappe.has_permission(doctype, ptype="write", doc=doc))
+		write_names = _permitted(source_meta, "write", None) if can_write_doc else set()
+		masked_finder = getattr(source_meta, "get_masked_fields", None)
+		masked_names = (
+			{getattr(entry, "fieldname", None) for entry in (masked_finder() or ())}
+			if callable(masked_finder)
+			else set()
+		)
+		descriptors: list[PermittedFieldSchema] = []
+		for field in getattr(source_meta, "fields", ()):
+			fieldname = getattr(field, "fieldname", None)
+			if (
+				not isinstance(fieldname, str)
+				or not fieldname
+				or fieldname not in read_names
+				or bool(getattr(field, "hidden", False))
+				or bool(getattr(field, "mask", False))
+				or fieldname in masked_names
+				or policy.is_secret_field(field)
+				or is_personal(field)
+			):
+				continue
+			can_write_field = fieldname in write_names
+			assigned = self.field_policies.assign(
+				doctype,
+				field,
+				can_read_field=True,
+				can_write_field=can_write_field,
+				write_open=can_write_doc,
+			)
+			if not assigned.outbound_allowed or "read" not in assigned.capabilities:
+				continue
+			can_edit = (
+				can_write_field
+				and not bool(getattr(field, "read_only", False))
+				and self.field_policies.allows_write(doctype, field)
+			)
+			descriptors.append(
+				PermittedFieldSchema(
+					fieldname=fieldname,
+					fieldtype=str(getattr(field, "fieldtype", "") or ""),
+					editable=can_edit,
+					ai_policy=assigned,
+				)
+			)
+		return tuple(descriptors)
+
+	def verify_requested_fields(
+		self, doc, requested_fields: Sequence[str]
+	) -> tuple[PermittedFieldSchema, ...]:
+		if not isinstance(requested_fields, (list, tuple)):
+			raise ValueError("Expected a sequence of field names")
+		seen_names: set[str] = set()
+		cleaned_names: list[str] = []
+		for fieldname in requested_fields:
+			if not isinstance(fieldname, str) or not fieldname.strip() or fieldname in seen_names:
+				raise ValueError("Invalid field")
+			seen_names.add(fieldname)
+			cleaned_names.append(fieldname)
+		permitted_by_name = {entry.fieldname: entry for entry in self.permitted_fields(doc)}
+		verified: list[PermittedFieldSchema] = []
+		for fieldname in cleaned_names:
+			if fieldname not in permitted_by_name:
+				raise PermissionError("Field unavailable")
+			verified.append(permitted_by_name[fieldname])
+		return tuple(verified)
+
+
+def field_read_permission_guard(
+	field_policies: FieldPolicyService | None = None,
+) -> FieldReadPermissionGuard:
+	"""Build the production field read-permission guard with its injected policy service."""
+	active_policies = field_policy_service() if field_policies is None else field_policies
+	return FieldReadPermissionGuard(active_policies)
