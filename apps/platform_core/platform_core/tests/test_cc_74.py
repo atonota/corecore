@@ -76,16 +76,16 @@ class TemporaryCache:
 		self._clock = clock
 		self._values = {}
 
-	def set_value(self, key, value, expires_in_sec=None):
+	def set_value(self, key, cached, expires_in_sec=None):
 		expires = self._clock() + timedelta(seconds=expires_in_sec) if expires_in_sec else None
-		self._values[key] = (value, expires)
+		self._values[key] = (cached, expires)
 
 	def get_value(self, key):
-		value, expires = self._values.get(key, (None, None))
+		cached, expires = self._values.get(key, (None, None))
 		if expires is not None and self._clock() >= expires:
 			self._values.pop(key, None)
 			return None
-		return value
+		return cached
 
 	def delete_value(self, key):
 		self._values.pop(key, None)
@@ -112,16 +112,16 @@ class DnsOverHttps:
 			}
 		)
 		name = params["name"]
-		answers = [{"name": name, "type": 16, "data": f'"{value}"'} for value in self.txt.get(name, [])]
+		answers = [{"name": name, "type": 16, "data": f'"{record_text}"'} for record_text in self.txt.get(name, [])]
 		body = {"Status": 0 if answers else 3, "Answer": answers}
 		return SimpleNamespace(status_code=200, content=json.dumps(body).encode(), json=lambda: body)
 
 
-def update_site_config(key, value, validate=True, site_config_path=None):
+def update_site_config(key, setting, validate=True, site_config_path=None):
 	"""The file write of frappe.installer.update_site_config (Frappe 16, installer.py:701)."""
 	path = Path(site_config_path)
 	config = json.loads(path.read_text(encoding="utf-8"))
-	config[key] = value
+	config[key] = setting
 	path.write_text(json.dumps(config, indent=1, sort_keys=True), encoding="utf-8")
 
 
@@ -212,9 +212,9 @@ class DomainOwnershipTest(DomainSiteCase):
 		# The company writes the value into its DNS. Another TXT value may sit beside it.
 		self.dns.txt[RECORD] = ["v=spf1 -all", challenge["record_value"]]
 		self.now += timedelta(hours=1)
-		result = self.endpoints.confirm_domain_verification(domain=DOMAIN)
+		binding = self.endpoints.confirm_domain_verification(domain=DOMAIN)
 
-		self.assertEqual(result, {"domain": DOMAIN, "bound": True})
+		self.assertEqual(binding, {"domain": DOMAIN, "bound": True})
 		self.assertEqual(self.sites.config("site-a")["domains"], [DOMAIN])
 		self.assertTrue(self.opens(DOMAIN, "site-a"))
 		# The domain belongs to site A only. Site B keeps its own domain.
@@ -231,7 +231,7 @@ class DomainOwnershipTest(DomainSiteCase):
 			},
 		)
 		# The value is used once. A second confirm reports the binding and writes nothing new.
-		self.assertEqual(self.endpoints.confirm_domain_verification(domain=DOMAIN), result)
+		self.assertEqual(self.endpoints.confirm_domain_verification(domain=DOMAIN), binding)
 		self.assertEqual(self.sites.config("site-a")["domains"], [DOMAIN])
 
 	def test_cc_74_b_stale_verification_value_opens_no_new_binding(self):

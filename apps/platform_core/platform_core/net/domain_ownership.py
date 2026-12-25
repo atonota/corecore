@@ -120,8 +120,8 @@ class CacheChallengeStore:
 	"""Keeps the verification values in the site's own cache. frappe.cache prefixes keys per site."""
 
 	def get(self, domain: str) -> dict | None:
-		value = frappe.cache.get_value(CACHE_KEY + domain)
-		return value if isinstance(value, dict) else None
+		challenge = frappe.cache.get_value(CACHE_KEY + domain)
+		return challenge if isinstance(challenge, dict) else None
 
 	def put(self, domain: str, record: dict, ttl: timedelta) -> None:
 		frappe.cache.set_value(CACHE_KEY + domain, record, expires_in_sec=int(ttl.total_seconds()))
@@ -173,10 +173,10 @@ class DohTxtResolver:
 		return values
 
 
-def txt_text(data: str) -> str:
+def txt_text(answer_text: str) -> str:
 	"""A TXT answer may come as several quoted strings. DNS joins them without a space."""
-	parts = _QUOTED.findall(data)
-	return "".join(part.replace('\\"', '"').replace("\\\\", "\\") for part in parts) if parts else data
+	parts = _QUOTED.findall(answer_text)
+	return "".join(part.replace('\\"', '"').replace("\\\\", "\\") for part in parts) if parts else answer_text
 
 
 class SiteConfigBinder:
@@ -260,7 +260,7 @@ class DomainOwnership:
 				_("The DNS record could not be read. Try again later.", context="platform_core.net"),
 				ResolverUnavailable,
 			)
-		if not any(hmac.compare_digest(value.strip().encode(), expected.encode()) for value in values):
+		if not any(hmac.compare_digest(record_text.strip().encode(), expected.encode()) for record_text in values):
 			frappe.throw(
 				_(
 					"The DNS record does not hold the current verification value.",
