@@ -464,3 +464,4 @@ Row {0}: Select at least one day for {1},Satır {0}: {1} için en az bir gün se
 Row {0}: {1} already has a schedule at hour {2},Satır {0}: {1} için saat {2} zaten planlı.,press_tr
 "The site {0} has no valid backup_encryption_key. Add the key in the site configuration first.","{0} sitesinde geçerli bir backup_encryption_key yok. Önce anahtarı site ayarlarına ekleyin.",press_tr
 "This backup cannot be opened with the key of this site. Choose the site that made the backup.","Bu yedek bu sitenin anahtarıyla açılamaz. Yedeği oluşturan siteyi seçin.",press_tr
+Last Paid Day,Ücretli dönemin son günü,Subscription

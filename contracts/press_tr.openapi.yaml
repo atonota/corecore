@@ -757,6 +757,65 @@ paths:
           description: Keycloak or Identity Sync did not accept the service request.
         "503":
           description: The invitation service or the Keycloak organization of the team is not configured.
+  /api/method/press_tr.renewal.stop_renewal:
+    post:
+      x-frappe-original: [subscription.stop_renewal]
+      operationId: stopRenewal
+      summary: Stop an app subscription after the last day of the current invoice.
+      security:
+        - pressSession: []
+      parameters:
+        - in: header
+          name: X-Frappe-CSRF-Token
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subscription]
+              properties:
+                subscription: {type: string, minLength: 1}
+      responses:
+        "200":
+          description: The team keeps paid access through the returned date in Türkiye.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [renew, period_end]
+                    properties:
+                      renew: {type: boolean, enum: [false]}
+                      period_end: {type: string, format: date}
+        "403":
+          description: The caller cannot manage this subscription or there is no active billing period.
+  /api/method/press_tr.renewal.get_subscription_info:
+    post:
+      x-frappe-original: [press.api.developer.marketplace.get_subscription_info]
+      operationId: getSubscriptionInfo
+      summary: Read the app plan over the private tenant connection.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [secret_key]
+              properties:
+                secret_key: {type: string, writeOnly: true}
+      responses:
+        "200":
+          description: Press returns the site, app, plan and enabled flag. For a stopped renewal, access_ends_at is the exclusive Unix timestamp in seconds.
+        "401":
+          description: Press did not accept the subscription key.
   /api/method/press_tr.api.site_setup.request_company_site:
     post:
       x-frappe-original: [site_setup.request]

@@ -27,7 +27,9 @@ def _generation() -> str:
 
 
 def _cache_key(app: str, generation: str) -> str:
-	return f"{_CACHE_PREFIX}:{generation}:{app}"
+	# A snapshot taken before a last-minute cancellation cannot cross Turkish midnight.
+	day = datetime.fromtimestamp(time(), ZoneInfo("Europe/Istanbul")).date()
+	return f"{_CACHE_PREFIX}:{generation}:{app}:{day}"
 
 
 def subscription_update_hook() -> None:
@@ -42,7 +44,7 @@ def meta_changed(doc=None, method=None, *event_args, **event_kwargs) -> None:
 	frappe.db.after_commit.add(subscription_update_hook)
 
 
-def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
+def _fetch_plan(app: str) -> tuple[str | None, bool, bool, float | None] | None:
 	base = frappe.conf.get("press_subscription_url")
 	secret = frappe.conf.get(f"sk_{app}")
 	if not base or not secret:
@@ -62,7 +64,7 @@ def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
 		)
 		if response.status_code == 401:
 			# Press accepts the subscription key only while its Subscription is enabled.
-			return None, False, True
+			return None, False, True, None
 		if response.status_code != 200:
 			return None
 		payload = response.json()
@@ -83,7 +85,10 @@ def _fetch_plan(app: str) -> tuple[str | None, bool, bool] | None:
 	enabled = subscription_info.get("enabled")
 	if not isinstance(plan, str) or not plan or enabled not in (0, 1):
 		return None
-	return plan, bool(enabled), not enabled
+	end = subscription_info.get("access_ends_at")
+	if end is not None and type(end) not in (int, float):
+		return None
+	return plan, bool(enabled), not enabled, end
 
 
 def _plan_snapshot(app: str) -> tuple[str | None, bool, bool]:
@@ -96,9 +101,12 @@ def _plan_snapshot(app: str) -> tuple[str | None, bool, bool]:
 			# A fetch crossing an invalidation cannot grant access.
 			return None, False, False
 		ttl = CACHE_SECONDS if snapshot is not None else 5
-		snapshot = snapshot or (None, False, False)
+		snapshot = snapshot or (None, False, False, None)
 		frappe.cache.set_value(key, snapshot, expires_in_sec=ttl)
-	return snapshot
+	plan, subscribed, suspended, end = snapshot
+	if end is not None and not time() < end:
+		return plan, False, True
+	return plan, subscribed, suspended
 
 
 def _trial_ended(app: str, settings: dict, plan: str | None) -> bool:
