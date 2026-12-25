@@ -54,6 +54,9 @@ def _stand_ins() -> dict[str, types.ModuleType]:
 			"platform_core.shell.http", conditional_response=None, require_session=None
 		),
 		"platform_core.shell.cache": _module("platform_core.shell.cache", permission_version=None),
+		"platform_core.shell.session_locale": _module(
+			"platform_core.shell.session_locale", label_translator=None
+		),
 		"platform_core.shell.request_policy": _module(
 			"platform_core.shell.request_policy",
 			BootstrapQuery=object,
@@ -134,6 +137,8 @@ class SchemaEndpointCase(unittest.TestCase):
 			patch.object(metadata, "verified_mobile_request", return_value=False),
 			patch.object(metadata, "load_metadata_policy", return_value=metadata.MetadataPolicy()),
 			patch.object(metadata, "permission_version", return_value="1"),
+			# Label translation has its own test (CC-159). Here labels keep their source text.
+			patch.object(metadata, "label_translator", return_value=lambda text, **_kwargs: text),
 		):
 			return meta_api.get_schema(doctype=meta.name)
 
