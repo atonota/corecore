@@ -139,6 +139,27 @@ def _handler(app: str, action: str) -> str | None:
 	return path
 
 
+# CC-180: a module may keep older forms of an action. It declares one handler per version in
+# `app_module_action_versions`, for example `{"list_tags": {"1": "etiket.api.list_tags_v1"}}`.
+# The request names the version. The name must match a declared key exactly. There is no fallback.
+VERSIONS_HOOK = "app_module_action_versions"
+_VERSION_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
+
+
+def _versioned_handler(app: str, action: str, version: str) -> str | None:
+	"""Return the dotted path the module declares for this version of the action, or None."""
+	if not _VERSION_NAME.fullmatch(version):
+		return None
+	declared = frappe.get_hooks(VERSIONS_HOOK, app_name=app)
+	versions = declared.get(action) if isinstance(declared, dict) else None
+	path = versions.get(version) if isinstance(versions, dict) else None
+	if isinstance(path, list):
+		path = path[-1] if path else None
+	if not isinstance(path, str) or not path.startswith(f"{app}."):
+		return None
+	return path
+
+
 # CC-61: a module permission lives in the module's name space. The module declares a short name in
 # `app_module_action_permissions`, for example `{"list_tags": "okuma"}`. The core joins it with the
 # module name, so the user needs the role "etiket.okuma". A permission of another module is refused.
@@ -186,7 +207,7 @@ class InstalledModule:
 	def __init__(self, app: str) -> None:
 		self.app = app
 
-	def check_permission(self, operation: str, action: str | None = None):
+	def check_permission(self, operation: str, action: str | None = None, version: str | None = None):
 		app = self.app
 		if operation == "configure":
 			frappe.only_for("System Manager")
@@ -196,7 +217,12 @@ class InstalledModule:
 			return
 		if operation != "call" or app in closed_modules():
 			_deny()
-		path = _handler(app, action) if isinstance(action, str) else None
+		if not isinstance(action, str):
+			path = None
+		elif version is None:
+			path = _handler(app, action)
+		else:
+			path = _versioned_handler(app, action, version) if isinstance(version, str) else None
 		if path is None:
 			_deny()
 		_check_module_permission(app, action)
@@ -220,9 +246,13 @@ class ModuleCommand:
 	module: str
 	action: str
 	params: Mapping[str, object] = field(default_factory=dict)
+	# CC-180: the handler version the client asks for. None runs the unversioned handler.
+	version: str | None = None
 
 	def __post_init__(self) -> None:
 		if not isinstance(self.module, str) or not isinstance(self.action, str):
+			_deny()
+		if self.version is not None and not isinstance(self.version, str):
 			_deny()
 		if not isinstance(self.params, Mapping) or not all(isinstance(key, str) for key in self.params):
 			_deny()
@@ -234,7 +264,7 @@ class LocalModuleDispatcher:
 
 	def check_permission(self, command: ModuleCommand):
 		"""Return the module's registered handler, or refuse an unknown, closed or foreign action."""
-		return InstalledModule(command.module).check_permission("call", command.action)
+		return InstalledModule(command.module).check_permission("call", command.action, command.version)
 
 	def run(self, module_action, command: ModuleCommand):
 		"""Call the checked handler directly with the command's values."""

@@ -1040,6 +1040,7 @@ A valid component identifier is required.,Geçerli bir bileşen kimliği yazın.
 Record,Kayıt,shell.record_preview
 Sign in to open this record.,Kaydı açmak için giriş yapın.,shell.record_preview
 This feature is unavailable for this action.,Bu işlem için özellik kapalı.,
+Your plan does not include this export.,Planınız bu dışa aktarımı içermiyor.,
 Log in to check feature access.,Bu işlem için giriş yapın.,
 Feature status is unavailable for this app.,Bu uygulamanın özellik bilgisi kapalı.,
 You cannot read this app's records.,Bu uygulamayı okuma izniniz yok.,
@@ -1244,6 +1245,12 @@ PLT AI Settings,Yapay Zekâ Ayarları,
 AI availability for this site.,Bu sitenin yapay zekâ kullanım ayarı.,PLT AI Settings
 Disable AI,Yapay zekâyı kapat,PLT AI Settings
 Block new AI calls on this site.,Bu sitede yeni yapay zekâ çağrılarını engeller.,PLT AI Settings
+Required Connection,Zorunlu Bağlantı,PLT AI Settings
+Required Model,Zorunlu Model,PLT AI Settings
+Send every model request of this site to this connection. Other connections are never used.,Bu sitedeki her model isteği bu bağlantıya gider. Başka bağlantı kullanılmaz.,PLT AI Settings
+The model used on the required connection.,Zorunlu bağlantıda kullanılan model.,PLT AI Settings
+"Choose both the required connection and its model, or leave both empty.","Zorunlu bağlantıyı ve modelini birlikte seçin. İsterseniz ikisini de boş bırakın.",platform_core.model_gateway
+The required model does not belong to the provider of the required connection.,Zorunlu model bu bağlantının sağlayıcısına ait değil.,platform_core.model_gateway
 AI is disabled on this site.,Bu sitede yapay zekâ kapalı.,platform_core.model_gateway
 The write was stopped because it matched these instruction patterns: {0}.,Yazma işlemi şu talimat kalıplarıyla eşleştiği için durduruldu: {0}.,platform_core.ai
 PLT Discovery State,Keşif Durumu,PLT Discovery State
@@ -1267,6 +1274,7 @@ The identity provider did not send an issuer.,Kimlik sunucusu kendi adresini gö
 The identity provider sent an inconsistent identity.,Kimlik sunucusu tutarsız bir kimlik gönderdi.,platform_core.identity
 The identity provider did not verify the sign-in.,Kimlik sunucusu girişi doğrulamadı.,platform_core.identity
 This identity belongs to a different organisation.,Bu kimlik başka bir kuruma ait.,platform_core.identity
+You have no active membership in this company.,Bu şirkette etkin üyeliğiniz yok.,platform_core.identity
 This request is not valid for this site.,Bu istek bu site için geçerli değil.,platform_core.site_guard
 OAuth Client ID,OAuth İstemci Kimliği,PLT AI API
 Weight,Ağırlık,PLT AI API
@@ -1313,8 +1321,10 @@ Module parameters must be an object.,Modül değerleri bir nesne olmalı.,platfo
 The enabled value must be true or false.,Açık değeri true ya da false olmalı.,platform_core.api
 A suspicious instruction was found in the tool arguments. The call was stopped.,Araç girdisinde şüpheli bir talimat var. Sunucu çağrıyı durdurdu.,platform_core.ai
 The record save parameters are invalid.,Kaydetme değerleri geçersiz.,shell.record_edit
+This value is already in use. Enter a different value.,Bu değer başka bir kayıtta kullanılıyor. Farklı bir değer girin.,shell.record_edit
 You cannot change one of these fields.,Bu alanlardan birini değiştiremezsiniz.,shell.record_edit
 Another member changed this record after you opened it. Open the latest version and save again.,Siz açtıktan sonra başka bir üye bu kaydı değiştirdi. Kaydın son halini açın ve yeniden kaydedin.,shell.record_edit
+The form changed after you opened it. Refresh the form. Your entries are kept.,Siz açtıktan sonra form değişti. Formu yenileyin. Yazdıklarınız korunur.,shell.record_edit
 PLT SaaS Connection,SaaS Bağlantısı,
 "Connection record of one SaaS owner in the identity product (decision note 0024, feature 3). It holds the Panel path switch and the client ids of the panels that may use it. One record per SaaS owner. Panels keep no copy of these values. No setting here closes the My account pages.","Bir SaaS sahibinin kimlik ürünündeki bağlantı kaydıdır (karar notu 0024, 3. özellik). Kayıt Panel yolu anahtarını tutar. Kayıt bu yolu kullanabilecek panellerin istemci kimliklerini de tutar. Her SaaS sahibi için tek kayıt vardır. Paneller bu değerlerin kopyasını tutmaz. Buradaki hiçbir ayar Hesabım sayfalarını kapatmaz.",PLT SaaS Connection
 SaaS Owner,SaaS Sahibi,PLT SaaS Connection
@@ -1355,6 +1365,14 @@ This module has no such setting.,Bu modülün böyle bir ayarı yok.,platform_co
 "The setting value must be short text, a number or true or false.","Ayar değeri kısa bir metin, bir sayı ya da doğru veya yanlış olmalıdır.",platform_core.shell
 The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
 Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_core.shell
+Field {0} is closed to summaries.,{0} alanı özete kapalı.,platform_core.ai
+The model returned no valid summary.,Model geçerli bir özet döndürmedi.,platform_core.ai
+The selection is outside the field.,Seçilen metin alanın dışında.,platform_core.ai
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
 Invalid document.,Geçersiz kayıt.,platform_core.ai
+Field translation is not permitted.,Bu alan çevrilemez.,platform_core.ai
+No translation route is configured.,Çeviri için model yolu ayarlanmadı.,platform_core.ai
+The translation requested a tool.,Çeviri bir araç çalıştırmak istedi.,platform_core.ai
+The model returned no valid translation.,Model geçerli bir çeviri döndürmedi.,platform_core.ai
+The translation does not keep the variables of the text. It was not used.,Çeviri metindeki değişkenleri korumadı. Çeviri kullanılmadı.,platform_core.ai

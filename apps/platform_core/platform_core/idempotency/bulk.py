@@ -26,6 +26,11 @@ in background jobs, never inside another transaction.
 
 A file part that comes twice is stored once: the layer looks for an attachment of the job with the
 same content before it saves a new one.
+
+Bulk jobs share the worker slots by company (CC-23). `job_queue` gives a
+`CompanyJobQueue` that starts a job on the background queue only when a slot is free and the
+company is under its limit. Otherwise the job waits. Site settings `bulk_job_slots` and
+`bulk_job_company_limit` replace the defaults of two slots and one slot per company.
 """
 
 import hashlib
@@ -37,6 +42,7 @@ from frappe.core.doctype.file.utils import get_content_hash
 from frappe.model.document import Document
 from frappe.utils import get_datetime, now_datetime
 
+from platform_core.idempotency.company_queue import CompanyJobQueue
 from platform_core.idempotency.core import (
 	CONTEXT,
 	UUID4,
@@ -56,8 +62,33 @@ PARTIAL = "partial"
 FAILED = "failed"
 ROW_KEY_LENGTH = 140
 SAVEPOINT = "bulk_job_row"
+BACKGROUND_QUEUE = "long"
+DEFAULT_SLOTS = 2
+DEFAULT_COMPANY_LIMIT = 1
 
-__all__ = ["attach_file", "job_status", "lock_end", "run_bulk_job"]
+__all__ = ["attach_file", "job_queue", "job_status", "lock_end", "run_bulk_job"]
+
+
+def job_queue(method: str) -> CompanyJobQueue:
+	"""Queue that runs `method(organization=...)` on the background queue, within the company limit.
+
+	The caller calls `finish(job_id)` on the same queue when the job ends.
+	"""
+
+	def start(organization: str, job_id: str) -> None:
+		frappe.enqueue(
+			method,
+			queue=BACKGROUND_QUEUE,
+			job_id=job_id,
+			enqueue_after_commit=True,
+			organization=organization,
+		)
+
+	return CompanyJobQueue(
+		slots=frappe.conf.get("bulk_job_slots") or DEFAULT_SLOTS,
+		per_company=frappe.conf.get("bulk_job_company_limit") or DEFAULT_COMPANY_LIMIT,
+		start=start,
+	)
 
 
 def run_bulk_job(
