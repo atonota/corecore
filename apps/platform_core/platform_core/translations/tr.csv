@@ -1374,3 +1374,4 @@ No translation route is configured.,Çeviri için model yolu ayarlanmadı.,platf
 The translation requested a tool.,Çeviri bir araç çalıştırmak istedi.,platform_core.ai
 The model returned no valid translation.,Model geçerli bir çeviri döndürmedi.,platform_core.ai
 The translation does not keep the variables of the text. It was not used.,Çeviri metindeki değişkenleri korumadı. Çeviri kullanılmadı.,platform_core.ai
+Field {0} accepts only a defined option.,{0} alanı yalnız tanımlı bir seçenek kabul eder.,platform_core.ai

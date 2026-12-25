@@ -13,15 +13,22 @@ def components(doc, response: list[dict] | None = None) -> list[dict]:
 	components = []
 	seen = set()
 	for component in response:
-		if not isinstance(component, dict) or set(component) != {"field", "type"} or component["type"] != "text":
+		if (
+			not isinstance(component, dict)
+			or set(component) != {"field", "type"}
+			or component["type"] not in {"text", "select"}
+		):
 			raise ValueError("Unsupported component")
 		name = component["field"]
 		if not isinstance(name, str) or name in seen:
 			raise ValueError("Invalid field")
 		if name not in fields or fields[name]["mode"] != "suggest":
 			raise PermissionError("Field unavailable")
+		expected_type = "select" if "choices" in fields[name] else "text"
+		if component["type"] != expected_type:
+			raise ValueError("Unsupported component")
 		seen.add(name)
-		components.append(dict(fields[name], type="text"))
+		components.append(dict(fields[name], type=expected_type))
 	return components
 
 
