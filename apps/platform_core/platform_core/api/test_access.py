@@ -131,6 +131,14 @@ class TestAccessEndpoints(AccessRuleTestCase):
 
 	# --- G-98: the Permission Log page. The holder's own tests are in `access/tests/test_permission_log.py`. ---
 
+	def test_deliver_audit_events_guest_denied(self):
+		response = self.api(self.anonymous(), "POST", "deliver_audit_events", body={})
+		self.assertEqual(response.status_code, 403)
+
+	def test_deliver_audit_events_foreign_data_denied(self):
+		response = self.api(self.login(EMPLOYEE_1), "POST", "deliver_audit_events", body={})
+		self.assertEqual(response.status_code, 403)
+
 	def test_list_permission_logs_guest_denied(self):
 		response = self.api(self.anonymous(), "GET", "list_permission_logs", query={"for_doctype": DOCTYPE})
 

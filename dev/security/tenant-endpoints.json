@@ -66,6 +66,15 @@
       "evidence": "In website_user_allowed_methods for the G-131 record sharing panel (docs/handoff/record-sharing.md); no frontend call found."
     },
     {
+      "route": "/api/method/platform_core.api.access.deliver_audit_events",
+      "methods": [
+        "POST"
+      ],
+      "access": "authenticated",
+      "source": "none",
+      "evidence": "CC-187: System Manager triggers delivery to the configured site receiver. No panel client."
+    },
+    {
       "route": "/api/method/platform_core.api.access.explain_permission",
       "methods": [
         "GET"

@@ -402,6 +402,37 @@ paths:
         "417":
           description: The document type is a child table.
 
+  /platform_core.api.access.deliver_audit_events:
+    post:
+      tags: [role-permissions]
+      operationId: deliverAuditEvents
+      summary: Send up to ten Permission Log events in creation and name order.
+      description: |
+        A System Manager with read access calls this without parameters. The site setting
+        audit_delivery_url selects the HTTPS receiver. Each POST carries only name, creation,
+        for_doctype and status. Deduplicate by name within the site. Only a 2xx response
+        advances the site's checkpoint. Retry after a failure to resume delivery.
+      security:
+        - frappeSession: []
+      responses:
+        "200":
+          description: A missing receiver or the first unconfirmed event sets failed to true.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [delivered, failed]
+                    properties:
+                      delivered: {type: integer, minimum: 0, maximum: 10}
+                      failed: {type: boolean}
+        "401":
+          description: Session expired.
+        "403":
+          description: The caller cannot export permission logs.
   /platform_core.api.access.list_permission_logs:
     get:
       tags: [role-permissions]
