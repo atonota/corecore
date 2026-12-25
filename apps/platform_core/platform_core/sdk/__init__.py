@@ -117,6 +117,11 @@ class Registry:
 		return registry
 
 
+TEXT_SUGGEST_TYPES = frozenset({"Data", "Small Text", "Text"})
+REFERENCE_SUGGEST_TYPES = frozenset({"Link", "Dynamic Link"})
+SUGGEST_FIELD_TYPES = TEXT_SUGGEST_TYPES | REFERENCE_SUGGEST_TYPES
+
+
 @dataclass(frozen=True, slots=True)
 class FieldPolicy:
 	readable: frozenset[str]
@@ -129,7 +134,7 @@ class FieldPolicy:
 		if not name or name not in self.readable or field.hidden or sensitive:
 			return None
 		editable = name in self.writable and not field.read_only
-		suggest = editable and name in self.allowed and field.fieldtype in {"Data", "Small Text", "Text"}
+		suggest = editable and name in self.allowed and field.fieldtype in SUGGEST_FIELD_TYPES
 		return {"field": name, "editable": bool(editable), "mode": "suggest" if suggest else "manual"}
 
 
@@ -159,16 +164,107 @@ def schema(doc) -> list[dict]:
 	return nodes
 
 
+def _meta_field(doc, fieldname: str):
+	from platform_core.ai import fields
+
+	meta = fields.get_meta(doc.doctype)
+	return next((entry for entry in meta.fields if entry.fieldname == fieldname), None)
+
+
+def _is_suggestable_field(doc, fieldname: str, allowed_types: frozenset[str]) -> bool:
+	if not isinstance(fieldname, str) or not any(
+		node["mode"] == "suggest" and node["field"] == fieldname for node in schema(doc)
+	):
+		return False
+	field = _meta_field(doc, fieldname)
+	return field is not None and getattr(field, "fieldtype", None) in allowed_types
+
+
 def preview(doc, reply: dict, expected_version: str) -> dict:
 	"""Preview the output. The existing suggestion flow handles approval and persistence."""
+	from platform_core.ai import fields
+	from platform_core.ai.errors import ToolDenied
+
 	if not expected_version or str(doc.modified) != expected_version:
 		raise ValueError("Kayıt değişti")
-	if not isinstance(reply, dict) or set(reply) != {"field", "text"}:
+	if not isinstance(reply, dict):
 		raise ValueError("Geçersiz öneri")
-	text = reply["text"]
-	if not isinstance(text, str) or not text.strip() or len(text) > 4096:
-		raise ValueError("Geçersiz metin")
-	for node in schema(doc):
-		if node["mode"] == "suggest" and node["field"] == reply["field"]:
-			return {"type": "text-preview", "field": node["field"], "text": text, "version": expected_version}
-	raise PermissionError("Alan öneriye kapalı")
+	keys = set(reply)
+	if keys == {"field", "text"}:
+		text = reply["text"]
+		if not isinstance(text, str) or not text.strip() or len(text) > 4096:
+			raise ValueError("Geçersiz metin")
+		fieldname = reply["field"]
+		if _is_suggestable_field(doc, fieldname, TEXT_SUGGEST_TYPES):
+			return {
+				"type": "text-preview",
+				"field": fieldname,
+				"text": text,
+				"version": expected_version,
+			}
+		raise PermissionError("Alan öneriye kapalı")
+	if keys == {"field", "record"}:
+		record_id = reply["record"]
+		if not isinstance(record_id, str) or not record_id.strip() or len(record_id) > 140:
+			raise ValueError("Geçersiz kayıt")
+		fieldname = reply["field"]
+		if not _is_suggestable_field(doc, fieldname, REFERENCE_SUGGEST_TYPES):
+			raise PermissionError("Alan öneriye kapalı")
+		try:
+			target_doctype, candidates = fields.reference_suggestion_service().accessible_candidates(
+				doc, fieldname
+			)
+		except ToolDenied as denial:
+			raise PermissionError("Alan öneriye kapalı") from denial
+		allowed_ids = {candidate.record_id for candidate in candidates}
+		if not target_doctype or record_id not in allowed_ids:
+			raise PermissionError("İlişkili kayıt erişilebilir değil")
+		return {
+			"type": "reference-preview",
+			"field": fieldname,
+			"target": target_doctype,
+			"record": record_id,
+			"version": expected_version,
+		}
+	raise ValueError("Geçersiz öneri")
+
+
+def suggest_reference(doc, fieldname: str, *, selector=None) -> dict:
+	"""Suggest an accessible target record for a Link or Dynamic Link field without saving."""
+	from platform_core.ai import fields
+	from platform_core.ai.errors import ToolDenied
+
+	if not _is_suggestable_field(doc, fieldname, REFERENCE_SUGGEST_TYPES):
+		raise PermissionError("Alan öneriye kapalı")
+	service = fields.reference_suggestion_service(selector)
+	version = str(getattr(doc, "modified", "") or "")
+	if service.selector is not None:
+		try:
+			suggestion = service.suggest(doc, fieldname)
+		except ToolDenied as denial:
+			raise PermissionError("Alan öneriye kapalı") from denial
+		if suggestion is not None and _is_suggestable_field(doc, fieldname, REFERENCE_SUGGEST_TYPES):
+			return {
+				"type": "reference-suggestion",
+				"field": suggestion.fieldname,
+				"target": suggestion.target_doctype,
+				"record": suggestion.record_id,
+				"candidates": list(suggestion.candidates),
+				"approval_required": True,
+				"version": version,
+			}
+	if not _is_suggestable_field(doc, fieldname, REFERENCE_SUGGEST_TYPES):
+		raise PermissionError("Alan öneriye kapalı")
+	try:
+		target_doctype, candidates = service.accessible_candidates(doc, fieldname)
+	except ToolDenied as denial:
+		raise PermissionError("Alan öneriye kapalı") from denial
+	return {
+		"type": "reference-suggestion",
+		"field": fieldname,
+		"target": target_doctype,
+		"record": None,
+		"candidates": [candidate.record_id for candidate in candidates],
+		"approval_required": True,
+		"version": version,
+	}

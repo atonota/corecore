@@ -1355,3 +1355,5 @@ The event name is not valid.,Olay adı geçerli değil.,platform_core.shell
 Event payload must be an object.,Olay verisi bir nesne olmalıdır.,platform_core.shell
 Only the company administrator can change company settings.,Şirket ayarlarını yalnız şirket yöneticisi değiştirebilir.,shell.tenant_settings
 This service account is not allowed to run this operation.,Bu hizmet hesabı bu işlemi çalıştıramaz.,platform_core.access
+Field {0} is not a reference field.,{0} alanı ilişkili kayıt alanı değil.,platform_core.ai
+Invalid document.,Geçersiz kayıt.,platform_core.ai
